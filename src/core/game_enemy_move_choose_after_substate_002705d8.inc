@@ -1028,10 +1028,11 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           card_attack_ended(return_motion, p, return_motion->motion.frames, 0x10u) &&
           completed_interval_sample(return_motion, p, 2)) &&
         !em52_turn_end && !em52_attack_end && !late_attack_end && !r702_em25_attack_end &&
-        !r702_md2_attack_end && !em24_wide_end && !r702_md2_wide_end && !r701_melee_end && !r701_em26_attack_end &&
-        !r805_em4f_attack_end && !r702_em24_attack_end && !r702_md2_locomotion_return &&
-        !r702_plain_attack_end && !em56_attack_end && !em56_front_reaction(s,p) && !r302_square_reaction(s, p) &&
-        !r400_square_reaction(s, p) && !r203_far_end &&
+        !r702_md2_attack_end && !em24_wide_end && !r702_md2_wide_end && !r701_melee_end &&
+        !r701_em26_attack_end && !r805_em4f_attack_end && !r702_em24_attack_end &&
+        !r702_md2_locomotion_return && !r702_plain_attack_end && !em56_attack_end &&
+        !em56_front_reaction(s, p) && !r302_square_reaction(s, p) && !r400_square_reaction(s, p) &&
+        !r203_far_end &&
         !(s->pending_ai_pc == 0x22b790 && mode == 0x3700 && p[0x2f6] == 1 && !p[0x2f7] &&
           s->substate67_stage == 234 && s->state71_exit && registered_stage6_owner(s, p) &&
           completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
@@ -1149,7 +1150,15 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
            r501_em16_attack_owner(s, p, 1)) &&
           return_motion->motion.frames &&
           card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac))) &&
-        !r803_reverse44_return && !r700_em0f_reverse44_return(s,p) && !r805_chase_return && !r702_em25_rear_end(s, p) &&
+        !r803_reverse44_return && !r700_em0f_reverse44_return(s, p) && !r805_chase_return &&
+        !r702_em25_rear_end(s, p) &&
+        !(s->substate67_stage == 245 && s->pending_ai_pc == 0x214de0 &&
+          gh_em56_rear_parameters(&return_motion->b, return_motion->motion.offset,
+                                  return_motion->sequence_offset, return_motion->start_frame_bits,
+                                  return_motion->blend_frames, return_motion->flags) &&
+          registered_own_motion_resource(s) &&
+          completed_registered_motion_call(s, return_motion->start_frame_bits, 3,
+                                           0x40u | 2u * p[0x17c3])) &&
         !(s->substate67_stage == 245 && r700_em76_rear_owner(s, p)) && !r805_rear_evade_return &&
         !r803_rear_evade_return && !registered_evade_return && !r702_em24_grab_end &&
         !r701_em03_family_grab_end && !r702_plain_grab_end && !registered_grab_attempt_return &&

@@ -5024,9 +5024,62 @@ static int em56_phase8d_finite(const struct voice*v,const gh_sequence_sound_proo
 /* 2269F0's two other attack rows issue CORE120 at different
  * indices. The same sample is used by PL00 elsewhere. Bind the voice
  * here to the actual EM56 sequence, then retain its issued source. */
+/* 22FAE0's final2670 clip issues CORE11B at1 and CORE3D at23.
+ * Pin its complete authored invocation/literal at birth, then keep the
+ * normal finite resource/PCM epoch through2CF058 and retirement. */
+static int em56_pair17_sound_parameters(const gh_actor_motion *c);
+static int em56_pair17_core(const struct voice *v, const gh_sequence_sound_proof *origin,
+                            const uint8_t *sample)
+{
+  const gh_actor_model *m = v->model;
+  const unsigned program = (unsigned)v->info.program;
+  if (v->direct_request || v->part_index != -1 || !m || !m->work || m->work->room != 0x806 ||
+      !m->enemy_entry || m->enemy_entry->request.dependency_kind != 0x256 || v->requested_bank ||
+      v->info.bank || v->requested_program != v->info.program || v->variants ||
+      (program != 0x3d && program != 0x11b))
+    return 0;
+  if (origin) {
+    const gh_actor_motion *c = m->motion_owner;
+    if (!c || !c->bound || !c->complete || !c->sequence_valid || !c->original_call.complete ||
+        !c->original_call.release_previous || !em56_pair17_sound_parameters(c) ||
+        c->original_call.model != m || c->original_call.work != c->b.work ||
+        c->original_call.resource != c->b.resource ||
+        c->original_call.resource_bytes != c->b.resource_bytes ||
+        c->original_call.motion_offset != c->motion.offset ||
+        c->original_call.candidate_offset != c->sequence_offset ||
+        c->original_call.start_frame_bits != c->start_frame_bits ||
+        c->original_call.blend_frames != c->blend_frames || c->original_call.flags != c->flags ||
+        c->motion.offset != w(c->b.resource + 0x2670) || c->sequence_offset != w(c->b.resource + 0x2674) ||
+        origin->model != m || v->request_key != &c->pending_sound || origin->resource != c->b.resource ||
+        origin->resource_bytes != c->b.resource_bytes || origin->sequence_offset != c->sequence_offset ||
+        origin->source_bank || origin->source_program != program || origin->source_flags ||
+        origin->variations || origin->record_index != (program == 0x3d ? 0u : 1u))
+      return 0;
+    const uint8_t record[12] = {(uint8_t)(program == 0x3d ? 23 : 1), 0, (uint8_t)program,
+                                (uint8_t)(program >> 8)};
+    const uint8_t *seq = c->b.resource + c->sequence_offset;
+    const size_t off = h(seq + 12) + 12u * origin->record_index;
+    if (origin->record_index >= h(seq + 14) || c->sequence_offset + off + 12 > c->b.resource_bytes ||
+        memcmp(seq + off, record, 12) || memcmp(c->pending_sound.sequence_record, record, 12))
+      return 0;
+  } else if (!v->registered_finite_voice)
+    return 0;
+  const uint32_t d3d[12] = {0x003d0000u, 0x01140029u, 0x25au, 0x230000u, 0x780078u, 0x5a0040u,
+                            0x800080u,   0xff0000u,   4,      0,         0xffffu,   0};
+  const uint32_t d11b[12] = {0x011b0000u, 0x020e008du, 0x48u, 0x230000u, 0x640064u, 0x5a0040u,
+                             0,           0xff0000u,   5,     0,         0xffffu,   0};
+  const uint32_t *d = program == 0x3d ? d3d : d11b;
+  for (unsigned i = 0; i < 12; i++)
+    if (w(v->descriptor + 4 * i) != d[i])
+      return 0;
+  return !sample || (w(sample) == (program == 0x3d ? 0u : 0xc5d90u) &&
+                     w(sample + 4) == (program == 0x3d ? 22050u : 16000u) && w(sample + 8) == 0x5fc080ffu &&
+                     !w(sample + 12));
+}
 static int em56_ranged_core(const struct voice *v, const gh_sequence_sound_proof *origin,
                             const uint8_t *sample)
 {
+ if(em56_pair17_core(v,origin,sample))return 1;
  const gh_actor_model*m=v->model;
  const uint8_t*p=v->descriptor;
  const unsigned program=(unsigned)v->info.program;
@@ -5133,14 +5186,23 @@ static int em56_combo16_finite(const struct voice*v,const gh_sequence_sound_proo
   ((v->requested_program==4)?(v->variants!=2||v->info.program<4||v->info.program>6):(v->requested_program!=v->info.program||v->variants))||w(p)!=(((uint32_t)(uint16_t)v->info.program<<16)|(uint16_t)v->info.bank))return 0;
  if(origin){
   const gh_actor_motion*c=m->motion_owner;
-  if(!c||!c->bound||!c->complete||!c->sequence_valid||!c->original_call.complete||!c->original_call.release_previous||
-   c->original_call.model!=m||c->original_call.resource!=c->b.resource||c->original_call.motion_offset!=c->motion.offset||
-   c->original_call.candidate_offset!=c->sequence_offset||
-   (!gh_r806_combo16_parameters(&c->b,c->motion.offset,c->sequence_offset,c->start_frame_bits,c->blend_frames,c->flags)&&
-    !em56_melee_voice_parameters(c)&&!em56_pair17_sound_parameters(c))||
-   v->request_key!=&c->pending_sound||origin->model!=m||origin->resource!=c->b.resource||
-   origin->resource_bytes!=c->b.resource_bytes||origin->sequence_offset!=c->sequence_offset||origin->source_bank!=1||
-   origin->source_program!=v->requested_program||origin->source_flags||origin->variations)return 0;
+  if (!c || !c->bound || !c->complete || !c->sequence_valid || !c->original_call.complete ||
+      !c->original_call.release_previous || c->original_call.model != m ||
+      c->original_call.resource != c->b.resource || c->original_call.motion_offset != c->motion.offset ||
+      c->original_call.candidate_offset != c->sequence_offset ||
+      (!gh_r806_combo16_parameters(&c->b, c->motion.offset, c->sequence_offset, c->start_frame_bits,
+                                   c->blend_frames, c->flags) &&
+       !em56_melee_voice_parameters(c) && !em56_pair17_sound_parameters(c) &&
+       !(gh_em56_rear_parameters(&c->b, c->motion.offset, c->sequence_offset, c->start_frame_bits,
+                                 c->blend_frames, c->flags) &&
+         c->motion.offset == w(c->b.resource + 0x2b8c) &&
+         ((origin->record_index == 4 && v->requested_program == 6) ||
+          (origin->record_index == 5 && v->requested_program == 4)))) ||
+      v->request_key != &c->pending_sound || origin->model != m || origin->resource != c->b.resource ||
+      origin->resource_bytes != c->b.resource_bytes || origin->sequence_offset != c->sequence_offset ||
+      origin->source_bank != 1 || origin->source_program != v->requested_program || origin->source_flags ||
+      origin->variations)
+    return 0;
   const uint8_t*q=c->b.resource+c->sequence_offset;const size_t off=h(q+12)+12u*origin->record_index;
   if(origin->record_index>=h(q+14)||c->sequence_offset+off+12>c->b.resource_bytes||memcmp(q+off,c->pending_sound.sequence_record,12))return 0;
  }else if(!v->registered_finite_voice)return 0;
@@ -12623,7 +12685,8 @@ static int voice_uses_ee_mix(const struct voice *v)
   /*A certified literal room-bank SEQ remains an attached positioned
   *voice during update.2CF058 uses the same recovered EE spatial mix;
   *the finite source epoch and own R701 PCM/descriptor remain checked. */
-  return r100_spatial_profile(v) || combat_voice_profile(v) || v->emad_loop || v->ts_environment ||
+  return (v->registered_finite_voice && em56_pair17_core(v,NULL,NULL)) ||
+         r100_spatial_profile(v) || combat_voice_profile(v) || v->emad_loop || v->ts_environment ||
          (v->registered_r701_entry_room && v->registered_finite_voice &&
           (r701_em26_entry_voice(v, NULL, NULL)||r506_entry_room_voice(v,NULL,NULL)));
 }

@@ -353,7 +353,12 @@ static int r806_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_late_boss *b = late_boss_choice_family(s, p);
   if (!b || b->dependency != 0x256 || s->runtime.entry->b.work->room != 0x806 ||
-      s->pending_ai_pc != 0x214298 || half(p + 0x2f4) != 0x800 || p[0x2f6] != 1 || p[0x2f7] > 1 ||
+      s->pending_ai_pc != 0x214298 ||
+      !((half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1) ||
+        /* 214700 returns to idle before 2147AC's second chooser. The
+         * original last turn C1 remains current through that same Move. */
+        (!word(p + 0x2f4) && s->substate67_stage == 59 && s->runtime.motion->motion.frames == 11 &&
+         card_attack_ended(s->runtime.motion, p, 11, 0))) ||
       (s->substate67_stage != 56 && s->substate67_stage != 59 && s->substate67_stage != 60) ||
       !completed_registered_motion_call(s, 0, 5, 0) ||
       (!bound_recovery_row(s, 0x259c) && !bound_recovery_row(s, 0x25a4)))
@@ -490,6 +495,19 @@ static int late_boss_wait_owner(const gh_enemy202_move*s,const uint8_t*p)
      return (bound_recovery_row(s, 0x2b2c) || bound_recovery_row(s, 0x2b48)) &&
             card_attack_ended(m, p, m->motion.frames, 0);
    if (completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3])) {
+     /* 438FC4 ->230104 selects all three original paired attacks.
+      * 230E7C enters2705D8 after their last sample; that selector may
+      * choose6C before23D134 replaces the retained own C1. */
+     static const uint16_t paired_rows[] = {0x2a3c, 0x2a30, 0x2670};
+     for (unsigned i = 0; i < 3; i++) {
+       const size_t paired = paired_rows[i];
+       const uint8_t *r = m->b.resource;
+       if (paired + 12 <= m->b.resource_bytes && m->motion.offset == word(r + paired) &&
+           (m->sequence_offset == word(r + paired + 4) ||
+            (paired != 0x2670 && m->sequence_offset == word(r + paired + 8))) &&
+           card_attack_ended(m, p, m->motion.frames, paired == 0x2670 ? 0x50 : 0x10))
+         return 1;
+     }
      const unsigned row = gh_r806_combo16_row(&m->b, m->motion.offset, m->sequence_offset);
      /* The 2B34 finisher retains bit 0x40 until the replacement clip. */
      return (row == 0x2c60 || row == 0x2a8c || row == 0x2b34) &&

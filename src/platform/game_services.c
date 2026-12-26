@@ -1829,6 +1829,13 @@ static gh_scene_status room_all_clear_move(void *context,uint32_t *frontier)
   s->all_clear_tail_stage=3;
  }
  if(s->all_clear_tail_stage==3){
+   /* The all-clear screen submits its own jobs outside cockpit_trans.
+   * Message 1000..1002 borrows the active room's localized MSD (2AEA5C). */
+   s->results_base.room_messages = (gh_id_view){0};
+   if (s->scene_ui.ready && s->scene_ui.root == s->b.menu) {
+     const gh_bundle_entry *bank = &s->scene_ui.room_data;
+     s->results_base.room_messages = (gh_id_view){bank->bytes, bank->size, bank->offset};
+   }
   if(gh_id_jobs_collect_visible(&s->results_base,s->all_clear_draws,80,&s->all_clear_draw_count,&detail)){*frontier=detail.address?detail.address:0x2aac28;return GH_SCENE_UNSUPPORTED;}
   s->all_clear_draw_next=0;s->all_clear_tail_stage=4;
  }

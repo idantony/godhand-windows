@@ -164,5 +164,70 @@ class DrawPlanTests(unittest.TestCase):
         self.assertNotIn('explicit_retain_draw_intervals',plain)
 
 
+    def test_capture_windows_merge_explicit_ranges_and_remain_32_draws(self):
+        result = planner.plan(self.states(2000),800,1900,2000,
+            retain_draw_intervals=['940:980'],capture_ticks=[920,960])
+        self.assertEqual(result['capture_draw_ranges'],[[904,936],[944,976]])
+        self.assertEqual(result['retained_draw_ranges'],[[904,936],[940,980]])
+        # The short omission between the windows is legal: both retained gaps
+        # are at least32. No rounding away an actual safe interval.
+        self.assertEqual(result['skip_draw_intervals'],['800:904','936:940','980:1900'])
+        self.assertEqual(result['capture_ticks'],[920,960])
+
+    def test_capture_overlap_clipping_and_default_equivalence(self):
+        states=self.states(2000)
+        result=planner.plan(states,800,1900,2000,capture_ticks=[805,820,1900])
+        self.assertEqual(result['retained_draw_ranges'],[[800,836],[1884,1900]])
+        self.assertEqual(result['skip_draw_intervals'],['836:1884'])
+        plain=planner.plan(states,800,1900,2000)
+        self.assertEqual(plain,planner.plan(states,800,1900,2000,capture_ticks=None))
+        outside=planner.plan(states,800,1900,2000,capture_ticks=[40])
+        outside.pop('capture_ticks');outside.pop('capture_draw_ranges')
+        self.assertEqual(plain,outside)
+
+    def test_capture_bounds_types_and_short_retain_gaps_still_reject(self):
+        for value in ([],[True],['900'],[900.0],[16],[1986],900):
+            with self.subTest(value=value),self.assertRaisesRegex(ValueError,'capture tick'):
+                planner.plan(self.states(2000),800,1900,2000,capture_ticks=value)
+        with self.assertRaisesRegex(ValueError,'32 actual drawn ticks'):
+            planner.plan(self.states(2000),800,1900,2000,
+                retain_draw_intervals=['1000:1010'],capture_ticks=[900])
+
+    def test_capture_selects_longest_after_scene_and_display_fallback(self):
+        states=self.states(4000)
+        for t,row in states.items(): row['scene']=t-(1 if t>=1200 else 0)
+        captures=list(range(1000,3001,200))
+        reads={t:1 for t in range(974,985)}
+        result=planner.plan(states,800,3800,4000,capture_ticks=captures,display_reads=reads)
+        # Display fallback shortens the leading omission to174 ticks. The
+        # scene fallback shortens one interior range to167;168 tick ties
+        # keep their earliest ranges.
+        expected=['800:973','1016:1184','1416:1584','1616:1784',
+                  '1816:1984','2016:2184','2216:2384','3016:3800']
+        self.assertEqual(result['skip_draw_intervals'],expected)
+        self.assertEqual(result['restored_for_display_reads'],[[973,984]])
+        self.assertEqual(result['scene_discontinuities'],[[1200,1201]])
+        self.assertEqual(len(result['skip_draw_intervals']),8)
+        for tick in captures:
+            self.assertTrue(all(b<=tick-16 or a>=tick+16
+                for a,b in (map(int,v.split(':')) for v in expected)))
+
+    def test_capture_from_case_and_cli_share_planner(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);states=self.states(2000)
+            trace=root/'stderr.log'
+            trace.write_text(''.join('QA_NATIVE_STATE '+json.dumps(r)+'\n' for r in states.values()))
+            (root/'verification.json').write_text(json.dumps(dict(status='verified-prefix',
+                trace_sha256=planner.digest(trace),terminal=states[2000])))
+            expected=planner.from_case(root,800,1900,capture_ticks=[1000,1200])
+            output=root/'plan.json'
+            run=subprocess.run([sys.executable,str(TOOLS/'plan-draw-skip.py'),
+                '--reference',str(root),'--range','800','1900','--capture-ticks','1000','1200',
+                '--output',str(output)],capture_output=True,text=True)
+            self.assertEqual(run.returncode,0,run.stderr)
+            self.assertEqual(json.loads(output.read_text()),expected)
+
+
 if __name__ == '__main__':
     unittest.main()

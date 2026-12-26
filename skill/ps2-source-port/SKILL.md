@@ -2424,3 +2424,26 @@ frame, changed field or ambiguous key invalidates the comparison. Check
 player state, controller inputs, RNG and the first gameplay-ready frame
 separately. Limit equivalence claims to the fields and time actually checked.
 Rerun the full route when a fix changes earlier decisions or timing.
+
+### Keep the rendered boundary in a shortened run
+
+Choose captures by simulation tick. Check that each one has a distinct
+presentation serial. Keep a window of real draws around each target and
+each change of scene. If the next draw reads the previous display, walk
+backward to the first draw that needs no previous image. Compare raw world
+and composed pixels with a continuous draw across the same action before
+using the faster plan. A state match alone cannot detect a stale display.
+God Hand logs these reads as QA_DISPLAY_BASE0. Its planner accepts
+`--capture-ticks`, reserves 16 draws on either side of each boundary and
+can keep up to eight safe omissions. These limits belong to that harness.
+
+When inputs change the time of a kill, reuse only the sound polls shared
+before the change. Collect a fresh completion trace. For a return to the
+title, include the peripheral polls that actually occur in that interval.
+A battle-only test may finish before the title asks for input. Check both
+the process exit status and the final game state for unconsumed samples.
+
+Run the resulting route through the real presenter. Results screens can
+draw a number or a label completely offscreen before sliding it into view.
+Check the entering edge, text table and depth ordering. Verify the actual
+save record on disk and load a copy through the normal menu in isolation.

@@ -3964,12 +3964,71 @@ int gh_om3be_em56_effect_request(const gh_actor_model *model, const gh_effect_cr
       call->configuration_nested_scale || call->configuration_nested_flags || call->attachment_selector ||
       memcmp(call->configuration_positioned_position, f->projectile_impact, 12))
     return 0;
+  if (f->special_phase == 17)
+    return word(p+0x610)==25&&call->request.index==8;
   if (f->special_phase == 16)
     return call->request.index == 8 && s->attack_created && !s->attack.fallback &&
            word(s->attack.bytes + 0x34) && o->view.alias_f0 &&
            !memcmp(o->view.alias_f0, f->projectile_impact, 12);
-  return f->special_phase == 11 && call->request.index == 7 && isfinite(number(p + 0x618)) &&
+  return word(p+0x610)==24 && f->special_phase == 11 && call->request.index == 7 && isfinite(number(p + 0x618)) &&
          number(p + 0x618) <= 0 && word(p + 0x61c) > 0 && word(p + 0x61c) <= 10;
+}
+
+/* 1B9750. The turning window and the 1BB4C8 lifetime are separate.
+ * Once close, this flight stays ballistic for its remaining 30 units.
+ * The original jumps over the world segment query for this kind. */
+static int parent35c_distance(const void *, const void *, float *);
+
+static gh_object_step_status em56_homing_step(gh_om_frame_state *frame, gh_om3be_state *state,
+                                              gh_static_transform_policy policy, uint32_t *frontier)
+{
+  uint8_t *p = frame->object->view.bytes, *position = frame->object->view.alias_f0;
+  const float rate = frame->runtime_rate, window = number(p + 0x614);
+  if (!isfinite(window))
+    return fail(frame, 0x1b9750, frontier, GH_OBJSTEP_UNSUPPORTED);
+  if (window <= 0) {
+    p[0x2f4] = 1;
+    frame->special_phase = 4;
+    return GH_OBJSTEP_OK;
+  }
+  const gh_title_player_view *player = frame->environment.current_player;
+  if (!frame->environment.player_binding_known || !player || !player->alias_f0 || !state->common.bindings)
+    return fail(frame, 0x2db6b0, frontier, GH_OBJSTEP_UNSUPPORTED);
+  float distance;
+  if (!parent35c_distance(position, player->alias_f0, &distance))
+    return fail(frame, 0x1f7eb0, frontier, GH_OBJSTEP_UNSUPPORTED);
+  float remaining = add(window, -rate), speed = add(number(p + 0x588), mul(rate, .005f)),
+        yaw = number(p + 0x104);
+  if (!isfinite(remaining) || !isfinite(speed) || number(p + 0x580) || number(p + 0x584))
+    return fail(frame, 0x1b979c, frontier, GH_OBJSTEP_UNSUPPORTED);
+  if (speed > .5f)
+    speed = .5f;
+  uint32_t pc = 0;
+  if (distance > 16.f && remaining > 30.f) {
+    float from[3], to[3], delta;
+    memcpy(from, position, 12);
+    memcpy(to, player->alias_f0, 12);
+    const float limit = mul(mul(rate, 0x1.921fb6p-4f), *frame->runtime.canonical_rate);
+    if (gh_player_target_angle_002da038(state->common.bindings->elf, state->common.bindings->elf_bytes,
+                                        from, to, yaw, limit, &delta, &pc) ||
+        gh_id_angle_reference_001f7d48(add(yaw, delta), &yaw))
+      return fail(frame, pc ? pc : 0x2a7498, frontier, GH_OBJSTEP_UNSUPPORTED);
+  } else if (remaining > 30.f)
+    remaining = 30.f;
+  float sn, cs;
+  if (gh_sdk_rotation_sincos_reference_0030a5d0(yaw, &sn, &cs, policy, &pc))
+    return fail(frame, pc ? pc : 0x147988, frontier, GH_OBJSTEP_UNSUPPORTED);
+  const float x = add(number(position), mul(mul(sn, speed), rate));
+  const float z = add(number(position + 8), mul(mul(cs, speed), rate));
+  if (!isfinite(x) || !isfinite(z))
+    return fail(frame, 0x1b98d0, frontier, GH_OBJSTEP_UNSUPPORTED);
+  memcpy(p + 0x614, &remaining, 4);
+  memcpy(p + 0x588, &speed, 4);
+  memcpy(p + 0x104, &yaw, 4);
+  memcpy(position, &x, 4);
+  memcpy(position + 8, &z, 4);
+  frame->special_phase = 3;
+  return GH_OBJSTEP_OK;
 }
 
 static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
@@ -3995,7 +4054,8 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  const int beam=r801&&(kind==33||kind==34);
  const int r704=kind==17&&gh_om3be_r704_registered_owner(&state->common.model,NULL)==frame->object;
  const int em0d25=kind==0x13&&gh_om3be_em0d25_registered_owner(&state->common.model,NULL)==frame->object;
- const int em56=kind==24&&gh_om3be_em56_registered_owner(&state->common.model,NULL)==frame->object;
+ const int em56=(kind==24||kind==25||kind==26)&&gh_om3be_em56_registered_owner(&state->common.model,NULL)==frame->object;
+ const int homing=em56&&kind==26,bolt=em56&&kind==25;
  const int uses_contact=devil||em03||em0b||r801||r704||em0d25||em56;
  if(!frame->runtime_bound||(!roulette&&!uses_contact)||!position||state->stage!=9||
     policy!=GH_STATIC_BINARY32_REFERENCE)
@@ -4043,179 +4103,229 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
    }else frame->special_phase=5;
   }
  }
- /* 428CF0[24] -> 1B9624 creates AE:08 at the pre-integration
-  * position. A hit does not consume this projectile or its trail count. */
- if (frame->special_phase == 16) {
-   if (!em56 || (state->projectile_effect_frame && state->projectile_effect_frame != frame))
-     return fail(frame, 0x1b9624, frontier, GH_OBJSTEP_ARGUMENT);
-   gh_effect_create_call *call = &frame->activation_effect;
-   if (!call->active) {
-     const gh_effect_create_request request = {.bank = 0xae, .index = 8, .mode = -1, .selector = -1};
-     if (gh_effect_create_begin(call, &request))
-       return fail(frame, 0x306838, frontier, GH_OBJSTEP_ARGUMENT);
-     memcpy(call->configuration_positioned_position, frame->projectile_impact, 12);
-     call->configuration_positioned = 1;
-   }
-   state->projectile_effect_frame = frame;
-   if (!gh_om3be_em56_effect_request(&state->common.model, call) || !frame->runtime.create_effect)
-     return fail(frame, 0x306838, frontier, GH_OBJSTEP_UNSUPPORTED);
-   const gh_object_step_status status =
-       frame->runtime.create_effect(frame->runtime.context, call, &state->common.model, &pc);
-   if (status || !call->complete)
-     return fail(frame, pc ? pc : 0x306838, frontier, status ? status : GH_OBJSTEP_CALLEE);
-   state->projectile_effect_frame = NULL;
-   frame->special_phase = 1;
- }
- if (frame->special_phase == 14 || frame->special_phase == 15) {
-   const unsigned resume = frame->special_phase == 14 ? 1u : 4u;
-   if (!r704 || (state->projectile_effect_frame && state->projectile_effect_frame != frame))
-     return fail(frame, 0x1b968c, frontier, GH_OBJSTEP_ARGUMENT);
-   state->projectile_effect_frame = frame;
-   gh_effect_create_call *call = &frame->activation_effect;
-   if (!call->active) {
-     const gh_effect_create_request request = {.bank = 0xbd, .index = 3, .mode = -1, .selector = -1};
-     if (gh_effect_create_begin(call, &request))
-       return fail(frame, 0x306838, frontier, GH_OBJSTEP_ARGUMENT);
-     memcpy(call->configuration_positioned_position, frame->projectile_impact, 12);
-     call->configuration_positioned = 1;
-   }
-   if (!gh_om3be_r704_impact_request(&state->common.model, call) || !frame->runtime.create_effect)
-     return fail(frame, 0x306838, frontier, GH_OBJSTEP_UNSUPPORTED);
-   const gh_object_step_status result =
-       frame->runtime.create_effect(frame->runtime.context, call, &state->common.model, &pc);
-   if (result || !call->complete)
-     return fail(frame, pc ? pc : 0x306838, frontier, result ? result : GH_OBJSTEP_CALLEE);
-   state->projectile_effect_frame = NULL;
-   if (resume == 4)
-     p[0x2f4] = 1;
-   frame->special_phase = (uint8_t)resume;
- }
- /* 1B963C issues positioned C2:E followed by CORE02 at the same actor.
+/* 428CF0[24] -> 1B9624 creates AE:08 at the pre-integration
+  * position. Type 24 retains its trail count. Types 25 and 26
+  * emit the same impact and retire. Type 25 also does so on a wall. */
+em56_impact:
+  if (frame->special_phase == 16 || frame->special_phase == 17) {
+    if (!em56 || (state->projectile_effect_frame && state->projectile_effect_frame != frame))
+      return fail(frame, 0x1b9624, frontier, GH_OBJSTEP_ARGUMENT);
+    gh_effect_create_call *call = &frame->activation_effect;
+    if (!call->active) {
+      const gh_effect_create_request request = {.bank = 0xae, .index = 8, .mode = -1, .selector = -1};
+      if (gh_effect_create_begin(call, &request))
+        return fail(frame, 0x306838, frontier, GH_OBJSTEP_ARGUMENT);
+      memcpy(call->configuration_positioned_position, frame->projectile_impact, 12);
+      call->configuration_positioned = 1;
+    }
+    state->projectile_effect_frame = frame;
+    if (!gh_om3be_em56_effect_request(&state->common.model, call) || !frame->runtime.create_effect)
+      return fail(frame, 0x306838, frontier, GH_OBJSTEP_UNSUPPORTED);
+    const gh_object_step_status status =
+        frame->runtime.create_effect(frame->runtime.context, call, &state->common.model, &pc);
+    if (status || !call->complete)
+      return fail(frame, pc ? pc : 0x306838, frontier, status ? status : GH_OBJSTEP_CALLEE);
+    state->projectile_effect_frame = NULL;
+    if (homing || bolt) {
+      p[0x2f4] = 1;
+      frame->special_phase = 4;
+    } else
+      frame->special_phase = 1;
+  }
+  if (frame->special_phase == 14 || frame->special_phase == 15) {
+    const unsigned resume = frame->special_phase == 14 ? 1u : 4u;
+    if (!r704 || (state->projectile_effect_frame && state->projectile_effect_frame != frame))
+      return fail(frame, 0x1b968c, frontier, GH_OBJSTEP_ARGUMENT);
+    state->projectile_effect_frame = frame;
+    gh_effect_create_call *call = &frame->activation_effect;
+    if (!call->active) {
+      const gh_effect_create_request request = {.bank = 0xbd, .index = 3, .mode = -1, .selector = -1};
+      if (gh_effect_create_begin(call, &request))
+        return fail(frame, 0x306838, frontier, GH_OBJSTEP_ARGUMENT);
+      memcpy(call->configuration_positioned_position, frame->projectile_impact, 12);
+      call->configuration_positioned = 1;
+    }
+    if (!gh_om3be_r704_impact_request(&state->common.model, call) || !frame->runtime.create_effect)
+      return fail(frame, 0x306838, frontier, GH_OBJSTEP_UNSUPPORTED);
+    const gh_object_step_status result =
+        frame->runtime.create_effect(frame->runtime.context, call, &state->common.model, &pc);
+    if (result || !call->complete)
+      return fail(frame, pc ? pc : 0x306838, frontier, result ? result : GH_OBJSTEP_CALLEE);
+    state->projectile_effect_frame = NULL;
+    if (resume == 4)
+      p[0x2f4] = 1;
+    frame->special_phase = (uint8_t)resume;
+  }
+  /* 1B963C issues positioned C2:E followed by CORE02 at the same actor.
   * 1B9684 rejoins the normal movement path without retiring the shot. */
- if(frame->special_phase==12||frame->special_phase==13){
-  if(!spread||(state->projectile_effect_frame&&state->projectile_effect_frame!=frame))
-   return fail(frame,0x1b963c,frontier,GH_OBJSTEP_ARGUMENT);
-  state->projectile_effect_frame=frame;
-  if(frame->special_phase==12){
-   gh_effect_create_call *call=&frame->activation_effect;
-   if(!call->active){
-    const gh_effect_create_request request={.bank=0xc2,.index=0xe,.mode=-1,.selector=-1};
-    if(gh_effect_create_begin(call,&request))return fail(frame,0x306838,frontier,GH_OBJSTEP_ARGUMENT);
-    memcpy(call->configuration_positioned_position,frame->projectile_impact,12);
-    call->configuration_positioned=1;
-   }
-   if(!frame->runtime.create_effect)return fail(frame,0x306838,frontier,GH_OBJSTEP_UNSUPPORTED);
-   const gh_object_step_status result=frame->runtime.create_effect(frame->runtime.context,call,&state->common.model,&pc);
-   if(result||!call->complete)return fail(frame,pc?pc:0x306838,frontier,result?result:GH_OBJSTEP_CALLEE);
-   frame->break_sound=(gh_motion_sound_request){.model=&state->common.model,.actor=&frame->object->view,.bank=0,.program=2};
-   frame->special_phase=13;
+  if (frame->special_phase == 12 || frame->special_phase == 13) {
+    if (!spread || (state->projectile_effect_frame && state->projectile_effect_frame != frame))
+      return fail(frame, 0x1b963c, frontier, GH_OBJSTEP_ARGUMENT);
+    state->projectile_effect_frame = frame;
+    if (frame->special_phase == 12) {
+      gh_effect_create_call *call = &frame->activation_effect;
+      if (!call->active) {
+        const gh_effect_create_request request = {.bank = 0xc2, .index = 0xe, .mode = -1, .selector = -1};
+        if (gh_effect_create_begin(call, &request))
+          return fail(frame, 0x306838, frontier, GH_OBJSTEP_ARGUMENT);
+        memcpy(call->configuration_positioned_position, frame->projectile_impact, 12);
+        call->configuration_positioned = 1;
+      }
+      if (!frame->runtime.create_effect)
+        return fail(frame, 0x306838, frontier, GH_OBJSTEP_UNSUPPORTED);
+      const gh_object_step_status result =
+          frame->runtime.create_effect(frame->runtime.context, call, &state->common.model, &pc);
+      if (result || !call->complete)
+        return fail(frame, pc ? pc : 0x306838, frontier, result ? result : GH_OBJSTEP_CALLEE);
+      frame->break_sound = (gh_motion_sound_request){
+          .model = &state->common.model, .actor = &frame->object->view, .bank = 0, .program = 2};
+      frame->special_phase = 13;
+    }
+    if (!frame->runtime.break_sound)
+      return fail(frame, 0x2cba48, frontier, GH_OBJSTEP_UNSUPPORTED);
+    uint32_t handle = 0;
+    gh_actor_motion_status status =
+        frame->runtime.break_sound(frame->runtime.context, &frame->break_sound, &handle, &pc);
+    if (status)
+      return fail(frame, pc ? pc : 0x2cba48, frontier, GH_OBJSTEP_UNSUPPORTED);
+    state->projectile_effect_frame = NULL;
+    frame->special_phase = 1;
   }
-  if(!frame->runtime.break_sound)return fail(frame,0x2cba48,frontier,GH_OBJSTEP_UNSUPPORTED);
-  uint32_t handle=0;
-  gh_actor_motion_status status=frame->runtime.break_sound(frame->runtime.context,&frame->break_sound,&handle,&pc);
-  if(status)return fail(frame,pc?pc:0x2cba48,frontier,GH_OBJSTEP_UNSUPPORTED);
-  state->projectile_effect_frame=NULL;
-  frame->special_phase=1;
- }
- /* 1BA274 skips integration for 36, 39 and 40. 1B9704 integrates 31.
+  /* 1BA274 skips integration for 36, 39 and 40. 1B9704 integrates 31.
   * Both paths bypass the world segment query at 1BA278. */
- if(frame->special_phase==1&&r801&&!spread)frame->special_phase=3;
- if(frame->special_phase==1){
-   /*428DB0[17] ->1B9FFC: apply authored gravity before scaled integration. */
-   if (r704) {
-     const float velocity = add(number(p + 0x584), -mul(number(p + 0x628), frame->runtime_rate));
-     if (!isfinite(velocity))
-       return fail(frame, 0x1ba014, frontier, GH_OBJSTEP_UNSUPPORTED);
-     memcpy(p + 0x584, &velocity, 4);
-   }
-  float next[3];
-  for(unsigned i=0;i<3;i++){
-   const float velocity=number(p+0x580+4*i);
-   next[i]=add(number(position+4*i),roulette?velocity:mul(velocity,frame->runtime_rate));
-   if(!isfinite(next[i]))return fail(frame,0x1ba018,frontier,GH_OBJSTEP_UNSUPPORTED);
+  if (frame->special_phase == 1 && r801 && !spread)
+    frame->special_phase = 3;
+  if (frame->special_phase == 1 && homing) {
+    gh_object_step_status status = em56_homing_step(frame, state, policy, frontier);
+    if (status)
+      return status;
   }
-  memcpy(position,next,12);
-  frame->special_phase=spread?3:roulette?8:(em0b||em56)?9:2;
- }
- /* 1B9CA8 and 1B9E18 integrate at the actor rate, then sample the
+  if (frame->special_phase == 1) {
+    /*428DB0[17] ->1B9FFC: apply authored gravity before scaled integration. */
+    if (r704) {
+      const float velocity = add(number(p + 0x584), -mul(number(p + 0x628), frame->runtime_rate));
+      if (!isfinite(velocity))
+        return fail(frame, 0x1ba014, frontier, GH_OBJSTEP_UNSUPPORTED);
+      memcpy(p + 0x584, &velocity, 4);
+    }
+    float next[3];
+    for (unsigned i = 0; i < 3; i++) {
+      const float velocity = number(p + 0x580 + 4 * i);
+      next[i] = add(number(position + 4 * i), roulette ? velocity : mul(velocity, frame->runtime_rate));
+      if (!isfinite(next[i]))
+        return fail(frame, 0x1ba018, frontier, GH_OBJSTEP_UNSUPPORTED);
+    }
+    memcpy(position, next, 12);
+    frame->special_phase = spread ? 3 : roulette ? 8 : (em0b || (em56 && kind == 24)) ? 9 : 2;
+  }
+  /* 1B9CA8 and 1B9E18 integrate at the actor rate, then sample the
   * floor for CORE:36 or AE:07 every three rate units. */
- if(frame->special_phase==9){
-  const float countdown=add(number(p+0x618),-frame->runtime_rate);
-  if(!isfinite(countdown))return fail(frame,0x1b9cf4,frontier,GH_OBJSTEP_UNSUPPORTED);
-  memcpy(p+0x618,&countdown,4);
-  frame->special_phase=countdown<=0&&word(p+0x61c)?10:2;
-  if(countdown<=0&&!word(p+0x61c))p[0x2f4]=1;
- }
- if(frame->special_phase==10){
-  if(!frame->runtime.scene_tables)return fail(frame,0x2ddd18,frontier,GH_OBJSTEP_UNSUPPORTED);
-  float ground[4];gh_scene_ray_request floor={.mask=2,.hit_position=ground,.segmented=1};
-  memcpy(floor.from,position,12);memcpy(floor.to,position,12);
-  floor.from[1]=add(floor.from[1],.5f);floor.to[1]=add(floor.to[1],-20.0f);
-  floor.from[3]=floor.to[3]=1;int hit=0;
-  if(gh_scene_ray_query_00131e10(frame->runtime.scene_tables,&floor,&hit,&pc))
-   return fail(frame,pc?pc:0x2ddd18,frontier,GH_OBJSTEP_UNSUPPORTED);
-  memcpy(frame->projectile_impact,position,12);
-  if(hit)memcpy(frame->projectile_impact+1,ground+1,4);
-  frame->activation_effect=(gh_effect_create_call){0};frame->special_phase=11;
- }
- if(frame->special_phase==11){
-  if(!frame->runtime.create_effect)return fail(frame,0x306838,frontier,GH_OBJSTEP_UNSUPPORTED);
-  gh_effect_create_call*call=&frame->activation_effect;
-  if(!call->active){
-   const gh_effect_create_request request={.bank=em56?0xae:0,.index=em56?7:0x36,.mode=-1,.selector=-1};
-   if(gh_effect_create_begin(call,&request))return fail(frame,0x306838,frontier,GH_OBJSTEP_ARGUMENT);
-   memcpy(call->configuration_positioned_position,frame->projectile_impact,12);
-   call->configuration_positioned=1;
+  if (frame->special_phase == 9) {
+    const float countdown = add(number(p + 0x618), -frame->runtime_rate);
+    if (!isfinite(countdown))
+      return fail(frame, 0x1b9cf4, frontier, GH_OBJSTEP_UNSUPPORTED);
+    memcpy(p + 0x618, &countdown, 4);
+    frame->special_phase = countdown <= 0 && word(p + 0x61c) ? 10 : 2;
+    if (countdown <= 0 && !word(p + 0x61c))
+      p[0x2f4] = 1;
   }
-  if(state->projectile_effect_frame&&state->projectile_effect_frame!=frame)return fail(frame,0x306838,frontier,GH_OBJSTEP_UNSUPPORTED);
-  state->projectile_effect_frame=frame;
-  gh_object_step_status status=frame->runtime.create_effect(frame->runtime.context,call,&state->common.model,&pc);
-  if(status||!call->complete)return fail(frame,pc?pc:0x306838,frontier,status?status:GH_OBJSTEP_CALLEE);
-  state->projectile_effect_frame=NULL;
-  put(p+0x61c,word(p+0x61c)-1);put(p+0x618,0x40400000);frame->special_phase=2;
- }
- if(frame->special_phase==8){
-  const float countdown=add(number(p+0x618),-1.0f);
-  if(countdown<=0){
-   const uint32_t count=word(p+0x61c);
-   if(count){
-    if(!frame->runtime.scene_tables)return fail(frame,0x2ddd18,frontier,GH_OBJSTEP_UNSUPPORTED);
+  if (frame->special_phase == 10) {
+    if (!frame->runtime.scene_tables)
+      return fail(frame, 0x2ddd18, frontier, GH_OBJSTEP_UNSUPPORTED);
     float ground[4];
-    gh_scene_ray_request floor={.mask=2,.hit_position=ground};
-    memcpy(floor.from,position,12);
-    memcpy(floor.to,position,12);
-    floor.from[1]=add(floor.from[1],.5f);
-    floor.to[1]=add(floor.to[1],-20.0f);
-    floor.from[3]=floor.to[3]=1;
-    int hit=0;
-    if(gh_scene_ray_query_00131e10(frame->runtime.scene_tables,&floor,&hit,&pc))
-     return fail(frame,pc?pc:0x131e10,frontier,GH_OBJSTEP_UNSUPPORTED);
-    put(p+0x61c,count-1);
-    put(p+0x618,0x40400000);
-    frame->special_phase=2;
-   }else p[0x2f4]=1;
+    gh_scene_ray_request floor = {.mask = 2, .hit_position = ground, .segmented = 1};
+    memcpy(floor.from, position, 12);
+    memcpy(floor.to, position, 12);
+    floor.from[1] = add(floor.from[1], .5f);
+    floor.to[1] = add(floor.to[1], -20.0f);
+    floor.from[3] = floor.to[3] = 1;
+    int hit = 0;
+    if (gh_scene_ray_query_00131e10(frame->runtime.scene_tables, &floor, &hit, &pc))
+      return fail(frame, pc ? pc : 0x2ddd18, frontier, GH_OBJSTEP_UNSUPPORTED);
+    memcpy(frame->projectile_impact, position, 12);
+    if (hit)
+      memcpy(frame->projectile_impact + 1, ground + 1, 4);
+    frame->activation_effect = (gh_effect_create_call){0};
+    frame->special_phase = 11;
   }
-  if(frame->special_phase==8)memcpy(p+0x618,&countdown,4);
-  frame->special_phase=2;
- }
- if(frame->special_phase==2){
-  if(!frame->runtime.scene_tables)return fail(frame,0x131e10,frontier,GH_OBJSTEP_UNSUPPORTED);
-  float impact[4];
-  gh_scene_ray_request ray={.mask=1,.flags=0x13c,.hit_position=impact};
-  memcpy(ray.from,p+0x490,12);
-  memcpy(ray.to,position,12);
-  ray.from[3]=ray.to[3]=1;
-  int hit=0;
-  if(gh_scene_ray_query_00131e10(frame->runtime.scene_tables,&ray,&hit,&pc))
-   return fail(frame,pc?pc:0x131e10,frontier,GH_OBJSTEP_UNSUPPORTED);
-  if(hit&&(roulette||em0b||em56)){
-   p[0x2f4]=1;
-   frame->special_phase=4;
-  }else if(hit){
-   memcpy(frame->projectile_impact,impact,12);
-   if(r704){frame->activation_effect=(gh_effect_create_call){0};frame->special_phase=15;}
-   else frame->special_phase=5;
-  }else frame->special_phase=3;
+  if (frame->special_phase == 11) {
+    if (!frame->runtime.create_effect)
+      return fail(frame, 0x306838, frontier, GH_OBJSTEP_UNSUPPORTED);
+    gh_effect_create_call *call = &frame->activation_effect;
+    if (!call->active) {
+      const gh_effect_create_request request = {
+          .bank = em56 ? 0xae : 0, .index = em56 ? 7 : 0x36, .mode = -1, .selector = -1};
+      if (gh_effect_create_begin(call, &request))
+        return fail(frame, 0x306838, frontier, GH_OBJSTEP_ARGUMENT);
+      memcpy(call->configuration_positioned_position, frame->projectile_impact, 12);
+      call->configuration_positioned = 1;
+    }
+    if (state->projectile_effect_frame && state->projectile_effect_frame != frame)
+      return fail(frame, 0x306838, frontier, GH_OBJSTEP_UNSUPPORTED);
+    state->projectile_effect_frame = frame;
+    gh_object_step_status status =
+        frame->runtime.create_effect(frame->runtime.context, call, &state->common.model, &pc);
+    if (status || !call->complete)
+      return fail(frame, pc ? pc : 0x306838, frontier, status ? status : GH_OBJSTEP_CALLEE);
+    state->projectile_effect_frame = NULL;
+    put(p + 0x61c, word(p + 0x61c) - 1);
+    put(p + 0x618, 0x40400000);
+    frame->special_phase = 2;
+  }
+  if (frame->special_phase == 8) {
+    const float countdown = add(number(p + 0x618), -1.0f);
+    if (countdown <= 0) {
+      const uint32_t count = word(p + 0x61c);
+      if (count) {
+        if (!frame->runtime.scene_tables)
+          return fail(frame, 0x2ddd18, frontier, GH_OBJSTEP_UNSUPPORTED);
+        float ground[4];
+        gh_scene_ray_request floor = {.mask = 2, .hit_position = ground};
+        memcpy(floor.from, position, 12);
+        memcpy(floor.to, position, 12);
+        floor.from[1] = add(floor.from[1], .5f);
+        floor.to[1] = add(floor.to[1], -20.0f);
+        floor.from[3] = floor.to[3] = 1;
+        int hit = 0;
+        if (gh_scene_ray_query_00131e10(frame->runtime.scene_tables, &floor, &hit, &pc))
+          return fail(frame, pc ? pc : 0x131e10, frontier, GH_OBJSTEP_UNSUPPORTED);
+        put(p + 0x61c, count - 1);
+        put(p + 0x618, 0x40400000);
+        frame->special_phase = 2;
+      } else
+        p[0x2f4] = 1;
+    }
+    if (frame->special_phase == 8)
+      memcpy(p + 0x618, &countdown, 4);
+    frame->special_phase = 2;
+  }
+  if (frame->special_phase == 2) {
+    if (!frame->runtime.scene_tables)
+      return fail(frame, 0x131e10, frontier, GH_OBJSTEP_UNSUPPORTED);
+    float impact[4];
+    gh_scene_ray_request ray = {.mask = 1, .flags = 0x13c, .hit_position = impact};
+    memcpy(ray.from, p + 0x490, 12);
+    memcpy(ray.to, position, 12);
+    ray.from[3] = ray.to[3] = 1;
+    int hit = 0;
+    if (gh_scene_ray_query_00131e10(frame->runtime.scene_tables, &ray, &hit, &pc))
+      return fail(frame, pc ? pc : 0x131e10, frontier, GH_OBJSTEP_UNSUPPORTED);
+    if (hit && bolt) {
+      memcpy(frame->projectile_impact, impact, 12);
+      frame->activation_effect = (gh_effect_create_call){0};
+      frame->special_phase = 17;
+      goto em56_impact;
+    } else if (hit && (roulette || em0b || em56)) {
+      p[0x2f4] = 1;
+      frame->special_phase = 4;
+    } else if (hit) {
+      memcpy(frame->projectile_impact, impact, 12);
+      if (r704) {
+        frame->activation_effect = (gh_effect_create_call){0};
+        frame->special_phase = 15;
+      } else frame->special_phase=5;
+    } else
+      frame->special_phase = 3;
  }
  if (frame->special_phase == 15) {
    /* Resume the original retryable positioned impact before retirement. */
@@ -4261,7 +4371,7 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
    if(gh_hitarea_object_set_mode_001fd988(&state->attack,uses_contact,&pc))
     return fail(frame,pc?pc:0x1fd988,frontier,GH_OBJSTEP_UNSUPPORTED);
    if(number(p+0x100)||number(p+0x108))return fail(frame,0x1fd338,frontier,GH_OBJSTEP_UNSUPPORTED);
-   put(state->attack.bytes+0x4c,em0d25?50:r704?0:beam?200:slam?120:(clap||punch)?80:r801?100:roulette?80:(em03||em56)?60:em0b?40:30);
+   put(state->attack.bytes+0x4c,em0d25?50:r704?0:homing?120:beam?200:slam?120:(clap||punch)?80:r801?100:roulette?80:(em03||em56)?60:em0b?40:30);
    sh(state->attack.bytes+0x46,r704?0x4d:spread?0x37:r801?0x3e:roulette?0x27:0x41);
    if(uses_contact&&!r704&&(!r801||spread)&&state->contact_created&&gh_hitarea_object_set_active_001fd668(&state->contact,1,&pc))
     return fail(frame,pc?pc:0x1fd668,frontier,GH_OBJSTEP_UNSUPPORTED);
@@ -4270,12 +4380,12 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
     gh_collision_pair_shape shape;
     if(gh_hitarea_node_at(&state->attack,0,&node,&shape))
      return fail(frame,0x1fd888,frontier,GH_OBJSTEP_UNSUPPORTED);
-    const float offset[3] = {slam    ? 4.0f
+    const float offset[3] = {homing?-.3f:slam    ? 4.0f
                              : punch ? 1.0f
                                      : 0,
                              punch      ? 1.0f
                              : r704     ? -.5f
-                             : (spread||em56) ? -1.0f
+                             : bolt ? -.3f : (spread||em56) ? -1.0f
                              : r801     ? 0
                              : roulette ? -1.5f
                              : em03     ? -1.0f
@@ -4286,7 +4396,7 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
                            : slam     ? 6.0f
                            : clap     ? 3.0f
                            : punch    ? 4.0f
-                           : (spread||em56) ? .5f
+                           : homing?2.1f:bolt?5.f:(spread||em56) ? .5f
                            : beam     ? 7.0f
                            : r801     ? 8.0f
                            : roulette ? .7f
@@ -4294,7 +4404,7 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
                            : em0b     ? .5f
                                       : .3f,
                            r704       ? .5f
-                           : (spread||em56) ? 3.0f
+                           : homing?2.f:bolt?.6f:(spread||em56) ? 3.0f
                            : r801     ? 2.0f
                            : roulette ? 3.0f
                            : em03     ? 2.0f
@@ -4304,7 +4414,7 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
                            : slam     ? 8.0f
                            : clap     ? 3.0f
                            : punch    ? 4.0f
-                           : (spread||em56) ? 1.0f
+                           : homing?.5f:(spread||em56) ? 1.0f
                            : beam     ? (kind==33?25.0f:55.0f)
                            : r801     ? 10.0f
                            : roulette ? 2.0f

@@ -25,7 +25,7 @@ def add_display_read(reads, row, current):
     reads[tick] = mask
 
 
-def plan(states, first, end, cap, padding=16, retain_draw_intervals=None, *, display_reads=None):
+def plan(states, first, end, cap, padding=16, retain_draw_intervals=None, *, display_reads=None, capture_ticks=None):
     qa_draw_skip.validate((first, end), cap, measured=True, first_tick=1, capture=True)
     if type(padding) is not int or not 16 <= padding <= 1000:
         raise ValueError('retain at least16 drawn ticks on each side of a non-gameplay range')
@@ -72,8 +72,18 @@ def plan(states, first, end, cap, padding=16, retain_draw_intervals=None, *, dis
             if not 1 <= a < b <= cap + 1:
                 raise ValueError('retain draw interval must have positive length within1..cap+1')
             explicit.append([a, b])
+    captures = []
+    if capture_ticks is not None:
+        if not isinstance(capture_ticks, (list, tuple)) or not capture_ticks:
+            raise ValueError('capture ticks require a nonempty integer list')
+        for tick in capture_ticks:
+            if type(tick) is not int or not 17 <= tick <= cap - 15:
+                raise ValueError('capture tick requires32 actual drawn ticks within1..cap')
+            captures.append([tick - 16, tick + 16])
     candidates = [[max(first, a-padding), min(end, b+padding)] for a, b in blocked + scene_breaks]
     candidates += [[max(first, a), min(end, b)] for a, b in explicit
+                   if a < end and b > first]
+    candidates += [[max(first, a), min(end, b)] for a, b in captures
                    if a < end and b > first]
     drawn = []
     for a, b in sorted(candidates):
@@ -101,6 +111,16 @@ def plan(states, first, end, cap, padding=16, retain_draw_intervals=None, *, dis
             if cursor < a:
                 drawn.append([cursor, a])
             cursor = b
+    # Capture planning can fragment the omission budget. Only discard safe
+    # omissions after scene/display-history fallback; never widen an omission.
+    # Equal lengths prefer the earlier range, then restore chronological order.
+    if capture_ticks is not None and len(omitted) > 8:
+        omitted = sorted(sorted(omitted, key=lambda pair: (-(pair[1]-pair[0]), pair[0]))[:8])
+        drawn, cursor = [], first
+        for a, b in omitted + [[end, end]]:
+            if cursor < a:
+                drawn.append([cursor, a])
+            cursor = b
     if not omitted:
         raise ValueError('no eligible interval remains; draw this route normally')
     arguments = [f'{a}:{b}' for a, b in omitted]
@@ -118,12 +138,15 @@ def plan(states, first, end, cap, padding=16, retain_draw_intervals=None, *, dis
         result['restored_for_display_reads'] = restored
     if has_scenes:
         result['scene_discontinuities'] = scene_breaks
+    if capture_ticks is not None:
+        result['capture_ticks'] = list(capture_ticks)
+        result['capture_draw_ranges'] = captures
     if retain_draw_intervals is not None:
         result['explicit_retain_draw_intervals'] = explicit
     return result
 
 
-def from_case(reference, first, end, padding=16, retain_draw_intervals=None):
+def from_case(reference, first, end, padding=16, retain_draw_intervals=None, *, capture_ticks=None):
     reference = Path(reference).resolve()
     report_path, trace = reference / 'verification.json', reference / 'stderr.log'
     report_bytes = report_path.read_bytes()
@@ -150,7 +173,7 @@ def from_case(reference, first, end, padding=16, retain_draw_intervals=None):
                 add_display_read(reads, json.loads(line.split(' ', 1)[1]), len(states))
     if len(states) != cap or states.get(cap) != terminal:
         raise ValueError('CPU state coverage or terminal differs from verification')
-    result = plan(states, first, end, cap, padding, retain_draw_intervals, display_reads=reads)
+    result = plan(states, first, end, cap, padding, retain_draw_intervals, display_reads=reads, capture_ticks=capture_ticks)
     if digest(trace) != trace_sha or digest(report_path) != report_sha:
         raise ValueError('CPU trace or verification changed during planning')
     return dict(result, reference=str(reference), cap=cap, trace_sha256=trace_sha,
@@ -164,12 +187,15 @@ def main():
     parser.add_argument('--padding', type=int, default=16)
     parser.add_argument('--retain-draw-intervals', nargs='+', metavar='FIRST:END_EXCLUSIVE',
                         help='explicit required drawing; planning only, not display-history proof')
+    parser.add_argument('--capture-ticks', type=int, nargs='+', metavar='TICK',
+                        help='retain32 drawn ticks [TICK-16,TICK+16); select at most8 longest safe omissions')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     if args.output.exists():
         parser.error('--output must be fresh')
     try:
-        result = from_case(args.reference, *args.range, args.padding, args.retain_draw_intervals)
+        result = from_case(args.reference, *args.range, args.padding, args.retain_draw_intervals,
+                           capture_ticks=args.capture_ticks)
     except (ValueError, OSError, KeyError, TypeError) as error:
         parser.exit(1, str(error) + '\n')
     with args.output.open('x', encoding='utf-8') as stream:

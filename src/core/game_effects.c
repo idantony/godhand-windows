@@ -2,6 +2,7 @@
 /* Original effect setup; upstream MIT LICENSE.upstream. Evidence JSON. */
 #include "game_effect_release.h"
 #include "game_effect_create.h"
+#include "game_effect_em6a.h"
 #include <string.h>
 static uint32_t u32(const uint8_t*p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static gh_effect_status fail(gh_game_effects*s,uint32_t f,int d,gh_effect_status e){s->frontier=f;s->detail=d;return e;}
@@ -303,6 +304,17 @@ static gh_effect_status release_embedded_effects(gh_game_effects *s,unsigned kin
             return status;
           if (borrowed) {
             status = gh_effect_om373_finish_bank_release(s, data);
+            if (status)
+              return status;
+          }
+        }
+        if (kind == 0xc2 && s->native) {
+          int borrowed;
+          status = gh_effect_create_source_has_live_refs(s, data.bytes, data.size, &borrowed);
+          if (status)
+            return status;
+          if (borrowed) {
+            status = gh_effect_r801_spread_finish_bank_release(s, data);
             if (status)
               return status;
           }

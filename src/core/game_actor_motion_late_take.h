@@ -4,6 +4,7 @@
 #include "game_enemy_actor.h"
 #include "game_actor_sequence.h"
 #include "game_actor_motion_r806_melee.h"
+#include "game_actor_motion_r801_a29.h"
 #include <math.h>
 #include <string.h>
 static inline uint32_t gh_late_take_word(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
@@ -236,6 +237,21 @@ static inline unsigned gh_late_wait_pair(const gh_actor_motion *m,unsigned dep)
 /* The unchanged own C1 remains the impact/death producer after Take writes0200. */
 /* 26EE40 commits the attack or grab on the last idle update. Until
  * Move issues the new clip, a contact still belongs to the 25AC pair. */
+/* Original2131C8/2137C4 own EM56's slow and near walk C1s.
+ *The common Take verifier below still authenticates the complete released
+ *invocation and exact SEQ sample, independently of the new AI selector. */
+static inline unsigned gh_em56_square_walk_row(const gh_actor_motion *m)
+{
+  const gh_late_boss *b = m ? gh_late_take_profile(m->b.model) : NULL;
+  if (!b || b->dependency != 0x256 || m->b.resource_bytes < 0x25fc)
+    return 0;
+  static const unsigned rows[] = {0x25ac, 0x25dc, 0x25ec, 0x25f4};
+  for (unsigned i = 0; i < 4; i++)
+    if (m->motion.offset == gh_late_take_word(m->b.resource + rows[i]) &&
+        m->sequence_offset == gh_late_take_word(m->b.resource + rows[i] + 4))
+      return rows[i];
+  return 0;
+}
 static inline int gh_em56_square_state(uint32_t state, int melee_clip)
 {
   if (melee_clip)
@@ -270,10 +286,35 @@ static inline int gh_em56_first_wait_square_call(const gh_actor_motion *m)
          gh_actor_sequence_interval_mask(r + seq + off, count, m->sequence_time, m->sequence_window) ==
              gh_late_take_half(p + 0x3ac);
 }
+/* Original24AE50 phase2 binds either3D44 or3D4C before phase3.
+ *20EF08 retains this own C1 on Take. The long row's sole authored
+ *mask1(39..40) is not Give07 immunity: authenticate its exact sample. */
+static inline int gh_em6a_a9_follow_square_call(const gh_actor_motion *m)
+{
+  const unsigned row = gh_r801_a29_row(m);
+  if ((row != 0x3d44 && row != 0x3d4c) || m->step_stage || m->sequence_stage || m->sequence_pending ||
+      !isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames ||
+      !isfinite(m->sequence_window) || m->sequence_window < 0)
+    return 0;
+  const size_t seq = m->sequence_offset, n = m->b.resource_bytes;
+  const uint8_t *r = m->b.resource;
+  if (seq > n || n - seq < 32 || memcmp(r + seq, "SEQ\0", 4) || r[seq + 0x1c] != 1)
+    return 0;
+  const unsigned off = gh_late_take_half(r + seq + 0x10), count = gh_late_take_half(r + seq + 0x12);
+  if (off < 32 || off > n - seq || count > (n - seq - off) / 8 || count != (row == 0x3d44 ? 1u : 0u))
+    return 0;
+  static const uint8_t interval[8] = {39, 0, 40, 0, 1, 0, 0, 0};
+  if (count && memcmp(r + seq + off, interval, sizeof(interval)))
+    return 0;
+  const unsigned mask =
+      gh_actor_sequence_interval_mask(r + seq + off, count, m->sequence_time, m->sequence_window);
+  return !(mask & ~1u) && mask == gh_late_take_half(m->b.model->root.bytes + 0x3ac);
+}
 static inline int gh_late_square_call(const gh_actor_motion*m)
 {
  if(!m)return 0;const gh_late_boss*b=gh_late_take_profile(m->b.model);if(!b)return 0;
  if(b->dependency==0x256&&gh_em56_first_wait_square_call(m))return 1;
+ if(b->dependency==0x26a&&gh_em6a_a9_follow_square_call(m))return 1;
  const uint8_t*p=m->b.model->root.bytes,*r=m->b.resource;const size_t n=m->b.resource_bytes;
  if (b->dependency == 0x276) {
    /* Preserve the original Take gates below. Only the own C1
@@ -327,6 +368,7 @@ static inline int gh_late_square_call(const gh_actor_motion*m)
  }
  const unsigned wait=gh_late_wait_pair(m,b->dependency);
  if(wait){row=wait;sequence_delta=4;}
+ if(b->dependency==0x256){const unsigned walk=gh_em56_square_walk_row(m);if(walk){row=walk;sequence_delta=4;}}
  if(row+sequence_delta+4>n||m->blend_frames!=blend||!gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry,m,0,1,0)||
   m->motion.offset!=gh_late_take_word(r+row)||m->sequence_offset!=gh_late_take_word(r+row+sequence_delta)||
   m->step_stage||m->sequence_stage||m->sequence_pending||gh_late_take_half(p+0x3ac)||
@@ -341,8 +383,8 @@ static inline int gh_late_square_call(const gh_actor_motion*m)
  * action. 20F2A8 retains the issued A9 as well as either waiting clip. */
 static inline int gh_em6a_square_action(const gh_actor_motion *m, unsigned state)
 {
-  if (gh_late_wait_pair(m, 0x26a))
-    return state == 0x16b00u || state == 0x16c00u;
+    if(gh_late_wait_pair(m,0x26a))return state==0x16b00u||state==0x16c00u;
+    if(state==0x3a900u&&gh_em6a_a9_follow_square_call(m))return 1;
   return (state == 0x1a900u || state == 0x3a900u) && m->b.resource_bytes >= 0x3d44 &&
          m->motion.offset == gh_late_take_word(m->b.resource + 0x3d3c) &&
          m->sequence_offset == gh_late_take_word(m->b.resource + 0x3d40);

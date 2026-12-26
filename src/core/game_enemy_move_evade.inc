@@ -215,8 +215,15 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
             completed_registered_motion_call(s, variant ? 0 : 0x40400000u, 3, 0x40u | 2u * p[0x17c3])))) ||
          r702_em25_rear_end(s, p));
     const int em76_rear = r700_em76_rear_owner(s,p);
+    const int em56_rear = gh_r406_ranged_binding(&motion->b) && registered_own_motion_resource(s) &&
+                          !invalid_registered_motion_witness(s) && s->runtime.entry == &enemy->entry &&
+                          s->runtime.motion == motion && s->runtime.timers == &enemy->timers &&
+                          positive_hp(p) && half(p + 0x2f4) == 0xa00 && p[0x2f6] <= 1 && variant <= 1 &&
+                          p[0x17c3] <= 1 && !enemy->timers.held && !enemy->timers.loose &&
+                          !room_pickup_pending(&enemy->timers) && !word(p + 0x6e4) && !word(p + 0x6e8) &&
+                          !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x708);
     const int rear_step = r803_rear || em25_rear || em76_rear;
-    if (!em2a_evade && !rear_step && !r805_em4f && !r702_md2 && !r702_armed && !r702_plain_evade && !r202_escort &&
+    if (!em56_rear && !em2a_evade && !rear_step && !r805_em4f && !r702_md2 && !r702_armed && !r702_plain_evade && !r202_escort &&
         !unarmed_evade &&
         (restored_approach ||
          (!opening && !arena && !boss && !r104 && !side_em00 && !step_d08 && !side_em27 &&
@@ -224,6 +231,7 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
          (variant != 1 && !(variant == 0 && (r104 || boss || registered_em27)))))
       return stop(s, 0x214de0, GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
+        if(em56_rear)s->reaction_resource_offset=0;
         if(p[0x2f6]>1)return advance_state0_tail(s,p);
         s->substate67_stage=p[0x2f6]?TURN:BIND;
     }
@@ -239,19 +247,42 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
         if(boss&&!variant&&!registered_boss)
             return stop(s,0x214de0,GH_ACTOR_MOTION_UNSUPPORTED);
         if (p[0x17c3] && !step_d08 && !side_em27 && !r104 && !registered_boss && !registered_em27 &&
-            !released_em02 && !em2a_evade && !unarmed_evade && !r702_md2 && !r702_armed && !r702_plain_evade && !r702_em24 && !r805_em4f && !rear_step)
+            !released_em02 && !em56_rear && !em2a_evade && !unarmed_evade && !r702_md2 && !r702_armed &&
+            !r702_plain_evade && !r702_em24 && !r805_em4f && !rear_step)
           return stop(s, 0x276468, GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
             const gh_object_view *resource=&enemy->entry.resource;
-            const size_t row=em76_rear?0x22b4u:rear_step?0x10dcu:r805_em4f?0x1ebcu:r702_md2?0x86cu:r202_escort?0x15a4u:r104?0x194cu:step_d08?0xd08u:0xecu;
+            if (em56_rear && !s->reaction_resource_offset) {
+              uint32_t draw;
+              if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
+                return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+              s->reaction_resource_offset = (draw & 1u) ? 0x2b8c : 0x25d4;
+              if (draw & 1u)
+                for (unsigned off = 0x1870; off <= 0x1884; off += 0x14) {
+                  put(p + off, 0);
+                  put(p + off + 4, 50);
+                  put(p + off + 8, 0x37);
+                  put(p + off + 12, UINT32_MAX);
+                  put_half(p + off + 16, 0);
+                }
+            }
+            const size_t row = em56_rear     ? s->reaction_resource_offset
+                               : em76_rear   ? 0x22b4u
+                               : rear_step   ? 0x10dcu
+                               : r805_em4f   ? 0x1ebcu
+                               : r702_md2    ? 0x86cu
+                               : r202_escort ? 0x15a4u
+                               : r104        ? 0x194cu
+                               : step_d08    ? 0xd08u
+                                             : 0xecu;
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x2151e4,GH_ACTOR_MOTION_BOUNDS);
-            const uint32_t mtb=word(resource->bytes+row),seq=word(resource->bytes+row+4);
+            const uint32_t mtb=word(resource->bytes+row),seq=word(resource->bytes+row+((em56_rear&&row==0x2b8c&&(word(p+0x16d4)&0x04000000u))?8:4));
             if(r104&&(mtb!=0x2c8540||seq!=0x2c9900))
                 return stop(s,0x2151e4,GH_ACTOR_MOTION_UNSUPPORTED);
-            const uint32_t duration = em76_rear ? 0 : rear_step ? 0x40400000u
+            const uint32_t duration = em56_rear ? (row==0x2b8c?0x3f800000u:0x40000000u) : em76_rear ? 0 : rear_step ? 0x40400000u
                                       : r805_em4f   ? 0x40e00000u
                                       : r702_md2    ? 0
                                       : r202_escort ? 0x40800000u
@@ -263,7 +294,7 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,motion,&motion->b,mtb,seq,variant?0:duration,3,0x40u|(p[0x17c3]?2u:0u),1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
-            put(p+0x604,(r805_em4f||r702_md2)?0x3fc00000:(rear_step||r202_escort||r104||step_d08)?0x3f800000:0x3f19999a);
+            put(p+0x604,em56_rear?0x3fa66666u:(r805_em4f||r702_md2)?0x3fc00000:(rear_step||r202_escort||r104||step_d08)?0x3f800000:0x3f19999a);
             put(p+0x600,variant?duration:0);
             if(!variant||!duration)put(p+0x54c,0x41700000);
         }
@@ -417,6 +448,27 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
     }
     /* 436310[276-200] -> 215390. Direct successors return through
      * 215C4C. 215374 and 215984 both reach the reset at 215C60. */
+    if (em56_rear && s->substate67_stage == CHOOSE) {
+      const float distance = number(word(p + 0x618));
+      if (!isfinite(distance))
+        return stop(s, 0x2159f8, GH_ACTOR_MOTION_BOUNDS);
+      if (work->room == 0x406 && distance > 25.0f) {
+        uint32_t draw;
+        if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
+          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+        if (!(draw & 3u)) {
+          enemy_decision(p, 0, 0x6b, 0);
+          s->substate67_stage = 5;
+          return advance_state0_tail(s, p);
+        }
+      }
+      if (distance < 25.0f) {
+        enemy_decision(p, 0, distance < 4.0f ? 0x16 : 0x17, 0);
+        s->substate67_stage = 5;
+        return advance_state0_tail(s, p);
+      }
+      s->substate67_stage = RESET;
+    }
     if (em76_rear && s->substate67_stage == CHOOSE) {
       const uint32_t route = word(p + 0x16d4);
       const float distance = number(word(p + 0x618));
@@ -504,7 +556,13 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
         if(gh_player_root_translation_scaled_0014f928(actor,work,number(word(p+0x604)),
               GH_STATIC_BINARY32_REFERENCE,&pc))
             return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=5;
+        s->substate67_stage = em56_rear ? 248 : 5;
+    }
+    if (em56_rear && s->substate67_stage == 248) {
+      gh_actor_motion_status status = gh_enemy_attack_area_00260b30(s);
+      if (status)
+        return status;
+      s->substate67_stage = 5;
     }
     return advance_state0_tail(s,p);
 }

@@ -1,4 +1,4 @@
-/* 1BAAC0 publishes the type24 projectile's Give41/60. Authenticate the
+/* 1BAAC0, 1BB0D0 and 1BAB98 publish Give41 at 60, 60 and 120. Authenticate the
  * retained projectile, independently of the shooter and its current C1. */
 static int player_em56_projectile_give(const gh_room_pools *p, const gh_boot_work *work,
                                        const gh_title_player_view *source)
@@ -25,11 +25,12 @@ static int player_em56_projectile_give(const gh_room_pools *p, const gh_boot_wor
     gh_title_player_view *actor = NULL;
     const uint8_t *hit = state->attack.bytes;
     uint16_t effect;
-    uint32_t power;
+    uint32_t power,kind;
+    memcpy(&kind,source->bytes+0x610,sizeof(kind));
     memcpy(&effect, hit + 0x46, sizeof(effect));
     memcpy(&power, hit + 0x4c, sizeof(power));
     return !gh_hitarea_object_actor(&state->attack, &actor) && actor == source && effect == 0x41 &&
-           power == 60;
+           power == (kind==26?120u:60u);
   }
   return 0;
 }

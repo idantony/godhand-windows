@@ -22,6 +22,27 @@ static inline int gh_r406_ranged_binding(const gh_actor_motion_bindings*b)
   gh_r406_word(p+0x1644)==placement->flags&&!gh_r406_word(p+0x164c)&&!p[0x640]&&!p[0x641]&&!p[0x1650]&&!p[0x1651]&&
   gh_r406_word(p+0x118)==0x3f8ccccd&&p[0x17c3]<=1&&!gh_r406_word(p+0x6ec);
 }
+/* 214F88/215040 use the literal EM56 rear-evade rows. */
+static inline int gh_em56_rear_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                          uint32_t start, uint32_t blend, uint16_t flags)
+{
+  if (!gh_r406_ranged_binding(b) || blend != 3 || b->resource_bytes < 0x2b98)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if ((gh_r406_word(p + 0x2f4) & 0xffffu) != 0xa00 || p[0x2f6] > 1 || p[0x2f7] > 1 ||
+      flags != (0x40u | 2u * p[0x17c3]))
+    return 0;
+  const unsigned rows[2] = {0x2b8c, 0x25d4};
+  for (unsigned i = 0; i < 2; i++) {
+    const unsigned row = rows[i], delta = (!i && (gh_r406_word(p + 0x16d4) & 0x04000000u)) ? 8 : 4;
+    if (mot == gh_r406_word(b->resource + row) && seq == gh_r406_word(b->resource + row + delta) &&
+        start == (p[0x2f7] ? 0
+                  : i      ? 0x40000000u
+                           : 0x3f800000u))
+      return 1;
+  }
+  return 0;
+}
 /* 226C70..226EF8: three actual EM56 pairs, t1=0 releases the prior clip. */
 static inline int gh_r406_ranged_parameters(const gh_actor_motion_bindings*b,size_t motion,size_t seq,uint32_t start,uint32_t blend,uint16_t flags)
 {

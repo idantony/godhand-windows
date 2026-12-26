@@ -99,7 +99,17 @@ static gh_id_error render_indexed_quad(gh_mc_renderer*r,const gh_id_texture_quad
     if(*gpu==GH_UI_OK&&!p.texture){std::vector<unsigned char>rgba(128*128*4);gh_id_error e=pad_icon?gh_id_texture_rgba(&q.texture,rgba.data(),rgba.size()):
             gh_id_number_texture_rgba(&q.texture,rgba.data(),rgba.size());if(e)return e;
         *gpu=gh_ui_polygon_upload_number128(r->polygon,&q.texture,rgba.data(),rgba.size(),&p.texture);if(*gpu==GH_UI_OK)r->number_textures.push_back({q.texture.source.bytes,p.texture});}
-    if(*gpu==GH_UI_OK&&(q.x0==q.x1||q.y0==q.y1)){r->next=r->frame;return GH_ID_OK;} /* genuine zero-area raster */
+    /* Number fields slide in from outside the viewport. A complete miss
+     * has no color or depth samples, even when the far edge is beyond
+     * the polygon kernel's fixed-point input range. */
+    if (*gpu == GH_UI_OK && std::isfinite(q.x0) && std::isfinite(q.x1) && std::isfinite(q.y0) &&
+        std::isfinite(q.y1) &&
+        (q.x0 == q.x1 || q.y0 == q.y1 ||
+         (!pad_icon && !q.clip && q.color_mode == 6 && q.font_mode == 5 && q.x0 < q.x1 && q.y0 < q.y1 &&
+          (q.x1 <= 0.f || q.y1 <= 0.f || q.x0 >= 512.f || q.y0 >= 448.f)))) {
+      r->next = r->frame;
+      return GH_ID_OK;
+    }
     if(*gpu==GH_UI_OK){auto&v=p.polygon;v.texture=q.texture;v.color=q.color;v.color_mode=q.color_mode;v.font_mode=q.font_mode;v.clip=q.clip;v.alignment=0;
         const float x[]={q.x0,q.x1,q.x0,q.x1},y[]={q.y0,q.y0,q.y1,q.y1},u[]={q.u0,q.u1,q.u0,q.u1},t[]={q.v0,q.v0,q.v1,q.v1};
         std::memcpy(v.x,x,sizeof(x));std::memcpy(v.y,y,sizeof(y));std::memcpy(v.u,u,sizeof(u));std::memcpy(v.v,t,sizeof(t));
@@ -363,6 +373,13 @@ static gh_id_error append_tutorial_glyph(gh_mc_renderer *r,const gh_font_slot &f
 
 /* Original 2AB11C selects the ID bank at depth 5. 2AB154 supplies
  * the entry's signed +8E as vertex Z, including the cockpit prompts. */
+static bool results_unlock_message(const gh_id_render_view *view, const gh_id_draw_job *job)
+{
+  return view->base->resource_number == 0x1a && view->base->id == 0 && job->entry->kind == 2 &&
+         job->entry->message >= 0x1000 && job->entry->message <= 0x1002 &&
+         job->consumer_address == 0x2ab0b8;
+}
+
 static bool cockpit_prompt(const gh_id_render_view *view, const gh_id_draw_job *job)
 {
   return view->base->resource_number == 1 && view->base->id == 4 && job->entry->kind == 2 &&
@@ -386,7 +403,7 @@ static gh_id_error queue_text_groups(gh_mc_renderer *r,const gh_id_render_view *
     const bool chapter_map=view->base->resource_number==7&&job->consumer_address==0x2ab0b8;
     const bool cannon=view->base->resource_number==0x18&&job->entry->message>=0x1002&&
         job->entry->message<=0x1004&&job->consumer_address==0x2ab0b8;
-    const bool entry_z=cannon||cockpit_prompt(view,job);
+    const bool entry_z=cannon||cockpit_prompt(view,job)||results_unlock_message(view,job);
     const uint32_t font_bank=(tutorial||entry_z)?(view->base->mode==6?job->entry->b8d:view->base->mode):6;
     if(font_bank>=10)return GH_ID_UNSUPPORTED;
     try {
@@ -451,7 +468,7 @@ extern "C" gh_id_error gh_mc_renderer_queue_view_groups_with_chapter(gh_mc_rende
     if(!r||!r->begun||!view||!view->base||!view->manager||!job||!job->entry||!count)return GH_ID_ARGUMENT;
     if(r->flushing||r->queue_failed||r->status.jobs)return GH_ID_BUSY;
     if(null_texture(view,job->entry)){*count=0;return GH_ID_OK;}
-    if(cockpit_prompt(view,job))
+    if(cockpit_prompt(view,job)||results_unlock_message(view,job))
         return queue_text_groups(r,view,job,0,tags,capacity,count);
     /* Original 2AB11C selects base mode/entry bank and depth5;
      * 2AB154 supplies entry h8e as the font Z. Reuse the resident font
@@ -495,9 +512,10 @@ extern "C" gh_id_error gh_mc_renderer_queue_view_groups_at_z(gh_mc_renderer *r,c
  const gh_id_draw_job *job,gh_ui_ot_tag *tags,size_t capacity,size_t *count,uint16_t z)
 {
     gh_id_error error=gh_mc_renderer_queue_view_groups(r,view,job,tags,capacity,count);
-    // The Cockpit bases in resource 1 share the draw environment +30 for
+    // The cockpit and all-clear results share draw environment +30 for
     // the ordinary sprite (2C5EA8) and each digit (2C6550 -> 2C5BD8).
-    if(error==GH_ID_OK&&view->base->resource_number==1&&
+    if(error==GH_ID_OK&&(view->base->resource_number==1||
+        (view->base->resource_number==0x1a&&view->base->id==0))&&
         ((job->entry->kind==0&&job->consumer_address==0x2aaef0)||
          (job->entry->kind==1&&job->consumer_address==0x2aaff0))){
         for(size_t i=0;i<*count;++i){

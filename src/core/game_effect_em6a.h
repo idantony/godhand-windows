@@ -9,4 +9,6 @@ int gh_enemy26a_entry_effect_request(const gh_actor_model *,const gh_effect_crea
 /* Birth-captured owner survives the Init stage; no AI/C1 lifetime lock. */
 int gh_effect_em6a_entry_emitter_is_bound(const gh_effect_emitter_view *);
 int gh_effect_em6a_entry_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
+int gh_effect_r801_spread_bank_release_is_bound(const gh_game_effects *,gh_effect_view);
+gh_effect_status gh_effect_r801_spread_finish_bank_release(gh_game_effects *,gh_effect_view);
 #endif
