@@ -330,6 +330,8 @@ static int native_jump_counter_landing_source(const gh_actor_model *model,
       model->root.bytes != actor->bytes || !actor->bytes || model->root.size != actor->size ||
       !gh_enemy_entry_model_has_registered_resource(model))
     return 0;
+  if(gh_native_evade_dust_owner(model,actor))
+    return !issuing||gh_native_evade_dust_record(model,actor)!=NULL;
   const int counter = gh_r605_em11_resource(&m->b), jump = gh_r600_reinforcement_binding(&m->b);
   if (!counter && !jump)
     return 0;
@@ -5123,7 +5125,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  }
  if(c->request.bank==0&&c->request.index==0x35&&c->configuration_nested_scale){
    if ((b->work->room != 0x100 && b->work->room != 0x102 && b->work->room != 0x103 &&
-        !((b->work->room == 0x101 || b->work->room == 0x805) && b->model && b->model->work == b->work &&
+        !((b->work->room == 0x101 || b->work->room == 0x702 || b->work->room == 0x805) && b->model && b->model->work == b->work &&
           (north_md2_grab_impact(b->model, c->request.actor) ||
            r805_em4f_grab_impact(b->model, c->request.actor)))) ||
        c->count != 4)
@@ -7000,10 +7002,10 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  if(w(payload+0x18c)==0x00350000u&&w(payload+0x110)==UINT32_MAX){
   const unsigned part=record[0xbe];
   const emitter_metadata *m=emitter_creator_record(view);
-  if(!view->model->work||((view->model->work->room==0x101||view->model->work->room==0x805)!=!!(m&&m->street_grab))||
+  if(!view->model->work||((view->model->work->room==0x101||view->model->work->room==0x702||view->model->work->room==0x805)!=!!(m&&m->street_grab))||
      (view->model->work->room!=0x100&&view->model->work->room!=0x101&&
      view->model->work->room!=0x102&&view->model->work->room!=0x103&&
-     view->model->work->room!=0x805)||
+     view->model->work->room!=0x702&&view->model->work->room!=0x805)||
      part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
   for(unsigned i=0;i<4;i++)if(em0a_grab_impact_row(record,i))return 1;
   return 0;
@@ -8354,9 +8356,14 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
  if (v->model->work && v->model->work->room == 0x600 && standing_dust_source(v->model, v->actor) &&
      enemy_landing_emitter(v))
    return 1;
+ /* A 58:02 emitter can also come from this actor's ordinary landing.
+  * Select the jump path by the captured issuer before checking the live
+  * model, so a later evade cannot claim a different emitter. */
+ const emitter_metadata *landing = emitter_creator_record(v);
  if (v->model->work && v->model->enemy_entry &&
+     (!gh_native_evade_dust_owner(v->model, v->actor) || (landing && landing->r206_jump_landing)) &&
      r206_jump_landing_source(v->model, v->actor, 0)) {
-   const emitter_metadata *m = emitter_creator_record(v);
+   const emitter_metadata *m = landing;
    gh_effect_view est;
    if (!m || !m->r206_jump_landing || m->provider_model != v->model || !counter_emitter_actor_live(m) ||
        !m->partner_resource.file_extent_known ||
@@ -13364,6 +13371,9 @@ unsigned gh_effect_esp_type15_copies(const gh_game_effects *e,const gh_effect_es
 {
  if(!v||v->type!=0x15||v->payload_size!=0x400||v->record.size!=0x2f0)return 0;
  if(gh_effect_r501_cannon_esp_is_bound(e,v))return w(v->record.bytes+0x18c)+1;
+ if(w(v->payload+0x23a)==0x001c00bdu&&!w(v->payload+0x10c)&&
+    !w(v->record.bytes+0x13c)&&!w(v->record.bytes+0x16c)&&!w(v->record.bytes+0x170)&&
+    w(v->record.bytes+0x18c)==60&&r704_fx_esp(e,v))return 61;
  if(!w(v->payload+0x10c)&&!w(v->record.bytes+0x13c)&&!w(v->record.bytes+0x16c)&&!w(v->record.bytes+0x170)&&
     (((w(v->payload+0x23a)==0x001100bdu||w(v->payload+0x23a)==0x001200bdu)&&w(v->record.bytes+0x18c)==12)||
      (w(v->payload+0x23a)==0x001400bdu&&w(v->record.bytes+0x18c)==16))&&r704_fx_esp(e,v))return w(v->record.bytes+0x18c)+1;

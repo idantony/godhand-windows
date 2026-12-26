@@ -91,8 +91,71 @@ static inline int gh_r202_escort_attack_clip(const gh_actor_model *model,const g
 }
 /* CORE58:2 attaches to part zero at frame 19 of 15A8 or the first
  * recovery sample of 15C8 (rush) and 1630 (knife throw). */
+/* The D08 EL70 and15A4 EM08 evades issue the same original58:02
+ * part-zero dust. Separate stable resource ownership from the queued SEQ
+ * sample so the real emitter/particle may outlive its actor's next action. */
+static inline int gh_native_evade_dust_owner(const gh_actor_model *m, const gh_title_player_view *a)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  const gh_actor_motion *t = m ? m->motion_owner : NULL;
+  if (!e || !t || !a || a != &e->object.view || m != &e->initialize.model.model ||
+      m->root.bytes != a->bytes || !a->bytes || a->size < 0x1978 || m->root.size != a->size || !m->work ||
+      m->work != e->b.work || !gh_enemy_entry_model_has_registered_resource(m) || t->b.model != m ||
+      t->b.work != m->work || t->b.resource != e->resource.bytes ||
+      t->b.resource_bytes != e->resource.file_extent || t->b.borrowed_resource_owner ||
+      t->b.borrowed_resource_entry || t->b.borrowed_resource_pools || t->b.borrowed_resource_handle ||
+      t->b.borrowed_resource_snapshot_known)
+    return 0;
+  if (gh_actor_motion_r203_em08_binding(&t->b))
+    return 1;
+  const uint8_t *p = a->bytes;
+  const unsigned dep = gh_r202_entry_word(p + 0x564);
+  return m->work->room == 0x603 && dep >= 0x270 && dep <= 0x274 &&
+         gh_enemy_mixed_matches_runtime(&e->request, 0x603, dep) && m->part_count == 37 && m->parts_ready &&
+         e->initialize.model.occurrence == (dep == 0x274 ? 1u : 0u) && e->resource.file_extent == 5085312 &&
+         !gh_r202_entry_word(p + 0x1644) && gh_r202_entry_word(p + 0x1648) == e->request.dependency_kind &&
+         !gh_r202_entry_word(p + 0x164c) && !p[0x17c3];
+}
+static inline const uint8_t *gh_native_evade_dust_record(const gh_actor_model *m,
+                                                         const gh_title_player_view *a)
+{
+  if (!gh_native_evade_dust_owner(m, a))
+    return NULL;
+  const gh_actor_motion *t = m->motion_owner;
+  const gh_enemy_entry *e = m->enemy_entry;
+  const uint8_t *p = a->bytes, *r = e->resource.bytes;
+  const size_t n = e->resource.file_extent;
+  const int el70 = m->work->room == 0x603;
+  const size_t row = el70 ? 0xd08 : 0x15a4;
+  const uint32_t start = p[0x2f7] ? 0u : el70 ? 0x40c00000u : 0x40800000u;
+  const float frame = el70 ? 21.0f : 19.0f;
+  if (gh_r202_entry_word(p + 0x2f4) != (0x10a00u | ((uint32_t)p[0x2f7] << 24)) || p[0x2f7] > 1 ||
+      p[0x17c3] || !t->bound || !t->complete || !t->sequence_valid || t->motion.bytes != r ||
+      t->motion.size != n || n < row + 8 || t->motion.offset != gh_r202_entry_word(r + row) ||
+      t->sequence_offset != gh_r202_entry_word(r + row + 4) ||
+      !gh_actor_motion_matches_enemy_call(e, t, 0x40, 1, start) || t->start_frame_bits != start ||
+      t->blend_frames != 3 || t->flags != 0x40 || gh_r202_entry_word(p + 0x6ec) ||
+      gh_r202_entry_word(p + 0x6f0) || !(gh_r202_entry_word(p + 0x548) >> 16) || t->sequence_stage ||
+      !t->sequence_effect_gate || !(p[0x410] & 0x80) || (gh_r202_entry_word(p + 0x3ac) >> 16) != 1 ||
+      gh_r202_entry_word(p + 0x3b0) != 0x258 || gh_r202_entry_word(p + 0x3b4) != UINT32_MAX ||
+      gh_r202_entry_word(p + 0x3b8) != 0x100 || memcmp(p + 0x41c, &t->sequence_time, 4) ||
+      !isfinite(t->sequence_time) || !isfinite(t->sequence_window) || t->sequence_window <= 0 ||
+      t->sequence_time < frame || t->sequence_time >= frame + t->sequence_window ||
+      t->sequence_offset > n || n - t->sequence_offset < 32)
+    return NULL;
+  const uint8_t *s = r + t->sequence_offset;
+  const unsigned off = (unsigned)s[20] + 256u * s[21];
+  const unsigned count = (unsigned)s[22] + 256u * s[23];
+  const uint8_t record[12] = {
+      255, 255, 255, 255, (uint8_t)(el70 ? 21 : 19), 0, (uint8_t)(el70 ? 0 : 0x80), 0x58, 2, 0, 1, 0};
+  if (memcmp(s, "SEQ", 4) || s[0x1c] != 1 || count != 1 || off < 32 || off > n - t->sequence_offset ||
+      n - t->sequence_offset - off < 12 || memcmp(s + off, record, 12))
+    return NULL;
+  return s + off;
+}
 static inline int gh_r202_escort_evade_root(const gh_actor_model*m,const gh_title_player_view*a)
 {
+ if(gh_native_evade_dust_record(m,a))return 1;
  if(!gh_r202_escort_model(m,a)&&!gh_r206_wall_jump_model(m,a))return 0;
  const gh_actor_motion*t=m->motion_owner;const gh_enemy_entry*e=m->enemy_entry;const gh_object_view*r=&e->resource;const uint8_t*p=a->bytes;
  const uint32_t state=gh_r202_entry_word(p+0x2f4);

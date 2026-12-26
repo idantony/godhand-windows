@@ -656,7 +656,8 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
        !gh_effect_event_ev25_copies15_bound(b->storage.effects, &view) &&
        !gh_effect_r501_cannon_esp_is_bound(b->storage.effects, &view) &&
        !(((count == 13 && (w(p + 0x23a) == 0x001100bdu || w(p + 0x23a) == 0x001200bdu)) ||
-          (count == 17 && w(p + 0x23a) == 0x001400bdu)) &&
+          (count == 17 && w(p + 0x23a) == 0x001400bdu) ||
+          (count == 61 && w(p + 0x23a) == 0x001c00bdu)) &&
          !w(p + 0x10c) && gh_effect_registered_object_esp_is_bound(b->storage.effects, &view))))
     return fail(c, 0x2f2898, GH_EFFECT_UNSUPPORTED);
   uint32_t pc=0;

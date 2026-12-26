@@ -7961,6 +7961,13 @@ static int r702_em24_falling_body_take(const gh_enemy_actor *enemy, const gh_hit
   } else if (em25 && m->blend_frames == 5 &&
              (retired || (half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1))) {
     matched = gh_r702_pair(&m->b, mot, seq, 0x3cb8) || gh_r702_pair(&m->b, mot, seq, 0x3cc0);
+  } else if (plain6 && m->blend_frames == 5 &&
+             (retired || (half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1))) {
+    /* The original MD0 turn has bound DC/E4 before Take20A178.
+     * Use the same issued-call proof as its queued continuation, while
+     * retaining the physical Give5/source/debit checks below. */
+    const unsigned row = gh_r702_md0_issued_row(m);
+    matched = (row == 0xdc || row == 0xe4) && (retired || gh_r702_md0_sampled(m));
   }
   if (!matched || !((!retired && half(p + 0x54a) > 0 && half(p + 0x54a) <= 10) ||
                     (word(p + 0x2f4) == 2 && !half(p + 0x54a) && word(p + 0x17ac) > 0 &&
@@ -11224,9 +11231,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         half(player->bytes + 0x2fe) == 0x100 && !enemy->entry.b.init->heat[0x10] &&
         !word(player->bytes + 0x5fc) && !p[0x17c3] && !p[0x17b9] && !p[0x17ba] && !p[0x17bb] &&
         !p[0x17bc] && p[0x17bd] == 2 &&
-        /* The interrupted 3778 split retains both phase bits into the same 3818 fall. */
-        ((word(p + 0x16d0) == 0x24001002u && word(p + 0x16d4) == 0x20001000u) ||
-         (word(p + 0x16d0) == 0x24201002u && word(p + 0x16d4) == 0x28001000u)) &&
+        (word(p + 0x16d0) & 0x1000u) &&
+        gh_enemy_r704_fall_flags(word(p + 0x16d0) & ~0x1000u, word(p + 0x16d4)) &&
         !half(p + 0x3ac) && isfinite(number(p + 0x770)) && number(p + 0x770) <= 0 &&
         isfinite(number(p + 0x54c)) && number(p + 0x54c) <= 0 && isfinite(number(p + 0x1740)) &&
         number(p + 0x1740) <= 0 && isfinite(number(p + 0x1734)) && number(p + 0x1734) <= 0) {

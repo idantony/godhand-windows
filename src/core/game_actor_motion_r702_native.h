@@ -118,9 +118,28 @@ static inline int gh_r702_pair(const gh_actor_motion_bindings *b, size_t motion,
 {
   return motion == gh_r702_word(b->resource + row) && sequence == gh_r702_word(b->resource + row + 4);
 }
+/*235DB8 retains each exact own hold C1 across its phase publication.
+ *The three issuing calls use start0, flags0, release1, blend0/3/3. */
+static inline int gh_r702_md2_bound_hold(const gh_actor_motion *m, unsigned phase)
+{
+  if (!m || (phase != 1 && phase != 3 && phase != 5) || !gh_r702_md2_binding(&m->b) || !m->bound ||
+      !m->complete || !m->sequence_valid || m->start_frame_bits || m->flags ||
+      m->blend_frames != (phase == 1 ? 0u : 3u) || m->b.model->root.bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0))
+    return 0;
+  return gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0xc68u + 4u * (phase - 1u));
+}
 static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                             size_t sequence, uint32_t start, unsigned blend, uint16_t flags)
 {
+  /*235E18/236014/23606C issue EM1E's own MD4 hold pairs. */
+  if (gh_r702_md2_binding(b) && !start && !flags) {
+    const uint8_t *p = b->model->root.bytes;
+    const unsigned phase = p[0x2f6];
+    if ((gh_r702_word(p + 0x2f4) & 65535u) == 0x4c00u && phase <= 5 && !p[0x2f7] && !p[0x17c3])
+      return blend == (phase < 2 ? 0u : 3u) &&
+             gh_r702_pair(b, motion, sequence, 0xc68u + 8u * (phase / 2u));
+  }
   /*214EAC's228 branch: variant-one rear evade uses original
    * EC/F0, zero start, blend3 and40|mirror. Other starts stay denied. */
   if ((gh_r702_armed_binding(b)||gh_r702_plain_binding(b)) && blend == 3 &&

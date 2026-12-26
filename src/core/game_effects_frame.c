@@ -202,6 +202,13 @@ static gh_effect_status emitter_spawn_one(gh_game_effects_frame *s,int detach_im
 }
 
 /* 3035D0's interval branch is shared by the ordinary and radial emitters. */
+/* 303654 uses the emitter-local seed, independent of the gameplay MT. */
+static int emitter_interval_draw(uint8_t *payload)
+{
+  const uint32_t seed = w(payload + 0x220) * UINT32_C(0x19660d) + UINT32_C(0x3c6ef35f);
+  put(payload + 0x220, seed);
+  return (seed & 7u) >= 4u;
+}
 static gh_effect_status emitter_spawn_interval_003035d0(gh_game_effects_frame *s,
  uint8_t *p,const uint8_t *r)
 {
@@ -292,7 +299,7 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
      (!ev6b_ring && !event_radial && !r704_ring && !small && !ambient_radial && r[0xbc] < 9) ||
      (!ambient_radial && !ev32_free && !r702_ring && r[0xbc] > 16 &&
       !(event_radial && profile == 0x120006u && w(r + 0xbc) == 0x612u && r[0x133] == 0x1a)) ||
-     w(r + 0x258) || (w(r) & 0x10000u) || w(r + 0x1c0) != 0x3f800000u || w(r + 0x1c4) || w(r + 0x1c8) ||
+     w(r + 0x258) || ((w(r) & 0x10000u) && !event_radial) || w(r + 0x1c0) != 0x3f800000u || w(r + 0x1c4) || w(r + 0x1c8) ||
      w(r + 0x1cc) || w(p + 0x11c) || w(p + 0x120) || w(p + 0x124) || w(p + 0x178) != 0x80000000u)
    return fail(s, 0x3041b8, GH_EFFECT_UNSUPPORTED);
  if(s->emitter_stage==1){
@@ -377,8 +384,14 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
    if((int16_t)h(p+0x188)>0&&(int16_t)h(p+0x188)<whole)
     put(p+0x114,w(p+0x114)|0x40000000u);
    else{
-    gh_effect_status status=emitter_spawn_interval_003035d0(s,p,r);
-    if(status)return status;
+     /* 304514 calls the shared 3035D0. Header bit16 first advances
+     * the emitter-local 31D098 seed and rejects samples below four;
+     * rejected samples do not decrement the interval accumulator. */
+     if (!(w(r) & 0x10000u) || emitter_interval_draw(p)) {
+       gh_effect_status status = emitter_spawn_interval_003035d0(s, p, r);
+       if (status)
+         return status;
+     }
    }
   }
   uint32_t frontier=0;
@@ -533,9 +546,7 @@ static gh_effect_status emitter_update(gh_game_effects_frame*s,unsigned i){
     /* Original 303654 mutates the emitter seed even when the sample
      * rejects this frame's spawn. Keep the accepted draw across retries. */
     /* 303654 tests only header bit 16, before any child-type dispatch. */
-    const uint32_t seed=w(p+0x220)*UINT32_C(0x19660d)+UINT32_C(0x3c6ef35f);
-    put(p+0x220,seed);
-    if((seed&7u)<4u)return GH_EFFECT_OK;
+    if(!emitter_interval_draw(p))return GH_EFFECT_OK;
     s->emitter_stage=7;
    }
    if(!(w(p+0x114)&0x800000u)){e=emitter_transform(s,p,r);if(e)return e;}

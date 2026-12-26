@@ -2446,6 +2446,13 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if (gh_actor_motion_r203_em08_owner(b)) {
    const uint8_t *p = b->model->root.bytes;
    const unsigned state = half(p + 0x2f4);
+   /*43612C->215124: EM08's real15A4 evade. Variant0 enters at
+   * four ticks, variant1 starts at zero; both retain original40 flag. */
+   if (state == 0xa00 && p[0x2f6] <= 1 && p[0x2f7] <= 1 && !p[0x17c3] &&
+       start == (p[0x2f7] ? 0u : 0x40800000u) && blend == 3 && flags == 0x40 &&
+       b->resource_bytes >= 0x15ac && motion == rd(b->resource + 0x15a4) &&
+       candidate == rd(b->resource + 0x15a8))
+     return 1;
    if (!start && !flags && !p[0x17c3] && b->resource_bytes >= 0x1610) {
      if (state == 0x2b00 && !p[0x2f7] && p[0x2f6] <= 3 && blend == (p[0x2f6] >= 2 ? 1u : 3u)) {
        const unsigned row = p[0x2f6] >= 2 ? 0x1604 : 0x15f8;

@@ -20,6 +20,7 @@ static unsigned r704_fx_count(unsigned member)
          : member == 0x18 ? 31
          : member == 0x19 ? 3
          : member == 0x1a ? 5
+         : member == 0x1c ? 13
          : (member == 0x26 || member == 0x27) ? 14
                           : 0;
 }
@@ -86,11 +87,18 @@ static int r704_fx_row(const gh_game_effects *e, unsigned member, gh_effect_view
       UINT64_C(0xae6fb5e368310115), UINT64_C(0x128b8f328aa5b4f0)};
   static const uint64_t rows19[] = {UINT64_C(0xb55b944246b9f79b), UINT64_C(0x025937b4db47ff1a),
                                     UINT64_C(0x7d38c55e79c26a56)};
+  static const uint64_t rows1c[] = {
+      UINT64_C(0xf9c5297b39e7af6f), UINT64_C(0xa4b1860823138eb9), UINT64_C(0x944b46d9e26b307f),
+      UINT64_C(0xa48e1c002fccb3e7), UINT64_C(0x3f1c4fc0620c2bf9), UINT64_C(0xfa1f5caca7148d50),
+      UINT64_C(0x73d550c6e5200d17), UINT64_C(0x7aa3de9f9e80b535), UINT64_C(0x02cdb507895472e3),
+      UINT64_C(0xb6857fa0b4af7d23), UINT64_C(0x346b7d714874068d), UINT64_C(0xadace62bf7717ff6),
+      UINT64_C(0xcb57f0bd4d1471a9)};
   return h == (member == 0x11   ? rows11
                : member == 0x12 ? rows12
                : member == 0x14 ? rows14
                : member == 0x18 ? rows18
                : member == 0x1a ? rows1a
+               : member == 0x1c ? rows1c
                : member == 0x26 ? rows26
                : member == 0x27 ? rows27
                                 : rows19)[index];

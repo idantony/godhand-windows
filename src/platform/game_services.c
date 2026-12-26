@@ -19517,11 +19517,10 @@ static gh_room_pool_status retire_scene_effect_model(void *context,uint32_t hand
  gh_game_services *s=context;
  *handled=*retired=0;
  *frontier=0;
- const gh_boot_work *work=s->b.work;
- const uint8_t *raw=(const uint8_t *)work;
- /* R702 can still have a live model particle when the A01 exit starts.
-  * Resolve the original 500 registration, including detached ESP slots. */
- if(work->room!=0x702&&(work->room!=0x104||raw[0x5b4]!=0x21||raw[0x5b5]))return GH_POOL_OK;
+ /*312708 visits the registered kind500 object independently of the
+  *room that emitted it. Resolve its exact live or detached ESP instance
+  *before touching the model. The retained serial, paused/hidden source,
+  *delete request, mark flags and2B8908 resource checks remain below. */
  gh_services_esp14_slot *slot=model_effect_actor(s,handle);
  if(!slot)return GH_POOL_OK;
  *handled=1;

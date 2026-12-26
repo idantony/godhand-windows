@@ -2,6 +2,7 @@
 #define GH_EFFECT_R704_ATTACK_H
 #include "game_enemy_r704.h"
 #include "game_effect_create.h"
+#include <math.h>
 static inline uint32_t gh_r704_fxword(const uint8_t *p)
 {
   uint32_t v;
@@ -74,8 +75,42 @@ static inline const uint8_t *gh_r704_pair_effect_record(const gh_actor_model *mo
              ? c
              : NULL;
 }
+/*21E3A0's braced38F0 call publishes BD1C once at frame zero.
+ * Preserve the same canonical C1/SEQ and queue into the native factory. */
+static inline const uint8_t *gh_r704_braced_melee_effect_record(const gh_actor_model *model)
+{
+  if (!gh_enemy_r704_model(model) || !model->motion_owner)
+    return NULL;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const gh_actor_motion *m = model->motion_owner;
+  const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
+  const size_t n = e->resource.file_extent;
+  if (gh_r704_fxword(p + 0x2f4) != 0x11500u || p[0x2f7] || p[0x17c3] ||
+      !(gh_r704_fxword(p + 0x16d0) & 0x800000u) || !m->bound || !m->complete || !m->sequence_valid ||
+      m->start_frame_bits || m->blend_frames != 10 || m->flags ||
+      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) ||
+      m->motion.offset != gh_r704_fxword(r + 0x38f0) ||
+      (m->sequence_offset != gh_r704_fxword(r + 0x38f4) &&
+       m->sequence_offset != gh_r704_fxword(r + 0x38f8)) ||
+      (gh_r704_fxword(p + 0x3ae) & 65535u) != 1 || !(p[0x410] & 0x80) || m->sequence_stage ||
+      !m->sequence_effect_gate || memcmp(p + 0x41c, &m->sequence_time, 4) || !isfinite(m->sequence_time) ||
+      !isfinite(m->sequence_window) || m->sequence_window <= 0 || m->sequence_time < 0 ||
+      m->sequence_time >= m->sequence_window)
+    return NULL;
+  const size_t seq = m->sequence_offset;
+  if (seq > n || n - seq < 32)
+    return NULL;
+  const unsigned off = r[seq + 20] + 256u * r[seq + 21], count = r[seq + 22] + 256u * r[seq + 23];
+  const uint8_t literal[12] = {0, 0, 0, 0, 0, 0, 0, 0xbd, 0x1c, 255, 7, 0};
+  if (memcmp(r + seq, "SEQ", 4) || r[seq + 0x1c] != 1 || count != 1 || off < 32 || off > n - seq ||
+      n - seq - off < 12 || memcmp(r + seq + off, literal, 12) || gh_r704_fxword(p + 0x3b0) != 0x1cbdu ||
+      gh_r704_fxword(p + 0x3b4) || gh_r704_fxword(p + 0x3b8) != 0x7ffu)
+    return NULL;
+  return r + seq + off;
+}
 static inline const uint8_t *gh_r704_effect_record(const gh_actor_model *model)
 {
+  const uint8_t *braced=gh_r704_braced_melee_effect_record(model);if(braced)return braced;
   const uint8_t *pair = gh_r704_pair_effect_record(model);
   if(pair)return pair;
   const uint8_t *split = gh_r704_split_effect_record(model);

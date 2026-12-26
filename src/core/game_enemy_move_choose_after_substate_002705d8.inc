@@ -217,11 +217,13 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           registered_default_grab_motion(s)));
     const int r805_em4f_hold_escape_return =
         s->pending_ai_pc == 0x235db8 && s->substate67_stage == 239 && word(p + 0x2f4) == 0x54c00u &&
-        !p[0x17c3] && p[0x1864] <= 1 && positive_hp(p) && gh_r805_em4f_attack_binding(&return_motion->b) &&
+        !p[0x17c3] && p[0x1864] <= 1 && positive_hp(p) && (gh_r805_em4f_attack_binding(&return_motion->b) ||
+          gh_r702_md2_bound_hold(return_motion,5)) &&
         registered_stage6_owner(s, p) && registered_own_motion_resource(s) &&
         !invalid_registered_motion_witness(s) && bound_recovery_row(s, 0xc78) &&
         completed_registered_motion_call(s, 0, 3, 0) && return_motion->motion.frames &&
-        card_attack_ended(return_motion, p, return_motion->motion.frames, 0x10) &&
+        card_attack_ended(return_motion, p, return_motion->motion.frames,
+          gh_r702_md2_binding(&return_motion->b)?0u:0x10u) &&
         !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending;
     const int registered_hold_return=s->pending_ai_pc==0x236190&&mode==0x4d00&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&registered_motion(&s->runtime)&&

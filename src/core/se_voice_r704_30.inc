@@ -144,7 +144,11 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
         ((h(p + 0x2f4) != 0x3000 || m->blend_frames != 3) &&
          (h(p + 0x2f4) != 0x9a00 || p[0x2f6] > 3 || m->blend_frames != (p[0x2f6] < 2 ? 0u : 3u)) &&
          (h(p + 0x2f4) != 0x9f00 || p[0x2f6] != 1 || m->blend_frames != 3) &&
-         (h(p + 0x2f4) != 0x1700 || p[0x2f6] != 1 || m->blend_frames != 3)) ||
+         (h(p + 0x2f4) != 0x1700 || p[0x2f6] != 1 || m->blend_frames != 3) &&
+         /*21E3A0 braced38F0 is the same genuine EM65.SES voice lane,
+          * with a ten-frame original C1 and its own immutable SEQ rows. */
+         (w(p + 0x2f4) != 0x11500u || !(w(p + 0x16d0) & 0x800000u) || m->blend_frames != 10 ||
+          m->start_frame_bits)) ||
         (h(p + 0x2f4) == 0x9f00 ? p[0x2f7] > 1 : p[0x2f7] != 0) || p[0x17c3] || m->flags ||
         !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0))
       return 0;
@@ -152,6 +156,14 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
       uint16_t motion, seq, index, program;
       uint8_t record[12];
     } authored[] = {
+        {0x38f0, 0x38f4, 0, 0x6, {9, 0, 6, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38f0, 0x38f4, 1, 0x21, {3, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38f0, 0x38f4, 2, 0x2d, {20, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38f0, 0x38f4, 4, 0x2a, {20, 0, 42, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38f0, 0x38f8, 0, 0x6, {9, 0, 6, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38f0, 0x38f8, 1, 0x21, {3, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38f0, 0x38f8, 2, 0x2d, {20, 0, 45, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
+        {0x38f0, 0x38f8, 4, 0x2a, {20, 0, 42, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x380c, 0x3810, 0, 0x5, {2, 0, 5, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x380c, 0x3810, 1, 0x6, {26, 0, 6, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x380c, 0x3810, 2, 0x21, {3, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
@@ -210,6 +222,8 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
     };
     int found = 0;
     for (unsigned i = 0; i < sizeof(authored) / sizeof(*authored); i++) {
+      const int braced_row=authored[i].motion==0x38f0;
+      if(braced_row!=(h(p+0x2f4)==0x1500))continue;
       const int paired_row=authored[i].motion==0x380c||authored[i].motion==0x3908;
       if(paired_row!=(h(p+0x2f4)==0x1700)||
          (paired_row&&authored[i].motion!=((w(p+0x16d4)&0x20000000u)?0x3908u:0x380cu)))continue;

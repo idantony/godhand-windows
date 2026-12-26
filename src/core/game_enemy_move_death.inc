@@ -170,9 +170,7 @@ static int r704_death_owner(const gh_enemy202_move *s, const uint8_t *p)
       !gh_enemy_r704_model(s->runtime.motion->b.model) || invalid_registered_motion_witness(s) ||
       !same_wait_resource(s, s->runtime.entry) || half(p + 0x54a) || p[0x2f7] || p[0x17c3] ||
       !word(p + 0x17ac) || word(p + 0x17ac) > 12 || word(p + 0x17b4) != 12 ||
-      /* Both fall entries reach 0102. The 3778 interruption keeps the split bits as a pair. */
-      !(((word(p + 0x16d0) & ~0x30000u) == 0x24000002u && (word(p + 0x16d4) & ~2u) == 0x20001000u) ||
-        ((word(p + 0x16d0) & ~0x30000u) == 0x24200002u && (word(p + 0x16d4) & ~2u) == 0x28001000u)) ||
+      !gh_enemy_r704_fall_flags(word(p + 0x16d0) & ~0x30000u, word(p + 0x16d4) & ~2u) ||
       word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x708) || word(p + 0x744) || p[0x17b9] || p[0x17ba] ||
       p[0x17bb] || p[0x17bc] || p[0x17bd] != 2)
     return 0;

@@ -31,10 +31,10 @@ static int r702_md2_turn_local17(const struct voice *v, const gh_sequence_sound_
     unsigned state, row, blend;
   } clips[] = {{0, 0x830, 10},      {0x300, 0x830, 10}, {0x500, 0x830, 10}, {0x600, 0x840, 10},
                {0x1300, 0x840, 10}, {0x700, 0x838, 10}, {0x900, 0x84c, 10}, {0x900, 0x854, 10},
-               {0x800, 0x85c, 5},   {0x800, 0x864, 5}};
+               {0x800, 0x85c, 5},   {0x800, 0x864, 5}, {0x4c00,0xc78,3}};
   int pair = 0;
   for (unsigned i = 0; i < sizeof clips / sizeof *clips; i++)
-    if (state == clips[i].state && phase >= 1 && phase <= 3 && (state || phase == 3) &&
+    if (state == clips[i].state && (state==0x4c00?phase==5:(phase >= 1 && phase <= 3 && (state || phase == 3))) &&
         m->blend_frames == clips[i].blend && m->motion.offset == w(r + clips[i].row) &&
         m->sequence_offset == w(r + clips[i].row + 4))
       pair = 1;

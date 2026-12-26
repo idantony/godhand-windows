@@ -9,16 +9,23 @@ static int r704_adx_birth(const struct voice *v, const gh_sequence_sound_proof *
       v->part_index == -1 && v->requested_bank == 1 && v->requested_program == 0x2b &&
       v->request_key == &m->pending_sound && o->model == model && o->source_bank == 1 && o->bank == 1 &&
       o->source_program == 0x2b && o->program == 0x2b && !o->source_flags && !o->variations &&
-      o->record_index == 5) {
+      (o->record_index == 5 || o->record_index == 3)) {
     const gh_enemy_entry *e = model->enemy_entry;
     const uint8_t *r = e->resource.bytes, *p = model->root.bytes;
     static const uint8_t record[12] = {28, 0, 43, 0, 0, 0, 0, 0, 1, 0, 0, 0};
+    static const uint8_t braced_record[12] = {20, 0, 43, 0, 0, 0, 0, 0, 1, 0, 0, 0};
+    const int paired = w(p + 0x2f4) == 0x11700u && o->record_index == 5 && !(w(p + 0x16d4) & 0x20000000u) &&
+                       m->motion.offset == w(r + 0x380c) &&
+                       (m->sequence_offset == w(r + 0x3810) || m->sequence_offset == w(r + 0x3814)) &&
+                       m->blend_frames == 3;
+    const int braced = w(p + 0x2f4) == 0x11500u && o->record_index == 3 && (w(p + 0x16d0) & 0x800000u) &&
+                       m->motion.offset == w(r + 0x38f0) &&
+                       (m->sequence_offset == w(r + 0x38f4) || m->sequence_offset == w(r + 0x38f8)) &&
+                       !m->start_frame_bits && m->blend_frames == 10;
     if (o->resource == r && o->resource_bytes == e->resource.file_extent &&
-        o->sequence_offset == m->sequence_offset && w(p + 0x2f4) == 0x11700u &&
-        !(w(p + 0x16d4) & 0x20000000u) && !p[0x17c3] && m->motion.offset == w(r + 0x380c) &&
-        (m->sequence_offset == w(r + 0x3810) || m->sequence_offset == w(r + 0x3814)) &&
-        m->blend_frames == 3 && !m->flags && gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) &&
-        !memcmp(m->pending_sound.sequence_record, record, 12))
+        o->sequence_offset == m->sequence_offset && (paired || braced) && !p[0x17c3] && !m->flags &&
+        gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) &&
+        !memcmp(m->pending_sound.sequence_record, braced ? braced_record : record, 12))
       return 1;
   }
 

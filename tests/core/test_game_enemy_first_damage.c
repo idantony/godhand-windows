@@ -17,6 +17,7 @@
 #include "game_enemy_retire.h"
 #include "game_object_live_trans.h"
 #include "game_enemy_damage.h"
+#include "game_enemy_r704.h"
 #include "game_enemy_move.h"
 #include "game_enemy_request.h"
 #include "native_input.h"
@@ -11014,10 +11015,23 @@ static int test_recovery_prefix_scope(void)
 }
 
 int main(int argc,char **argv){
-    CHECK(!test_recovery_prefix_scope());
-    CHECK(!check_devil_armored_take_post());
-    for(int mode=0;mode<=9;++mode)CHECK(!run_fixture(argc,argv,mode));
-    CHECK(!run_fixture(argc,argv,20));
-    for(int mode=11;mode<=19;mode++)if(mode==11||mode==13||mode==14||mode==15||mode==17||mode==19)CHECK(!run_fixture(argc,argv,mode));
-    return 0;
+  /* R704: split still live, behavior cleared first, then float.
+     * Reversed partial state, unrelated status and unnormalized Take
+     * or death flags must not pass the shared 3818 test. */
+  CHECK(gh_enemy_r704_fall_flags(0x24200002u, 0x28001000u));
+  CHECK(gh_enemy_r704_fall_flags(0x24000002u, 0x28001000u));
+  CHECK(gh_enemy_r704_fall_flags(0x24000002u, 0x20001000u));
+  CHECK(!gh_enemy_r704_fall_flags(0x24200002u, 0x20001000u));
+  CHECK(!gh_enemy_r704_fall_flags(0x24000002u, 0x28001040u));
+  CHECK(!gh_enemy_r704_fall_flags(0x24001002u, 0x28001000u));
+  CHECK(!gh_enemy_r704_fall_flags(0x24010002u, 0x28001002u));
+  CHECK(!test_recovery_prefix_scope());
+  CHECK(!check_devil_armored_take_post());
+  for (int mode = 0; mode <= 9; ++mode)
+    CHECK(!run_fixture(argc, argv, mode));
+  CHECK(!run_fixture(argc, argv, 20));
+  for (int mode = 11; mode <= 19; mode++)
+    if (mode == 11 || mode == 13 || mode == 14 || mode == 15 || mode == 17 || mode == 19)
+      CHECK(!run_fixture(argc, argv, mode));
+  return 0;
 }

@@ -8,6 +8,14 @@ static inline int gh_enemy_r704_is_265_entry(const gh_enemy_request *r, uint16_t
   return r && room == 0x704 && r->object_kind == 0x265 && r->dependency_kind == 0x265 && !r->entry_number &&
          !r->appearance && !r->dependency_flags && r->flags == 0x440a0000u;
 }
+/* The split and float converge on the same 3818 fall. The split's
+ * behavior bit may already be clear while its status bit persists.
+ * Callers remove only the transient bits specific to their phase. */
+static inline int gh_enemy_r704_fall_flags(uint32_t behavior, uint32_t status)
+{
+  return (behavior == 0x24000002u && (status == 0x20001000u || status == 0x28001000u)) ||
+         (behavior == 0x24200002u && status == 0x28001000u);
+}
 static inline int gh_enemy_r704_model(const gh_actor_model *m)
 {
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
