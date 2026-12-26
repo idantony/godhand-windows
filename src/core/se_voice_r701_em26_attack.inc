@@ -294,10 +294,12 @@ static int em0f_player0c_sound_live(const struct voice *v, const uint8_t *data, 
 }
 #include "se_voice_r700_em0f_throw.inc"
 #include "se_voice_r700_wave_body_reaction.inc"
+#include "se_voice_r700_em0f_44.inc"
 static int r701_em26_attack_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                   const uint8_t *sample)
 {
   if(em26_recoil03_voice(v,o,sample)||em26_32_recovery_voice(v,o,sample)||em26_32_voice(v,o,sample))return 1;
+  if(r700_em0f_44_voice(v,o,sample))return 1;
   if(r700_wave_body_reaction_voice(v,o,sample))return 1;
   if(r700_em0f_throw_voice(v,o,sample))return 1;
   if(em0f_player0c_sequence_voice(v,o,sample))return 1;

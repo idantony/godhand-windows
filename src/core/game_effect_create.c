@@ -15020,6 +15020,60 @@ static void defer_projectile_particle(esp_metadata *m)
                       .trail_pools = m->trail_pools,
                       .trail = {m->trail[0], m->trail[1], m->trail[2], m->trail[3]}};
 }
+/* R802's own MD0 root dust has an immutable per-particle birth.
+ *A detached child never derives identity from its recycled emitter slot. */
+static int r802_retiring_root_particle(const gh_game_effects *effects, const gh_effect_esp_view *v,
+                                       const gh_title_player_view *actor)
+{
+  if (!effects || !effects->native || !v || !actor || !actor->bytes || actor->size < 0x1978 ||
+      actor->original_vtable214 != 0x4479c8 || w(actor->bytes + 0x214) != 0x4479c8 ||
+      h(actor->bytes + 0x2fe) != 0x23a || w(actor->bytes + 0x564) != 0x23a || h(actor->bytes + 0x54a) ||
+      v->actor != actor || v->selector != actor || v->type != 0x1a || v->payload_size != 0x400 ||
+      w(v->payload + 0x23a) != 0x00020058u || w(v->payload + 0x10c) != UINT32_MAX ||
+      !gh_effect_knockdown_esp_is_bound(effects, v))
+    return 0;
+  const uintptr_t base = (uintptr_t)effects->native->esp, at = (uintptr_t)v->payload;
+  if (at < base || at - base >= 0x100000u || (at - base) % 0x400u)
+    return 0;
+  const esp_metadata *m = effects->native->esps + (at - base) / 0x400u;
+  const burst_owner *owner = &m->r802_ground_owner;
+  const gh_actor_model *model = m->r802_ground_model;
+  const gh_object_view *r = &m->r802_ground_resource;
+  const gh_enemy_entry *e = owner->entry;
+  void *object = NULL;
+  if (!m->r802_ground || m->ground_dependency != 0x23a || !m->associated || !m->initialized ||
+      m->quiesced || m->serial != v->serial || m->record.bytes != v->record.bytes ||
+      m->parent_emitter != -1 || m->parent_serial || m->previous != -1 || m->next != -1 || !owner->pools ||
+      !owner->handle || !e || !model ||
+      gh_room_object_lookup(owner->pools, owner->handle, GH_ROOM_OBJECT_ENEMY, e, &object) ||
+      object != &e->object || e->handle != owner->handle || actor != &e->object.view ||
+      model != &e->initialize.model.model || model->root.bytes != actor->bytes ||
+      model->root.alias_f0 != actor->alias_f0 || model->root.size != actor->size ||
+      model->pools != owner->pools || !model->work || model->work->room != 0x802 ||
+      e->b.work != model->work || e->request.object_kind != 0x23a || e->request.dependency_kind != 0x23a ||
+      e->request.dependency_flags || e->request.entry_number > 7 || e->request.appearance ||
+      !gh_enemy_stage8_is_cem00_entry(&e->request, 0x802) || e->initialize.model.occurrence ||
+      model->part_count != 30 || h(actor->bytes + 0x640) != e->request.entry_number ||
+      actor->bytes[0x1651] != e->request.entry_number || actor->bytes[0x1650] ||
+      w(actor->bytes + 0x1644) != e->request.flags || w(actor->bytes + 0x1648) != 0x23a ||
+      w(actor->bytes + 0x164c) || !r->source.owner || !r->file_extent_known || r->kind != 0x23a ||
+      r->file_extent != 5620864u || r->file_extent > r->size || r->bytes != e->resource.bytes ||
+      r->file_extent != e->resource.file_extent || r->source.owner != e->resource.source.owner ||
+      r->source.owner_identity != e->resource.source.owner_identity ||
+      r->source.generation != e->resource.source.generation ||
+      gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent))
+    return 0;
+  gh_bundle_entry md;
+  gh_effect_view est;
+  if (gh_enemy_bundle_find(r->bytes, r->file_extent, "MD", 0, &md) || model->script.bytes != md.bytes ||
+      model->script.size != md.size || gh_effect_est_at_00306030(effects, 0x58, 2, &est) || !est.bytes ||
+      est.size != 16 + 0x2f0 || w(est.bytes + 4) != 1 || v->record.bytes != est.bytes + 16 ||
+      v->record.size != 0x2f0)
+    return 0;
+  return w(v->record.bytes) == 0x1e3e8010u && w(v->record.bytes + 4) == 0x00c00000u &&
+         !v->record.bytes[0xbe] && !v->record.bytes[0x128] && v->record.bytes[0x133] == 0x1a &&
+         !v->record.bytes[0x136];
+}
 static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_player_view *actor,
                                       int defer_fuse)
 {
@@ -15309,7 +15363,8 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
        !gh_game_objects_validate_source(m->r607_ground_resource.source.owner,
                                         &m->r607_ground_resource.source, m->r607_ground_resource.bytes,
                                         m->r607_ground_resource.file_extent));
-  const int dust = jumper && em42_birth && view.type == 0x1a && view.actor == actor &&
+  const int dust = (jumper || (kind==0x23a && r802_retiring_root_particle(effects,&view,actor))) &&
+                   em42_birth && view.type == 0x1a && view.actor == actor &&
                    view.selector == actor && w(view.payload + 0x23a) == 0x00020058u &&
                    gh_effect_knockdown_esp_is_bound(effects, &view) && view.record.bytes &&
                    view.record.size == 0x2f0 && view.record.bytes[0x133] == 0x1a &&

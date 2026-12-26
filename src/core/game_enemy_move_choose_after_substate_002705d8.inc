@@ -1149,7 +1149,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
            r501_em16_attack_owner(s, p, 1)) &&
           return_motion->motion.frames &&
           card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac))) &&
-        !r803_reverse44_return && !r805_chase_return && !r702_em25_rear_end(s, p) &&
+        !r803_reverse44_return && !r700_em0f_reverse44_return(s,p) && !r805_chase_return && !r702_em25_rear_end(s, p) &&
         !(s->substate67_stage == 245 && r700_em76_rear_owner(s, p)) && !r805_rear_evade_return &&
         !r803_rear_evade_return && !registered_evade_return && !r702_em24_grab_end &&
         !r701_em03_family_grab_end && !r702_plain_grab_end && !registered_grab_attempt_return &&

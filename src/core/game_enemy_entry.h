@@ -106,6 +106,7 @@ int gh_enemy_entry_has_registered_transform_resource(const gh_enemy_entry *);
 /* Standing 25E790 child, independent of its retired parent. */
 int gh_enemy_entry_standing_transform(const gh_enemy_entry *);
 /* EM20's 235A18 arg5 dispatch is shared by the two spawn modes. */
+int gh_enemy_entry_em20_variant_matches(const gh_enemy_entry *,const uint8_t *);
 int gh_enemy_entry_r101_devil_matches(const gh_enemy_entry *,const uint8_t *);
 int gh_enemy_entry_devil_hold_source(const gh_enemy_entry *);
 const gh_title_player_view *gh_enemy_devil_entry_parent_view(const gh_enemy_devil_entry *);

@@ -2778,7 +2778,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
             gh_enemy_is_cem00_placement(&actor->request,actor->b.work->room);
         const int street_devil=devil&&kind==0x220&&request_stamp==0xff&&
             actor->transform_owner==&owner->devil->factory&&
-            gh_enemy_entry_r101_devil_matches(actor,bytes)&&gh_enemy_entry_has_registered_transform_resource(actor);
+            gh_enemy_entry_em20_variant_matches(actor,bytes)&&gh_enemy_entry_has_registered_transform_resource(actor);
         if(street_devil){
             const gh_em_resource_bindings *b=owner->prefix?owner->prefix->bindings:NULL;
             if(!b||!b->scenario14||!b->em||b->room!=owner->room||b->work!=actor->b.work||

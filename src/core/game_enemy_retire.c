@@ -161,7 +161,7 @@ static int devil_220(const gh_enemy_ems_live *entry,uint32_t kind)
         view->original_vtable214==0x4479c8&&
         (word(view->bytes+0x564)==0x220||
          (entry->devil_entry&&entry->model==&entry->devil_entry->initialize.model.model&&
-          gh_enemy_entry_r101_devil_matches(entry->devil_entry,view->bytes)));
+          gh_enemy_entry_em20_variant_matches(entry->devil_entry,view->bytes)));
 }
 
 static int r103_204(const gh_enemy_ems_live *entry,uint32_t kind)

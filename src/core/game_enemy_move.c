@@ -11,6 +11,7 @@
 #include "game_actor_motion_late_take.h"
 #include "game_actor_motion_r700_em24_getup.h"
 #include "game_actor_motion_r700_em0f_grenade_air.h"
+#include "game_actor_motion_r700_em0f_reverse44.h"
 #include "game_actor_motion_r704_ranged23.h"
 #include "game_actor_motion_r506_entry.h"
 #include "game_om382.h"
@@ -1600,7 +1601,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             (dependency==0x203||dependency==0x216||dependency==0x245||dependency==0x20a||dependency==0x22a||dependency==0x24b)&&
             gh_enemy_entry_model_has_registered_resource(&actor->entry->initialize.model.model);
         const int em78_no_spring=dependency==0x278&&registered_r303_em78_owner(actor);
-        const int street_child=!s->enemy&&dependency==0x221&&
+        const int street_child=!s->enemy&&(dependency==0x221||dependency==0x222)&&
             actor->entry->request.dependency_kind==dependency&&
             gh_enemy_entry_has_registered_transform_resource(actor->entry);
         const int native_spring_caller=s->enemy&&actor->entry==&s->enemy->entry&&
@@ -5037,6 +5038,8 @@ static int r402_md0_recovery_owner(const gh_enemy202_move *,const uint8_t *);
 static int r600_idle_wall_motion(const gh_enemy202_move *,const uint8_t *);
 static unsigned r600_reinforcement_walk_row(const gh_enemy202_move *,const uint8_t *);
 static int r701_walk_return_owner(const gh_enemy202_move *,const uint8_t *);
+static int r700_em0f_reverse44_return(const gh_enemy202_move *,const uint8_t *);
+static int r700_em0f_reverse44_handoff(const gh_enemy202_move *,const uint8_t *);
 static int r601_shield93_choose_return(const gh_enemy202_move *,const uint8_t *);
 static int r805_arrival_choose_return(const gh_enemy202_move *,const uint8_t *);
 static int mixed_app35_choose_return(const gh_enemy202_move *,const uint8_t *);
@@ -8599,6 +8602,7 @@ static int r700_wave_idle_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 1;
   /*The actual mode7 chooser may return idle with D10/D38 still issued. */
   if(!p[0x2f6]&&!s->substate67_stage&&r700_warning_issued_sample(s,p))return 1;
+  if(!p[0x2f6]&&!s->substate67_stage&&r700_em0f_reverse44_handoff(s,p))return 1;
   const gh_actor_motion *m = s->runtime.motion;
   const gh_actor_motion_call *c = &s->substate67_motion;
   if (c->active && !c->complete) {
@@ -8627,13 +8631,13 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
     gh_actor_motion *motion=actor_state->motion;
     const uint32_t dependency=word(p+0x564);
     const gh_boot_work *room_work=actor_state->entry->b.work;
-    /* 434C70, 434E70 and 435070 dispatch 220 and 221 to the
-     * same idle and turn rows in the matching em20 resource. */
-    const int devil=dependency==0x220||dependency==0x221;
-    if((dependency==0x221&&!actor_state->entry->transform_owner)||
-       (devil&&actor_state->entry->transform_owner&&
-        (actor_state->entry->request.dependency_kind!=dependency||!registered_devil_resource(s))))
-        return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
+    /* All three EM20 entries at indices 1E..20 in 434C70, 434E70
+     * and 435070 select the same idle and turn rows. */
+    const int devil = dependency >= 0x220 && dependency <= 0x222;
+    if ((devil && dependency != 0x220 && !actor_state->entry->transform_owner) ||
+        (devil && actor_state->entry->transform_owner &&
+         (actor_state->entry->request.dependency_kind != dependency || !registered_devil_resource(s))))
+      return stop(s, 0x211c08, GH_ACTOR_MOTION_UNSUPPORTED);
     /* Continuing idle/turn frames must retain the genuine C1 invocation,
      * including the side originally supplied by276468. A pending Bind owns
      * its old clip until the real release/begin operation completes. */
@@ -10365,6 +10369,7 @@ static int r701_walk_owner(const gh_enemy202_move *s, const uint8_t *p, unsigned
   if (!p[0x2f6] && gh_r700_wave_walk_binding(&m->b) &&
       completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]) && bound_recovery_row(s, 0xd78))
     return 1;
+  if(!p[0x2f6]&&r700_em0f_reverse44_handoff(s,p))return 1;
   if (!completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]))
     return 0;
   if (p[0x2f6])
@@ -15876,6 +15881,7 @@ static int r605_em11_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
       return 1;
   return 0;
 }
+#include "game_enemy_move_r700_em0f_reverse44.inc"
 #include "game_enemy_move_advance_attack_0021a538.inc"
 
 #include "game_enemy_move_counter.inc"
@@ -18026,9 +18032,12 @@ gh_actor_motion_status gh_enemy_devil_move_00208be0(gh_enemy202_move *s,
         !s->devil_selector)
         return GH_ACTOR_MOTION_ARGUMENT;
     const uint32_t dependency=word(rt->entry->object.view.bytes+0x564);
-    if(rt->entry->request.dependency_kind==0x221?
-       (dependency!=0x221||!gh_enemy_entry_has_registered_transform_resource(rt->entry)):
-       dependency!=0x220)
-        return GH_ACTOR_MOTION_ARGUMENT;
+    /* 260054 can select any of the three EM20 models. The registered
+     * transform verifies both the chosen MD/TM3 pair and its source. */
+    const unsigned requested = rt->entry->request.dependency_kind;
+    if ((requested == 0x221 || requested == 0x222)
+            ? (dependency != requested || !gh_enemy_entry_has_registered_transform_resource(rt->entry))
+            : dependency != 0x220)
+      return GH_ACTOR_MOTION_ARGUMENT;
     return enemy_move(s,NULL,rt,player,elf,elf_bytes);
 }

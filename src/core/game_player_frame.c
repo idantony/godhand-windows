@@ -1864,7 +1864,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     /* Both are real276-backed owners; keep the distinct0D C1 and
      *published packet certificate separate from the boss15/17 catalogue. */
     const int native276_take = registered_r200 && (r700_native_melee_take(s, take_model, source) ||
-                                                   r700_em24_0d_take(s, take_model, source) || r700_em24_29_take(s, take_model, source));
+                                                   r700_wave_melee_take(s, take_model, source));
     /* Original260B30 16/1A boxes publish37 with CORE F0. The real
     * Take ledger outlives the attacker's mutable C1 and hand parameters. */
     gh_title_player_view *em1f_receiver = NULL;

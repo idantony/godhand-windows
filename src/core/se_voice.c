@@ -128,6 +128,7 @@ struct voice {
  uint32_t roulette_item_handle;
  size_t default_knockdown_resource_bytes;
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
+ uint8_t registered_r700_em0f_44;uint32_t r700_em0f_44_handle;
  uint8_t registered_r700_em0f_grenade;uint32_t r700_em0f_grenade_handle;
  uint8_t registered_em24_0d;uint32_t r700_em24_0d_handle;
  const gh_enemy_entry *em0f_player0c_entry;gh_room_pools *em0f_player0c_pools;
@@ -4047,11 +4048,13 @@ static int r801_wait_finite(const struct voice *v,const uint8_t *sample)
 static int em0f_player0c_sound_live(const struct voice *,const uint8_t *,size_t);
 #include "se_voice_r700_player37.inc"
 static int r102_wall_sequence_live(const struct voice *v);
+static int r700_em0f_44_voice_live(const struct voice *v);
 static int r700_em0f_grenade_voice_live(const struct voice *v);
 static int r700_em24_0d_voice_live(const struct voice *v);
 static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *data,size_t bytes)
 {
+ if(v->registered_r700_em0f_44)return r700_em0f_44_voice_live(v)&&data==v->sequence_resource&&bytes==5777856u;
  if(v->registered_r700_em0f_grenade)return r700_em0f_grenade_voice_live(v)&&data==v->sequence_resource&&bytes==5777856u;
  if(v->registered_em24_0d)return r700_em24_0d_voice_live(v)&&
     data==v->sequence_resource&&bytes==5777856u&&gh_audio_startup_ready(s->registry,0,0,0);
@@ -11754,6 +11757,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      v->sequence_linked_turn=1;v->sequence_resource=origin->resource;
     }
    }
+  }
+  if (origin && part == -1 && r700_em0f_44_sound_birth(model, origin, key)) {
+    v->registered_r700_em0f_44 = 1;
+    v->r700_em0f_44_handle = model->enemy_entry->handle;
+    v->sequence_resource = model->enemy_entry->resource.bytes;
+    v->finite_source = model->enemy_entry->resource.source;
+    v->finite_source_known = 1;
   }
   if (part == -1 && r700_em0f_grenade_sound_birth(model, origin, key)) {
     v->registered_r700_em0f_grenade = 1;

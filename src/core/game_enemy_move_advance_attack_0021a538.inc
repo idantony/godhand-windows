@@ -268,7 +268,6 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                          bound_attack_pair(s, (const uint16_t[]){0x1200}, 1)))) ||
          (s->substate67_stage >= SELECT_ATTACK && s->substate67_stage <= FINISH_ATTACK) ||
          s->substate67_stage == CHOOSE_REVERSE || (s->substate67_stage >= 5 && s->substate67_stage <= 38));
-    const int reverse = (em0a || r803_reverse) && s->pending_ai_pc == 0x231ac0;
     const int r104_wide=s->pending_ai_pc==0x232500&&dependency==0x250&&p[0x2f5]==0x45&&
         !p[0x2f7]&&gh_enemy203_is_r104_entry(&runtime->entry->request,work->room);
     const int em24_wide=r700_em24_wide_owner(s,p);
@@ -289,6 +288,8 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         s->substate67_stage==ATTACK_FOLLOWUP||
         (s->substate67_stage>=5&&s->substate67_stage<=17)||
         s->substate67_stage==37||s->substate67_stage==38;
+    const int r700_reverse44=r700_em0f_reverse44_owner(s,p,post_sample);
+    const int reverse = (em0a || r803_reverse || r700_reverse44) && s->pending_ai_pc == 0x231ac0;
     const int em0b=dependency==0x20b&&s->pending_ai_pc==0x21a538&&s->enemy&&
         runtime->entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
         gh_actor_motion_r203_em0b_owner(&motion->b)&&registered_motion(runtime)&&
@@ -349,7 +350,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     uint32_t pc=0;
     if ((s->pending_ai_pc == 0x231ac0 && !reverse) ||
         (s->pending_ai_pc == 0x232500 && !wide_kick && !r104_wide && !em03_45 && !wide_2326a0) ||
-        (!r600_em01_attack && !r803_reverse && !r701_em2a && !em08_em60 && !r202_escort && !em0b && !em52 &&
+        (!r600_em01_attack && !r803_reverse && !r700_reverse44 && !r701_em2a && !em08_em60 && !r202_escort && !em0b && !em52 &&
          !em56 && !r702_wide && !canonical_attack && !md2_attack && !unarmed_attack && !released_attack &&
          !r101 && !r102 && !r105 && !r200 && !r400_melee && !r203_shield15 && !arena && !arena_em0a &&
          !arena_em27 && !em0f && !boss && !devil && !r104 && !r104_wide && !em03_45 && !wide_2326a0 &&
@@ -1310,7 +1311,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             const int long_sequence =
                 (em27 && row == 0x6b8) ||
                 (!em24_wide && heat == 5 &&
-                 (r803_reverse || wide_2326a0 || mixed_melee || em42_melee || r200_em0c || group_21ba1c || default_attack ||
+                 (r803_reverse || r700_reverse44 || wide_2326a0 || mixed_melee || em42_melee || r200_em0c || group_21ba1c || default_attack ||
                   em0a || em0f || r702_wide || row == 0x6a4 || row == 0x6dc || row == 0x6f4 || row == 0x1c30 ||
                   (street_melee && (row == 0x1cb8 || row == 0x1cc4))));
             const size_t seq = (em42_melee && dependency == 0x279)
@@ -1442,7 +1443,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 return stop(s,0x2db6b0,GH_ACTOR_MOTION_UNSUPPORTED);
             const float previous=number(word(p+0x600)),yaw=number(word(p+0x104));
             if(gh_player_target_angle_002da038(s->elf,s->elf_bytes,origin,player,previous,
-                mul(rate,0.19634955f),&delta,&pc))
+                mul(rate,r700_reverse44?0.3926991f:0.19634955f),&delta,&pc))
                 return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
             float track_angle,actor_angle;
             if(gh_id_angle_reference_001f7d48(add(previous,delta),&track_angle)||
