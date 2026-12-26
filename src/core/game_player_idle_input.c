@@ -251,38 +251,54 @@ enum player_input_mode { IDLE_INPUT, REACTION_INPUT, DODGE_INPUT };
 /* 1169D8 -> 2C2638. The first enabled kind 12 containing the player's
  * world position supplies both the center and the additional scalar.
  * The heat byte is tested only after this traversal succeeds. */
-static gh_player_frame_status r700_area(gh_player_idle_input *s,int *found)
+gh_player_frame_status gh_game_player_r700_area_input_001169d8(
+ const gh_player_frame_bindings *b,int *found,uint32_t *pc)
 {
- gh_player_frame_bindings *b=&s->b.frame;
- gh_scene_at_manager *at=b->scene_at;
- const gh_title_player_view *v=&b->player->view;
- *found=0;
- if(!at||!at->ready||!v->alias_f0)return fail(s,0x2c2638,GH_PLAYER_FRAME_UNSUPPORTED);
- float point[3];memcpy(point,v->alias_f0,sizeof(point));
- gh_at_native_unit unit;
- if(gh_scene_at_first_unit_002c30c0(at,&unit))return fail(s,0x2c30c0,GH_PLAYER_FRAME_UNSUPPORTED);
+  if (!b || !found || !pc || !b->work || !b->player)
+    return GH_PLAYER_FRAME_ARGUMENT;
+  *found = 0;
+  *pc = 0;
+  /*1169F8 returns0 outsideR700. Inside,2C2638 still traverses the
+  * original type12 records before testing the live Heat byte. */
+  if (b->work->room != 0x700)
+    return GH_PLAYER_FRAME_OK;
+  const gh_title_player_view *v = &b->player->view;
+  gh_scene_at_manager *at = b->scene_at;
+  if (!b->init || !v->bytes || v->size < 0x59c || !at || !at->ready || !v->alias_f0) {
+    *pc = 0x2c2638;
+    return GH_PLAYER_FRAME_UNSUPPORTED;
+  }
+  float point[3];
+  memcpy(point, v->alias_f0, sizeof(point));
+  gh_at_native_unit unit;
+  if (gh_scene_at_first_unit_002c30c0(at, &unit)) {
+    *pc = 0x2c30c0;
+    return GH_PLAYER_FRAME_UNSUPPORTED;
+  }
  size_t limit=gh_scene_at_native_unit_count(at);
  while(unit.bytes){
   const uint8_t *p=unit.bytes;
-  if(!limit--||unit.size!=0x9c)return fail(s,0x2c30c8,GH_PLAYER_FRAME_UNSUPPORTED);
+  if(!limit--||unit.size!=0x9c){*pc=0x2c30c8;return GH_PLAYER_FRAME_UNSUPPORTED;}
   if((p[0x34]&1u)&&p[0x35]==12){
    int inside=0;
-   if(w(p+0x48))return fail(s,0x2c1d68,GH_PLAYER_FRAME_UNSUPPORTED);
-   if(gh_scene_at_region_contains_001f83e8(p+4,point,&inside))return fail(s,0x1f83e8,GH_PLAYER_FRAME_UNSUPPORTED);
+   if(w(p+0x48)){*pc=0x2c1d68;return GH_PLAYER_FRAME_UNSUPPORTED;}
+   if(gh_scene_at_region_contains_001f83e8(p+4,point,&inside)){*pc=0x1f83e8;return GH_PLAYER_FRAME_UNSUPPORTED;}
    if(inside){
     float center[3];
-    if(gh_scene_at_center_002c0e78(unit,center))return fail(s,0x2c0e78,GH_PLAYER_FRAME_UNSUPPORTED);
-    if(!b->init->heat[0x10]){
-     memcpy(v->bytes+0x580,center,sizeof(center));
-     memcpy(v->bytes+0x598,p+0x10,4);
-     *found=1;
-    }
+    if(gh_scene_at_center_002c0e78(unit,center)){*pc=0x2c0e78;return GH_PLAYER_FRAME_UNSUPPORTED;}
+    if(!b->init->heat[0x10]){memcpy(v->bytes+0x580,center,12);memcpy(v->bytes+0x598,p+0x10,4);*found=1;}
     return GH_PLAYER_FRAME_OK;
    }
   }
-  if(gh_scene_at_next_unit_002c30c8(at,unit,&unit))return fail(s,0x2c30c8,GH_PLAYER_FRAME_UNSUPPORTED);
+  if(gh_scene_at_next_unit_002c30c8(at,unit,&unit)){*pc=0x2c30c8;return GH_PLAYER_FRAME_UNSUPPORTED;}
  }
  return GH_PLAYER_FRAME_OK;
+}
+static gh_player_frame_status r700_area(gh_player_idle_input *s, int *found)
+{
+  uint32_t pc = 0;
+  gh_player_frame_status e = gh_game_player_r700_area_input_001169d8(&s->b.frame, found, &pc);
+  return e ? fail(s, pc ? pc : 0x1169d8, e) : GH_PLAYER_FRAME_OK;
 }
 
 /* Original12C758 is shared by all three transcribed124370 input paths.
@@ -314,7 +330,14 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
   const unsigned pressed=w(work+8);
   const int face=p[0x621]||p[0x622]||p[0x623];
   if(seq&0x40u){
-   if(b->work->room==0x700)return fail(s,0x1169d8,GH_PLAYER_FRAME_UNSUPPORTED);
+    if (b->work->room == 0x700) {
+      int found;
+      gh_player_frame_status e = r700_area(s, &found);
+      if (e)
+        return e;
+      if (found)
+        return transition(s, out, 0x37, 0);
+    }
    if(w(work+0x5d8)&0x2000000u){
     if(!p[0x2f4]&&!p[0x2f5])return done(s,out,0);
     gh_player_frame_status e=cleanup(s);

@@ -36,6 +36,10 @@ gh_player_frame_status gh_game_player_idle_input_00123938(gh_player_idle_input *
 /* Original 123938(player,1), ordinary evade cancel windows. */
 gh_player_frame_status gh_game_player_dodge_input_00123938(gh_player_idle_input *,
  const gh_player_idle_input_bindings *,int *original_return);
+/* Shared1169D8 query used by idle and mode1 SEQ40 callers. A hit
+ * publishes580/598; the caller performs the original state37 transition. */
+gh_player_frame_status gh_game_player_r700_area_input_001169d8(const gh_player_frame_bindings *, int *found,
+                                                               uint32_t *frontier);
 /* Shared12C758 type13 input query; no-hit continues, positive jump prompt
  * retains its original2DBE98 entry until that producer is recovered. */
 gh_player_frame_status gh_game_player_area13_input_0012c758(

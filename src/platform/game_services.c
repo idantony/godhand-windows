@@ -9565,7 +9565,8 @@ static int room_script_release_stamp(gh_game_services *s,uint8_t stamp,uint32_t 
  /* The R604 boss entry and R606 reentry release earlier placements. The manager
   * still checks the live owner against the authored placement. */
  if ((s->b.work->room == 0x604 && s->r604_stage == 12 && stamp >= 1 && stamp <= 3) ||
-     (s->b.work->room == 0x606 && s->r606_stage == 1 && stamp < 14))
+     (s->b.work->room == 0x606 && s->r606_stage == 1 && stamp < 14) ||
+     (s->b.work->room == 0x700 && stamp == 0 && s->r700_stage == 53))
    s->enemy_removal.r200_release_all = 1;
  if(gh_enemy_ems_remove_00290770(s->enemies,&s->enemy_removal,handle,s->b.voices,&removed,pc)){
   if(!*pc)*pc=0x290770;
@@ -9649,11 +9650,58 @@ static int room_r700_scroll(gh_game_services *s,const char *name,gh_title_player
   if(gh_scene_meshes_registered_root(&s->meshes,handle,&object,out)){*pc=0x2c5420;return 1;}}
  return 0;
 }
+/* REL1B50 and REL1D10 use the same tower and scroll tables, with
+ * complementary visibility, collision and trigger states. Missing towers
+ * are normal after ReleaseObj on the one the player broke. */
+static const char *const r700_tower_names[] = {"k00", "k01", "k02", "k03", "k04"};
+static const uint8_t r700_tower_layers[] = {30, 40, 50, 20, 10};
+
+static int room_r700_set_arena(gh_game_services *s, unsigned selected, int active, uint32_t *pc)
+{
+  if (selected >= 5) {
+    *pc = active ? 0x1c90 : 0x1e58;
+    return 1;
+  }
+  for (unsigned i = 0; i < 5; i++) {
+    gh_om_object *o = NULL;
+    if (room_r206_find(s, r700_tower_names[i], 0x40e, &o, pc))
+      return 1;
+    if (!o)
+      continue;
+    if (!o->view.bytes || o->view.size < 0x254) {
+      *pc = 0x14fd98;
+      return 1;
+    }
+    uint8_t *flags = o->view.bytes + 0x250;
+    w32(flags, active ? u32(flags) | 2u : u32(flags) & ~2u);
+  }
+  const unsigned layer = r700_tower_layers[selected];
+  if (gh_r100_scroll_layer_002db2b0(&s->pools, &s->meshes, 1, !active, pc) ||
+      room_r206_set_layer(s, 1, !active, pc) ||
+      gh_r100_scroll_layer_002db2b0(&s->pools, &s->meshes, 2, active, pc) ||
+      room_r206_set_layer(s, 2, active, pc) || room_r206_set_layer(s, 3, !active, pc) ||
+      room_r206_set_layer(s, 60, !active, pc) ||
+      gh_r100_scroll_layer_002db2b0(&s->pools, &s->meshes, layer, active, pc) ||
+      room_r206_set_layer(s, layer, active, pc))
+    return 1;
+  for (unsigned i = 0; i < 15; i++)
+    if (i != 9 && i != 13 && i != 14 && room_set_area_enabled(s, (uint8_t)i, !active, pc))
+      return 1;
+  return 0;
+}
+static int room_r700_arena_1b50(gh_game_services *s, unsigned selected, uint32_t *pc)
+{
+  return room_r700_set_arena(s, selected, 1, pc);
+}
+static int room_r700_arena_1d10(gh_game_services *s, unsigned selected, uint32_t *pc)
+{
+  return room_r700_set_arena(s, selected, 0, pc);
+}
 static int room_r700_tower(gh_game_services *s,unsigned i,uint32_t *pc)
 {
- static const char *const names[]={"k00","k01","k02","k03","k04"};gh_om_object *o=NULL;
+ gh_om_object *o=NULL;
  if(i>=5){*pc=0x14fd98;return 1;}
- if(room_r206_find(s,names[i],0x40e,&o,pc))return 1;
+ if(room_r206_find(s,r700_tower_names[i],0x40e,&o,pc))return 1;
  return o&&gh_ol0e_set_fake_00173820(o,1,pc);
 }
 static int room_r700_count(gh_game_services *s,unsigned *count,uint32_t *pc)
@@ -9672,6 +9720,79 @@ static int room_r700_count(gh_game_services *s,unsigned *count,uint32_t *pc)
  }
  return 0;
 }
+/* R700 REL0B60 and R701's wave task both minimize squared XZ distance.
+ * A tie keeps the first vector. The rooms have different distance limits. */
+static int room_wave_nearest_xz(const gh_game_services *s, const float (*points)[4], unsigned count,
+                                unsigned previous, int *selected, float *nearest, uint32_t *pc)
+{
+  if (!s->title_player.view.alias_f0 || s->module.vector_constructors != 1 || !points) {
+    *pc = 0x1f7eb0;
+    return 1;
+  }
+  float player[3];
+  memcpy(player, s->title_player.view.alias_f0, sizeof(player));
+  *nearest = 65535.0f;
+  *selected = -1;
+  fenv_t saved;
+  if (feholdexcept(&saved)) {
+    *pc = 0x1f7eb0;
+    return 1;
+  }
+  if (fesetround(FE_TONEAREST)) {
+    (void)fesetenv(&saved);
+    *pc = 0x1f7eb0;
+    return 1;
+  }
+  for (unsigned i = 0; i < count; i++) {
+    const float *p = points[i];
+    volatile float dx = player[0] - p[0], dz = player[2] - p[2];
+    volatile float xx = dx * dx, zz = dz * dz, distance = xx + zz;
+    if (distance < *nearest && i != previous) {
+      *nearest = distance;
+      *selected = (int)i;
+    }
+  }
+  if (fesetenv(&saved)) {
+    *pc = 0x1f7eb0;
+    return 1;
+  }
+  return 0;
+}
+
+/* REL1ED8. The stamp mask is stored before SetEm, while the spawn
+ * count advances only after the new actor starts its action. */
+static int room_r700_spawn_1ed8(gh_game_services *s, const float position[4], uint32_t *pc)
+{
+  uint8_t *free = s->room_state.active + 0x1610;
+  if (u32(free + 16) >= 20)
+    return 0;
+  uint32_t used = u32(free + 20);
+  for (unsigned retry = 0;; retry++) {
+    uint32_t draw;
+    if (gh_game_mt_next_0030f348(&s->b.init->random, &draw)) {
+      *pc = 0x31cfe0;
+      return 1;
+    }
+    const uint8_t stamp = (uint8_t)(11 + draw % 20);
+    const uint32_t bit = UINT32_C(0x80000000) >> stamp;
+    if (used & bit) {
+      /* 1F48 compares the counter before the delay slot increments it. */
+      if (retry >= 0x201)
+        return 0;
+      continue;
+    }
+    w32(free + 20, used | bit);
+    if (gh_enemy_set_data_position_00295380(&s->room_state, stamp, position)) {
+      *pc = 0x295380;
+      return 1;
+    }
+    if (room_script_spawn_stamp(s, stamp, pc) ||
+        gh_enemy_ems_start_stamp_action_00295ce8(s->enemies, s->b.init, stamp, pc))
+      return 1;
+    w32(free + 16, u32(free + 16) + 1);
+    return 0;
+  }
+}
 /* RELA10, through the real delayed reinforcement call. */
 static void room_r700_reinforce_body(gh_game_services *s,int32_t arg,uint32_t *pc)
 {
@@ -9685,10 +9806,20 @@ static void room_r700_reinforce_body(gh_game_services *s,int32_t arg,uint32_t *p
   unsigned count;if(room_r700_count(s,&count,pc))return;
   if(count>=2)state=0;
   if(!state){if(count<2){timer=750;state=1;}}
-  else if(state==1){const int before=timer--;if(before<0){timer=0;state=2;}}
-  else { /* RELB60 chooses the nearest of the32 real32D0 points, then
-          * 1ED8 consumes MT/setPos/SetEm/StartAction. Keep that real frontier. */
-   *pc=0x1ed8;return;
+  else if(state==1){const int before=timer--;if(before<0){timer=0;state=2;}
+  } else {
+    /* The five tower centers precede the 32 spawn points at REL32D0. */
+    const float (*points)[4] = s->module.vectors.r700_3280 + 5;
+    float nearest;
+    int selected;
+    if (room_wave_nearest_xz(s, points, 32, u32(free + 24), &selected, &nearest, pc))
+      return;
+    if (selected >= 0) {
+      if (room_r700_spawn_1ed8(s, points[selected], pc))
+        return;
+      state = 0;
+      w32(free + 24, (unsigned)selected);
+    }
   }
   if(room_script_sleep(s,1,pc))return;
  }
@@ -9699,25 +9830,212 @@ static void room_r700_reinforce(void *context,int32_t arg)
  gh_game_services *s=context;uint32_t pc=0;room_r700_reinforce_body(s,arg,&pc);
  if(pc&&!s->r700_frontier)s->r700_frontier=pc;
 }
+static gh_door_status room_release_enemies_002908c0(gh_game_services *, int, uint32_t *);
+/* REL21A0 uses the two original copies of3280[selected]: player Z-4,
+ * stamp0 Z+4. The checkpoint precedes the actual SetEm and drop assignment. */
+static int room_r700_boss_21a0(gh_game_services *s, unsigned selected, uint32_t *pc)
+{
+  if (!s || !pc)
+    return 1;
+  if (!s->module.bound || s->module.room != 0x700 || s->module.vector_constructors != 1 || selected >= 5) {
+    *pc = 0x21a0;
+    return 1;
+  }
+  float player[3], boss[3];
+  memcpy(player, s->module.vectors.r700_3280[selected], sizeof(player));
+  memcpy(boss, player, sizeof(boss));
+  player[2] -= 4.0f;
+  boss[2] += 4.0f;
+  if (room_release_enemies_002908c0(s, 1, pc))
+    return 1;
+  if (gh_enemy_set_data_position_00295380(&s->room_state, 0, boss)) {
+    *pc = 0x295380;
+    return 1;
+  }
+  if (gh_enemy_set_data_rotation_00295400(&s->room_state, 0, 0x40490fdbu)) {
+    *pc = 0x295400;
+    return 1;
+  }
+  uint32_t xyz[3];
+  memcpy(xyz, player, sizeof(xyz));
+  const gh_title_player_view *aux = s->player_tail.active_child && s->player_tail.child_original_return
+                                        ? &s->player_child.object.view
+                                        : NULL;
+  if (gh_title_player_set_script_position_0012ce60(&s->title_player.view, aux, xyz)) {
+    *pc = 0x12ce60;
+    return 1;
+  }
+  w32(s->title_player.view.bytes + 0x104, 0);
+  if (room_soft_end_clear(s, &s->title_player.view, pc)) {
+    if (!*pc)
+      *pc = 0x12c418;
+    return 1;
+  }
+  if (gh_game_cockpit_show_middle_boss(s->cockpit)) {
+    *pc = 0x2284;
+    return 1;
+  }
+  if (!(u32((const uint8_t *)s->b.work + 0x5ec) & 0x10000000u) && room_r100_checkpoint(s, pc))
+    return 1;
+  if (room_script_spawn_stamp(s, 0, pc))
+    return 1;
+  gh_game_title_player *actor = NULL;
+  if (gh_enemy_manager_get_00290868(s->b.init, 0, &actor)) {
+    *pc = 0x295e38;
+    return 1;
+  }
+  if (actor) {
+    if (!actor->view.bytes || actor->view.size < 0x564) {
+      *pc = 0x295e38;
+      return 1;
+    }
+    w32(actor->view.bytes + 0x560, 0x9c2);
+  }
+  if (!s->b.sound_control) {
+    *pc = 0x22d8;
+    return 1;
+  }
+  s->b.sound_control->bgm_state_13c = 1;
+  return 0;
+}
+/* REL22F8 restores only the original position alias and yaw, releases
+ * stamp0, then restores the arena before publishing Sys20000000. */
+static int room_r700_boss_22f8(gh_game_services *s, unsigned selected, uint32_t *pc)
+{
+  if (!s || !pc)
+    return 1;
+  if (!s->module.bound || s->module.room != 0x700 || s->module.vector_constructors != 1 || selected >= 5 ||
+      !s->title_player.view.bytes || s->title_player.view.size < 0x108 || !s->title_player.view.alias_f0) {
+    *pc = 0x22f8;
+    return 1;
+  }
+  memcpy(s->title_player.view.alias_f0, s->module.vectors.r700_3280[selected], 12);
+  w32(s->title_player.view.bytes + 0x104, 0);
+  if (gh_game_cockpit_hide_middle_boss(s->cockpit)) {
+    *pc = 0x2378;
+    return 1;
+  }
+  if (room_script_release_stamp(s, 0, pc))
+    return 1;
+  uint8_t *flags = (uint8_t *)s->b.work + 0x5ec;
+  w32(flags, u32(flags) & 0x3fffffffu);
+  if (room_r700_arena_1d10(s, selected, pc))
+    return 1;
+  w32(flags, u32(flags) | 0x20000000u);
+  if (!s->b.sound_control) {
+    *pc = 0x23c0;
+    return 1;
+  }
+  s->b.sound_control->bgm_state_13c = 0;
+  return 0;
+}
+/* Original REL F28. Helpers retain the exact selected free[3] byte
+ * through first entry, checkpoint retry, battle and native arena teardown. */
+static int room_r700_intro_fade(gh_game_services *s, unsigned state, uint32_t from, uint32_t to,
+                                uint32_t *pc)
+{
+  if (!s->b.display || !s->b.fade || !s->b.work) {
+    *pc = 0x307208;
+    return 1;
+  }
+  const uint8_t *work = (const uint8_t *)s->b.work;
+  const gh_screen_fade_context fade = {s->b.display->screen_width, s->b.display->gs_y_origin,
+                                       u32(work + 0x564), u32(work + 0x5e0)};
+  if (gh_screen_fade_start_00307208(s->b.fade, &fade, 0, (uint8_t)state, 0, from, to, 30)) {
+    *pc = 0x307208;
+    return 1;
+  }
+  return 0;
+}
+static int room_r700_intro_release_selected(gh_game_services *s, unsigned selected, uint32_t *pc)
+{
+  static const char *const names[] = {"k00", "k01", "k02", "k03", "k04"};
+  if (selected >= 5) {
+    *pc = 0x1050;
+    return 1;
+  }
+  gh_om_object *o = NULL;
+  if (room_r206_find(s, names[selected], 0x40e, &o, pc))
+    return 1;
+  if (o && gh_om_retire_mark_00312708(&s->om_factory, o->handle, s->b.voices, pc))
+    return 1;
+  uint8_t *flags = (uint8_t *)s->b.work + 0x5ec;
+  w32(flags, u32(flags) | 0xc0000000u);
+  return room_r700_arena_1b50(s, selected, pc);
+}
 static void room_r700_boss_intro_body(gh_game_services *s,int32_t arg,uint32_t *pc)
 {
-
  if(arg!=-1||!s->r700_work.pointer){*pc=0xf28;return;}
- if(u32(s->room_state.active+4)&0x10000000u){*pc=0x22f8;return;}
- if(!(u32((const uint8_t*)s->b.work+0x5ec)&0x10000000u)){
-  if(room_wait_event_start_ok_002c3e88(s,pc)||room_play_event_wait(s,0x7b,pc))return;
- }else {
-  static const char *const names[]={"k00","k01","k02","k03","k04"};
-  const unsigned selected=s->room_state.active[0x161c];gh_om_object *o=NULL;
-  if(selected>=5){*pc=0x1050;return;}
-  if(room_r206_find(s,names[selected],0x40e,&o,pc))return;
-  if(o&&gh_om_retire_mark_00312708(&s->om_factory,o->handle,s->b.voices,pc))return;
-  uint8_t *f=(uint8_t*)s->b.work+0x5ec;w32(f,u32(f)|0xc0000000u);
-  *pc=0x1b50;return;
+ const unsigned selected = s->room_state.active[0x161c];
+ if (selected >= 5) {
+   *pc = 0xf78;
+   return;
  }
- gh_soft_event_start start={0};
- if(room_r100_start_soft(s,&start,0,pc)||room_soft_end_player(s,&s->title_player.view,pc))return;
- *pc=0x1150;
+ if (u32(s->room_state.active + 4) & 0x10000000u) {
+   (void)room_r700_boss_22f8(s, selected, pc);
+   return;
+ }
+ const int retry = (u32((const uint8_t *)s->b.work + 0x5ec) & 0x10000000u) != 0;
+ gh_soft_event_start start = {0};
+ if (!retry) {
+   if (room_wait_event_start_ok_002c3e88(s, pc) || room_play_event_wait(s, 0x7b, pc))
+     return;
+   /*10B8 case0: startSoftEvent(0), virtual PL00 SetSuspend(false).
+   * The original switch's common sleep is observable between each case. */
+   if (room_r100_start_soft(s, &start, 0, pc) || room_soft_end_player(s, &s->title_player.view, pc) ||
+       room_script_sleep(s, 1, pc))
+     return;
+ }
+ /*1050/1150: ReleaseObj(selected tower), Sys C0000000, arena1B50. */
+ if (room_r700_intro_release_selected(s, selected, pc))
+   return;
+ if (!retry && room_script_sleep(s, 1, pc))
+   return;
+ if (room_r700_boss_21a0(s, selected, pc))
+   return;
+ if (!retry) {
+   /*1194 case2: the authored fade-in permits gameplay on its next
+   * active frame; this is a nonzero state test, not fade-complete bit4. */
+   if (room_r700_intro_fade(s, 8, 0xff000000u, 0, pc) || room_script_sleep(s, 1, pc))
+     return;
+   while (!gh_screen_fade_status_00307718(s->b.fade))
+     if (room_script_sleep(s, 1, pc))
+       return;
+   gh_soft_event_end end = {0};
+   if (room_r100_end_live_soft(s, &end, pc) || room_script_sleep(s, 1, pc))
+     return;
+ }
+ /*11E8 case4: only the real stamp0 isDead result advances the script. */
+ for (;;) {
+   int dead;
+   if (room_stamp_zero_dead(s, &dead, pc))
+     return;
+   if (dead)
+     break;
+   if (room_script_sleep(s, 1, pc))
+     return;
+ }
+ if (room_script_sleep(s, 30, pc) || room_wait_event_start_ok_002c3e88(s, pc))
+   return;
+ gh_soft_event_start outro = {0};
+ if (room_r100_start_soft(s, &outro, 0, pc) || room_soft_end_player(s, &s->title_player.view, pc) ||
+     room_r700_intro_fade(s, 10, 0, 0xff000000u, pc))
+   return;
+ /*12C0 waits the actual fade bit4 before original22F8 tears down. */
+ do {
+   if (room_script_sleep(s, 1, pc))
+     return;
+ } while (!(gh_screen_fade_status_00307718(s->b.fade) & 4u));
+ if (room_r700_boss_22f8(s, selected, pc))
+   return;
+ /*12E8 waits the original Sys20000000 owner; never clear it here. */
+ while (u32((const uint8_t *)s->b.work + 0x5ec) & 0x20000000u)
+   if (room_script_sleep(s, 1, pc))
+     return;
+ if (room_r700_intro_fade(s, 8, 0xff000000u, 0, pc))
+   return;
+ gh_soft_event_end end = {0};
+ (void)room_r100_end_live_soft(s, &end, pc);
 }
 static void room_r700_boss_intro(void *context,int32_t arg)
 {
@@ -9814,8 +10132,13 @@ static gh_scene_status room_r700_init(void *context,uint32_t *pc)
  if(s->r700_stage==13){if(gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,2,0,pc))return GH_SCENE_CALLEE;s->r700_stage++;}
  if(s->r700_stage==14){if(room_r206_set_layer(s,2,0,pc))return GH_SCENE_CALLEE;s->r700_stage++;}
  while(s->r700_stage<=29){if(room_set_area_enabled(s,s->r700_stage-15,1,pc))return GH_SCENE_CALLEE;s->r700_stage++;}
- static const uint8_t layers[]={30,40,50,20,10};
- while(s->r700_stage<=34){unsigned layer=layers[s->r700_stage-30];if(gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,layer,0,pc)||room_r206_set_layer(s,layer,0,pc))return GH_SCENE_CALLEE;s->r700_stage++;}
+ while (s->r700_stage <= 34) {
+   unsigned layer = r700_tower_layers[s->r700_stage - 30];
+   if (gh_r100_scroll_layer_002db2b0(&s->pools, &s->meshes, layer, 0, pc) ||
+       room_r206_set_layer(s, layer, 0, pc))
+     return GH_SCENE_CALLEE;
+   s->r700_stage++;
+ }
  if(s->r700_stage==35){
   if(!(flags&0x60000000u)){w32(free+8,0);uint32_t a,b;
    if(gh_game_mt_next_0030f348(&s->b.init->random,&a)){*pc=0x31cfe0;return GH_SCENE_CALLEE;}a%=5;
@@ -12676,17 +12999,9 @@ static void room_r701_waves(void *context,int32_t argument)
   if(!phase){if(!live){timer=450;phase=1;}}
   else if(phase==1){if(timer--<0){timer=0;phase=2;}}
   else{
-   if(!s->title_player.view.alias_f0||!s->module.vector_constructors){*pc=0x1f7eb0;return;}
-   float nearest=65535.0f;int selected=-1;
-   fenv_t saved;if(feholdexcept(&saved)){*pc=0x1f7eb0;return;}
-   if(fesetround(FE_TONEAREST)){(void)fesetenv(&saved);*pc=0x1f7eb0;return;}
-   const float *player=(const float*)s->title_player.view.alias_f0;
-   for(unsigned i=0;i<21;i++){
-    const float *p=s->module.vectors.r701_1a80[i];volatile float dx=player[0]-p[0],dz=player[2]-p[2];
-    volatile float xx=dx*dx,zz=dz*dz,distance=xx+zz;
-    if(distance<nearest&&i!=u32(room_r701_free(s,2))){nearest=distance;selected=(int)i;}
-   }
-   if(fesetenv(&saved)){*pc=0x1f7eb0;return;}
+   float nearest;int selected;
+   if(room_wave_nearest_xz(s,s->module.vectors.r701_1a80,21,u32(room_r701_free(s,2)),
+                           &selected,&nearest,pc))return;
    if(selected>=0&&nearest<=1000.0f){
      if (room_r701_spawn_wave(s, s->module.vectors.r701_1a80[selected], pc))
        return;
@@ -17512,7 +17827,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
   const gh_om_object *placed_item=gh_om_registered_model_owner(model,NULL);
   memcpy(&kind,model->root.bytes+0x2fe,sizeof(kind));
   gh_effect_status opened;
-  if(s->b.work->room&&s->b.work->room==gh_om_door_break_room(&model->root)){
+  if(s->b.work->room&&s->b.work->room==gh_om_door_break_model_room(model,&model->root)){
    const gh_effect_create_request door={.bank=0,.index=0x1a,.actor=&model->root,.mode=-1,.selector=-1};
    opened=gh_effect_create_begin(call,&door);
   }else if(kind==0x3bd&&s->b.work->room==0x200&&model->root.original_vtable214==0x428c20){

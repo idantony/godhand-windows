@@ -304,7 +304,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (s->pending_ai_pc == 0x229268 && s->substate67_stage == 216 && r203_em08_guard_clip(s, p) &&
          (half(p + 0x3ac) & 0x10u) && completed_interval_sample(s->runtime.motion, p, 1)) ||
         r704_ranged_choice_owner(s, p) || r704_retreat9e_choice_owner(s, p) ||
-        original_em65_attack_owner(s, p, 1) ||
+        r303_em78_attack_owner(s, p, 1) || original_em65_attack_owner(s, p, 1) ||
         (s->substate67_stage == 79 && r303_em78_approach_owner(s, p, 1)) || r703_em1f_choice_owner(s, p) ||
         r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||
         r704_sidestep_choice_owner(s, p) || r704_turn_choice_owner(s, p) ||
@@ -319,7 +319,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
           registered_creep_attack(s, p))) ||
         r206_initial_idle(s, p) || (s->substate67_stage == 109 && r206_initial_step(s, p)) ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
-         (r803_em1c_wide_owner(s, p) || mixed_attack_owner(s, p) || em42_attack_owner(s, p) ||
+         (registered_wide_002326a0(s, p) || mixed_attack_owner(s, p) || em42_attack_owner(s, p) ||
           r402_md0_attack_owner(s, p))) ||
         r402_md0_chase_choice(s, p) || stage4_md0_idle_choice(s, p) ||
         (s->substate67_stage == 109 && stage4_md0_step(s, p)) || r702_step_choice ||

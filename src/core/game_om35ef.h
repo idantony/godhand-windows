@@ -24,7 +24,8 @@ gh_scene_placement_status gh_om35e_set_stop_001b0b08(gh_om_object *);
 gh_scene_placement_status gh_om35ef_release_derived(gh_om35ef_state *);
 gh_scene_placement_status gh_om35ef_abort(gh_om35ef_state *);
 /* Original OL0E/316E70/171C90: registered tower, B600 and own DA8 box. */
-typedef struct {gh_om_init_state common;struct gh_scene_dynamic_box *box;uint32_t frontier;uint8_t stage;} gh_ol0e_state;
+typedef struct {gh_om_init_state common;struct gh_scene_dynamic_box *box;uint32_t frontier;uint8_t stage;
+ const struct gh_om_frame_state *pending_frame;} gh_ol0e_state;
 gh_scene_placement_status gh_ol0e_construct_00171c90(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_ol0e_initialize_00171de8(gh_ol0e_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
 const gh_om_object *gh_ol0e_registered_owner(const gh_actor_model *,const gh_om_factory **);

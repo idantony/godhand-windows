@@ -22,6 +22,51 @@ static inline int gh_r701_em26_resource(const gh_actor_motion_bindings *b)
          p[0x640] == e->request.entry_number && !p[0x641] && p[0x1650] == e->request.appearance &&
          p[0x1651] == e->request.entry_number;
 }
+/* REL1ED8 and Area9 use the same 244CF8 appearance as the next room.
+ * EM76 retains its own MD2 or MD3 and its own D78/D7C pair. */
+static inline int gh_r700_wave_resource(const gh_actor_motion_bindings *b)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !b->work || m->work != b->work || b->work != e->b.work || b->work->room != 0x700 ||
+      e->request.object_kind != 0x276 || e->request.appearance != 17 ||
+      !gh_enemy_stage7_is_cem00_entry(&e->request, 0x700) || m != &e->initialize.model.model ||
+      !m->root.bytes || m->root.bytes != e->object.view.bytes || m->root.size < 0x1898 ||
+      !gh_enemy_entry_model_has_registered_resource(m) || e->resource.kind != 0x276 ||
+      !e->resource.file_extent_known || e->resource.file_extent != 5777856u ||
+      e->resource.file_extent > e->resource.size || !b->resource || b->resource != e->resource.bytes ||
+      b->resource_bytes != e->resource.file_extent || b->borrowed_resource_owner ||
+      b->borrowed_resource_entry || b->borrowed_resource_pools || b->borrowed_resource_handle ||
+      b->borrowed_resource_snapshot_known)
+    return 0;
+  const unsigned dep = e->request.dependency_kind;
+  const uint8_t *p = m->root.bytes;
+  return (dep == 0x226 || dep == 0x20f) && m->part_count == (dep == 0x226 ? 31u : 29u) &&
+         e->initialize.model.occurrence == (dep == 0x226 ? 2u : 3u) &&
+         (gh_r702_word(p + 0x2fc) >> 16) == 0x276 && gh_r702_word(p + 0x564) == dep &&
+         gh_r702_word(p + 0x1648) == dep && !gh_r702_word(p + 0x164c) &&
+         p[0x640] == e->request.entry_number && !p[0x641] && p[0x1650] == 17 &&
+         p[0x1651] == e->request.entry_number;
+}
+static inline int gh_wave_244cf8_resource(const gh_actor_motion_bindings *b)
+{
+  return gh_r700_wave_resource(b) ||
+         (gh_r701_em26_resource(b) && b->model->enemy_entry->initialize.model.occurrence == 2);
+}
+/* 244F08 issues the same D78/D7C motion and CORE58:9A in both rooms.
+ * Resource identity outlives this specific motion invocation. */
+static inline int gh_wave_244cf8_issued(const gh_actor_motion *m, const gh_enemy_entry *e)
+{
+  if (!m || !e || !gh_wave_244cf8_resource(&m->b) || m->b.model != &e->initialize.model.model ||
+      e->request.appearance != 17 || !m->bound || !m->complete || !m->sequence_valid ||
+      m->start_frame_bits || m->blend_frames || m->flags ||
+      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes, *r = e->resource.bytes;
+  return !p[0x17c3] && gh_r702_word(p + 0x2f4) == 0x38700u && m->motion.offset == gh_r702_word(r + 0xd78) &&
+         m->sequence_offset == gh_r702_word(r + 0xd7c) &&
+         m->sequence_offset <= e->resource.file_extent - 0x58;
+}
 static inline int gh_r701_em26_attack_pair(const gh_actor_motion *m)
 {
   if (!m || !gh_r701_em26_resource(&m->b) || m->blend_frames != 10 ||
@@ -35,9 +80,42 @@ static inline int gh_r701_em26_attack_pair(const gh_actor_motion *m)
       return 1;
   return 0;
 }
+/* 435940/435B40 dispatch on emNo, independent of EM76's container.
+ * 20F alone reads the variant. The positive turn is the next pair. */
+static inline unsigned gh_r700_turn_pair(const gh_actor_motion_bindings *b)
+{
+  if (!b || !b->work || b->work->room != 0x700 ||
+      (!gh_r700_wave_resource(b) && !gh_r700_em24_recovery_binding(b)))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if ((gh_r702_word(p + 0x2f4) & 0xffffu) != 0x800 || p[0x2f6] > 1 || p[0x2f7] > 1 || p[0x17c3] > 1 ||
+      gh_r702_word(p + 0x6ec))
+    return 0;
+  switch (gh_r702_word(p + 0x564)) {
+  case 0x224:
+    return 0x1594;
+  case 0x226:
+    return 0xd40;
+  case 0x20f:
+    return p[0x2f7] ? 0xd40 : 0xd28;
+  default:
+    return 0;
+  }
+}
 static inline int gh_r701_em26_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, unsigned blend, uint16_t flags)
 {
+  if (!start && blend == 5) {
+    const unsigned row = gh_r700_turn_pair(b);
+    if (row && flags == 2u * b->model->root.bytes[0x17c3])
+      return gh_r702_pair(b, mot, seq, row) || gh_r702_pair(b, mot, seq, row + 8);
+  }
+  if (!start && !blend && gh_r700_wave_resource(b)) {
+    const uint8_t *p = b->model->root.bytes;
+    return (gh_r702_word(p + 0x2f4) & 0xffff) == 0x8700 && !p[0x2f7] && p[0x2f6] <= 3 && p[0x17c3] <= 1 &&
+           flags == 2u * p[0x17c3] && mot == gh_r702_word(b->resource + 0xd78) &&
+           seq == (p[0x2f6] <= 1 ? SIZE_MAX : gh_r702_word(b->resource + 0xd7c));
+  }
   if (!gh_r701_em26_resource(b) || start)
     return 0;
   const uint8_t *p = b->model->root.bytes;

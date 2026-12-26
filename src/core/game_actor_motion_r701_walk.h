@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_R701_WALK_H
 #define GH_GAME_ACTOR_MOTION_R701_WALK_H
 #include "game_actor_motion_r701_native.h"
+#include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r701_em26.h"
 #include "game_actor_motion_r605_em11.h"
 #include "game_actor_motion_r805_arrival.h"
@@ -104,8 +105,9 @@ static inline unsigned gh_r600_turn_row(unsigned dep, int positive)
 static inline int gh_r701_walk_binding(const gh_actor_motion_bindings *b)
 {
   /* 20C and 24F also select paired rows at 213218 and 213830. */
-  return gh_r501_em17_binding(b) || gh_r605_em11_resource(b) || gh_r600_reinforcement_binding(b) || gh_r802_take19_binding(b) ||
-         gh_r701_em1d_binding(b) || gh_r701_em26_resource(b) || gh_r805_arrival_row(b);
+  return gh_r700_em24_recovery_binding(b) || gh_r501_em17_binding(b) || gh_r605_em11_resource(b) ||
+         gh_r600_reinforcement_binding(b) || gh_r802_take19_binding(b) || gh_r701_em1d_binding(b) ||
+         gh_r701_em26_resource(b) || gh_r805_arrival_row(b);
 }
 static inline unsigned gh_r701_walk_row(uint32_t dep, unsigned state)
 {

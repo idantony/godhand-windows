@@ -691,6 +691,14 @@ static int r203_em0b_square_response(const gh_enemy202_move *s,const uint8_t *p)
     if(!before||before>=0x8000||hp!=(before>3?before-3:0)||
        half(p+0x2f4)!=(hp?1:2))return 0;
     if(!p[0x2f6]&&r203_melee_rows(s,p))return 1;
+    /* Give07 interrupted225E30's own C1 before the death bind. The
+     * positive-HP attack owner can no longer match, so retain its actual
+     * native resource, completed invocation, sampled intervals and debit. */
+    if (!p[0x2f6] && word(p + 0x17c4) == 1 && half(p + 0x17c8) == 0x2a &&
+        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+        ((bound_attack_pair(s, (const uint16_t[]){0x1de4}, 1) && completed_interval_sample(m, p, 5)) ||
+         (bound_attack_pair(s, (const uint16_t[]){0x1df0}, 1) && completed_interval_sample(m, p, 9))))
+      return 1;
     /* A Take can replace 6B/6C before the Move pass. Until the new
      * call binds, verify the issued 23BDA0/23CC00 recovery and ledger. */
     if (!p[0x2f6] && word(p + 0x17c4) == 1 && half(p + 0x17c8) == 0x2a &&

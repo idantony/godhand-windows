@@ -74,7 +74,19 @@ static gh_player_frame_status attack_input(gh_player_square_frame *s,
  if(heat_status)return stop(s,heat_frontier,heat_status);
  if(heat_expired){s->input_result=1;return GH_PLAYER_FRAME_OK;}
  if(sequence&0x40){
-  if(half(work+0x5b0)==0x700)return stop(s,0x1169d8,GH_PLAYER_FRAME_UNSUPPORTED);
+   if (half(work + 0x5b0) == 0x700) {
+     int found;
+     uint32_t pc = 0;
+     gh_player_frame_status e = gh_game_player_r700_area_input_001169d8(f, &found, &pc);
+     if (e)
+       return stop(s, pc ? pc : 0x1169d8, e);
+     if (found) {
+       p[0x2f4] = p[0x2f6] = p[0x2f7] = 0;
+       p[0x2f5] = 0x37;
+       s->input_result = 1;
+       return GH_PLAYER_FRAME_OK;
+     }
+   }
   if(word(work+0x5d8)&0x2000000u){
    /* 123AA8 ->1244E4 tests only state/substate (the low16 at2F4).
     * Idle returns0 without cleanup; a live action cleans before state0. */

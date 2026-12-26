@@ -132,8 +132,8 @@ static int r501_deck_actor(const gh_enemy202_move *s, const uint8_t *p)
   return s->enemy && s->runtime.motion == &s->enemy->motion.motion &&
          s->runtime.entry == &s->enemy->entry && s->runtime.timers == &s->enemy->timers &&
          s->runtime.entry->b.work && s->runtime.entry->b.work->room == 0x501 &&
-         s->runtime.entry->object.view.bytes == p && !gh_enemy_timers_held_weapon(s->runtime.timers) &&
-         !gh_enemy_timers_room_weapon(s->runtime.timers);
+         s->runtime.entry->object.view.bytes == p && gh_r501_deck_native_binding(&s->runtime.motion->b) &&
+         registered_stage6_owner(s,p) && !gh_enemy_timers_room_weapon(s->runtime.timers);
 }
 static int r501_deck_walk_bound(const gh_enemy202_move *s, const uint8_t *p)
 {

@@ -16,6 +16,9 @@ gh_scene_placement_status gh_enemy_store_survivor_002956f0(gh_em_scene_placement
 /* 295380 replaces XYZ in the first matching saved EMS row. */
 gh_actor_motion_status gh_enemy_set_data_position_00295380(const gh_room_state *,
     uint16_t stamp,const float position[3]);
+/* 295400 replaces yaw in the first matching saved EMS row. */
+gh_actor_motion_status gh_enemy_set_data_rotation_00295400(const gh_room_state *,
+    uint16_t stamp,uint32_t yaw_bits);
 /* 295458 changes only appearance in the first matching saved EMS row. */
 gh_actor_motion_status gh_enemy_set_data_appearance_00295458(const gh_room_state *,
     uint16_t stamp,uint8_t appearance);

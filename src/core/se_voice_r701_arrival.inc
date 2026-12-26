@@ -1,4 +1,4 @@
-/*244CF8 EM26 appearance17 D78: own local6 and room2:FA at frame2.
+/*244CF8 EM76 and EM26 appearance17 D78: own local6 and room2:FA at frame2.
  *These two literal records use distinct registered sound banks. */
 /*213710 emits the real direct local6 before replacing the retained idle
  *C1 with the approach pair. Capture this synchronous caller's resource
@@ -55,9 +55,15 @@ static int r701_em26_entry_voice(const struct voice *v, const gh_sequence_sound_
                                           0x10000,    0x10085, 0x400,    0xffff,   0};
   static const uint32_t room_desc[11] = {0x02170005, 0x25a, 0x200000, 0x780078, 0x5a0040, 0xc8ff38,
                                          0x10000,    5,     0,        0xffff,   0};
+  static const uint32_t em0f_desc[11] = {0x022a0005, 0x250,   0x200000, 0x7d007d, 0x5a0040, 0xc8ff38,
+                                         0x10000,    0x10085, 0x400,    0xffff,   0};
+  const int em0f = local && w(d + 4) == em0f_desc[0];
+  const int tower = room && v->model->work && v->model->work->room == 0x700;
+  static const uint32_t r700_room[11] = {0x02170008, 0x25a, 0x200000, 0x780078, 0x5a0040, 0xc8ff38,
+                                         0x10000,    5,     0,        0xffff,   0};
   if (w(d) != ((uint32_t)(uint16_t)v->requested_program << 16 | (uint16_t)v->requested_bank) ||
-      memcmp(d + 4, room ? room_desc : local_desc, 44) ||
-      (sample && (w(sample) != (room ? 0x3680u : 0x88a0u) || w(sample + 4) != (room ? 16000u : 11025u) ||
+      memcmp(d + 4, tower ? r700_room : room ? room_desc : em0f ? em0f_desc : local_desc, 44) ||
+      (sample && (w(sample) != (tower ? 0x6900u : room ? 0x3680u : em0f ? 0x76b0u : 0x88a0u) || w(sample + 4) != (room ? 16000u : 11025u) ||
                   w(sample + 8) != (room ? 0x5fc080ffu : 0x5fcb80ffu) || w(sample + 12))))
     return 0;
   if (v->registered_finite_voice)
@@ -65,21 +71,9 @@ static int r701_em26_entry_voice(const struct voice *v, const gh_sequence_sound_
   const gh_actor_model *model = v->model;
   const gh_enemy_entry *e = model->enemy_entry;
   const gh_actor_motion *m = model->motion_owner;
-  if (!e || !m || !model->work || model->work->room != 0x701 || e->b.work != model->work ||
-      e->request.object_kind != 0x21d || e->request.dependency_kind != 0x226 ||
-      e->request.dependency_flags || e->request.appearance != 17 ||
-      !gh_enemy_stage7_is_cem00_entry(&e->request, 0x701) || e->initialize.model.occurrence != 2 ||
-      model->part_count != 31 || model != &e->initialize.model.model ||
-      !gh_enemy_entry_model_has_registered_resource(model) || !e->resource.file_extent_known ||
-      e->resource.file_extent != 5155392u || e->resource.file_extent > e->resource.size ||
-      m->b.model != model || m->b.resource != e->resource.bytes ||
-      m->b.resource_bytes != e->resource.file_extent || m->b.borrowed_resource_owner ||
-      m->b.borrowed_resource_entry || m->b.borrowed_resource_pools || m->b.borrowed_resource_handle ||
-      model->root.bytes != e->object.view.bytes || w(model->root.bytes + 0x2f4) != 0x38700u ||
-      w(model->root.bytes + 0x564) != 0x226 || model->root.bytes[0x17c3] || m->start_frame_bits ||
-      m->blend_frames || m->flags || !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) ||
-      m->motion.offset != w(e->resource.bytes + 0xd78) ||
-      m->sequence_offset != w(e->resource.bytes + 0xd7c) || !o || v->request_key != &m->pending_sound ||
+  if (!gh_wave_244cf8_issued(m,e) || m->b.model!=model ||
+      (local && em0f != (e->request.dependency_kind == 0x20f)) ||
+      !o || v->request_key != &m->pending_sound ||
       o->model != model || o->resource != e->resource.bytes ||
       o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
       o->source_flags || o->variations || o->source_bank != (room ? 2 : 1) || o->bank != (room ? 2 : 1) ||

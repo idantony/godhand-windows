@@ -131,6 +131,8 @@ const gh_om_factory *gh_om304_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om310_rocker_factory(const gh_actor_model *);
 /* Class and vtable lookup only. A zero result identifies no supported room. */
 int16_t gh_om_door_break_room(const gh_title_player_view *);
+/* Actual room for a registered reused door class; never infer it from kind alone. */
+int16_t gh_om_door_break_model_room(const gh_actor_model *,const gh_title_player_view *);
 const gh_om_factory *gh_om_fragment_break_factory(const gh_actor_model *);
 /* 1C29D0 -> 1C2DA0 with the CORE 7 break effect. Live ownership
  * and the per-class segment count are verified separately. */

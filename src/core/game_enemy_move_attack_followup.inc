@@ -251,6 +251,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     if(gh_r406_ranged_binding(&motion->b)&&work->room==0x806)return advance_r806_combo16_0021fd50(s,p);
     if(gh_em08_em60_melee_family(&motion->b)==0x260)return advance_r504_em60_combo16(s,p);
     const uint32_t dependency=word(p+0x564);
+    const int deck_combo=r501_deck_combo16_owner(s,p);
     const int em1f_combo=r703_em1f_combo_owner(s,p);
     const int em79_combo=r804_combo16_owner(s,p);
     const int west_em03=dependency==0x203&&work->room==0x100&&
@@ -272,7 +273,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
             (motion->sequence_offset!=word(res->bytes+0x6c8)&&motion->sequence_offset!=word(res->bytes+0x6cc))))))
             return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
     }
-    const int west_6c4=(dependency==0x202&&r100_at3_enemy(work,p))||west_em03||counter_combo;
+    const int west_6c4=deck_combo||(dependency==0x202&&r100_at3_enemy(work,p))||west_em03||counter_combo;
     /* 21FF10: dep214 takes 220388 (1B24, second hit F6). Its partner
      * dep215 falls through 21FF40 (138, default second hit at 220FF8). */
     const int twin=registered_arena_boss_owner(s,p)&&!p[0x2f7]&&p[0x17c3]<=1&&
@@ -373,6 +374,26 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
                 put_half(p + 0x1894, 0xf5);
               }
             }
+            if (deck_combo) {
+              const unsigned heat = heat_category(s);
+              if (!heat || heat > 5)
+                return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
+              unsigned row = dependency == 0x24b ? 0x724 : 0x6c4;
+              if (dependency == 0x22a) {
+                uint32_t draw;
+                if (gh_game_mt_next_0030f348(&enemy->b.entry.init->random, &draw))
+                  return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+                if (!(draw & 1u))
+                  row = 0x700;
+              }
+              s->reaction_resource_offset = row;
+              s->substate67_phase = heat == 5 ? 8 : 4;
+              put(p + 0x5f0, row == 0x700 ? 75 : 50);
+              if (row == 0x700) {
+                put(p + 0x1874, 10);
+                put(p + 0x1878, 0x37);
+              }
+            }
             put(p+0x5fc,0);
             s->substate67_stage=MOTION;
         }
@@ -383,8 +404,18 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
         if(!call->active){
             const unsigned heat=heat_category(s);
             if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-            const size_t row=em79_combo?0x2024:(em1f_combo||shield_combo)?s->reaction_resource_offset:r104?0x19bc:boss?0x1b24:west_6c4?0x6c4:0x138;
-            const size_t sequence=row+((em1f_combo||r104)?s->substate67_phase:heat==5?8:4);
+            const size_t row = deck_combo                     ? s->reaction_resource_offset
+                               : em79_combo                   ? 0x2024
+                               : (em1f_combo || shield_combo) ? s->reaction_resource_offset
+                               : r104                         ? 0x19bc
+                               : boss                         ? 0x1b24
+                               : west_6c4                     ? 0x6c4
+                                                              : 0x138;
+            const size_t sequence =
+                deck_combo ? (row == 0x700 && s->substate67_phase == 8 ? 0x6cc : row + s->substate67_phase)
+                           : row + ((em1f_combo || r104) ? s->substate67_phase
+                                    : heat == 5          ? 8
+                                                         : 4);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+12||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x21ff40,GH_ACTOR_MOTION_BOUNDS);
@@ -485,7 +516,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     }
     if(s->substate67_stage==FOLLOWUP){
         const gh_actor_motion_status status=finish_attack_followup(s,p,
-            em79_combo||em1f_combo||west_em03||counter_combo||r104||north||twin||registered_default||shield_combo);
+            deck_combo||em79_combo||em1f_combo||west_em03||counter_combo||r104||north||twin||registered_default||shield_combo);
         if(status)return status;
     }
     return advance_state0_tail(s,p);

@@ -46,6 +46,26 @@ static inline int gh_r206_wall_md2_model(const gh_actor_model *m, const gh_title
          (uint16_t)gh_r202_entry_word(p + 0x640) == e->request.entry_number &&
          gh_r202_entry_word(p + 0x16c4) == 2;
 }
+/* Native R206 EM0C occurrence1 retains runtime205 after landing.
+ * 436120[205-205] is215124:15A4, four ticks, scale1;2151E8
+ * alone chooses frame0/4 from variant1/0. */
+static inline int gh_r206_wall_evade_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                                uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!b || !b->model || !b->model->enemy_entry || !b->work || b->work->room != 0x206 ||
+      !gh_r202_escort_model(b->model, &b->model->enemy_entry->object.view))
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const uint8_t *p = b->model->root.bytes;
+  const gh_object_view *r = &e->resource;
+  return b->resource == r->bytes && b->resource_bytes == r->file_extent && r->file_extent >= 0x15ac &&
+         !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_pools &&
+         !b->borrowed_resource_handle && !b->borrowed_resource_snapshot_known &&
+         (gh_r202_entry_word(p + 0x2f4) & 65535u) == 0xa00 && p[0x2f6] <= 1 && p[0x2f7] <= 1 &&
+         !p[0x17c3] && !gh_r202_entry_word(p + 0x6ec) && !gh_r202_entry_word(p + 0x6f0) &&
+         start == (p[0x2f7] ? 0u : 0x40800000u) && blend == 3 && flags == 0x40 &&
+         mot == gh_r202_entry_word(r->bytes + 0x15a4) && seq == gh_r202_entry_word(r->bytes + 0x15a8);
+}
 static inline int gh_r206_wall_jump_model(const gh_actor_model *m, const gh_title_player_view *a)
 {
   if (!gh_r206_wall_md2_model(m, a))
@@ -120,6 +140,7 @@ static inline int gh_native_evade_dust_owner(const gh_actor_model *m, const gh_t
       t->b.borrowed_resource_entry || t->b.borrowed_resource_pools || t->b.borrowed_resource_handle ||
       t->b.borrowed_resource_snapshot_known)
     return 0;
+  if(m->work->room==0x206&&gh_r202_escort_model(m,a))return 1;
   if (gh_actor_motion_r203_em08_binding(&t->b))
     return 1;
   const uint8_t *p = a->bytes;

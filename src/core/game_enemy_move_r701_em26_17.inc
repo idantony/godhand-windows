@@ -1,9 +1,9 @@
 enum { EM26_SAMPLE = 225, EM26_CHOOSE, EM26_ROTATE, EM26_TRANSLATE };
-/* Original244CF8 app17, shared by every certified R701 EM26. */
+/* 244CF8 app17 drives the R700 and R701 reinforcements. */
 static int r701_em26_appearance_end(const gh_enemy202_move *s, const uint8_t *p)
 {
   return s && s->enemy && s->pending_ai_pc == 0x244cf8 && s->substate67_stage == EM26_CHOOSE &&
-         s->runtime.entry->request.appearance == 17 && gh_r701_em26_resource(&s->runtime.motion->b) &&
+         s->runtime.entry->request.appearance == 17 && gh_wave_244cf8_resource(&s->runtime.motion->b) &&
          registered_stage6_owner(s, p) && word(p + 0x2f4) == 0x38700u && p[0x436] &&
          completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]) && bound_recovery_row(s, 0xd78);
 }
@@ -13,7 +13,7 @@ static gh_actor_motion_status advance_r701_em26_17(gh_enemy202_move *s, uint8_t 
   gh_actor_motion *m = s->runtime.motion;
   gh_title_player_view *v = &a->entry.object.view;
   uint32_t pc = 0;
-  if (a->entry.request.appearance != 17 || !gh_r701_em26_resource(&m->b) ||
+  if (a->entry.request.appearance != 17 || !gh_wave_244cf8_resource(&m->b) ||
       !registered_stage6_owner(s, p) || !registered_own_motion_resource(s) || !positive_hp(p) ||
       s->runtime.timers->held || s->runtime.timers->loose || word(p + 0x6ec) || word(p + 0x6f0) ||
       word(p + 0x708) ||

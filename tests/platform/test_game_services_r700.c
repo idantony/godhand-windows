@@ -8,6 +8,64 @@ static uint64_t hash(const void*v,size_t n){const uint8_t*p=v;uint64_t h=UINT64_
 static unsigned running(void){unsigned n=0;for(unsigned i=0;i<16;i++)n+=!!s->scenario_records[i].running;return n;}
 typedef struct{int done;gh_room_module_status result;}loader;
 static void module_load(void*p,int32_t a){loader*c=p;C(!a);c->result=gh_room_module_load_002be708(&s->module,0x700);c->done=1;}
+static void check_arena(void)
+{
+  uint32_t stop = 0;
+  C(room_r700_arena_1b50(s, 5, &stop) && stop == 0x1c90);
+  for (unsigned selected = 0; selected < 5; selected++) {
+    uint8_t current[15];
+    gh_at_native_unit unit;
+    for (unsigned id = 0; id < 15; id++) {
+      C(!gh_scene_at_find_id_002c3118(&s->scene_at, id, &unit) && unit.bytes);
+      current[id] = unit.bytes[0x34] & 1u;
+    }
+    stop = 0;
+    C(!room_r700_arena_1b50(s, selected, &stop) && !stop);
+    for (unsigned id = 0; id < 15; id++) {
+      C(!gh_scene_at_find_id_002c3118(&s->scene_at, id, &unit) && unit.bytes);
+      C((unit.bytes[0x34] & 1u) == (id == 9 || id == 13 || id == 14 ? current[id] : 0));
+    }
+    C(!room_r700_arena_1d10(s, selected, &stop) && !stop);
+    for (unsigned id = 0; id < 15; id++) {
+      C(!gh_scene_at_find_id_002c3118(&s->scene_at, id, &unit) && unit.bytes);
+      C((unit.bytes[0x34] & 1u) == current[id]);
+    }
+  }
+}
+static void check_wave(gh_game_init_state *init)
+{
+  uint8_t *free_slots = s->room_state.active + 0x1610;
+  uint8_t slots[12], saved[12];
+  memcpy(slots, free_slots + 16, sizeof(slots));
+  memcpy(saved, s->title_player.view.alias_f0, sizeof(saved));
+  memset(s->title_player.view.alias_f0, 0, sizeof(saved));
+  const float points[][4] = {{3, 99, 4, 1}, {-4, 0, 3, 1}, {256, 0, 0, 1}};
+  float nearest;
+  int selected;
+  uint32_t stop = 0;
+  C(room_wave_nearest_xz(s, NULL, 3, 32, &selected, &nearest, &stop) && stop == 0x1f7eb0);
+  stop = 0;
+  C(!room_wave_nearest_xz(s, points, 3, 32, &selected, &nearest, &stop) && selected == 0 && nearest == 25);
+  C(!room_wave_nearest_xz(s, points, 3, 0, &selected, &nearest, &stop) && selected == 1 && nearest == 25);
+  C(!room_wave_nearest_xz(s, points + 2, 1, 32, &selected, &nearest, &stop) && selected == -1 &&
+    nearest == 65535);
+  memcpy(s->title_player.view.alias_f0, saved, sizeof(saved));
+
+  gh_game_mt before = init->random, oracle = before;
+  w32(free_slots + 16, 20);
+  C(!room_r700_spawn_1ed8(s, points[0], &stop) && !stop && !memcmp(&before, &init->random, sizeof(before)));
+  w32(free_slots + 16, 19);
+  w32(free_slots + 20, 0x001ffffeu);
+  for (unsigned i = 0; i < 514; i++) {
+    uint32_t value;
+    C(!gh_game_mt_next_0030f348(&oracle, &value));
+  }
+  C(!room_r700_spawn_1ed8(s, points[0], &stop) && !stop && !memcmp(&oracle, &init->random, sizeof(oracle)));
+  C(u32(free_slots + 16) == 19 && u32(free_slots + 20) == 0x001ffffeu);
+  init->random = before;
+  memcpy(free_slots + 16, slots, sizeof(slots));
+}
+
 static void check(gh_disc*d,const uint8_t*elf,size_t en,uint32_t flags)
 {
  s=calloc(1,sizeof(*s));C(s);size_t rn,ln;uint8_t*raw=load(d,"st7/r700.dat",&rn),*lang=load(d,"etc/core_usa.bin",&ln);uint64_t original_hash=hash(raw,rn);gh_bundle room,language;gh_bundle_entry idd;
@@ -36,9 +94,11 @@ static void check(gh_disc*d,const uint8_t*elf,size_t en,uint32_t flags)
  else{
   C(!e&&!pc&&s->r700_stage==53&&running()==((flags&0x40000000u)?1:2));used=gh_heap_used(heap);gh_game_mt ready=init->random;C(!room_r700_init(s,&pc)&&gh_heap_used(heap)==used&&!memcmp(&ready,&init->random,sizeof(ready)));
   if(!flags){const unsigned a=u32(s->room_state.active+0x1610),b=u32(s->room_state.active+0x1614);C(a<5&&b<5&&a!=b&&u32(s->room_state.active+0x1618)==(0xf8000000u&~(0x80000000u>>a)&~(0x80000000u>>b)));C(memcmp(&pre,&ready,sizeof(pre)));}
+  if(!flags){check_wave(init);check_arena();}
   for(unsigned n=0;n<600;n++)C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!room_r700_move(s,&pc));
   if(!flags){C(s->r700_frontier==0x126770&&running()==2&&u32(s->room_state.active+4)==0x40000000u);C(!memcmp(&ready,&init->random,sizeof(ready)));}
-  else{C(s->r700_frontier==0x1b50&&!running()&&(u32((const uint8_t*)&work+0x5ec)&0xc0000000u)==0xc0000000u);}
+  /* No player model is bound in this fixture. The retry now reaches PL00 reset. */
+  else{C(s->r700_frontier==0x12c418&&!running()&&(u32((const uint8_t*)&work+0x5ec)&0xc0000000u)==0xc0000000u);}
   /* Authored AT14 is a notice button. It is never reclassified as a jump. */
   gh_at_native_unit at;C(!gh_scene_at_find_id_002c3118(&s->scene_at,14,&at)&&at.bytes&&at.bytes[0x35]==2&&at.bytes[0x3b]==8&&u32(at.bytes+0x3c)==0x2470);gh_scene_at_task_request request={at,4,2,0x2c2138,0,2};gh_game_action_buttons_reset_001f72c0(&s->action_buttons);C(!gh_game_services_r700_action_offer(s,&request,&pc));uint8_t copy[0x9c];memcpy(copy,at.bytes,sizeof(copy));request.unit.bytes=copy;C(gh_game_services_r700_action_offer(s,&request,&pc)==GH_AT_UNSUPPORTED);C(gh_game_services_r700_area_action(s,0x2c2138,copy,&pc)==GH_ACTION_STEP_UNSUPPORTED);
   if(!flags){C(gh_game_services_task_status(s,&pc)==GH_SCENE_STEP_UNSUPPORTED&&pc==0x126770);}

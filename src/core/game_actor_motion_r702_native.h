@@ -51,6 +51,31 @@ static inline int gh_r702_native_binding(const gh_actor_motion_bindings *b)
          p[0x640] == e->request.entry_number && !p[0x641] && p[0x1650] == e->request.appearance &&
          p[0x1651] == e->request.entry_number;
 }
+/* R700 EMS3..6 are physical EM76 with the original EM24 dependency.
+ * 23BE80/23CCE0 select exactly 18DC or18E4 from one MT low bit. */
+static inline int gh_r700_em24_recovery_binding(const gh_actor_motion_bindings *b)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !b->work || b->work != e->b.work || m->work != b->work || b->work->room != 0x700 ||
+      e->request.object_kind != 0x276 || e->request.dependency_kind != 0x224 ||
+      e->request.dependency_flags || e->request.entry_number < 3 || e->request.entry_number > 6 ||
+      e->request.appearance || e->request.flags || !gh_enemy_stage7_is_cem00_entry(&e->request, 0x700) ||
+      m != &e->initialize.model.model || m->root.bytes != e->object.view.bytes || m->root.size < 0x1978 ||
+      m->part_count != 30 || !gh_enemy_entry_model_has_registered_resource(m) ||
+      !e->resource.file_extent_known || e->resource.file_extent != 5777856u ||
+      e->resource.file_extent > e->resource.size || b->resource != e->resource.bytes ||
+      b->resource_bytes != e->resource.file_extent || b->borrowed_resource_owner ||
+      b->borrowed_resource_entry || b->borrowed_resource_pools || b->borrowed_resource_handle ||
+      b->borrowed_resource_snapshot_known)
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  return (gh_r702_word(p + 0x2fc) >> 16) == 0x276 && gh_r702_word(p + 0x564) == 0x224 &&
+         !gh_r702_word(p + 0x1644) && gh_r702_word(p + 0x1648) == 0x224 && !gh_r702_word(p + 0x164c) &&
+         p[0x640] == e->request.entry_number && !p[0x641] && !p[0x1650] &&
+         p[0x1651] == e->request.entry_number && !gh_r702_word(p + 0x6e4) && !gh_r702_word(p + 0x6e8) &&
+         !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0) && !gh_r702_word(p + 0x708);
+}
 static inline int gh_r702_md2_binding(const gh_actor_motion_bindings *b)
 {
   if (!gh_r702_native_binding(b))
@@ -132,6 +157,12 @@ static inline int gh_r702_md2_bound_hold(const gh_actor_motion *m, unsigned phas
 static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                             size_t sequence, uint32_t start, unsigned blend, uint16_t flags)
 {
+  if (gh_r700_em24_recovery_binding(b) && !start && blend == 10 && !flags) {
+    const uint8_t *p = b->model->root.bytes;
+    const unsigned state = gh_r702_word(p + 0x2f4) & 65535u;
+    if ((state == 0x6b00u || state == 0x6c00u) && p[0x2f6] <= 1 && !p[0x2f7] && !p[0x17c3])
+      return gh_r702_pair(b, motion, sequence, 0x18dc) || gh_r702_pair(b, motion, sequence, 0x18e4);
+  }
   /*235E18/236014/23606C issue EM1E's own MD4 hold pairs. */
   if (gh_r702_md2_binding(b) && !start && !flags) {
     const uint8_t *p = b->model->root.bytes;

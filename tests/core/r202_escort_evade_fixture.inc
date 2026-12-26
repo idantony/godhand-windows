@@ -48,7 +48,13 @@ static void check_r202_escort_evade(gh_enemy_actor*a,gh_game_title_player*player
    C(!gh_enemy202_move_bind_room_state(&move,room)&&!gh_enemy202_move_bind_opacity(&move,opacity)&&!gh_enemy202_move_bind_player_aux_698(&move,NULL)&&!gh_enemy202_move_bind_targets(&move,&targets)&&!gh_enemy202_move_bind_scene_jump(&move,&areas,r202_escort_motion_scene)&&!gh_enemy202_move_bind_impact(&move,&impact));
    const gh_game_mt tail_before=init->random;const unsigned paired_before=init->enemies[0x541],behavior_before=word(p+0x16d0);
    gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,a,&player->view,elf,elf_size);
-   if(frame==14){gh_game_mt expected=tail_before;r202_evade_reference_tail(&expected,field(p+0x618),paired_before,behavior_before);C(!memcmp(&expected,&init->random,sizeof(expected)));}
+   if (frame == 14) {
+     gh_game_mt expected = tail_before;
+     r202_evade_reference_tail(&expected, field(p + 0x618), paired_before, behavior_before);
+     C(!memcmp(&expected, &init->random, sizeof(expected)));
+     if (a->entry.request.entry_number == 2 && test == 4)
+       C(init->random.index == 1);
+   }
    fprintf(stderr,"ESCORT EVADE stamp%u test%u frame%u e%u pc%X state%X sub%u row%zX/%zX sample%g scale%g timer%g distance%g RNG%u\n",r202_opening_half(p+0x640),test,frame,status,move.frontier,word(p+0x2f4),move.substate67_stage,a->motion.motion.motion.offset,a->motion.motion.sequence_offset,field(p+0x430),field(p+0x604),field(p+0x600),field(p+0x618),init->random.index);
    if(status){
     C(move.frontier==0x273960);const gh_game_mt random=init->random;uint8_t*copy=malloc(bytes);C(copy);memcpy(copy,p,bytes);
@@ -89,9 +95,19 @@ static void check_r202_escort_evade(gh_enemy_actor*a,gh_game_title_player*player
    if(frame&&word(p+0x2f4)!=0x01010a00u)break;
   }
   for(unsigned drain=0;drain<100;drain++){int live=0;C(!gh_effect_create_actor_has_live_refs(a->entry.b.effects,&a->entry.object.view,&live));if(!live)break;gh_game_effects_frame step={0};gh_effect_status e=gh_game_effects_frame_update_0030f228(&step,&fx);if(e)fprintf(stderr,"EVADE FX drain%u e%u pc%X\n",drain,e,step.frontier);C(!e);if(drain==99)C(0);}
-  C(moves>0&&moves<100&&(paused||!word(p+0x2f4)));fprintf(stderr,"ESCORT EVADE END stamp%u test%u moves%u paused%u state%X\n",r202_opening_half(p+0x640),test,moves,paused,word(p+0x2f4));
+  /* Original 21549C now follows the successful 273960 ray. The second
+   * escort with seed 5 takes the unobstructed escape and retains action 13. */
+  C(moves == 15 && !paused);
+  if (a->entry.request.entry_number == 2 && test == 4) {
+    C(word(p + 0x2f4) == 0x1300 && word(p + 0x16c0) == 0x42f00000 && word(p + 0x16c4) == 14);
+    C((word(p + 0x16d4) & 0x800) && !word(p + 0x16e0));
+    C(isfinite(field(p + 0x16b0)) && isfinite(field(p + 0x16b4)) && isfinite(field(p + 0x16b8)));
+  } else
+    C(!word(p + 0x2f4));
+  fprintf(stderr, "ESCORT EVADE END stamp%u test%u moves%u paused%u state%X\n",
+          r202_opening_half(p + 0x640), test, moves, paused, word(p + 0x2f4));
  }
  memcpy(p,saved,bytes);*init=*original;a->motion.motion=old;a->timers=old_timers;memcpy(player->view.bytes,player_saved,sizeof(player_saved));put((uint8_t*)work+0x210,tick);free(saved);free(original);C(!gh_scene_at_units_release(&areas));
- printf("PASS R202205 stamp%u native265808to0A1/15A4root/real58:2/nativeESP1A/drain/original215460exit/ray273960retry\n",r202_opening_half(p+0x640));
+ printf("PASS R202205 stamp%u native265808to0A1/15A4root/real58:2/nativeESP1A/drain/original215460exit/ray273960escape\n",r202_opening_half(p+0x640));
 }
 #endif

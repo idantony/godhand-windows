@@ -21,7 +21,7 @@ static int r202_escort_owner(const gh_enemy202_move*s,const uint8_t*p)
   * landing. Only share the authenticated post-landing moves. */
  if (e && e->b.work && e->b.work->room == 0x206)
    return (s->pending_ai_pc == 0x216078 || s->pending_ai_pc == 0x217560 || s->pending_ai_pc == 0x21a538 ||
-           s->pending_ai_pc == 0x2289b8) &&
+           s->pending_ai_pc == 0x2289b8 || s->pending_ai_pc == 0x214de0) &&
           m == &a->motion.motion && t == &a->timers && e == s->runtime.entry && e->object.view.bytes == p &&
           m->b.model == &e->initialize.model.model && m->b.model->motion_owner == m &&
           gh_r202_escort_model(m->b.model, &e->object.view) && registered_motion(&s->runtime) &&

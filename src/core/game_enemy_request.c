@@ -87,6 +87,22 @@ gh_actor_motion_status gh_enemy_set_data_position_00295380(const gh_room_state *
     return GH_ACTOR_MOTION_OK;
 }
 
+/* Original295400: stamp lookup, radians to the authored signed yaw halfword. */
+gh_actor_motion_status gh_enemy_set_data_rotation_00295400(const gh_room_state *room, uint16_t stamp,
+                                                           uint32_t yaw_bits)
+{
+  uint8_t *record;
+  gh_actor_motion_status status = find_room_enemy_002bef60(room, stamp, &record);
+  if (status || !record)
+    return status;
+  uint16_t encoded;
+  uint32_t frontier = 0;
+  if (gh_em_quantize_chopzero_reference(yaw_bits, 1, &encoded, &frontier))
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  memcpy(record + 6, &encoded, 2);
+  return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_enemy_set_data_appearance_00295458(const gh_room_state *room,
     uint16_t stamp,uint8_t appearance)
 {

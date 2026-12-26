@@ -1,10 +1,20 @@
-/* Original R700 six, R701 twenty-one and R702 twelve cEm00 placements.
+/* R700 has six initial placements plus the delayed SetEm rows below.
  * R700's native276 stamp0 and R701 EMA2/EMA D are distinct controllers. */
 int gh_enemy_stage7_is_cem00_entry(const gh_enemy_request *r,uint16_t room)
 {
   if(gh_enemy_r704_is_265_entry(r,room))return 1;
   if (!r)
     return 0;
+  /* SetEm clears bit31 of the saved flags before 2905D0. The two
+   * Area9 releases (7,8) and the twenty REL1ED8 draws use app17. */
+  if (room == 0x700 && r->object_kind == 0x276) {
+    const unsigned stamp = r->entry_number;
+    if (stamp == 7 || stamp == 8 || (stamp >= 11 && stamp <= 30)) {
+      const unsigned dependency = stamp <= 8 || (stamp <= 23 && (stamp & 1u)) ? 0x226 : 0x20f;
+      return r->dependency_kind == dependency && r->appearance == 17 && r->flags == 0x40000000u &&
+             !r->dependency_flags;
+    }
+  }
   static const struct {
     uint16_t room, kind, dependency;
     uint8_t stamp, appearance;

@@ -6162,8 +6162,17 @@ static int r400_wait_square_take(const gh_enemy_actor *enemy,
   const unsigned saved=word(p+0x17ac);
   if(!saved||saved>148||word(p+0x17b4)!=3||hp!=(saved>3?saved-3:0)||
    (saved>3?(state!=1u&&state!=0x101u):state!=2u))return 0;
- }else if((state!=0x16b00u&&state!=0x11500u&&!navigation_phase)||hp>148||(!hp&&
-  (!word(p+0x17ac)||word(p+0x17ac)>3||word(p+0x17b4)!=3)))return 0;
+ } else if (state == 0x14500u) {
+   /* 2326A0 shares two EM10 melee samples with 21BA1C. Only a lethal
+   * Give07 has a retained sample for the subsequent 25E600 call. */
+   return native_model == 1 && (word(p + 0x564) == 0x248 || word(p + 0x564) == 0x24c) &&
+          (hp ? hp <= 3 : word(p + 0x17ac) > 0 && word(p + 0x17ac) <= 3 && word(p + 0x17b4) == 3) &&
+          !half(p + 0x3ac) && word(p + 0x16d4) == 0x08000400u &&
+          (arena_motion_sample_pair(m, p, 0x1134, 0x1138, 10, 0, 4, 0) ||
+           arena_motion_sample_pair(m, p, 0x1158, 0x115c, 10, 0, 5, 0));
+ } else if ((state != 0x16b00u && state != 0x11500u && !navigation_phase) || hp > 148 ||
+            (!hp && (!word(p + 0x17ac) || word(p + 0x17ac) > 3 || word(p + 0x17b4) != 3)))
+   return 0;
  return idle||turn||pivot||(state!=0x11500u&&arena_motion_sample_pair(m,p,0x13f0,0x13f4,10,0,0,0))||
     ((post?word(p+0x17ac)<=3:hp<=3)&&gh_enemy_r400_standing_lethal_sample(enemy));
 }
@@ -6349,8 +6358,29 @@ static int em0b_melee_take(const gh_enemy_actor *enemy,const gh_title_player_vie
         const unsigned previous=word(p+0x17ac);
         if(!previous||previous>=0x8000||word(p+0x17b4)!=3||word(p+0x17c4)!=1||
            half(p+0x17c8)!=0x2a||hp!=(previous>3?previous-3:0)||state!=(hp?1u:2u))return 0;
-    } else if (!hp || hp >= 0x8000 || (state != 0x11500 && state != 0x16b00 && state != 0x16c00))
+    } else if (!hp || hp >= 0x8000 || (state != 0x11500 && state != 0x11f00 && state != 0x16b00 && state != 0x16c00))
       return 0;
+    /* The same registered EM0B can take Give07 during225E30's
+     * original1DE4/1DF0 attack. Reuse its native binding, exact incoming
+     * player packet, completed C1 and sampled flag-track certificate.
+     * Rank5 selects the third SEQ column; mirror17C3 stays independent.
+     * The receipt remains the same after20A178 changes action to1/2. */
+    if (post || state == 0x11f00) {
+      const uint16_t far_rows[] = {0x1de4, 0x1df0};
+      for (unsigned i = 0; p[0x1864] <= 1 && i < 2; i++)
+        for (unsigned column = 1; column <= 2; column++) {
+          const size_t row = far_rows[i], seq = row + 4u * column;
+          if (m->b.resource_bytes < seq + 4 || m->sequence_offset != word(m->b.resource + seq) ||
+              m->sequence_offset > m->b.resource_bytes - 0x1c)
+            continue;
+          const unsigned count = half(m->b.resource + m->sequence_offset + 0x12);
+          if (count == (i ? 9u : 5u) &&
+              arena_motion_sample_pair(m, p, row, seq, 10, 2u * p[0x17c3], count, 0))
+            return 1;
+        }
+      if (!post)
+        return 0;
+    }
     /* 23BDA0 / 23CC00 select the same two MD2 recovery rows.
      * A square can interrupt that issued C1 before 2705D8. After
      * damage the action changes, but the same sample is still bound. */

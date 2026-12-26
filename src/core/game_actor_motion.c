@@ -48,6 +48,7 @@
 #include "registered_em27_room363.h"
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
+#include "game_actor_motion_r303_em78_attack.h"
 #include "game_om382.h"
 #include "game_enemy_3031.h"
 #include "game_actor_motion_arena_md2.h"
@@ -2360,13 +2361,16 @@ static int em10_strike_parameters(const gh_actor_motion_bindings *b, size_t moti
   unsigned md;
   if (m != &e->initialize.model.model || m->work != b->work || p != e->object.view.bytes ||
       !gh_enemy_r400_em10_model(&e->request, rd(p + 0x564), &md) || md != 1 ||
-      e->initialize.model.occurrence != md || (rd(p + 0x2f4) & ~0x10000u) != 0x1500 || p[0x17c3] > 1 ||
+      e->initialize.model.occurrence != md || p[0x2f6]>1 || p[0x2f7] ||
+      (half(p+0x2f4)!=0x1500 && half(p+0x2f4)!=0x4500) || p[0x17c3] > 1 ||
       flags != 2u * p[0x17c3] || !b->resource || b->resource != e->resource.bytes ||
       b->resource_bytes != e->resource.file_extent || b->resource_bytes < 0x1170 ||
       b->borrowed_resource_owner || b->borrowed_resource_handle)
     return 0;
   static const unsigned rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
   for (unsigned i = 0; i < 4; i++) {
+    if (half(p+0x2f4)==0x4500 && rows[i]!=0x1134 && rows[i]!=0x1158)
+      continue;
     const uint8_t *row = b->resource + rows[i];
     if (motion == rd(row) && (sequence == rd(row + 4) || sequence == rd(row + 8)))
       return 1;
@@ -2473,6 +2477,13 @@ static int r501_deck_368_parameters(const gh_actor_motion_bindings *b, size_t mo
   const float sample = (float)(7u - (e->request.entry_number & 7u));
   uint32_t sample_bits;
   memcpy(&sample_bits, &sample, 4);
+  /*21FE60 starts armed phase2;221F1C binds the shared4C0
+   * windup, followed by2227xx's4CC and4E0 continuation. */
+  if (half(p + 0x2f4) == 0x1600 && !p[0x2f7] && !start && p[0x2f6] >= 2 && p[0x2f6] <= 7) {
+    const unsigned phase = p[0x2f6], row = phase <= 3 ? 0x4c0 : phase <= 5 ? 0x4cc : 0x4e0;
+    return blend == (phase <= 3 ? 5u : 2u) && motion == rd(b->resource + row) &&
+           (sequence == rd(b->resource + row + 4) || (phase <= 3 && sequence == rd(b->resource + row + 8)));
+  }
   if (half(p + 0x2f4) == 0x100 && p[0x2f6] <= 1 && !p[0x2f7] && !blend && start == sample_bits)
     return motion == rd(b->resource + 0x44c) && sequence == rd(b->resource + 0x450);
   if (half(p + 0x2f4) == 0x100 && p[0x2f6] >= 2 && p[0x2f6] <= 3 && !p[0x2f7] && !start && blend == 10)
@@ -2521,6 +2532,38 @@ static int r501_deck_walk_parameters(const gh_actor_motion_bindings *b, size_t m
       return 1;
   }
   const uint8_t *deck_p = b->model->root.bytes;
+  if (row && blend == 10 && !flags && half(deck_p + 0x2f4) == 0x1600 && deck_p[0x2f6] <= 1 &&
+      !deck_p[0x2f7]) {
+    const gh_enemy_entry *e = b->model->enemy_entry;
+    const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+    const unsigned dep = rd(deck_p + 0x564);
+    if (a->stage == 13 && b->model->motion_owner == &a->motion.motion &&
+        !gh_enemy_timers_weapon_kind(&a->timers) &&
+        (dep == 0x202 || dep == 0x203 || dep == 0x216 || dep == 0x229 || dep == 0x22a || dep == 0x24b)) {
+      const unsigned rows[] = {0x6c4, 0x700, 0x724};
+      for (unsigned i = 0; i < 3; i++) {
+        const unsigned at = rows[i];
+        if ((at == 0x700 && dep != 0x22a) || (at == 0x724 && dep != 0x24b) || (at == 0x6c4 && dep == 0x24b))
+          continue;
+        if (motion == rd(b->resource + at) &&
+            (candidate == rd(b->resource + at + 4) ||
+             candidate == rd(b->resource + (at == 0x700 ? 0x6cc : at + 8))))
+          return 1;
+      }
+    }
+  }
+  if (row && blend == 10 && !flags && half(deck_p + 0x2f4) == 0x900 && deck_p[0x2f6] <= 1 &&
+      deck_p[0x2f7] <= 2) {
+    const gh_enemy_entry *e = b->model->enemy_entry;
+    const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+    const int attached = gh_enemy_timers_weapon_kind(&a->timers) == 0x368;
+    if (a->stage == 13 && b->model->motion_owner == &a->motion.motion)
+      for (unsigned side = 0; side < 2; side++) {
+        const unsigned at = gh_enemy_sidestep_row(rd(deck_p + 0x564), side, attached);
+        if (motion == rd(b->resource + at) && candidate == rd(b->resource + at + 4))
+          return 1;
+      }
+  }
   if (row && blend == 10 && !flags && half(deck_p + 0x2f4) == 0x500 && deck_p[0x2f6] <= 1 &&
       !deck_p[0x2f7]) {
     const gh_enemy_entry *e = b->model->enemy_entry;
@@ -3382,6 +3425,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  }
  const int em27=registered_em27_motion_parameters(b,motion,candidate,start,blend,flags);
  if(flags==2&&registered_em02_counter_seek(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r303_em78_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(registered_r303_partner_motion(b,motion,candidate,start,blend,flags))return 1;
  if(registered_default_partner_motion(b,motion,candidate,start,blend,flags))return 1;
  const int registered_mirror=registered_enemy_mirror_backend(b,motion,candidate,start,blend,flags);
@@ -3488,6 +3532,7 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  if(gh_enemy3031_motion_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(r501_deck_walk_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
+ if(gh_r206_wall_evade_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  /* 2151E8 seeks four samples into 205's variant-zero rear evade. */
  if(start_bits==0x40800000u&&blend_frames==3&&flags==0x40&&b&&b->model&&b->model->enemy_entry&&
     b->work&&b->work->room==0x202&&b->model->work==b->work&&

@@ -1,5 +1,5 @@
 /* 436324->215460. A pending273960 retains its already consumed draw;
- * the unresolved player-relative multi-ray helper is an original frontier. */
+ * retry the player-relative rays without advancing the random stream. */
     if(r202_escort&&!em08_evade&&s->substate67_stage==CHOOSE){
         const float distance=number(word(p+0x618));uint32_t draw;
         if(!isfinite(distance)||distance<0)return stop(s,0x215460,GH_ACTOR_MOTION_BOUNDS);
@@ -8,7 +8,19 @@
             s->substate67_stage=(draw&1u)?248:249;
         }else s->substate67_stage=249;
     }
-    if(r202_escort&&!em08_evade&&s->substate67_stage==248)return stop(s,0x273960,GH_ACTOR_MOTION_UNSUPPORTED);
+    if (r202_escort && !em08_evade && s->substate67_stage == 248) {
+      /* 21549C passes6.0;273960 adds0.5 for each real player-relative
+         * ray. A chosen escape returns215D20 without another chooser. */
+      int chosen;
+      gh_actor_motion_status status = evade_player_clear_00273960(s, p, &chosen);
+      if (status)
+        return status;
+      if (chosen) {
+        s->substate67_stage = 5;
+        return advance_state0_tail(s, p);
+      }
+      s->substate67_stage = 249;
+    }
     if(r202_escort&&!em08_evade&&s->substate67_stage==249){
         if(number(word(p+0x618))>12.25f&&!enemy->entry.b.init->enemies[0x541]){
             uint32_t draw;enemy->entry.b.init->enemies[0x541]=90;

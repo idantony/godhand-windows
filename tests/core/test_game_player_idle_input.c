@@ -371,7 +371,9 @@ static void test_mode_one_r2(gh_room_pools *pools)
   const int exceptions=fetestexcept(FE_ALL_EXCEPT);
   gh_player_frame_status status=gh_game_player_dodge_input_00123938(&call,&b,&result);
   if(mode==12){
-   C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==0x1169d8u&&result==17);
+   /* The R700 query now reaches the missing scene manager. */
+   C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==0x2c2638u&&result==17);
+   C(w(raw+0x2f4)==0x01010600&&!probes);
   }else if(mode==6){
    C(!status&&result==1&&call.phase==100&&w(raw+0x2f4)==0xa00&&w(init->heat+0x14)==9);
   }else if(mode==9){
