@@ -2,6 +2,99 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-27",
+    "native_receipt_created_utc": "2026-12-26T19:39:03.823166+00:00",
+    "full_verification_source": "d02a6c09fba827bdbd41d932d9df3e93a5efde09",
+    "replay_source": "b3b754021d9e38d8143ef2b835d96dbc151dc9ac",
+    "replay_scope": "Assisted two-fight route on a separate private build with the gameplay changes under test. Clean verification used the recorded full-verification revision.",
+    "native_tests_passed": 564,
+    "native_steps_passed": 1661,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 23,
+    "distinct_native_tests_passed": 587,
+    "native_modules_prepared": 403,
+    "windows_targets_verified": 12,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "consecutive_windows_battles": {
+      "start": "R806 test checkpoint",
+      "assists": [
+        "scripted input",
+        "player protection",
+        "positioning",
+        "boss health adjustments",
+        "shortened credits"
+      ],
+      "draws": "selected",
+      "hp_setup": [
+        {
+          "room": "R806",
+          "tick": 2786,
+          "before": 5464,
+          "after": 3,
+          "defeated": 3268
+        },
+        {
+          "room": "R801",
+          "tick": 6377,
+          "before": 12000,
+          "after": 6,
+          "defeated": 6487
+        }
+      ],
+      "visits": [
+        [
+          1,
+          "R020"
+        ],
+        [
+          687,
+          "R806"
+        ],
+        [
+          3393,
+          "R801"
+        ],
+        [
+          6576,
+          "R023"
+        ],
+        [
+          6595,
+          "R022"
+        ],
+        [
+          6831,
+          "R020"
+        ],
+        [
+          7232,
+          "R100"
+        ]
+      ],
+      "matched_ticks": [
+        703,
+        7600
+      ],
+      "matched_updates": 6898,
+      "ignored_fields": [],
+      "sound_polls": 48,
+      "capture_pairs": 8,
+      "clear_slot": 19,
+      "save_tick": 6776,
+      "record_bytes": 46080
+    },
+    "focused_checks": {
+      "native_checks_before_full_run": 90,
+      "subsequent_build_tool_tests": 50,
+      "subsequent_skill_tests": 210,
+      "subsequent_cold_native_checks": 19,
+      "subsequent_warm_native_checks": 18
+    },
+    "remaining": "Unassisted completion from New Game, continuous full-campaign graphics, physical controller testing and audible playback remain open."
+  },
+  "milestone_f8a55d1d": {
+    "date": "2026-12-27",
     "native_receipt_created_utc": "2026-12-26T19:01:07.218780+00:00",
     "full_verification_source": "f8a55d1d2648e7503822e38094941b15938ce3e5",
     "replay_source": "cd70ee467f4d5eeae16cada8bc4a905a43db437f",

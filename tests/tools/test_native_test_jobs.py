@@ -31,7 +31,7 @@ class TestJobsTests(unittest.TestCase):
     def test_reviewed_contracts_exist_and_hazards_stay_serial(self):
         manifest = manifest_cases(TOOLS / "build-native.py")
         self.assertTrue(build.PARALLEL_EXTRA_TESTS.issubset(set(manifest)))
-        self.assertEqual(len(build.PARALLEL_EXTRA_TESTS), 134)
+        self.assertEqual(len(build.PARALLEL_EXTRA_TESTS), 132)
         self.assertTrue({
             ('game-scene-at-point', 'tests/core/test_game_scene_at_point.c', 'none'),
             ('game-heat-gain', 'tests/core/test_game_heat_gain.c', 'none'),
@@ -41,7 +41,7 @@ class TestJobsTests(unittest.TestCase):
         for case in manifest:
             if case[2] not in ("none", "iso", "elf", "both"):
                 self.assertNotIn(case[0], approved)
-        for name in ("game-actor-matrix", "game-player-springs", "game-om309", "game-enemy-resources",
+        for name in ("game-om33f", "game-enemy-actor", "game-actor-matrix", "game-player-springs", "game-om309", "game-enemy-resources",
                      "game-em27-retired-escape", "game-actor-attached-pitch", "game-actor-attached-sound",
                      "r103-registered-take", "game-enemy-first-damage", "audio-session-volume", "video-player",
                      "se-voice", "game-object-sounds", "native-test-assertions"):

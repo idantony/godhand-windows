@@ -92,6 +92,27 @@ SPLIT_TEST_SOURCES = {
     "game-r803-prop": "tests/core/test_game_r803_prop.c",
     "game-r404-31f-retire": "tests/core/test_game_r404_31f_retire.c",
     "se-adx-sequence": "tests/core/test_se_adx_sequence.c",
+    # These shared actor and room service fixtures had a median compile and
+    # link time above four seconds across three runs. Cache only their test
+    # objects. Recheck includes and link the current game modules on every miss.
+    "game-enemy-actor": "tests/core/test_game_enemy_actor.c",
+    "game-services-r021-count-confirm": "tests/platform/test_game_services_r021_count_confirm.c",
+    "game-services-r501-ship-slot": "tests/platform/test_game_services_r501_ship_slot.c",
+    "game-services-r506": "tests/platform/test_game_services_r506.c",
+    "game-services-r600": "tests/platform/test_game_services_r600.c",
+    "game-services-r600-slide": "tests/platform/test_game_services_r600_slide.c",
+    "game-services-r601": "tests/platform/test_game_services_r601.c",
+    "game-services-r601-sound": "tests/platform/test_game_services_r601_sound.c",
+    "game-services-r603": "tests/platform/test_game_services_r603.c",
+    "game-services-r604": "tests/platform/test_game_services_r604.c",
+    "game-services-r606": "tests/platform/test_game_services_r606.c",
+    "game-services-r607": "tests/platform/test_game_services_r607.c",
+    "game-services-r608": "tests/platform/test_game_services_r608.c",
+    "game-services-r608-bridge": "tests/platform/test_game_services_r608_bridge.c",
+    "game-services-r608-float": "tests/platform/test_game_services_r608_float.c",
+    "game-services-r700": "tests/platform/test_game_services_r700.c",
+    "game-services-r702": "tests/platform/test_game_services_r702.c",
+    "game-services-r804": "tests/platform/test_game_services_r804.c",
     # Arena focuses 51..55 rebuilt this fixture against different archives
     # with the same 158 project dependencies. Keep fresh -M and relink.
     "game-enemy-motion": "tests/core/test_game_enemy_motion.c",
@@ -305,7 +326,6 @@ PARALLEL_EXTRA_TESTS = frozenset({
     ('game-om322', 'tests/core/test_game_om322.c', 'both'),
     ('game-om323', 'tests/core/test_game_om323.c', 'both'),
     ('game-om324', 'tests/core/test_game_om324.c', 'both'),
-    ('game-om33f', 'tests/core/test_game_om33f.c', 'both'),
     ('game-om346', 'tests/core/test_game_om346.c', 'both'),
     ('game-om354', 'tests/core/test_game_om354.c', 'both'),
     ('game-om35d', 'tests/core/test_game_om35d.c', 'both'),
@@ -319,7 +339,6 @@ PARALLEL_EXTRA_TESTS = frozenset({
     ('game-player-hitarea-tail', 'tests/core/test_game_player_hitarea_tail.c', 'both'),
     ('game-om-factory', 'tests/core/test_game_om_factory.c', 'iso'),
     ('game-actor-scroll-links', 'tests/core/test_game_actor_scroll_links.c', 'iso'),
-    ('game-enemy-actor', 'tests/core/test_game_enemy_actor.c', 'iso'),
     ('game-effect-r200-em0c-producer', 'tests/core/test_game_effect_r200_em0c_producer.c', 'iso'),
     ('game-effect-r200-part15', 'tests/core/test_game_effect_r200_part15.c', 'iso'),
     ('game-enemy-em0c-near', 'tests/core/test_game_enemy_em0c_near.c', 'iso'),

@@ -5,6 +5,55 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="two-fights"></a>
+## Two consecutive boss fights / 连续两场首领战
+
+An assisted test started from an R806 checkpoint on a private Windows
+build with the changes under test. It used scripted input, positioning,
+player protection, reduced boss health and shortened credits. The game
+processed the hits, room transitions, results and save.
+
+| Event / 事件 | Update / 更新序号 | Observation / 结果 |
+| --- | ---: | --- |
+| R806 · EM56 | 2,786 → 3,268 | 5,464 → 3 (test setup / 测试调整) → 0 |
+| R801 · EM6A | 3,393 → 6,377 | 12,000 → 6 (test setup / 测试调整) |
+| R801 · hits / 命中 | 6,389 → 6,487 | 6 → 3 → 0 |
+| R023 → R022 | 6,576 → 6,595 | Ending and results / 结局与结算 |
+| Slot 19 / 第 19 槽 | 6,776 | 46,080 bytes / 字节 |
+| R020 → R100 | 6,831 → 7,232 | Title and opening room / 标题与起始房间 |
+
+The Direct3D run matched the CPU reference on all 6,898 updates from
+703 through 7,600 inclusive, with no excluded state fields. The comparison
+also covered 48 sound polls and eight pairs of world and composite captures.
+Only clock fields and the corresponding checksum differed between the save
+records. Drawing was selective. Full-health play, audio output and continuous
+rendering across these fights still need separate testing.
+
+本次使用开发中的 Windows 测试版，从 R806 检查点开始，启用了脚本输入、辅助站位、
+玩家保护和首领血量调整，并缩短了片尾。两场战斗的最后几次攻击、房间切换、结算和
+存档均由游戏逻辑处理。Direct3D 版与 CPU 参考回放在第 703 至 7,600 次更新间
+逐次一致，未排除任何状态字段。另核对了 48 次声音轮询和 8 组场景、合成画面。
+两份通关记录仅时钟字段和对应校验值不同。测试使用选帧绘制，完整血量流程、
+实际听感和两场战斗全程连续绘制仍需另验。
+
+Separate combat tests exercised R801 arm attacks and projectile damage,
+R806 guard, airborne reactions and wake kicks, and enemy cleanup before
+the next R103 wave. The native tests use the disc's motion and sequence
+pairs, check the previous effect release and reject mismatched calls.
+
+其他战斗测试分别覆盖了 R801 的手臂攻击与投射物伤害、R806 的防御、空中受击与
+起身踢，以及 R103 下一波敌人登场前的清理。原生测试直接读取光盘的动作和时序数据，
+检查旧特效的释放，并验证错误的动作组合会被拒绝。
+
+After full verification, 18 slow test sources moved to the object cache.
+Their cumulative build time across compiler and linker jobs fell from
+140.06 to 9.75 seconds on a warm rerun. The 18 tests ran again and passed.
+Two fixtures that can open audio outputs now run serially.
+
+完整回归后，18 个较慢的测试文件改为复用编译结果。对这 18 项汇总编译、依赖检查与
+链接耗时，首次为 140.06 秒，命中缓存后为 9.75 秒。18 项均重新执行并通过。
+两个可能打开音频设备的测试已改为串行执行。
+
 <a id="windows-clear-reload"></a>
 ## Windows final fight, results and reload / Windows 末战、结算与读档
 

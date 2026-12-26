@@ -12,6 +12,9 @@ apply without changes. No test, vector, diagnostic, link or assertion is removed
 | `game-heat-gain` (`none`) | `test_game_heat_gain.c`, `heat_full_gain_fixture.inc`, `game_init.c` heat leaf: caller-owned state/save/player byte arrays and MT snapshots. FEnv/errno are process-local and restored. No save-card/file service, audio device, input path or persistent environment access. |
 | `game-stage-shadow` (`iso`) | `test_game_stage_shadow.c` includes `test_game_stage.c` and `game_stage_pitch_fixture.inc`, plus indexed-layout/font/texture functions. The absolute ISO argument is opened read-only through `gh_disc_open`; decoded/material-cache state, synthetic mutated textures, pitch oracle, timer and all buffers are process-local. No GPU/device/window, disk output, scratch protocol or persistent cache. |
 
+The serial queue includes `game-enemy-actor` and `game-om33f`. Their included
+audio fixtures can open output devices. Both tests still run in full verification.
+
 The recursive test-source safety guard covers included `.inc` and `.c` files.
 It rejects obvious file writers, process launches, audio-output constructors,
 environment mutations and scratch helpers. This is a review alarm, not a sandbox:

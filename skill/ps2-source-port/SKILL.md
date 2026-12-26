@@ -1307,6 +1307,21 @@ Use three checks when a long movie blocks repeated testing.
 
 ## Shorten the verification loop
 
+* When many replays stop during combat, run
+  `python scripts/group-combat-stops.py RUN1 RUN2 ...` on their directories.
+  It reads the receipt and at most the last 256 KiB of each plain stderr log.
+  The output groups receiver state, motion, sequence and effect at the same
+  failing address. Use it to find common fixes before repeating a long route.
+  A missing packet stays unknown. A zero frontier can mean a test cap or
+  timeout. Check the exit code and destination before reporting completion.
+* For very large actors, compare a hit with the live part collision shape
+  and its source matrix. The actor origin can be many body lengths away.
+  Test-only positioning can shorten the wait for contact. Keep the attack,
+  collision, damage and recovery paths live and disclose positioning assists.
+* A state can change before the next animation binds. Check the issued
+  motion, mirror, blend, resource generation and exact sequence interval on
+  both sides of the handoff. Share that check across damage, effects and
+  audio. Keep the original hit kind when deciding whether to double power.
 * For each blocked encounter, run three variants from the same entry.
   Clear the spawn rows, restore the ordinary group, then restore the story
   actor. Use the original placement indices. Report the earliest failed
