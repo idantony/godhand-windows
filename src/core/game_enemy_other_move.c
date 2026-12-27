@@ -1769,11 +1769,15 @@ static gh_actor_motion_status heavy_move_tail(gh_enemy_other_move *s,gh_enemy2a2
     if(s->stage==16){
         if(gh_actor_finish_model_resume_0014a038(&s->finish,model,policy))
             return stop(s,model->frontier?model->frontier:0x14a038,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(prefix->bindings.work->room==0x101&&gh_enemy2a2_is_r101_entry(&prefix->request)){
-            pc=heavy_part_spring_002890a0(prefix);
-            if(pc)return stop(s,pc,GH_ACTOR_MOTION_UNSUPPORTED);
-        }else if(word(p+0x564)==0x2a7||word(p+0x564)==0x2ab){
-            return stop(s,0x2890a0,GH_ACTOR_MOTION_UNSUPPORTED);
+        /* 2890CC selects the same joint for both EMA3 escape actors. */
+        if ((prefix->bindings.work->room == 0x101 && gh_enemy2a2_is_r101_entry(&prefix->request)) ||
+            (prefix->bindings.work->room == 0x200 && gh_enemy2a2_is_r200_entry(&prefix->request) &&
+             word(p + 0x564) == 0x2a7)) {
+          pc = heavy_part_spring_002890a0(prefix);
+          if (pc)
+            return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
+        } else if (word(p + 0x564) == 0x2a7 || word(p + 0x564) == 0x2ab) {
+          return stop(s, 0x2890a0, GH_ACTOR_MOTION_UNSUPPORTED);
         }
         s->stage=17;
     }
@@ -2512,7 +2516,8 @@ gh_actor_motion_status gh_enemy363_ground_move_001c9860(gh_enemy_other_move *s,
     gh_enemy_weapon *w=actor?actor->weapon:NULL;
     if(!s||!w||!runtime||runtime->scene_tables!=actor->actors||!actor->actors||
        runtime->init!=w->bindings.init||actor->parent||actor->parent_model||
-       (w->kind!=0x363&&!gh_ems_dropped_live(w->bindings.pools,w,w->handle,&actor->model,0x361))||
+       (w->kind!=0x363&&!gh_ems_dropped_live(w->bindings.pools,w,w->handle,&actor->model,0x361)&&
+        !gh_ems_dropped_live(w->bindings.pools,w,w->handle,&actor->model,0x368))||
        actor->model.external_parent||actor->model.external_owner||!actor->model.ready||
        actor->model.native_identity!=&actor->model||actor->model.root.bytes!=w->object.view.bytes||
        !w->object.view.bytes||w->object.view.size!=GH_ENEMY_WEAPON_363_BYTES||

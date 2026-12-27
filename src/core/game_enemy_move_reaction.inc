@@ -2480,6 +2480,12 @@ static int registered_native_death_transform(const gh_enemy202_move *s, const ui
     return 0;
   if (late_death_owner(s, p))
     return 1;
+  if (word(p + 0x564) == 0x229 && gh_r200_em28_death_bound(s->runtime.motion) && !s->enemy->timers.held &&
+      !s->enemy->timers.room_weapon_handle &&
+      gh_enemy_timers_loose_chain_is_registered(&s->enemy->timers)) {
+    const uint8_t *leaf = elf_span(s->elf, s->elf_bytes, 0x443ac0u + 4u * (0x229u - 0x205u), 4);
+    return leaf && word(leaf) == 0x25e8a0;
+  }
   if (gh_r101_md3_square_death_resource(&s->runtime.motion->b) &&
       gh_r101_md3_square_death_row(s->runtime.motion)) {
     const uint8_t *leaf = elf_span(s->elf, s->elf_bytes, 0x443ac0u + 4u * (0x20fu - 0x205u), 4);
@@ -2654,7 +2660,8 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
         if (!s->enemy || entry != &s->enemy->entry || !manager || !entry->b.work ||
             entry->object.view.bytes != p || !entry->published || !registered_motion(&s->runtime) ||
             (entry->request.dependency_kind != word(p + 0x564) &&
-             !((take19_landed || wall_landed) && gh_r701_melee_resource(&s->runtime.motion->b,0x22a))) ||
+         !(native_death && word(p+0x564)==0x229 && gh_r200_em28_death_bound(s->runtime.motion)) &&
+         !((take19_landed || wall_landed) && gh_r701_melee_resource(&s->runtime.motion->b,0x22a))) ||
             (word(p + 0x564) != 0x200 && !md2 && !md1 && !wall_landed && !take19_landed &&
              !(caller_flags == 0 && r400_death_owner(s, p)) && !native_death) ||
             !(word(p + 0x16d0) & 0x200u) || (word(p + 0x16d4) & 0x1000000u) || manager->enemies[0x53e] ||

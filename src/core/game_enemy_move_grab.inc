@@ -323,17 +323,21 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
     /* 439F00 ->23547C. EM52's own MD0 near/far grab, not EM50. */
     const int em2c_grab=r803_em2c_grab_owner(s,p);
     const int em25_grab=r702_em25_grab_owner(s,p);
-    const unsigned paired_flags=em2c_grab?2u:0u;
-    const int paired_grab = enemy && ((dependency == 0x252 && registered_r302_em52_owner(runtime))||r400_grab_owner(s,p)||em2c_grab||em25_grab) &&
-                          registered_own_motion_resource(s) && positive_hp(p) && p[0x2f7] <= 1 &&
-                          runtime->entry == &enemy->entry && runtime->timers == &enemy->timers &&
-                          !word(p + 0x6ec) && !word(p + 0x6f0) &&
-                          ((!p[0x2f6] && half(p + 0x2f4) == 0x4b00) ||
-                           (completed_registered_motion_call(s, 0, 10, paired_flags) &&
-                            (bound_paired_grab_row(s, 0x1460) || bound_paired_grab_row(s, 0x1494)) &&
-                            ((half(p + 0x2f4) == 0x4b00 && p[0x2f6] == 1) ||
-                             (s->substate67_stage == GRAB_PLAYER &&
-                              (half(p + 0x2f4) == (em2c_grab?0x6100u:0x5800u) || half(p + 0x2f4) == 0x5900)))));
+    const int r200_em1a_grab = r200_em1a_combat_owner(s, p);
+    const unsigned paired_flags = em2c_grab ? 2u : r200_em1a_grab ? 2u * p[0x17c3] : 0u;
+    const int paired_grab =
+        enemy &&
+        ((dependency == 0x252 && registered_r302_em52_owner(runtime)) || r400_grab_owner(s, p) ||
+         em2c_grab || em25_grab || r200_em1a_grab) &&
+        registered_own_motion_resource(s) && positive_hp(p) && p[0x2f7] <= 1 &&
+        runtime->entry == &enemy->entry && runtime->timers == &enemy->timers && !word(p + 0x6ec) &&
+        !word(p + 0x6f0) &&
+        ((!p[0x2f6] && half(p + 0x2f4) == 0x4b00) ||
+         (completed_registered_motion_call(s, 0, 10, paired_flags) &&
+          (bound_paired_grab_row(s, 0x1460) || bound_paired_grab_row(s, 0x1494)) &&
+          ((half(p + 0x2f4) == 0x4b00 && p[0x2f6] == 1) ||
+           (s->substate67_stage == GRAB_PLAYER &&
+            (half(p + 0x2f4) == (em2c_grab ? 0x6100u : 0x5800u) || half(p + 0x2f4) == 0x5900)))));
     /* 234E68 uses the same EM56 grab row in R406 and R806. */
     const int em56_grab=enemy&&dependency==0x256&&p[0x2f7]<=1&&
         gh_r406_ranged_binding(&motion->b)&&registered_own_motion_resource(s)&&

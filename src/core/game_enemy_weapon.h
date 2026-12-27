@@ -27,6 +27,9 @@ typedef struct {
     /* Native retry cursors for original1D0818; not guest pointers. */
     uint8_t r804_break_stage,r804_break_part,r804_break_component;
     gh_motion_sound_request r804_break_sound;
+    /* Issued only after the exact R200 stamp11/202->229 native1CF4A8.
+     * It survives the original EMS actor, without retaining that actor. */
+    uint8_t r200_368_drop_issued;
     uint32_t loose_source_handle; /* EMS owner before 26B228 clears +6EC */
     const gh_actor_model *loose_model; /* published only after 1CF4A8 */
 } gh_enemy_weapon;

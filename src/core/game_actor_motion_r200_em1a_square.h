@@ -2,6 +2,7 @@
 #define GH_GAME_ACTOR_MOTION_R200_EM1A_SQUARE_H
 #include "game_actor_motion.h"
 #include "game_enemy_entry.h"
+#include "game_actor_motion_r200_em1a_group.h"
 #include <string.h>
 static inline uint32_t gh_r200_sq_word(const uint8_t *p)
 {
@@ -15,6 +16,11 @@ static inline unsigned gh_r200_sq_half(const uint8_t *p)
 }
 static inline int gh_r200_em1a_square_resource(const gh_actor_motion_bindings *b)
 {
+  /* REL0830's second group includes another genuine EM1A key carrier.
+   * Its item8 shield is independent of the two hand slots. */
+  if (gh_r200_em1a_group_resource(b) && b->model->root.size >= 0x1944 &&
+      b->model->enemy_entry->request.entry_number == 0x10)
+    return 1;
   if (!b || !b->model || !b->work || b->work->room != 0x200 || !gh_enemy_entry_model_is_r200(b->model) ||
       !gh_enemy_entry_model_has_registered_resource(b->model))
     return 0;

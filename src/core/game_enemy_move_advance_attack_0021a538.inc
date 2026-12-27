@@ -199,8 +199,9 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int r101=s->pending_ai_pc==0x21a538&&
         (r101_em00_stamp12(work->room,p)||r101_em00_stamp15(work->room,p)||
          r101_em02_stamp5(work->room,p)||r101_em03_stamp0(work->room,p)||r101_scenery_enemy(work,p)||r101_wave);
-    const int r200_em1a=work->room==0x200&&dependency==0x21a&&!half(p+0x640)&&
-        s->pending_ai_pc==0x21a538&&p[0x2f5]==0x15&&!p[0x2f7];
+    const int r200_em1a=s->pending_ai_pc==0x21a538&&r200_em1a_combat_owner(s,p)&&
+        ((half(p+0x2f4)==0x1500&&p[0x2f6]<=1&&!p[0x2f7])||
+         (s->substate67_stage&&gh_r200_em1a_combat_row(motion,0)));
     /* 437150[(emNo-202)] selects the same 21BA1C group for
      * EM1A and the exchanged EM10 placements without a held item. */
     const int r400_melee =
@@ -358,7 +359,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
          !r100_at3_enemy(work, p) &&
          (work->room != 0x100 ||
           (!em00_family && !em0a && (dependency != 0x203 || half(p + 0x640) != 19)))) ||
-        (!canonical_post_sample && !r803_reverse && !r203_shield15 && !wide_2326a0 &&
+        (!canonical_post_sample && !r803_reverse && !r203_shield15 && !r200_em1a && !wide_2326a0 &&
          (word(p + 0x6ec) || gh_enemy_timers_weapon_kind(runtime->timers))))
       return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){

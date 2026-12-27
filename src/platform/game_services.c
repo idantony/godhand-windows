@@ -17009,6 +17009,37 @@ static int r804_grab_lender(const gh_game_services *s, const gh_enemy_actor *ene
 }
 /*41CE10[17] ->129800 writes PL00 class1/16. The two actual R702
  * original225/TXE24D owners share235B88's far59 capture. */
+#include "../core/game_actor_motion_r200_em1a_combat.h"
+/*439FE0[21A-202] ->235B88 issues58/arg16 or59/arg17 only
+ * after270DB0's actual reach and LOS test succeeded. */
+static int r200_em1a_pair_catch(const gh_game_services *s, const gh_enemy_actor *a, unsigned argument)
+{
+  if (!a || (argument != 16 && argument != 17) || a->stage != 13 || !a->entry.published ||
+      !a->entry.handle || a->entry.b.work != s->b.work || a->entry.b.init != s->b.init)
+    return 0;
+  const gh_actor_motion *m = &a->motion.motion;
+  const uint8_t *p = a->entry.object.view.bytes;
+  const unsigned row = gh_r200_em1a_combat_row(m, 1);
+  if (!row || m->b.model != &a->entry.initialize.model.model ||
+      u32(p + 0x2f4) != (argument == 16 ? 0x5800u : 0x5900u) ||
+      row != (argument == 16 ? 0x1460u : 0x1494u) || !(u32(p + 0x3ac) & 1u) ||
+      !(int16_t)(u32(p + 0x548) >> 16) || (int16_t)(u32(p + 0x548) >> 16) < 0 || a->timers.loose ||
+      a->timers.room_weapon_factory || a->timers.room_weapon_handle || a->timers.room_weapon_stage ||
+      a->timers.room_weapon_drop_stage)
+    return 0;
+  const gh_enemy_weapon_init *h = gh_enemy_timers_held_weapon(&a->timers);
+  if (a->timers.held &&
+      (!h || !h->weapon || h->weapon->kind != 0x366 ||
+       !gh_enemy_entry_model_requests_weapon(m->b.model, 0x366) || h->parent != &a->entry.object.view ||
+       h->parent_model != m->b.model || h->attach_stage != 5 ||
+       h->weapon->bindings.work != m->b.model->work || h->weapon->bindings.pools != m->b.model->pools ||
+       h->model.external_owner != h || h->model.external_parent != m->b.model ||
+       h->model.external_parent_index != (p[0x17c3] ? 10u : 16u)))
+    return 0;
+  gh_enemy_ems_live live = {0};
+  return !gh_enemy_ems_live_at(s->enemies, a->entry.handle, &live) && live.enemy202 == a &&
+         live.model == m->b.model && live.actor == &a->entry.object;
+}
 static int r702_far_grab_lender(const gh_game_services *s, const gh_enemy_actor *enemy, unsigned argument)
 {
   if (argument != 17 || !enemy || enemy->entry.b.work != s->b.work || enemy->entry.b.init != s->b.init ||
@@ -17169,6 +17200,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
                                     enemy->motion.motion.sequence_offset, 0,
                                     enemy->motion.motion.blend_frames, enemy->motion.motion.flags);
  const int em25_far=r702_far_grab_lender(s,enemy,argument);
+ const int r200_pair=r200_em1a_pair_catch(s,enemy,argument);
  const int em26_grab=r701_em26_pair_catch(s,enemy,argument);
  const int em79_grab=r804_grab_lender(s,enemy,argument);
  const int shield=argument==15&&gh_r203_shield_catch(enemy)&&
@@ -17181,7 +17213,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
      (s->b.work->room != 0x100 && !em27 && !r102_em00 && !east_em00 && !west_em00 && !owned_short &&
       !owned_escape && !long_grab && !arena && !arena_em03 && !em0a_grab && !boss_em14 && !boss_em15 &&
       !r104 && !r202 && !em42_grab && !em56_grab && !em79_grab && !em25_far && !charge && !shield &&
-      !em26_grab && !em65_grab && !native276_grab && !em0f64_grab) ||
+      !em26_grab && !em65_grab && !native276_grab && !em0f64_grab && !r200_pair) ||
      !enemy || enemy->entry.b.init != s->b.init || !enemy->entry.published ||
      (s->b.work->room == 0x100 && enemy->entry.request.entry_number == 31 && !west_stamp31)) {
    *frontier = 0x129718;
@@ -17204,6 +17236,8 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  else if(em26_grab)selector=0xc;
  /* 41CE10[12,14] ->1297C4,1297DC. */
  else if(em79_grab)selector=argument==14?0x13:0x11;
+ /*41CE10[16/17] ->1297F4/129800: native PL00 class1/15 or16. */
+ else if(r200_pair)selector=argument==16?0x15u:0x16u;
  else if(em25_far)selector=0x16;
  /*41CE10[19] ->129818: PL00 state01/18;235938 copies variant. */
  else if(native276_grab)selector=0x10;
@@ -18681,10 +18715,9 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
  const int key_card=kind==0x3e3&&s->b.work->room==0x101&&actor&&enemy->entry.object.view.size>=0x1651&&
      ((actor[0x640]==9&&actor[0x641]==0&&u32(actor+0x564)==0x227&&actor[0x1650]==4)||
       (actor[0x640]==7&&actor[0x641]==0&&u32(actor+0x564)==0x20a&&actor[0x1650]==1));
- /* R200 REL1578 gives original OM03D9 to these two live EMS placements. */
  const int road_key=kind==0x3d9&&actor&&enemy->entry.object.view.size>=0x1651&&
-     gh_enemy201_is_r200_entry(&enemy->entry.request,s->b.work->room)&&
-     (enemy->entry.request.entry_number==0||enemy->entry.request.entry_number==11)&&!actor[0x1650];
+     !actor[0x1650]&&u32(actor+0x560)==kind&&
+     gh_enemy201_is_r200_key_carrier(&enemy->entry.request,s->b.work->room,u32(actor+0x640)&0xffffu);
  const int key_drop=key_card||road_key||(registered && kind==0x3e3 && s->b.work->room==0x701);
  const int side_currency=kind==0x3c4&&s->b.work->room==0x101&&actor&&enemy->entry.object.view.size>=0x1651&&
      actor[0x1650]==6&&actor[0x641]==0&&
@@ -19358,7 +19391,9 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
 #endif
    }else if(entry==0x1c9860&&enemy.weapon){
      /*3BDE94 ->1CF140 runs on the frame after the original fade reaches0. */
-     if (gh_r804_broken362_model(enemy.model) && u32(enemy.actor->view.bytes + 0x2f4) == 1) {
+     if ((gh_r804_broken362_model(enemy.model)||
+          gh_ems_dropped_owner(enemy.model,&enemy.actor->view,0x368)) &&
+         u32(enemy.actor->view.bytes + 0x2f4) == 1) {
        if (u32(enemy.actor->view.bytes + 0x250) & 0x80000000u)
          return GH_SERVICES_OK;
        enemy.actor->view.bytes[0x531] = 0xff;
@@ -19548,7 +19583,8 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
                (v->bytes[0x2f5] == 0x10 && s->b.work->room == 0x700) ||
                ((v->bytes[0x2f5] == 0x13 || v->bytes[0x2f5] == 0x11) && s->b.work->room == 0x804) ||
                v->bytes[0x2f5] == 0xd || v->bytes[0x2f5] == 0xf || v->bytes[0x2f5] == 0x14 ||
-               (v->bytes[0x2f5] == 0x16 && s->b.work->room == 0x702) || v->bytes[0x2f5] == 0x1b ||
+               (v->bytes[0x2f5] == 0x16 && s->b.work->room == 0x702) ||
+               (v->bytes[0x2f5] == 0x15 && s->b.work->room == 0x200) || v->bytes[0x2f5] == 0x1b ||
                v->bytes[0x2f5] == 0x18 || v->bytes[0x2f5] == 0x19 ||
                (v->bytes[0x2f5] == 0x1f && s->b.work->room == 0x704))) ||
              (v->bytes[0x2f4] == 0 && v->bytes[0x2f5] == 0x39))) {
@@ -19695,8 +19731,25 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
      r700_native10_live.enemy202->entry.handle == s->player_grab_attacker &&
      r700_native10_live.enemy202->entry.b.init == s->b.init &&
      gh_r700_hold53_lender(&r700_native10_live.enemy202->entry, s->b.work);
+ /*1297F4 published PL15 and the native EMS handle. Resolve the candidate
+  *above, then authenticate its actual registered EM1A lender before publishing. */
+ gh_enemy_ems_live r200_near_live = {0};
+ const int r200_near_pair =
+     grab_attacker && !grab_attacker_retired && s->b.work->room == 0x200 && v->bytes[0x2f4] == 1 &&
+     v->bytes[0x2f5] == 0x15 && s->player_grab_attacker &&
+     !gh_enemy_ems_live_at(s->enemies, s->player_grab_attacker, &r200_near_live) &&
+     r200_near_live.enemy202 && !r200_near_live.devil &&
+     r200_near_live.actor == &r200_near_live.enemy202->entry.object &&
+     &r200_near_live.actor->view == grab_attacker &&
+     r200_near_live.model == &r200_near_live.enemy202->entry.initialize.model.model &&
+     r200_near_live.enemy202->entry.handle == s->player_grab_attacker &&
+     r200_near_live.enemy202->entry.b.init == s->b.init &&
+     r200_near_live.enemy202->entry.b.work == s->b.work && gh_r200_em1a_pair_lender(r200_near_live.model) &&
+     grab_resource.bytes == r200_near_live.enemy202->entry.resource.bytes &&
+     grab_resource.source.owner == r200_near_live.enemy202->entry.resource.source.owner &&
+     grab_resource.source.generation == r200_near_live.enemy202->entry.resource.source.generation;
  const int paired_grab=grab_attacker&&!grab_attacker_retired&&
-    v->bytes[0x2f4]==1&&(r700_native10_pair||r803_shield_pair||(v->bytes[0x2f5]==0xc&&r701_em26_player_pair(s,grab_attacker))||
+    v->bytes[0x2f4]==1&&(r200_near_pair||r700_native10_pair||r803_shield_pair||(v->bytes[0x2f5]==0xc&&r701_em26_player_pair(s,grab_attacker))||
       (v->bytes[0x2f5]==0x1a&&s->b.work->room==0x700)||
       r702_far_pair||v->bytes[0x2f5]==8||
       ((v->bytes[0x2f5]==0x13||v->bytes[0x2f5]==0x11)&&s->b.work->room==0x804&&grab_attacker->size>=0x186c&&

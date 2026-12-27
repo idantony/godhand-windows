@@ -1,3 +1,4 @@
+#include "game_actor_motion_r200_em29_368.h"
 #include "game_actor_motion_r200_em28_death.h"
 #include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_r303_em78_approach.h"
@@ -1809,11 +1810,15 @@ static int registered_r200_em1a_wait_parameters(const gh_actor_motion_bindings *
 }
 #include "game_actor_motion_r200_em1a_group.h"
 #include "game_actor_motion_r200_creep05.h"
+#include "game_actor_motion_r200_em1a_combat.h"
+#include "game_actor_motion_r200_em1a_pair.h"
 static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
+ if(gh_r200_em1a_combat_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_creep05_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_em1a_square_front_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r200_em29_368_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_em28_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_em1a_square_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_em1a_group_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3060,6 +3065,8 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
     if(gh_r702_em09_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_em09_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_em25_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r200_em1a_player15_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r200_em1a_hold58_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_em25_player16_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r805_arrival_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_app35_parameters(b,motion,candidate,start,blend,flags))return 1;

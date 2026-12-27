@@ -1,4 +1,5 @@
 #include "game_actor_motion_r200_em1a_square.h"
+#include "game_actor_motion_r200_em28_death.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_enemy_placement_flags.h"
 #include "game_actor_motion_md1_recoil.h"
@@ -4957,35 +4958,41 @@ static int r104_amplified_triangle_fall(const gh_enemy_actor *enemy,const uint8_
         !p[0x2f7]&&word(p+0x17b4)==24;
 }
 
-/* Original R200201/202 normal Square during the issued6A4 attack.
- * Entry keeps the actual source packet; post consumers share its paid3. */
-/* R200's second carrier retains the placed EM01 asset and EM28
- * runtime selectors. 20BB40 tests exhausted HP before the live probes. */
+/* 20BB40 handles exhausted HP before the live probes. Preserve the
+ * placed EM01, its runtime selectors and any native right-hand weapon. */
 static int r200_em28_last_square(const gh_enemy_actor *enemy, const uint8_t *p)
 {
-  if (!enemy || !p || p != enemy->entry.object.view.bytes || !enemy->entry.b.work ||
-      enemy->entry.b.work->room != 0x200 || enemy->entry.request.entry_number != 11 ||
-      enemy->entry.request.dependency_kind != 0x201 || enemy->entry.request.dependency_flags != 1 ||
-      !gh_enemy_entry_model_is_r200(&enemy->entry.initialize.model.model) ||
-      !gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model))
+  if (!enemy || !p || p != enemy->entry.object.view.bytes ||
+      !gh_r200_em28_death_resource(&enemy->motion.motion.b))
     return 0;
   const gh_actor_motion *m = &enemy->motion.motion;
   const gh_hitarea_object *body = &enemy->hitareas.units[0];
   const gh_title_player_view *giver = NULL;
-  if (word(p + 0x564) != 0x228 || half(p + 0x640) != 11 || p[0x1650] || p[0x1651] != 11 ||
-      word(p + 0x1648) != 0x201 || word(p + 0x164c) != 1 || word(p + 0x1644) != 0x40000000u ||
-      word(p + 0x16d0) != 0x04008400u || word(p + 0x16d4) != 0x08000000u || p[0x17b9] != 2 ||
-      p[0x17ba] != 2 || p[0x17bb] != 1 || p[0x17bc] != 2 || p[0x17bd] != 2 || word(p + 0x6ec) ||
-      word(p + 0x6f0) || half(p + 0x560) != 0x3d9 || gh_hitarea_object_last_hit_actor(body, &giver) ||
-      !giver || giver->size < 0x1684 || !registered_player_take(enemy, body, giver, 0x201) ||
-      !square_combo_packet(body) || word(body->bytes + 0x4c) != 3 || half(body->bytes + 0x44) != 100 ||
+  const int armed = enemy->entry.request.entry_number == 0x11;
+  if (armed &&
+      (!gh_registered_equipment_owner(&enemy->entry, gh_enemy_timers_held_weapon(&enemy->timers), 0x368) ||
+       enemy->timers.room_weapon_handle || enemy->timers.loose))
+    return 0;
+  if (word(p + 0x16d0) != (armed ? 0x04008600u : 0x04008400u) ||
+      word(p + 0x16d4) != (armed && m->blend_frames == 0 ? 0u : 0x08000000u) || p[0x17b9] != 2 ||
+      p[0x17ba] != 2 || p[0x17bb] != 1 || p[0x17bc] != 2 || p[0x17bd] != 2 || word(p + 0x560) != 0x3d9 ||
+      gh_hitarea_object_last_hit_actor(body, &giver) || !giver || giver->size < 0x1684 ||
+      !registered_player_take(enemy, body, giver, 0x201) || !square_combo_packet(body) ||
+      word(body->bytes + 0x4c) != 3 || half(body->bytes + 0x44) != 100 ||
       word(giver->bytes + 0x2f4) != 0x10b00u || word(giver->bytes + 0x5e8) || body->state->heat[0x10] ||
-      !registered_reaction_call(&enemy->entry, m, 2u, 0) || p[0x17c3] > 1)
+      !registered_reaction_call(&enemy->entry, m, 2u, armed) || p[0x17c3] > 1)
     return 0;
   const uint32_t mode = word(p + 0x2f4);
   const unsigned hp = half(p + 0x54a), previous = word(p + 0x17ac);
   if (hp ? (hp > 3 || hp > half(p + 0x548)) : (!previous || previous > 3 || word(p + 0x17b4) != 3))
     return 0;
+  if (armed) {
+    if (!m->blend_frames)
+      return (mode == 0x10100u || (!hp && mode == 2)) && m->motion.frames == 101 &&
+             arena_motion_sample(m, p, 0x98, 0, 0, 0);
+    return (mode == 0x16b00u || mode == 0x16c00u || (!hp && mode == 2)) && m->motion.frames == 91 &&
+           arena_motion_sample_flags(m, p, 0x3e4, 10, 2u * p[0x17c3], 0, 0);
+  }
   return (mode == 0x16b00u || (!hp && mode == 2)) &&
          ((m->motion.frames == 51 && arena_motion_sample(m, p, 0x3d4, 10, 0, 0)) ||
           (m->motion.frames == 73 && arena_motion_sample(m, p, 0x3ec, 10, 0, 0)));
@@ -8689,7 +8696,7 @@ static int r200_catapult_contact(const gh_enemy_actor *enemy,const gh_hitarea_ob
     return gh_enemy201_is_r200_entry(&entry->request, entry->b.work->room) &&
            entry->request.entry_number == half(p + 0x640) &&
            entry->request.dependency_kind == word(p + 0x564) &&
-           ((word(p + 0x564) == 0x21a && !half(p + 0x640)) || r200_em02_triangle(enemy, p)) &&
+           ((word(p + 0x564) == 0x21a && !half(p + 0x640)) || gh_r200_square_resource(&enemy->motion.motion.b)) &&
            source->original_vtable214 == 0x428c20 && half(source->bytes + 0x2fe) == 0x3bd &&
            word(source->bytes + 0x2f4) == 0x00000300u && !half(body->bytes + 0x44) &&
            half(body->bytes + 0x46) == 0x52 && word(body->bytes + 0x4c) == 20;
@@ -10832,7 +10839,8 @@ static int r200_em1a_square_take(const gh_enemy_actor*enemy,const uint8_t*p)
       !owned_reaction_invocation(enemy))
     return 0;
   const unsigned mirror = 2u * p[0x17c3];
-  const int initial = word(p + 0x16d0) == 0x04008400u && !word(p + 0x16d4) && !flags && !p[0x17c3] &&
+  const uint32_t idle_behavior=enemy->entry.request.entry_number==0x10?0x04208400u:0x04008400u;
+    const int initial=word(p+0x16d0)==idle_behavior&&!word(p+0x16d4)&&!flags&&!p[0x17c3]&&
                       m->motion.frames == 121 && arena_motion_sample_pair(m, p, 0x10a8, 0x10ac, 0, 0, 0, 0);
   const int wait =
       word(p + 0x16d0) == 0x04200402u && word(p + 0x16d4) == 0x08000000u &&

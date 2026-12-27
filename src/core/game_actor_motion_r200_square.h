@@ -17,12 +17,12 @@ static inline int gh_r200_square_resource(const gh_actor_motion_bindings *b)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
   const uint8_t *a = b->model->root.bytes;
-  return gh_enemy201_is_r200_entry(&e->request, 0x200) && e->request.entry_number == 1 &&
+  return gh_enemy201_is_r200_entry(&e->request, 0x200) &&
          e->request.dependency_kind == 0x202 && !e->request.flags && !e->request.dependency_flags &&
          b->model == &e->initialize.model.model && b->model->root.size >= 0x17d0 &&
          a == e->object.view.bytes && gh_r200_square_word(a + 0x564) == 0x202 &&
-         gh_r200_square_word(a + 0x1648) == 0x202 && !gh_r200_square_word(a + 0x164c) && a[0x1651] == 1 &&
-         a[0x640] == 1 && !a[0x641] && !a[0x1650] && a[0x17c3] <= 1 && b->resource == e->resource.bytes &&
+         gh_r200_square_word(a + 0x1648) == 0x202 && !gh_r200_square_word(a + 0x164c) && a[0x1651] == e->request.entry_number &&
+         a[0x640] == e->request.entry_number && !a[0x641] && !a[0x1650] && a[0x17c3] <= 1 && b->resource == e->resource.bytes &&
          b->resource_bytes == 5101120u && b->resource_bytes == e->resource.file_extent &&
          !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_pools &&
          !b->borrowed_resource_handle && !b->borrowed_resource_snapshot_known;

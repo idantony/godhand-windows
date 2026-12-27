@@ -47,6 +47,18 @@ static inline int gh_r200_em1a_group_parameters(const gh_actor_motion_bindings *
   if (p[0x2f6] > 1)
     return 0;
   size_t lo = 0, hi = 0;
+  /*435D60[21A-202]->2148F4 uses10E4/10EC after variant XOR17C3.
+   *Variant2 consumes its original MT choice before this exact C1 call. */
+  if (state == 0x900 && p[0x2f7] <= 2 && blend == 10) {
+    const unsigned side = p[0x2f7] ^ p[0x17c3];
+    for (unsigned i = 0; i < 2; i++) {
+      const unsigned row = 0x10e4 + 8 * i;
+      if ((p[0x2f7] == 2 || i == side) && motion == gh_r200_1a_word(b->resource + row) &&
+          sequence == gh_r200_1a_word(b->resource + row + 4))
+        return 1;
+    }
+    return 0;
+  }
   if (state == 0x600 && !p[0x2f7] && blend == 10)
     lo = hi = 0x10c0;
   else if (state == 0x800 && p[0x2f7] <= 1 && blend == 5) {

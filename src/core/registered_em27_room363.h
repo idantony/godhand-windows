@@ -1,12 +1,38 @@
 #ifndef GH_REGISTERED_EM27_ROOM363_H
 #define GH_REGISTERED_EM27_ROOM363_H
 #include "registered_exchanged_pickup.h"
+#include "game_enemy_row2.h"
 #include "game_om_frame.h"
 #include "game_actor_external_parent.h"
 #include "game_enemy_weapon.h"
 #include "game_actor_motion_r804_entry.h"
 /* 26AB20 equipment and exchanged room objects are different owners.
  * Both 213398 and 221E10 consume the typed +6EC of this registered EM02. */
+static inline int gh_r200_stamp11_368_source(const gh_enemy_entry *e)
+{
+  if (!e || !e->b.work || e->b.work->room != 0x200 || !e->object.view.bytes ||
+      e->object.view.size < 0x1944 || !gh_enemy201_is_r200_entry(&e->request, 0x200) ||
+      e->request.object_kind != 0x201 || e->request.entry_number != 0x11 ||
+      e->request.dependency_kind != 0x202 || e->request.dependency_flags != 1 || e->request.flags != 0x10 ||
+      e->request.appearance || !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) ||
+      e->initialize.model.model.root.bytes != e->object.view.bytes ||
+      e->initialize.model.model.motion_owner == NULL || e->resource.file_extent != 5101120u)
+    return 0;
+  const gh_actor_motion *m = e->initialize.model.model.motion_owner;
+  const uint8_t *a = e->object.view.bytes;
+  return m->b.model == &e->initialize.model.model && m->b.resource == e->resource.bytes &&
+         m->b.resource_bytes == e->resource.file_extent && !m->b.borrowed_resource_owner &&
+         !m->b.borrowed_resource_entry && !m->b.borrowed_resource_handle && !m->b.borrowed_resource_pools &&
+         !m->b.borrowed_resource_snapshot_known && gh_pickup_word(a + 0x564) == 0x229 &&
+         gh_pickup_word(a + 0x1644) == 0x10 && (gh_pickup_word(a + 0x2fc) >> 16) == 0x201 &&
+         (gh_pickup_word(a + 0x640) & 65535u) == 0x11 && a[0x1651] == 0x11 && !a[0x1650] &&
+         !gh_pickup_word(a + 0x6ec);
+}
+static inline int gh_r200_dropped368_factory(const gh_enemy_weapon *f, const gh_actor_model *m)
+{
+  return f && m && f->kind == 0x368 && f->r200_368_drop_issued == 1 && f->loose_model == m &&
+         f->loose_source_handle && f->bindings.work && f->bindings.work->room == 0x200;
+}
 static inline int gh_registered_equipment_owner(const gh_enemy_entry *entry,const gh_enemy_weapon_init *held,unsigned kind)
 {
  if(!entry||!held||!held->weapon||held->weapon->kind!=kind||held->attach_stage!=5||
@@ -167,7 +193,8 @@ static inline int gh_ems_weapon_live(const gh_room_pools *pools,const gh_enemy_w
  if(!pools||!item||!handle||!model||
     gh_room_object_lookup(pools,handle,GH_ROOM_OBJECT_ENEMY_WEAPON,item,&object)||
     object!=&item->object||item->handle!=handle||item->kind!=kind||(kind!=0x363&&kind!=0x361&&
-      !(kind==0x362&&gh_r804_broken362_factory(model)==item))||
+      !(kind==0x362&&gh_r804_broken362_factory(model)==item)&&
+      !(kind==0x368&&gh_r200_dropped368_factory(item,model)))||
     item->bindings.pools!=pools||!item->resource_owner||
     (item->resource_owner!=item->bindings.global_objects&&item->resource_owner!=item->bindings.room_objects))return 0;
  /* Existing positional sound and EST clients keep the same object

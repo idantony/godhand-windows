@@ -29,6 +29,14 @@ int gh_enemy202_is_r101_wave4_stamp(unsigned stamp);
 /* Shared actor and damage checks for 25ED00, drops and 202058. */
 int gh_enemy202_is_r101_em0f_defeat(const gh_title_player_view *actor);
 int gh_enemy201_is_r200_entry(const gh_enemy_request *,uint16_t room);
+/* REL1578 can assign 3D9 to two entrance and three middle placements.
+ * The caller must also check the live reward, since room flags can omit it. */
+static inline int gh_enemy201_is_r200_key_carrier(const gh_enemy_request *request, uint16_t room,
+                                                  unsigned stamp)
+{
+  return gh_enemy201_is_r200_entry(request, room) && request->entry_number == stamp &&
+         (stamp == 0 || stamp == 0x0b || stamp == 0x10 || stamp == 0x11 || stamp == 0x15);
+}
 /* Same original cEm00 factory/Init for authored R200 and R204 placements. */
 int gh_enemy205_is_r204_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *,uint16_t room);

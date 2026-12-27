@@ -847,7 +847,7 @@ static gh_object_step_status falling_363(const gh_om363_ground *s,const gh_om_fr
             /* 42A120[361-361] -> 1C9CFC, [363-361] -> 1C9D24.
              * Both emit CORE 2D after their positional sound. */
             *s->sound=(gh_motion_sound_request){.model=model,.actor=actor,.bank=0,
-                .program=half(p+0x2fe)==0x361?0x115:0x11e};
+                .program=(half(p+0x2fe)==0x361||gh_ems_dropped_owner(model,actor,0x368))?0x115:0x11e};
             memset(s->effect,0,sizeof(*s->effect));
         }
         *phase=landed?3:5;
@@ -911,7 +911,8 @@ gh_object_step_status gh_om363_ground_001c9af0(const gh_om363_ground *s,const gh
     uint8_t *p=actor->bytes;
     if(word(p+0x600)||s->model->external_owner||!actor->alias_f0)
         return stop(frontier,0x1cf3a8,GH_OBJSTEP_UNSUPPORTED);
-    if(half(p+0x2fe)!=0x363&&!gh_ems_dropped_owner(s->model,actor,0x361)&&!gh_om_placed_ground_weapon(s->model))
+    if(half(p+0x2fe)!=0x363&&!gh_ems_dropped_owner(s->model,actor,0x361)&&
+       !gh_ems_dropped_owner(s->model,actor,0x368)&&!gh_om_placed_ground_weapon(s->model))
         return stop(frontier,0x1c9af0,GH_OBJSTEP_UNSUPPORTED);
     /* Newly admitted placed kinds have proved the authored phase2 cold
      * invocation. Their airborne landing-voice table is not the 363 pair;

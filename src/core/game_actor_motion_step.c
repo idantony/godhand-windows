@@ -1,3 +1,4 @@
+#include "game_actor_motion_r200_em29_368.h"
 #include "game_actor_motion_r200_em28_death.h"
 #include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_md1_recoil.h"
@@ -418,6 +419,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(gh_em56_deflect_clip(s))return admitted|8u;
  /*24C3C8 raises434:8 before its first157C18 sample. */
  if(gh_r200_square_recoil_bound(s)||gh_r200_em1a_square_front_bound(s))return admitted|8u;
+ if(gh_r200_em29_368_wait_bound(s))return admitted|8u;
  if(gh_r200_em28_death_bound(s))return admitted|8u;
  if(gh_r200_em1a_square_death_bound(s))return admitted|8u;
  if(gh_late19_bound_death(s))return admitted|8u;
@@ -587,6 +589,14 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
     half(p+0x2f4)==0x0301&&p[0x2f6]>=1&&p[0x2f6]<=3&&!p[0x2f7]&&
     rd(p+0x17b4)==80&&(rd(p+0x16d0)&0x1000u))return 0x48u;
  /* 254C8C sets sample bit 8 while the Stage 2 catapult victim is airborne. */
+ if (dependency == 0x202 && gh_r200_square_resource(&s->b) && half(p + 0x2f4) == 0x801 && p[0x2f7] == 2 &&
+     p[0x2f6] >= 1 && p[0x2f6] <= 5 && rd(p + 0x17b4) == 20 && rd(p + 0x17ac) == half(p + 0x54a) + 20u &&
+     s->blend_frames == 3 && !s->start_frame_bits && s->flags == 2u * p[0x17c3] &&
+     gh_actor_motion_matches_enemy_call(model->enemy_entry, s, 2, 1, 0)) {
+   const unsigned row = 0x5b8u + 8u * ((p[0x2f6] - 1u) / 2u);
+   if (s->motion.offset == rd(s->b.resource + row) && s->sequence_offset == rd(s->b.resource + row + 4))
+     return admitted | 8u;
+ }
  if(kind==0x201&&dependency==0x21a&&model->work&&model->work->room==0x200&&
     model->root.original_vtable214==0x4479c8&&model->root.size>=0x17b8&&!half(p+0x640)&&
     half(p+0x2f4)==0x0801&&p[0x2f7]==2&&p[0x2f6]<=4&&rd(p+0x17b4)==20)

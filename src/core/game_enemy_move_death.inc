@@ -930,8 +930,8 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
          * 292648 then continues to the ordinary 292650 draw. */
         /* REL1578 writes an ordinary identity-mapped room key on stamps 0 and 11. */
         const gh_enemy_entry *entry=&s->enemy->entry;
-        const int r200_key=item==0x3d9&&(stamp==0||stamp==11)&&!p[0x1650]&&
-            gh_enemy201_is_r200_entry(&entry->request,entry->b.work->room);
+        const int r200_key=item==0x3d9&&!p[0x1650]&&
+            gh_enemy201_is_r200_key_carrier(&entry->request,entry->b.work->room,stamp);
         if(item==0x9c1&&registered_default_drop_owner(s)){
             s->death_drop_registered=1;
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
@@ -1862,10 +1862,21 @@ static int r200_em28_square_death_owner(const gh_enemy202_move *s, const uint8_t
 {
   if (!s || !s->enemy || !s->player || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || !gh_r200_em28_death_paid(&s->runtime.motion->b) ||
-      s->enemy->timers.held || s->enemy->timers.loose || s->enemy->timers.room_weapon_handle)
+      s->enemy->timers.room_weapon_handle || s->runtime.timers!=&s->enemy->timers)
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
+  const int armed = s->runtime.entry->request.entry_number == 0x11;
+  const gh_enemy_timers *timers = s->runtime.timers;
+  if (!armed && (timers->held || timers->loose))
+    return 0;
+  if (armed && timers->held &&
+      (timers->loose ||
+       !gh_registered_equipment_owner(s->runtime.entry, gh_enemy_timers_held_weapon(timers), 0x368)))
+    return 0;
+  if (armed && timers->loose && !gh_enemy_timers_loose_chain_is_registered(timers))
+    return 0;
   if (gh_r200_em28_death_row(m)) {
+    if(timers->held)return 0;
     if (!p[0x2f5])
       return gh_r200_em28_death_bound(m);
     if (!p[0x436] || p[0x2f6] > 4)
@@ -1875,10 +1886,13 @@ static int r200_em28_square_death_owner(const gh_enemy202_move *s, const uint8_t
     return !m->original_call.complete && (half(p + 0x62c) & 4u);
   }
   if (p[0x2f5] || p[0x2f6] || s->death_phase > 2 || invalid_registered_motion_witness(s) ||
-      !((bound_recovery_row(s, 0x3d4) && m->motion.frames == 51) ||
-        (bound_recovery_row(s, 0x3ec) && m->motion.frames == 73)) ||
-      half(p + 0x3ac) || !gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, 0, 0) ||
-      m->blend_frames != 10 || m->flags != 2u * p[0x17c3] || !completed_interval_sample(m, p, 0))
+      (armed ? !((bound_recovery_row(s, 0x98) && m->motion.frames == 101) ||
+                 (bound_recovery_row(s, 0x3e4) && m->motion.frames == 91))
+             : !((bound_recovery_row(s, 0x3d4) && m->motion.frames == 51) ||
+                 (bound_recovery_row(s, 0x3ec) && m->motion.frames == 73))) ||
+      half(p + 0x3ac) || !gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, armed, 0) ||
+      m->blend_frames != (armed && bound_recovery_row(s, 0x98) ? 0u : 10u) || m->flags != 2u * p[0x17c3] ||
+      !completed_interval_sample(m, p, 0))
     return 0;
   const gh_hitarea_object *t = &s->enemy->hitareas.units[0];
   gh_title_player_view *actor = NULL;
@@ -2044,8 +2058,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int wave4=r101_arena_em27(work,p)&&!positive_hp(p)&&!p[0x2f7]&&
             (p[0x2f5]==0||p[0x2f5]==2);
         const int r200 =
-            !stamp && !positive_hp(p) && !p[0x2f7] &&
-            ((r200_shockwave_recoil_actor(entry, p) && (p[0x2f5] == 1 || p[0x2f5] == 2)) ||
+        !positive_hp(p) && !p[0x2f7] &&
+        ((!stamp && r200_shockwave_recoil_actor(entry, p) && (p[0x2f5] == 1 || p[0x2f5] == 2)) ||
              (gh_r200_em1a_square_dead(&motion->b) &&
               (!p[0x2f5] ||
                (p[0x2f5] == 2 &&
@@ -2080,14 +2094,16 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         if(word(p+0x6ec))return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
         const int left_shield =
             runtime->timers && runtime->timers->held && enemy && runtime->timers == &enemy->timers &&
-            ((r203_held_shield(s, p) && (r203_partner_death(s, p) || r203_retained_boss(s, p))) ||
+            ((r200 && gh_r200_em1a_square_dead(&motion->b) && !enemy->timers.loose &&
+          !enemy->timers.room_weapon_handle && r200_em1a_independent_shield(s,p)) ||
+         (r203_held_shield(s, p) && (r203_partner_death(s, p) || r203_retained_boss(s, p))) ||
              /* The attack owner requires positive HP. At death the retained
               * hit and the registered left-hand OM366 prove ownership. */
              (work->room == 0x803 && gh_r803_em1c_take19_binding(&s->runtime.motion->b) &&
               r702_take19_death_owner(s, p) && !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
               gh_registered_equipment_owner(entry, gh_enemy_timers_held_weapon(runtime->timers), 0x366)));
         if(runtime->timers&&runtime->timers->held&&!left_shield){
-            if(!registered_equipped_death(s,p))
+            if(!registered_equipped_death(s,p) && !r200_em28_square_death_owner(s,p))
                 return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
             const gh_actor_motion_status drop=gh_enemy_timers_drop_equipped_0026b1e8(
                 &enemy->timers,&enemy->entry,enemy->b.actors,&pc);

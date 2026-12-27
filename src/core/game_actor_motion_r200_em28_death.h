@@ -1,8 +1,8 @@
 #ifndef GH_GAME_ACTOR_MOTION_R200_EM28_DEATH_H
 #define GH_GAME_ACTOR_MOTION_R200_EM28_DEATH_H
 #include "game_actor_motion_r200_em1a_square.h"
-/* REL0830's second carrier retains its exact published native EM28 identity.
- * 443AC0[228-205]=25E8A0 selects the common338/340 pair, not EM1A1338. */
+/* REL0830 places EM01 for both exchanged carriers. 443AC0 selects
+ * 25E8A0 for both runtime kinds, retaining EM01's 338/340 pairs. */
 static inline int gh_r200_em28_death_resource(const gh_actor_motion_bindings *b)
 {
   if (!b || !b->model || !b->work || b->work->room != 0x200 || !gh_enemy_entry_model_is_r200(b->model) ||
@@ -10,18 +10,22 @@ static inline int gh_r200_em28_death_resource(const gh_actor_motion_bindings *b)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
   const uint8_t *p = b->model->root.bytes;
+  const unsigned stamp = e->request.entry_number;
+  const int armed = stamp == 0x11 && e->request.dependency_kind == 0x202 && e->request.flags == 0x10;
+  if (!armed && !(stamp == 0x0b && e->request.dependency_kind == 0x201 && e->request.flags == 0x40000000u))
+    return 0;
   return p && b->model->root.size >= 0x1944 && b->model == &e->initialize.model.model &&
          b->model->native_identity == b->model && b->work == e->b.work && e->request.object_kind == 0x201 &&
-         e->request.dependency_kind == 0x201 && e->request.dependency_flags == 1 &&
-         e->request.entry_number == 11 && !e->request.appearance && e->request.flags == 0x40000000u &&
-         gh_r200_sq_half(p + 0x2fe) == 0x201 && gh_r200_sq_word(p + 0x564) == 0x228 &&
-         gh_r200_sq_half(p + 0x640) == 11 && gh_r200_sq_word(p + 0x1644) == e->request.flags &&
-         gh_r200_sq_word(p + 0x1648) == 0x201 && gh_r200_sq_word(p + 0x164c) == 1 && !p[0x1650] &&
-         p[0x1651] == 11 && e->resource.file_extent_known && e->resource.file_extent == 5101120u &&
-         e->resource.file_extent <= e->resource.size && b->resource == e->resource.bytes &&
-         b->resource_bytes == e->resource.file_extent && !b->borrowed_resource_owner &&
-         !b->borrowed_resource_entry && !b->borrowed_resource_pools && !b->borrowed_resource_handle &&
-         !b->borrowed_resource_snapshot_known && !gh_r200_sq_word(p + 0x6ec) && !gh_r200_sq_word(p + 0x6f0);
+         e->request.dependency_flags == 1 && !e->request.appearance &&
+         gh_r200_sq_half(p + 0x2fe) == 0x201 && gh_r200_sq_word(p + 0x564) == (armed ? 0x229u : 0x228u) &&
+         gh_r200_sq_half(p + 0x640) == stamp && gh_r200_sq_word(p + 0x1644) == e->request.flags &&
+         gh_r200_sq_word(p + 0x1648) == e->request.dependency_kind && gh_r200_sq_word(p + 0x164c) == 1 &&
+         !p[0x1650] && p[0x1651] == stamp && e->resource.file_extent_known &&
+         e->resource.file_extent == 5101120u && e->resource.file_extent <= e->resource.size &&
+         b->resource == e->resource.bytes && b->resource_bytes == e->resource.file_extent &&
+         !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_pools &&
+         !b->borrowed_resource_handle && !b->borrowed_resource_snapshot_known &&
+         !gh_r200_sq_word(p + 0x6ec) && !gh_r200_sq_word(p + 0x6f0);
 }
 static inline int gh_r200_em28_death_paid(const gh_actor_motion_bindings *b)
 {

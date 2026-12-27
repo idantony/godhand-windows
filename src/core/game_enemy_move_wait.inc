@@ -117,8 +117,12 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         half(p + 0x2f4) == 0x6c00 && p[0x2f6] <= 1 && !p[0x2f7] &&
         !p[0x17c3] && !word(p + 0x6ec) && !held && !room_weapon &&
         registered_motion(runtime);
+    const int r200_em29=gh_r200_em29_368_resource(&motion->b);
     const int r200_recovery =
-        (!substate6c || dependency == 0x21a || r200_wave || em0c_6c) &&
+        (!substate6c || dependency == 0x21a || r200_wave || em0c_6c || r200_em29 ||
+         (dependency == 0x200 && enemy && gh_r200_creep05_resource(&motion->b) &&
+          runtime->entry == &enemy->entry && runtime->motion == &enemy->motion.motion &&
+          runtime->timers == &enemy->timers && !held && !room_weapon)) &&
         !p[0x2f7] && gh_enemy201_is_r200_entry(&runtime->entry->request, work->room);
     const int r303_em78_wait=r303_em78_wait_owner(s,p);
     const int r204_md0_wait=registered_r204_md0_wait_owner(s,p);
@@ -282,20 +286,20 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         }else if(substate6c){
             s->reaction_resource_offset=default_6c_rows[random%DEFAULT_6C_COUNT];
             /* 23D100 selects the weapon row after the default draw. */
-            if (p[0x2f7] || r101_held || r102_armed_6c || exchanged_6c || r100_armed_6c || r702_armed_6c ||
+            if (p[0x2f7] || r200_em29 || r101_held || r102_armed_6c || exchanged_6c || r100_armed_6c || r702_armed_6c ||
                 attached_362 || r204_md0_armed)
               s->reaction_resource_offset = 0x3e4;
         }else{
             /* 23C308 overrides the default MT-selected resource when the
              * actor has a weapon. The default dispatch still draws once. */
-            s->reaction_resource_offset=(r101_held||attached_362||r204_carrier||r702_armed_6c||r204_md0_armed)?0x3e4:default_6b_row(random);
+            s->reaction_resource_offset=(r200_em29||r101_held||attached_362||r204_carrier||r702_armed_6c||r204_md0_armed)?0x3e4:default_6b_row(random);
         }
         s->substate67_stage=START_MOTION;
     }
     if(s->substate67_stage==START_MOTION){
         if(registered_devil&&s->reaction_resource_offset!=0x1d68&&s->reaction_resource_offset!=0x1d70)
             return stop(s,0x23c168,GH_ACTOR_MOTION_UNSUPPORTED);
-        if ((!r101_held && !r100_armed_6c && !r702_armed_6c && !attached_362 && !r204_carrier && !r204_md0_armed &&
+        if ((!r200_em29 && !r101_held && !r100_armed_6c && !r702_armed_6c && !attached_362 && !r204_carrier && !r204_md0_armed &&
              (word(p + 0x6ec) || (held && !r400_wait && !shield_wait &&
                                   !(r200_recovery && held->weapon && held->weapon->kind == 0x366)))) ||
             (room_weapon && !r102_armed_6c && !exchanged_6c))
@@ -336,7 +340,9 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                  * R101's older special-case boolean must not suppress the
                  * same native old-SEQ release proved by the fixedF94 row. */
                 /*23D134's native21A call passes raw t1=0 as well. */
-                (r200_recovery && dependency == 0x21a) ||
+                r200_em29 ||
+                (r200_recovery && (dependency == 0x21a ||
+                 (dependency==0x200&&gh_r200_creep05_resource(&motion->b)))) ||
                 (work->room == 0x101 && r101_arena_em0f(enemy)) ||
                     (later_recovery && gh_r506_native_resource(&motion->b)) ||
                     (later_recovery && dependency == 0x211 && gh_r605_em11_resource(&motion->b)) ||

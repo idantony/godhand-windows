@@ -10,6 +10,7 @@
 #include "game_room_death_dispatch.h"
 #include "game_enemy_route_graph.h"
 #include "game_enemy_request.h"
+#include "game_enemy_row2.h"
 #include "game_enemy_move.h"
 #include <math.h>
 #include "game_camera_envelope.h"
@@ -374,6 +375,42 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
  gh_game_scene_tables actors={0};C(!gh_scene_actors_0012e670(&actors,&roomBundle));gh_collision_pairs pairs={0};C(!gh_collision_pairs_construct_002b8ae0(&pairs,heap)&&!gh_collision_pairs_initialize_002b8b50(&pairs));gh_game_collision_solids solids={0};gh_game_collision_solids_reset_00134690(&solids);
  gh_stage_slots globalSlots={0},roomSlots={0};gh_game_objects *global,*objects;C(!gh_game_objects_create(&globalSlots,0,&global)&&!gh_game_objects_create(&roomSlots,1,&objects)&&!gh_stage_slots_reset(&globalSlots,heap)&&!gh_stage_slots_reset(&roomSlots,heap));int added;C(!gh_game_objects_add_pinned_001fece0(objects,0x201,emData,emBytes,&added)&&added&&!gh_game_objects_set_file_extent(objects,0x201,emData,emBytes));
  gh_game_prepare prepare={0};uint8_t gameState=0;C(!gh_game_prepare_002a5d40(&prepare,save,0x200,&gameState));gh_room_state room;C(!gh_room_state_select_002bebc8(&prepare,0x200,0,&room));gh_em_scene_placements em={0};int loaded;C(!gh_em_scene_load_native_00294b98(&em,&room,&ems,&work,0,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&loaded)&&loaded);
+ /* Derive both groups and their neighbours from the retail EMS. Only
+  * clear the SetEm defer bit in a copy. Never rewrite the actor stamp. */
+ {
+   const unsigned carriers[] = {0, 11, 16, 17, 21};
+   unsigned found = 0;
+   C(room.size >= 12 && room.active[8] <= 64 && room.size >= 12u + 24u * room.active[8]);
+   for (unsigned i = 0; i < room.active[8]; ++i) {
+     uint8_t page[36];
+     memcpy(page, room.active, 12);
+     memcpy(page + 12, room.active + 12 + 24 * i, 24);
+     page[8] = 1;
+     put(page + 20, word(page + 20) & 0x7fffffffu);
+     gh_room_state one = room;
+     one.active = page;
+     one.size = sizeof(page);
+     gh_enemy_request r;
+     int spawn;
+     int16_t saved;
+     C(!gh_enemy_request_from_room_00294ca0(&one, 0, GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE, &r, &spawn,
+                                            &saved, &frontier));
+     if (!spawn)
+       continue;
+     int expected = 0;
+     for (unsigned j = 0; j < sizeof(carriers) / sizeof(carriers[0]); ++j)
+       if (r.entry_number == carriers[j]) {
+         expected = 1;
+         found |= 1u << j;
+       }
+     C(gh_enemy201_is_r200_key_carrier(&r, 0x200, r.entry_number) == expected);
+     C(!gh_enemy201_is_r200_key_carrier(&r, 0x201, r.entry_number));
+     C(!gh_enemy201_is_r200_key_carrier(&r, 0x200, r.entry_number ^ 1u));
+     r.dependency_flags ^= 1;
+     C(!gh_enemy201_is_r200_key_carrier(&r, 0x200, r.entry_number));
+   }
+   C(found == 31);
+ }
  uint8_t scenario=0,serial=255;gh_enemy_actor_bindings b={.entry={.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,.work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=light.scalar+4,.save=save,.scenario14=&scenario,.factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE},.cockpit=cockpit,.ik=&ik,.actors=&actors,.atan_coeff=camera.atan_coeff,.canonical_rate=&rate,.solids=&solids,.default_heap=heap,.node_names=&names,.shapes={&pairs,&math,GH_STATIC_BINARY32_REFERENCE},.numeric_policy=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,.weapon_scroll=&scroll};
  b.entry.boot_elf=elf;b.entry.boot_elf_bytes=elfBytes;
  size_t weapon_bytes;uint8_t *weapon_data=load(disc,"om/om68.dat",&weapon_bytes);

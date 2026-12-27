@@ -183,6 +183,7 @@ static int registered_short_grab_owner(const gh_game_services *s,const gh_enemy_
 #include "../core/game_actor_motion_r700_em0f64.h"
 #include "../core/game_actor_motion_r203_shield_hold.h"
 #include "../core/game_actor_motion_em42_hold.h"
+#include "../core/game_actor_motion_r200_em1a_pair.h"
 static int player_motion_request_matches(gh_game_services*s,const gh_player_motion_request*r){
  if(!r||r->player!=&s->title_player||r->model!=&s->player_model||
     r->work!=s->b.work||r->rate!=s->b.rate)return 0;
@@ -262,6 +263,21 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
           r->resource_bytes == o->size && r->motion_offset == u32(o->bytes + row) &&
           r->sequence_candidate_offset == u32(o->bytes + row + 4) && !r->start_frame_bits &&
           !r->blend_frames && !r->flags && r->release_previous_sequence == 1;
+ }
+ if (selector == 0x15 && p[0x2f4] == 1 && !p[0x2f7] && (phase == 0 || phase == 2) && live.enemy202) {
+   const gh_enemy_entry *e = &live.enemy202->entry;
+   const gh_actor_motion_bindings pair = {.model = r->model,
+                                          .work = r->work,
+                                          .resource = r->resource,
+                                          .resource_bytes = r->resource_bytes,
+                                          .borrowed_resource_owner = live.model,
+                                          .borrowed_resource_entry = e,
+                                          .borrowed_resource_pools = e->b.pools,
+                                          .borrowed_resource_handle = e->handle};
+   return e->b.init == s->b.init && live.actor == &e->object && live.model == &e->initialize.model.model &&
+          e->handle == s->player_grab_attacker && r->release_previous_sequence == 1 &&
+          gh_r200_em1a_player15_parameters(&pair, r->motion_offset, r->sequence_candidate_offset,
+                                           r->start_frame_bits, r->blend_frames, r->flags);
  }
  if (selector == 0x16 && p[0x2f4] == 1 && !p[0x2f7] && (phase == 0 || phase == 2) && live.enemy202) {
    const gh_enemy_entry *e = &live.enemy202->entry;

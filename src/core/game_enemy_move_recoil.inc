@@ -3038,7 +3038,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int gate_em0a_blowaway=r102_gate_em0a(work,p)&&p[0x2f5]==8&&p[0x2f7]==2;
         const int r200_catapult=gh_enemy201_is_r200_entry(&entry->request,work->room)&&
             entry->request.entry_number==half(p+0x640)&&entry->request.dependency_kind==dependency&&
-       ((dependency==0x21a&&!half(p+0x640))||(dependency==0x202&&half(p+0x640)==1))&&
+       ((dependency==0x21a&&!half(p+0x640))||gh_r200_square_resource(&s->runtime.motion->b))&&
        word(p+0x17b4)==20&&
             ((p[0x2f5]==8&&p[0x2f7]==2)||(p[0x2f5]==0xd&&p[0x2f6]<=1&&!p[0x2f7]));
         const int r101_box=r101_scenery_enemy(work,p)&&p[0x2f5]<=1;

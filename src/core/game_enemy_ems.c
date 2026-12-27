@@ -1211,8 +1211,15 @@ gh_actor_motion_status gh_enemy_ems_devil_move_00212c08(gh_enemy_ems *owner,uint
     gh_enemy_entry *entry=&devil->factory.entry;
     const gh_enemy_actor_bindings *b=&owner->bindings->actor;
     uint8_t *p=entry->object.view.bytes;
-    if(object_word(p+0x564)!=0x220||!b->canonical_rate)
-        return GH_ACTOR_MOTION_UNSUPPORTED;
+    /* 212CCC selects the common 1D08/1D0C wake for 220 through 222.
+     * The alternate rise below still needs its own entry proof. */
+    const unsigned dep = object_word(p + 0x564);
+    const int r200_wake = entry->b.work && entry->b.work->room == 0x200 && (dep == 0x221 || dep == 0x222) &&
+                          dep == entry->request.dependency_kind && !entry->request.flags &&
+                          gh_enemy_entry_has_registered_transform_resource(entry) && !devil->rise_stage &&
+                          !p[0x2f4] && p[0x2f5] == 4 && p[0x2f6] <= 1;
+    if ((dep != 0x220 && !r200_wake) || !b->canonical_rate)
+      return GH_ACTOR_MOTION_UNSUPPORTED;
     if(devil->move.devil_wake_stage||(!devil->rise_stage&&!p[0x2f4]&&p[0x2f5]==4&&p[0x2f6]<=1)){
         const gh_actor_motion_status status=gh_enemy_devil_wake_00212c08(&devil->move);
         *frontier=status?(devil->move.frontier?devil->move.frontier:0x212c08):0;
@@ -2779,7 +2786,8 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const unsigned hp=bytes[0x54a]|(unsigned)bytes[0x54b]<<8;
         const unsigned request_stamp=actor->request.entry_number;
         const int r200_key=kind==0x201&&!hp&&bytes[0x2f4]==2&&bytes[0x2f5]==2&&
-            (request_stamp==0||request_stamp==11)&&gh_enemy201_is_r200_entry(&actor->request,actor->b.work->room);
+            gh_enemy201_is_r200_key_carrier(&actor->request,actor->b.work->room,
+                bytes[0x640]|(unsigned)bytes[0x641]<<8);
         const int r400_dead=entry&&entry->enemy202&&gh_r400_dead_retirement_owner(entry->enemy202);
         const int r703_dead=entry&&entry->enemy202&&
             gh_enemy_r703_lethal19_retirement_owner(&entry->move202,entry->enemy202);

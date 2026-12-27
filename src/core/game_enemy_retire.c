@@ -250,8 +250,9 @@ static int r200_key_carrier(const gh_enemy_ems_live *entry,uint32_t kind)
 {
     if(!r200_em201(entry,kind))return 0;
     const gh_title_player_view *view=&entry->actor->view;
-    const unsigned stamp=entry->enemy202->entry.request.entry_number;
-    return (stamp==0||stamp==11)&&view->bytes[0x2f4]==2&&view->bytes[0x2f5]==2&&
+    const gh_enemy_entry *actor=&entry->enemy202->entry;
+    const unsigned stamp=view->bytes[0x640]|(unsigned)view->bytes[0x641]<<8;
+    return gh_enemy201_is_r200_key_carrier(&actor->request,actor->b.work->room,stamp)&&view->bytes[0x2f4]==2&&view->bytes[0x2f5]==2&&
         !view->bytes[0x54a]&&!view->bytes[0x54b];
 }
 

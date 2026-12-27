@@ -655,6 +655,13 @@ static gh_effect_status packet_type7(gh_game_effects_trans *s,const gh_effect_es
 
 static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_esp_view*v)
 {
+  /* 290770/2908C0 can end the carrier before its original world-space
+   *ESP12. The stored native display values replace that freed pointer;
+   *the existing storage/serial/EST certificate still owns this particle. */
+  const int retired_attack12 = v && v->type == 0x12 && v->retired_actor.valid && !v->actor &&
+                               !v->selector && v->parent_emitter == -1 && !v->parent_serial &&
+                               v->previous == -1 && v->next == -1 && v->target120_known_null &&
+                               gh_effect_attack_esp_is_bound(s->b.storage.effects, v);
   const int issued_world12=v&&v->type==0x12&&!v->actor&&!v->selector&&
     v->parent_emitter==-1&&!v->parent_serial&&
     gh_effect_ev40_ev5c_issued_child_is_bound(s->b.storage.effects,v);
@@ -691,12 +698,15 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
  if(projected){
     const int event=gh_effect_event_attached_child_is_bound(s->b.storage.effects,v);
     const int world_warp=gh_effect_event_ev14_warp_bound(s->b.storage.effects,v);
-    if (p[0x2e2] != ((world_warp || event) ? v->record.bytes[0x18e] : 0) || (!v->actor && !world_warp) ||
+    if (p[0x2e2] != ((world_warp || event) ? v->record.bytes[0x18e] : 0) ||
+        (!v->actor && !world_warp && !retired_attack12) ||
         (!event && !world_warp && !gh_effect_attack_esp_is_bound(s->b.storage.effects, v) &&
          !gh_effect_player_attachment_esp_is_bound(s->b.storage.effects, v) &&
          !gh_effect_devil_esp_is_bound(s->b.storage.effects, v)))
       return fail(s, 0x2f02b8, GH_EFFECT_UNSUPPORTED);
-    if(v->actor&&!(flags&0x80u)&&(word(v->actor->bytes+0x250)&2u))return GH_EFFECT_OK;
+    const uint32_t actor_flags=retired_attack12?v->retired_actor.flags:
+        v->actor?word(v->actor->bytes+0x250):0;
+    if((v->actor||retired_attack12)&&!(flags&0x80u)&&(actor_flags&2u))return GH_EFFECT_OK;
     const gh_effect_sprite_camera camera={s->b.camera,s->b.init,d,s->b.policy,s->b.cvt_policy};
     uint32_t frontier=0;
     gh_effect_status status=gh_effect_sprite_project_track_uv_002fe0d8(s->b.storage.effects,s->esp_index,

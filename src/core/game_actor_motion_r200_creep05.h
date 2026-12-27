@@ -33,9 +33,24 @@ static inline __attribute__((unused)) int gh_r200_creep05_parameters(const gh_ac
   if (!gh_r200_creep05_resource(b) || start || blend != 10 || flags != 2u * b->model->root.bytes[0x17c3])
     return 0;
   const uint8_t *p = b->model->root.bytes;
-  if (gh_r200_1a_half(p + 0x2f4) != 0x500 || p[0x2f6] > 1 || p[0x2f7])
+  if (p[0x2f6] > 1 || p[0x2f7])
     return 0;
-  const unsigned row = gh_r200_1a_word(p + 0x564) == 0x21a ? 0x10b0 : 0xb0;
-  return motion == gh_r200_1a_word(b->resource + row) && sequence == gh_r200_1a_word(b->resource + row + 4);
+  const unsigned state = gh_r200_1a_half(p + 0x2f4), dep = gh_r200_1a_word(p + 0x564);
+  if (state == 0x500) {
+    const unsigned row = dep == 0x21a ? 0x10b0 : 0xb0;
+    return motion == gh_r200_1a_word(b->resource + row) &&
+           sequence == gh_r200_1a_word(b->resource + row + 4);
+  }
+  /*23B9EC and23C6A4 use one MT draw.6B omits the fifth row;
+  *6C includes it without implying a held object.23D134 releases SEQ. */
+  if (dep != 0x200 || (state != 0x6b00 && state != 0x6c00))
+    return 0;
+  for (unsigned row = 0x3c4; row <= 0x3ec; row += 8) {
+    if (state == 0x6b00 && row == 0x3e4)
+      continue;
+    if (motion == gh_r200_1a_word(b->resource + row) && sequence == gh_r200_1a_word(b->resource + row + 4))
+      return 1;
+  }
+  return 0;
 }
 #endif
