@@ -6,33 +6,41 @@ The chosen route is readable recovery with native platform adaptation.
 from the broader test run recorded under `current_milestone`.
 
 <a id="casino"></a>
-## Casino access and first movement / 赌场入口与首次移动
+## Casino table games / 赌场牌局
 
-The Stage 7 results menu can now open R000. An assisted boss finish and
-scripted menu input reached the counter with three staff actors loaded.
-Six pairs of Windows world and composite captures cover the hub. The run
-drew selected frames and simulated every update. All 5,498 recorded states
-matched the CPU run from the R704 checkpoint through tick 6,200. Both used
-the same sound exit schedule. Raw audio readiness differed on 24 of 27
-polls, so the full comparison failed. A separate CPU test moved the player
-with analog input. Moving from the other entrance exposed a material
-failure at 0x00151398.
+Assisted development runs opened the casino from the Stage 7 results menu.
+They used an assisted boss finish, scripted inputs and position changes
+near the lobby door and the table. The original prompts opened R007 from
+R001. Both Windows runs placed a 100 gold bet, played a losing hand and
+returned to R001. A separate CPU run hit a natural in Blackjack for a net
+gain of 300. Another held two pair in Video Poker and collected a net 100.
+A separate double-up tie also returned the original prize. These tests
+used timed button presses with the original deck and balances.
 
-The ticket counter, wager/refund logic and blackjack scoring have focused
-tests. No table game, slots, dog race or full return from a game is verified.
-The standalone executable passed an 850-update startup check. The longer
-routes used development builds.
+| Windows run / Windows 测试 | Matching game states / 一致的游戏状态数 | Last tick / 末次更新 | Return / 返回 |
+| --- | ---: | ---: | --- |
+| Blackjack / 二十一点 | 7,418 | 8,120 | R001 |
+| Video Poker / 视频扑克 | 7,398 | 8,100 | R001 |
 
-第七关结算菜单现在可以进入 R000。测试用辅助操作结束战斗、选择菜单，
-加载了三名工作人员。Windows 版保留了六组场景和界面合成画面，逐帧模拟，
-按选定帧绘制。从 R704 检查点到第 6,200 次更新，共 5,498 份游戏状态与
-CPU 记录一致。两次运行采用相同的声音退出时序，27 次查询中有 24 次的
-原始就绪状态不同，完整对照未通过。单独的 CPU 测试验证了摇杆移动，
-从另一个入口横移时仍会在材质处理 0x00151398 处中断。
+Each run simulated every update from tick 703, drew selected frames and
+captured six world and composite pairs. The separate world images show
+card faces before the interface is drawn. Both runs agreed on all 80
+sound exit decisions. Raw audio readiness differed on 36 polls in each
+run and sound node counts also differed. The full comparison failed.
+The standalone executable passed an 850-update startup check. Continuous
+play from a new save, full slot play and a complete dog race remain unverified.
 
-票券计数、下注退款和二十一点计分已有单项测试。牌桌、老虎机、赛狗和
-玩完返回的完整流程尚未验证。独立版通过了 850 次更新的启动检查，
-长路线使用开发版测试。
+开发版从第七关结算菜单进入赌场。测试辅助结束首领战，用脚本输入按键，
+在大厅门口和牌桌旁调整过站位，再由原版交互进入 R007。Windows 两次测试
+都押了 100 金币，输掉本局后返回 R001。另有两次 CPU 测试通过调整按键时机
+验证赢局，二十一点起手 21 点净赢 300，视频扑克保留两对后净赢 100。
+另一次翻倍挑战打平，玩家领取了原奖金。测试沿用游戏的发牌和余额计算。
+
+两次 Windows 测试从第 703 次更新开始逐次模拟、选帧绘制，各保留六组
+场景和界面合成画面。单独的场景画面确认了牌面在绘制界面前已经可见。
+两次测试的 80 次声音退出判断都一致，但各有 36 次底层音频就绪状态不同，
+音效节点数也有差异，完整对照未通过。独立版通过了 850 次更新的启动检查。
+从新存档连续游玩、老虎机完整流程和整场赛狗仍待验证。
 
 <a id="late-route"></a>
 ## Stage 4 to the ending and real finishing hits / 第四关至结局与最后一击
