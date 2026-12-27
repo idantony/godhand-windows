@@ -543,7 +543,9 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    if (c->request.bank == 0x58 && c->request.index >= 0x68 && c->request.index <= 0x6b) {
      static const uint64_t hashes[4] = {UINT64_C(0xb410eb1b9eff471e), UINT64_C(0x540118cd73e63d10),
                                         UINT64_C(0xa2f551ce72609b73), UINT64_C(0x0ce5dc02266f21bb)};
-     if (!r805_effect_owner(b->model, c->request.actor) || c->count != 3 || entry.size < 16 + 3 * 0x2f0)
+     if ((!r805_effect_owner(b->model,c->request.actor)&&
+          !r301_em0c_effect_owner(b->model,c->request.actor))||
+         c->count != 3 || entry.size < 16 + 3 * 0x2f0)
        return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
      uint64_t hash = UINT64_C(14695981039346656037);
      for (size_t i = 0; i < 16 + 3 * 0x2f0; i++)

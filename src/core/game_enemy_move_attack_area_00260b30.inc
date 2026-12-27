@@ -1,3 +1,4 @@
+#include "game_actor_motion_r301_armed47.h"
 gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
 {
     if(!s||!s->runtime.entry||!s->runtime.entry->object.view.bytes||
@@ -67,9 +68,18 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         profile == 0x12 && cue == 0x142 &&
         ((bound_recovery_row(s, 0x474) && word(p + params + 4) == 60 && word(p + params + 8) == 0x3b) ||
          (bound_recovery_row(s, 0x4a4) && word(p + params + 4) == 40 && word(p + params + 8) == 0x3a));
-    const int weapon_swing = r100_weapon_swing || r101_weapon_swing || r102_weapon_swing ||
-                             r702_weapon_swing || r702_weapon_sweep || r804_side_weapon ||
-                             r204_combination || r204_exchange;
+    /*233830's real368 sweep uses443FF0[13]->261824: the same
+     *688 box path, offset(0,1/scale,.75),size(2,.3,2). */
+    const int r301_368_sweep =
+        enemy && s->pending_ai_pc == 0x233738 && s->substate67_stage == 186 &&
+        runtime->entry == &enemy->entry && runtime->motion == &enemy->motion.motion &&
+        runtime->timers == &enemy->timers && gh_r301_armed47_bound(runtime->motion) &&
+        word(p + 0x2f4) == 0x14700u && !p[0x17c3] && profile == 0x13 && cue == 0x111 &&
+        word(p + params + 4) == 60 && word(p + params + 8) == 0x3b && !word(p + params + 12) &&
+        !memcmp(p + 0x1870, p + 0x1884, 18) && completed_interval_sample(runtime->motion, p, 4);
+    const int weapon_swing = r301_368_sweep || r100_weapon_swing || r101_weapon_swing ||
+                             r102_weapon_swing || r702_weapon_swing || r702_weapon_sweep ||
+                             r804_side_weapon || r204_combination || r204_exchange;
     const int opening_em0a=runtime->entry->b.work->room==0x100&&word(p+0x564)==0x20a&&
         !half(p+0x640)&&p[0x1650]==3;
     const int em0a_long_kick=(opening_em0a||r102_gate_em0a(runtime->entry->b.work,p)||

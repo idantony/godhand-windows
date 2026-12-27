@@ -173,12 +173,15 @@ static int r701_em26_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
 
 /*439DC0[24F-202] ->234EF0 and439FE0 ->23593C, same C5C/arg0
  * leaf as EM0A, with the own registered EM4F MD1 resource. */
+#include "game_actor_motion_r301_em0c_grab.h"
 static int r805_em4f_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   /*439DC0 maps both20C and24F to234EF0; the binding below certifies
    * either registered EM4F occurrence and its own resource. */
   if (!s->enemy || s->pending_ai_pc != 0x234d30 ||
-      !gh_r805_em4f_attack_binding(&s->runtime.motion->b) || !registered_stage6_owner(s, p) ||
+      (!gh_r805_em4f_attack_binding(&s->runtime.motion->b)&&
+       !gh_r301_em0c_grab_resource(&s->runtime.motion->b)) ||
+      (!registered_stage6_owner(s,p)&&!gh_r301_em0c_grab_resource(&s->runtime.motion->b)) ||
       !registered_own_motion_resource(s) || !positive_hp(p) || p[0x17c3] > 1 || p[0x2f7] ||
       s->runtime.timers->held || s->runtime.timers->loose || word(p + 0x6ec) || word(p + 0x6f0))
     return 0;
@@ -191,6 +194,23 @@ static int r805_em4f_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 1;
   if (word(p + 0x2f4) != 0x4b00 || (s->substate67_stage && s->substate67_stage != 170))
     return 0;
+  if (gh_r301_em0c_grab_resource(&s->runtime.motion->b)) {
+    const gh_actor_motion *m = s->runtime.motion;
+    if (s->runtime.entry != &s->enemy->entry || m != &s->enemy->motion.motion ||
+        s->runtime.timers != &s->enemy->timers || s->runtime.entry->object.view.bytes != p ||
+        invalid_registered_motion_witness(s) || m->step_stage || m->sequence_stage || m->sequence_pending)
+      return 0;
+    if (completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]))
+      return (bound_recovery_row(s, 0x85c) || bound_recovery_row(s, 0x864)) &&
+             completed_interval_sample(m, p, 0);
+    if (!completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]))
+      return 0;
+    const unsigned prior[] = {0x1eac, 0x1eb4, 0x1ec4, 0x1ed0, 0x1ed8};
+    for (unsigned i = 0; i < sizeof(prior) / sizeof(*prior); i++)
+      if (bound_recovery_row(s, prior[i]) && completed_interval_sample(m, p, 0))
+        return 1;
+    return 0;
+  }
   /* 214298 can hand off directly from a completed MD2 turn. */
   if (completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
       (bound_recovery_row(s, 0x85c) || bound_recovery_row(s, 0x864)))

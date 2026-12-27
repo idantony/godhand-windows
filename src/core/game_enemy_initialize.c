@@ -283,10 +283,11 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
  if (s->effect_bank.bytes &&
      (gh_effect_create_source_has_live_refs(s->effects, s->effect_bank.bytes, s->effect_bank.size,
                                             &borrowed) ||
-      (borrowed && !((s->request.object_kind==0x26a&&s->request.dependency_kind==0x26a&&
-                      gh_effect_r801_spread_bank_release_is_bound(s->effects,s->effect_bank)) || r506_shared_6f_bank_reference(s) ||
-                     (s->request.object_kind==0x276 && s->request.dependency_kind==0x276 &&
-                      gh_effect_om373_bank_release_is_bound(s->effects,s->effect_bank)) ||
+      (borrowed && !((s->request.object_kind == 0x26a && s->request.dependency_kind == 0x26a &&
+                      gh_effect_r801_spread_bank_release_is_bound(s->effects, s->effect_bank)) ||
+                     r506_shared_6f_bank_reference(s) ||
+                     (s->request.object_kind == 0x276 && s->request.dependency_kind == 0x276 &&
+                      gh_effect_om373_bank_release_is_bound(s->effects, s->effect_bank)) ||
                      (s->request.object_kind == 0x213 &&
                       (s->request.dependency_kind == 0x213 || s->request.dependency_kind == 0x217 ||
                        s->request.dependency_kind == 0x20e) &&
@@ -305,12 +306,14 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
        : (s->request.dependency_kind == 0x256 || s->request.dependency_kind == 0x260 ||
           (s->request.object_kind == 0x265 && s->request.dependency_kind == 0x265) ||
           s->request.dependency_kind == 0x264 || s->request.dependency_kind == 0x275 ||
-          s->request.dependency_kind == 0x276 ||
-          s->request.dependency_kind == 0x279)
+          s->request.dependency_kind == 0x276 || s->request.dependency_kind == 0x279)
            ? gh_game_effects_release_boss_00305778(s->effects, s->request.dependency_kind, 0,
                                                    s->effect_bank)
        : ((s->request.object_kind == 0x217 && s->request.dependency_kind == 0x217) ||
-          s->request.object_kind == 0x213 || s->request.object_kind == 0x270 ||
+          s->request.object_kind == 0x213 ||
+          /* 42C810 -> 2020C8. The R301 pair registered EM0C bank 64
+           * from EM70+1EA8, so release it through the matching 20C path. */
+          (s->request.object_kind == 0x270 && s->request.dependency_kind != 0x20c) ||
           s->request.object_kind == 0x211 ||
           (s->request.object_kind == 0x244 &&
            (s->request.dependency_kind == 0x244 || s->request.dependency_kind == 0x21c)))

@@ -43,6 +43,13 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const float distance=number(word(p+0x618)),face=number(word(p+0x760));
     const uint32_t route=word(p+0x16d4);
     *chosen=0;
+    /*2146F0's ended turn uses stage56, not only the lower-rank61 tail.
+     * All four native20C callers retain their own sampled C1 here. */
+    if (r301_em0c_choice_owner(s, p)) {
+      if (!isfinite(distance) || distance < 0 || !isfinite(face))
+        return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
+      return attack_choice_common(s, p, distance, chosen);
+    }
     const unsigned room=enemy->b.entry.work->room;
     const int side_arena=r101_arena_airborne(enemy);
     const int canonical_em00=registered_unarmed_em00_choice_owner(s,p);
@@ -384,6 +391,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (s->substate67_stage == 79 &&
          (r303_em78_approach_owner(s, p, 1) || r301_em0c_approach_owner(s, p, 1))) ||
         (s->substate67_stage == 109 && r301_em0c_step_owner(s, p, 1)) || r703_em1f_choice_owner(s, p) ||
+        (s->pending_ai_pc==0x2130c8 && s->substate67_stage==188 && r301_em0c_creep_turn_owner(s,p,0x500,1)) ||
+        (s->pending_ai_pc==0x214298 && (s->substate67_stage==59||s->substate67_stage==61) && r301_em0c_creep_turn_owner(s,p,0x800,1)) ||
         r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||
         r704_sidestep_choice_owner(s, p) || r704_turn_choice_owner(s, p) ||
         (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) || r806_turn_choice(s, p) ||

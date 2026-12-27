@@ -2,6 +2,7 @@
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r700_em24_wide45.h"
 #include "game_player_frame.h"
+#include "game_actor_motion_r301_armed47.h"
 #include "game_actor_motion_r204_unarmed.h"
 #include "game_actor_motion_r204_far_exchange.h"
 #include "game_actor_motion_r205_carrier_combo.h"
@@ -2171,7 +2172,30 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
         (s->pending_damage_kind == 0x3d || s->pending_damage_kind == 0x3e) &&
         residual == (s->pending_damage_kind == 0x3e ? take_power / 4u : 0u) &&
         s->pending_damage == (int32_t)(take_power - residual);
-    int stage78_melee_take = r301_cannon_take || r700_em24_wide_take || r204_md0_take || r204_far_take;
+    const gh_enemy_actor *r301_sweeper =
+        registered_r200 ? (const gh_enemy_actor *)(const void *)take_model->enemy_entry : NULL;
+    gh_title_player_view *r301_sweep_receiver = NULL, *r301_give_owner = NULL;
+    const gh_hitarea_object *r301_give = r301_sweeper ? &r301_sweeper->hitareas.units[4] : NULL;
+    /*260B30 has already applied the original attack multiplier. Consume
+     *the actual published Give3B/CORE111, preserving its whole committed
+     *power and ordinary PL00 fall reaction, rather than substituting60. */
+    const int r301_368_take =
+        r301_sweeper && source == &take_model->enemy_entry->object.view &&
+        gh_r301_armed47_bound(take_model->motion_owner) && w(source->bytes + 0x1870) == 0x13 &&
+        w(source->bytes + 0x1874) == 60 && w(source->bytes + 0x1878) == 0x3b &&
+        !w(source->bytes + 0x187c) && half(source->bytes + 0x1880) == 0x111 &&
+        !memcmp(source->bytes + 0x1870, source->bytes + 0x1884, 18) && r301_sweeper->hitareas.created[4] &&
+        !r301_give->fallback && r301_give->bytes && r301_give->size >= 0x50 &&
+        !gh_hitarea_object_actor(r301_give, &r301_give_owner) && r301_give_owner == source &&
+        half(r301_give->bytes + 0x46) == 0x3b && half(r301_give->bytes + 0x44) == 0x111 &&
+        !w(r301_give->bytes + 0x40) && w(r301_give->bytes + 0x4c) == take_power &&
+        b->take_object->state == b->init && b->take_object->group == 2 &&
+        !gh_hitarea_object_actor(b->take_object, &r301_sweep_receiver) &&
+        r301_sweep_receiver == &b->player->view && w(take + 0x60) == 3 && !override_bank &&
+        half(take + 0x44) == 0x111 && s->pending_damage_kind == 0x3b && half(take + 0x46) == 0x3b &&
+        take_power > 0 && take_power <= INT32_MAX && !residual && s->pending_damage == (int32_t)take_power;
+    int stage78_melee_take =
+        r301_368_take || r301_cannon_take || r700_em24_wide_take || r204_md0_take || r204_far_take;
     if (!r700_em24_wide_take && registered_r200 && take_model->motion_owner &&
         (em11 || em4f || em26 || gh_r702_em24_binding(&take_model->motion_owner->b) ||
          /*Original437150[224-202] ->21C2A4 is shared by R700's real

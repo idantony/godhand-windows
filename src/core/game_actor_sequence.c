@@ -1,4 +1,5 @@
 #include "game_actor_sequence.h"
+#include "game_actor_motion_r301_armed47.h"
 #include "game_enemy_actor.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_late_take.h"
@@ -334,6 +335,20 @@ static int normalize_weapon_swing_program(gh_actor_motion *s,unsigned program)
  const gh_title_player_view *weapon=s->sequence_held_weapon;
  const gh_title_player_view *actor=&s->b.model->root;
  const uint8_t *p=actor->bytes;
+ /*44C970[368-361] ->2C8604 writes CORE113. The authored498
+  * record says114; preserve that literal while normalizing the actual
+  * request from this same published typed OM368 hand only. */
+ if (!s->pending_sound.bank && program == 0x114 && weapon && gh_r301_armed47_bound(s) &&
+     w(p + 0x2f4) == 0x14700u && s->sequence_index == 2 &&
+     w(s->pending_sound.sequence_record) == 0x01140010u && !w(s->pending_sound.sequence_record + 4) &&
+     !w(s->pending_sound.sequence_record + 8)) {
+   const gh_enemy_actor *enemy = (const gh_enemy_actor *)(const void *)s->b.model->enemy_entry;
+   const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(&enemy->timers);
+   if (held && held->weapon && held->weapon->kind == 0x368 && weapon == &held->weapon->object.view) {
+     s->pending_sound.program = 0x113;
+     return 1;
+   }
+ }
  /*44C970[3B7-361] ->2C861C (room2:23),
   *44CAD0[3B7-361] ->2C8688 (CORE11D). Pin the actual typed hand. */
  if (!s->pending_sound.bank && weapon && gh_r204_3b7_armed_bound(s)) {

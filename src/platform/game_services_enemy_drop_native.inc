@@ -42,6 +42,16 @@ static int registered_item_death_drop(const gh_game_services *s, const gh_enemy_
       live.move202->enemy != enemy || &live.move202->death_drop != drop ||
       live.move202->death_item != kind || !gh_enemy_entry_model_is_registered(live.model))
     return declared ? -1 : 0;
+  /* The two AT6 actors have no authored reward. 2928F4 can
+   * select the same coin as the crew's script via its own lottery. */
+  if (s->b.work->room == 0x301 && entry->request.object_kind == 0x270 &&
+      entry->request.dependency_kind == 0x20c && entry->request.appearance == 6 &&
+      (entry->request.entry_number == 5 || entry->request.entry_number == 6) &&
+      (kind == 0x3c1 || kind == 0x3c3) && declared)
+    return gh_enemy202_move_has_selected_fallback_drop(live.move202, enemy, kind) &&
+                   gh_enemy_entry_model_has_registered_resource(live.model)
+               ? 1
+               : -1;
   if (s->b.work->room == 0x301 && entry->request.object_kind == 0x270 && (kind == 0x3d0 || kind == 0x3c1 || kind == 0x3c3))
     return gh_enemy202_move_has_selected_currency_drop(live.move202, enemy, kind) ? 1 : -1;
   /* R300 REL0EC8 assigns the global 3D9 to stamp0 before its native

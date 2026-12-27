@@ -14,6 +14,39 @@ static gh_actor_motion_status release_effect(void*context,const gh_title_player_
  unsigned slot;gh_effect_status e=gh_game_effect_release_00306200(context,actor,kind,mode,pc,&slot);
  return !e?GH_ACTOR_MOTION_OK:e==GH_EFFECT_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;
 }
+#include "game_enemy_row2.h"
+/* Both R301 ambushers have EM70 bodies with EM0C behavior. The
+ * shared bank must survive the first release and disappear on the last. */
+static void shared_em70_bank(gh_disc *disc, gh_game_effects *effects)
+{
+  size_t size = 0;
+  uint8_t *data = gh_test_r200_asset(disc, "em/em70.dat", &size);
+  gh_object_view view = {
+      .bytes = data, .size = size, .kind = 0x270, .file_extent_known = 1, .file_extent = size};
+  gh_bundle_entry member;
+  C(!gh_enemy_resource_directory_entry(&view, 0x1ea8, "EFF", &member));
+  gh_effect_view bank = {member.bytes, member.size};
+  gh_enemy_initialize *pair = calloc(2, sizeof(*pair));
+  C(pair && !effects->emd_tables[0x64].bytes);
+  for (unsigned i = 0; i < 2; i++) {
+    pair[i].request = (gh_enemy_request){.object_kind = 0x270,
+                                         .dependency_kind = 0x20c,
+                                         .appearance = 6,
+                                         .entry_number = (uint8_t)(5 + i),
+                                         .flags = 0x50100000u};
+    pair[i].effects = effects;
+    C(!gh_game_effects_register_20c_00305758(effects, bank));
+    pair[i].effect_bank = bank;
+  }
+  const uint8_t *emd = effects->emd_tables[0x64].bytes;
+  C(emd && !gh_enemy204_release_effect_bank_00305778(pair));
+  C(!pair[0].effect_bank.bytes && pair[1].effect_bank.bytes == bank.bytes);
+  C(!gh_enemy204_release_effect_bank_00305778(pair) && effects->emd_tables[0x64].bytes == emd);
+  C(!gh_enemy204_release_effect_bank_00305778(pair + 1));
+  C(!effects->emd_tables[0x64].bytes && !pair[1].effect_bank.bytes);
+  free(pair);
+  free(data);
+}
 static void run(gh_disc*d,unsigned row,unsigned delta){
  /* Same canonical prefix pattern as the original EM0C near/attack fixture:
   * retire the ordinary fixture prefix, then really register bank64 BEFORE
@@ -23,6 +56,7 @@ static void run(gh_disc*d,unsigned row,unsigned delta){
  gh_bundle room;C(!gh_bundle_open(f->room_data,(size_t)room_info.size,&room));
  uint8_t*core=gh_test_r200_asset(d,"etc/core.dat",&cn),*esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
  gh_game_effects*effects=calloc(1,sizeof(*effects));C(esp&&emit&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,cn,&room));
+ if(row==0x1ef0&&delta==4)shared_em70_bank(d,effects);
  uint32_t flags=w(f->room.active+12+12*24+8);C(!gh_enemy_set_data_flags_00295498(&f->room,12,flags&0x7fffffffu));
  f->bindings.effects=effects;int spawn;int16_t vitality;uint32_t frontier;
  C(!gh_enemy_request_from_room_00294ca0(&f->room,12,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&f->request,&spawn,&vitality,&frontier)&&spawn);

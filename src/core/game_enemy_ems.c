@@ -2891,7 +2891,8 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         if (kind != 0x202 && kind != 0x2a2 && !scenery && !r103 && !r104 && !ema3 && !ema7 && !ema4 &&
             !ema8 && !em3031 && !r200_key && !r200_release_all && !r302 && !r303 && !late && !r400_dead &&
             !r703_dead && !r702_dead && !r201_dead && !r204_dead && !r205_dead && !retired_devil && !street_devil &&
-            !(entry && kind==0x20b && gh_enemy_r300_retirement_owner(&entry->move202,entry->enemy202)))
+            !(entry && kind==0x20b && gh_enemy_r300_retirement_owner(&entry->move202,entry->enemy202)) &&
+            !(entry && kind==0x270 && gh_enemy_r301_pair_retirement_owner(&entry->move202,entry->enemy202)))
           return retire_stop(frontier, 0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */

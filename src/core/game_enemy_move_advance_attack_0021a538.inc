@@ -367,9 +367,16 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int r200_em00=dependency==0x200&&gh_r200_creep05_resource(&motion->b)&&
         gh_enemy201_is_r200_entry(&runtime->entry->request,work->room)&&
         s->pending_ai_pc==0x21a538&&half(p+0x2f4)==0x1500&&p[0x2f6]<=1&&!p[0x2f7];
-    const int r200_em0c=dependency==0x20c&&stamp==12&&
-        gh_enemy_entry_model_is_r200(&runtime->entry->initialize.model.model)&&
-        s->pending_ai_pc==0x21a538&&half(p+0x2f4)==0x1500&&p[0x2f6]<=1&&!p[0x2f7];
+    const int post_sample =
+        s->substate67_stage == ATTACK_ROTATION || s->substate67_stage == ATTACK_TRANSLATION ||
+        s->substate67_stage == FINISH_ATTACK || s->substate67_stage == ATTACK_FOLLOWUP ||
+        (s->substate67_stage >= 5 && s->substate67_stage <= 17) || s->substate67_stage == 37 ||
+        s->substate67_stage == 38;
+    const int r200_em0c =
+        (dependency == 0x20c && stamp == 12 &&
+         gh_enemy_entry_model_is_r200(&runtime->entry->initialize.model.model) &&
+         s->pending_ai_pc == 0x21a538 && half(p + 0x2f4) == 0x1500 && p[0x2f6] <= 1 && !p[0x2f7]) ||
+        r301_em0c_attack_owner(s, p, post_sample);
     const int r205_carrier_attack=r205_carrier_attack_owner(s,p,0);
     const int r205_carrier_post=r205_carrier_attack_owner(s,p,1);
     const int r200_alias=(dependency==0x227||dependency==0x228)&&
@@ -434,11 +441,6 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
      * collision/actor fields and the model tail, never the old clip bind.
      * ATTACK_EFFECT is pre-sample despite its higher enum value. */
     const int r202_escort=r202_escort_attack_owner(s,p);
-    const int post_sample=s->substate67_stage==ATTACK_ROTATION||
-        s->substate67_stage==ATTACK_TRANSLATION||s->substate67_stage==FINISH_ATTACK||
-        s->substate67_stage==ATTACK_FOLLOWUP||
-        (s->substate67_stage>=5&&s->substate67_stage<=17)||
-        s->substate67_stage==37||s->substate67_stage==38;
     const int r700_reverse44=r700_em0f_reverse44_owner(s,p,post_sample);
     const int reverse = (em0a || r803_reverse || r700_reverse44) && s->pending_ai_pc == 0x231ac0;
     const int em0b=dependency==0x20b&&s->pending_ai_pc==0x21a538&&s->enemy&&
@@ -1000,6 +1002,9 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         /* 4398E4 selects 231BB0 for dependency 20A. 2609A8 writes
          * a1 to power and a2 to the shape in both attack records. */
         stamp19_attack_parameters(p,20,r803_reverse?9u:0u,0x3e);
+        if(gh_r301_em0c_reverse44_resource(&motion->b)){
+          for(unsigned off=0x1870;off<=0x1884;off+=0x14){put(p+off+12,0);put_half(p+off+16,0xf0);}
+        }
         if(r803_reverse)put(p+0x604,0x41f00000u);
         s->reaction_resource_offset=r803_reverse?0x1200:0x8fc;
         s->substate67_stage=OPEN_ATTACK;

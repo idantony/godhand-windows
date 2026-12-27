@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_R700_EM0F_REVERSE44_H
 #define GH_GAME_ACTOR_MOTION_R700_EM0F_REVERSE44_H
 #include "game_actor_motion_r701_em26.h"
+#include "game_actor_motion_r301_em0c_reverse44.h"
 #include "game_enemy_actor.h"
 static inline int gh_r700_em0f_reverse44_resource(const gh_actor_motion_bindings *b)
 {
@@ -21,6 +22,7 @@ static inline int gh_r700_em0f_reverse44_resource(const gh_actor_motion_bindings
  *The completed invocation persists after2705D8 changes the selector. */
 static inline int gh_r700_em0f_reverse44_clip(const gh_actor_motion *m)
 {
+  if(gh_r301_em0c_reverse44_clip(m))return 1;
   if (!m || !gh_r700_em0f_reverse44_resource(&m->b) || m->b.resource_bytes < 0x908)
     return 0;
   const uint8_t *p = m->b.model->root.bytes;
@@ -34,6 +36,7 @@ static inline int gh_r700_em0f_reverse44_parameters(const gh_actor_motion_bindin
                                                     size_t seq, uint32_t start, unsigned blend,
                                                     uint16_t flags)
 {
+  if(gh_r301_em0c_reverse44_parameters(b,mot,seq,start,blend,flags))return 1;
   if (start || blend != 3 || !gh_r700_em0f_reverse44_resource(b) || b->resource_bytes < 0x908)
     return 0;
   const uint8_t *p = b->model->root.bytes;

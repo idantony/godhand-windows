@@ -629,6 +629,23 @@ int gh_enemy_r201_pair_retirement_owner(const gh_enemy202_move *s, const gh_enem
          number(word(p + 0x600)) <= 0 && number(word(p + 0x24c)) == 0;
 }
 
+/* 25F1F0 has already consumed the death C1 by phase3. The two
+ * ambushers still own their MD2 clip and clamped debit until unlink. */
+int gh_enemy_r301_pair_retirement_owner(const gh_enemy202_move *s, const gh_enemy_actor *a)
+{
+  if (!s || !a || s->enemy != a || s->runtime.entry != &a->entry ||
+      s->runtime.motion != &a->motion.motion || s->runtime.timers != &a->timers || s->stage != 8 ||
+      s->dispatch_pc != 0x25e600 || s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 ||
+      s->death_fade_phase != DEATH_FADE_RELEASE_ACTOR ||
+      !gh_r301_em0c_square_death_paid(&a->motion.motion.b) ||
+      !gh_r300_md2_square_death_row(&a->motion.motion) || a->motion.motion.original_call.complete)
+    return 0;
+  const uint8_t *p = a->entry.object.view.bytes;
+  return word(p + 0x2f4) == 0x30202u && word(p + 0x560) == 0xffffu && p[0x436] &&
+         (word(p + 0x16d4) & 0x101002u) == 2u && (half(p + 0x62c) & 4u) &&
+         (word(p + 0x16d0) & 0x30000u) == 0x30000u && p[0x617] == 1 && isfinite(number(word(p + 0x600))) &&
+         number(word(p + 0x600)) <= 0 && number(word(p + 0x24c)) == 0;
+}
 int gh_enemy_r300_retirement_owner(const gh_enemy202_move *s, const gh_enemy_actor *a)
 {
   if (!s || !a || s->enemy != a || s->runtime.entry != &a->entry ||

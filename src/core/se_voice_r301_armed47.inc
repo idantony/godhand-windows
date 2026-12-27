@@ -20,7 +20,7 @@ static int r301_armed47_voice(const struct voice *v, const gh_sequence_sound_pro
   const int walk = !v->requested_bank && v->variants == 1 &&
                    core_walk_sample_family(v->requested_program, v->info.program, v->descriptor, sample);
   const int core = !v->requested_bank && !v->variants && v->info.program == v->requested_program &&
-                   (v->requested_program == 0x8d || v->requested_program == 0x114);
+                   (v->requested_program == 0x8d || v->requested_program == 0x113);
   if (!local && !walk && !core)
     return 0;
   if (local) {
@@ -41,9 +41,9 @@ static int r301_armed47_voice(const struct voice *v, const gh_sequence_sound_pro
                     {0x8d,
                      {0, 0x020b005cu, 0x246u, 0x200000u, 0x500050u, 0x5a0040u, 0x800080u, 0x60000u,
                       0x30005u, 0x300u, 0xffffu, 0, 0x95340u, 16000u, 0x5fc080ffu, 0}},
-                    {0x114,
-                     {0, 0x020b0087u, 0x246u, 0x200000u, 0x5a005au, 0x5a0040u, 0x800080u, 0x60000u, 5u,
-                      0x300u, 0xffffu, 0, 0xa49a0u, 16000u, 0x5fc080ffu, 0}}};
+                    {0x113,
+                     {0, 0x020b0086u, 0x246u, 0x200000u, 0x7f007fu, 0x5a0040u, 0x80ff80u, 0x60000u, 5u,
+                      0x300u, 0xffffu, 0, 0x51310u, 16000u, 0x5fc080ffu, 0}}};
     unsigned found = 0;
     for (unsigned i = 0; i < sizeof(profiles) / sizeof(*profiles); i++)
       if (profiles[i].program == (unsigned)v->info.program) {
@@ -73,7 +73,8 @@ static int r301_armed47_voice(const struct voice *v, const gh_sequence_sound_pro
       !o || o->model != model || o->resource != e->resource.bytes || o->resource_bytes != 5085312u ||
       o->sequence_offset != m->sequence_offset || v->request_key != &m->pending_sound ||
       o->source_bank != (local ? 1 : 0) || o->bank != (local ? 1 : 0) || o->source_flags || o->variations ||
-      o->program != v->requested_program || o->source_program != (walk ? 0xaa : v->requested_program) ||
+      o->program != v->requested_program ||
+      o->source_program != (walk ? 0xaa : v->requested_program==0x113 ? 0x114 : v->requested_program) ||
       o->record_index >= 5)
     return 0;
   static const uint32_t literal[5][3] = {{0x00040007u, 0, 1},
@@ -85,5 +86,8 @@ static int r301_armed47_voice(const struct voice *v, const gh_sequence_sound_pro
       (core && o->record_index != (v->requested_program == 0x8d ? 1u : 2u)) ||
       (walk && o->record_index < 3))
     return 0;
-  return literal_pending_sound_row(m, 5, o->record_index, literal[o->record_index]);
+  /* Heat inserts one interval before this same five-cue list. */
+  const size_t offset = m->sequence_offset == w(m->b.resource + 0x4a0) ? 0x28 : 0x20;
+  return literal_pending_sound_row_at(m, offset, 5, o->record_index, literal[o->record_index]) &&
+         !memcmp(m->b.resource + m->sequence_offset + offset, literal, sizeof(literal));
 }

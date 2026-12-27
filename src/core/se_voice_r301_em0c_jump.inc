@@ -22,8 +22,8 @@ static int r301_em0c_jump_voice(const struct voice *v, const gh_sequence_sound_p
                v->variants == 1 && (v->info.program == 0x14 || v->info.program == 0x15));
   const int landed_core = !v->requested_bank && !v->info.bank && v->requested_program == 0xae &&
                           v->info.program == 0xae && !v->variants;
-  if (!jump && !core && !landed_local && !landed_core)
-    return 0;
+ const int turn=!v->requested_bank&&!v->info.bank&&v->requested_program==0x8d&&v->info.program==0x8d&&!v->variants;
+ if(!jump&&!core&&!landed_local&&!landed_core&&!turn)return 0;
   if (jump || landed_local) {
     int32_t bank = -1;
     if (gh_enemy_se_resolve_002cb418(e->b.banks, 0x20c, &bank) || bank != v->info.bank)
@@ -36,17 +36,30 @@ static int r301_em0c_jump_voice(const struct voice *v, const gh_sequence_sound_p
         !finite_resource_source(model, v->finite_resource, v->finite_resource_bytes, &now) ||
         !same_finite_source(&now, &v->finite_source))
       return 0;
-  } else if (deck && gh_r301_em0c_walk_row(m)) {
-    /* 1EC4's four AA footsteps on deck and D68's AE landing both
-   * resolve to the same local EM0C program 11 and sample. */
+  } else if ((deck || turn) && (gh_r301_em0c_walk_row(m) || gh_r301_em0c_creep_turn_row(m))) {
+    const unsigned row = gh_r301_em0c_walk_row(m) ? 0x1ec4 : gh_r301_em0c_creep_turn_row(m);
+    /* The deck maps CORE AA footsteps to EM0C program 11. The turn
+   * still uses bank zero for 8D. */
     if (!o || o->model != model || o->resource != e->resource.bytes || o->resource_bytes != 5085312u ||
         o->sequence_offset != m->sequence_offset || v->request_key != &m->pending_sound ||
-        o->record_index >= 4 || o->source_flags || o->variations || o->source_bank ||
-        o->source_program != 0xaa || o->bank != 1 || o->program != 17)
+        o->source_flags || o->variations || o->source_bank ||
+        o->source_program != (v->requested_bank ? 0xaa : 0x8d) || o->bank != (v->requested_bank ? 1 : 0) ||
+        o->program != v->requested_program)
       return 0;
-    static const uint32_t frames[4] = {7, 14, 21, 27};
-    const uint32_t literal[3] = {0x00aa0000u | frames[o->record_index], 0, 0};
-    if (!literal_pending_sound_row(m, 4, o->record_index, literal))
+    static const unsigned rows[4] = {0x1ec4, 0x1eb4, 0x864, 0x85c};
+    static const uint32_t records[4][4] = {{0xaa0007, 0xaa000e, 0xaa0015, 0xaa001b},
+                                           {0xaa0009, 0xaa0014, 0xaa0021, 0xaa002c},
+                                           {0xaa000f, 0xaa0018, 0x8d0006, 0},
+                                           {0xaa0010, 0xaa001a, 0x8d0008, 0}};
+    unsigned n = 0;
+    while (n < 4 && row != rows[n])
+      ++n;
+    const unsigned count = n < 2 ? 4 : 3;
+    if (n == 4 || o->record_index >= count)
+      return 0;
+    const uint32_t literal[3] = {records[n][o->record_index], 0, 0};
+    if ((literal[0] >> 16) != o->source_program ||
+        !literal_pending_sound_row_at(m, n < 2 ? 0x20 : 0x28, count, o->record_index, literal))
       return 0;
   } else {
     const unsigned row = gh_r301_em0c_jump_row(m), index = core ? 1 : 0;
@@ -63,6 +76,12 @@ static int r301_em0c_jump_voice(const struct voice *v, const gh_sequence_sound_p
     const uint32_t literal[3] = {jump ? 0x00040004u : core ? 0x008e0005u : 0x00ae0001u, 0, jump ? 1u : 0u};
     if (!literal_pending_sound_row(m, landed ? 1 : 2, index, literal))
       return 0;
+  }
+  if (turn) {
+    const uint32_t swing[16] = {0x008d0000u, 0x020b005cu, 0x246u,      0x200000u, 0x500050u, 0x5a0040u,
+                                0x800080u,   0x60000u,    0x30005u,    0x300u,    0xffffu,   0,
+                                0x95340u,    16000u,      0x5fc080ffu, 0};
+    return !memcmp(v->descriptor, swing, 48) && (!sample || !memcmp(sample, swing + 12, 16));
   }
   uint32_t d[12], pcm[4];
   if (deck) {
