@@ -33,6 +33,11 @@ static inline int gh_r200_dropped368_factory(const gh_enemy_weapon *f, const gh_
   return f && m && f->kind == 0x368 && f->r200_368_drop_issued == 1 && f->loose_model == m &&
          f->loose_source_handle && f->bindings.work && f->bindings.work->room == 0x200;
 }
+static inline int gh_r204_dropped3b7_factory(const gh_enemy_weapon *f, const gh_actor_model *m)
+{
+  return f && m && f->kind == 0x3b7 && f->r204_3b7_drop_issued == 1 && f->loose_model == m &&
+         f->loose_source_handle && f->bindings.work && f->bindings.work->room == 0x204;
+}
 static inline int gh_registered_equipment_owner(const gh_enemy_entry *entry,const gh_enemy_weapon_init *held,unsigned kind)
 {
  if(!entry||!held||!held->weapon||held->weapon->kind!=kind||held->attach_stage!=5||
@@ -194,7 +199,8 @@ static inline int gh_ems_weapon_live(const gh_room_pools *pools,const gh_enemy_w
     gh_room_object_lookup(pools,handle,GH_ROOM_OBJECT_ENEMY_WEAPON,item,&object)||
     object!=&item->object||item->handle!=handle||item->kind!=kind||(kind!=0x363&&kind!=0x361&&
       !(kind==0x362&&gh_r804_broken362_factory(model)==item)&&
-      !(kind==0x368&&gh_r200_dropped368_factory(item,model)))||
+      !(kind==0x368&&gh_r200_dropped368_factory(item,model))&&
+      !(kind==0x3b7&&gh_r204_dropped3b7_factory(item,model)))||
     item->bindings.pools!=pools||!item->resource_owner||
     (item->resource_owner!=item->bindings.global_objects&&item->resource_owner!=item->bindings.room_objects))return 0;
  /* Existing positional sound and EST clients keep the same object

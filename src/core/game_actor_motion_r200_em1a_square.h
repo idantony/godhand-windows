@@ -40,7 +40,7 @@ static inline int gh_r200_em1a_square_resource(const gh_actor_motion_bindings *b
 }
 /* Six is not sufficient evidence: only the real amplified Give07 captured
  * after20A178 can authorize its surviving1248/1250 recoil on later frames. */
-static inline int gh_r200_em1a_amplified_square_receipt(const gh_actor_motion_bindings *b)
+static inline int gh_r200_em1a_amplified_square_receipt_phase(const gh_actor_motion_bindings *b,int debit_ready)
 {
   if (!gh_r200_em1a_square_resource(b))
     return 0;
@@ -51,12 +51,19 @@ static inline int gh_r200_em1a_amplified_square_receipt(const gh_actor_motion_bi
   const gh_title_player_view *from = a->r200_square.source;
   return a->stage == 13 && b->model->motion_owner == &a->motion.motion && a->r200_square.valid &&
          a->r200_square.handle == e->handle && a->r200_square.paid == 6 &&
-         a->r200_square.before == gh_r200_sq_word(p + 0x17ac) &&
+         (debit_ready ? (gh_r200_sq_word(p + 0x17ac) == gh_r200_sq_half(p + 0x54a) &&
+                         a->r200_square.before == gh_r200_sq_half(p + 0x54a) + 6u &&
+                         a->r200_square.before <= gh_r200_sq_half(p + 0x548))
+                      : a->r200_square.before == gh_r200_sq_word(p + 0x17ac)) &&
          a->r200_square.after == gh_r200_sq_half(p + 0x54a) && from && from->bytes &&
          from->bytes == a->r200_square.source_bytes && from->size >= 0x1684 &&
          from->original_vtable214 == 0x41d220 && gh_r200_sq_half(from->bytes + 0x2fe) == 0x100 &&
          r->owner == now->owner && r->owner_identity == now->owner_identity && r->kind == now->kind &&
          r->generation == now->generation;
+}
+static inline int gh_r200_em1a_amplified_square_receipt(const gh_actor_motion_bindings *b)
+{
+  return gh_r200_em1a_amplified_square_receipt_phase(b, 0);
 }
 /* The actual paid3 receipt owns native24C3C8/24DA80 after idle/wait/turn. */
 static inline int gh_r200_em1a_square_live(const gh_actor_motion_bindings *b)

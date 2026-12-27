@@ -1,4 +1,6 @@
 #include "game_actor_sequence.h"
+#include "game_enemy_actor.h"
+#include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_late_take.h"
 #include "game_actor_motion_r805_attack.h"
 #include "game_enemy_r402_short_grab.h"
@@ -331,6 +333,23 @@ static int normalize_weapon_swing_program(gh_actor_motion *s,unsigned program)
  const gh_title_player_view *weapon=s->sequence_held_weapon;
  const gh_title_player_view *actor=&s->b.model->root;
  const uint8_t *p=actor->bytes;
+ /*44C970[3B7-361] ->2C861C (room2:23),
+  *44CAD0[3B7-361] ->2C8688 (CORE11D). Pin the actual typed hand. */
+ if (!s->pending_sound.bank && weapon && gh_r204_3b7_armed_bound(s)) {
+   const gh_enemy_actor *enemy = (const gh_enemy_actor *)s->b.model->enemy_entry;
+   const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(&enemy->timers);
+   if (held && held->weapon && weapon == &held->weapon->object.view && held->weapon->kind == 0x3b7) {
+     if (program == 0x113 || program == 0x114) {
+       s->pending_sound.bank = 2;
+       s->pending_sound.program = 0x23;
+       return 1;
+     }
+     if (program == 0x111 || program == 0x112 || program == 0x11d) {
+       s->pending_sound.program = 0x11d;
+       return 1;
+     }
+   }
+ }
  if(s->pending_sound.bank||!s->b.work||actor->size<=0x1650||
     (w(p+0x4ac)!=0x42c7f0&&!gh_r702_armed_binding(&s->b)&&!gh_r804_side4a_pair(s))||!weapon||!weapon->bytes||weapon->size<0x300)
   return 0;

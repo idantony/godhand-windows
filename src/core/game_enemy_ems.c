@@ -4,6 +4,7 @@
 #include "game_actor_motion_r806_counter70.h"
 #include "game_enemy_ems.h"
 #include "game_actor_motion_r200_grab.h"
+#include "game_actor_motion_r200_em00_grab.h"
 #include "game_actor_motion_r506_grab.h"
 #include "game_enemy_r400_dead_retire.h"
 #include "registered_em27_room363.h"
@@ -310,6 +311,10 @@ const gh_actor_model *gh_enemy_ems_r103_em0a_take_model(
 const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(
     const gh_enemy_ems *owner,const gh_title_player_view *view)
 {
+  /*234DE0 native200 retains its actual EMS object201 publication. */
+  const gh_enemy_actor *r200 = registered_unarmed_take_actor(owner, view, 0x201);
+  if (r200 && gh_r200_em00_short_grab_resource(&r200->motion.motion.b))
+    return &r200->entry.initialize.model.model;
   /*439E48/43A068 use the original default short grab for EM1E/224.
   * Keep the real EMS publication and acquired MD3 resource through520. */
   const gh_enemy_actor *em24 = registered_unarmed_take_actor(owner, view, 0x21e);
@@ -354,6 +359,7 @@ const gh_actor_model *gh_enemy_ems_default_short_grab_model(
      return NULL;
    model = &enemy->entry.initialize.model.model;
  }
+ if(model&&model->motion_owner&&gh_r200_em00_short_grab_resource(&model->motion_owner->b))return model;
  if(model&&model->motion_owner&&gh_stage7_em24_short_binding(&model->motion_owner->b))return model;
  const int r402 = gh_r402_short_lender(model);
  if (!model || (!r402 && !gh_enemy_entry_model_is_default_counter(model)))
@@ -2791,6 +2797,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const int r400_dead=entry&&entry->enemy202&&gh_r400_dead_retirement_owner(entry->enemy202);
         const int r703_dead=entry&&entry->enemy202&&
             gh_enemy_r703_lethal19_retirement_owner(&entry->move202,entry->enemy202);
+        const int r204_dead=kind==0x205&&entry&&gh_enemy_r204_retirement_owner(&entry->move202,entry->enemy202);
         const int r702_dead=entry&&entry->enemy202&&
             gh_enemy_r702_take19_retirement_owner(&entry->move202,entry->enemy202);
         const int r200_release_all=call->r200_release_all&&kind==actor->request.object_kind&&
@@ -2818,7 +2825,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
          * remains a separate operation, including its live-effect guards. */
         const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
         if (kind != 0x202 && kind != 0x2a2 && !scenery && !r103 && !r104 && !ema3 && !ema7 && !ema4 && !ema8 && !em3031 && !r200_key &&
-            !r200_release_all && !r302 && !r303 && !late && !r400_dead && !r703_dead && !r702_dead && !retired_devil && !street_devil)
+            !r200_release_all && !r302 && !r303 && !late && !r400_dead && !r703_dead && !r702_dead && !r204_dead && !retired_devil && !street_devil)
           return retire_stop(frontier, 0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */

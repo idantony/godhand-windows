@@ -439,6 +439,48 @@ static int r202_escort_drop_domain(const gh_enemy202_move *s)
   return e && e->b.work && e->b.work->room == 0x202 && e->request.dependency_kind == 0x205 &&
          (e->request.entry_number == 1 || e->request.entry_number == 2);
 }
+/* 25F1F0 releases the call before the 2923E8 lottery. Retain the
+ * terminal MD0/MD4 pair and the real 3B7 owner's paid-hit ledger. */
+static int r204_3b7_corpse(const gh_enemy202_move *s, unsigned phase)
+{
+  const gh_enemy_actor *a = s->enemy;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!a || s->runtime.entry != &a->entry || m != &a->motion.motion || s->runtime.timers != &a->timers ||
+      s->stage != 8 || s->dispatch_pc != 0x25e600 || s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 ||
+      !gh_r204_3b7_death_resource(&m->b) || m->original_call.complete || a->timers.held ||
+      a->timers.room_weapon_factory || a->timers.room_weapon_handle)
+    return 0;
+  /* Unlike a bare hand, 26B228 leaves this registered factory on the
+   * owner's loose list until the game transfers it to the room. */
+  if (a->timers.loose) {
+    const gh_enemy_weapon_init *w = gh_enemy_timers_loose_weapon_runtime(&a->timers);
+    if (!w || !gh_enemy_timers_loose_chain_is_registered(&a->timers) ||
+        !gh_r204_dropped3b7_factory(w->weapon, &w->model) ||
+        w->weapon->loose_source_handle != a->entry.handle)
+      return 0;
+  }
+  const uint8_t *p = a->entry.object.view.bytes;
+  const size_t row = m->motion.frames == 41 ? 0x338 : 0x340;
+  return a->entry.object.view.alias_f0 && word(p + 0x2f4) == (0x202u | phase << 16) &&
+         word(p + 0x560) == 0xffff && (word(p + 0x16d4) & 0x101002u) == 2u && p[0x436] &&
+         p[0x531] == 0xff && (half(p + 0x62c) & 4u) && (m->motion.frames == 41 || m->motion.frames == 39) &&
+         m->motion.offset == word(m->b.resource + row) &&
+         m->sequence_offset == word(m->b.resource + row + 4);
+}
+static int r204_3b7_fallback_drop(const gh_enemy202_move *s)
+{
+  return r204_3b7_corpse(s, 0);
+}
+
+int gh_enemy_r204_retirement_owner(const gh_enemy202_move *s, const gh_enemy_actor *a)
+{
+  if (!s || !a || s->enemy != a || s->death_fade_phase != DEATH_FADE_RELEASE_ACTOR ||
+      !r204_3b7_corpse(s, 3))
+    return 0;
+  const uint8_t *p = a->entry.object.view.bytes;
+  return (word(p + 0x16d0) & 0x30000u) == 0x30000u && p[0x617] == 1 && isfinite(number(word(p + 0x600))) &&
+         number(word(p + 0x600)) <= 0 && isfinite(number(word(p + 0x24c))) && number(word(p + 0x24c)) == 0;
+}
 static int r202_escort_fallback_drop(const gh_enemy202_move *s)
 {
   const gh_enemy_actor *a = s->enemy;
@@ -541,7 +583,7 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
     if(s->runtime.entry&&s->runtime.entry->b.work&&s->runtime.entry->b.work->room==0x400)
         return r400_registered_fallback_drop(s);
     if(r202_escort_drop_domain(s))return r202_escort_fallback_drop(s);
-    if(r104_retained_fallback_drop(s))return 1;
+    if(r204_3b7_fallback_drop(s)||r104_retained_fallback_drop(s))return 1;
     /* R202 and late bosses retain their original model through the 273D30
      * fallback draw. Verify the completed death and retained flag first. */
     if (s->enemy && (stage8_retained_death(s, s->enemy->entry.object.view.bytes) ||
@@ -666,7 +708,7 @@ static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
   }
   if ((s->runtime.entry && s->runtime.entry->b.work &&
        gh_enemy252_is_r302_entry(&s->runtime.entry->request, s->runtime.entry->b.work->room)) ||
-      r104_retained_fallback_drop(s) || r704_death_owner(s, p) || late19_death_owner(s, p) ||
+      r204_3b7_fallback_drop(s) || r104_retained_fallback_drop(s) || r704_death_owner(s, p) || late19_death_owner(s, p) ||
       late_death_owner(s, p) || r202_death_owner(s, p) || r202_escort_drop_domain(s) ||
       s->death_drop_registered || registered_md2_drop_domain(s) || r101_md3_drop_domain(s) ||
       arena_pair_drop_domain(s) || r702_take19_death_owner(s,p) ||
@@ -1384,10 +1426,33 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
  * resources, including authored200 promoted to runtime227. The completed
  * native invocation authenticates entry; later original phases retain the
  * same registered MD owner after releasing the previous motion. */
+static int r204_3b7_square_death_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || !registered_motion(&s->runtime) || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
+      !gh_r204_3b7_death_resource(&s->runtime.motion->b))
+    return 0;
+  if (p[0x2f6])
+    return 1;
+  if (gh_r204_3b7_death_bound(s->runtime.motion))
+    return 1;
+  const unsigned mirror = 2u * p[0x17c3];
+  return (s->runtime.entry->request.dependency_kind == 0x200 && bound_recovery_row(s, 0x4cc) &&
+          word(p + 0x17b4) == 6 && s->runtime.motion->motion.frames == 38 &&
+          completed_registered_motion_call(s, 0, 2, mirror)) ||
+         (s->runtime.entry->request.dependency_kind == 0x200 && bound_recovery_row(s, 0x98) &&
+          s->runtime.motion->motion.frames == 101 && completed_registered_motion_call(s, 0, 0, 0)) ||
+         (bound_recovery_row(s, 0x4f4) && s->runtime.motion->motion.frames == 37 &&
+          completed_registered_motion_call(s, 0, 10, mirror)) ||
+         ((bound_recovery_row(s, 0x474) || bound_recovery_row(s, 0x4a4)) &&
+          completed_registered_motion_call(s, 0, 3, mirror));
+}
+
 static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(r700_native19_owner(s,p)&&half(p+0x2f4)==0x202)return 1;
     if(r101_md3_square_death_owner(s,p))return 1;
+    if(r204_3b7_square_death_owner(s,p))return 1;
     if(r802_body_default_death_owner(s,p))return 1;
     if(!s->enemy||!registered_motion(&s->runtime)||!p||positive_hp(p)||p[0x2f7])return 0;
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -1761,6 +1826,7 @@ static int arena_md2_standing_death_retry(const gh_enemy202_move *s,const uint8_
  * fall. The typed drop validates the live attachment again on resume. */
 static int registered_equipped_death(const gh_enemy202_move *s,const uint8_t *p)
 {
+    if(r204_3b7_square_death_owner(s,p)&&s->runtime.timers==&s->enemy->timers)return 1;
     if(r702_armed_body_death_owner(s,p)&&s->runtime.timers==&s->enemy->timers&&
        bound_recovery_row(s,0x3e4)&&completed_registered_motion_call(s,0,10,0))return 1;
     if(r702_take19_death_owner(s,p)&&gh_r702_armed_binding(&s->runtime.motion->b)&&

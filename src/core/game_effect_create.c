@@ -4,6 +4,7 @@
 #include "game_enemy_placement_flags.h"
 #include "game_effect_r103_stun.h"
 #include "game_enemy_r204_3b7_movement.h"
+#include "game_actor_motion_r204_3b7_death.h"
 #include "game_enemy_em60_sequence_fx.h"
 #include "game_enemy_em1f_clone.h"
 #include "game_effect_event_ev14.h"
@@ -171,6 +172,10 @@ typedef struct {
   uint8_t stopped_pod, stopped_em11, stopped_emad, stopped_em30, stopped_om3bb_index, stopped_em79, ev09_final, sprite_projectile, particle_event;
   uint8_t stopped_om364_fuse;
   uint8_t stopped_em26_stun;
+  const gh_enemy_weapon *r204_swing_factory;
+  const gh_actor_model *r204_swing_model;
+  uint32_t r204_swing_handle;
+  gh_object_source_witness r204_swing_source;
 } emitter_metadata;
 typedef struct {
   gh_object_source_witness source;
@@ -1418,10 +1423,18 @@ static int16_t weapon_swing_room(const gh_title_player_view *weapon,
 {
  if(!weapon||!selector||weapon==selector||!weapon->bytes||weapon->size<0x300||
     !selector->bytes||selector->size<=0x1650||
-    ((w(selector->bytes+0x2fc)>>16)!=0x202&&(w(selector->bytes+0x2fc)>>16)!=0x21e))
+    ((w(selector->bytes+0x2fc)>>16)!=0x202&&(w(selector->bytes+0x2fc)>>16)!=0x21e&&
+     (w(selector->bytes+0x2fc)>>16)!=0x205))
   return 0;
  const uint32_t kind=w(weapon->bytes+0x2fc)>>16,dependency=w(selector->bytes+0x564);
  const unsigned stamp=w(selector->bytes+0x640)&0xffffu,appearance=selector->bytes[0x1650];
+ /*EM05 MD0/4 uses the same original weapon ESTs; the raw tag is
+  *only routing. The typed attachment and current C1 are verified below. */
+ if ((w(selector->bytes + 0x2fc) >> 16) == 0x205)
+   return kind == 0x3b7 && (dependency == 0x200 || dependency == 0x202) && !w(selector->bytes + 0x6ec) &&
+                  !w(selector->bytes + 0x6f0)
+              ? 0x204
+              : 0;
  /* 221E94 uses the same OM361 swing ESTs as the original EM03. */
  if ((w(selector->bytes + 0x2fc) >> 16) == 0x21e)
    return kind == 0x361 && dependency == 0x228 && stamp == 3 && !appearance &&
@@ -1438,6 +1451,17 @@ static int16_t weapon_swing_room(const gh_title_player_view *weapon,
 
 static int weapon_effect_model(const gh_actor_model *child,const gh_title_player_view *weapon,const gh_title_player_view *selector)
 {
+  if (weapon_swing_room(weapon, selector) == 0x204) {
+    const gh_actor_model *parent = child ? child->external_parent : NULL;
+    const gh_enemy_weapon_init *held = child ? child->external_owner : NULL;
+    gh_object_view resource;
+    return parent && parent->root.bytes == selector->bytes && gh_enemy_r204_3b7_group_model(parent) &&
+           held && &held->model == child && child->root.bytes == weapon->bytes &&
+           child->work == parent->work && child->pools == parent->pools &&
+           gh_registered_equipment_owner(parent->enemy_entry, held, 0x3b7) &&
+           &held->weapon->object.view == weapon &&
+           gh_registered_equipment_resource(held->weapon, &resource);
+  }
   if (weapon_swing_room(weapon, selector) == REGISTERED_R702_OM361_SWING) {
     const gh_actor_model *parent = child ? child->external_parent : NULL;
     const gh_enemy_weapon_init *held = child ? child->external_owner : NULL;
@@ -2248,7 +2272,7 @@ static int devil_player_hold_room(const gh_boot_work *work)
 {
  /* The R101 child lends PL00 the same 1DA0/1DA4 pair as the 220
   * grab. Its seven CORE38 records still attach to PL00 after release. */
- return work&&(work->room==0x100||work->room==0x101||work->room==0x102||work->room==0x105);
+ return work&&(work->room==0x100||work->room==0x101||work->room==0x102||work->room==0x105||work->room==0x200);
 }
 /* PL00 C8/CC uses the thirteen original CORE24 emitter records. */
 static int player_radial_row(const uint8_t *row,unsigned i)
@@ -6682,6 +6706,17 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  }
  if(c->request.bank==0&&c->request.index==0x38){
   const gh_title_player_view *actor=c->request.actor;
+  /*R200's real transformed221 lends the same original1DA0/1DA4
+   *to PL13. Require its actual registry/C1/source witness at birth;
+   *the existing captured seven CORE38 parts then retain their epoch. */
+  if (b->work && b->work->room == 0x200) {
+    const gh_actor_motion *m = b->model ? b->model->motion_owner : NULL;
+    const gh_enemy_entry *e = m ? m->b.borrowed_resource_entry : NULL;
+    if (!m || !e || !actor || !actor->bytes || b->model->root.bytes != actor->bytes ||
+        !gh_actor_motion_bound_devil_hold(m) || e->b.work != b->work ||
+        !gh_enemy_entry_devil_hold_source(e) || !gh_enemy_entry_has_registered_transform_resource(e))
+      return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+  }
   if(!c->configuration_nested_scale||!devil_player_hold_room(b->work)||c->request.mode||c->request.selector!=-1||
      !actor||!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x41d220||
      (w(actor->bytes+0x2fc)>>16)!=0x100||w(actor->bytes+0x2f4)!=0x00010d01u||
@@ -6952,6 +6987,22 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
      !b->model->parts_ready||b->model->root.bytes!=c->request.actor->bytes||
      c->count!=weapon_est_count(room,c->request.index))
    return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
+  if (room == 0x204) {
+    const gh_actor_model *parent = b->model->external_parent;
+    const uint8_t *p = parent ? parent->root.bytes : NULL;
+    if (!parent || !gh_r204_3b7_armed_bound(parent->motion_owner) || !p || c->request.bank != 0x58 ||
+        c->request.mode || c->request.selector != -1 || c->configuration_nested_scale != w(p + 0x114))
+      return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+    const unsigned state = w(p + 0x2f4) & 65535u, phase = p[0x2f6], index = c->request.index;
+    const size_t mot = parent->motion_owner->motion.offset;
+    const uint8_t *resource = parent->motion_owner->b.resource;
+    if (!((state == 0x1600 && ((phase == 4 && (index == 0x7c || index == 0x81)) ||
+                               (phase == 6 && (index == 0x7d || index == 0x82)))) ||
+          (state == 0x4700 && !phase &&
+           ((mot == w(resource + 0x474) && (index == 0x7b || index == 0x80)) ||
+            (mot == w(resource + 0x4a4) && (index == 0x7a || index == 0x7f))))))
+      return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+  }
   if(room==0x102&&(!b->model->external_parent||
      b->model->external_parent->root.bytes!=c->attachment_selector->bytes))
    return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
@@ -7855,6 +7906,22 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
     c->configuration_nested_scale&&b->work&&
     (north_md2_grab_impact(b->model,actor)||r805_em4f_grab_impact(b->model,actor)))
   e->native->slots[slot].street_grab=1;
+ /*Capture the real issued3B7 while26AB20 still owns the hand link.
+  *26B228 may drop it before this emitter's next ESP allocation. */
+ if (c->attachment_selector && b->model &&
+     weapon_swing_room(c->request.actor, c->attachment_selector) == 0x204 &&
+     weapon_effect_model(b->model, c->request.actor, c->attachment_selector)) {
+   const gh_enemy_weapon_init *held = b->model->external_owner;
+   const gh_enemy_weapon *weapon = held ? held->weapon : NULL;
+   gh_object_view resource;
+   if (weapon && gh_registered_equipment_resource(weapon, &resource)) {
+     emitter_metadata *issued = &e->native->slots[slot];
+     issued->r204_swing_factory = weapon;
+     issued->r204_swing_model = b->model;
+     issued->r204_swing_handle = weapon->handle;
+     issued->r204_swing_source = resource.source;
+   }
+ }
  if(c->attachment_selector&&w(c->attachment_selector->bytes+0x564)==0x227&&b->model&&
     weapon_effect_model(b->model,c->request.actor,c->attachment_selector)){
   const gh_actor_model *parent=b->model->external_parent;
@@ -9052,8 +9119,48 @@ static int r601_shield_emitter_bound(const gh_effect_emitter_view *v)
          v->record.bytes[0xbe] < v->model->part_count && v->part == v->model->parts + v->record.bytes[0xbe];
 }
 
+/*The EST belongs to the issued weapon, not the later living hand/C1.
+ *Resolve the captured ENEMY_WEAPON registration before reading its resource. */
+static int r204_issued_3b7_swing_emitter(const gh_effect_emitter_view *v)
+{
+  const emitter_metadata *issued = v ? emitter_creator_record(v) : NULL;
+  if (!issued || !issued->initialized || !issued->r204_swing_factory || !issued->r204_swing_handle ||
+      !v->model || v->model != issued->r204_swing_model || issued->model != v->model || !v->model->work ||
+      v->model->work->room != 0x204 || !v->model->pools || !v->payload || v->payload_size != 0x260 ||
+      !v->record.bytes || v->record.size != 0x2f0 || v->model->part_count <= 3 ||
+      v->part != v->model->parts + 3 || w(v->payload + 0x110) || (w(v->payload + 0x18c) & 65535u) != 0x58)
+    return 0;
+  const gh_enemy_weapon *factory = issued->r204_swing_factory;
+  void *object = NULL;
+  if (gh_room_object_lookup(v->model->pools, issued->r204_swing_handle, GH_ROOM_OBJECT_ENEMY_WEAPON,
+                            factory, &object) ||
+      object != &factory->object || factory->handle != issued->r204_swing_handle ||
+      factory->kind != 0x3b7 || factory->bindings.pools != v->model->pools ||
+      factory->bindings.work != v->model->work || v->actor != &factory->object.view ||
+      v->model->root.bytes != v->actor->bytes || v->model->native_identity != v->model ||
+      !v->model->bound || !v->model->ready || !v->model->parts_ready ||
+      v->actor->original_vtable214 != 0x42aa98 || h(v->actor->bytes + 0x2fe) != 0x3b7)
+    return 0;
+  if (!v->model->external_parent &&
+      (v->model->external_owner || factory->loose_model != v->model || !factory->loose_source_handle))
+    return 0;
+  gh_object_view resource;
+  if (!gh_registered_equipment_resource(factory, &resource))
+    return 0;
+  const gh_object_source_witness *a = &issued->r204_swing_source, *now = &resource.source;
+  if (a->owner != now->owner || a->owner_identity != now->owner_identity ||
+      a->generation != now->generation || a->kind != now->kind || a->bytes != now->bytes ||
+      a->size != now->size)
+    return 0;
+  const unsigned index = w(v->payload + 0x18c) >> 16;
+  for (unsigned i = 0; i < r101_weapon_est_count(index); i++)
+    if (r101_weapon_est_row(index, v->record.bytes, i))
+      return 1;
+  return 0;
+}
 int gh_effect_r101_weapon_emitter_is_bound(const gh_effect_emitter_view *v)
 {
+ if(r204_issued_3b7_swing_emitter(v))return 1;
  if(r506_37a_fx_emitter(v))return 1;
  if(r601_shield_emitter_bound(v))return 1;
  if(!v)return 0;
@@ -10117,6 +10224,7 @@ static int standing_dust_source(const gh_actor_model *m, const gh_title_player_v
   return e && a == &e->object.view && a->bytes && a->size >= 0x1978 && m == &e->initialize.model.model &&
          m->root.bytes == a->bytes && m->motion_owner && m->work && m->motion_owner->b.model == m &&
          (r200_ground_source(m,a)||r101_md3_ground_source(m,a)||
+          gh_r204_3b7_death_resource(&m->motion_owner->b)||
           (m->work->room == 0x101 && gh_effect_registered_r101_em27_short_owner(m, a) &&
            h(a->bytes + 0x640) == 9 && w(a->bytes + 0x560) == 0x3e3) ||
           (m->work->room == 0x803 && (gh_r803_native_take19_binding(&m->motion_owner->b) ||
@@ -10263,6 +10371,12 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
       * Select this new path only for its captured landing emitter;
       * ordinary standing dust continues to its existing owner below. */
      (!r101_md3_ebc_landing_source(v->model, v->actor, 0) || (landing && landing->r206_jump_landing)) &&
+     /*R204 native200 also has a pure75 landing identity. A death
+      *standing-death root dust is not that issue: preserve the standing EST
+      *route unless this very serial captured the real jump producer. */
+     (!(v->model->work->room == 0x204 && v->model->motion_owner &&
+        gh_r204_3b7_death_resource(&v->model->motion_owner->b)) ||
+      (landing && landing->r206_jump_landing)) &&
      r206_jump_landing_source(v->model, v->actor, 0)) {
    const emitter_metadata *m = landing;
    gh_effect_view est;
@@ -11361,8 +11475,24 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
      part == m->model->parts && (w(payload + 0x18c) & 65535u) == 1 && w(payload + 0x110) == UINT32_MAX &&
      r700_pillar_model(m->model, m->actor, w(payload + 0x18c) >> 16) &&
      r700_pillar_row(s, w(payload + 0x18c) >> 16, (gh_effect_view){m->record, 0x2f0});
+ /* Resolve the captured native slot/factory before publishing its creator.
+  * The public consumer uses that creator to resolve this same slot; asking
+  * the still-unpublished public view first would make the proof circular. */
+ const gh_effect_emitter_view r204_swing_view = {.record = {m->record, 0x2f0},
+                                                 .actor = m->actor,
+                                                 .selector = m->selector,
+                                                 .model = m->model,
+                                                 .part = part,
+                                                 .serial = m->serial,
+                                                 .initialized = m->initialized,
+                                                 .payload = payload,
+                                                 .payload_size = 0x260,
+                                                 .first_esp_child = m->first_esp_child,
+                                                 .creator = s,
+                                                 .creator_identity = n->identity};
+ const int r204_swing_owner = m->r204_swing_factory && r204_issued_3b7_swing_emitter(&r204_swing_view);
  const int with_owner =
-     r700_pillar_owner || r700_sink_owner || m->r501_ship.meshes ||
+     r204_swing_owner || r700_pillar_owner || r700_sink_owner || m->r501_ship.meshes ||
      (m->provider_model && !m->model && m->actor && m->actor == m->selector &&
       w(payload + 0x18c) == 0x002a00bdu && !w(payload + 0x110)) ||
      (m->provider_model && m->model == m->provider_model && m->actor == m->selector && m->model->work &&
@@ -16425,7 +16555,17 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
  const int standing_dust =
      actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 && !h(actor->bytes + 0x54a) &&
      (h(actor->bytes + 0x2f4) == 2 || h(actor->bytes + 0x2f4) == 0x202) &&
-     ((h(actor->bytes+0x2fe)==0x201&&!actor->bytes[0x1650]&&actor->bytes[0x1651]==h(actor->bytes+0x640))||
+     ((h(actor->bytes + 0x2fe) == 0x205 &&
+       ((w(actor->bytes + 0x564) == 0x202 && !h(actor->bytes + 0x640)) ||
+        (w(actor->bytes + 0x564) == 0x200 &&
+         (h(actor->bytes + 0x640) == 3 || h(actor->bytes + 0x640) == 4))) &&
+       !actor->bytes[0x1650] && actor->bytes[0x1651] == h(actor->bytes + 0x640) &&
+       w(actor->bytes + 0x1648) == w(actor->bytes + 0x564) && !w(actor->bytes + 0x164c) &&
+       w(actor->bytes + 0x17ac) > 0 && w(actor->bytes + 0x17ac) <= 3 &&
+       (w(actor->bytes + 0x17b4) == 3 ||
+        (w(actor->bytes + 0x564) == 0x200 && w(actor->bytes + 0x17b4) == 6))) ||
+      (h(actor->bytes + 0x2fe) == 0x201 && !actor->bytes[0x1650] &&
+       actor->bytes[0x1651] == h(actor->bytes + 0x640)) ||
       (h(actor->bytes + 0x2fe) == 0x202 && w(actor->bytes + 0x564) == 0x20f && actor->bytes[0x1650] == 6 &&
        gh_enemy202_is_r101_em0f_stamp(h(actor->bytes + 0x640)) &&
        actor->bytes[0x1651] == h(actor->bytes + 0x640) && !w(actor->bytes + 0x1644) &&
@@ -16579,14 +16719,24 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
     if (!m->standing_dust || !m->ground_dependency || m->ground_dependency != w(actor->bytes + 0x564) ||
         !model || model->root.bytes != actor->bytes || !model->work ||
         (model->work->room != 0x101 && model->work->room != 0x803 && model->work->room != 0x501 &&
-         model->work->room != 0x506 && model->work->room != 0x600 && model->work->room != 0x200) ||
+         model->work->room != 0x506 && model->work->room != 0x600 && model->work->room != 0x200 &&
+         model->work->room != 0x204) ||
+        (model->work->room == 0x204 &&
+         (!model->enemy_entry || !gh_enemy205_is_r204_entry(&model->enemy_entry->request, 0x204) ||
+          model->enemy_entry->request.entry_number != h(actor->bytes + 0x640) ||
+          model->enemy_entry->request.dependency_kind != w(actor->bytes + 0x564) ||
+          model->enemy_entry->initialize.model.occurrence != (m->ground_dependency == 0x202 ? 4u : 0u) ||
+          m->ground_dependency != model->enemy_entry->request.dependency_kind ||
+          saved->bytes != model->enemy_entry->resource.bytes ||
+          saved->file_extent != model->enemy_entry->resource.file_extent)) ||
         (model->work->room == 0x200 &&
          (saved->kind != 0x201 || !model->enemy_entry ||
           !gh_enemy201_is_r200_entry(&model->enemy_entry->request, 0x200) ||
           model->enemy_entry->request.entry_number != h(actor->bytes + 0x640) ||
-          !r200_ground_runtime(&model->enemy_entry->request,m->ground_dependency))) ||
+          !r200_ground_runtime(&model->enemy_entry->request, m->ground_dependency))) ||
         !saved->source.owner || !saved->file_extent_known || saved->kind != h(actor->bytes + 0x2fe) ||
-        saved->file_extent != (model->work->room == 0x200   ? 5101120u
+        saved->file_extent != (model->work->room == 0x204   ? 5064320u
+                               : model->work->room == 0x200 ? 5101120u
                                : model->work->room == 0x101 ? 4681920u
                                : model->work->room == 0x803 ? 5387008u
                                : model->work->room == 0x600 ? 5121344u

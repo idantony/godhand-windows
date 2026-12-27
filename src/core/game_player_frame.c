@@ -364,6 +364,7 @@ static gh_player_frame_status damage_score_001fa280(gh_game_player_frame *s,int 
 }
 
 #include "game_player_r700_projectile_sound.inc"
+#include "game_player_r204_3b7_take.inc"
 static gh_player_frame_status hurt_sound_with_bank(gh_game_player_frame *s,int16_t program,
  int16_t bank,const gh_title_player_view *bank_actor)
 {
@@ -2001,8 +2002,9 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     * 260B30 has already scaled the power. 109928 retains a quarter
     * only for 3E. The producer can change clips before PL00 sees Take. */
     gh_title_player_view *r702_weapon_receiver = NULL;
-    const int r702_weapon_take =
-        registered_r200 && take_model->motion_owner &&
+    const int r204_3b7_take=registered_r200&&r204_3b7_player_take(s,take_model,source);
+    const int r702_weapon_take = r204_3b7_take ||
+        (registered_r200 && take_model->motion_owner &&
         gh_r702_armed_binding(&take_model->motion_owner->b) &&
         source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
         b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r702_weapon_receiver) &&
@@ -2010,7 +2012,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
         (half(take + 0x44) == 0x111 || half(take + 0x44) == 0x140) && w(take + 0x60) == 3 &&
         (s->pending_damage_kind == 0x3a || s->pending_damage_kind == 0x3b) &&
         half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
-        !residual && s->pending_damage == (int32_t)take_power;
+        !residual && s->pending_damage == (int32_t)take_power);
     /* 21A538 commits the scaled Give from EM24, EM26 and EM4F. 109928 keeps no residual. */
     /* EM76 MD2 and EM1D MD2 deliver the same original EM26 F0 Give37.
     * The attack pair binds its model, resource, room, stamp and playback. */
@@ -2525,8 +2527,15 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    return fail(s,0x2cba48,GH_PLAYER_FRAME_UNSUPPORTED);
   gh_player_frame_status status=hurt_sound_with_bank(s,(int16_t)program,override_bank==1?1:0,bank_actor);
   if(status)return status;
-  const int sword=(b->work->room==0x100||b->work->room==0x102)&&
-    (s->pending_damage_kind==0x3a||s->pending_damage_kind==0x3b);
+  const gh_title_player_view *r204_source = NULL;
+  const gh_actor_model *r204_model = NULL;
+  if (b->work->room == 0x204 && !gh_hitarea_object_last_hit_actor(b->take_object, &r204_source) &&
+      r204_source)
+    r204_model = gh_enemy_ems_cem00_take_model(b->enemies, r204_source);
+  /*109B24 explicitly accepts3B7 alongside363 for the second CORE137. */
+  const int sword = ((b->work->room == 0x100 || b->work->room == 0x102) &&
+                     (s->pending_damage_kind == 0x3a || s->pending_damage_kind == 0x3b)) ||
+                    r204_3b7_player_take(s, r204_model, r204_source);
   s->damage_stage=sword?15:8;
  }
  if(s->damage_stage==15){

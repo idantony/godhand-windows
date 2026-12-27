@@ -6,6 +6,7 @@
 #include "game_om_initialize.h"
 #include "registered_exchanged_pickup.h"
 #include "registered_em27_room363.h"
+#include "game_actor_motion_r204_3b7_death.h"
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r804_entry.h"
 #include "game_om_frame.h"
@@ -397,14 +398,16 @@ gh_actor_motion_status gh_enemy_timers_drop_equipped_0026b1e8(gh_enemy_timers *s
  gh_enemy_weapon_init *init=registered_weapon(s);
  const unsigned kind=init&&init->weapon==&s->held->factory?init->weapon->kind:0;
  const int r200_368=kind==0x368&&gh_r200_stamp11_368_source(enemy);
+ const gh_actor_motion *r204_motion=enemy->initialize.model.model.motion_owner;
+ const int r204_3b7=kind==0x3b7&&r204_motion&&gh_r204_3b7_death_resource(&r204_motion->b);
  /* 26B208 bypasses dep279. Both registered 202/363 and 203/361
   * call 1CF4A8 before the write to +6EC in 26B228. */
  if(!init||s->loose||s->room_weapon_handle||s->room_weapon_factory||s->room_weapon_stage||
-    s->room_weapon_drop_stage>3||(kind!=0x361&&kind!=0x363&&!r200_368)||
+    s->room_weapon_drop_stage>3||(kind!=0x361&&kind!=0x363&&!r200_368&&!r204_3b7)||
     !actors||init->actors!=actors||init->attach_stage!=5||
     init->parent!=&enemy->object.view||init->parent_model!=&enemy->initialize.model.model||
     !enemy->object.view.alias_f0||!gh_enemy_entry_model_has_registered_resource(init->parent_model)||
-    (!r200_368&&(kind==0x361?(!gh_registered_em03_owner361(enemy)&&
+    (!r200_368&&!r204_3b7&&(kind==0x361?(!gh_registered_em03_owner361(enemy)&&
       !(enemy->initialize.model.model.motion_owner&&
         gh_r702_armed_binding(&enemy->initialize.model.model.motion_owner->b))):
       (enemy->request.dependency_kind!=0x202||enemy->request.object_kind!=0x202||
@@ -430,6 +433,7 @@ gh_actor_motion_status gh_enemy_timers_drop_equipped_0026b1e8(gh_enemy_timers *s
  /* Retain the exact resolved extent for deferred landing sound/EST. */
  factory->resource=resource;factory->loose_model=model;factory->loose_source_handle=enemy->handle;
  if(r200_368)factory->r200_368_drop_issued=1;
+ if(r204_3b7)factory->r204_3b7_drop_issued=1;
  s->loose=s->held;s->held=NULL;
  return GH_ACTOR_MOTION_OK;
 }

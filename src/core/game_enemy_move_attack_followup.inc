@@ -806,8 +806,16 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
     const int r102=!combination&&(r102_armed_em00(enemy,p)||exchanged);
     const int r101=enemy->b.entry.work->room==0x101&&word(p+0x564)==0x203&&
         half(p+0x640)==13&&!p[0x1650];
-    const unsigned equipped=registered_em02_equipped_owner(s,p)&&equipped_resource_matches(s)?
-        gh_enemy_timers_weapon_kind(&enemy->timers):0;
+    /* The R204 EM05 group owns the original right-hand 3B7. Its
+     * registration helper verifies the placement, MD occurrence and attachment. */
+    const int r204_3b7 = gh_enemy_r204_3b7_group_model(motion->b.model) &&
+                         ((combination && half(p + 0x2f4) == 0x1600) ||
+                          (!combination && s->pending_ai_pc == 0x233738 && half(p + 0x2f4) == 0x4700));
+    const unsigned equipped = r204_3b7
+                                  ? 0x3b7
+                                  : (registered_em02_equipped_owner(s, p) && equipped_resource_matches(s)
+                                         ? gh_enemy_timers_weapon_kind(&enemy->timers)
+                                         : 0);
     const gh_title_player_view *weapon=NULL;
     const gh_actor_model *weapon_model=NULL;
     if(r102){
@@ -846,7 +854,8 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
             put(p+0x604,0);
             put(p+0x5f4,1);
             /* 221D7C, 221E10, 221E94 select by the attached object's kind. */
-            const uint16_t cue=equipped==0x362?0x112:equipped==0x363?0x11d:0x111;
+            const uint16_t cue=equipped==0x362?0x112:
+                (equipped==0x363||equipped==0x3b7)?0x11d:0x111;
             put(p+0x1870,0x13);put(p+0x1874,20);put(p+0x1878,0x3a);
             put(p+0x187c,0);put_half(p+0x1880,cue);
             put(p+0x1884,0x12);put(p+0x1888,40);put(p+0x188c,0x3b);

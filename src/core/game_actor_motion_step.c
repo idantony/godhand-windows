@@ -1,6 +1,7 @@
 #include "game_actor_motion_r200_em29_368.h"
 #include "game_actor_motion_r200_em28_death.h"
 #include "game_actor_motion_r200_em1a_square.h"
+#include "game_actor_motion_r200_em00_grab.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r200_square.h"
 #include "game_actor_motion_r103_md2_jump_air.h"
@@ -11,6 +12,7 @@
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_step.h"
+#include "game_actor_motion_r204_3b7_death.h"
 #include "game_enemy_r101_md3_square_death.h"
 #include "game_effect_create.h"
 #include "game_enemy_r402_short_grab.h"
@@ -375,6 +377,8 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
      return admitted | 8u;
  }
  if(registered_om3bb_sample(s)||gh_late_bound_death(s))return admitted|8u;
+ /* 25EC50/25EC6C sets bit8 before sampling this exact native death C1. */
+ if(rd(p+0x2f4)==0x10002u&&gh_r204_3b7_death_bound(s))return admitted|8u;
  /* 24C3C8 and 24DA80 raise root bit 8 for a paid EM56 front hit. */
  if ((rd(p + 0x2f4) == 0x10001u || rd(p + 0x2f4) == 0x10101u) &&
      gh_em56_front_parameters(&s->b, s->motion.offset, s->sequence_offset, s->start_frame_bits,
@@ -418,6 +422,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
    return admitted | 8u;
  if(gh_em56_deflect_clip(s))return admitted|8u;
  /*24C3C8 raises434:8 before its first157C18 sample. */
+ if(gh_r200_em00_short_catch_bound(s))return admitted|8u;
  if(gh_r200_square_recoil_bound(s)||gh_r200_em1a_square_front_bound(s))return admitted|8u;
  if(gh_r200_em29_368_wait_bound(s))return admitted|8u;
  if(gh_r200_em28_death_bound(s))return admitted|8u;

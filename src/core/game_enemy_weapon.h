@@ -30,6 +30,7 @@ typedef struct {
     /* Issued only after the exact R200 stamp11/202->229 native1CF4A8.
      * It survives the original EMS actor, without retaining that actor. */
     uint8_t r200_368_drop_issued;
+    uint8_t r204_3b7_drop_issued; /* Issued by the real R204 26B1E8/1CF4A8. */
     uint32_t loose_source_handle; /* EMS owner before 26B228 clears +6EC */
     const gh_actor_model *loose_model; /* published only after 1CF4A8 */
 } gh_enemy_weapon;

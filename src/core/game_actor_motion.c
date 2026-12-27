@@ -10,6 +10,7 @@
 #include "game_enemy_move.h"
 #include "game_actor_motion_r101_em0f_getup.h"
 #include "game_enemy_r204_3b7_movement.h"
+#include "game_actor_motion_r204_3b7_death.h"
 #include "game_actor_motion_em60_heavy22.h"
 #include "game_actor_motion_r506_grab.h"
 #include "game_enemy_r402_short_grab.h"
@@ -1811,6 +1812,7 @@ static int registered_r200_em1a_wait_parameters(const gh_actor_motion_bindings *
 #include "game_actor_motion_r200_em1a_group.h"
 #include "game_actor_motion_r200_at07_goto.h"
 #include "game_actor_motion_r200_creep05.h"
+#include "game_actor_motion_r200_em00_grab.h"
 #include "game_actor_motion_r200_em1a_combat.h"
 #include "game_actor_motion_r200_em1a_pair.h"
 #include "game_actor_motion_r200_md4_idle.h"
@@ -1819,6 +1821,7 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
 {
  if(gh_r200_md4_idle_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_em1a_combat_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r200_em00_short_grab_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_creep05_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_em1a_square_front_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_em29_368_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3086,7 +3089,11 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r600_jump75_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r704_hold_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r506_entry_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r204_3b7_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_approach_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r204_3b7_chase_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r204_3b7_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r204_3b7_armed_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_jump75_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r506_em13_grab_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r704_ranged_parameters(b,motion,candidate,start,blend,flags))return 1;

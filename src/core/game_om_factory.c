@@ -472,7 +472,7 @@ int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
  if(kind==0x3c2)return room==0x203;
  if(kind==0x3c3)return (room>=0x101&&room<=0x103)||room==0x105||room==0x203||room==0x302||room==0x600||room==0x702||room==0x802||room==0x803;
  if(kind==0x3c4)
-   return (room >= 0x100 && room <= 0x105) || room == 0x202 || room == 0x203 || room == 0x302 ||
+   return (room >= 0x100 && room <= 0x105) || (room >= 0x202 && room <= 0x204) || room == 0x302 ||
           room == 0x400 || room == 0x501 ||
           /* 1FB4D8 moves uncollected deck drops through the connected rooms.
            * 1FB330 restores the same serial with the common 316540 constructor. */
@@ -497,7 +497,9 @@ int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
          *316540/1C0068 and1C0128 already supply its native cOmItem life,
          *MD0 packet binding and531=1 presentation; retain those owners. */
         ((room == 0x101 || room == 0x701) && kind == 0x3e3) ||
-        ((room == 0x200 || room == 0x506 || room == 0x603) && kind == 0x3d9);
+        /* R204 REL14D4/1724 creates the same real global key after the
+         * original bomb result event; retain the ordinary item factory. */
+        ((room == 0x200 || room == 0x204 || room == 0x506 || room == 0x603) && kind == 0x3d9);
 }
 
 int gh_om_factory_runtime_item_owner(const gh_om_factory *f,const gh_title_player_view *view,

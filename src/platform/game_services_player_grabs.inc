@@ -171,6 +171,7 @@ static int r101_side_long_grab_attacker(const gh_game_services *s,const gh_enemy
 
 /* 2358C4 passes a live attacker with type 2. The original receiver borrows
  * that attacker's 520/524 motion pair from the same resource in 23A300. */
+#include "../core/game_actor_motion_r200_em00_grab.h"
 static int registered_short_grab_owner(const gh_game_services *s,const gh_enemy_actor *enemy)
 {
  if(!enemy||enemy->entry.b.init!=s->b.init||enemy->entry.b.work!=s->b.work)return 0;

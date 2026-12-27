@@ -14880,6 +14880,124 @@ static int room_r204_active(gh_game_services *s,uint8_t stamp,int *active)
 
 /* REL09C8 has its own scheduler slot. Do not advance the second group
  * until the cutscene thread publishes Sys+5EC bit 31. */
+/* REL18D8 restores the three authored runners and the final guard.
+ * CkActive is queried separately for each original cEmWrap. */
+static int room_r204_restore_runners_000018d8(gh_game_services *s, uint32_t *pc)
+{
+  static const uint8_t runners[] = {0, 3, 4};
+  for (unsigned i = 0; i < sizeof(runners); i++) {
+    int active;
+    if (room_r204_active(s, runners[i], &active))
+      return 1;
+    if (!active && gh_enemy_ems_start_stamp_action_00295ce8(s->enemies, s->b.init, runners[i], pc))
+      return 1;
+    if (gh_enemy_ems_set_stamp_radar_type_00295ee0(s->enemies, s->b.init, runners[i], 3, pc))
+      return 1;
+  }
+  int active;
+  if (room_r204_active(s, 7, &active))
+    return 1;
+  return !active && gh_enemy_ems_start_stamp_action_00295ce8(s->enemies, s->b.init, 7, pc);
+}
+
+/* The successful bomb task is its own original scenario thread. Its local
+ * calls remain live across the event wait; no extra player pose is issued. */
+static void room_r204_success_000012d8(void *context, int32_t argument)
+{
+  gh_game_services *s = context;
+  uint32_t *pc = &s->r204_task_frontier;
+  if (argument || s->b.work->room != 0x204 || !s->r204_work.pointer || !s->room_state.active ||
+      s->room_state.size < 0x1620) {
+    *pc = 0x12d8;
+    return;
+  }
+  if (room_wait_event_start_ok_002c3e88(s, pc))
+    return;
+  gh_om3bb_fire_call clear[4] = {{0}};
+  s->r204_bomb_runtime = room_om_runtime(s);
+  for (unsigned i = 0; i < 2; i++) {
+    if (gh_om3bb_clear_fire_001b8518(clear + i, &s->om_factory, s->r204_bombs[i].object,
+                                     &s->r204_bomb_runtime, pc)) {
+      if (!*pc)
+        *pc = 0x1b8518;
+      return;
+    }
+  }
+  gh_at_native_unit area = {0};
+  float reward_position[3];
+  if (gh_scene_at_find_id_002c3118(&s->scene_at, 4, &area) || !area.bytes ||
+      gh_scene_at_center_002c0e78(area, reward_position)) {
+    *pc = 0x2c2a48;
+    return;
+  }
+  /* 13B8/13C4 repeat the two real clearFire calls after querying AT4. */
+  for (unsigned i = 0; i < 2; i++) {
+    if (gh_om3bb_clear_fire_001b8518(clear + 2 + i, &s->om_factory, s->r204_bombs[i].object,
+                                     &s->r204_bomb_runtime, pc)) {
+      if (!*pc)
+        *pc = 0x1b8518;
+      return;
+    }
+  }
+  gh_r100_om_view poll = {0};
+  if (gh_r100_find_om_0014fd98(&s->pools, room_r100_om_view, s, "poll_31", &poll, pc))
+    return;
+  if (!poll.bytes || poll.size < 0x254) {
+    *pc = 0x14fd98;
+    return;
+  }
+  w32(poll.bytes + 0x250, u32(poll.bytes + 0x250) | 2u);
+  if (room_play_event_wait(s, 0x2d, pc) || room_script_release_stamp(s, 0xd, pc) ||
+      room_r204_restore_runners_000018d8(s, pc))
+    return;
+  gh_om_runtime_create ticket_create = {0};
+  gh_om_object *ticket = NULL;
+  if (gh_om_factory_create_0030fa98(&s->om_factory, &ticket_create, 0x3da, 0xffff, &ticket)) {
+    *pc = s->om_factory.frontier ? s->om_factory.frontier : 0x30fa98;
+    return;
+  }
+  if (ticket) {
+    if (gh_om_factory_initialize_runtime_ticket_001c0128(&s->om_factory, ticket)) {
+      *pc = s->om_factory.frontier ? s->om_factory.frontier : 0x1c0128;
+      return;
+    }
+    reward_position[1] = -3.0f;
+    if (gh_om_r101_item_position_001c2630(ticket->initialization, (const uint8_t *)reward_position)) {
+      *pc = ticket->initialization->frontier ? ticket->initialization->frontier : 0x1c2630;
+      return;
+    }
+    /* setFixPos, setScrCheck(false), setGetRangeLong(true), item0904. */
+    ticket->view.bytes[0x676] = (uint8_t)((ticket->view.bytes[0x676] & ~1u) | 2u | 4u);
+    w32(ticket->view.bytes + 0x560, 0x904);
+  }
+  uint8_t *system = (uint8_t *)s->b.work + 0x5ec;
+  w32(system, u32(system) | 0x40000000u);
+  float key_position[3];
+  if (gh_scene_at_find_id_002c3118(&s->scene_at, 14, &area) || !area.bytes ||
+      gh_scene_at_center_002c0e78(area, key_position)) {
+    *pc = 0x2c2a48;
+    return;
+  }
+  gh_om_runtime_create key_create = {0};
+  gh_om_object *key = NULL;
+  if (gh_om_factory_create_0030fa98(&s->om_factory, &key_create, 0x3d9, 0xffff, &key)) {
+    *pc = s->om_factory.frontier ? s->om_factory.frontier : 0x30fa98;
+    return;
+  }
+  if (key) {
+    int returned = 0;
+    if (gh_om_factory_initialize_runtime_item_001c0128(&s->om_factory, key, &returned) || !returned) {
+      *pc = s->om_factory.frontier ? s->om_factory.frontier : 0x1c0128;
+      return;
+    }
+    if (gh_om_r101_item_position_001c2630(key->initialization, (const uint8_t *)key_position)) {
+      *pc = key->initialization->frontier ? key->initialization->frontier : 0x1c2630;
+      return;
+    }
+  }
+  *pc = 0;
+}
+
 static void room_r204_bombs_000009c8(void *context,int32_t argument)
 {
  gh_game_services *s=context;
@@ -14953,7 +15071,24 @@ static void room_r204_bombs_000009c8(void *context,int32_t argument)
     deaths+=dead!=0;
     alive_first+=i<3&&!dead;
    }
-   if(deaths==7){*pc=0x12d8;return;}
+   if (deaths == 7) {
+     const gh_scene_scenario_view scene = {s->scenario_scalar, sizeof(s->scenario_scalar), &s->scenario};
+     int32_t slot;
+     if (gh_scenario_exec_002c3890(scene, s->scenario_threads, -1, room_r204_success_000012d8, s, 0, &slot,
+                                   pc)) {
+       if (!*pc)
+         *pc = 0x2c3890;
+       return;
+     }
+     phase = 4;
+     if (gh_task_threads_sleep(s->scenario_threads, 1) != GH_THREAD_OK) {
+       *pc = 0x2d5aa0;
+       return;
+     }
+     if (*pc)
+       return;
+     continue;
+   }
    const uint32_t i=u32(counter);
    if(i<sizeof(first)&&alive_first<2){
     w32(counter,i+1);
@@ -17171,8 +17306,9 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  const int owned_short =
      argument == 2 && registered_short_grab_owner(s, enemy) &&
      u32(enemy->entry.object.view.bytes + 0x2f4) == 0x4d00 &&
-     ((s->b.work->room != 0x402 && s->b.work->room != 0x700 && s->b.work->room != 0x701 && s->b.work->room != 0x802) ||
-      (gh_actor_motion_matches_enemy_call(&enemy->entry, &enemy->motion.motion, 0, 1, 0) &&
+     ((s->b.work->room==0x200&&gh_r200_em00_short_catch_bound(&enemy->motion.motion)) ||
+      (s->b.work->room != 0x200 && s->b.work->room != 0x402 && s->b.work->room != 0x700 && s->b.work->room != 0x701 && s->b.work->room != 0x802) ||
+      (s->b.work->room!=0x200&&gh_actor_motion_matches_enemy_call(&enemy->entry, &enemy->motion.motion, 0, 1, 0) &&
        enemy->motion.motion.blend_frames == 10 && !enemy->motion.motion.flags &&
        enemy->motion.motion.motion.offset == u32(enemy->entry.resource.bytes + 0x50c) &&
        (enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0x510) ||
@@ -18905,7 +19041,15 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
  }
  const int devil_currency=kind==0x3d8&&gh_om_runtime_pickup_supported(room,kind);
  const int key_card=(room==0x101||room==0x701)&&kind==0x3e3;
- const int road_key=(room==0x200||room==0x506)&&kind==0x3d9;
+ const gh_om_object *r204_key_owner = NULL;
+ const int r204_key = room == 0x204 && kind == 0x3d9 && s->r204_work.pointer && s->r204_init_stage == 7 &&
+                      s->room_state.active && s->room_state.size >= 0x1620 &&
+                      (u32(s->room_state.active + 4) & 0x80000000u) &&
+                      (u32((const uint8_t *)s->b.work + 0x5ec) & 0x40000000u) &&
+                      gh_om_factory_runtime_item_owner(&s->om_factory, item, 0x3d9, &r204_key_owner) &&
+                      r204_key_owner && r204_key_owner->initialization &&
+                      r204_key_owner->initialization->stage == 4;
+ const int road_key = ((room == 0x200 || room == 0x506) && kind == 0x3d9) || r204_key;
  const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
  /* 429AC0 selects 1C1794 (500) or 1C17D8 (200) before 1C2408. */
  const int large_currency=kind==0x3c3&&gh_om_runtime_pickup_supported(room,kind);
@@ -19463,7 +19607,8 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
    }else if(entry==0x1c9860&&enemy.weapon){
      /*3BDE94 ->1CF140 runs on the frame after the original fade reaches0. */
      if ((gh_r804_broken362_model(enemy.model)||
-          gh_ems_dropped_owner(enemy.model,&enemy.actor->view,0x368)) &&
+          gh_ems_dropped_owner(enemy.model,&enemy.actor->view,0x368)||
+          gh_ems_dropped_owner(enemy.model,&enemy.actor->view,0x3b7)) &&
          u32(enemy.actor->view.bytes + 0x2f4) == 1) {
        if (u32(enemy.actor->view.bytes + 0x250) & 0x80000000u)
          return GH_SERVICES_OK;
