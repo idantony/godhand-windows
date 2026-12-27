@@ -1,5 +1,64 @@
 {
   "schema_version": 1,
+  "r201_operator_exit": {
+    "source": "75b10a46c6f2cb4e52796d7b8b3dffbabb9510b7",
+    "date": "2026-12-27",
+    "scope": "Assisted replay with scripted inputs, HP and positioning controls. Operator first. Both arms and both guards still present at the gate.",
+    "native_cpu": {
+      "route": [
+        "R102",
+        "R103",
+        "R101",
+        "R104",
+        "R200",
+        "R204",
+        "R201",
+        "R205"
+      ],
+      "last_tick": 29798,
+      "short_replay": {
+        "first": 724,
+        "last": 5450,
+        "overlap_ticks": 4727,
+        "reference_first": 25072,
+        "matching_enemy_records": 20475
+      }
+    },
+    "windows": {
+      "updates": 4540,
+      "scene_presentations": 4154,
+      "matching_gameplay_samples": 3817,
+      "capture_pairs": 8,
+      "black_composite_scene": 3922,
+      "nonblack_world_images": 8,
+      "first_r205_gameplay_tick": 4308,
+      "sound_waits_accepted": 59,
+      "sound_waits_expected": 59,
+      "unequal_sound_fields": {
+        "se_nodes": 48,
+        "raw_ready": 24
+      },
+      "strict_verification_passed": false
+    },
+    "r201": {
+      "operator": 6,
+      "drop": "3D9",
+      "jump": 1,
+      "key_balance_after_debit": 0
+    },
+    "r205": {
+      "seen_stamps": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "combat_verified": false
+    },
+    "full_playthrough_verified": false
+  },
   "r201_bridge_to_machine": {
     "source": "67b567133b79d7acb019783b915fadec8fe807ee",
     "date": "2026-12-27",

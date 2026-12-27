@@ -1,5 +1,22 @@
 # God Hand — active native source-port checkpoint
 
+## R201 operator exit, Windows source 75b10a46
+
+After the two introduction shots reveal stamp 6, test the operator before
+the two guards. Capture the real 3D9 drop, pickup, debit, gate reset and
+JMP1 request. Release Circle between the gate action and the save prompt.
+Check that the room changed to 205 and returned to gameplay. Stamps 0 and
+1 carry keys. Check their equipped weapons and runtime dependencies after
+texture exchange. Run the arm destruction test separately.
+
+A gameplay frontier of zero does not rule out a failed display. Inspect
+the world and renderer frontiers before the sound tape cleanup message.
+When opacity geometry opens a frame, check the last submitted HUD quad
+of the consecutive frame for CLAMP_1. A skipped draw, a trailing scene
+marker or a failed submission does not prove that state. Keep the world
+and composite image together so a black fade can be distinguished from
+a missing world draw.
+
 ## R201 bridge and machine, gameplay source 67b56713
 
 Follow the R204 exit. Let AT0 register the live pair before targeting

@@ -1051,6 +1051,13 @@ random draws and scene clocks. Record the mismatch and keep the resulting
 state. Compare a few probes with continuous play before using faster timing
 or disabling graphics waits. Keep the final campaign test on normal timing.
 
+For mixed CPU and window replays, start with
+[triage-replays.py](scripts/triage-replays.py) and pass the completed run
+directories. It reads the small terminal reports, groups stops by room and
+address, and flags audio or image differences. Inspect one log per group
+before expanding the rest. A cap only marks the end of a bounded test.
+Preserve the original verification result when interpreting fades or waits.
+
 For God Hand probes, run [summarize-room-probes.py](scripts/summarize-room-probes.py)
 with the individual output directories as arguments. Each needs a private
 `receipt.json` with exit code, a full `stdout.log`, and `stderr.log` with a

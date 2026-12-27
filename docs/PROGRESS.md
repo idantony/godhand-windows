@@ -5,6 +5,38 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="r201-exit"></a>
+## R201 exit to R205 / 从 R201 进入 R205
+
+**Route.** The operator dropped the second key. The original JMP1 action
+consumed it and opened the gate. After the save prompt, the room changed
+and six enemies loaded. This route left both arms intact. The test used
+scripted input, position assistance, reduced enemy HP and player protection.
+
+**Checks.** The CPU replay from R102 reached tick 29,798. The short replay
+matched all 4,727 overlapping gameplay samples and 20,475 enemy records.
+The hidden, muted Windows run presented 4,154 scenes over 4,540 updates.
+All 3,817 compared gameplay samples matched. Eight captures have both world
+and composite images. At scene 3922 the composite was black during the door
+fade. The world image and later R205 frames were visible.
+
+**Open issues.** The strict comparison failed. All 59 sound waits completed,
+but 48 node counts and 24 readiness values differed. The R205 fight,
+destruction of the arms and a full playthrough remain unverified.
+
+**路线。** 操作员掉落第二把钥匙，原版 JMP1 扣除钥匙并解锁出口。
+通过存档提示后，R205 加载了 6 名敌人。两只机械臂都还在。
+测试使用了预设输入、站位辅助、降低敌人血量和玩家保护。
+
+**验证。** 从 R102 开始的 CPU 回放运行到第 29,798 帧。
+两次回放重叠的 4,727 个采样和 20,475 条敌人记录一致。
+Windows 隐藏静音测试运行 4,540 帧，呈现 4,154 个场景画面。
+对比的 3,817 个游戏状态采样全部一致。8 组截图各含场景图和合成图。
+开门淡出时第 3922 张合成画面全黑，同帧场景图和后续 R205 画面可见。
+
+**待处理。** 严格比对未通过。59 次声音等待均完成，仍有 48 处声音节点数和
+24 处就绪值不同。尚未验证 R205 战斗、机械臂被击毁和全流程通关。
+
 <a id="r201-machine"></a>
 ## R201 bridge and machine / R201 桥面与机械臂
 
