@@ -16529,10 +16529,10 @@ gh_effect_status gh_effect_create_detach_stopped_event_effects(gh_game_effects *
   return GH_EFFECT_ARGUMENT;
  const unsigned kind=w(actor->bytes+0x2fc)>>16;
  const int prop=kind==0x3b7;
- /* REL5288 selects mode 0 for EL10 in EV09/10. The same bank 1:2
+ /* REL5288 selects mode 0 for EL10 in EV09/10/11. The same bank 1:2
   * is mode 2 in EV07. Release only after the quit sweep, even if a
   * stopped ESP10 and its detached children share a final frame. */
- const int part29=kind==0x610&&(event==9||event==0x10||event==0x21);
+ const int part29=kind==0x610&&(event==9||event==0x10||event==0x11||event==0x21);
  const int ev34_intro=event==0x34&&(kind==0x600||kind==0x26a||kind==0x26b);
  const int ev6b=event==0x6b&&kind==0x211;
  const int ev40=event==0x40&&(kind==0x600||kind==0x670);
