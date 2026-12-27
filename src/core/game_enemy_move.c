@@ -13,10 +13,14 @@
 #include "game_actor_motion_r204_unarmed.h"
 #include "game_actor_motion_r201_wave456.h"
 #include "game_actor_motion_r201_solo_locomotion.h"
+#include "game_actor_motion_r201_solo_turn.h"
 #include "game_actor_motion_r205_em1a.h"
+#include "game_actor_motion_r205_em1a_melee.h"
 #include "game_actor_motion_r205_em01_wait.h"
 #include "game_enemy_r205_em01_wait.h"
 #include "game_actor_motion_r205_carriers.h"
+#include "game_actor_motion_r205_carrier_combat_sample.h"
+#include "game_actor_motion_r205_carrier_attack.h"
 #include "game_actor_motion_r204_far_exchange.h"
 #include "game_actor_motion_r204_md2_locomotion.h"
 #include "game_actor_motion_r204_unarmed_death.h"
@@ -2159,6 +2163,17 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     if(!entry||!motion||!motion->bound||!motion->complete||!motion->sequence_valid||
        !entry->object.view.bytes)return 0;
     const uint8_t *actor=entry->object.view.bytes;
+    if (s->enemy && entry == &s->enemy->entry && motion == &s->enemy->motion.motion &&
+        s->pending_ai_pc == 0x21a538 && gh_r205_em1a_melee_row(motion)) {
+      if (gh_r205_em1a_melee_row(motion) != 0x114c)
+        return !half(actor + 0x3ae);
+      const uint8_t *r = gh_r205_em1a_melee_effect_record(motion);
+      if (!r || half(actor + 0x3ae) != 1 || half(actor + 0x3b0) != 0x6658 || word(actor + 0x3b4) ||
+          half(actor + 0x3b8) != 0x7ff)
+        return 0;
+      *effect_record = r;
+      return 1;
+    }
     if (s->pending_ai_pc == 0x218c48 && s->substate67_stage == 9 &&
         gh_enemy_entry_model_is_r101_wave4(motion->b.model)) {
       const uint8_t *r = gh_effect_r701_native_sequence_record(motion->b.model, &entry->object.view, 0);
@@ -2254,6 +2269,11 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
         return 1;
       }
       return 0;
+    }
+    if (s->enemy && s->pending_ai_pc == 0x21a538 && entry == &s->enemy->entry &&
+        motion == &s->enemy->motion.motion && gh_r205_carrier_attack_row(motion)) {
+      *effect_record = gh_effect_registered_em27_short_record(motion->b.model, &entry->object.view);
+      return *effect_record != NULL || !half(actor + 0x3ae);
     }
     if (s->enemy && s->pending_ai_pc == 0x21a538 && entry == &s->enemy->entry &&
         motion == &s->enemy->motion.motion && gh_stage2_md0_attack_bound(motion)) {
@@ -5410,6 +5430,20 @@ static unsigned stage_turn_row(const gh_enemy202_move *s, const uint8_t *p, int 
       return 0;
     return row + (positive ? 8 : 0);
   }
+  if (gh_r201_solo_unarmed_resource(&s->runtime.motion->b) &&
+      registered_stage6_owner_mirror(s, p, p[0x17c3]) && registered_motion(&s->runtime) &&
+      registered_own_motion_resource(s)) {
+    unsigned row = 0;
+    if (half(p + 0x2f4) == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1)
+      row = p[0x2f7] ? 0xd40u : 0xd28u;
+    else if (melee_handoff || (!word(p + 0x2f4) && s->pending_ai_pc == 0x214298 &&
+                               (s->substate67_stage == 59 || s->substate67_stage == 61))) {
+      const unsigned issued = gh_r201_solo_turn_pair(s->runtime.motion);
+      if (issued)
+        row = issued == 0xd28 || issued == 0xd30 ? 0xd28u : 0xd40u;
+    }
+    return row ? row + (positive ? 8u : 0u) : 0;
+  }
   if(gh_r205_em1a_resource(&s->runtime.motion->b)&&p[0x2f7]<=1&&
      registered_stage6_owner_mirror(s,p,p[0x17c3])&&(!s->runtime.timers->held||r200_em1a_independent_shield(s,p)))
     return positive?0x10d4:0x10cc;
@@ -5852,8 +5886,12 @@ static int registered_r700_em0d_counter_call(const gh_enemy202_move *);
 static int r700_native_chase_sample(const gh_enemy202_move *,const uint8_t *);
 static int registered_r103_md1_stun_motion(const gh_enemy202_move *,const uint8_t *);
 #include "game_enemy_move_r201_guard_attack.inc"
+#include "game_enemy_move_r205_carrier_attack.inc"
+#include "game_enemy_move_r205_carrier_combo.inc"
 #include "game_enemy_move_r205_em1a.inc"
 static int r205_carrier_step_end(const gh_enemy202_move *, const uint8_t *);
+#include "game_actor_motion_r205_carrier_small_hurt.h"
+#include "game_enemy_move_r201_solo_turn.inc"
 #include "game_enemy_move_choose_after_substate_002705d8.inc"
 
 static gh_actor_motion_status advance_fade_opacity(gh_enemy202_move *s,uint8_t *p,int state_zero)
@@ -9153,7 +9191,9 @@ static int r700_wave_idle_predecessor(const gh_enemy202_move *s,const uint8_t *p
 {
   return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
          s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
-         s->runtime.entry->object.view.bytes == p && gh_r700_wave_walk_binding(&s->runtime.motion->b) &&
+         s->runtime.entry->object.view.bytes == p &&
+         (gh_r700_wave_walk_binding(&s->runtime.motion->b) ||
+          gh_r201_solo_unarmed_resource(&s->runtime.motion->b)) &&
          p[0x17c3] <= 1 && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
          (bound_recovery_row(s, 0xcf8) || bound_recovery_row(s, 0xd18) || bound_recovery_row(s, 0xd20)) &&
          !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
@@ -9186,8 +9226,8 @@ static int r700_wave_terminal_predecessor(const gh_enemy202_move *s, const uint8
   /* 214298's four own turn rows retain blend5; 21A538's real20F
    * DB0 pair retains blend10, including its original hot SEQ. */
   issued |= completed_registered_motion_call(s, 0, 5, mirror) &&
-            (bound_recovery_row(s, 0xd28) || bound_recovery_row(s, 0xd40) || bound_recovery_row(s, 0xd48) ||
-             bound_recovery_row(s, 0xd50));
+            (bound_recovery_row(s, 0xd28) || bound_recovery_row(s, 0xd30) || bound_recovery_row(s, 0xd40) ||
+             bound_recovery_row(s, 0xd48) || bound_recovery_row(s, 0xd50));
   issued |= dep == 0x20f && completed_registered_motion_call(s, 0, 10, mirror) &&
             m->motion.offset == word(m->b.resource + 0xdb0) &&
             (m->sequence_offset == word(m->b.resource + 0xdb4) ||
@@ -16087,46 +16127,7 @@ static int r702_em24_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
 }
 
 /*437150[20F-202] ->21CAB8: fixed2/2/Give37, ownDB0 and hotDB8. */
-static int r700_em0f_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
-{
-  if (!s || !s->enemy || s->pending_ai_pc != 0x21a538 ||
-      !gh_r700_wave_walk_binding(&s->runtime.motion->b) || word(p + 0x564) != 0x20f ||
-      !registered_stage6_owner_mirror(s, p, p[0x17c3]) || !registered_own_motion_resource(s) || !positive_hp(p) ||
-      p[0x17c3]>1 || p[0x2f7] || s->runtime.timers->held || s->runtime.timers->loose ||
-      s->runtime.timers->room_weapon_handle || s->runtime.timers->room_weapon_factory)
-    return 0;
-  const gh_actor_motion *m = s->runtime.motion;
-  const unsigned stage = s->substate67_stage;
-  const int issued = completed_registered_motion_call(s, 0, 10, 2u*p[0x17c3]) &&
-                     m->motion.offset == word(m->b.resource + 0xdb0) &&
-                     (m->sequence_offset == word(m->b.resource + 0xdb4) ||
-                      m->sequence_offset == word(m->b.resource + 0xdb8));
-  if (issued && ((half(p + 0x2f4) == 0x1500 && p[0x2f6] <= 1) || (stage >= 164 && stage <= 169) ||
-                 (stage >= 5 && stage <= 38)))
-    return 1;
-  if (half(p + 0x2f4) != 0x1500 || p[0x2f6])
-    return 0;
-  if (stage == 161 && s->substate67_motion.active)
-    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, 0xdb0,
-                                                      heat_category(s) == 5 ? 0xdb8 : 0xdb4, 0, 10, 2u*p[0x17c3], 1);
-  if ((!stage || stage == 160) &&
-      (r700_wave_idle_predecessor(s, p) || r700_wave_terminal_predecessor(s, p)))
-    return 1;
-  /* 214298's real EM0F turn keeps D28 (variant0) or D40
-   * (variant1) while its chooser replaces the action with1500.
-   * The same completed start0/blend5/flags0 C1 still owns entry. */
-  if ((!stage || stage == 160) && completed_registered_motion_call(s, 0, 5, 2u*p[0x17c3]) &&
-      (bound_recovery_row(s, 0xd28) || bound_recovery_row(s, 0xd40) ||
-       bound_recovery_row(s, 0xd48) || bound_recovery_row(s, 0xd50)))
-    return 1;
-  if ((stage && stage != 160) || !completed_registered_motion_call(s, 0, 10, 2u*p[0x17c3]))
-    return 0;
-  const unsigned rows[] = {0xd00, 0xd08, 0xd10, 0xf94};
-  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
-    if (bound_recovery_row(s, rows[i]))
-      return 1;
-  return 0;
-}
+#include "game_enemy_move_em0f15.inc"
 /*437150[226-202] ->21CAD4; preserve real own MD3/31-part actor. */
 static int r701_em26_attack_owner(const gh_enemy202_move *s, const uint8_t *p, int post)
 {
@@ -18051,6 +18052,7 @@ static int r700_native19_owner(const gh_enemy202_move *,const uint8_t *);
 static gh_actor_motion_status advance_r700_native19_0025b158(gh_enemy202_move *,uint8_t *);
 #include "game_enemy_move_recoil.inc"
 
+#include "game_enemy_move_r205_em1a_shield_square.inc"
 #include "game_enemy_move_death.inc"
 #include "game_enemy_move_r700_native19.inc"
 

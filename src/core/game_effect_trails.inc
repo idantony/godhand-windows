@@ -231,15 +231,23 @@ int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_vi
  if(v->type==0x20&&gh_effect_em00_attack_esp_is_bound(e,v))return 1;
  gh_effect_view est;
  if(v->type==9){
-  /* EV26 cut 9 ends on a free trail after six EL15 emitters. */
-  if(e&&e->event_registered_41c&&!v->actor&&!v->selector&&v->payload&&v->payload_size==0x400&&
-     w(v->payload+0x23a)==0x90006&&v->record.bytes&&v->record.size==0x2f0&&
-     !gh_effect_est_at_00306030(e,6,9,&est)&&est.bytes&&est.size==16+7*0x2f0&&w(est.bytes+4)==7&&
-     v->record.bytes==est.bytes+16+6*0x2f0){
-   const uint8_t *r=v->record.bytes;
-   return w(r)==0x1e3e0010u&&w(r+4)==0x800000&&w(r+0xbc)==0xff0101&&w(r+0xc0)==0xffff0000u&&
-      w(r+0x128)==0xff000100u&&w(r+0x130)==0x09000001u&&!w(r+0x134)&&!w(r+0x2a0);
-  }
+   /* EV03 EST18 rows1/2: EL41 part9, history7/stride2. The same
+   * 2EBF98/2EC218/2EDF70 path owns allocation, sampling and packets. */
+   if (v->payload && v->payload_size == 0x400 &&
+       event_ev03_actor_part_member(e, w(v->payload + 0x23a), v->record, 9) &&
+       gh_effect_event_part_is_bound(v->record, v->actor, v->selector))
+     return 1;
+   /* EV26 cut 9 ends on a free trail after six EL15 emitters. */
+   if (e && e->event_registered_41c && !v->actor && !v->selector && v->payload &&
+       v->payload_size == 0x400 && w(v->payload + 0x23a) == 0x90006 && v->record.bytes &&
+       v->record.size == 0x2f0 && !gh_effect_est_at_00306030(e, 6, 9, &est) && est.bytes &&
+       est.size == 16 + 7 * 0x2f0 && w(est.bytes + 4) == 7 &&
+       v->record.bytes == est.bytes + 16 + 6 * 0x2f0) {
+     const uint8_t *r = v->record.bytes;
+     return w(r) == 0x1e3e0010u && w(r + 4) == 0x800000 && w(r + 0xbc) == 0xff0101 &&
+            w(r + 0xc0) == 0xffff0000u && w(r + 0x128) == 0xff000100u && w(r + 0x130) == 0x09000001u &&
+            !w(r + 0x134) && !w(r + 0x2a0);
+   }
   /* The last two rows of the R401 room EST have no actor. Their
    * history lives with the current ambient effect bank. */
   if(e&&e->native&&e->native->owner==e&&v->payload&&v->payload_size==0x400&&

@@ -590,6 +590,9 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
                         (gh_effect_view){entry.bytes + 16 + (size_t)i * 0x2f0, 0x2f0}))
          return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
    } else if (c->configuration_model && !em56_counter70_request(c,b) &&
+              !(c->request.bank == 0x58 && c->request.index == 0x66 && c->configuration_nested_scale &&
+                c->configuration_model == b->model && r205_em1a_melee_owner(b->model,c->request.actor) &&
+                gh_r205_em1a_melee_effect_record(b->model->motion_owner)) &&
               !r506_37a_fx_request(c, b) && !r704_take4d_request(c, b->model) &&
               !(c->request.bank == 0x58 && c->request.index == 0x5c &&
                 gh_r603_short_strike_record(b->model, c->request.actor)) &&

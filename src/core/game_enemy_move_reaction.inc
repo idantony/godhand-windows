@@ -964,7 +964,6 @@ static int registered_released_triangle_reaction(const gh_enemy202_move *s,const
  * dependency selects the actual resource rows below, independently of room.
  * Retained power survives the per-frame Take ledger clear. */
 #include "game_actor_motion_r201_small_hurt.h"
-#include "game_actor_motion_r205_carrier_small_hurt.h"
 static int r205_registered_small_hurt(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
@@ -2255,10 +2254,11 @@ rear_reaction:
                             gh_r200_em1a_square_front_bound(motion);
     const int square_stun = r105_square_stun || ((em1a_square || arena_md1_square || arena_md0_square) &&
                                                  number(word(p + 0x17cc)) > 0);
-    const int common_square_recovery = gh_r205_carrier_small_bound(motion) || em1a_square || arena_md0_square || arena_md1_square ||
-                                       front_square || em56_front_reaction(s, p) || escort_hit ||
-                                       boss_square || bound_em0a_square || bound_md4_square ||
-                                       (!triangle && devil && registered_devil_front_motion(s));
+    const int common_square_recovery =
+        r203_em0b_square_response(s, p) || gh_r205_carrier_small_bound(motion) || em1a_square ||
+        arena_md0_square || arena_md1_square || front_square || em56_front_reaction(s, p) || escort_hit ||
+        boss_square || bound_em0a_square || bound_md4_square ||
+        (!triangle && devil && registered_devil_front_motion(s));
     /* Matched24DA80 case1: a positive26F1D8 decrements600 before root
      * motion, including the frame270C78 selects010F. The extra positive-
      * resistance counter arm requires568; retain its unsupported boundary. */

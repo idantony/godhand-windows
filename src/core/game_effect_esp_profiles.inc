@@ -184,13 +184,29 @@ int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_eff
  if(!v||!v->payload||v->payload_size!=0x400||v->actor!=v->selector||
     !v->record.bytes||v->record.size!=0x2f0)return 0;
  const uint32_t profile=w(v->payload+0x23a);
- if(profile==0x00660058u&&(r200_em1a_effect_actor(v->actor)||em10_trail_actor(v->actor)||em2c_trail_actor(v->actor))){
-  gh_effect_view est;
-  if(gh_effect_est_at_00306030(owner,0x58,0x66,&est)||!est.bytes||
-     est.size<16+4*0x2f0||w(est.bytes+4)!=4)return 0;
-  for(unsigned i=0;i<4;++i)
-   if(v->record.bytes==est.bytes+16+i*0x2f0)
-    return v->type==v->record.bytes[0x133]&&r200_em1a_melee_row(v->record.bytes,i);
+ int r205_melee = 0;
+ if (profile == 0x00660058u && owner && owner->native && owner->native->owner == owner &&
+     r205_em1a_melee_actor(v->actor)) {
+   const uintptr_t base = (uintptr_t)owner->native->esp, at = (uintptr_t)v->payload;
+   if (at < base || at - base >= 1024u * 0x400u || (at - base) % 0x400u)
+     return 0;
+   const esp_metadata *m = owner->native->esps + (at - base) / 0x400u;
+   r205_melee = m->associated && !m->quiesced && m->serial == v->serial &&
+                m->record.bytes == v->record.bytes && m->actor == v->actor && m->selector == v->selector &&
+                r205_em1a_melee_owner(m->heat_model, v->actor) &&
+                r603_c8_source_live(m->heat_model, &m->source);
+   if (!r205_melee)
+     return 0;
+ }
+ if (profile == 0x00660058u && (r205_melee || r200_em1a_effect_actor(v->actor) ||
+                                em10_trail_actor(v->actor) || em2c_trail_actor(v->actor))) {
+   gh_effect_view est;
+   if (gh_effect_est_at_00306030(owner, 0x58, 0x66, &est) || !est.bytes || est.size < 16 + 4 * 0x2f0 ||
+       w(est.bytes + 4) != 4)
+     return 0;
+   for (unsigned i = 0; i < 4; ++i)
+     if (v->record.bytes == est.bytes + 16 + i * 0x2f0)
+       return v->type == v->record.bytes[0x133] && r200_em1a_melee_row(v->record.bytes, i);
  }
  int r603_short = 0, stage2_md0 = 0;
  if (owner && owner->native && v->payload) {

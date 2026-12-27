@@ -4,6 +4,8 @@
 #include "game_enemy_entry.h"
 #include "game_enemy_actor.h"
 #include "game_actor_motion_r200_em1a_group.h"
+#include "game_actor_motion_r205_em1a_shield_square.h"
+#include "game_actor_motion_r205_em1a_melee.h"
 #include <string.h>
 static inline uint32_t gh_r200_sq_word(const uint8_t *p)
 {
@@ -17,6 +19,7 @@ static inline unsigned gh_r200_sq_half(const uint8_t *p)
 }
 static inline int gh_r200_em1a_square_resource(const gh_actor_motion_bindings *b)
 {
+  if(gh_r205_em1a_shield_square_resource(b)||gh_r205_em1a_melee_resource(b))return 1;
   /* REL0830's second group includes another genuine EM1A key carrier.
    * Its item8 shield is independent of the two hand slots. */
   if (gh_r200_em1a_group_resource(b) && b->model->root.size >= 0x1944 &&
@@ -103,8 +106,14 @@ static inline int gh_r200_em1a_square_dead(const gh_actor_motion_bindings *b)
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned before = gh_r200_sq_word(p + 0x17ac);
-  return !gh_r200_sq_half(p + 0x54a) && gh_r200_sq_word(p + 0x17b4) == 3 && before && before <= 3 &&
-         before <= gh_r200_sq_half(p + 0x548) && p[0x17c3] <= 1;
+  const unsigned paid = gh_r200_sq_word(p + 0x17b4);
+  /* SEQ100 doubles the real Take3 before28FB88 saturates HP. Only
+   * R205's unshielded stamped source with the captured paid6 receipt
+   * admits this additional lethal result; an arbitrary six is invalid. */
+  return !gh_r200_sq_half(p + 0x54a) &&
+         (paid == 3 ||
+          (paid == 6 && gh_r205_em1a_melee_resource(b) && gh_r200_em1a_amplified_square_receipt(b))) &&
+         before && before <= paid && before <= gh_r200_sq_half(p + 0x548) && p[0x17c3] <= 1;
 }
 static inline int gh_r200_em1a_square_death_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                                        size_t sequence, uint32_t start, uint32_t blend,

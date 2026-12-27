@@ -343,7 +343,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          (half(p + 0x3ac) & 0x10u) && completed_interval_sample(s->runtime.motion, p, 1)) ||
         r704_ranged_choice_owner(s, p) || r704_retreat9e_choice_owner(s, p) ||
         r205_em1a_choice_owner(s,p) ||
-        r201_guard_attack_followup(s,p) ||
+        r205_carrier_combo_followup(s,p) || r205_carrier_attack_followup(s,p) || r201_guard_attack_followup(s,p) ||
         r303_em78_attack_owner(s, p, 1) || original_em65_attack_owner(s, p, 1) ||
         (s->substate67_stage == 79 && r303_em78_approach_owner(s, p, 1)) || r703_em1f_choice_owner(s, p) ||
         r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||

@@ -20,6 +20,8 @@ static int r201_solo_attack_source(const gh_enemy202_move *s, const uint8_t *p)
     return 0;
   if (s->pending_ai_pc == 0x2130c8 && s->substate67_stage == 188)
     return r201_solo_creep_owner(s, p);
+  if(stage_turn_choice(s,p)&&gh_r201_solo_turn_pair(s->runtime.motion)&&
+     completed_interval_sample(s->runtime.motion,p,0))return 1;
   if (s->pending_ai_pc != 0x211c08 || s->substate67_stage != 46 || word(p + 0x2f4) || p[0x2f6] > 3 ||
       p[0x2f7] || !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) ||
       !completed_interval_sample(s->runtime.motion, p, 0))

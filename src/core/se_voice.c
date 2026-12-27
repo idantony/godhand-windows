@@ -6467,7 +6467,10 @@ static int r101_em0f64_sequence_voice(const struct voice *v)
 #include "se_voice_r205_carrier_small.inc"
 #include "se_voice_r205_carrier_death.inc"
 #include "se_voice_r205_carrier_recovery.inc"
+#include "se_voice_r205_carrier_attack.inc"
 #include "se_voice_r205_em01_wait.inc"
+#include "se_voice_r205_em1a_shield_square.inc"
+#include "se_voice_r205_em1a_melee.inc"
 #include "se_voice_r201_guard_recovery.inc"
 #include "se_voice_r201_guard_md1_attack.inc"
 #include "se_voice_r201_small_hurt.inc"
@@ -6993,9 +6996,18 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r205_carrier_small_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r205_carrier_small_voice(v, origin, sample->data);
+  if (r205_em1a_melee_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r205_em1a_melee_voice(v, origin, sample->data);
+  if (r205_em1a_shield_death_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r205_em1a_shield_death_voice(v, origin, sample->data);
   if (r205_em01_wait_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r205_em01_wait_voice(v, origin, sample->data);
+  if(r205_carrier_attack_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r205_carrier_attack_voice(v,origin,sample->data);
   if (r205_carrier_recovery_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r205_carrier_recovery_voice(v, origin, sample->data);
@@ -10694,7 +10706,8 @@ static int r200_real_square_critical_birth(const struct voice *v)
       s->stage != 2 || !s->damage.reacted || s->damage.effect ||
       s->damage.phase != (v->requested_program == 1 ? 17u : 62u) || !s->player ||
       s->enemy->r200_square.source != s->player || !gh_r200_em1a_amplified_square_receipt(&t->b) ||
-      !gh_r200_em1a_square_live(&t->b) || r->model != m || r->actor != &e->object.view || r->bank ||
+      (!gh_r200_em1a_square_live(&t->b)&&!gh_r200_em1a_square_dead(&t->b)) ||
+      r->model != m || r->actor != &e->object.view || r->bank ||
       r->program != v->requested_program || r->part || r->other_actor || r->argument7 || r->argument8 ||
       r->sequence_owner || r->sequence_record_index || r->sequence_surface ||
       memcmp(r->sequence_record, (const uint8_t[12]){0}, 12))

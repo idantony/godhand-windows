@@ -116,7 +116,9 @@ static gh_game_event_status check_effect_borrows(const gh_event_actor_release *s
     if (!s->bindings.effects) return GH_EVENT_OK;
     if (frontier) *frontier = 0x312778;
     const int event=s->bindings.creation->bindings.data->components->event_no;
-    if ((event==7 && actor->kind==0x610 && !actor->actor_index) ||
+    if ((event==3&&((actor->kind==0x605&&actor->actor_index==0)||
+         (actor->kind==0x641&&actor->actor_index==6)||(actor->kind==0x646&&actor->actor_index==8))) ||
+        (event==7 && actor->kind==0x610 && !actor->actor_index) ||
         ((event==9 || event==0x10) && actor->kind==0x610 && actor->actor_index==3) ||
         (event==0x21 && actor->kind==0x610 && actor->actor_index==4) ||
         (event==0x2b && actor->kind==0x321 && actor->actor_index==6) ||

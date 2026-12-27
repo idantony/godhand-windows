@@ -1,5 +1,6 @@
 #include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_r205_carriers.h"
+#include "game_actor_motion_r205_carrier_combat_sample.h"
 #include "game_actor_motion_r200_em28_death.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_arena_md2.h"
@@ -4975,17 +4976,21 @@ static int r205_carrier_square_take(const gh_enemy_actor *enemy, const gh_title_
   const gh_actor_motion *m = &enemy->motion.motion;
   const uint8_t *p = enemy->entry.object.view.bytes;
   const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  const unsigned combat=gh_r205_carrier_combat_sample(m);
   if (!gh_r205_carrier_resource(&m->b) || !owned_reaction_invocation(enemy) ||
       !registered_player_take(enemy, body, player, 0x201) || !square_combo_packet(body) ||
       word(body->bytes + 0x4c) != 3 || half(body->bytes + 0x44) != 100 ||
       word(player->bytes + 0x2f4) != 0x10b00u || word(player->bytes + 0x5e8) ||
       word(player->bytes + 0x5fc) || body->state->heat[0x10] || p[0x17c3] > 1 || p[0x17b8] != 2 ||
       p[0x17b9] != 2 || p[0x17ba] != 2 || p[0x17bb] != 1 || p[0x17bc] != 2 || p[0x17bd] != 2 ||
-      word(p + 0x560) != 0x3d9 || (word(p + 0x16d0) & ~0x400u) != 0x04008000u ||
-      word(p + 0x16d4) != 0x08000000u || half(p + 0x3ac) || !(number(p + 0x1740) <= 0) ||
-      !(number(p + 0x1734) <= 0) || !(number(p + 0x17cc) <= 0) || word(p + 0x6ec) || word(p + 0x6f0) ||
-      word(p + 0x708) || enemy->timers.loose || enemy->timers.room_weapon_handle ||
-      enemy->timers.room_weapon_factory || enemy->timers.room_weapon_stage ||
+      word(p + 0x560) != 0x3d9 ||
+      (combat ? ((word(p + 0x16d0) & ~0x400u) != 0x04200002u || word(p + 0x16d4) != 0x08000400u)
+              : ((word(p + 0x16d0) & ~0x400u) != 0x04008000u || word(p + 0x16d4) != 0x08000000u ||
+                 half(p + 0x3ac))) ||
+      !(number(p + 0x1740) <= 0) || !(number(p + 0x1734) <= 0) || !(number(p + 0x17cc) <= 0) ||
+      word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x708) || enemy->timers.loose ||
+      enemy->timers.room_weapon_handle || enemy->timers.room_weapon_factory ||
+      enemy->timers.room_weapon_stage ||
       (!enemy->entry.request.entry_number ? !gh_r205_carrier_368(&m->b) : enemy->timers.held != NULL) ||
       !registered_reaction_call(&enemy->entry, m, 2u, 1))
     return 0;
@@ -4997,6 +5002,7 @@ static int r205_carrier_square_take(const gh_enemy_actor *enemy, const gh_title_
       return 0;
   } else if (!hp || hp >= 0x8000 || hp > half(p + 0x548))
     return 0;
+  if(combat)return post||(mode==((combat==0x15u)?0x11500u:0x11600u));
   const unsigned mirror = 2u * p[0x17c3], stamp = enemy->entry.request.entry_number;
   if (m->blend_frames == 0)
     return (post || mode == 0x10100u) && arena_motion_sample_flags(m, p, 0x98, 0, 0, 0, 0);
@@ -10940,39 +10946,61 @@ static int r200_em1a_square_take_phase(const gh_enemy_actor*enemy,const uint8_t*
   const gh_actor_motion *m = &enemy->motion.motion;
   const gh_hitarea_object *body = &enemy->hitareas.units[0];
   const gh_title_player_view *source = NULL;
+  const int r205_melee=gh_r205_em1a_melee_resource(&m->b);
   const unsigned action = word(p + 0x2f4), hp = half(p + 0x54a), flags = half(p + 0x3ac);
   if (!gh_r200_em1a_square_resource(&m->b) || p[0x17c3] > 1 ||
       gh_hitarea_object_last_hit_actor(body, &source) || !source ||
       !registered_player_take(enemy, body, source, 0x201) || !square_combo_packet(body) ||
       word(body->bytes + 0x4c) != 3 || half(body->bytes + 0x44) != 100 ||
-      word(source->bytes + 0x2f4) != 0x10b00u || word(source->bytes + 0x5e8) || (flags & 0x2cu) ||
-      p[0x17b9] != 1 || p[0x17ba] || p[0x17bb] != 1 || p[0x17bc] || p[0x17bd] != 1 ||
+      /* The registered Take above retains its actual PL00 Give07/3/64/3.
+       * A same-tick opposing Give may already have changed PL00 to recoil;
+       * its later action cannot invalidate that published collision packet. */
+      (word(source->bytes + 0x2f4) != 0x10b00u && !r205_melee) || word(source->bytes + 0x5e8) ||
+      (flags & 0x2cu) || p[0x17b9] != 1 || p[0x17ba] || p[0x17bb] != 1 || p[0x17bc] || p[0x17bd] != 1 ||
       !owned_reaction_invocation(enemy))
     return 0;
   const unsigned mirror = 2u * p[0x17c3];
+  const int r205_shield=gh_r205_em1a_shield_square_resource(&m->b);
+  const unsigned authored_item=(r205_shield||r205_melee)?0xffffu:0x3d9u;
   const uint32_t idle_behavior=enemy->entry.request.entry_number==0x10?0x04208400u:0x04008400u;
-    const int initial=word(p+0x16d0)==idle_behavior&&!word(p+0x16d4)&&!flags&&!p[0x17c3]&&
+    const int initial=word(p+0x16d0)==idle_behavior&&
+                      word(p+0x16d4)==(r205_shield?0x08000000u:0u)&&!flags&&!p[0x17c3]&&
                       m->motion.frames == 121 && arena_motion_sample_pair(m, p, 0x10a8, 0x10ac, 0, 0, 0, 0);
-  const int wait =
-      word(p + 0x16d0) == 0x04200402u && word(p + 0x16d4) == 0x08000000u &&
-      ((m->motion.frames == 91 && arena_motion_sample_pair(m, p, 0x13e8, 0x13ec, 10, mirror, 1, flags)) ||
-       (m->motion.frames == 78 && arena_motion_sample_pair(m, p, 0x13f0, 0x13f4, 10, mirror, 0, flags)));
-  const int turn = word(p + 0x16d0) == 0x04200002u && word(p + 0x16d4) == 0x08000001u && !flags &&
-                   m->motion.frames == 16 &&
-                   (arena_motion_sample_pair(m, p, 0x10cc, 0x10d0, 5, mirror, 0, 0) ||
-                    arena_motion_sample_pair(m, p, 0x10d4, 0x10d8, 5, mirror, 0, 0));
-  /* Native21A uses these authored ordinary short pairs. The
+    /* R205 AT4's inactive SetGoto subjects can take the same original
+   * Give07 while the issued6B C1 retains04008400/08000000. No CkActive
+   * bit or room progress is manufactured to imitate the R200 carrier. */
+    const int idle =
+        r205_shield && !half(p + 0x2f4) && p[0x2f6] <= 3 && !p[0x2f7] && !flags &&
+        word(p + 0x16d0) == 0x04200002u && word(p + 0x16d4) == 0x08000000u &&
+        ((m->motion.frames == 121 && arena_motion_sample_pair(m, p, 0x10a8, 0x10ac, 10, mirror, 0, 0)) ||
+         (m->motion.frames == 61 && arena_motion_sample_pair(m, p, 0x10b0, 0x10b4, 10, mirror, 0, 0)));
+    const int wait =
+        (word(p + 0x16d0) == 0x04200402u || (r205_shield && word(p + 0x16d0) == 0x04008400u)) &&
+        word(p + 0x16d4) == 0x08000000u &&
+        ((m->motion.frames == 91 && arena_motion_sample_pair(m, p, 0x13e8, 0x13ec, 10, mirror, 1, flags)) ||
+         (m->motion.frames == 78 && arena_motion_sample_pair(m, p, 0x13f0, 0x13f4, 10, mirror, 0, flags)));
+    const int turn = word(p + 0x16d0) == 0x04200002u && word(p + 0x16d4) == 0x08000001u && !flags &&
+                     m->motion.frames == 16 &&
+                     (arena_motion_sample_pair(m, p, 0x10cc, 0x10d0, 5, mirror, 0, 0) ||
+                      arena_motion_sample_pair(m, p, 0x10d4, 0x10d8, 5, mirror, 0, 0));
+    /* Native21A uses these authored ordinary short pairs. The
   * normal/hot SEQs have the same original intervals; validate every
   * sample, not just the observed1158 windup's frame8/mask0. */
-  int attack = 0;
-  if (word(p + 0x16d0) == 0x04200002u && word(p + 0x16d4) == 0x08000400u && (!(flags & 0x100u) || flags==0x900u)) {
-    static const unsigned pairs[][3] = {{0x1134, 44, 4}, {0x114c, 51, 5}, {0x1158, 56, 5}, {0x1164, 56, 5}};
-    for (unsigned i = 0; i < sizeof(pairs) / sizeof(pairs[0]); ++i)
-      for (unsigned seq = 4; seq <= 8; seq += 4)
-        if (m->motion.frames == pairs[i][1] &&
-            arena_motion_sample_pair(m, p, pairs[i][0], pairs[i][0] + seq, 10, mirror, pairs[i][2], flags))
-          attack = 1;
-  }
+    int attack = 0;
+    if ((word(p + 0x16d0) == 0x04200002u ||
+         /*260B30 sets100000 while an authored1/2 Give window is open.
+        *The exact normal/Heat interval table below still proves901/902. */
+         (r205_melee && word(p + 0x16d0) == 0x04300002u && (flags & 3u))) &&
+        word(p + 0x16d4) == 0x08000400u && (!(flags & 0x100u) || flags == 0x900u || r205_melee)) {
+      static const unsigned pairs[][3] = {
+          {0x1134, 44, 4}, {0x114c, 51, 5}, {0x1158, 56, 5}, {0x1164, 56, 5}};
+      for (unsigned i = 0; i < sizeof(pairs) / sizeof(pairs[0]); ++i)
+        for (unsigned seq = 4; seq <= 8; seq += 4)
+          if (m->motion.frames == pairs[i][1] &&
+              arena_motion_sample_pair(m, p, pairs[i][0], pairs[i][0] + seq, 10, mirror, pairs[i][2],
+                                       flags))
+            attack = 1;
+    }
   /* 439DC0[21A-202] ->235444: native4B selects1460 for variant0
    * or1494 for variant1, with the Heat SEQ at+8. A real free PL00
    * Square can interrupt before the original paired-player handoff. */
@@ -10998,7 +11026,7 @@ static int r200_em1a_square_take_phase(const gh_enemy_actor*enemy,const uint8_t*
   const unsigned guard_clip = gh_r200_em1a_counter_clip(m);
   const int counter =
       guard_clip && word(p + 0x16d0) == 0x04202402u && word(p + 0x16d4) == 0x08000000u && !flags;
-  if (!initial && !wait && !turn && !attack && !recoil && !grab && !counter)
+  if (!initial && !idle && !wait && !turn && !attack && !recoil && !grab && !counter)
     return 0;
   /* 20A524 has already replaced17AC with CURRENT HP before the
    * original20A5DC virtual debit. Keep the outgoing recoil C1 and, for
@@ -11011,19 +11039,20 @@ static int r200_em1a_square_take_phase(const gh_enemy_actor*enemy,const uint8_t*
                        (word(p + 0x17b4) == 6 && gh_r200_em1a_amplified_square_receipt_phase(&m->b, 1))))
                    : gh_r200_em1a_square_front_bound(m));
   const int incoming =
-      recoil_incoming || (initial && action == 0x10100u) ||
+      recoil_incoming || (initial && (action == 0x10100u ||
+        (r205_shield&&!half(p+0x2f4)&&p[0x2f6]<=1&&!p[0x2f7]))) || idle ||
       (wait && (action == 0x16b00u || action == 0x16c00u)) ||
       (turn && half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1) ||
       (attack && action == 0x11500u) ||
       (grab && half(p + 0x2f4) == 0x4b00 && p[0x2f6] == 1 && p[0x2f7] == (unsigned)(grab - 1));
   if (incoming)
-    return hp && hp <= half(p + 0x548) && word(p + 0x560) == 0x3d9;
+    return hp && hp <= half(p + 0x548) && word(p + 0x560) == authored_item;
   const unsigned prior = word(p + 0x17ac);
   /*20AF18/20B05C observes the actual2000 guard before the ordinary
    * attack probes. Keep entry/currentHP and the new paid3 midpoint
    * distinct from the following native restore-and-cue transaction. */
   if (counter && half(p + 0x2f4) == 0x6900 && (p[0x2f6] == 1 || p[0x2f6] == 3) && p[0x2f7] == 1)
-    return hp && hp <= half(p + 0x548) && word(p + 0x560) == 0x3d9 && word(p + 0x17b4) == 3 &&
+    return hp && hp <= half(p + 0x548) && word(p + 0x560) == authored_item && word(p + 0x17b4) == 3 &&
            prior <= half(p + 0x548) && (prior == hp || prior == hp + 3u);
   const unsigned paid=(attack || grab) && (flags&0x100u) ? 6u : 3u;
   return (action == 1 || action == 2 || action == 0x101u) && word(p + 0x17b4) == paid && prior &&

@@ -1,4 +1,5 @@
 #include "game_actor_motion_r701_em26.h"
+#include "game_actor_motion_r201_solo_attack.h"
 #include "se_voice_em26_32.inc"
 #include "se_voice_em26_recoil03.inc"
 /*21CAD4's four original near/far EM26 calls share their own SES.
@@ -8,7 +9,8 @@ static int r700_em0f_attack_voice(const struct voice *v, const gh_sequence_sound
 {
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (!m || !gh_r700_wave_owner(&m->b,1) || model->enemy_entry->request.dependency_kind != 0x20f ||
+  if (!m || (!gh_r700_wave_owner(&m->b,1)&&!gh_r201_solo_unarmed_resource(&m->b)) ||
+      model->enemy_entry->request.dependency_kind != 0x20f ||
       !v->source_owner || v->direct_request || v->part_index != -1 ||
       v->requested_bank != v->info.bank)
     return 0;
@@ -48,7 +50,8 @@ static int r700_em0f_attack_voice(const struct voice *v, const gh_sequence_sound
   /* 23A094 binds the paired hold without the preceding 239EF4
    * approach mirror. The attack and approach still use 276468. */
   const unsigned expected_flags = h(p + 0x2f4) == 0x6400 ? 0u : 2u * p[0x17c3];
-  if (!gh_r700_wave_walk_binding(&m->b) || p[0x17c3] > 1 || p[0x2f7] || m->start_frame_bits ||
+  if ((!gh_r700_wave_walk_binding(&m->b)&&!gh_r201_solo_attack_pair(m)) ||
+      p[0x17c3] > 1 || p[0x2f7] || m->start_frame_bits ||
       m->flags != expected_flags)
     return 0;
   unsigned expected = 12;

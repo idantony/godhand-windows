@@ -2076,6 +2076,11 @@ static int r200_em28_square_death_owner(const gh_enemy202_move *s, const uint8_t
     return !m->original_call.complete && (half(p + 0x62c) & 4u);
   }
   if (r205) {
+    /* A real paid lethal strike may interrupt15/16 at a nonzero SEQ mask.
+     * Validate the same full sampled C1 before the original338/340 draw. */
+    if (!p[0x2f5] && !p[0x2f6] && s->death_phase <= 2 && !invalid_registered_motion_witness(s) &&
+        gh_r205_carrier_combat_sample(m))
+      return 1;
     if (p[0x2f5] || p[0x2f6] || s->death_phase > 2 || invalid_registered_motion_witness(s) ||
         half(p + 0x3ac) || !completed_registered_motion_call(s, 0, m->blend_frames, 2u * p[0x17c3]) ||
         !completed_interval_sample(m, p, 0))
@@ -2497,7 +2502,9 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const gh_enemy202_move *previous=entry->reaction_move;
         const int md3_square=r101_md3_square_death_owner(s,p)&&gh_r101_md3_square_death_row(motion);
         const int r204_unarmed=r204_unarmed_square_death_owner(s,p)&&gh_r204_unarmed_death_bound(motion);
-        const int r205_square=gh_r205_carrier_resource(&motion->b)&&gh_r200_em28_death_bound(motion);
+        const int r205_square=(gh_r205_carrier_resource(&motion->b)&&gh_r200_em28_death_bound(motion))||
+          ((gh_r205_em1a_shield_square_resource(&motion->b)||gh_r205_em1a_melee_resource(&motion->b))&&
+           gh_r200_em1a_square_death_bound(motion));
         if(r205_square||md3_square||r204_unarmed){if(previous&&previous!=s)return stop(s,0x2cba48,GH_ACTOR_MOTION_BUSY);s->enemy->entry.reaction_move=s;}
         gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&s->reaction_sound,&handle,&pc);
         if(r205_square||md3_square||r204_unarmed)s->enemy->entry.reaction_move=previous;

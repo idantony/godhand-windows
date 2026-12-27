@@ -549,6 +549,20 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         return_resource->file_extent>=0x520&&
         return_motion->motion.offset==word(return_resource->bytes+0x518)&&
         return_motion->sequence_valid&&return_motion->sequence_offset==word(return_resource->bytes+0x51c);
+    /* 24DA14 ->2705D8 follows the sampled eleven-frame short reaction.
+     * 43DB40 selects 2D0/2D8 for228 and774/77C for229; both have zero
+     * interval records. Keep the actual paid3 and real held368 witness. */
+    const int r205_paid_square_return =
+        s->pending_ai_pc == 0x24c3c8 && mode == 1 && p[0x2f6] == 1 && !p[0x2f7] && s->state1_phase == 13 &&
+        p[0x1864] <= 1 && registered_motion(&s->runtime) && registered_own_motion_resource(s) &&
+        !invalid_registered_motion_witness(s) &&
+        ((gh_r205_carrier_small_bound(return_motion) && completed_registered_motion_call(s, 0, 2, 0) &&
+          card_attack_ended(return_motion, p, 11, 0)) ||
+         (gh_r205_em1a_shield_square_resource(&return_motion->b) &&
+          gh_r200_em1a_square_front_bound(return_motion) && return_motion->motion.frames &&
+          card_attack_ended(return_motion, p, return_motion->motion.frames, 0))) &&
+        completed_interval_sample(return_motion, p, 0) && !return_motion->step_stage &&
+        !return_motion->sequence_stage && !return_motion->sequence_pending;
     const int registered_rear_return=s->pending_ai_pc==0x24c3c8&&mode==1&&
         p[0x2f6]==3&&!p[0x2f7]&&p[0x1864]<=1&&word(p+0x17b4)==3&&
         registered_motion(&s->runtime)&&gh_effect_registered_r101_em27_short_owner(
@@ -793,8 +807,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int deck_return=s->pending_ai_pc==0x218c48&&(s->substate67_stage==102||s->substate67_stage==104)&&
         word(p+0x2f4)==0x11300u&&r501_deck_walk_bound(s,p);
     const int exchanged_entry =
-        r205_carrier_step_end(s,p) || r205_em1a_motion_return(s,p) ||
-        r201_guard_attack_return(s,p) ||
+        r205_paid_square_return || r205_carrier_step_end(s,p) || r205_em1a_motion_return(s,p) ||
+        r205_carrier_combo_return(s,p) || r205_carrier_attack_return(s,p) || r201_guard_attack_return(s,p) ||
         r501_deck_combo16_owner(s,p) || r501_deck_approach_owner(s,p) || deck_return || r501_deck_arrival_return(s, p) ||
         r302_walk05_return(s, p) || escort11_return(s, p) || escort29_return(s, p) ||
         r202_charge_return(s, p) || em08_guard_end || em08_rush_end || escort_combo_end || escort_0c_end ||
@@ -892,6 +906,25 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 106 && mode == 0x900 && p[0x2f6] == 1 &&
         p[0x2f7] <= 2 && r702_armed_owner(s, p) && em02_locomotion_call(s, 1) && p[0x436] == 1 &&
         !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending;
+    /*213C74 chooses inside the live840/844 walk, not after clip end.
+     *24CD10/24CD5C choose after the actual paid frontal reaction. */
+    const int r203_walk_end =
+        dependency == 0x20b && s->pending_ai_pc == 0x213710 &&
+        (s->substate67_stage == 78 || s->substate67_stage == 79) && mode == 0x600 && p[0x2f6] == 1 &&
+        !p[0x2f7] && p[0x17c3] <= 1 && gh_actor_motion_r203_em0b_owner(&return_motion->b) &&
+        registered_motion(&s->runtime) && registered_own_motion_resource(s) &&
+        !invalid_registered_motion_witness(s) && !enemy->timers.held && !enemy->timers.loose &&
+        !enemy->timers.room_weapon_handle && !word(p + 0x6ec) && bound_recovery_row(s, 0x840) &&
+        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && !return_motion->step_stage &&
+        !return_motion->sequence_stage && !return_motion->sequence_pending;
+    const int r203_square_end =
+        dependency == 0x20b && s->pending_ai_pc == 0x24c3c8 && s->state1_phase == 13 && mode == 1 &&
+        p[0x2f6] == 1 && !p[0x2f7] && p[0x1864] <= 1 && r203_em0b_square_response(s, p) &&
+        registered_motion(&s->runtime) && registered_own_motion_resource(s) &&
+        !invalid_registered_motion_witness(s) &&
+        (bound_recovery_row(s, 0x9b0) || bound_recovery_row(s, 0x9b8) || bound_recovery_row(s, 0x9c0)) &&
+        completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) && return_motion->motion.frames &&
+        card_attack_ended(return_motion, p, return_motion->motion.frames, 0x10);
     const int r203_miss_end=dependency==0x20b&&s->pending_ai_pc==0x224a28&&
         s->substate67_stage==87&&word(p+0x2f4)==0x51b00&&gh_actor_motion_r203_em0b_owner(&return_motion->b)&&
         completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)&&bound_recovery_row(s,0x96c);
@@ -1120,7 +1153,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !((s->substate67_stage == 203 || s->substate67_stage == 207) && r700_native_chase_sample(s, p)) &&
         !r303_em78_idle_choice(s, p) && !r303_em78_wait_return(s, p) && !late_boss_wait_return(s, p) &&
         !r202_ai_return(s, p) && !r202_square_reaction(s, p) && !r202_melee_return(s, p) && !r203_run_end &&
-        !r203_miss_end && !stage2_landed &&
+        !r203_miss_end && !r203_walk_end && !r203_square_end && !stage2_landed &&
         !(s->substate67_stage == 166 && registered_wide_002326a0(s, p) && p[0x436] &&
           return_motion->sequence_time >= return_motion->motion.frames - 1) &&
         !registered_r400_return(s, p) &&
@@ -1183,7 +1216,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !r700_native_rear_take_return(s, p) && !r700_native_front_take_return(s, p) &&
         !r700_native_buff_return(s, p) && !r701_em26_appearance_end(s, p) &&
         !r701_wait_return_owner(s, p) && !r701_state71_return_owner(s, p) && !stage6_home &&
-        !r205_carrier_step_end(s,p) && !r205_em1a_motion_return(s,p) &&
+        !r201_solo_turn_return(s,p) &&
+        !r205_paid_square_return && !r205_carrier_step_end(s,p) && !r205_em1a_motion_return(s,p) &&
         !r601_shield93_choose_return(s, p) && !r805_arrival_choose_return(s, p) &&
         !mixed_app35_choose_return(s, p) && !linked_turn_return && !em27_roll_return &&
         !(s->pending_ai_pc == 0x258d80 && s->state1_phase == 12 && word(p + 0x2f4) == 0x11101u &&

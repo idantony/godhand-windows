@@ -3,6 +3,7 @@
 #include "game_actor_motion_r607_lighter.h"
 #include "game_actor_motion_r701_em26.h"
 #include "game_enemy_row2.h"
+#include "game_actor_motion_r201_solo_attack.h"
 static inline int gh_r603_attack_owner_mode(const gh_actor_motion_bindings *b, int retained)
 {
   const gh_actor_model *m = b ? b->model : NULL;
@@ -87,7 +88,7 @@ static inline const uint8_t *gh_r603_short_strike_record(const gh_actor_model *m
                                                          const gh_title_player_view *actor)
 {
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  const int r700 = m && gh_r700_wave_walk_binding(&m->b) &&
+  const int r700 = m && (gh_r700_wave_walk_binding(&m->b)||gh_r201_solo_attack_pair(m)) &&
                    model->enemy_entry->request.dependency_kind == 0x20f;
   if (!m || m->b.model != model || (!gh_r603_attack_owner(&m->b) && !r700) ||
       actor != &model->enemy_entry->object.view || !m->bound || !m->complete || !m->sequence_valid ||
