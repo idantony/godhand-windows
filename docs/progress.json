@@ -1,5 +1,47 @@
 {
   "schema_version": 1,
+  "r204_bombs_to_r201": {
+    "source": "725e6052ccaa427c712c6255c1ee0a794f21dc29",
+    "date": "2026-12-27",
+    "scope": "Instrumented replay with scripted input, player protection, target HP reduction and repositioning. The bomb script, key pickup and debit ran in the game.",
+    "r204": {
+      "defeated_stamps": [
+        0,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "success_event": "EV2D",
+      "key_pickup_clock": 62899,
+      "key_spent_clock": 62938,
+      "exit": "JMP1",
+      "destination": "R201"
+    },
+    "cpu_from_r102": {
+      "last_update": 28698,
+      "last_room": "R201",
+      "short_replay_start": 724,
+      "short_replay_end": 4350,
+      "matched_updates": 3627,
+      "matched_enemy_records": 13662
+    },
+    "windows": {
+      "updates": 3359,
+      "scene_presentations": 2974,
+      "gameplay_samples_matched": 2636,
+      "world_and_composite_pairs": 8,
+      "first_r201_active_update": 3159,
+      "sound_waits_matched": 46,
+      "raw_ready_mismatches": 12,
+      "se_node_count_mismatches": 36,
+      "strict_audio_match": false,
+      "full_run_verified": false
+    },
+    "focused_native_checks": 98,
+    "audio_transport_tests": 3
+  },
   "r200_five_keys_to_r204": {
     "source": "2743344b61b75e218299d7e984e73a74d1e272ad",
     "date": "2026-12-27",

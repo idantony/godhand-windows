@@ -1,5 +1,31 @@
 # God Hand — active native source-port checkpoint
 
+## R204 exit to R201, gameplay source 725e6052
+
+Run the R200 checkpoint through the six observed defeats and EV2D.
+The key landed before pickup at 62899. JMP2 debited at 62938.
+Release Circle, use a distinct press for the traversal, cross AT5,
+then trigger JMP1. Select Continue with Down and Cross. A rapid
+interaction loop can return through the entrance. The assisted route
+reached R201 at update 3159, with 3627 overlapping CPU samples matching
+the longer run from R102. Keep the first R201 pair and the optional
+R204 reward chest as separate tests.
+
+When a checkpoint diverges, compare the first differing player position,
+room flag and RNG cursor before comparing the fights. A test helper that
+read the newly allocated room word before the first area callback could
+move the player across a gate on one allocator layout. Arm positioning
+only after the authoritative gate bit and a valid traversal state. Leave
+the room allocation and RNG alone. Compare enemy records as well as room
+IDs and recheck after a fresh process start.
+
+For a graphics replay, derive expected captures from the planned scene
+list. Each observed scene has a world image and a composite. Check order,
+hashes, nonempty pixels and render errors independently from gameplay
+samples and sound waits. A new target count must never inherit the old
+test's fixed image count. Device readiness and live voice counts still
+need separate reporting even when every game-side sound wait matches.
+
 ## R200 through both gates, gameplay source 2743344b
 
 Five real pickups at 61002, 61093, 61350, 61422 and 61509. The two

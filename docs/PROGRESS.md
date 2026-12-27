@@ -5,6 +5,37 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="r204-bombs"></a>
+## R204 bomb encounter and exit to R201 / R204 炸弹战与 R201 转场
+
+**Windows.** In a replay starting from the R200 checkpoint, the game
+registered six defeats in R204, cleared the bombs and ran both cuts of
+EV2D. The player collected the key, spent it at the gate and took the exit
+to R201. The Windows build presented 2,974 scenes in 3,359 updates.
+All 2,636 gameplay samples agreed with CPU execution, including the
+transition and the opening of R201. Eight captured scenes each had a
+world image and a final image. All 46 sound waits finished on schedule.
+Strict comparison failed on 36 node counts and 12 raw readiness readings.
+
+**CPU.** A longer run from R102 reached R201 at the end of 28,698
+updates. After aligning clocks and session identifiers, the overlapping
+3,627 updates and 13,662 enemy records matched the checkpoint replay.
+Both runs used scripted controls, player protection, 1 HP on selected
+enemies and position assistance. The room script handled the bomb result,
+inventory and door. This check leaves the optional red chest, ordinary
+combat balance and the next fight unverified.
+
+**Windows 图形版。** 从 R200 检查点出发，R204 的关卡脚本确认六名敌人
+死亡，解除炸弹并播放 EV2D 的两段过场。玩家拾起钥匙、交钥匙开门，随后
+抵达 R201。共更新 3,359 次，显示 2,974 个场景帧。进入游戏后的 2,636 帧
+状态与 CPU 一致，留存了八组场景与合成画面。46 次声音等待均按时完成。
+严格音频比对仍有 36 条节点数量和 12 条原始就绪状态不同。
+
+**CPU。** 从 R102 连续运行 28,698 帧后已到达 R201。对齐时钟和会话编号后，
+与检查点重跑重叠的 3,627 帧和 13,662 条敌人记录全部吻合。两条路线都使用
+脚本按键、玩家保护、指定敌人降至 1 HP 和位置辅助。拆弹结果、钥匙收支与
+开门由游戏逻辑处理。本次没有验证可选红箱、正常血量下的战斗平衡或下一场战斗。
+
 <a id="r200-five-keys"></a>
 ## Five keys and the R204 handoff / 五把钥匙与 R204 转场
 
