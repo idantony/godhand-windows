@@ -723,6 +723,41 @@ extern "C" int gh_mc_renderer_queued_sprite_clamp(const gh_mc_renderer *r, size_
     return 1;
 }
 
+extern "C" int gh_mc_renderer_queued_tex1_write(const gh_mc_renderer *r, size_t index, uint64_t *tex1)
+{
+  if (!r || !r->begun || !tex1 || index >= r->queued.size())
+    return -1;
+  const auto &command = r->queued[index];
+  // Their original untextured packets do not address TEX1_1.
+  if (command.kind == CommandKind::FADE || command.kind == CommandKind::COVER)
+    return 0;
+  uint64_t clamp = 0;
+  if (gh_mc_renderer_queued_sprite_clamp(r, index, &clamp)) {
+    *tex1 = sprite_state(false, false).tex1;
+    return 1;
+  }
+  if (command.kind == CommandKind::NUMBER) {
+    if (!command.number.texture.source.bytes)
+      return -1;
+    *tex1 = sprite_state(false, false).tex1;
+    return 1;
+  }
+  // Actual 2A53A8 writes AD {0x60,0x14} at2A54C8/54CC/5504/5508;
+  // 2A5930 submits that packet. Empty glyph groups emit no such write.
+  if (command.kind == CommandKind::DEPTH_TEXT) {
+    if (command.tutorial_glyphs.empty())
+      return 0;
+    *tex1 = 0x60;
+    return 1;
+  }
+  if (command.kind == CommandKind::TITLE_TEXT) {
+    if (command.title_glyphs.empty())
+      return 0;
+    *tex1 = 0x60;
+    return 1;
+  }
+  return -1;
+}
 extern "C" int gh_mc_renderer_queued_is_cover(const gh_mc_renderer *r, size_t index)
 {
   return r && r->begun && index < r->queued.size() && r->queued[index].kind == CommandKind::COVER;

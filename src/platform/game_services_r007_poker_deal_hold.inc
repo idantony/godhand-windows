@@ -149,7 +149,7 @@ static int room_r007_poker_ui_clocks(gh_r007_poker_native *p, uint32_t *pc)
   }
   if (p->help_cursor_live) {
     p->help_cursor_phase = help_phase;
-    p->help_entries[8]->pos_x = help_osc;
+    p->help_entries[8]->off_x = help_osc;
   }
   for (unsigned i = 0; i < 5; ++i)
     if (p->win_scale_live[i]) {
@@ -158,7 +158,7 @@ static int room_r007_poker_ui_clocks(gh_r007_poker_native *p, uint32_t *pc)
     }
   if (p->cursor_live) {
     p->cursor_phase = cursor;
-    p->entries[45]->pos_x = osc;
+    p->entries[45]->off_x = osc;
   }
   p->anim_sampled = 1;
   return 0;
@@ -187,10 +187,12 @@ static void room_r007_poker_cursor(gh_r007_poker_native *p, unsigned i, int show
 {
   static const int32_t xy[5][2] = {{25, 283}, {121, 283}, {215, 283}, {313, 283}, {408, 283}};
   static const int32_t frame[5][2] = {{63, 195}, {159, 195}, {255, 195}, {352, 195}, {448, 195}};
-  gh_custom_id_offset_x_002d66d0(&p->custom[45], xy[i][0]);
-  gh_custom_id_offset_y_002d66f8(&p->custom[45], xy[i][1]);
-  gh_custom_id_offset_x_002d66d0(&p->custom[46], frame[i][0]);
-  gh_custom_id_offset_y_002d66f8(&p->custom[46], frame[i][1]);
+  /* Original1DDF08 calls2D6680: native IDWORK+38/+3C are absolute
+   * position, unlike2D66D0/+30 and2D66F8/+34 additive offsets. */
+  p->entries[45]->pos_x = (float)xy[i][0];
+  p->entries[45]->pos_y = (float)xy[i][1];
+  p->entries[46]->pos_x = (float)frame[i][0];
+  p->entries[46]->pos_y = (float)frame[i][1];
   gh_custom_id_display_002d6490(&p->custom[45], (unsigned)show);
   gh_custom_id_display_002d6490(&p->custom[46], (unsigned)show);
 }

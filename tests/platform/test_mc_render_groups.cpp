@@ -14,12 +14,12 @@
 #include "../../src/core/id_texture_polygon.h"
 #define C(x) do{if(!(x)){std::fprintf(stderr,"FAIL%d %s\n",__LINE__,#x);std::exit(1);}}while(0)
 struct OwnedID {gh_id_base base;gh_id_entry entry;uint32_t consumer;size_t index;};
-struct Fixture {std::vector<OwnedID> rects;gh_mc_renderer*r;gh_id_render_view view;std::vector<gh_ui_order_group>groups;size_t ids=0,fans=0;gh_id_entry zero={};gh_id_base zero_base={};bool has_zero=false;gh_child_cover_quad cover={};};
+struct Fixture {std::vector<OwnedID> rects;gh_mc_renderer*r;gh_id_render_view view;std::vector<gh_ui_order_group>groups;size_t ids=0,fans=0;gh_id_entry zero={};gh_id_base zero_base={};bool has_zero=false;gh_child_cover_quad cover={};gh_cockpit_fan tex1_fan={};};
 static gh_id_error trans(void*p,gh_id_base*b,uint32_t*f){auto&q=*(Fixture*)p;q.view.base=b;gh_id_draw_job jobs[512];size_t count;gh_id_frontier frontier={};gh_id_error e=gh_id_jobs_collect_visible(b,jobs,512,&count,&frontier);if(e){*f=frontier.address;return e;}
  for(size_t i=0;i<count;i++){gh_id_texture_quad rect={};gh_id_entry positive=*jobs[i].entry;positive.draw_scale_x=positive.draw_scale_y=1;
  if(positive.kind==0&&!gh_id_texture_quad_prepare(q.view.manager,b,&positive,&rect)&&rect.x1>rect.x0&&rect.y1>rect.y0)q.rects.push_back({*b,positive,jobs[i].consumer_address,jobs[i].entry_index});if(jobs[i].entry->kind==0&&jobs[i].entry->b8a==1&&jobs[i].entry->b8b==12){q.zero=*jobs[i].entry;q.zero_base=*b;q.has_zero=true;}gh_ui_ot_tag tag;e=gh_mc_renderer_queue_view(q.r,&q.view,jobs+i,&tag);if(e){*f=jobs[i].consumer_address;std::fprintf(stderr,"queue base%d index%u kind%u consumer%08X error%d\n",b->id,jobs[i].entry_index,jobs[i].entry->kind,*f,e);return e;}if(tag.index!=SIZE_MAX)q.groups.push_back({tag.bank,(uint32_t)tag.depth,tag.index});q.ids++;}return GH_ID_OK;
 }
-static gh_id_error fan(void*p,const gh_cockpit_fan*v,uint32_t*f){auto&q=*(Fixture*)p;gh_ui_ot_tag tag;auto temporary=*v;gh_id_error e=gh_mc_renderer_queue_fan(q.r,&temporary,&tag);temporary.x[0]=2000;if(e){*f=0x15c410;return e;}q.groups.push_back({tag.bank,(uint32_t)tag.depth,tag.index});q.fans++;return GH_ID_OK;}
+static gh_id_error fan(void*p,const gh_cockpit_fan*v,uint32_t*f){auto&q=*(Fixture*)p;gh_ui_ot_tag tag;auto temporary=*v;q.tex1_fan=*v;gh_id_error e=gh_mc_renderer_queue_fan(q.r,&temporary,&tag);temporary.x[0]=2000;if(e){*f=0x15c410;return e;}q.groups.push_back({tag.bank,(uint32_t)tag.depth,tag.index});q.fans++;return GH_ID_OK;}
 static gh_child_status cover(void*p,const gh_child_cover_quad*v,int*emitted,uint32_t*f){auto&q=*(Fixture*)p;*emitted=0;gh_ui_ot_tag tag;gh_id_error e=gh_mc_renderer_queue_cover(q.r,v,&tag);if(e){*f=0x15b880;return GH_CHILD_UNSUPPORTED;}q.groups.push_back({tag.bank,(uint32_t)tag.depth,tag.index});q.cover=*v;*emitted=1;return GH_CHILD_OK;}
 static int fd(int n,int d){return n>=0?n/d:-((-n+d-1)/d);}
 static int lerp(int a,int b,int f){return a+fd((b-a)*f,16);}
@@ -168,6 +168,41 @@ static void check_depth_rect_groups(const std::vector<unsigned char>&elf,Fixture
  }
  std::puts("PASS resident sprite Z=0/mixed-Z runs: exact RGBA/Z, scene callback boundaries, unknown-Z rejection");
 }
+/* Actual cockpit-produced records exercise the query's three states.
+ * No synthetic sampler defaults, queue mutation or additional ID Move. */
+static void check_tex1_three_states(const std::vector<unsigned char>&elf,Fixture&q,
+ const gh_fade_draw &fade,const gh_ui_fade_context &fade_context)
+{
+ C(!q.rects.empty()&&q.fans==1);
+ gh_mc_renderer *probe=nullptr;C(!gh_mc_renderer_create(elf.data(),elf.size(),1,&probe));
+ uint64_t value=UINT64_C(0xfeedfacecafebeef);
+ C(gh_mc_renderer_queued_tex1_write(probe,0,&value)==-1&&value==UINT64_C(0xfeedfacecafebeef));
+ C(gh_mc_renderer_queued_tex1_write(nullptr,0,&value)==-1&&value==UINT64_C(0xfeedfacecafebeef));
+ gh_mc_renderer_begin(probe);gh_ui_ot_tag fade_tag{},cover_tag{},fan_tag{},id_tag{};
+ C(!gh_mc_renderer_queue_fade(probe,&fade,&fade_context,&fade_tag));
+ C(gh_mc_renderer_queued_tex1_write(probe,fade_tag.index,&value)==0&&value==UINT64_C(0xfeedfacecafebeef));
+ C(!gh_mc_renderer_queue_cover(probe,&q.cover,&cover_tag));
+ C(gh_mc_renderer_queued_tex1_write(probe,cover_tag.index,&value)==0&&value==UINT64_C(0xfeedfacecafebeef));
+ C(!gh_mc_renderer_queue_fan(probe,&q.tex1_fan,&fan_tag));
+ C(gh_mc_renderer_queued_tex1_write(probe,fan_tag.index,&value)==-1&&value==UINT64_C(0xfeedfacecafebeef));
+ auto actual=q.rects.front();auto view=q.view;view.base=&actual.base;
+ gh_id_draw_job job={(uint32_t)actual.index,&actual.entry,actual.consumer};
+ C(!gh_mc_renderer_queue_view(probe,&view,&job,&id_tag)&&id_tag.index!=SIZE_MAX);
+ C(gh_mc_renderer_queued_tex1_write(probe,id_tag.index,&value)==1&&value==0x60);
+ // Earlier unknown commands do not become known merely because a later
+ // command proves a write. Conversely, the later real ID can reestablish it.
+ value=UINT64_C(0x123456789abcdef0);
+ C(gh_mc_renderer_queued_tex1_write(probe,fan_tag.index,&value)==-1&&value==UINT64_C(0x123456789abcdef0));
+ C(gh_mc_renderer_queued_tex1_write(probe,fade_tag.index,&value)==0&&value==UINT64_C(0x123456789abcdef0));
+ C(gh_mc_renderer_queued_tex1_write(probe,id_tag.index,&value)==1&&value==0x60);
+ C(gh_mc_renderer_queued_tex1_write(probe,id_tag.index,nullptr)==-1);
+ value=UINT64_C(0x123456789abcdef0);
+ C(gh_mc_renderer_queued_tex1_write(probe,SIZE_MAX,&value)==-1&&value==UINT64_C(0x123456789abcdef0));
+ // A new frame discards the old queue proof; no stale index/history survives.
+ gh_mc_renderer_begin(probe);
+ C(gh_mc_renderer_queued_tex1_write(probe,id_tag.index,&value)==-1&&value==UINT64_C(0x123456789abcdef0));
+ gh_mc_renderer_destroy(probe);
+}
 int main(int argc,char**argv){
  C(argc==2||argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t i;gh_disc_entry de;C(!gh_disc_find(d,"etc/core_usa.bin",&i)&&!gh_disc_entry_at(d,i,&de));std::vector<unsigned char>lang((size_t)de.size);C(!gh_disc_read(d,i,0,lang.data(),lang.size()));std::vector<unsigned char>elf((size_t)gh_disc_boot_elf_size(d));C(!gh_disc_read_boot_elf(d,0,elf.data(),elf.size()));gh_disc_close(d);
  auto manager=std::make_unique<gh_id_state>();gh_bundle language;gh_bundle_entry idd;C(!gh_bundle_open(lang.data(),lang.size(),&language)&&!gh_id_find_language_data(&language,&idd)&&!gh_id_system_init_002acc70(manager.get(),&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(manager.get(),1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));
@@ -179,6 +214,7 @@ int main(int argc,char**argv){
  gh_screen_fade state={};gh_screen_fade_context context={512,1824,0,0};C(!gh_screen_fade_start_00307208(&state,&context,0,10,0,0xff000000,0xff000000,1));gh_fade_draw draw={};C(!gh_screen_fade_step_00307388(&state,&context,&draw)&&draw.visible);gh_ui_fade_context gpucontext={512,448,1824,448.0f/480.0f,1,1,0,0,0};gh_ui_ot_tag tag;C(!gh_mc_renderer_queue_fade(q.r,&draw,&gpucontext,&tag));q.groups.push_back({tag.bank,(uint32_t)tag.depth,tag.index});
  C(!gh_mc_renderer_queued_is_cover(q.r,tag.index));
  C(!gh_mc_renderer_queued_is_cover(q.r,SIZE_MAX));
+ check_tex1_three_states(elf,q,draw,gpucontext);
  draw.rgba=0xffffffff;gpucontext.width=0; /* queued scalars/context are owned */
  size_t n,omitted;std::vector<size_t>order(q.groups.size());C(!gh_ui_order_indices(q.groups.data(),q.groups.size(),0,0,order.data(),order.size(),&n,&omitted)&&n==q.groups.size()&&!omitted);
  auto invalid=order;if(invalid.size()>1)invalid[1]=invalid[0];C(gh_mc_renderer_flush_queued(q.r,invalid.data(),invalid.size(),0x123456)==GH_ID_ARGUMENT);
@@ -214,7 +250,7 @@ int main(int argc,char**argv){
  // Isolated actualID19 Move establishes positive digit geometry. This is an
  // API/unit consumer QA, not an extra Move inserted into the R020 frame.
  gh_id_base*money;C(!gh_game_cockpit_base(c,0x1ae0,&money));gh_id_animation_profile profile={1,0};C(!gh_id_jobs_move_reference(money,nullptr,nullptr,&profile,nullptr));q.view.manager=manager.get();q.view.base=money;gh_id_entry digit=money->entries[3];digit.seed=0;gh_id_texture_quad quads[10];size_t digits;uint32_t frontier;C(!gh_id_number_prepare(manager.get(),money,&digit,quads,10,&digits,&frontier)&&digits==1);std::vector<unsigned char>tex(128*128*4);C(!gh_id_number_texture_rgba(&quads[0].texture,tex.data(),tex.size()));
- gh_mc_renderer_begin(q.r);job={digit.source_index,&digit,0x2aaff0};gh_ui_ot_tag tags[10];size_t written=99;C(!gh_mc_renderer_queue_view_groups(q.r,&q.view,&job,tags,10,&written)&&written==1);std::vector<unsigned char>expected(512*448*4);for(size_t k=0;k<expected.size();k+=4){expected[k]=0x30;expected[k+1]=0x20;expected[k+2]=0x10;}size_t numeric_pixels=number_oracle(expected,quads[0],tex);C(numeric_pixels>0&&!gh_mc_renderer_flush_queued(q.r,&one,1,0x102030));pixels=gh_mc_renderer_pixels(q.r,&size);C(!std::memcmp(expected.data(),pixels,size));
+ gh_mc_renderer_begin(q.r);job={digit.source_index,&digit,0x2aaff0};gh_ui_ot_tag tags[10];size_t written=99;C(!gh_mc_renderer_queue_view_groups(q.r,&q.view,&job,tags,10,&written)&&written==1);uint64_t number_tex1=UINT64_C(0xfeedface);C(gh_mc_renderer_queued_tex1_write(q.r,tags[0].index,&number_tex1)==1&&number_tex1==0x60);std::vector<unsigned char>expected(512*448*4);for(size_t k=0;k<expected.size();k+=4){expected[k]=0x30;expected[k+1]=0x20;expected[k+2]=0x10;}size_t numeric_pixels=number_oracle(expected,quads[0],tex);C(numeric_pixels>0&&!gh_mc_renderer_flush_queued(q.r,&one,1,0x102030));pixels=gh_mc_renderer_pixels(q.r,&size);C(!std::memcmp(expected.data(),pixels,size));
  gh_mc_renderer_begin(q.r);digit.seed=103;written=99;C(gh_mc_renderer_queue_view_groups(q.r,&q.view,&job,tags,2,&written)==GH_ID_CAPACITY&&written==99);C(!gh_mc_renderer_queue_view_groups(q.r,&q.view,&job,tags,10,&written)&&written==3);C(!gh_id_number_prepare(manager.get(),money,&digit,quads,10,&digits,&frontier)&&digits==3);size_t reversed[]={2,1,0};C(!gh_mc_renderer_flush_queued(q.r,reversed,3,0x102030));
  for(size_t k=0;k<expected.size();k+=4){expected[k]=0x30;expected[k+1]=0x20;expected[k+2]=0x10;expected[k+3]=0;}for(int k=2;k>=0;k--)numeric_pixels+=number_oracle(expected,quads[k],tex);pixels=gh_mc_renderer_pixels(q.r,&size);C(!std::memcmp(expected.data(),pixels,size));
  check_rect_groups(elf,q);

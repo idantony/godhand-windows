@@ -28,6 +28,7 @@
 #include "../core/room_save_reset.h"
 #include "game_services.h"
 #include "game_services_r007_native.h"
+#include "../core/game_slot_machine.h"
 #include "../core/game_enemy_r602_hold.h"
 #include "../core/game_actor_motion_r300_md2_square_death.h"
 #include "../core/game_actor_motion_r702_em25.h"
@@ -461,6 +462,7 @@ struct gh_game_services {
  gh_player_abort_bindings event_player_abort;gh_event_weapon_slot player_weapon,event_paper_slot;
  gh_event_weapon_attachment event_paper_attachment;
  gh_r007_native_state r007;
+ gh_slot2_native r005;gh_r207_allocation r005_work;unsigned r005_stage,r005_cursor;uint32_t r005_scroll[4];
  gh_om_factory om_factory;
  gh_om_runtime_create roulette_projectile_create;
  gh_om300_full_retirement om_retirement;gh_object_sound_binding om_retire_sound;
@@ -590,6 +592,9 @@ static gh_game_services_status release_r007_room_init(gh_game_services *);
 static gh_game_services_status release_stage2_room_init(gh_game_services *s)
 {
  if(release_r007_room_init(s))return s->status;
+ if(gh_slot2_abort_constructed(&s->r005))return fail(s,GH_SERVICES_FRONTIER,0x2aa078,GH_ID_BUSY);
+ if(s->r005_work.pointer&&gh_heap_release(s->b.assets->heap,s->r005_work))return fail(s,GH_SERVICES_ASSET,0x30ee08,0);
+ s->r005_work=(gh_r207_allocation){0};s->r005_stage=s->r005_cursor=0;memset(s->r005_scroll,0,sizeof(s->r005_scroll));
   /* R000 has five typed, currently uninitialized ID companions. Verify
   * their lifetime before releasing the aggregate room allocation. */
   if (gh_casino_hall_abort_constructed(&s->r000_hall))
@@ -6580,6 +6585,7 @@ static gh_scene_status room_r305_move(void*context,uint32_t*pc){
 #include "game_services_r007_native.inc"
 #include "game_services_r001_casino_native.inc"
 #include "game_services_r001_casino_tasks.inc"
+#include "game_services_r005_slot_native.inc"
 
 static gh_scene_status room_r201_native_move(gh_game_services *,uint32_t *);
 
@@ -16692,6 +16698,7 @@ gh_game_services_status gh_game_services_state3(gh_game_services*s){
   gh_scene_room_hook init,move;
   switch(work->room){
    case 0:init=room_r000_init;move=room_r000_move;break;
+   case 5:init=room_r005_init;move=room_r005_move;break;
    case 7:init=room_r007_init;move=room_r007_move;break;
    case 1:init=room_r001_init;move=room_r001_move;break;
    case 0x20:init=room_init_native;move=room_move_native;break;

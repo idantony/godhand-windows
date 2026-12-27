@@ -12,6 +12,7 @@ static float f(uint32_t n){float v;memcpy(&v,&n,4);return v;}
 static uint32_t u(float v){uint32_t n;memcpy(&n,&v,4);return n;}
 #include "custom_id_fixture.inc"
 #include "slot_reel_fixture.inc"
+#include "slot2_machine_fixture.inc"
 
 int main(int argc,char**argv){
  /* Independently walked actual VU lane/broadcast instructions and actual
@@ -28,6 +29,7 @@ int main(int argc,char**argv){
  static const int modes[]={FE_TONEAREST,FE_TOWARDZERO,FE_UPWARD,FE_DOWNWARD};fenv_t original;float s,c,a;gh_id_frontier frontier;
  C(argc==2&&fegetenv(&original)==0);
  slot_reel_fixture(argv[1]);
+ slot2_machine_fixture(argv[1]);
  for(unsigned mode=0;mode<4;mode++){C(fesetround(modes[mode])==0);C(feclearexcept(FE_ALL_EXCEPT)==0&&feraiseexcept(FE_INVALID|FE_DIVBYZERO)==0);int flags=fetestexcept(FE_ALL_EXCEPT);
   for(unsigned i=0;i<sizeof(vectors)/sizeof(*vectors);i++){C(gh_id_sincos_reference(f(vectors[i][0]),&s,&c)==GH_ID_OK);C(u(s)==vectors[i][1]&&u(c)==vectors[i][2]);C(fegetround()==modes[mode]&&fetestexcept(FE_ALL_EXCEPT)==flags);}
   for(unsigned i=0;i<sizeof(overshoot)/sizeof(*overshoot);i++){

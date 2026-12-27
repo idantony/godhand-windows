@@ -94,6 +94,9 @@ struct NativeApp {
     uint32_t display_base0_rgb=0;
     bool display_base0_known=false;
     uint64_t last_sprite_scene=0, last_sprite_clamp=0;
+    // Only a successful adjacent scene can supply persistent context1 TEX1.
+    uint64_t last_tex1_scene=0,last_tex1_value=0;
+
     unsigned surface_kind=0; /*1=actual UI512448,2=Movie640448*/
     gh_window_error window_error=GH_WINDOW_OK;
     gh_model_gpu_error world_gpu_error=GH_MODEL_GPU_OK;
@@ -409,8 +412,8 @@ static gh_id_error draw_fade(void *opaque,const gh_fade_draw *draw)
         catch(const std::bad_alloc&){return GH_ID_MEMORY;}}
     return error;
 }
-// One context-1 sampler at this part of the original OT. We don't borrow a
-// previous frame across the still separate startup UI command consumer.
+// One context-1 sampler at this part of the original OT. UI writes are
+// accounted for explicitly; unknown commands and skipped scenes break proof.
 struct WorldSampler {
     uint64_t tex1=0,clamp=0;
     bool tex1_known=false,clamp_known=false;
@@ -951,6 +954,9 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
         gh_static_world_group setup={};bool has_setup=false;
         uint32_t fog_rgb=0;bool fog_known=false;
         WorldSampler &sampler=sprite_draw.sampler;PostFrame post;
+        if(app.last_tex1_scene&&app.last_tex1_scene+1==app.snapshot.scene_frame_serial)
+            sampler.write_tex1(app.last_tex1_value);
+
         const uint64_t scene_frame=0x70u|((uint64_t)(display->screen_width/64)<<16);
         uint32_t frame_mask=0;
         uint64_t gs_test=0,gs_alpha=0;bool tests_known=false;
@@ -1146,6 +1152,32 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
     }
     // Inspect the actual final command before flush consumes the queue.
     // A trailing scene marker, skipped scene or failed submission cannot seed the next frame.
+    // Follow the same actual ONEOT sequence, including interleaved scene
+    // sprites. An unknown UI consumer invalidates TEX1 until a proved later
+    // write; neither a failed flush nor a skipped frame publishes history.
+    uint64_t final_tex1 = sprite_draw.sampler.tex1;
+    bool final_tex1_known = sprite_draw.sampler.tex1_known;
+    size_t sampler_scene_cursor = 0;
+    for (size_t i = 0; i <= ui_order.size(); ++i) {
+      while (sampler_scene_cursor < ordered_sprites.size() &&
+             ordered_sprites[sampler_scene_cursor].before_ui_index == i) {
+        const auto &packet = app.effect_queue[ordered_sprites[sampler_scene_cursor].marker_id].packet;
+        if (packet.writes_tex1) {
+          final_tex1 = packet.tex1;
+          final_tex1_known = true;
+        }
+        ++sampler_scene_cursor;
+      }
+      if (i == ui_order.size())
+        break;
+      uint64_t value = 0;
+      const int write = gh_mc_renderer_queued_tex1_write(app.renderer, ui_order[i], &value);
+      if (write > 0) {
+        final_tex1 = value;
+        final_tex1_known = true;
+      } else if (write < 0)
+        final_tex1_known = false;
+    }
     uint64_t final_clamp=0;
     const bool final_sprite=scene&&!ui_order.empty()&&
         (ordered_sprites.empty()||ordered_sprites.back().before_ui_index<ui_order.size())&&
@@ -1177,6 +1209,9 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
     app.queued_pixels.assign(base,base+bytes);app.display_pending=true;
     app.last_sprite_scene=final_sprite?app.snapshot.scene_frame_serial:0;
     app.last_sprite_clamp=final_clamp;
+    app.last_tex1_scene=scene&&final_tex1_known?app.snapshot.scene_frame_serial:0;
+    app.last_tex1_value=final_tex1;
+
 #ifdef GH_NATIVE_STARTUP_QA
     app.queued_pixels_tick=app.snapshot.ticks;
 #endif

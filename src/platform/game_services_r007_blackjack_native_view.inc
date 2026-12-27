@@ -204,6 +204,12 @@ static int room_r007_view(void *context, const gh_blackjack_view_call *q, int *f
     return -1;
   if (q->op == GH_BJ_VIEW_SHOW) {
     w32(o->view.bytes + 0x250, u32(o->view.bytes + 0x250) & ~2u);
+    /* 1D2FD8 turns each dealer hit face up immediately. Only the
+   * second card of the initial deal waits for the timed reveal. */
+    if (q->side && q->index >= 2 && gh_blackjack_card_face_001d0c98(slot, 1, 0)) {
+      r->frontier = 0x1d0c98;
+      return -1;
+    }
     r->sound = (gh_motion_sound_request){.model = &o->initialization->model,
                                          .actor = &o->initialization->model.root,
                                          .bank = 2,

@@ -45,8 +45,9 @@ static void room_r007_poker_choice(gh_game_services *s)
   gh_r007_poker_native *p = &s->r007.poker;
   uint32_t field = u32((const uint8_t *)s->b.work + 0x56c);
   int compact = field > 0 && field < 7;
-  gh_custom_id_offset_x_002d66d0(&p->help_custom[8],
-                                 p->collect_choice ? (compact ? 25 : 18) : (compact ? -79 : -97));
+  /* Original1DF7D0 uses2D6630 (absolute+38), while2D67B0
+   * independently animates the additive+30 offset. */
+  p->help_entries[8]->pos_x = (float)(p->collect_choice ? (compact ? 25 : 18) : (compact ? -79 : -97));
 }
 static void room_r007_poker_choice_show(gh_r007_poker_native *p, int show)
 {
@@ -55,8 +56,9 @@ static void room_r007_poker_choice_show(gh_r007_poker_native *p, int show)
   p->help_cursor_live = (uint8_t)show;
   p->help_cursor_phase = 0;
   if (!show) {
-    p->help_entries[8]->pos_x = 0;
-    p->help_entries[8]->pos_y = 0;
+    /* Original2D6870 clears additive+30/+34, retaining the chosen position. */
+    p->help_entries[8]->off_x = 0;
+    p->help_entries[8]->off_y = 0;
   }
 }
 static int room_r007_poker_lose_panel(gh_r007_poker_native *p, unsigned mode, uint32_t *pc)
