@@ -6,11 +6,9 @@ static void room_r005_start_stop(gh_game_services *s, uint32_t pc)
 }
 static void room_r005_slot_task(void *context, int32_t argument)
 {
-  gh_game_services *s = context;
-  uint32_t pc = 0;
-  (void)argument;
-  if (!s || !s->b.work || s->b.work->room != 5 || !s->r005.bound || s->r005_stage != 9 ||
-      !s->r005_work.pointer || !s->b.fade || !s->b.display || !s->b.bgm_requests) {
+ gh_game_services *s=context;uint32_t pc=0;(void)argument;
+ gh_slot2_native *slot=room_slot2_current_owner(s);
+ if(!s||!slot||s->r005_task_owner!=slot||!s->b.fade||!s->b.display||!s->b.bgm_requests){
     if (s)
       room_r005_start_stop(s, 0x1e4970);
     return;
@@ -60,11 +58,8 @@ static void room_r005_slot_task(void *context, int32_t argument)
   }
   if (s->r005_task_stage == 5) {
     ((uint8_t *)s->b.work)[0x569] = 1;
-    w32(s->r005.bytes + 0x54, 0);
-    w32(s->r005.bytes + 4, 0);
-    w32(s->r005.bytes + 8, 0);
-    w32(s->r005.bytes + 0xc, 0);
-    gh_slot_machine_half(s->r005.bytes + 0x3d2, 0);
+  w32(slot->bytes+0x54,0);w32(slot->bytes+4,0);w32(slot->bytes+8,0);w32(slot->bytes+0xc,0);
+  gh_slot_machine_half(slot->bytes+0x3d2,0);
     s->r005_start_cursor = 0;
     s->r005_task_stage = 6;
   }
@@ -74,11 +69,9 @@ static void room_r005_slot_task(void *context, int32_t argument)
     static const uint8_t indices[] = {10, 11, 10, 10, 10};
     while (s->r005_start_cursor < 5) {
       unsigned i = s->r005_start_cursor;
-      if (i == 0)
-        gh_slot_machine_half(s->r005.bytes + 0x3e0, 0);
-      else if (i >= 2)
-        gh_slot_machine_half(s->r005.bytes + 0x3e0 + (i - 1) * 2, 0);
-      if (gh_r100_scroll_layer_002db2b0(&s->pools, &s->meshes, s->r005.layer[indices[i]], 0, &pc)) {
+   if(i==0)gh_slot_machine_half(slot->bytes+0x3e0,0);
+   else if(i>=2)gh_slot_machine_half(slot->bytes+0x3e0+(i-1)*2,0);
+   if(gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,slot->layer[indices[i]],0,&pc)){
         room_r005_start_stop(s, pc ? pc : 0x2db2b0);
         return;
       }
@@ -95,17 +88,13 @@ static void room_r005_slot_task(void *context, int32_t argument)
     s->r005_ui.entry_layer_cursor = 0;
   }
   if (s->r005_task_stage == 8) {
-    gh_custom_id_integer_002d6548(&s->r005.hud_work[0],
-                                  (uint32_t)gh_core_save_get_gold_001fa710(s->b.save, s->b.work));
+  gh_custom_id_integer_002d6548(&slot->hud_work[0],(uint32_t)gh_core_save_get_gold_001fa710(s->b.save,s->b.work));
     /* Actual1E67A8(mode1): hide all12, then show0/2/3/4. */
     while (s->r005_ui.entry_layer_cursor < 16) {
       unsigned i = s->r005_ui.entry_layer_cursor;
       static const uint8_t show[] = {0, 2, 3, 4};
       unsigned index = i < 12 ? i : show[i - 12];
-      if (gh_r100_scroll_layer_002db2b0(&s->pools, &s->meshes, s->r005.layer[index], i >= 12, &pc)) {
-        room_r005_start_stop(s, pc ? pc : 0x2db2b0);
-        return;
-      }
+   if(gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,slot->layer[index],i>=12,&pc)){room_r005_start_stop(s,pc?pc:0x2db2b0);return;}
       s->r005_ui.entry_layer_cursor++;
     }
     s->r005_task_stage = 9;
@@ -144,8 +133,46 @@ static void room_r005_slot_task(void *context, int32_t argument)
       return;
     }
   }
-  /* Next exact Slot2.Move entry, not a successful invented spin/bet. */
-  room_r005_start_stop(s, 0x1e4d48);
+  while (s->r005_task_stage == 12 && !(u32(slot->bytes + 0x54) & 1u)) {
+    if (room_slot2_main_frame(s, slot, &pc)) {
+      room_r005_start_stop(s, pc ? pc : 0x1e4d48);
+      return;
+    }
+    if (room_r005_ui_frame(s, &pc)) {
+      room_r005_start_stop(s, pc ? pc : 0x1e73c0);
+      return;
+    }
+    if (gh_task_threads_sleep(s->scenario_threads, 1) != GH_THREAD_OK) {
+      room_r005_start_stop(s, 0x2d5aa0);
+      return;
+    }
+  }
+  /* Original post-game fade/return remains its precise next boundary. */
+  room_r005_start_stop(s, 0x1e4be8);
+}
+gh_scene_status gh_game_services_slot2_offer(gh_game_services *s, void *argument, uint32_t *pc)
+{
+  gh_slot2_native *slot = room_slot2_current_owner(s);
+  if (!s || !pc || !slot || argument != slot->bytes)
+    return GH_SCENE_ARGUMENT;
+  if (!room_r001_area_hit(s, slot->area)) {
+    *pc = 0x1e48e0;
+    return GH_SCENE_UNSUPPORTED;
+  }
+  if (s->r005_task_frontier) {
+    *pc = s->r005_task_frontier;
+    return GH_SCENE_UNSUPPORTED;
+  }
+  if (s->r005_action_stage) {
+    *pc = 0;
+    return GH_SCENE_OK;
+  }
+  const gh_action_set_request request = {
+      .priority = 4, .life = 0x15, .callback_id = 0x1e4920, .argument = slot->bytes, .kind = 0};
+  int emitted;
+  unsigned index;
+  return gh_action_button_set_001f7858(&s->action_buttons, &request, &emitted, &index, pc) ? GH_SCENE_CALLEE
+                                                                                           : GH_SCENE_OK;
 }
 gh_action_step_status gh_game_services_r005_slot_action(gh_game_services *s, uint32_t entry, void *argument,
                                                         uint32_t *pc)
@@ -153,26 +180,15 @@ gh_action_step_status gh_game_services_r005_slot_action(gh_game_services *s, uin
   if (!s || !pc)
     return GH_ACTION_STEP_ARGUMENT;
   *pc = entry;
-  if (entry != 0x1e4920 || !s->b.work || s->b.work->room != 5 || s->r005_stage != 9 || !s->r005.bound ||
-      !s->r005_work.pointer || argument != s->r005_work.pointer || !s->module.bound ||
-      s->module.room != 5 || s->module.init_offset != 0x1a0 || s->module.move_offset != 0x240)
-    return GH_ACTION_STEP_UNSUPPORTED;
+ gh_slot2_native *slot=room_slot2_current_owner(s);
+ if(entry!=0x1e4920||!slot||argument!=slot->bytes)return GH_ACTION_STEP_UNSUPPORTED;
   if (!s->r005_action_stage) {
     /* Native Action already selected the published prompt; do not sample
    * isHit a second time after its AT traversal consumed this frame's bits. */
-    int published = 0;
-    if (s->action_buttons.native_identity != &s->action_buttons || !s->action_buttons.links_ready)
+    if (!casino_action_published(&s->action_buttons, entry, argument, 0x15))
       return GH_ACTION_STEP_UNSUPPORTED;
-    for (unsigned i = 0; i < 8; i++) {
-      const gh_action_prompt *p = &s->action_buttons.entries[i];
-      if ((p->flags & 0x201u) == 1 && p->callback_id10 == entry && p->callback_argument == argument &&
-          p->priority == 4 && p->life == 0x15 && !p->kind)
-        published = 1;
-    }
-    if (!published)
-      return GH_ACTION_STEP_UNSUPPORTED;
-    if (room_set_area_enabled(s, (uint8_t)s->r005.area, 0, pc))
-      return GH_ACTION_STEP_CALLEE;
+  if(room_set_area_enabled(s,(uint8_t)slot->area,0,pc))return GH_ACTION_STEP_CALLEE;
+  s->r005_task_owner=slot;
     s->r005_action_stage = 1;
   }
   if (s->r005_action_stage == 1) {

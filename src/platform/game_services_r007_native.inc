@@ -26,62 +26,9 @@ static gh_scene_status room_r007_id_initialize(gh_game_services *s, uint32_t *pc
     *pc = 0x1d4df0;
     return GH_SCENE_ARGUMENT;
   }
-  gh_dvd_jobs *dvd = s->b.assets->dvd;
-  if (!r->id_stage) {
-    /* 2ACFA8 uses the original language directory. No invented fallback file. */
-    const char *path = s->b.work->language == 0   ? "id/idblackjack.idd"
-                       : s->b.work->language == 1 ? "id/local/us/idblackjack_us.idd"
-                                                  : NULL;
-    if (!path) {
-      *pc = 0x2acfa8;
-      return GH_SCENE_UNSUPPORTED;
-    }
-    if (s->b.id->pair[0x13].bound) {
-      *pc = 0x2accf8;
-      return GH_SCENE_CALLEE;
-    }
-    size_t index;
-    gh_disc_entry file;
-    if (gh_disc_find(dvd->disc, path, &index) || gh_disc_entry_at(dvd->disc, index, &file) ||
-        file.size > SIZE_MAX) {
-      *pc = 0x2acfa8;
-      return GH_SCENE_CALLEE;
-    }
-    r->image.size = (size_t)file.size;
-    r->job = gh_dvd_read_alloc(dvd, path, &r->idd, s->b.assets->heap, 0, 0, 0, 0);
-    if (!r->job) {
-      *pc = 0x200cb0;
-      return GH_SCENE_CALLEE;
-    }
-    r->id_stage = 1;
-  }
-  if (r->id_stage == 1) {
-    while (gh_dvd_check(dvd, r->job))
-      if (gh_dvd_pump(dvd) != GH_DVD_OK) {
-        *pc = 0x201160;
-        return GH_SCENE_CALLEE;
-      }
-    if (dvd->failed_id == r->job || !r->idd.pointer) {
-      *pc = 0x201160;
-      return GH_SCENE_CALLEE;
-    }
-    r->image.bytes = r->idd.pointer;
-    if (gh_id_set_data_002accf8(s->b.id, 0x13, &r->image)) {
-      *pc = 0x2accf8;
-      return GH_SCENE_CALLEE;
-    }
-    r->pair = s->b.id->pair[0x13];
-    r->id_stage = 2;
-  }
-  if (r->id_stage >= 2) {
-    const gh_id_pair *p = &s->b.id->pair[0x13];
-    if (!p->bound || p->data.bytes != r->pair.data.bytes || p->data.size != r->pair.data.size ||
-        p->texture_data.bytes != r->pair.texture_data.bytes ||
-        p->texture_data.size != r->pair.texture_data.size) {
-      *pc = 0x2accf8;
-      return GH_SCENE_CALLEE;
-    }
-  }
+  gh_scene_status loaded=room_casino_idd_load(s,0x13,"id/idblackjack.idd","id/local/us/idblackjack_us.idd",
+      &r->id_stage,&r->job,&r->idd,&r->image,&r->pair,pc);
+  if(loaded)return loaded;
   if (r->id_stage == 2) {
     int original = 0;
     if (r->base.entries || r->base.owns_run) {

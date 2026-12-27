@@ -121,6 +121,7 @@ static gh_scene_status room_r005_init(void *context, uint32_t *pc)
   return GH_SCENE_OK;
 }
 #include "game_services_r005_slot_ui.inc"
+#include "game_services_slot2_play_native.inc"
 #include "game_services_r005_slot_start.inc"
 static gh_scene_status room_r005_move(void *context,uint32_t *pc)
 {
@@ -134,12 +135,7 @@ static gh_scene_status room_r005_move(void *context,uint32_t *pc)
   }
   /* Original SetActBtn: priority4/life15h, callback1E4920, same Slot2 object. */
   if (room_r001_area_hit(s, s->r005.area) && !s->r005_action_stage) {
-    const gh_action_set_request request = {
-        .priority = 4, .life = 0x15, .callback_id = 0x1e4920, .argument = s->r005_work.pointer, .kind = 0};
-    int emitted;
-    unsigned index;
-    if (gh_action_button_set_001f7858(&s->action_buttons, &request, &emitted, &index, pc))
-      return GH_SCENE_CALLEE;
+  return gh_game_services_slot2_offer(s,s->r005.bytes,pc);
   }
   *pc = 0;
   return GH_SCENE_OK;

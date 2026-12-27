@@ -2017,8 +2017,16 @@ static gh_actor_motion_status set_entry_suspend(const ems_entry *entry, int susp
     const gh_title_player_view *view = &entry->actor->view;
     if (entry->enemy2a2 || entry->enemy2ad) {
         *frontier = 0x2a9350;
-        const uint32_t vtable=entry->enemy2ad?0x44a528:0x448ca0;
-        if (!suspend_view(view,vtable,0x5a4)) return GH_ACTOR_MOTION_ARGUMENT;
+        /* EMA5 shares EMA2 storage. Its own VT 448E20 (+60/+64) also
+         * dispatches 2A9350 with zero this adjustment. */
+        const gh_enemy2a2_init *prefix = entry->enemy2a2 ? &entry->enemy2a2->init.prefix : NULL;
+        const int ema5 = prefix && prefix->bindings.work &&
+                         gh_enemy_ema5_is_entry(&prefix->request, prefix->bindings.work->room);
+        if (ema5 && (prefix->root != view || prefix->model.model.root.bytes != view->bytes))
+          return GH_ACTOR_MOTION_ARGUMENT;
+        const uint32_t vtable = entry->enemy2ad ? 0x44a528 : ema5 ? 0x448e20 : 0x448ca0;
+        if (!suspend_view(view, vtable, ema5 ? 0x1600 : 0x5a4))
+          return GH_ACTOR_MOTION_ARGUMENT;
         set_enemy_suspend_flags(view, suspend);
         return GH_ACTOR_MOTION_OK;
     }

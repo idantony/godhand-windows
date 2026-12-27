@@ -1,9 +1,32 @@
+/* Same original Slot2 body, admitted only by its real room-owned member. */
+static gh_slot2_native *room_slot2_current_owner(gh_game_services *s)
+{
+  if (!s || !s->b.work || !s->module.bound)
+    return NULL;
+  if (s->b.work->room == 5) {
+    if (s->module.room != 5 || s->module.init_offset != 0x1a0 || s->module.move_offset != 0x240 ||
+        s->module.input.file_bytes != 5318 || s->r005_stage != 9 || !s->r005_work.pointer ||
+        !s->r005.constructed || !s->r005.bound || s->r005.size != 0xa90 ||
+        s->r005.bytes != s->r005_work.pointer)
+      return NULL;
+    return &s->r005;
+  }
+  return s->b.work->room == 6 ? room_r006_vip_slot2_owner(s) : NULL;
+}
 /* Actual Slot HUD1E71B8: real ID17 group1 (R005 Slot2) and group2
  * help, each owning its own ID run. No ROM ID records are embedded. */
-static gh_scene_status room_r005_ui_initialize(gh_game_services *s, uint32_t *pc)
+static gh_scene_status room_r005_ui_initialize(gh_game_services *s,uint32_t *pc)
 {
   gh_r005_slot_ui *u = &s->r005_ui;
-  gh_slot2_native *slot = &s->r005;
+  gh_slot2_native *slot = room_slot2_current_owner(s);
+  if (!slot || !pc)
+    return GH_SCENE_ARGUMENT;
+  if (u->stage && u->owner != slot) {
+    *pc = 0x1e71b8;
+    return GH_SCENE_ARGUMENT;
+  }
+  if (!u->stage)
+    u->owner = slot;
   if (!pc || !s->b.id || !s->b.runtime || !*s->b.runtime || !s->b.assets || !s->b.assets->dvd ||
       !s->b.init) {
     if (pc)
@@ -144,10 +167,10 @@ static gh_scene_status room_r005_ui_initialize(gh_game_services *s, uint32_t *pc
   *pc = 0;
   return GH_SCENE_OK;
 }
-static int room_r005_ui_frame(gh_game_services *s, uint32_t *pc)
+static int room_r005_ui_frame(gh_game_services *s,uint32_t *pc)
 {
-  gh_r005_slot_ui *u = &s->r005_ui;
-  gh_slot2_native *slot = &s->r005;
+ gh_r005_slot_ui *u=&s->r005_ui;gh_slot2_native *slot=u->owner;
+ if(!slot||slot!=room_slot2_current_owner(s)){*pc=0x1e73c0;return 1;}
   if (u->stage != 8) {
     *pc = 0x1e71b8;
     return 1;
@@ -163,7 +186,7 @@ static int room_r005_ui_frame(gh_game_services *s, uint32_t *pc)
   }
   if (u->frame_stage == 1) {
     gh_id_frontier f = {0};
-    if (gh_id_jobs_move(&slot->help, NULL, NULL, &f)) {
+    if (gh_id_jobs_move_reference_rotation(&slot->help,NULL,NULL,&f)) {
       *pc = f.address ? f.address : 0x2aaa40;
       return 1;
     }
@@ -180,7 +203,7 @@ static int room_r005_ui_frame(gh_game_services *s, uint32_t *pc)
   }
   if (u->frame_stage == 3) {
     gh_id_frontier f = {0};
-    if (gh_id_jobs_move(&slot->hud, NULL, NULL, &f)) {
+    if (gh_id_jobs_move_reference_rotation(&slot->hud,NULL,NULL,&f)) {
       *pc = f.address ? f.address : 0x2aaa40;
       return 1;
     }
@@ -219,11 +242,11 @@ static int room_r005_ui_frame(gh_game_services *s, uint32_t *pc)
 static gh_game_services_status release_r005_slot_ui(gh_game_services *s)
 {
   gh_r005_slot_ui *u = &s->r005_ui;
-  if (!u->stage && !u->idd.pointer)
-    return GH_SERVICES_OK;
+ if(!u->stage&&!u->idd.pointer){*u=(gh_r005_slot_ui){0};return GH_SERVICES_OK;}
   if (u->job && gh_dvd_check(s->b.assets->dvd, u->job))
     return fail(s, GH_SERVICES_BUSY, 0x201160, 0);
-  gh_id_base *bases[] = {&s->r005.help, &s->r005.hud};
+ if(!u->owner)return fail(s,GH_SERVICES_BUSY,0x1e7368,0);
+ gh_id_base *bases[]={&u->owner->help,&u->owner->hud};
   for (unsigned i = 0; i < 2; i++)
     if (bases[i]->initialized || bases[i]->owns_run || bases[i]->entries) {
       int result, reclaimed;

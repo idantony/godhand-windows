@@ -30,6 +30,7 @@
 #include "game_services_r007_native.h"
 #include "../core/game_slot_machine.h"
 #include "game_services_r005_slot_ui.h"
+#include "game_services_slot2_play_native.h"
 #include "../core/game_slot1_native.h"
 #include "../core/game_enemy_r602_hold.h"
 #include "../core/game_actor_motion_r300_md2_square_death.h"
@@ -105,6 +106,7 @@
 #include "../core/game_player_abort.h"
 #include "../core/game_om3eb.h"
 #include "../core/game_casino_hall.h"
+#include "game_services_r000_dograce_native.h"
 #include "../core/game_enemy_request.h"
 #include "../core/game_enemy_row2.h"
 #include "../core/game_enemy_resources.h"
@@ -306,6 +308,7 @@ struct gh_game_services {
  uint32_t r001_task_frontier;
 
  gh_casino_hall r000_hall;uint8_t *r000_scroll[15];unsigned r000_scroll_cursor;
+ gh_r000_dograce_native r000_race;
  gh_enemy_ems_set_call r000_spawn[2];gh_object_resource_load r000_reward_load;
  uint32_t casino_flags;uint16_t casino_half10,casino_half12;
  gh_om_runtime_create r201_machine[3];
@@ -473,8 +476,8 @@ struct gh_game_services {
  uint32_t r006_scroll[4];
  unsigned r005_action_stage, r005_task_stage, r005_start_cursor;
  uint32_t r005_task_frontier;
- gh_soft_event_start r005_soft_start;
- gh_r005_slot_ui r005_ui;
+ gh_soft_event_start r005_soft_start;gh_slot2_native *r005_task_owner;
+ gh_r005_slot_ui r005_ui;gh_slot2_play_state slot2_play;
  gh_om_factory om_factory;
  gh_om_runtime_create roulette_projectile_create;
  gh_om300_full_retirement om_retirement;gh_object_sound_binding om_retire_sound;
@@ -601,7 +604,9 @@ static gh_game_services_status release_r101_room_init(gh_game_services *s)
 int room_r301_cannon_id_4378(gh_game_services *,uint32_t *);
 
 static gh_game_services_status release_r007_room_init(gh_game_services *);
+static gh_game_services_status release_r000_dograce_idd(gh_game_services *);
 static gh_game_services_status release_r005_slot_ui(gh_game_services *);
+static gh_slot2_native *room_r006_vip_slot2_owner(gh_game_services *);
 static gh_game_services_status release_stage2_room_init(gh_game_services *s)
 {
  if(release_r007_room_init(s))return s->status;
@@ -619,9 +624,14 @@ static gh_game_services_status release_stage2_room_init(gh_game_services *s)
  memset(s->r006_scroll, 0, sizeof(s->r006_scroll));
  s->r005_action_stage = s->r005_task_stage = s->r005_start_cursor = 0;
  s->r005_task_frontier = 0;
- s->r005_soft_start = (gh_soft_event_start){0};
+ s->r005_soft_start=(gh_soft_event_start){0};s->r005_task_owner=NULL;s->slot2_play=(gh_slot2_play_state){0};
  /* R000 has five typed, currently uninitialized ID companions. Verify
   * their lifetime before releasing the aggregate room allocation. */
+ if (s->r000_race.scheduled)
+   return fail(s, GH_SERVICES_BUSY, 0x1e9e40, 0);
+ if (release_r000_dograce_idd(s))
+   return s->status;
+ memset(&s->r000_race, 0, sizeof(s->r000_race));
  if (gh_casino_hall_abort_constructed(&s->r000_hall))
    return fail(s, GH_SERVICES_FRONTIER, 0x2aa078, GH_ID_BUSY);
  memset(s->r000_scroll, 0, sizeof(s->r000_scroll));
@@ -6606,7 +6616,24 @@ static gh_scene_status room_r305_move(void*context,uint32_t*pc){
 }
 
 
+#include "game_services_casino_idd_native.inc"
 #include "game_services_r000_casino_init.inc"
+/* A prompt can outlive the AT hit that produced it. The original
+ * callbacks disable the area and issue a task without querying it again. */
+static int casino_action_published(const gh_game_action_buttons *buttons, uint32_t entry,
+                                   const void *argument, int life)
+{
+  if (buttons->native_identity != buttons || !buttons->links_ready)
+    return 0;
+  for (unsigned i = 0; i < 8; i++) {
+    const gh_action_prompt *p = &buttons->entries[i];
+    if ((p->flags & 0x201u) == 1 && p->callback_id10 == entry && p->callback_argument == argument &&
+        p->priority == 4 && p->life == life && !p->kind)
+      return 1;
+  }
+  return 0;
+}
+#include "game_services_r000_dograce_native.inc"
 #include "game_services_r007_native.inc"
 #include "game_services_r001_casino_native.inc"
 #include "game_services_r001_casino_tasks.inc"
@@ -21092,6 +21119,7 @@ gh_action_step_status gh_game_services_r100_tutorial_action(gh_game_services *s,
 
 gh_scene_step_status gh_game_services_task_status(gh_game_services*s,uint32_t*frontier){
  if(!s||!frontier)return GH_SCENE_STEP_ARGUMENT;*frontier=0;
+ if(s->r000_race.frontier){*frontier=s->r000_race.frontier;s->frontier=*frontier;s->frontier_module_code=0;return GH_SCENE_STEP_UNSUPPORTED;}
  if(s->r102.task_frontier){
   *frontier=s->r102.task_frontier;s->frontier=*frontier;
   s->frontier_module_code=*frontier<0x100000?7:0;

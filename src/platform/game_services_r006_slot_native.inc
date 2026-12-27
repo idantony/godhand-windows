@@ -73,9 +73,17 @@ static gh_scene_status room_r006_init(void *context, uint32_t *pc)
       *pc = 0x295d88;
       return GH_SCENE_UNSUPPORTED;
     }
-    if (gh_r100_scroll_layer_002db2b0(&s->pools, &s->meshes, 2, 0, pc) ||
-        room_set_area_enabled(s, 2, 0, pc))
+    if (gh_r100_scroll_layer_002db2b0(&s->pools, &s->meshes, 2, 0, pc))
       return GH_SCENE_CALLEE;
+    /* REL0318 SetDisable(2): the authored R006 SCA contains only AT0/1.
+     * Native 2C29A0 returns zero for a null lookup; this is not an error. */
+    gh_at_native_unit unit = {0};
+    int applied = 0;
+    if (gh_scene_at_find_id_002c3118(&s->scene_at, 2, &unit) ||
+        (unit.bytes && (gh_scene_at_set_enabled(&s->scene_at, unit, 0, &applied) || !applied))) {
+      *pc = 0x2c29a0;
+      return GH_SCENE_CALLEE;
+    }
     s->r006_stage = 5;
   }
   if (s->r006_stage == 5) {
@@ -145,6 +153,18 @@ static gh_scene_status room_r006_init(void *context, uint32_t *pc)
   *pc = 0;
   return GH_SCENE_OK;
 }
+/* Shared Slot2 Task/UI may borrow this member only after the real VIP Init. */
+static gh_slot2_native *room_r006_vip_slot2_owner(gh_game_services *s)
+{
+  if (!s || !s->b.work || s->b.work->room != 6 || !s->module.bound || s->module.room != 6 ||
+      s->module.init_offset != 0x1a0 || s->module.move_offset != 0x340 ||
+      s->module.input.file_bytes != 10031 || !s->module.input.allocation.pointer || s->r006_stage != 9 ||
+      !u32((const uint8_t *)s->b.work + 0x56c) || !s->r006_work.pointer || !s->r006_slot2.constructed ||
+      !s->r006_slot2.bound || s->r006_slot2.size != 0xa90 ||
+      s->r006_slot2.bytes != (uint8_t *)s->r006_work.pointer + 0xb60)
+    return NULL;
+  return &s->r006_slot2;
+}
 static gh_scene_status room_r006_move(void *context, uint32_t *pc)
 {
   gh_game_services *s = context;
@@ -155,10 +175,13 @@ static gh_scene_status room_r006_move(void *context, uint32_t *pc)
     *pc = 0x295b80;
     return GH_SCENE_UNSUPPORTED;
   }
-  if (room_r001_area_hit(s, s->r006_slot2.area)) {
-    *pc = 0x1e48e0;
+  if (s->r005_task_frontier) {
+    *pc = s->r005_task_frontier;
     return GH_SCENE_UNSUPPORTED;
   }
+  /* R006 REL 3E8 reads area +F30 and passes the member at +B60. */
+  if (room_r001_area_hit(s, s->r006_slot2.area))
+    return gh_game_services_slot2_offer(s, s->r006_slot2.bytes, pc);
   *pc = 0;
   return GH_SCENE_OK;
 }
