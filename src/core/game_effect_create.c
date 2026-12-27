@@ -2610,7 +2610,8 @@ static int r603_short_actor(const gh_title_player_view *actor)
                                                             .dependency_flags = w(actor->bytes + 0x164c)},
                                         0x603, w(actor->bytes + 0x564));
 }
-/* Original R301 EMS MD0 guards1..4 share EM70 DB0 with R603.
+/* Original R301 EMS leader0 and MD0 guards1..4 share EM70 DB0 with R603.
+ * Leader0 is own MD1 occurrence1/dependency274; guards use occurrence0/270.
  * Texture-exchange1/2/4 changes runtime271/272/273, never the own DAT.
  * This pure resource receipt is retained by issued5C particles after C1/HP
  * changes and after the manager has marked the original registered owner. */
@@ -2623,11 +2624,13 @@ static int r301_em70_short_resource(const gh_actor_model *model, const gh_title_
       actor != &e->object.view || model->root.bytes != actor->bytes ||
       model->root.alias_f0 != actor->alias_f0 || !actor->bytes || actor->size < 0x1978 ||
       actor->original_vtable214 != 0x4479c8 || !model->parts_ready || model->part_count != 37 ||
-      e->initialize.model.occurrence || e->request.object_kind != 0x270 ||
-      e->request.dependency_kind != 0x270 || e->request.flags || e->request.appearance ||
-      e->request.entry_number < 1 || e->request.entry_number > 4 ||
-      e->request.dependency_flags !=
-          (e->request.entry_number == 1 ? 0u : 1u << (e->request.entry_number - 2)) ||
+      e->initialize.model.occurrence != (e->request.dependency_kind == 0x274 ? 1u : 0u) ||
+      e->request.object_kind != 0x270 || e->request.flags || e->request.appearance ||
+      !((!e->request.entry_number && e->request.dependency_kind == 0x274 && !e->request.dependency_flags) ||
+        (e->request.entry_number >= 1 && e->request.entry_number <= 4 &&
+         e->request.dependency_kind == 0x270 &&
+         e->request.dependency_flags ==
+             (e->request.entry_number == 1 ? 0u : 1u << (e->request.entry_number - 2)))) ||
       !e->resource.file_extent_known || e->resource.file_extent != 5085312u ||
       e->resource.file_extent > e->resource.size || m->b.resource != e->resource.bytes ||
       m->b.resource_bytes != e->resource.file_extent || m->b.borrowed_resource_owner ||
@@ -2638,7 +2641,7 @@ static int r301_em70_short_resource(const gh_actor_model *model, const gh_title_
     return 0;
   const uint8_t *p = actor->bytes;
   return (w(p + 0x2fc) >> 16) == 0x270 && h(p + 0x640) == e->request.entry_number && !p[0x1650] &&
-         !w(p + 0x1644) && w(p + 0x1648) == 0x270 && w(p + 0x164c) == e->request.dependency_flags &&
+         !w(p + 0x1644) && w(p + 0x1648) == e->request.dependency_kind && w(p + 0x164c) == e->request.dependency_flags &&
          gh_enemy_mixed_matches_runtime(&e->request, 0x301, w(p + 0x564));
 }
 static const uint8_t *r301_em70_short_record(const gh_actor_model *model, const gh_title_player_view *actor)
