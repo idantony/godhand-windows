@@ -25,6 +25,9 @@ typedef struct gh_enemy_actor {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_
  gh_enemy_hitareas hitareas;gh_enemy_finalize final;gh_enemy_actor_bindings b;gh_enemy_request request;
  gh_om_runtime_create r506_37a;uint8_t r506_37a_stage;
  gh_om_runtime_create em11_child;uint8_t em11_child_stage;
+ /* Original2937C0 mutually stores cEm00+6B4. Native partners retain
+  * generation-bearing registry identity instead of a truncated host pointer. */
+ struct {const gh_enemy_entry *entry;gh_object_source_witness resource;uint32_t handle;} em70_team_partner;
  struct gh_enemy_d140_invocation *d140_invocation;
  uint8_t d140_cancelled; /* Native abort barrier; cleared by owner teardown. */
  /* Real lethalTake19 producer receipt. HitArea clears its packet next frame;

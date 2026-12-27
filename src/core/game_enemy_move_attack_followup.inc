@@ -918,14 +918,20 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
             s->reaction_resource_offset=0x4e0;
             s->substate67_stage=ARMED_MOTION;
         }else if(p[0x2f6])s->substate67_stage=ARMED_TRACK;
-        else{
-            p[0x1864]=0;
-            put(p+0x5f0,20);
-            uint32_t draw;
-            if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
-                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            s->reaction_resource_offset=(draw&1u)?0x4a4:0x474;
-            s->substate67_stage=ARMED_MOTION;
+        else if (equipped == 0x368 && gh_r301_cannon_armed_resource(&motion->b)) {
+          /*2337CC..233824: real368 uses498 without an MT draw.*/
+          p[0x1864] = 0;
+          put(p + 0x5f0, 20);
+          s->reaction_resource_offset = 0x498;
+          s->substate67_stage = ARMED_MOTION;
+        } else {
+          p[0x1864] = 0;
+          put(p + 0x5f0, 20);
+          uint32_t draw;
+          if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
+            return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+          s->reaction_resource_offset = (draw & 1u) ? 0x4a4 : 0x474;
+          s->substate67_stage = ARMED_MOTION;
         }
     }
     if(s->substate67_stage==ARMED_MOTION){
@@ -936,7 +942,7 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
             const unsigned heat=heat_category(s);
             if(combination&&!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 22276C/222814/22284C use 4E8 for 362 at both levels. */
-            const size_t seq=row+((row==0x4c0&&heat==5)||(row==0x4e0&&equipped==0x362)?8:4);
+            const size_t seq=row+(((row==0x4c0||row==0x498)&&heat==5)||(row==0x4e0&&equipped==0x362)?8:4);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<seq+4||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,combination?0x221f04:0x23380c,GH_ACTOR_MOTION_BOUNDS);
@@ -953,16 +959,30 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
             p[0x2f6]=3;
             s->substate67_stage=ARMED_TRACK;
         }else if(row==0x4cc||row==0x4e0)s->substate67_stage=ARMED_EFFECT;
-        else{
-            put(p+0x5f0,20);
-            for(unsigned offset=0x1870;offset<=0x1884;offset+=0x14){
-                put(p+offset,0x12);
-                put(p+offset+4,row==0x474?60:40);
-                put(p+offset+8,row==0x474?0x3b:0x3a);
-                put(p+offset+12,0);
-                put_half(p+offset+16,equipped==0x361?0x140:equipped==0x362?0x141:(equipped||r102)?0x142:0x140);
-            }
-            s->substate67_stage=ARMED_EFFECT;
+        else if (row == 0x498 && equipped == 0x368 && gh_r301_cannon_armed_resource(&motion->b)) {
+          /*233830:2609A8(power60,shape19,effect3B,bank0,program111).*/
+          put(p + 0x5f0, 20);
+          for (unsigned offset = 0x1870; offset <= 0x1884; offset += 0x14) {
+            put(p + offset, 0x13);
+            put(p + offset + 4, 60);
+            put(p + offset + 8, 0x3b);
+            put(p + offset + 12, 0);
+            put_half(p + offset + 16, 0x111);
+          }
+          s->substate67_stage = ARMED_EFFECT;
+        } else {
+          put(p + 0x5f0, 20);
+          for (unsigned offset = 0x1870; offset <= 0x1884; offset += 0x14) {
+            put(p + offset, 0x12);
+            put(p + offset + 4, row == 0x474 ? 60 : 40);
+            put(p + offset + 8, row == 0x474 ? 0x3b : 0x3a);
+            put(p + offset + 12, 0);
+            put_half(p + offset + 16, equipped == 0x361    ? 0x140
+                                      : equipped == 0x362  ? 0x141
+                                      : (equipped || r102) ? 0x142
+                                                           : 0x140);
+          }
+          s->substate67_stage = ARMED_EFFECT;
         }
     }
     if(s->substate67_stage==ARMED_EFFECT){
@@ -978,12 +998,20 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
             const int sweep=s->reaction_resource_offset==0x474;
             const uint32_t index=combination?
                 (s->reaction_resource_offset==0x4e0?(heat==5?0x82:0x7d):(heat==5?0x81:0x7c)):
+                s->reaction_resource_offset==0x498?(heat==5?0x7e:0x79):
                 heat==5?(sweep?0x80:0x7f):(sweep?0x7b:0x7a);
             put(p+0x574,2);
             put_half(p+0x570,0);
-            if(gh_effect_create_r101_weapon_002a8608(effect,weapon,
-                &enemy->entry.object.view,index,word(p+0x114)))
-                return stop(s,0x2a8608,GH_ACTOR_MOTION_UNSUPPORTED);
+            if (s->reaction_resource_offset == 0x498 && gh_r301_armed47_bound(motion)) {
+              const gh_effect_create_request request = {
+                  .bank = 0x58, .index = index, .actor = weapon, .mode = 0, .selector = -1};
+              if (gh_effect_create_begin(effect, &request))
+                return stop(s, 0x2a8608, GH_ACTOR_MOTION_UNSUPPORTED);
+              effect->attachment_selector = &enemy->entry.object.view;
+              effect->configuration_nested_scale = word(p + 0x114);
+            } else if (gh_effect_create_r101_weapon_002a8608(effect, weapon, &enemy->entry.object.view,
+                                                             index, word(p + 0x114)))
+              return stop(s, 0x2a8608, GH_ACTOR_MOTION_UNSUPPORTED);
         }
         if(gh_game_effect_create_00306528(effect,&bindings)||!effect->complete)
             return stop(s,effect->frontier?effect->frontier:0x306528,GH_ACTOR_MOTION_UNSUPPORTED);

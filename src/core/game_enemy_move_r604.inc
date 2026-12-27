@@ -271,6 +271,8 @@ static int jump_landing_root(const gh_enemy202_move*s,const uint8_t*p)
       return 0;
     if (r202_jump75_owner(s, p))
       frame = 1;
+    else if (gh_r301_em0c_jump_row(s->runtime.motion)==0xd68 && registered_stage6_owner(s,p))
+      frame = 0; /* EM70 D68: authored58:2/part0/flags1 at frame zero. */
     else if (!r300_carrier_jump(s,p) && !wall_jump75_owner(s, p) && !r604_jump75_owner(s, p) && !r203_jump75_owner(s, p))
       return 0;
   }

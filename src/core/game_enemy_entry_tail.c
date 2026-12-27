@@ -344,7 +344,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
       scale = 0x3f933333;
     else if (runtime_dependency == 0x244)
       scale = 0x3f99999a;
-    else if (runtime_dependency == 0x20d || runtime_dependency == 0x20e || runtime_dependency == 0x207 ||
+    else if (runtime_dependency == 0x20c || runtime_dependency == 0x20d || runtime_dependency == 0x20e || runtime_dependency == 0x207 ||
              runtime_dependency == 0x211 || (runtime_dependency >= 0x270 && runtime_dependency <= 0x274))
       scale = 0x3f800000;
   }

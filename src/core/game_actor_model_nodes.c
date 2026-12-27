@@ -135,9 +135,14 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
       model->root.original_vtable214 != 0x420850 && model->root.original_vtable214 != 0x4238d8 &&
       model->root.original_vtable214 != 0x423c70 && model->root.original_vtable214 != 0x423d40 &&
       model->root.original_vtable214 != 0x423e48 && model->root.original_vtable214 != 0x423f58 &&
+      /* OL16 reaches the same base destructor on room unload and mast removal. */
+      !(model->root.original_vtable214 == 0x421590u && model->root.size == 0x610u && model->work &&
+        model->work->room == 0x301 && model->root.bytes[0x2f4] <= 2 &&
+        (w(model->root.bytes + 0x2fc) >> 16) == 0x416u &&
+        w(model->root.bytes + 0x214) == (state->stage ? 0x41ea90u : 0x41eaf0u)) &&
       /* OM3B2 uses the same model retirement after its class destructor.
       * Verify the factory allocation and kind, as the live vtable has changed. */
-      !gh_om3b3_registered_owner(model,NULL)&&!gh_om3b3_retirement_owner(model) &&
+      !gh_om3b3_registered_owner(model, NULL) && !gh_om3b3_retirement_owner(model) &&
       !(model->root.original_vtable214 == 0x428650u && model->root.size == 0x770u &&
         (w(model->root.bytes + 0x2fc) >> 16) == 0x3b2u) &&
       model->root.original_vtable214 != 0x424128 && model->root.original_vtable214 != 0x4241f0 &&
@@ -166,19 +171,18 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
       model->root.original_vtable214 != 0x4245c0 && model->root.original_vtable214 != 0x425ac0 &&
       model->root.original_vtable214 != 0x425b90 && model->root.original_vtable214 != 0x427400 &&
       model->root.original_vtable214 != 0x427a58 && model->root.original_vtable214 != 0x428b58 &&
-      model->root.original_vtable214 != 0x428c20 &&
-      model->root.original_vtable214 != 0x4282f0 && model->root.original_vtable214 != 0x4290c8 &&
-      model->root.original_vtable214 != 0x4296f0 && model->root.original_vtable214 != 0x429b88 &&
-      model->root.original_vtable214 != 0x420ca0 && model->root.original_vtable214 != 0x421bb8 &&
-      model->root.original_vtable214 != 0x4246a8 && model->root.original_vtable214 != 0x426180 &&
-      model->root.original_vtable214 != 0x426268 && model->root.original_vtable214 != 0x422240 &&
-      model->root.original_vtable214 != 0x4277b8 && model->root.original_vtable214 != 0x427880 &&
-      model->root.original_vtable214 != 0x427b20 && model->root.original_vtable214 != 0x4272f8 &&
-      model->root.original_vtable214 != 0x4283d8 && model->root.original_vtable214 != 0x427cf0 &&
-      model->root.original_vtable214 != 0x427f48 && model->root.original_vtable214 != 0x427230 &&
-      model->root.original_vtable214 != 0x427e60 && model->root.original_vtable214 != 0x428a20 &&
-      model->root.original_vtable214 != 0x428840 && model->root.original_vtable214 != 0x428928 &&
-      model->root.original_vtable214 != 0x42aa98) ||
+      model->root.original_vtable214 != 0x428c20 && model->root.original_vtable214 != 0x4282f0 &&
+      model->root.original_vtable214 != 0x4290c8 && model->root.original_vtable214 != 0x4296f0 &&
+      model->root.original_vtable214 != 0x429b88 && model->root.original_vtable214 != 0x420ca0 &&
+      model->root.original_vtable214 != 0x421bb8 && model->root.original_vtable214 != 0x4246a8 &&
+      model->root.original_vtable214 != 0x426180 && model->root.original_vtable214 != 0x426268 &&
+      model->root.original_vtable214 != 0x422240 && model->root.original_vtable214 != 0x4277b8 &&
+      model->root.original_vtable214 != 0x427880 && model->root.original_vtable214 != 0x427b20 &&
+      model->root.original_vtable214 != 0x4272f8 && model->root.original_vtable214 != 0x4283d8 &&
+      model->root.original_vtable214 != 0x427cf0 && model->root.original_vtable214 != 0x427f48 &&
+      model->root.original_vtable214 != 0x427230 && model->root.original_vtable214 != 0x427e60 &&
+      model->root.original_vtable214 != 0x428a20 && model->root.original_vtable214 != 0x428840 &&
+      model->root.original_vtable214 != 0x428928 && model->root.original_vtable214 != 0x42aa98) ||
      model->external_owner || model->external_parts || model->external_borrowers || model->sound_borrowers)
    return retirement_error(frontier, 0x1496c0);
  struct gh_actor_model_nodes *nodes=model->nodes;

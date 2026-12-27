@@ -220,11 +220,26 @@ static int r200_exchanged_destructor_owner(const gh_enemy_ems_live *live,uint32_
     return 0;
   const int alias_family =
       candidate->b.work &&
-      (((candidate->request.object_kind == 0x20d || candidate->request.object_kind == 0x225 || candidate->request.object_kind == 0x242) &&
+      (((candidate->request.object_kind == 0x20d || candidate->request.object_kind == 0x225 ||
+         candidate->request.object_kind == 0x242) &&
         gh_enemy_stage6_is_cem00_entry(&candidate->request, candidate->b.work->room)) ||
-       gh_enemy_stage5_is_cem00_entry(&candidate->request,candidate->b.work->room) ||
+       gh_enemy_stage5_is_cem00_entry(&candidate->request, candidate->b.work->room) ||
        (candidate->request.object_kind == 0x21e &&
-        gh_enemy_stage7_is_cem00_entry(&candidate->request, candidate->b.work->room)));
+        gh_enemy_stage7_is_cem00_entry(&candidate->request, candidate->b.work->room)) ||
+       /* Original42C884[229-208] ->2022A0: the R301 cannon guards
+        * own EM70/MD3, while202+DF1 selects the real runtime229.
+        * 290770 can already have consumed their live manager link.
+        * Keep this independent of HP/action for Retry and ReleaseEmAll. */
+       (candidate->b.work->room == 0x301 && candidate->request.object_kind == 0x270 &&
+        candidate->request.dependency_kind == 0x202 && candidate->request.dependency_flags == 1 &&
+        ((candidate->request.entry_number == 8 && !candidate->request.appearance) ||
+         (candidate->request.entry_number == 9 && candidate->request.appearance == 27)) &&
+        gh_enemy_mixed_is_cem00_entry(&candidate->request, 0x301) &&
+        candidate->initialize.model.occurrence == 3 && live->model->part_count == 30 &&
+        candidate->resource.kind == 0x270 && candidate->resource.file_extent_known &&
+        candidate->resource.file_extent == 5085312u && candidate->resource.source.owner &&
+        !gh_game_objects_validate_source(candidate->resource.source.owner, &candidate->resource.source,
+                                         candidate->resource.bytes, candidate->resource.file_extent)));
   if (!stage2_cem00(live, alias_family ? candidate->request.object_kind : 0x201))
     return 0;
   const gh_enemy_entry *entry = &live->enemy202->entry;
@@ -289,7 +304,7 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
     const int em202 =
         (kind == 0x202 && vtable == 0x4479c8 && entry.enemy202 && view->size >= 0x1978) ||
         devil_220(&entry, kind) || r103_204(&entry, kind) || r104_203(&entry, kind) ||
-        (kind == 0x201 && vtable == 0x4479c8 && gh_enemy_r205_carrier_retirement_owner(entry.move202, entry.enemy202)) ||
+        ((kind == 0x201||kind==0x270) && vtable == 0x4479c8 && gh_enemy_r205_carrier_retirement_owner(entry.move202, entry.enemy202)) ||
         (kind == 0x20b && vtable == 0x4479c8 && gh_enemy_r300_retirement_owner(entry.move202, entry.enemy202)) ||
         (kind == 0x205 && vtable == 0x4479c8 && gh_enemy_r204_retirement_owner(entry.move202, entry.enemy202)) ||
         (kind == 0x208 && vtable == 0x4479c8 &&

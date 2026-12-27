@@ -1,5 +1,6 @@
 #include "game_camera_envelope.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_placement_flags.h"
 #include "game_enemy_em1f_clone.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_r600_wave_identity.h"
@@ -259,7 +260,8 @@ static int r301_em70_camera_target(const gh_player_target_bindings *targets,
            gh_enemy_mixed_is_cem00_entry(&e->request, 0x301) &&
            gh_enemy_mixed_matches_runtime(&e->request, 0x301, word(p + 0x564)) &&
            gh_enemy_entry_model_has_registered_resource(m) && (word(p + 0x2fc) >> 16) == 0x270 &&
-           word(p + 0x1644) == e->request.flags && word(p + 0x1648) == e->request.dependency_kind &&
+           gh_enemy_placement_flags_match(e->request.flags, word(p + 0x1644)) &&
+           word(p + 0x1648) == e->request.dependency_kind &&
            word(p + 0x164c) == e->request.dependency_flags && p[0x1650] == e->request.appearance &&
            p[0x1651] == e->request.entry_number && (word(p + 0x640) & 0xffffu) == e->request.entry_number;
   }

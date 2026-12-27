@@ -42,7 +42,7 @@ static int registered_item_death_drop(const gh_game_services *s, const gh_enemy_
       live.move202->enemy != enemy || &live.move202->death_drop != drop ||
       live.move202->death_item != kind || !gh_enemy_entry_model_is_registered(live.model))
     return declared ? -1 : 0;
-  if (s->b.work->room == 0x301 && entry->request.object_kind == 0x270 && (kind == 0x3d0 || kind == 0x3c1))
+  if (s->b.work->room == 0x301 && entry->request.object_kind == 0x270 && (kind == 0x3d0 || kind == 0x3c1 || kind == 0x3c3))
     return gh_enemy202_move_has_selected_currency_drop(live.move202, enemy, kind) ? 1 : -1;
   /* R300 REL0EC8 assigns the global 3D9 to stamp0 before its native
   * 204/1 ->22B actor is released. Only its real authored-drop cursor

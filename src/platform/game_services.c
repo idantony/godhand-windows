@@ -2696,7 +2696,12 @@ static gh_r100_script_status room_r100_end_live_soft(void *context,gh_soft_event
 static gh_r100_script_status room_r100_end_soft(void *context,uint32_t *frontier)
 {
  gh_game_services *s=context;
- return room_r100_end_live_soft(s,&s->r100_soft_end,frontier);
+ /* Keep a failed end resumable. A later call after success belongs to
+  * another soft event, even in the same room (R301 A00 then A01). */
+ gh_r100_script_status status = room_r100_end_live_soft(s, &s->r100_soft_end, frontier);
+ if (status == GH_R100_SCRIPT_OK)
+   s->r100_soft_end = (gh_soft_event_end){0};
+ return status;
 }
 
 static gh_game_event_status room_reserved_event_end_soft(void *context,uint32_t *frontier)

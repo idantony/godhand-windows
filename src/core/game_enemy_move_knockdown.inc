@@ -73,7 +73,8 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
         s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
         half(p + 0x2f4) == 0x801 && p[0x2f6] == 3 && (p[0x2f7] == 1 || p[0x2f7] == 2) && !half(p + 0x54a) &&
         !(word(p + 0x16d4) & 0x1100000u) && !(word(p + 0x1644) & 0x08000000u) &&
-        ((word(p + 0x17b4) == 3 && gh_r101_md3_square_air_row(s->runtime.motion) == 0xebc) ||
+        ((take19_landed && gh_r301_em70_square_air_row(s->runtime.motion)==0xebc) ||
+         (word(p + 0x17b4) == 3 && gh_r101_md3_square_air_row(s->runtime.motion) == 0xebc) ||
          (p[0x2f7] == 2 && word(p + 0x17b4) == 50 && word(p + 0x17ac) > 0 && word(p + 0x17ac) <= 50 &&
           gh_r101_em0f_getup_resource(&s->runtime.motion->b) && bound_recovery_row(s, 0xebc) &&
           completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]))) &&

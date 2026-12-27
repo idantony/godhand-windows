@@ -1,21 +1,24 @@
-/*446220->2714A0 did not allocate1860. The same Move reaches
+/*446220/446224->2714A0 did not allocate1860. The same Move reaches
  *2714E8 after the real mark/unlink and physical collider cleanup. */
 static int r205_carrier_marked_no_spring(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_actor *a = s ? s->enemy : NULL;
   const gh_enemy_entry *e = a ? &a->entry : NULL;
   const gh_actor_motion *m = s ? s->runtime.motion : NULL;
-  const uint8_t *leaf = s ? elf_span(s->elf, s->elf_bytes, 0x446220, 4) : NULL;
+  const uint8_t *leaf = s&&p ? elf_span(s->elf, s->elf_bytes, word(p+0x564)==0x229?0x446224:0x446220, 4) : NULL;
   if (!e || !m || !p || !leaf || word(leaf) != 0x2714a0 || s->runtime.entry != e ||
       m != &a->motion.motion || s->runtime.timers != &a->timers || e->object.view.bytes != p ||
       m->b.model != &e->initialize.model.model || e->initialize.model.model.motion_owner != m ||
-      m->b.work != e->b.work || !gh_enemy_entry_model_has_r205_carrier_death_tail_resource(m->b.model) ||
+      m->b.work != e->b.work || (!gh_enemy_entry_model_has_r205_carrier_death_tail_resource(m->b.model)&&
+       !gh_enemy_entry_model_has_r301_guard_death_tail_resource(m->b.model)) ||
       !same_wait_resource(s, e) || s->stage != 8 || s->dispatch_pc != 0x25e600 ||
       s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 || s->death_fade_phase != 11 ||
       s->substate67_stage != 17 || !(word(p + 0x250) & 0x80000000u) ||
       (word(p + 0x16d4) & 0x101002u) != 2u || p[0x531] != 0xff || !(half(p + 0x62c) & 4u) ||
       a->hitareas.created[0] || word(p + 0x698) || a->solids.unit || a->tail.springs_ready ||
-      a->tail.spring_records.pointer || word(p + 0x1860) || a->timers.held || a->timers.loose ||
+      a->tail.spring_records.pointer || word(p + 0x1860) || a->timers.held ||
+      (e->request.object_kind==0x270 ? !gh_enemy_timers_loose_chain_is_registered(&a->timers)
+                                     : a->timers.loose!=NULL) ||
       a->timers.room_weapon_handle || a->timers.room_weapon_factory || a->timers.room_weapon_stage ||
       m->b.resource != e->resource.bytes || m->b.resource_bytes != e->resource.file_extent ||
       m->b.borrowed_resource_owner || m->b.borrowed_resource_entry || m->b.borrowed_resource_pools ||

@@ -11,7 +11,8 @@ static int r205_carrier_attack_identity(const gh_enemy202_move *s, const uint8_t
       word(p + 0x708))
     return 0;
   const gh_enemy_timers *t = s->runtime.timers;
-  return (s->runtime.entry->request.entry_number ? !t->held : gh_r205_carrier_368(&s->runtime.motion->b)) &&
+  return (gh_r301_cannon_armed_resource(&s->runtime.motion->b)||
+          (s->runtime.entry->request.entry_number ? !t->held : gh_r205_carrier_368(&s->runtime.motion->b))) &&
          !t->loose && !t->room_weapon_handle && !t->room_weapon_factory && !t->room_weapon_stage &&
          !t->room_weapon_drop_stage;
 }
@@ -36,6 +37,18 @@ static int r205_carrier_attack_owner(const gh_enemy202_move *s, const uint8_t *p
   if (p[0x2f6] || s->substate67_stage >= 162)
     return gh_r205_carrier_attack_row(m) != 0;
   if (gh_r205_carrier_attack_row(m))
+    return 1;
+  /* Original cannon actor keeps its actual648/650/660 C1 until21F658.
+   * This is the same runtime229 selector, not a fabricated R205 owner. */
+  if (gh_r301_cannon_attack_resource(&m->b) && completed_registered_motion_call(s, 0, 10, 0) &&
+      !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+      (bound_recovery_row(s, 0x648) || bound_recovery_row(s, 0x650) || bound_recovery_row(s, 0x660) ||
+       (gh_r301_cannon_armed_resource(&m->b) &&
+        (bound_recovery_row(s, 0x44c) || bound_recovery_row(s, 0x454) || bound_recovery_row(s, 0x4b8)))))
+    return 1;
+  if (gh_r301_cannon_turn_row(m) && !m->step_stage && !m->sequence_stage && !m->sequence_pending)
+    return 1;
+  if (gh_r301_cannon_step_row(m) && !m->step_stage && !m->sequence_stage && !m->sequence_pending)
     return 1;
   const int zero = s->runtime.entry->request.entry_number != 0;
   if (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&

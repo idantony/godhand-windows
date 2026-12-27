@@ -173,7 +173,8 @@ static int room_r301_mast_impact_3510(gh_game_services *s, uint32_t *pc)
       c->configuration_nested_scale = 0x3f800000u;
     }
     const gh_effect_create_bindings b = {
-        .storage = player_effect_storage(s), .work = s->b.work, .random = &s->b.init->random};
+        .storage = player_effect_storage(s), .work = s->b.work, .random = &s->b.init->random,
+        .atan_coeff = s->b.camera_envelope ? s->b.camera_envelope->atan_coeff : NULL};
     gh_effect_status e = gh_game_effect_create_00306528(c, &b);
     if (e || !c->complete) {
       *pc = c->frontier ? c->frontier : 0x306838;
@@ -278,7 +279,8 @@ static int room_r301_player_damage_10bd28(gh_game_services *s, uint32_t *pc)
       const gh_effect_create_bindings b = {.storage = player_effect_storage(s),
                                            .work = s->b.work,
                                            .random = &s->b.init->random,
-                                           .model = &s->player_model};
+                                           .model = &s->player_model,
+                                           .atan_coeff = s->b.camera_envelope ? s->b.camera_envelope->atan_coeff : NULL};
       gh_effect_status e = gh_game_effect_create_00306528(c, &b);
       if (e || !c->complete) {
         *pc = c->frontier ? c->frontier : 0x306838;

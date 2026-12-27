@@ -10,6 +10,12 @@
 #include "game_actor_motion_r205_em1a.h"
 #include "game_enemy_r600_wave_identity.h"
 #include "game_actor_motion_r201_wave456.h"
+#include "game_actor_motion_r301_cannon_wait.h"
+#include "game_actor_motion_r301_cannon_turn.h"
+#include "game_actor_motion_r301_cannon_step.h"
+#include "game_actor_motion_r301_cannon_grab.h"
+#include "game_actor_motion_r301_armed_move.h"
+#include "game_actor_motion_r301_armed47.h"
 /* R501's original rewritten EMS[1] four, owning EM17 MD0..3.
  * This certificate authenticates the actual resource, registration and row;
  * each behavior still proves its original state/call and motion selectors. */
@@ -107,8 +113,9 @@ static inline unsigned gh_r600_turn_row(unsigned dep, int positive)
 static inline int gh_r701_walk_binding(const gh_actor_motion_bindings *b)
 {
   /* 20C and 24F also select paired rows at 213218 and 213830. */
-  return gh_r205_em1a_resource(b) || gh_r700_em24_recovery_binding(b) || gh_r501_em17_binding(b) || gh_r605_em11_resource(b) ||
-         gh_r600_reinforcement_binding(b) || gh_r802_take19_binding(b) ||          gh_r701_em1d_binding(b) || gh_r701_em26_resource(b) ||
+  return gh_r301_cannon_wait_resource(b) || gh_r205_em1a_resource(b) || gh_r700_em24_recovery_binding(b) ||
+         gh_r501_em17_binding(b) || gh_r605_em11_resource(b) || gh_r600_reinforcement_binding(b) ||
+         gh_r802_take19_binding(b) || gh_r701_em1d_binding(b) || gh_r701_em26_resource(b) ||
          gh_r201_solo_resource(b) || gh_r700_wave_walk_binding(b) || gh_r805_arrival_row(b);
 }
 static inline unsigned gh_r701_walk_row(uint32_t dep, unsigned state)
@@ -253,7 +260,7 @@ static inline int gh_r802_step_parameters(const gh_actor_motion_bindings *b, siz
 {
   /* 2149E4 selects the MD1 pair 1584/158C for R700 dependency 224. */
   if ((!gh_r802_take19_binding(b) && !gh_r700_em24_recovery_binding(b) && !gh_r700_wave_walk_binding(b) &&
-       !gh_r600_reinforcement_binding(b)) || start || blend != 10)
+       !gh_r600_reinforcement_binding(b)&&!gh_r301_cannon_attack_resource(b)) || start || blend != 10)
     return 0;
   const uint8_t *p = b->model->root.bytes;
   if ((gh_r701_word(p + 0x2f4) & 65535u) != 0x900 || p[0x2f6] > 1 || p[0x2f7] > 2 || p[0x17c3] > 1 ||

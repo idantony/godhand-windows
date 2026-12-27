@@ -15,6 +15,43 @@ enum {
   C301_HURT_STEP,
   C301_DONE
 };
+/* The existing hurt_sound callback publishes this frame synchronously.
+ * No extra damage ledger or persistent current-phase permission is needed. */
+int gh_player_r301_cannon_sound_request(const gh_actor_model *model, const gh_motion_sound_request *q)
+{
+  const gh_game_player_frame *s = r700_projectile_sound_frame;
+  if (!s || !s->bound || s->state_entry != 0x10b9c0 || !model || !q || s->b.model != model ||
+      !s->b.player || !model->motion_owner || q != &s->damage_sound_request || q->model != model ||
+      q->actor != &s->b.player->view || q->bank || q->other_actor || q->part || q->argument7 ||
+      q->argument8 || q->sequence_owner || q->sequence_record_index || q->sequence_surface ||
+      memcmp(q->sequence_record, (uint8_t[12]){0}, 12))
+    return 0;
+  const gh_actor_motion *m = model->motion_owner;
+  const uint8_t *p = s->b.player->view.bytes;
+  if (!gh_r301_cannon_binding(&m->b) || m->b.resource != s->b.resource ||
+      m->b.resource_bytes != s->b.resource_bytes || !m->bound || !m->complete || !m->sequence_valid ||
+      m->start_frame_bits || m->flags || p[0x2f4] != 6 || p[0x2f5])
+    return 0;
+  const gh_actor_motion_invocation *c = &m->original_call;
+  if (!c->complete || !c->release_previous || c->model != model || c->work != s->b.work ||
+      c->resource != s->b.resource || c->resource_bytes != s->b.resource_bytes ||
+      c->motion_offset != m->motion.offset || c->candidate_offset != m->sequence_offset ||
+      c->start_frame_bits || c->flags || c->blend_frames != m->blend_frames)
+    return 0;
+  if (q->program == 0x111)
+    return s->script_wait_phase == C301_EFFECT_VOICE && (p[0x2f6] == 0 || p[0x2f6] == 3) &&
+           !half(p + 0x568) && m->blend_frames == 3 && m->motion.offset == w(s->b.resource + 0x94c) &&
+           m->sequence_offset == w(s->b.resource + 0x950);
+  if (q->program != 0xce || s->script_wait_phase != C301_HURT_VOICE || p[0x2f6] != 4 ||
+      m->blend_frames != 1)
+    return 0;
+  static const unsigned rows[] = {0x140, 0x4dc, 0x4e4};
+  for (unsigned i = 0; i < 3; i++)
+    if (m->motion.offset == w(s->b.resource + rows[i]) &&
+        m->sequence_offset == w(s->b.resource + rows[i] + 4))
+      return 1;
+  return 0;
+}
 int gh_player_r301_cannon_effect_request(const gh_game_player_frame *s, const uint32_t position[3])
 {
   if (!s || !position || !s->bound || s->state_entry != 0x10b9c0 || s->script_wait_phase != C301_EFFECT ||

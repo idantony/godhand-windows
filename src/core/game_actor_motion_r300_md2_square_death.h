@@ -6,6 +6,7 @@
 #include "game_enemy_model.h"
 #include "game_enemy_row2.h"
 #include "registered_em27_room363.h"
+#include "game_actor_motion_r301_em0c_square_death.h"
 #include <string.h>
 static inline uint32_t gh_r300_d2_word(const uint8_t *p)
 {
@@ -24,6 +25,7 @@ static inline unsigned gh_r300_d2_half(const uint8_t *p)
  * Keep this identity through C1 release; do not infer a new death from HP0. */
 static inline int gh_r300_md2_square_death_resource(const gh_actor_motion_bindings *b)
 {
+  if(gh_r301_em0c_square_death_paid(b))return 1;
   const gh_actor_model *m = b ? b->model : NULL;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   if (!e || !b->work || b->work->room != 0x300 || m != &e->initialize.model.model ||

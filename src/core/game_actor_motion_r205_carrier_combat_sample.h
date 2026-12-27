@@ -2,6 +2,7 @@
 #define GH_GAME_ACTOR_MOTION_R205_CARRIER_COMBAT_SAMPLE_H
 #include "game_actor_motion_r205_carrier_attack.h"
 #include "game_actor_motion_r205_carrier_combo.h"
+#include "game_actor_motion_r301_armed47.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_actor_sequence.h"
 #include <math.h>
@@ -11,7 +12,8 @@ static inline unsigned gh_r205_carrier_combat_sample(const gh_actor_motion *m)
 {
   if (!m || !m->b.model || !m->b.model->enemy_entry || m->b.model->motion_owner != m)
     return 0;
-  unsigned family = gh_r205_carrier_attack_row(m) ? 0x15u : gh_r205_carrier_combo_row(m) ? 0x16u : 0;
+  unsigned family = gh_r205_carrier_attack_row(m) ? 0x15u : gh_r205_carrier_combo_row(m) ? 0x16u :
+                    gh_r301_armed47_bound(m) ? 0x47u : 0;
   if (!family)
     return 0;
   const uint8_t *p = m->b.model->root.bytes;

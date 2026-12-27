@@ -528,8 +528,14 @@ static gh_bgm_status create_native_request_mode(gh_bgm_requests*s,uint32_t event
  request*q=NULL;for(unsigned i=0;i<16;i++)if(s->requests[i].occupied&&!s->requests[i].linked){q=&s->requests[i];break;}
  if(!q||!q->source_loaded)return fail(s,0x329438,GH_BGM_ARGUMENT);w32(q->scalar+0x94,mode);
  if(gh_adx_stream_open(q->encoded.pointer,(size_t)q->size,&s->key,&q->player)!=GH_ADX_OK)return fail(s,0x329438,GH_BGM_NATIVE);
- if(gh_adx_stream_set_muted(q->player,s->muted)!=GH_ADX_OK||gh_adx_stream_set_loop(q->player,1)!=GH_ADX_OK)return fail(s,0x32b188,GH_BGM_NATIVE);
+ /* 373ED0 requests repeat before source association. The Windows stream
+  * can seek only when the actual ADX declares loop points. A one-shot
+  * such as the R301 victory cue must drain to its own EOF. */
+ if (gh_adx_stream_set_muted(q->player, s->muted) != GH_ADX_OK)
+   return fail(s, 0x32b188, GH_BGM_NATIVE);
  if(gh_adx_stream_poll(q->player,&q->transport)!=GH_ADX_OK)return fail(s,0x374170,GH_BGM_NATIVE);
+ if(gh_adx_stream_set_loop(q->player,q->transport.format.loop_enabled)!=GH_ADX_OK)
+  return fail(s,0x32b188,GH_BGM_NATIVE);
  if(paused)w32(q->scalar+0x4c,u32(q->scalar+0x4c)|2u); /*373158*/
  else {w32(q->scalar+0x98,0);q->start_pending=(uint8_t)(mode==5);} /*373298 ->373F38 ->373FC8*/
  fenv_t saved;if(fegetenv(&saved)||fesetround(FE_TONEAREST))return fail(s,0x373ff0,GH_BGM_UNSUPPORTED);

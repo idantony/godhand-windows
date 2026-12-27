@@ -5,7 +5,7 @@ static inline unsigned gh_r205_carrier_combo_pair(const gh_actor_motion_bindings
 {
   if (!gh_r205_carrier_attack_resource(b))
     return 0;
-  unsigned r = b->model->enemy_entry->request.entry_number ? 0x174u : 0x6c4u;
+  unsigned r = gh_r202_entry_word(b->model->root.bytes+0x564)==0x229?0x6c4u:0x174u;
   return mot == gh_r202_entry_word(b->resource + r) && (seq == gh_r202_entry_word(b->resource + r + 4) ||
                                                         seq == gh_r202_entry_word(b->resource + r + 8))
              ? r

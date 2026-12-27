@@ -42,8 +42,8 @@ static int room_r301_mast_impact_issued(const void *owner, int16_t program, cons
   for (size_t i = 0; i < 126816u; i++)
     hash = (hash ^ mast->resource.bytes[i]) * UINT64_C(1099511628211);
   return hash == UINT64_C(0x0ad46d71ad653662) && !memcmp(position, mast->view.alias_f0, 4) &&
-         !memcmp(position + 1, ball->view.alias_f0 + 1, 4) &&
-         !memcmp(position + 2, mast->view.alias_f0 + 2, 4);
+         !memcmp(position + 1, ball->view.alias_f0 + sizeof(float), sizeof(float)) &&
+         !memcmp(position + 2, mast->view.alias_f0 + 2 * sizeof(float), sizeof(float));
 }
 int room_r301_cannon_mast_impact_sound(gh_game_services *s, uint32_t *pc)
 {

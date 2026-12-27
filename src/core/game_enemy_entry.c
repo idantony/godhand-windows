@@ -470,6 +470,25 @@ int gh_enemy_entry_model_has_r600_death_tail_resource(const gh_actor_model *mode
           word(p, 0x2f4) == 0x1040202u) &&
          entry_model_resource_matches(model, 2);
 }
+/* 290770 has unlinked this actor. Only its paid, marked MD3 tail can
+ * finish the spring check with the original resource still retained. */
+int gh_enemy_entry_model_has_r301_guard_death_tail_resource(const gh_actor_model *m)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !m->work || m->work->room != 0x301 || e->b.work != m->work || !m->root.bytes ||
+      m->root.size < 0x1978 || m->part_count != 30 || e->request.object_kind != 0x270 ||
+      e->request.dependency_kind != 0x202 || e->request.dependency_flags != 1 ||
+      e->request.entry_number != 8 || e->request.appearance || e->request.flags != 0x14000010u ||
+      e->initialize.model.occurrence != 3 || !gh_enemy_mixed_is_cem00_entry(&e->request, 0x301) ||
+      e->resource.kind != 0x270 || !e->resource.file_extent_known || e->resource.file_extent != 5085312u)
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  const uint32_t before = word(p, 0x17ac), paid = word(p, 0x17b4);
+  return word(p, 0x2f4) == 0x40202u && !(word(p, 0x548) >> 16) && before && before <= paid &&
+         before <= (word(p, 0x548) & 0xffffu) && (paid == 3 || paid == 6) && word(p, 0x564) == 0x229 &&
+         word(p, 0x1644) == 0x04000010u && word(p, 0x1648) == 0x202 && word(p, 0x164c) == 1 && !p[0x1650] &&
+         p[0x1651] == 8 && (entry_model_resource_matches(m, 1) || entry_model_resource_matches(m, 2));
+}
 /* R205 original TXE228 remains registered while authored trail borrowers
  * retain its real object after290770. This grants no live-actor admission. */
 int gh_enemy_entry_model_has_r205_carrier_death_tail_resource(const gh_actor_model *model)

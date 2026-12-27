@@ -19,7 +19,8 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
                            ((work->room==0x702||work->room==0x604)&&appearance==24) ||
                            gh_enemy_stage8_is_cem00_entry(&enemy->entry.request, work->room) ||
                            gh_enemy_mixed_is_cem00_entry(&enemy->entry.request, work->room)) &&
-                          (appearance == 0 || appearance == 1 || appearance == 4 || appearance == 24) &&
+                          (appearance == 0 || appearance == 1 || appearance == 4 || appearance == 24 ||
+                           (work->room==0x301&&dependency==0x229&&appearance==27&&enemy->entry.request.entry_number==9)) &&
                           registered_stage6_owner(s, p);
     const int stage6=(appearance==0||appearance==4||appearance==5||appearance==25||r701_wait||
         (enemy->entry.request.object_kind==0x225&&(appearance==1||appearance==9)))&&registered_stage6_owner(s,p);

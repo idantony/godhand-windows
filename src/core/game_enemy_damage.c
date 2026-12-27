@@ -4979,21 +4979,22 @@ static int r205_carrier_square_take(const gh_enemy_actor *enemy, const gh_title_
   const uint8_t *p = enemy->entry.object.view.bytes;
   const gh_hitarea_object *body = &enemy->hitareas.units[0];
   const unsigned combat=gh_r205_carrier_combat_sample(m);
-  if (!gh_r205_carrier_resource(&m->b) || !owned_reaction_invocation(enemy) ||
-      !registered_player_take(enemy, body, player, 0x201) || !square_combo_packet(body) ||
+  const int deck=gh_r301_cannon_armed_resource(&m->b);
+  if ((!deck&&!gh_r205_carrier_resource(&m->b)) || !owned_reaction_invocation(enemy) ||
+      !registered_player_take(enemy, body, player, deck?0x270:0x201) || !square_combo_packet(body) ||
       word(body->bytes + 0x4c) != 3 || half(body->bytes + 0x44) != 100 ||
       word(player->bytes + 0x2f4) != 0x10b00u || word(player->bytes + 0x5e8) ||
       word(player->bytes + 0x5fc) || body->state->heat[0x10] || p[0x17c3] > 1 || p[0x17b8] != 2 ||
       p[0x17b9] != 2 || p[0x17ba] != 2 || p[0x17bb] != 1 || p[0x17bc] != 2 || p[0x17bd] != 2 ||
-      word(p + 0x560) != 0x3d9 ||
-      (combat ? ((word(p + 0x16d0) & ~0x400u) != 0x04200002u || word(p + 0x16d4) != 0x08000400u)
+      word(p + 0x560) != (deck?0x3c3u:0x3d9u) ||
+      (combat ? ((word(p + 0x16d0) & ~0x400u) != (deck?0x24200002u:0x04200002u) || word(p + 0x16d4) != 0x08000400u)
               : ((word(p + 0x16d0) & ~0x400u) != 0x04008000u || word(p + 0x16d4) != 0x08000000u ||
                  half(p + 0x3ac))) ||
       !(number(p + 0x1740) <= 0) || !(number(p + 0x1734) <= 0) || !(number(p + 0x17cc) <= 0) ||
       word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x708) || enemy->timers.loose ||
       enemy->timers.room_weapon_handle || enemy->timers.room_weapon_factory ||
       enemy->timers.room_weapon_stage ||
-      (!enemy->entry.request.entry_number ? !gh_r205_carrier_368(&m->b) : enemy->timers.held != NULL) ||
+      (!deck&&(!enemy->entry.request.entry_number ? !gh_r205_carrier_368(&m->b) : enemy->timers.held != NULL)) ||
       !registered_reaction_call(&enemy->entry, m, 2u, 1))
     return 0;
   const uint32_t mode = word(p + 0x2f4);
@@ -5005,7 +5006,8 @@ static int r205_carrier_square_take(const gh_enemy_actor *enemy, const gh_title_
       return 0;
   } else if (!hp || hp >= 0x8000 || hp > half(p + 0x548))
     return 0;
-  if(combat)return post||(mode==((combat==0x15u)?0x11500u:0x11600u));
+  if(combat)return post||mode==(0x10000u|(combat<<8));
+  if(deck)return 0;
   const unsigned mirror = 2u * p[0x17c3], stamp = enemy->entry.request.entry_number;
   if (m->blend_frames == 0)
     return (post || mode == 0x10100u) && arena_motion_sample_flags(m, p, 0x98, 0, 0, 0, 0);
@@ -5027,7 +5029,9 @@ static int r205_carrier_square_take(const gh_enemy_actor *enemy, const gh_title_
 }
 static int r200_em28_last_square(const gh_enemy_actor *enemy, const uint8_t *p)
 {
-  if (enemy && p == enemy->entry.object.view.bytes && gh_r205_carrier_resource(&enemy->motion.motion.b)) {
+  if (enemy && p == enemy->entry.object.view.bytes &&
+      (gh_r205_carrier_resource(&enemy->motion.motion.b) ||
+       gh_r301_cannon_armed_resource(&enemy->motion.motion.b))) {
     const gh_title_player_view *giver = NULL;
     return !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0], &giver) && giver &&
            r205_carrier_square_take(enemy, giver, !half(p + 0x54a)) && half(p + 0x54a) <= 3;
@@ -7981,7 +7985,9 @@ static int em70_team_square(const gh_enemy_actor *enemy, const gh_title_player_v
   * only the existing real lethal Square path below consumes this proof. */
   const unsigned d08_state = word(p + 0x2f4), d08_flags = half(p + 0x3ac);
   const int d08_chase = (d08_state & 0xffffu) == 0x700u;
-  const int d08_dead = debit == 2 && d08_state == 2u;
+  /* Post271CF8 still sees the paid D08 C1 after20B9F0 selected0801v1.
+   * This permits only that same-frame immutable source, not a new air clip. */
+  const int d08_dead = debit == 2 && (d08_state == 2u || d08_state == 0x01000801u);
   const int r301_d08 = room == 0x301 && !p[0x17c3] && (d08_flags & ~0x21u) == 0 &&
                        (d08_dead || (p[0x2f4] == 0 && p[0x2f6] == 1 && p[0x2f7] <= 1 &&
                                      (d08_chase || (d08_state & 0xffffu) == 0xa00u))) &&
@@ -8006,8 +8012,12 @@ static int em70_team_square(const gh_enemy_actor *enemy, const gh_title_player_v
     return 0;
   const unsigned power = word(body->bytes + 0x4c) * ((half(p + 0x3ac) & 0x100u) ? 2u : 1u);
   const unsigned hp = half(p + 0x54a);
-  if (debit == 2) {
-    if (hp || word(p + 0x2f4) != 2 || !word(p + 0x17ac) || word(p + 0x17ac) > power ||
+  if (debit == 2 || debit == 3) {
+    /*3 is the paid pre-reaction D08;2 is the resulting native death or
+     * zero-HP0801v1 post. Both must retain the actual clamped debit. */
+    const int paid_state =
+        debit == 3 ? r301_d08 : (word(p + 0x2f4) == 2u || (r301_d08 && word(p + 0x2f4) == 0x01000801u));
+    if (hp || !paid_state || !word(p + 0x17ac) || word(p + 0x17ac) > power ||
         word(p + 0x17ac) > half(p + 0x548) || word(p + 0x17b4) != power)
       return 0;
   } else if (p[0x2f4] || !hp || hp > power || hp > half(p + 0x548))
@@ -11992,6 +12002,7 @@ static gh_actor_motion_status fall_counter_0020da18(const gh_enemy_entry *entry,
     /* 20DB24/28 heads directly to 20DC54 with a zero choice. */
     if (!selector && enemy &&
         (registered_room363_fall_contact(enemy, p) || registered_em00_square_owner(enemy, p, 7) ||
+         em70_team_square(enemy, player, 3) ||
          gh_r600_reinforcement_resource(&enemy->motion.motion.b)))
       return GH_ACTOR_MOTION_OK;
     if(selector!=1&&selector!=2)return stop(frontier,0x20db14);
@@ -15319,6 +15330,27 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             (rank == 1 && !call->effect && source == player && effect == 7 &&
              r101_em0f_square_lethal_take(enemy, player)) ||
             (em0f_kick && word(p + 0x17ac) && word(p + 0x17ac) <= 12 && word(p + 0x17b4) == 12);
+        /* Original20B960 is independent of the current7/0A state.
+         * Authored D08 SEQ20 takes20DA18 first, then Give07's4314D8
+         * selects20B9F0 even at HP0. Its real EM70 selector0 returns
+         * false without MT; preserve0801v1 rather than inventing0200. */
+        if (rank == 1 && effect == 7 && !call->effect && source == player && (flags & 0x20u) &&
+            !(flags & ~0x21u) && !p[0x17b8] && em70_team_square(enemy, player, 3)) {
+          int recovered = 0;
+          gh_actor_motion_status result =
+              fall_counter_0020da18(&enemy->entry, enemy, player, &recovered, frontier);
+          if (result)
+            return result;
+          if (!recovered) {
+            p[0x2f4] = 1;
+            p[0x2f5] = 8;
+            p[0x2f6] = 0;
+            p[0x2f7] = 1;
+          }
+          call->reacted = !recovered;
+          call->phase = 5;
+          return GH_ACTOR_MOTION_OK;
+        }
         /* Original20B960 tests SEQ24 before ordinary standing death.
          * D08 carries authored20:20B9B0 calls20DA18, whose Give07
          * slot432438 is20DB14; selector0 returns false without MT.

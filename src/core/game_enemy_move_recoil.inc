@@ -124,6 +124,20 @@ static int r700_body_air_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (s && s->enemy && s->runtime.entry == &s->enemy->entry &&
       s->runtime.motion == &s->enemy->motion.motion && p == s->runtime.entry->object.view.bytes &&
       half(p + 0x2f4) == 0x801 && p[0x2f7] == 1 && p[0x2f6] <= 3 &&
+      gh_r301_em70_square_air_resource(&s->runtime.motion->b) && !invalid_registered_motion_witness(s)) {
+    const gh_actor_motion_call *c = &s->substate67_motion;
+    if (c->active && !c->complete)
+      return gh_actor_motion_matches_pending_enemy_call(
+          s->runtime.entry, c, s->runtime.motion, p[0x2f6] == 2 ? 0xebc : 0xeb4,
+          p[0x2f6] == 2 ? 0xec0 : 0xeb8, 0, 3, 2u * p[0x17c3], 1);
+    if (!p[0x2f6])
+      return gh_r301_em70_square_air_predecessor(s->runtime.motion) ||
+             (s->state1_phase >= 10 && gh_r301_em70_square_air_row(s->runtime.motion) == 0xeb4);
+    return gh_r301_em70_square_air_row(s->runtime.motion) == (p[0x2f6] == 3 ? 0xebc : 0xeb4);
+  }
+  if (s && s->enemy && s->runtime.entry == &s->enemy->entry &&
+      s->runtime.motion == &s->enemy->motion.motion && p == s->runtime.entry->object.view.bytes &&
+      half(p + 0x2f4) == 0x801 && p[0x2f7] == 1 && p[0x2f6] <= 3 &&
       gh_r101_md3_square_air_resource(&s->runtime.motion->b) && !invalid_registered_motion_witness(s)) {
     const gh_actor_motion_call *c = &s->substate67_motion;
     if (c->active && !c->complete)

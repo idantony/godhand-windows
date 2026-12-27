@@ -16,11 +16,15 @@ static int r701_wait_rows(unsigned dependency, unsigned appearance, int enter, u
       return 1;
     const int em42 = dependency == 0x242 || dependency == 0x243;
     *mot = enter ? initial : em42 ? 0x7b4 : (dependency == 0x228 || dependency==0x201 || dependency==0x20d) ? 0x414 : 0x1420;
-  } else if (!appearance) {
+  } else if (!appearance || (appearance==27&&dependency==0x229)) {
+    /*433170 only indexes appearances below26. R301's authored27 falls
+     *through20FC7C to the same dependency pair as its ordinary stamp8. */
     switch (dependency) {
     case 0x23a:case 0x204:case 0x22b:*mot=enter?0x98:0x414;break;
     case 0x242:case 0x243:*mot=enter?0x35cc:0x7b4;break;
     /* Actual4331E0/433E70: the mixed original selector pairs. */
+    case 0x202:
+    case 0x229:
     case 0x213:
     case 0x217:
       *mot = enter ? 0x648 : 0x7b4;
@@ -73,7 +77,11 @@ static int r701_wait_rows(unsigned dependency, unsigned appearance, int enter, u
     }
   } else
     return 1;
-  *seq = enter && !appearance && (dependency == 0x216 || dependency == 0x22a || dependency == 0x213 || dependency == 0x217) ? 0x9c : *mot + 4;
+  *seq = enter && (!appearance || appearance == 27) &&
+                 (dependency == 0x202 || dependency == 0x229 || dependency == 0x216 ||
+                  dependency == 0x22a || dependency == 0x213 || dependency == 0x217)
+             ? 0x9c
+             : *mot + 4;
   return 0;
 }
 /*23F028 already implements the original MT choice between6B and2705D8.

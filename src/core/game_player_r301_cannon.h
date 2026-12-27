@@ -57,5 +57,6 @@ static inline int gh_r301_cannon_parameters(const gh_actor_motion_bindings *b, s
   return 0;
 }
 /* True only during the real PL06 world40 callback after the original568 clear. */
-int gh_player_r301_cannon_effect_request(const gh_game_player_frame *, const uint32_t position[3]);
+int gh_player_r301_cannon_effect_request(const gh_game_player_frame *,const uint32_t position[3]);
+int gh_player_r301_cannon_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 #endif

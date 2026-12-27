@@ -381,7 +381,9 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         r205_em1a_choice_owner(s, p) || r205_carrier_combo_followup(s, p) ||
         r205_carrier_attack_followup(s, p) || r201_guard_attack_followup(s, p) ||
         r303_em78_attack_owner(s, p, 1) || original_em65_attack_owner(s, p, 1) ||
-        (s->substate67_stage == 79 && r303_em78_approach_owner(s, p, 1)) || r703_em1f_choice_owner(s, p) ||
+        (s->substate67_stage == 79 &&
+         (r303_em78_approach_owner(s, p, 1) || r301_em0c_approach_owner(s, p, 1))) ||
+        (s->substate67_stage == 109 && r301_em0c_step_owner(s, p, 1)) || r703_em1f_choice_owner(s, p) ||
         r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||
         r704_sidestep_choice_owner(s, p) || r704_turn_choice_owner(s, p) ||
         (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) || r806_turn_choice(s, p) ||

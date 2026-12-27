@@ -1307,6 +1307,19 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
  if(!object||!object->source.bytes||object->runtime_created)return 0;
  const unsigned kind=om_kind(object);
  if(kind==0x3da&&gh_om_r301_key_casket(object))return 1;
+ /* The victory script changes the placed mast to Move state 2. OL16
+  * marks it for the ordinary mode-3 sweep, and 178848 calls 1B6F38. */
+ if (kind == 0x416) {
+   const gh_actor_model *model = object->initialization ? &object->initialization->model : NULL;
+   return factory && factory->bindings.work && factory->bindings.work->room == 0x301 &&
+          object->source.type == 0x416 && object->source.size >= 64 && object->source.version >= 2 &&
+          !memcmp(object->source.bytes + 0x30, "mast\0\0\0\0", 8) && object->view.bytes &&
+          object->view.size == 0x610 && object->view.original_vtable214 == 0x421590 &&
+          object->view.bytes[0x2f4] == 2 && object->resource.kind == 0x416 &&
+          object->resource.file_extent_known && object->resource.file_extent == 126816u && model &&
+          model->native_identity == model && model->work == factory->bindings.work &&
+          model->root.bytes == object->view.bytes;
+ }
  /* 1960E0 and 197708 differ only in the vtable loaded at +C.
   * Both groups finish before Trans detaches the actor. */
  if(gh_om_plank_kind(kind))

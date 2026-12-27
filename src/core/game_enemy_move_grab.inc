@@ -584,7 +584,8 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
                * unrelated shield/devil solid-disable prelude. */
               enemy_decision(p, 0, 0x4d, 0);
               s->substate67_stage = GRAB_PLAYER;
-            } else if (reached && (em13_grab || gh_r200_grab_resource(&motion->b))) {
+            } else if (reached && (em13_grab || gh_r200_grab_resource(&motion->b) ||
+                                   gh_r301_cannon_grab_resource(&motion->b))) {
               /*2358D4 calls PL00 directly;2363E8 disables the solid.*/
               enemy_decision(p, 0, 0x4e, 0);
               s->substate67_stage = GRAB_PLAYER;

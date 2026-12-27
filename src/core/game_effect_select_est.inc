@@ -88,6 +88,25 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
      return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
  }
  c->est=entry;c->count=w(c->est.bytes+4);if(c->count>(c->est.size-16)/0x2f0)return fail(c,0x3066d0,GH_EFFECT_BOUNDS);c->config_flags=(w((const uint8_t*)b->work+0x5e4)&0x40)?2:0;
+ /*10BD28's real part4 world impact uses CORE03, not an enemy attack
+  * group. Authenticate the live collision source and all four original
+  * rows before allocation; the detached children keep no PL/ball borrow. */
+ if (c->configuration_model && !c->request.bank && c->request.index == 3 && b->work->room == 0x301) {
+   static const uint64_t hashes[] = {UINT64_C(0xcb372f24175600f4), UINT64_C(0xd7697c37ffad7e5e),
+                                     UINT64_C(0xbc3385bb8044af9b), UINT64_C(0x802dfb14791e4a9d)};
+   if (c->configuration_model != b->model || b->model->work != b->work ||
+       !gh_r301_cannon_damage_effect(b->model, c) || c->count != 4 || entry.size != 16 + 4 * 0x2f0)
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   for (unsigned i = 0; i < 4; i++) {
+     uint64_t hash = UINT64_C(14695981039346656037);
+     const uint8_t *row = entry.bytes + 16 + i * 0x2f0;
+     for (unsigned j = 0; j < 0x2f0; j++)
+       hash = (hash ^ row[j]) * UINT64_C(1099511628211);
+     if (hash != hashes[i])
+       return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   }
+ }
+
  if (c->configuration_positioned && !c->request.bank &&
      (c->request.index == 0x12 || c->request.index == 0x55) && b->work->room == 0x501) {
    const uint32_t scale = c->configuration_nested_scale;
@@ -589,7 +608,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
        if (!r603_c8_row(c->owner, b->model, c->request.actor, c->request.index,
                         (gh_effect_view){entry.bytes + 16 + (size_t)i * 0x2f0, 0x2f0}))
          return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
-   } else if (c->configuration_model && !em56_counter70_request(c, b) &&
+   } else if (c->configuration_model && !gh_r301_cannon_damage_effect(b->model,c) &&
+              !em56_counter70_request(c, b) &&
               !(c->request.bank == 0x58 && c->request.index == 0x66 && c->configuration_nested_scale &&
                 c->configuration_model == b->model && r205_em1a_melee_owner(b->model, c->request.actor) &&
                 gh_r205_em1a_melee_effect_record(b->model->motion_owner)) &&
@@ -1127,7 +1147,19 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
       return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
   }
  } else if (c->configuration_positioned && c->request.bank == 1) {
-   if (b->work->room == 0x701) {
+   if (b->work->room == 0x301) {
+     /* REL 3510. A reflected ball reaches the mast before the hit counter advances. */
+     if (c->request.index != 5 || c->count != 7 || entry.size != 16 + 7 * 0x2f0 || c->request.actor ||
+         b->model || c->configuration_model || c->request.mode != -1 || c->request.selector != -1 ||
+         c->configuration_positioned_yaw || !c->configuration_scale_explicit ||
+         c->configuration_nested_scale != 0x3f800000u)
+       return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+     uint64_t hash = UINT64_C(14695981039346656037);
+     for (size_t i = 0; i < entry.size; ++i)
+       hash = (hash ^ entry.bytes[i]) * UINT64_C(1099511628211);
+     if (hash != UINT64_C(0xe7006299465177de))
+       return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   } else if (b->work->room == 0x701) {
      /* REL908 SetEffectPos(ROOM,1,NULL,p,1,-1): certify all five
     * original rows once before allocation, not on every Move/Trans. */
      if (c->request.index != 1 || c->count != 5 || entry.size < 16 + 5 * 0x2f0 || c->request.actor ||
@@ -1328,6 +1360,15 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
      !b->model->parts_ready||b->model->root.bytes!=c->request.actor->bytes||
      c->count!=weapon_est_count(room,c->request.index))
    return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
+  if (room == 0x301) {
+    const gh_actor_model *parent = b->model->external_parent;
+    const uint8_t *p = parent ? parent->root.bytes : NULL;
+    if (!parent || !p || !gh_r301_armed47_bound(parent->motion_owner) || w(p + 0x2f4) != 0x4700 ||
+        c->request.bank != 0x58 || c->request.mode || c->request.selector != -1 ||
+        c->configuration_nested_scale != w(p + 0x114) ||
+        (c->request.index != 0x79 && c->request.index != 0x7e))
+      return fail(c, 0x2a8608, GH_EFFECT_UNSUPPORTED);
+  }
   if (room == 0x204) {
     const gh_actor_model *parent = b->model->external_parent;
     const uint8_t *p = parent ? parent->root.bytes : NULL;

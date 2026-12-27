@@ -2702,6 +2702,12 @@ static int carrier_landed(const gh_enemy202_move *s,const uint8_t *p)
  * R702's original EM09 landing retains its real 24F638 Take19 C1. */
 static int registered_take19_landing(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if (s && s->enemy && s->runtime.entry == &s->enemy->entry &&
+      s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry->object.view.bytes == p &&
+      s->pending_ai_pc == 0x254450 && p[0x2f6] == 3 &&
+      gh_r301_em70_square_air_row(s->runtime.motion) == 0xebc && !invalid_registered_motion_witness(s) &&
+      completed_interval_sample(s->runtime.motion, p, 2) && (half(p + 0x3ac) & 0x10u))
+    return 1;
   return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
          s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry->object.view.bytes == p &&
          s->pending_ai_pc == 0x24f638 && word(p + 0x2f4) == 0x30301u &&
@@ -2765,6 +2771,7 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
             (entry->request.dependency_kind != word(p + 0x564) &&
          !(native_death && gh_em70_paid_death(&s->runtime.motion->b)) &&
          !(native_death && word(p+0x564)==0x229 && gh_r200_em28_death_bound(s->runtime.motion)) &&
+         !(take19_landed && gh_r301_em70_square_air_resource(&s->runtime.motion->b)) &&
          !((take19_landed || wall_landed) && gh_r701_melee_resource(&s->runtime.motion->b,0x22a))) ||
             (word(p + 0x564) != 0x200 && !md2 && !md1 && !wall_landed && !take19_landed &&
              !(caller_flags == 0 && r400_death_owner(s, p)) && !native_death) ||

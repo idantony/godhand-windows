@@ -2848,7 +2848,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const int r400_dead=entry&&entry->enemy202&&gh_r400_dead_retirement_owner(entry->enemy202);
         const int r703_dead=entry&&entry->enemy202&&
             gh_enemy_r703_lethal19_retirement_owner(&entry->move202,entry->enemy202);
-        const int r205_dead=kind==0x201&&entry&&entry->enemy202&&
+        const int r205_dead=(kind==0x201||kind==0x270)&&entry&&entry->enemy202&&
             gh_enemy_r205_carrier_retirement_owner(&entry->move202,entry->enemy202);
         const int r201_wave_dead=kind==0x208&&entry&&entry->enemy202&&
             gh_enemy_r201_wave_retirement_owner(&entry->move202,entry->enemy202);

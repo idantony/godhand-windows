@@ -34,7 +34,8 @@ static inline int gh_r200_dropped368_factory(const gh_enemy_weapon *f, const gh_
    * Each room mints its own receipt before the parent may retire. */
   return f && m && f->kind == 0x368 && f->loose_model == m && f->loose_source_handle && f->bindings.work &&
          ((f->r200_368_drop_issued == 1 && f->bindings.work->room == 0x200) ||
-          (f->r205_368_drop_issued == 1 && f->bindings.work->room == 0x205));
+          (f->r205_368_drop_issued == 1 && f->bindings.work->room == 0x205) ||
+          (f->r301_368_drop_issued == 1 && f->bindings.work->room == 0x301));
 }
 static inline int gh_r204_dropped3b7_factory(const gh_enemy_weapon *f, const gh_actor_model *m)
 {

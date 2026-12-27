@@ -2,9 +2,11 @@
 #define GH_GAME_ACTOR_MOTION_R205_CARRIER_ATTACK_H
 #include "game_actor_motion_r205_carriers.h"
 #include "game_actor_motion_call.h"
+#include "game_actor_motion_r301_cannon_attack.h"
 /* Original437150:228 default21A654,229 parity21B4DC. */
 static inline int gh_r205_carrier_attack_resource(const gh_actor_motion_bindings *b)
 {
+  if(gh_r301_cannon_attack_resource(b))return 1;
   if (!gh_r205_carrier_resource(b))
     return 0;
   const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)b->model->enemy_entry;
@@ -17,7 +19,7 @@ static inline unsigned gh_r205_carrier_attack_pair(const gh_actor_motion_binding
     return 0;
   static const uint16_t md0[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc};
   static const uint16_t md1[] = {0x730, 0x6f4, 0x69c, 0x6dc};
-  const int one = b->model->enemy_entry->request.entry_number == 0;
+  const int one = gh_r301_cannon_attack_resource(b) || b->model->enemy_entry->request.entry_number == 0;
   const uint16_t *rows = one ? md1 : md0;
   const unsigned count = one ? 4u : 9u;
   for (unsigned i = 0; i < count; i++) {

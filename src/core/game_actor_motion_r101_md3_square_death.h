@@ -86,6 +86,15 @@ static inline unsigned gh_r101_md3_square_death_row(const gh_actor_motion *m)
       m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
     return 0;
+  /* Native EM70 0102 follows443CA0->25EFFC, not standing25EABC.
+   * Keep the own knockdown C1 through the subsequent0202 fade. */
+  if (m->b.work && m->b.work->room == 0x301 && gh_em70_paid_death(&m->b) &&
+      (m->b.model->root.bytes[0x2f5] == 1 || m->b.model->root.bytes[0x2f5] == 2))
+    for (unsigned row = 0xf64; row <= 0xf6c; row += 8)
+      if (m->motion.offset == gh_r101_md3_dead_w(m->b.resource + row) &&
+          m->sequence_offset == gh_r101_md3_dead_w(m->b.resource + row + 4) &&
+          m->motion.frames == (row == 0xf64 ? 47u : 48u))
+        return row;
   for (unsigned row = 0xf0c; row <= 0xf14; row += 8)
     if (m->motion.offset == gh_r101_md3_dead_w(m->b.resource + row) &&
         m->sequence_offset == gh_r101_md3_dead_w(m->b.resource + row + 4) &&
@@ -100,6 +109,12 @@ static inline int gh_r101_md3_square_death_parameters(const gh_actor_motion_bind
   if (start || blend != 5 || (!gh_r101_md3_square_death_resource(b)&&!gh_em70_paid_death(b)) ||
       flags != 2u * b->model->root.bytes[0x17c3])
     return 0;
+  if (b->work && b->work->room == 0x301 && gh_em70_paid_death(b) &&
+      (b->model->root.bytes[0x2f5] == 1 || b->model->root.bytes[0x2f5] == 2))
+    for (unsigned row = 0xf64; row <= 0xf6c; row += 8)
+      if (motion == gh_r101_md3_dead_w(b->resource + row) &&
+          sequence == gh_r101_md3_dead_w(b->resource + row + 4))
+        return 1;
   for (unsigned row = 0xf0c; row <= 0xf14; row += 8)
     if (motion == gh_r101_md3_dead_w(b->resource + row) &&
         sequence == gh_r101_md3_dead_w(b->resource + row + 4))

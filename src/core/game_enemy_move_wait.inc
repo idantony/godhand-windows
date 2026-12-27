@@ -117,8 +117,11 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         half(p + 0x2f4) == 0x6c00 && p[0x2f6] <= 1 && !p[0x2f7] &&
         !p[0x17c3] && !word(p + 0x6ec) && !held && !room_weapon &&
         registered_motion(runtime);
+    /* 43AC50[229-202] follows the default draw. At 23C308 the
+     * live right hand replaces the chosen pair with 3E4, as in R205. */
+    const int r301_368=gh_r301_cannon_armed_resource(&motion->b);
     const int r205_368 =
-        enemy && gh_r205_carrier_368(&motion->b) && !p[0x2f7] && p[0x17c3] <= 1 &&
+        enemy && (gh_r205_carrier_368(&motion->b)||r301_368) && !p[0x2f7] && p[0x17c3] <= 1 &&
         runtime->entry == &enemy->entry && runtime->motion == &enemy->motion.motion &&
         runtime->timers == &enemy->timers && positive_hp(p) && registered_motion(runtime) &&
         registered_own_motion_resource(s) && registered_stage6_owner(s, p) &&
@@ -470,7 +473,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         const int recovery_sound_context = street_wait ||
             gh_actor_motion_r203_em08_binding(&motion->b) ||
             (md2_wait&&gh_r700_em0d25_owner(&motion->b)) ||
-            gh_r205_carrier_resource(&motion->b) ||             r205_recovery || gh_r200_em1a_group_resource(&motion->b) ||
+            gh_r205_carrier_resource(&motion->b) || r301_368 || r205_recovery || gh_r200_em1a_group_resource(&motion->b) ||
             r303_em78_wait || r204_md0_wait || r704_wait || r400_wait || shield_wait || fixed_17f8 || late_wait || later_recovery;
         if (recovery_sound_context) {
           if (runtime->entry->reaction_move)

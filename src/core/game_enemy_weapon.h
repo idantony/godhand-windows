@@ -31,6 +31,7 @@ typedef struct {
      * It survives the original EMS actor, without retaining that actor. */
     uint8_t r200_368_drop_issued;
     uint8_t r205_368_drop_issued;
+    uint8_t r301_368_drop_issued; /* Actual EMS8 native26B1E8/1CF4A8 only. */
     uint8_t r204_3b7_drop_issued; /* Issued by the real R204 26B1E8/1CF4A8. */
     uint32_t loose_source_handle; /* EMS owner before 26B228 clears +6EC */
     const gh_actor_model *loose_model; /* published only after 1CF4A8 */

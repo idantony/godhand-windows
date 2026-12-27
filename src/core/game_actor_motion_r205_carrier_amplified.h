@@ -1,9 +1,20 @@
 #ifndef GH_GAME_ACTOR_MOTION_R205_CARRIER_AMPLIFIED_H
 #define GH_GAME_ACTOR_MOTION_R205_CARRIER_AMPLIFIED_H
 #include "game_actor_motion_r205_carrier_combat_sample.h"
+/* The lethal branch calls 26B1E8 before binding its death motion.
+ * The same registered EM70 owns the paid hit across that transfer. */
+static inline int gh_r301_guard_death_resource(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r301_cannon_wait_resource(b) || b->model->enemy_entry->request.entry_number != 8)
+    return 0;
+  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)b->model->enemy_entry;
+  if (a->timers.held)
+    return gh_r301_cannon_armed_resource(b);
+  return !a->timers.room_weapon_handle && gh_enemy_timers_loose_chain_is_registered(&a->timers);
+}
 static inline int gh_r205_carrier_amplified_receipt(const gh_actor_motion_bindings *b)
 {
-  if (!gh_r205_carrier_resource(b))
+  if (!gh_r205_carrier_resource(b)&&!gh_r301_guard_death_resource(b))
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
   const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;

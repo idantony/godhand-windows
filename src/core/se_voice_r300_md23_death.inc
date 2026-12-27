@@ -9,15 +9,19 @@ static int r300_md23_death_voice(const struct voice *v, const gh_sequence_sound_
   const gh_actor_model *m = v ? v->model : NULL;
   const gh_actor_motion *t = m ? m->motion_owner : NULL;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
-  if (!e || !t || !v->source_owner || v->part_index != -1 || !gh_r300_md2_square_death_resource(&t->b))
+  if (!e || !t || !v->source_owner || v->part_index != -1 || !(gh_r300_md2_square_death_resource(&t->b)||
+        (v->registered_finite_voice&&gh_r301_em0c_jump_resource(&t->b))))
     return 0;
+  /* AT6 shares the original ACC/AD4 transaction, but retains EM0C's
+   * own room bank. A finite voice uses its captured epoch, not old HP. */
+  const int r301=gh_r301_em0c_jump_resource(&t->b);
   const unsigned md = e->initialize.model.occurrence;
   if (md != 2 && md != 3)
     return 0;
   if (v->registered_finite_voice) {
     gh_object_source_witness now;
     if (!v->finite_source_known || v->finite_resource != e->resource.bytes ||
-        v->finite_resource_bytes != 5366464u ||
+        v->finite_resource_bytes != (r301?5085312u:5366464u) ||
         !finite_resource_source(m, v->finite_resource, v->finite_resource_bytes, &now) ||
         !same_finite_source(&v->finite_source, &now))
       return 0;
@@ -63,6 +67,23 @@ static int r300_md23_death_voice(const struct voice *v, const gh_sequence_sound_
       return 0;
   } else if (base != 0xb4 || selected != 0xb4 || v->variants || v->requested_bank || v->info.bank)
     return 0;
+  if (r301 && v->direct_request) {
+    const unsigned alt = selected - 8u;
+    const uint32_t d[12] = {((uint32_t)selected << 16) | (uint16_t)v->info.bank,
+                            0x012e0006u + alt,
+                            0x25fu,
+                            0x200000u,
+                            0x780078u,
+                            0x5a0040u,
+                            0,
+                            0,
+                            alt ? 0x10045u : 0x10145u,
+                            0x400u,
+                            0xffffu,
+                            0};
+    const uint32_t pcm[4] = {alt ? 0x129e0u : 0x10840u, 11025u, 0x5fcb80ffu, 0};
+    return !memcmp(v->descriptor, d, 48) && (!sample || !memcmp(sample, pcm, 16));
+  }
   static const struct {
     uint8_t md, program, descriptor[48], sample[16];
   } profiles[] = {

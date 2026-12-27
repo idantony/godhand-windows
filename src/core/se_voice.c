@@ -139,6 +139,7 @@ struct voice {
  uint8_t registered_r201_machine,r201_machine_control_detached;gh_object_view r201_machine_resource;
  uint8_t registered_r300_ticket,r300_ticket_detached;gh_object_view r300_ticket_resource;
  uint8_t registered_r204_3b7_player_hit;
+ uint8_t registered_r301_player_cannon;
  uint8_t registered_r700_native_front;
  uint8_t registered_r103_twin_death;uint32_t r103_twin_death_handle;gh_object_view r103_twin_death_resource;
  uint8_t registered_r103_md2_jump_air;uint32_t r103_md2_jump_handle;gh_object_view r103_md2_jump_resource;
@@ -198,6 +199,7 @@ struct voice {
  const uint8_t *finite_resource,*finite_sample,*finite_sample_tail;
  gh_object_source_witness finite_source;
  uint8_t finite_source_known;
+ uint8_t r301_step_detached;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_em0a_strike,sequence_em0a_recovery,sequence_local_slide;
  uint8_t sequence_heavy_turn,sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
@@ -3267,6 +3269,15 @@ static uint32_t enemy_scene_motion_sample(const struct voice *v,int16_t bank,int
 /* Both R101 and R203 use the same CORE 111 impact sample on PL00.
  * The R101 weapon sequence and CORE 140 remain separate sources. */
 #include "game_player_r700_projectile_sound.h"
+#include "game_player_r301_cannon.h"
+/* A queued PL06 cue may outlive the synchronous frame and its C1.
+ * Keep only the authenticated birth bit and the actual registered PL00 binding. */
+static int r301_player_cannon_voice_live(const struct voice *v)
+{
+  return v->registered_r301_player_cannon && v->source_owner && v->direct_request && v->part_index == -1 &&
+         v->model && v->model->motion_owner && gh_r301_cannon_binding(&v->model->motion_owner->b) &&
+         !v->requested_bank && (v->requested_program == 0xce || v->requested_program == 0x111);
+}
 static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t bank,
  int16_t program,const uint8_t *p,const uint8_t *sample)
 {
@@ -3312,6 +3323,66 @@ static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t 
                   w(sample+8)==0x5fc080ff&&!w(sample+12)));
 }
 
+/* Original10BC7C CORECE remaps through the existing CORE200..232
+ * rule to PL00 bank3/program6. Never render the disabled CORECE row. */
+/* PL06's 94C return swing has a three-way CA variation followed
+ * by CORE17. The variation has already consumed its original MT draw. */
+static int r301_return_swing_pcm(const struct voice *v, int16_t bank, int16_t program, const uint8_t *p,
+                                 const uint8_t *sample)
+{
+  if (!v->source_owner || v->direct_request || v->part_index != -1 || v->requested_bank || !v->model ||
+      !v->model->motion_owner || !gh_r301_cannon_binding(&v->model->motion_owner->b))
+    return 0;
+  if (v->requested_program == 0x17) {
+    static const uint32_t d[] = {0x170000, 0x20b0010, 0x46, 0x210000, 0x460046, 0x5a0040,
+                                 0x80ff80, 0xff0000,  4,    0x300,    0xffff,   0};
+    static const uint32_t a[] = {0xa2f60, 16000, 0x5fc080ff, 0};
+    return !bank && program == 0x17 && !memcmp(p, d, sizeof d) && (!sample || !memcmp(sample, a, sizeof a));
+  }
+  if (bank != 3 || program < 2 || program > 4 || v->requested_program != 0xc8 + program)
+    return 0;
+  const uint32_t d[] = {((uint32_t)program << 16) | 3u,
+                        0xf0000u + (unsigned)program,
+                        0x50,
+                        0x210000,
+                        0x7f007f,
+                        0x5a0040,
+                        program == 4 ? 0xff80ff80u : 0u,
+                        0xff0000,
+                        5,
+                        0,
+                        0xffff,
+                        0};
+  const uint32_t a[] = {program == 2 ? 0x2ec0u : program == 3 ? 0x44d0u : 0x2440u, 11025, 0x5fcb80ff, 0};
+  return !memcmp(p, d, sizeof d) && (!sample || !memcmp(sample, a, sizeof a));
+}
+static int r301_player_cannon_pcm(const struct voice *v, int16_t bank, int16_t program, const uint8_t *p,
+                                  const uint8_t *sample)
+{
+  if (v->registered_r301_player_cannon == 2)
+    return r301_return_swing_pcm(v, bank, program, p, sample);
+  if (!r301_player_cannon_voice_live(v))
+    return 0;
+  if (v->requested_program == 0x111) {
+    /* CORE111 has zero variants at +21. The 3 at +22 is the duplicate limit. */
+    if (bank || program != 0x111 || v->variants || w(p) != 0x01110000u)
+      return 0;
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (unsigned k = 4; k < 48; k++)
+      hash = (hash ^ p[k]) * UINT64_C(1099511628211);
+    return hash == UINT64_C(0xad24bc1f0b0587de) &&
+           (!sample || (w(sample) == 0x4e6a0u && w(sample + 4) == 16000u && w(sample + 8) == 0x5fc080ffu &&
+                        !w(sample + 12)));
+  }
+  if (bank != 3 || program != 6 || v->variants || w(p) != 0x00060003u)
+    return 0;
+  uint64_t hash = UINT64_C(14695981039346656037);
+  for (unsigned i = 4; i < 48; i++)
+    hash = (hash ^ p[i]) * UINT64_C(1099511628211);
+  return hash == UINT64_C(0x33ff34beb8c41bce) &&
+         (!sample || (w(sample) == 0xccf0u && w(sample + 4) == 11025u && w(sample + 8) == 0x5fcb80ffu &&
+                      !w(sample + 12)));
+}
 /* Original 26ECD0 plays CORE F7, then the attached enemy 14/15 variant. */
 static int enemy_pressure_cue_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
@@ -4822,6 +4893,11 @@ static int r300_245_melee_voice_live(const struct voice *);
 static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *data,size_t bytes)
 {
+  if (v->r301_step_detached)
+    return !v->model && v->source_owner && v->part_index == -1 && v->registered_finite_voice &&
+           v->finite_source_known && v->finite_source.kind == 0x270 && v->finite_source.owner &&
+           v->finite_resource == data && bytes == 5085312u && bytes == v->finite_resource_bytes &&
+           !gh_game_objects_validate_source(v->finite_source.owner, &v->finite_source, data, bytes);
   if(v->registered_r300_md3_attack)return r300_md3_attack_voice_live(v)&&data==v->finite_resource&&bytes==v->finite_resource_bytes;
   if(v->registered_r300_245_melee)return r300_245_melee_voice_live(v)&&data==v->finite_resource&&bytes==v->finite_resource_bytes;
   if(v->registered_r300_md1_wait)return r300_md1_wait_voice_live(v)&&data==v->finite_resource&&bytes==v->finite_resource_bytes;
@@ -6516,6 +6592,13 @@ static int literal_pending_sound_row(const gh_actor_motion *m, unsigned count, u
 #include "se_voice_r300_carrier_jump_death.inc"
 #include "se_voice_r300_carrier_attack.inc"
 #include "se_voice_r300_md1_wait.inc"
+#include "se_voice_r301_cannon_wait.inc"
+#include "se_voice_r301_cannon_attack.inc"
+#include "se_voice_r301_cannon_turn.inc"
+#include "se_voice_r301_cannon_step.inc"
+#include "se_voice_r301_cannon_grab.inc"
+#include "se_voice_r301_armed_move.inc"
+#include "se_voice_r301_em0c_step.inc"
 #include "se_voice_r300_md3_attack.inc"
 #include "se_voice_r300_245_melee.inc"
 /* EM60 original30BC/30C0: five literal records; positive bank is the
@@ -6574,6 +6657,7 @@ static int em60_heavy22_pcm(const struct voice *v, const gh_sequence_sound_proof
  * Capture the actual direct request, then retain its immutable PCM proof.*/
 #include "se_voice_r204_3b7_death.inc"
 #include "se_voice_r204_3b7_armed.inc"
+#include "se_voice_r301_em0c_jump.inc"
 #include "se_voice_r204_unarmed_md0_attack.inc"
 #include "se_voice_r204_far_exchange_attack.inc"
 static int r204_3b7_room_voice(const struct voice *v, const gh_sequence_sound_proof *o,
@@ -6902,12 +6986,38 @@ static int r700_native15_voice(const struct voice *v, const gh_sequence_sound_pr
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
+  if (v->r301_step_detached)
+    return !origin && !v->requested_bank && !v->info.bank && v->variants == 1 &&
+           !gh_audio_sample_at(s->registry, 0, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 &&
+           core_walk_sample_family(v->requested_program, v->info.program, v->descriptor, sample->data);
   if (r300_md3_attack_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r300_md3_attack_voice(v, origin, sample->data);
   if (r300_245_melee_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r300_245_melee_voice(v, origin, sample->data);
+  if (r301_em0c_step_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r301_em0c_step_voice(v, origin, sample->data);
+  if (r301_armed_move_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r301_armed_move_voice(v, origin, sample->data);
+  if (r301_cannon_grab_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r301_cannon_grab_voice(v, origin, sample->data);
+  if (r301_cannon_step_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r301_cannon_step_voice(v, origin, sample->data);
+  if (r301_cannon_turn_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r301_cannon_turn_voice(v, origin, sample->data);
+  if (r301_cannon_attack_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r301_cannon_attack_voice(v, origin, sample->data);
+  if (r301_cannon_wait_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r301_cannon_wait_voice(v, origin, sample->data);
   if (r300_md1_wait_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r300_md1_wait_voice(v, origin, sample->data);
@@ -6971,6 +7081,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r204_3b7_armed_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r204_3b7_armed_voice(v, origin, sample->data);
+  if (r301_em0c_jump_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor+4), sample, tail) &&
+           sample->size==16 && tail->size>=16 && r301_em0c_jump_voice(v,origin,sample->data);
   if (r204_3b7_jump75_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r204_3b7_jump75_voice(v, origin, sample->data);
@@ -7755,7 +7868,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
        origin->model == v->model && !origin->source_bank && origin->bank == 1 &&
        (origin->source_program == 0xaa || origin->source_program == 0xae) && v->model && v->model->work &&
        v->model->root.bytes && v->model->root.size >= 0x568 &&
-       (r303_em78_attack_voice(v, origin, NULL) || r504_em60_melee15_voice(v, origin, NULL) || r202_step ||
+       (r301_em0c_jump_voice(v, origin, NULL) || r303_em78_attack_voice(v, origin, NULL) || r504_em60_melee15_voice(v, origin, NULL) || r202_step ||
         r202_run_step || boss_step || r204_far_attack_voice(v,origin,NULL) || r204_md0_attack_voice(v,origin,NULL) || r204_3b7_armed_voice(v,origin,NULL) ||
         (v->registered_transform_step&&registered_transform_step_live(v)) ||
         r508_arrival_local_step(v, origin) ||
@@ -9975,9 +10088,11 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
      em0f_player0c_sound_live(candidate, candidate->finite_resource, candidate->finite_resource_bytes);
  const int hurt_program_nine = program == 9 && (boss_throw || boss_deflect_reaction || devil_hold_voice ||
                                                 r804_hold17_language || r700_em0f1a_language);
+ const int r301_cannon_pcm=r301_player_cannon_pcm(candidate,bank,program,p,descriptor.data);
+ if(candidate->registered_r301_player_cannon&&!r301_cannon_pcm)return PCM_UNSUPPORTED();
  const int hurt_program_six=program==6&&candidate->part_index==-1&&candidate->model&&
     candidate->model->root.bytes&&candidate->model->root.size>=0x300&&
-    (heat_activation||boss_throw||h(candidate->model->root.bytes+0x2f4)==0x0b01||
+    (r301_player_cannon_voice_live(candidate)||heat_activation||boss_throw||h(candidate->model->root.bytes+0x2f4)==0x0b01||
      (h(candidate->model->root.bytes+0x2f4)==0x0001&&!candidate->model->root.bytes[0x2f6]))&&
     w(descriptor.data+8)==0x5fcb80ffu&&
     !w(descriptor.data+12);
@@ -10194,6 +10309,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
      : prop_break_room == 0x102 ? 0x113c0u
      : prop_break_room == 0x103 ? 0x5570u
      : prop_break_room == 0x203 ? 0x57e0u
+     : prop_break_room == 0x301 ? 0x102c0u
      : prop_break_room == 0x104 ? (candidate->requested_program == 0x10   ? 0x2d80u
                                    : candidate->requested_program == 0x13 ? 0u
                                                                           : 0x5ba0u)
@@ -10403,7 +10519,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int roulette_motion_voice=r103_roulette_motion_voice_profile(candidate,bank,program,p,descriptor.data);
  const int evade_voice=player_evade_award_voice(candidate,bank,program,p,descriptor.data);
  if (adsr1 != 0x80ff ||
-     (adsr2 != 0x5fc0 && !finite_sequence && !evade_voice && !roulette_motion_voice && !pressure_cue &&
+     (adsr2 != 0x5fc0 && !r301_cannon_pcm && !finite_sequence && !evade_voice && !roulette_motion_voice && !pressure_cue &&
       !ema2_timer_voice && !square_voice && !back_circle_voice && !em56_release_voice && !triangle_voice &&
       !r603_take && !escape_voice && !taunt_voice && !player_cc && !player_cd && !hurt_voice && !player_death &&
       !fall_grunt && !pickup_voice && !impact_voice && !em0a_attack_voice && !reaction_voice &&
@@ -10464,9 +10580,10 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
      finite_sequence || roulette_windup || centered_motion || finish_voice || heat_aura || boosted_impact ||
      impact_voice || reaction_voice || ema2_voice || ema2_timer_voice || timed_voice || footstep ||
      sequence_voice || attack_core || evade_voice || local_cue_voice || weapon_swing || weapon_contact ||
-     turn_core || attack_voice || death_voice || knockdown_core || player_hurt || recovery || devil_spawn ||
+     turn_core || attack_voice || death_voice || knockdown_core || player_hurt || r301_cannon_pcm || recovery || devil_spawn ||
      devil_rise || devil_idle || devil_ranged || phase8d_core3f || devil_retreat || transform_recoil ||
      em0a_attack_voice || om410_cue || prop_break_room == 0x203 || prop_break_room == 0x703 ||
+     prop_break_room == 0x301 ||
      prop_break_room == 0x803 || prop_break_room == 0x700 || prop_break_room == 0x701 || prop_break_room == 0x702 || drinking_cue ||
      fire_cue || close_impact || hurt5_impact || ground_impact || item_drop || player_weapon_impact ||
      pressure_cue || area_cue || object_cue || om363_ground || ticket || mount_fall_sample)
@@ -12469,7 +12586,14 @@ static gh_voice_status source_position(struct voice *v, int offset)
   if (v->model->native_identity != v->model || !v->model->bound)
     return GH_VOICE_ARGUMENT;
   if (v->object_handle) {
-    if (v->finite_source_known && v->finite_source.kind == 0x350) {
+    if (v->registered_r301_ball) {
+      const gh_om_factory *factory = NULL;
+      const gh_om_object *ball = gh_om_r301_ball_sound_owner(v->model, &factory);
+      if (!ball || factory != v->object_factory || ball->handle != v->object_handle ||
+          !v->finite_source_known || v->finite_resource != ball->resource.bytes ||
+          !same_finite_source(&ball->resource.source, &v->finite_source))
+        return GH_VOICE_ARGUMENT;
+    } else if (v->finite_source_known && v->finite_source.kind == 0x350) {
       if (!om350_voice_live(v))
         return GH_VOICE_ARGUMENT;
     } else if (v->registered_finite_voice && v->requested_bank == 2 && v->requested_program == 0xc8) {
@@ -12490,7 +12614,7 @@ static gh_voice_status source_position(struct voice *v, int offset)
     } else if (v->registered_r202_dagger) {
       if (!r202_dagger_voice_live(v))
         return GH_VOICE_ARGUMENT;
-    } else if(v->registered_r300_ticket){
+    } else if (v->registered_r300_ticket) {
       if(!r300_ticket_voice_live(v))return GH_VOICE_ARGUMENT;
     } else if (v->registered_r201_machine) {
       const gh_om_factory *factory=NULL;
@@ -12823,6 +12947,17 @@ static unsigned room_prop_break_profile(const struct voice *v)
                                          0x80ff00u, 0,           0x30005u, 0x300u,    0xffffu,   0};
    return !memcmp(p, authored, sizeof(authored)) ? room : 0;
  }
+ /* R301 placedOM309: original1C2D60's room2:0 uses its own SES
+  * flags32=00030005 and PCM102C0. Keep the real break factory and
+  * existing positional duplicate/age/detach lifecycle. */
+ if (room == 0x301 && kind == 0x309 && vtable == 0x4237e8u && root->size == 0x9c0 &&
+     w(root->bytes + 0x214) == vtable && v->direct_request && !v->variants && !v->requested_program &&
+     !v->info.program && gh_om309_break_factory(v->model)) {
+   static const uint32_t authored[12] = {2,           0x02170000u, 0x254u,      0x00200000u,
+                                         0x007f007fu, 0x005a0040u, 0x0080ff00u, 0,
+                                         0x00030005u, 0x300u,      0xffffu,     0};
+   return !memcmp(p, authored, sizeof(authored)) ? room : 0;
+ }
  if (room == 0x703 && kind == 0x42f && vtable == 0x422928u && root->size == 0x920 && v->direct_request &&
      !v->requested_program && !v->info.program && !v->variants && gh_om_fragment_break_factory(v->model)) {
    static const uint32_t authored[12] = {2,         0x02170000u, 0x254u,   0x200000u, 0x780078u, 0x5a0040u,
@@ -12930,64 +13065,120 @@ static int r103_roulette_windup_cue(const struct voice *voice)
  * sample-descriptor retry rules; the common capability fills new domains. */
 static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct voice *candidate)
 {
- if(r704_core30_voice(candidate,NULL,NULL))return 1;
- if(r206_rock_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&r206_rock_bank(s->registry))return 1;
- if(r801_a8_adx_clip(s,candidate)||r203_em0b_shot_clip(s,candidate)||r203_guard_adx_clip(s,candidate)||r704_adx_clip(s,candidate))return 1;
- if(em60_heavy22_adx(s,candidate))return 1;
- if(om350_adx_clip(s,candidate))return 1;
- if(candidate->registered_r201_machine==3)
-  return r201_machine_control_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-         r201_machine_control_pcm_bank(s->registry,candidate);
- if(r201_machine_adx_clip(s,candidate))return 1;
- if(r407_shutter_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL))return 1;
- if(r500_drinking_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&r500_drinking_bank(s->registry))return 1;
- if((candidate->info.bank!=2||candidate->info.program!=10||candidate->descriptor[0x22]!=3)&&
-    !r204_3bb_voice_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-    !r404_press_voice_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-    !ol29_voice_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-    !scene_door_open_profile(candidate)&&!room_prop_break_profile(candidate)&&
-    !om_rocker_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&!item_drop_profile(candidate)&&
-    !core_grab_sequence(candidate)&&!core_heavy_recoil_sequence(s,candidate)&&!r103_dialogue_clip(s,candidate)&&!r103_roulette_windup_cue(candidate)&&
-    !emad_room_loop(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor)){
-  if(!om363_ground_voice_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !registered_object_core_cue(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !radial_or_om364_one_shot(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !r601_handcart_loop(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor)&&
-     !r101_om364_fuse_loop(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor)&&
-     !enemy_reaction_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !enemy_state71_sequence_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !enemy_local_cue_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !r103_paired_attack_voice_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !r100_devil_rise_cue(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !r100_devil_idle_cue(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !transform_recoil_cue(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !r100_devil_retreat_cue(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !enemy_attack_sequence_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !em0a_attack_voice_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !enemy_death_cue_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !core_knockdown_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !core_enemy_attack_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !core_enemy_turn_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !centered_enemy_motion_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !em0a_timed_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor)&&
-     !ema2_timer_cue_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !ema3_recovery_cue(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !core_r101_weapon_player_impact_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !enemy_pressure_cue_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !core_fall_impact_profile(candidate,candidate->descriptor)&&
-     !core_grab_impact_profile(candidate,candidate->descriptor)&&
-     !core_ground_impact_profile(candidate,candidate->descriptor)&&
-     !(candidate->requested_program==0xff&&core_close_impact_profile(candidate,candidate->descriptor))&&
-     !r103_hurt5_impact_profile(candidate,candidate->descriptor,NULL)&&
-     !r102_ticket_spawn_profile(candidate,candidate->descriptor)&&
-     !enemy_scene_motion_sample(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor)&&
-     !boost_impact_voice(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !player_active_heat_voice(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !core_enemy_footstep_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !core_r102_weapon_contact(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
-     !weapon_swing_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL))
-   return 0;
- }
+  if (candidate->registered_r301_player_cannon)
+    return r301_player_cannon_pcm(candidate, candidate->info.bank, candidate->info.program,
+                                  candidate->descriptor, NULL);
+  if (r704_core30_voice(candidate, NULL, NULL))
+    return 1;
+  if (r206_rock_profile(candidate, candidate->info.bank, candidate->info.program, candidate->descriptor,
+                        NULL) &&
+      r206_rock_bank(s->registry))
+    return 1;
+  if (r801_a8_adx_clip(s, candidate) || r203_em0b_shot_clip(s, candidate) ||
+      r203_guard_adx_clip(s, candidate) || r704_adx_clip(s, candidate))
+    return 1;
+  if (em60_heavy22_adx(s, candidate))
+    return 1;
+  if (om350_adx_clip(s, candidate))
+    return 1;
+  if (candidate->registered_r201_machine == 3)
+    return r201_machine_control_profile(candidate, candidate->info.bank, candidate->info.program,
+                                        candidate->descriptor, NULL) &&
+           r201_machine_control_pcm_bank(s->registry, candidate);
+  if (r201_machine_adx_clip(s, candidate))
+    return 1;
+  if (r407_shutter_profile(candidate, candidate->info.bank, candidate->info.program, candidate->descriptor,
+                           NULL))
+    return 1;
+  if (r500_drinking_profile(candidate, candidate->info.bank, candidate->info.program, candidate->descriptor,
+                            NULL) &&
+      r500_drinking_bank(s->registry))
+    return 1;
+  if ((candidate->info.bank != 2 || candidate->info.program != 10 || candidate->descriptor[0x22] != 3) &&
+      !r204_3bb_voice_profile(candidate, candidate->info.bank, candidate->info.program,
+                              candidate->descriptor, NULL) &&
+      !r404_press_voice_profile(candidate, candidate->info.bank, candidate->info.program,
+                                candidate->descriptor, NULL) &&
+      !ol29_voice_profile(candidate, candidate->info.bank, candidate->info.program, candidate->descriptor,
+                          NULL) &&
+      !scene_door_open_profile(candidate) && !room_prop_break_profile(candidate) &&
+      !om_rocker_profile(candidate, candidate->info.bank, candidate->info.program, candidate->descriptor,
+                         NULL) &&
+      !item_drop_profile(candidate) && !core_grab_sequence(candidate) &&
+      !core_heavy_recoil_sequence(s, candidate) && !r103_dialogue_clip(s, candidate) &&
+      !r103_roulette_windup_cue(candidate) &&
+      !emad_room_loop(candidate, candidate->info.bank, candidate->info.program, candidate->descriptor)) {
+    if (!om363_ground_voice_profile(candidate, candidate->info.bank, candidate->info.program,
+                                    candidate->descriptor, NULL) &&
+        !registered_object_core_cue(candidate, candidate->info.bank, candidate->info.program,
+                                    candidate->descriptor, NULL) &&
+        !radial_or_om364_one_shot(candidate, candidate->info.bank, candidate->info.program,
+                                  candidate->descriptor, NULL) &&
+        !r601_handcart_loop(candidate, candidate->info.bank, candidate->info.program,
+                            candidate->descriptor) &&
+        !r101_om364_fuse_loop(candidate, candidate->info.bank, candidate->info.program,
+                              candidate->descriptor) &&
+        !enemy_reaction_profile(candidate, candidate->info.bank, candidate->info.program,
+                                candidate->descriptor, NULL) &&
+        !enemy_state71_sequence_profile(candidate, candidate->info.bank, candidate->info.program,
+                                        candidate->descriptor, NULL) &&
+        !enemy_local_cue_profile(candidate, candidate->info.bank, candidate->info.program,
+                                 candidate->descriptor, NULL) &&
+        !r103_paired_attack_voice_profile(candidate, candidate->info.bank, candidate->info.program,
+                                          candidate->descriptor, NULL) &&
+        !r100_devil_rise_cue(candidate, candidate->info.bank, candidate->info.program,
+                             candidate->descriptor, NULL) &&
+        !r100_devil_idle_cue(candidate, candidate->info.bank, candidate->info.program,
+                             candidate->descriptor, NULL) &&
+        !transform_recoil_cue(candidate, candidate->info.bank, candidate->info.program,
+                              candidate->descriptor, NULL) &&
+        !r100_devil_retreat_cue(candidate, candidate->info.bank, candidate->info.program,
+                                candidate->descriptor, NULL) &&
+        !enemy_attack_sequence_profile(candidate, candidate->info.bank, candidate->info.program,
+                                       candidate->descriptor, NULL) &&
+        !em0a_attack_voice_profile(candidate, candidate->info.bank, candidate->info.program,
+                                   candidate->descriptor, NULL) &&
+        !enemy_death_cue_profile(candidate, candidate->info.bank, candidate->info.program,
+                                 candidate->descriptor, NULL) &&
+        !core_knockdown_profile(candidate, candidate->info.bank, candidate->info.program,
+                                candidate->descriptor, NULL) &&
+        !core_enemy_attack_profile(candidate, candidate->info.bank, candidate->info.program,
+                                   candidate->descriptor, NULL) &&
+        !core_enemy_turn_profile(candidate, candidate->info.bank, candidate->info.program,
+                                 candidate->descriptor, NULL) &&
+        !centered_enemy_motion_profile(candidate, candidate->info.bank, candidate->info.program,
+                                       candidate->descriptor, NULL) &&
+        !em0a_timed_profile(candidate, candidate->info.bank, candidate->info.program,
+                            candidate->descriptor) &&
+        !ema2_timer_cue_profile(candidate, candidate->info.bank, candidate->info.program,
+                                candidate->descriptor, NULL) &&
+        !ema3_recovery_cue(candidate, candidate->info.bank, candidate->info.program, candidate->descriptor,
+                           NULL) &&
+        !core_r101_weapon_player_impact_profile(candidate, candidate->info.bank, candidate->info.program,
+                                                candidate->descriptor, NULL) &&
+        !enemy_pressure_cue_profile(candidate, candidate->info.bank, candidate->info.program,
+                                    candidate->descriptor, NULL) &&
+        !core_fall_impact_profile(candidate, candidate->descriptor) &&
+        !core_grab_impact_profile(candidate, candidate->descriptor) &&
+        !core_ground_impact_profile(candidate, candidate->descriptor) &&
+        !(candidate->requested_program == 0xff &&
+          core_close_impact_profile(candidate, candidate->descriptor)) &&
+        !r103_hurt5_impact_profile(candidate, candidate->descriptor, NULL) &&
+        !r102_ticket_spawn_profile(candidate, candidate->descriptor) &&
+        !enemy_scene_motion_sample(candidate, candidate->info.bank, candidate->info.program,
+                                   candidate->descriptor) &&
+        !boost_impact_voice(candidate, candidate->info.bank, candidate->info.program, candidate->descriptor,
+                            NULL) &&
+        !player_active_heat_voice(candidate, candidate->info.bank, candidate->info.program,
+                                  candidate->descriptor, NULL) &&
+        !core_enemy_footstep_profile(candidate, candidate->info.bank, candidate->info.program,
+                                     candidate->descriptor, NULL) &&
+        !core_r102_weapon_contact(candidate, candidate->info.bank, candidate->info.program,
+                                  candidate->descriptor, NULL) &&
+        !weapon_swing_profile(candidate, candidate->info.bank, candidate->info.program,
+                              candidate->descriptor, NULL))
+      return 0;
+  }
  return 1;
 }
 static gh_voice_status attached_duplicate(gh_se_voice_engine *s,struct voice *candidate,
@@ -13185,6 +13376,32 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       (v->roulette_item_handle!=roulette->handle||v->object_factory!=roulette->bindings.factory||
        !same_finite_source(&v->item_spawn_resource.source,&roulette->source))))
    return unsupported(s,0x2cbf78);
+ }
+ int r301_player_cannon_birth = 0;
+ if (index == 64 && !bank && origin && origin->model == model && model->motion_owner &&
+     gh_r301_cannon_binding(&model->motion_owner->b) && h(model->root.bytes + 0x2f4) == 6 &&
+     model->root.bytes[0x2f6] == 3 && part == -1 && key == &model->motion_owner->pending_sound) {
+   const gh_actor_motion *t = model->motion_owner;
+   static const uint32_t records[2][3] = {{0xca0001, 3, 0}, {0x170002, 0, 0}};
+   const unsigned i = (unsigned)origin->record_index;
+   if (origin->record_index < 2 && origin->resource == t->b.resource &&
+       origin->resource_bytes == t->b.resource_bytes && !origin->source_bank && !origin->source_flags &&
+       t->bound && t->complete && t->sequence_valid && t->motion.offset == w(t->b.resource + 0x94c) &&
+       t->sequence_offset == w(t->b.resource + 0x950) && origin->sequence_offset == t->sequence_offset &&
+       !t->flags && !t->start_frame_bits && t->blend_frames == 3 &&
+       ((!i && origin->source_program == 0xca && origin->variations == 3 && program >= 0xca &&
+         program <= 0xcc) ||
+        (i == 1 && origin->source_program == 0x17 && !origin->variations && program == 0x17)) &&
+       literal_pending_sound_row(t, 2, i, records[i]))
+     r301_player_cannon_birth = 2;
+ }
+ if (index == 64 && !bank && (program == 0xce || program == 0x111) && model->work &&
+     model->work->room == 0x301 && model->root.bytes && model->root.size >= 0x300 &&
+     h(model->root.bytes + 0x2fe) == 0x100 && h(model->root.bytes + 0x2f4) == 6) {
+   if (origin || part != -1 ||
+       !gh_player_r301_cannon_sound_request(model, (const gh_motion_sound_request *)key))
+     return unsupported(s, 0x2cbf78);
+   r301_player_cannon_birth = 1;
  }
  /* Only R801 sequence records on part 16 can claim the three core
   * variants. A direct cue has no sequence owner to inspect here. */
@@ -13680,6 +13897,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      v->finite_source = model->enemy_entry->resource.source;
      v->finite_source_known = 1;
    }
+   v->registered_r301_player_cannon=(uint8_t)r301_player_cannon_birth;
    v->probe = probe;
    v->probe_context = probe_context;
    v->random = random;
@@ -14439,14 +14657,18 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       r805_attack_voice(v, origin, NULL) || r804_hold54_voice(v, origin, NULL) ||
       r804_player17_pcm_voice(v, origin, NULL) || r300_md3_attack_voice(v, origin, NULL) ||
       r300_245_melee_voice(v, origin, NULL) || r300_md1_wait_voice(v, origin, NULL) ||
-      r303_em78_wait_voice(v, origin, NULL) || r303_em78_death_voice(v, origin, NULL) ||
-      r300_md23_wait_voice(v, origin, NULL) || r304_guard20_entry_voice(v, origin, NULL) ||
-      r300_md23_death_voice(v, origin, NULL) || r300_carrier_attack_voice(v, origin, NULL) ||
-      r300_carrier_jump_death_voice(v, origin, NULL) || r206_rear_evade_voice(v, origin, NULL) ||
-      v->registered_em60_heavy22 || v->registered_r204_3b7_room_cue || v->registered_r201_pair_death ||
+      r301_cannon_wait_voice(v, origin, NULL) || r301_cannon_attack_voice(v, origin, NULL) ||
+      r301_cannon_turn_voice(v, origin, NULL) || r301_cannon_step_voice(v, origin, NULL) ||
+      r301_cannon_grab_voice(v, origin, NULL) || r301_armed_move_voice(v, origin, NULL) ||
+      r301_em0c_step_voice(v, origin, NULL) || r303_em78_wait_voice(v, origin, NULL) ||
+      r303_em78_death_voice(v, origin, NULL) || r300_md23_wait_voice(v, origin, NULL) ||
+      r304_guard20_entry_voice(v, origin, NULL) || r300_md23_death_voice(v, origin, NULL) ||
+      r300_carrier_attack_voice(v, origin, NULL) || r300_carrier_jump_death_voice(v, origin, NULL) ||
+      r206_rear_evade_voice(v, origin, NULL) || v->registered_em60_heavy22 ||
+      v->registered_r204_3b7_room_cue || v->registered_r201_pair_death ||
       v->registered_r204_unarmed_death || v->registered_r204_far_attack || v->registered_r204_md0_attack ||
-      v->registered_r204_3b7_armed || r204_3b7_jump75_voice(v, origin, NULL) || r400_front_request ||
-      r400_death_request ||
+      v->registered_r204_3b7_armed || r301_em0c_jump_voice(v, origin, NULL) ||
+      r204_3b7_jump75_voice(v, origin, NULL) || r400_front_request || r400_death_request ||
       ((!origin || resolved_origin || !origin->source_bank || r801_a9_ground(v, origin) ||
         om350_sequence_origin(v, origin)) &&
        !legacy_attached_descriptor(s, v)))
@@ -15754,11 +15976,23 @@ gh_voice_status gh_se_voice_detach_actor_002ce488(gh_se_voice_engine *s, gh_acto
         return unsupported(s, 0x2ce488);
       v->em0b_projectile_detached = 1;
     }
+    /* R301 can retire the gunner in the frame that queues a footstep.
+     * 2CE488 has captured its position. Keep only the admitted CORE sample
+     * and object generation through the pending mix, never a retired actor. */
+    const int r301_step =
+        v->info.pending && v->registered_finite_voice && model->work && model->work->room == 0x301 &&
+        model->enemy_entry && model->enemy_entry->request.entry_number == 9 && !v->requested_bank &&
+        v->variants == 1 &&
+        core_walk_sample_family(v->requested_program, v->info.program, v->descriptor, NULL) &&
+        r301_cannon_grab_voice(v, NULL, NULL);
+    if (r301_step && !registered_finite_voice_profile(s, v, NULL))
+      return unsupported(s, 0x2ce488);
     const int verified = v->verified_live_gain || save_map_live_mono_gain_cue(v);
     if (gh_actor_model_sound_return(model))
       return GH_VOICE_ARGUMENT;
     /* 2CE488 clears the model reference. Active 2CEA00 mode zero keeps
    * using the same owner, descriptor and +64 gain until the voice ends. */
+    v->r301_step_detached = (uint8_t)r301_step;
     v->verified_live_gain = (uint8_t)verified;
     v->model = NULL;
     v->part_index = -1;
