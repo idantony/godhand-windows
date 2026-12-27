@@ -1779,8 +1779,8 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         word(p+0x17b4)==5&&!init->heat[0x10];
     const int side_heat_start=triangle&&r101_arena_em27(work,p)&&
         word(p+0x17b4)==5&&init->heat[0x10];
-    const int r200_em1a=triangle&&work->room==0x200&&dependency==0x21a&&!stamp&&
-        !p[0x1650]&&word(p+0x17b4)==12;
+    const int r200_em1a=(triangle&&work->room==0x200&&dependency==0x21a&&!stamp&&
+        !p[0x1650]&&word(p+0x17b4)==12)||gh_r200_em1a_square_live(&motion->b);
     const int r200=r200_em1a||(triangle&&work->room==0x200&&dependency==0x202&&stamp==1&&
         !p[0x1650]&&(word(p+0x17b4)==24||word(p+0x17b4)==12));
     const int card_amplified_recovery=triangle&&word(p+0x2f4)==0x00010101u&&
@@ -1942,6 +1942,10 @@ resume_drop:
             else if(triangle&&gh_r700_em24_recovery_binding(&motion->b))s->reaction_resource_offset=0x1690;
             else if(devil)s->reaction_resource_offset=triangle?0x1d08:(random&1u)?0x1cf8:0x1d00;
             /* 43DB54 -> 24C978 selects the two MD2 front reactions. */
+            /*43DB40[21A-200]=24C62C: normal Square keeps1238/1240;
+             * strong0101 uses the separate1248/1250 table. One MT each. */
+            else if (gh_r200_em1a_square_live(&motion->b))
+              s->reaction_resource_offset = (triangle ? 0x1248u : 0x1238u) + ((random & 1u) ? 0u : 8u);
             else if(escort_hit)s->reaction_resource_offset=(random&1u)?0x1688:0x1680;
             else if(registered_em0a_square||r202_square||(r104&&!triangle)){
                 /* 43DB40[20A..20E - 200] -> 24C658, the same three rows as 250. */

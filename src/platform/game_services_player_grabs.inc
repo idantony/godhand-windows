@@ -100,6 +100,16 @@ static int registered_default_long_grab_attacker(const gh_game_services *s,const
  const gh_actor_model *model=gh_enemy_ems_default_long_grab_model(s->enemies,&enemy->entry.object.view);
  if(!model||model!=&enemy->entry.initialize.model.model||!gh_enemy_entry_model_is_long_grab_lender(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
+ if (gh_r200_grab_resource(&enemy->motion.motion.b) && s->player_grab_attacker != entry->handle) {
+   const gh_actor_motion *m = &enemy->motion.motion;
+   const uint8_t *a = entry->object.view.bytes, *r = entry->resource.bytes;
+   /*2358D4 may first lend this actor only after the real7CC catch. */
+   if (u32(a + 0x2f4) != 0x4e00u || !(u32(a + 0x3ac) & 3u) || m->blend_frames != 10 ||
+       !gh_actor_motion_matches_enemy_call(entry, m, 2, 1, 0) || m->flags != 2u * a[0x17c3] ||
+       m->motion.offset != u32(r + 0x7cc) ||
+       (m->sequence_offset != u32(r + 0x7d0) && m->sequence_offset != u32(r + 0x7d4)))
+     return 0;
+ }
  if (s->b.work->room == 0x701 && entry->request.dependency_kind == 0x216) {
    const gh_actor_motion *m = &enemy->motion.motion;
    const uint8_t *raw = entry->object.view.bytes;

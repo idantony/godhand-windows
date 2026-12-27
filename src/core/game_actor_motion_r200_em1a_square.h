@@ -31,6 +31,36 @@ static inline int gh_r200_em1a_square_resource(const gh_actor_motion_bindings *b
          !b->borrowed_resource_pools && !b->borrowed_resource_handle &&
          !b->borrowed_resource_snapshot_known && !gh_r200_sq_word(p + 0x6ec) && !gh_r200_sq_word(p + 0x6f0);
 }
+/* The actual paid3 receipt owns native24C3C8/24DA80 after idle/wait/turn. */
+static inline int gh_r200_em1a_square_live(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r200_em1a_square_resource(b))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned hp = gh_r200_sq_half(p + 0x54a), before = gh_r200_sq_word(p + 0x17ac);
+  return hp && hp < 0x8000u && (gh_r200_sq_half(p + 0x2f4) == 1 || gh_r200_sq_half(p + 0x2f4) == 0x101) &&
+         p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 && gh_r200_sq_word(p + 0x17b4) == 3 &&
+         before == hp + 3u && before <= gh_r200_sq_half(p + 0x548);
+}
+static inline int gh_r200_em1a_square_front_parameters(const gh_actor_motion_bindings *b, size_t motion,
+                                                       size_t sequence, uint32_t start, uint32_t blend,
+                                                       uint16_t flags)
+{
+  if (!gh_r200_em1a_square_live(b) || start || blend != 2 || flags != 2u * b->model->root.bytes[0x17c3])
+    return 0;
+  const size_t row = gh_r200_sq_half(b->model->root.bytes + 0x2f4) == 1 ? 0x1238u : 0x1248u;
+  return (motion == gh_r200_sq_word(b->resource + row) &&
+          sequence == gh_r200_sq_word(b->resource + row + 4)) ||
+         (motion == gh_r200_sq_word(b->resource + row + 8) &&
+          sequence == gh_r200_sq_word(b->resource + row + 12));
+}
+static inline int gh_r200_em1a_square_front_bound(const gh_actor_motion *m)
+{
+  return m && m->b.model && m->b.model->motion_owner == m && m->bound && m->complete && m->sequence_valid &&
+         gh_r200_em1a_square_front_parameters(&m->b, m->motion.offset, m->sequence_offset,
+                                              m->start_frame_bits, m->blend_frames, m->flags) &&
+         gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0);
+}
 static inline int gh_r200_em1a_square_dead(const gh_actor_motion_bindings *b)
 {
   if (!gh_r200_em1a_square_resource(b))

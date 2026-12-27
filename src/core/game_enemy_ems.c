@@ -3,6 +3,7 @@
 #include "game_actor_motion_arena_boss.h"
 #include "game_actor_motion_r806_counter70.h"
 #include "game_enemy_ems.h"
+#include "game_actor_motion_r200_grab.h"
 #include "game_actor_motion_r506_grab.h"
 #include "game_enemy_r400_dead_retire.h"
 #include "registered_em27_room363.h"
@@ -385,7 +386,7 @@ const gh_actor_model *gh_enemy_ems_default_long_grab_model(
       const gh_actor_model *m = &e->initialize.model.model;
       if (((e->b.work&&e->b.work->room==0x501&&e->request.object_kind==0x217&&
              e->request.dependency_kind==0x203&&e->request.entry_number==2)||
-            gh_r506_em13_grab_resource(&enemy->motion.motion.b))&&m->enemy_entry==e&&
+            gh_r506_em13_grab_resource(&enemy->motion.motion.b)||gh_r200_grab_resource(&enemy->motion.motion.b))&&m->enemy_entry==e&&
           m->motion_owner == &enemy->motion.motion && !enemy->timers.held && !enemy->timers.loose &&
           !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
           !enemy->timers.room_weapon_stage && !enemy->timers.room_weapon_drop_stage &&

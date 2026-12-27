@@ -194,8 +194,11 @@ static int placed_enemy_target(const gh_player_target_bindings *targets,
    return gh_r600_wave_request(&request) && gh_r600_wave_runtime_matches(&request, word(p + 0x564));
  /* R802 uses this same275978 virtual. Preserve its authored EMS
   * dependency and exchange flags; only +564 holds the live243/24D. */
- if (player->work->room == 0x802 && kind == 0x23a) {
-   if (!gh_enemy_stage8_is_cem00_entry(&request, 0x802))
+ const int r200_placement = player->work->room == 0x200 && kind == 0x201;
+ if (r200_placement || (player->work->room == 0x802 && kind == 0x23a)) {
+   /* EM01 -> EM28 also preserves its EMS identity at +1648. */
+   if (r200_placement ? !gh_enemy201_is_r200_entry(&request, 0x200)
+                      : !gh_enemy_stage8_is_cem00_entry(&request, 0x802))
      return 0;
    uint32_t runtime = request.dependency_kind;
    unsigned texture = 0;

@@ -42,8 +42,8 @@ static inline unsigned gh_r200_square_row(const gh_actor_motion *m)
   * column distinguishes the original+4 and+8 sequence candidates. */
   static const unsigned rows[][5] = {{0x69c, 137, 5, 10, 4}, {0x6a4, 64, 5, 10, 4}, {0x6a4, 64, 5, 10, 8},
                                      {0x6b0, 123, 6, 10, 4}, {0x6dc, 81, 4, 10, 4}, {0x6dc, 81, 4, 10, 8},
-                                     {0x6f4, 64, 4, 10, 4},  {0x6f4, 64, 4, 10, 8}, {0x774, 11, 0, 2, 4},
-                                     {0x77c, 11, 0, 2, 4}};
+                                     {0x6f4,64,4,10,4},{0x6f4,64,4,10,8},{0x7cc,61,2,10,4},{0x7cc,61,2,10,8},
+  {0x774,11,0,2,4},{0x77c,11,0,2,4}};
   for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
     if (m->motion.frames == rows[i][1] && count == rows[i][2] && m->blend_frames == rows[i][3] &&
         m->motion.offset == gh_r200_square_word(m->b.resource + rows[i][0]) &&

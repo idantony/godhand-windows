@@ -10313,6 +10313,15 @@ static int r101_md3_ground_source(const gh_actor_model *m, const gh_title_player
 /* R200's EM01 MD variants use the same part-zero CORE58:02 for
  * landing and death. Verify the original placement while it is live.
  * Unlinked death particles keep the captured model and DAT at retirement. */
+static int r200_ground_runtime(const gh_enemy_request *request, uint32_t runtime)
+{
+  unsigned texture = 0;
+  uint32_t kind = request->dependency_kind;
+  if (request->dependency_flags &&
+      !gh_enemy_texture_exchange_selection_002082c0(kind, request->dependency_flags, &texture, &kind))
+    return 0;
+  return kind == runtime;
+}
 static int r200_ground_source(const gh_actor_model *m, const gh_title_player_view *a)
 {
   if (!m || !m->work || m->work->room != 0x200 || !a || !a->bytes || a->size < 0x1978 ||
@@ -10321,7 +10330,7 @@ static int r200_ground_source(const gh_actor_model *m, const gh_title_player_vie
   const gh_enemy_entry *e = m->enemy_entry;
   const uint8_t *p = a->bytes;
   if (a != &e->object.view || m->root.bytes != p || h(p + 0x2fe) != 0x201 ||
-      e->request.entry_number != h(p + 0x640) || e->request.dependency_kind != w(p + 0x564) ||
+      e->request.entry_number != h(p + 0x640) || !r200_ground_runtime(&e->request,w(p+0x564)) ||
       e->resource.file_extent != 5101120u || e->resource.kind != 0x201)
     return 0;
   if (!h(p + 0x54a) && (h(p + 0x2f4) == 2 || h(p + 0x2f4) == 0x202))
@@ -16753,7 +16762,7 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
          (saved->kind != 0x201 || !model->enemy_entry ||
           !gh_enemy201_is_r200_entry(&model->enemy_entry->request, 0x200) ||
           model->enemy_entry->request.entry_number != h(actor->bytes + 0x640) ||
-          model->enemy_entry->request.dependency_kind != m->ground_dependency)) ||
+          !r200_ground_runtime(&model->enemy_entry->request,m->ground_dependency))) ||
         !saved->source.owner || !saved->file_extent_known || saved->kind != h(actor->bytes + 0x2fe) ||
         saved->file_extent != (model->work->room == 0x200   ? 5101120u
                                : model->work->room == 0x101 ? 4681920u

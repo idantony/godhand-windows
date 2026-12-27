@@ -1,4 +1,5 @@
 #include "../core/game_enemy_entry.h"
+#include "../core/game_actor_motion_r200_grab.h"
 #include "../core/game_om364_runtime_owner.h"
 #include "../core/game_actor_motion_late_take.h"
 #include "../core/game_actor_motion_r805_attack.h"

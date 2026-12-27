@@ -3118,6 +3118,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             ((p[0x2f5]<=1&&positive_hp(p))||(p[0x2f5]==3&&word(p+0x17b4)==80)||
              (p[0x2f5]==7&&r104_knockdown_motion(p)))&&
             p[0x2f6]<=3&&!p[0x2f7];
+        const int r200_square_front=gh_r200_em1a_square_live(&s->runtime.motion->b);
         const int r200_triangle=work->room==0x200&&
             ((dependency==0x202&&half(p+0x640)==1)||(dependency==0x21a&&!half(p+0x640)))&&
             !p[0x1650]&&p[0x2f5]==1&&p[0x2f6]<=1&&!p[0x2f7]&&
@@ -3168,7 +3169,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
               stamp8_square || om307_fall || om307_landing || west_recoil ||
               registered_arena_wall_motion(s, p) || registered_r104_wall_motion(s, p) || devil || r104 ||
               r200_shockwave || r101_box || r101_wave || scenery || gate_guard_stun || gate_em0a_reaction ||
-              gate_em0a_blowaway || r200_triangle ||
+              gate_em0a_blowaway || r200_triangle || r200_square_front ||
               (gh_r200_square_paid(&s->runtime.motion->b, 0) && gh_r200_square_row(s->runtime.motion)) ||
               em27_combo_front(s, p) || r105_rear_square_call(s, p) || registered_rise_flip_owner(s, p) ||
               registered_charge_recoil_entry(s, p) || north_exhaustion_recoil(s, p) || swing_recoil ||

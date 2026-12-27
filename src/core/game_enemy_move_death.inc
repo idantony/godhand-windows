@@ -1856,6 +1856,40 @@ int gh_enemy_r400_death_sound_request(const gh_actor_model *m, const gh_motion_s
 /* The two R103 EM14s use 443AC0[dep-205] -> 25E8A0. The default
  * standing branch below already draws once and selects 338 or 340.
  * Once the new C1 is installed the old Take will be consumed. */
+/* Authenticate the interrupted 3D4 or 3EC call once. subsequent frames
+ * retain the paid ledger and the actual338/340 invocation or its retired tail. */
+static int r200_em28_square_death_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || !s->player || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || !gh_r200_em28_death_paid(&s->runtime.motion->b) ||
+      s->enemy->timers.held || s->enemy->timers.loose || s->enemy->timers.room_weapon_handle)
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (gh_r200_em28_death_row(m)) {
+    if (!p[0x2f5])
+      return gh_r200_em28_death_bound(m);
+    if (!p[0x436] || p[0x2f6] > 4)
+      return 0;
+    if (!p[0x2f6])
+      return completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]);
+    return !m->original_call.complete && (half(p + 0x62c) & 4u);
+  }
+  if (p[0x2f5] || p[0x2f6] || s->death_phase > 2 || invalid_registered_motion_witness(s) ||
+      !((bound_recovery_row(s, 0x3d4) && m->motion.frames == 51) ||
+        (bound_recovery_row(s, 0x3ec) && m->motion.frames == 73)) ||
+      half(p + 0x3ac) || !gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, 0, 0) ||
+      m->blend_frames != 10 || m->flags != 2u * p[0x17c3] || !completed_interval_sample(m, p, 0))
+    return 0;
+  const gh_hitarea_object *t = &s->enemy->hitareas.units[0];
+  gh_title_player_view *actor = NULL;
+  const gh_title_player_view *source = NULL;
+  return s->enemy->hitareas.created[0] && !t->fallback && t->bytes && t->size >= 0x64 && t->group == 2 &&
+         t->state == s->runtime.entry->b.init && !gh_hitarea_object_actor(t, &actor) &&
+         actor == &s->runtime.entry->object.view && !gh_hitarea_object_last_hit_actor(t, &source) &&
+         source == s->player && half(t->bytes + 0x46) == 7 && half(t->bytes + 0x44) == 100 &&
+         !word(t->bytes + 0x40) && word(t->bytes + 0x60) == 3 && word(t->bytes + 0x4c) == 3;
+}
+
 static int r103_twin_square_death(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_entry *e = s->runtime.entry;
@@ -2023,6 +2057,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
                           : (p[0x436] && completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
                              (bound_recovery_row(s, 0x1338) || bound_recovery_row(s, 0x1340))))))));
         if (!opening && !r102 && !arena && !west && !r104 && !side && !md3 && !wave4 && !r200 &&
+            !r200_em28_square_death_owner(s,p) &&
             !r203_em0b_square_response(s, p) && !r203_partner_death(s, p) && !r203_retained_boss(s, p) &&
             !r202_death_owner(s, p) && !r202_escort_death_owner(s, p) && !r302_death_owner(s, p) &&
             !r702_take19_death_owner(s,p) && !stage8_retained_death(s,p) &&

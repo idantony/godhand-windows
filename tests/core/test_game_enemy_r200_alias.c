@@ -1,4 +1,6 @@
 #include "game_player_frame.h"
+#include "game_player_attack_hitarea.h"
+#include "game_hitarea_internal.h"
 #include "game_hitarea_frame.h"
 #include "enemy_se_banks.h"
 #include "game_enemy_ems.h"
@@ -152,6 +154,7 @@ static gh_player_frame_status take_abort(void *ctx,const gh_player_frame_binding
 }
 #include "r200_recovery_voice_fixture.inc"
 #include "r200_approach_fixture.inc"
+#include "r200_stamp0_idle_square3_fixture.inc"
 static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const gh_enemy_actor_bindings *b,const gh_bundle *room,const uint8_t *elf,size_t elfbytes,unsigned profile){
  const unsigned second=profile==1||profile==3, normal=profile>=2;
  const int timed_light=profile==11,typed_light=profile==10;
@@ -541,6 +544,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
   if(fixture==3){
    verify_registered_turn(&live,elf,elfBytes,1);
   }else{
+   if(fixture==1)verify_r200_stamp0_idle_square3(&live,&b,elf,elfBytes);
    if(!fixture){
     verify_em0c_take(em0c,&live,&b,&roomBundle,elf,elfBytes,0);
     verify_em0c_take(em0c,&live,&b,&roomBundle,elf,elfBytes,1);
