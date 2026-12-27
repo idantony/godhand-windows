@@ -5,6 +5,52 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="late-route"></a>
+## Stage 4 to the ending and real finishing hits / 第四关至结局与最后一击
+
+A native CPU run started at R400 and returned to R100 after 82,019 updates.
+No further checkpoints were loaded. It used scripted positions and buttons,
+reduced HP, enemy holds and defeat marks, supplied gate items and accelerated
+movie polling. This route skips the optional final lobby arenas.
+
+原生 CPU 测试从 R400 走到片尾，再回到 R100，连续更新 82,019 次，中途没有
+重读检查点。测试使用了指定站位和按键、降低血量、暂停敌人行动、标记击败、
+补给门卡及加速影片轮询，跳过了终章大厅的可选竞技场。
+
+In separate runs the harness reduced enemy HP to one. The original attack
+and damage logic delivered each finishing hit and the game advanced to
+the next room. In R704 the original effect cleanup ran before results.
+
+另三次测试把敌人血量降到 1，最后一击、伤害结算和后续切换由原逻辑执行。
+R704 在进入结算前完成了首领特效清理。
+
+| Room / 房间 | Initial HP / 初始血量 | Attack / 按键 | HP zero / 归零帧 | Next room / 后续房间 |
+| --- | ---: | --- | ---: | --- |
+| R602 | 3,765 | Square / 方块 | 2,595 | R700 |
+| R703 | 4,000 | Square / 方块 | 1,661 | R701 |
+| R704 | 4,414 | Triangle / 三角 | 3,420 | R021 → R802 |
+
+The Windows test from R806 through R801 to R023 matched the CPU replay's
+recorded gameplay fields at every update from 703 through 10,220. It skipped
+8,460 draws and no simulation updates. Six pairs of captures were checked.
+The test scheduled 34 sound exits. Matching the CPU replay cadence reduced
+the remaining differences to sound node counts on ticks 3,507–3,509.
+Strict audio timing and continuous rendering across this route remain open.
+
+Windows 测试从 R806 经 R801 进入 R023。第 703 至 10,220 帧记录的游戏状态
+均与对应 CPU 回放一致。测试跳过 8,460 次绘制，保留了全部模拟更新，检查了
+六组画面。测试按记录调度了 34 次声音结束事件。对齐回放节奏后，第 3,507
+至 3,509 帧仍有声音节点数差异。全程逐帧渲染和声音严格同步仍待验证。
+
+The code at `027f013e` passed 77 focused native checks and three voice
+transport tests. A separate Windows application smoke test reached the title
+from the user's ISO without synthetic input. The route measurements above
+come from development builds with test controls.
+
+`027f013e` 通过了 77 项原生专项检查和 3 项声音传输测试。独立 Windows
+程序从用户镜像启动到标题画面，没有注入按键。上面的路线数据来自带测试
+控制功能的开发构建。
+
 <a id="stage8-finish"></a>
 ## Stage 8 ending and clear save / 第八关结局与通关存档
 

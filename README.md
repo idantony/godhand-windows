@@ -12,6 +12,12 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**An assisted run now connects Stage 4 to the ending.** A native CPU run
+covered 82,019 updates from R400 through the credits and back to R100.
+In a separate Windows test, gameplay state matched the CPU run for
+9,518 updates through the final fights and into the credits. Sound timing
+still differs. [Route and test limits](docs/PROGRESS.md#late-route)
+
 **An assisted run reached the credits and returned to Stage 1.** Starting
 at R501, the native CPU test ran through Stages 5–8 without another
 checkpoint load. It used scripted movement, gate items, enemy defeats
@@ -820,6 +826,11 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**辅助测试已从第四关连续走到结局。** 原生 CPU 测试从 R400 开始，经过
+82,019 次更新，走完片尾并回到 R100。另一次 Windows 测试从最终战进入片尾，
+连续 9,518 次更新的游戏状态与对应 CPU 回放一致。声音时序仍有差异。
+[路线与测试范围](docs/PROGRESS.md#late-route)
 
 **辅助测试已走完片尾并回到第一关。** 从第五关 R501 开始，原生 CPU 测试连续
 经过第六至第八关，途中没有再读检查点。测试使用了指定站位、门卡、标记击败

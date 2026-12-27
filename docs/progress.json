@@ -1,5 +1,410 @@
 {
   "schema_version": 1,
+  "late_route": {
+    "date": "2026-12-28",
+    "focused_test_source": "027f013eac78af616fdb9a1371a0e37959a86685",
+    "focused_native_checks": 77,
+    "voice_transport_checks": 3,
+    "scope": "Separate assisted runs on development builds. The release executable was checked only for startup in this batch.",
+    "startup": {
+      "ticks": 850,
+      "room": "0020",
+      "assets_loaded": true,
+      "synthetic_input": false,
+      "scene_frames_presented": 698,
+      "movie_frames_presented": 90,
+      "frontier": "00000000"
+    },
+    "assists": [
+      "initial checkpoint",
+      "scripted inputs and positions",
+      "reduced HP",
+      "enemy holds and defeat marks",
+      "gate items",
+      "accelerated movie polling"
+    ],
+    "assisted_cpu_route": {
+      "ticks": 82019,
+      "active_visits": [
+        {
+          "room": "R020",
+          "tick": 156
+        },
+        {
+          "room": "R400",
+          "tick": 695
+        },
+        {
+          "room": "R402",
+          "tick": 1810
+        },
+        {
+          "room": "R408",
+          "tick": 2018
+        },
+        {
+          "room": "R403",
+          "tick": 2268
+        },
+        {
+          "room": "R404",
+          "tick": 2555
+        },
+        {
+          "room": "R405",
+          "tick": 2803
+        },
+        {
+          "room": "R409",
+          "tick": 3830
+        },
+        {
+          "room": "R406",
+          "tick": 4073
+        },
+        {
+          "room": "R407",
+          "tick": 7303
+        },
+        {
+          "room": "R401",
+          "tick": 7535
+        },
+        {
+          "room": "R021",
+          "tick": 9599
+        },
+        {
+          "room": "R002",
+          "tick": 9774
+        },
+        {
+          "room": "R021",
+          "tick": 12425
+        },
+        {
+          "room": "R008",
+          "tick": 13031
+        },
+        {
+          "room": "R500",
+          "tick": 16713
+        },
+        {
+          "room": "R507",
+          "tick": 19858
+        },
+        {
+          "room": "R508",
+          "tick": 20885
+        },
+        {
+          "room": "R501",
+          "tick": 21891
+        },
+        {
+          "room": "R503",
+          "tick": 28124
+        },
+        {
+          "room": "R506",
+          "tick": 28423
+        },
+        {
+          "room": "R505",
+          "tick": 30481
+        },
+        {
+          "room": "R504",
+          "tick": 30793
+        },
+        {
+          "room": "R021",
+          "tick": 34806
+        },
+        {
+          "room": "R002",
+          "tick": 35004
+        },
+        {
+          "room": "R021",
+          "tick": 37163
+        },
+        {
+          "room": "R004",
+          "tick": 37769
+        },
+        {
+          "room": "R600",
+          "tick": 38969
+        },
+        {
+          "room": "R606",
+          "tick": 39354
+        },
+        {
+          "room": "R607",
+          "tick": 39620
+        },
+        {
+          "room": "R608",
+          "tick": 39882
+        },
+        {
+          "room": "R603",
+          "tick": 40128
+        },
+        {
+          "room": "R601",
+          "tick": 42134
+        },
+        {
+          "room": "R605",
+          "tick": 42381
+        },
+        {
+          "room": "R604",
+          "tick": 43905
+        },
+        {
+          "room": "R602",
+          "tick": 44158
+        },
+        {
+          "room": "R021",
+          "tick": 47308
+        },
+        {
+          "room": "R002",
+          "tick": 47526
+        },
+        {
+          "room": "R021",
+          "tick": 49485
+        },
+        {
+          "room": "R004",
+          "tick": 50091
+        },
+        {
+          "room": "R700",
+          "tick": 51416
+        },
+        {
+          "room": "R702",
+          "tick": 53392
+        },
+        {
+          "room": "R703",
+          "tick": 55781
+        },
+        {
+          "room": "R701",
+          "tick": 56970
+        },
+        {
+          "room": "R704",
+          "tick": 57766
+        },
+        {
+          "room": "R021",
+          "tick": 61318
+        },
+        {
+          "room": "R802",
+          "tick": 62150
+        },
+        {
+          "room": "R800",
+          "tick": 64758
+        },
+        {
+          "room": "R021",
+          "tick": 65705
+        },
+        {
+          "room": "R806",
+          "tick": 66514
+        },
+        {
+          "room": "R801",
+          "tick": 69361
+        },
+        {
+          "room": "R023",
+          "tick": 75485
+        },
+        {
+          "room": "R022",
+          "tick": 80763
+        },
+        {
+          "room": "R020",
+          "tick": 81110
+        },
+        {
+          "room": "R100",
+          "tick": 81359
+        }
+      ]
+    },
+    "native_assisted_hits": [
+      {
+        "from_room": "R602",
+        "assisted_hp": 1,
+        "attack": "Square",
+        "hp_changes": [
+          {
+            "tick": 2570,
+            "hp": 3765
+          },
+          {
+            "tick": 2578,
+            "hp": 1
+          },
+          {
+            "tick": 2595,
+            "hp": 0
+          }
+        ],
+        "next_active": "R700",
+        "first_active_tick": 7962,
+        "total_ticks": 9390
+      },
+      {
+        "from_room": "R703",
+        "assisted_hp": 1,
+        "attack": "Square",
+        "hp_changes": [
+          {
+            "tick": 1636,
+            "hp": 4000
+          },
+          {
+            "tick": 1644,
+            "hp": 1
+          },
+          {
+            "tick": 1661,
+            "hp": 0
+          }
+        ],
+        "next_active": "R701",
+        "first_active_tick": 1901,
+        "total_ticks": 2870
+      },
+      {
+        "from_room": "R704",
+        "assisted_hp": 1,
+        "attack": "Triangle",
+        "hp_changes": [
+          {
+            "tick": 2974,
+            "hp": 4414
+          },
+          {
+            "tick": 3206,
+            "hp": 1
+          },
+          {
+            "tick": 3420,
+            "hp": 0
+          }
+        ],
+        "next_active": "R021",
+        "first_active_tick": 4736,
+        "stage_8_tick": 5568,
+        "total_ticks": 7770
+      }
+    ],
+    "windows_final_route": {
+      "assisted": true,
+      "first_tick": 703,
+      "last_tick": 10220,
+      "matched_gameplay_states": 9518,
+      "windows_active_rooms": [
+        {
+          "room": "R806",
+          "tick": 703
+        },
+        {
+          "room": "R801",
+          "tick": 3548
+        },
+        {
+          "room": "R023",
+          "tick": 9672
+        }
+      ],
+      "capture_pairs": 6,
+      "skipped_draw_ticks": 8460,
+      "skipped_simulation_ticks": 0,
+      "scheduled_sound_exits": 34,
+      "fast_cpu_differences": {
+        "se_nodes": {
+          "count": 24,
+          "ticks": [
+            671,
+            672,
+            673,
+            674,
+            675,
+            676,
+            677,
+            678,
+            679,
+            680,
+            681,
+            682,
+            3507,
+            3508,
+            3509,
+            3510,
+            3511,
+            3512,
+            3513,
+            3514,
+            3515,
+            3516,
+            3517,
+            3518
+          ]
+        },
+        "raw_ready": {
+          "count": 12,
+          "ticks": [
+            671,
+            672,
+            673,
+            674,
+            675,
+            676,
+            677,
+            678,
+            679,
+            680,
+            681,
+            682
+          ]
+        }
+      },
+      "paced_cpu_differences": {
+        "se_nodes": {
+          "count": 3,
+          "ticks": [
+            3507,
+            3508,
+            3509
+          ]
+        },
+        "raw_ready": {
+          "count": 0,
+          "ticks": []
+        }
+      },
+      "strict_match": false
+    }
+  },
   "stage8_finish": {
     "date": "2026-12-28",
     "renderer_source": "c77c6c0cd5c83a8dd484eebf04bdf0c4c2c6231a",
