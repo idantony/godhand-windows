@@ -3088,8 +3088,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         /* Dependency 0227 maps to the same original 2581FC stun clip. */
         const int side_stun=p[0x2f5]==0x0f&&
             (((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&!p[0x2f7])||
-             (r101_arena_airborne(s->enemy)&&dependency==0x200&&
-              (half(p+0x640)==0x16||r101_arena_md0_square_stun_motion(s,p)))||
+             r101_arena_md0_square_stun_motion(s,p)||
+             (r101_arena_airborne(s->enemy)&&dependency==0x200&&half(p+0x640)==0x16)||
              (r101_arena_em27(s->enemy->b.entry.work,p)&&!p[0x2f7]));
         const int arena_em03=r103_arena_em03(entry);
         const int arena_em0a=r103_arena_em0a(entry);

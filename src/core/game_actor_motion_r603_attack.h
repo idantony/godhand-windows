@@ -36,7 +36,11 @@ static inline int gh_r603_attack_parameters(const gh_actor_motion_bindings *b, s
     return 0;
   const uint8_t *p = b->model->root.bytes;
   unsigned state = gh_r607_light_word(p + 0x2f4) & 65535;
-  if (flags != 2u * p[0x17c3] || p[0x2f7])
+  /*22E99C selects38 variant1 after R301's genuine215C dash.
+   *22BA88/22BB2C suppress tracking, not the2200/2208/2210 calls. */
+  const int dash_return = state == 0x3800 && p[0x2f7] == 1 && b->work->room == 0x301 &&
+                          b->model->enemy_entry->request.entry_number <= 4;
+  if (flags != 2u * p[0x17c3] || (p[0x2f7] && !dash_return))
     return 0;
   unsigned row = 0;
   if (state == 0x3700 && p[0x2f6] <= 1 && blend == 5)

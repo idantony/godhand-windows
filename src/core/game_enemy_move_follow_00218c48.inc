@@ -182,8 +182,10 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                           !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
                           !enemy->timers.room_weapon_factory && !word(p + 0x6ec) && !word(p + 0x6f0);
     const int r507_walk=r507_em42_owner(s,p)&&(mode==0||mode==2||mode==4||mode==6);
+    const int r301_em70_walk=(mode==0||mode==2||mode==6)&&
+        gh_r301_em70_home_resource(&motion->b)&&registered_home_owner(s,p);
     const int walk_owner =
-        r507_walk || r408_follower || r406_home || r402_home_walk || at07_goto_row || deck_row ||
+        r301_em70_walk || r507_walk || r408_follower || r406_home || r402_home_walk || at07_goto_row || deck_row ||
         ((mode == 2 || mode == 6) && gh_r501_em17_binding(&motion->b) && registered_stage6_owner(s, p)) ||
         em05_walk || r206_walk || r604_walk || md2_walk ||
         (dependency != 0x227 && (mode == 6 || mode == 2) && registered_home_owner(s, p));
@@ -221,7 +223,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                                     r300_home_equipment(s) && !enemy->timers.loose && !word(p + 0x6ec)
                                 ? r300_destination_row(dependency)
                                 : 0;
-    const size_t destination_row = r507_walk ? 0x35e4u : r403_pursuit ? gh_r403_em06_follow_directory(&motion->b)
+    const size_t destination_row = r301_em70_walk ? 0x2154u : r507_walk ? 0x35e4u : r403_pursuit ? gh_r403_em06_follow_directory(&motion->b)
                                    : r408_follower                                       ? 0xc0u
                                    : r406_home                                         ? 0x25ecu
                                    : r402_home_walk                                    ? 0xc0u
@@ -539,7 +541,8 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                 put(p + 0x16d4, word(p + 0x16d4) | 1u);
                 s->substate67_stage = 104;
               }
-            } else if (((r408_follower || r507_walk) && mode == 0) || approach || camera_walk || explosive_escape ||
+            } else if ((r301_em70_walk && (mode == 0 || mode == 2)) ||
+                       ((r408_follower || r507_walk) && mode == 0) || approach || camera_walk || explosive_escape ||
                        pickup_route || (r102 && mode == 0)) {
               put(p + 0x16d4, word(p + 0x16d4) | 1u);
               s->substate67_stage = 104;

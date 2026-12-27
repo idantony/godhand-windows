@@ -425,7 +425,12 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         if(!call->active){
             const uint8_t *row=runtime->entry->resource.bytes+s->reaction_resource_offset;
             gh_actor_motion_status status = gh_actor_motion_call_open_parameters_002a8578(
-                call, motion, &motion->b, word(row), word(row + 4), 0, 10, p[0x17c3] ? 2 : 0,
+                call, motion, &motion->b, word(row),
+                word(row + (later_recovery && !substate6c && p[0x2f7] == 1 &&
+                                    gh_r301_em70_after_shot_row(&motion->b) == s->reaction_resource_offset
+                                ? 8
+                                : 4)),
+                0, 10, p[0x17c3] ? 2 : 0,
                 /* Arena EM03 and the twins (43AF28/2C -> 23C92C) reach
                  * 23D134 with t1=0. 2A85B8 releases the old SEQ. */
                 /* 23C348 and23D13C both pass t1=0 for dep0250/0251. */
@@ -437,12 +442,11 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                  * R101's older special-case boolean must not suppress the
                  * same native old-SEQ release proved by the fixedF94 row. */
                 /*23D134's native21A call passes raw t1=0 as well. */
-                r500_wait || gh_r301_em0c_jump_resource(&motion->b) ||
-                r205_plain_wait || r200_em29 ||
-                (r200_recovery && (dependency == 0x21a ||
-                 ((dependency==0x200&&gh_r200_creep05_resource(&motion->b))||
-                  (dependency==0x202&&gh_r200_square_resource(&motion->b))))) ||
-                (work->room == 0x101 && r101_arena_em0f(enemy)) ||
+                r500_wait || gh_r301_em0c_jump_resource(&motion->b) || r205_plain_wait || r200_em29 ||
+                    (r200_recovery && (dependency == 0x21a ||
+                                       ((dependency == 0x200 && gh_r200_creep05_resource(&motion->b)) ||
+                                        (dependency == 0x202 && gh_r200_square_resource(&motion->b))))) ||
+                    (work->room == 0x101 && r101_arena_em0f(enemy)) ||
                     (later_recovery && gh_r506_native_resource(&motion->b)) ||
                     (later_recovery && dependency == 0x211 && gh_r605_em11_resource(&motion->b)) ||
                     r700_native_wait || r303_em78_wait || r204_md0_wait || r704_wait ||

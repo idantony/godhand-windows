@@ -191,6 +191,8 @@ static int check_enemy_marker(gh_enemy2a2_virtual_init *full,gh_boot_work *work,
     return 0;
 }
 
+#include "casino_staff_fixture.inc"
+
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -462,6 +464,7 @@ int main(int argc,char **argv)
             CHECK(!gh_enemy2a2_release_native(&full)&&!gh_game_title_player_release(&actor)&&gh_heap_used(heap)==baseline);
         }
     }
+    CHECK(!fesetround(FE_TONEAREST)&&!casino_staff(disc,&bindings,&pose_bindings,save));
     CHECK(!fesetround(FE_TONEAREST)&&!gh_game_cockpit_destroy(cockpit));
     gh_id_runtime_destroy(runtime);
     gh_scene_ray_triangle_state_release(&actors);

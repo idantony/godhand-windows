@@ -48,15 +48,22 @@ static gh_actor_model_status suppress(gh_actor_trans_call*c,uint32_t entry,int*o
          (entry==0x27ada8&&word(p+0x214)==0x448028u)){
   if(flags&0x40000000u){*out=1;return GH_ACTOR_MODEL_OK;}
   entry=0x14b470;
- }
- else if(entry==0x2684a0||entry==0x288d40||
-         (entry==0x28e9d0&&word(p+0x214)==0x44a528u)||
-         (((entry==0x2798d0&&word(p+0x214)==0x447d48u)||
-           (entry==0x277f18&&word(p+0x214)==0x447ba0u))&&gh_enemy3031_model_owner(c->model))){
-  /* cEmAD's +30 predicate uses the enemy gate sequence in 28E9D0. */
-  if(flags&0x40000000u){*out=1;return GH_ACTOR_MODEL_OK;}
-  enemy_debug_hidden=(word(w+0x58c)&0x00400000u)!=0;
-  entry=0x2a7448;
+ } else if (entry == 0x2684a0 || entry == 0x288d40 ||
+            /* 28ABF0 in cEma5 is identical to 288D40 through jr ra. */
+            (entry == 0x28abf0 && c->model->root.size == 0x1600 &&
+             c->model->root.original_vtable214 == 0x448e20 && word(p + 0x214) == 0x448e20 &&
+             word(p + 0x4ac) == 0x448db0 && (word(p + 0x2fc) >> 16) == 0x2a5) ||
+            (entry == 0x28e9d0 && word(p + 0x214) == 0x44a528u) ||
+            (((entry == 0x2798d0 && word(p + 0x214) == 0x447d48u) ||
+              (entry == 0x277f18 && word(p + 0x214) == 0x447ba0u)) &&
+             gh_enemy3031_model_owner(c->model))) {
+   /* cEmAD's +30 predicate uses the enemy gate sequence in 28E9D0. */
+   if (flags & 0x40000000u) {
+     *out = 1;
+     return GH_ACTOR_MODEL_OK;
+   }
+   enemy_debug_hidden = (word(w + 0x58c) & 0x00400000u) != 0;
+   entry = 0x2a7448;
  }
  if(entry==0x2a7448){if(c->model->root.size<0x5a4)return GH_ACTOR_MODEL_BOUNDS;if(word(p+0x5a0)&3u){*out=1;return GH_ACTOR_MODEL_OK;}entry=0x14b470;}
  if(entry!=0x14b470)return stop(f,entry,GH_ACTOR_MODEL_UNSUPPORTED);

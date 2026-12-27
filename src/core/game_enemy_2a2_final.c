@@ -277,3 +277,26 @@ gh_actor_model_status gh_enemy2a2_release_native(gh_enemy2a2_virtual_init *s)
     *s=(gh_enemy2a2_virtual_init){0};
     return GH_ACTOR_MODEL_OK;
 }
+
+/* EMA5 cancellation uses shared typed allocation cleanup only. */
+gh_actor_model_status gh_enemy_ema5_release_native(gh_enemy2a2_virtual_init *s)
+{
+  if (!s)
+    return GH_ACTOR_MODEL_ARGUMENT;
+  if (s->drinking_bound || s->drinking_stage)
+    return GH_ACTOR_MODEL_BUSY;
+  gh_actor_model_status status = gh_enemy2a2_pose_release_prefix(&s->pose);
+  if (status) {
+    s->frontier = s->pose.frontier;
+    return status;
+  }
+  status = gh_enemy2a2_init_release_prefix(&s->prefix);
+  if (status) {
+    s->frontier = s->prefix.model.frontier;
+    return status;
+  }
+  *s = (gh_enemy2a2_virtual_init){0};
+  return GH_ACTOR_MODEL_OK;
+}
+
+#include "game_enemy_ema5_final.inc"

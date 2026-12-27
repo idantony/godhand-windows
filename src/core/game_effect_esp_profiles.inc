@@ -443,14 +443,21 @@ static int r103_wave_ground_owner(const gh_actor_model *model)
   if (!model || !model->work || model->work->room != 0x103 || !model->enemy_entry)
     return 0;
   const gh_enemy_entry *e = model->enemy_entry;
-  if (!gh_enemy204_is_r103_entry(&e->request, 0x103) || model->part_count != 30 ||
+  /* The third EM04 body has one extra part. The resource occurrence
+   * is checked against the request and placement below. */
+  const unsigned expected_parts = e->request.dependency_kind == 0x20a ? 31u : 30u;
+  if (!gh_enemy204_is_r103_entry(&e->request, 0x103) || model->part_count != expected_parts ||
       e->resource.kind != 0x204 || e->resource.file_extent != 5274560u)
     return 0;
   const unsigned stamp = e->request.entry_number;
   return ((stamp == 2 || stamp == 3) && e->request.dependency_kind == 0x200 &&
           !e->initialize.model.occurrence) ||
          ((stamp == 6 || stamp == 7) && e->request.dependency_kind == 0x203 &&
-          e->initialize.model.occurrence == 1);
+          e->initialize.model.occurrence == 1) ||
+         /* EM04's third registered wave uses its own MD2. Capture its
+          * world-dust source before the same standing death unpublishes it. */
+         ((stamp == 4 || stamp == 5) && e->request.dependency_kind == 0x20a &&
+          e->initialize.model.occurrence == 2);
 }
 
 static int r103_wave_ground_source(const gh_actor_model *model, const gh_title_player_view *actor)
@@ -1098,11 +1105,15 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
    * validates the complete16-row EST, actual part and resource epoch. */
   const int r302_signal_copies =
       attack_profile == 0x000400aau && !mode && !r[0xbe] && r302_attack_emitter_bound(&source);
-  if (!r602_attack_model && !r302_signal_copies && !r704_dart_copies && !event_copies && !nested_copies && !r501_cannon &&
-      !r804_world && !late_death && !r704_fx_emitter(e, &source) &&
-      !gh_effect_em6a_entry_emitter_is_bound(&source) && !r406_attack_emitter_bound(e, &source) &&
-      !r203_hold && !shield_player_hold && !r203_evade && !em03_ground && !radial && !em79_hold17 && !em64_hold_ring &&
-      !em65_player_effect && (!player_attachment || (!boost && !boss_throw && !heat_activation))) {
+  const int r301_em70_copies =
+      registered_object && tag == (r301_em70_c807_member(source.record) << 16 | 0xc8u) && !mode &&
+      e->native->slots[source_slot].sprite_projectile == 7 && r301_em70_c807_record(source.record);
+  if (!r301_em70_copies && !r602_attack_model && !r302_signal_copies && !r704_dart_copies &&
+      !event_copies && !nested_copies && !r501_cannon && !r804_world && !late_death &&
+      !r704_fx_emitter(e, &source) && !gh_effect_em6a_entry_emitter_is_bound(&source) &&
+      !r406_attack_emitter_bound(e, &source) && !r203_hold && !shield_player_hold && !r203_evade &&
+      !em03_ground && !radial && !em79_hold17 && !em64_hold_ring && !em65_player_effect &&
+      (!player_attachment || (!boost && !boss_throw && !heat_activation))) {
     *f = 0x2faca8;
     return GH_EFFECT_UNSUPPORTED;
   }
@@ -1158,6 +1169,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
      .r302_attack = e->native->slots[source_slot].r302_attack,
      .r202_run = e->native->slots[source_slot].r202_run,
      .sprite_projectile = e->native->slots[source_slot].sprite_projectile,
+     .r301_em70_impact = e->native->slots[source_slot].r301_em70_impact,
      /* Retain the originating bank and row family. 58:2 and 64:2 share the index. */
      .r203_evade_member = r203_evade ? e->native->slots[source_slot].r203_evade_member : 0,
      .r201_md0_short=(uint8_t)(r201_short?attack_profile>>16:0),

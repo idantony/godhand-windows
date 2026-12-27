@@ -126,6 +126,7 @@
 #include "game_om359.h"
 #include "game_enemy_r101_md3_square_death.h"
 #include "game_actor_motion_r103_md1_stun.h"
+#include "game_actor_motion_r103_md0_stun.h"
 #include "game_actor_motion_r103_md2_jump_air.h"
 #include "game_actor_motion_r103_twin_death.h"
 #include "game_enemy_r700_body_air.h"
@@ -2842,6 +2843,8 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 #include "game_actor_motion_r607_lighter.h"
 #include "game_actor_motion_r607_3b7.h"
 #include "game_actor_motion_r603_attack.h"
+#include "game_actor_motion_r301_em70_home.h"
+#include "game_actor_motion_r301_em70_dash3f.h"
 #include "game_actor_motion_r603_pair3e.h"
 #include "game_actor_motion_r603_pair3d.h"
 #include "game_actor_motion_r701_em26_pair.h"
@@ -2924,6 +2927,17 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
              rd(b->resource + row + 4) == candidate;
     }
   }
+  /* 442670[200] ->2581FC and 442860[200] ->25886C.
+   * Keep the actual paid MD0 source and 276468 mirror. */
+  if (!start && gh_actor_motion_registered_arena_md0_counter(b) && b->resource_bytes == 5274560u) {
+    const uint8_t *p = b->model->root.bytes;
+    if (half(p + 0x2f4) == 0xf01 && !p[0x2f7] && p[0x17c3] <= 1 && gh_r103_md0_stun_paid(b) &&
+        !rd(p + 0x708) && flags == 2u * p[0x17c3] &&
+        ((!p[0x2f6] && blend == 3) || (p[0x2f6] == 8 && blend == 10))) {
+      const size_t row = p[0x2f6] == 8 ? 0x98u : 0x5f0u;
+      return motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4);
+    }
+  }
   if (gh_r103_jump_air_parameters(b, motion, candidate, start, blend, flags))
     return 1;
   if (b && b->model && b->work && b->work->room == 0x402 && gh_r402_short_lender(b->model) &&
@@ -2979,7 +2993,9 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r603_pair3d_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r603_pair3e_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r603_pair_getup_parameters(b,motion,candidate,start,blend,flags))return 1;
- if (gh_r603_attack_parameters(b, motion, candidate, start, blend, flags))
+ if (gh_r301_em70_after_shot_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r301_em70_home_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if (gh_r301_em70_dash3f_parameters(b,motion,candidate,start,blend,flags)||gh_r603_attack_parameters(b, motion, candidate, start, blend, flags))
    return 1;
  if(b&&gh_r700_wave_walk_binding(b)&&
     (b->model->enemy_entry->request.dependency_kind==0x20f||

@@ -4,7 +4,10 @@
 #include "game_actor_motion_call.h"
 static inline int gh_r603_pair3e_resource(const gh_actor_motion_bindings *b)
 {
-  return b && b->work && b->work->room == 0x603 && gh_r603_attack_owner(b);
+  /* The native pair controllers are shared by R301's same five
+   * registered EM70 roles. The base owner still proves exact EMS,
+   * runtime mapping, own MD and resource epoch in either room. */
+  return b && b->work && (b->work->room == 0x603 || b->work->room == 0x301) && gh_r603_attack_owner(b);
 }
 static inline unsigned gh_r603_pair3e_pair(const gh_actor_motion_bindings *b, size_t mot, size_t seq)
 {

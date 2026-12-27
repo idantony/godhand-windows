@@ -2443,8 +2443,12 @@ static int r103_short_square_death_entry(const gh_enemy202_move *s, const uint8_
   const gh_actor_motion *m = s->runtime.motion;
   const unsigned md1=e->request.dependency_kind==0x203;
   if (e != &s->enemy->entry || m != &s->enemy->motion.motion || e->initialize.model.occurrence != md1 ||
-      (md1 && !gh_actor_motion_registered_arena_deflect(&m->b)) ||
-      p[0x17c3] > 1 || !completed_registered_motion_call(s, 0, p[0x2f6] ? 5 : 10, 2u * p[0x17c3]) ||
+      (md1 && !gh_actor_motion_registered_arena_deflect(&m->b)) || p[0x17c3] > 1 ||
+      !(p[0x2f6] ? completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3])
+                 : (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) ||
+                    (!md1 && gh_actor_motion_registered_arena_md0_counter(&m->b) &&
+                     (completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) ||
+                      completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]))))) ||
       !gh_enemy_entry_model_has_registered_resource(m->b.model) || word(p + 0x16d0) != 0x04200002u ||
       word(p + 0x16d4) != 0x08000000u || e->object.view.bytes != p || word(p + 0x6ec) ||
       s->enemy->timers.held || s->enemy->timers.loose)
@@ -2486,9 +2490,40 @@ static int r103_short_square_death_entry(const gh_enemy202_move *s, const uint8_
     const unsigned count = gh_arena_md1_attack_intervals(&m->b, m->motion.offset, m->sequence_offset);
     return count && completed_interval_sample(m, p, count);
   }
+  /* Native MD0 234DE0's 50C catch has four authored intervals,
+   * independently of the MD1 7CC pair's two. A paid interrupt does not
+   * require reaching the [25,27] grab window or ending the old clip. */
+  if (gh_actor_motion_registered_arena_md0_counter(&m->b) && m->b.resource_bytes == 5274560u) {
+    if (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])) {
+      if (!m->motion.flags && m->motion.frames == 61 && m->motion.offset == word(m->b.resource + 0x50c) &&
+          (m->sequence_offset == word(m->b.resource + 0x510) ||
+           m->sequence_offset == word(m->b.resource + 0x514)) &&
+          completed_interval_sample(m, p, 4))
+        return 1;
+      /* 25886C's own recovery can receive the next real Square. */
+      if (bound_recovery_row(s, 0x98) && m->motion.frames == 101 && m->motion.flags == 1 &&
+          completed_interval_sample(m, p, 0))
+        return 1;
+    }
+    if (completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) && bound_recovery_row(s, 0x5f0) &&
+        m->motion.frames == 86 && m->motion.flags == 1 && completed_interval_sample(m, p, 0))
+      return 1;
+    /* The debit replaces the preceding nonlethal ledger. Authenticate
+     * the interrupted short/long hurt call and its actual sampled mask. */
+    if (completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) && !m->motion.flags) {
+      if ((bound_recovery_row(s, 0x2d0) || bound_recovery_row(s, 0x2d8)) && m->motion.frames == 11 &&
+          completed_interval_sample(m, p, 0))
+        return 1;
+      if (((bound_recovery_row(s, 0x2e0) && m->motion.frames == 58) ||
+           (bound_recovery_row(s, 0x2e8) && m->motion.frames == 81)) &&
+          completed_interval_sample(m, p, 1))
+        return 1;
+    }
+  }
   const gh_em27_short_attack *row =
       gh_em27_short_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset, NULL);
-  return row && row->frames == m->motion.frames && completed_interval_sample(m, p, row->intervals);
+  return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && row &&
+         row->frames == m->motion.frames && completed_interval_sample(m, p, row->intervals);
 }
 
 static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t *p)

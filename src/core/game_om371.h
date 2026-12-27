@@ -7,7 +7,7 @@ extern "C" {
 #endif
 typedef struct {
  gh_om_init_state common;gh_collision_solid_unit *solid;gh_collision_native_sphere *sphere;
- gh_actor_motion motion;gh_actor_motion_call default_wait;uint8_t solid_created;
+ gh_actor_motion motion;gh_actor_motion_call default_wait,loop_run;uint8_t solid_created;
 } gh_om371_state;
 gh_scene_placement_status gh_om371_construct_001b1b38(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_om371_initialize_001b1bd0(gh_om371_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);

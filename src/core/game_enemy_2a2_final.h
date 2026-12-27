@@ -52,6 +52,12 @@ gh_actor_model_status gh_enemy2a2_initialize_00284af8(gh_enemy2a2_virtual_init *
     gh_title_player_view *,const gh_enemy_request *,uint32_t argument,const gh_object_view *,
     const gh_enemy2a2_init_bindings *,const gh_enemy2a2_pose_bindings *,
     const gh_enemy2a2_node_names *,gh_em_numeric_policy,int *original_return);
+gh_player_nodes_status gh_enemy_ema5_node_names_from_elf(gh_enemy2a2_node_names *, const void *, size_t);
+gh_actor_model_status gh_enemy_ema5_initialize_002897f0(
+    gh_enemy2a2_virtual_init *, gh_title_player_view *, const gh_enemy_request *, uint32_t,
+    const gh_object_view *, const gh_enemy2a2_init_bindings *, const gh_enemy2a2_pose_bindings *,
+    const gh_enemy2a2_node_names *, gh_em_numeric_policy, int *original_return);
+gh_actor_model_status gh_enemy_ema5_release_native(gh_enemy2a2_virtual_init *);
 /* Scoped failure/shutdown release. Caller releases the actor allocation last. */
 gh_actor_model_status gh_enemy2a2_release_native(gh_enemy2a2_virtual_init *);
 #ifdef __cplusplus

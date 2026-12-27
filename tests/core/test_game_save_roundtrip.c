@@ -15,6 +15,8 @@
 #include <stdlib.h>
 #include <string.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"FAIL %d %s\n",__LINE__,#x);exit(1);}}while(0)
+#include "casino_hall_constructor_fixture.inc"
+
 typedef struct {
     gh_mc_save_task_state save;
     gh_mc_task_bindings *bindings;
@@ -492,6 +494,7 @@ int main(int argc,char **argv)
     casino_ticket_bounds();
     char scratch[1200],profile[1450];
     static const char suffix[]="\\memory-card-tests\\scratch";
+    check_casino_hall_constructors();
     C(argc==3&&GetFullPathNameA(argv[1],sizeof(scratch),scratch,NULL));
     const size_t n=strlen(scratch);
     C(n>=sizeof(suffix)-1&&!_stricmp(scratch+n-(sizeof(suffix)-1),suffix));

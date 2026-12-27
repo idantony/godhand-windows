@@ -11,6 +11,13 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
         !t->loose && !t->room_weapon_drop_stage && !word(p + 0x6ec) && !word(p + 0x6f0) &&
         !word(p + 0x738) && registered_own_motion_resource(s) && !invalid_registered_motion_witness(s))
       return 1;
+    if ((word(p + 0x16c4) == 0 || word(p + 0x16c4) == 2 || word(p + 0x16c4) == 6) &&
+        gh_r301_em70_home_resource(&s->runtime.motion->b) && s->runtime.entry == &s->enemy->entry &&
+        s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == t &&
+        s->runtime.entry->object.view.bytes == p && positive_hp(p) && !t->held && !t->loose &&
+        !t->room_weapon_drop_stage && !word(p + 0x6ec) && !word(p + 0x6f0) &&
+        registered_own_motion_resource(s) && !invalid_registered_motion_witness(s))
+      return 1;
     if(word(p+0x16c4)==15&&r408_bridge_follower_owner(s,p)&&
        gh_r408_bridge_home_resource(&s->runtime.motion->b)&&s->runtime.timers==t&&
        !t->room_weapon_drop_stage)return 1;
@@ -110,9 +117,11 @@ static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uin
             ((dependency==0x200&&stamp==20)||(dependency==0x203&&stamp==19));
         const int return_home=word(p+0x16c4)==6&&(r100_opening_home||west_em0a_home||
             r102_gate_actor(work,p)||r102_at0b_em02(work,p)||east_em27_home||(dependency==0x203&&work->room==0x100&&p[0x1650]==5));
-        if(!r101_home&&!return_home&&!r200_home&&(p[0x1650]!=2||(dependency!=0x200&&dependency!=0x202&&dependency!=0x203))&&
-           !registered_home_002112f0(s,p))
-            return stop(s,0x2112f0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if (!(word(p + 0x16c4) == 6 && gh_r301_em70_home_resource(&motion->b)) && !r101_home &&
+            !return_home && !r200_home &&
+            (p[0x1650] != 2 || (dependency != 0x200 && dependency != 0x202 && dependency != 0x203)) &&
+            !registered_home_002112f0(s, p))
+          return stop(s, 0x2112f0, GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         switch(p[0x2f6]){
         case 0:

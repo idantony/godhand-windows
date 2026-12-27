@@ -1770,11 +1770,12 @@ static int r101_arena_md0_square_owner(const gh_enemy202_move *s, const uint8_t 
   const gh_actor_motion *m = s->runtime.motion;
   const uint32_t power = word(p + 0x17b4);
   return s->enemy && e == &s->enemy->entry && m == &s->enemy->motion.motion &&
-         r101_arena_airborne(s->enemy) && e->request.dependency_kind == 0x200 &&
-         !e->request.dependency_flags && e->request.entry_number >= 0x16 &&
-         e->request.entry_number <= 0x19 && half(p + 0x640) == e->request.entry_number &&
-         word(p + 0x564) == 0x200 && e->object.view.bytes == p &&
-         m->b.model == &e->initialize.model.model &&
+         ((r101_arena_airborne(s->enemy) && e->request.dependency_kind == 0x200 &&
+           !e->request.dependency_flags && e->request.entry_number >= 0x16 &&
+           e->request.entry_number <= 0x19) ||
+          gh_r103_md0_stun_paid(&m->b)) &&
+         half(p + 0x640) == e->request.entry_number && word(p + 0x564) == 0x200 &&
+         e->object.view.bytes == p && m->b.model == &e->initialize.model.model &&
          gh_enemy_entry_model_has_registered_resource(m->b.model) && registered_own_motion_resource(s) &&
          !invalid_registered_motion_witness(s) && positive_hp(p) && !p[0x2f7] && p[0x17c3] <= 1 &&
          (power == 3 || power == 4 || power == 6) && word(p + 0x17ac) == half(p + 0x54a) + power &&
@@ -1796,7 +1797,9 @@ static int r101_arena_md0_square_stun_motion(const gh_enemy202_move *s, const ui
   if (!phase)
     return number(word(p + 0x17cc)) > 0 && (p[0x436] || number(word(p + 0x600)) <= 0) &&
            completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) &&
-           (bound_recovery_row(s, 0x2d0) || bound_recovery_row(s, 0x2d8));
+           ((bound_recovery_row(s, 0x2d0) || bound_recovery_row(s, 0x2d8)) ||
+            (gh_r103_md0_stun_paid(&s->runtime.motion->b) &&
+             (bound_recovery_row(s, 0x2e0) || bound_recovery_row(s, 0x2e8))));
   return (phase == 1 || phase == 8 || phase == 9) &&
          completed_registered_motion_call(s, 0, phase == 9 ? 10 : 3, 2u * p[0x17c3]) &&
          bound_recovery_row(s, phase == 9 ? 0x98 : 0x5f0);
@@ -2280,19 +2283,12 @@ rear_reaction:
                                  (bound_recovery_row(s, 0x774) || bound_recovery_row(s, 0x77c));
     const int arena_md1_front = arena_md1_paid && triangle && word(p + 0x2f4) == 0x10101u &&
                                 (bound_recovery_row(s, 0x784) || bound_recovery_row(s, 0x78c));
-    /* 24DA80 -> 24E2BC: the registered EM04 MD0 frontal pair shares
-     * the positive-17CC / 600 countdown. This is the paid Triangle6
-     * invocation, distinct from the short Square 2D0/2D8 pair. */
-    const int arena_md0_front =
-        triangle && s->enemy && owner == &s->enemy->entry && motion == &s->enemy->motion.motion &&
-        owner->object.view.bytes == p && gh_actor_motion_registered_arena_md0_counter(&motion->b) &&
-        registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) &&
-        motion->b.resource_bytes == 5274560 && word(p + 0x2f4) == 0x10101u && word(p + 0x17b4) == 6 &&
-        positive_hp(p) && word(p + 0x17ac) == half(p + 0x54a) + 6u && word(p + 0x17ac) <= half(p + 0x548) &&
-        !word(p + 0x708) && !s->enemy->timers.held && !s->enemy->timers.loose &&
-        !s->enemy->timers.room_weapon_factory && !s->enemy->timers.room_weapon_handle &&
-        !s->enemy->timers.room_weapon_stage && completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) &&
-        (bound_recovery_row(s, 0x2e0) || bound_recovery_row(s, 0x2e8));
+    /* 24DA80 selects the long front pair independently of whether
+     * the actual retained debit was ordinary3, amplified4 or6. */
+    const int arena_md0_front = triangle && r101_arena_md0_square_owner(s, p) &&
+                                gh_r103_md0_stun_paid(&motion->b) && word(p + 0x2f4) == 0x10101u &&
+                                completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) &&
+                                (bound_recovery_row(s, 0x2e0) || bound_recovery_row(s, 0x2e8));
     const int arena_md0_square=!triangle&&r101_arena_md0_square_clip(s,p);
     const int em1a_square = !triangle && s->enemy && owner == &s->enemy->entry &&
                             motion == &s->enemy->motion.motion && word(p + 0x2f4) == 0x10001u &&

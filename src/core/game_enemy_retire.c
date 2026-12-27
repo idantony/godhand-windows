@@ -154,6 +154,21 @@ static gh_actor_motion_status mark_2a2(gh_enemy_death_mark *state,
     return GH_ACTOR_MOTION_OK;
 }
 
+/*448E20+4C ->289E10 only releases the solid; 15EC is not EMA2's cup.*/
+static gh_actor_motion_status mark_ema5(gh_enemy_death_mark *state, gh_enemy_ems_live *entry,
+                                        uint32_t *frontier)
+{
+  if (state->stage == 1) {
+    gh_enemy2a2_pose *pose = &entry->enemy2a2->pose;
+    if (gh_collision_solid_release_unit_001347e8(pose->bindings.solids, &entry->actor->view, frontier))
+      return stop(frontier, *frontier ? *frontier : 0x1347e8);
+    pose->unit = NULL;
+    pose->sphere = NULL;
+    state->stage = 2;
+  }
+  return GH_ACTOR_MOTION_OK;
+}
+
 static int devil_220(const gh_enemy_ems_live *entry,uint32_t kind)
 {
     const gh_title_player_view *view=&entry->actor->view;
@@ -340,9 +355,10 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
     const int ema4=kind==0x2a4&&gh_enemy_ems_ema4_retirement_owner(owner,handle);
     const int ema8=kind==0x2a8&&gh_enemy_ems_ema8_retirement_owner(owner,handle);
     const int em2a2=(kind==0x2a2||ema3||ema7||ema4||ema8)&&vtable==0x448ca0&&entry.enemy2a2&&view->size>=0x15f0;
+    const int ema5=kind==0x2a5&&vtable==0x448e20&&gh_enemy_ems_ema5_retirement_owner(owner,handle);
     const int em2ad=scenery_2ad(&entry,kind);
     const int em3031=entry.enemy3031&&gh_enemy3031_model_retained(entry.model);
-    if(view->original_vtable214!=vtable||(!em202&&!em2a2&&!em2ad&&!em3031))return stop(frontier,0x312748);
+    if(view->original_vtable214!=vtable||(!em202&&!em2a2&&!ema5&&!em2ad&&!em3031))return stop(frontier,0x312748);
     if(!state->stage){
         if(gh_se_voice_detach_actor_002ce488(voices,entry.model)){
             const uint32_t failure=gh_se_voice_frontier(voices);
@@ -354,8 +370,12 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
         state->stage=1;
     }
     /* 44A528's +4C target 28E418 returns directly. */
-    gh_actor_motion_status result=em202?mark_202(state,owner,&entry,frontier):
-        em2a2?mark_2a2(state,&entry,frontier):em3031?gh_enemy3031_mark_solid(entry.enemy3031,entry.solids,frontier):GH_ACTOR_MOTION_OK;
+    gh_actor_motion_status result = em202   ? mark_202(state, owner, &entry, frontier)
+                                    : ema5  ? mark_ema5(state, &entry, frontier)
+                                    : em2a2 ? mark_2a2(state, &entry, frontier)
+                                    : em3031
+                                        ? gh_enemy3031_mark_solid(entry.enemy3031, entry.solids, frontier)
+                                        : GH_ACTOR_MOTION_OK;
     if(result)return result;
     put(view->bytes+0x250,word(view->bytes+0x250)|0x80000002u);
     state->stage=3;
@@ -430,7 +450,8 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
     const int ema7=kind==0x2a7&&gh_enemy_ems_ema7_retirement_owner(owner,handle);
     const int ema4=kind==0x2a4&&gh_enemy_ems_ema4_retirement_owner(owner,handle);
     const int ema8=kind==0x2a8&&gh_enemy_ems_ema8_retirement_owner(owner,handle);
-    const int heavy=(kind==0x2a2||ema3||ema7||ema4||ema8)&&entry.enemy2a2&&view->size>=0x15f0&&view->original_vtable214==0x448ca0;
+    const int ema5=kind==0x2a5&&gh_enemy_ems_ema5_retirement_owner(owner,handle);
+    const int heavy=ema5||((kind==0x2a2||ema3||ema7||ema4||ema8)&&entry.enemy2a2&&view->size>=0x15f0&&view->original_vtable214==0x448ca0);
     const int scenery=scenery_2ad(&entry,kind);
     const int em3031=entry.enemy3031&&gh_enemy3031_model_retained(entry.model);
     if(!standard&&!heavy&&!scenery&&!em3031)return stop(frontier,0x30fa00);
@@ -444,7 +465,7 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
         if(status){*frontier=0x2a84a8;return status;}
         state->owner=owner;state->handle=handle;state->effect=effect;state->effect_context=effect_context;
         if(em3031)entry.enemy3031->retirement_started=1;
-        state->entry=standard?0x202058:heavy?0x284a90:em3031?(kind==0x230?0x2772f8:0x2780c0):0x28e068;
+        state->entry=standard?0x202058:ema5?0x289788:heavy?0x284a90:em3031?(kind==0x230?0x2772f8:0x2780c0):0x28e068;
         put(bytes+0x214,vtable);
         state->stage=1;
     }
@@ -591,6 +612,9 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                        !r200_exchanged_destructor_owner(&entry, dependency) && !r102_runner && !r101_em0f &&
                        !devil)
               return stop(frontier, 0x202098);
+        }else if(ema5){
+            /*2897B0 owns a distinct optional item at15B0. Do not read EMA2's15C4 mesh.*/
+            if(word(bytes+0x15b0))return stop(frontier,0x1c2370);
         }else if(heavy){
             if(word(bytes+0x15c4)){
                 const gh_actor_motion_status status=gh_enemy_detach_offer_001c2370(entry.model,frontier);
@@ -607,11 +631,16 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
         state->stage=3;
     }
     if(state->stage==3){
-        gh_actor_motion_status status=standard?mark_202(&state->virtual_mark,owner,&entry,frontier):
-            heavy?mark_2a2(&state->virtual_mark,&entry,frontier):em3031?gh_enemy3031_mark_solid(entry.enemy3031,entry.solids,frontier):GH_ACTOR_MOTION_OK;
-        if(status)return status;
-        put(bytes+0x214,0x44a660);
-        state->stage=4;
+      gh_actor_motion_status status = standard ? mark_202(&state->virtual_mark, owner, &entry, frontier)
+                                      : ema5   ? mark_ema5(&state->virtual_mark, &entry, frontier)
+                                      : heavy  ? mark_2a2(&state->virtual_mark, &entry, frontier)
+                                      : em3031
+                                          ? gh_enemy3031_mark_solid(entry.enemy3031, entry.solids, frontier)
+                                          : GH_ACTOR_MOTION_OK;
+      if (status)
+        return status;
+      put(bytes + 0x214, 0x44a660);
+      state->stage = 4;
     }
     if(state->stage==4){
         gh_game_init_state *init=devil?entry.init:standard?entry.enemy202->b.entry.init:

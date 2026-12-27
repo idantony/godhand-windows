@@ -113,6 +113,8 @@ static uint32_t creator(uint32_t type){
    return 0x3149b0;
  case 0x326:
    return 0x314a20;
+ case 0x431:
+   return 0x317c00;
  case 0x330:
    return 0x314e80;
  case 0x331:
@@ -391,6 +393,7 @@ static size_t class_bytes(uint32_t type)
   case 0x309:
     return 0x9c0;
   case 0x330:
+  case 0x431:
   case 0x406:
   case 0x407:
   case 0x408:
@@ -571,6 +574,7 @@ static gh_scene_placement_status construct_class(uint32_t type, void *p, size_t 
   case 0x30e:
     return gh_om30e_construct_0018ec98(p, bytes, out);
   case 0x330:
+  case 0x431:
   case 0x406:
   case 0x407:
   case 0x408:
@@ -795,7 +799,102 @@ static gh_scene_placement_status initialize_class(gh_om_factory*f,gh_om_object*o
  if(gh_om_placed_weapon_kind(o->source.type))return gh_om382_initialize_001c9268((gh_om382_state*)o->initialization,o,b,out);
  const gh_om_fragment_profile *fragment=gh_om_fragment_profile_for(o->source.type);
  if(fragment)return gh_om_fragment_initialize(fragment,(gh_om303_state*)o->initialization,o,b,out);
- switch(o->source.type){case 0x40e:return gh_ol0e_initialize_00171de8((gh_ol0e_state*)o->initialization,o,b,out);case 0x41b:return gh_ol1b_initialize_0017ac90((gh_om303_state*)o->initialization,o,b,out);case 0x425:return gh_ol25_initialize_0017ec98((gh_ol25_state*)o->initialization,o,b,out);case 0x31f:return gh_om31f_initialize_00194080((gh_om31f_state*)o->initialization,o,b,out);case 0x3b0:return gh_om3b0_initialize_001b2548((gh_om3b0_state*)o->initialization,o,b,out);case 0x3b5:return gh_om3b5_initialize_001b57e8((gh_om3b5_state*)o->initialization,o,b,f,out);case 0x351:return gh_om351_initialize_001a6098(o->initialization,o,b,out);case 0x300:case 0x30f:case 0x313:case 0x331:case 0x333:return gh_om_door_initialize_001b7118(o->initialization,o,b,out);case 0x301:return gh_om301_initialize_00186a80((gh_om309_state*)o->initialization,o,b,out);case 0x303:return gh_om303_initialize_00187a78((gh_om303_state*)o->initialization,o,b,out);case 0x304:return gh_om304_initialize_00187d88((gh_om304_state*)o->initialization,o,b,out);case 0x305:return gh_om305_initialize_00188b50((gh_om305_state*)o->initialization,o,b,out);case 0x307:return gh_om307_initialize_001890b0((gh_om307_state*)o->initialization,o,b,out);case 0x30b:return gh_om30b_initialize_0018cf88((gh_om309_state*)o->initialization,o,b,out);case 0x30c:return gh_om30c_initialize_0018dd40((gh_om309_state*)o->initialization,o,b,out);case 0x332:return gh_om332_initialize_0019c670((gh_om309_state*)o->initialization,o,b,out);case 0x30a:return gh_om30a_initialize_0018c180((gh_om30a_state*)o->initialization,o,b,out);case 0x411:return gh_ol11_initialize_00174890((gh_om30a_state*)o->initialization,o,b,out);case 0x410:case 0x419:case 0x41a:case 0x41f:case 0x42e:return gh_ol10_19_initialize((gh_om30a_state*)o->initialization,o,b,out);case 0x30e:return gh_om30e_initialize_0018ed30((gh_om30e_state*)o->initialization,o,b,out);case 0x330:case 0x406:case 0x407:case 0x408:case 0x409:return gh_om_simple_box_initialize((gh_om30e_state*)o->initialization,o,b,out);case 0x310:return gh_om310_initialize_0018f218((gh_om310_state*)o->initialization,o,b,out);case 0x311:return gh_om311_initialize_001902f8((gh_om311_state*)o->initialization,o,b,out);case 0x317:case 0x318:case 0x319:case 0x31a:return gh_om31a_initialize_001932d8((gh_om303_state*)o->initialization,o,b,out);case 0x320:return gh_om320_initialize_00195d08((gh_om320_state*)o->initialization,o,b,out);case 0x322:return gh_om322_initialize_00196188((gh_om322_state*)o->initialization,o,b,out);case 0x323:return gh_om323_initialize_001977b0((gh_om323_state*)o->initialization,o,b,out);case 0x324:return gh_om324_initialize_00198d40((gh_om324_state*)o->initialization,o,b,out);case 0x325:return gh_om325_initialize_001990a0((gh_om309_state*)o->initialization,o,b,out);case 0x326:return gh_om326_initialize_00199e58((gh_om30e_state*)o->initialization,o,b,out);case 0x338:return gh_om338_initialize_0019dfb8((gh_om303_state*)o->initialization,o,b,out);case 0x339:return gh_om339_initialize_0019e2a8((gh_om303_state*)o->initialization,o,b,out);case 0x33f:return gh_om33f_initialize_0019f190((gh_om33f_state*)o->initialization,o,b,out);case 0x346:return gh_om346_initialize_001a0e98((gh_om346_state*)o->initialization,o,b,out);case 0x412:case 0x413:return gh_ol12_pair_initialize((gh_om346_state*)o->initialization,o,b,out);case 0x34f:return gh_om34f_initialize_001a4430(o->initialization,o,b,out);case 0x314:return gh_om_single_door_initialize(o->initialization,o,b,out);case 0x354:return gh_om354_initialize_001a8200(o->initialization,o,b,out);case 0x355:return gh_om355_initialize_001a83e0(o->initialization,o,b,out);
+ switch (o->source.type) {
+ case 0x40e:
+   return gh_ol0e_initialize_00171de8((gh_ol0e_state *)o->initialization, o, b, out);
+ case 0x41b:
+   return gh_ol1b_initialize_0017ac90((gh_om303_state *)o->initialization, o, b, out);
+ case 0x425:
+   return gh_ol25_initialize_0017ec98((gh_ol25_state *)o->initialization, o, b, out);
+ case 0x31f:
+   return gh_om31f_initialize_00194080((gh_om31f_state *)o->initialization, o, b, out);
+ case 0x3b0:
+   return gh_om3b0_initialize_001b2548((gh_om3b0_state *)o->initialization, o, b, out);
+ case 0x3b5:
+   return gh_om3b5_initialize_001b57e8((gh_om3b5_state *)o->initialization, o, b, f, out);
+ case 0x351:
+   return gh_om351_initialize_001a6098(o->initialization, o, b, out);
+ case 0x300:
+ case 0x30f:
+ case 0x313:
+ case 0x331:
+ case 0x333:
+   return gh_om_door_initialize_001b7118(o->initialization, o, b, out);
+ case 0x301:
+   return gh_om301_initialize_00186a80((gh_om309_state *)o->initialization, o, b, out);
+ case 0x303:
+   return gh_om303_initialize_00187a78((gh_om303_state *)o->initialization, o, b, out);
+ case 0x304:
+   return gh_om304_initialize_00187d88((gh_om304_state *)o->initialization, o, b, out);
+ case 0x305:
+   return gh_om305_initialize_00188b50((gh_om305_state *)o->initialization, o, b, out);
+ case 0x307:
+   return gh_om307_initialize_001890b0((gh_om307_state *)o->initialization, o, b, out);
+ case 0x30b:
+   return gh_om30b_initialize_0018cf88((gh_om309_state *)o->initialization, o, b, out);
+ case 0x30c:
+   return gh_om30c_initialize_0018dd40((gh_om309_state *)o->initialization, o, b, out);
+ case 0x332:
+   return gh_om332_initialize_0019c670((gh_om309_state *)o->initialization, o, b, out);
+ case 0x30a:
+   return gh_om30a_initialize_0018c180((gh_om30a_state *)o->initialization, o, b, out);
+ case 0x411:
+   return gh_ol11_initialize_00174890((gh_om30a_state *)o->initialization, o, b, out);
+ case 0x410:
+ case 0x419:
+ case 0x41a:
+ case 0x41f:
+ case 0x42e:
+   return gh_ol10_19_initialize((gh_om30a_state *)o->initialization, o, b, out);
+ case 0x30e:
+   return gh_om30e_initialize_0018ed30((gh_om30e_state *)o->initialization, o, b, out);
+ case 0x330:
+ case 0x431:
+ case 0x406:
+ case 0x407:
+ case 0x408:
+ case 0x409:
+   return gh_om_simple_box_initialize((gh_om30e_state *)o->initialization, o, b, out);
+ case 0x310:
+   return gh_om310_initialize_0018f218((gh_om310_state *)o->initialization, o, b, out);
+ case 0x311:
+   return gh_om311_initialize_001902f8((gh_om311_state *)o->initialization, o, b, out);
+ case 0x317:
+ case 0x318:
+ case 0x319:
+ case 0x31a:
+   return gh_om31a_initialize_001932d8((gh_om303_state *)o->initialization, o, b, out);
+ case 0x320:
+   return gh_om320_initialize_00195d08((gh_om320_state *)o->initialization, o, b, out);
+ case 0x322:
+   return gh_om322_initialize_00196188((gh_om322_state *)o->initialization, o, b, out);
+ case 0x323:
+   return gh_om323_initialize_001977b0((gh_om323_state *)o->initialization, o, b, out);
+ case 0x324:
+   return gh_om324_initialize_00198d40((gh_om324_state *)o->initialization, o, b, out);
+ case 0x325:
+   return gh_om325_initialize_001990a0((gh_om309_state *)o->initialization, o, b, out);
+ case 0x326:
+   return gh_om326_initialize_00199e58((gh_om30e_state *)o->initialization, o, b, out);
+ case 0x338:
+   return gh_om338_initialize_0019dfb8((gh_om303_state *)o->initialization, o, b, out);
+ case 0x339:
+   return gh_om339_initialize_0019e2a8((gh_om303_state *)o->initialization, o, b, out);
+ case 0x33f:
+   return gh_om33f_initialize_0019f190((gh_om33f_state *)o->initialization, o, b, out);
+ case 0x346:
+   return gh_om346_initialize_001a0e98((gh_om346_state *)o->initialization, o, b, out);
+ case 0x412:
+ case 0x413:
+   return gh_ol12_pair_initialize((gh_om346_state *)o->initialization, o, b, out);
+ case 0x34f:
+   return gh_om34f_initialize_001a4430(o->initialization, o, b, out);
+ case 0x314:
+   return gh_om_single_door_initialize(o->initialization, o, b, out);
+ case 0x354:
+   return gh_om354_initialize_001a8200(o->initialization, o, b, out);
+ case 0x355:
+   return gh_om355_initialize_001a83e0(o->initialization, o, b, out);
  case 0x416: {
    /* 178870: clear the fall velocity only after the base model is bound. */
    gh_scene_placement_status e = gh_om_common_initialize_001b6fb8(o->initialization, o, b, out);
@@ -806,7 +905,9 @@ static gh_scene_placement_status initialize_class(gh_om_factory*f,gh_om_object*o
  case 0x358:return initialize_om358(o->initialization,o,b,out);
  case 0x35b:case 0x34e:case 0x40b:case 0x40f:case 0x41e:return gh_om_common_initialize_001b6fb8(o->initialization,o,b,out);
  case 0x356:return gh_om_common_initialize_001b6fb8(o->initialization,o,b,out); /* 1A8758 */case 0x35a:return gh_om35a_initialize_001abe80((gh_om35a_state*)o->initialization,o,b,out);
- case 0x40a:case 0x40d:case 0x41d:case 0x424:return gh_om_door2_initialize((gh_om_door2_state*)o->initialization,o,b,out);case 0x35e:case 0x35f:return gh_om35ef_initialize((gh_om35ef_state*)o->initialization,o,b,out);case 0x35d:return gh_om35d_initialize_001ae928((gh_om35d_state*)o->initialization,o,b,out);case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return gh_om382_initialize_001c9268((gh_om382_state*)o->initialization,o,b,out);case 0x308:return gh_om308_initialize_0018a680((gh_om309_state*)o->initialization,o,b,out);case 0x309:return gh_om309_initialize_0018b378((gh_om309_state*)o->initialization,o,b,out);case 0x3d0:case 0x3d9:case 0x3e1:case 0x3e2:case 0x3da:case 0x3db:case 0x3dc:case 0x3dd:case 0x3d3:case 0x3d4:case 0x3d5:return gh_om_r101_item_initialize_001c0128(o->initialization,o,b,out);case 0x40c:return gh_om40c_initialize_00171140((gh_om041c_state*)o->initialization,o,b,out);case 0x430:return gh_ol30_initialize_00182958((gh_om041c_state*)o->initialization,o,b,out);case 0x357:case 0x41c:return gh_om041c_initialize_0017b940((gh_om041c_state*)o->initialization,o,b,out);default:return GH_PLACE_UNSUPPORTED;}}
+ case 0x40a:case 0x40d:case 0x41d:case 0x424:return gh_om_door2_initialize((gh_om_door2_state*)o->initialization,o,b,out);case 0x35e:case 0x35f:return gh_om35ef_initialize((gh_om35ef_state*)o->initialization,o,b,out);case 0x35d:return gh_om35d_initialize_001ae928((gh_om35d_state*)o->initialization,o,b,out);case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return gh_om382_initialize_001c9268((gh_om382_state*)o->initialization,o,b,out);case 0x308:return gh_om308_initialize_0018a680((gh_om309_state*)o->initialization,o,b,out);case 0x309:return gh_om309_initialize_0018b378((gh_om309_state*)o->initialization,o,b,out);case 0x3d0:case 0x3d9:case 0x3e1:case 0x3e2:case 0x3da:case 0x3db:case 0x3dc:case 0x3dd:case 0x3d3:case 0x3d4:case 0x3d5:return gh_om_r101_item_initialize_001c0128(o->initialization,o,b,out);case 0x40c:return gh_om40c_initialize_00171140((gh_om041c_state*)o->initialization,o,b,out);case 0x430:return gh_ol30_initialize_00182958((gh_om041c_state*)o->initialization,o,b,out);case 0x357:case 0x41c:return gh_om041c_initialize_0017b940((gh_om041c_state*)o->initialization,o,b,out);default:return GH_PLACE_UNSUPPORTED;
+ }
+}
 static gh_scene_placement_status abort_class(gh_om_object *o)
 {
   if (o->source.type == 0x416)
@@ -920,6 +1021,7 @@ static gh_scene_placement_status abort_class(gh_om_object *o)
   case 0x30e:
   case 0x326:
   case 0x330:
+  case 0x431:
   case 0x406:
   case 0x407:
   case 0x408:
@@ -1794,6 +1896,19 @@ gh_scene_placement_status gh_om_factory_create_em0d25_3be(gh_om_factory *f, gh_o
   return create_runtime(f, c, 0x3be, 0xffff, out, 1);
 }
 
+#include "game_om_r301_em70_projectile.h"
+#include "game_enemy_r301_em70_shot.h"
+gh_scene_placement_status gh_om_factory_create_r301_em70_3be(gh_om_factory *f, gh_om_runtime_create *c,
+                                                             const gh_enemy_entry *e, gh_om_object **out)
+{
+  if (!f || !f->bound || !c || !out)
+    return GH_PLACE_ARGUMENT;
+  *out = NULL;
+  if (!gh_enemy_r301_em70_shot_source(e) || e->b.work != f->bindings.work ||
+      e->b.pools != f->bindings.pools)
+    return fail(f, 0x26bef0, 0x3be, GH_PLACE_UNSUPPORTED);
+  return create_runtime(f, c, 0x3be, 0xffff, out, 1);
+}
 gh_scene_placement_status gh_om_factory_create_r704_3be(gh_om_factory *f, gh_om_runtime_create *c,
                                                         const gh_enemy_entry *e, gh_om_object **out)
 {

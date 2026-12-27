@@ -247,6 +247,7 @@ gh_actor_motion_status gh_enemy_ems_unsuspend_002948e8(const gh_enemy_ems *,
     const gh_game_init_state *, uint32_t *frontier);
 /* Native cancellation after task shutdown, before manager/pools/shape cleanup.
  * This does not execute the original gameplay escape or destructor. */
+int gh_enemy_ems_ema5_retirement_owner(gh_enemy_ems *,uint32_t handle);
 gh_actor_motion_status gh_enemy_ems_release_native(gh_enemy_ems **, uint32_t *frontier);
 /* Native shutdown: retire retained C stacks before shared sound/resource abort.
  * Includes unpublished construction owners; no original EMS state changes. */

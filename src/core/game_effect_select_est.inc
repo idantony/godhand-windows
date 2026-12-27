@@ -345,12 +345,33 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   for(unsigned i=0;i<3;i++)if(!r801_spread_row(entry.bytes+16+i*0x2f0,i))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
+ if (c->request.bank == 0xc8 && r301_em70_c807_est(c->request.index)) {
+   const gh_om_object *o = b->model ? gh_om3be_r301_em70_registered_owner(b->model, NULL) : NULL;
+   const gh_om3be_state *state = o ? (const gh_om3be_state *)o->initialization : NULL;
+   if (!o || b->model->work != b->work || !gh_om3be_r301_em70_launch_request(b->model, c) ||
+       c->request.actor != &o->view || c->request.mode || c->request.selector != -1 ||
+       c->configuration_model || c->configuration_nested_scale || c->count != 1 ||
+       c->request.index != r301_em70_projectile_member(w(o->view.bytes + 0x610)) ||
+       entry.bytes != state->em70_resource.bytes + r301_em70_c807_est(c->request.index) ||
+       entry.size != 0x300 || !r301_em70_c807_record((gh_effect_view){entry.bytes + 16, 0x2f0}))
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+ }
  if (c->request.bank == 0xb8 && c->request.index == 4) {
    if (!b->model || b->model->work != b->work || !gh_om3be_em60_launch_request(b->model, c) ||
        c->request.mode || c->request.selector != -1 || c->count != 4 || entry.size != 16 + 4 * 0x2f0)
      return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
    for (unsigned i = 0; i < 4; i++)
      if (!em60_ranged_projectile_row(c->owner, 4, (gh_effect_view){entry.bytes + 16 + i * 0x2f0, 0x2f0}))
+       return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+ }
+ if (c->request.bank == 0xc8 && c->request.index == 3 && b->work && b->work->room == 0x301) {
+   const gh_om3be_state *state = r301_em70_c803_request(c, b);
+   if (!state || c->count != 8 || entry.size != 16 + 8 * 0x2f0 ||
+       entry.bytes != state->em70_resource.bytes + 0x4991d0u)
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   for (unsigned i = 0; i < 8; ++i)
+     if (!r301_em70_c803_source(&state->em70_resource.source,
+                                (gh_effect_view){entry.bytes + 16 + i * 0x2f0, 0x2f0}))
        return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
  }
  if (gh_om3be_em60_impact_request(b->model, c)) {

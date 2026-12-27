@@ -102,6 +102,8 @@ typedef struct gh_enemy202_move {
     gh_enemy_em1f_clone_call split_spawn;
     uint8_t split_count, split_cursor;
     gh_om_runtime_create projectile_create[2];
+    float r301_shot_origin[3],r301_shot_velocity[3];
+    uint8_t r301_shot_stage,r301_shot_heat;
     float r801_a6_velocity[3];
     uint8_t selector_rear_pending; /* Preserve the committed268300 draw across a ray retry. */
     uint8_t r801_a6_variants[4],r801_a6_shot_index,r801_a6_shot_count,r801_a6_rank_checked,r801_a6_choice_drawn,r801_a6_choice_bit;

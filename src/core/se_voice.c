@@ -7811,7 +7811,8 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
    v->r607_3b7_handle = v->model->enemy_entry->handle;
  }
  if (r603_pair3e_voice(v, origin, NULL)) {
-   v->registered_r603_pair3e = (uint8_t)(w(v->model->root.bytes + 0x564) == 0x274 ? 2 : 1);
+   const unsigned family = w(v->model->root.bytes + 0x564) == 0x274 ? 2u : 1u;
+   v->registered_r603_pair3e = (uint8_t)(family + (v->model->work->room == 0x301 ? 2u : 0u));
    v->r603_pair3e_handle = v->model->enemy_entry->handle;
  }
  v->registered_r504_melee15=(uint8_t)r504_em60_melee15_voice(v,origin,NULL);

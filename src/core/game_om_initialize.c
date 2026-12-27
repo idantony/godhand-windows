@@ -905,6 +905,7 @@ gh_scene_placement_status gh_om3be_launch_r801_001bb548(gh_om3be_state*s,const g
   return gh_om3be_launch_001bb548(s, &e->object.view, origin, velocity, heat, type, effects);
 }
 #include "game_om_em0d25.inc"
+#include "game_om_r301_em70_projectile.inc"
 /* Original 26BEF0 hands the positioned object to subtype dispatch 1BB548. */
 gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
  const gh_title_player_view *shooter,const float origin[3],const float velocity[3],
@@ -916,6 +917,7 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
        !(launch_type==2&&s->em60_issued&&s->em60_shooter&&shooter==&s->em60_shooter->object.view) &&
        !(launch_type==1&&s->em50_issued==2&&s->em50_shooter&&shooter==&s->em50_shooter->object.view) &&
        !(launch_type==0x13&&s->em0d25_issued&&s->em0d25_shooter&&shooter==&s->em0d25_shooter->object.view) &&
+       !(gh_om3be_r301_em70_launch_index(launch_type)&&s->em70_type==launch_type&&s->em70_shooter&&shooter==&s->em70_shooter->object.view)&&
        !(launch_type == 17 && s->r704_issued && s->r704_shooter &&
          shooter == &s->r704_shooter->object.view) &&
        !((launch_type == 40 || launch_type == 39 || launch_type == 31 || launch_type == 36 ||
@@ -1000,12 +1002,15 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
  if(s->stage==7){
   gh_effect_create_call *call=&s->launch_effect;
   if(!call->active){
-    const gh_effect_create_request request = {.bank = launch_type == 2                            ? 0xb8
-                                                      : launch_type == 17                         ? 0xbd
-                                                      : launch_type == 31                         ? 0xc2
-                                                      : (launch_type == 3 || launch_type == 0x13) ? 0x58
-                                                                                                  : 0xa8,
-                                              .index = launch_type == 2                            ? 4
+    const gh_effect_create_request request = {.bank = gh_om3be_r301_em70_launch_index(launch_type) ? 0xc8
+                                                      : launch_type == 2                           ? 0xb8
+                                                      : launch_type == 17                          ? 0xbd
+                                                      : launch_type == 31                          ? 0xc2
+                                                      : (launch_type == 3 || launch_type == 0x13)  ? 0x58
+                                                                                                   : 0xa8,
+                                              .index = gh_om3be_r301_em70_launch_index(launch_type)
+                                                           ? gh_om3be_r301_em70_launch_index(launch_type)
+                                                       : launch_type == 2                          ? 4
                                                        : launch_type == 17                         ? 2
                                                        : launch_type == 31                         ? 0x0d
                                                        : (launch_type == 3 || launch_type == 0x13) ? 0x40

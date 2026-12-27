@@ -31,7 +31,8 @@ static int r603_pair_getup_ground_source(const gh_actor_model *model, const gh_t
 {
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
-  if (!m || !e || !model->work || model->work->room != 0x603 || m->b.model != model ||
+  if (!m || !e || !model->work ||
+      (model->work->room != 0x603 && model->work->room != 0x301) || m->b.model != model ||
       actor != &e->object.view || model->root.bytes != actor->bytes ||
       !gh_r603_attack_owner_mode(&m->b, !issuing))
     return 0;

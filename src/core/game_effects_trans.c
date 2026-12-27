@@ -182,7 +182,8 @@ static gh_effect_status draw_sprite_copies_002f2a00(gh_game_effects_trans *s,con
    if (!count || count != word(v->record.bytes + 0x18c) || word(p + 0xf0) != 0x44ef08u || word(p + 0x2b4) ||
        word(p + 0x2b8) != count || p[0x2d0] ||
        (!gh_effect_r704_native_esp_is_bound(s->b.storage.effects, v) &&
-        !gh_effect_r704_37e_copies15_is_bound(s->b.storage.effects, v)))
+        !gh_effect_r704_37e_copies15_is_bound(s->b.storage.effects, v) &&
+        !gh_effect_r301_em70_projectile_copies15_is_bound(s->b.storage.effects,v)))
      return fail(s, 0x2f2df8, GH_EFFECT_UNSUPPORTED);
    float original[3], point[3], step[3];
    memcpy(original, p + 0x40, 12);

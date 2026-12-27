@@ -32,6 +32,7 @@ enum { EMS_ROWS=64, EMS_ROW_BYTES=24, EMS_ROWS_OFFSET=12 };
 typedef struct {
     gh_enemy_entry entry;
     gh_enemy2a2_virtual_init init;
+    gh_enemy2a2_node_names ema5_names;
 } ems_2a2;
 
 typedef struct {
@@ -479,14 +480,28 @@ static gh_actor_motion_status enter_2a2(ems_entry *slot,const gh_enemy_ems_bindi
         if(status){*frontier=0x30fa98;return model_error(status);}
     }
     int result;
-    status=gh_enemy2a2_initialize_00284af8(&heavy->init,&entry->object.view,request,0,
-        &entry->resource,&init,&pose,b->names_2a2,actor->numeric_policy,&result);
+    const int casino = gh_enemy_ema5_is_entry(request, entry_bindings->work->room);
+    if (casino) {
+      if (!heavy->ema5_names.initialized &&
+          gh_enemy_ema5_node_names_from_elf(&heavy->ema5_names, entry_bindings->boot_elf,
+                                            entry_bindings->boot_elf_bytes)) {
+        *frontier = 0x14b730;
+        return GH_ACTOR_MOTION_UNSUPPORTED;
+      }
+      status = gh_enemy_ema5_initialize_002897f0(&heavy->init, &entry->object.view, request, 0,
+                                                 &entry->resource, &init, &pose, &heavy->ema5_names,
+                                                 actor->numeric_policy, &result);
+    } else {
+      status =
+          gh_enemy2a2_initialize_00284af8(&heavy->init, &entry->object.view, request, 0, &entry->resource,
+                                          &init, &pose, b->names_2a2, actor->numeric_policy, &result);
+    }
     if(status){
-        if(!b->names_2a2->initialized && heavy->init.pose.frontier==0x31d000){
+        if(!casino && !b->names_2a2->initialized && heavy->init.pose.frontier==0x31d000){
             *frontier=0x14b730;
             return GH_ACTOR_MOTION_UNSUPPORTED;
         }
-        *frontier=heavy->init.frontier?heavy->init.frontier:0x284af8;
+        *frontier=heavy->init.frontier?heavy->init.frontier:casino?0x2897f0:0x284af8;
         return model_error(status);
     }
     if(result!=1){
@@ -618,6 +633,25 @@ static gh_actor_motion_status release_2ad(ems_entry *slot,gh_game_effects *effec
     return GH_ACTOR_MOTION_OK;
 }
 
+int gh_enemy_ems_ema5_retirement_owner(gh_enemy_ems *owner, uint32_t handle)
+{
+  gh_enemy_ems_live live;
+  if (!owner || gh_enemy_ems_live_at(owner, handle, &live) || !live.enemy2a2 || !live.actor || !live.model)
+    return 0;
+  const gh_enemy2a2_init *p = &live.enemy2a2->prefix;
+  const gh_title_player_view *v = &live.actor->view;
+  return p->bindings.work && gh_enemy_ema5_is_entry(&p->request, p->bindings.work->room) && v == p->root &&
+         v->bytes && v->size >= 0x1600 && v->original_vtable214 == 0x448e20 &&
+         live.model == &p->model.model && live.model->root.bytes == v->bytes &&
+         live.model->native_identity == live.model && live.model->bound && live.model->ready &&
+         p->resource.bytes && p->resource.file_extent_known &&
+         p->resource.file_extent <= p->resource.size && p->resource.source.owner &&
+         !gh_game_objects_validate_source(p->resource.source.owner, &p->resource.source, p->resource.bytes,
+                                          p->resource.file_extent) &&
+         p->motion.b.model == live.model && p->motion.b.resource == p->resource.bytes &&
+         p->motion.b.resource_bytes == p->resource.file_extent;
+}
+
 static gh_actor_motion_status release_2a2(ems_entry *entry,uint32_t *frontier)
 {
     ems_2a2 *heavy=entry->enemy2a2;
@@ -629,7 +663,11 @@ static gh_actor_motion_status release_2a2(ems_entry *entry,uint32_t *frontier)
             return GH_ACTOR_MOTION_BUSY;
         }
     }
-    gh_actor_model_status status=gh_enemy2a2_release_native(&heavy->init);
+    const gh_enemy2a2_init *prefix = &heavy->init.prefix;
+    const int ema5 =
+        prefix->bindings.work && gh_enemy_ema5_is_entry(&prefix->request, prefix->bindings.work->room);
+    gh_actor_model_status status =
+        ema5 ? gh_enemy_ema5_release_native(&heavy->init) : gh_enemy2a2_release_native(&heavy->init);
     if(status){*frontier=heavy->init.frontier;return model_error(status);}
     status=gh_enemy_entry_abort_prefix(&heavy->entry);
     if(status){*frontier=heavy->entry.frontier;return model_error(status);}
@@ -725,7 +763,8 @@ static gh_scene_placement_status spawn(gh_enemy_ems *owner,uint32_t *frontier,in
                 status=enter_202(entry,bindings,&request,frontier);
                 if(status&&!entry->enemy202)return GH_PLACE_MEMORY;
             }else if (bindings->names_2a2 &&
-                ((index==5 && request.entry_number==6 && request.object_kind==0x2a2 &&
+                (gh_enemy_ema5_is_entry(&request,bindings->actor.entry.work->room) ||
+                 (index==5 && request.entry_number==6 && request.object_kind==0x2a2 &&
                   request.dependency_kind==0x2a2 && request.appearance==0) ||
                  (bindings->actor.entry.work->room==0x102 && gh_enemy2a2_is_r102_entry(&request)) ||
                  (bindings->actor.entry.work->room==0x200 && gh_enemy2a2_is_r200_entry(&request)) ||
@@ -981,7 +1020,7 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
        gh_enemy_is_cem00_placement(request,room)){
         status=enter_202(entry,owner->bindings,request,frontier);
         if(!entry->enemy202)return GH_PLACE_MEMORY;
-    } else if ((heavy || (room == 0x101 && gh_enemy2a2_is_r101_entry(request)) ||
+    } else if ((heavy || gh_enemy_ema5_is_entry(request,room) || (room == 0x101 && gh_enemy2a2_is_r101_entry(request)) ||
                 (room == 0x200 && gh_enemy2a2_is_r200_entry(request)) || gh_enemy2a2_is_r205_entry(request,room) ||
                 (gh_enemy2a2_is_r204_entry(request, room) || gh_enemy2a2_is_stage3_entry(request, room) ||
                  gh_enemy2a2_is_r500_entry(request, room) || gh_enemy2a2_is_later_entry(request, room))) &&
@@ -2979,7 +3018,8 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
          * and its no-op virtual mark before unlink_slot commits. Destruction
          * remains a separate operation, including its live-effect guards. */
         const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
-        if (kind != 0x202 && kind != 0x2a2 && !scenery && !r103 && !r104 && !ema3 && !ema7 && !ema4 &&
+        const int ema5=kind==0x2a5&&gh_enemy_ems_ema5_retirement_owner(owner,handle);
+        if (kind != 0x202 && kind != 0x2a2 && !ema5 && !scenery && !r103 && !r104 && !ema3 && !ema7 && !ema4 &&
             !ema8 && !em3031 && !r200_key && !r200_release_all && !r302 && !r303 && !late && !r400_dead &&
             !r703_dead && !r702_dead && !r201_dead && !r204_dead && !r205_dead && !retired_devil && !street_devil &&
             !(entry && kind==0x20b && gh_enemy_r300_retirement_owner(&entry->move202,entry->enemy202)) &&

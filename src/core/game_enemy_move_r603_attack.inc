@@ -2,7 +2,7 @@
  * Selector6 projectile remains an explicit26BEF0 frontier, never a fake shot. */
 static gh_actor_motion_status advance_r603_attack(gh_enemy202_move *s, uint8_t *p)
 {
-  enum { BIND = 231, TRACK, SAMPLE, CHOOSE, ROTATE, TRANSLATE, MARKERS };
+  enum { BIND = 231, TRACK, SAMPLE, CHOOSE, ROTATE, TRANSLATE, MARKERS, SHOT, SHOT_SOUND };
   gh_enemy_actor *e = s->enemy;
   gh_actor_motion *m = s->runtime.motion;
   uint32_t pc = 0;
@@ -11,8 +11,12 @@ static gh_actor_motion_status advance_r603_attack(gh_enemy202_move *s, uint8_t *
       e->timers.held || e->timers.loose || e->timers.room_weapon_handle)
     return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
   const int far = s->pending_ai_pc == 0x22b9e0;
+  const int dash_return=far&&gh_r301_em70_dash3f_resource(&m->b)&&p[0x2f7]==1;
+  if(!s->substate67_stage&&dash_return&&!p[0x2f6]&&!gh_r301_em70_dash3f_row(m))
+    return stop(s,0x22b9e0,GH_ACTOR_MOTION_UNSUPPORTED);
   if (!s->substate67_stage) {
-    if (half(p + 0x2f4) != (far ? 0x3800 : 0x3700) || p[0x2f6] > (far ? 5 : 1) || p[0x2f7])
+    if (half(p + 0x2f4) != (far ? 0x3800 : 0x3700) || p[0x2f6] > (far ? 5 : 1) ||
+        (p[0x2f7]&&!dash_return))
       return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if ((p[0x2f6] & 1) && (!completed_registered_motion_call(s, 0, far ? 3 : 5, 2u * p[0x17c3]) ||
                            !gh_r603_attack_parameters(&m->b, m->motion.offset, m->sequence_offset,
@@ -71,7 +75,8 @@ static gh_actor_motion_status advance_r603_attack(gh_enemy202_move *s, uint8_t *
     s->substate67_stage = TRACK;
   }
   if (s->substate67_stage == TRACK) {
-    const int tracking = !far || (p[0x2f6] == 1) || (p[0x2f6] == 3 && word(p + 0x5f0));
+    const int tracking = !far || (!p[0x2f7]&&
+        ((p[0x2f6] == 1) || (p[0x2f6] == 3 && word(p + 0x5f0))));
     if (tracking && (!far || p[0x2f6] == 3)) {
       if (word(p + 0x5f0))
         put(p + 0x5f0, word(p + 0x5f0) - 1);
@@ -133,13 +138,56 @@ static gh_actor_motion_status advance_r603_attack(gh_enemy202_move *s, uint8_t *
     if (far) {
       if (number(word(p + 0x600)) > 0)
         put(p + 0x600, bits(sub(number(word(p + 0x600)), *e->b.canonical_rate)));
-      else if (half(p + 0x3ac) & 1u)
-        return stop(s, 0x26bef0, GH_ACTOR_MOTION_UNSUPPORTED);
+      else if (half(p + 0x3ac) & 1u) {
+        if (!gh_r301_em70_dash3f_resource(&m->b) || e->entry.request.entry_number > 4 ||
+            word(p + 0x564) < 0x270 || word(p + 0x564) > 0x274)
+          return stop(s, 0x26bef0, GH_ACTOR_MOTION_UNSUPPORTED);
+        s->projectile_create[0] = (gh_om_runtime_create){0};
+        s->r301_shot_stage = 0;
+        s->r301_shot_heat = 0;
+        s->substate67_stage = SHOT;
+      }
     } else {
       gh_actor_motion_status z = gh_enemy_attack_area_00260b30(s);
       if (z)
         return z;
     }
+    if(s->substate67_stage==MARKERS){
+    if (half(p + 0x3ac) & 3u)
+      put(p + 0x5fc, 1);
+    if (word(p + 0x5fc))
+      put(p + 0x16d4, word(p + 0x16d4) & ~0x400u);
+    s->substate67_stage = 5;
+    }
+  }
+  if (s->substate67_stage == SHOT) {
+    const gh_enemy202_move *previous = e->entry.reaction_move;
+    if (previous && previous != s)
+      return stop(s, 0x26bef0, GH_ACTOR_MOTION_BUSY);
+    e->entry.reaction_move = s;
+    gh_actor_motion_status z = r301_em70_shot(s);
+    e->entry.reaction_move = previous;
+    if (z)
+      return z;
+    put(p + 0x600, 0x40400000);
+    s->substate67_stage = SHOT_SOUND;
+  }
+  if (s->substate67_stage == SHOT_SOUND) {
+    if (!m->b.sound)
+      return stop(s, 0x2cba48, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (!s->reaction_sound.model)
+      s->reaction_sound = (gh_motion_sound_request){
+          .model = m->b.model, .actor = &e->entry.object.view, .bank = 1, .program = 0x22};
+    const gh_enemy202_move *previous = e->entry.reaction_move;
+    uint32_t handle = 0;
+    if (previous && previous != s)
+      return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
+    e->entry.reaction_move = s;
+    gh_actor_motion_status z = m->b.sound(m->b.sound_context, &s->reaction_sound, &handle, &pc);
+    e->entry.reaction_move = previous;
+    if (z)
+      return stop(s, pc ? pc : 0x2cba48, z);
+    s->reaction_sound = (gh_motion_sound_request){0};
     if (half(p + 0x3ac) & 3u)
       put(p + 0x5fc, 1);
     if (word(p + 0x5fc))

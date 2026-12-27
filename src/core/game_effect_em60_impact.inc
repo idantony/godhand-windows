@@ -29,6 +29,7 @@ static int em60_projectile_impact_row(const gh_game_effects *e,unsigned bank,gh_
  * projectile which has already entered retirement. */
 static int em60_projectile_impact_esp_bound(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
+  if(r301_em70_c803_esp(e,v))return 1;
   if (!e || !e->native || e->native->owner != e || !v || !v->payload || v->payload_size != 0x400 ||
       v->creator_identity != e->native->identity || v->actor || v->selector ||
       w(v->payload + 0x23a) != 0x000500b8u || w(v->payload + 0x10c) != UINT32_MAX ||
@@ -45,6 +46,7 @@ static int em60_projectile_impact_esp_bound(const gh_game_effects *e,const gh_ef
 /* World impact children do not borrow the retired projectile/shooter. */
 int gh_effect_em60_impact_emitter_is_bound(const gh_game_effects *e, const gh_effect_emitter_view *v)
 {
+  if(r301_em70_c803_emitter(e,v))return 1;
   if (!e || !e->native || e->native->owner != e || !v || v->creator != e ||
       v->creator_identity != e->native->identity || !v->initialized || !v->payload ||
       v->payload_size != 0x260 || v->actor || v->selector || v->model || v->part ||

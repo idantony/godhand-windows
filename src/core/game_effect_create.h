@@ -383,6 +383,7 @@ int gh_effect_event_ev25_copies15_bound(const gh_game_effects *,const gh_effect_
 /* R501 CORE0:12/55 cold-authenticated actorless rows, native source lineage. */
 int gh_effect_r501_cannon_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_r501_cannon_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
+int gh_effect_r301_em70_projectile_copies15_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 unsigned gh_effect_esp_type15_copies(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_type16_row_is_bound(gh_game_effects *,uint32_t tag,uint32_t mode,gh_effect_view);
 unsigned gh_effect_esp_type16_copies(gh_game_effects *,const gh_effect_esp_view *);

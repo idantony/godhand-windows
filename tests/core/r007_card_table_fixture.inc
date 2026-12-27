@@ -1,4 +1,5 @@
 #include "game_card_table.h"
+#include "r007_blackjack_fixture.inc"
 #include <string.h>
 /* Resource-free original numeric branches, using the real core-save view
  * and gold routines. This does not manufacture a running card scene. */
@@ -100,6 +101,7 @@ static int r007_native_card_table_regression(void)
   CARD_CHECK(!memcmp(before, raw, sizeof raw) && wager.amount == 100);
   CARD_CHECK(gh_card_table_wager_input(&wager, UINT64_C(0x20000000), save, NULL) == GH_CARD_WAGER_ERROR);
   CARD_CHECK(!memcmp(before, raw, sizeof raw) && wager.amount == 100);
+  CARD_CHECK(r007_native_blackjack_regression() == 0);
 #undef CARD_CHECK
   return 0;
 }

@@ -201,3 +201,5 @@ gh_actor_model_status gh_enemy2a2_init_release_prefix(gh_enemy2a2_init *s)
     if (!status) *s=(gh_enemy2a2_init){0};
     return status;
 }
+
+#include "game_enemy_ema5_init.inc"

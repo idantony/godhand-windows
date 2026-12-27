@@ -8,6 +8,10 @@ extern "C" {
 #endif
 
 #define GH_EM2A2_BYTES 0x1610u
+#define GH_EMA5_BYTES 0x1600u
+int gh_enemy_ema5_is_entry(const gh_enemy_request *, uint16_t room);
+gh_title_player_status gh_enemy_ema5_allocate_00313890(gh_game_title_player *, gh_heap *,
+                                                       const gh_boot_work *, int *original_nonnull);
 int gh_enemy2a2_is_r101_entry(const gh_enemy_request *request);
 int gh_enemy2a2_is_r200_entry(const gh_enemy_request *request);
 int gh_enemy2a2_is_r102_entry(const gh_enemy_request *request);

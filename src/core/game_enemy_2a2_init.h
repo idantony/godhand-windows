@@ -36,6 +36,9 @@ typedef struct {
 gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *,
     gh_title_player_view *, const gh_enemy_request *, uint32_t argument,
     const gh_object_view *, const gh_enemy2a2_init_bindings *, int *original_return);
+gh_actor_model_status gh_enemy_ema5_initialize_prefix_002897f0(gh_enemy2a2_init *,
+    gh_title_player_view *, const gh_enemy_request *, uint32_t argument,
+    const gh_object_view *, const gh_enemy2a2_init_bindings *, int *original_return);
 gh_actor_model_status gh_enemy2a2_init_release_prefix(gh_enemy2a2_init *);
 #ifdef __cplusplus
 }

@@ -141,8 +141,80 @@ gh_title_player_status gh_enemy2a2_construct_00284a28(void *raw,size_t extent,
     return GH_PLAYER_OK;
 }
 
-gh_title_player_status gh_enemy2a2_allocate_00313820(gh_game_title_player *actor,
-    gh_heap *room_heap,const gh_boot_work *work,int *original_nonnull)
+/* cEma5 has its own factory and virtual methods. The first two rooms
+ * share the casino staff pack, including inactive SetEm placements.
+ * Requests reach this point after the inactive bit has been cleared. */
+int gh_enemy_ema5_is_entry(const gh_enemy_request *r, uint16_t room)
+{
+  if (!r || r->object_kind != 0x2a5 || r->appearance || r->flags)
+    return 0;
+  const unsigned index = r->entry_number;
+  if (room == 0) {
+    if (index == 0 || index == 3 || index == 4)
+      return r->dependency_kind == 0x2ab && r->dependency_flags == 2;
+    return !r->dependency_flags &&
+           ((index == 1 && r->dependency_kind == 0x2a4) || (index == 5 && r->dependency_kind == 0x2a5));
+  }
+  if (room == 6)
+    return !index && r->dependency_kind == 0x2ab && r->dependency_flags == 2;
+  if (room != 1 || index > 14)
+    return 0;
+  switch (index) {
+  case 0:
+  case 5:
+  case 6:
+    return r->dependency_kind == 0x2ab && r->dependency_flags == 1;
+  case 1:
+  case 4:
+  case 14:
+    return r->dependency_kind == 0x2ab && r->dependency_flags == (index == 14 ? 2u : 0u);
+  case 2:
+  case 11:
+    return r->dependency_kind == 0x2a2 && !r->dependency_flags;
+  case 3:
+    return r->dependency_kind == 0x2a4 && !r->dependency_flags;
+  case 7:
+  case 9:
+    return r->dependency_kind == 0x2a9 && r->dependency_flags == (index == 7);
+  case 8:
+  case 10:
+    return r->dependency_kind == 0x2a7 && r->dependency_flags == (index == 10);
+  default:
+    return 0;
+  }
+}
+
+/* 310308 -> 311B78 -> 313890. Only these five quadwords receive
+ * the COP2 identity vector after the base cEnemy constructor. */
+static gh_title_player_status ema5_construct_00289728(void *raw, size_t extent, gh_title_player_view *out)
+{
+  if (!raw || !out)
+    return GH_PLAYER_ARGUMENT;
+  if (extent < GH_EMA5_BYTES)
+    return GH_PLAYER_BOUNDS;
+  gh_title_player_view view;
+  gh_title_player_status status = gh_enemy_base_construct_0028eb00(raw, extent, &view);
+  if (status)
+    return status;
+  uint8_t *bytes = raw;
+  static const size_t offsets[] = {0x1540, 0x1570, 0x1580, 0x1590, 0x15e0};
+  for (unsigned i = 0; i < sizeof offsets / sizeof offsets[0]; ++i) {
+    memset(bytes + offsets[i], 0, 12);
+    put_word(bytes + offsets[i] + 12, 0x3f800000);
+  }
+  bytes[0x1561] = 0xff;
+  put_word(bytes + 0x214, 0x448e20);
+  put_word(bytes + 0x4ac, 0x448db0);
+  view.original_vtable214 = 0x448e20;
+  view.original_kind4ac = 0x448db0;
+  *out = view;
+  return GH_PLAYER_OK;
+}
+
+static gh_title_player_status allocate_npc(gh_game_title_player *actor, gh_heap *room_heap,
+                                           const gh_boot_work *work, int *original_nonnull, size_t size,
+                                           gh_title_player_status (*construct)(void *, size_t,
+                                                                               gh_title_player_view *))
 {
     if (!actor || !room_heap || !work || !original_nonnull) return GH_PLAYER_ARGUMENT;
     *original_nonnull=0;
@@ -150,13 +222,12 @@ gh_title_player_status gh_enemy2a2_allocate_00313820(gh_game_title_player *actor
     if (word((const uint8_t *)work+0x594)&0x100000) return GH_PLAYER_OK;
 
     gh_r207_allocation allocation;
-    gh_mem_error allocated=gh_heap_allocate(room_heap,GH_EM2A2_BYTES,16,&allocation);
+    gh_mem_error allocated=gh_heap_allocate(room_heap,size,16,&allocation);
     if (allocated==GH_MEM_CAPACITY) return GH_PLAYER_OK;
     if (allocated) return GH_PLAYER_MEMORY;
-    memset(allocation.pointer,0,GH_EM2A2_BYTES);
+    memset(allocation.pointer,0,size);
     gh_title_player_view view;
-    gh_title_player_status status=gh_enemy2a2_construct_00284a28(allocation.pointer,
-        GH_EM2A2_BYTES,&view);
+    gh_title_player_status status=construct(allocation.pointer,size,&view);
     if (status) {
         (void)gh_heap_release(room_heap,allocation);
         return status;
@@ -166,6 +237,19 @@ gh_title_player_status gh_enemy2a2_allocate_00313820(gh_game_title_player *actor
         .allocation_domain=GH_PLAYER_ALLOCATION_DEFAULT_HEAP};
     *original_nonnull=1;
     return GH_PLAYER_OK;
+}
+
+gh_title_player_status gh_enemy2a2_allocate_00313820(gh_game_title_player *actor, gh_heap *room_heap,
+                                                     const gh_boot_work *work, int *original_nonnull)
+{
+  return allocate_npc(actor, room_heap, work, original_nonnull, GH_EM2A2_BYTES,
+                      gh_enemy2a2_construct_00284a28);
+}
+
+gh_title_player_status gh_enemy_ema5_allocate_00313890(gh_game_title_player *actor, gh_heap *room_heap,
+                                                       const gh_boot_work *work, int *original_nonnull)
+{
+  return allocate_npc(actor, room_heap, work, original_nonnull, GH_EMA5_BYTES, ema5_construct_00289728);
 }
 
 gh_actor_model_status gh_enemy2a2_model_00288da8(gh_enemy_model *state,

@@ -79,6 +79,7 @@
 #include "../core/game_player_spawn.h"
 #include "../core/game_actor_matrix.h"
 #include "../core/game_om_initialize.h"
+#include "../core/game_om_r301_em70_projectile.h"
 #include "../core/game_scene_at_geometry.h"
 #include "../core/sdk_rotation_trig.h"
 #include "../core/game_hitarea_shapes.h"
@@ -99,6 +100,7 @@
 #include "../core/game_cockpit_tutorial.h"
 #include "../core/game_player_abort.h"
 #include "../core/game_om3eb.h"
+#include "../core/game_casino_hall.h"
 #include "../core/game_enemy_request.h"
 #include "../core/game_enemy_row2.h"
 #include "../core/game_enemy_resources.h"
@@ -289,6 +291,9 @@ struct gh_game_services {
  gh_r207_allocation r201_work;
  gh_object_resource_load r201_load[2];
  gh_object_resource_load r000_load;gh_r207_allocation r000_work;unsigned r000_init_stage;
+ gh_casino_hall r000_hall;uint8_t *r000_scroll[15];unsigned r000_scroll_cursor;
+ gh_enemy_ems_set_call r000_spawn[2];gh_object_resource_load r000_reward_load;
+ uint32_t casino_flags;uint16_t casino_half10,casino_half12;
  gh_om_runtime_create r201_machine[3];
  uint8_t r201_init_stage;
  int32_t r201_clear_timer;uint8_t r201_arm_shutdown[2];
@@ -571,8 +576,14 @@ int room_r301_cannon_id_4378(gh_game_services *,uint32_t *);
 
 static gh_game_services_status release_stage2_room_init(gh_game_services *s)
 {
-  /* The current R000 prefix has allocated raw work but has not called
-  * any aggregate constructor. Release only that real owned allocation. */
+  /* R000 has five typed, currently uninitialized ID companions. Verify
+  * their lifetime before releasing the aggregate room allocation. */
+  if (gh_casino_hall_abort_constructed(&s->r000_hall))
+    return fail(s, GH_SERVICES_FRONTIER, 0x2aa078, GH_ID_BUSY);
+  memset(s->r000_scroll, 0, sizeof(s->r000_scroll));
+  s->r000_scroll_cursor = 0;
+  memset(s->r000_spawn, 0, sizeof(s->r000_spawn));
+  s->r000_reward_load = (gh_object_resource_load){0};
   if (s->r000_work.pointer && gh_heap_release(s->b.assets->heap, s->r000_work) != GH_MEM_OK)
     return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
   s->r000_work = (gh_r207_allocation){0};
@@ -18027,6 +18038,7 @@ static gh_object_step_status om_create_effect(void *context,gh_effect_create_cal
          gh_om42e_r703_break_factory(model)==&s->om_factory))&&
       !gh_om_r700_36a_effect_request(model,call)&&!gh_om_r700_373_effect_request(model,call)&&
       !gh_om3be_em56_effect_request(model,call)&&!gh_om3be_em60_impact_request(model,call)&&
+      !gh_om3be_r301_em70_impact_request(model,call)&&
       !gh_om_r202_dagger_impact_request(model,call)&&!gh_om3be_r704_impact_request(model,call)&&!heavy_hit_effect_request(s,model,call)))
   return GH_OBJSTEP_ARGUMENT;
  const gh_effect_create_bindings bindings={.storage=player_effect_storage(s),.work=s->b.work,
@@ -18799,6 +18811,17 @@ static int registered_prop_drop_owner(const gh_game_services *s,const gh_om_box_
   /* OM301's typed break owner checks the registered model, scene and
    * resource epoch for every supported placement. */
   const int barrel=object&&object->source.type==0x301;
+  if (object && object->source.type == 0x309 && drop->configured) {
+    if (s->b.work->room != 0x301 || frame->factory != &s->om_factory || frame->special_phase != 7 ||
+        frame->box_lottery_phase || source != &object->view || !source->bytes || source->size != 0x9c0 ||
+        !object->initialization || !object->source.bytes || !(u32(source->bytes + 0x5b0) & 0x10u) ||
+        gh_om309_break_factory(&object->initialization->model) != &s->om_factory)
+      return 0;
+    const uint32_t item = u32(source->bytes + 0x560);
+    return (item == 0x3d0 || item == 0x3e0 || item == 0x3e2) &&
+           u32(object->source.bytes + 0x20) == item - 0x300 &&
+           (drop->selected_kind == item || (item == 0x3d0 && drop->selected_kind == 0x3d1));
+  }
   /* A lottery cylinder must retain its registered source and the
    * completed 292650 selection through every pending create. */
   if((cylinder&&drop->selected_kind)||
@@ -19644,18 +19667,37 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
    gh_enemy_other_move *move=enemy.other_move;
    if(move->original_returned)*move=(gh_enemy_other_move){0};
    gh_actor_motion_status status;
-   if(entry==0x2856c0&&enemy.enemy2a2){
-    if(actor_sound_prepare(s,&s->enemy_sound,f))return GH_SERVICES_ASSET;
-    s->enemy_opacity=(gh_object_opacity_environment){s->b.init,enemy_scene_camera(s),&s->title_player.view,1};
-    if(!s->player_idle_bindings.targets.resolve)s->player_idle_bindings.targets=gh_game_services_scene_targets(s);
-    status=gh_enemy_other_move_bind_targets(move,&s->player_idle_bindings.targets);
-    if(!status)status=gh_enemy_other_move_bind_2a2_services(move,&s->enemy_opacity,enemy_motion_effect,s,
-       s->enemy_sound.bound?gh_actor_attached_sound_motion:NULL,s->enemy_sound.bound?&s->enemy_sound:NULL);
-    if(!status)status=gh_enemy_other_move_bind_2a2_offer(move,heavy_offer_item_0028645c,&s->om_factory,handle);
-    if(!status)status=gh_enemy_other_move_bind_navigation(move,&s->step.nearcheck);
-    if(!status)status=gh_enemy_other_move_bind_death(move,&s->room_state,s->b.save,heavy_release_00290770,s);
-    if(!status){move->create_effect=om_create_effect;move->create_effect_context=s;}
-    if(!status)status=gh_enemy2a2_move_002856c0(move,enemy.enemy2a2,&s->title_player.view);
+   if ((entry == 0x2856c0 || entry == 0x289e38) && enemy.enemy2a2) {
+     const int casino = entry == 0x289e38;
+     if (!enemy.actor || enemy.actor->view.original_vtable214 != (casino ? 0x448e20u : 0x448ca0u)) {
+       *f = entry;
+       return GH_SERVICES_FRONTIER;
+     }
+     if (actor_sound_prepare(s, &s->enemy_sound, f))
+       return GH_SERVICES_ASSET;
+     s->enemy_opacity =
+         (gh_object_opacity_environment){s->b.init, enemy_scene_camera(s), &s->title_player.view, 1};
+     if (!s->player_idle_bindings.targets.resolve)
+       s->player_idle_bindings.targets = gh_game_services_scene_targets(s);
+     status = gh_enemy_other_move_bind_targets(move, &s->player_idle_bindings.targets);
+     if (!status)
+       status = gh_enemy_other_move_bind_2a2_services(move, &s->enemy_opacity, enemy_motion_effect, s,
+                                                      s->enemy_sound.bound ? gh_actor_attached_sound_motion
+                                                                           : NULL,
+                                                      s->enemy_sound.bound ? &s->enemy_sound : NULL);
+     if (!status)
+       status = gh_enemy_other_move_bind_2a2_offer(move, heavy_offer_item_0028645c, &s->om_factory, handle);
+     if (!status)
+       status = gh_enemy_other_move_bind_navigation(move, &s->step.nearcheck);
+     if (!status)
+       status = gh_enemy_other_move_bind_death(move, &s->room_state, s->b.save, heavy_release_00290770, s);
+     if (!status) {
+       move->create_effect = om_create_effect;
+       move->create_effect_context = s;
+     }
+     if (!status)
+       status = casino ? gh_enemy_ema5_move_00289e38(move, enemy.enemy2a2, &s->title_player.view)
+                       : gh_enemy2a2_move_002856c0(move, enemy.enemy2a2, &s->title_player.view);
 #ifdef GH_NATIVE_STARTUP_QA
     if(work->room==0x100&&enemy.actor->view.size>=0x642&&
        !enemy.actor->view.bytes[0x54a]&&!enemy.actor->view.bytes[0x54b]&&
@@ -19676,7 +19718,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
        (unsigned)status,move->frontier,move->original_returned);
     }
 #endif
-   }else if(entry==0x1c9860&&enemy.weapon){
+   } else if (entry == 0x1c9860 && enemy.weapon) {
      /*3BDE94 ->1CF140 runs on the frame after the original fade reaches0. */
      if ((gh_r804_broken362_model(enemy.model)||
           gh_ems_dropped_owner(enemy.model,&enemy.actor->view,0x368)||
@@ -19700,7 +19742,10 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
      move->create_effect=om_create_effect;move->create_effect_context=s;
      status=gh_enemy363_move_001c9860(move,enemy.weapon,held_weapon_motion_effect,&effects);
     }
-   }else{*f=entry;return GH_SERVICES_FRONTIER;}
+   } else {
+     *f = entry;
+     return GH_SERVICES_FRONTIER;
+   }
    if(status||!move->original_returned){
     *f=move->frontier?move->frontier:entry;
     return status==GH_ACTOR_MOTION_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET;
@@ -20236,6 +20281,7 @@ static int enemy_destroy_descriptor(const gh_object_trans_request *q)
  return q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&
   ((q->original_entry==0x202058&&q->original_vtable==0x4479c8)||
    (q->original_entry==0x284a90&&q->original_vtable==0x448ca0)||
+   (q->original_entry==0x289788&&q->original_vtable==0x448e20)||
    (q->original_entry==0x28e068&&q->original_vtable==0x44a528)||
    (q->original_entry==0x2772f8&&q->original_vtable==0x447ba0)||
    (q->original_entry==0x2780c0&&q->original_vtable==0x447d48));
@@ -20309,6 +20355,12 @@ static gh_game_services_status destroy_ems_enemy(gh_game_services *s,const gh_ob
  /* 290770 has already removed the FF actor from the manager. live_at
   * verifies its marked room-pool binding until mode 3 releases it. Do
   * not request a published attack model during destruction. */
+ if (q->original_entry == 0x289788 &&
+     (live.actor->view.size != GH_EMA5_BYTES || (u32(raw + 0x2fc) >> 16) != 0x2a5 ||
+      !gh_enemy_ems_ema5_retirement_owner(s->enemies, q->handle))) {
+   *frontier = q->original_entry;
+   return GH_SERVICES_FRONTIER;
+ }
  const gh_enemy_entry *retired=live.devil_entry;
  const int registered_retired=registered_devil_retirement_room(s->b.work->room)&&
      retired&&!retired->published&&

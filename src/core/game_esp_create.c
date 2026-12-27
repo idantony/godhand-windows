@@ -694,7 +694,9 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
     return fail(c, 0x2f2898, GH_EFFECT_ARGUMENT);
   const unsigned count=gh_effect_esp_type15_copies(b->storage.effects,&view);
   const int dart_linear=count==30&&gh_effect_r704_37e_copies15_is_bound(b->storage.effects,&view);
-  const int linear=dart_linear||(count&&!w(p+0x10c)&&
+  const int r301_em70_linear=count==20&&
+      gh_effect_r301_em70_projectile_copies15_is_bound(b->storage.effects,&view);
+  const int linear=r301_em70_linear||dart_linear||(count&&!w(p+0x10c)&&
       w(r+0x16c)==1&&!w(r+0x170)&&w(r+0x18c)==count&&
       gh_effect_r704_native_esp_is_bound(b->storage.effects,&view));
   if (!count || w(p + 0xf0) != 0x44ef08u ||
@@ -714,7 +716,7 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
        !gh_effect_event_ev25_copies15_bound(b->storage.effects, &view) &&
        !gh_effect_r602_bc21_esp_bound(b->storage.effects,&view) &&
        !gh_effect_r501_cannon_esp_is_bound(b->storage.effects, &view) &&
-       !gh_effect_r704_native_esp_is_bound(b->storage.effects,&view) && !dart_linear &&
+       !gh_effect_r704_native_esp_is_bound(b->storage.effects,&view) && !dart_linear && !r301_em70_linear &&
        !(((count == 13 && (w(p + 0x23a) == 0x001100bdu || w(p + 0x23a) == 0x001200bdu)) ||
           (count == 17 && w(p + 0x23a) == 0x001400bdu) ||
           ((count == 61 || linear) && w(p + 0x23a) == 0x001c00bdu)) &&

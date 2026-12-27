@@ -152,6 +152,9 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
       model->root.original_vtable214 != 0x424f28 && model->root.original_vtable214 != 0x425000 &&
       model->root.original_vtable214 != 0x4250f0 && model->root.original_vtable214 != 0x4251c0 &&
       model->root.original_vtable214 != 0x4479c8 && model->root.original_vtable214 != 0x448ca0 &&
+      !(model->root.original_vtable214 == 0x448e20 && model->root.size == 0x1600 &&
+        w(model->root.bytes+0x214)==0x448e20 && w(model->root.bytes+0x4ac)==0x448db0 &&
+        (w(model->root.bytes+0x2fc)>>16)==0x2a5) &&
       !gh_enemy3031_model_retained(model) && model->root.original_vtable214 != 0x44a528 &&
       model->root.original_vtable214 != 0x4267f8 && model->root.original_vtable214 != 0x426e78 &&
       model->root.original_vtable214 != 0x4275c8 && model->root.original_vtable214 != 0x427690 &&

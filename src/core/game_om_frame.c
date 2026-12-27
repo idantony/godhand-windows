@@ -1,6 +1,7 @@
 /* Readable original waiting-state Move for verified R100 OM classes.
  * Patched SLUS_215.03; semantic host pointers replace raw644/634/414. */
 #include "game_om_frame.h"
+#include "game_om_r301_em70_projectile.h"
 #include "game_om3b3.h"
 #include "game_om30e.h"
 #include "game_om309.h"
@@ -738,6 +739,7 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
                      : o->source.type == 0x301   ? 0x186c58
                      : o->source.type == 0x30f   ? 0x18f0a0
                      : o->source.type == 0x313   ? 0x191f30
+                     : o->source.type == 0x431   ? 0x1834f0
                      : o->source.type == 0x330   ? 0x19c2b0
                      : o->source.type == 0x331   ? 0x19c518
                      : (o->source.type == 0x332) ? 0x19c848
@@ -2119,11 +2121,37 @@ static gh_object_step_status box_break(gh_om_frame_state *s,
    const uint32_t item=word(actor+0x560);
    if(!(flags&0x12u)&&item!=0x9c3u){
     put(actor+0x5b0,flags|0x10u);
-    if(item!=0xffffu){s->special_phase=10;return fail(s,0x292048,f,GH_OBJSTEP_UNSUPPORTED);}
+    if(item!=0xffffu)s->special_phase=10;
     /* 1B7A78 leaves an unconfigured 304 without random loot. */
-    if(!kind304)s->special_phase=13; /* Retain the pending call after flag10 commits. */
+    if(item==0xffffu&&!kind304)s->special_phase=13; /* Retain the pending call after flag10 commits. */
    }
    if(s->special_phase==6)s->special_phase=11;
+  }
+  if (s->special_phase == 10) {
+    /* 1B7C10 passes the authored item directly to 2923E8. These
+    * three R301 barrel items map unchanged at 292048. Only 3D0
+    * can draw a rank-dependent upgrade before the create call. */
+    uint32_t item = word(actor + 0x560);
+    if (work->room != 0x301 || object->source.type != 0x309 || !object->source.bytes ||
+        !object->initialization || gh_om309_break_factory(&object->initialization->model) != s->factory ||
+        (item != 0x3d0 && item != 0x3e0 && item != 0x3e2) ||
+        word(object->source.bytes + 0x20) != item - 0x300)
+      return fail(s, 0x292048, f, GH_OBJSTEP_UNSUPPORTED);
+    if (item == 0x3d0) {
+      const gh_om_initializer_bindings *init = s->factory->bindings.initializer;
+      if (!init || !init->save.bytes || init->save.size < GH_CORE_SAVE_BYTES || !s->runtime.init)
+        return fail(s, 0x1fa010, f, GH_OBJSTEP_UNSUPPORTED);
+      if ((int16_t)half(init->save.bytes + 0x1c) >= 3000) {
+        uint32_t draw;
+        if (gh_game_mt_next_0030f348(&s->runtime.init->random, &draw))
+          return fail(s, 0x31cfe0, f, GH_OBJSTEP_CALLEE);
+        if (draw & 1u)
+          item = 0x3d1;
+      }
+    }
+    s->box_item_drop.selected_kind = (uint16_t)item;
+    s->box_item_drop.configured = 1;
+    s->special_phase = 7;
   }
   if(s->special_phase==13){
    const gh_object_step_status status=fragment30a_drop_002923e8(s,f);
@@ -4053,7 +4081,7 @@ int gh_om3be_r801_hit_sound_request(const gh_actor_model *model,const gh_motion_
 
 /* The original hit links point to the projectile. Its shooter may have
  * changed action or retired while it travelled. Use the issued object. */
-enum projectile_owner {FROM_EM0B,FROM_EM50,FROM_R801,FROM_R704,FROM_EM60};
+enum projectile_owner {FROM_EM0B,FROM_EM50,FROM_R801,FROM_R704,FROM_EM60,FROM_EM70};
 static int launched_3be_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source,enum projectile_owner family)
 {
  if(!p||!p->initialized||!work||!source||!p->objects||p->object_slots>p->object_capacity)return 0;
@@ -4065,7 +4093,8 @@ static int launched_3be_give(const gh_room_pools*p,const gh_boot_work*work,const
   gh_actor_model*model=NULL;
   if (factory->bindings.pools != p || factory->bindings.work != work || o->handle != slot->handle ||
       gh_om_factory_model_at(factory, slot->handle, &model) ||
-      (family == FROM_EM60   ? gh_om3be_em60_registered_owner(model, NULL)
+      (family == FROM_EM70   ? gh_om3be_r301_em70_registered_owner(model, NULL)
+       : family == FROM_EM60 ? gh_om3be_em60_registered_owner(model, NULL)
        : family == FROM_R704 ? gh_om3be_r704_registered_owner(model, NULL)
        : family == FROM_R801 ? gh_om3be_r801_registered_owner(model, NULL)
        : family == FROM_EM50 ? gh_om3be_r202_em50_registered_owner(model, NULL)
@@ -4074,22 +4103,57 @@ static int launched_3be_give(const gh_room_pools*p,const gh_boot_work*work,const
   const gh_om3be_state*s=(const gh_om3be_state*)o->initialization;
   const gh_hitarea_object*give=&s->attack;
   gh_title_player_view*owner=NULL;
-  return (family!=FROM_EM60 || s->em60_give_issued) && s->stage == 9 && s->attack_created && !give->fallback && give->size >= 0x50 &&
+  return (family != FROM_EM70 || s->em70_give_issued) && (family != FROM_EM60 || s->em60_give_issued) &&
+         s->stage == 9 && s->attack_created && !give->fallback && give->size >= 0x50 &&
          !gh_hitarea_object_actor(give, &owner) && owner == source &&
-         (word(give->bytes + 0x44) >> 16) == (family == FROM_R704   ? 0x4du
-                                              : family == FROM_R801 ? (s->r801_issued_type == 31 ? 0x37u : 0x3eu)
-                                                          : 0x41u) &&
+         (word(give->bytes + 0x44) >> 16) == (family == FROM_R704 ? 0x4du
+                                              : family == FROM_R801
+                                                  ? (s->r801_issued_type == 31 ? 0x37u : 0x3eu)
+                                                  : 0x41u) &&
          word(give->bytes + 0x4c) ==
-             (family == FROM_EM60 ? 100u
+             (family == FROM_EM60   ? 100u
               : family == FROM_R704 ? 0u
               : family == FROM_R801 ? ((s->r801_issued_type == 33 || s->r801_issued_type == 34)   ? 200u
-                             : (s->r801_issued_type == 35 || s->r801_issued_type == 36)   ? 120u
-                             : (s->r801_issued_type == 37 || s->r801_issued_type == 38) ? 80u
-                                                                                        : 100u)
+                                       : (s->r801_issued_type == 35 || s->r801_issued_type == 36) ? 120u
+                                       : (s->r801_issued_type == 37 || s->r801_issued_type == 38) ? 80u
+                                                                                                  : 100u)
               : family == FROM_EM50 ? 60u
-                          : 40u);
+                                    : 40u);
  }
  return 0;
+}
+
+int gh_om3be_r301_em70_give(const gh_room_pools *p, const gh_boot_work *w,
+                            const gh_title_player_view *source)
+{
+  return w && w->room == 0x301 && launched_3be_give(p, w, source, FROM_EM70);
+}
+
+int gh_om3be_r301_em70_impact_request(const gh_actor_model *m, const gh_effect_create_call *call)
+{
+  const gh_om_factory *factory = NULL;
+  const gh_om_object *o = gh_om3be_r301_em70_registered_owner(m, &factory);
+  if (!o || !call)
+    return 0;
+  const gh_om3be_state *s = (const gh_om3be_state *)o->initialization;
+  const gh_om_frame_state *f = s->projectile_effect_frame;
+  return s->stage == 9 && s->launch_effect.complete && f && f->bound && f->runtime_bound && !f->complete &&
+         f->factory == factory && f->object == o && f->handle == o->handle && f->entry == 0x1b92f0 &&
+         f->phase == 1 && (f->special_phase == 20 || f->special_phase == 21) && !o->view.bytes[0x2f4] &&
+         f->runtime.init == s->common.bindings->init && call == &f->activation_effect &&
+         call->identity == call && call->active && !call->complete && !call->request.actor &&
+         call->request.mode == -1 && call->request.selector == -1 &&
+         call->request.bank == (f->special_phase == 20 || s->em70_type == 6 ? 0xc8u
+                                : s->em70_type == 10                        ? 0xbcu
+                                                                            : 0xaau) &&
+         call->request.index == (f->special_phase == 20 || s->em70_type == 6 ? 3u
+                                 : s->em70_type == 10                        ? 0x17u
+                                                                             : 2u) &&
+         call->configuration_positioned == 1 && !call->configuration_positioned_yaw &&
+         !call->configuration_model && !call->configuration_nested_group &&
+         !call->configuration_nested_scale && !call->configuration_nested_flags &&
+         !call->attachment_selector &&
+         !memcmp(call->configuration_positioned_position, f->projectile_impact, 12);
 }
 
 int gh_om3be_em60_give(const gh_room_pools *p, const gh_boot_work *work,const gh_title_player_view *source)
@@ -4358,8 +4422,9 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  const int em0d25=kind==0x13&&gh_om3be_em0d25_registered_owner(&state->common.model,NULL)==frame->object;
  const int em56=(kind==24||kind==25||kind==26)&&gh_om3be_em56_registered_owner(&state->common.model,NULL)==frame->object;
  const int em60=kind==2&&gh_om3be_em60_registered_owner(&state->common.model,NULL)==frame->object;
+ const int em70=kind>=6&&kind<=10&&gh_om3be_r301_em70_registered_owner(&state->common.model,NULL)==frame->object;
  const int homing=em56&&kind==26,bolt=em56&&kind==25;
- const int uses_contact=devil||em03||em0b||r801||r704||em0d25||em56||em60;
+ const int uses_contact=devil||em03||em0b||r801||r704||em0d25||em56||em60||em70;
  if(!frame->runtime_bound||(!roulette&&!uses_contact)||!position||state->stage!=9||
     policy!=GH_STATIC_BINARY32_REFERENCE)
   return fail(frame,0x1b92f0,frontier,GH_OBJSTEP_UNSUPPORTED);
@@ -4400,9 +4465,9 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
    return fail(frame,0x1fcf20,frontier,GH_OBJSTEP_UNSUPPORTED);
   if(hit_actor){
    memcpy(frame->projectile_impact,position,12);
-   if(spread||r704||em56||em60){
+   if(spread||r704||em56||em60||em70){
     frame->activation_effect=(gh_effect_create_call){0};
-    frame->special_phase=em60?18:em56?16:r704?14:12;
+    frame->special_phase=em70?20:em60?18:em56?16:r704?14:12;
    }else frame->special_phase=5;
   }
  }
@@ -4628,12 +4693,44 @@ em56_impact:
       frame->special_phase = 4;
     } else if (hit) {
       memcpy(frame->projectile_impact, impact, 12);
-      if (r704 || em60) {
+      if (r704 || em60 || em70) {
         frame->activation_effect = (gh_effect_create_call){0};
-        frame->special_phase = em60 ? 19 : 15;
+        frame->special_phase = em70 ? 21 : em60 ? 19 : 15;
       } else frame->special_phase=5;
     } else
       frame->special_phase = 3;
+  }
+  /* Native types6..A all use428DB0 -> linear1B96F8. Actor contact
+   * uses1B95BC/C8:3; world6 usesC8:3,7..9 AA:2,A BC:17. All retire only
+   * after their original positioned effect has completed. */
+  if (frame->special_phase == 20 || frame->special_phase == 21) {
+    if (!em70 || (state->projectile_effect_frame && state->projectile_effect_frame != frame))
+      return fail(frame, 0x306838, frontier, GH_OBJSTEP_ARGUMENT);
+    state->projectile_effect_frame = frame;
+    gh_effect_create_call *call = &frame->activation_effect;
+    if (!call->active) {
+      const gh_effect_create_request request = {.bank = frame->special_phase == 20 || kind == 6 ? 0xc8
+                                                        : kind == 10                            ? 0xbc
+                                                                                                : 0xaa,
+                                                .index = frame->special_phase == 20 || kind == 6 ? 3
+                                                         : kind == 10                            ? 0x17
+                                                                                                 : 2,
+                                                .mode = -1,
+                                                .selector = -1};
+      if (gh_effect_create_begin(call, &request))
+        return fail(frame, 0x306838, frontier, GH_OBJSTEP_ARGUMENT);
+      memcpy(call->configuration_positioned_position, frame->projectile_impact, 12);
+      call->configuration_positioned = 1;
+    }
+    if (!gh_om3be_r301_em70_impact_request(&state->common.model, call) || !frame->runtime.create_effect)
+      return fail(frame, 0x306838, frontier, GH_OBJSTEP_UNSUPPORTED);
+    const gh_object_step_status result =
+        frame->runtime.create_effect(frame->runtime.context, call, &state->common.model, &pc);
+    if (result || !call->complete)
+      return fail(frame, pc ? pc : 0x306838, frontier, result ? result : GH_OBJSTEP_CALLEE);
+    state->projectile_effect_frame = NULL;
+    p[0x2f4] = 1;
+    frame->special_phase = 4;
   }
   /* 428CF0[2] B8:05 on actor contact; 428E80[2] C8:03 on scene hit.
   * Both original SetEffectPos calls use the cached pre-integration/ray point. */
@@ -4716,7 +4813,7 @@ em56_impact:
                                    : r801             ? 100
                                    : roulette         ? 80
                                    : (em03 || em56)   ? 60
-                                   : em0b             ? 40
+                                   : (em0b || em70)   ? 40
                                                       : 30);
    sh(state->attack.bytes+0x46,r704?0x4d:spread?0x37:r801?0x3e:roulette?0x27:0x41);
    if(uses_contact&&!r704&&(!r801||spread)&&state->contact_created&&gh_hitarea_object_set_active_001fd668(&state->contact,1,&pc))
@@ -4793,6 +4890,7 @@ em56_impact:
    }
   }
   if(em60)state->em60_give_issued=1;
+   if(em70)state->em70_give_issued=1;
   const float life=add(number(p+0x624),-frame->runtime_rate);
   if(!isfinite(life))return fail(frame,0x1bb4c8,frontier,GH_OBJSTEP_UNSUPPORTED);
   memcpy(p+0x624,&life,4);
@@ -6181,24 +6279,59 @@ static gh_object_step_status om3b0_cold_001b27a8(gh_om_frame_state *s,gh_static_
 static gh_object_step_status chihuahua_move(gh_om_frame_state*s,const gh_boot_work*w,gh_static_transform_policy policy,uint32_t*f)
 {
  gh_om371_state*dog=(gh_om371_state*)s->object->initialization;gh_om_init_state*c=&dog->common;uint8_t*p=s->object->view.bytes;uint32_t pc=0;
- if(s->special_phase==9)return fail(s,0x1b1f58,f,GH_OBJSTEP_UNSUPPORTED);
+
  if(!s->runtime_bound||!s->runtime.canonical_rate||!s->runtime.init||s->runtime.init!=c->bindings->init||s->runtime.solids!=c->bindings->solids||!s->runtime.scene_tables)return fail(s,0x1b1c78,f,GH_OBJSTEP_UNSUPPORTED);
  if(!s->special_phase){
-  if(p[0x2f4]>1)return fail(s,p[0x2f4]==2?0x1b79b0:0x1b1c98,f,GH_OBJSTEP_UNSUPPORTED);
-  if(!p[0x2f4]){
-   if(dog->default_wait.complete)dog->default_wait=(gh_actor_motion_call){0};
-   const gh_actor_motion_bindings b={.model=&c->model,.work=c->bindings->work,.resource=s->object->resource.bytes,.resource_bytes=s->object->resource.file_extent,.effect=s->runtime.release_effect,.context=s->runtime.context,.ik_globals=s->runtime.ik_globals};
-   if(gh_om371_wait_001b1f00(s->object,&dog->default_wait,&b,&pc))return fail(s,pc?pc:0x1b1f00,f,GH_OBJSTEP_UNSUPPORTED);
-   p[0x2f4]=1;s->special_phase=5;
-  }else{put(p+0x600,word(p+0x600)&~0x100u);s->special_phase=1;}
+   if (p[0x2f4] > 2)
+     return fail(s, 0x1b1c98, f, GH_OBJSTEP_UNSUPPORTED);
+   if (p[0x2f4] == 2) {
+     /* State1B1EE0 calls1B79B0, then rejoins the same physics/sequence
+    * and inherited1B76D8 tail. Physical retirement remains later. */
+     const gh_object_step_status status = remove_object(s, f);
+     if (status)
+       return status;
+     s->special_phase = 5;
+   } else if (!p[0x2f4]) {
+     if (dog->default_wait.complete)
+       dog->default_wait = (gh_actor_motion_call){0};
+     const gh_actor_motion_bindings b = {.model = &c->model,
+                                         .work = c->bindings->work,
+                                         .resource = s->object->resource.bytes,
+                                         .resource_bytes = s->object->resource.file_extent,
+                                         .effect = s->runtime.release_effect,
+                                         .context = s->runtime.context,
+                                         .ik_globals = s->runtime.ik_globals};
+     if (gh_om371_wait_001b1f00(s->object, &dog->default_wait, &b, &pc))
+       return fail(s, pc ? pc : 0x1b1f00, f, GH_OBJSTEP_UNSUPPORTED);
+     p[0x2f4] = 1;
+     s->special_phase = 5;
+   } else {
+     put(p + 0x600, word(p + 0x600) & ~0x100u);
+     s->special_phase = 1;
+   }
  }
  if(s->special_phase==1){
   int ended=0;if(gh_actor_motion_step_00157c18(&dog->motion,*s->runtime.canonical_rate,policy,&ended,&pc))return fail(s,pc?pc:0x157c18,f,GH_OBJSTEP_UNSUPPORTED);
   s->special_phase=ended?2:3;
  }
  if(s->special_phase==2){
-  if(word(p+0x600)&8u){put(p+0x600,word(p+0x600)&~8u);s->special_phase=9;return fail(s,0x1b1f58,f,GH_OBJSTEP_UNSUPPORTED);}
-  put(p+0x600,word(p+0x600)|0x100u);s->special_phase=3;
+   if (word(p + 0x600) & 8u) {
+     put(p + 0x600, word(p + 0x600) & ~8u);
+     dog->loop_run = (gh_actor_motion_call){0};
+     s->special_phase = 9;
+   } else {
+     put(p + 0x600, word(p + 0x600) | 0x100u);
+     s->special_phase = 3;
+   }
+ }
+ if (s->special_phase == 9) {
+   /* Original1B1E80->1B1F58 is another real Run invocation. Only R305
+   * omits its SEQ; R000 retains authored CORE54 at frames8 and17. */
+   const gh_actor_motion_bindings b = dog->motion.b;
+   if (gh_om371_set_motion(s->object, &dog->loop_run, &b, 0x1b1f58, &pc))
+     return fail(s, pc ? pc : 0x1b1f58, f, GH_OBJSTEP_UNSUPPORTED);
+   put(p + 0x600, word(p + 0x600) | 0x100u);
+   s->special_phase = 3;
  }
  if(s->special_phase==3){
   if(gh_player_root_rotation_0014f9f0(&s->object->view,w,policy,&pc))return fail(s,pc?pc:0x14f9f0,f,GH_OBJSTEP_UNSUPPORTED);s->special_phase=4;
@@ -7018,7 +7151,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
    * above retains the exact425AC0/610 placement, model and resource.
    * +AC is1BFCE8 (room2:0A), unlike406..408's distinct overrides. */
    if (gh_om_simple_box_kind(s->object->source.type) && p[0x2f4] &&
-       (s->object->source.type != 0x330 || p[0x2f4] > 3)) {
+       ((s->object->source.type != 0x330 && s->object->source.type != 0x431) || p[0x2f4] > 3)) {
      uint32_t entry = state_entry(s->object->source.type, p[0x2f4]);
      return fail(s, entry ? entry : s->entry, f, GH_OBJSTEP_UNSUPPORTED);
    }

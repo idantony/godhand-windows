@@ -72,6 +72,8 @@ gh_actor_motion_status gh_enemy_other_move_bind_2a2_offer(gh_enemy_other_move *,
 gh_actor_motion_status gh_enemy_other_move_bind_navigation(gh_enemy_other_move *,
     const gh_scene_nearcheck *);
 /* Stable per-invocation cursors. Borrow existing EMS factory owners. */
+gh_actor_motion_status gh_enemy_ema5_move_00289e38(gh_enemy_other_move *,
+ gh_enemy2a2_virtual_init *,const gh_title_player_view *);
 gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *,
     gh_enemy2a2_virtual_init *,const gh_title_player_view *);
 gh_actor_motion_status gh_enemy363_move_001c9860(gh_enemy_other_move *,

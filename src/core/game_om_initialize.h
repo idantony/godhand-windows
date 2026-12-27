@@ -89,6 +89,7 @@ typedef struct {
  const struct gh_enemy_entry *em50_shooter;gh_object_view em50_resource;uint8_t em50_issued;
  const struct gh_om_frame_state *em50_impact_frame;
  const struct gh_enemy_entry *r704_shooter;gh_object_view r704_resource;uint8_t r704_issued;
+ const struct gh_enemy_entry *em70_shooter;gh_object_view em70_resource;uint8_t em70_type,em70_give_issued;
  const struct gh_enemy_entry *r406_shooter;gh_object_view r406_resource;uint8_t r406_issued;
  const struct gh_enemy_entry *em60_shooter;gh_object_view em60_resource;uint8_t em60_issued,em60_give_issued;
  const struct gh_enemy_entry *r801_shooter;gh_object_view r801_resource;uint8_t r801_issued_type, r801_trail_released;

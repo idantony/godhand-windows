@@ -2079,9 +2079,14 @@ static gh_actor_motion_status heavy_hit_00285c58(gh_enemy_other_move *s, gh_enem
 
 #include "game_enemy_other_r408_switch.inc"
 
+#include "game_enemy_ema5_move.inc"
+
 gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
     gh_enemy2a2_virtual_init *actor,const gh_title_player_view *player)
 {
+    if(actor&&actor->prefix.bindings.work&&
+       gh_enemy_ema5_is_entry(&actor->prefix.request,actor->prefix.bindings.work->room))
+      return gh_enemy_ema5_move_00289e38(s,actor,player);
     if(!s||!actor||!actor->final.complete||!actor->prefix.root||
        !actor->prefix.bindings.work||!actor->pose.bindings.solids||!player||
        !player->alias_f0||!actor->prefix.root->alias_f0)

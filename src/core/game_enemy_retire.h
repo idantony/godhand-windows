@@ -16,6 +16,7 @@ extern "C" {
 static inline int gh_enemy_room_releases_placements(unsigned room)
 {
     switch (room) {
+    case 0x000: /* Casino: each EMA5 still requires its own registered certificate. */
     case 0x200: case 0x201: case 0x203: case 0x204: case 0x205: case 0x206:
     case 0x300: case 0x301: case 0x304:
     case 0x400: case 0x402: case 0x404: case 0x405: case 0x408: case 0x500:

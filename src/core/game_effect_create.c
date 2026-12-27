@@ -7,6 +7,7 @@
 #include "game_actor_motion_r500_em0e_attack.h"
 #include "game_enemy_placement_flags.h"
 #include "game_effect_r103_stun.h"
+#include "game_actor_motion_r103_md0_stun.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_r301_em0c_jump.h"
 #include "game_actor_motion_r204_unarmed.h"
@@ -221,7 +222,8 @@ typedef struct {
   uint8_t r704_cleanup_row; /* Original BD19 row+1, terminal-reader receipt. */
   uint32_t stopped_stage7_tag;
   uint32_t stopped_r700_wave_tag;
-  uint8_t stopped_pod, stopped_em11, stopped_emad, stopped_em30, stopped_om3bb_index, stopped_em79, ev09_final, sprite_projectile, particle_event;
+  uint8_t stopped_pod, stopped_em11, stopped_emad, stopped_em30, stopped_om3bb_index, stopped_em79,
+      ev09_final, sprite_projectile, particle_event, r301_em70_impact;
   uint8_t stopped_om364_fuse, stopped_om359_index, stopped_heat_ready;
   uint8_t stopped_em26_stun;
   const gh_enemy_weapon *r204_swing_factory;
@@ -252,7 +254,7 @@ typedef struct {
   int32_t parent_emitter, previous, next;
   uint32_t parent_serial;
   uint8_t em26_stun;
-  uint8_t sprite_projectile, target120_known_null, knockdown, player_attachment, r200_attack_member,
+  uint8_t r301_em70_impact, sprite_projectile, target120_known_null, knockdown, player_attachment, r200_attack_member,
       r100_stamp20_death, r100_slide_member, registered_em0a_melee, em02_capture, registered_roulette_light,
       arena_stun_stamp, r703_attack, r302_attack, r202_run, r203_evade_member;
   burst_owner r203_owner;
@@ -532,9 +534,13 @@ static int native_jump_counter_landing_source(const gh_actor_model *model,
   /* R301 D08 birthday versus retained lifetime. Consumers require this
    * serial's r206_jump_landing marker, leaving standing-death dust on its
    * existing standing_dust_source branch after the C1/HP has changed. */
-  if (model && model->work && model->work->room == 0x301 && gh_native_evade_dust_owner(model, actor))
-    return !issuing || gh_native_evade_dust_record(model, actor) != NULL ||
-           r101_md3_ebc_landing_source(model,actor,1);
+  if (model && model->work && model->work->room == 0x301 && gh_native_evade_dust_owner(model, actor) &&
+      (!issuing || gh_native_evade_dust_record(model, actor) != NULL ||
+       r101_md3_ebc_landing_source(model, actor, 1)))
+    return 1;
+  /* A registered R301 EM70 can issue both D08/evade and F34/F3C
+   * getup dust. A nonmatching evade birthday must fall through to this
+   * independent exact C1/queued-literal proof, not suppress its receipt. */
   if(r603_pair_getup_ground_source(model,actor,issuing))return 1;
   if(r101_md3_ebc_landing_source(model,actor,issuing))return 1;
   if(r700_em0f_blast_effect_source(model,actor,issuing,2))return 1;
@@ -1075,6 +1081,15 @@ int gh_effect_r103_md1_stun_owner(const gh_actor_model *model, const gh_title_pl
     return 0;
   const gh_enemy_entry *e = model->enemy_entry;
   const uint8_t *p = actor->bytes;
+  /* The same CORE04 marker is actor-owned for native EM04 MD0.
+   * Resource identity stays independent of the changing hurt/stun C1. */
+  if (e->request.dependency_kind == 0x200 &&
+      gh_actor_motion_registered_arena_md0_counter(&model->motion_owner->b))
+    return model == &e->initialize.model.model && model->motion_owner->b.model == model &&
+           model->part_count == 30 && model->parts_allocated == 30 && e->resource.file_extent == 5274560u &&
+           h(p + 0x2fe) == 0x204 && w(p + 0x564) == 0x200 && w(p + 0x1648) == 0x200 && !w(p + 0x164c) &&
+           h(p + 0x640) == e->request.entry_number && p[0x1650] == e->request.appearance &&
+           p[0x1651] == e->request.entry_number;
   return e->request.dependency_kind == 0x203 && model == &e->initialize.model.model &&
          model->motion_owner->b.model == model &&
          gh_actor_motion_registered_arena_deflect(&model->motion_owner->b) && h(p + 0x2fe) == 0x204 &&
@@ -1114,6 +1129,18 @@ gh_effect_status gh_effect_create_r103_md1_stun_part4(gh_effect_create_call *c,
     return GH_EFFECT_UNSUPPORTED;
   const uint8_t *p = actor->bytes;
   const gh_actor_motion *m = model->motion_owner;
+  if (model->enemy_entry->request.dependency_kind == 0x200) {
+    const uint32_t mode = w(p + 0x2f4);
+    if (!gh_r103_md0_stun_paid(&m->b) || (mode != 0x10001u && mode != 0x10101u) || m->blend_frames != 2 ||
+        m->start_frame_bits ||
+        !gh_actor_motion_matches_enemy_call(model->enemy_entry, m, 2u * p[0x17c3], 1, 0))
+      return GH_EFFECT_UNSUPPORTED;
+    const unsigned first = mode == 0x10101u ? 0x2e0u : 0x2d0u;
+    for (unsigned row = first; row <= first + 8; row += 8)
+      if (m->motion.offset == w(m->b.resource + row) && m->sequence_offset == w(m->b.resource + row + 4))
+        return create_registered_stun_part4(c, actor, model);
+    return GH_EFFECT_UNSUPPORTED;
+  }
   if ((int16_t)h(p + 0x54a) <= 0 || w(p + 0x2f4) != 0x10001u || w(p + 0x17b4) != 3 ||
       w(p + 0x17ac) != h(p + 0x54a) + 3u || w(p + 0x17ac) > h(p + 0x548) || p[0x17c3] > 1 ||
       m->blend_frames != 2 || m->start_frame_bits ||
@@ -2434,6 +2461,7 @@ static int em03_projectile_est_row(unsigned member,const uint8_t *row,unsigned i
 }
 
 #include "game_effect_r202_selector1_projectile.inc"
+#include "game_effect_r301_em70_projectile.inc"
 
 /* Original CORE58 emission groups for the four ranged EM20 sequences. */
 static unsigned devil_ranged_effect_rows(uint32_t index)
@@ -5648,8 +5676,13 @@ int gh_effect_ambient_radial_row_is_bound(gh_game_effects *e,uint32_t index,gh_e
 {
  if(!gh_effect_ambient_row_is_bound(e,index,row))return 0;
  const uint8_t *r=row.bytes;float radius;memcpy(&radius,r+0x248,4);
+ /* R000 SSD0 has two 14-particle rings. Their one-tick windows
+  * start at 1, not 0. 305E88 stores both original halfwords and
+  * the radial clock compares them separately at +186 and +188. */
+ const int delayed_ring = !index && w(r + 0xc0) == 0x00020001u && w(r + 0xbc) == 0x00ff000eu &&
+                          !w(r + 0x134) && (radius == 1.5f || radius == 2.0f);
  return w(r)==0x1e300010u&&w(r+4)==0x00800000u&&(int8_t)r[0xbc]>0&&r[0xbd]<=1&&
-  r[0xbe]==0xff&&!r[0xbf]&&w(r+0xc0)==0x00010000u&&w(r+0x128)==0xff000102u&&
+  r[0xbe]==0xff&&!r[0xbf]&&(w(r+0xc0)==0x00010000u||delayed_ring)&&w(r+0x128)==0xff000102u&&
   w(r+0x130)==1&&!r[0x136]&&!r[0x137]&&w(r+0x1c0)==0x3f800000u&&
   !w(r+0x1c4)&&!w(r+0x1c8)&&!w(r+0x1cc)&&isfinite(radius)&&
   /* Original30433C..360/3046xx retains a signed radius; R607 uses -0.9/-1/-1.5. */
@@ -6018,6 +6051,7 @@ int gh_effect_r806_row_is_bound(const gh_game_effects*e,gh_effect_view row,unsig
 
 #include "game_effect_late_part.inc"
 #include "game_effect_em60_projectile.inc"
+#include "game_effect_r301_em70_impact.inc"
 #include "game_effect_em60_impact.inc"
 #include "game_actor_motion_em60_charge1a.h"
 static const uint8_t *em60_charge1a_effect_record(const gh_actor_model *model,
@@ -7360,6 +7394,16 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
    issued->provider_model = b->model;
    issued->sprite_projectile = 3;
  }
+ const gh_om3be_state *em70_impact = r301_em70_c803_request(c, b);
+ if (em70_impact) {
+   if (actor || c->row >= 8 ||
+       !r301_em70_c803_source(&em70_impact->em70_resource.source, (gh_effect_view){r, 0x2f0}))
+     return fail(c, 0x303a30, GH_EFFECT_UNSUPPORTED);
+   emitter_metadata *issued = e->native->slots + slot;
+   issued->source = em70_impact->em70_resource.source;
+   issued->r301_em70_impact = 1;
+   issued->provider_model = NULL;
+ }
  if (gh_om3be_em60_launch_request(b->model, c)) {
    const gh_om_factory *factory = NULL;
    const gh_om_object *object = gh_om3be_em60_registered_owner(b->model, &factory);
@@ -7372,6 +7416,20 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
    issued->source = object->resource.source;
    issued->provider_model = b->model;
    issued->sprite_projectile = 6;
+ }
+ if (gh_om3be_r301_em70_launch_request(b->model, c)) {
+   const gh_om_factory *factory = NULL;
+   const gh_om_object *o = gh_om3be_r301_em70_registered_owner(b->model, &factory);
+   const gh_om3be_state *state = o ? (const gh_om3be_state *)o->initialization : NULL;
+   if (!o || actor != &o->view || b->model->work != b->work || c->row ||
+       !r301_em70_c807_source(&state->em70_resource.source, (gh_effect_view){r, 0x2f0}) ||
+       c->request.index != r301_em70_projectile_member(w(o->view.bytes + 0x610)))
+     return fail(c, 0x303a30, GH_EFFECT_UNSUPPORTED);
+   emitter_metadata *issued = e->native->slots + slot;
+   issued->object = (object_effect_owner){factory, b->model->pools, b->model, o->handle, NULL, 0};
+   issued->source = state->em70_resource.source;
+   issued->provider_model = b->model;
+   issued->sprite_projectile = 7;
  }
  if(gh_om3be_r202_em50_launch_request(b->model,c)){
   const gh_om_factory *factory=NULL;const gh_om_object *object=gh_om3be_r202_em50_registered_owner(b->model,&factory);
@@ -7715,6 +7773,12 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
        !r703_attack_request(c, b) && !r302_attack_request(c, b) &&
        !(c->configuration_part4_stun && registered_stun_request(c, b->model)))))
    return fail(c, 0x303a30, GH_EFFECT_UNSUPPORTED);
+ if (c->request.bank == 0xc8 && c->request.index == 3 && b->work && b->work->room == 0x301 &&
+     !r301_em70_c803_request(c, b))
+   return fail(c, 0x306838, GH_EFFECT_UNSUPPORTED);
+ if (c->request.bank == 0xc8 && r301_em70_c807_est(c->request.index) &&
+     (!b->model || b->model->work != b->work || !gh_om3be_r301_em70_launch_request(b->model, c)))
+   return fail(c, 0x306528, GH_EFFECT_UNSUPPORTED);
  if(c->request.bank==0xa8&&c->request.index==0x15&&b->work&&b->work->room==0x202&&
     (!b->model||b->model->work!=b->work||!gh_om3be_r202_em50_launch_request(b->model,c)))
    return fail(c, 0x306528, GH_EFFECT_UNSUPPORTED);
@@ -10624,6 +10688,7 @@ static const emitter_metadata *sprite_projectile_emitter(const gh_game_effects *
 }
 static int sprite_projectile_emitter_bound(const gh_game_effects *e,const gh_effect_emitter_view *v,const emitter_metadata *m)
 {
+ if(m&&m->sprite_projectile==7)return r301_em70_c807_emitter(e,v,m);
   if (m && (m->sprite_projectile == 3 || m->sprite_projectile == 4 || m->sprite_projectile == 6)) {
     if (!object_owner_live(&m->object))
       return 0;
@@ -10668,6 +10733,7 @@ static const esp_metadata *sprite_projectile_esp(const gh_game_effects *e,const 
 }
 static int sprite_projectile_esp_bound(const gh_game_effects *e,const gh_effect_esp_view *v,const esp_metadata *m)
 {
+ if(m&&m->sprite_projectile==7)return r301_em70_c807_esp(e,v,m);
   if (m && (m->sprite_projectile == 3 || m->sprite_projectile == 4 || m->sprite_projectile == 6)) {
     if (!object_owner_live(&m->object))
       return 0;
@@ -10701,6 +10767,11 @@ static int sprite_projectile_esp_bound(const gh_game_effects *e,const gh_effect_
         (w(e->native->esp + 0x100000 + ((unsigned)(m - e->native->esps) >> 5) * 4) &
          (0x80000000u >> ((unsigned)(m - e->native->esps) & 31))) &&
         sprite_projectile_row(e, v->record, m->sprite_projectile);
+}
+int gh_effect_r301_em70_projectile_copies15_is_bound(const gh_game_effects *e, const gh_effect_esp_view *v)
+{
+  const esp_metadata *m = sprite_projectile_esp(e, v);
+  return m && m->sprite_projectile == 7 && r301_em70_c807_esp(e, v, m);
 }
 static int mixed803_part_owner(const mixed803_effect_owner *o, const gh_title_player_view *actor,
                                gh_effect_view row)
@@ -14466,6 +14537,7 @@ int gh_effect_r704_37e_copies15_is_bound(const gh_game_effects *e, const gh_effe
 unsigned gh_effect_esp_type15_copies(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
  if(!v||v->type!=0x15||v->payload_size!=0x400||v->record.size!=0x2f0)return 0;
+ if(gh_effect_r301_em70_projectile_copies15_is_bound(e,v))return 20;
  /* Original2F28E8 adds one for mode0: authored15 means16 copies.
   * AA04 row11 FNV C23A23F4EAF409A1 is already part of the full
   * captured R302 EST proof; retain it across the2504->24EC transition. */
@@ -16590,7 +16662,9 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
                          ((w(actor->bytes + 0x564) == 0x200 &&
                            (h(actor->bytes + 0x640) == 2 || h(actor->bytes + 0x640) == 3)) ||
                           (w(actor->bytes + 0x564) == 0x203 &&
-                           (h(actor->bytes + 0x640) == 6 || h(actor->bytes + 0x640) == 7))) &&
+                           (h(actor->bytes + 0x640) == 6 || h(actor->bytes + 0x640) == 7)) ||
+                          (w(actor->bytes + 0x564) == 0x20a &&
+                           (h(actor->bytes + 0x640) == 4 || h(actor->bytes + 0x640) == 5))) &&
                          w(actor->bytes + 0x2f4) == 0x40202u && !h(actor->bytes + 0x54a) &&
                          /* EMS marks the actual corpse E0210020. Preserve the shared
      * marked/hidden bits; low bit2 is not required by this destructor. */

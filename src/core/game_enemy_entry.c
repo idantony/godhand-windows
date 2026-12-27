@@ -868,7 +868,8 @@ static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry
   const int entry_r102=b->work->room==0x102&&gh_enemy2a2_is_r102_entry(r);
   const int entry_r101=b->work->room==0x101&&gh_enemy2a2_is_r101_entry(r);
   const int entry_r200=b->work->room==0x200&&gh_enemy2a2_is_r200_entry(r);
-  if (!entry_r101 && !entry_r102 && !entry_r200 && !gh_enemy2a2_is_r205_entry(r,b->work->room) && !gh_enemy2a2_is_later_entry(r, b->work->room) &&
+  if (!gh_enemy_ema5_is_entry(r, b->work->room) && !entry_r101 && !entry_r102 && !entry_r200 &&
+      !gh_enemy2a2_is_r205_entry(r, b->work->room) && !gh_enemy2a2_is_later_entry(r, b->work->room) &&
       !gh_enemy2a2_is_r500_entry(r, b->work->room) && !gh_enemy2a2_is_r204_entry(r, b->work->room) &&
       !gh_enemy2a2_is_stage3_entry(r, b->work->room) &&
       (r->object_kind != 0x2a2 || r->appearance || r->flags || r->dependency_flags ||
@@ -904,6 +905,9 @@ static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry
   } else if (profile == SCENERY_ENTRY) {
     factory = 0x313970;
     e = gh_enemy2ad_allocate_00313970(&s->object, s->b.room_heap, s->b.work, &present);
+  } else if (profile == HEAVY_ENTRY && gh_enemy_ema5_is_entry(r, b->work->room)) {
+    factory = 0x313890;
+    e = gh_enemy_ema5_allocate_00313890(&s->object, s->b.room_heap, s->b.work, &present);
   } else if (profile == HEAVY_ENTRY) {
     factory = 0x313820;
     e = gh_enemy2a2_allocate_00313820(&s->object, s->b.room_heap, s->b.work, &present);
