@@ -1,5 +1,43 @@
 {
   "schema_version": 1,
+  "r200_entrance_gate": {
+    "source": "a8746f90b7ee714e3e71fbb90befec1382fb4275",
+    "date": "2026-12-27",
+    "scope": "Instrumented CPU replay with the gameplay changes under test. Selected enemies set to 1 HP, player protected, actors repositioned. No key or gate writes by the test.",
+    "focused_native_checks": 98,
+    "audio_transport_tests": 3,
+    "from_r102": {
+      "room": "R200",
+      "awards_work_clock": [
+        61002,
+        61093
+      ],
+      "deposit_work_clock": 61192,
+      "inventory": [
+        0,
+        1,
+        2,
+        0
+      ],
+      "gate_deposit": [
+        0,
+        2
+      ],
+      "next_carrier": 16,
+      "stop_update": 25569,
+      "stop": "00263560"
+    },
+    "short_replay": {
+      "normalized_updates": 498,
+      "enemy_observations": 5024,
+      "first_update": 25072,
+      "includes_stop": true
+    },
+    "open": [
+      "Remaining keys and second gate",
+      "Unassisted combat and a continuous Windows playthrough"
+    ]
+  },
   "three_card_gate_and_stage_two": {
     "date": "2026-12-27",
     "source": "5cdaf47a24885d7caf15ef73ebf28b05c5b17d03",

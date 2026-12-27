@@ -5,6 +5,35 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r200-keys"></a>
+## Stage 2 entrance gate / 第二关入口的双钥匙门
+
+**CPU replay.** A replay from R102 continued through the R104 boss and
+Stage 1 results to R200. Player attacks defeated both entrance key carriers.
+The two dropped items were collected at game clock values 61,002 and 61,093.
+After the Circle interaction, the gate consumed both keys at 61,192. Its
+deposit changed from zero to two, the inventory returned to zero and the
+middle group appeared. This run stopped at update 25,569 when a shield
+carrier chose its next action.
+
+**CPU 实测。** 从 R102 出发，经过 R104 首领战和第一关结算后进入 R200。
+玩家攻击击倒了入口的两名携带者，在游戏时钟 61,002 和 61,093 拾取两把钥匙。
+按圆圈键交互后，门在 61,192 收下了两把钥匙。背包清零，门的计数从 0 变为 2，
+中段敌人出现。这次回放停在第 25,569 次更新，持盾敌人正在选择下一步动作。
+
+**Scope.** The replay used a private instrumented build with the gameplay
+changes in `a8746f90`. The test protected the player, lowered selected enemies
+to 1 HP and repositioned actors. The game handled hits, drops, pickup and
+gate accounting. A short restore matched the long run over 498 updates and
+5,024 enemy observations after aligning counters, including the stop.
+The source passed 98 focused native checks and three audio transport tests.
+The second gate and a continuous unassisted Windows run remain open.
+
+**测试范围。** 带诊断的私有构建包含 `a8746f90` 的玩法改动。测试启用了玩家保护，
+把部分敌人调到 1 点血并辅助定位。命中、掉落、拾取和开门扣账都由游戏处理。
+对齐计数后，短回放与长回放的 498 次更新和 5,024 条敌人记录一致，包含停点。
+源码通过 98 项原生专项检查和 3 项音频传输测试。第二道门和无辅助连续通关仍待验证。
+
 <a id="rematch-and-cards"></a>
 ## R103 rematch, all three R101 cards and Stage 2 / 双首领重试战、三张钥匙卡和第二关
 

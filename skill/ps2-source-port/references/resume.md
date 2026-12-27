@@ -1,5 +1,25 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 2 entrance, gameplay source a8746f90
+
+An assisted CPU replay from R102 used the real R101 three-card gate,
+defeated the 1 HP R104 boss and spent two R200 keys at work clock 61,192.
+The first active R200 update is 25,072 on this route. The next encounter
+starts with stamp 0x10. Keep middle rewards conditional on the room flags.
+Use the live placement, runtime dependency and owned resource together.
+Texture exchange can change the runtime kind while retaining the placed
+model. Check the motion offsets against that model's file before selecting
+a data table from the dependency number.
+
+For short restores, preserve the measured effect factor before the first
+effect tick. Restoring only the random-state page can still diverge if a
+different number of emitters are created. Compare enemy and resource rows
+alongside game state. Align only populated epoch fields. A terminal empty
+roster uses epoch zero on both routes. The entrance run matched 498 updates
+and 5,024 enemy rows, including the terminal record. For jump interactions,
+read the callback installed by the scenario in the jump record. A separate
+door callback slot can be empty even on an active, usable jump.
+
 ## Full-health EM76 defeat, verified source 60e9eaaa
 
 The clean revision passed 587 native checks including 23 optional tests,
