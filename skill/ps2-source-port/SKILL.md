@@ -85,6 +85,14 @@ with the resource. A completed helper can return zero for a full pool.
 Give the fixture a fresh pool when the real caller has capacity. Verify the
 second tick too, since a newly started timer can issue additional effects.
 
+For God Hand MTB3 resources, run `scripts/inspect-motion-row.py` with a
+local file and `--row`. For a packed resource, supply its byte `--offset`
+and `--size`. To locate a sampled pair, pass `--motion` and `--sequence`
+with `--table-offset` and `--table-size`. Check the actual sequence column
+at +4 or +8. Frame count is a 16-bit value at MTB3 +4. Track count and
+flags occupy one byte each at +6 and +7. Confirm each game's layout from
+its loader before using this method elsewhere.
+
 Separate motion ownership from the lifetime of borrowed data. At the first
 tick after a lender retires, validate the captured resource generation and
 the former slot's retirement record. Resume the original reader only once
