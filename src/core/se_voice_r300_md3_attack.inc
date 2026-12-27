@@ -34,11 +34,8 @@ static int r300_md3_attack_voice(const struct voice *v, const gh_sequence_sound_
       return 0;
   } else if (v->requested_bank)
     return 0;
-  static const struct {
-    unsigned local, program;
-    uint64_t hash;
-    uint32_t pcm[4];
-  } profiles[] = {
+ static const struct {unsigned local,program;uint64_t hash;uint32_t pcm[4];} profiles[]={
+  {1u,6u,UINT64_C(0x83464212400a159f),{0x5640u,0x2b11u,0x5fcb80ffu,0x0u}},
       {1u, 4u, UINT64_C(0xed401101fc7fd458), {0x39f0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
       {1u, 5u, UINT64_C(0x6e80306633116438), {0x4960u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
       {0u, 130u, UINT64_C(0xb170add9e500380c), {0xa3bc0u, 0x3e80u, 0x5fc080ffu, 0x0u}},
@@ -58,7 +55,8 @@ static int r300_md3_attack_voice(const struct voice *v, const gh_sequence_sound_
     return 0;
   if (v->registered_finite_voice)
     return r300_md3_attack_voice_live(v);
-  if (!o || !gh_r300_md3_attack_bound(t) || w(m->root.bytes + 0x2f4) != 0x11500u ||
+  if(!o||(!gh_r300_md3_attack_bound(t)&&!gh_r300_md3_combo_bound(t))||
+    (w(m->root.bytes+0x2f4)!=0x11500u&&w(m->root.bytes+0x2f4)!=0x11600u)||
       v->request_key != &t->pending_sound || o->model != m || o->resource != e->resource.bytes ||
       o->resource_bytes != e->resource.file_extent || o->sequence_offset != t->sequence_offset ||
       o->source_flags || o->variations)
@@ -69,11 +67,9 @@ static int r300_md3_attack_voice(const struct voice *v, const gh_sequence_sound_
       off > e->resource.file_extent - t->sequence_offset ||
       count > (e->resource.file_extent - t->sequence_offset - off) / 12 || o->record_index >= count)
     return 0;
-  static const struct {
-    uint16_t row;
-    uint8_t delta, count;
-    uint64_t hash;
-  } tracks[] = {
+ static const struct {uint16_t row;uint8_t delta,count;uint64_t hash;} tracks[]={
+  {0x11d0u,4u,10u,UINT64_C(0xdd385d62fc076431)},
+  {0x11d0u,8u,10u,UINT64_C(0xdd385d62fc076431)},
       {0x1134u, 4u, 4u, UINT64_C(0xe79cd3347bb4fc7a)}, {0x1134u, 8u, 4u, UINT64_C(0xe79cd3347bb4fc7a)},
       {0x114cu, 4u, 6u, UINT64_C(0x10198d9013be1362)}, {0x114cu, 8u, 6u, UINT64_C(0x10198d9013be1362)},
       {0x1158u, 4u, 3u, UINT64_C(0x9578104183fbf44f)}, {0x1158u, 8u, 3u, UINT64_C(0x9578104183fbf44f)},

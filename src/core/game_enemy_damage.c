@@ -7915,6 +7915,7 @@ int gh_enemy_r102_em00_combo19_recoil(const gh_enemy_actor *enemy, const gh_titl
 /* The released carrier keeps original selector2 throughout its
  * landing-to-Goto boundary.20BB40 tests saturated HP before the live
  * selector probes;431620[Give07-1] selects20BB80/9C and mode02. */
+#include "game_enemy_damage_r303_em78.inc"
 static int r300_md4_landed_square_contact(const gh_enemy_actor *enemy, const gh_title_player_view *player,
                                           int debit)
 {
@@ -8065,6 +8066,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
          !(power == 10 &&
            (r104_combo19_take(enemy, player, 2) || r402_wait_combo19_take(enemy, player, 0x19) ||
             r400_idle_combo19_take(enemy, player, 0x19))) &&
+         !(power==3 && r303_em78_attack_square(enemy,player,1)) &&
          !(r300_street_square_contact(enemy, player, 1) &&
            word(view->bytes + 0x17ac) == half(view->bytes + 0x54a) &&
            power == (int32_t)(word(enemy->hitareas.units[0].bytes + 0x4c) *
@@ -13815,7 +13817,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int street_square=rank==1&&effect==7&&source==player&&
         r300_street_square_contact(enemy,player,call->phase!=0);
     const int em0b_square=dependency==0x20b&&rank==1&&effect==7&&em0b_melee_take(enemy,player,0);
-    const int selector3_square=em0b_square||(dependency==0x252&&rank==1&&effect==7&&em52_wait_square(enemy,player,0));
+    const int em78_square=dependency==0x278&&rank==1&&effect==7&&source==player&&
+      r303_em78_attack_square(enemy,player,call->phase!=0);
+    const int selector3_square=em78_square||em0b_square||(dependency==0x252&&rank==1&&effect==7&&em52_wait_square(enemy,player,0));
     const int r400_square=rank==1&&effect==7&&source==player&&r400_wait_square_take(enemy,player,0);
     const int r204_armed=effect==7&&rank==1&&source==player&&r204_armed_last_square(enemy,p);
     const int r205_square=effect==7&&rank==1&&source==player&&r205_carrier_square_take(enemy,player,0);
@@ -14309,7 +14313,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         }
         /* 20A6F0 queues the extra bank1 SE only for the original list,
          * whose range starts at dependency 20A. Stamp19 falls through. */
-        if (dependency == 0x20a || (street_square && dependency==0x245) || em0b_square || r202_square || r104_ordinary || r104_square_brace) {
+        if (dependency == 0x20a || (street_square && dependency==0x245) || em78_square || em0b_square || r202_square || r104_ordinary || r104_square_brace) {
             put(p + 0x17c4, 1);
             put_half(p + 0x17c8, 0x2a);
         }
@@ -16005,6 +16009,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int r201_post=effect==7&&!gh_hitarea_object_last_hit_actor(body,&em0b_source)&&r201_wave_square_take(enemy,em0b_source,1);
     const int partner=r201_post||(effect==7&&!gh_hitarea_object_last_hit_actor(body,&em0b_source)&&
         ((word(p+0x564)==0x205||word(p+0x564)==0x206)?escort_square_take(enemy,em0b_source,1):
+         word(p+0x564)==0x278?r303_em78_attack_square(enemy,em0b_source,2):
          word(p+0x564)==0x252?em52_wait_square(enemy,em0b_source,1):
          (r400_wait_square_take(enemy,em0b_source,1)||
          ((word(p+0x564)==0x208||word(p+0x564)==0x21c)&&(partner_square_take(enemy,em0b_source,1)||r203_partner_air_square(enemy,em0b_source,1))))));
@@ -16694,7 +16699,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
      * independently of amplified/critical fields and292F08 byte538. */
     const int partner=take_effect==7&&!call->effect&&(r201_wave_square_take(enemy,player,1)||
     ((dependency==0x205||dependency==0x206)?escort_square_take(enemy,player,1):
-     dependency==0x252?em52_wait_square(enemy,player,1):
+     dependency==0x278?r303_em78_attack_square(enemy,player,2):
+      dependency==0x252?em52_wait_square(enemy,player,1):
      (r400_wait_square_take(enemy,player,1)||
      ((dependency==0x208||dependency==0x21c)&&(partner_square_take(enemy,player,1)||r203_partner_air_square(enemy,player,1))))));
     /*271CF8 tests the retained SEQ100 even though Give2A deliberately

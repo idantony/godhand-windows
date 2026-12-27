@@ -54,17 +54,22 @@ static int r303_em78_wait_voice(const struct voice *v, const gh_sequence_sound_p
   const unsigned state = h(p + 0x2f4);
   /* 213820 selects DAT1FC8/1FCC. For EM78, 2C85BC maps CORE AA to
   * actor bank 1 and +424 plus 0x11 after applying the surface table. */
-  if (state == 0x600 && p[0x2f6] == 1 && !h(p + 0x424) && m->blend_frames == 10 &&
+  const int creep=(state==0x500&&p[0x2f6]==1)||
+                  (!state&&p[0x2f6]>=2&&p[0x2f6]<=3);
+  if (((state==0x600&&p[0x2f6]==1)||creep) && !h(p + 0x424) && m->blend_frames == 10 &&
       m->flags == 2u * p[0x17c3] && !m->start_frame_bits &&
-      gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) && m->motion.offset == w(r + 0x1fc8) &&
-      m->sequence_offset == w(r + 0x1fcc)) {
+      gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) &&
+      m->motion.offset == w(r+(creep?0x1fb8:0x1fc8)) &&
+      m->sequence_offset == w(r+(creep?0x1fbc:0x1fcc))) {
     if (!o || v->direct_request || v->request_key != &m->pending_sound || v->requested_program != 0x11 ||
         o->model != v->model || o->resource != r || o->resource_bytes != e->resource.file_extent ||
         o->sequence_offset != m->sequence_offset || o->source_bank || o->source_program != 0xaa ||
         o->source_flags || o->variations || o->program != 0x11 || o->bank != 1 || o->record_index >= 4)
       return 0;
-    static const uint32_t steps[] = {0xaa0006u, 0xaa0012u, 0xaa0018u, 0xaa0026u};
-    const uint32_t literal[] = {steps[o->record_index], 0, 0};
+    static const uint32_t steps[2][4] = {{0xaa0006u, 0xaa0012u, 0xaa0018u, 0xaa0026u},
+                                         {0xaa000du, 0xaa0020u, 0xaa0034u, 0xaa0048u}};
+    const uint32_t literal[] = {steps[creep][o->record_index], 0,
+                                creep && o->record_index == 2 ? 0x80000000u : 0u};
     return literal_pending_sound_row(m, 4, o->record_index, literal);
   }
   if ((state != 0x6b00 && state != 0x6c00) || p[0x2f6] != 1 || h(p + 0x424) || m->start_frame_bits ||

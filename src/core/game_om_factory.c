@@ -524,7 +524,8 @@ int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
          * Keep its acquired DAT reference through initialization, pickup and
          * the ordinary OM destructor; this is not an enemy-owned resource. */
         ((room == 0x100 || room == 0x101 || room == 0x102 || room == 0x103 || room == 0x105 ||
-          room == 0x300 || room == 0x302 || room == 0x506 || room == 0x600 || room == 0x702 || room == 0x802) &&
+          room == 0x300 || room == 0x302 || room == 0x506 || room == 0x600 || room == 0x702 ||
+          room == 0x802) &&
          kind == 0x3df) ||
         /*R701's real room-drop override selects the same global3E3 DAT.
          *316540/1C0068 and1C0128 already supply its native cOmItem life,
@@ -532,7 +533,9 @@ int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
         ((room == 0x101 || room == 0x701) && kind == 0x3e3) ||
         /* R204 REL14D4/1724 creates the same real global key after the
          * original bomb result event; retain the ordinary item factory. */
-        ((room == 0x200 || room == 0x201 || room == 0x204 || room == 0x205 || room == 0x300 || room == 0x506 || room == 0x603) && kind == 0x3d9);
+        ((room == 0x200 || room == 0x201 || room == 0x204 || room == 0x205 || room == 0x300 ||
+          room == 0x303 || room == 0x506 || room == 0x603) &&
+         kind == 0x3d9);
 }
 
 int gh_om_factory_runtime_item_owner(const gh_om_factory *f,const gh_title_player_view *view,

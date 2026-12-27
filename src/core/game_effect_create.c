@@ -55,6 +55,8 @@ static int ev6c_release_est(const gh_game_effects *,unsigned,gh_effect_view,cons
 #include "game_om_r700_373_launch.h"
 #include "game_ol0e_break_witness.h"
 #include "game_actor_motion_r303_em78_wait.h"
+#include "game_actor_motion_r303_em78_square_death.h"
+#include "game_enemy_row2.h"
 #include "game_actor_motion_r605_em11.h"
 #include "game_actor_motion_r701_walk.h"
 #include "game_enemy_3031.h"
@@ -1873,6 +1875,16 @@ static int r101_wave4_em27_actor(const gh_title_player_view *actor)
 /* Retained native228 is the same EM01 source used at birth. EST metadata
  * keeps the captured actor handle, DAT epoch, part handles and emitter serial;
  * a later action or death must not re-authorize it from another clip. */
+#include "game_actor_motion_r300_carrier_attack.h"
+/* Only this placed204/1 ->22B MD4 owner may retain its already issued
+ * four/six-row CORE trails after the selected C1 changes. */
+static int r300_carrier_trail_owner(const gh_actor_model *m, const gh_title_player_view *a)
+{
+  if (!m || !m->enemy_entry || !m->motion_owner || a != &m->enemy_entry->object.view ||
+      m->motion_owner->b.model != m)
+    return 0;
+  return gh_r300_carrier_attack_resource(&m->motion_owner->b);
+}
 static int r205_carrier_trail_owner(const gh_actor_model *m, const gh_title_player_view *a)
 {
   if (!m || !m->enemy_entry || !m->motion_owner || a != &m->enemy_entry->object.view ||
@@ -1939,7 +1951,7 @@ static int stage2_md0_retained_trail_owner(const gh_actor_model *m, const gh_tit
                                               .work = m->work,
                                               .resource = e->resource.bytes,
                                               .resource_bytes = e->resource.file_extent};
-    return gh_r300_md0_effect_resource(&binding);
+    return gh_r300_md0_effect_resource(&binding)||r300_carrier_trail_owner(m,a);
   }
   if (m && m->work && m->work->room == 0x201) {
     const gh_enemy_entry *e = m->enemy_entry;
@@ -3192,6 +3204,7 @@ const uint8_t *gh_effect_registered_em27_short_source(const gh_actor_model *mode
 {
   if (model && model->motion_owner &&
       ((r205_carrier_trail_owner(model, actor) && gh_r205_carrier_attack_row(model->motion_owner)) ||
+       (r300_carrier_trail_owner(model,actor)&&gh_r300_carrier_attack_bound(model->motion_owner)) ||
        gh_r702_plain_binding(&model->motion_owner->b) || r204_far_attack_owner(model, actor) ||
        gh_stage2_md0_attack_bound(model->motion_owner)) &&
       actor == &model->enemy_entry->object.view && w(actor->bytes + 0x2f4) == 0x11500) {
@@ -3294,7 +3307,8 @@ static int registered_attack_request(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned member)
 {
   if ((member == 0x2b || member == 0x2c || member == 0x46 || member == 0x5a) &&
-      r205_carrier_trail_owner(model, actor)) {
+      (r205_carrier_trail_owner(model, actor)||
+       (r300_carrier_trail_owner(model,actor)&&gh_r300_carrier_attack_bound(model->motion_owner)))) {
     const uint8_t *r = gh_effect_registered_em27_short_record(model, actor);
     return r && r[8] == member;
   }
@@ -8080,7 +8094,8 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
     unsigned member)
 {
  if(r607_attack_rows(member))return r607_attack_owner(model,actor);
- if((member==0x2b||member==0x2c||member==0x46||member==0x5a)&&r205_carrier_trail_owner(model,actor))return 1;
+ if((member==0x2b||member==0x2c||member==0x46||member==0x5a)&&
+    (r205_carrier_trail_owner(model,actor)||r300_carrier_trail_owner(model,actor)))return 1;
  if((member==0x31||member==0x2b||member==0x2c||member==0x46||member==0x5a)&&
     r204_retained_trail_owner(model,actor,1))return 1;
  if((member==0x2b||member==0x2c||member==0x46||member==0x5a)&&model&&model->motion_owner&&
@@ -8717,7 +8732,7 @@ int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *v)
  const int r204_short=(profile==0x002c0058u||profile==0x005a0058u)&&
      stage2_md0_retained_trail_owner(v->model,v->actor);
  if (!((profile == 0x002c0058u || profile == 0x005a0058u) &&
-       r205_carrier_trail_owner(v->model, v->actor)) &&
+       (r205_carrier_trail_owner(v->model, v->actor)||r300_carrier_trail_owner(v->model,v->actor))) &&
      !wave4_short && !r200_wave && !r204_short &&
      (!em00_family_attack_actor(v->actor) || (profile != 0x002c0058u && profile != 0x005a0058u)))
    return 0;
@@ -9135,12 +9150,34 @@ static int r300_saved_death_dust_source(const gh_actor_model *m, const gh_title_
          md.bytes == m->script.bytes && md.size == m->script.size;
 }
 
+/* A retained R303 corpse does not re-enter a live damage or idle owner.
+ * The captured immutable EM78/MD0 source outlives its registry publication. */
+static int r303_saved_death_dust_source(const gh_actor_model *m, const gh_title_player_view *a,
+                                        const gh_object_view *saved)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  gh_bundle_entry md;
+  if (!e || !a || !a->bytes || a->size < 0x1978 || !saved || m != &e->initialize.model.model ||
+      m->native_identity != m || !m->work || m->work->room != 0x303 || e->b.work != m->work ||
+      m->pools != e->b.pools || a->bytes != e->object.view.bytes ||
+      a->alias_f0 != e->object.view.alias_f0 || m->root.bytes != a->bytes ||
+      !gh_enemy278_is_r303_entry(&e->request, 0x303) || e->initialize.model.occurrence ||
+      m->part_count != 30 || saved->kind != 0x278 || saved->bytes != e->resource.bytes ||
+      saved->file_extent != 2935232u || saved->file_extent != e->resource.file_extent ||
+      h(a->bytes + 0x2fe) != 0x278 || w(a->bytes + 0x564) != 0x278 || h(a->bytes + 0x640) ||
+      a->bytes[0x1650] || a->bytes[0x1651] || w(a->bytes + 0x1644) || w(a->bytes + 0x1648) != 0x278 ||
+      w(a->bytes + 0x164c))
+    return 0;
+  return !gh_enemy_bundle_find(saved->bytes, saved->file_extent, "MD", 0, &md) &&
+         md.bytes == m->script.bytes && md.size == m->script.size;
+}
 static int standing_dust_source(const gh_actor_model *m, const gh_title_player_view *a)
 {
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   return e && a == &e->object.view && a->bytes && a->size >= 0x1978 && m == &e->initialize.model.model &&
          m->root.bytes == a->bytes && m->motion_owner && m->work && m->motion_owner->b.model == m &&
-         (r300_standing_dust_source(m,a)||r200_ground_source(m,a)||r101_md3_ground_source(m,a)||
+         ((m->work->room==0x303&&gh_r303_em78_square_death_bound(m->motion_owner))||
+          r300_standing_dust_source(m,a)||r200_ground_source(m,a)||r101_md3_ground_source(m,a)||
           gh_r204_3b7_death_resource(&m->motion_owner->b)||
           gh_r204_unarmed_death_resource(&m->motion_owner->b)||
           gh_r201_wave_death_resource(&m->motion_owner->b)||
@@ -15802,7 +15839,12 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
  const int standing_dust =
      actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 && !h(actor->bytes + 0x54a) &&
      (h(actor->bytes + 0x2f4) == 2 || h(actor->bytes + 0x2f4) == 0x202) &&
-     ((h(actor->bytes + 0x2fe) == 0x20b &&
+     ((h(actor->bytes + 0x2fe) == 0x278 && w(actor->bytes + 0x564) == 0x278 &&
+       w(actor->bytes + 0x1648) == 0x278 && !w(actor->bytes + 0x164c) && !w(actor->bytes + 0x1644) &&
+       !h(actor->bytes + 0x640) && !actor->bytes[0x1650] && !actor->bytes[0x1651] &&
+       w(actor->bytes + 0x17ac) > 0 && w(actor->bytes + 0x17ac) <= w(actor->bytes + 0x17b4) &&
+       (w(actor->bytes + 0x17b4) == 3 || w(actor->bytes + 0x17b4) == 4 || w(actor->bytes + 0x17b4) == 6)) ||
+      (h(actor->bytes + 0x2fe) == 0x20b &&
        ((w(actor->bytes + 0x564) == 0x200 && w(actor->bytes + 0x1648) == 0x200 &&
          !w(actor->bytes + 0x164c)) ||
         (w(actor->bytes + 0x564) == 0x245 && w(actor->bytes + 0x1648) == 0x245 &&
@@ -15997,8 +16039,9 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
         (model->work->room != 0x101 && model->work->room != 0x803 && model->work->room != 0x501 &&
          model->work->room != 0x506 && model->work->room != 0x600 && model->work->room != 0x200 &&
          model->work->room != 0x204 && model->work->room != 0x201 && model->work->room != 0x205 &&
-         model->work->room != 0x300) ||
+         model->work->room != 0x300 && model->work->room != 0x303) ||
         (model->work->room == 0x300 && !r300_saved_death_dust_source(model,actor,saved)) ||
+        (model->work->room == 0x303 && !r303_saved_death_dust_source(model,actor,saved)) ||
         (model->work->room == 0x205 &&
          (!model->enemy_entry || model != &model->enemy_entry->initialize.model.model ||
           !gh_enemy_stage2_is_cem00_entry(&model->enemy_entry->request, 0x205) ||
@@ -16043,6 +16086,7 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
         saved->file_extent != (model->work->room == 0x201                                   ? 4093120u
                                : model->work->room == 0x204                                 ? 5064320u
                                : (model->work->room == 0x200 || model->work->room == 0x205) ? 5101120u
+                               : model->work->room == 0x303                                 ? 2935232u
                                : model->work->room == 0x300                                 ? 5366464u
                                : model->work->room == 0x101                                 ? 4681920u
                                : model->work->room == 0x803                                 ? 5387008u

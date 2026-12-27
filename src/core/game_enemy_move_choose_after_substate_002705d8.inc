@@ -1012,8 +1012,15 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           word(p + 0x2f4) == 0x01000800u && (word(p + 0x16d4) & 1u) && !word(p + 0x16c0) &&
           completed_interval_sample(return_motion, p, 0))) &&
         r300_street_owner(s, p) && r300_home_equipment(s) && r300_destination_bound(s, dependency);
+    /* 214C40 is called only after the real CC/D4 end sample. */
+    const int r300_md4_step_end =
+        s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 106 && mode == 0x900 && p[0x2f6] == 1 &&
+        p[0x2f7] < 2 && r300_street_owner(s, p) && gh_r300_md4_sidestep_bound(return_motion) &&
+        p[0x436] == 1 && !return_motion->step_stage && !return_motion->sequence_stage &&
+        !return_motion->sequence_pending && return_motion->sequence_time >= 82 &&
+        completed_interval_sample(return_motion, p, 0);
     const int exchanged_entry =
-        (s->substate67_stage == 70 && r300_carrier_jump(s, p)) || street_wait_end || street_home_end ||
+        (s->substate67_stage == 70 && r300_carrier_jump(s, p)) || r300_md4_step_end || street_wait_end || street_home_end ||
         r300_em45_appearance1_return(s, p) || street_goto_return || r300_default_turn_call(s, p) ||
         r205_paid_square_return || r205_carrier_step_end(s, p) || r205_em1a_motion_return(s, p) ||
         r205_carrier_combo_return(s, p) || r205_carrier_attack_return(s, p) ||
@@ -1511,11 +1518,14 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc == 0x24c3c8 && p[0x2f6] == 3 && p[0x1864] <= 1 && r105_rear_square_call(s, p)) &&
         !registered_triangle_rear_return && !r805_em4f_hold_escape_return && !registered_hold_return &&
         !(s->pending_ai_pc==0x21a538&&s->substate67_stage==166&&
-          gh_r300_245_attack_bound(return_motion)&&return_motion->motion.frames&&
+          (gh_r300_245_attack_bound(return_motion)||gh_r300_carrier_attack_bound(return_motion))&&return_motion->motion.frames&&
           card_attack_ended(return_motion,p,return_motion->motion.frames,half(p+0x3ac))) &&
         !(s->pending_ai_pc==0x21a538&&s->substate67_stage==166&&
           gh_r300_md3_attack_bound(return_motion)&&return_motion->motion.frames&&
           card_attack_ended(return_motion,p,return_motion->motion.frames,half(p+0x3ac))) &&
+        !(s->pending_ai_pc==0x21fd50&&s->substate67_stage==205&&
+          gh_r300_md3_combo_bound(return_motion)&&
+          card_attack_ended(return_motion,p,89,half(p+0x3ac))) &&
         !r600_melee_end && !r600_walk_return && !r700_body_return &&
         !(s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && r700_wave_idle_call(s, p)) &&
         !registered_flip_return && !registered_getup_return && !registered_chase_return &&

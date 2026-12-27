@@ -52,4 +52,28 @@ gh_r300_md3_attack_effect_record(const gh_actor_motion *m)
              ? s + off
              : NULL;
 }
+/*437980[21E/22F-200] ->2206D8, then the unarmed437B80 leaf220A88. */
+static inline __attribute__((unused)) int gh_r300_md3_combo_pair(const gh_actor_motion_bindings *b,
+                                                                 size_t mot, size_t seq)
+{
+  return gh_r300_md3_attack_resource(b) && mot == gh_r202_entry_word(b->resource + 0x11d0) &&
+         (seq == gh_r202_entry_word(b->resource + 0x11d4) ||
+          seq == gh_r202_entry_word(b->resource + 0x11d8));
+}
+static inline __attribute__((unused)) int gh_r300_md3_combo_parameters(const gh_actor_motion_bindings *b,
+                                                                       size_t mot, size_t seq,
+                                                                       uint32_t start, unsigned blend,
+                                                                       uint16_t flags)
+{
+  if (!gh_r300_md3_combo_pair(b, mot, seq) || start || blend != 10 || flags)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  return (gh_r202_entry_word(p + 0x2f4) & 0xffffu) == 0x1600 && p[0x2f6] <= 1 && !p[0x2f7];
+}
+static inline __attribute__((unused)) int gh_r300_md3_combo_bound(const gh_actor_motion *m)
+{
+  return m && gh_r300_md3_combo_pair(&m->b, m->motion.offset, m->sequence_offset) &&
+         m->motion.frames == 89 && !m->start_frame_bits && m->blend_frames == 10 && !m->flags &&
+         gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0);
+}
 #endif

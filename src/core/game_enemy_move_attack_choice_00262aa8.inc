@@ -399,6 +399,23 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
              s->runtime.motion, p,
              s->runtime.motion->motion.offset == word(s->runtime.entry->resource.bytes + 0x1134) ? 4
                                                                                                  : 5)) ||
+        (s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 206 &&
+         gh_r300_md3_combo_bound(s->runtime.motion) &&
+         completed_interval_sample(s->runtime.motion, p, 6)) ||
+        /* 214C6C keeps its own CC/D4 while the original rank check may
+         * ask262AA8 both before and after the terminal2705D8. */
+        (s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 109 && p[0x2f6] <= 1 &&
+         (half(p + 0x2f4) == 0x900 || !half(p + 0x2f4)) && r300_street_owner(s, p) &&
+         gh_r300_md4_sidestep_bound(s->runtime.motion) && !s->runtime.motion->step_stage &&
+         !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending &&
+         completed_interval_sample(s->runtime.motion, p, 0)) ||
+        (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
+         gh_r300_carrier_attack_bound(s->runtime.motion) &&
+         completed_interval_sample(s->runtime.motion, p,
+                                   (gh_r300_carrier_attack_row(s->runtime.motion) == 0x18c ||
+                                    gh_r300_carrier_attack_row(s->runtime.motion) == 0x1ac)
+                                       ? 4
+                                       : 5)) ||
         r300_wave_choice(s, p) || r300_area2_choice(s, p) || r300_default_turn_call(s, p) ||
         r303_em78_idle_choice(s, p) || registered_r302_em52_owner(&s->runtime) ||
         r103_arena_boss(&enemy->entry) ||

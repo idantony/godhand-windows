@@ -16,6 +16,7 @@
 #include "game_actor_motion_r204_md2_locomotion.h"
 #include "game_actor_motion_r204_unarmed_death.h"
 #include "game_actor_motion_r300_md2_square_death.h"
+#include "game_actor_motion_r303_em78_square_death.h"
 #include "game_actor_motion_r300_md4_square_death.h"
 #include "game_actor_motion_r205_carrier_small_hurt.h"
 #include "game_actor_motion_r205_carriers.h"
@@ -29,8 +30,10 @@
 #include "game_actor_motion_r201_guard_attack.h"
 #include "game_actor_motion_r201_solo_locomotion.h"
 #include "game_actor_motion_r300_at2.h"
+#include "game_actor_motion_r300_carrier_attack.h"
 #include "game_actor_motion_r300_wave245.h"
 #include "game_actor_motion_r300_street_walk.h"
+#include "game_actor_motion_r300_md4_sidestep.h"
 #include "game_actor_motion_r300_md3_attack.h"
 #include "game_actor_motion_r201_solo_turn.h"
 #include "game_actor_motion_r201_solo_attack.h"
@@ -3138,8 +3141,12 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r201_solo_idle_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r300_at2_walk_parameters(b, motion, candidate, start, blend, flags))
    return 1;
- if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1;
+  if (gh_r300_md4_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
+if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r300_md3_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r300_md3_combo_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if (gh_r300_carrier_attack_parameters(b, motion, candidate, start, blend, flags))
+   return 1;
  if (gh_r300_at2_attack_parameters(b, motion, candidate, start, blend, flags))
    return 1;
  if (gh_r300_245_attack_parameters(b, motion, candidate, start, blend, flags))
@@ -3153,6 +3160,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r205_carrier_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r201_wave_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r300_md4_square_death_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r303_em78_square_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r300_md2_square_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_unarmed_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_death_parameters(b,motion,candidate,start,blend,flags))return 1;

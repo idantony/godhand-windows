@@ -1,4 +1,5 @@
 #include "game_enemy_move_r101_md3_square_death.inc"
+#include "game_enemy_move_r303_em78_square_death.inc"
 #include "game_actor_motion_r300_md2_square_death.h"
 #include "game_actor_motion_r300_md4_square_death.h"
 static int r300_md2_square_death_owner(const gh_enemy202_move *s, const uint8_t *p)
@@ -1150,6 +1151,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
         } else if (r506_retained_authored_drop(s, p, item) || r605_retained_reward(s, p, item) ||
                    (item==0x3d9&&r300_md4_square_death_owner(s,p)) ||
                    r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key || r300_key ||
+                   r303_em78_authored_key(s,p,item) ||
                    (item == 0x3d9 && gh_r205_carrier_resource(&s->runtime.motion->b) &&
                     gh_r200_em28_death_paid(&s->runtime.motion->b) &&
                     gh_r200_em28_death_row(s->runtime.motion)) ||
@@ -1420,7 +1422,8 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
          /*25F260: retained flag1000 publishes phase5 before the table
           * dispatch. R506 keeps the authenticated corpse for its room. */
          (gh_r506_native_resource(&runtime->motion->b)&&r702_take19_death_owner(s,p)) ||
-         r103_arena_boss(entry) || r104_boss || r203_retained_boss(s, p));
+         r103_arena_boss(entry) || r104_boss || r203_retained_boss(s, p) ||
+         r303_em78_square_death_owner(s,p));
     const int special=(flags&0x100000u)!=0;
     if(special||s->wait_resource.owner){
         if(!(r702_armed_body_death_owner(s,p)&&!special)&&
@@ -1708,6 +1711,7 @@ static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_
  * registered MD2 and completed prior invocation supply the native owner. */
 static int registered_em0a_death_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+    if(r303_em78_square_death_owner(s,p))return 1;
     if(r300_md2_square_death_owner(s,p))return 1;
     if(s&&p&&r204_unarmed_square_death_owner(s,p)&&word(p+0x564)!=0x200)return 1;
     if(!s->enemy||!p||half(p+0x54a)||p[0x2f4]!=2||p[0x2f7]||
@@ -2609,7 +2613,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         uint32_t handle;
         const gh_enemy202_move *previous=entry->reaction_move;
         const int md3_square=r101_md3_square_death_owner(s,p)&&gh_r101_md3_square_death_row(motion);
-        const int r204_unarmed=(r204_unarmed_square_death_owner(s,p)&&gh_r204_unarmed_death_bound(motion))||
+        const int r204_unarmed=(r303_em78_square_death_owner(s,p)&&gh_r303_em78_square_death_bound(motion))||
+          (r204_unarmed_square_death_owner(s,p)&&gh_r204_unarmed_death_bound(motion))||
           (r300_md2_square_death_owner(s,p)&&gh_r300_md2_square_death_bound(motion)) ||
           (r300_md4_square_death_owner(s,p)&&gh_r300_md4_square_death_bound(motion));
         const int r205_square=(gh_r205_carrier_resource(&motion->b)&&gh_r200_em28_death_bound(motion))||

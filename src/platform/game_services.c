@@ -23,6 +23,7 @@
 #include "../core/game_player_square_frame.h"
 #include "../core/game_player_attack_hitarea.h"
 #include "../core/game_enemy_move.h"
+#include "../core/game_enemy_r303_em78_death.h"
 #include "../core/room_save_reset.h"
 #include "game_services.h"
 #include "../core/game_actor_motion_r300_md2_square_death.h"
@@ -18884,6 +18885,15 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
               ? 1
               : -1;
  }
+ /* REL0280 authors this key on the real EM78. The death controller
+  * authenticates its original phase5 transaction, including retries. */
+ if (s->b.work->room == 0x303 && kind == 0x3d9)
+   return s->module.bound && s->module.room == 0x303 && s->r303_init_stage == 4 && s->room_state.active &&
+                  s->room_state.size >= 8 && (u32(s->room_state.active + 4) & 0x80000000u) &&
+                  (s->r303_work.pointer || s->r303_message_area.bytes) &&
+                  gh_enemy_r303_em78_key_drop(live.move202, enemy, kind)
+              ? 1
+              : -1;
  if(s->b.work->room==0x205&&kind==0x3d9&&entry->request.entry_number<=1)
   return gh_enemy_r205_carrier_key_drop(live.move202,enemy,kind)?1:-1;
  if(s->b.work->room==0x201&&kind==0x3d9&&entry->request.entry_number==6&&entry->request.dependency_kind==0x206)
@@ -18958,7 +18968,7 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
      s->r201_work.pointer && (u32((const uint8_t *)s->b.work + 0x5ec) & 0x80000000u);
  const int key_drop =
      key_card || road_key || pair_key || (registered>0&&kind==0x3d9&&
-       (s->b.work->room==0x205||s->b.work->room==0x300)) || (registered>0&&kind==0x3d9&&s->b.work->room==0x201&&
+       (s->b.work->room==0x205||s->b.work->room==0x300||s->b.work->room==0x303)) || (registered>0&&kind==0x3d9&&s->b.work->room==0x201&&
        enemy->entry.request.entry_number==6&&enemy->entry.request.dependency_kind==0x206) ||
      (registered && kind == 0x3e3 && s->b.work->room == 0x701);
  const int side_currency=kind==0x3c4&&s->b.work->room==0x101&&actor&&enemy->entry.object.view.size>=0x1651&&
@@ -19179,8 +19189,19 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
                       gh_om_factory_runtime_item_owner(&s->om_factory, item, kind, &r300_key_owner) &&
                       r300_key_owner && r300_key_owner->initialization &&
                       r300_key_owner->initialization->stage == 4;
+ /* Watch6D0 transfers its allocation into area4 after thirty ticks.
+  * The independently acquired key remains collectible after that transfer
+  * and after the carrier retires; it never borrows the corpse's C1. */
+ const gh_om_object *r303_key_owner = NULL;
+ const int r303_key = room == 0x303 && kind == 0x3d9 && s->module.bound && s->module.room == 0x303 &&
+                      s->r303_init_stage == 4 && s->room_state.active && s->room_state.size >= 8 &&
+                      (u32(s->room_state.active + 4) & 0x80000000u) &&
+                      (s->r303_work.pointer || s->r303_message_area.bytes) &&
+                      gh_om_factory_runtime_item_owner(&s->om_factory, item, kind, &r303_key_owner) &&
+                      r303_key_owner && r303_key_owner->initialization &&
+                      r303_key_owner->initialization->stage == 4;
  const int road_key =
-     ((room == 0x200 || room == 0x506) && kind == 0x3d9) || r204_key || r201_key || r205_key || r300_key;
+     ((room == 0x200 || room == 0x506) && kind == 0x3d9) || r204_key || r201_key || r205_key || r300_key || r303_key;
  const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
  /* 429AC0 selects 1C1794 (500) or 1C17D8 (200) before 1C2408. */
  const int large_currency=kind==0x3c3&&gh_om_runtime_pickup_supported(room,kind);

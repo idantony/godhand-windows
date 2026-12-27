@@ -16,6 +16,14 @@ static inline int gh_r303_em78_wait_parameters(const gh_actor_motion_bindings *b
       b->borrowed_resource_handle || b->borrowed_resource_snapshot_known || flags != 2u * p[0x17c3] ||
       p[0x2f4] || p[0x2f7])
     return 0;
+  /*4352E0[278-202] ->213208 selects the same own1FB8 pair
+   * as the authored idle turn, with the original zero start/blend10. */
+  if (p[0x2f5] == 5 && p[0x2f6] <= 1) {
+    uint32_t a, c;
+    memcpy(&a, b->resource + 0x1fb8, 4);
+    memcpy(&c, b->resource + 0x1fbc, 4);
+    return mot == a && seq == c;
+  }
   /* 434C70/434E70/435070: EM78 shares EM79's idle and turn rows. */
   if (!p[0x2f5] && p[0x2f6] <= 3) {
     uint32_t a, c;

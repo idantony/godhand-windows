@@ -157,6 +157,13 @@ static unsigned em42_walk_row(const gh_enemy202_move *s, const uint8_t *p)
 }
 static unsigned registered_creep_row(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if (registered_r303_em78_owner(&s->runtime) &&
+      gh_enemy_r303_em78_wait_model(s->runtime.motion->b.model) && positive_hp(p) &&
+      !s->runtime.timers->held && !s->runtime.timers->loose && !s->runtime.timers->room_weapon_handle &&
+      !s->runtime.timers->room_weapon_factory && !s->runtime.timers->room_weapon_stage &&
+      !word(p + 0x6ec) && !word(p + 0x6f0))
+    return 0x1fb8;
+
   if(r300_street_owner(s,p)&&gh_r300_street_walk_resource(&s->runtime.motion->b))
     return gh_r300_street_walk_row(&s->runtime.motion->b,0x500);
   /* 4352E0[240/24A - 202] selects 213198 for both unarmed

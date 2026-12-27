@@ -14,8 +14,10 @@
 #include "game_actor_motion_r201_wave456.h"
 #include "game_actor_motion_r201_solo_locomotion.h"
 #include "game_actor_motion_r300_at2.h"
+#include "game_actor_motion_r300_carrier_attack.h"
 #include "game_actor_motion_r300_wave245.h"
 #include "game_actor_motion_r300_street_walk.h"
+#include "game_actor_motion_r300_md4_sidestep.h"
 #include "game_actor_motion_r300_md3_attack.h"
 #include "game_actor_motion_r201_solo_turn.h"
 #include "game_actor_motion_r205_em1a.h"
@@ -2172,6 +2174,17 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     if(!entry||!motion||!motion->bound||!motion->complete||!motion->sequence_valid||
        !entry->object.view.bytes)return 0;
     const uint8_t *actor=entry->object.view.bytes;
+    if (s->enemy && entry == &s->enemy->entry && motion == &s->enemy->motion.motion &&
+        s->pending_ai_pc == 0x21a538 && gh_r300_carrier_attack_bound(motion)) {
+      const unsigned row = gh_r300_carrier_attack_row(motion);
+      if (row != 0x144 && row != 0x19c)
+        return !half(actor + 0x3ae);
+      *effect_record = half(actor + 0x3ae)
+                           ? gh_effect_registered_em27_short_record(motion->b.model, &entry->object.view)
+                           : gh_effect_registered_em27_short_source(motion->b.model, &entry->object.view);
+      return *effect_record != NULL;
+    }
+
     if (s->enemy && entry == &s->enemy->entry && motion == &s->enemy->motion.motion &&
         s->pending_ai_pc == 0x21a538 && gh_r205_em1a_melee_row(motion)) {
       if (gh_r205_em1a_melee_row(motion) != 0x114c)
@@ -8537,7 +8550,7 @@ static int registered_em00_motion_owner(const gh_enemy202_move *s,const uint8_t 
 {
   if(s&&s->enemy&&s->runtime.entry==&s->enemy->entry&&
      s->runtime.entry->object.view.bytes==p&&registered_motion(&s->runtime)&&
-     gh_r300_at2_attack_bound(s->runtime.motion))return 1;
+     (gh_r300_at2_attack_bound(s->runtime.motion)||gh_r300_carrier_attack_bound(s->runtime.motion)))return 1;
   if (s->enemy && s->runtime.motion && s->runtime.entry == &s->enemy->entry &&
       s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
       s->runtime.entry->object.view.bytes == p && registered_motion(&s->runtime) &&
@@ -10288,6 +10301,13 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
     const int r202_escort=r202_escort_turn_owner(s,p,0x900);
     const int late_sidestep=late_boss_sidestep_owner(s,p);
     const int em10_step=r400_sidestep(s,p);
+    const int r300_md4_step =
+        r300_street_owner(s, p) && r300_home_equipment(s) && gh_r300_md4_sidestep_resource(&motion->b) &&
+        half(p + 0x2f4) == 0x900 && p[0x2f6] <= 1 && p[0x2f7] <= 2 &&
+        (!p[0x2f6] ||
+         (gh_r300_md4_sidestep_bound(motion) &&
+          gh_r300_md4_sidestep_parameters(&motion->b, motion->motion.offset, motion->sequence_offset,
+                                          motion->start_frame_bits, motion->blend_frames, motion->flags)));
     const int em65_step=r704_sidestep_owner(s,p);
     const int stage7_step=stage7_sidestep_owner(s,p);
     const int em0c_sidestep=dependency==0x20c&&
@@ -10317,10 +10337,11 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
             registered_stage6_owner(s, p) &&
             (!p[0x2f6] || (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
                            mixed_sidestep_bound(s, p, dependency)));
-        if (!r205_carrier_step(s,p) && !stage7_step && !em65_step && !mixed_step && !stage4_md0_step(s, p) && !r206_initial_step(s, p) && !em10_step &&
-            !r203_shield_step(s, p) && !late_sidestep && !r202 && !r202_escort && !boss && !em27 && !em0a &&
-            !em0b && !em0f && !r104 && !r200 && !r200_wave && !em0c_sidestep && dependency != 0x200 &&
-            dependency != 0x202 && dependency != 0x203)
+        if (!r300_md4_step && !r205_carrier_step(s, p) && !stage7_step && !em65_step && !mixed_step &&
+            !stage4_md0_step(s, p) && !r206_initial_step(s, p) && !em10_step && !r203_shield_step(s, p) &&
+            !late_sidestep && !r202 && !r202_escort && !boss && !em27 && !em0a && !em0b && !em0f && !r104 &&
+            !r200 && !r200_wave && !em0c_sidestep && dependency != 0x200 && dependency != 0x202 &&
+            dependency != 0x203)
           return stop(s, 0x2147d0, GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         s->substate67_stage=p[0x2f6]==0?SELECT:p[0x2f6]==1?TURN:ATTACK;
@@ -11511,6 +11532,7 @@ static int r303_em78_approach_owner(const gh_enemy202_move *s, const uint8_t *p,
                                                       0x1fcc, 0, 10, 2u * p[0x17c3], 1);
   if (!gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, 1, 0) || m->flags != 2u * p[0x17c3])
     return 0;
+  if(bound_recovery_row(s,0x1fb8))return m->blend_frames==10;
   if (bound_recovery_row(s, 0x1fb0))
     return m->blend_frames == 0 || m->blend_frames == 10;
   for (size_t row = 0x2084; row <= 0x209c; row += 8)
