@@ -1645,12 +1645,8 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
         const gh_scene_at_step_callbacks r800={.context=h->services,.spawn=gh_game_services_r800_action_offer};
         const gh_scene_at_step_callbacks r605={.context=h->services,.spawn=gh_game_services_r605_action_offer};
         const gh_scene_at_step_callbacks stage2_jump={.context=h->services,.spawn=gh_game_services_stage2_action_offer};
-        const gh_scene_at_step_callbacks r001 = {.context = h->services,
-                                                 .dispatch = gh_game_services_r001_area_dispatch,
-                                                 .spawn = gh_game_services_stage2_action_offer};
         const gh_scene_at_step_callbacks *callbacks =
-            h->work.room == 1 ? &r001 :
-            h->work.room == 0 ? &stage2_jump :
+            (h->work.room == 0 || h->work.room == 1) ? &stage2_jump :
             h->work.room == 0x100                                                ? &r100
             : h->work.room == 0x105                                              ? &r105
             : h->work.room == 0x101                                              ? &r101
@@ -2419,6 +2415,11 @@ static gh_action_step_status room_stage2_action(void *context,uint32_t entry,voi
     const gh_game_door_bindings bindings=scene_door_bindings(host,&scene);
     return gh_game_services_room_jump_action(host->services,&bindings,argument,frontier);
 }
+static gh_action_step_status room_r005_action(void *context, uint32_t entry, void *argument, uint32_t *pc)
+{
+  gh_startup_host *h = context;
+  return gh_game_services_r005_slot_action(h->services, entry, argument, pc);
+}
 static gh_action_step_status room_r001_action(void *context, uint32_t entry, void *argument,
                                               uint32_t *frontier)
 {
@@ -2468,6 +2469,7 @@ static int update_state4(void *context,gh_game_loop *loop)
                       : h->work.room == 0x600                            ? room_r600_action
                       : h->work.room == 0x702                            ? room_r702_action
                       : h->work.room == 0x605                            ? room_r605_action
+                      : h->work.room == 5                                ? room_r005_action
                       : h->work.room == 1                                ? room_r001_action
                       : h->work.room == 0x800                            ? room_r800_action
                       : h->work.room == 0x700                            ? room_r700_action

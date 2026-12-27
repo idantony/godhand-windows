@@ -1,9 +1,9 @@
 /* Native Poker card/UI clocks. These are absent 2D67B0/2D69F0
  * fields, not alternate card identities or a substitute game outcome. */
+#include "../core/game_poker_layout.h"
 static float room_r007_poker_x(unsigned i)
 {
-  static const uint32_t bits[5] = {0xbe8e5604, 0xbe0e5604, 0, 0x3e0e5604, 0x3e73b646};
-  return room_r007_float(bits[i]);
+  return room_r007_float(gh_poker_hand_x_bits_001dcef0(i));
 }
 static gh_blackjack_card_slot *room_r007_poker_slot(gh_r007_native_state *r, unsigned i)
 {

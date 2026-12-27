@@ -328,16 +328,4 @@ gh_action_step_status gh_game_services_r001_table_action(gh_game_services *s, ui
   *pc = 0;
   return GH_ACTION_STEP_OK;
 }
-gh_scene_at_status gh_game_services_r001_area_dispatch(void *context, uint32_t entry,
-                                                       gh_at_native_unit area, uint8_t trigger,
-                                                       int *original_return, uint32_t *pc)
-{
-  gh_game_services *s = context;
-  if (!s || !pc || !original_return)
-    return GH_AT_ARGUMENT;
-  *pc = entry;
-  (void)area;
-  (void)trigger;
-  /* AT3 F48 is a real entrance check, not an empty successful callback. */
-  return GH_AT_UNSUPPORTED;
-}
+#include "game_services_r001_vip_entrance_native.inc"

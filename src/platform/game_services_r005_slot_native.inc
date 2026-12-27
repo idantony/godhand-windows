@@ -120,17 +120,26 @@ static gh_scene_status room_r005_init(void *context, uint32_t *pc)
   *pc = 0;
   return GH_SCENE_OK;
 }
-static gh_scene_status room_r005_move(void *context, uint32_t *pc)
+#include "game_services_r005_slot_ui.inc"
+#include "game_services_r005_slot_start.inc"
+static gh_scene_status room_r005_move(void *context,uint32_t *pc)
 {
   gh_game_services *s = context;
   if (!s || !pc || !s->b.work || s->b.work->room != 5 || s->r005_stage != 9 || !s->r005.bound ||
       !s->r005_work.pointer)
     return GH_SCENE_ARGUMENT;
-  /* REL260 isHit(manager,Slot2+3D0,0), then real SetActBtn1E48E0.
-  * The downstream action/task still requires its own UI/native registration. */
-  if (room_r001_area_hit(s, s->r005.area)) {
-    *pc = 0x1e48e0;
+  if (s->r005_task_frontier) {
+    *pc = s->r005_task_frontier;
     return GH_SCENE_UNSUPPORTED;
+  }
+  /* Original SetActBtn: priority4/life15h, callback1E4920, same Slot2 object. */
+  if (room_r001_area_hit(s, s->r005.area) && !s->r005_action_stage) {
+    const gh_action_set_request request = {
+        .priority = 4, .life = 0x15, .callback_id = 0x1e4920, .argument = s->r005_work.pointer, .kind = 0};
+    int emitted;
+    unsigned index;
+    if (gh_action_button_set_001f7858(&s->action_buttons, &request, &emitted, &index, pc))
+      return GH_SCENE_CALLEE;
   }
   *pc = 0;
   return GH_SCENE_OK;

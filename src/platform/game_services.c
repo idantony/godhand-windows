@@ -29,6 +29,8 @@
 #include "game_services.h"
 #include "game_services_r007_native.h"
 #include "../core/game_slot_machine.h"
+#include "game_services_r005_slot_ui.h"
+#include "../core/game_slot1_native.h"
 #include "../core/game_enemy_r602_hold.h"
 #include "../core/game_actor_motion_r300_md2_square_death.h"
 #include "../core/game_actor_motion_r702_em25.h"
@@ -463,6 +465,16 @@ struct gh_game_services {
  gh_event_weapon_attachment event_paper_attachment;
  gh_r007_native_state r007;
  gh_slot2_native r005;gh_r207_allocation r005_work;unsigned r005_stage,r005_cursor;uint32_t r005_scroll[4];
+ gh_slot1_native r006_slot1;
+ gh_slot2_native r006_slot2;
+ gh_r207_allocation r006_work;
+ gh_enemy_ems_set_call r006_spawn;
+ unsigned r006_stage, r006_cursor;
+ uint32_t r006_scroll[4];
+ unsigned r005_action_stage, r005_task_stage, r005_start_cursor;
+ uint32_t r005_task_frontier;
+ gh_soft_event_start r005_soft_start;
+ gh_r005_slot_ui r005_ui;
  gh_om_factory om_factory;
  gh_om_runtime_create roulette_projectile_create;
  gh_om300_full_retirement om_retirement;gh_object_sound_binding om_retire_sound;
@@ -589,114 +601,127 @@ static gh_game_services_status release_r101_room_init(gh_game_services *s)
 int room_r301_cannon_id_4378(gh_game_services *,uint32_t *);
 
 static gh_game_services_status release_r007_room_init(gh_game_services *);
+static gh_game_services_status release_r005_slot_ui(gh_game_services *);
 static gh_game_services_status release_stage2_room_init(gh_game_services *s)
 {
  if(release_r007_room_init(s))return s->status;
+ if(release_r005_slot_ui(s))return s->status;
  if(gh_slot2_abort_constructed(&s->r005))return fail(s,GH_SERVICES_FRONTIER,0x2aa078,GH_ID_BUSY);
  if(s->r005_work.pointer&&gh_heap_release(s->b.assets->heap,s->r005_work))return fail(s,GH_SERVICES_ASSET,0x30ee08,0);
  s->r005_work=(gh_r207_allocation){0};s->r005_stage=s->r005_cursor=0;memset(s->r005_scroll,0,sizeof(s->r005_scroll));
-  /* R000 has five typed, currently uninitialized ID companions. Verify
+ if (gh_slot1_abort_constructed(&s->r006_slot1) || gh_slot2_abort_constructed(&s->r006_slot2))
+   return fail(s, GH_SERVICES_FRONTIER, 0x2aa078, GH_ID_BUSY);
+ if (s->r006_work.pointer && gh_heap_release(s->b.assets->heap, s->r006_work))
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->r006_work = (gh_r207_allocation){0};
+ s->r006_stage = s->r006_cursor = 0;
+ s->r006_spawn = (gh_enemy_ems_set_call){0};
+ memset(s->r006_scroll, 0, sizeof(s->r006_scroll));
+ s->r005_action_stage = s->r005_task_stage = s->r005_start_cursor = 0;
+ s->r005_task_frontier = 0;
+ s->r005_soft_start = (gh_soft_event_start){0};
+ /* R000 has five typed, currently uninitialized ID companions. Verify
   * their lifetime before releasing the aggregate room allocation. */
-  if (gh_casino_hall_abort_constructed(&s->r000_hall))
-    return fail(s, GH_SERVICES_FRONTIER, 0x2aa078, GH_ID_BUSY);
-  memset(s->r000_scroll, 0, sizeof(s->r000_scroll));
-  s->r000_scroll_cursor = 0;
-  memset(s->r000_spawn, 0, sizeof(s->r000_spawn));
-  s->r000_reward_load = (gh_object_resource_load){0};
-  if (s->r000_work.pointer && gh_heap_release(s->b.assets->heap, s->r000_work) != GH_MEM_OK)
-    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-  s->r000_work = (gh_r207_allocation){0};
-  s->r000_load = (gh_object_resource_load){0};
-  s->r000_init_stage = 0;
-  if (s->r001_work.pointer && gh_heap_release(s->b.assets->heap, s->r001_work) != GH_MEM_OK)
-    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-  s->r001_work = (gh_r207_allocation){0};
-  memset(s->r001_load, 0, sizeof(s->r001_load));
-  s->r001_init_stage = 0;
-  memset(s->r001_box, 0, sizeof(s->r001_box));
-  memset(s->r001_spawn, 0, sizeof(s->r001_spawn));
-  s->r001_coin_box = NULL;
-  s->r001_coin_stage = 0;
-  s->r001_box_cursor = 0;
-  s->r001_task_issued = 0;
-  s->r001_table_jump_entry = 0;
-  s->r001_table_jump_type = 0;
-  s->r001_table_jump_stage = 0;
-  s->r001_task_frontier = 0;
-  if (s->r201_work.pointer && gh_heap_release(s->b.assets->heap, s->r201_work) != GH_MEM_OK)
-    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-  s->r201_work = (gh_r207_allocation){0};
-  memset(s->r201_load, 0, sizeof(s->r201_load));
-  memset(s->r201_machine, 0, sizeof(s->r201_machine));
-  s->r201_init_stage = 0;
-  if (s->r202_work.pointer && gh_heap_release(s->b.assets->heap, s->r202_work) != GH_MEM_OK)
-    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-  s->r202_work = (gh_r207_allocation){0};
-  s->r202_task_frontier = 0;
-  s->r202_init_stage = 0;
-  if (s->r203_work.pointer && gh_heap_release(s->b.assets->heap, s->r203_work) != GH_MEM_OK)
-    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-  s->r203_work = (gh_r207_allocation){0};
-  s->r203_task_frontier = 0;
-  s->r203_init_stage = 0;
-  if (s->r303_work.pointer && gh_heap_release(s->b.assets->heap, s->r303_work) != GH_MEM_OK)
-    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-  s->r303_work = (gh_r207_allocation){0};
-  s->r303_message_area = (gh_at_native_unit){0};
-  if (s->side_boss_work.pointer && gh_heap_release(s->b.assets->heap, s->side_boss_work) != GH_MEM_OK)
-    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-  s->side_boss_work = (gh_r207_allocation){0};
-  s->side_boss_message_area = (gh_at_native_unit){0};
-  s->side_boss_stage = 0;
-  s->side_boss_frontier = 0;
-  if (s->r500_work.pointer && gh_heap_release(s->b.assets->heap, s->r500_work) != GH_MEM_OK)
-    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-  s->r500_work = (gh_r207_allocation){0};
-  s->r500_frontier = 0;
-  s->r500_stage = 0;
-  s->r500_load = (gh_object_resource_load){0};
-  s->r500_reward = (gh_om_runtime_create){0};
-  if (s->r507_work.pointer && gh_heap_release(s->b.assets->heap, s->r507_work) != GH_MEM_OK)
-    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-  s->r507_work = (gh_r207_allocation){0};
-  s->r507_frontier = 0;
-  s->r507_stage = 0;
-  s->r507_wind = (gh_r507_wind){0};
-  if (s->r508_work.pointer && gh_heap_release(s->b.assets->heap, s->r508_work) != GH_MEM_OK)
-    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-  s->r508_work = (gh_r207_allocation){0};
-  s->r508_frontier = 0;
-  s->r508_stage = 0;
-  if (s->r700_work.pointer && gh_heap_release(s->b.assets->heap, s->r700_work) != GH_MEM_OK)
-    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-  s->r700_work = (gh_r207_allocation){0};
-  s->r700_frontier = s->r700_fake_mask = 0;
-  s->r700_stage = 0;
-  if (s->side_encounter_work.pointer &&
-      gh_heap_release(s->b.assets->heap, s->side_encounter_work) != GH_MEM_OK)
-    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-  s->side_encounter_work = (gh_r207_allocation){0};
-  s->side_encounter_frontier = 0;
-  s->side_encounter_stage = 0;
-  if (s->r701_work.pointer && gh_heap_release(s->b.assets->heap, s->r701_work) != GH_MEM_OK)
-    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-  s->r701_work = (gh_r207_allocation){0};
-  s->r701_frontier = 0;
-  s->r701_stage = s->r701_cursor = 0;
-  if (s->r501_work.pointer && gh_heap_release(s->b.assets->heap, s->r501_work) != GH_MEM_OK)
-    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-  s->r501_work = (gh_r207_allocation){0};
-  memset(&s->r501_first_ship, 0, sizeof(s->r501_first_ship));
-  s->r501_failure_actor = (gh_title_player_view){0};
-  s->r501_failure_effect = (gh_effect_create_call){0};
-  memset(&s->r501_first_ufo, 0, sizeof(s->r501_first_ufo));
-  /* Retain r501_ship_task_slot68 across scenario stack-slot reuse. */
-  for (unsigned i = 0; i < 15; i++)
-    if (s->r501_cannon.projectile[i].pointer) {
-      if (gh_heap_release(s->b.assets->heap, s->r501_cannon.projectile[i]))
-        return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
-      s->r501_cannon.projectile[i] = (gh_r207_allocation){0};
-    }
+ if (gh_casino_hall_abort_constructed(&s->r000_hall))
+   return fail(s, GH_SERVICES_FRONTIER, 0x2aa078, GH_ID_BUSY);
+ memset(s->r000_scroll, 0, sizeof(s->r000_scroll));
+ s->r000_scroll_cursor = 0;
+ memset(s->r000_spawn, 0, sizeof(s->r000_spawn));
+ s->r000_reward_load = (gh_object_resource_load){0};
+ if (s->r000_work.pointer && gh_heap_release(s->b.assets->heap, s->r000_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->r000_work = (gh_r207_allocation){0};
+ s->r000_load = (gh_object_resource_load){0};
+ s->r000_init_stage = 0;
+ if (s->r001_work.pointer && gh_heap_release(s->b.assets->heap, s->r001_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->r001_work = (gh_r207_allocation){0};
+ memset(s->r001_load, 0, sizeof(s->r001_load));
+ s->r001_init_stage = 0;
+ memset(s->r001_box, 0, sizeof(s->r001_box));
+ memset(s->r001_spawn, 0, sizeof(s->r001_spawn));
+ s->r001_coin_box = NULL;
+ s->r001_coin_stage = 0;
+ s->r001_box_cursor = 0;
+ s->r001_task_issued = 0;
+ s->r001_table_jump_entry = 0;
+ s->r001_table_jump_type = 0;
+ s->r001_table_jump_stage = 0;
+ s->r001_task_frontier = 0;
+ if (s->r201_work.pointer && gh_heap_release(s->b.assets->heap, s->r201_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->r201_work = (gh_r207_allocation){0};
+ memset(s->r201_load, 0, sizeof(s->r201_load));
+ memset(s->r201_machine, 0, sizeof(s->r201_machine));
+ s->r201_init_stage = 0;
+ if (s->r202_work.pointer && gh_heap_release(s->b.assets->heap, s->r202_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->r202_work = (gh_r207_allocation){0};
+ s->r202_task_frontier = 0;
+ s->r202_init_stage = 0;
+ if (s->r203_work.pointer && gh_heap_release(s->b.assets->heap, s->r203_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->r203_work = (gh_r207_allocation){0};
+ s->r203_task_frontier = 0;
+ s->r203_init_stage = 0;
+ if (s->r303_work.pointer && gh_heap_release(s->b.assets->heap, s->r303_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->r303_work = (gh_r207_allocation){0};
+ s->r303_message_area = (gh_at_native_unit){0};
+ if (s->side_boss_work.pointer && gh_heap_release(s->b.assets->heap, s->side_boss_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->side_boss_work = (gh_r207_allocation){0};
+ s->side_boss_message_area = (gh_at_native_unit){0};
+ s->side_boss_stage = 0;
+ s->side_boss_frontier = 0;
+ if (s->r500_work.pointer && gh_heap_release(s->b.assets->heap, s->r500_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->r500_work = (gh_r207_allocation){0};
+ s->r500_frontier = 0;
+ s->r500_stage = 0;
+ s->r500_load = (gh_object_resource_load){0};
+ s->r500_reward = (gh_om_runtime_create){0};
+ if (s->r507_work.pointer && gh_heap_release(s->b.assets->heap, s->r507_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->r507_work = (gh_r207_allocation){0};
+ s->r507_frontier = 0;
+ s->r507_stage = 0;
+ s->r507_wind = (gh_r507_wind){0};
+ if (s->r508_work.pointer && gh_heap_release(s->b.assets->heap, s->r508_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->r508_work = (gh_r207_allocation){0};
+ s->r508_frontier = 0;
+ s->r508_stage = 0;
+ if (s->r700_work.pointer && gh_heap_release(s->b.assets->heap, s->r700_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->r700_work = (gh_r207_allocation){0};
+ s->r700_frontier = s->r700_fake_mask = 0;
+ s->r700_stage = 0;
+ if (s->side_encounter_work.pointer &&
+     gh_heap_release(s->b.assets->heap, s->side_encounter_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->side_encounter_work = (gh_r207_allocation){0};
+ s->side_encounter_frontier = 0;
+ s->side_encounter_stage = 0;
+ if (s->r701_work.pointer && gh_heap_release(s->b.assets->heap, s->r701_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->r701_work = (gh_r207_allocation){0};
+ s->r701_frontier = 0;
+ s->r701_stage = s->r701_cursor = 0;
+ if (s->r501_work.pointer && gh_heap_release(s->b.assets->heap, s->r501_work) != GH_MEM_OK)
+   return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+ s->r501_work = (gh_r207_allocation){0};
+ memset(&s->r501_first_ship, 0, sizeof(s->r501_first_ship));
+ s->r501_failure_actor = (gh_title_player_view){0};
+ s->r501_failure_effect = (gh_effect_create_call){0};
+ memset(&s->r501_first_ufo, 0, sizeof(s->r501_first_ufo));
+ /* Retain r501_ship_task_slot68 across scenario stack-slot reuse. */
+ for (unsigned i = 0; i < 15; i++)
+   if (s->r501_cannon.projectile[i].pointer) {
+     if (gh_heap_release(s->b.assets->heap, s->r501_cannon.projectile[i]))
+       return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+     s->r501_cannon.projectile[i] = (gh_r207_allocation){0};
+   }
  memset(&s->r501_cannon, 0, sizeof(s->r501_cannon));
  s->r501_cursor = s->r501_stage = 0;
  s->r501_frontier = 0;
@@ -6586,6 +6611,7 @@ static gh_scene_status room_r305_move(void*context,uint32_t*pc){
 #include "game_services_r001_casino_native.inc"
 #include "game_services_r001_casino_tasks.inc"
 #include "game_services_r005_slot_native.inc"
+#include "game_services_r006_slot_native.inc"
 
 static gh_scene_status room_r201_native_move(gh_game_services *,uint32_t *);
 
@@ -14696,6 +14722,26 @@ static void room_stage2_key_notice(void *context,int32_t index)
 static gh_scene_at_status room_button_script_unit(gh_game_services *s,const void *identity,
  gh_at_native_unit *unit,int32_t *index)
 {
+  if (s->b.work->room == 1) {
+    /* R001 SCA 3 is JMP 2. Building a jump converts its raw trigger to
+   * the action-button path before the room binds the F48 callback. */
+    gh_at_native_unit by_id;
+    if (!identity || !s->module.bound || s->module.room != 1 || s->r001_init_stage != 18 ||
+        !s->r001_work.pointer || s->r001_task_frontier ||
+        gh_scene_at_get_jump_002c2ae0(&s->scene_at, 2, unit) ||
+        gh_scene_at_find_id_002c3118(&s->scene_at, 3, &by_id) || unit->bytes != identity ||
+        by_id.bytes != unit->bytes || by_id.handle != unit->handle || unit->size != 0x9c ||
+        by_id.size != unit->size)
+      return GH_AT_UNSUPPORTED;
+    const uint8_t *p = unit->bytes;
+    if (!(p[0x34] & 1) || p[0x35] != 1 || p[0x36] != 3 || p[0x37] || p[0x39] != 4 || p[0x3a] != 0x20 ||
+        p[0x3b] != 8 || u32(p + 0x3c) != 0xf48 || u32(p + 0x40) || p[0x44] != 0xff || p[0x79] != 2 ||
+        p[0x7a])
+      return GH_AT_UNSUPPORTED;
+    if (index)
+      *index = 0;
+    return GH_AT_OK;
+  }
  if(s->b.work->room!=0x305)return stage2_locked_gate(s,identity,unit,index);
  if(!s->r305_work.pointer||s->r305_init_stage!=30||!identity||
     gh_scene_at_find_id_002c3118(&s->scene_at,1,unit)||unit->bytes!=identity||unit->size!=0x9c)
@@ -14757,6 +14803,7 @@ gh_action_step_status gh_game_services_stage2_gate_action(void *context,uint32_t
  if(entry!=0x2c2138||room_button_script_unit(s,argument,&unit,&index))
   return GH_ACTION_STEP_UNSUPPORTED;
  const int dogs=s->b.work->room==0x305;
+ const int vip=s->b.work->room==1;
  if(!dogs&&(!s->b.save.bytes||s->b.save.size<0x70)){
   *frontier=0x1faa00;return GH_ACTION_STEP_BOUNDS;
  }
@@ -14769,7 +14816,7 @@ gh_action_step_status gh_game_services_stage2_gate_action(void *context,uint32_t
  int32_t slot;
  const int r205_exit=s->b.work->room==0x205&&u32(unit.bytes+0x3c)==0x440;
  if(gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,
-    dogs?room_r305_area:r205_exit?room_r205_exit_00000440:room_stage2_key_notice,s,r205_exit?0:index,&slot,frontier)){
+    vip?room_r001_vip_00000f48:dogs?room_r305_area:r205_exit?room_r205_exit_00000440:room_stage2_key_notice,s,r205_exit?0:index,&slot,frontier)){
   if(!*frontier)*frontier=0x2c38d8;
   return GH_ACTION_STEP_CALLEE;
  }
@@ -16699,6 +16746,7 @@ gh_game_services_status gh_game_services_state3(gh_game_services*s){
   switch(work->room){
    case 0:init=room_r000_init;move=room_r000_move;break;
    case 5:init=room_r005_init;move=room_r005_move;break;
+   case 6:init=room_r006_init;move=room_r006_move;break;
    case 7:init=room_r007_init;move=room_r007_move;break;
    case 1:init=room_r001_init;move=room_r001_move;break;
    case 0x20:init=room_init_native;move=room_move_native;break;

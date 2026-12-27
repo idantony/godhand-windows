@@ -281,8 +281,14 @@ static gh_scene_status room_r000_move(void *context, uint32_t *pc)
     return GH_SCENE_CALLEE;
   }
   if (area.bytes && (u32(area.bytes + 0x50) & 0x80000000u)) {
-    *pc = 0x12c418;
-    return GH_SCENE_UNSUPPORTED; /* DogRace::SetActBtn */
+    /* Original DogRace::SetActBtn 001E9ED8: retain the real AT0 contact,
+     * register its original callback, and leave the race task to that callback. */
+    const gh_action_set_request action = {
+        .priority = 4, .life = 0x18, .callback_id = 0x1e9f18, .argument = s->r000_work.pointer, .kind = 0};
+    int emitted;
+    unsigned index;
+    if (gh_action_button_set_001f7858(&s->action_buttons, &action, &emitted, &index, pc))
+      return GH_SCENE_CALLEE;
   }
   if (u32((const uint8_t *)s->b.work + 0x5e4) & 0x200000u)
     return GH_SCENE_OK;

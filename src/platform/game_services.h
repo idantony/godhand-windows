@@ -372,7 +372,7 @@ gh_game_services_status gh_game_services_tutorial_owner(const gh_game_services *
 gh_game_services_status gh_game_services_default_room_work_owners(const gh_game_services *,gh_r207_allocation out[GH_DEFAULT_ROOM_WORK_COUNT]);
 gh_game_services_status gh_game_services_r101_work_owner(const gh_game_services *,gh_r207_allocation *);
 gh_action_step_status gh_game_services_r001_table_action(gh_game_services *,uint32_t,void *,uint32_t *);
-gh_scene_at_status gh_game_services_r001_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
+gh_action_step_status gh_game_services_r005_slot_action(gh_game_services *,uint32_t,void *,uint32_t *);
 #ifdef __cplusplus
 }
 #endif

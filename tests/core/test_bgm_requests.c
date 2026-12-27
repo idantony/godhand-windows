@@ -232,6 +232,16 @@ int main(int argc,char**argv){
  for(unsigned spin=0;spin<200&&!v.transport.completed_frames;spin++){Sleep(10);CHECK(!gh_bgm_requests_update_002d0938(s,&work)&&!gh_bgm_requests_inspect(s,0,&v));}
  CHECK(v.transport.completed_frames>0);
  CHECK(!gh_bgm_event_stop_002d1800(s,0));for(unsigned i=0;i<61;i++)CHECK(!gh_bgm_requests_update_002d0938(s,&work));CHECK(!gh_bgm_requests_active(s)&&!gh_heap_used(h));
+ /* Slot entry calls Start(0x31, 0, 0) directly at 1E4A54. */
+ CHECK(gh_bgm_event_set_002d15a8(s, 0x31, 0, 0) == GH_BGM_UNSUPPORTED);
+ CHECK(gh_bgm_event_start_002d1610(s, 0x31, 1, 0) == GH_BGM_UNSUPPORTED);
+ CHECK(!gh_bgm_requests_active(s) && !gh_heap_used(h));
+ CHECK(!gh_bgm_event_start_002d1610(s, 0x31, 0, 0) && !gh_bgm_requests_inspect(s, 0, &v));
+ CHECK(u32(v.original_scalars + 0x90) == 0x31 && v.transport.started && v.transport.muted);
+ CHECK(!gh_bgm_event_stop_002d1800(s, 0));
+ for (unsigned i = 0; i < 61; i++)
+   CHECK(!gh_bgm_requests_update_002d0938(s, &work));
+ CHECK(!gh_bgm_requests_active(s) && !gh_heap_used(h));
  free(init);gh_game_children_destroy(children);
  CHECK(!gh_bgm_requests_finish_native(s)&&!gh_bgm_requests_finish_native(s));
  CHECK(!gh_bgm_requests_enable_native(s,&key,1,GH_BGM_GAIN_NATIVE_DB_REFERENCE));

@@ -1,4 +1,5 @@
 #include "game_poker.h"
+#include "r007_poker_layout_fixture.inc"
 #include "disc.h"
 #include <stdlib.h>
 static int r007_native_poker_regression(gh_disc *disc)
@@ -16,6 +17,7 @@ static int r007_native_poker_regression(gh_disc *disc)
   } while (0)
   POKER_CHECK(elf && gh_disc_read_boot_elf(disc, 0, elf, size) == GH_DISC_OK);
   POKER_CHECK(!gh_poker_rules_from_elf(&rules, elf, size));
+  POKER_CHECK(r007_original_poker_layout_regression(elf,size)==0);
   /* Deliberately unsorted and with a low pair: original pays only 0..7. */
   const gh_poker_card hands[10][5] = {
       {{2, 12}, {2, 0}, {2, 11}, {2, 9}, {2, 10}}, {{1, 0}, {1, 1}, {1, 2}, {1, 3}, {1, 4}},
