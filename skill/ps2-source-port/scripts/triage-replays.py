@@ -16,7 +16,25 @@ def inspect_run(path):
     result = json.loads(last)
     window = (path / "verification.json").exists()
     report = json.loads((path / ("verification.json" if window else "receipt.json")).read_bytes())
-    terminal = report["terminal" if window else "last"]
+    issues = []
+    if window:
+        terminal = report["terminal"]
+    elif "last" in report:
+        terminal = report["last"]
+    else:
+        # Long replays keep the terminal state alongside the input and
+        # prefix comparisons. Never infer either comparison from exit code.
+        summary = json.loads((path / "compact-result.json").read_bytes())
+        if summary["receipt"] != report:
+            raise ValueError(f"{path.name} has a stale compact result")
+        terminal = summary["last_state"]
+        if summary["input_validation"]["all_exact"] is not True:
+            issues.append("input")
+        prefix = summary["prefix"]
+        if prefix["identical"] is not True:
+            issues.append("short-prefix" if terminal["tick"] < prefix["last_tick"] else "prefix")
+        if summary.get("sound_exit_error"):
+            issues.append("sound-exit")
     ticks = result["ticks"]
     room = int(result["room"], 16)
     if (type(ticks) is not int or ticks < 0 or not 0 <= room <= 0xffff or
@@ -31,7 +49,6 @@ def inspect_run(path):
             raise ValueError(f"{path.name} invalid {key}")
         if value:
             stops[key] = f"{value:08X}"
-    issues = []
     if window:
         if not report["verified"]:
             issues.append("verification")

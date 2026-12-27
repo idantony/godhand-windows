@@ -1056,6 +1056,14 @@ For mixed CPU and window replays, start with
 directories. It reads the small terminal reports, groups stops by room and
 address, and flags audio or image differences. Inspect one log per group
 before expanding the rest. A cap only marks the end of a bounded test.
+
+For a long replay, save the receipt, last state, exact input comparison
+and prefix comparison together in `compact-result.json`. Include the first
+sound wait error in `sound_exit_error` when present. A short prefix means
+the replay ended before the comparison boundary. Check the first failing
+wait and repeat with identical inputs and less concurrent work before
+changing game code. Keep the failed report. A retry that passes still
+leaves the timing difference open.
 Preserve the original verification result when interpreting fades or waits.
 
 For God Hand probes, run [summarize-room-probes.py](scripts/summarize-room-probes.py)
