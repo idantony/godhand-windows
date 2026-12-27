@@ -2480,6 +2480,21 @@ player state, controller inputs, RNG and the first gameplay-ready frame
 separately. Limit equivalence claims to the fields and time actually checked.
 Rerun the full route when a fix changes earlier decisions or timing.
 
+Use the original `.gz` logs directly with the identity comparator. It
+checks the compressed stream and reports the archive digest. Avoid keeping
+expanded copies. When the first actor roster matches but RNG differs, trace
+one tick of real draws by game clock, index before and after, value and
+source call site. Compare by draw order, then by producer. Check effect
+timers and scale factors before changing AI. For example, a cold entry
+with zero effect speed skipped three player particles on the first update.
+The unchanged enemy placements diverged a tick later. Restore the measured
+predecessor value from the same entry, rerun the comparison and keep the
+test setup out of the port. Never add dummy draws to align an RNG index.
+
+For parallel edits, check that a replacement starts at the function
+definition including its opening brace. A prototype can match the same
+prefix. Flag any edit spanning unrelated definitions before compiling.
+
 ### Keep the rendered boundary in a shortened run
 
 Choose captures by simulation tick. Check that each one has a distinct

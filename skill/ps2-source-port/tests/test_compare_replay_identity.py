@@ -1,4 +1,6 @@
 import copy
+import gzip
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -127,6 +129,31 @@ class ReplayIdentityTests(unittest.TestCase):
             self.assertTrue(json.loads(out.read_text())['passed'])
             with self.assertRaises(SystemExit): TOOL.main(args)
             self.assertEqual((src.read_bytes(), rep.read_bytes()), before)
+
+    def test_gzip_mixed_inputs_and_archive_digest(self):
+        with tempfile.TemporaryDirectory() as d:
+            a, b = self.pair()
+            src, rep, out = (Path(d) / n for n in ('full.log.gz', 'short.log', 'report.json'))
+            def records(rows):
+                return ('other\n' + ''.join('STATE ' + json.dumps(row) + '\n' for row in rows)).encode()
+            archive = gzip.compress(records(a))
+            src.write_bytes(archive)
+            rep.write_bytes(records(b))
+            args = [str(src), str(rep), '--start', '100', '--end', '101', '--tick-offset', '95',
+                    '--tag', 'STATE', '--report', str(out)]
+            self.assertEqual(TOOL.main(args), 0)
+            self.assertEqual(json.loads(out.read_text())['source_sha256'], hashlib.sha256(archive).hexdigest())
+            self.assertEqual(src.read_bytes(), archive)
+            self.assertEqual(len(list(Path(d).iterdir())), 3)
+
+    def test_truncated_footer_rejected_after_last_record(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / 'trace.gz'
+            src.write_bytes(gzip.compress(json.dumps(entity(100)).encode())[:-4])
+            out = Path(d) / 'report.json'
+            self.assertEqual(TOOL.main([str(src), str(src), '--start', '100', '--end', '100',
+                                        '--report', str(out)]), 2)
+            self.assertEqual(json.loads(out.read_text())['errors'][0]['kind'], 'invalid_input')
 
     def test_outside_window_is_explicitly_counted(self):
         a, b = self.pair(); a.insert(0, entity(99)); b.append(entity(7))

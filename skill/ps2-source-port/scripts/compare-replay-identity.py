@@ -8,8 +8,10 @@ Only tick translation and separately reported handle/epoch bijections differ.
 All remaining fields, including unknown/nested fields, are compared strictly.
 """
 import argparse
+import gzip
 import hashlib
 import json
+import zlib
 from pathlib import Path
 
 
@@ -47,10 +49,19 @@ def _identifier(value, name):
     return _canonical(value)
 
 
+def file_digest(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def read_jsonl(path, tag=None):
     """Read strict JSONL, or explicitly select TAG-prefixed JSON records."""
     out = []
-    with Path(path).open(encoding='utf-8') as stream:
+    opener = gzip.open if Path(path).suffix.lower() == '.gz' else open
+    with opener(path, 'rt', encoding='utf-8') as stream:
         for number, line in enumerate(stream, 1):
             if not line.strip():
                 continue
@@ -236,10 +247,10 @@ def main(argv=None):
                                  start=args.start, end=args.end, tick_offset=args.tick_offset,
                                  keys=args.keys.split(','), tick_field=args.tick_field,
                                  handle_field=args.handle_field, epoch_field=args.epoch_field)
-        report['source_sha256'] = hashlib.sha256(args.source.read_bytes()).hexdigest()
-        report['replay_sha256'] = hashlib.sha256(args.replay.read_bytes()).hexdigest()
+        report['source_sha256'] = file_digest(args.source)
+        report['replay_sha256'] = file_digest(args.replay)
         report['selected_tag'] = args.tag
-    except (ValueError, OSError, TypeError) as exc:
+    except (ValueError, OSError, TypeError, EOFError, zlib.error) as exc:
         report = dict(schema=1, passed=False, errors=[dict(kind='invalid_input', message=str(exc))])
     encoded = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + '\n'
     if args.report:
