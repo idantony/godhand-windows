@@ -38,6 +38,29 @@ def event_source():
 
 
 class SourceBounds(unittest.TestCase):
+    def test_fnv1a64_standard_vectors(self):
+        self.assertEqual(module.fnv1a64(b""), "CBF29CE484222325")
+        self.assertEqual(module.fnv1a64(b"hello"), "A430D84680AABD0B")
+
+    def test_optional_row_hash_uses_existing_one_based_directory(self):
+        raw, first, second_row = event_source()
+        struct.pack_into("<8I", raw, 0, 7, 0, 0, 0, 0, 0, 0, 0x60)
+        report = {"rows": module.core_est_reports(raw, [2, 1], None, bank=0x58)}
+        self.assertTrue(all("source_fnv1a64" not in row for row in report["rows"]))
+        module.add_row_fnv1a64(raw, report)
+        self.assertEqual([row["row_offset"] for row in report["rows"]], [second_row, first + 16])
+        self.assertEqual(report["rows"][0]["source_fnv1a64"],
+                         module.fnv1a64(raw[second_row:second_row + 0x2F0]))
+        old_hash = report["rows"][0]["source_fnv1a64"]
+        raw[second_row + 0x2EF] ^= 1
+        single = module.core_est_reports(raw, [2], 0, bank=0x58)[0]
+        module.add_row_fnv1a64(raw, single)
+        self.assertNotEqual(single["source_fnv1a64"], old_hash)
+        self.assertEqual(report["rows"][1]["source_fnv1a64"],
+                         module.fnv1a64(raw[first + 16:first + 16 + 0x2F0]))
+        with self.assertRaisesRegex(ValueError, "span outside"):
+            module.add_row_fnv1a64(raw, {"row_offset": len(raw) - 0x2EF})
+
     def test_core_part_five_uses_second_table(self):
         raw, _, _ = event_source()
         struct.pack_into("<6I",raw,0,5,0,0,0,0,0x60)

@@ -1,5 +1,50 @@
 {
   "schema_version": 1,
+  "stage3_mast": {
+    "source": "43d7dac88aca064fbcddc635d5259be43c64c98d",
+    "date": "2026-12-27",
+    "scope": "Assisted positioning, health protection, reduced enemy HP, held enemies, cooldown and cannon input following the original prompts.",
+    "cpu": {
+      "first_room": "R102",
+      "short_replay": {
+        "first": 724,
+        "last": 27745,
+        "reference_first": 25072,
+        "reference_last": 52093,
+        "overlap_ticks": 27022,
+        "matching_enemy_records": 54711,
+        "cannon_hits": 15,
+        "last_hit": 27504,
+        "after_mast": 27660
+      },
+      "separate_retry": {
+        "loss": 5914,
+        "confirm": 6004,
+        "player_hp_restored": 100,
+        "active": 6088,
+        "checked_through": 7070
+      }
+    },
+    "windows": {
+      "updates": 27745,
+      "scene_presentations": 9701,
+      "matching_gameplay_samples": 27022,
+      "skipped_draw_intervals": 8,
+      "capture_pairs": 6,
+      "nonblack_world": 6,
+      "nonblack_composite": 6,
+      "accepted_exit_waits": 167,
+      "physical_clear_releases": 16,
+      "se_nodes_differences": 133,
+      "raw_ready_differences": 97,
+      "strict_verification_passed": false
+    },
+    "limits": [
+      "Unassisted combat and consecutive room play",
+      "Real-time audio timing and waveform",
+      "Continuous presentation"
+    ]
+  },
   "stage3_deck": {
     "source": "2f473a06b61f6774fba307373e4fd510560c6c8c",
     "date": "2026-12-27",

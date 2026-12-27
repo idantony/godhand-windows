@@ -34,6 +34,20 @@ def est_row_count(raw, est, end):
     return rows
 
 
+def fnv1a64(raw):
+    value = 0xCBF29CE484222325
+    for byte in raw:
+        value = ((value ^ byte) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return f"{value:016X}"
+
+
+def add_row_fnv1a64(raw, report):
+    """Hash exactly each described 0x2F0 row; do not reimplement TBL indexing."""
+    for row in report.get("rows", [report]):
+        row["source_fnv1a64"] = fnv1a64(span(raw, row["row_offset"], 0x2F0))
+    return report
+
+
 def describe_est(raw, est, end, row):
     rows = est_row_count(raw, est, end)
     if not 0 <= row < rows:
@@ -166,6 +180,8 @@ def main():
     rows = parser.add_mutually_exclusive_group()
     rows.add_argument("--row", type=int, default=0)
     rows.add_argument("--all-rows", action="store_true", help="Report every row for the selected event groups")
+    parser.add_argument("--fnv1a64", action="store_true",
+                        help="Add complete 0x2F0-byte FNV-1a-64 for the selected row(s)")
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
     indices = list(dict.fromkeys(args.index or [0]))
@@ -213,6 +229,8 @@ def main():
                 report.update(core_path=entry["path"],core_sha256=hashlib.sha256(raw).hexdigest())
             else:
                 report.update(event=args.event,event_path=entry["path"],event_sha256=hashlib.sha256(raw).hexdigest())
+        if args.fnv1a64:
+            add_row_fnv1a64(raw, report)
         report.update(schema=1,iso=str(args.iso.resolve()),limitation="read-only typed source metadata")
         with output.open("x",encoding="utf-8") as stream:json.dump(report,stream,indent=2,allow_nan=False);stream.write("\n")
         print(output)

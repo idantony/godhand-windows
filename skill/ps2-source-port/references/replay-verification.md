@@ -1,5 +1,22 @@
 # Replay verification
 
+## Read effect and sound tables before extending a replay
+
+For a repeated effect lookup use `tools/inspect-effect-source.py --iso ISO
+--core58 --index 121 --index 126 --all-rows --fnv1a64 --output REPORT`.
+Indices are decimal here. The count occupies TBL[0], so effect 79 hex
+uses TBL[121]. Hash all 0x2F0 bytes at each returned row offset. Keep
+the report and all private source data outside the public tree.
+
+Use the shared native diagnostic `inspect-actor-sound.exe ISO OUTPUT
+--ses se/em0c.ses 4 5 11 14 15` for the bank. Program arguments are
+hexadecimal. SES+0x20 selects the sample directory and +0x18 the AFD.
+Compare the literal source, normalized request, selected descriptor and
+PCM metadata separately. Check the SEQ sound offset and count at +0x0C
+and +0x0E. A preceding interval can move the first sound from +0x20
+to +0x28. Validate the offset expected for the motion and compare all
+12 bytes of the pending copy. A live finite tail can outlast the motion.
+
 ## Select a measured release on routes with repeated rooms
 
 On a short route the first visit may be correct. A longer replay can

@@ -1,5 +1,22 @@
 # God Hand — active native source-port checkpoint
 
+## R301 cannon and deck ambush, source 8285e043
+
+Test a win and a loss separately. Let the cannon script score each input.
+For the win, the R200 route records hit 15 at 27504 and the subsequent
+mode at 27660. Compare 724..27745 to the R102 route at 25072..52093.
+For Retry, use the short R304 route and miss ten prompts. Check the
+loss at 5914, confirm at 6004, count increment, HP reset and active
+state at 6088. Holding a bystander can leave it visibly in midair.
+Verify its movement and attacks in a separate run without that hold.
+
+After EV3C, verify the 3D9 award. Follow the battle camera through its
+release, enter area 6 and wait for both actual appearance-6 enemies.
+The exit script waits for deaths 5 and 6, a delay of 15 updates, all
+manager +614 fields clear and another 15 updates. Read the original
+JMP1 offer and the destination point. Never force enable, retire or
+write the destination. Validate R304 point 2 before testing its next jump.
+
 ## Stage 3 deck, gameplay source 2f473a06
 
 Use the R304 side admission for iteration. In the calibrated replay the

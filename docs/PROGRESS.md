@@ -5,6 +5,50 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="stage3-mast"></a>
+## R301 cannon victory and Retry / R301 炮战胜利与重试
+
+The original cannon event registered 15 hits. Windows drew the mast falling
+and the camera after the battle. The long CPU replay from R102 and the
+shorter route from R200 agreed over 27,022 updates after aligning the
+counters. All 54,711 enemy records matched in order. In a separate CPU
+test the player missed ten shots, lost the fight, selected Retry and
+returned to play with 100 HP.
+
+The hidden, muted Windows run presented 9,701 scenes in 27,745 updates,
+skipping drawing in eight intervals. All six world captures and all six
+composites contained visible content. No renderer or window errors were
+reported. The recorded gameplay fields matched the CPU replay at each
+of the 27,022 updates in the comparison window.
+
+**Strict audio verification failed.** All 167 exit polls were accepted.
+The 16 releases occurred at the same updates with empty queues. Sound
+node counts differed on 133 polls and raw readiness on 97. This test
+does not compare waveforms or measure uninterrupted rendering.
+
+The route assisted positioning, protected the player, reduced enemy HP,
+held nearby enemies, set a transformation cooldown and pressed the
+directions shown by the cannon prompts. Separate runs allowed the gunner
+and an armed guard to hit the player. Full unassisted combat, both
+ambushers and the return to R304 still need end-to-end testing.
+
+原版炮战事件记录了 15 次命中。Windows 画出了桅杆倒下和战后镜头。对齐计数后，
+从 R102 开始的 CPU 长回放与从 R200 开始的短回放连续 27,022 次更新一致，
+54,711 条敌人记录也按顺序逐条吻合。另一次 CPU 测试让玩家连续失手十次，
+战败后选择重试，以 100 点生命值恢复战斗。
+
+Windows 隐藏静音测试共更新 27,745 次，显示 9,701 个场景帧，分八段跳过绘制。
+六组场景和合成截图都有画面，未报告渲染或窗口错误。对照范围内的 27,022 次
+游戏状态采样均与 CPU 回放一致。
+
+**音频严格验证未通过。** 167 次离场轮询均获接受。16 次放行的时刻一致，
+放行时双方队列都已清空。音效节点数有 133 处差异，原始就绪状态有 97 处差异。
+本次测试未比较波形，也未验证连续绘制性能。
+
+回放使用辅助定位、玩家锁血、降低敌人生命值、暂时冻结附近敌人和设置变身冷却，
+并按炮战提示自动输入方向。另有独立测试允许炮手和持械守卫击中玩家。
+无辅助战斗、两名伏兵及返回 R304 的完整流程仍需连贯验证。
+
 <a id="stage3-deck"></a>
 ## R301 deck and cannon controls / R301 甲板与炮战控制
 
