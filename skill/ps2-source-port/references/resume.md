@@ -1,5 +1,23 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 3 deck, gameplay source 2f473a06
+
+Use the R304 side admission for iteration. In the calibrated replay the
+room is ready at update 729. Take jump 2, wait for R301 at 976, then use
+area 5. EV3B ends at 1934. After the first five enemies fall to punches,
+let the game run EV3C and open the doors before using the lever. The
+registered gunner appears at 3241. This checkpoint stops at 20FBB8.
+The optional treasure can be collected after EV3C in a separate test.
+Allow time for the key to settle before following it. Confirm the 3D9
+award, since starting the chest animation alone does not give the key.
+
+The R200 replay shifts these local updates by 21887. From R102 the shift
+is 46235. Compare the actual overlap before reusing either offset.
+The assists include protected player health, positioning, reduced HP,
+holding bystanders and setting the transformation cooldown. Keep the
+original attack, defeat and gate checks active. Do not infer a regular
+clear or cannon victory from this path.
+
 ## Stage 3 keys, gameplay source 2a5a4f8b
 
 Use the R300 admission to test a new route before running the long prefix.

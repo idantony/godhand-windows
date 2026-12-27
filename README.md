@@ -12,6 +12,11 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**An assisted Windows replay reached the ship's lever in R301.**
+The CPU route defeated five enemies, opened the gates and entered cannon
+control. Windows matched 24,403 gameplay samples. One composite frame
+was black and audio timing differed. [Captures and test limits](docs/PROGRESS.md#stage3-deck)
+
 **Windows now shows the Stage 3 street key, the open door and the R303 boss fight.**
 The boss landed a hit that took the player from 100 HP to 72. A separate CPU
 replay used assisted positioning and reduced enemy HP to defeat the boss,
@@ -772,6 +777,10 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**Windows 辅助回放已到达 R301 船边拉杆。**
+CPU 路线击倒五名敌人，打开闸门，进入炮战控制。Windows 的 24,403 次游戏状态
+与 CPU 一致。有一帧合成画面全黑，音频时序也有差异。[画面和测试范围](docs/PROGRESS.md#stage3-deck)
 
 **Windows 已能显示第三关街道拿钥匙、开门和 R303 首领战。**
 首领击中玩家，玩家生命值从 100 降到 72。另一次 CPU 回放使用辅助定位，

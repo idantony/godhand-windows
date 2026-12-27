@@ -1,5 +1,52 @@
 {
   "schema_version": 1,
+  "stage3_deck": {
+    "source": "2f473a06b61f6774fba307373e4fd510560c6c8c",
+    "date": "2026-12-27",
+    "scope": "Assisted positioning, player protection, one-HP targets, held bystanders and a transformation cooldown. Original attacks, room events and lever.",
+    "cpu": {
+      "first_room": "R102",
+      "last_tick": 49476,
+      "stop": "R301 gunner entry 20FBB8",
+      "short_replay": {
+        "first": 724,
+        "last": 25128,
+        "reference_first": 25072,
+        "overlap_ticks": 24405,
+        "matching_enemy_records": 52511,
+        "r304_ready": 22616,
+        "r301_ready": 22863,
+        "crew_defeats": [
+          23845,
+          23908,
+          23971,
+          24034,
+          24097
+        ],
+        "credit": 100
+      }
+    },
+    "windows": {
+      "updates": 25126,
+      "scene_presentations": 8534,
+      "matching_gameplay_samples": 24403,
+      "skipped_draw_intervals": 8,
+      "capture_pairs": 6,
+      "nonblack_world": 6,
+      "nonblack_composite": 5,
+      "black_composite_with_fade": 23642,
+      "accepted_exit_waits": 167,
+      "physical_clear_releases": 16,
+      "se_nodes_differences": 144,
+      "raw_ready_differences": 108,
+      "strict_verification_passed": false
+    },
+    "limits": [
+      "Unassisted combat",
+      "Cannon encounter completion",
+      "Audio timing and composite capture"
+    ]
+  },
   "stage3_keys": {
     "source": "2a5a4f8b02441234f7a74f4bd824e89c665bde4b",
     "windows_source": "e1bbaf3af69226234bdb57bfcf27b34d64d1cf8f",

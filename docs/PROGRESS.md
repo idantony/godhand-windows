@@ -5,6 +5,40 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="stage3-deck"></a>
+## R301 deck and cannon controls / R301 甲板与炮战控制
+
+On the CPU route the game entered R301 from R304, played EV3B, registered
+five punch defeats, awarded 100 G and played EV3C. The gates opened and
+the lever switched the player into cannon control. Starting from R102,
+the test reached the gunner's entrance at update 49,476. The final 24,405
+updates matched the shorter replay after aligning scene and player
+counters. All 52,511 enemy records in that interval matched in order.
+
+The Windows test stopped two updates before the CPU limit. The hidden,
+muted run presented 8,534 scenes over 25,126 updates, skipping drawing
+during eight intervals. All 24,403 gameplay samples in the comparison
+window matched. All six world captures had visible content. One of the
+six composites was black with a fade active. All 167 exit polls were
+accepted and the 16 releases occurred with empty sound queues on both
+runs. The audio node count differed on 144 polls and raw readiness on 108.
+**Strict verification failed.** The replay used protected player health,
+positioning, one-HP enemies, held bystanders and a transformation cooldown.
+Normal combat and the cannon encounter still need verification.
+
+CPU 路线从 R304 进入 R301，触发 EV3B。玩家出拳击倒五名敌人，获得 100 G。
+EV3C 播完后闸门打开，拉杆将玩家切换到炮战控制。从 R102 出发的长回放在
+第 49,476 次更新停于炮手登场。对齐场景和玩家计数后，末段 24,405 次更新
+与短回放一致，52,511 条敌人记录按顺序逐条吻合。
+
+Windows 隐藏静音测试比 CPU 停点早两次更新结束。25,126 次更新中实际显示
+8,534 个场景帧，8 段仅跳过绘制。对照范围内 24,403 次游戏状态全部吻合。
+6 张底层场景均有画面，6 张合成图中有一张在淡出入效果生效时全黑。
+167 次离场轮询均获接受，两条路线在 16 次放行时都已清空音效队列。
+音效节点数有 144 处差异，原始就绪状态有 108 处差异。**严格验证未通过。**
+测试使用了玩家锁血、辅助定位、敌人降至 1 点血、暂时冻结其他敌人及设置变身冷却。
+常规战斗和完整炮战仍待验证。
+
 <a id="stage3-keys"></a>
 ## Stage 3 street key and R303 boss / 第三关街道钥匙和 R303 首领战
 

@@ -1,5 +1,23 @@
 # Replay verification
 
+## Select a measured release on routes with repeated rooms
+
+On a short route the first visit may be correct. A longer replay can
+pass through the same room earlier. Compare the source, destination,
+epoch and final accepted poll before carrying a prefix forward. Run
+`scripts/plan-sound-prefix.py LOG 0x003 --after-tick 18000` from the
+project root using the script's actual path. The threshold excludes the
+specified tick. The selected visit counts from the filter, while the
+returned arrival and poll numbers count from the start of the log.
+Use `--last` when the final visit is required. An unfinished last exit
+must fail. Do not invent readiness or drop the earlier polls.
+
+Use the registered object's model occurrence table for the authored
+kind and dependency. Texture exchange can change the live dependency
+while retaining the original model selection. On a voice mismatch log
+the active call, actual model occurrence, sequence row and selected bank
+together. Resolve the sample before validating its bytes.
+
 ## Use assisted kills to test a real gate
 
 In a private replay, read the exact exit predicate first. Record the live
