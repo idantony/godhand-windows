@@ -912,6 +912,10 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
     if (authored && request->source_kind == 0x671 &&
         (request->data->components->event_no == 0x5d || request->data->components->event_no == 0x5f))
       return extra_standalone(s, request, handle, original_success, frontier);
+    /* REL1C84 and REL1E44 leave OMC7 and EL65/66 unparented. */
+    if (authored && request->data->components->event_no == 0x24 &&
+        (request->source_kind == 0x665 || request->source_kind == 0x666 || request->source_kind == 0x3c7))
+      return extra_standalone(s, request, handle, original_success, frontier);
     if (authored && request->data->components->event_no == 0x20) {
       /* Event.rel1E30..1E5C: EL7B..7E do not match66E/650/676.
        * Preserve their actual occurrence code without assigning a parent. */

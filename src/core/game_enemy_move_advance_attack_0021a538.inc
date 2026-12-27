@@ -202,6 +202,44 @@ static int r600_em01_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
 }
 /*437150[216-202]=21B1C8: EM16 uses the existing MD1 distance/
  *three-way melee selection, independently of pack217's MD registration. */
+static int r500_em0e_attack_owner(const gh_enemy202_move *s, const uint8_t *p, int post)
+{
+  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  if (!s || !s->enemy || !m || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.entry->object.view.bytes != p || !gh_r500_em0e_attack_resource(&m->b) ||
+      !registered_motion(&s->runtime) || !positive_hp(p) || s->pending_ai_pc != 0x21a538 || p[0x17c3] > 1 ||
+      p[0x2f7] || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x708) || s->runtime.timers->held ||
+      s->runtime.timers->loose || gh_enemy_timers_room_weapon(s->runtime.timers))
+    return 0;
+  if (gh_r500_em0e_attack_row(m))
+    return 1;
+  if (post || half(p + 0x2f4) != 0x1500 || p[0x2f6])
+    return 0;
+  if (s->substate67_stage == 161 && s->substate67_motion.active) {
+    static const uint16_t rows[] = {0x69c, 0x6a4, 0x6b0, 0x6dc, 0x6f4};
+    for (unsigned i = 0; i < 5; i++)
+      if (s->reaction_resource_offset == rows[i]) {
+        const unsigned row = rows[i],
+                       delta =
+                           heat_category(s) == 5 && (row == 0x6a4 || row == 0x6dc || row == 0x6f4) ? 8 : 4;
+        if (word(p + 0x564) == 0x24b && (row == 0x6a4 || row == 0x6b0))
+          return 0;
+        return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, row,
+                                                          row + delta, 0, 10, 2u * p[0x17c3], 1);
+      }
+    return 0;
+  }
+  if (s->substate67_stage && s->substate67_stage != 160)
+    return 0;
+  if (completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
+      (bound_recovery_row(s, 0x67c) || bound_recovery_row(s, 0x684)))
+    return 1;
+  if (!completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]))
+    return 0;
+  return bound_recovery_row(s, 0x648) || bound_recovery_row(s, 0x650) || bound_recovery_row(s, 0x658) ||
+         bound_recovery_row(s, 0x660) || bound_recovery_row(s, 0x66c) || bound_recovery_row(s, 0x674);
+}
+
 static int r501_em16_attack_owner(const gh_enemy202_move *s, const uint8_t *p, int post_sample)
 {
   /*202/203/216 share the same original MD1 attack selector and
@@ -514,7 +552,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         registered_unarmed_em00_attack(s, p);
     if(s->pending_ai_pc==0x21a538&&registered_unarmed_em00_choice_owner(s,p)&&!canonical_attack)
         return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int registered_melee=registered_em02_unarmed_melee(s,p,post_sample)||
+    const int registered_melee=r500_em0e_attack_owner(s,p,post_sample)||registered_em02_unarmed_melee(s,p,post_sample)||
         r501_em16_attack_owner(s,p,post_sample);
     /* A mode-one destination alone cannot authorize a stale 3AC. */
     if(!registered_melee&&s->pending_ai_pc==0x21a538&&!s->substate67_stage&&
@@ -1209,6 +1247,42 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
       put_half(p + 0x1894, cue);
       s->reaction_resource_offset = (uint16_t)row;
       s->substate67_phase = heat == 5 ? 8 : 4;
+      s->substate67_stage = OPEN_ATTACK;
+    }
+    if (s->substate67_stage == SELECT_ATTACK && r500_em0e_attack_owner(s, p, 0) && dependency == 0x24b) {
+      const unsigned heat = heat_category(s);
+      const float distance = number(word(p + 0x618));
+      if (!heat || heat > 5 || !isfinite(distance))
+        return stop(s, 0x21b5c4, GH_ACTOR_MOTION_UNSUPPORTED);
+      unsigned row = 0x6f4, power = 20, shape = 2, kind = 0x37, ticks = 15;
+      if (!(distance < number(0x4038f5c3))) {
+        uint32_t draw;
+        if (gh_game_mt_next_0030f348(&init->random, &draw))
+          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+        row = (draw & 1u) ? 0x69c : 0x6dc;
+        shape = 0;
+        if (draw & 1u) {
+          power = 30;
+          kind = 0x3e;
+          ticks = 50;
+        }
+      }
+      stamp19_attack_parameters(p, power, shape, kind);
+      static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
+      fenv_t env;
+      if (!set_round(&env, FE_TOWARDZERO))
+        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
+      const uint32_t tracking = (uint32_t)mul((float)ticks, factors[heat]);
+      if (fesetenv(&env))
+        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
+      put(p + 0x5f0, tracking);
+      put(p + 0x5f4, 0);
+      put(p + 0x5fc, 0);
+      put(p + 0x604, 0);
+      put(p + 0x608, 0x3f800000);
+      put(p + 0x60c, 0);
+      p[0x1864] = 0;
+      s->reaction_resource_offset = (uint16_t)row;
       s->substate67_stage = OPEN_ATTACK;
     }
     if(s->substate67_stage==SELECT_ATTACK){

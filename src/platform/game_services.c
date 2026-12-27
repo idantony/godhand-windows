@@ -18199,7 +18199,7 @@ static gh_object_step_status om_create_effect(void *context,gh_effect_create_cal
         (gh_om410_r801_break_factory(model)==&s->om_factory ||
          gh_om42e_r703_break_factory(model)==&s->om_factory))&&
       !gh_om_r700_36a_effect_request(model,call)&&!gh_om_r700_373_effect_request(model,call)&&
-      !gh_om3be_em56_effect_request(model,call)&&
+      !gh_om3be_em56_effect_request(model,call)&&!gh_om3be_em60_impact_request(model,call)&&
       !gh_om_r202_dagger_impact_request(model,call)&&!gh_om3be_r704_impact_request(model,call)&&!heavy_hit_effect_request(s,model,call)))
   return GH_OBJSTEP_ARGUMENT;
  const gh_effect_create_bindings bindings={.storage=player_effect_storage(s),.work=s->b.work,

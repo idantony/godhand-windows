@@ -4053,7 +4053,8 @@ int gh_om3be_r801_hit_sound_request(const gh_actor_model *model,const gh_motion_
 
 /* The original hit links point to the projectile. Its shooter may have
  * changed action or retired while it travelled. Use the issued object. */
-static int launched_3be_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source,int em50)
+enum projectile_owner {FROM_EM0B,FROM_EM50,FROM_R801,FROM_R704,FROM_EM60};
+static int launched_3be_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source,enum projectile_owner family)
 {
  if(!p||!p->initialized||!work||!source||!p->objects||p->object_slots>p->object_capacity)return 0;
  for(size_t i=0;i<p->object_slots;i++){
@@ -4064,31 +4065,35 @@ static int launched_3be_give(const gh_room_pools*p,const gh_boot_work*work,const
   gh_actor_model*model=NULL;
   if (factory->bindings.pools != p || factory->bindings.work != work || o->handle != slot->handle ||
       gh_om_factory_model_at(factory, slot->handle, &model) ||
-      (em50 == 3   ? gh_om3be_r704_registered_owner(model, NULL)
-       : em50 == 2 ? gh_om3be_r801_registered_owner(model, NULL)
-       : em50      ? gh_om3be_r202_em50_registered_owner(model, NULL)
-                   : gh_om3be_em0b_registered_owner(model, NULL)) != o)
+      (family == FROM_EM60   ? gh_om3be_em60_registered_owner(model, NULL)
+       : family == FROM_R704 ? gh_om3be_r704_registered_owner(model, NULL)
+       : family == FROM_R801 ? gh_om3be_r801_registered_owner(model, NULL)
+       : family == FROM_EM50 ? gh_om3be_r202_em50_registered_owner(model, NULL)
+                             : gh_om3be_em0b_registered_owner(model, NULL)) != o)
     return 0;
   const gh_om3be_state*s=(const gh_om3be_state*)o->initialization;
   const gh_hitarea_object*give=&s->attack;
   gh_title_player_view*owner=NULL;
-  return s->stage == 9 && s->attack_created && !give->fallback && give->size >= 0x50 &&
+  return (family!=FROM_EM60 || s->em60_give_issued) && s->stage == 9 && s->attack_created && !give->fallback && give->size >= 0x50 &&
          !gh_hitarea_object_actor(give, &owner) && owner == source &&
-         (word(give->bytes + 0x44) >> 16) == (em50 == 3   ? 0x4du
-                                              : em50 == 2 ? (s->r801_issued_type == 31 ? 0x37u : 0x3eu)
+         (word(give->bytes + 0x44) >> 16) == (family == FROM_R704   ? 0x4du
+                                              : family == FROM_R801 ? (s->r801_issued_type == 31 ? 0x37u : 0x3eu)
                                                           : 0x41u) &&
          word(give->bytes + 0x4c) ==
-             (em50 == 3   ? 0u
-              : em50 == 2 ? ((s->r801_issued_type == 33 || s->r801_issued_type == 34)   ? 200u
+             (family == FROM_EM60 ? 100u
+              : family == FROM_R704 ? 0u
+              : family == FROM_R801 ? ((s->r801_issued_type == 33 || s->r801_issued_type == 34)   ? 200u
                              : (s->r801_issued_type == 35 || s->r801_issued_type == 36)   ? 120u
                              : (s->r801_issued_type == 37 || s->r801_issued_type == 38) ? 80u
                                                                                         : 100u)
-              : em50      ? 60u
+              : family == FROM_EM50 ? 60u
                           : 40u);
  }
  return 0;
 }
 
+int gh_om3be_em60_give(const gh_room_pools *p, const gh_boot_work *work,const gh_title_player_view *source)
+{ return launched_3be_give(p,work,source,FROM_EM60); }
 int gh_om3be_em0d25_give(const gh_room_pools *p, const gh_boot_work *work,
                          const gh_title_player_view *source)
 {
@@ -4117,13 +4122,13 @@ int gh_om3be_em0d25_give(const gh_room_pools *p, const gh_boot_work *work,
 }
 
 int gh_om3be_em0b_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
-{ return launched_3be_give(p,work,source,0); }
+{ return launched_3be_give(p,work,source,FROM_EM0B); }
 int gh_om3be_r704_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
-{ return launched_3be_give(p,work,source,3); }
+{ return launched_3be_give(p,work,source,FROM_R704); }
 int gh_om3be_r801_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
-{ return launched_3be_give(p,work,source,2); }
+{ return launched_3be_give(p,work,source,FROM_R801); }
 int gh_om3be_r202_em50_give(const gh_room_pools*p,const gh_boot_work*work,const gh_title_player_view*source)
-{ return launched_3be_give(p,work,source,1); }
+{ return launched_3be_give(p,work,source,FROM_EM50); }
 
 /* 1B93E8 integrates stored velocity and checks the swept world segment
  * before publishing the subtype's attack and contact shapes. */
@@ -4305,6 +4310,27 @@ static gh_object_step_status em56_homing_step(gh_om_frame_state *frame, gh_om3be
   return GH_OBJSTEP_OK;
 }
 
+int gh_om3be_em60_impact_request(const gh_actor_model *model, const gh_effect_create_call *call)
+{
+  const gh_om_object *o = gh_om3be_em60_registered_owner(model, NULL);
+  if (!o || !call)
+    return 0;
+  const gh_om3be_state *state = (const gh_om3be_state *)o->initialization;
+  const gh_om_frame_state *frame = state->projectile_effect_frame;
+  if (!frame || frame->object != o || !frame->runtime_bound ||
+      (frame->special_phase != 18 && frame->special_phase != 19) || call != &frame->activation_effect ||
+      call->identity != call || !call->active || call->complete)
+    return 0;
+  return call->request.bank == (frame->special_phase == 18 ? 0xb8u : 0xc8u) &&
+         call->request.index == (frame->special_phase == 18 ? 5u : 3u) && !call->request.actor &&
+         call->request.mode == -1 && call->request.selector == -1 && call->configuration_positioned &&
+         !memcmp(call->configuration_positioned_position, frame->projectile_impact, 12) &&
+         (!call->configuration_model || call->configuration_model == model) &&
+         !call->configuration_nested_scale && !call->configuration_nested_flags &&
+         !call->configuration_nested_group && !call->configuration_scale_explicit &&
+         !call->configuration_sequence_part_plus_one && !call->attachment_selector;
+}
+
 static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  const gh_boot_work *work,gh_static_transform_policy policy,uint32_t *frontier)
 {
@@ -4331,8 +4357,9 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  const int r704=kind==17&&gh_om3be_r704_registered_owner(&state->common.model,NULL)==frame->object;
  const int em0d25=kind==0x13&&gh_om3be_em0d25_registered_owner(&state->common.model,NULL)==frame->object;
  const int em56=(kind==24||kind==25||kind==26)&&gh_om3be_em56_registered_owner(&state->common.model,NULL)==frame->object;
+ const int em60=kind==2&&gh_om3be_em60_registered_owner(&state->common.model,NULL)==frame->object;
  const int homing=em56&&kind==26,bolt=em56&&kind==25;
- const int uses_contact=devil||em03||em0b||r801||r704||em0d25||em56;
+ const int uses_contact=devil||em03||em0b||r801||r704||em0d25||em56||em60;
  if(!frame->runtime_bound||(!roulette&&!uses_contact)||!position||state->stage!=9||
     policy!=GH_STATIC_BINARY32_REFERENCE)
   return fail(frame,0x1b92f0,frontier,GH_OBJSTEP_UNSUPPORTED);
@@ -4373,9 +4400,9 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
    return fail(frame,0x1fcf20,frontier,GH_OBJSTEP_UNSUPPORTED);
   if(hit_actor){
    memcpy(frame->projectile_impact,position,12);
-   if(spread||r704||em56){
+   if(spread||r704||em56||em60){
     frame->activation_effect=(gh_effect_create_call){0};
-    frame->special_phase=em56?16:r704?14:12;
+    frame->special_phase=em60?18:em56?16:r704?14:12;
    }else frame->special_phase=5;
   }
  }
@@ -4601,13 +4628,40 @@ em56_impact:
       frame->special_phase = 4;
     } else if (hit) {
       memcpy(frame->projectile_impact, impact, 12);
-      if (r704) {
+      if (r704 || em60) {
         frame->activation_effect = (gh_effect_create_call){0};
-        frame->special_phase = 15;
+        frame->special_phase = em60 ? 19 : 15;
       } else frame->special_phase=5;
     } else
       frame->special_phase = 3;
- }
+  }
+  /* 428CF0[2] B8:05 on actor contact; 428E80[2] C8:03 on scene hit.
+  * Both original SetEffectPos calls use the cached pre-integration/ray point. */
+  if (frame->special_phase == 18 || frame->special_phase == 19) {
+    if (!em60 || (state->projectile_effect_frame && state->projectile_effect_frame != frame))
+      return fail(frame, 0x306838, frontier, GH_OBJSTEP_UNSUPPORTED);
+    state->projectile_effect_frame = frame;
+    gh_effect_create_call *call = &frame->activation_effect;
+    if (!call->active) {
+      const gh_effect_create_request request = {.bank = frame->special_phase == 18 ? 0xb8 : 0xc8,
+                                                .index = frame->special_phase == 18 ? 5 : 3,
+                                                .mode = -1,
+                                                .selector = -1};
+      if (gh_effect_create_begin(call, &request))
+        return fail(frame, 0x306838, frontier, GH_OBJSTEP_ARGUMENT);
+      memcpy(call->configuration_positioned_position, frame->projectile_impact, 12);
+      call->configuration_positioned = 1;
+    }
+    if (!gh_om3be_em60_impact_request(&state->common.model, call) || !frame->runtime.create_effect)
+      return fail(frame, 0x306838, frontier, GH_OBJSTEP_UNSUPPORTED);
+    const gh_object_step_status result =
+        frame->runtime.create_effect(frame->runtime.context, call, &state->common.model, &pc);
+    if (result || !call->complete)
+      return fail(frame, pc ? pc : 0x306838, frontier, result ? result : GH_OBJSTEP_CALLEE);
+    state->projectile_effect_frame = NULL;
+    p[0x2f4] = 1;
+    frame->special_phase = 4;
+  }
  if (frame->special_phase == 15) {
    /* Resume the original retryable positioned impact before retirement. */
    state->projectile_effect_frame = frame;
@@ -4652,7 +4706,18 @@ em56_impact:
    if(gh_hitarea_object_set_mode_001fd988(&state->attack,uses_contact,&pc))
     return fail(frame,pc?pc:0x1fd988,frontier,GH_OBJSTEP_UNSUPPORTED);
    if(number(p+0x100)||number(p+0x108))return fail(frame,0x1fd338,frontier,GH_OBJSTEP_UNSUPPORTED);
-   put(state->attack.bytes+0x4c,em0d25?50:r704?0:homing?120:beam?200:(slam||thrust)?120:(clap||punch)?80:r801?100:roulette?80:(em03||em56)?60:em0b?40:30);
+   put(state->attack.bytes + 0x4c, em60               ? 100
+                                   : em0d25           ? 50
+                                   : r704             ? 0
+                                   : homing           ? 120
+                                   : beam             ? 200
+                                   : (slam || thrust) ? 120
+                                   : (clap || punch)  ? 80
+                                   : r801             ? 100
+                                   : roulette         ? 80
+                                   : (em03 || em56)   ? 60
+                                   : em0b             ? 40
+                                                      : 30);
    sh(state->attack.bytes+0x46,r704?0x4d:spread?0x37:r801?0x3e:roulette?0x27:0x41);
    if(uses_contact&&!r704&&(!r801||spread)&&state->contact_created&&gh_hitarea_object_set_active_001fd668(&state->contact,1,&pc))
     return fail(frame,pc?pc:0x1fd668,frontier,GH_OBJSTEP_UNSUPPORTED);
@@ -4666,14 +4731,14 @@ em56_impact:
                                      : 0,
                              punch      ? 1.0f
                              : r704     ? -.5f
-                             : bolt ? -.3f : (spread||em56) ? -1.0f
+                             : em60 ? -3.0f : bolt ? -.3f : (spread||em56) ? -1.0f
                              : r801     ? 0
                              : roulette ? -1.5f
                              : em03     ? -1.0f
                              : (em0b||em0d25) ? -.5f
                                         : -.3f,
                              0};
-    const float size[3] = {r704       ? 1.0f
+    const float size[3] = {em60       ? 2.0f : r704       ? 1.0f
                            : slam     ? 6.0f
                            : clap     ? 3.0f
                            : punch    ? 4.0f
@@ -4685,14 +4750,14 @@ em56_impact:
                            : em03     ? 1.0f
                            : em0b     ? .5f
                                       : .3f,
-                           r704       ? .5f
+                           em60       ? 6.0f : r704       ? .5f
                            : homing?2.f:bolt?.6f:(spread||em56) ? 3.0f
                            : r801     ? 2.0f
                            : roulette ? 3.0f
                            : em03     ? 2.0f
                            : em0b     ? 1.0f
                                       : .6f,
-                           r704       ? 1.0f
+                           em60       ? 1.0f : r704       ? 1.0f
                            : slam     ? 8.0f
                            : clap     ? 3.0f
                            : punch    ? 4.0f
@@ -4727,6 +4792,7 @@ em56_impact:
    memcpy(state->attack.bytes+0x10,direction,12);
    }
   }
+  if(em60)state->em60_give_issued=1;
   const float life=add(number(p+0x624),-frame->runtime_rate);
   if(!isfinite(life))return fail(frame,0x1bb4c8,frontier,GH_OBJSTEP_UNSUPPORTED);
   memcpy(p+0x624,&life,4);

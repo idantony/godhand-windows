@@ -229,6 +229,13 @@ int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source
     return row < sizeof(ev33) / sizeof(*ev33) && source == ev33[row] && code == (row == 11);
   static const uint16_t ev21[] = {0x600, 0x601, 0x602, 0x603, 0x610, 0x611, 0x612};
   static const uint16_t ev22[] = {0x600, 0x601, 0x602, 0x610, 0x611, 0x612};
+  static const uint16_t ev23[] = {0x615, 0x616, 0x617, 0x618, 0x620, 0x621,
+                                  0x622, 0x625, 0x626, 0x627, 0x660};
+  if (event == 0x23)
+    return !code && row < sizeof(ev23) / sizeof(*ev23) && source == ev23[row];
+  static const uint16_t ev24[] = {0x600, 0x601, 0x602, 0x60a, 0x60b, 0x60c, 0x659, 0x665, 0x666, 0x3c7};
+  if (event == 0x24)
+    return !code && row < sizeof(ev24) / sizeof(*ev24) && source == ev24[row];
   static const uint16_t ev25[] = {0x600, 0x601, 0x602, 0x615, 0x616, 0x617, 0x618, 0x263, 0x264, 0x369};
   static const uint16_t ev26[] = {0x600, 0x601, 0x602, 0x615, 0x616, 0x617, 0x618,
                                   0x634, 0x636, 0x637, 0x638, 0x380, 0x380};
@@ -270,6 +277,9 @@ int gh_event_actor_authored_accessory(const gh_event_actor_create_request *q)
                                        (q->actor_index == 6 && !memcmp(info, "el1a", 4)))) ||
           (q->source_kind == 0x628 && q->actor_index == 10 && !memcmp(info, "el25", 4));
  }
+ if (event == 0x23)
+   return (q->source_kind == 0x253 && !q->actor_index && !memcmp(info, "el15", 4)) ||
+          (q->source_kind == 0x628 && q->actor_index == 7 && !memcmp(info, "el25", 4));
  if (event == 0x20 && q->source_kind == 0x628 && q->actor_index == 6 && !memcmp(info, "el25", 4))
    return 1;
  if (event == 0x15) {

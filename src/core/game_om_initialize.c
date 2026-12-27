@@ -2,6 +2,7 @@
 #include "game_om_initialize.h"
 #include "game_om_r700_373_launch.h"
 #include "game_actor_motion_r704_ranged23.h"
+#include "game_actor_motion_em60_ranged23.h"
 #include "game_om30e.h"
 #include "game_om3bb.h"
 #include "game_om3b5.h"
@@ -709,6 +710,92 @@ const gh_om_object *gh_om3be_em56_registered_owner(const gh_actor_model *m, cons
   return o;
 }
 
+/* 26D12C selector20. Immutable shooter resource is captured before the
+ * original Init publishes the projectile; subsequent flight does not borrow
+ * the firing C1 or dereference a retired shooter's fields. */
+int gh_om3be_em60_launch_source(const gh_enemy_entry *e)
+{
+  const gh_actor_motion *m = e ? e->initialize.model.model.motion_owner : NULL;
+  if (!m || !gh_em60_ranged23_bound(m) || e->object.view.bytes[0x2f4] ||
+      e->object.view.bytes[0x2f5] != 0x23 || e->object.view.bytes[0x2f6] != 1 ||
+      e->object.view.bytes[0x2f7] != 8 || m->sequence_stage || m->sequence_pending ||
+      memcmp(e->object.view.bytes + 0x41c, &m->sequence_time, 4) || !isfinite(m->sequence_time) ||
+      !isfinite(m->sequence_window) || m->sequence_window <= 0 || m->sequence_time < 0 ||
+      m->sequence_time >= (float)m->motion.frames - 1)
+    return 0;
+  const size_t seq = m->sequence_offset, n = m->b.resource_bytes;
+  if (seq > n || n - seq < 32)
+    return 0;
+  const uint8_t *s = m->b.resource + seq;
+  uint16_t at, count;
+  memcpy(&at, s + 0x10, 2);
+  memcpy(&count, s + 0x12, 2);
+  if (memcmp(s, "SEQ", 4) || s[0x1b] != 1 || at < 32 || at > n - seq || count > (n - seq - at) / 8)
+    return 0;
+  const unsigned mask =
+      gh_actor_sequence_interval_mask(s + at, count, m->sequence_time, m->sequence_window);
+  return (mask & 1u) && (w(e->object.view.bytes + 0x3ac) & 0xffffu) == mask;
+}
+const gh_om_object *gh_om3be_em60_registered_owner(const gh_actor_model *m, const gh_om_factory **factory)
+{
+  if (factory)
+    *factory = NULL;
+  const gh_om_factory *f = NULL;
+  const gh_om_object *o = registered_3be_model(m, &f);
+  if (!o)
+    return NULL;
+  const gh_om3be_state *s = (const gh_om3be_state *)o->initialization;
+  const gh_object_view *r = &s->em60_resource;
+  if (!s->em60_issued || !s->em60_shooter || s->shooter != &s->em60_shooter->object.view ||
+      (s->stage != 7 && s->stage != 9) || !m->work || m->work->room != 0x504 ||
+      w(o->view.bytes + 0x610) != 2 || !r->source.owner || r->kind != 0x260 || !r->file_extent_known ||
+      r->file_extent != 3340928 ||
+      gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent))
+    return NULL;
+  if (s->stage == 9 && (!s->launch_effect.complete || s->launch_effect.request.bank != 0xb8 ||
+                        s->launch_effect.request.index != 4 || s->launch_effect.request.actor != &o->view))
+    return NULL;
+  if (factory)
+    *factory = f;
+  return o;
+}
+int gh_om3be_em60_launch_request(const gh_actor_model *m, const gh_effect_create_call *call)
+{
+  const gh_om_object *o = gh_om3be_em60_registered_owner(m, NULL);
+  if (!o || !call)
+    return 0;
+  const gh_om3be_state *s = (const gh_om3be_state *)o->initialization;
+  return s->stage == 7 && gh_om3be_em60_launch_source(s->em60_shooter) && call == &s->launch_effect &&
+         call->identity == call && call->active && !call->complete && call->request.bank == 0xb8 &&
+         call->request.index == 4 && call->request.actor == &o->view && !call->request.mode &&
+         call->request.selector == -1 && (!call->configuration_model || call->configuration_model == m) &&
+         !call->configuration_nested_scale && !call->configuration_nested_flags &&
+         !call->configuration_nested_group && !call->configuration_positioned &&
+         !call->configuration_scale_explicit && !call->configuration_sequence_part_plus_one &&
+         !call->attachment_selector;
+}
+gh_scene_placement_status gh_om3be_launch_em60_001bb548(gh_om3be_state *s, const gh_enemy_entry *e,
+                                                        const float origin[3], const float velocity[3],
+                                                        unsigned heat,
+                                                        const gh_effect_create_bindings *effects)
+{
+  if (!s || !e || !effects || s->stage < 6 || s->stage > 9 || !gh_om3be_em60_launch_source(e) ||
+      s->common.model.work != e->b.work || s->common.model.pools != e->b.pools ||
+      registered_3be_model(&s->common.model, NULL) != s->common.object)
+    return GH_PLACE_ARGUMENT;
+  if (!s->em60_issued) {
+    if (s->stage != 6)
+      return GH_PLACE_ARGUMENT;
+    s->em60_shooter = e;
+    s->em60_resource = e->resource;
+    s->em60_issued = 1;
+  } else if (s->em60_shooter != e || !s->em60_resource.source.owner ||
+             gh_game_objects_validate_source(s->em60_resource.source.owner, &s->em60_resource.source,
+                                             s->em60_resource.bytes, s->em60_resource.file_extent))
+    return GH_PLACE_ARGUMENT;
+  return gh_om3be_launch_001bb548(s, &e->object.view, origin, velocity, heat, 2, effects);
+}
+
 int gh_om3be_r406_launch_source(const gh_enemy_entry*e)
 {
  const gh_actor_motion*m=e?e->initialize.model.model.motion_owner:NULL;
@@ -826,6 +913,7 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
   if (!s || !s->common.object || s->stage < 6 || !origin || !velocity || (!effects && launch_type != 4) ||
       !shooter || !shooter->bytes || !heat || heat > 5 ||
       (launch_type != 0 && launch_type != 3 && launch_type != 4 &&
+       !(launch_type==2&&s->em60_issued&&s->em60_shooter&&shooter==&s->em60_shooter->object.view) &&
        !(launch_type==1&&s->em50_issued==2&&s->em50_shooter&&shooter==&s->em50_shooter->object.view) &&
        !(launch_type==0x13&&s->em0d25_issued&&s->em0d25_shooter&&shooter==&s->em0d25_shooter->object.view) &&
        !(launch_type == 17 && s->r704_issued && s->r704_shooter &&
@@ -912,9 +1000,21 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
  if(s->stage==7){
   gh_effect_create_call *call=&s->launch_effect;
   if(!call->active){
-   const gh_effect_create_request request={.bank=launch_type==17?0xbd:launch_type==31?0xc2:(launch_type==3||launch_type==0x13)?0x58:0xa8,
-       .index=launch_type==17?2:launch_type==31?0x0d:(launch_type==3||launch_type==0x13)?0x40:launch_type==1?0x15:0x0f,.actor=&object->view,.selector=-1};
-   if(gh_effect_create_begin(call,&request))return fail(&s->common,0x306528,GH_PLACE_UNSUPPORTED);
+    const gh_effect_create_request request = {.bank = launch_type == 2                            ? 0xb8
+                                                      : launch_type == 17                         ? 0xbd
+                                                      : launch_type == 31                         ? 0xc2
+                                                      : (launch_type == 3 || launch_type == 0x13) ? 0x58
+                                                                                                  : 0xa8,
+                                              .index = launch_type == 2                            ? 4
+                                                       : launch_type == 17                         ? 2
+                                                       : launch_type == 31                         ? 0x0d
+                                                       : (launch_type == 3 || launch_type == 0x13) ? 0x40
+                                                       : launch_type == 1                          ? 0x15
+                                                                                                   : 0x0f,
+                                              .actor = &object->view,
+                                              .selector = -1};
+    if (gh_effect_create_begin(call, &request))
+      return fail(&s->common, 0x306528, GH_PLACE_UNSUPPORTED);
   }
   gh_effect_create_bindings bindings=*effects;
   bindings.model=&s->common.model;

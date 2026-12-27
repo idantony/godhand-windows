@@ -426,6 +426,27 @@ static int r501_deck_approach_owner(const gh_enemy202_move *s, const uint8_t *p)
 /*21262C calls262AA8 throughout the original idle/turn phase cycle,
  * including the far home-range arm. No proximity substitute is used. */
 /* Retain the real released approach C1 through the common near and door tails. */
+/* REL05xx GotoSwitch uses mode2, not the generic mode6 home return.
+ * Its arrival219F20 and moving-ray219F20 share this exact sampled C1. */
+static int r500_em0e_follow_sample(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
+  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  if (!e || !m || s->pending_ai_pc != 0x218c48 || s->substate67_stage < 95 || s->substate67_stage > 104 ||
+      s->runtime.entry != e || m != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      e->object.view.bytes != p || !gh_r500_em0e_resource(&m->b) || !positive_hp(p) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) ||
+      (word(p + 0x16c4) != 2 && word(p + 0x16c4) != 6) || p[0x17c3] > 1 || p[0x2f7] ||
+      (half(p + 0x2f4) != 0x1300 && half(p + 0x2f4) && half(p + 0x2f4) != 0x800 &&
+       half(p + 0x2f4) != 0x6c00 && half(p + 0x2f4) != 0x8900) ||
+      p[0x2f6] > 1 || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x738) || s->runtime.timers->held ||
+      s->runtime.timers->loose || gh_enemy_timers_room_weapon(s->runtime.timers) ||
+      !gh_r500_em0e_approach_row(m) || m->step_stage || m->sequence_stage || m->sequence_pending)
+    return 0;
+  const size_t seq = m->sequence_offset;
+  return seq <= e->resource.file_extent && e->resource.file_extent - seq >= 0x20 &&
+         completed_interval_sample(m, p, half(e->resource.bytes + seq + 0x12));
+}
 static int r500_em0e_approach_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
@@ -447,7 +468,8 @@ static int r500_em0e_approach_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 1;
   }
   return ((mode == 0x600 && p[0x2f6] == 1) ||
-          (!mode && s->substate67_stage >= 78 && s->substate67_stage <= 81)) &&
+          ((!mode||mode==0x800||mode==0x1300||mode==0x6c00||mode==0x8900)&&
+    s->substate67_stage>=78&&s->substate67_stage<=81)) &&
          gh_r500_em0e_approach_row(m) != 0;
 }
 static int r500_em0e_idle_choice(const gh_enemy202_move *s, const uint8_t *p)
@@ -850,6 +872,18 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         completed_registered_motion_call(s, 0, 10, r803_em2c_grab_owner(s, p) ? 2u : 0u) &&
         ((bound_paired_grab_row(s, 0x1460) && completed_interval_sample(return_motion, p, 4)) ||
          (bound_paired_grab_row(s, 0x1494) && completed_interval_sample(return_motion, p, 5)));
+    /*439DC0's logical20E C5C attempt returns through2357D4, not
+     *the >=20F escape leaf. Retain both normal/Heat108-frame receipts. */
+    const int r506_md2_grab_attempt_return =
+        s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 && mode == 0x4b00 && p[0x2f6] == 1 &&
+        !p[0x2f7] && p[0x1864] <= 1 && s->state71_exit && positive_hp(p) &&
+        s->runtime.entry == &enemy->entry && return_motion == &enemy->motion.motion &&
+        s->runtime.timers == &enemy->timers && registered_own_motion_resource(s) &&
+        gh_r506_md2_grab_parameters(&return_motion->b, return_motion->motion.offset,
+                                    return_motion->sequence_offset, return_motion->start_frame_bits,
+                                    return_motion->blend_frames, return_motion->flags) &&
+        !invalid_registered_motion_witness(s) && completed_registered_motion_call(s, 0, 10, 0) &&
+        card_attack_ended(return_motion, p, 108, 0x10) && completed_interval_sample(return_motion, p, 4);
     const int r402_grab_attempt_return = s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 &&
                                          mode == 0x4b00 && p[0x2f6] == 1 && !p[0x2f7] && s->state71_exit &&
                                          r402_md0_default_grab_owner(s, p) &&
@@ -966,6 +1000,11 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
              : card_attack_ended(return_motion, p, return_motion->motion.frames, 0));
     const int em1f_combo_return=s->pending_ai_pc==0x21fd50&&s->substate67_stage==205&&mode==0x1600&&
         p[0x2f6]==1&&!p[0x2f7]&&s->state71_exit&&r703_em1f_combo_owner(s,p);
+    const int r504_charge1a_end =
+        s->pending_ai_pc == 0x224090 && s->substate67_stage == 247 && mode == 0x1a00 && p[0x2f6] == 5 &&
+        !p[0x2f7] && gh_em60_charge1a_row(return_motion) == 0x3114 && registered_own_motion_resource(s) &&
+        !invalid_registered_motion_witness(s) && completed_interval_sample(return_motion, p, 0) &&
+        card_attack_ended(return_motion, p, 33, 0);
     const int r504_combo16_end =
         s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 246 && mode == 0x1600 && p[0x2f6] == 7 &&
         !p[0x2f7] && !p[0x17c3] && s->state71_exit &&
@@ -1001,7 +1040,11 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int r702_plain_long_return =
         s->pending_ai_pc == 0x2363e8 && s->substate67_stage == 215 && s->state71_exit && mode == 0x4e00 &&
         p[0x2f6] == 7 && !p[0x2f7] &&
-        (gh_r702_plain_binding(&return_motion->b)||gh_r701_em16_long_binding(&return_motion->b)) &&
+        (gh_r702_plain_binding(&return_motion->b) || gh_r701_em16_long_binding(&return_motion->b) ||
+         (gh_r501_em17_binding(&return_motion->b) && registered_own_motion_resource(s) &&
+          !invalid_registered_motion_witness(s) && !enemy->timers.held && !enemy->timers.loose &&
+          !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
+          !enemy->timers.room_weapon_stage)) &&
         registered_stage6_owner(s, p) && completed_registered_motion_call(s, 0, 3, 0) &&
         bound_recovery_row(s, 0x7e0) && r702_issued_attack_ended_sample(return_motion, p);
     const int registered_armed_return=s->pending_ai_pc==0x21fd50&&s->substate67_stage==212&&
@@ -1699,6 +1742,11 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           !p[0x2f7] && (word(p + 0x16d0) & 0x20000000u) && gh_r302_signal8f_row(return_motion) == 0x24ec &&
           completed_interval_sample(return_motion, p, 0)) &&
         !((s->substate67_stage == 78 || s->substate67_stage == 79) && r500_em0e_approach_owner(s, p)) &&
+        !((s->substate67_stage == 102 || s->substate67_stage == 104) && r500_em0e_follow_sample(s, p)) &&
+        !(s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 && s->state71_exit && mode == 0x1500 &&
+          p[0x2f6] == 1 && !p[0x2f7] && gh_r500_em0e_attack_row(return_motion) && positive_hp(p) &&
+          !s->runtime.timers->held && !s->runtime.timers->loose &&
+          r702_issued_attack_ended_sample(return_motion, p)) &&
         !r500_appearance1a_return(s, p) && !em25_pickup_end && !em52_wait_end &&
         !(s->pending_ai_pc == 0x259a88 && s->substate67_stage == 233 && word(p + 0x2f4) == 0x11401u &&
           r804_hold_flip(s, p) && return_motion->motion.frames &&
@@ -1832,8 +1880,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !r704_sidestep_choice_owner(s, p) && !r704_turn_choice_owner(s, p) &&
         !r704_retreat9e_return_owner(s, p) && !r704_throw31_return_owner(s, p) &&
         !r704_return9f_choice_owner(s, p) && !registered_loop_wait_return && !em1f_combo_return &&
-        !r504_combo16_end && !r804_combo16_end && !r804_side4a_end && !registered_unarmed_return &&
-        !registered_short_return && !registered_rear_return &&
+        !r504_charge1a_end && !r504_combo16_end && !r804_combo16_end && !r804_side4a_end &&
+        !registered_unarmed_return && !registered_short_return && !registered_rear_return &&
         !(s->pending_ai_pc == 0x24c3c8 && p[0x2f6] == 3 && p[0x1864] <= 1 && r105_rear_square_call(s, p)) &&
         !registered_triangle_rear_return && !r805_em4f_hold_escape_return && !registered_hold_return &&
         !(s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 &&
@@ -1869,8 +1917,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->substate67_stage == 245 && r700_em76_rear_owner(s, p)) && !r805_rear_evade_return &&
         !r803_rear_evade_return && !registered_evade_return && !r702_em24_grab_end &&
         !r701_em03_family_grab_end && !r702_plain_grab_end && !registered_grab_attempt_return &&
-        !em65_grab_attempt_return && !em79_grab_attempt_return && !r402_grab_attempt_return &&
-        !r203_shield_approach_return(s, p) && !r203_shield_grab_return(s, p) &&
+        !em65_grab_attempt_return && !em79_grab_attempt_return && !r506_md2_grab_attempt_return &&
+        !r402_grab_attempt_return && !r203_shield_approach_return(s, p) && !r203_shield_grab_return(s, p) &&
         !r203_shield_guard_return(s, p) && !r203_shield_combo_return(s, p) && !r203_shield48_return(s, p) &&
         !(s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 && word(p + 0x2f4) == 0x11500u &&
           r203_held_shield(s, p) && gh_r203_shield15_pair(return_motion) && return_motion->motion.frames &&

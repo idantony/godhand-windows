@@ -1490,6 +1490,9 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
                           : launch_type == 0x13 && w(take + 0x60) == 3u && b->model &&
                                   gh_om3be_em0d25_give(b->model->pools, b->work, source)
                               ? 50
+                          : launch_type == 2 && w(take + 0x60)==3u && b->model &&
+                                  gh_om3be_em60_give(b->model->pools,b->work,source)
+                              ? 100
                           : launch_type == 3 ? 30
                           : launch_type == 4 && w(take + 0x60) == 3u && b->model &&
                                   gh_om3be_em0b_give(b->model->pools, b->work, source)

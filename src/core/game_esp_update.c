@@ -390,6 +390,7 @@ static gh_effect_status update_10(gh_esp_update_call *c,const gh_effect_esp_view
  const uint32_t tag=w(p+0x23a);
  const int r704=gh_effect_r704_esp10_bound(b->storage.effects,v);
  const int cut_tag = tag == 0x000d0006u || tag == 0x00070006u || tag == 0x000b0006u || tag == 0x000e0006u ||
+                     gh_effect_event_ev24_esp10_bound(b->storage.effects, v) ||
                      gh_effect_event_ev6c_esp10_bound(b->storage.effects, v) ||
                      gh_effect_event_world_esp10_bound(b->storage.effects, v);
  if(w(p+0x2b0)!=UINT32_MAX||w(p+0x2b4)!=1||w(p+0x2b8)||uh(p+0x2bc)||
@@ -405,13 +406,16 @@ static gh_effect_status update_10(gh_esp_update_call *c,const gh_effect_esp_view
   /* EV6C's four authenticated rows set197=1:2EFF54 deliberately
    * leaves EFF_PARAM rotation at its initialized zero. The normalized
    * Euler temporary is unused on this original branch. */
-  if (gh_effect_event_ev6c_esp10_bound(b->storage.effects, v))
+  const int ev24=gh_effect_event_ev24_esp10_bound(b->storage.effects,v);
+  if (ev24 || gh_effect_event_ev6c_esp10_bound(b->storage.effects, v))
     memset(rotation, 0, sizeof(rotation));
   else if (!b->atan_coeff ||
            gh_actor_matrix_extract_euler_00147c88(world, b->atan_coeff, rotation, b->policy, &frontier))
     return stop(c, frontier ? frontier : 0x147c88, GH_EFFECT_UNSUPPORTED);
   memcpy(color,p+0x188,sizeof(color));
-  status=r704?gh_effect_create_r704_esp10_nested(&c->nested,b->storage.effects,c->slot,c->serial,
+  status=ev24?gh_effect_create_ev24_nested_002effec(&c->nested,b->storage.effects,c->slot,c->serial,
+      world+12,rotation,color,mul(rf(p+0x2c4),rf(p+0x20))):
+    r704?gh_effect_create_r704_esp10_nested(&c->nested,b->storage.effects,c->slot,c->serial,
       world+12,rotation,color,mul(rf(p+0x2c4),rf(p+0x20))):
     gh_effect_create_ev07_nested_002effec(&c->nested,tag,world+12,rotation,color,mul(rf(p+0x2c4),rf(p+0x20)));
   if(status)return stop(c,0x2effec,status);

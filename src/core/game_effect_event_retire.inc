@@ -715,6 +715,7 @@ static int stopped_cut_row(const gh_game_effects *e, unsigned event, uint32_t ta
                            gh_effect_view row, const gh_title_player_view *actor,
                            const gh_title_player_view *selector)
 {
+  if (event==0x24 && tag==0x10001u)return !mode && ev24_el0a_room_bound(e,row,actor,selector);
   if (event == 0x5d && tag == 0x20001u)
     return !mode && r500_event_drink(e, row, actor, selector);
   const unsigned index = tag >> 16;
@@ -737,13 +738,16 @@ static gh_effect_status detach_stopped_cut_rows(gh_game_effects *e, const gh_tit
       continue;
     const uint32_t tag = w(p + 0x18c);
     if (!m->associated || !m->initialized || m->quiesced || m->particle_event != event ||
-        m->first_esp_child != -1 || m->actor != actor || !m->model ||
-        m->model->root.bytes != actor->bytes || !m->record || m->part_index != m->record[0xbe] ||
-        !m->part_handle ||
+        m->first_esp_child != -1 || m->actor != actor || !m->record ||
+        (event == 0x24 && tag == 0x10001u && m->record[0xbe] == 0xff
+             ? (m->model || m->part_handle || m->selector != actor)
+             : (!m->model || m->model->root.bytes != actor->bytes || m->part_index != m->record[0xbe] ||
+                !m->part_handle)) ||
         !stopped_cut_row(e, event, tag, w(p + 0x110), (gh_effect_view){m->record, 0x2f0}, actor,
                          m->selector) ||
         !(w(p + 0x114) & 0x40000000u) || w(p + 0xf0) != 0x44fd58u ||
-        w(p + 0x118) != (tag == 0x20001u ? 2u : 6u) || w(p + 4) || w(p + 8) || w(p + 0x10))
+        w(p + 0x118) != (tag == 0x20001u || tag == 0x10001u ? 2u : 6u) || w(p + 4) || w(p + 8) ||
+        w(p + 0x10))
       return GH_EFFECT_UNSUPPORTED;
     emit[ne++] = i;
   }
@@ -756,12 +760,13 @@ static gh_effect_status detach_stopped_cut_rows(gh_game_effects *e, const gh_tit
       continue;
     const uint32_t tag = w(p + 0x23a);
     if (!m->associated || !m->initialized || m->quiesced ||
-        (m->type && m->type != (event == 0x20 ? 7 : 0x1a)) || m->particle_event != event ||
+        (event == 0x24 ? (!m->record.bytes || m->record.size != 0x2f0 || m->type != m->record.bytes[0x133])
+                       : m->type && m->type != (event == 0x20 ? 7 : 0x1a)) || m->particle_event != event ||
         m->actor != actor || !m->target120_known_null || !m->emitter_serial || m->emitter_slot >= 256 ||
         !stopped_cut_row(e, event, tag, w(p + 0x10c), m->record, actor, m->selector) ||
         !((w(n->esp + 0x100080 + off) | w(n->esp + 0x100100 + off)) & bit) || m->parent_emitter != -1 ||
         m->parent_serial || m->previous != -1 || m->next != -1 || w(p + 0xf0) != esp_vtable(m->type) ||
-        w(p + 0x104) != (tag == 0x20001u ? 2u : 6u) || w(p + 4) || w(p + 8) || w(p + 0xc) || w(p + 0x10) ||
+        w(p + 0x104) != (tag == 0x20001u || tag == 0x10001u ? 2u : 6u) || w(p + 4) || w(p + 8) || w(p + 0xc) || w(p + 0x10) ||
         w(p + 0x114) || w(p + 0x120))
       return GH_EFFECT_UNSUPPORTED;
     esp[np++] = i;

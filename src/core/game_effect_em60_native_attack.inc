@@ -3,11 +3,14 @@
 static unsigned em60_attack_count(unsigned index)
 {
   if(index==2)return 19;
+  if(index>=0x11&&index<=0x13)return index==0x13?8:6;
+  if(index==3)return 11;
   static const uint8_t counts[] = {8, 8, 4, 4, 21, 21, 14, 14, 3, 3};
   return index >= 6 && index <= 15 ? counts[index - 6] : 0;
 }
 static int em60_attack_row(const gh_game_effects *owner, unsigned index, gh_effect_view row)
 {
+  if(index==3)return em60_ranged_projectile_row(owner,3,row);
   unsigned count = em60_attack_count(index);
   if (!count || !row.bytes || row.size != 0x2f0)
     return 0;
@@ -71,6 +74,18 @@ static int em60_attack_row(const gh_game_effects *owner, unsigned index, gh_effe
         UINT64_C(0x0228f46410fd8596), UINT64_C(0x2471cd3e507c2d0d), UINT64_C(0x28f8bd7a6f419588),
         UINT64_C(0x8884bb0ab7bc64e7)};
     return hash == heavy[j];
+  }
+  /* B8:11..13 are the launch, running loop and recovery of 224220. */
+  if (index >= 0x11 && index <= 0x13) {
+    static const uint64_t charge[3][8] = {
+        {UINT64_C(0xe539ad4b1f2a475b), UINT64_C(0x3ef2b1eb7c044ac4), UINT64_C(0x7b20fd5617562a6e),
+         UINT64_C(0x902e6d899074800), UINT64_C(0x6b6148c119de7fc9), UINT64_C(0xcb72c4346c66215f)},
+        {UINT64_C(0xc026ad1d1ba0b19e), UINT64_C(0x703b584e9d3104f4), UINT64_C(0x78e3ed3013e73c6a),
+         UINT64_C(0xe9b0a36abab2d26d), UINT64_C(0x9062923b97059c4b), UINT64_C(0x4eebadf64f9daa1f)},
+        {UINT64_C(0x3c60a549ae867da8), UINT64_C(0xe154c5cc5ce585e7), UINT64_C(0xe0cc2358a1ea061c),
+         UINT64_C(0x44f2ebe5f6a5c277), UINT64_C(0x907c0f00c4efefa5), UINT64_C(0x41843b28736a38bc),
+         UINT64_C(0xf44760b07f1c919e), UINT64_C(0x11ab4f1e337b154a)}};
+    return hash == charge[index - 0x11][j];
   }
   return hash == hashes[index - 6][j];
 }

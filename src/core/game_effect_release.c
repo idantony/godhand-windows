@@ -20,6 +20,33 @@ static int event_room_flash(const gh_game_effects *effects, uint32_t profile, gh
       row.bytes[0x133]==(i==0?6:i==1?8:0) && row.bytes[0xbe]==(i==1?0xfc:0xff);
  return 0;
 }
+/* EV22 clears the four unattached CORE 09 rows as one kind-1 effect.
+ * Match the registered table and the original sprite, distortion pair
+ * and grid in order. A tag alone is not ownership of a live child. */
+static int core_flash_row(const gh_game_effects *effects, uint32_t profile, gh_effect_view row)
+{
+  if (!effects || profile != 0x90000u || !row.bytes || row.size != 0x2f0)
+    return 0;
+  gh_effect_view group;
+  if (gh_effect_est_at_00306030(effects, 0, 9, &group) || !group.bytes || group.size < 16 + 4 * 0x2f0 ||
+      rd(group.bytes + 4) != 4)
+    return 0;
+  static const uint32_t keys[4][5] = {{0x1e3e8010, 0xfffc0001, 0x10000, 0xff000100, 0x00000001},
+                                      {0x1e3e0010, 0xfffc0001, 0x20001, 0xff000100, 0x07000001},
+                                      {0x1e3e8010, 0xfffc0001, 0x10000, 0xff000000, 0x07000001},
+                                      {0x1e3e8010, 0x00fc0001, 0x60005, 0xff000000, 0x08000001}};
+  int member = 0;
+  for (unsigned i = 0; i < 4; i++) {
+    const uint8_t *r = group.bytes + 16 + i * 0x2f0;
+    if (rd(r) != keys[i][0] || rd(r + 4) != 0x800000u || rd(r + 0xbc) != keys[i][1] ||
+        rd(r + 0xc0) != keys[i][2] || rd(r + 0x128) != keys[i][3] || rd(r + 0x130) != keys[i][4] ||
+        rd(r + 0x134) || rd(r + 0x2a0))
+      return 0;
+    if (row.bytes == r)
+      member = 1;
+  }
+  return member;
+}
 static int final_room_burst_row(const gh_game_effects*effects,uint32_t profile,gh_effect_view row)
 {
  if(!effects||profile!=0x20001u||!row.bytes||row.size!=0x2f0)return 0;
@@ -109,7 +136,7 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
    gh_effect_emitter_view view;
    if (!gh_effect_create_emitter_at(b->effects, i, &view) && view.payload == p &&
        ((!actor && kind == 1 && view.initialized && !view.actor && !view.selector &&
-         final_room_burst_row(b->effects, profile, view.record)) ||
+         (final_room_burst_row(b->effects, profile, view.record) || core_flash_row(b->effects, profile, view.record))) ||
         (!actor && !kind && !view.actor && !view.selector && view.initialized &&
          event_room_flash(b->effects, profile, view.record)) ||
         (ambient && !view.actor && !view.selector && view.initialized &&
@@ -149,8 +176,9 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
   if(!emitter){
    gh_effect_esp_view view;
    if(!gh_effect_create_esp_at(b->effects,i,&view)&&view.payload==p&&
-      ((!actor&&kind==1&&view.type==0&&view.initialized&&!view.actor&&!view.selector&&
-        final_room_burst_row(b->effects,profile,view.record))||
+      ((!actor&&kind==1&&view.initialized&&!view.actor&&!view.selector&&
+        ((view.type==0 && final_room_burst_row(b->effects,profile,view.record)) ||
+         (core_flash_row(b->effects,profile,view.record) && view.type==view.record.bytes[0x133])))||
        (!actor&&!kind&&!view.actor&&!view.selector&&view.initialized&&
         event_room_flash(b->effects,profile,view.record))||
        (!actor&&kind==1&&view.type==8&&view.initialized&&!view.actor&&!view.selector&&

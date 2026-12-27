@@ -5,7 +5,7 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
     if(!s->enemy)return 0;
     const gh_enemy_timers *t=&s->enemy->timers;
     if(t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_handle)return 0;
-    if (word(p + 0x16c4) == 6 && gh_r500_em0e_resource(&s->runtime.motion->b) &&
+    if((word(p+0x16c4)==2||word(p+0x16c4)==6)&&gh_r500_em0e_resource(&s->runtime.motion->b)&&
         s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
         s->runtime.timers == t && s->runtime.entry->object.view.bytes == p && positive_hp(p) && !t->held &&
         !t->loose && !t->room_weapon_drop_stage && !word(p + 0x6ec) && !word(p + 0x6f0) &&

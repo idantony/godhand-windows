@@ -474,6 +474,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
          (registered_wide_002326a0(s, p) || mixed_attack_owner(s, p) || em42_attack_owner(s, p) ||
           r402_md0_attack_owner(s, p))) ||
+        (s->pending_ai_pc==0x21a538&&registered_md1_melee_window(s,p)&&gh_r500_em0e_attack_row(s->runtime.motion)) ||
         r500_em0e_idle_choice(s, p) || (s->substate67_stage == 79 && r500_em0e_approach_owner(s, p)) ||
         r408_bridge_combat_idle(s, p) || r402_md0_chase_choice(s, p) || stage4_md0_idle_choice(s, p) ||
         (s->substate67_stage == 109 && stage4_md0_step(s, p)) || r702_step_choice ||

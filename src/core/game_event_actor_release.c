@@ -116,35 +116,47 @@ static gh_game_event_status check_effect_borrows(const gh_event_actor_release *s
     if (!s->bindings.effects) return GH_EVENT_OK;
     if (frontier) *frontier = 0x312778;
     const int event=s->bindings.creation->bindings.data->components->event_no;
-    if ((event==3&&((actor->kind==0x605&&actor->actor_index==0)||
-         (actor->kind==0x641&&actor->actor_index==6)||(actor->kind==0x646&&actor->actor_index==8))) ||
-        ((event==7 || event==0x11 || event==0x15 || event==0x19) && actor->kind==0x610 && !actor->actor_index) ||
-        ((event==9 || event==0x10) && actor->kind==0x610 && actor->actor_index==3) ||
-        (event==0x21 && actor->kind==0x610 && actor->actor_index==4) ||
-        (event==0x2b && actor->kind==0x321 && actor->actor_index==6) ||
-        (event==0x26 && actor->kind==0x615 && actor->actor_index==3) ||
-        (event==0x22 && actor->kind==0x610) ||
-        (event==0x4c && (actor->kind==0x641 || actor->kind==0x646 || actor->kind==0x64a || actor->kind==0x625)) ||
-        (event==0x25 && (actor->kind==0x263 || actor->kind==0x264)) ||
-        (event==0x8a && actor->kind==0x625) ||
-        (event==0x40 && (actor->kind==0x600||actor->kind==0x670)) ||
-        (event==0x20 && ((actor->kind==0x600 && actor->actor_index==0) ||
-                        (actor->kind==0x60a && actor->actor_index==3) ||
-                        (actor->kind==0x625 && actor->actor_index==6))) ||
-        (event==0x37 && ((actor->kind==0x275 && actor->actor_index==4) ||
-                        (actor->kind==0x65e && actor->actor_index==3))) ||
-        (event==0x6b && actor->kind==0x211 && actor->actor_index==3) ||
-        ((event==0x6c||event==0x3b||event==0x3c) && (actor->kind==0x600||(actor->kind>=0x270&&actor->kind<=0x274))) ||
-        (event==0x32 && actor->kind==0x600) ||
-        (event==0x33 && (actor->kind==0x600 || actor->kind==0x602)) ||
-        (event==0x34 && (actor->kind==0x600 || actor->kind==0x26a || actor->kind==0x26b)) ||
-        (event==0x5d && actor->kind==0x2a2 && actor->actor_index==5) ||
-        (event==0x5e && actor->kind==0x2a2 && actor->actor_index==3) ||
-        (event==0x5f && actor->kind==0x634 && !actor->actor_index) ||
-        (event==0x2d && actor->kind==0x2a2 && !actor->actor_index) ||
-        (event==0x2c && actor->kind==0x3b7 && actor->actor_index==5)) {
-        const gh_effect_status status=gh_effect_create_detach_stopped_event_effects(s->bindings.effects,&actor->object.view,event);
-        if(status)return status==GH_EFFECT_UNSUPPORTED?GH_EVENT_UNSUPPORTED:GH_EVENT_CALLEE;
+    if ((event == 3 && ((actor->kind == 0x605 && actor->actor_index == 0) ||
+                        (actor->kind == 0x641 && actor->actor_index == 6) ||
+                        (actor->kind == 0x646 && actor->actor_index == 8))) ||
+        ((event == 7 || event == 0x11 || event == 0x15 || event == 0x19) && actor->kind == 0x610 &&
+         !actor->actor_index) ||
+        ((event == 9 || event == 0x10) && actor->kind == 0x610 && actor->actor_index == 3) ||
+        (event == 0x21 && actor->kind == 0x610 && actor->actor_index == 4) ||
+        (event == 0x2b && actor->kind == 0x321 && actor->actor_index == 6) ||
+        (event == 0x26 && actor->kind == 0x615 && actor->actor_index == 3) ||
+        (event == 0x22 && actor->kind == 0x610) ||
+        (event == 0x4c &&
+         (actor->kind == 0x641 || actor->kind == 0x646 || actor->kind == 0x64a || actor->kind == 0x625)) ||
+        (event == 0x25 && (actor->kind == 0x263 || actor->kind == 0x264)) ||
+        (event == 0x8a && actor->kind == 0x625) ||
+        (event == 0x40 && (actor->kind == 0x600 || actor->kind == 0x670)) ||
+        /* EV24 creates EL09 with the EL0A resource. The factory
+         * retains 609 while the model and attachment keep 60A. */
+        (event == 0x24 && ((actor->kind == 0x600 && actor->actor_index == 0) ||
+                           (actor->kind == 0x609 && actor->actor_index == 3) ||
+                           (actor->kind == 0x659 && actor->actor_index == 6) ||
+                           (actor->kind == 0x3c7 && actor->actor_index == 9))) ||
+        (event == 0x20 && ((actor->kind == 0x600 && actor->actor_index == 0) ||
+                           (actor->kind == 0x60a && actor->actor_index == 3) ||
+                           (actor->kind == 0x625 && actor->actor_index == 6))) ||
+        (event == 0x37 && ((actor->kind == 0x275 && actor->actor_index == 4) ||
+                           (actor->kind == 0x65e && actor->actor_index == 3))) ||
+        (event == 0x6b && actor->kind == 0x211 && actor->actor_index == 3) ||
+        ((event == 0x6c || event == 0x3b || event == 0x3c) &&
+         (actor->kind == 0x600 || (actor->kind >= 0x270 && actor->kind <= 0x274))) ||
+        (event == 0x32 && actor->kind == 0x600) ||
+        (event == 0x33 && (actor->kind == 0x600 || actor->kind == 0x602)) ||
+        (event == 0x34 && (actor->kind == 0x600 || actor->kind == 0x26a || actor->kind == 0x26b)) ||
+        (event == 0x5d && actor->kind == 0x2a2 && actor->actor_index == 5) ||
+        (event == 0x5e && actor->kind == 0x2a2 && actor->actor_index == 3) ||
+        (event == 0x5f && actor->kind == 0x634 && !actor->actor_index) ||
+        (event == 0x2d && actor->kind == 0x2a2 && !actor->actor_index) ||
+        (event == 0x2c && actor->kind == 0x3b7 && actor->actor_index == 5)) {
+      const gh_effect_status status =
+          gh_effect_create_detach_stopped_event_effects(s->bindings.effects, &actor->object.view, event);
+      if (status)
+        return status == GH_EFFECT_UNSUPPORTED ? GH_EVENT_UNSUPPORTED : GH_EVENT_CALLEE;
     }
     int borrowed;
     if (gh_effect_create_actor_has_live_refs(s->bindings.effects, &actor->object.view, &borrowed))

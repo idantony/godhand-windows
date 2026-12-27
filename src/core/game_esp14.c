@@ -975,10 +975,34 @@ static unsigned event_radial_cut(gh_effect_view record)
   }
 }
 
+/* The camera transition uses two independent radial sprites. The
+ * room-table sprite follows EL0A, the bank-6 sprite is in world space. */
+static int ev24_radial_row(gh_effect_view row, int room)
+{
+  if (!row.bytes || row.size != 0x2f0 || row.bytes[0x133] || row.bytes[0xbe] != 0xff ||
+      word(row.bytes + 4) != 0xa00000)
+    return 0;
+  uint64_t h = UINT64_C(14695981039346656037);
+  for (unsigned i = 0; i < row.size; ++i)
+    h = (h ^ row.bytes[i]) * UINT64_C(1099511628211);
+  return h == (room ? UINT64_C(0x12c8b1d57ece7a34) : UINT64_C(0xfc065628ea3ddc1f));
+}
+static int ev24_el0a_radial(const gh_game_effects *effects, gh_effect_view row,
+                            const gh_title_player_view *actor, const gh_title_player_view *selector)
+{
+  gh_effect_view group;
+  return actor && actor == selector && ev24_radial_row(row, 1) &&
+         gh_effect_event_actor_root_is_bound(row, actor, selector) &&
+         !gh_effect_est_at_00306030(effects, 1, 1, &group) && group.bytes && group.size >= 16 + 5 * 0x2f0 &&
+         word(group.bytes + 4) == 5 && row.bytes == group.bytes + 16 + 4 * 0x2f0;
+}
 int gh_effect_event_radial_record_bound(const gh_game_effects *effects,gh_effect_view record)
 {
     gh_effect_view group;
     if(!effects||!effects->event_registered_41c)return 0;
+    if(ev24_radial_row(record,0))return effects->event_data.size==0x6c60&&
+        !gh_effect_est_at_00306030(effects,6,6,&group)&&group.bytes&&
+        group.size>=16+3*0x2f0&&word(group.bytes+4)==3&&record.bytes==group.bytes+16+2*0x2f0;
     if(gh_effect_event_ev25_trail_bound(effects,record))return 1;
     const unsigned cut = event_radial_cut(record);
     if (cut == 5 || cut == 7)
@@ -1049,6 +1073,7 @@ static gh_effect_status position_init_scaled(uint8_t p[0x400], gh_effect_view re
          !(amplitude_scale == 1.0f &&
            (core0b_radial_profile(record) || core0c_radial_profile(record) || event_radial_cut(record) ||
             core40_radial_profile(record) || ev04_radial_profile(record) || room_radial_profile(record) ||
+            ev24_radial_row(record,0) ||
             ambient_position_profile(record) || gh_effect_event_ev25_trail_row(record)))) ||
         !isfinite(amplitude_scale) || !(word(r + 4) & 0x200000u))
       return GH_EFFECT_UNSUPPORTED;
@@ -1136,7 +1161,8 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
     const int em52_signal=tag==0x000400aau&&v->record.bytes&&v->record.size==0x2f0&&
         !v->record.bytes[0x133]&&!v->record.bytes[0xbe]&&
         word(v->record.bytes+4)==0x00e00000u&&gh_effect_em03_emitter_is_bound(effects,v);
-    if ((!wall && !fade && !em6a && !ev22 && !ev33 && !r702 && !em30 && !ship && !em76 &&
+    const int ev24=tag==0x10001u && ev24_el0a_radial(effects,v->record,v->actor,v->selector);
+    if ((!ev24 && !wall && !fade && !em6a && !ev22 && !ev33 && !r702 && !em30 && !ship && !em76 &&
          !em50_projectile && !em52_signal) ||
         (scale != 1.0f && !em6a && !r702 && !em30 && !em76 && !em50_projectile && !em52_signal) ||
         ((em6a || r702 || em30 || em76 || em50_projectile || em52_signal) && scale != number(word(v->payload + 0x1e0))))
@@ -1251,7 +1277,9 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
      * emitter has stopped or the source has changed from2504 to24EC. */
     const int em52_signal = v->type == 0 && word(v->payload + 0x23a) == 0x000400aau && !r[0xbe] &&
                             flags == 0x00e00000u && gh_effect_em03_esp_is_bound(effects, v);
-    int supported = em52_signal ||
+    const int ev24 = !v->type && word(v->payload+0x23a)==0x10001u &&
+        ev24_el0a_radial(effects,v->record,v->actor,v->selector);
+    int supported = ev24 || em52_signal ||
                     (word(v->payload + 0x23a) == 0x1500a8u && (v->type == 0 || v->type == 9) &&
                      gh_effect_registered_object_esp_is_bound(effects, v)) ||
                     gh_effect_r501_ship_esp_is_bound(effects, v) ||

@@ -73,6 +73,11 @@ static inline int gh_r500_em0e_home_parameters(const gh_actor_motion_bindings *b
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned mode = gh_r500_half(p + 0x2f4), dep = gh_r500_word(p + 0x564);
+  if (!mode && !p[0x2f7] && p[0x2f6] <= 3 && p[0x17c3] <= 1 && flags == 2u * p[0x17c3] &&
+      !gh_r500_word(p + 0x6ec) && !gh_r500_word(p + 0x6f0)) {
+    const unsigned row = (dep == 0x20a || dep == 0x245 ? 0x828 : 0x648) + (p[0x2f6] >= 2 ? 8u : 0u);
+    return mot == gh_r500_word(b->resource + row) && seq == gh_r500_word(b->resource + row + 4);
+  }
   if (gh_r500_word(p + 0x16c4) != 6 || p[0x17c3] > 1 || p[0x2f7] || flags != 2u * p[0x17c3] ||
       (mode != 0x300 && mode != 0x1300) || p[0x2f6] > (mode == 0x300 ? 3u : 1u))
     return 0;

@@ -345,7 +345,24 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   for(unsigned i=0;i<3;i++)if(!r801_spread_row(entry.bytes+16+i*0x2f0,i))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
- if (em60_native_sequence_request(c, b)) {
+ if (c->request.bank == 0xb8 && c->request.index == 4) {
+   if (!b->model || b->model->work != b->work || !gh_om3be_em60_launch_request(b->model, c) ||
+       c->request.mode || c->request.selector != -1 || c->count != 4 || entry.size != 16 + 4 * 0x2f0)
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   for (unsigned i = 0; i < 4; i++)
+     if (!em60_ranged_projectile_row(c->owner, 4, (gh_effect_view){entry.bytes + 16 + i * 0x2f0, 0x2f0}))
+       return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+ }
+ if (gh_om3be_em60_impact_request(b->model, c)) {
+   const unsigned bank = c->request.bank, count = bank == 0xb8 ? 8u : 5u;
+   if (b->model->work != b->work || c->request.actor || !c->configuration_positioned ||
+       c->request.mode != -1 || c->request.selector != -1 || c->count != count ||
+       entry.size != 16 + count * 0x2f0)
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   for (unsigned i = 0; i < count; i++)
+     if (!em60_projectile_impact_row(c->owner, bank, (gh_effect_view){entry.bytes + 16 + i * 0x2f0, 0x2f0}))
+       return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+ } else if (em60_native_sequence_request(c, b)) {
    const unsigned tag=c->request.bank|(c->request.index<<16);
    unsigned count = boss_part_count(tag);
    if (!count || c->count != count || entry.size != 16 + count * 0x2f0)
@@ -612,7 +629,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
        if (!r603_c8_row(c->owner, b->model, c->request.actor, c->request.index,
                         (gh_effect_view){entry.bytes + 16 + (size_t)i * 0x2f0, 0x2f0}))
          return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
-   } else if (c->configuration_model && !gh_r301_cannon_damage_effect(b->model,c) &&
+   } else if (c->configuration_model && !gh_om3be_em60_impact_request(b->model,c) &&
+              !gh_r301_cannon_damage_effect(b->model,c) &&
               !em56_counter70_request(c, b) &&
               !(c->request.bank == 0x58 && c->request.index == 0x66 && c->configuration_nested_scale &&
                 c->configuration_model == b->model && r205_em1a_melee_owner(b->model, c->request.actor) &&
@@ -1116,16 +1134,17 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   const int ev6c=cut&&b->work->room==0x603&&c->request.index==12&&ev6c_last_est(entry);
   const int ev6b=cut&&b->work->room==0x605&&ev6b_world10_burst_est(c->request.index,entry);
   const int ev5d=cut&&b->work->room==0x500&&ev5d_world10_burst_est(c->request.index,entry);
+  const int ev24=cut&&ev24_nested_request(c,b)&&ev24_nested_est(c->request.index,entry);
   const int ev21b=cut&&b->work->room==0x504&&c->request.index==11&&c->count==24;
   const int group=(((b->work->room==2||b->work->room==0x202)&&c->request.index==2)||(b->work->room==0x504&&c->request.index==1))&&c->request.bank==1&&c->count==4;
   const int ev07=cut&&b->work->room==2&&c->request.index==13&&c->count==7;
   const int ev09=cut&&b->work->room==0x202&&c->request.index==7&&c->count==8;
   const int ev22=cut&&b->work->room==0x504&&c->request.index==7&&c->count==5;
-  if(!(group||ev07||ev09||ev22||ev21b||final_world10||ev6c||ev6b||ev5d)||!c->owner->event_registered_41c||!c->configuration_positioned||
+  if(!(group||ev07||ev09||ev22||ev21b||final_world10||ev6c||ev6b||ev5d||ev24)||!c->owner->event_registered_41c||!c->configuration_positioned||
      c->request.actor||c->request.mode!=-1||c->request.selector!=-1||
      c->configuration_nested_group!=1||c->configuration_nested_flags!=(cut?6u:2u))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
-  if (ev6b||ev5d) {
+  if (ev6b||ev5d||ev24) {
     /* Full mounted EST identity above certifies the original group1
     * children. Native traversal preserves their EST order and timers. */
   } else if (ev6c) {

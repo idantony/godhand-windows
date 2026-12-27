@@ -388,6 +388,9 @@ gh_effect_status gh_effect_create_esp_commit_15(gh_game_effects *,unsigned slot,
 gh_effect_status gh_effect_create_esp_commit_14(gh_game_effects *,unsigned,uint32_t);
 int gh_effect_event_world_esp10_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_event_ev6c_esp10_bound(const gh_game_effects *,const gh_effect_esp_view *);
+int gh_effect_event_ev24_esp10_bound(const gh_game_effects *,const gh_effect_esp_view *);
+gh_effect_status gh_effect_create_ev24_nested_002effec(gh_effect_create_call *,gh_game_effects *,
+ unsigned,uint32_t,const float[3],const float[3],const float[4],float);
 gh_effect_status gh_effect_create_esp_commit_10(gh_game_effects *,unsigned,uint32_t);
 gh_effect_status gh_effect_create_esp_commit_12(gh_game_effects *,unsigned,uint32_t);
 gh_effect_status gh_effect_create_esp_commit_13(gh_game_effects *,unsigned,uint32_t);

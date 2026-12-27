@@ -114,8 +114,12 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     /*The same strict row/descriptor/interval proof as15, with17's
      *own authored40/60 combinations and both issued SEQ alternatives. */
     const int native276_pair=r700_native17_give(s,p,params);
+    const int em60_charge = profile == 50 && s->pending_ai_pc == 0x224090 &&
+                            gh_em60_charge1a_bound(runtime->motion) && half(p + 0x2f4) == 0x1a00 &&
+                            !p[0x2f7] && word(p + params + 4) == 60 && word(p + params + 8) == 0x43 &&
+                            !word(p + params + 12) && cue == 0xf5;
     const int randomized_charge =
-        ((native276_pair||native276_give) && profile == 10) || arena_slide || charge || em56_paired_charge || em79_charge;
+        ((native276_pair||native276_give) && profile == 10) || em60_charge || arena_slide || charge || em56_paired_charge || em79_charge;
     if(randomized_charge&&!enemy)return GH_ACTOR_MOTION_ARGUMENT;
     const int em60_melee = em08_em60_attack_owner(s, p, 0) == 0x260 && p[0x2f6] == 1 &&
                            gh_em08_em60_melee_row(&runtime->motion->b, runtime->motion->motion.offset,
@@ -337,7 +341,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            const float angle=number(0x3e860a92);
+            const float angle=number(em60_charge?0x3f060a92:0x3e860a92);
             const float yaw=draw&1u?add(euler[1],angle):sub(euler[1],angle);
             if(gh_id_angle_reference_001f7d48(yaw,euler+1))
                 return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -571,7 +575,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     const float size[] = {(em1f_give && (profile == 0x16 || profile == 0x17))   ? 2.0f
                           : (em1f_give && (profile == 0x18 || profile == 0x1a)) ? .5f
                           : shield_wide                                         ? 2.5f
-                          : em60_box                                            ? 1.5f
+                          : (em60_box || em60_charge)                           ? 1.5f
                           : (escort29 || shield_box)                            ? 0.5f
                           : wide_kick                                           ? 2.2f
                           : (em50_heavy || profile == 0x13)                     ? 2.0f
@@ -581,6 +585,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
                                                                                 : 0.7f,
                           (em1f_give && profile == 0x1a)             ? 2.0f
                           : profile == 0x13                          ? 0.3f
+                          : em60_charge                             ? 1.0f
                           : (em50_heavy || randomized_charge)        ? 2.0f
                           : (short_box || shield_box || shield_wide) ? 0.5f
                                                                      : 1.0f,
