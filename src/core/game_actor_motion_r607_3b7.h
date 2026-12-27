@@ -61,8 +61,7 @@ static inline int gh_r607_3b7_parameters(const gh_actor_motion_bindings *b, size
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned state = gh_r607_light_word(p + 0x2f4) & 65535u, phase = p[0x2f6];
-  if (p[0x2f7])
-    return 0;
+  if(p[0x2f7]&&(state!=0x700||p[0x2f7]>1))return 0;
   const unsigned row = gh_r607_3b7_pair(b, mot, seq);
   return (state == 0x4700 && phase <= 1 && blend == 3 && (row == 0x474 || row == 0x4a4)) ||
          (state == 0x1600 && phase >= 2 && phase <= 7 &&

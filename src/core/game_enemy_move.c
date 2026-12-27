@@ -155,6 +155,7 @@ enum {
 #include "game_actor_motion_r603_attack.h"
 #include "game_actor_motion_r603_pair3e.h"
 #include "game_actor_motion_r603_pair3d.h"
+#include "game_actor_motion_r603_pair_getup.h"
 static uint32_t word(const uint8_t *p){uint32_t v;memcpy(&v,p,4);return v;}
 static void put(uint8_t *p,uint32_t v){memcpy(p,&v,4);}
 static uint16_t half(const uint8_t *p){return (uint16_t)(p[0]|((uint16_t)p[1]<<8));}
@@ -2250,6 +2251,28 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     if(!entry||!motion||!motion->bound||!motion->complete||!motion->sequence_valid||
        !entry->object.view.bytes)return 0;
     const uint8_t *actor=entry->object.view.bytes;
+    if (s->pending_ai_pc == 0x257948 && s->enemy && entry == &s->enemy->entry &&
+        motion == &s->enemy->motion.motion &&
+        (gh_r603_pair_getup_row(motion) == 0xf34 || gh_r603_pair_getup_row(motion) == 0xf3c)) {
+      if (!half(actor + 0x3ae))
+        return 1;
+      const unsigned row = gh_r603_pair_getup_row(motion), frame = row == 0xf34 ? 30u : 13u;
+      const size_t at = motion->sequence_offset, n = motion->b.resource_bytes;
+      if (at > n || n - at < 32 || memcmp(motion->b.resource + at, "SEQ\0", 4))
+        return 0;
+      const uint8_t *seq = motion->b.resource + at;
+      const unsigned off = half(seq + 0x14);
+      if (half(seq + 0x16) != 1 || off < 32 || off > n - at || n - at - off < 12 ||
+          half(actor + 0x3ae) != 1)
+        return 0;
+      const uint8_t *r = seq + off;
+      if (word(r) != UINT32_MAX || half(r + 4) != frame || r[6] != 0x80 || r[7] != 0x58 || r[8] != 2 ||
+          r[9] || r[10] != 1 || r[11] || word(actor + 0x3b0) != 0x258u ||
+          word(actor + 0x3b4) != UINT32_MAX || word(actor + 0x3b8) != 0x100u)
+        return 0;
+      *effect_record = r;
+      return 1;
+    }
     if (s->pending_ai_pc == 0x22d938 && s->enemy && entry == &s->enemy->entry &&
         motion == &s->enemy->motion.motion && gh_r603_pair3d_row(motion)) {
       const size_t at = motion->sequence_offset, n = motion->b.resource_bytes;
@@ -4147,6 +4170,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     return GH_ACTOR_MOTION_OK;
 }
 
+static int card_attack_ended(const gh_actor_motion *,const uint8_t *,unsigned,unsigned);
+#include "game_enemy_move_r603_pair_getup.inc"
 #include "game_enemy_move_ground_recovery.inc"
 static gh_actor_motion_status advance_body_finish(gh_enemy202_move *s,uint8_t *p)
 {
@@ -5973,7 +5998,8 @@ static int em02_locomotion_call(const gh_enemy202_move *s,int attached)
     case 0x211c08:return bound_recovery_row(s,attached?0x44c:0x648)||bound_recovery_row(s,attached?0x454:0x650);
     case 0x2130c8:return bound_recovery_row(s,attached?0x454:0x650);
     case 0x213710:return bound_recovery_row(s,attached?
-        (gh_enemy_r204_3b7_group_model(s->runtime.motion->b.model)?0x4f4:0x4b8):0x660);
+        ((gh_enemy_r204_3b7_group_model(s->runtime.motion->b.model)||
+          gh_r607_3b7_resource(&s->runtime.motion->b))?0x4f4:0x4b8):0x660);
     case 0x213ea8:return bound_recovery_row(s,attached?0x45c:0x658);
     case 0x214298:
         if((attached&&s->runtime.entry->request.dependency_kind==0x200&&

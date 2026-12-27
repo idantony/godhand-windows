@@ -1,5 +1,6 @@
 #include "game_actor_motion_r603_pair3e.h"
 #include "game_actor_motion_r603_pair3d.h"
+#include "se_voice_r603_pair_getup.inc"
 /*Finite certificates are born only from the original pair3E SEQ literals.
  *The source handle and DAT epoch survive later rows; no tail claims a new C1.*/
 static int r603_pair3e_voice_live(const gh_se_voice_engine *s, const struct voice *v)
@@ -29,6 +30,7 @@ static int r603_pair3e_voice_live(const gh_se_voice_engine *s, const struct voic
 }
 static int r603_pair3e_voice(const struct voice *v, const gh_sequence_sound_proof *o, const uint8_t *sample)
 {
+  if(r603_pair_getup_voice(v,o,sample))return 1;
   const gh_actor_model *model = v->model;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   if (!v->source_owner || v->direct_request || v->part_index != -1 || v->requested_bank < 0 ||

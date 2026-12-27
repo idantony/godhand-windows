@@ -292,12 +292,14 @@ static gh_model_gpu_error draw_material(gh_model_renderer*r,const gh_model_draw_
    if(flat_strip&&!std::equal(color,color+4,input[i].rgba))return GH_MODEL_GPU_UNSUPPORTED;
   }
  }else if (flat_strip || (gouraud_strip&&!scene_warp&&s->frame_mask == 0xff000000u)) {
-  // The masked ESP sprite paths submit one original four-vertex strip.
-  // Flat color is selected per original triangle, independently of winding.
-  if (count != 4 || n != 6 || indices[0] != 0 || indices[1] != 1 || indices[2] != 2 || indices[5] != 3 ||
-      !((indices[3] == 2 && indices[4] == 1) || (indices[3] == 1 && indices[4] == 2))) {
-   return GH_MODEL_GPU_UNSUPPORTED;
-  }
+   // XYZ3 can leave a single triangle in an ESP08 strip cell. The
+   // producer packs it in strip order, keeping the provoking vertex last.
+   const bool triangle = count == 3 && n == 3;
+   const bool quad = count == 4 && n == 6 && indices[5] == 3 &&
+                     ((indices[3] == 2 && indices[4] == 1) || (indices[3] == 1 && indices[4] == 2));
+   if ((!triangle && !quad) || indices[0] != 0 || indices[1] != 1 || indices[2] != 2) {
+     return GH_MODEL_GPU_UNSUPPORTED;
+   }
  }
  unsigned mag=(unsigned)((s->tex1>>5)&1),min=(unsigned)((s->tex1>>6)&7);
  bool same_filter=mag?(min==1||min==4||min==5):(min==0||min==2||min==3);

@@ -104,6 +104,9 @@ static int bound_r104_substate66(const gh_enemy202_move *s, const uint8_t *p)
 static int r700_wave_getup_owner(const gh_enemy202_move *, const uint8_t *);
 static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s, const uint8_t *p)
 {
+  if(s->pending_ai_pc==0x257948&&half(p+0x3ae)&&
+     (gh_r603_pair_getup_row(s->runtime.motion)==0xf34||gh_r603_pair_getup_row(s->runtime.motion)==0xf3c))
+    return gh_enemy_sequence_effects_0014fb48(s);
   /*25E790's first sampled3988 C2 reaches the ground-effect dispatcher.
      *Its own BD2B queue is not the ordinary CORE58:02 landing packet. */
   if (s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25e790 &&
@@ -689,6 +692,22 @@ static int ground_pitch_caller(const gh_enemy202_move *s, const uint8_t *p)
     return m->motion.offset == word(row) &&
            (m->sequence_offset == word(row + 4) || m->sequence_offset == word(row + 8));
   }
+  /*22DF68 and the assisting3E sample the same66-frame2184 landing before209B28.
+   *Its sole native interval[15,66) is SEQ8. The final chooser may have
+   *replaced3D/3E with0D/14; the completed own C1 still owns this frame. */
+  if ((s->pending_ai_pc == 0x22d938 || s->pending_ai_pc == 0x22dff0) && s->substate67_stage == 11 &&
+      s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+      s->runtime.entry->object.view.bytes == p && registered_own_motion_resource(s) &&
+      !invalid_registered_motion_witness(s) &&
+      (s->pending_ai_pc == 0x22d938 ? gh_r603_pair3d_row(s->runtime.motion)
+                                    : gh_r603_pair3e_row(s->runtime.motion)) == 0x2184 &&
+      (half(p + 0x3ac) & 8u) && completed_interval_sample(s->runtime.motion, p, 1))
+    return 1;
+  if ((s->pending_ai_pc == 0x257948 || s->pending_ai_pc == 0x259a88) && s->substate67_stage == 11 &&
+      gh_r603_pair_getup_row(s->runtime.motion) && (half(p + 0x3ac) & 8u) &&
+      completed_interval_sample(s->runtime.motion, p,
+                                gh_r603_pair_getup_row(s->runtime.motion) == 0xf34 ? 2u : 1u))
+    return 1;
   const int counter_motion = s->pending_ai_pc == 0x25bcc0 || s->pending_ai_pc == 0x257948;
   const int opening_counter =
       work && counter_motion && work->room == 0x100 && word(p + 0x564) == 0x200 && half(p + 0x640) == 20;

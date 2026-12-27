@@ -1,4 +1,5 @@
 #include "game_effect_em6a.h"
+#include "game_effect_r602_bc21.h"
 #include "game_effect_r704_attack.h"
 #include "game_effect_r702.h"
 #include "game_esp14.h"
@@ -550,6 +551,8 @@ gh_effect_status gh_esp04_initialize_002e64b0(gh_esp14_instance *s,
         !word(r + 0x16c) && r[0x12e] >= 7 && r[0x12e] <= 9;
     const int debris = om307 && word(r + 0x16c) == 2 && r[0x12e] == 2;
     const int held_impact = paired_throw && word(p + 0x23a) == 0x001900a8u && word(r + 0x170) == 3;
+    const int em64_shard=paired_throw&&word(r+0x170)==3&&
+        gh_effect_r602_bc21_esp_bound(b->effects,v);
     const int em6a = paired_throw &&
                      (word(p + 0x23a) == 0x000600c2u || word(p + 0x23a) == 0x000a00c2u ||
                       word(p + 0x23a) == 0x000b00c2u || word(p + 0x23a) == 0x001d00c2u ||
@@ -557,7 +560,7 @@ gh_effect_status gh_esp04_initialize_002e64b0(gh_esp14_instance *s,
                       word(p + 0x23a) == 0x002000c2u) &&
                      word(r + 0x170) == 3 && gh_effect_em6a_entry_esp_is_bound(b->effects, v);
     if (!v->target120_known_null || word(p + 0x120) || (!paired_throw && !r704_shard && !em65_player_shard && !heat_activation && !charge && !debris) ||
-        (word(r + 0x170) && !held_impact && !em6a) || r[0x174] || word(r + 0x18c) || r[0x190] || r[0x191] || r[0x192])
+        (word(r + 0x170) && !held_impact && !em6a && !em64_shard) || r[0x174] || word(r + 0x18c) || r[0x190] || r[0x191] || r[0x192])
         return GH_EFFECT_UNSUPPORTED;
     if (s->stage && (s->effects != b->effects || s->slot != slot || s->serial != v->serial))
         return GH_EFFECT_ARGUMENT;
@@ -785,7 +788,11 @@ gh_effect_status gh_esp04_move_after_base_002e6868(gh_esp14_instance *s,
                                    word(p + 0x23a) == 0x001e00c2u || word(p + 0x23a) == 0x000f00c2u ||
                                    word(p + 0x23a) == 0x002000c2u) &&
                                   gh_effect_em6a_entry_esp_is_bound(b->effects, &current)));
-        if (impact_mode && !held_impact) return GH_EFFECT_UNSUPPORTED;
+        /* BC21's two model5 shards use original mode3: pause at the
+         * first solid hit, then inherited lifetime/fade and child teardown. */
+        const int em64_impact = impact_mode == 3 && gh_effect_r602_bc21_esp_bound(b->effects, &current);
+        if (impact_mode && !held_impact && !em64_impact)
+          return GH_EFFECT_UNSUPPORTED;
         gh_effect_status status;
         switch (word(p + 0x2d4)) {
         case 0:

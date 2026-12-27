@@ -27,12 +27,11 @@ static inline int gh_native_capture_warp_stq(float s,float t,float q,float commo
     if(!isfinite(x)||!isfinite(y)||fabsf(x)>16.0f||fabsf(y)>16.0f)return 0;
     *u=x;*v=y;return 1;
 }
-/* Both existing strip producers preserve their authored GS IIP bit. In
- * particular 2E1A08 emits flat54 for the grenade-gradient record as well as
- * Gouraud5C for its other gradient records. This does not rewrite PRIM. */
+/* Preserve the producer's GS IIP bit. 2EAF70 uses Gouraud shading
+ * for its faded edge rings and flat shading for the uniform mesh. */
 static inline int gh_native_effect_sprite_primitive(uint32_t callee,uint32_t prim)
 {
-    if(callee==0x2ec398||callee==0x2edf70||callee==0x2e1a08)
+    if(callee==0x2ec398||callee==0x2edf70||callee==0x2e1a08||callee==0x2eaf70)
         return prim==0x54||prim==0x5c;
     return prim==((callee==0x2e4e70||callee==0x2f8f30)?0x5b:0x54);
 }

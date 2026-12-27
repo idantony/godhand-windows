@@ -630,28 +630,49 @@ static int r500_appearance1a_return(const gh_enemy202_move *s, const uint8_t *p)
          m->sequence_offset == word(e->resource.bytes + row + 4);
 }
 /* 20FBB8/210A48 can leave the original waiting entry before its
- * looping98 C1 ends. This is the actual93 caller, not an attack/end gate.
- * REL's initial EM0D MD0 placements retain their own resource and EMS. */
+ * waiting C1 ends. This is the actual93 caller, not an attack/end gate.
+ * The exact initial EMS MD0/MD4/MD3 registration supplies each own row;
+ * no REL13C8 or later reinforcement is admitted here. */
 static int r600_initial_entry_return(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
   const gh_actor_motion *m = s ? s->runtime.motion : NULL;
   if (!e || !m || !e->b.work || e->b.work->room != 0x600 || e->request.object_kind != 0x20d ||
-      e->request.entry_number >= 20 || e->request.appearance || e->initialize.model.occurrence ||
+      e->request.appearance || !gh_r600_initial_resource_state(&m->b,0) ||
       e->resource.kind != 0x20d || !e->resource.file_extent_known || e->resource.file_extent != 5121344u ||
       e->resource.file_extent > e->resource.size || m->b.model != &e->initialize.model.model ||
       m->b.model->part_count != 30 || s->runtime.entry != e || m != &s->enemy->motion.motion ||
       s->runtime.timers != &s->enemy->timers || e->object.view.bytes != p ||
-      !registered_stage6_owner(s, p) || !registered_own_motion_resource(s) ||
+      !registered_stage6_owner_mirror(s, p, p[0x17c3]) || !registered_own_motion_resource(s) ||
       invalid_registered_motion_witness(s) || !positive_hp(p) || s->pending_ai_pc != 0x20fbb8 ||
-      s->substate67_stage != 93 || half(p + 0x2f4) != 0x100 || p[0x2f6] != 2 || p[0x2f7] || p[0x17c3] ||
-      word(p + 0x6ec) || word(p + 0x6f0) || s->runtime.timers->held || s->runtime.timers->loose ||
+      s->substate67_stage != 93 || half(p + 0x2f4) != 0x100 || p[0x2f6] != 2 || p[0x2f7] ||
+      word(p + 0x6ec) || word(p + 0x6f0) || s->runtime.timers->loose ||
       gh_enemy_timers_room_weapon(s->runtime.timers))
     return 0;
-  const unsigned dep = word(p + 0x564);
-  return (dep == 0x201 || dep == 0x228) && completed_registered_motion_call(s, 0, 0, 0) &&
-         bound_recovery_row(s, 0x98) && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
-         completed_interval_sample(m, p, 0);
+  /*21058C tests the right-hand6EC, not the separately registered left366.
+   * The initial EMS certificate fixes which native rows request that shield. */
+  if (s->runtime.timers->held) {
+    const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(s->runtime.timers);
+    gh_object_view resource;
+    if (gh_enemy_timers_weapon_kind(s->runtime.timers) != 0x366 ||
+        !gh_enemy_entry_model_requests_weapon(m->b.model, 0x366) ||
+        !gh_registered_equipment_owner(e, held, 0x366) ||
+        !gh_registered_equipment_resource(held->weapon, &resource))
+      return 0;
+  } else if (gh_enemy_timers_weapon_kind(s->runtime.timers))
+    return 0;
+  /*4331E0: default201/228→20FCA8(98),21A/22C→20FCE8(10A8),
+   *210 without00200000→20FDF8(CF8). All are the actual sampled
+   *zero-blend entry call, not an ended-attack approximation. */
+  const unsigned dep = word(p + 0x564), row = dep == 0x201 || dep == 0x228                      ? 0x98
+                                              : dep == 0x21a || dep == 0x22c                    ? 0x10a8
+                                              : dep == 0x210 && !(word(p + 0x1644) & 0x200000u) ? 0xcf8
+                                                                                                : 0;
+  return row && completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]) && bound_recovery_row(s, row) &&
+         m->motion.frames == (row == 0x98     ? 101u
+                              : row == 0x10a8 ? 121u
+                                              : 41u) &&
+         !m->step_stage && !m->sequence_stage && !m->sequence_pending && completed_interval_sample(m, p, 0);
 }
 
 /* REL4A0's real FF Zippo holder reaches436F00[2]->219F20 with
@@ -1195,6 +1216,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         s->pending_ai_pc == 0x259a88 && mode == 0x1401 && p[0x2f6] == 1 && em56_recovery_owner(s, p) &&
         gh_em56_recover_row(return_motion) &&
         card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac));
+    const int r603_getup_end=(s->pending_ai_pc==0x257948||s->pending_ai_pc==0x259a88)&&
+      s->substate67_stage==233&&r603_pair_getup_owner(s,p)&&gh_r603_pair_getup_row(return_motion)&&
+      return_motion->motion.frames&&card_attack_ended(return_motion,p,return_motion->motion.frames,half(p+0x3ac));
     const int registered_flip_return =
         em56_flip_return ||
         (mode == 0x1401 && p[0x2f6] == 1 && !p[0x2f7] && p[0x1864] <= 1 &&
@@ -1957,7 +1981,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           card_attack_ended(return_motion, p, 89, half(p + 0x3ac))) &&
         !r600_initial_entry_return(s, p) && !r607_lighter_goto_return(s,p) && !r600_melee_end && !r600_walk_return && !r700_body_return &&
         !(s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && r700_wave_idle_call(s, p)) &&
-        !registered_flip_return && !registered_getup_return && !registered_chase_return &&
+        !r603_getup_end && !registered_flip_return && !registered_getup_return && !registered_chase_return &&
         !r402_md0_chase_return(s, p) && !r803_shield_chase_return && !r804_chase_return &&
         !r702_chase_return && !r702_armed_chase_return && !registered_reaction_return &&
         !paired_grab_attempt_return && !registered_counter_return &&

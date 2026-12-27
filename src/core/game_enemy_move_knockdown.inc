@@ -1597,9 +1597,10 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     const int registered_getup=!devil&&registered_em0a_getup(s,p);
     const int em56_getup=!devil&&em56_recovery_owner(s,p);
     const int em0d_getup=!devil&&r700_em0d_wall_getup_owner(s,p);
+    const int r603_getup=!devil&&r603_pair_getup_owner(s,p);
     const int em0f_getup=!devil&&!em0d_getup&&r700_wave_getup_owner(s,p);
     const int om307_getup=!devil&&r100_om307_getup_owner(s,p,0);
-    const int canonical_getup=!devil&&(em56_getup||em0d_getup||em0f_getup||registered_em00_getup_owner(s,p)||
+    const int canonical_getup=!devil&&(r603_getup||em56_getup||em0d_getup||em0f_getup||registered_em00_getup_owner(s,p)||
         (s->pending_ai_pc==0x257948&&registered_em00_getup_motion(s)));
     const int em0a=registered_getup||(r102_gate_em0a(work,p)&&p[0x2f6]<=1&&!p[0x2f7])||
         r103_arena_em0a(entry);
@@ -1623,7 +1624,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
          r102_gate_em0a(work,p)||r103_arena_em0a(entry));
     const int arena_flip=!devil&&s->pending_ai_pc==0x259a88&&
         (r804_hold_flip(s,p)||(md2_retry?registered_md2_flip_retry(s,p):arena_md2_flip(s,p,0)));
-    const int flip=(devil||wave4||arena_flip||twin||em56_getup)&&s->pending_ai_pc==0x259a88;
+    const int flip=(devil||wave4||arena_flip||twin||em56_getup||r603_getup)&&s->pending_ai_pc==0x259a88;
     if(s->pending_ai_pc==0x259a88&&!flip)return stop(s,0x259a88,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!devil&&!canonical_getup&&!opening&&!r103_arena_em00(entry)&&!r102_em00_stamp11(work,p)&&!r102_em00_stamp7_grab(work,p)&&
        !em0a&&!arena_flip&&!boss_getup&&!r200&&!r200_getup&&!wave4&&!registered_em00_wall_getup(s,p))
@@ -1700,6 +1701,8 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
                row = s->reaction_resource_offset;
              else if (r700_em24_getup_owner(s, p))
                row = half(p + 0x3ac) & 0x200u ? 0x1788 : 0x1790;
+             else if(r603_getup)
+               row=flip?(half(p+0x3ac)&0x200u?0xf54:0xf5c):(half(p+0x3ac)&0x200u?0xf34:0xf3c);
              else if (em0f_getup)
                row = half(p + 0x3ac) & 0x200u ? 0xf34 : 0xf3c;
              else if (r200)
@@ -1749,8 +1752,8 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         const int card=canonical_getup&&registered_card_stun_owner(s,p)&&
             registered_em00_getup_motion(s)&&motion->flags==2u*p[0x17c3]&&
             (bound_recovery_row(s,0x358)||bound_recovery_row(s,0x368));
-        if(s->recovery.phase&&!twin&&!card&&!em0f_getup&&!om307_getup)return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(!flip&&(twin||card||em0f_getup||om307_getup)){
+        if(s->recovery.phase&&!twin&&!card&&!em0f_getup&&!om307_getup&&!r603_getup)return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!flip&&(twin||card||em0f_getup||om307_getup||r603_getup)){
             int triggered;
             const int native24=r700_em24_getup_owner(s,p);
             const gh_enemy202_move *previous=entry->reaction_move;

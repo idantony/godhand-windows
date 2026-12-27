@@ -10070,7 +10070,16 @@ static void room_r700_area_task_body(gh_game_services *s,int32_t rel,uint32_t *p
     gh_enemy_ems_start_stamp_action_00295ce8(s->enemies,s->b.init,stamps[i],pc))return;
   (void)room_set_area_enabled(s,9,0,pc);return;
  }
- if(rel==0x2470){if(room_wait_event_start_ok_002c3e88(s,pc))return;*pc=0x2c40c8;return;}
+ if (rel == 0x2470) {
+   /* Original REL2470: waitEventStartOk; ExecUpCut(1000,NULL,0,0,1);
+   * cTaskWork::exit. Returning this native task preserves that exit.
+   * The shared inline path owns message wait/close and soft-mode2 input
+   * restoration; do not manufacture an event, camera or room flag. */
+   if (room_wait_event_start_ok_002c3e88(s, pc))
+     return;
+   (void)room_exec_up_cut_sync_002c40c8(s, 0x1000, NULL, pc);
+   return;
+ }
  if(rel!=0x24c0){*pc=(uint32_t)rel;return;}
  gh_at_native_unit at;float pos[3]={0};
  if(gh_scene_at_find_id_002c3118(&s->scene_at,13,&at)||gh_scene_at_center_002c0e78(at,pos)){

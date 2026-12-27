@@ -1,4 +1,5 @@
 #include "game_effect_r406_attack.h"
+#include "game_effect_r602_bc21.h"
 #include "game_effect_em6a.h"
 #include "game_esp_create.h"
 #include "game_effect_r704_attack.h"
@@ -708,6 +709,7 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
        !gh_effect_em6a_entry_esp_is_bound(b->storage.effects, &view) &&
        !gh_effect_r406_attack_esp_is_bound(b->storage.effects, &view) &&
        !gh_effect_event_ev25_copies15_bound(b->storage.effects, &view) &&
+       !gh_effect_r602_bc21_esp_bound(b->storage.effects,&view) &&
        !gh_effect_r501_cannon_esp_is_bound(b->storage.effects, &view) &&
        !gh_effect_r704_native_esp_is_bound(b->storage.effects,&view) && !dart_linear &&
        !(((count == 13 && (w(p + 0x23a) == 0x001100bdu || w(p + 0x23a) == 0x001200bdu)) ||

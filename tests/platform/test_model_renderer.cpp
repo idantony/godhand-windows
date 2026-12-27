@@ -354,6 +354,10 @@ static void r101_flat_gradient(gh_model_renderer *r,uint32_t texture,gh_model_dr
  C(!gh_native_effect_sprite_primitive(0x2fec38,0x5c));
  C(gh_native_effect_sprite_primitive(0x2e4e70,0x5b));
  C(!gh_native_effect_sprite_primitive(0x2e4e70,0x54));
+ C(gh_native_effect_sprite_primitive(0x2eaf70, 0x54));
+ C(gh_native_effect_sprite_primitive(0x2eaf70, 0x5c));
+ C(!gh_native_effect_sprite_primitive(0x2eaf70, 0x5b));
+ C(!gh_native_effect_sprite_primitive(0x2eaf70, 0x55));
  C(gh_native_effect_sprite_primitive(0x2ec398,0x54));
  C(gh_native_effect_sprite_primitive(0x2ec398,0x5c));
  const int xy[4][2]={{23557,27585},{30688,27702},{23458,35904},{30589,36021}};
@@ -422,6 +426,14 @@ static void r101_provoking_quads(gh_model_renderer *r,uint32_t texture,gh_model_
    C(gh_model_renderer_draw(r,&state,texture,vertices,4,invalid,6)==GH_MODEL_GPU_UNSUPPORTED);
    C(!gh_model_renderer_readback(r,actual.data(),actual.size(),actual_z.data(),actual_z.size()));
    C(actual==expected&&actual_z==expected_z);
+   // With just the first triangle left after XYZ3 suppression, the same
+   // last-vertex color must survive clipping, mirroring and filtering.
+   const uint32_t permuted[] = {0, 2, 1};
+   C(!gh_model_renderer_begin(r, 0x314159, 50));
+   C(gh_model_renderer_draw(r, &state, texture, vertices, 3, permuted, 3) == GH_MODEL_GPU_UNSUPPORTED);
+   C(!gh_model_renderer_draw(r, &state, texture, vertices, 3, canonical, 3));
+   C(!gh_model_renderer_readback(r, actual.data(), actual.size(), nullptr, 0));
+   C(actual == first);
   }
  std::puts("PASS all15 actual R101 flat quads: last-index color,strip parity,mirrored winding,clipping,nearest+bilinear,RGBA+Z");
 }

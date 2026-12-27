@@ -1,4 +1,5 @@
 #include "game_actor_motion_r200_em29_368.h"
+#include "game_actor_motion_r603_pair_getup.h"
 #include "game_actor_motion_r602_em64_attack.h"
 #include "game_actor_motion_r200_em28_death.h"
 #include "game_actor_motion_r200_em1a_square.h"
@@ -2971,6 +2972,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r607_lighter_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r603_pair3d_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r603_pair3e_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r603_pair_getup_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r603_attack_parameters(b, motion, candidate, start, blend, flags))
    return 1;
  if(b&&gh_r700_wave_walk_binding(b)&&

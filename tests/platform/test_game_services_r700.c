@@ -32,6 +32,59 @@ static void check_arena(void)
     }
   }
 }
+static unsigned notice2470_half(const uint8_t *p)
+{
+  return (unsigned)p[0] | (unsigned)p[1] << 8;
+}
+/* Real R700 MSD1000 and the original2470 boundary. This isolated seam
+ * deliberately has no sound/player-abort provider: it must preserve that
+ * honest126770 frontier after publishing the message and stopping input. */
+static void check_notice2470(const gh_bundle *room, const gh_bundle *language)
+{
+  gh_game_services *notice = calloc(1, sizeof(*notice));
+  C(notice);
+  gh_boot_work work = {.room = 0x700, .language = 1};
+  uint8_t raw[GH_TITLE_PLAYER_BYTES] = {0};
+  C(!gh_title_player_construct_00107e40(raw, sizeof(raw), &notice->title_player.view));
+  w32(raw + 0x2f4, 0);
+  notice->b.work = &work;
+  gh_task_record32 record = {0};
+  notice->scenario = (gh_task_manager){.records = &record, .count = 1, .capacity = 1, .current_index = -1};
+  notice->scenario_scalar[0x112] = notice->scenario_scalar[0x113] = 255;
+  gh_menu_state menu = {0};
+  C(!gh_menu_load_tables_002ae990(&menu, language) &&
+    !gh_scene_message_initialize_002aea18(&notice->scene_ui, &menu, room, 1));
+  const gh_scene_scenario_view scene = {notice->scenario_scalar, sizeof(notice->scenario_scalar),
+                                        &notice->scenario};
+  uint32_t stop = 0;
+  int active = 1;
+  /* Not-start-ok cannot open a notice or increment soft depth. Outside a
+  * task, its real sleep is an explicit boundary rather than fake success. */
+  w32((uint8_t *)&work + 0x5e4, 0x40000000u);
+  room_r700_area_task_body(notice, 0x2470, &stop);
+  C(stop == 0x2d5aa0 && !u32(notice->scenario_scalar + 0xd8) &&
+    !notice2470_half(notice->scenario_scalar + 0xe8));
+  C(!gh_scenario_message_active_002c4350(scene, &notice->scene_ui, &active, &pc) && !active);
+  w32((uint8_t *)&work + 0x5e4, 0);
+  stop = 0;
+  room_r700_area_task_body(notice, 0x2470, &stop);
+  C(stop == 0x126770 && notice2470_half(notice->scenario_scalar + 0xd8) == 0x1000 &&
+    !u32(notice->scenario_scalar + 0xdc) && !notice->scenario_scalar[0xe4] &&
+    !notice->scenario_scalar[0xe5] && u32(notice->scenario_scalar + 0xe0) == 2 &&
+    notice2470_half(notice->scenario_scalar + 0xe8) == 1 &&
+    (u32((uint8_t *)&work + 0x5e4) & 0x40000040u) == 0x40000040u &&
+    (u32((uint8_t *)&work + 0x5d8) & 0x500000u) == 0x500000u);
+  C(!gh_scenario_message_active_002c4350(scene, &notice->scene_ui, &active, &pc) && active);
+  const int slot = notice->scene_ui.active_head;
+  C(slot >= 0 && slot < 16 && notice->scene_ui.sources[slot].bound);
+  const gh_scene_message_text text = notice->scene_ui.sources[slot].primary;
+  C(text.bytes >= notice->scene_ui.room_data.bytes &&
+    text.bytes < notice->scene_ui.room_data.bytes + notice->scene_ui.room_data.size);
+  C(!gh_scenario_message_close_002c4390(scene, &notice->scene_ui, &pc) &&
+    !gh_scenario_message_active_002c4350(scene, &notice->scene_ui, &active, &pc) && !active);
+  free(notice);
+}
+
 static void check_wave(gh_game_init_state *init)
 {
   uint8_t *free_slots = s->room_state.active + 0x1610;
@@ -94,7 +147,7 @@ static void check(gh_disc*d,const uint8_t*elf,size_t en,uint32_t flags)
  else{
   C(!e&&!pc&&s->r700_stage==53&&running()==((flags&0x40000000u)?1:2));used=gh_heap_used(heap);gh_game_mt ready=init->random;C(!room_r700_init(s,&pc)&&gh_heap_used(heap)==used&&!memcmp(&ready,&init->random,sizeof(ready)));
   if(!flags){const unsigned a=u32(s->room_state.active+0x1610),b=u32(s->room_state.active+0x1614);C(a<5&&b<5&&a!=b&&u32(s->room_state.active+0x1618)==(0xf8000000u&~(0x80000000u>>a)&~(0x80000000u>>b)));C(memcmp(&pre,&ready,sizeof(pre)));}
-  if(!flags){check_wave(init);check_arena();}
+  if(!flags){check_wave(init);check_arena();check_notice2470(&room,&language);}
   for(unsigned n=0;n<600;n++)C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!room_r700_move(s,&pc));
   if(!flags){C(s->r700_frontier==0x126770&&running()==2&&u32(s->room_state.active+4)==0x40000000u);C(!memcmp(&ready,&init->random,sizeof(ready)));}
   /* No player model is bound in this fixture. The retry now reaches PL00 reset. */

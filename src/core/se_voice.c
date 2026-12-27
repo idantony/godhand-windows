@@ -128,6 +128,7 @@ struct voice {
  size_t counter_resource_bytes;
  uint8_t registered_r504_melee15;
  uint8_t registered_r603_pair3e,r603_pair3e_detached;
+ uint8_t registered_r607_3b7,r607_3b7_detached;uint32_t r607_3b7_handle;
  uint32_t r603_pair3e_handle;
  uint8_t registered_em60_charge1a;
  uint8_t registered_r602_melee;
@@ -4560,10 +4561,12 @@ static int r300_md1_wait_voice_live(const struct voice *);
 static int r300_md3_attack_voice_live(const struct voice *);
 static int r300_245_melee_voice_live(const struct voice *);
 #include "se_voice_r603_pair3e.inc"
+#include "se_voice_r607_3b7_armed.inc"
 static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *data,size_t bytes)
 {
   if(v->registered_r603_pair3e)return r603_pair3e_voice_live(s,v)&&data==v->finite_resource&&bytes==v->finite_resource_bytes;
+ if(v->registered_r607_3b7)return r607_3b7_voice_live(s,v)&&data==v->finite_resource&&bytes==v->finite_resource_bytes;
   if (v->r301_step_detached)
     return !v->model && v->source_owner && v->part_index == -1 && v->registered_finite_voice &&
            v->finite_source_known && v->finite_source.kind == 0x270 && v->finite_source.owner &&
@@ -7002,6 +7005,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && partner_attack_voice(v, origin, sample->data);
   }
+  if(r607_3b7_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r607_3b7_voice(v,origin,sample->data);
   if(r603_pair3e_voice(v,origin,NULL))
     return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
       sample->size==16&&tail->size>=16&&r603_pair3e_voice(v,origin,sample->data);
@@ -7641,7 +7647,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
    const int a9_ground = r801_a9_ground(v, origin);
    const int r701_room_entry=origin->source_bank==2&&
        (r701_em26_entry_voice(v,origin,NULL)||r506_entry_room_voice(v,origin,NULL));
-   const int r204_weapon=r204_3b7_armed_voice(v,origin,NULL);
+   const int r204_weapon=r204_3b7_armed_voice(v,origin,NULL)||r607_3b7_voice(v,origin,NULL);
    v->registered_r701_entry_room=(uint8_t)r701_room_entry;
    v->registered_r801_a9 = (uint8_t)a9_ground;
    const int r202_step =
@@ -7757,6 +7763,10 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
  v->registered_r504_ranged23=(uint8_t)r504_em60_ranged23_voice(v,origin,NULL);
  v->registered_em60_charge1a=(uint8_t)em60_charge1a_pcm(v,origin,NULL);
  v->registered_r602_melee = (uint8_t)r602_em64_melee_voice(v, origin, NULL);
+ if (r607_3b7_voice(v, origin, NULL)) {
+   v->registered_r607_3b7 = 1;
+   v->r607_3b7_handle = v->model->enemy_entry->handle;
+ }
  if (r603_pair3e_voice(v, origin, NULL)) {
    v->registered_r603_pair3e = (uint8_t)(w(v->model->root.bytes + 0x564) == 0x274 ? 2 : 1);
    v->r603_pair3e_handle = v->model->enemy_entry->handle;
@@ -14645,7 +14655,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    *It must not fall through as an unregistered mode2 legacy voice. */
   if (r504_em60_ranged23_voice(v, origin, NULL) || r501_em17_attack_voice(v, origin, NULL) ||
       r602_em64_melee_voice(v,origin,NULL) || em60_charge1a_pcm(v, origin, NULL) || v->registered_r801_a8 ||
-      r603_pair3e_voice(v,origin,NULL) ||
+      r603_pair3e_voice(v,origin,NULL) || r607_3b7_voice(v,origin,NULL) ||
       r506_entry_room_voice(v, origin, NULL) || r501_pl_long_voice(v, origin, NULL) ||
       r701_em26_entry_voice(v, origin, NULL) || r704_player_hold_voice(v, origin, NULL) ||
       r704_hold5e_voice(v, origin, NULL) || r805_entry_voice(v, origin, NULL) ||
@@ -14735,6 +14745,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        core_enemy_footstep_profile(v, v->info.bank, v->info.program, v->descriptor, NULL) ||
            r204_3bb_voice_profile(v, v->info.bank, v->info.program, v->descriptor, NULL) ||
            core_close_impact_profile(v, v->descriptor) ||
+           (v->registered_r607_3b7 && registered_finite_voice_profile(s,v,NULL) && r607_3b7_voice(v,NULL,NULL)) ||
            (v->registered_finite_voice && r605_em11_attack_voice(v, NULL, NULL)) ||
            (v->registered_r603_pair3e && registered_finite_voice_profile(s,v,NULL) &&
             r603_pair3e_voice(v,NULL,NULL)),
@@ -14977,10 +14988,15 @@ static int voice_uses_ee_mix(const struct voice *v)
   /*A certified literal room-bank SEQ remains an attached positioned
   *voice during update.2CF058 uses the same recovered EE spatial mix;
   *the finite source epoch and own R701 PCM/descriptor remain checked. */
-  return (v->registered_finite_voice && em56_pair17_core(v,NULL,NULL)) ||
-         r100_spatial_profile(v) || combat_voice_profile(v) || v->emad_loop || v->ts_environment ||
+  return (v->registered_r607_3b7 && v->registered_finite_voice && v->finite_source_known &&
+          v->finite_source.owner &&
+          !gh_game_objects_validate_source(v->finite_source.owner, &v->finite_source, v->finite_resource,
+                                           v->finite_resource_bytes) &&
+          r607_3b7_voice(v, NULL, NULL)) ||
+         (v->registered_finite_voice && em56_pair17_core(v, NULL, NULL)) || r100_spatial_profile(v) ||
+         combat_voice_profile(v) || v->emad_loop || v->ts_environment ||
          (v->registered_r701_entry_room && v->registered_finite_voice &&
-          (r701_em26_entry_voice(v, NULL, NULL)||r506_entry_room_voice(v,NULL,NULL)));
+          (r701_em26_entry_voice(v, NULL, NULL) || r506_entry_room_voice(v, NULL, NULL)));
 }
 static int signed_half(const uint8_t *p){unsigned u=h(p);return u<0x8000?(int)u:(int)u-0x10000;}
 
@@ -16024,6 +16040,11 @@ gh_voice_status gh_se_voice_detach_actor_002ce488(gh_se_voice_engine *s, gh_acto
         r301_cannon_grab_voice(v, NULL, NULL);
     if (r301_step && !registered_finite_voice_profile(s, v, NULL))
       return unsupported(s, 0x2ce488);
+    if (v->registered_r607_3b7) {
+      if (!r607_3b7_voice_live(s, v) || !registered_finite_voice_profile(s, v, NULL))
+        return unsupported(s, 0x2ce488);
+      v->r607_3b7_detached = 1;
+    }
     if (v->registered_r603_pair3e) {
       if (!r603_pair3e_voice_live(s, v) || !registered_finite_voice_profile(s, v, NULL))
         return unsupported(s, 0x2ce488);

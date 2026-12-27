@@ -1,4 +1,5 @@
 #include "game_actor_motion_r200_creep05.h"
+#include "game_effect_r602_bc21.h"
 #include "game_actor_motion_r201_solo_locomotion.h"
 #include "game_actor_motion_r200_em1a_group.h"
 #include "game_actor_motion_r200_em1a_square.h"
@@ -518,6 +519,7 @@ static int r101_md3_ebc_landing_source(const gh_actor_model *model, const gh_tit
   return h(r + se + 22) == 1 && off >= 32 && off <= n - se && n - se - off >= 12 &&
          !memcmp(r + se + off, literal, 12);
 }
+#include "game_effect_r603_pair_getup.inc"
 static int native_jump_counter_landing_source(const gh_actor_model *model,
                                               const gh_title_player_view *actor, int issuing)
 {
@@ -529,6 +531,7 @@ static int native_jump_counter_landing_source(const gh_actor_model *model,
   if (model && model->work && model->work->room == 0x301 && gh_native_evade_dust_owner(model, actor))
     return !issuing || gh_native_evade_dust_record(model, actor) != NULL ||
            r101_md3_ebc_landing_source(model,actor,1);
+  if(r603_pair_getup_ground_source(model,actor,issuing))return 1;
   if(r101_md3_ebc_landing_source(model,actor,issuing))return 1;
   if(r700_em0f_blast_effect_source(model,actor,issuing,2))return 1;
   if(!issuing&&gh_r700_em24_issued_effect_owner(model,actor))return 1;
@@ -4349,6 +4352,7 @@ const uint8_t *gh_effect_r701_native_sequence_record(const gh_actor_model *m, co
   const uint8_t *p = a->bytes, *r = e->resource.bytes;
   const uint8_t *body_foot=r700_wave_body_foot_record(m,a,queued);
   if(body_foot)return body_foot;
+  if(!queued){const uint8_t *getup=r603_pair_getup_root_record(m,a);if(getup)return getup;}
   /* The loop at 22A3F8 queues one frame-zero effect on each E14
    * sample. Its final queue can drain after the phase has advanced. */
   if (!queued && a == &e->object.view && m->root.bytes == p && t->b.model == m && a->size >= 0x430 &&
@@ -14403,6 +14407,9 @@ unsigned gh_effect_esp_type15_copies(const gh_game_effects *e,const gh_effect_es
      !w(v->record.bytes + 0x16c) && !w(v->record.bytes + 0x170) && w(v->record.bytes + 0x18c) == 15 &&
      r302_attack_esp_bound(e, v))
    return 16;
+ /*2F28E8 mode0 includes the closing ring vertex: authored12/8 ->13/9. */
+ if(gh_effect_r602_bc21_esp_bound(e,v)&&!w(v->record.bytes+0x16c)&&
+    !w(v->record.bytes+0x170))return w(v->record.bytes+0x18c)+1;
  if(gh_effect_r501_cannon_esp_is_bound(e,v))return w(v->record.bytes+0x18c)+1;
  /* 1CA2D4's37E uses BD1F mode1: exactly30 line copies, not31 ring points. */
  if(gh_effect_r704_37e_copies15_is_bound(e,v))return 30;
@@ -14553,6 +14560,7 @@ int gh_effect_model_esp_actor_is_bound(const gh_game_effects *e,const gh_effect_
  if(view&&view->type==0x14){const esp_metadata *m=sprite_projectile_esp(e,view);
   if(m&&(m->sprite_projectile==3||m->sprite_projectile==4||m->sprite_projectile==6))return sprite_projectile_esp_bound(e,view,m);}
  if(view&&view->type==0x14&&gh_effect_ev40_ev5c_issued_child_is_bound(e,view))return 1;
+ if(view&&(view->type==4||view->type==0x14)&&gh_effect_r602_bc21_esp_bound(e,view))return 1;
  /* OM3B8 original69:9 row2: retain the canonical actor/record certificate
   * for Init, Move, model child teardown and commit through the shared ESP14. */
  if(view&&view->type==0x14&&om3b8_particle_bound(e,view))return 1;

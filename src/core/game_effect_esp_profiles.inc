@@ -1031,9 +1031,13 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  const int shield_player_hold=player_attachment&&attack_profile==0x00450000u&&!w(source.payload+0x110)&&r203_shield_row(e,source.record);
  const int r704_step_model =
      type == 4 && attack_profile == 0x002800bdu && late_part_emitter_bound(e, &source);
+ /*BC21's two native model5 shards are allocated before the existing
+  *strict ESP04 init/Move checks. Retain the complete captured profile3.*/
+ const int r602_attack_model = type == 4 && attack_profile == 0x002100bcu && r[0xbe] == 32 && !r[0xbf] &&
+                               late_part_emitter_bound(e, &source);
  const int event_model=type==4&&!source.actor&&!source.selector&&!source.model&&!source.part&&
      ev7a_world_model(e,attack_profile,w(source.payload+0x110),source.record);
- if (type == 4 && !em65_player_effect && !event_model && !r704_step_model && !r704_fx_emitter(e, &source) &&
+ if (type == 4 && !r602_attack_model && !em65_player_effect && !event_model && !r704_step_model && !r704_fx_emitter(e, &source) &&
      !gh_effect_em6a_entry_emitter_is_bound(&source) && !radial && !paired_kick && !roulette_charge &&
      !om307_child && !held_impact && !devil_player_hold && !shield_player_hold &&
      !((attack_profile >> 16) >= 4 && (attack_profile >> 16) <= 9 &&
