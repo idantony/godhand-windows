@@ -6464,8 +6464,10 @@ static int r101_em0f64_sequence_voice(const struct voice *v)
 #include "se_voice_r607_jump75.inc"
 #include "se_voice_r703_em1f_melee.inc"
 #include "se_voice_r703_recovery.inc"
+#include "se_voice_r205_carrier_small.inc"
 #include "se_voice_r205_carrier_death.inc"
 #include "se_voice_r205_carrier_recovery.inc"
+#include "se_voice_r205_em01_wait.inc"
 #include "se_voice_r201_guard_recovery.inc"
 #include "se_voice_r201_guard_md1_attack.inc"
 #include "se_voice_r201_small_hurt.inc"
@@ -6988,6 +6990,12 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r205_carrier_death_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r205_carrier_death_voice(v, origin, sample->data);
+  if (r205_carrier_small_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r205_carrier_small_voice(v, origin, sample->data);
+  if (r205_em01_wait_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r205_em01_wait_voice(v, origin, sample->data);
   if (r205_carrier_recovery_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r205_carrier_recovery_voice(v, origin, sample->data);

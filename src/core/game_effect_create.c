@@ -1,4 +1,5 @@
 #include "game_actor_motion_r200_creep05.h"
+#include "game_actor_motion_r201_solo_locomotion.h"
 #include "game_actor_motion_r200_em1a_group.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_enemy_placement_flags.h"
@@ -3731,6 +3732,11 @@ static int r701_sequence_captured_owner(const gh_actor_model *m, const gh_title_
   if (!m || !m->enemy_entry || !m->motion_owner || a != &m->enemy_entry->object.view)
     return 0;
   if(member==0x97)return gh_r700_em0d25_resource(&m->motion_owner->b,1);
+  /* D08's issued FB dust keeps the original registered EM08 source after
+   * C1/AI/HP/equipment changes. The captured owner below still checks its
+   * exact factory handle, source epoch, native serial, EST row and part. */
+  if (member == 0xfb && gh_r201_solo_resource(&m->motion_owner->b))
+    return 1;
   if((member==0x5b||member==0xfb)&&em0f_hold_captured_owner(m,a))return 1;
   if (member == 0x2d) {
     const unsigned dep = w(a->bytes + 0x564);
@@ -3991,7 +3997,7 @@ const uint8_t *gh_effect_r701_native_sequence_record(const gh_actor_model *m, co
   }
   /* 213EA8's real EM0F D08/D0C chase authors root dust at21.
    * Strategy variant1 changes the chase decision, not this retained C1. */
-  if (!queued && gh_r700_wave_walk_binding(&t->b) &&
+  if (!queued && (gh_r700_wave_walk_binding(&t->b)||gh_r201_solo_unarmed_resource(&t->b)) &&
       (e->request.dependency_kind == 0x20f ||
        (e->request.dependency_kind == 0x226 && h(p+0x2f4)==0xa00)) &&
       a == &e->object.view && m->root.bytes == p && p[0x2f6] == 1 && p[0x2f7] <= 1 && p[0x17c3] <= 1 &&
@@ -11477,6 +11483,35 @@ static int ev40_ev5c_original_part(gh_effect_view row, const gh_title_player_vie
       return 1;
   return 0;
 }
+/* Supplied EV03 EST10/12/14/15 EL46 records. Full rows, not a
+ * kind-only attachment exception; the canonical part resolver remains active. */
+static int ev03_el46_part_row(gh_effect_view row)
+{
+  if (!row.bytes || row.size != 0x2f0 || w(row.bytes + 0x2a0) != 0x06460000u || row.bytes[0x136])
+    return 0;
+  static const uint32_t hashes[] = {0x8de84e7du, 0x8688cdb4u, 0x1977ea0au, 0x3f2e8bd7u,
+                                    0x2b8f99a5u, 0x23adc5b4u, 0x4fe31840u};
+  uint32_t hash = 2166136261u;
+  for (unsigned i = 0; i < 0x2f0; i++)
+    hash = (hash ^ row.bytes[i]) * 16777619u;
+  for (unsigned i = 0; i < sizeof(hashes) / sizeof(*hashes); i++)
+    if (hash == hashes[i])
+      return 1;
+  return 0;
+}
+/* EV03 cut13: EST14 rows4/5 are two original two-sample ESP1F
+ * chains on EL46 part32. Keep the mounted EST address and bank receipt. */
+static int event_ev03_el46_trail_row(const gh_game_effects *e, uint32_t tag, gh_effect_view row)
+{
+  if (!e || !e->event_registered_41c || tag != 0x000e0006u || !ev03_el46_part_row(row) ||
+      row.bytes[0x133] != 0x1f || row.bytes[0xbe] != 32 || w(row.bytes + 4) != 0x00800000u ||
+      !event_owns_row(e, tag, row))
+    return 0;
+  gh_effect_view est;
+  return !gh_effect_est_at_00306030(e, 6, 14, &est) && est.bytes && est.size == 16 + 6 * 0x2f0 &&
+         w(est.bytes + 4) == 6 &&
+         (row.bytes == est.bytes + 16 + 4 * 0x2f0 || row.bytes == est.bytes + 16 + 5 * 0x2f0);
+}
 int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view *actor,
  const gh_title_player_view *selector){
  if(actor&&selector==actor&&actor->bytes&&actor->size>=0x4e0&&actor->original_vtable214==0x44b840u&&
@@ -11495,6 +11530,7 @@ int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view 
     actor->original_vtable214!=0x44b528u||row.bytes[0x136])return 0;
  unsigned kind=actor->bytes[0x2fe]|(unsigned)actor->bytes[0x2ff]<<8;
  const uint32_t row_actor=w(row.bytes+0x2a0);
+ if(!selector&&kind==0x646&&row_actor==0x06460000u&&ev03_el46_part_row(row))return 1;
  /* EV2D bank6, EST2. Both authored ESP1A rows attach to the actual
   * EMA2 part zero. Their distinct lifetimes come from the mounted rows. */
  if (!selector && kind == 0x2a2 && row_actor == 0x02a20000u && !row.bytes[0xbe] &&
@@ -15617,6 +15653,8 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
   if(!(w(n->esp+0x100000+(i>>5)*4)&bit)||!m->associated||!m->initialized||
      ((r202_escort_ground||
        (standing_dust&&h(actor->bytes+0x2fe)==0x208)||
+       (standing_dust&&h(actor->bytes+0x2fe)==0x201&&m->standing_dust_model&&
+        m->standing_dust_model->work&&m->standing_dust_model->work->room==0x205)||
        (standing_dust&&h(actor->bytes+0x2fe)==0x202&&w(actor->bytes+0x564)==0x20f))?
        !om_effect_pair(m->actor,m->selector,actor):(m->actor!=actor||m->selector!=actor))||
      m->parent_emitter!=-1||m->previous!=-1||m->next!=-1)
@@ -15701,7 +15739,20 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
         !model || model->root.bytes != actor->bytes || !model->work ||
         (model->work->room != 0x101 && model->work->room != 0x803 && model->work->room != 0x501 &&
          model->work->room != 0x506 && model->work->room != 0x600 && model->work->room != 0x200 &&
-         model->work->room != 0x204 && model->work->room != 0x201) ||
+         model->work->room != 0x204 && model->work->room != 0x201 && model->work->room != 0x205) ||
+        (model->work->room == 0x205 &&
+         (!model->enemy_entry || model != &model->enemy_entry->initialize.model.model ||
+          !gh_enemy_stage2_is_cem00_entry(&model->enemy_entry->request, 0x205) ||
+          model->enemy_entry->request.object_kind != 0x201 ||
+          model->enemy_entry->request.entry_number > 1 ||
+          model->enemy_entry->request.entry_number != h(actor->bytes + 0x640) ||
+          model->enemy_entry->request.dependency_flags != 1 || w(actor->bytes + 0x164c) != 1 ||
+          model->enemy_entry->request.dependency_kind != (h(actor->bytes + 0x640) ? 0x201u : 0x202u) ||
+          w(actor->bytes + 0x1648) != model->enemy_entry->request.dependency_kind ||
+          m->ground_dependency != (h(actor->bytes + 0x640) ? 0x228u : 0x229u) ||
+          model->enemy_entry->initialize.model.occurrence != (h(actor->bytes + 0x640) ? 1u : 4u) ||
+          saved->bytes != model->enemy_entry->resource.bytes ||
+          saved->file_extent != model->enemy_entry->resource.file_extent)) ||
         (model->work->room == 0x201 &&
          (!model->enemy_entry || model->enemy_entry->request.object_kind != 0x208 ||
           !gh_enemy_stage2_is_cem00_entry(&model->enemy_entry->request, 0x201) ||
@@ -15730,14 +15781,14 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
           model->enemy_entry->request.entry_number != h(actor->bytes + 0x640) ||
           !r200_ground_runtime(&model->enemy_entry->request, m->ground_dependency))) ||
         !saved->source.owner || !saved->file_extent_known || saved->kind != h(actor->bytes + 0x2fe) ||
-        saved->file_extent != (model->work->room == 0x201   ? 4093120u
-                               : model->work->room == 0x204 ? 5064320u
-                               : model->work->room == 0x200 ? 5101120u
-                               : model->work->room == 0x101 ? 4681920u
-                               : model->work->room == 0x803 ? 5387008u
-                               : model->work->room == 0x600 ? 5121344u
-                               : model->work->room == 0x506 ? 4078464u
-                                                            : 4801920u) ||
+        saved->file_extent != (model->work->room == 0x201                                   ? 4093120u
+                               : model->work->room == 0x204                                 ? 5064320u
+                               : (model->work->room == 0x200 || model->work->room == 0x205) ? 5101120u
+                               : model->work->room == 0x101                                 ? 4681920u
+                               : model->work->room == 0x803                                 ? 5387008u
+                               : model->work->room == 0x600                                 ? 5121344u
+                               : model->work->room == 0x506                                 ? 4078464u
+                                                                                            : 4801920u) ||
         saved->file_extent > saved->size ||
         gh_game_objects_validate_source(saved->source.owner, &saved->source, saved->bytes,
                                         saved->file_extent))

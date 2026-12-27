@@ -922,6 +922,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
      (((uint16_t)attack_profile == 6 &&
        (ev6c_trail(e, attack_profile, source.record, 0x1f) || el10_short_trail(source.record) ||
         ev21_el10_part_row(source.record) || final_event_part_row(source.record))) ||
+      event_ev03_el46_trail_row(e,attack_profile,source.record) ||
       attack_profile == 0x00050006u || attack_profile == 0x00060006u || attack_profile == 0x00070006u ||
       attack_profile == 0x00090006u || attack_profile == 0x000d0006u ||
       (attack_profile == 0x00040006u && ev8a_member(e, attack_profile, source.record, 0x1f))) &&

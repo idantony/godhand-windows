@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_R205_CARRIERS_H
 #define GH_GAME_ACTOR_MOTION_R205_CARRIERS_H
 #include "game_actor_motion_r202_entry.h"
+#include "game_enemy_home_rows.h"
 #include "game_enemy_actor.h"
 #include "registered_em27_room363.h"
 /* Original R205 EMS0/1 reuseEM01, but retain their own authored TXE
@@ -59,6 +60,24 @@ static inline int gh_r205_carrier_parameters(const gh_actor_motion_bindings *b, 
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned mode = gh_r202_entry_word(p + 0x2f4) & 65535u;
+  /* 2147D0 chooses one of two sidestep pairs. Variant 2 has already
+   * consumed its draw in the caller and may use either side. */
+  if (mode == 0x900 && blend == 10 && p[0x2f6] <= 1 && p[0x2f7] <= 2 && p[0x17c3] <= 1 &&
+      flags == 2u * p[0x17c3]) {
+    const unsigned dep = gh_r202_entry_word(p + 0x564);
+    const int armed = dep == 0x229;
+    if (armed && !gh_r205_carrier_368(b))
+      return 0;
+    for (unsigned side = 0; side < 2; side++) {
+      if (p[0x2f7] != 2 && p[0x2f7] != side)
+        continue;
+      const unsigned offset = gh_enemy_sidestep_row(dep, (int)(side ^ p[0x17c3]), armed);
+      if (mot == gh_r202_entry_word(b->resource + offset) &&
+          seq == gh_r202_entry_word(b->resource + offset + 4))
+        return 1;
+    }
+    return 0;
+  }
   if (p[0x17c3] > 1 || flags != 2u * p[0x17c3] || p[0x2f7])
     return 0;
   unsigned row = 0;
@@ -74,6 +93,11 @@ static inline int gh_r205_carrier_parameters(const gh_actor_motion_bindings *b, 
         return 1;
     }
     return 0;
+  }
+  /* 211EE8/21251C override the dependency rows for real held368. */
+  if (mode == 0 && blend == 10 && p[0x2f6] <= 3 && gh_r205_carrier_368(b)) {
+    row = p[0x2f6] < 2 ? 0x44c : 0x454;
+    return mot == gh_r202_entry_word(b->resource + row) && seq == gh_r202_entry_word(b->resource + row + 4);
   }
   /*434C70/434E70/435070 select98/B0 for228,648/650 for229.*/
   if (mode == 0 && blend == 10 && p[0x2f6] <= 3) {

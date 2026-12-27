@@ -1189,7 +1189,10 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
           }
         } else if (group_21ba1c) {
           /* 4371B0 selects 21BA1C. A second draw is used for its normal group. */
-          if (!(random & 3u) && !word(p + 0x6f0) && !r203_shield15)
+          /* 21BA30 tests the real left-hand shield. R205's native
+           * attachment lives in the typed holder, not a guest pointer. */
+          if (!(random & 3u) && !word(p + 0x6f0) && !r203_shield15 &&
+              !(gh_r205_em1a_resource(&motion->b) && r200_em1a_independent_shield(s, p)))
             row = 0x1134;
           else {
             if (gh_game_mt_next_0030f348(&init->random, &random))
@@ -1539,7 +1542,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             const int md2_melee = md2_attack && dependency == 0x20d && r702_md2_owner(s, p) &&
                                   completed_md2_melee_sample(s, p);
             const int arena_melee = arena_melee_followup(s, p) || md2_melee;
-            const int followup = r600_em01_attack || wide_2326a0 || r702_wide || r203_shield15 || em08_em60 ||
+            const int followup = r200_em1a || r600_em01_attack || wide_2326a0 || r702_wide || r203_shield15 || em08_em60 ||
                                  r202_escort || (em0b && r203_melee_pair(s, p)) ||
                                  (em52 && registered_r302_em52_attack_pair(s, p)) || canonical_attack ||
                                  registered_melee || long_em27 || arena_melee ||

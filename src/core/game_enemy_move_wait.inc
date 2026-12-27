@@ -125,7 +125,8 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         (!p[0x2f6] ||
          (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x3e4)));
     const int r200_em29=gh_r200_em29_368_resource(&motion->b);
-    const int r205_recovery=r205_em1a_move_owner(s,p)&&!p[0x2f7];
+    const int r205_plain_wait=r205_em01_wait_owner(s,p)&&!p[0x2f7];
+    const int r205_recovery=(r205_em1a_move_owner(s,p)||r205_plain_wait)&&!p[0x2f7];
     const int r200_recovery = r205_recovery || (
         (!substate6c || dependency == 0x21a || r200_wave || em0c_6c || r200_em29 ||
          (((dependency==0x200&&gh_r200_creep05_resource(&motion->b))||
@@ -353,7 +354,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                  * R101's older special-case boolean must not suppress the
                  * same native old-SEQ release proved by the fixedF94 row. */
                 /*23D134's native21A call passes raw t1=0 as well. */
-                r200_em29 ||
+                r205_plain_wait || r200_em29 ||
                 (r200_recovery && (dependency == 0x21a ||
                  ((dependency==0x200&&gh_r200_creep05_resource(&motion->b))||
                   (dependency==0x202&&gh_r200_square_resource(&motion->b))))) ||

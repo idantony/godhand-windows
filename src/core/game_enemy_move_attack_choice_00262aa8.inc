@@ -127,7 +127,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int r200_em0c=dependency==0x20c&&stamp==12;
     const int r200_em00=dependency==0x200&&gh_r200_creep05_resource(&s->runtime.motion->b);
     if(stage2&&(distance>144.0f||r200_em00||dependency==0x202||dependency==0x21a||
-       r200_at06||r200_em0c||r200_carrier||r200_em29_368_idle_choice(s,p)||r200_at07_goto_choice(s,p))){
+       r200_at06||r200_em0c||r200_carrier||r205_carrier_choice_source(s,p)||r200_em29_368_idle_choice(s,p)||r200_at07_goto_choice(s,p))){
         if(number(word(p+0x16c0))<=0){
             float duration=number(word(p+0x1734));
             if(!isfinite(duration))return stop(s,0x262b20,GH_ACTOR_MOTION_UNSUPPORTED);

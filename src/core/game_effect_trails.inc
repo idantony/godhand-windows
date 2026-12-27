@@ -186,6 +186,8 @@ int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_vi
  if(!v)return 0;
  if(v->type==0x1f&&v->payload&&v->payload_size==0x400){
   const uint32_t tag=w(v->payload+0x23a);
+  if(event_ev03_el46_trail_row(e,tag,v->record)&&
+     gh_effect_event_part_is_bound(v->record,v->actor,v->selector))return 1;
   if(event_short_chain(e,v))return 1;
   if((uint16_t)tag==6&&e&&e->event_registered_41c&&(el10_short_trail(v->record)||ev21_el10_part_row(v->record)||final_event_part_row(v->record))&&
      gh_effect_event_part_is_bound(v->record,v->actor,v->selector)){
@@ -417,9 +419,10 @@ gh_effect_status gh_effect_create_esp_devil_trail_init_002f5788(gh_game_effects 
  const int short_chain=event_short_chain(e,&v);
  const int final_spring=final_event_spring_trail(e,&v);
  const int six_sample=event_six_sample_trail(&v);
+ const int ev03=event_ev03_el46_trail_row(e,w(p+0x23a),v.record);
 
  const int ev22=w(p+0x23a)==0x70006u&&el10_short_trail(v.record)&&w(v.record.bytes+0x18c)==0x01020000u&&w(v.record.bytes+0x194)==0x01000000u;
- if((!short_chain&&!six_sample&&((ev07?(r[0x18d]||r[0x18e]||r[0x197]!=1):
+ if((!short_chain&&!six_sample&&!ev03&&((ev07?(r[0x18d]||r[0x18e]||r[0x197]!=1):
      (ev22?(count!=16||r[0x18e]!=2||r[0x197]!=1):((count!=15&&count!=20&&count!=25)||(!final_spring&&r[0x18e]!=5)||(!final_spring&&r[0x197]))))||
     w(r+0x13c)||w(r+0x140)!=0x3f800000||w(r+0x144)!=0x3e4ccccd||
     w(r+0x148)||w(r+0x14c)!=0x3c23d70a||w(r+0x150)))||
@@ -466,13 +469,14 @@ gh_effect_status gh_effect_create_esp_devil_trail_move_002f5bf8(gh_game_effects 
  const int ev07=w(p+0x23a)==0x000d0006u&&w(v.record.bytes)==0x1ebfa010u;
  const int short_chain=event_short_chain(e,&v);
  const int six_sample=event_six_sample_trail(&v);
+ const int ev03=event_ev03_el46_trail_row(e,w(p+0x23a),v.record);
 
  const int ev22=w(p+0x23a)==0x70006u&&el10_short_trail(v.record)&&w(v.record.bytes+0x18c)==0x01020000u&&w(v.record.bytes+0x194)==0x01000000u;
  if(!m->trail_pools||!m->trail[2].pointer||!m->trail[3].pointer||
-    (six_sample?count!=6:short_chain?count!=4:ev07?(count!=16||v.record.bytes[0x18d]):
+    (ev03?count!=2:six_sample?count!=6:short_chain?count!=4:ev07?(count!=16||v.record.bytes[0x18d]):
      ((ev22?count!=16:(count!=15&&count!=20&&count!=25))||count!=(ev22?16u:v.record.bytes[0x18d])))||
     m->trail[2].bytes!=bytes||m->trail[3].bytes!=bytes||
-    w(p+0x2dc)||(short_chain?(w(p+0x310)!=w(v.record.bytes+0x13c)||
+    w(p+0x2dc)||((short_chain||ev03)?(w(p+0x310)!=w(v.record.bytes+0x13c)||
       w(p+0x314)!=w(v.record.bytes+0x140)||w(p+0x304)!=w(v.record.bytes+0x14c)):w(p+0x310))||
     w(p+0x324)||w(p+0x328))
   return GH_EFFECT_UNSUPPORTED;
@@ -489,7 +493,7 @@ gh_effect_status gh_effect_create_esp_devil_trail_move_002f5bf8(gh_game_effects 
  memcpy(velocity,m->trail[3].pointer,bytes);
  float spring,limit;
  memcpy(&spring,p+0x314,4);memcpy(&limit,p+0x310,4);
- if(!short_chain&&!six_sample&&spring!=1.0f)return GH_EFFECT_UNSUPPORTED;
+ if(!short_chain&&!six_sample&&!ev03&&spring!=1.0f)return GH_EFFECT_UNSUPPORTED;
  for(unsigned i=count-1;i>0;--i)for(unsigned axis=0;axis<3;axis++)
   velocity[i][axis]=devil_trail_add(velocity[i][axis],
       devil_trail_mul(spring,devil_trail_add(point[i-1][axis],-point[i][axis])));
@@ -522,7 +526,12 @@ gh_effect_status gh_effect_create_esp_devil_trail_move_002f5bf8(gh_game_effects 
  }
  float damping;memcpy(&damping,p+0x318,4);
  if(!isfinite(damping))return GH_EFFECT_UNSUPPORTED;
- const float gravity=devil_trail_mul(short_chain?-.01f:.01f,rate);
+ /* Original2F5D48 loads the authored acceleration vector at300.
+  * EV03's two rows use distinct negative Y accelerations copied by Init. */
+ float ev03_acceleration = 0;
+ if (ev03)
+   memcpy(&ev03_acceleration, p + 0x304, 4);
+ const float gravity = devil_trail_mul(ev03 ? ev03_acceleration : short_chain ? -.01f : .01f, rate);
  for(unsigned i=1;i<count;++i)for(unsigned axis=0;axis<3;axis++){
   if(axis==1)velocity[i][axis]=devil_trail_add(velocity[i][axis],gravity);
   velocity[i][axis]=devil_trail_mul(velocity[i][axis],damping);

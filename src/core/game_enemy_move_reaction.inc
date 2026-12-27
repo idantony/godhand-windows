@@ -964,6 +964,48 @@ static int registered_released_triangle_reaction(const gh_enemy202_move *s,const
  * dependency selects the actual resource rows below, independently of room.
  * Retained power survives the per-frame Take ledger clear. */
 #include "game_actor_motion_r201_small_hurt.h"
+#include "game_actor_motion_r205_carrier_small_hurt.h"
+static int r205_registered_small_hurt(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !registered_motion(&s->runtime) ||
+      invalid_registered_motion_witness(s) || !gh_r205_carrier_small_paid(&s->runtime.motion->b))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (gh_r205_carrier_small_bound(m))
+    return 1;
+  const unsigned base = s->runtime.entry->request.entry_number ? 0x2d0u : 0x774u,
+                 row = (unsigned)s->reaction_resource_offset;
+  if (s->state1_phase == 7 && s->substate67_motion.active && !s->substate67_motion.complete &&
+      (row == base || row == base + 8))
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, row,
+                                                      row + 4, 0, 2, 0, 1);
+  if (p[0x2f6] || s->state1_phase > 7)
+    return 0;
+  return (completed_registered_motion_call(s, 0, 10, 0) &&
+          (bound_recovery_row(s, 0x98) || bound_recovery_row(s, 0xb0) || bound_recovery_row(s, 0x648) ||
+           bound_recovery_row(s, 0x650) || bound_recovery_row(s, 0x3e4) || bound_recovery_row(s, 0x3c4) ||
+           bound_recovery_row(s, 0x3cc) || bound_recovery_row(s, 0x3d4) || bound_recovery_row(s, 0x3dc) ||
+           bound_recovery_row(s, 0x3ec))) ||
+         (completed_registered_motion_call(s, 0, 0, 0) && bound_recovery_row(s, 0x98));
+}
+int gh_enemy_r205_carrier_small_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  if (!s || !q || s->runtime.entry != e || s->runtime.motion != m->motion_owner ||
+      s->pending_ai_pc != 0x24c3c8 || !gh_r205_carrier_small_bound(m->motion_owner) || q->model != m ||
+      q->actor != &e->object.view || q->other_actor || q->part || q->argument7 || q->argument8 ||
+      q->sequence_owner || q->sequence_record_index || q->sequence_surface ||
+      memcmp(q->sequence_record, (const uint8_t[12]){0}, 12))
+    return 0;
+  if (s->state1_phase == 8)
+    return q == &s->reaction_sound && q->bank == 1 && !q->program && !half(m->root.bytes + 0x424);
+  return (s->state1_phase == 9 || s->state1_phase == 10) && s->recovery.phase == 1 &&
+         q == &s->recovery.sound && !q->bank && q->program == 0x8c;
+}
+
 static int r201_registered_small_hurt(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
@@ -1008,7 +1050,7 @@ int gh_enemy_r201_small_hurt_sound_request(const gh_actor_model *m, const gh_mot
 
 static int registered_default_square_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(r201_registered_small_hurt(s,p))return 1;
+    if(r205_registered_small_hurt(s,p)||r201_registered_small_hurt(s,p))return 1;
     if(!s->enemy||!s->runtime.entry||!s->runtime.motion)return 0;
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_model *model=&entry->initialize.model.model;
@@ -2005,8 +2047,10 @@ resume_drop:
                 const uint32_t offset=(dependency==0x200||dependency==0x227||r402_registered_combo19_front(s,p))?0x2e0u:0x784u;
                 s->reaction_resource_offset=equipped?0x784u:offset+(random&1u)*8u;
             }else if(boss_square||front_square)s->reaction_resource_offset=(random&1u)?0x1238:0x1240;
-            else if(dependency==0x200||r102_east_em27(work,p)||r101_scenery_enemy(work,p)||r101_arena_em27(work,p)||em27_combo_front(s,p))
-                s->reaction_resource_offset=(random&1u)?0x2d0:0x2d8;
+            else if ((gh_r205_carrier_small_paid(&motion->b) && dependency == 0x228) ||
+                     dependency == 0x200 || r102_east_em27(work, p) || r101_scenery_enemy(work, p) ||
+                     r101_arena_em27(work, p) || em27_combo_front(s, p))
+              s->reaction_resource_offset = (random & 1u) ? 0x2d0 : 0x2d8;
             else s->reaction_resource_offset=(random&1u)?0x774:0x77c;
             s->state1_phase=(r104||(r202_square&&!escort_hit))?29:7;
         }
@@ -2049,7 +2093,7 @@ rear_reaction:
         const gh_motion_sound_request request={.model=motion->b.model,.actor=&owner->object.view,
             .bank=1,.program=(int16_t)half(p+0x424)};
         uint32_t handle;
-        const int em0d_voice=gh_r700_em0d_hurt_paid(&motion->b)||gh_r201_small_hurt_bound(motion);
+        const int em0d_voice=gh_r700_em0d_hurt_paid(&motion->b)||(gh_r205_carrier_small_bound(motion)||gh_r201_small_hurt_bound(motion));
         const gh_enemy202_move *previous=owner->reaction_move;
         if(em0d_voice)s->runtime.entry->reaction_move=s;
         gh_actor_motion_status status=r202_square?r202_square_sound(s,&request,&handle,&pc):
@@ -2062,7 +2106,7 @@ rear_reaction:
     }
     if(s->state1_phase==9||s->state1_phase==10){
         int triggered;
-        const int em0d_voice=gh_r700_em0d_hurt_paid(&motion->b)||gh_r201_small_hurt_bound(motion);
+        const int em0d_voice=gh_r700_em0d_hurt_paid(&motion->b)||(gh_r205_carrier_small_bound(motion)||gh_r201_small_hurt_bound(motion));
         const gh_enemy202_move *previous=owner->reaction_move;
         if(em0d_voice)s->runtime.entry->reaction_move=s;
         const gh_actor_motion_status status=gh_enemy_recovery_0026f120(&s->recovery,
@@ -2211,7 +2255,7 @@ rear_reaction:
                             gh_r200_em1a_square_front_bound(motion);
     const int square_stun = r105_square_stun || ((em1a_square || arena_md1_square || arena_md0_square) &&
                                                  number(word(p + 0x17cc)) > 0);
-    const int common_square_recovery = em1a_square || arena_md0_square || arena_md1_square ||
+    const int common_square_recovery = gh_r205_carrier_small_bound(motion) || em1a_square || arena_md0_square || arena_md1_square ||
                                        front_square || em56_front_reaction(s, p) || escort_hit ||
                                        boss_square || bound_em0a_square || bound_md4_square ||
                                        (!triangle && devil && registered_devil_front_motion(s));

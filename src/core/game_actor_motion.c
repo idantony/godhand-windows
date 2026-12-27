@@ -15,10 +15,13 @@
 #include "game_actor_motion_r204_far_exchange.h"
 #include "game_actor_motion_r204_md2_locomotion.h"
 #include "game_actor_motion_r204_unarmed_death.h"
+#include "game_actor_motion_r205_carrier_small_hurt.h"
 #include "game_actor_motion_r205_carriers.h"
 #include "game_actor_motion_r201_small_hurt.h"
 #include "game_actor_motion_r201_wave_death.h"
 #include "game_actor_motion_r205_em1a.h"
+#include "game_actor_motion_r205_em01_wait.h"
+#include "game_enemy_r205_em01_wait.h"
 #include "game_actor_motion_r201_guard_attack.h"
 #include "game_actor_motion_r201_solo_locomotion.h"
 #include "game_actor_motion_r204_3b7_death.h"
@@ -1840,6 +1843,7 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
  if(gh_r200_em28_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_em1a_square_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r205_em1a_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r205_em01_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_em1a_group_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(registered_r200_em1a_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r103_twin_dead_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3121,6 +3125,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r201_solo_evade_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r201_solo_idle_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r201_guard_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r205_carrier_small_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r201_small_hurt_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r205_carrier_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r201_wave_death_parameters(b,motion,candidate,start,blend,flags))return 1;

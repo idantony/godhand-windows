@@ -1,3 +1,4 @@
+#include "game_actor_motion_r200_em1a_combat.h"
 /* Exact R20521A identity; shared behavior functions still own their state
  * transition, MT order, current pair and native contact publication. */
 static int r205_em1a_move_owner(const gh_enemy202_move *s, const uint8_t *p)
@@ -9,6 +10,31 @@ static int r205_em1a_move_owner(const gh_enemy202_move *s, const uint8_t *p)
          !invalid_registered_motion_witness(s) && positive_hp(p) &&
          registered_stage6_owner_mirror(s, p, p[0x17c3]) &&
          (!s->runtime.timers->held || r200_em1a_independent_shield(s, p));
+}
+static int r205_em01_wait_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
+         s->runtime.entry->object.view.bytes == p && gh_r205_em01_wait_resource(&s->runtime.motion->b) &&
+         registered_motion(&s->runtime) && registered_own_motion_resource(s) &&
+         !invalid_registered_motion_witness(s) && positive_hp(p) && !s->runtime.timers->held &&
+         !s->runtime.timers->loose && !s->runtime.timers->room_weapon_handle &&
+         !s->runtime.timers->room_weapon_factory && !s->runtime.timers->room_weapon_stage;
+}
+int gh_enemy_r205_em01_wait_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  if (!s || !q || s->runtime.motion != m->motion_owner || s->substate67_stage != 109 ||
+      (s->pending_ai_pc != 0x23b968 && s->pending_ai_pc != 0x23c620) ||
+      (!r205_em1a_move_owner(s, m->root.bytes) && !r205_em01_wait_owner(s, m->root.bytes)) ||
+      !gh_r205_em01_wait_row(m->motion_owner) || q != &s->reaction_sound)
+    return 0;
+  return q->model == m && q->actor == &e->object.view && q->bank == 1 &&
+         (q->program == 10 || q->program == 11) && !word(m->root.bytes + 0x424) && !q->part &&
+         !q->other_actor && !q->argument7 && !q->argument8 && !q->sequence_owner &&
+         !q->sequence_record_index && !q->sequence_surface &&
+         !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
 }
 /*20FF94->2109CC can return while the app4 initial loop remains bound;
  * this is not an ended-MOT claim or a fabricated idle C1. */
@@ -32,6 +58,13 @@ static int r205_em1a_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (!r205_em1a_move_owner(s, p) || s->runtime.motion->step_stage || s->runtime.motion->sequence_stage ||
       s->runtime.motion->sequence_pending)
     return 0;
+  if (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
+      r200_em1a_combat_owner(s, p) && gh_r200_em1a_combat_row(s->runtime.motion, 0) &&
+      (half(p + 0x3ac) & 0x10u)) {
+    uint16_t count = 0, observed = 0;
+    return gh_twin_sample_intervals(s->runtime.motion, p, 1, &count, &observed) &&
+           completed_interval_sample(s->runtime.motion, p, count);
+  }
   const unsigned row = gh_r205_em1a_motion_row(s->runtime.motion);
   if (!row)
     return 0;
@@ -54,9 +87,18 @@ static int r205_em1a_motion_return(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (r205_em1a_arrival_return(s, p))
     return 1;
+  if (r205_em01_wait_owner(s, p) && s->substate67_stage == 105 &&
+      (s->pending_ai_pc == 0x23b968 || s->pending_ai_pc == 0x23c620) &&
+      gh_r205_em01_wait_row(s->runtime.motion) && p[0x436] == 1 &&
+      !(s->runtime.motion->motion.flags & 1u) &&
+      s->runtime.motion->sequence_time == (float)(s->runtime.motion->motion.frames - 1))
+    return completed_interval_sample(s->runtime.motion, p, 0);
   if (!r205_em1a_move_owner(s, p))
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
+  if(s->pending_ai_pc==0x21a538&&s->substate67_stage==166&&s->state71_exit&&
+     r200_em1a_combat_owner(s,p)&&gh_r200_em1a_combat_row(m,0))
+    return r702_issued_attack_ended_sample(m,p);
   const unsigned row = gh_r205_em1a_motion_row(m);
   if ((s->pending_ai_pc == 0x23b968 || s->pending_ai_pc == 0x23c620) && s->substate67_stage == 105 &&
       half(p + 0x2f4) == (s->pending_ai_pc == 0x23b968 ? 0x6b00 : 0x6c00) && p[0x2f6] == 1 && !p[0x2f7] &&

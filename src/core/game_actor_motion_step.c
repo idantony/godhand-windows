@@ -3,6 +3,7 @@
 #include "game_actor_motion_r201_small_hurt.h"
 #include "game_actor_motion_r201_wave_death.h"
 #include "game_actor_motion_r200_em28_death.h"
+#include "game_actor_motion_r205_carrier_small_hurt.h"
 #include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_r200_em00_grab.h"
 #include "game_actor_motion_md1_recoil.h"
@@ -434,6 +435,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
     gh_actor_motion_matches_enemy_call(model->enemy_entry,s,2,1,0))return admitted|8u;
  if(gh_r200_square_recoil_bound(s)||gh_r200_em1a_square_front_bound(s))return admitted|8u;
  if(gh_r200_em29_368_wait_bound(s))return admitted|8u;
+ if(gh_r205_carrier_small_bound(s)&&rd(p+0x2f4)==0x10001u)return admitted|8u;
  if(gh_r200_em28_death_bound(s))return admitted|8u;
  if(gh_r200_em1a_square_death_bound(s))return admitted|8u;
  if(gh_late19_bound_death(s))return admitted|8u;

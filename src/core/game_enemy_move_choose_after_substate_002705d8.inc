@@ -793,7 +793,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int deck_return=s->pending_ai_pc==0x218c48&&(s->substate67_stage==102||s->substate67_stage==104)&&
         word(p+0x2f4)==0x11300u&&r501_deck_walk_bound(s,p);
     const int exchanged_entry =
-        r205_em1a_motion_return(s,p) ||
+        r205_carrier_step_end(s,p) || r205_em1a_motion_return(s,p) ||
         r201_guard_attack_return(s,p) ||
         r501_deck_combo16_owner(s,p) || r501_deck_approach_owner(s,p) || deck_return || r501_deck_arrival_return(s, p) ||
         r302_walk05_return(s, p) || escort11_return(s, p) || escort29_return(s, p) ||
@@ -1183,7 +1183,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !r700_native_rear_take_return(s, p) && !r700_native_front_take_return(s, p) &&
         !r700_native_buff_return(s, p) && !r701_em26_appearance_end(s, p) &&
         !r701_wait_return_owner(s, p) && !r701_state71_return_owner(s, p) && !stage6_home &&
-        !r205_em1a_motion_return(s,p) &&
+        !r205_carrier_step_end(s,p) && !r205_em1a_motion_return(s,p) &&
         !r601_shield93_choose_return(s, p) && !r805_arrival_choose_return(s, p) &&
         !mixed_app35_choose_return(s, p) && !linked_turn_return && !em27_roll_return &&
         !(s->pending_ai_pc == 0x258d80 && s->state1_phase == 12 && word(p + 0x2f4) == 0x11101u &&
