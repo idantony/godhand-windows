@@ -466,6 +466,18 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
 
 static gh_effect_status emitter_update(gh_game_effects_frame*s,unsigned i){
  gh_effect_emitter_view current;gh_effect_status e=emitter_view(s,i,&current);if(e)return e;uint8_t*p=current.payload;const uint8_t*r=current.record.bytes;
+ if (current.cleanup_only && w(p + 0xf0) == 0x44fc98) {
+   /*3051D8 uses the same3028E8 destructor. A certified stopped,
+   *unlinked radial has no remaining transform/spawn reader. */
+   if (current.actor || current.selector || current.model || current.part ||
+       current.first_esp_child != -1 || !(w(p + 0x114) & 0x40000000u) || w(p + 4) || w(p + 8) ||
+       w(p + 0xc) || w(p + 0x10))
+     return fail(s, 0x3041b8, GH_EFFECT_UNSUPPORTED);
+   const unsigned off = (i >> 5) * 4;
+   uint8_t *mask = s->b.storage.emitters + 0x26020 + off;
+   put(mask, w(mask) | (UINT32_C(0x80000000) >> (i & 31)));
+   return GH_EFFECT_OK;
+ }
  if(w(p+0xf0)==0x44fc98)return curved_emitter_move_003041b8(s,&current);
  if(s->emitter_stage==1){s->emitter=current;s->emitter_serial=current.serial;if(w(p+0xf0)!=0x44fd58)return fail(s,0x3029c0,GH_EFFECT_UNSUPPORTED);if(w(p+0x114)&0x04000000u)return GH_EFFECT_OK;
   uint32_t flags=w(p+0x114);put(p+0x114,(w(p+0x118)&0x40)?flags&~0x01000000u:flags|0x01000000u);if(w(r+4)&0x2000)put(p+0x114,w(p+0x114)&~0x01000000u);

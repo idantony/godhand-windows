@@ -239,7 +239,15 @@ static int r704_fx_owner(const burst_owner *o, const gh_object_source_witness *s
       object != &o->entry->object)
     return 0;
   const gh_enemy_entry *e = o->entry;
-  return gh_enemy_r704_model(m) && m->enemy_entry == e && m->pools == o->pools && e->b.pools == o->pools &&
+  /* Existing emitters/children retain their captured source across290770.
+   * The manager link is gone, but30F8B0 has not destroyed this same
+   *registered handle/model/DAT. Birth still uses active r704_fx_request. */
+  const int native =
+      gh_enemy_r704_model(m) ||
+      (m->work && m->work == e->b.work && gh_enemy_r704_is_265_entry(&e->request, m->work->room) &&
+       m == &e->initialize.model.model && e->resource.kind == 0x265 && e->resource.file_extent_known &&
+       e->resource.file_extent == 2102208u && gh_enemy_entry_model_has_marked_resource(m));
+  return native && m->enemy_entry == e && m->pools == o->pools && e->b.pools == o->pools &&
          e->handle == o->handle && a == &e->object.view && m->root.bytes == a->bytes &&
          source->owner == e->resource.source.owner &&
          source->owner_identity == e->resource.source.owner_identity &&

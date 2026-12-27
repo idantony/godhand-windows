@@ -2,6 +2,8 @@
 #define GH_GAME_ACTOR_MOTION_R202_MELEE_H
 #include "game_actor_motion_r202_entry.h"
 #include <math.h>
+#include "game_actor_motion_arena_boss.h"
+#include "game_actor_sequence.h"
 static inline int gh_r202_melee_pair_words(const gh_actor_motion_bindings *b,unsigned action,size_t motion,size_t sequence)
 {
  if(!gh_actor_motion_r202_entry_owner(b))return 0;
@@ -42,10 +44,30 @@ static inline int gh_r202_interruptible_melee(const gh_actor_motion *m,const uin
     isfinite(m->sequence_time)&&m->sequence_time>=0&&m->sequence_time<(float)m->motion.frames-1&&
     (interval==0||interval==0x800);
 }
+/*2264D4's own19AC charge can receive ordinary Square in its actual
+ *SEQ0 window. Preserve this same complete C1 after20BB9C publishes02. */
+static inline int gh_r202_interruptible_charge22(const gh_actor_motion *m, const uint8_t *p)
+{
+  if (!m || !p || !gh_actor_motion_r202_entry_owner(&m->b) || m->b.model->root.bytes != p || !m->bound ||
+      !m->complete || !m->sequence_valid || m->b.model->motion_owner != m ||
+      m->motion.bytes != m->b.resource || m->motion.size != m->b.resource_bytes ||
+      m->motion.frames != 157 || m->motion.offset != gh_r202_entry_word(m->b.resource + 0x19ac) ||
+      m->sequence_offset != gh_r202_entry_word(m->b.resource + 0x19b0) || m->start_frame_bits ||
+      m->blend_frames != 10 || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0) || m->step_stage ||
+      m->sequence_stage || m->sequence_pending || !isfinite(m->sequence_time) || m->sequence_time < 0 ||
+      m->sequence_time >= 156 || !isfinite(m->sequence_window) || m->sequence_window < 0 ||
+      (gh_r202_entry_word(p + 0x3ac) & 0xffffu))
+    return 0;
+  uint16_t count, observed;
+  const uint8_t *records = gh_twin_sample_intervals(m, p, 1, &count, &observed);
+  return records && count == 2 && !observed &&
+         !gh_actor_sequence_interval_mask(records, count, m->sequence_time, m->sequence_window);
+}
 static inline int gh_r202_square_result(const gh_actor_motion *m,const uint8_t *p)
 {
  return ((gh_r202_idle_call(m,p)&&!(gh_r202_entry_word(p+0x3ac)&0xffffu))||
-    gh_r202_interruptible_melee(m,p))&&gh_r202_square_debit(p);
+    gh_r202_interruptible_melee(m,p)||gh_r202_interruptible_charge22(m,p))&&gh_r202_square_debit(p);
 }
 /* 235044 selects 1A58 with the regular or rank-five sequence. */
 static inline int gh_actor_motion_bound_r202_grab(const gh_actor_motion *m)

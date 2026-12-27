@@ -1467,16 +1467,20 @@ int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
   * R506 REL0720 gives the second-wave stamp2 its authored D8 drop. */
  return ((kind != 0x3d8 && kind != 0x3d9) && gh_om_item_factory_class(kind)) ||
         /* R802 fallback drops share the 316540 item producer with R702. */
+        /* R804's registered221 child reaches25F900/273D30 and the
+         * original lottery selected3D8. This is the same global316540 /
+         * 1C0068 cOmItem; producer receipt, DAT generation, native model,
+         * Init/pickup/save/sound and destructor remain independently checked. */
         ((room == 0x100 || room == 0x102 || room == 0x103 || room == 0x105 || room == 0x506 ||
-          room == 0x702 || room == 0x802) &&
+          room == 0x702 || room == 0x802 || room == 0x804) &&
          kind == 0x3d8) ||
         /* 310D60/310D64 dispatch the authored R600 death drop03DF through
          * 312238 -> 316540 -> 1C0068, the same cOmItem as the covered rooms.
          * Keep its acquired DAT reference through initialization, pickup and
          * the ordinary OM destructor; this is not an enemy-owned resource. */
         ((room == 0x100 || room == 0x101 || room == 0x102 || room == 0x103 || room == 0x105 ||
-          room == 0x300 || room == 0x301 || room == 0x302 || room == 0x506 || room == 0x600 || room == 0x702 ||
-          room == 0x802) &&
+          room == 0x300 || room == 0x301 || room == 0x302 || room == 0x506 || room == 0x600 ||
+          room == 0x702 || room == 0x802) &&
          kind == 0x3df) ||
         /*R701's real room-drop override selects the same global3E3 DAT.
          *316540/1C0068 and1C0128 already supply its native cOmItem life,

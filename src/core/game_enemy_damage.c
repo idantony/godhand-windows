@@ -6786,11 +6786,16 @@ static int r202_idle_punch(const gh_enemy_actor *enemy,const uint8_t *p,uint16_t
 static int r202_attack_punch(const gh_enemy_actor *enemy,const uint8_t *p,uint16_t effect)
 {
  const float block=number(p+0x1740),armor=number(p+0x1734);
- return effect==7&&gh_r202_interruptible_melee(&enemy->motion.motion,p)&&
-    word(p+0x2f4)==0x11500u&&
-    !word(p+0x6ec)&&p[0x17bc]==2&&p[0x17ba]==2&&p[0x17b9]==2&&p[0x17bb]==1&&p[0x17bd]==2&&
-    !(word(p+0x16d0)&0x842020u)&&!(word(p+0x16d4)&0x80040u)&&
-    isfinite(block)&&block<=0&&isfinite(armor)&&armor<=0;
+ const int charge = word(p + 0x2f4) == 0x12200u && gh_r202_interruptible_charge22(&enemy->motion.motion, p);
+ /*20A53C tests SEQ100, not behavior800000. The exact19AC SEQ0
+  *sample pays ordinary3 and retains that bit through20BB9C's death. */
+ const uint32_t excluded = charge ? 0x42020u : 0x842020u;
+ return effect == 7 &&
+        ((word(p + 0x2f4) == 0x11500u && gh_r202_interruptible_melee(&enemy->motion.motion, p)) ||
+         charge) &&
+        !word(p + 0x6ec) && p[0x17bc] == 2 && p[0x17ba] == 2 && p[0x17b9] == 2 && p[0x17bb] == 1 &&
+        p[0x17bd] == 2 && !(word(p + 0x16d0) & excluded) && !(word(p + 0x16d4) & 0x80040u) &&
+        isfinite(block) && block <= 0 && isfinite(armor) && armor <= 0;
 }
 
 /* The genuine21DEF4 short attack reaches20B960 in SEQ0 or800.
@@ -15480,7 +15485,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              (md2_ordinary_lethal ||
               (!p[0x2f4] && (p[0x2f5] == 0x4b || p[0x2f5] == 0x15) && p[0x2f6] == 1 && !p[0x2f7] &&
                r102_em0a_player_contact(enemy, body, player))));
-        const uint32_t excluded_behavior = gate_em0a_lethal ? 0x6020u : 0x806020u;
+        /*20BB80/9C does not reject retained800000 in the authenticated
+         *19AC SEQ0 contact. Keep every unrelated behavior refusal. */
+        const int r202_charge_death =
+            r202_square && gh_r202_interruptible_charge22(&enemy->motion.motion, p);
+        const uint32_t excluded_behavior = (gate_em0a_lethal || r202_charge_death) ? 0x6020u : 0x806020u;
 
         const int r102_em00 = r102_close_em00_punch(enemy, p, effect);
         /* 20A4CC doubles Square for the critical SEQ100 interval of

@@ -1374,6 +1374,44 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
     return GH_ACTOR_MOTION_OK;
 }
 
+/* R804's real EM79 child is physical220/runtime221, not the placed
+ * parent. 25F260 sends its retained1000 flag straight to25F900; the
+ * interrupted own recovery C1 remains live through phase6. */
+static int r804_child221_retained_death(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !p || s->enemy || !s->runtime.entry || !s->runtime.motion || !registered_devil_resource(s))
+    return 0;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!e->b.work || e->b.work->room != 0x804 || e->object.view.bytes != p ||
+      e->request.object_kind != 0x220 || e->request.dependency_kind != 0x221 ||
+      e->request.entry_number != 0xff || e->request.appearance || e->request.flags ||
+      e->request.dependency_flags || !gh_enemy_entry_em20_variant_matches(e, p) ||
+      half(p + 0x2fe) != 0x220 || e->resource.file_extent != 1240192u || !m->b.model ||
+      m->b.model != &e->initialize.model.model || m->b.model->part_count != 31 ||
+      half(p + 0x2f4) != 0x202 || (p[0x2f6] != 0 && p[0x2f6] != 5 && p[0x2f6] != 6) || p[0x2f7] ||
+      half(p + 0x54a) || !word(p + 0x17ac) || word(p + 0x17ac) > 3 || word(p + 0x17ac) > half(p + 0x548) ||
+      word(p + 0x17b4) != 3 || (word(p + 0x16d4) & 0x101000u) != 0x101000u || p[0x17c3] > 1 ||
+      word(p + 0x6e4) || word(p + 0x6e8) || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x6f4) ||
+      word(p + 0x704) || !gh_actor_motion_bound_transform_recovery(m))
+    return 0;
+  /* The original shared23C168/23CFF0 authored pair, not a guessed death row. */
+  return (bound_recovery_row(s, 0x1d68) && m->motion.frames == 60) ||
+         (bound_recovery_row(s, 0x1d70) && m->motion.frames == 75);
+}
+int gh_enemy_r804_child221_selected_drop(const gh_actor_model *model, const gh_om_box_item_drop *drop,
+                                         uint16_t kind)
+{
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  return s && drop && s->runtime.entry == e && s->runtime.motion == model->motion_owner &&
+         model == &e->initialize.model.model && r804_child221_retained_death(s, model->root.bytes) &&
+         s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25f1f0 && s->death_phase == 1 &&
+         model->root.bytes[0x2f6] == 5 && s->death_fade_phase == DEATH_DROP_AUTHORED &&
+         drop == &s->death_drop && kind == s->death_item && word(model->root.bytes + 0x560) == kind &&
+         (word(model->root.bytes + 0x16d4) & 2u) && (!drop->selected_kind || drop->selected_kind == kind);
+}
+
 static gh_actor_motion_status devil_death_reward_00273d30(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -1424,8 +1462,14 @@ static gh_actor_motion_status devil_death_reward_00273d30(gh_enemy202_move *s,ui
     if(s->death_fade_phase==DEATH_DROP_AUTHORED){
         if(!s->devil_item_spawn)return stop(s,0x2923e8,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t pc=0;
+        const int retained_child = r804_child221_retained_death(s, p);
+        if (retained_child && entry->reaction_move)
+          return stop(s, 0x2923e8, GH_ACTOR_MOTION_BUSY);
+        if (retained_child)
+          s->runtime.entry->reaction_move = s;
         const gh_actor_motion_status status=s->devil_item_spawn(s->devil_item_context,
             &s->death_drop,&entry->object.view,s->death_item,&pc);
+        if (retained_child) s->runtime.entry->reaction_move = NULL;
         if(status)return stop(s,pc?pc:0x2923e8,status);
         s->death_fade_phase=DEATH_DROP_COMPLETE;
     }
@@ -1533,11 +1577,13 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
           * dispatch. R506 keeps the authenticated corpse for its room. */
          (gh_r506_native_resource(&runtime->motion->b)&&r702_take19_death_owner(s,p)) ||
          r103_arena_boss(entry) || r104_boss || r203_retained_boss(s, p) ||
-         r804_weak_square_death_owner(s,p)||r303_em78_square_death_owner(s,p)||em70_team_death_owner(s,p));
+         r804_weak_square_death_owner(s,p)||r804_child221_retained_death(s,p)||
+         r303_em78_square_death_owner(s,p)||em70_team_death_owner(s,p));
     const int special=(flags&0x100000u)!=0;
     if(special||s->wait_resource.owner){
         if(!(r702_armed_body_death_owner(s,p)&&!special)&&
-           !registered_transform_fade(s,p)&&!(r704_death_owner(s,p)&&!special)&&
+           !registered_transform_fade(s,p)&&!r804_child221_retained_death(s,p)&&
+           !(r704_death_owner(s,p)&&!special)&&
            !(r702_body_death_owner(s,p)&&!special)&&
            !(r605_retained_landing_death(s,p)&&!special)&&
            !(r701_transformed_landing_owner(s,p)&&!special))return stop(s,0x25f1f0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1611,10 +1657,13 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
         if(!enemy&&s->death_fade_phase!=DEATH_DROP_DEVIL_COUNTED){
             /* 25F4A0 defers the special reward to step 3. The two held
              * object calls precede the FF save tally in either branch. */
-            if(!special){
+            if(!special || r804_child221_retained_death(s,p)){
                 const gh_actor_motion_status status=devil_death_reward_00273d30(s,p);
                 if(status)return status;
             }else if(word(p+0x6f4)||word(p+0x704))return stop(s,0x1cf4a8,GH_ACTOR_MOTION_UNSUPPORTED);
+            /*25F900 ->273630 (native no-op) ->28FB38: stampFF skips
+             * 1FBE40 at25F948. The ordinary fade branch still counts once. */
+            if (!r804_child221_retained_death(s,p)) {
             /* 25F574 increments difficulty totals without marking stamp FF. */
             const unsigned rank=heat_category(s);
             const gh_core_save_view save=entry->b.save;
@@ -1624,6 +1673,7 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
             uint8_t *total=save.bytes+0xbac+2u*(rank-1);
             put_half(local,(uint16_t)(half(local)+1));
             put_half(total,(uint16_t)(half(total)+1));
+            }
             /* 25F574 has committed before the later strict held-object guard.
              * Unlike a placed enemy, stamp FF has no RoomSave row as a cursor. */
             s->death_fade_phase=DEATH_DROP_DEVIL_COUNTED;
@@ -2445,8 +2495,9 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
     uint32_t pc=0;
     /* The FF actor owns 0202 through 25F1F0, including its next Move
      * after releasing C1. A matching dependency alone is insufficient. */
-    const int devil=!enemy&&(work->room==0x100||registered_transform_fade(s,p))&&
-        word(p+0x564)==0x220&&half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&!positive_hp(p);
+    const int devil=r804_child221_retained_death(s,p)||
+        (!enemy&&(work->room==0x100||registered_transform_fade(s,p))&&
+         word(p+0x564)==0x220&&half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&!positive_hp(p));
     if(!s->death_phase){
         const uint32_t dependency=word(p+0x564);
         const unsigned stamp=half(p+0x640);

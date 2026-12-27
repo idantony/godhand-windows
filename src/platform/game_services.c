@@ -18680,6 +18680,25 @@ static gh_actor_motion_status west_devil_drop_item_002923e8(void *context,gh_om_
 {
  gh_game_services *s=context;
  const uint8_t *p=source?source->bytes:NULL;
+ /* The retained R804 child publishes only this actual273D30 item call.
+  * Keep its original selected reward, including the native skill lottery. */
+ if (s && drop && frontier && source && s->b.work && s->b.work->room == 0x804) {
+   const gh_actor_model *model = gh_enemy_ems_transform_take_model(s->enemies, source);
+   if (!model || !gh_enemy_r804_child221_selected_drop(model, drop, kind)) {
+     *frontier = 0x2923e8;
+     return GH_ACTOR_MOTION_UNSUPPORTED;
+   }
+   /* R804 may have no placed OM. Like the ordinary enemy-drop service,
+   * bind the real scene factory before its first runtime30FA98 call. */
+   if (!s->om_factory.bound && bind_scene_om_factory(s)) {
+     *frontier = s->frontier ? s->frontier : 0x30fa98;
+     return GH_ACTOR_MOTION_UNSUPPORTED;
+   }
+   const gh_object_step_status status = om_spawn_dropped_item_002923e8(s, drop, source, kind, 1, frontier);
+   return !status                            ? GH_ACTOR_MOTION_OK
+          : status == GH_OBJSTEP_UNSUPPORTED ? GH_ACTOR_MOTION_UNSUPPORTED
+                                             : GH_ACTOR_MOTION_CALLEE;
+ }
  if(!s||!drop||!frontier||!p||!source->alias_f0||source->size<0x642||
     source->original_vtable214!=0x4479c8||!s->b.work||
     (s->b.work->room!=0x100&&!registered_devil_retirement_room(s->b.work->room))||

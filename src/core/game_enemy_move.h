@@ -259,6 +259,7 @@ int gh_enemy_r205_carrier_retirement_owner(const gh_enemy202_move *,const gh_ene
 int gh_enemy_r300_md2_death_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
 int gh_enemy_r300_md4_death_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r204_unarmed_death_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
+int gh_enemy_r804_child221_selected_drop(const gh_actor_model *,const gh_om_box_item_drop *,uint16_t);
 
 gh_actor_motion_status gh_enemy202_move_00208be0(gh_enemy202_move *,
     gh_enemy_actor *, const gh_title_player_view *player, const void *elf, size_t elf_bytes);

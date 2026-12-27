@@ -74,6 +74,7 @@ static int ev6c_release_est(const gh_game_effects *,unsigned,gh_effect_view,cons
 #include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
 #include "game_effect_create.h"
+#include "game_effect_release.h"
 #include "game_om_r700_373_launch.h"
 #include "game_ol0e_break_witness.h"
 #include "game_actor_motion_r303_em78_wait.h"
@@ -217,6 +218,7 @@ typedef struct {
   uint32_t counter_handle;
   burst_owner burst;
   r500_drinking_effect_owner drinking;
+  uint8_t r704_cleanup_row; /* Original BD19 row+1, terminal-reader receipt. */
   uint32_t stopped_stage7_tag;
   uint32_t stopped_r700_wave_tag;
   uint8_t stopped_pod, stopped_em11, stopped_emad, stopped_em30, stopped_om3bb_index, stopped_em79, ev09_final, sprite_projectile, particle_event;
@@ -288,6 +290,7 @@ struct gh_effect_native {gh_game_effects *owner;uint64_t identity;uint8_t *esp,*
   * their DAT one frame before the stopped emitters set the pause mask. */
  uint8_t em11_retiring_known,em11_retiring[7][0x2f0];
  uint8_t emad_retiring_known,emad_retiring[3][0x2f0];
+ uint8_t r704_retiring_known,r704_retiring[3][0x2f0];
  uint8_t om373_retiring[4][0x2f0];
  uint8_t r801_spread_retiring[3][0x2f0];
  uint8_t om364_retiring[4][0x2f0];
@@ -11116,6 +11119,24 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
  if (!m->associated || !(w(n->emitters + 0x26000 + (slot >> 5) * 4) & mask))
    return GH_EFFECT_UNSUPPORTED;
  if (m->quiesced) {
+   if (m->r704_cleanup_row) {
+     const unsigned row = m->r704_cleanup_row - 1u;
+     uint8_t *p = n->emitters + (size_t)slot * 0x260;
+     if (row >= 3 || !(n->r704_retiring_known & (1u << row)) || !m->serial || m->record || m->model ||
+         m->actor || m->selector || m->provider_model || m->source.owner || m->source.bytes ||
+         m->first_esp_child != -1 || w(p + 0x18c) != 0x001900bdu || w(p + 0x110) != 1 ||
+         w(p + 0xf0) != (row == 2 ? 0x44fc98u : 0x44fd58u) || !(w(p + 0x114) & 0x40000000u) || w(p + 4) ||
+         w(p + 8) || w(p + 0xc) || w(p + 0x10))
+       return GH_EFFECT_UNSUPPORTED;
+     *out = (gh_effect_emitter_view){.record = {n->r704_retiring[row], 0x2f0},
+                                     .serial = m->serial,
+                                     .initialized = 1,
+                                     .payload = p,
+                                     .payload_size = 0x260,
+                                     .first_esp_child = -1,
+                                     .cleanup_only = 1};
+     return GH_EFFECT_OK;
+   }
    if (m->stopped_emad) {
      const unsigned row = m->stopped_emad - 1u;
      uint8_t *p = n->emitters + (size_t)slot * 0x260;
@@ -15364,6 +15385,7 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
  const int player=actor->original_vtable214==0x41d220u&&w(actor->bytes+0x2fc)>>16==0x100;
  unsigned emitters[256],particles[1024],emitter_count=0,particle_count=0;
  uint8_t em11_rows[256]={0},emad_rows[256]={0},heat_ready_rows[256]={0};
+ uint8_t r704_rows[256]={0};
  for(unsigned i=0;i<256;i++){
   const unsigned off=(i>>5)*4;
   const uint32_t mask=UINT32_C(0x80000000)>>(i&31);
@@ -15377,6 +15399,18 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
   /* EM20's 58:4C..4E swings can overlap the door fade. They own
    * two part-bound emitters alongside the persistent 58:03 aura. */
   const uint32_t tag = w(view.payload + 0x18c);
+  if (kind == 0x265 && tag == 0x001900bdu && r704_fx_emitter(effects, &view)) {
+    gh_effect_view group;
+    if (lookup_est(effects, 0xbd, 0x19, &group) || group.size != 16 + 3 * 0x2f0u || w(group.bytes + 4) != 3)
+      return GH_EFFECT_UNSUPPORTED;
+    unsigned row = 0;
+    while (row < 3 && view.record.bytes != group.bytes + 16 + row * 0x2f0)
+      ++row;
+    if (row == 3 || ((native->r704_retiring_known & (1u << row)) &&
+                     memcmp(native->r704_retiring[row], view.record.bytes, 0x2f0)))
+      return GH_EFFECT_UNSUPPORTED;
+    r704_rows[i] = (uint8_t)(row + 1);
+  }
   /* The last flying dagger can still own a stopped mode-8 trail
    * when Area 13 changes rooms. Check the factory and EST witnesses
    * before releasing the model, even for an already detached ESP. */
@@ -15834,6 +15868,17 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
                             .cleanup_stage = (w(native->emitters + 0x26040 + off) & bit) ? 1 : 2};
     continue;
   }
+  if (r704_rows[emitters[j]]) {
+    const unsigned row = r704_rows[emitters[j]] - 1u;
+    memcpy(native->r704_retiring[row], m->record, 0x2f0);
+    native->r704_retiring_known |= (uint8_t)(1u << row);
+    *m = (emitter_metadata){.serial = m->serial,
+                            .associated = 1,
+                            .quiesced = 1,
+                            .first_esp_child = -1,
+                            .r704_cleanup_row = (uint8_t)(row + 1)};
+    continue;
+  }
   *m = (emitter_metadata){.serial = m->serial,
                           .associated = 1,
                           .quiesced = 1,
@@ -15857,7 +15902,20 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
  }
  for(unsigned j=0;j<particle_count;j++){
   esp_metadata *m=native->esps+particles[j];
-  if (om3b8) {
+  if (kind == 0x265 && m->object_profile == 0x001900bdu) {
+    /* Paused -> hidden ->2FBE28 needs type/serial, never the old actor,
+     *EST, texture or geometry. Preserve the original masks and vtable. */
+    const uint32_t serial = m->serial;
+    const uint8_t type = m->type;
+    *m = (esp_metadata){.serial = serial,
+                        .associated = 1,
+                        .initialized = 1,
+                        .type = type,
+                        .parent_emitter = -1,
+                        .previous = -1,
+                        .next = -1,
+                        .target120_known_null = 1};
+  } else if (om3b8) {
     /* State4 event retirement can run Effects again, unlike State5's
     * imminent arena reset. The complete scan above proved the actual
     * registered69:4/9 row, initialized type, paused/hidden mask and
@@ -16115,6 +16173,8 @@ gh_effect_status gh_effect_create_detach_event_enemy(gh_game_effects *e,const gh
  return GH_EFFECT_OK;
 }
 
+#include "game_effect_r704_retire_bd19.inc"
+
 gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
  const gh_title_player_view *actor)
 {
@@ -16127,6 +16187,7 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
   *destructor-owned sweep, never free or erase a live particle here.*/
  if (r700_om364_retiring_actor(e, actor) && (w(actor->bytes + 0x250) & 0xe0000000u) == 0xe0000000u)
    return gh_effect_create_quiesce_actor_room_exit(e, actor);
+ gh_effect_status r704=retire_r704_bd19_borrows(e,actor);if(r704)return r704;
  detach_destroying_emitters(n,actor);
  gh_effect_status r406=detach_r406_event_sprites(e,actor);if(r406)return r406;
  /* 2908C0 can unpublish the grenade thrower while his 58:5D
@@ -16564,15 +16625,19 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
  for(unsigned i=0;i<1024;i++){
   esp_metadata *m=n->esps+i;
   const uint32_t bit=UINT32_C(0x80000000)>>(i&31);
-  if(!(w(n->esp+0x100000+(i>>5)*4)&bit)||!m->associated||!m->initialized||
-     ((r202_escort_ground||
-       (standing_dust&&h(actor->bytes+0x2fe)==0x208)||
-       (standing_dust&&h(actor->bytes+0x2fe)==0x201&&m->standing_dust_model&&
-        m->standing_dust_model->work&&m->standing_dust_model->work->room==0x205)||
-       (standing_dust&&h(actor->bytes+0x2fe)==0x202&&w(actor->bytes+0x564)==0x20f))?
-       !om_effect_pair(m->actor,m->selector,actor):(m->actor!=actor||m->selector!=actor))||
-     m->parent_emitter!=-1||m->previous!=-1||m->next!=-1)
-   continue;
+  if (!(w(n->esp + 0x100000 + (i >> 5) * 4) & bit) || !m->associated || !m->initialized ||
+      /* R202's 203 escort publishes the canonical view for both readers.
+      * A copy of the view must not retire its particles. R201 and R204
+      * have distinct selector views and still need the alias check. */
+      (((r202_escort_ground && h(actor->bytes + 0x2fe) != 0x203) ||
+        (standing_dust && h(actor->bytes + 0x2fe) == 0x208) ||
+        (standing_dust && h(actor->bytes + 0x2fe) == 0x201 && m->standing_dust_model &&
+         m->standing_dust_model->work && m->standing_dust_model->work->room == 0x205) ||
+        (standing_dust && h(actor->bytes + 0x2fe) == 0x202 && w(actor->bytes + 0x564) == 0x20f))
+           ? !om_effect_pair(m->actor, m->selector, actor)
+           : (m->actor != actor || m->selector != actor)) ||
+      m->parent_emitter != -1 || m->previous != -1 || m->next != -1)
+    continue;
   /* The canonical registry is already unpublished at this point. Preserve
    * the immutable birth qualification from the live MD/resource owner;
    * never query a reused emitter slot or reinterpret a raw actor as native. */
