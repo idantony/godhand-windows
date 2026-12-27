@@ -2845,6 +2845,8 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 #include "game_actor_motion_r607_3b7.h"
 #include "game_actor_motion_r603_attack.h"
 #include "game_actor_motion_r301_em70_home.h"
+#include "game_actor_motion_r301_em71_grab.h"
+#include "game_actor_motion_r301_em71_turn.h"
 #include "game_actor_motion_r301_em70_dash3f.h"
 #include "game_actor_motion_r603_pair3e.h"
 #include "game_actor_motion_r603_pair3d.h"
@@ -2996,6 +2998,8 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r603_pair_getup_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r301_em70_after_shot_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r301_em70_home_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r301_em71_grab_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r301_em71_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r301_em70_dash3f_parameters(b,motion,candidate,start,blend,flags)||gh_r603_attack_parameters(b, motion, candidate, start, blend, flags))
    return 1;
  if(b&&gh_r700_wave_walk_binding(b)&&

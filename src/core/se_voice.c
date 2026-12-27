@@ -6328,6 +6328,7 @@ static int literal_pending_sound_row(const gh_actor_motion *m, unsigned count, u
 #include "se_voice_r301_em0c_step.inc"
 #include "se_voice_r301_em0c_attack.inc"
 #include "se_voice_r301_em0c_grab.inc"
+#include "se_voice_r301_em71_grab.inc"
 #include "se_voice_r301_em0c_wait.inc"
 #include "se_voice_r301_em0c_reverse44.inc"
 #include "se_voice_r300_md3_attack.inc"
@@ -6774,6 +6775,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r301_devil222_attack_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r301_devil222_attack_voice(v, origin, sample->data);
+  if (r301_em71_grab_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r301_em71_grab_voice(v,origin,sample->data);
   if (r301_em0c_grab_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r301_em0c_grab_voice(v, origin, sample->data);
@@ -13557,6 +13561,13 @@ static gh_voice_status attached_duplicate(gh_se_voice_engine *s,struct voice *ca
    *suppressed = 1;
    return GH_VOICE_OK;
  }
+ /*2CE1EC's ready node wins before spatial comparison. This remains
+  *the actual youngest same-bank/program/EE-age node selected above. */
+ if (old->info.native_voice && candidate->registered_finite_voice &&
+     r301_em71_grab_voice(candidate, NULL, NULL) && registered_finite_voice_profile(s, candidate, NULL)) {
+   *suppressed = 1;
+   return GH_VOICE_OK;
+ }
  if(old->info.native_voice&&candidate->registered_finite_voice&&
     em56_combo16_finite(candidate,NULL,NULL)&&registered_finite_voice_profile(s,candidate,NULL)){
   *suppressed=1;return GH_VOICE_OK;
@@ -15058,7 +15069,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   /*A literal room-bank record is already independently authenticated;
    *capture its epoch even when the generic PCM descriptor is familiar.
    *It must not fall through as an unregistered mode2 legacy voice. */
-  if (r504_em60_ranged23_voice(v, origin, NULL) || r501_em17_attack_voice(v, origin, NULL) ||
+  if (r301_em71_grab_voice(v,origin,NULL) || r504_em60_ranged23_voice(v, origin, NULL) || r501_em17_attack_voice(v, origin, NULL) ||
       r602_em64_melee_voice(v, origin, NULL) || em60_charge1a_pcm(v, origin, NULL) ||
       v->registered_r801_a8 || r603_pair3e_voice(v, origin, NULL) || r607_3b7_voice(v, origin, NULL) ||
       r506_entry_room_voice(v, origin, NULL) || r501_pl_long_voice(v, origin, NULL) ||
@@ -15940,13 +15951,17 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
  const int lower_walk = same_floor_owner && v->requested_program == 0x46;
  const int upper_walk = same_floor_owner && v->requested_program == 0x48;
  const int floor_pair = lower_walk || upper_walk;
+ /* R406 can reach2CE588 with an authentic factory step still queued.
+  * It is the same original CORE55/56 family as submitted factory steps;
+  * keep descriptor, owner and nominal rendered PCM validation below. */
+ const int queued_factory = same_floor_owner && room == 0x406 && v->requested_program == 0x55;
  /* CORE52/53 can still be queued when the exit begins fading. The
   * selected PL00 descriptor and rendered slot are checked below. */
  const int queued_ramp = kind == 0x100 && v->requested_program == 0x52 && v->source_owner &&
                          v->attached_room >= 0 && room == (unsigned)v->attached_room && !v->info.bank;
  if(v->info.pending||(v->flags18&0x80000u)){
-  if((room!=0x100&&!street_walk&&!floor_pair&&!queued_ramp)||kind!=0x100||
-     (v->requested_program!=0x1e&&!floor_pair&&!queued_ramp)||!v->source_owner||
+  if((room!=0x100&&!street_walk&&!floor_pair&&!queued_ramp&&!queued_factory)||kind!=0x100||
+     (v->requested_program!=0x1e&&!floor_pair&&!queued_ramp&&!queued_factory)||!v->source_owner||
      (v->info.pending&&v->info.native_voice)||(!v->info.pending&&!v->info.native_voice))return 0;
  }else if(!v->info.native_voice)return 0;
  /* CORE CB/CC/CD resolve to the native PL00 bank. The C1 that issued
@@ -16128,14 +16143,19 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
    * info.frames is the rendered48kHz command length, not that source
    * sample count. Match render() using its actual immutable key-on pitch;
    * later EE pitch-ratio updates do not rebuild the submitted PCM. */
-  if (floor_pair) {
+  if (floor_pair || queued_factory) {
     if (variant > 1 || v->info.rate != 14000 || v->info.adsr1 != 0x80ff || v->info.adsr2 != 0x5fc0)
       return 0;
     const uint16_t rendered_pitch = floor_render_pitch(v);
     if (!rendered_pitch)
       return 0;
     /* CORE49 and 50 share the same 73-block sound in the SES sample directory. */
-    const uint64_t source_frames = upper_walk ? 73u * 28u : (variant ? 1316u : 2856u);
+    /* CORE55 and56 share the original136-block finite ADPCM sample.
+     * A pending voice has nominal rendered pitch but has not selected/keyed
+     * its eventual randomized pitch yet. Read it without changing either. */
+    const uint64_t source_frames = queued_factory ? 136u * 28u
+                                   : upper_walk   ? 73u * 28u
+                                                  : (variant ? 1316u : 2856u);
     const uint64_t rendered_frames = (source_frames * 4096u + rendered_pitch - 1u) / rendered_pitch;
     if (v->info.frames != rendered_frames)
       return 0;

@@ -110,6 +110,7 @@
 #include "game_actor_motion_r101_md3_square_air.h"
 #include "game_actor_motion_r301_em70_square_air.h"
 #include "game_actor_motion_r301_em70_home.h"
+#include "game_actor_motion_r301_em71_turn.h"
 #include "game_enemy_r101_md3_square_death.h"
 #include "game_actor_motion_r101_em0f_getup.h"
 #include "game_om382.h"
@@ -4991,6 +4992,24 @@ static unsigned stage_turn_row(const gh_enemy202_move *s, const uint8_t *p, int 
     return 0;
   const gh_enemy_entry *e = &s->enemy->entry;
   const uint32_t dep = word(p + 0x564);
+  /*435940[271-200]=21444C selectsD48;435B40[]=2145F8 selectsD40.
+   *214298 reads276468, then scales the signed angle; no selector RNG.
+   *Retain the same own zero-interval C1 after near/idle handoff. */
+  if (gh_r301_em71_turn_resource(&s->runtime.motion->b) && s->runtime.entry == e &&
+      s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
+      e->object.view.bytes == p && registered_motion(&s->runtime) && registered_own_motion_resource(s) &&
+      !invalid_registered_motion_witness(s) && !s->runtime.timers->held && !s->runtime.timers->loose &&
+      !gh_enemy_timers_room_weapon(s->runtime.timers)) {
+    const unsigned own = gh_r301_em71_turn_row(s->runtime.motion);
+    const int entering =
+        half(p + 0x2f4) == 0x800 && !p[0x2f6] && p[0x2f7] <= 1 &&
+        gh_r603_pair_getup_row(s->runtime.motion) && p[0x436] &&
+        s->runtime.motion->sequence_time == (float)(s->runtime.motion->motion.frames - 1) &&
+        word(p + 0x430) == bits(s->runtime.motion->sequence_time);
+    if (entering || own)
+      return positive ? 0xd48u : 0xd40u;
+    return 0;
+  }
   if (gh_r500_em0e_resource(&s->runtime.motion->b) && p[0x2f7] <= 1) {
     const unsigned base = (dep == 0x20a || dep == 0x245) ? 0x85c : 0x67c;
     return base + (positive ? 8u : 0u);
@@ -15028,7 +15047,10 @@ static int mixed_attack_owner(const gh_enemy202_move*s,const uint8_t*p)
   const int high = (room == 0x803 && dep == 0x22c) || r600_md4;
   const int strike = (r501||(room == 0x506 && (dep == 0x213 || dep == 0x217))) &&
       (!word(p + 0x708) || (room==0x506&&dep==0x213&&gh_enemy_r506_37a_object(s->enemy)));
-  if (!(stage_six || strike || kick || high) || p[0x17c3] != (high && !r600_md4))
+  /* The paid EM71 get-up selected a real mirror before this turn.
+   * Its native DB0/2218 calls use that same276468 mirror, not zero. */
+  const int em71_mirror = stage_six && gh_r301_em71_turn_resource(&s->runtime.motion->b);
+  if (!(stage_six || strike || kick || high) || (!em71_mirror && p[0x17c3] != (high && !r600_md4)))
     return 0;
   const unsigned flags = 2u * p[0x17c3];
   static const uint16_t rows[] = {0xdb0,  0x2218, 0x2f60, 0x2fd4, 0x2fe0,

@@ -1,4 +1,5 @@
 #include "game_actor_motion_r602_em64_grab.h"
+#include "game_actor_motion_r301_em71_grab.h"
 /* Original 270DB0 reach test, including the registered EM20 size. The
  * short ray consults the canonical scene owner with the original mask. */
 static gh_actor_motion_status grab_reach_00270db0(gh_enemy202_move *s,uint8_t *p,int *reached)
@@ -35,7 +36,8 @@ static gh_actor_motion_status grab_reach_00270db0(gh_enemy202_move *s,uint8_t *p
     const int em65=r704_em65_grab_owner(s,p);
     const int em64=gh_r602_em64_grab_row(s->runtime.motion)!=0;
     const float half_width=shield?1.5f:(own220||em65||em64)?1.0f:number(0x3f333333);
-    const float depth=em64?4.0f:shield?2.5f:(own220||em65)?2.0f:word(p+0x564)==0x20a?number(0x3fe66666):1.5f;
+    const float depth=em64?4.0f:shield?2.5f:(own220||em65)?2.0f:
+        (word(p+0x564)==0x20a||gh_r301_em71_grab_row(runtime->motion))?number(0x3fe66666):1.5f;
     if(local[0]<-half_width||local[0]>half_width||local[1]<-0.5f||local[1]>0.5f||
        local[2]<0||local[2]>depth)
         return GH_ACTOR_MOTION_OK;
@@ -279,6 +281,25 @@ static int r602_em64_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
            (completed_registered_motion_call(s, 0, 0, 0) ||
             completed_registered_motion_call(s, 0, 10, 0))));
 }
+static int r301_em71_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->pending_ai_pc != 0x234d30 || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !gh_r301_em71_turn_resource(&s->runtime.motion->b) ||
+      !registered_motion(&s->runtime) || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s) || word(p + 0x2f4) != (p[0x2f6] ? 0x14b00u : 0x4b00u) ||
+      p[0x2f6] > 1 || p[0x2f7] || !heat_category(s) || heat_category(s) > 5 || s->runtime.timers->held ||
+      s->runtime.timers->loose || gh_enemy_timers_room_weapon(s->runtime.timers))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (s->substate67_stage == 170 && s->substate67_motion.active && !s->substate67_motion.complete)
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, 0xfec,
+                                                      0xff0, 0, 10, 2u * p[0x17c3], 1);
+  if (gh_r301_em71_grab_row(m))
+    return 1;
+  return !p[0x2f6] && (!s->substate67_stage || s->substate67_stage == 170) && gh_r301_em71_turn_row(m) &&
+         p[0x436] && completed_interval_sample(m, p, 0);
+}
 static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,uint8_t *p)
 {
     enum { OPEN_MOTION=170, ADVANCE_OFFSET, TURN, SAMPLE, CHOOSE, ROTATE, TRANSLATE, FINISH, GRAB_SOLID, GRAB_PLAYER, TAIL=GRAB_FOLLOWUP_STAGE };
@@ -290,6 +311,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
     uint32_t pc=0;
     const uint32_t dependency=word(p+0x564);
     const int own=registered_devil_resource(s);
+    const int em71_grab=r301_em71_grab_owner(s,p);
     /* A missing owner on a registered child must not select the R100
      * opening path. The latter is the separate 00400000 request. */
     const int declared=runtime->entry->transform_owner||runtime->entry->request.flags==0x02000000u||
@@ -406,7 +428,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
          ((!p[0x2f6]&&half(p+0x2f4)==0x4b00)||
           ((word(p+0x2f4)==0x14b00||(s->substate67_stage==GRAB_PLAYER&&word(p+0x2f4)==0x4c00))&&
            gh_actor_motion_bound_r202_grab(motion)))));
-    if (!em64_grab && !paired_grab && !em56_grab && !registered_grab && !devil && !r101 && !em0f && !em50 && !r102_em00 &&
+    if (!em71_grab && !em64_grab && !paired_grab && !em56_grab && !registered_grab && !devil && !r101 && !em0f && !em50 && !r102_em00 &&
         !area11_em00 && !gate_guard && !gate_em0a && !r102_area11_em02(work, p) &&
         !r102_gate_reinforcement(work, p) && !r105 && !arena && !arena_em0a && !boss_grab && !wave_em02 &&
         !r200_wave &&
@@ -469,10 +491,10 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
                                : em50         ? 0x1a58
                                : boss_grab    ? 0x1b4c
                                : em0a         ? 0xc5c
-                               : em0f         ? 0xfec
+                               : (em0f||em71_grab) ? 0xfec
                                : em00         ? 0x50c
                                               : 0x7cc;
-            const size_t sequence=row+(rank==5&&!em0f&&!devil?8:4);
+            const size_t sequence=row+(rank==5&&!em0f&&!em71_grab&&!devil?8:4);
             if(!rank)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<sequence+4||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
@@ -484,7 +506,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
                                                     : devil                       ? 25.0f
                                                     : (em64_grab || em65_grab || em50 || em0a) ? 40.0f
                                                     : boss_grab                   ? 30.0f
-                                                    : em0f                        ? 50.0f
+                                                    : (em0f||em71_grab)             ? 50.0f
                                                                                   : 20.0f,
                                                     factor[rank]);
             if(fesetenv(&env))return stop(s,0x235648,GH_ACTOR_MOTION_CALLEE);
@@ -586,6 +608,9 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
     }
     if(s->substate67_stage==CHOOSE){
         if(s->state71_exit){
+          /* The real missed EM71 catch returns through274FE8. Its
+           *next recovery is not part of this startup admission. */
+          if(em71_grab)return stop(s,0x274fe8,GH_ACTOR_MOTION_UNSUPPORTED);
           /*235794..2357E8 dispatches by the original dependency, not room:
              * EM0F..11, EM26 and EM70..74 use274FE8 after the ended4B. */
           const int knockdown_return = dependency == 0x226 || (dependency >= 0x20f && dependency < 0x212) ||
@@ -628,6 +653,9 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             if(status)return status;
             /* 235900..23592C: exactly one byte-stream draw before arg19.
              * The private stage commits it across a suspended player abort. */
+            /* 43A19C selects 2359EC, which sets mode 4F before PL00 Grab(arg4).
+             *Keep the real reach/ray result; never fabricate a captured player. */
+            if(reached&&em71_grab)return stop(s,0x2359ec,GH_ACTOR_MOTION_UNSUPPORTED);
             if (reached && em65_grab) {
               enemy_decision(p, 0, 0x5e, 0);
               s->substate67_stage = GRAB_PLAYER;
