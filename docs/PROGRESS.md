@@ -5,6 +5,63 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="stage8-finish"></a>
+## Stage 8 ending and clear save / 第八关结局与通关存档
+
+One assisted native CPU run started at R501 and reached the credits, clear
+save screen, title and R100 in 60,853 updates. It used a single initial
+checkpoint, with no checkpoint loads at the intervening room boundaries.
+The route used scripted positions and buttons, enemy holds, defeat marks,
+gate items, reduced HP and accelerated movie polling. It bypassed the
+optional arenas in the final lobby.
+
+从 R501 检查点开始，原生 CPU 流程连续执行 60,853 次更新，经过片尾、通关存档、
+标题画面并回到 R100。中间没有再读检查点。测试使用了指定站位和按键、暂停
+敌人行动、标记击败、提供门卡、降低血量和加速影片轮询，跳过了终章大厅的
+可选竞技场。
+
+In a separate Stage 8 run, R806 started with 5,464 HP. The harness reduced
+it to 2,735 before the game's own 3-point hit and EV8A, then to 1 before
+the finishing hit. R801 started with 12,000 HP and took the last hit at
+3. Both finishing hits used Square and the original damage handler.
+The R802 waves used scripted defeats.
+
+另一次第八关测试中，R806 初始血量为 5,464。测试先调到 2,735，原逻辑扣除
+3 点后触发 EV8A，随后调到 1 点完成最后一击。R801 初始血量为 12,000，
+调到 3 点后被击败。两场最终战的最后一击均由方块键和原伤害逻辑完成。
+R802 的两波敌人使用了测试标记。
+
+A separate Windows process loaded only the new slot 19 record and its
+two icons from an assisted R806 clear. The 46,080-byte mode 1 record
+points from R022 to R100. All five load phases completed, then the trace
+showed 575 active R100 frames. The files were unchanged.
+[Offline checks](EVIDENCE_TOOLS.md#clear-card-reload) cover unsigned local
+evidence. This run used the QA load command.
+
+单独从 R806 开始的辅助通关生成了 19 号槽位。新启动的 Windows 进程通过测试
+读档命令，只读取该槽位的 46,080 字节记录和两个图标。记录为模式 1，来源
+R022，目标 R100。全部五个读取阶段完成后记录到 575 帧 R100 活动状态，文件
+保持不变。[离线检查](EVIDENCE_TOOLS.md#clear-card-reload)使用本地未签名记录。
+
+Windows drew every tick of a short R806 replay through tick 1,410. The
+previous build stopped at tick 988 on a 2FEC38 sprite whose Z exceeded
+24 bits. The revised renderer preserves the original XYZ2 depth. All 708
+gameplay samples matched the CPU trace, six scene/composite pairs were
+nonblack, and the four pairs from before the stop matched the earlier PNGs.
+All 13 scheduled sound exits matched. The independent readiness and voice
+counts differed in 12 waits at ticks 671–682, before the checkpoint loaded.
+
+Windows 对 R806 短回放全程绘制到第 1,410 次更新。旧版本在第 988 次更新
+遇到超出 24 位的精灵深度后停止。修复后保留原 XYZ2 深度，708 条玩法状态与
+CPU 记录一致。六组场景图和合成图均有画面，其中旧版停止前的四组图片逐字节
+相同。13 次预定声音退出全部匹配，但读入检查点之前的第 671–682 次更新中，
+12 条记录的原始就绪标志与声音节点数不同。
+
+The late-game routes used development builds. These checks do not establish
+a continuous Windows playthrough, ordinary combat coverage or audio parity.
+
+后期路线使用开发版本。Windows 全程连续绘制、常规战斗覆盖与声音一致性仍待验证。
+
 <a id="stage8-entry"></a>
 ## Stage 7 arenas and Stage 8 entry / 第七关竞技场与第八关入口
 

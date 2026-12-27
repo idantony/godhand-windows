@@ -1,5 +1,35 @@
 # Evidence tools / 证据工具
 
+<a id="clear-card-reload"></a>
+## Check a clean launch from a clear save / 核对通关存档冷启动
+
+```powershell
+python -B tools/check-clear-card-reload.py $Case --source-profile $OriginalProfile
+```
+
+This offline check uses a separate native Windows `--qa-load` run. Supply
+the source profile that received the R022 clear save and a case directory
+with the following private evidence. Retain the recorded executable locally.
+
+* `plan.json` contains the command array, the executable SHA-256 in `exe`,
+  zero-based `slot` and the three file hashes in `inputs` keyed by basename.
+* `profile/` contains only the matching record, `icon.sys` and `godh0.ico`.
+* `result.json` records the cap exit code in `code`, unchanged-file flag in
+  `same`, stop reason in `reason` and SHA-256 of the uncompressed log in `log`.
+* `stderr.full.log.gz` contains the complete native trace. By default the
+  check requires at least 30 active R100 frames after loading.
+
+The checker reads local evidence without launching the command. It verifies
+internal consistency. Logs are unsigned and inputs are synthetic. Keep the
+profile, binaries and logs outside the source tree.
+
+离线核对需要原本写入通关存档的目录，以及独立进程的测试目录。后者只放
+选中槽位的记录和两个图标、启动计划、结果和完整压缩日志。检查器会校验文件
+哈希、通关记录、读取阶段和进入 R100 后的帧数，默认至少 30 帧。它不会执行
+日志里的命令。记录未经签名，使用了测试输入，不能据此判定手动流程已通关。
+
+## Enemy Take diagnostics / 敌人受击诊断
+
 The common enemy Take caller emits the existing opt-in `NATIVE_FRONTIER` record
 on any rejected callee, including guards without a dedicated probe. It records
 the actual source class, original contact parameters and retained reaction

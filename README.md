@@ -12,6 +12,13 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**An assisted run reached the credits and returned to Stage 1.** Starting
+at R501, the native CPU test ran through Stages 5–8 without another
+checkpoint load. It used scripted movement, gate items, enemy defeats
+and reduced boss HP. A fresh Windows process loaded a separate clear
+save. Normal play from start to finish remains unverified.
+[Route, graphics and save tests](docs/PROGRESS.md#stage8-finish)
+
 **Windows reached Stage 8 in assisted testing.** Three checkpoint runs
 covered the Stage 7 arenas, gate and results. Tests supplied the gate
 cards and boss defeats. The game opened the gate and advanced to R802.
@@ -813,6 +820,11 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**辅助测试已走完片尾并回到第一关。** 从第五关 R501 开始，原生 CPU 测试连续
+经过第六至第八关，途中没有再读检查点。测试使用了指定站位、门卡、标记击败
+和降低首领血量。另一次通关生成的存档已由新 Windows 进程成功读回。
+正常操作从头到尾通关仍待验证。[路线、画面与存档测试](docs/PROGRESS.md#stage8-finish)
 
 **Windows 版已在辅助测试中进入第八关。** 三段检查点回放覆盖第七关的竞技场、
 大门和结算。测试补给卡片并将首领标记为已击败，游戏执行开门和进入 R802 的流程。

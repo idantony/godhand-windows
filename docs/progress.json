@@ -1,5 +1,219 @@
 {
   "schema_version": 1,
+  "stage8_finish": {
+    "date": "2026-12-28",
+    "renderer_source": "c77c6c0cd5c83a8dd484eebf04bdf0c4c2c6231a",
+    "scope": "Separate assisted development runs. No unassisted or continuous Windows clear claim.",
+    "assisted_cpu_route": {
+      "ticks": 60853,
+      "active_visits": [
+        {
+          "room": "R020",
+          "tick": 156
+        },
+        {
+          "room": "R501",
+          "tick": 725
+        },
+        {
+          "room": "R503",
+          "tick": 6958
+        },
+        {
+          "room": "R506",
+          "tick": 7257
+        },
+        {
+          "room": "R505",
+          "tick": 9315
+        },
+        {
+          "room": "R504",
+          "tick": 9627
+        },
+        {
+          "room": "R021",
+          "tick": 13640
+        },
+        {
+          "room": "R002",
+          "tick": 13838
+        },
+        {
+          "room": "R021",
+          "tick": 15997
+        },
+        {
+          "room": "R004",
+          "tick": 16603
+        },
+        {
+          "room": "R600",
+          "tick": 17803
+        },
+        {
+          "room": "R606",
+          "tick": 18188
+        },
+        {
+          "room": "R607",
+          "tick": 18454
+        },
+        {
+          "room": "R608",
+          "tick": 18716
+        },
+        {
+          "room": "R603",
+          "tick": 18962
+        },
+        {
+          "room": "R601",
+          "tick": 20968
+        },
+        {
+          "room": "R605",
+          "tick": 21215
+        },
+        {
+          "room": "R604",
+          "tick": 22739
+        },
+        {
+          "room": "R602",
+          "tick": 22992
+        },
+        {
+          "room": "R021",
+          "tick": 26142
+        },
+        {
+          "room": "R002",
+          "tick": 26360
+        },
+        {
+          "room": "R021",
+          "tick": 28319
+        },
+        {
+          "room": "R004",
+          "tick": 28925
+        },
+        {
+          "room": "R700",
+          "tick": 30250
+        },
+        {
+          "room": "R702",
+          "tick": 32226
+        },
+        {
+          "room": "R703",
+          "tick": 34615
+        },
+        {
+          "room": "R701",
+          "tick": 35804
+        },
+        {
+          "room": "R704",
+          "tick": 36600
+        },
+        {
+          "room": "R021",
+          "tick": 40152
+        },
+        {
+          "room": "R802",
+          "tick": 40984
+        },
+        {
+          "room": "R800",
+          "tick": 43592
+        },
+        {
+          "room": "R021",
+          "tick": 44539
+        },
+        {
+          "room": "R806",
+          "tick": 45348
+        },
+        {
+          "room": "R801",
+          "tick": 48195
+        },
+        {
+          "room": "R023",
+          "tick": 54319
+        },
+        {
+          "room": "R022",
+          "tick": 59597
+        },
+        {
+          "room": "R020",
+          "tick": 59944
+        },
+        {
+          "room": "R100",
+          "tick": 60193
+        }
+      ],
+      "assists": [
+        "initial checkpoint",
+        "scripted positioning and input",
+        "actor holds and defeats",
+        "gate items",
+        "reduced boss HP",
+        "accelerated movie polling"
+      ]
+    },
+    "stage8_final_hits": {
+      "room806": [
+        5464,
+        2735,
+        2732,
+        1,
+        0
+      ],
+      "room801": [
+        12000,
+        3,
+        0
+      ],
+      "assist": "R806 set to 2735 then 1, R801 set to 3 before Square hits"
+    },
+    "cold_windows_load": {
+      "slot": 19,
+      "mode": 1,
+      "source": "R022",
+      "target": "R100",
+      "bytes": 46080,
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "complete_tick": 510,
+      "active_frames": 575,
+      "profile_unchanged": true
+    },
+    "windows_ev32": {
+      "room": "R806",
+      "draw_skips": 0,
+      "previous_stop": 988,
+      "final_tick": 1410,
+      "matched_states": 708,
+      "nonblack_pairs": 6,
+      "unchanged_earlier_pairs": 4,
+      "scheduled_exits": 13,
+      "raw_wait_mismatches": 12,
+      "strict_audio_match": false
+    }
+  },
   "stage8_entry": {
     "source": "34828b088d7005a53150f76834391455da3ff007",
     "date": "2026-12-28",
