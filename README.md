@@ -12,6 +12,11 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**The casino hub now renders on Windows.** An assisted run entered R000
+through the Stage 7 results menu. A separate CPU test moved the player
+with the stick. The betting games are still unplayable.
+[Casino checks and known limits](docs/PROGRESS.md#casino)
+
 **An assisted run now connects Stage 4 to the ending.** A native CPU run
 covered 82,019 updates from R400 through the credits and back to R100.
 In a separate Windows test, gameplay state matched the CPU run for
@@ -826,6 +831,10 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**Windows 版已能显示赌场入口区域。** 辅助测试从第七关结算菜单进入 R000，
+另一次 CPU 测试用摇杆移动了角色。赌场内的小游戏尚不能游玩。
+[赌场测试与已知限制](docs/PROGRESS.md#casino)
 
 **辅助测试已从第四关连续走到结局。** 原生 CPU 测试从 R400 开始，经过
 82,019 次更新，走完片尾并回到 R100。另一次 Windows 测试从最终战进入片尾，

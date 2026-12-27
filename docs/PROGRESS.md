@@ -5,6 +5,35 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="casino"></a>
+## Casino access and first movement / 赌场入口与首次移动
+
+The Stage 7 results menu can now open R000. An assisted boss finish and
+scripted menu input reached the counter with three staff actors loaded.
+Six pairs of Windows world and composite captures cover the hub. The run
+drew selected frames and simulated every update. All 5,498 recorded states
+matched the CPU run from the R704 checkpoint through tick 6,200. Both used
+the same sound exit schedule. Raw audio readiness differed on 24 of 27
+polls, so the full comparison failed. A separate CPU test moved the player
+with analog input. Moving from the other entrance exposed a material
+failure at 0x00151398.
+
+The ticket counter, wager/refund logic and blackjack scoring have focused
+tests. No table game, slots, dog race or full return from a game is verified.
+The standalone executable passed an 850-update startup check. The longer
+routes used development builds.
+
+第七关结算菜单现在可以进入 R000。测试用辅助操作结束战斗、选择菜单，
+加载了三名工作人员。Windows 版保留了六组场景和界面合成画面，逐帧模拟，
+按选定帧绘制。从 R704 检查点到第 6,200 次更新，共 5,498 份游戏状态与
+CPU 记录一致。两次运行采用相同的声音退出时序，27 次查询中有 24 次的
+原始就绪状态不同，完整对照未通过。单独的 CPU 测试验证了摇杆移动，
+从另一个入口横移时仍会在材质处理 0x00151398 处中断。
+
+票券计数、下注退款和二十一点计分已有单项测试。牌桌、老虎机、赛狗和
+玩完返回的完整流程尚未验证。独立版通过了 850 次更新的启动检查，
+长路线使用开发版测试。
+
 <a id="late-route"></a>
 ## Stage 4 to the ending and real finishing hits / 第四关至结局与最后一击
 

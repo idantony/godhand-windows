@@ -1,5 +1,31 @@
 {
   "schema_version": 1,
+  "casino_hub": {
+    "date": "2026-12-28",
+    "focused_test_source": "93995f41c97a716a5ca6f4e38a4a657592646bc5",
+    "focused_native_checks": 82,
+    "voice_transport_checks": 3,
+    "room_profiles_verified": 55,
+    "standalone_startup_ticks": 850,
+    "assisted_route": [
+      "R704",
+      "R021",
+      "R000"
+    ],
+    "windows": {
+      "first_tick": 703,
+      "last_tick": 6200,
+      "matching_states": 5498,
+      "capture_pairs": 6,
+      "draw_all": false,
+      "raw_audio_ready_differences": 24,
+      "sound_exit_polls": 27,
+      "full_comparison_passed": false
+    },
+    "analog_movement_cpu": true,
+    "alternate_entry_movement_frontier": "00151398",
+    "table_game_playable_verified": false
+  },
   "late_route": {
     "date": "2026-12-28",
     "focused_test_source": "027f013eac78af616fdb9a1371a0e37959a86685",
