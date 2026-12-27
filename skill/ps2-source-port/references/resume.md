@@ -1,5 +1,20 @@
 # God Hand — active native source-port checkpoint
 
+## R205 gate to R110, gameplay source 9102f3f4
+
+Keep the lever, arm breakup and two-key exit as independent fixtures.
+For the exit, track the 3D9 drops from stamps 1 then 0. Require the
+live inventory transitions 0, 1, 2, 0 before accepting JMP1 and the
+EV1E to EV03 transition. Retain the short R101 input from tick 724 and
+compare with the R102 run starting at tick 25072. Tick 6510 matches
+30858. The Windows capture ends earlier, at update 6190.
+
+When a device-unready wait interrupts a long run, preserve its earliest
+error and compare the input prefix before retrying. Keep strict audio
+differences distinct from gameplay parity. During EV03 check attachment
+rows, trail history and owner lifetime up through actor retirement.
+A visible effect alone does not verify the transition out of the event.
+
 ## R201 operator exit, Windows source 75b10a46
 
 After the two introduction shots reveal stamp 6, test the operator before

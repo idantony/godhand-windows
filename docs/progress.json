@@ -1,5 +1,94 @@
 {
   "schema_version": 1,
+  "r205_gate_exit": {
+    "source": "9102f3f491d982b3bd164ee289c1a94fc071d686",
+    "date": "2026-12-27",
+    "scope": "Assisted native replay with scripted inputs, positioning, player protection and reduced target HP. Two real pickups and the original gate debit. Lever and arm checks use separate branches.",
+    "native_cpu": {
+      "route": [
+        "R102",
+        "R103",
+        "R101",
+        "R104",
+        "R200",
+        "R204",
+        "R201",
+        "R205",
+        "R110"
+      ],
+      "last_tick": 30858,
+      "short_replay": {
+        "first": 724,
+        "last": 6510,
+        "overlap_ticks": 5787,
+        "reference_first": 25072,
+        "matching_enemy_records": 15329
+      },
+      "earlier_interruption": {
+        "room": "R103",
+        "tick": 7594,
+        "reason": "device-unready",
+        "same_input_retry_completed": true
+      }
+    },
+    "r205": {
+      "carriers_in_pickup_order": [
+        1,
+        0
+      ],
+      "drop": "3D9",
+      "key_balances": [
+        0,
+        1,
+        2,
+        0
+      ],
+      "jump": 1,
+      "events": [
+        "EV1E",
+        "EV03"
+      ]
+    },
+    "windows": {
+      "updates": 6190,
+      "scene_presentations": 5803,
+      "matching_gameplay_samples": 5467,
+      "capture_pairs": 9,
+      "nonblack_world_images": 9,
+      "nonblack_composites": 9,
+      "sound_waits_accepted": 60,
+      "sound_waits_expected": 60,
+      "unequal_sound_fields": {
+        "se_nodes": 48,
+        "raw_ready": 24
+      },
+      "strict_verification_passed": false
+    },
+    "separate_checks": {
+      "r201_arm": "Reduced HP after activation. A player strike caused the arm to break up and retire.",
+      "r205_lever": {
+        "reinforcements": [
+          8,
+          9,
+          11,
+          10
+        ],
+        "native_ticks": 29618,
+        "overlap_ticks": 4547,
+        "matching_enemy_records": 22735,
+        "windows_updates": 5230,
+        "scene_presentations": 4844,
+        "matching_gameplay_samples": 4507,
+        "strict_verification_passed": false
+      }
+    },
+    "limits": [
+      "End of EV03",
+      "Unaided combat and progression",
+      "Audio timing",
+      "Full playthrough"
+    ]
+  },
   "r201_operator_exit": {
     "source": "75b10a46c6f2cb4e52796d7b8b3dffbabb9510b7",
     "date": "2026-12-27",
