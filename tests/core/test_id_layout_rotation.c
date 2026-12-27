@@ -19,6 +19,26 @@ static uint32_t u(float v){uint32_t n;memcpy(&n,&v,4);return n;}
 #include "slot2_spin_fixture.inc"
 #include "slot2_stop_fixture.inc"
 
+#include "game_om371.h"
+static void check_race_sequence_sources(gh_disc *d)
+{
+  size_t index;
+  uint8_t row[0x2f0];
+  C(gh_disc_find(d, "etc/core.dat", &index) == GH_DISC_OK);
+  C(gh_disc_read(d, index, 0x15dfa0, row, sizeof row) == GH_DISC_OK);
+  C(gh_om371_sequence_row(0, 0x54, 0, row, sizeof row));
+  C(!gh_om371_sequence_row(0, 0x54, 1, row, sizeof row));
+  C(!gh_om371_sequence_row(0x58, 0x54, 0, row, sizeof row));
+  C(!gh_om371_sequence_row(0, 0x54, 0, row, sizeof row - 1));
+  C(gh_disc_find(d, "st0/r000.dat", &index) == GH_DISC_OK);
+  for (unsigned i = 0; i < 7; ++i) {
+    C(gh_disc_read(d, index, 0x1289c0 + i * sizeof row, row, sizeof row) == GH_DISC_OK);
+    C(gh_om371_sequence_row(1, 1, i, row, sizeof row));
+    C(!gh_om371_sequence_row(1, 1, i + 1, row, sizeof row));
+    row[0xbe] ^= 1;
+    C(!gh_om371_sequence_row(1, 1, i, row, sizeof row));
+  }
+}
 int main(int argc,char**argv){
  /* Independently walked actual VU lane/broadcast instructions and actual
   * ELF coefficient bytes, using a separate offline register-vector oracle. */
@@ -98,6 +118,7 @@ int main(int argc,char**argv){
  /* Real original resource1 IDs14/21, not a synthetic widget/base replacement. */
  {gh_disc*d;size_t index;gh_disc_entry entry;unsigned char*data;gh_bundle bundle;gh_bundle_entry idd;gh_id_state*m=calloc(1,sizeof(*m));gh_id_runtime*r;
   C(m&&gh_disc_open(argv[1],&d)==GH_DISC_OK&&gh_disc_find(d,"etc/core_usa.bin",&index)==GH_DISC_OK&&gh_disc_entry_at(d,index,&entry)==GH_DISC_OK);data=malloc((size_t)entry.size);C(data&&gh_disc_read(d,index,0,data,(size_t)entry.size)==GH_DISC_OK);
+  check_race_sequence_sources(d);
   {unsigned char coeff[16];static const unsigned char expected[]={0x14,0x9c,0x2e,0x36,0x1f,0xb2,0x4f,0xb9,0x3e,0x87,0x08,0x3c,0xa4,0xaa,0x2a,0xbe};C(gh_disc_read_boot_elf(d,0x2c0140,coeff,16)==GH_DISC_OK&&!memcmp(coeff,expected,16));}
   {unsigned char id_vu[0x50],sdk_vu[0x50];
    /* The load segment maps file offset 0x1000 to VA 0x100000. */

@@ -243,7 +243,7 @@ int main(int argc,char**argv){
  for (unsigned i = 0; i < 61; i++)
    CHECK(!gh_bgm_requests_update_002d0938(s, &work));
  CHECK(!gh_bgm_requests_active(s) && !gh_heap_used(h));
- check_slot2_win_bgm(s,&control,h,&work);
+ check_casino_result_bgm(s,&control,h,&work);
  free(init);gh_game_children_destroy(children);
  CHECK(!gh_bgm_requests_finish_native(s)&&!gh_bgm_requests_finish_native(s));
  CHECK(!gh_bgm_requests_enable_native(s,&key,1,GH_BGM_GAIN_NATIVE_DB_REFERENCE));

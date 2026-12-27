@@ -1,4 +1,5 @@
 #include "../../src/core/game_slot2_gold_award.h"
+#include "../../src/core/game_casino_ticket.h"
 static void slot2_gold_award_fixture(void)
 {
   uint8_t raw[0xa90] = {0}, money[0xb98] = {0};
@@ -44,6 +45,29 @@ static void slot2_gold_award_fixture(void)
   gh_casino_hall_word(raw + 8, 2);
   C(!gh_slot2_gold_award_001e65e8(&slot, save, &work, 0, &flush, &pc));
   gh_casino_hall_word(raw + 8, 4);
+  /* Both actual gold categories use 100 per pulse, independent of stake3. */
+  for (unsigned vip = 0; vip < 2; vip++)
+    for (unsigned category = 1; category <= 3; category += 2) {
+      memset(money, 0, sizeof money);
+      gh_casino_hall_word(raw + 8, category);
+      gh_slot_machine_half(raw + 0x3d2, 3);
+      gh_casino_hall_word(raw + 0x28, 100);
+      unsigned payout = category == 1 ? (vip ? 30000 : 10000) : (vip ? 15000 : 5000);
+      gh_casino_hall_word(raw + 0x2c, payout / 100);
+      for (unsigned i = 0; i < payout / 100; i++)
+        C(gh_slot2_gold_award_001e65e8(&slot, save, &work, 0, &flush, &pc) && !flush);
+      C(gh_slot2_gold_award_001e65e8(&slot, save, &work, 0, &flush, &pc) && flush &&
+        gh_core_save_get_gold_001fa710(save, &work) == (int32_t)payout &&
+        gh_slot2_word(money + 0x24) == 16);
+    }
+  /* The same real CasinoTicket API used at6088 caps the one-voucher reward9. */
+  gh_core_save_set_casino_tickets_001fc388(save, 8);
+  gh_core_save_add_casino_tickets_001fc3e8(save, 1);
+  C(gh_core_save_get_casino_tickets_001fc3d0(save) == 9);
+  gh_core_save_add_casino_tickets_001fc3e8(save, 1);
+  C(gh_core_save_get_casino_tickets_001fc3d0(save) == 9);
+  gh_casino_hall_word(raw + 8, 2);
+  C(!gh_slot2_gold_award_001e65e8(&slot, save, &work, 0, &flush, &pc));
   slot.bound = 0;
   C(!gh_slot2_gold_award_001e65e8(&slot, save, &work, 0, &flush, &pc));
   puts(

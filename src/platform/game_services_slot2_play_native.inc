@@ -313,6 +313,22 @@ static int room_slot2_result_control(gh_game_services *s, gh_slot2_native *slot,
   *pc = sub < 5 ? entry[sub] : 0x1e58b8;
   return 0;
 }
+static int room_slot2_leave_control(gh_game_services *s, gh_slot2_native *slot, uint32_t *pc)
+{
+  unsigned sub = u32(slot->bytes + 8);
+  if (!sub) {
+    if (gh_game_cockpit_refresh_money_00143a90(s->cockpit, s->b.save, s->b.work)) {
+      *pc = 0x143a90;
+      return 1;
+    }
+    w32(slot->bytes + 8, 1);
+    sub = 1;
+  }
+  if (sub == 1)
+    w32(slot->bytes + 0x54, u32(slot->bytes + 0x54) | 1u);
+  *pc = 0;
+  return 0;
+}
 static int room_slot2_main_frame(gh_game_services *s, gh_slot2_native *slot, uint32_t *pc)
 {
   if (!s || !slot || slot != room_slot2_current_owner(s) || s->r005_ui.owner != slot ||
@@ -347,6 +363,9 @@ static int room_slot2_main_frame(gh_game_services *s, gh_slot2_native *slot, uin
         return 1;
     } else if (u32(slot->bytes + 4) == 3) {
       if (!room_slot2_result_control(s, slot, pc))
+        return 1;
+    } else if (u32(slot->bytes + 4) == 4) {
+      if (room_slot2_leave_control(s, slot, pc))
         return 1;
     } else if (room_slot2_ready_control(s, slot, pc))
       return 1;

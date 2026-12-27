@@ -1,3 +1,4 @@
+#include "game_services_slot2_exit_native.inc"
 /* Actual1E48E0 ->1E4920 ->1E4970. This prefix performs the real
  * AT disable, scenario-thread start, soft event, BGM pause and fade. */
 static void room_r005_start_stop(gh_game_services *s, uint32_t pc)
@@ -147,8 +148,8 @@ static void room_r005_slot_task(void *context, int32_t argument)
       return;
     }
   }
-  /* Original post-game fade/return remains its precise next boundary. */
-  room_r005_start_stop(s, 0x1e4be8);
+  if (room_slot2_exit_task(s,slot,&pc))
+    room_r005_start_stop(s,pc?pc:0x1e4be8);
 }
 gh_scene_status gh_game_services_slot2_offer(gh_game_services *s, void *argument, uint32_t *pc)
 {

@@ -6360,7 +6360,32 @@ static gh_object_step_status chihuahua_move(gh_om_frame_state*s,const gh_boot_wo
   if((word(p+0x600)&0x10u)&&gh_player_terrain_floor_001329c0(&s->om35e.floor,&terrain,20,s->om35e.floor_position,NULL,NULL,&hit,&pc))return fail(s,pc?pc:0x1329c0,f,GH_OBJSTEP_UNSUPPORTED);
   if(hit)memcpy(s->object->view.alias_f0+4,s->om35e.floor_position+1,4);s->special_phase=8;
  }
- if(half(p+0x3ae))return fail(s,0x14fb48,f,GH_OBJSTEP_UNSUPPORTED);
+ if (s->special_phase == 8 && half(p + 0x3ae)) {
+   gh_effect_create_call *call = &s->activation_effect;
+   if (!s->runtime.create_effect || half(p + 0x3ae) != 1)
+     return fail(s, 0x14fb48, f, GH_OBJSTEP_UNSUPPORTED);
+   if (!call->active || call->complete) {
+     const gh_effect_create_request request = {.bank = p[0x3b0],
+                                               .index = p[0x3b1],
+                                               .actor = &s->object->view,
+                                               .mode = (int32_t)word(p + 0x3b4),
+                                               .selector = -1};
+     if (gh_effect_create_begin(call, &request))
+       return fail(s, 0x306528, f, GH_OBJSTEP_ARGUMENT);
+     call->configuration_model = &c->model;
+     call->configuration_nested_scale = word(p + 0x114);
+   }
+   dog->pending_frame = s;
+   if (!gh_om371_sequence_effect_request(&c->model, call)) {
+     dog->pending_frame = NULL;
+     return fail(s, 0x14fb48, f, GH_OBJSTEP_UNSUPPORTED);
+   }
+   gh_object_step_status status = s->runtime.create_effect(s->runtime.context, call, &c->model, &pc);
+   dog->pending_frame = NULL;
+   if (status || !call->complete)
+     return fail(s, pc ? pc : 0x306528, f, status ? status : GH_OBJSTEP_CALLEE);
+   s->special_phase = 10;
+ }
  return GH_OBJSTEP_OK;
 }
 

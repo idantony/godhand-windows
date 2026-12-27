@@ -204,7 +204,8 @@ struct voice {
  const gh_enemy_entry *r804_player17_entry;gh_room_pools *r804_player17_pools;
  uint32_t r804_player17_handle;const uint8_t *r804_player17_root;
  uint8_t registered_r801_wait, registered_boss_step, registered_r801_a9, registered_r801_positioned,
-     registered_slot2_positioned, registered_r301_positioned, registered_r301_ball, registered_r801_ac_core, registered_r801_aaab_core;
+     registered_dograce_positioned, registered_dograce_result, registered_slot2_positioned,
+     registered_r301_positioned, registered_r301_ball, registered_r801_ac_core, registered_r801_aaab_core;
  uint8_t registered_r801_a8;uint32_t r801_a8_handle;
  uint8_t registered_r701_entry_room;
  uint8_t r202_take;
@@ -7464,6 +7465,37 @@ static int r301_mast_impact_pcm(const gh_se_voice_engine *s, const struct voice 
 }
 /* R005/R006 internal SES: separate from R301 cannon resources. Birth is
  * authorized synchronously by the real Slot2 issuer; retained voices own PCM. */
+/* Native race result CORE35 chooses35/36 once; CORE38 has no variation. */
+static int dograce_result_positioned_pcm(const gh_se_voice_engine *s, const struct voice *v,
+                                         const uint8_t *sample_bytes)
+{
+  if (!v->registered_dograce_result || v->model || v->source_owner || v->part_index != -1 ||
+      v->requested_bank || v->info.bank ||
+      !((v->requested_program == 0x35 && (v->info.program == 0x35 || v->info.program == 0x36)) ||
+        (v->requested_program == 0x38 && v->info.program == 0x38)))
+    return 0;
+  unsigned n = v->info.program == 0x38 ? 2u : v->info.program == 0x36 ? 1u : 0u;
+  const uint64_t hashes[3] = {UINT64_C(0x1cb0956d358ddbe3), UINT64_C(0x19d470b40e18f81b),
+                              UINT64_C(0xf3e046e27c312c86)};
+  uint64_t hash = UINT64_C(0xcbf29ce484222325);
+  for (unsigned i = 4; i < 48; i++)
+    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  uint8_t current[48];
+  gh_sound_span sample, tail;
+  if (w(v->descriptor) != (uint32_t)(uint16_t)v->info.program << 16 || hash != hashes[n] ||
+      gh_audio_get_program(s->registry, 0, v->info.program, 0, current) ||
+      memcmp(current, v->descriptor, 48) ||
+      gh_audio_sample_at(s->registry, 0,
+                         n == 2   ? 39u
+                         : n == 1 ? 38u
+                                  : 37u,
+                         &sample, &tail) ||
+      sample.size != 16 || tail.size < 16 || w(sample.data) != (n == 2 ? 0x72050u : 0x58c80u) ||
+      w(sample.data + 4) != (n == 2 ? 18000u : 16000u) || w(sample.data + 8) != 0x5fc080ffu ||
+      w(sample.data + 12))
+    return 0;
+  return !sample_bytes || !memcmp(sample_bytes, sample.data, 16);
+}
 static int slot2_positioned_pcm(const gh_se_voice_engine *s, const struct voice *v,
                                 const uint8_t *sample_bytes)
 {
@@ -7489,6 +7521,50 @@ static int slot2_positioned_pcm(const gh_se_voice_engine *s, const struct voice 
                                       : 0x3dd0u) ||
       w(sample.data + 4) != (program == 2 ? 22050u : 16000u) || w(sample.data + 8) != 0x5fc080ffu ||
       w(sample.data + 12) != (program != 0))
+    return 0;
+  return !sample_bytes || !memcmp(sample_bytes, sample.data, 16);
+}
+/* R000 DogRace internal PCM. The camera/task authorizes only birth;
+ * issued voices retain their own decoded packet and native stop handles. */
+static int dograce_positioned_pcm(const gh_se_voice_engine *s, const struct voice *v,
+                                  const uint8_t *sample_bytes)
+{
+  if (!v->registered_dograce_positioned || v->model || v->source_owner || v->part_index != -1 ||
+      v->requested_bank != 2 || v->info.bank != 2 || v->info.program != v->requested_program)
+    return 0;
+  unsigned slot;
+  switch (v->requested_program) {
+  case 0:
+  case 1:
+  case 2:
+    slot = (unsigned)v->requested_program;
+    break;
+  case 0xb0:
+    slot = 4;
+    break;
+  case 0xb1:
+    slot = 5;
+    break;
+  default:
+    return 0;
+  }
+  const uint64_t hashes[6] = {UINT64_C(0x9058084b42367893), UINT64_C(0xf8e6620782352b18),
+                              UINT64_C(0xb72c20d48fab4f17), 0,
+                              UINT64_C(0x515fb70f73f59aad), UINT64_C(0x1374ab170859cf20)};
+  const uint32_t offsets[6] = {0x1e9e0, 0, 0x83a0, 0, 0x26100, 0x27b70};
+  uint64_t hash = UINT64_C(0xcbf29ce484222325);
+  for (unsigned i = 4; i < 48; i++)
+    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const char *path = NULL;
+  uint8_t current[48];
+  gh_sound_span sample, tail;
+  if (w(v->descriptor) != ((uint32_t)(uint16_t)v->info.program << 16 | 2u) || hash != hashes[slot] ||
+      gh_audio_external_path(s->registry, 2, &path) || strcmp(path, "se/r000.afs") ||
+      gh_audio_get_program(s->registry, 2, v->info.program, 0, current) ||
+      memcmp(current, v->descriptor, 48) || gh_audio_sample_at(s->registry, 2, slot, &sample, &tail) ||
+      sample.size != 16 || tail.size < 16 || w(sample.data) != offsets[slot] ||
+      w(sample.data + 4) != 16000u || w(sample.data + 8) != 0x5fc080ffu ||
+      w(sample.data + 12) != (slot == 1 || slot == 2))
     return 0;
   return !sample_bytes || !memcmp(sample_bytes, sample.data, 16);
 }
@@ -7569,6 +7645,8 @@ static int r301_ball_core104_voice(const gh_se_voice_engine *s, const struct voi
 static int registered_finite_voice_profile(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *sample_bytes)
 {
+  if(v->registered_dograce_positioned)return dograce_positioned_pcm(s,v,sample_bytes);
+ if(v->registered_dograce_result)return dograce_result_positioned_pcm(s,v,sample_bytes);
  if(v->registered_slot2_positioned)return slot2_positioned_pcm(s,v,sample_bytes);
  if(v->registered_r301_ball)return r301_ball_core104_voice(s,v,sample_bytes);
  if(v->registered_r301_positioned)return r301_positioned_finite(s,v,sample_bytes);
@@ -10325,146 +10403,186 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  if(candidate->registered_r505_3b0&&(!r505_3b0_loop||!r505_3b0_pcm_bank(s->registry,candidate)))return PCM_UNSUPPORTED();
  const int r201_machine_loop=r201_machine_cue&&program==0x7d;
  const int slot2_loop=candidate->registered_slot2_positioned&&program>=1&&program<=2&&slot2_positioned_pcm(s,candidate,descriptor.data);
+  const int dograce_loop=candidate->registered_dograce_positioned&&(program==1||program==2)&&dograce_positioned_pcm(s,candidate,descriptor.data);
  const int press_loop=press_cue&&program==0xb5;
- if(slot2_loop||emad_loop||gate_loop||r806_loop||ts_loop||fuse_loop||fire_loop||press_loop||cart_loop||r201_machine_loop||r300_ticket_loop||r505_3b0_loop){
-  const int r506=ts_loop&&bank==2&&program==0x73;
-  const int r604=ts_loop&&bank==2&&r604_ts_voice_program(s->registry,program,p);
-  const int pyramid=ts_loop&&bank==2&&program==0x100;
-  const int r206=ts_loop&&bank==2&&program==0x22&&w(p+4)==0x08100006u;
-  /* R804's slot 4 and R206's slot 6 carry the same 723 ADPCM blocks. */
-  const int r804=ts_loop&&bank==2&&program==0x22&&w(p+4)==0x04100004u;
-  const int lava=ts_loop&&bank==2&&(program==0x18||program==0x19);
-  const unsigned rate = slot2_loop                ? (program == 2 ? 22050u : 16000u)
-                        : r201_machine_loop       ? 14000u
-                        : fire_loop               ? 18000u
-                        : fuse_loop               ? 20000u
-                        : lava && program == 0x18 ? 18000u
-                                                  : 16000u;
-  const size_t extent = slot2_loop          ? (program == 2 ? 15824u : 3648u)
-                        : r505_3b0_loop     ? 23424u
-                        : r300_ticket_loop  ? 6080u
-                        : r201_machine_loop ? 9392u
-                        : r806_loop         ? 15744u
-                        : r604              ? (program == 0x22 ? 723u : 594u) * 16u
-                        : (r206 || r804)    ? 723u * 16u
-                        : r506              ? 0x23a0u
-                        : pyramid           ? 369u * 16u
-                        : cart_loop         ? 967u * 16u
-                        : press_loop        ? 4640u
-                        : fire_loop         ? 15312u
-                        : lava              ? (program == 0x18 ? 14080u : 17872u)
-                        : ts_loop           ? 13440u
-                        : emad_loop         ? 12736u
-                        : fuse_loop         ? 8544u
-                                            : 13040u;
-  /* Both Stage 2 loops use identical ADPCM blocks, shifted by the
+ if (dograce_loop || slot2_loop || emad_loop || gate_loop || r806_loop || ts_loop || fuse_loop ||
+     fire_loop || press_loop || cart_loop || r201_machine_loop || r300_ticket_loop || r505_3b0_loop) {
+   const int r506 = ts_loop && bank == 2 && program == 0x73;
+   const int r604 = ts_loop && bank == 2 && r604_ts_voice_program(s->registry, program, p);
+   const int pyramid = ts_loop && bank == 2 && program == 0x100;
+   const int r206 = ts_loop && bank == 2 && program == 0x22 && w(p + 4) == 0x08100006u;
+   /* R804's slot 4 and R206's slot 6 carry the same 723 ADPCM blocks. */
+   const int r804 = ts_loop && bank == 2 && program == 0x22 && w(p + 4) == 0x04100004u;
+   const int lava = ts_loop && bank == 2 && (program == 0x18 || program == 0x19);
+   const unsigned rate = slot2_loop                ? (program == 2 ? 22050u : 16000u)
+                         : r201_machine_loop       ? 14000u
+                         : fire_loop               ? 18000u
+                         : fuse_loop               ? 20000u
+                         : lava && program == 0x18 ? 18000u
+                                                   : 16000u;
+   const size_t extent = dograce_loop        ? (program == 1 ? 33696u : 45856u)
+                         : slot2_loop        ? (program == 2 ? 15824u : 3648u)
+                         : r505_3b0_loop     ? 23424u
+                         : r300_ticket_loop  ? 6080u
+                         : r201_machine_loop ? 9392u
+                         : r806_loop         ? 15744u
+                         : r604              ? (program == 0x22 ? 723u : 594u) * 16u
+                         : (r206 || r804)    ? 723u * 16u
+                         : r506              ? 0x23a0u
+                         : pyramid           ? 369u * 16u
+                         : cart_loop         ? 967u * 16u
+                         : press_loop        ? 4640u
+                         : fire_loop         ? 15312u
+                         : lava              ? (program == 0x18 ? 14080u : 17872u)
+                         : ts_loop           ? 13440u
+                         : emad_loop         ? 12736u
+                         : fuse_loop         ? 8544u
+                                             : 13040u;
+   /* Both Stage 2 loops use identical ADPCM blocks, shifted by the
    * R204 internal sample table. The loop endpoints remain unchanged. */
-  const uint32_t shift=lava&&r204_internal_bank(s->registry)?0x970u:0;
-  const uint32_t offset = slot2_loop          ? (program == 2 ? 0u : 0x54c0u)
-                          : r505_3b0_loop     ? 0x124e0u
-                          : r300_ticket_loop  ? 0xb530u
-                          : r201_machine_loop ? 0x1cca0u
-                          : r806_loop         ? 0u
-                          : r604              ? (program == 0x22 ? 0xa9c0u : 0x12db0u)
-                          : r206              ? 0xac60u
-                          : r804              ? 0x2b80u
-                          : pyramid           ? (h(p + 4) == 10 ? 0x1b70u : 0u)
-                          : r506              ? 0u
-                          : cart_loop         ? 0xd950u
-                          : press_loop        ? 0x11b70u
-                          : fire_loop         ? 0u
-                          : lava              ? (program == 0x18 ? 0x8cf0u : 0xc3f0u) + shift
-                          : ts_loop           ? 0xdf40u
-                          : emad_loop         ? 0
-                          : fuse_loop         ? 0x2f0c0u
-                                              : 0x2b80u;
-  if(w(descriptor.data)!=offset||w(descriptor.data+4)!=rate||
-     adsr1!=0x80ff||adsr2!=(emad_loop?0x5fcb:0x5fc0)||w(descriptor.data+12)!=1||
-     (emad_loop?tail.size!=extent:tail.size<extent))return PCM_UNSUPPORTED();
-  if (r604) {
-    uint64_t hash = UINT64_C(0xcbf29ce484222325);
-    for (size_t j = 0; j < extent; j++)
-      hash = (hash ^ tail.data[j]) * UINT64_C(0x100000001b3);
-    if (hash != (program == 0x22 ? UINT64_C(0x6f1b8817b7b6ff27) : UINT64_C(0x4d650849853dbec3)))
-      return PCM_UNSUPPORTED();
-  }
-  if (slot2_loop) {
-    uint64_t hash = UINT64_C(0xcbf29ce484222325);
-    for (size_t j = 0; j < extent; j++)
-      hash = (hash ^ tail.data[j]) * UINT64_C(0x100000001b3);
-    if (hash != (program == 2 ? UINT64_C(0x24492a254a3f8785) : UINT64_C(0xec39dd68d2e02665)))
-      return PCM_UNSUPPORTED();
-  }
-  result=gh_audio_decode_ps_adpcm_loop(tail.data,extent,&candidate->pcm);
-  if(result){s->frontier=0x35fc;return result;}
-  if (slot2_loop && (candidate->pcm.source_bytes != (program == 2 ? 15824u : 3648u) ||
-                     candidate->pcm.loop_first != (program == 2 ? 989u : 228u) * 28u ||
-                     candidate->pcm.loop_frames != (program == 2 ? 962u : 198u) * 28u)) {
-    gh_audio_pcm_release(&candidate->pcm);
-    return PCM_UNSUPPORTED();
-  }
-  if (r300_ticket_loop &&
-      (candidate->pcm.source_bytes != 6080u || candidate->pcm.loop_first != 380u * 28u ||
-       candidate->pcm.loop_frames != 339u * 28u)) {
-    gh_audio_pcm_release(&candidate->pcm);
-    return PCM_UNSUPPORTED();
-  }
-  if (r505_3b0_loop && (candidate->pcm.source_bytes != 23424u || candidate->pcm.loop_first != 1464u * 28u ||
-                        candidate->pcm.loop_frames != 930u * 28u)) {
-    gh_audio_pcm_release(&candidate->pcm);
-    return PCM_UNSUPPORTED();
-  }
-  if(r201_machine_loop&&(candidate->pcm.source_bytes!=9392u||candidate->pcm.loop_first!=587u*28u||candidate->pcm.loop_frames!=294u*28u)){
-   gh_audio_pcm_release(&candidate->pcm);return PCM_UNSUPPORTED();
-  }
-  if((r806_loop&&(candidate->pcm.source_bytes!=15744u||candidate->pcm.loop_first!=984u*28u||
-       candidate->pcm.loop_frames!=793u*28u))||
-     /* Source block 279 begins the repeating span. Block 966 ends it. */
-     (cart_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=967u*28u||
-       candidate->pcm.loop_frames!=688u*28u))||
-     (press_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=290u*28u||
-       candidate->pcm.loop_frames!=213u*28u))||
-     (fire_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=957u*28u||
-       candidate->pcm.loop_frames!=634u*28u))||
-(gate_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_frames!=814u*28u))||
-     (fuse_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=534u*28u||
-         candidate->pcm.loop_frames!=531u*28u))){
-   gh_audio_pcm_release(&candidate->pcm);return PCM_UNSUPPORTED();
-  }
-  /* The stable PCM repeat is appended after the full first pass.
-   * Authored ADPCM block 197 marks its source, not its host PCM position. */
-  const size_t repeat_block=r604?(program==0x22?160u:164u):(r206||r804)?160u:r506?122u:pyramid?64u:lava?(program==0x18?223u:58u):197u;
-  const size_t blocks=extent/16;
-  if(ts_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=blocks*28u||
-               candidate->pcm.loop_frames!=(blocks-repeat_block)*28u)){
-   gh_audio_pcm_release(&candidate->pcm);return PCM_UNSUPPORTED();
-  }
-  /* Bake key-on in source sample time. The repeating tail uses the
-   * sustain level at loop entry in this native DSP reference. */
-  const uint16_t pitch=selected_pitch?selected_pitch:(uint16_t)(rate*4096u/48000u);
-  keyon_envelope env={.phase=1};
-  uint64_t next_sample=0;
-  for(uint64_t i=0;next_sample<candidate->pcm.loop_first;i++){
-   const uint32_t level=keyon_envelope_step(&env);
-   if(((i*pitch)>>12)>=next_sample){
-    int16_t *value=&candidate->pcm.samples[next_sample++];
-    *value=(int16_t)floor_shift((int64_t)*value*level,15);
+   const uint32_t shift = lava && r204_internal_bank(s->registry) ? 0x970u : 0;
+   const uint32_t offset = dograce_loop        ? (program == 1 ? 0u : 0x83a0u)
+                           : slot2_loop        ? (program == 2 ? 0u : 0x54c0u)
+                           : r505_3b0_loop     ? 0x124e0u
+                           : r300_ticket_loop  ? 0xb530u
+                           : r201_machine_loop ? 0x1cca0u
+                           : r806_loop         ? 0u
+                           : r604              ? (program == 0x22 ? 0xa9c0u : 0x12db0u)
+                           : r206              ? 0xac60u
+                           : r804              ? 0x2b80u
+                           : pyramid           ? (h(p + 4) == 10 ? 0x1b70u : 0u)
+                           : r506              ? 0u
+                           : cart_loop         ? 0xd950u
+                           : press_loop        ? 0x11b70u
+                           : fire_loop         ? 0u
+                           : lava              ? (program == 0x18 ? 0x8cf0u : 0xc3f0u) + shift
+                           : ts_loop           ? 0xdf40u
+                           : emad_loop         ? 0
+                           : fuse_loop         ? 0x2f0c0u
+                                               : 0x2b80u;
+   if (w(descriptor.data) != offset || w(descriptor.data + 4) != rate || adsr1 != 0x80ff ||
+       adsr2 != (emad_loop ? 0x5fcb : 0x5fc0) || w(descriptor.data + 12) != 1 ||
+       (emad_loop ? tail.size != extent : tail.size < extent))
+     return PCM_UNSUPPORTED();
+   if (r604) {
+     uint64_t hash = UINT64_C(0xcbf29ce484222325);
+     for (size_t j = 0; j < extent; j++)
+       hash = (hash ^ tail.data[j]) * UINT64_C(0x100000001b3);
+     if (hash != (program == 0x22 ? UINT64_C(0x6f1b8817b7b6ff27) : UINT64_C(0x4d650849853dbec3)))
+       return PCM_UNSUPPORTED();
    }
-  }
-  for(size_t i=candidate->pcm.loop_first;i<candidate->pcm.frames;i++)
-   candidate->pcm.samples[i]=(int16_t)floor_shift((int64_t)candidate->pcm.samples[i]*env.level,15);
-  candidate->emad_loop=(uint8_t)emad_loop;
-  if(slot2_loop||fuse_loop||fire_loop||press_loop||cart_loop||r201_machine_loop||r300_ticket_loop||r505_3b0_loop)candidate->combat_profile=1;
-  candidate->info.pitch_q12=pitch;
-  candidate->info.stop_current=0x7f00;
-  candidate->base_gain=(gate_loop||r806_loop)?(uint16_t)((uint64_t)s->mix.se_level_q8*(h(p+0x10)<<8)/0x7f00u):0;
-  candidate->info.level_q14=candidate->base_gain/2;
-  candidate->info.rate=rate;candidate->info.sample_slot=slot;
-  candidate->info.frames=(uint32_t)candidate->pcm.frames;
-  candidate->info.adsr1=adsr1;candidate->info.adsr2=adsr2;
-  candidate->info.program=program;candidate->info.bank=bank;
-  candidate->info.pending=1;candidate->info.channel=NONE;
-  return GH_VOICE_OK;
+   if (dograce_loop) {
+     uint64_t hash = UINT64_C(0xcbf29ce484222325);
+     for (size_t j = 0; j < extent; j++)
+       hash = (hash ^ tail.data[j]) * UINT64_C(0x100000001b3);
+     if (hash != (program == 1 ? UINT64_C(0x393b357be2ca77d7) : UINT64_C(0x8953ea0683f7e786)))
+       return PCM_UNSUPPORTED();
+   }
+   if (slot2_loop) {
+     uint64_t hash = UINT64_C(0xcbf29ce484222325);
+     for (size_t j = 0; j < extent; j++)
+       hash = (hash ^ tail.data[j]) * UINT64_C(0x100000001b3);
+     if (hash != (program == 2 ? UINT64_C(0x24492a254a3f8785) : UINT64_C(0xec39dd68d2e02665)))
+       return PCM_UNSUPPORTED();
+   }
+   result = gh_audio_decode_ps_adpcm_loop(tail.data, extent, &candidate->pcm);
+   if (result) {
+     s->frontier = 0x35fc;
+     return result;
+   }
+   if (slot2_loop && (candidate->pcm.source_bytes != (program == 2 ? 15824u : 3648u) ||
+                      candidate->pcm.loop_first != (program == 2 ? 989u : 228u) * 28u ||
+                      candidate->pcm.loop_frames != (program == 2 ? 962u : 198u) * 28u)) {
+     gh_audio_pcm_release(&candidate->pcm);
+     return PCM_UNSUPPORTED();
+   }
+   if (dograce_loop && (candidate->pcm.source_bytes != extent ||
+                        candidate->pcm.loop_first != (program == 1 ? 2106u : 2866u) * 28u ||
+                        candidate->pcm.loop_frames != (program == 1 ? 1601u : 2290u) * 28u)) {
+     gh_audio_pcm_release(&candidate->pcm);
+     return PCM_UNSUPPORTED();
+   }
+   if (r300_ticket_loop &&
+       (candidate->pcm.source_bytes != 6080u || candidate->pcm.loop_first != 380u * 28u ||
+        candidate->pcm.loop_frames != 339u * 28u)) {
+     gh_audio_pcm_release(&candidate->pcm);
+     return PCM_UNSUPPORTED();
+   }
+   if (r505_3b0_loop &&
+       (candidate->pcm.source_bytes != 23424u || candidate->pcm.loop_first != 1464u * 28u ||
+        candidate->pcm.loop_frames != 930u * 28u)) {
+     gh_audio_pcm_release(&candidate->pcm);
+     return PCM_UNSUPPORTED();
+   }
+   if (r201_machine_loop &&
+       (candidate->pcm.source_bytes != 9392u || candidate->pcm.loop_first != 587u * 28u ||
+        candidate->pcm.loop_frames != 294u * 28u)) {
+     gh_audio_pcm_release(&candidate->pcm);
+     return PCM_UNSUPPORTED();
+   }
+   if ((r806_loop && (candidate->pcm.source_bytes != 15744u || candidate->pcm.loop_first != 984u * 28u ||
+                      candidate->pcm.loop_frames != 793u * 28u)) ||
+       /* Source block 279 begins the repeating span. Block 966 ends it. */
+       (cart_loop && (candidate->pcm.source_bytes != extent || candidate->pcm.loop_first != 967u * 28u ||
+                      candidate->pcm.loop_frames != 688u * 28u)) ||
+       (press_loop && (candidate->pcm.source_bytes != extent || candidate->pcm.loop_first != 290u * 28u ||
+                       candidate->pcm.loop_frames != 213u * 28u)) ||
+       (fire_loop && (candidate->pcm.source_bytes != extent || candidate->pcm.loop_first != 957u * 28u ||
+                      candidate->pcm.loop_frames != 634u * 28u)) ||
+       (gate_loop && (candidate->pcm.source_bytes != extent || candidate->pcm.loop_frames != 814u * 28u)) ||
+       (fuse_loop && (candidate->pcm.source_bytes != extent || candidate->pcm.loop_first != 534u * 28u ||
+                      candidate->pcm.loop_frames != 531u * 28u))) {
+     gh_audio_pcm_release(&candidate->pcm);
+     return PCM_UNSUPPORTED();
+   }
+   /* The stable PCM repeat is appended after the full first pass.
+   * Authored ADPCM block 197 marks its source, not its host PCM position. */
+   const size_t repeat_block = r604             ? (program == 0x22 ? 160u : 164u)
+                               : (r206 || r804) ? 160u
+                               : r506           ? 122u
+                               : pyramid        ? 64u
+                               : lava           ? (program == 0x18 ? 223u : 58u)
+                                                : 197u;
+   const size_t blocks = extent / 16;
+   if (ts_loop && (candidate->pcm.source_bytes != extent || candidate->pcm.loop_first != blocks * 28u ||
+                   candidate->pcm.loop_frames != (blocks - repeat_block) * 28u)) {
+     gh_audio_pcm_release(&candidate->pcm);
+     return PCM_UNSUPPORTED();
+   }
+   /* Bake key-on in source sample time. The repeating tail uses the
+   * sustain level at loop entry in this native DSP reference. */
+   const uint16_t pitch = selected_pitch ? selected_pitch : (uint16_t)(rate * 4096u / 48000u);
+   keyon_envelope env = {.phase = 1};
+   uint64_t next_sample = 0;
+   for (uint64_t i = 0; next_sample < candidate->pcm.loop_first; i++) {
+     const uint32_t level = keyon_envelope_step(&env);
+     if (((i * pitch) >> 12) >= next_sample) {
+       int16_t *value = &candidate->pcm.samples[next_sample++];
+       *value = (int16_t)floor_shift((int64_t)*value * level, 15);
+     }
+   }
+   for (size_t i = candidate->pcm.loop_first; i < candidate->pcm.frames; i++)
+     candidate->pcm.samples[i] = (int16_t)floor_shift((int64_t)candidate->pcm.samples[i] * env.level, 15);
+   candidate->emad_loop = (uint8_t)emad_loop;
+   if (dograce_loop || slot2_loop || fuse_loop || fire_loop || press_loop || cart_loop ||
+       r201_machine_loop || r300_ticket_loop || r505_3b0_loop)
+     candidate->combat_profile = 1;
+   candidate->info.pitch_q12 = pitch;
+   candidate->info.stop_current = 0x7f00;
+   candidate->base_gain = (gate_loop || r806_loop)
+                              ? (uint16_t)((uint64_t)s->mix.se_level_q8 * (h(p + 0x10) << 8) / 0x7f00u)
+                              : 0;
+   candidate->info.level_q14 = candidate->base_gain / 2;
+   candidate->info.rate = rate;
+   candidate->info.sample_slot = slot;
+   candidate->info.frames = (uint32_t)candidate->pcm.frames;
+   candidate->info.adsr1 = adsr1;
+   candidate->info.adsr2 = adsr2;
+   candidate->info.program = program;
+   candidate->info.bank = bank;
+   candidate->info.pending = 1;
+   candidate->info.channel = NONE;
+   return GH_VOICE_OK;
  }
  const int r104_take=em50_take_profile(candidate,bank,program,p,NULL);
  if(r104_take&&!em50_take_profile(candidate,bank,program,p,descriptor.data))
@@ -11437,6 +11555,10 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
    return &signal;
  }
  if(bank==1&&program==0x2b&&!strcmp(archive,"se/em65.afs"))return &em65_adx;
+ if (bank == 2 && program == 3 && !strcmp(archive, "se/r000.afs")) {
+   static const sequence_clip race = {3, 0, 0, 2, 48, 100, 1, 151552, 132991, 0x0901bb80, 0x02007f7f};
+   return &race;
+ }
  if(bank!=2)return NULL;
  if (!strcmp(archive, "se/r301.afs")) {
    static const sequence_clip mast = {0x32, 2, 2, 2, 48, 100, 1, 318550, 283098, 0x0901bb80, 0x02007f7f};
@@ -11660,6 +11782,23 @@ static const sequence_clip *r201_machine_adx_clip(const gh_se_voice_engine *s, c
 /* R103 REL0448 attaches each original line to its authored arena stamp. */
 /* REL3358 uses positioned SeCall on the real OL416 mast. The issued
  * packet is independent of that model once the ADX has entered the queue. */
+static const sequence_clip *dograce_positioned_adx_clip(const gh_se_voice_engine *s, const struct voice *v)
+{
+  if (!v->registered_dograce_positioned || v->model || v->source_owner || v->part_index != -1 ||
+      v->requested_bank != 2 || v->info.bank != 2 || v->requested_program != 3 || v->info.program != 3 ||
+      w(v->descriptor) != 0x00030002u)
+    return NULL;
+  const char *path = NULL;
+  uint8_t current[48];
+  uint64_t hash = UINT64_C(0xcbf29ce484222325);
+  for (unsigned i = 4; i < 48; i++)
+    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  if (hash != UINT64_C(0x39dd589ba7565189) || gh_audio_external_path(s->registry, 2, &path) ||
+      strcmp(path, "se/r000.afs") || gh_audio_get_program(s->registry, 2, 3, 0, current) ||
+      memcmp(current, v->descriptor, 48))
+    return NULL;
+  return find_sequence_clip(path, 2, 3);
+}
 static const sequence_clip *r301_positioned_adx_clip(const gh_se_voice_engine *s, const struct voice *v)
 {
   if (!v->registered_r301_positioned || v->model || v->source_owner || v->part_index != -1 ||
@@ -11733,11 +11872,13 @@ static gh_voice_status sequence_prepare(gh_se_voice_engine *s,struct voice *v)
  gh_adx_info info;
  gh_adx_error error=gh_adx_open(encoded,(size_t)bytes,&config->key,&decoder);
  if(!error)error=gh_adx_inspect(decoder,&info);
- const int looped_core=v->info.bank==0&&(v->info.program==4||v->info.program==7);
+  const int looped_core=v->info.bank==0&&(v->info.program==4||v->info.program==7);
+ const int looped_race=dograce_positioned_adx_clip(s,v)!=NULL;
  const uint32_t source_rate=sequence_clip_rate(v);
  if(error||info.channels!=clip->channels||info.sample_rate!=source_rate||info.sample_count!=clip->frames||
     (looped_core?(!info.loop_enabled||info.loop_start!=8448||info.loop_end!=222256||
-              info.data_offset!=736):info.loop_enabled)){
+              info.data_offset!=736):looped_race?(!info.loop_enabled||info.loop_start!=13792||
+              info.loop_end!=128480||info.data_offset!=868):info.loop_enabled)){
   gh_adx_close(decoder);
   free(encoded);
   return unsupported(s,0x32bb48);
@@ -11759,7 +11900,7 @@ static gh_voice_status sequence_prepare(gh_se_voice_engine *s,struct voice *v)
  }
  /* 373D90 enables the verified ADX repeat with 32B188 before memory start. */
  v->pcm=(gh_adpcm_pcm){.samples=samples,.frames=clip->frames,.source_bytes=(size_t)bytes,
-    .loop_first=looped_core?info.loop_start:0,.loop_frames=looped_core?info.loop_end-info.loop_start:0};
+    .loop_first=(looped_core||looped_race)?info.loop_start:0,.loop_frames=(looped_core||looped_race)?info.loop_end-info.loop_start:0};
  v->info.frames=clip->frames;
  /* 37C6A0 scales descriptor level 127 by the authored AFD weight.
   * 37D3C8 uses the existing SE mixer before the separate 373FF0 gain. */
@@ -11777,7 +11918,7 @@ static gh_voice_status sequence_gain(gh_se_voice_engine *s,const struct voice *v
  if(!isfinite(master)||!isfinite(category)||master<0||master>127||category<0||category>127)
   return unsupported(s,0x373ff0);
  unsigned base=v->base_gain;
- if((v->source_owner || v->registered_r301_positioned) && v->external_channels && v->info.position_mode==2){
+ if((v->source_owner || v->registered_r301_positioned || v->registered_dograce_positioned) && v->external_channels && v->info.position_mode==2){
   const char *path=NULL;
   if(gh_audio_external_path(s->registry,v->info.bank,&path))return unsupported(s,0x373d90);
   const sequence_clip *clip=find_sequence_clip(path,v->info.bank,v->info.program);
@@ -12549,6 +12690,82 @@ gh_voice_status gh_se_voice_request_slot2_002cb968(gh_se_voice_engine *s, const 
   *handle = s->serial;
   return GH_VOICE_OK;
 }
+
+gh_voice_status gh_se_voice_request_dograce_002cb968(gh_se_voice_engine *s, const void *owner,
+                                                     gh_se_positioned_authorize authorize, int16_t program,
+                                                     const float position[4], gh_se_attached_probe probe,
+                                                     void *context, uint32_t *handle)
+{
+  if (!s || !handle || !position || !probe || !owner || !authorize)
+    return GH_VOICE_ARGUMENT;
+  *handle = 0;
+  s->frontier = 0;
+  if ((program < 0 || ((program > 3) && (program != 0xb0 && program != 0xb1))) ||
+      !authorize(owner, program, position))
+    return unsupported(s, 0x2cb968);
+  unsigned slot = 0;
+  while (slot < 64 && s->voices[slot].used)
+    ++slot;
+  if (slot == 64)
+    return GH_VOICE_OK;
+  for (unsigned i = 0; i < 4; i++)
+    if (!isfinite(position[i]))
+      return unsupported(s, 0x2cde28);
+  struct voice v = {.part_index = -1,
+                    .requested_bank = 2,
+                    .requested_program = program,
+                    .registered_dograce_positioned = 1,
+                    .probe = probe,
+                    .probe_context = context,
+                    .info = {.bank = 2, .program = program, .channel = NONE, .position_mode = 2}};
+  gh_audio_status result = gh_audio_get_program(s->registry, 2, program, 0, v.descriptor);
+  if (result == GH_AUDIO_NOT_FOUND || result == GH_AUDIO_DISABLED || result == GH_AUDIO_BOUNDS)
+    return GH_VOICE_OK;
+  if (result)
+    return unsupported(s, 0x374cb8);
+  const sequence_clip *clip = program == 3 ? dograce_positioned_adx_clip(s, &v) : NULL;
+  if (program == 3 ? !clip : !dograce_positioned_pcm(s, &v, NULL))
+    return unsupported(s, 0x2cdff0);
+  if (clip) {
+    if (!s->sequence.disc)
+      return unsupported(s, 0x2ca34c);
+    v.external_channels = clip->channels;
+    v.combat_profile = 1;
+    v.info.sample_slot = clip->row;
+    v.info.rate = 48000;
+    v.info.pitch_q12 = 4096;
+    /* 37C160 starts the link at unity, including a positioned ADX with
+     * no actor. The stop ramp must remain independent of spatial gain. */
+    v.info.stop_current = 0x7f00;
+    v.info.pending = 1;
+  }
+  memcpy(v.info.source_position, position, 16);
+  v.info.source_position[1] += 1.3f;
+  v.flags18 = v.descriptor[0x20] | (uint32_t)v.descriptor[0x24] << 8;
+  v.flags1c = v.descriptor[0x25] | (uint32_t)v.descriptor[0x26] << 8;
+  if (v.flags1c & 6u)
+    v.flags1c |= 1u;
+  if (!clip) {
+    gh_voice_status status = prepare_pcm(s, 2, program, v.descriptor, &v);
+    if (status)
+      return status;
+  }
+  v.used = 1;
+  v.priority = v.descriptor[8];
+  v.group_first = v.descriptor[6];
+  v.group_count = (uint8_t)(v.descriptor[7] + 1);
+  v.replace_equal = 1;
+  if (!++s->serial)
+    ++s->serial;
+  v.info.original_handle = s->serial;
+  v.next = s->head;
+  s->voices[slot] = v;
+  s->head = (int)slot;
+  *handle = s->serial;
+  return GH_VOICE_OK;
+}
+
+#include "se_voice_dograce_result_positioned.inc"
 
 gh_voice_status gh_se_voice_request_r301_cannon_002cb968(gh_se_voice_engine *s, const void *owner,
                                                          gh_se_positioned_authorize authorize,
@@ -15559,7 +15776,7 @@ static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
  /* Keep all visible parameters transactional if the native endpoint fails. */
  struct voice mixed={.info=v->info,.spatial_gain=(uint16_t)gain,.emad_occluded=(uint8_t)occluded,
    .source_owner=v->source_owner,.external_channels=v->external_channels,
-   .registered_r301_positioned=v->registered_r301_positioned};
+   .registered_r301_positioned=v->registered_r301_positioned,.registered_dograce_positioned=v->registered_dograce_positioned};
  mixed.info.pan=(uint16_t)pan;
  apply_spatial_mix(s,&mixed);
  if(!v->info.pending&&v->info.native_voice){
@@ -16095,6 +16312,20 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
    return unsupported(s,0x2ce588);
  if (v->registered_r301_ball && v->info.pending && !r301_ball_core104_voice(s, v, NULL))
    return unsupported(s, 0x2ce588);
+ if (v->registered_dograce_positioned) {
+   if (v->info.pending && !dograce_positioned_pcm(s, v, NULL) && !dograce_positioned_adx_clip(s, v))
+     return unsupported(s, 0x2cdff0);
+   gh_se_attached_environment current = {0};
+   gh_voice_status status = v->probe(v->probe_context, v->info.source_position, 1, &current, &s->frontier);
+   return status ? status : spatial_update(s, v, &current);
+ }
+ if (v->registered_dograce_result) {
+   if (v->info.pending && !dograce_result_positioned_pcm(s, v, NULL))
+     return unsupported(s, 0x2cdff0);
+   gh_se_attached_environment current = {0};
+   gh_voice_status status = v->probe(v->probe_context, v->info.source_position, 1, &current, &s->frontier);
+   return status ? status : spatial_update(s, v, &current);
+ }
  if (v->registered_slot2_positioned) {
    if (v->info.pending && !slot2_positioned_pcm(s, v, NULL))
      return unsupported(s, 0x2cdff0);

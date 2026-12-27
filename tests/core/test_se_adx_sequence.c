@@ -31,6 +31,7 @@ typedef struct {
 static struct {
     recorded_voice voices[192];
     unsigned count,fail_next;
+    size_t expected_loop_first,expected_loop_frames;
 } transport;
 
 static uint64_t pcm_hash(const int16_t *pcm,size_t frames)
@@ -69,7 +70,9 @@ gh_voice_status __wrap_gh_audio_output_play(gh_audio_output *output,const gh_adp
 gh_voice_status __wrap_gh_audio_output_play_q12(gh_audio_output *output,const gh_adpcm_pcm *pcm,
     uint16_t pitch,float left,float right,uint32_t *handle)
 {
-    CHECK(pcm->loop_first==815u*28u&&pcm->loop_frames==814u*28u&&pitch==1365);
+    const size_t first=transport.expected_loop_first?transport.expected_loop_first:815u*28u;
+    const size_t repeat=transport.expected_loop_frames?transport.expected_loop_frames:814u*28u;
+    CHECK(pcm->loop_first==first&&pcm->loop_frames==repeat&&pitch==1365);
     return record_play(output,pcm,48000,left,right,handle,1);
 }
 
@@ -1341,6 +1344,8 @@ static void check_r301_positioned_mast_adx_stop(gh_audio_registry *registry, gh_
   gh_se_voice_destroy(voices);
 }
 
+#include "dograce_positioned_audio_fixture.inc"
+#include "dograce_result_positioned_voice_fixture.inc"
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -1509,6 +1514,8 @@ int main(int argc,char **argv)
     check_player_charge_impact(registry,disc,&control,elf,elf_bytes);
     check_r702_origin_adx(registry,disc,&control,elf,elf_bytes);
     check_r800_gondola_adx(registry,disc,&control,elf,elf_bytes);
+    check_dograce_positioned_audio(registry,disc,&control,elf,elf_bytes);
+    check_dograce_result_positioned(registry,disc,&control,elf,elf_bytes);
     free(elf);
     gh_audio_registry_destroy(registry);
     gh_disc_close(disc);

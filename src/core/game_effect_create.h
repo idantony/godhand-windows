@@ -442,6 +442,7 @@ int gh_effect_r204_exchange_attack_room_exit_owner(const gh_actor_model *,const 
 gh_effect_status gh_effect_create_detach_event_enemy(gh_game_effects *,const gh_actor_model *);
 gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *,const gh_title_player_view *);
 gh_effect_status gh_effect_create_detach_ol0e_debris(gh_game_effects *,const gh_actor_model *);
+gh_effect_status gh_effect_create_detach_om371_run_dust(gh_game_effects *,const gh_actor_model *);
 gh_effect_status gh_effect_create_detach_stopped_event_effects(gh_game_effects *,const gh_title_player_view *,int event);
 gh_effect_status gh_effect_create_actor_has_live_refs(const gh_game_effects *,
  const gh_title_player_view *,int *borrowed);

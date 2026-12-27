@@ -524,10 +524,12 @@ static gh_bgm_status create_native_request_mode(gh_bgm_requests*s,uint32_t event
  if(!s->native_enabled){gh_bgm_status prefix=gh_bgm_event_set_prefix_002d15a8(s,event,a3,a4);if(mode==1)for(unsigned i=0;i<16;i++)if(s->requests[i].occupied&&!s->requests[i].linked){w32(s->requests[i].scalar+0x94,1);w32(s->requests[i].scalar+0x98,0);break;}return prefix==GH_BGM_NOT_READY?GH_BGM_OK:prefix;}
  /* Direct, unpaused calls with zero optional arguments. The two table
   * result cues come from 1D3508/1D3808; Slot2 uses entry31 at1E4A54,
-  * win32 at1E5DE8/1E5FCC and win33 at1E6350. Original BGM0 AFD/AFS
+  * win32 at1E5DE8/1E5FCC and win33 at1E6350. DogRace starts 23 at
+  * 1EAA8C, then 25/24 at 1EB418/1EB458. Original BGM0 AFD/AFS
   * association, stream format and ordinary EventStop remain authoritative. */
  if ((mode == 5 && event != 0 &&
-      (paused || (event != 0x28 && event != 0x29 && event != 0x31 && event != 0x32 && event != 0x33))) ||
+      (paused || (event != 0x23 && event != 0x24 && event != 0x25 &&
+                  event != 0x28 && event != 0x29 && event != 0x31 && event != 0x32 && event != 0x33))) ||
      event > 55 || a3 || a4)
    return fail(s, 0x2cc728, GH_BGM_UNSUPPORTED);
  gh_bgm_status e=gh_bgm_event_set_prefix_002d15a8(s,event,a3,a4);if(e==GH_BGM_NOT_READY||e==GH_BGM_OK)return GH_BGM_OK; /*actualvoid ignoresnotready/full*/
@@ -838,6 +840,23 @@ gh_bgm_status gh_bgm_requests_fade_all_002d2178(gh_bgm_requests *s, float frames
     gh_bgm_status status = fade_out_request(s, q, (u32(q->scalar + 0x4c) & 2) ? 3 : frames);
     if (status)
       return status;
+  }
+  s->frontier = 0;
+  return GH_BGM_OK;
+}
+gh_bgm_status gh_bgm_requests_battle_resume_002d14f8(gh_bgm_requests *s, float frames)
+{
+  if (!own(s))
+    return GH_BGM_ARGUMENT;
+  if (!isfinite(frames) || frames < 0)
+    return fail(s, 0x2cd548, GH_BGM_UNSUPPORTED);
+  for (int i = s->head; i >= 0; i = s->requests[i].next) {
+    request *q = &s->requests[i];
+    if (u32(q->scalar + 0xb0) == 2 || !(u32(q->scalar + 0x98) & 0x100000u))
+      continue;
+    gh_bgm_status e = resume_request(s, q, frames, 0x400000u, 0x100000u);
+    if (e)
+      return e;
   }
   s->frontier = 0;
   return GH_BGM_OK;

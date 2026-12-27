@@ -296,6 +296,16 @@ static gh_id_error draw_view(gh_mc_renderer *r,const gh_id_render_view *s,const 
 }
 extern "C" gh_id_error gh_mc_renderer_draw_view(gh_mc_renderer *r,const gh_id_render_view *s,const gh_id_draw_job *job)
 {return draw_view(r,s,job,nullptr);}
+/* DogRace's original three IDBase runs (0/45,1/29,2/6) all submit
+ * through 2AAC28. 2AAC78 sets the sprite/digit local Z to zero;
+ * text takes its own signed entry+8E via 2AB140..2AB158 instead. */
+static bool dograce_native_panel(const gh_id_render_view *view, const gh_id_draw_job *job)
+{
+  if (view->base->resource_number != 0x14 || view->base->id < 0 || view->base->id > 2)
+    return false;
+  const unsigned counts[3] = {45, 29, 6};
+  return job->entry->source_index < counts[view->base->id];
+}
 extern "C" gh_id_error gh_mc_renderer_queue_view(gh_mc_renderer *r,const gh_id_render_view *view,const gh_id_draw_job *job,gh_ui_ot_tag *tag)
 {
     if(!r||!r->begun||!view||!view->base||!view->manager||!job||!job->entry||!tag)return GH_ID_ARGUMENT;
@@ -324,7 +334,7 @@ extern "C" gh_id_error gh_mc_renderer_queue_view(gh_mc_renderer *r,const gh_id_r
         // R501's resource 18h submits sprites, digits and room labels together.
         // 2AAC78 clears local +30 before 2AAEF0 and 2AAFF0 share it.
         const bool cannon = view->base->resource_number == 0x18;
-        if ((view->base->resource_number == 7 || boss_panel || cannon) && job->entry->kind == 0 &&
+        if ((view->base->resource_number == 7 || boss_panel || cannon || dograce_native_panel(view,job)) && job->entry->kind == 0 &&
             job->consumer_address == 0x2aaef0) {
           // Chapter map 1640E8 and single-boss Trans 13CF20 call 2AAC28,
           // which writes zero to its local draw environment +30.
@@ -403,7 +413,8 @@ static gh_id_error queue_text_groups(gh_mc_renderer *r,const gh_id_render_view *
     const bool chapter_map=view->base->resource_number==7&&job->consumer_address==0x2ab0b8;
     const bool cannon=view->base->resource_number==0x18&&job->entry->message>=0x1002&&
         job->entry->message<=0x1004&&job->consumer_address==0x2ab0b8;
-    const bool entry_z=cannon||cockpit_prompt(view,job)||results_unlock_message(view,job);
+    const bool entry_z=cannon||cockpit_prompt(view,job)||results_unlock_message(view,job)||
+        (dograce_native_panel(view,job)&&job->entry->kind==2&&job->consumer_address==0x2ab0b8);
     const uint32_t font_bank=(tutorial||entry_z)?(view->base->mode==6?job->entry->b8d:view->base->mode):6;
     if(font_bank>=10)return GH_ID_UNSUPPORTED;
     try {
@@ -468,7 +479,8 @@ extern "C" gh_id_error gh_mc_renderer_queue_view_groups_with_chapter(gh_mc_rende
     if(!r||!r->begun||!view||!view->base||!view->manager||!job||!job->entry||!count)return GH_ID_ARGUMENT;
     if(r->flushing||r->queue_failed||r->status.jobs)return GH_ID_BUSY;
     if(null_texture(view,job->entry)){*count=0;return GH_ID_OK;}
-    if(cockpit_prompt(view,job)||results_unlock_message(view,job))
+    if(cockpit_prompt(view,job)||results_unlock_message(view,job)||
+       (dograce_native_panel(view,job)&&job->entry->kind==2&&job->consumer_address==0x2ab0b8))
         return queue_text_groups(r,view,job,0,tags,capacity,count);
     /* Original 2AB11C selects base mode/entry bank and depth5;
      * 2AB154 supplies entry h8e as the font Z. Reuse the resident font
@@ -495,7 +507,7 @@ extern "C" gh_id_error gh_mc_renderer_queue_view_groups_with_chapter(gh_mc_rende
         for(size_t i=0;i<n;i++){
             QueuedCommand command;command.kind=CommandKind::NUMBER;command.number=digits[i];
             command.id={*view,*view->base,*job->entry,job->entry_index,job->consumer_address};
-            if ((view->base->resource_number==7 || view->base->resource_number==0x18) &&
+            if ((view->base->resource_number==7 || view->base->resource_number==0x18 || dograce_native_panel(view,job)) &&
                 job->consumer_address==0x2aaff0)
                 command.id.z_known=true; /* Same local +30 through 2AAFF0. */
             r->queued.push_back(command);

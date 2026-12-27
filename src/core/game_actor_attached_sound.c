@@ -70,6 +70,36 @@ gh_actor_motion_status gh_actor_attached_sound_slot2_positioned(void *opaque, co
   return status ? (status == GH_VOICE_UNSUPPORTED ? GH_ACTOR_MOTION_UNSUPPORTED : GH_ACTOR_MOTION_CALLEE)
                 : GH_ACTOR_MOTION_OK;
 }
+gh_actor_motion_status gh_actor_attached_sound_dograce_positioned(void *opaque, const void *owner,
+                                                                  gh_se_positioned_authorize authorize,
+                                                                  int16_t program, const float position[4],
+                                                                  uint32_t *handle, uint32_t *pc)
+{
+  gh_actor_attached_sound *s = opaque;
+  if (!s || !s->bound || !owner || !authorize || !position || !handle || !pc)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  gh_voice_status status = gh_se_voice_request_dograce_002cb968(s->b.voices, owner, authorize, program,
+                                                                position, probe, s, handle);
+  s->detail = status;
+  *pc = s->frontier = gh_se_voice_frontier(s->b.voices);
+  return status ? (status == GH_VOICE_UNSUPPORTED ? GH_ACTOR_MOTION_UNSUPPORTED : GH_ACTOR_MOTION_CALLEE)
+                : GH_ACTOR_MOTION_OK;
+}
+gh_actor_motion_status
+gh_actor_attached_sound_dograce_result_positioned(void *opaque, const void *owner,
+                                                  gh_se_positioned_authorize authorize, int16_t program,
+                                                  const float position[4], uint32_t *handle, uint32_t *pc)
+{
+  gh_actor_attached_sound *s = opaque;
+  if (!s || !s->bound || !owner || !authorize || !position || !handle || !pc)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  gh_voice_status status = gh_se_voice_request_dograce_result_002cb968(
+      s->b.voices, owner, authorize, program, position, probe, s, s->b.random, handle);
+  s->detail = status;
+  *pc = s->frontier = gh_se_voice_frontier(s->b.voices);
+  return status ? (status == GH_VOICE_UNSUPPORTED ? GH_ACTOR_MOTION_UNSUPPORTED : GH_ACTOR_MOTION_CALLEE)
+                : GH_ACTOR_MOTION_OK;
+}
 gh_actor_motion_status gh_actor_attached_sound_r301_cannon_positioned(void *opaque, const void *owner,
                                                                       gh_se_positioned_authorize authorize,
                                                                       int16_t program,

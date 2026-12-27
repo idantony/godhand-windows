@@ -36,6 +36,13 @@ typedef gh_voice_status (*gh_se_attached_probe)(void *,const float position[4],i
 typedef int (*gh_se_positioned_authorize)(const void *,int16_t,const float [4]);
 gh_voice_status gh_se_voice_request_slot2_002cb968(gh_se_voice_engine *,const void *,gh_se_positioned_authorize,
  int16_t,const float [4],gh_se_attached_probe,void *,uint32_t *);
+gh_voice_status gh_se_voice_request_dograce_002cb968(gh_se_voice_engine *, const void *,
+                                                     gh_se_positioned_authorize, int16_t, const float[4],
+                                                     gh_se_attached_probe, void *, uint32_t *);
+gh_voice_status gh_se_voice_request_dograce_result_002cb968(gh_se_voice_engine *, const void *,
+                                                            gh_se_positioned_authorize, int16_t,
+                                                            const float[4], gh_se_attached_probe, void *,
+                                                            gh_game_mt *, uint32_t *);
 gh_voice_status gh_se_voice_request_r301_cannon_002cb968(gh_se_voice_engine *,const void *,gh_se_positioned_authorize,
  int16_t,const float [4],gh_se_attached_probe,void *,uint32_t *);
 typedef gh_voice_status (*gh_se_attached_random)(void *,uint32_t *word,uint32_t *frontier);

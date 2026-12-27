@@ -118,6 +118,12 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
   const int pod = kind == 8 && (profile == 0x00010206u || profile == 0x00510058u ||
                                 profile == 0x00530058u || profile == 0x001f00bdu ||
                                 profile == 0x001900cdu || profile == 0x001a00cdu);
+  /* Original2A8514 releases the previous Run mode1 emitter before rebinding.
+   * The public bound proof pins the captured371 factory/resource/part epoch;
+   * current C1 may already be changing and is not a release precondition. */
+  const int race_dog = kind == 1 && profile == 0x00540000u && actor && actor->bytes &&
+                       actor->size == 0x610 && actor->original_vtable214 == 0x4283d8 &&
+                       rd(actor->bytes + 0x214) == 0x4283d8 && (rd(actor->bytes + 0x2fc) >> 16) == 0x371;
   const int pressure=kind==5&&profile==0x00070058u;
   const int enemy_ambient=kind==4&&(profile==0x000b0058u||profile==0x000c0058u||profile==0x000e0058u);
   const int attached=(kind==-1&&(profile==0x003c0063u||profile==0x001900a8u))||(kind==7&&profile==0x00050058u)||kind==4||(kind==5&&profile==0x004e0000u)||(kind==3&&(profile==0x00040000u||profile==0x00210000u||profile==0x00250000u))||
@@ -157,7 +163,7 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
           gh_effect_devil_emitter_is_bound(b->effects, &view) ||
           ((pressure || enemy_ambient) && gh_effect_enemy_light_emitter_is_bound(b->effects, &view)) ||
           (catapult && gh_effect_r200_catapult_part_is_bound(view.record, view.actor, view.selector)) ||
-          ((om359 || pod || em11) &&
+          ((om359 || pod || em11 || race_dog) &&
            (gh_effect_registered_object_emitter_is_bound(b->effects, &view) ||
             gh_effect_registered_object_root_emitter_is_bound(b->effects, &view))) ||
           (kind == 0 && ((gh_effect_em6a_entry_emitter_is_bound(&view) ||

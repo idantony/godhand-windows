@@ -81,28 +81,32 @@ static gh_ui_error upload(gh_ui_polygon_renderer *r,const gh_id_texture *t,const
  try{r->textures.push_back(std::move(texture));}catch(const std::bad_alloc&){return GH_UI_MEMORY;}*handle=(uint32_t)r->textures.size();return GH_UI_OK;
 }
 extern "C" gh_ui_error gh_ui_polygon_upload(gh_ui_polygon_renderer*r,const gh_id_texture*t,const unsigned char*p,size_t n,uint32_t*h){
- // CORE language TBL1 item8 supplies the diagonal Game Over stripe.
- if(t&&t->tex0==GH_ID_TIM2_32X32_PSMT8_TEX0)
-  return upload(r,t,p,n,h,32,32,19);
- // The cockpit's rotated radar may also use the original T32 atlas.
- if(t&&t->tex0==GH_ID_RADAR_TEX0)
-  return upload(r,t,p,n,h,128,256,19);
- // Original2AAEF0 also rotates language TBL1 item16, the same
- // T32/PSMT8 128x128 atlas already decoded by the ID texture layer.
- if (t && t->tex0 == GH_ID_PAD_ICON_TEX0)
-   return upload(r, t, p, n, h, 128, 128, 19);
- // Cockpit radar arrows use language TBL1 item20 on this shared path.
- if(t&&t->tex0==GH_ID_TIM2_64X32_PSMT8_TEX0)
-  return upload(r,t,p,n,h,64,32,19);
- // Core TBL1 item45 is the original rotated 128x64 room-key pickup graphic.
- if(t&&t->tex0==GH_ID_TIM2_128X64_PSMT4_TEX0)
-  return upload(r,t,p,n,h,128,64,20);
- // Actual ActionButton recovery arrow uses the rectangular PSMT8 atlas.
- if(t&&t->width==128&&t->height==64)
-  return upload(r,t,p,n,h,128,64,19);
- if(t&&t->tex0==GH_ID_TIM2_64X64_PSMT8_TEX0)
-  return upload(r,t,p,n,h,64,64,19);
- return upload(r,t,p,n,h,64,64,20);
+  // DogRace ID14, TBL1 item 1 (one-based). The wager arrows 34/35
+  // rotate strips from the bottom of the 512x512 background texture.
+  if (t && t->tex0 == UINT64_C(0x2000000265320000) && t->source.size == 0x405e0)
+    return upload(r, t, p, n, h, 512, 512, 19);
+  // CORE language TBL1 item8 supplies the diagonal Game Over stripe.
+  if (t && t->tex0 == GH_ID_TIM2_32X32_PSMT8_TEX0)
+    return upload(r, t, p, n, h, 32, 32, 19);
+  // The cockpit's rotated radar may also use the original T32 atlas.
+  if (t && t->tex0 == GH_ID_RADAR_TEX0)
+    return upload(r, t, p, n, h, 128, 256, 19);
+  // Original2AAEF0 also rotates language TBL1 item16, the same
+  // T32/PSMT8 128x128 atlas already decoded by the ID texture layer.
+  if (t && t->tex0 == GH_ID_PAD_ICON_TEX0)
+    return upload(r, t, p, n, h, 128, 128, 19);
+  // Cockpit radar arrows use language TBL1 item20 on this shared path.
+  if (t && t->tex0 == GH_ID_TIM2_64X32_PSMT8_TEX0)
+    return upload(r, t, p, n, h, 64, 32, 19);
+  // Core TBL1 item45 is the original rotated 128x64 room-key pickup graphic.
+  if (t && t->tex0 == GH_ID_TIM2_128X64_PSMT4_TEX0)
+    return upload(r, t, p, n, h, 128, 64, 20);
+  // Actual ActionButton recovery arrow uses the rectangular PSMT8 atlas.
+  if (t && t->width == 128 && t->height == 64)
+    return upload(r, t, p, n, h, 128, 64, 19);
+  if (t && t->tex0 == GH_ID_TIM2_64X64_PSMT8_TEX0)
+    return upload(r, t, p, n, h, 64, 64, 19);
+  return upload(r, t, p, n, h, 64, 64, 20);
 }
 extern "C" gh_ui_error gh_ui_polygon_upload_fan16(gh_ui_polygon_renderer*r,const gh_id_texture*t,const unsigned char*p,size_t n,uint32_t*h){return upload(r,t,p,n,h,16,16,20);}
 extern "C" gh_ui_error gh_ui_polygon_upload_number128(gh_ui_polygon_renderer*r,const gh_id_texture*t,const unsigned char*p,size_t n,uint32_t*h){return upload(r,t,p,n,h,128,128,t&&((t->tex0>>20)&63)==19?19:20);}

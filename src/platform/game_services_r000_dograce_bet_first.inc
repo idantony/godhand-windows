@@ -1,6 +1,8 @@
 /* R0001EB718 and Main1EA1A8 state0 through its real neutral betting
  * frame. Input handlers remain explicit; no wager or selection is invented. */
 #include "game_services_r000_dograce_bet_control.inc"
+static int room_r000_dograce_race(gh_game_services *,uint32_t *);
+static int room_r000_dograce_result(gh_game_services *,uint32_t *);
 static int room_r000_dograce_camera_ui(gh_game_services *s, uint32_t *pc)
 {
   gh_r000_dograce_native *r = &s->r000_race;
@@ -120,8 +122,11 @@ static int room_r000_dograce_bet_first(gh_game_services *s, uint32_t *pc)
 {
   gh_r000_dograce_native *r = &s->r000_race;
   uint8_t *p = s->r000_work.pointer;
+  if (u32(p+4)==3)return room_r000_dograce_close(s,pc);
+  if(u32(p+4)==1)return room_r000_dograce_race(s,pc);
+  if(u32(p+4)==2)return room_r000_dograce_result(s,pc);
   if (!r->camera_bound || s->b.init->active_camera != &s->fixed_camera.identity || u32(p + 4)) {
-    *pc = u32(p + 4) == 1 ? 0x1ea830 : u32(p + 4) == 3 ? 0x1eb648 : 0x1ea1a8;
+    *pc = u32(p + 4) == 1 ? 0x1ea830 : u32(p + 4) == 2 ? 0x1eb030 : u32(p + 4) == 3 ? 0x1eb648 : 0x1ea1a8;
     return 1;
   }
   if (!r->main_phase) {

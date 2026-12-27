@@ -2,7 +2,10 @@
  * Display/IDD allocation remains the true next dependency, not a mock race. */
 #include "../core/game_actor_model_material.h"
 #include "game_services_r000_dograce_idd.inc"
+#include "game_services_r000_dograce_close.inc"
 #include "game_services_r000_dograce_bet_first.inc"
+#include "game_services_r000_dograce_race.inc"
+#include "game_services_r000_dograce_result.inc"
 static int room_r000_dog_texture(gh_om_object *o, unsigned lane, uint32_t *pc)
 {
   if (lane >= 5 || !o || !o->initialization ||
@@ -205,8 +208,8 @@ static void room_r000_dograce_task(void *context, int32_t argument)
   }
   while (r->task_stage == 4) {
     if (u32((uint8_t *)s->r000_work.pointer + 0x54) & 1u) {
-      r->frontier = 0x1e9e40;
-      return;
+      r->task_stage=4;
+      break;
     }
     if (room_r000_dograce_bet_first(s, &pc)) {
       r->frontier = pc;
@@ -217,6 +220,7 @@ static void room_r000_dograce_task(void *context, int32_t argument)
       return;
     }
   }
+  if(room_r000_dograce_close_task(s,&pc))r->frontier=pc?pc:0x1e9e40;
 }
 gh_action_step_status gh_game_services_r000_dograce_action(void *context, uint32_t entry, void *argument,
                                                            uint32_t *pc)

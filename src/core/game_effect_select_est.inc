@@ -484,6 +484,15 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
      if (!r302_attack_row(c->owner, c->request.index,
                           (gh_effect_view){entry.bytes + 16 + i * 0x2f0, 0x2f0}))
        return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+ } else if (gh_om371_sequence_effect_request(b->model, c)) {
+   const unsigned count = c->request.bank == 0 ? 1u : 7u;
+   if (b->work != b->model->work || c->count != count || entry.size < 16 + (size_t)count * 0x2f0)
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   for (unsigned i = 0; i < count; i++)
+     if (!om371_effect_record(c->owner, c->request.index << 16 | c->request.bank,
+                              (gh_effect_view){entry.bytes + 16 + (size_t)i * 0x2f0, 0x2f0}))
+       return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   c->config_flags = 0;
  } else if (gh_om3b8_init_effect_request(b->model, c)) {
    static const uint64_t hashes[] = {UINT64_C(0x51C4C49B551D9F6D), UINT64_C(0x13346FCBC092267F),
                                      UINT64_C(0x7BB9943FA70A9540), UINT64_C(0x2FA7A3C5D969D5D1),

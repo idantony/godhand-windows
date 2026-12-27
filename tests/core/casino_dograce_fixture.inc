@@ -1,4 +1,5 @@
 #include "game_dograce.h"
+#include "casino_dograce_result_fixture.inc"
 /* Real ELF tables and executable fingerprints. Zero-filled MT with index0
  * is a valid deterministic input state: every tempered draw is exactly zero,
  * so the original chopped range path is fixed and every mishap fires. */
@@ -17,6 +18,7 @@ static int casino_dograce_regression(const void *elf, size_t bytes)
       return __LINE__;                                                                                     \
   } while (0)
   DOG_CHECK(!gh_dograce_rules_from_elf(&r, elf, bytes));
+  DOG_CHECK(casino_dograce_result_regression(elf,bytes)==0);
   for (unsigned i = 0; i < 5; i++) {
     unsigned start = mt.index;
     DOG_CHECK(!gh_dograce_choose_001e9880(&r, &mt, i, row));

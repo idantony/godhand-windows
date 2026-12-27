@@ -476,7 +476,7 @@ struct gh_game_services {
  uint32_t r006_scroll[4];
  unsigned r005_action_stage, r005_task_stage, r005_start_cursor;
  uint32_t r005_task_frontier;
- gh_soft_event_start r005_soft_start;gh_slot2_native *r005_task_owner;
+ gh_soft_event_start r005_soft_start;gh_soft_event_end r005_soft_end;gh_slot2_native *r005_task_owner;
  gh_r005_slot_ui r005_ui;gh_slot2_play_state slot2_play;
  gh_om_factory om_factory;
  gh_om_runtime_create roulette_projectile_create;
@@ -624,7 +624,7 @@ static gh_game_services_status release_stage2_room_init(gh_game_services *s)
  memset(s->r006_scroll, 0, sizeof(s->r006_scroll));
  s->r005_action_stage = s->r005_task_stage = s->r005_start_cursor = 0;
  s->r005_task_frontier = 0;
- s->r005_soft_start=(gh_soft_event_start){0};s->r005_task_owner=NULL;s->slot2_play=(gh_slot2_play_state){0};
+ s->r005_soft_start=(gh_soft_event_start){0};s->r005_soft_end=(gh_soft_event_end){0};s->r005_task_owner=NULL;s->slot2_play=(gh_slot2_play_state){0};
  /* R000 has five typed, currently uninitialized ID companions. Verify
   * their lifetime before releasing the aggregate room allocation. */
  if (s->r000_race.scheduled)
@@ -20381,6 +20381,13 @@ static gh_game_services_status destroy_om(gh_game_services *s,
   if (object->runtime_created && object->runtime_kind == 0x3b8 && object->em11_deferred_effects &&
       gh_om3b8_prepare_deferred_retirement(object, &s->effects, frontier))
     return GH_SERVICES_FRONTIER;
+  if (s->b.work->room == 0 && object->runtime_created && object->runtime_kind == 0x371 &&
+      request->original_entry == 0x1b1b78 &&
+      (!object->initialization ||
+       gh_effect_create_detach_om371_run_dust(&s->effects, &object->initialization->model))) {
+    *frontier = 0x305b90;
+    return GH_SERVICES_FRONTIER;
+  }
   /* An event can retire a still-burning grenade. 1B0DB4 performs Kill7
    * after the two HitAreas, while the registered model is still valid. */
   const int fuse =

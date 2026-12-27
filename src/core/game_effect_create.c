@@ -104,6 +104,7 @@ static int ev6c_release_est(const gh_game_effects *,unsigned,gh_effect_view,cons
 #include "game_om3bb.h"
 #include "game_om350.h"
 #include "game_om359.h"
+#include "game_om371.h"
 #include "game_r301_cannon_contact.h"
 #include "game_om382.h"
 #include "game_om_r202_dagger.h"
@@ -6332,6 +6333,7 @@ static int r700_sink_row(const gh_game_effects *e, unsigned index, gh_effect_vie
       return 1;
   return 0;
 }
+#include "game_effect_om371_sequence.inc"
 #include "game_effect_select_est.inc"
 
 static gh_effect_status resolve_event_actor(gh_effect_create_call *call,
@@ -7525,6 +7527,15 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
   e->native->slots[slot].object=(object_effect_owner){f,b->model->pools,b->model,o->handle,NULL,0};
   e->native->slots[slot].source=((const gh_ol25_state*)o->initialization)->resource.source;
  }
+ if (gh_om371_sequence_effect_request(b->model, c)) {
+   const gh_om_factory *factory = NULL;
+   const gh_om_object *object = gh_om371_registered_owner(b->model, &factory);
+   if (!object || actor != &object->view)
+     return fail(c, 0x303a30, GH_EFFECT_UNSUPPORTED);
+   emitter_metadata *issued = e->native->slots + slot;
+   issued->object = (object_effect_owner){factory, b->model->pools, b->model, object->handle, NULL, 0};
+   issued->source = object->resource.source;
+ }
  if(gh_om359_init_effect_request(b->model,c)||gh_om359_sequence_effect_request(b->model,c)||
     (c->request.bank==1&&c->request.index==0xa&&gh_om359_control_effect_request(b->model,c))){
   const gh_om_factory *factory=NULL;const gh_om_object *object=gh_om359_registered_owner(b->model,&factory);
@@ -7754,12 +7765,13 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
       (!entrance_effect_request(b->model, &c->request) && !r601_shield_effect_request(c) &&
        !r801_a9_request(c, b) && !r406_attack_request(c, b) && !r704_fx_request(c, b) &&
        !r704_nested_request(c, b) && !r704_take4d_request(c, b->model) && !late_part_request(c, b) &&
-       !gh_om3be_em60_launch_request(b->model,c) && !gh_om3be_em60_impact_request(b->model,c) &&
+       !gh_om3be_em60_launch_request(b->model, c) && !gh_om3be_em60_impact_request(b->model, c) &&
        !em60_native_sequence_request(c, b) && !r603_c8_request(c, b) && !r506_37a_fx_request(c, b) &&
-       !gh_r301_cannon_damage_effect(b->model,c) &&
-       !gh_om359_init_effect_request(b->model, c) && !gh_om359_control_effect_request(b->model,c) && !gh_om359_sequence_effect_request(b->model,c) &&
+       !gh_r301_cannon_damage_effect(b->model, c) && !gh_om359_init_effect_request(b->model, c) &&
+       !gh_om359_control_effect_request(b->model, c) && !gh_om359_sequence_effect_request(b->model, c) &&
+       !gh_om371_sequence_effect_request(b->model, c) &&
        !registered_attack_request(b->model, c->request.actor, c->request.index) &&
-       !em56_counter70_request(c,b) &&
+       !em56_counter70_request(c, b) &&
        !registered_short_counter_effect(b->model, c->request.actor, c->request.index) &&
        !r100_slide_owner(b->model, c->request.actor, c->request.index) &&
        !gh_effect_registered_em0a_melee_owner(b->model, c->request.actor, c->request.index) &&
@@ -10964,6 +10976,7 @@ static int om3b8_particle_bound(const gh_game_effects *e, const gh_effect_esp_vi
 }
 
 int gh_effect_registered_object_emitter_is_bound(const gh_game_effects *effects,const gh_effect_emitter_view *v){
+ if(om371_emitter_bound(effects,v))return 1;
  if(r704_fx_emitter(effects,v)&&v->record.bytes[0xbe]<254)return 1;
  if(om3b8_emitter_bound(effects,v,0))return 1;
  if(mixed803_emitter_bound(effects,v))return 1;
@@ -11035,6 +11048,7 @@ int gh_effect_registered_object_root_emitter_is_bound(const gh_game_effects *eff
     (w(effects->native->emitters+0x26000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31)));
 }
 int gh_effect_registered_object_esp_is_bound(const gh_game_effects *effects,const gh_effect_esp_view *v){
+ if(om371_particle_bound(effects,v))return 1;
  if(om359_explosion_particle(effects,v))return 1;
  if(om3b8_particle_bound(effects,v))return 1;
  if(mixed803_esp_bound(effects,v))return 1;
@@ -15437,6 +15451,9 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
  } else if (om425) {
    if (actor->size != 0x600 || actor->original_vtable214 != 0x422240 || w(actor->bytes + 0x214) != 0x422240)
      return GH_EFFECT_ARGUMENT;
+ } else if(kind==0x371){
+   if(actor->size!=0x610||actor->original_vtable214!=0x4283d8||w(actor->bytes+0x214)!=0x4283d8)
+    return GH_EFFECT_ARGUMENT;
  } else if (kind == 0x359) {
    if (actor->size != 0xa00 || actor->original_vtable214 != 0x427cf0 || w(actor->bytes + 0x214) != 0x427cf0)
      return GH_EFFECT_ARGUMENT;
@@ -16119,6 +16136,7 @@ static int retain_actor_display(esp_metadata *m,const uint8_t *p)
  return 1;
 }
 
+#include "game_effect_r000_dog_retirement.inc"
 #include "game_effect_r200_linked_lights.inc"
 
 /* REL1150 releases the broken tower after EV7B. Its unlinked room
