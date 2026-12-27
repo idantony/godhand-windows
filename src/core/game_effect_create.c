@@ -11088,7 +11088,8 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
      native_ground_owner || m->r501_cannon || r704_knockdown_owner ||
      (m->provider_model && m->r203_owner.handle && w(payload + 0x18c) == 0x000b0000u) ||
      (m->shield_wait.handle && m->provider_model &&
-      (w(payload + 0x18c) == 0x00930058u || w(payload + 0x18c) == 0x00620058u ||
+      (w(payload + 0x18c) == 0x00640058u || w(payload + 0x18c) == 0x00650058u ||
+       w(payload + 0x18c) == 0x00930058u || w(payload + 0x18c) == 0x00620058u ||
        w(payload + 0x18c) == 0x00630058u || w(payload + 0x18c) == 0x00770058u ||
        w(payload + 0x18c) == 0x00780058u || w(payload + 0x18c) == 0x00940058u)) ||
      (m->initialized&&!m->actor&&!m->selector&&!m->model&&

@@ -2351,14 +2351,19 @@ static int r500_appearance1a_motion(const gh_actor_motion_bindings *b,size_t mot
  const gh_enemy_entry *e=b->model->enemy_entry;const uint8_t *p=b->model->root.bytes;
  if(!e||!gh_enemy_stage5_is_cem00_entry(&e->request,b->work->room)||e->request.appearance!=0x1a||
     e->b.work!=b->work||b->model->work!=b->work||e->object.view.bytes!=p||
-    p[0x1650]!=0x1a||rd(p+0x2f4)!=0x9000||p[0x17c3]>1||
+    p[0x1650]!=0x1a||half(p+0x2f4)!=0x9000||p[0x2f6]>3||p[0x17c3]>1||
     half(p+0x640)!=e->request.entry_number||!gh_enemy_entry_model_has_registered_resource(b->model)||
     b->resource!=e->resource.bytes||b->resource_bytes!=e->resource.file_extent||
     blend!=10||flags!=(p[0x17c3]?2u:0u))return 0;
  static const uint32_t samples[]={0,0x41f00000,0x41700000,0x42340000,0x41200000,0x42200000,0x40a00000,0x41c80000};
- const uint32_t dep=rd(p+0x564);const size_t row=dep==0x20a?0xbf8:0x43c;
- return (dep==0x203||dep==0x24b||dep==0x20a)&&start==samples[e->request.entry_number&7u]&&
-  b->resource_bytes>=row+8&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+ const uint32_t dep = rd(p + 0x564);
+ const unsigned phase = p[0x2f6];
+ if (phase > 3)
+   return 0;
+ const size_t row = phase >= 2 ? (dep == 0x20a ? 0xc54 : 0x504) : (dep == 0x20a ? 0xbf8 : 0x43c);
+ return (dep == 0x203 || dep == 0x24b || dep == 0x20a) &&
+        start == (phase >= 2 ? 0 : samples[e->request.entry_number & 7u]) && b->resource_bytes >= row + 8 &&
+        motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4);
 }
 
 /* 23AF58 calls157568 at64 for the existing R608 bridge participant.
@@ -3252,6 +3257,7 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
  if(gh_r203_shield_combo_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_shield_guard_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r103_md0_strong_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r403_em08_contact_recoil_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(registered_arena_md1_reaction_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(registered_arena_md1_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em08_em60_melee_parameters(b,motion,candidate,start,blend,flags))return 1;

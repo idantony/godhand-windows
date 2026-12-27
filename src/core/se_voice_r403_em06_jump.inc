@@ -68,6 +68,24 @@ static int r403_em06_jump_voice(const struct voice *v, const gh_sequence_sound_p
            finite_resource_source(model, v->finite_resource, v->finite_resource_bytes, &now) &&
            same_finite_source(&now, &v->finite_source);
   }
+  /*225E30's first far pair has COREAA at81. EM0B resolves the authored
+   *CORE cue to local11; normal/Heat SEQs retain the same literal record. */
+  if (dep == 0x20b && local && v->requested_program == 0x11 && program == 0x11 &&
+      w(model->root.bytes + 0x2f4) == 0x11f00u && m->bound && m->complete && m->sequence_valid &&
+      !m->start_frame_bits && m->blend_frames == 10 && m->motion.frames == 101 &&
+      m->flags == 2u * model->root.bytes[0x17c3] && gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) &&
+      m->motion.offset == w(e->resource.bytes + 0x1de4) &&
+      (m->sequence_offset == w(e->resource.bytes + 0x1de8) ||
+       m->sequence_offset == w(e->resource.bytes + 0x1dec))) {
+    const uint32_t literal[3] = {0x00aa0051u, 0, 0};
+    if (!o || o->model != model || o->resource != e->resource.bytes || o->resource_bytes != 3746112u ||
+        o->sequence_offset != m->sequence_offset || o->source_bank || o->bank != 1 ||
+        o->source_program != 0xaa || o->program != 0x11 || o->source_flags || o->variations ||
+        o->record_index != 4 || v->request_key != &m->pending_sound)
+      return 0;
+    return literal_pending_sound_row_at(
+        m, m->sequence_offset == w(e->resource.bytes + 0x1dec) ? 0x28 : 0x20, 5, 4, literal);
+  }
   /*21C9FC's MD1 uses15DC/15E0 directly (not a Heat+8 SEQ).
    *The same EM08 local4 family and original CORE87 own its two cues. */
   if (dep == 0x208 && w(model->root.bytes + 0x2f4) == 0x11500u && m->bound && m->complete &&

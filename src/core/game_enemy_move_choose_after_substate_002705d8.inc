@@ -630,6 +630,18 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
      * committed10-point ledger authenticate this registered MD0 return. */
     /*The real non-player10-power receipt completed258D80's own
      *5F8/600 front recoil.2705D8 retains its original decision order. */
+    /*2591AC follows the actual ended1778/1780 call. The transient
+     *projectile Take may be gone; retain the paid20 ledger and own C1. */
+    const int r403_contact_recoil_return =
+        s->pending_ai_pc == 0x258d80 && s->state1_phase == 12 && word(p + 0x2f4) == 0x11101u &&
+        gh_r403_em08_contact_recoil_parameters(
+            &return_motion->b, return_motion->motion.offset, return_motion->sequence_offset,
+            return_motion->start_frame_bits, return_motion->blend_frames, return_motion->flags) &&
+        !invalid_registered_motion_witness(s) &&
+        completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
+        (bound_recovery_row(s, 0x1778) || bound_recovery_row(s, 0x1780)) &&
+        card_attack_ended(return_motion, p, bound_recovery_row(s, 0x1778) ? 39u : 43u, 0) &&
+        completed_interval_sample(return_motion, p, 0);
     const int r802_body_recoil_return =
         s->pending_ai_pc == 0x258d80 && s->state1_phase == 12 && word(p + 0x2f4) == 0x11101u &&
         positive_hp(p) && dependency == 0x23a &&
@@ -1164,9 +1176,10 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         (s->substate67_stage == 106 && r302_reinforcement_step_owner(s, p, 1) &&
          !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending &&
          completed_interval_sample(return_motion, p, 0)) ||
-        (s->pending_ai_pc==0x213710&&(s->substate67_stage==78||s->substate67_stage==79)&&
-         r408_bridge_approach_owner(s,p,1)&&!return_motion->step_stage&&
-         !return_motion->sequence_stage&&!return_motion->sequence_pending&&completed_interval_sample(return_motion,p,0))||
+        (s->pending_ai_pc == 0x213710 && (s->substate67_stage == 78 || s->substate67_stage == 79) &&
+         r408_bridge_approach_owner(s, p, 1) && !return_motion->step_stage &&
+         !return_motion->sequence_stage && !return_motion->sequence_pending &&
+         completed_interval_sample(return_motion, p, 0)) ||
         r408_bridge_follower_return(s, p) || r408_em1d_movement_return(s, p) ||
         r304_em05_entry_return(s, p) || r300_em45_appearance1_return(s, p) || street_goto_return ||
         r300_default_turn_call(s, p) || r205_paid_square_return || r205_carrier_step_end(s, p) ||
@@ -1185,6 +1198,27 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
          word(p + 0x2f4) == (dependency == 0x252 ? 0x01020100u : 0x20100u) &&
          completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]) &&
          (late_home ||
+          /* R507 REL328/5C8 release the real EM1A MD0 ambush pair.
+           * 4331E0[242-202]->20FCC8 issues35CC/35D0;210A48 reaches
+           * this chooser with the original blend-zero C1 still live. */
+          (work->room == 0x507 && enemy->entry.request.object_kind == 0x21a &&
+           !enemy->entry.request.appearance && dependency == 0x242 &&
+           gh_enemy_stage5_is_cem00_entry(&enemy->entry.request, 0x507) &&
+           s->runtime.entry == &enemy->entry && s->runtime.motion == &enemy->motion.motion &&
+           s->runtime.timers == &enemy->timers && enemy->entry.object.view.bytes == p &&
+           half(p + 0x640) == enemy->entry.request.entry_number &&
+           p[0x1651] == enemy->entry.request.entry_number && !p[0x1650] &&
+           word(p + 0x1644) == enemy->entry.request.flags &&
+           word(p + 0x1648) == enemy->entry.request.dependency_kind &&
+           word(p + 0x164c) == enemy->entry.request.dependency_flags &&
+           return_motion->b.model == &enemy->entry.initialize.model.model &&
+           enemy->entry.initialize.model.occurrence == 0 && return_motion->b.model->part_count == 40 &&
+           enemy->entry.resource.file_extent_known && enemy->entry.resource.file_extent == 5870656u &&
+           registered_motion(&s->runtime) && registered_own_motion_resource(s) &&
+           gh_enemy_entry_model_has_registered_resource(return_motion->b.model) &&
+           !invalid_registered_motion_witness(s) && !word(p + 0x6ec) && !word(p + 0x6f0) &&
+           !gh_enemy_timers_weapon_kind(&enemy->timers) && !enemy->timers.held && !enemy->timers.loose &&
+           !enemy->timers.room_weapon_handle && bound_recovery_row(s, 0x35cc)) ||
           (r300_street_owner(s, p) && r300_home_equipment(s) &&
            bound_recovery_row(s, gh_enemy_home_row(dependency, 0, 1, 0))) ||
           (gh_r201_solo_resource(&return_motion->b) && registered_stage6_owner(s, p) &&
@@ -1651,7 +1685,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           !return_motion->step_stage && !return_motion->sequence_stage &&
           !return_motion->sequence_pending &&
           return_motion->sequence_time == (float)(return_motion->motion.frames - 1)) &&
-        !r802_body_recoil_return && !registered_counter_body_return &&
+        !r403_contact_recoil_return && !r802_body_recoil_return && !registered_counter_body_return &&
         !(dependency == 0x227 && s->pending_ai_pc == 0x2311a8 && s->substate67_stage == PARTNER_CHOOSE &&
           word(p + 0x2f4) == 0x16500 && registered_linked_partner(s, p, 0)) &&
         !(s->pending_ai_pc == 0x2580b8 && s->state1_phase == 11 && mode == 0xf01 && p[0x2f6] == 9 &&

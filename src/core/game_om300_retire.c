@@ -241,7 +241,8 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
    return actor->view.size>=0x690&&actor->initialization->stage==4?actor:NULL;
   if(om_kind(actor)==0x3da)
    return actor->view.size>=0x690&&actor->initialization->stage==4&&(word(actor->view.bytes+0x560)==0x905||word(actor->view.bytes+0x560)==0xa5d||
-    (factory->bindings.work&&factory->bindings.work->room==0x204&&word(actor->view.bytes+0x560)==0x904))?actor:NULL;
+    (factory->bindings.work&&factory->bindings.work->room==0x204&&word(actor->view.bytes+0x560)==0x904)||
+    gh_om_r500_rescue_ticket(actor))?actor:NULL;
   return om_kind(actor)==0x3eb&&actor->view.size>=0x610&&
          actor->initialization->stage==3?actor:NULL;
  }

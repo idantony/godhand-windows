@@ -188,6 +188,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         !half(p+0x3ac)&&(int16_t)half(p+0x54a)>10&&p[0x17bc]==1&&p[0x17bd]==1&&
         number(p+0x1740)<=0&&number(p+0x1734)<=0));
     const int devil_contact = enemy && devil_projectile_contact(enemy,source,power);
+    const int r403_contact=enemy&&r403_em0b_contact_take(enemy,source);
     const int crossfire=devil_contact&&(entry->b.work->room==0x105||entry->b.work->room==0x102);
     /* A second hit after 20B798 finds a spent MD0, MD1 or MD2 fall. The
      * environment branch refreshes 17CA then returns before 28FB88. */
@@ -232,9 +233,9 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         (!devil_scenery && !devil_recoil &&
          (!enemy ||
           (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult && !r206_body && !r702_dead_fall &&
-           !r700_wave_body && !grenade) ||
+           !r700_wave_body && !grenade && !r403_contact) ||
           (!explosive && !catapult && !recoil && !arena_charge && !crossfire && !west_em0a &&
-           !registered_om307 && !protected_body && !slide_body && !carrier_scenery && !r700_wave_body &&
+           !registered_om307 && !protected_body && !slide_body && !carrier_scenery && !r700_wave_body && !r403_contact &&
            !scenery_reaction_enemy(enemy, p)))) ||
         word(body->bytes + 0x40) != UINT32_MAX)
       return guarded_damage_stop(frontier, 0x20a178, "environment_hit.source_or_receiver", __func__,

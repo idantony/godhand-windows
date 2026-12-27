@@ -71,6 +71,12 @@ int gh_om3b8_init_effect_request(const gh_actor_model *,const gh_effect_create_c
 int gh_om3b8_effect_row(const gh_actor_model *,uint32_t,gh_effect_view);
 const gh_om_object *gh_om3ae_registered_owner(const gh_actor_model *,const gh_om_factory **);
 int gh_om3ae_init_effect_request(const gh_actor_model *,const gh_effect_create_call *);
+int gh_om_r500_1a_3b1_resource(const gh_om_object *);
+int gh_om_r500_1a_3b1_bound(const gh_om_object *, const gh_actor_model *);
+gh_scene_placement_status gh_om_r500_1a_3b1_attach(gh_om_factory *, gh_om_object *, gh_actor_model *,
+                                                   gh_game_scene_tables *, gh_collision_scroll_mutation *,
+                                                   uint32_t *);
+gh_scene_placement_status gh_om_r500_1a_3b1_release(gh_om_object *, int, uint32_t *);
 /* Use the already registered room-weapon owner for its original virtual Init. */
 gh_scene_placement_status gh_om_factory_initialize_runtime_weapon_001c9268(gh_om_factory *,gh_om_object *);
 gh_scene_placement_status gh_om_ev7b_36e_attach(gh_om_factory *,gh_om_object *,gh_actor_model *,uint32_t *);

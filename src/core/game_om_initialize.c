@@ -70,7 +70,7 @@ gh_scene_placement_status gh_om_common_initialize_001b6fb8(gh_om_init_state*s,gh
       ((kind == 0x3b2 || kind == 0x427) && b->work->room == 0x501) ||
       (kind == 0x3b2 && b->work->room == 0x301 && o->cannon3b2_factory &&
        o->cannon3b2_factory->bindings.initializer == b) ||
-      (kind == 0x3c7 && b->work->room == 0x204 && o->r204_book_factory &&
+      (kind == 0x3c7 && (b->work->room == 0x204 || b->work->room == 0x500) && o->r204_book_factory &&
        o->r204_book_factory->bindings.initializer == b) ||
       (kind == 0x3bd && b->work->room == 0x200) || (kind == 0x3bb && b->work->room == 0x204) ||
       (kind == 0x359 && b->work->room == 0x201) || kind == 0x3da || kind == 0x35c || field_item ||

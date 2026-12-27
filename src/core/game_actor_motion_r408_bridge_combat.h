@@ -8,7 +8,7 @@ static inline int gh_r408_bridge_attack_parameters(const gh_actor_motion_binding
                                                    size_t seq, uint32_t start, unsigned blend,
                                                    uint16_t flags)
 {
-  if (!gh_r408_bridge_home_resource(b) || start || blend != 10 || flags)
+  if (!gh_r408_bridge_em0a_resource(b) || start || blend != 10 || flags)
     return 0;
   const uint8_t *p = b->model->root.bytes;
   if ((gh_r408_home_word(p + 0x2f4) & 0xff00ffffu) != 0x1500u || p[0x2f6] > 1 ||
@@ -24,10 +24,10 @@ static inline int gh_r408_bridge_attack_parameters(const gh_actor_motion_binding
 }
 /*434670/434870/434A70 retain the same98/B0 own pairs after
  *2141EC/214184 returns the actualB8 chase to native idle. */
-static inline int gh_r408_bridge_idle_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
-                                                 uint32_t start, unsigned blend, uint16_t flags)
+static inline int gh_r408_bridge_idle_parameters(const gh_actor_motion_bindings *b,
+ size_t mot,size_t seq,uint32_t start,unsigned blend,uint16_t flags)
 {
-  if (!gh_r408_bridge_home_resource(b) || start || blend != 10 || flags)
+  if (!gh_r408_bridge_em0a_resource(b) || start || blend != 10 || flags)
     return 0;
   const uint8_t *p = b->model->root.bytes;
   if ((gh_r408_home_word(p + 0x2f4) & 0xff00ffffu) || (p[0x2f6] != 0 && p[0x2f6] != 2) ||
@@ -39,10 +39,10 @@ static inline int gh_r408_bridge_idle_parameters(const gh_actor_motion_bindings 
 /*435D60[240-202]=21487C: ownCC/D4;435F60 reaches214C94.
  *The existing typed controller owns variant2's single draw, original
  *turn/sample/root calls and106/109 return/near-choice receipts. */
-static inline int gh_r408_bridge_step_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
-                                                 uint32_t start, unsigned blend, uint16_t flags)
+static inline int gh_r408_bridge_step_parameters(const gh_actor_motion_bindings *b,
+ size_t mot,size_t seq,uint32_t start,unsigned blend,uint16_t flags)
 {
-  if (!gh_r408_bridge_home_resource(b) || start || blend != 10 || flags)
+  if (!gh_r408_bridge_em0a_resource(b) || start || blend != 10 || flags)
     return 0;
   const uint8_t *p = b->model->root.bytes;
   if ((gh_r408_home_word(p + 0x2f4) & 0x00ffffffu) != 0x900u || p[0x2f7] > 2 ||

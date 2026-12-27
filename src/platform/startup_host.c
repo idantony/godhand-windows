@@ -2399,7 +2399,7 @@ static gh_action_step_status room_stage2_action(void *context,uint32_t entry,voi
     }
     if((host->work.room==0x303||host->work.room==0x506||host->work.room==0x205||gh_room_boss_message(host->work.room))&&entry==0x2c2330)
         return gh_game_services_r103_message_action(host->services,argument,frontier);
-    if(entry==0x1c20c8&&(host->work.room==0x204||host->work.room==0x301))
+    if(entry==0x1c20c8&&(host->work.room==0x204||host->work.room==0x301||host->work.room==0x500))
         return gh_game_services_r700_casket_action(host->services,argument,frontier);
     if(entry==0x2c2138)
         return gh_game_services_stage2_gate_action(host->services,entry,argument,frontier);

@@ -384,6 +384,9 @@ static gh_scene_placement_status placement_status(gh_actor_model_status status)
     }
 }
 
+static gh_object_step_status dagger_warning(gh_om382_state *,const gh_om_frame_runtime *,const gh_object_opacity_environment *,uint32_t *);
+static gh_object_step_status stop(uint32_t *frontier,uint32_t address,gh_object_step_status status);
+#include "game_om_r500_1a_3b1.inc"
 gh_scene_placement_status gh_om382_construct_001c9140(void *data,size_t size,gh_title_player_view *out)
 {
     return placement_status(gh_om_weapon_construct_001c9140(data,size,out));
@@ -1116,6 +1119,8 @@ gh_object_step_status gh_om382_move_prefix_001c9860(gh_om382_state *s,const gh_o
       return status;
     }
     if(object->runtime_created&&object->runtime_kind==0x3b1){
+        if(gh_om_r500_1a_3b1_resource(object)&&(p[0x2f5]==0x14||p[0x2f5]==0x15))
+            return r500_1a_3b1_flight(s,runtime,env,phase,*rate,frontier);
         if(work->room!=0x500||p[0x2f4]||p[0x2f5]!=1||!s->common.model.external_owner)
             return stop(frontier,0x1c9a50,GH_OBJSTEP_UNSUPPORTED);
         gh_object_step_status status=weapon_attached(s,runtime,*rate,frontier);

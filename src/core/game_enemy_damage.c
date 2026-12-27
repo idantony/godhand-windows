@@ -43,6 +43,7 @@
 #include "game_om307.h"
 #include "game_actor_external_parent.h"
 #include "game_om_frame.h"
+#include "game_actor_motion_r403_em06.h"
 #include "game_om364_runtime_owner.h"
 #include "game_player_targets.h"
 #include "game_player_attack_hitarea.h"
@@ -9144,6 +9145,58 @@ static int r100_devils_stamp10_recoil(const gh_enemy_entry *entry,const gh_hitar
         half(from+0x2f4)==0x0301&&from[0x2f6]==1&&!from[0x2f7]&&word(from+0x17b4)==80;
 }
 
+/* Native1B94xx creates a second sphere: Give2E/20, distinct from the
+ * type4 attack box's Give41/40. Resolve the actual issued sphere owner. */
+static int r403_em0b_contact_take(const gh_enemy_actor *enemy, const gh_title_player_view *expected_source)
+{
+  if (!enemy || !enemy->hitareas.created[0])
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const gh_hitarea_object *take = &enemy->hitareas.units[0];
+  const uint8_t *p = e->object.view.bytes;
+  gh_title_player_view *receiver = NULL;
+  const gh_title_player_view *source = NULL;
+  if (!gh_r403_em06_resource(&m->b, 0x208) || !p || !take->bytes || take->size < 0x64 || take->fallback ||
+      take->state != e->b.init || take->group != 2 || word(take->bytes + 0x40) != UINT32_MAX ||
+      word(take->bytes + 0x44) != 0x002e0000u || word(take->bytes + 0x4c) != 20 ||
+      word(take->bytes + 0x60) != 3 || gh_hitarea_object_actor(take, &receiver) ||
+      receiver != &e->object.view || gh_hitarea_object_last_hit_actor(take, &source) || !source ||
+      (expected_source && source != expected_source) || !owned_reaction_invocation(enemy) ||
+      gh_enemy_timers_held_weapon(&enemy->timers) || gh_enemy_timers_room_weapon(&enemy->timers) ||
+      m->sequence_stage || m->sequence_pending || m->step_stage ||
+      !gh_actor_motion_matches_enemy_call(e, m, 2u * p[0x17c3], 1, 0) ||
+      m->original_call.blend_frames != 10 || m->motion.offset != word(e->resource.bytes + 0x15dc) ||
+      m->sequence_offset != word(e->resource.bytes + 0x15e0) ||
+      !(m->sequence_time >= 0 && m->sequence_time < m->motion.frames) ||
+      (word(p + 0x2f4) != 0x11500u && word(p + 0x2f4) != 0x1101u))
+    return 0;
+  const gh_room_pools *pools = e->b.pools;
+  if (!pools || !pools->objects || pools->object_slots > pools->object_capacity)
+    return 0;
+  for (size_t i = 0; i < pools->object_slots; i++) {
+    const gh_room_object_binding *b = pools->objects + i;
+    if (b->kind != GH_ROOM_OBJECT_OM || !b->owner || !b->object)
+      continue;
+    const gh_om_object *o = b->object;
+    const gh_om_factory *f = b->owner;
+    if (&o->view != source)
+      continue;
+    gh_actor_model *model = NULL;
+    if (f->bindings.work != e->b.work || f->bindings.pools != pools || o->handle != b->handle ||
+        gh_om_factory_model_at(f, b->handle, &model) || gh_om3be_em0b_registered_owner(model, NULL) != o)
+      return 0;
+    const gh_om3be_state *s = (const gh_om3be_state *)o->initialization;
+    const gh_hitarea_object *give = &s->contact;
+    gh_title_player_view *owner = NULL;
+    return s->stage == 9 && s->contact_created && !give->fallback && give->bytes && give->size >= 0x50 &&
+           !gh_hitarea_object_actor(give, &owner) && owner == source &&
+           word(give->bytes + 0x44) == 0x002e0000u && word(give->bytes + 0x4c) == 20 &&
+           word(give->bytes + 0x40) == UINT32_MAX;
+  }
+  return 0;
+}
+
 static int devil_projectile_source(const gh_title_player_view *source,uint32_t power)
 {
     return power==20&&source&&source->bytes&&source->size==0x630&&
@@ -9196,6 +9249,7 @@ static int projectile_motion_sample(const gh_actor_motion *m,const uint8_t *p,in
 
 int gh_enemy_devil_projectile_take(const gh_enemy_actor *enemy)
 {
+    if(r403_em0b_contact_take(enemy,NULL))return 1;
     if(!enemy||!enemy->hitareas.created[0])return 0;
     const gh_enemy_entry *e=&enemy->entry;
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
@@ -9234,8 +9288,9 @@ int gh_enemy_devil_projectile_take(const gh_enemy_actor *enemy)
 static int devil_projectile_contact(const gh_enemy_actor *enemy,
     const gh_title_player_view *source,uint32_t power)
 {
-    return enemy->entry.b.work&&devil_projectile_source(source,power)&&
-        (enemy->entry.b.work->room==0x100||gh_enemy_devil_projectile_take(enemy));
+    return (power==20&&r403_em0b_contact_take(enemy,source))||
+        (enemy->entry.b.work&&devil_projectile_source(source,power)&&
+         (enemy->entry.b.work->room==0x100||gh_enemy_devil_projectile_take(enemy)));
 }
 static int r103_counter_collateral(const gh_enemy_actor *enemy,const gh_title_player_view *source,
     uint32_t power)

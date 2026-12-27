@@ -2505,7 +2505,19 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         if(word(p+0x70c))return stop(s,0x1c2318,GH_ACTOR_MOTION_UNSUPPORTED);
         if(word(p+0x730))return stop(s,0x1d0108,GH_ACTOR_MOTION_UNSUPPORTED);
         /* 26BB70 acts only on dependency211. */
-        if(word(p+0x738))return stop(s,0x1d0408,GH_ACTOR_MOTION_UNSUPPORTED);
+        if (word(p + 0x738)) {
+          gh_om_factory *f = s->projectile_factory;
+          void *raw = NULL;
+          pc = 0;
+          if (!f || !s->enemy ||
+              !gh_enemy_stage5_is_cem00_entry(&s->enemy->entry.request, s->enemy->entry.b.work->room) ||
+              s->enemy->entry.request.appearance != 0x1a ||
+              gh_room_object_lookup(f->bindings.pools, word(p + 0x738), GH_ROOM_OBJECT_OM, f, &raw) ||
+              !raw || !gh_om_r500_1a_3b1_bound(raw, &s->enemy->entry.initialize.model.model) ||
+              gh_om_r500_1a_3b1_release(raw, 1, &pc))
+            return stop(s, pc ? pc : 0x1d0408, GH_ACTOR_MOTION_UNSUPPORTED);
+          put(p + 0x738, 0);
+        }
         if(word(p+0x6f0))return stop(s,0x1d04d0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(left_shield){
             /* 25E694 -> 1D04D0 resets all four selector bytes. The

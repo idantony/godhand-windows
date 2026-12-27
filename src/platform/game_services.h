@@ -247,6 +247,7 @@ static inline int gh_room_exit_jump_index(unsigned room)
 {
  switch(room){
  case 0x505:return 1; /* SCA2, authored electric chamber exit. */
+ case 0x508:return 1; /* SCA0 and the ship task both use JMP1 to R501. */
  case 0x605:return 1;
  case 0x803:case 0x804:case 0x805:return 1;
  case 0x802:return 0;

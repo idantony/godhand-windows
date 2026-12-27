@@ -7193,9 +7193,10 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
        parent_actor->bytes!=s->environment.current_player->bytes)
      return fail(s,0x1cf3a8,f,GH_OBJSTEP_UNSUPPORTED);
    }else if(s->object->runtime_created&&s->object->runtime_kind==0x3b1){
-    if(w->room!=0x500||!parent_actor->bytes||parent_actor->size<0x15f0||
+    if(!gh_om_r500_1a_3b1_bound(s->object,c->model.external_parent)&&
+       (w->room!=0x500||!parent_actor->bytes||parent_actor->size<0x15f0||
        parent_actor->original_vtable214!=0x448ca0||word(parent_actor->bytes+0x214)!=0x448ca0||
-       word(parent_actor->bytes+0x15ec)!=s->object->handle||word(p+0x604)!=2)
+       word(parent_actor->bytes+0x15ec)!=s->object->handle||word(p+0x604)!=2))
      return fail(s,0x1cf3a8,f,GH_OBJSTEP_UNSUPPORTED);
    } else if (gh_om_ev7b_36e_resource(s->object)) {
      if (w->room != 0x700 || word(p + 0x604) != 4 ||

@@ -98,6 +98,17 @@ gh_game_event_status gh_event_env_extra_move_with_save_00006ad8(
     if (status) return status;
     const uint32_t callback = read_word(env.bytes + 0x30);
     if (callback) {
+      /* 298C18 is called for every REL6AD8 update. Only cut 3
+         * hides layer 0x16 during the R500 rescue. */
+      if (callback == 0x298c18 && components->event_no == 0x5e) {
+        if (!pools || !meshes)
+          return GH_EVENT_ARGUMENT;
+        const uint32_t cut = read_word(env.bytes + 0x10);
+        if (gh_r100_scroll_layer_002db2b0(pools, meshes, 0x16, cut != 3, frontier))
+          return GH_EVENT_CALLEE;
+        *frontier = 0;
+        return GH_EVENT_OK;
+      }
         if(callback==0x298338&&components->event_no==0x32){
             const unsigned cut=read_word(env.bytes+0x10),frame=read_word(env.bytes+0x14);
             if(!(frame&0x7fffffffu)&&(cut==0||cut==4)){
@@ -393,6 +404,8 @@ static gh_game_event_status extra_play_init(gh_event_components *components,
       write_word(env.bytes + 0x34, 0x298a78);
     } else if (callback == 0x298278 && components->event_no == 0x21 && config->record_address == 0x3c06dc) {
       write_word(env.bytes + 0x34, 0x2982a0);
+    } else if (callback == 0x298bf0 && components->event_no == 0x5e && config->record_address == 0x3c09b8) {
+      write_word(env.bytes + 0x30, 0x298c18);
     } else if (callback == 0x298310 && components->event_no == 0x32 && config->record_address == 0x3c07a8) {
       write_word(env.bytes + 0x30, 0x298338);
     } else if (callback == 0x2987b0 && components->event_no == 0x34 && config->record_address == 0x3c07c0) {

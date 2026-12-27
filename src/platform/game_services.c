@@ -4401,6 +4401,7 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const
       services->room_state.size<8||!(u32(services->room_state.active+4)&0x80000000u))return GH_AT_UNSUPPORTED;
    break;
   case 0x507:if(services->r507_stage!=7||!services->r507_work.pointer)return GH_AT_UNSUPPORTED;break;
+  case 0x508:if(services->r508_stage!=2||!services->r508_work.pointer)return GH_AT_UNSUPPORTED;break;
   case 0x500:if(services->r500_stage!=4||!services->r500_work.pointer)return GH_AT_UNSUPPORTED;break;
   case 0x400:if(!services->r400_initialized||!services->r400_work.pointer)return GH_AT_UNSUPPORTED;break;
   case 0x402:if(services->r402_stage!=5||!services->r402_work.pointer)return GH_AT_UNSUPPORTED;break;
@@ -4455,7 +4456,7 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const
   /* Stage 4 uses generated units. Stage 5 uses authored SCA ids. */
   const unsigned id = room == 0x505 ? 2
                       : (room == 0x405 || room == 0x605 || gh_room_side_boss_message(room) ||
-                         room == 0x802 || room == 0x509 || room == 0x503)
+                         room == 0x802 || room == 0x508 || room == 0x509 || room == 0x503)
                           ? 0
                       : (room == 0x500 || room == 0x506 || room == 0x507) ? 1
                                                                           : 0xffff;

@@ -137,4 +137,25 @@ static inline unsigned gh_r403_em06_follow_row(const gh_actor_motion *m)
              ? row
              : 0;
 }
+/*442A60[208-205]->258F44/25909C: original live collateral recoil. */
+static inline int gh_r403_em08_contact_recoil_parameters(const gh_actor_motion_bindings *b, size_t mot,
+                                                         size_t seq, uint32_t start, unsigned blend,
+                                                         uint16_t flags)
+{
+  if (!gh_r403_em06_resource(b, 0x208) || start || blend != 3)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned hp = gh_r702_word(p + 0x548) >> 16;
+  if (!hp || gh_r702_word(p + 0x17ac) != hp + 20 || gh_r702_word(p + 0x17b4) != 20 ||
+      (gh_r702_word(p + 0x2f4) & 0xff00ffffu) != 0x1101u || p[0x2f6] > 1 || flags != 2u * p[0x17c3] ||
+      p[0x17c3] > 1)
+    return 0;
+  for (unsigned i = 0; i < 2; i++) {
+    const unsigned row = i ? 0x1780 : 0x1778;
+    if (mot == gh_r702_word(b->resource + row) && seq == gh_r702_word(b->resource + row + 4))
+      return 1;
+  }
+  return 0;
+}
+
 #endif

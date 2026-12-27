@@ -40,6 +40,7 @@ typedef struct {gh_room_arena_allocation allocation;gh_title_player_view view;
  const struct gh_motion_sound_request *r301_ball_sound_call;uint8_t r301_ball_sound_complete;
  const struct gh_om_frame_state *r700_casket_pending_frame;
  uint32_t r700_casket_reward_parent; /* generation-bearing native producer receipt */
+ struct gh_om_factory *r500_1a_factory;uint32_t r500_1a_parent_handle;
  const struct gh_enemy_entry *r506_parent;struct gh_om_factory *r506_factory;uint32_t r506_parent_handle;
  const struct gh_enemy_entry *em11_parent;struct gh_om_factory *em11_factory;uint32_t em11_parent_handle;
  gh_game_objects *em11_bank_owner;gh_object_view em11_bank_resource;

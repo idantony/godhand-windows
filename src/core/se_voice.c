@@ -6335,6 +6335,7 @@ static int em60_heavy22_pcm(const struct voice *v, const gh_sequence_sound_proof
 #include "se_voice_r204_3b7_death.inc"
 #include "se_voice_r204_3b7_armed.inc"
 #include "se_voice_r301_em0c_jump.inc"
+#include "se_voice_r500_1a_throw.inc"
 #include "se_voice_r301_devil222_attack.inc"
 #include "se_voice_r302_signal8f.inc"
 #include "se_voice_r302_reinforcement_jump.inc"
@@ -6795,6 +6796,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r204_3b7_armed_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r204_3b7_armed_voice(v, origin, sample->data);
+  if (r500_1a_throw_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail) &&
+      sample->size==16 && tail->size>=16 && r500_1a_throw_voice(v,origin,sample->data);
   if (r301_em0c_jump_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor+4), sample, tail) &&
            sample->size==16 && tail->size>=16 && r301_em0c_jump_voice(v,origin,sample->data);
@@ -11194,6 +11198,12 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
    static const sequence_clip failure = {0x32, 0, 0, 2, 48, 100, 1, 459922, 408765, 0x0901bb80, 0x0200717f};
    return program == 0x32 ? &failure : NULL;
  }
+ /* R507 REL0428/06C8: the original room-origin ambush sequence.
+  * Own SES AFD0 -> stereo AFS0, 192512 frames at48k. */
+ if (!strcmp(archive, "se/r507.afs")) {
+   static const sequence_clip ambush = {0x32, 0, 0, 2, 48, 100, 1, 216634, 192512, 0x0901bb80, 0x02007f7f};
+   return program == 0x32 ? &ambush : NULL;
+ }
  if(!strcmp(archive,"se/r601.afs"))return program==0x92?&om350_burst:NULL;
  /*R701 REL7C0..A98 SeCall2:104 owns its own AFS3. Its SES104,AFD6,
   *stereo ADX105178 bytes/93409 samples match R702's literal104 profile. */
@@ -11692,6 +11702,7 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
   const int bridge_sequence=archive&&!strcmp(archive,"se/r508.afs")&&(program==0x1f||program==0x20);
   const int r408_bridge=bank==2&&program==0x32&&archive&&!strcmp(archive,"se/r408.afs");
   const int r501_failure=bank==2&&program==0x32&&archive&&!strcmp(archive,"se/r501.afs");
+  const int r507_ambush=bank==2&&program==0x32&&archive&&!strcmp(archive,"se/r507.afs");
   /* The three R802 AFD programs have centered mode and zero duplicate
    * age. Leave the three-tick window on earlier sequences intact. */
   const int tower=bank==2&&archive&&!strcmp(archive,"se/r802.afs");
@@ -11705,7 +11716,7 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
   /* 2CE324 combines request flags with SES[20] and SES[24]<<8.
    * For the verified boss and gondola entries this yields 4. 2CE618
    * skips 2CAE10 when bit 0 is clear even with a room SEH table. */
-  if(!s->origin_scene_bound||(!r408_bridge&&!boss&&!gondola&&!r702&&!r701&&!r700&&!r600&&(s->origin_seh||s->origin_seh_size)))
+  if(!s->origin_scene_bound||(!r408_bridge&&!r507_ambush&&!boss&&!gondola&&!r702&&!r701&&!r700&&!r600&&(s->origin_seh||s->origin_seh_size)))
    return unsupported(s,0x2cae10);
   uint8_t selected[48];
   const uint8_t *profile = p;
@@ -11719,7 +11730,7 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
   }
   if (boss ? !r8_boss_origin_profile(archive, p)
            : !sequence_profile_mode(sequence, profile,
-                                    (r408_bridge || bridge_sequence || r501_failure || tower || gondola ||
+                                    (r408_bridge || r507_ambush || bridge_sequence || r501_failure || tower || gondola ||
                                      r702 || r701 || r700 || r600)
                                         ? 0u
                                         : 0x200u,
@@ -13110,12 +13121,18 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  }
  gh_object_source_witness birth_source={0};int birth_source_known=0;
  const gh_om_factory *item_factory=NULL;const gh_om_object *item_spawn=NULL;
- if(!bank&&(((program==0xfa||program==0xfb)&&model->work&&(model->work->room==0x204||model->work->room==0x301)&&h(model->root.bytes+0x2fe)==0x3da)||
-    (program==0xfa&&(h(model->root.bytes+0x2fe)==0x3e2||h(model->root.bytes+0x2fe)==0x3dc||gh_om_roulette_orbs(h(model->root.bytes+0x2fe))))||
-    (program==0xfb&&h(model->root.bytes+0x2fe)==0x3dc))){
-  item_spawn=registered_item_spawn_owner(model,&item_factory);
-  if(origin||part!=-1||!item_spawn||((program==0xfb||h(model->root.bytes+0x2fe)==0x3da)&&
-    !gh_om_r700_casket_sound_request(model,key)))return unsupported(s,0x2cbf78);
+ if (!bank &&
+     (((program == 0xfa || program == 0xfb) && model->work &&
+       (model->work->room == 0x204 || model->work->room == 0x301 || model->work->room == 0x500) &&
+       h(model->root.bytes + 0x2fe) == 0x3da) ||
+      (program == 0xfa && (h(model->root.bytes + 0x2fe) == 0x3e2 || h(model->root.bytes + 0x2fe) == 0x3dc ||
+                           gh_om_roulette_orbs(h(model->root.bytes + 0x2fe)))) ||
+      (program == 0xfb && h(model->root.bytes + 0x2fe) == 0x3dc))) {
+   item_spawn = registered_item_spawn_owner(model, &item_factory);
+   if (origin || part != -1 || !item_spawn ||
+       ((program == 0xfb || h(model->root.bytes + 0x2fe) == 0x3da) &&
+        !gh_om_r700_casket_sound_request(model, key)))
+     return unsupported(s, 0x2cbf78);
  }
 
  /* The sequence proof authenticates registered enemies against their own
@@ -14458,6 +14475,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       v->registered_em60_heavy22 || v->registered_r302_signal8f_adx || v->registered_r204_3b7_room_cue ||
       v->registered_r201_pair_death || v->registered_r204_unarmed_death || v->registered_r204_far_attack ||
       v->registered_r204_md0_attack || v->registered_r204_3b7_armed ||
+      r500_1a_throw_voice(v, origin, NULL) ||
       r301_em0c_jump_voice(v, origin, NULL) || r204_3b7_jump75_voice(v, origin, NULL) ||
       r400_front_request || r400_death_request ||
       ((!origin || resolved_origin || !origin->source_bank || r801_a9_ground(v, origin) ||
@@ -15273,15 +15291,18 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
  /* CORE46/47 is the same original PL00 floor-material pair in every
   * room. Its issued mono voice remains valid after locomotion reaches idle
   * and while2CE588 starts the global fade; never require a new C1 here. */
- const int lower_walk = kind == 0x100 && v->requested_program == 0x46 && v->source_owner &&
-                        v->attached_room >= 0 && room == (unsigned)v->attached_room;
+ const int same_floor_owner = kind == 0x100 && v->source_owner && !v->requested_bank && !v->info.bank &&
+                              v->attached_room >= 0 && room == (unsigned)v->attached_room;
+ const int lower_walk = same_floor_owner && v->requested_program == 0x46;
+ const int upper_walk = same_floor_owner && v->requested_program == 0x48;
+ const int floor_pair = lower_walk || upper_walk;
  /* CORE52/53 can still be queued when the exit begins fading. The
   * selected PL00 descriptor and rendered slot are checked below. */
  const int queued_ramp = kind == 0x100 && v->requested_program == 0x52 && v->source_owner &&
                          v->attached_room >= 0 && room == (unsigned)v->attached_room && !v->info.bank;
  if(v->info.pending||(v->flags18&0x80000u)){
-  if((room!=0x100&&!street_walk&&!lower_walk&&!queued_ramp)||kind!=0x100||
-     (v->requested_program!=0x1e&&!lower_walk&&!queued_ramp)||!v->source_owner||
+  if((room!=0x100&&!street_walk&&!floor_pair&&!queued_ramp)||kind!=0x100||
+     (v->requested_program!=0x1e&&!floor_pair&&!queued_ramp)||!v->source_owner||
      (v->info.pending&&v->info.native_voice)||(!v->info.pending&&!v->info.native_voice))return 0;
  }else if(!v->info.native_voice)return 0;
  /* CORE CB/CC/CD resolve to the native PL00 bank. The C1 that issued
@@ -15420,7 +15441,6 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
  const int platform=room==0x206&&v->attached_room==0x206&&v->source_owner;
  const int landing=(platform||(room==0x400&&v->attached_room==0x400&&v->source_owner))&&
      v->requested_program==0x18;
- const int upper_walk=platform&&v->requested_program==0x48;
  const int direct=(landing||(platform&&v->requested_program==0x29)||room==0x200||(room>=0x400&&room<=0x409&&
      (v->requested_program==0x1d||v->requested_program==0x29)))&&
     !v->info.pending&&v->source_owner&&
@@ -15461,13 +15481,14 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
    * info.frames is the rendered48kHz command length, not that source
    * sample count. Match render() using its actual immutable key-on pitch;
    * later EE pitch-ratio updates do not rebuild the submitted PCM. */
-  if (lower_walk) {
+  if (floor_pair) {
     if (variant > 1 || v->info.rate != 14000 || v->info.adsr1 != 0x80ff || v->info.adsr2 != 0x5fc0)
       return 0;
     const uint16_t rendered_pitch = v->submitted_pitch ? v->submitted_pitch : v->info.pitch_q12;
     if (!rendered_pitch)
       return 0;
-    const uint64_t source_frames = variant ? 1316u : 2856u;
+    /* CORE49 and 50 share the same 73-block sound in the SES sample directory. */
+    const uint64_t source_frames = upper_walk ? 73u * 28u : (variant ? 1316u : 2856u);
     const uint64_t rendered_frames = (source_frames * 4096u + rendered_pitch - 1u) / rendered_pitch;
     if (v->info.frames != rendered_frames)
       return 0;

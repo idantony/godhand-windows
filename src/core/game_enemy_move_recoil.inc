@@ -3124,11 +3124,13 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const uint32_t impact_power=word(p+0x17b4);
         const int west_em0a_scenery=work->room==0x100&&dependency==0x20a&&!half(p+0x640)&&
             p[0x1650]==3&&!p[0x2f7]&&(impact_power==0||impact_power==20);
-        const int crossfire=work->room==0x105&&impact_power==20&&!p[0x2f7]&&
+        const int r403_contact=gh_r403_em06_resource(&s->runtime.motion->b,0x208);
+        const int crossfire=(work->room==0x105||r403_contact)&&impact_power==20&&!p[0x2f7]&&
             word(p+0x17ac)==half(p+0x54a)+20u&&
             (!p[0x2f6]?gh_enemy_devil_projectile_take(s->enemy):
              (p[0x2f6]==1&&completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)&&
-              (dependency==0x20a?(bound_recovery_row(s,0xaf4)||bound_recovery_row(s,0xafc)):
+              (r403_contact?(bound_recovery_row(s,0x1778)||bound_recovery_row(s,0x1780)):
+               dependency==0x20a?(bound_recovery_row(s,0xaf4)||bound_recovery_row(s,0xafc)):
                (dependency==0x203||dependency==0x200||dependency==0x202)&&(bound_recovery_row(s,0x5f8)||bound_recovery_row(s,0x600)))));
         const int charge=work->room==0x103&&dependency==0x20a&&impact_power==20&&
             positive_hp(p)&&!p[0x2f7]&&word(p+0x17ac)==half(p+0x54a)+20u&&

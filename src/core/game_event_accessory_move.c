@@ -24,13 +24,13 @@ static gh_game_event_status follow_parent(gh_actor_model *model,
     *frontier = 0x2b6fe8;
     uint8_t *p = model->root.bytes;
     gh_actor_external_parent_set *links = model->external_parts;
-    static const uint8_t indices[3][7] = {{0, 1, 17, 18}, {0, 1, 2}, {0, 1, 2, 3, 4, 5, 6}};
-    static const unsigned counts[] = {4, 3, 7};
+    static const uint8_t indices[4][7] = {{0, 1, 17, 18}, {0, 1, 2}, {0, 1}, {0, 1, 2, 3, 4, 5, 6}};
+    static const unsigned counts[] = {4, 3, 2, 7};
     const unsigned mode = word(p + 0x30a4);
-    if (mode != 1 && mode != 2 && mode != 4 && mode != 5) return GH_EVENT_UNSUPPORTED;
+    if (!mode || mode > 5) return GH_EVENT_UNSUPPORTED;
     /* Jump table 44B510 sends case 5 straight to 2B7964 after the root
      * transform. It leaves the children's own bone transforms intact. */
-    const unsigned profile = mode == 4 ? 2 : mode == 5 ? 0 : mode - 1;
+    const unsigned profile = mode == 5 ? 0 : mode - 1;
     const unsigned count = mode == 5 ? 0 : counts[profile];
     if (!links || links->root_only != (mode == 5)) return GH_EVENT_ARGUMENT;
     if (links->child != model || links->count != count || !links->parent || !links->parent->ready ||
@@ -58,6 +58,17 @@ static gh_game_event_status follow_parent(gh_actor_model *model,
     memcpy(p + 0x100, parent->bytes + 0x100, 12);
     for (unsigned i = 0; i < count; ++i) memcpy(parts[i]->alias_d0, shared->bytes, 12);
     for (unsigned i = 0; i < count; ++i) memcpy(parts[i]->bytes + 0xe0, shared->bytes, 12);
+    if (mode == 3) {
+      /* 44B510[3] -> 2B7468. Both child parts follow their
+         * external parents. Hide the three hand meshes on EL34. */
+      static const uint8_t right[3][8] = {"RH_00", "RH_01", "RH_02"};
+      *frontier = 0x14a338;
+      for (unsigned i = 0; i < 3; i++) {
+        int found;
+        if (gh_actor_model_set_mesh_visible_0014a338(links->parent, right[i], 8, 0, &found))
+          return GH_EVENT_CALLEE;
+      }
+    }
     memcpy(p + 0x240, parent->bytes + 0x240, 16);
     store(p + 0x250, (word(p + 0x250) & ~0x10u) | (word(parent->bytes + 0x250) & 0x10u));
     return GH_EVENT_OK;

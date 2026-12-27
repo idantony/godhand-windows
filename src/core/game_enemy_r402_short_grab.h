@@ -31,7 +31,7 @@ static inline int gh_r802_short_lender(const gh_actor_model *m)
 static inline int gh_r408_bridge_short_lender(const gh_actor_model *m)
 {
   if (!m || !m->motion_owner || m->motion_owner->b.model != m ||
-      !gh_r408_bridge_home_resource(&m->motion_owner->b))
+      !gh_r408_bridge_em0a_resource(&m->motion_owner->b))
     return 0;
   const gh_enemy_entry *e = m->enemy_entry;
   gh_bundle_entry md;
