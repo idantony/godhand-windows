@@ -158,16 +158,17 @@ static void effect_packets(gh_model_renderer *r,const gh_stage_material &materia
  marker_state.alpha=UINT64_C(0x8000000044);marker_state.tex1=0x60;marker_state.z_write=1;
  const gh_static_gs_vertex strip[]={first[0],first[1],first[2],first[2]};
  const uint32_t samples[][4]={{0,131072,0,0},{45000,0xff000000u,45000,45000},
+     {0x01db4b09,0x01db4b09,0x01db4b09,0x01db4b09},
      {UINT32_MAX,1000,1000,1000},{UINT32_MAX,UINT32_MAX,UINT32_MAX,UINT32_MAX}};
  for(const auto &depths:samples){
   Surface surface(0x314159,0);
   C(!gh_model_renderer_begin(r,0x314159,0));
-  C(gh_model_renderer_draw_marker(r,&marker_state,texture,strip,nullptr)==GH_MODEL_GPU_ARGUMENT);
-  C(!gh_model_renderer_draw_marker(r,&marker_state,texture,strip,depths));
+  C(gh_model_renderer_draw_xyz2_sprite(r,&marker_state,texture,strip,nullptr)==GH_MODEL_GPU_ARGUMENT);
+  C(!gh_model_renderer_draw_xyz2_sprite(r,&marker_state,texture,strip,depths));
   oracle(surface,material,marker_state,first,false,depths);
   C(std::find(surface.z.begin(),surface.z.end(),65535u)!=surface.z.end());
   if(depths[1]==131072)C(std::any_of(surface.z.begin(),surface.z.end(),[](uint32_t z){return z>0&&z<65535;}));
-  compare(r,surface,"PRIM54 marker unsigned XYZ2 before PSMZ16S");
+  compare(r,surface,"PRIM54 sprite unsigned XYZ2 before PSMZ16S");
  }
 
  puts("PASS marker XYZ2 mixed and uniform unsigned Z, interpolated before PSMZ16S, full color and depth");

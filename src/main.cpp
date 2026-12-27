@@ -758,17 +758,20 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
         }
         // 2EAF70 restarts the strip at each row boundary. Core packets
         // retain cells in order, including any suppressed by the XYZ3 mask.
-        uint32_t marker_z[4]={};
+        // Both 15BCF0 and 2FEC38 submit one XYZ2 strip. A positive
+        // projected Z can exceed 24 bits before the GS depth conversion.
+        const bool xyz2=marker||p.original_callee==0x2fec38;
+        uint32_t xyz2_z[4]={};
         gh_static_gs_vertex vertices[GH_EFFECT_TRANS_QUAD_CAPACITY][4]={};
         for(unsigned i=0;i<p.quad_count;++i){
             const auto count=p.quads[i].vertex_count;
             if(count!=4&&!(wave&&(count==0||count==3)))return GH_ID_UNSUPPORTED;
             for(unsigned k=0;k<count;++k){
                 const auto &v=p.quads[i].vertices[k];auto &dest=vertices[i][k];
-                if(marker)marker_z[k]=v.z;
+                if(xyz2)xyz2_z[k]=v.z;
                 else if(v.z>0xffffffu)return GH_ID_UNSUPPORTED;
                 dest.stq[0]=v.s;dest.stq[1]=v.t;dest.stq[2]=v.q;
-                dest.xyz_fixed4[0]=v.x12_4;dest.xyz_fixed4[1]=v.y12_4;dest.xyz_fixed4[2]=marker?0:(int32_t)(v.z<<4);
+                dest.xyz_fixed4[0]=v.x12_4;dest.xyz_fixed4[1]=v.y12_4;dest.xyz_fixed4[2]=xyz2?0:(int32_t)(v.z<<4);
                 for(unsigned c=0;c<4;c++)dest.rgba[c]=(v.rgba>>(8*c))&255;
             }
         }
@@ -778,8 +781,8 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
         for(unsigned i=0;i<p.quad_count;++i){
             const auto count=p.quads[i].vertex_count;
             if(!count)continue;
-            app.world_gpu_error=marker?
-                gh_model_renderer_draw_marker(app.world_renderer,&state,texture,vertices[i],marker_z):
+            app.world_gpu_error=xyz2?
+                gh_model_renderer_draw_xyz2_sprite(app.world_renderer,&state,texture,vertices[i],xyz2_z):
                 gh_model_renderer_draw(app.world_renderer,&state,texture,vertices[i],count,indices,count==3?3:6);
             if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
         }

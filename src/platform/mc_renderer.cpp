@@ -753,8 +753,8 @@ extern "C" gh_id_error gh_mc_renderer_queued_message_depth(gh_mc_renderer *r,
 
 /* Preserve OT order while paying one upload and readback for a consecutive
  * run. Only consume already resident textures. First use, polygon fallback,
- * depth writes and scene markers keep the single-command path. */
-static size_t cached_sprite_run(gh_mc_renderer *r,const size_t *order,size_t count,gh_ui_error *gpu)
+ * runs stop at scene markers and at changes in the shared depth value. */
+static size_t cached_sprite_run(gh_mc_renderer *r,const size_t *order,size_t count,gh_ui_error *gpu,const gh_ui_depth_write *depth)
 {
     if(!r->sprite||count<2)return 0;
     constexpr size_t capacity=32;
@@ -765,6 +765,7 @@ static size_t cached_sprite_run(gh_mc_renderer *r,const size_t *order,size_t cou
         const auto &id=command.id;
         if(command.kind!=CommandKind::ID||id.entry.kind!=0||!id.view.manager||
            null_texture(&id.view,&id.entry))break;
+        if(depth&&(!id.z_known||id.z!=depth->z))break;
         auto &item=items[n];
         if(gh_id_texture_quad_prepare(id.view.manager,&id.base,&id.entry,&item.quad)!=GH_ID_OK)break;
         item.texture=cached_sprite_texture(r,item.quad);
@@ -772,7 +773,7 @@ static size_t cached_sprite_run(gh_mc_renderer *r,const size_t *order,size_t cou
     }
     if(n<2)return 0;
     const auto state=sprite_state(false,false);
-    *gpu=gh_ui_sprite_batch(r->sprite,&state,items,n,r->frame.data(),r->next.data(),r->next.size());
+    *gpu=gh_ui_sprite_batch_with_depth(r->sprite,&state,items,n,r->frame.data(),r->next.data(),r->next.size(),depth);
     // Argument and format checks precede GPU submission. Replay those
     // individually to preserve the exact offending job and prefix.
     if(*gpu==GH_UI_UNSUPPORTED||*gpu==GH_UI_ARGUMENT)return 0;
@@ -845,9 +846,12 @@ static gh_id_error flush_queued(gh_mc_renderer *r,const size_t *order,size_t cou
             }
             if(i==count)break;
             auto &command=r->queued[order[i]];gh_id_error error;
-            if(!depth_known&&scene_cursor==draw_count&&command.kind==CommandKind::ID){
+            if(command.kind==CommandKind::ID&&(!depth_known||command.id.z_known)){
                 gh_ui_error gpu=GH_UI_OK;
-                const size_t run=cached_sprite_run(r,order+i,count-i,&gpu);
+                // A scene callback observes both planes at its exact OT boundary.
+                const size_t boundary=scene_cursor<draw_count?draws[scene_cursor].before_ui_index:count;
+                gh_ui_depth_write plane={depth_samples.data(),depth_samples.size(),command.id.z};
+                const size_t run=cached_sprite_run(r,order+i,boundary-i,&gpu,depth_known?&plane:nullptr);
                 if(run){
                     if(gpu!=GH_UI_OK){r->flushing=false;r->queue_failed=true;return r->status.id_error;}
                     i+=run-1;

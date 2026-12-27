@@ -369,7 +369,7 @@ extern "C" gh_model_gpu_error gh_model_renderer_draw(gh_model_renderer*r,const g
  if(!r||r->thread!=GetCurrentThreadId()||!texture||texture>r->materials.size())return GH_MODEL_GPU_ARGUMENT;
  return draw_material(r,s,*r->materials[texture-1],input,count,indices,n,false);
 }
-extern "C" gh_model_gpu_error gh_model_renderer_draw_marker(gh_model_renderer *r,const gh_model_draw_state *state,
+extern "C" gh_model_gpu_error gh_model_renderer_draw_xyz2_sprite(gh_model_renderer *r,const gh_model_draw_state *state,
  uint32_t texture,const gh_static_gs_vertex vertices[4],const uint32_t xyz2_z[4])
 {
  if(!r||r->thread!=GetCurrentThreadId()||!texture||texture>r->materials.size()||!state||!xyz2_z)

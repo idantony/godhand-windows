@@ -93,8 +93,8 @@ static void check_rect_groups(const std::vector<unsigned char>&elf,Fixture&q){
   const auto *reference=gh_mc_renderer_pixels(direct,&bytes);size_t actual_bytes=0;const auto *pixels=gh_mc_renderer_pixels(batch,&actual_bytes);
   C(bytes==actual_bytes&&!std::memcmp(reference,pixels,bytes));
   C(!a.sprite_batches&&!a.batched_sprites);
-  const size_t batches=scenario==2?2:scenario==3||scenario==6||scenario==7?0:1;
-  const size_t sprites=scenario==2||scenario==5?4:scenario==3||scenario==6||scenario==7?0:scenario==4?2:5;
+  const size_t batches=scenario==2?2:scenario==3||scenario==7?0:1;
+  const size_t sprites=scenario==2||scenario==5?4:scenario==3||scenario==7?0:scenario==4?2:5;
   C(b.sprite_batches==batches&&b.batched_sprites==sprites);
   for(size_t i=0;i<owned.size();i++)C(owned[i].entry.draw_x==490&&owned[i].entry.color==0&&owned[i].base.id==-999);
   for(size_t i=0;i<snapshots.size();i++)C(!std::memcmp(raw[i].data(),snapshots[i].base.source_records.bytes,raw[i].size()));
@@ -103,6 +103,70 @@ static void check_rect_groups(const std::vector<unsigned char>&elf,Fixture&q){
  }
  gh_mc_renderer_destroy(batch);gh_mc_renderer_destroy(direct);
  std::puts("PASS actual ISO ordinary ID order/overlap/rotation and first/middle/last preparation and GPU-argument failure; depth fallback: draw_view pixels/status equal queued snapshots");
+}
+// Scene callbacks provide an observable Z plane without exposing renderer internals.
+// One marker after every command forces the unchanged single-command reference.
+struct DepthCapture {
+ std::vector<size_t> markers;
+ std::vector<std::vector<unsigned char>> rgba;
+ std::vector<std::vector<uint32_t>> z;
+};
+static gh_id_error capture_depth(void *opaque,size_t marker,unsigned char *rgba,size_t bytes,uint32_t *z,size_t count){
+ auto &c=*(DepthCapture*)opaque;c.markers.push_back(marker);
+ c.rgba.emplace_back(rgba,rgba+bytes);c.z.emplace_back(z,z+count);return GH_ID_OK;
+}
+static void check_depth_rect_groups(const std::vector<unsigned char>&elf,Fixture&q){
+ C(q.rects.size()>=2);
+ for(unsigned scenario=0;scenario<4;++scenario){
+  gh_mc_renderer *single=nullptr,*batch=nullptr;
+  C(!gh_mc_renderer_create(elf.data(),elf.size(),1,&single)&&!gh_mc_renderer_create(elf.data(),elf.size(),1,&batch));
+  std::vector<OwnedID> owned;
+  for(unsigned i=0;i<5;++i){auto item=q.rects[i%q.rects.size()];
+   item.entry.draw_x=120.0f+4*i;item.entry.draw_y=100.0f+3*i;item.entry.draw_rotation=0;
+   item.entry.draw_scale_x=item.entry.draw_scale_y=1;
+   item.entry.f70[0]=item.entry.f70[1]=0;item.entry.f70[2]=item.entry.f70[3]=.75f;
+   item.entry.color=((0x40u+8*i)<<24)|0x00808080u;owned.push_back(item);}
+  std::vector<unsigned char> back(512*448*4,0x39);
+  std::vector<uint32_t> depth(512*448);for(size_t i=0;i<depth.size();++i)depth[i]=(uint32_t)(1000+i%17);
+  const auto initial_depth=depth;
+  const size_t order[]={0,1,2,3,4};DepthCapture reference,actual;
+  for(unsigned pass=0;pass<2;++pass){auto *r=pass?batch:single;
+   // Warm actual ISO textures in a separate flush, not in the measured run.
+   gh_mc_renderer_begin(r);
+   for(auto &item:owned){auto view=q.view;view.base=&item.base;
+    gh_id_draw_job job={(uint32_t)item.index,&item.entry,item.consumer};gh_ui_ot_tag tag;
+    C(!gh_mc_renderer_queue_view(r,&view,&job,&tag));}
+   C(!gh_mc_renderer_flush_queued_on_background(r,order,5,back.data(),back.size()));
+   gh_mc_renderer_begin(r);
+   for(size_t i=0;i<owned.size();++i){auto &item=owned[i];auto view=q.view;view.base=&item.base;
+    gh_id_draw_job job={(uint32_t)item.index,&item.entry,item.consumer};gh_ui_ot_tag tag;size_t count=0;
+    const uint32_t z=scenario==1?(i<2?17:i<4?43:99):0;
+    if(scenario==3&&i==2)C(!gh_mc_renderer_queue_view(r,&view,&job,&tag));
+    else C(!gh_mc_renderer_queue_view_groups_at_z(r,&view,&job,&tag,1,&count,z)&&count==1);
+    C(tag.index==i);}
+   std::vector<gh_mc_scene_draw> markers;
+   if(!pass)for(size_t i=1;i<=5;++i)markers.push_back({i,i});
+   else {if(scenario==2)markers.push_back({2,2});markers.push_back({5,5});}
+   auto &capture=pass?actual:reference;
+   const auto result=gh_mc_renderer_flush_queued_with_scene_draws(r,order,5,back.data(),back.size(),depth.data(),depth.size(),markers.data(),markers.size(),capture_depth,&capture);
+   C(depth==initial_depth);
+   gh_mc_render_status status={};gh_mc_renderer_inspect(r,&status);
+   if(scenario==3){C(result==GH_ID_UNSUPPORTED&&capture.markers.empty()&&!status.jobs&&!status.sprite_batches);}
+   else {C(result==GH_ID_OK&&status.jobs==5);
+    C(status.sprite_batches==(pass?(scenario==0?1:2):0));
+    C(status.batched_sprites==(pass?(scenario==1?4:5):0));}
+  }
+  if(scenario!=3){
+   C(actual.markers.size()==(scenario==2?2u:1u));
+   for(size_t i=0;i<actual.markers.size();++i){const size_t ref=actual.markers[i]-1;
+    C(reference.markers[ref]==actual.markers[i]);
+    C(reference.rgba[ref]==actual.rgba[i]&&reference.z[ref]==actual.z[i]);}
+   C(actual.rgba.back()!=back&&actual.z.back()!=initial_depth);
+   C(actual.z.back()[0]==initial_depth[0]);
+  }
+  gh_mc_renderer_destroy(batch);gh_mc_renderer_destroy(single);
+ }
+ std::puts("PASS resident sprite Z=0/mixed-Z runs: exact RGBA/Z, scene callback boundaries, unknown-Z rejection");
 }
 int main(int argc,char**argv){
  C(argc==2||argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t i;gh_disc_entry de;C(!gh_disc_find(d,"etc/core_usa.bin",&i)&&!gh_disc_entry_at(d,i,&de));std::vector<unsigned char>lang((size_t)de.size);C(!gh_disc_read(d,i,0,lang.data(),lang.size()));std::vector<unsigned char>elf((size_t)gh_disc_boot_elf_size(d));C(!gh_disc_read_boot_elf(d,0,elf.data(),elf.size()));gh_disc_close(d);
@@ -154,5 +218,6 @@ int main(int argc,char**argv){
  gh_mc_renderer_begin(q.r);digit.seed=103;written=99;C(gh_mc_renderer_queue_view_groups(q.r,&q.view,&job,tags,2,&written)==GH_ID_CAPACITY&&written==99);C(!gh_mc_renderer_queue_view_groups(q.r,&q.view,&job,tags,10,&written)&&written==3);C(!gh_id_number_prepare(manager.get(),money,&digit,quads,10,&digits,&frontier)&&digits==3);size_t reversed[]={2,1,0};C(!gh_mc_renderer_flush_queued(q.r,reversed,3,0x102030));
  for(size_t k=0;k<expected.size();k+=4){expected[k]=0x30;expected[k+1]=0x20;expected[k+2]=0x10;expected[k+3]=0;}for(int k=2;k>=0;k--)numeric_pixels+=number_oracle(expected,quads[k],tex);pixels=gh_mc_renderer_pixels(q.r,&size);C(!std::memcmp(expected.data(),pixels,size));
  check_rect_groups(elf,q);
+ check_depth_rect_groups(elf,q);
  gh_mc_renderer_destroy(q.r);C(!gh_game_cockpit_destroy(c)&&!gh_id_runtime_destroy(runtime));std::printf("PASS actualR020 49IDcalls+fan+Cover+Fade sorted%zu nativegroups (%zu NULLreturns), actualGPUfan/Fade; zero/cover-discard+material-rejection; numeric0/103GPU %zu samples exactCPU/pluralatomic\n",q.groups.size(),52-q.groups.size(),numeric_pixels);return 0;
 }
