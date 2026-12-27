@@ -12,9 +12,10 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
-**The first Stage 2 gate opened in an assisted CPU replay.** Two enemies
-dropped keys. The player collected both and spent them at the gate.
-[Replay conditions and limits](docs/PROGRESS.md#r200-keys)
+**An assisted Windows replay collected all five R200 keys and reached
+the R204 bomb encounter.** The player spent two keys at the first gate
+and three at the second, then chose Continue on the map.
+[Replay conditions and limits](docs/PROGRESS.md#r200-five-keys)
 
 **An assisted Windows replay collected all three R101 cards and entered the
 R104 boss fight.** A separate CPU run continued from the R102 fight through
@@ -771,8 +772,9 @@ substantial verified milestones.
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
 
-**第二关第一道门已在 CPU 辅助回放中打开。** 两名敌人掉落钥匙，玩家拾取后在门前交出两把钥匙。
-[回放条件与验证范围](docs/PROGRESS.md#r200-keys)
+**Windows 图形版辅助回放已在第二关 R200 拿齐五把钥匙，进入 R204 炸弹战。**
+玩家先后交出两把、三把钥匙打开两道门，在地图选择「继续」后进入下一区域。
+[回放条件与验证范围](docs/PROGRESS.md#r200-five-keys)
 
 **Windows 图形版辅助测试已在 R101 拿齐三张卡，开门进入 R104 首领战。**
 另一次 CPU 回放从 R102 的战斗出发，经过 R103 重试战、侧门四波敌人和第一关结算，

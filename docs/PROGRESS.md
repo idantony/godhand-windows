@@ -2,8 +2,39 @@
 
 This source port remains incomplete. Bounded native gameplay is verified below.
 The chosen route is readable recovery with native platform adaptation.
-See `current_milestone` in [progress.json](progress.json) for the latest
-verified machine-readable state. Older sections retain their own build scope.
+[Machine-readable results](progress.json) separate focused route checks
+from the broader test run recorded under `current_milestone`.
+
+<a id="r200-five-keys"></a>
+## Five keys and the R204 handoff / 五把钥匙与 R204 转场
+
+**Windows.** The instrumented build ran 2,171 updates and presented
+1,787 scenes. R200 enemies dropped five keys. The inventory returned to
+zero after each gate. Continue on the map led into R204, where the scene
+showed the bombs, player and enemies. All 1,448 gameplay samples from
+the first active R200 update matched the CPU replay. All 33 sound waits
+ended on schedule. Strict audio comparison still failed on 12 raw readiness
+samples and 24 sound node counts. This run stopped before the next attack.
+
+**CPU.** The longer replay started at the R102 fight and stopped at update
+26,520 on the armed R204 enemy's attack choice at `0x00263560`. After
+aligning the clocks, the short run matched all 1,449 updates through that
+stop and 9,424 enemy records. Both routes used scripted input, player
+protection, 1 HP on selected targets and repositioning. R200 inventory
+changes, reinforcement triggers, gate costs and map selection ran through
+the game. The focused build passed 98 native checks and three audio tests.
+
+**Windows 图形版。** 测试运行 2,171 次更新，呈现 1,787 帧场景。R200 敌人先后掉落五把钥匙，
+两道门分别扣除两把和三把，开门后背包里的钥匙数均归零。在地图选择「继续」后进入
+R204，画面可见引线、玩家和敌人。从 R200 首次可操作起，1,448 次游戏状态与 CPU 回放
+一致。33 次声音等待均按时结束，仍有 12 次底层就绪状态和 24 次声音节点计数不同，
+严格音频比对未通过。图形版在下一次攻击前结束。
+
+**CPU 回放。** 从 R102 战斗出发，运行到第 26,520 次更新，停在 R204 持武器敌人的
+攻击选择 `0x00263560`。对齐时钟后，短测试至停止点的 1,449 次更新和 9,424 条敌人
+记录均与长路线一致。两条路线都用脚本输入、玩家保护、指定目标 1 点血和辅助摆位。
+R200 的道具增减、增援触发、门扣费和地图选择由游戏处理。专项构建通过 98 项原生检查
+和 3 项音频测试。炸弹任务尚未打通。
 
 <a id="r200-keys"></a>
 ## Stage 2 entrance gate / 第二关入口的双钥匙门

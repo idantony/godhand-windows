@@ -1,5 +1,27 @@
 # God Hand — active native source-port checkpoint
 
+## R200 through both gates, gameplay source 2743344b
+
+Five real pickups at 61002, 61093, 61350, 61422 and 61509. The two
+debits at 61192 and 61573 leave zero keys. For the last carrier, enter
+AT7 to run REL F00 and keep the placed EM01 resource through exchange
+to runtime 227. After the second debit use the reset JMP2. Release Circle
+before the map accepts input. Select Continue with Down then Cross.
+Holding the interaction cadence into the menu can choose Save instead.
+
+Validate both choices separately. Continue can enter room cleanup while
+Save still runs the live effect manager. Preserve attached particle links
+and serials until the original update consumes the actor destroy bit.
+For a menu transition capture world pairs only on frames with an observed
+pre-UI World Present. A menu-only publication can have no world image.
+Report device readiness and active sound node differences separately from
+gameplay and wait timing. Compare the short start against the long run
+through the same first rejected operation, including enemy records.
+
+The assisted R102 route reached R204 at update 25971 and its first armed
+choice stopped at 26520. Recover the EM05 weapon path before judging the
+bomb sequence. The earlier route through the later rooms used other assists.
+
 ## Stage 2 entrance, gameplay source a8746f90
 
 An assisted CPU replay from R102 used the real R101 three-card gate,
