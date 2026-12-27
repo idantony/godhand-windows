@@ -316,10 +316,10 @@ static int r303_em78_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
          bound_recovery_row(s, 0x2084) || bound_recovery_row(s, 0x208c) || bound_recovery_row(s, 0x2094) ||
          bound_recovery_row(s, 0x209c);
 }
-/*437150[276-202]=21EBFC. Genuine MD0 boss owner, independent of EMS tower224. */
+/* 437150 maps both native 275 and 276 to 21EBFC. Disguises use a different MD. */
 static int r700_native15_owner(const gh_enemy202_move *s, const uint8_t *p, int post)
 {
-  if (!s || s->pending_ai_pc != 0x21a538 || !r700_native_boss_combat_owner(s, p) || p[0x17c3] || p[0x2f7])
+  if (!s || s->pending_ai_pc != 0x21a538 || !em75_76_walk_owner(s, p) || p[0x17c3] || p[0x2f7])
     return 0;
   const uint16_t rows[] = {0x22bc, 0x22c8, 0x22d4, 0x2310, 0x2318, 0x22ec, 0x2324};
   const int pair = completed_registered_motion_call(s, 0, 10, 0) && bound_attack_pair(s, rows, 7);
@@ -341,7 +341,7 @@ static int r700_native15_owner(const gh_enemy202_move *s, const uint8_t *p, int 
     return 0;
   if (pair)
     return 1;
-  return r700_native_handoff_call(s, p);
+  return em75_76_walk_handoff(s, p);
 }
 static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_t *p)
 {

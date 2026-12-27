@@ -1161,6 +1161,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
          r302_reinforcement_creep_owner(s, p, 1) && !return_motion->step_stage &&
          !return_motion->sequence_stage && !return_motion->sequence_pending &&
          completed_interval_sample(return_motion, p, 0)) ||
+        (s->substate67_stage == 106 && r302_reinforcement_step_owner(s, p, 1) &&
+         !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending &&
+         completed_interval_sample(return_motion, p, 0)) ||
         r408_bridge_follower_return(s, p) || r408_em1d_movement_return(s, p) ||
         r304_em05_entry_return(s, p) || r300_em45_appearance1_return(s, p) || street_goto_return ||
         r300_default_turn_call(s, p) || r205_paid_square_return || r205_carrier_step_end(s, p) ||
@@ -1480,6 +1483,24 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         gh_r806_melee_parameters(&return_motion->b, return_motion->motion.offset,
                                  return_motion->sequence_offset, return_motion->start_frame_bits,
                                  return_motion->blend_frames, return_motion->flags);
+    /* EM06 MD2 landing88C retains authored interval16 on[66,75),
+     * including its terminal sample. MD1/MD0 landings have no intervals.
+     * The common stage2 lane's mask0 cannot describe the MD2 caller. */
+    const unsigned r403_landing_dep = dependency;
+    const unsigned r403_landing_row = gh_r403_em06_jump_base(&return_motion->b) + 8;
+    const unsigned r403_landing_frames = r403_landing_dep == 0x20b   ? 75u
+                                         : r403_landing_dep == 0x208 ? 16u
+                                                                     : 34u;
+    const int r403_landed =
+        s->pending_ai_pc == 0x240548 && s->substate67_stage == 70 && s->enemy &&
+        s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+        word(p + 0x2f4) == 0x37500u && gh_r403_em06_resource(&return_motion->b, 0) &&
+        registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) &&
+        completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
+        bound_recovery_row(s, r403_landing_row) &&
+        card_attack_ended(return_motion, p, r403_landing_frames, r403_landing_dep == 0x20b ? 0x10u : 0) &&
+        completed_interval_sample(return_motion, p, r403_landing_dep == 0x20b ? 1u : 0u) &&
+        number(word(p + 0x16e4)) >= 150 && number(word(p + 0x16e4)) < 300;
     const int stage2_landed =
         s->substate67_stage == 70 && word(p + 0x2f4) == 0x37500u &&
         ((s->pending_ai_pc == 0x240548 &&
@@ -1525,7 +1546,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !((s->substate67_stage == 203 || s->substate67_stage == 207) && r700_native_chase_sample(s, p)) &&
         !r303_em78_idle_choice(s, p) && !r303_em78_wait_return(s, p) && !late_boss_wait_return(s, p) &&
         !r202_ai_return(s, p) && !r202_square_reaction(s, p) && !r202_melee_return(s, p) && !r203_run_end &&
-        !r203_miss_end && !r203_walk_end && !r203_square_end && !stage2_landed &&
+        !r203_miss_end && !r203_walk_end && !r203_square_end && !r403_landed && !stage2_landed &&
         !(s->substate67_stage == 166 && registered_wide_002326a0(s, p) && p[0x436] &&
           return_motion->sequence_time >= return_motion->motion.frames - 1) &&
         !registered_r400_return(s, p) &&

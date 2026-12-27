@@ -135,9 +135,13 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
 
   const uint32_t dependency = word(p + 0x564);
   const unsigned native_weapon_kind = gh_enemy_timers_weapon_kind(&enemy->timers);
+  /* Original2630F0's armed arm tests right6EC. The DF1 MD2's
+   *registered366 is the left6F0, retained separately for267AB4. */
+  const int r302_left_shield =
+      native_weapon_kind == 0x366 && dependency == 0x22f && r302_reinforcement_jump_equipment(s, p);
   const unsigned weapon_kind =
       (native_weapon_kind == 0x366 &&
-       (r501_deck_idle_choice(s, p) || (r300_street_owner(s, p) && r300_home_equipment(s))))
+       (r302_left_shield || r501_deck_idle_choice(s, p) || (r300_street_owner(s, p) && r300_home_equipment(s))))
           ? 0
           : native_weapon_kind;
   /*444770[224-200] ->265808, not264130. The physical EM76/MD1
@@ -477,7 +481,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
     }
     /* Original267AB4 tests the actual left6F0 before its first MT.
      * R302's22F owns that real366, unlike the unarmed R300 caller. */
-    if (r302_reinforcement_jump_equipment(s, p) && dependency == 0x22f && word(p + 0x6f0) && distance < 25)
+    if (r302_left_shield && distance < 25)
       return commit_attack_0026ee40(s, p, random, heat, 0x48, 100, 30, chosen);
     /* 267A94: this certified unarmed source has no room weapon. */
     if (distance > 6.25f && distance < number(0x43610000u)) {
@@ -496,6 +500,22 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
       enemy->b.entry.init->random = random;
       put(p + 0x16e0, 30);
     }
+    return GH_ACTOR_MOTION_OK;
+  }
+  /*444770[240-200]=2638B4. 214/215-only probes and the
+   *228/22B/23A/24A heading branches do not apply to the actual240.
+   *263E2C uses4/6.25, one selector draw, then270D00 for4B;
+   *4449B0[240-204] reaches263EC8 without an extra draw. */
+  if (r408_bridge_combat_idle(s, p) ||
+      (r408_bridge_follower_owner(s, p) && gh_r408_bridge_home_resource(&s->runtime.motion->b) &&
+       !word(p + 0x16c4) && r402_md0_attack_owner(s, p))) {
+    if (distance < (heat < 2 ? 4.0f : 6.25f)) {
+      if (gh_game_mt_next_0030f348(&random, &draw))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+      const unsigned next = !(draw & 7u) && height <= number(0x3dcccccdu) ? 0x4b : 0x15;
+      return commit_attack_0026ee40(s, p, random, heat, next, 100, 0, chosen);
+    }
+    enemy->b.entry.init->random = random;
     return GH_ACTOR_MOTION_OK;
   }
   const int em27 = dependency == 0x227;

@@ -1,8 +1,10 @@
 #ifndef GH_GAME_ACTOR_MOTION_R203_SHIELD48_H
 #define GH_GAME_ACTOR_MOTION_R203_SHIELD48_H
 #include "game_actor_motion_r203_shield15.h"
+#include "game_actor_motion_r302_shield48.h"
 static inline unsigned gh_r203_shield48_pair(const gh_actor_motion *m)
 {
+  const unsigned r302=gh_r302_shield48_row(m);if(r302)return r302;
   if (!m || !m->bound || !m->complete || !m->sequence_valid || (!gh_actor_motion_r203_em1c_binding(&m->b)&&!gh_r803_shield_binding(&m->b)) ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0) || m->blend_frames != 10)
     return 0;
@@ -24,6 +26,7 @@ static inline unsigned gh_r203_shield48_pair(const gh_actor_motion *m)
 static inline int gh_r203_shield48_parameters(const gh_actor_motion_bindings *b, size_t motion, size_t seq,
                                               uint32_t start, unsigned blend, uint16_t flags)
 {
+  if(gh_r302_shield48_parameters(b,motion,seq,start,blend,flags))return 1;
   if (!b || (!gh_actor_motion_r203_em1c_binding(b)&&!gh_r803_shield_binding(b)) || start || blend != 10)
     return 0;
   const uint8_t *p = b->model->root.bytes;

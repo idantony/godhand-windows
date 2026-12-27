@@ -94,6 +94,12 @@ int gh_effect_final_radial_bound(const gh_game_effects *e,uint32_t tag,gh_effect
  if(!e||selector||!row.bytes||row.size!=0x2f0||(uint16_t)tag!=6||!event_owns_row(e,tag,row))return 0;
  const uint8_t*r=row.bytes;
  const unsigned group=tag>>16;
+ /* EV19 cut16/18 applies original301C20 to the six-sample EL10
+  * spring trails and their positive-part sprites. The complete row
+  * and mounted cut membership were authenticated above. */
+ if (ev19_el10_part_row(row) == group && group && (w(r + 4) & 0x200000u) &&
+     (r[0x133] == 0 || r[0x133] == 0x1f) && gh_effect_event_part_is_bound(row, actor, NULL))
+   return 1;
  gh_effect_view est;
  if (lookup_est(e, 6, group, &est) || !est.bytes || est.size < 16)
    return 0;
@@ -168,8 +174,18 @@ static int ev6f_original_free_trail(const gh_game_effects *e, const gh_effect_es
 }
 int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
- if(e&&v&&v->type==9&&v->payload&&v->payload_size==0x400&&
-    w(v->payload+0x23a)==0x1500a8u&&gh_effect_registered_object_esp_is_bound(e,v))return 1;
+  /* EV19's eight original EL10 spring rows: 15 samples on part29
+  * in cuts2/3, and six samples on parts4/8/14 in cuts16/18. */
+  if (e && v && v->type == 0x1f && v->payload && v->payload_size == 0x400 && v->actor && !v->selector &&
+      (w(v->payload + 0x23a) & 65535u) == 6u && ev19_el10_part_row(v->record) &&
+      ev19_el10_part_row(v->record) == (w(v->payload + 0x23a) >> 16) &&
+      w(v->payload + 0x10c) == 0x24ffu + (w(v->payload + 0x23a) >> 16) &&
+      event_owns_row(e, w(v->payload + 0x23a), v->record) &&
+      gh_effect_event_part_is_bound(v->record, v->actor, NULL))
+    return 1;
+  if (e && v && v->type == 9 && v->payload && v->payload_size == 0x400 &&
+      w(v->payload + 0x23a) == 0x1500a8u && gh_effect_registered_object_esp_is_bound(e, v))
+    return 1;
   /* EV4C EL25 uses the original15/20-sample spring history. The
   * existing2F5788 initializer and native trail update own all motion. */
   if (e && v && v->type == 0x1f && v->payload && v->payload_size == 0x400 && v->record.bytes &&
@@ -458,6 +474,9 @@ static int event_six_sample_trail(const gh_effect_esp_view *v)
   if (tag == 0xa0006u)
     return ev21_el10_part_row(v->record) && w(r + 0x18c) == 0x01020600u && w(r + 0x190) == 0x7f02u &&
            !w(r + 0x194);
+  if ((tag==0x100006u||tag==0x120006u) &&
+      ev19_el10_part_row(v->record)==(tag>>16))
+    return w(r+0x18c)==0x01020600u&&w(r+0x190)==0x7f02u&&!w(r+0x194);
   return tag == 0xd0006u && w(r + 0x2a0) == 0x6200000u && w(r + 4) == 0xa00000u && w(r + 0x18c) == 0x600u &&
          !w(r + 0x190) && !w(r + 0x194);
 }

@@ -1512,7 +1512,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
    if (gh_game_objects_find(f->bindings.room_objects, kind, &pinned) || !gh_om_r700_373_view(&pinned))
      return fail(f, 0x312778, kind, GH_PLACE_UNSUPPORTED);
  }
- const int native36a = kind == 0x36a && room == 0x700;
+ const int native36a = kind == 0x36a && (room == 0x700 || room == 0x401);
  if (native36a) {
    gh_object_view pinned = {0};
    if (gh_game_objects_find(f->bindings.room_objects, kind, &pinned) || !gh_om_r700_36a_view(&pinned))

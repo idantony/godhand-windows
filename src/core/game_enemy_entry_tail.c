@@ -173,15 +173,18 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
     s->frontier=0x1fece0;return GH_ACTOR_MODEL_UNSUPPORTED;
    }
   }
-  /*2080B8..208104: genuine EM76 MD0 publishes its three original
-   * projectile DATs in the same5864E0 room manager before first Move. */
-  const gh_late_boss *native276 = gh_late_boss_placement(&e->request, e->b.work->room);
-  if (native276 && native276->dependency == 0x276 && word(p, 0x564) == 0x276) {
+  /* 42FD24/42FD28 share 2080B8..208104. Both MD0s publish these
+   * three identical projectiles from their own DAT before first Move. */
+  const gh_late_boss *native = gh_late_boss_placement(&e->request, e->b.work->room);
+  const int em75 = native && native->dependency == 0x275 && e->b.work->room == 0x401 && !native->stamp &&
+                   e->request.object_kind == 0x275;
+  if (native && (em75 || native->dependency == 0x276) && word(p, 0x564) == native->dependency) {
     static const unsigned kinds[3] = {0x36a, 0x36b, 0x373}, dirs[3] = {0x2260, 0x2264, 0x2268},
                           sizes[3] = {8448, 51712, 56320};
     static const uint64_t hashes[3] = {UINT64_C(0xb8b543951d93d8be), UINT64_C(0x7b8dbd885e0dfdd3),
                                        UINT64_C(0x58f2b0b2b03a3885)};
-    if (e->resource.kind != 0x276 || e->resource.file_extent != 5777856u || !e->resource.source.owner ||
+    if (e->resource.kind != native->dependency || e->resource.file_extent != (em75 ? 2764480u : 5777856u) ||
+        !e->resource.source.owner ||
         gh_game_objects_validate_source(e->resource.source.owner, &e->resource.source, e->resource.bytes,
                                         e->resource.file_extent)) {
       s->frontier = 0x2080b8;

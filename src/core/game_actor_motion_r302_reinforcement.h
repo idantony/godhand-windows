@@ -128,6 +128,42 @@ static inline unsigned gh_r302_reinforcement_home_row(const gh_actor_motion *m)
  * independently of the real left366 held by the second reinforcement. */
 /*4352E0[22B/22F-202] ->213198/2131D8: native slow walk
  *B0/B4 or10B0/10B4; left366 never selects the right6EC override. */
+/*435D60[22B/22F-202] ->21487C/2148F4: CC/D4 or10E4/10EC. */
+static inline unsigned gh_r302_reinforcement_step_row(const gh_actor_motion *m)
+{
+  if (!m || !gh_r302_reinforcement_resource(&m->b) || !m->bound || !m->complete || !m->sequence_valid ||
+      m->blend_frames != 10 || m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  const unsigned base = m->b.model->enemy_entry->request.entry_number == 2 ? 0x10e4 : 0xcc;
+  for (unsigned i = 0; i < 2; i++) {
+    const unsigned row = base + 8 * i;
+    if (m->motion.offset == gh_r302_square_word(m->b.resource + row) &&
+        m->sequence_offset == gh_r302_square_word(m->b.resource + row + 4) &&
+        m->motion.frames == (base == 0xcc ? 83u : 26u))
+      return row;
+  }
+  return 0;
+}
+static inline int gh_r302_reinforcement_step_parameters(const gh_actor_motion_bindings *b, size_t mot,
+                                                        size_t seq, uint32_t start, unsigned blend,
+                                                        uint16_t flags)
+{
+  if (!gh_r302_reinforcement_resource(b) || start || blend != 10)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if (gh_r302_square_half(p + 0x2f4) != 0x900 || p[0x2f6] > 1 || p[0x2f7] > 2 || flags != 2u * p[0x17c3] ||
+      gh_r302_square_word(p + 0x6ec))
+    return 0;
+  const unsigned base = b->model->enemy_entry->request.entry_number == 2 ? 0x10e4 : 0xcc;
+  for (unsigned side = 0; side < 2; side++) {
+    const unsigned row = base + 8 * side;
+    if ((p[0x2f7] == 2 || side == (unsigned)(p[0x2f7] ^ p[0x17c3])) &&
+        mot == gh_r302_square_word(b->resource + row) && seq == gh_r302_square_word(b->resource + row + 4))
+      return 1;
+  }
+  return 0;
+}
 static inline unsigned gh_r302_reinforcement_creep_row(const gh_actor_motion *m)
 {
   if (!m || !gh_r302_reinforcement_resource(&m->b) || !m->bound || !m->complete || !m->sequence_valid ||

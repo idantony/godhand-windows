@@ -240,7 +240,7 @@ static int r700_wave_recovery_voice(const struct voice *v, const gh_sequence_sou
          h(seq + offset) == (row == 0xf94 ? 14u : 37u) && h(seq + offset + 2) == 11 &&
          !w(seq + offset + 4) && w(seq + offset + 8) == 1;
 }
-/* Native EM76 MD0: wait23E8 local10 at32, stagger2374 local35 at1.
+/* Native EM75/76 MD0: wait23E8 local10 at32, stagger2374 local35 at1.
  * Original EM75 SES selects10/11 through its one-variant descriptor. */
 static int r700_native_boss_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                   const uint8_t *sample)
@@ -274,12 +274,17 @@ static int r700_native_boss_voice(const struct voice *v, const gh_sequence_sound
   const gh_actor_motion *m = model->motion_owner;
   const gh_late_boss *boss =
       e && model->work ? gh_late_boss_placement(&e->request, model->work->room) : NULL;
-  if (!e || !m || !boss || boss->dependency != 0x276 || !model->work || model->work->room != 0x700 ||
-      e->b.work != model->work || e->request.object_kind != 0x276 || e->request.dependency_kind != 0x276 ||
-      e->request.entry_number || e->request.appearance || e->request.flags || e->request.dependency_flags ||
-      e->initialize.model.occurrence || model->part_count != 33 || model != &e->initialize.model.model ||
+  const int em75 = model->work && model->work->room == 0x401;
+  const unsigned kind = em75 ? 0x275u : 0x276u;
+  const uint32_t flags = em75 ? 0x44080000u : 0;
+  if (!e || !m || !boss || boss->dependency != kind || !model->work ||
+      (!em75 && model->work->room != 0x700) || e->b.work != model->work || e->request.object_kind != kind ||
+      e->request.dependency_kind != kind || e->request.entry_number || e->request.appearance ||
+      e->request.flags != flags || e->request.dependency_flags || e->initialize.model.occurrence ||
+      model->part_count != (em75 ? 38u : 33u) || model != &e->initialize.model.model ||
       !gh_enemy_entry_model_has_registered_resource(model) || model->root.bytes != e->object.view.bytes ||
-      model->root.size < 0x1978 || !e->resource.file_extent_known || e->resource.file_extent != 5777856u ||
+      model->root.size < 0x1978 || !e->resource.file_extent_known ||
+      e->resource.file_extent != (em75 ? 2764480u : 5777856u) ||
       e->resource.file_extent > e->resource.size || m->b.model != model || m->b.work != model->work ||
       m->b.resource != e->resource.bytes || m->b.resource_bytes != e->resource.file_extent ||
       m->b.borrowed_resource_owner || m->b.borrowed_resource_entry || m->b.borrowed_resource_pools ||
@@ -289,7 +294,7 @@ static int r700_native_boss_voice(const struct voice *v, const gh_sequence_sound
   const unsigned state = w(p + 0x2f4);
   const unsigned row = stagger ? 0x2374 : 0x23e8;
   if ((stagger ? state != 0x11901u : (state != 0x16b00u && state != 0x16c00u)) || p[0x2f7] || p[0x17c3] ||
-      h(p + 0x640) || w(p + 0x564) != 0x276 || w(p + 0x1644) || w(p + 0x1648) != 0x276 || w(p + 0x164c) ||
+      h(p + 0x640) || w(p + 0x564) != kind || w(p + 0x1644) != flags || w(p + 0x1648) != kind || w(p + 0x164c) ||
       p[0x1650] || p[0x1651] || w(p + 0x118) != boss->scale || w(p + 0x6ec) || w(p + 0x6f0) || !m->bound ||
       !m->complete || !m->sequence_valid || m->start_frame_bits ||
       m->blend_frames != (stagger ? 0u : 10u) || m->flags ||

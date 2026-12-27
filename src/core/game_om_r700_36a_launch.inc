@@ -7,9 +7,9 @@ static int r700_36a_launch_source(const gh_enemy_entry *e)
 {
   const gh_actor_model *m = e ? &e->initialize.model.model : NULL;
   const gh_actor_motion *a = m ? m->motion_owner : NULL;
-  const gh_late_boss *b = m ? gh_late_take_profile(m) : NULL;
+  const int owner = native36a_launcher_owner(e);
   const gh_enemy202_move *s = e ? e->reaction_move : NULL;
-  if (!b || b->dependency != 0x276 || !a || !s || s->runtime.entry != e || s->runtime.motion != a ||
+  if (!owner || !a || !s || s->runtime.entry != e || s->runtime.motion != a ||
       s->pending_ai_pc != 0x22bd10 || s->substate67_stage != 224 || !e->published || !e->handle ||
       !gh_enemy_entry_model_has_registered_resource(m) || !a->bound || !a->complete || !a->sequence_valid ||
       a->start_frame_bits || a->blend_frames != 3 || a->flags ||

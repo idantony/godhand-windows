@@ -352,7 +352,10 @@ static gh_object_step_status r700_boss_flight(gh_om382_state *s, const gh_om_fra
     if (gh_hitarea_object_set_mode_001fd988(&s->hit[0], 1, pc))
       return stop(pc, *pc ? *pc : 0x1fd988, GH_OBJSTEP_UNSUPPORTED);
     put_half(s->hit[0].bytes + 0x46, 0x3e);
-    put(s->hit[0].bytes + 0x4c, 120);
+    /*1CDEFC's original source276 doubles60 to120. These registered
+     *factories admit only R700/276 and R401/275; no live shooter lookup
+     *or renewable AI witness is needed after the genuine launch. */
+    put(s->hit[0].bytes + 0x4c, s->common.bindings->work->room == 0x700 ? 120u : 60u);
     if (gh_hitarea_object_set_active_001fd668(&s->hit[0], 1, pc) ||
         gh_hitarea_object_set_node_scalar_001fd7b0(&s->hit[0], (int16_t)s->shape_index[0], 0x3e99999a, pc))
       return stop(pc, *pc ? *pc : 0x1fd7b0, GH_OBJSTEP_UNSUPPORTED);

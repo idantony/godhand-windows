@@ -3,7 +3,7 @@ const gh_om_object *gh_om_r700_36a_effect_owner(const gh_actor_model *m, const g
 {
   if (factory)
     *factory = NULL;
-  if (!m || m->native_identity != m || !m->work || m->work->room != 0x700 || !m->pools || !m->bound ||
+  if (!m || m->native_identity != m || !m->work || (m->work->room != 0x700 && m->work->room != 0x401) || !m->pools || !m->bound ||
       !m->ready || !m->parts_ready || m->part_count != 2 || !m->root.bytes || m->root.size != 0x790 ||
       m->root.original_vtable214 != 0x42aa98 || word(m->root.bytes + 0x214) != 0x42aa98 ||
       half(m->root.bytes + 0x2fe) != 0x36a)

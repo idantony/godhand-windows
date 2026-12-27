@@ -8172,6 +8172,12 @@ static gh_scene_status room_factory_encounter_init(void *context,uint32_t *pc)
   }
   return GH_SCENE_OK;
  }
+ /* R401 has no placed weapon to trigger lazy binding. Its first
+  * runtime object can be a 26AA30 projectile before any pickup. */
+ if (s->module.room == 0x401 && !s->om_factory.bound && bind_scene_om_factory(s)) {
+   *pc = 0x30fb70;
+   return GH_SCENE_CALLEE;
+ }
  if(!s->factory_encounter_stage){
   gh_id_error hud=gh_game_cockpit_load_middle_boss_0013f330(s->cockpit,s->b.id,
      s->b.assets->dvd,s->b.assets->heap);

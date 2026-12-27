@@ -1483,6 +1483,7 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
    gh_stage7_em24_short_binding(&live.model->motion_owner->b);
  const int r201_short=canonical&&live.model->motion_owner&&
    gh_r201_wave_grab_resource(&live.model->motion_owner->b)==1u;
+ const int r408_short=canonical&&gh_r408_bridge_short_lender(live.model);
  const int exchanged=owner->room->record->room==0x105&&gh_enemy_entry_model_is_r105_em27(live.model);
  /* TXE0 keeps the registered EM04 MD0 resource, including the shared
   * 518 hold and 538 player escape. Its RoomSave kind remains 204. */
@@ -1492,17 +1493,35 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
  const int same_source=owner->escape_source.player==player&&owner->escape_source.handle==handle&&
     owner->escape_source.registry_owner==entry&&owner->escape_source.page==owner->page&&
     owner->escape_source.row==live.physical_row;
- if(!a||attacker->size<=0x1650||attacker->original_vtable214!=0x4479c8||
-    entry!=live.model->enemy_entry||entry->handle!=handle||entry->b.init!=owner->bindings->actor.entry.init||
-    r->object_kind!=(r201_short?0x208u:stage7_short?(entry->b.work->room==0x700?0x276u:entry->b.work->room==0x701?0x21du:0x21eu):balcony?0x204u:0x202u)||
-    r->dependency_kind!=(r201_short?entry->request.dependency_kind:stage7_short?0x224u:0x200u)||
-    (!canonical&&!exchanged&&!balcony&&(owner->room->record->room!=0x101||(!card&&(r->appearance!=6||(r->entry_number!=30&&r->entry_number!=38)))))||
-    object_word(a+0x564)!=(r201_short?entry->request.dependency_kind:stage7_short?0x224u:canonical?0x200u:0x227u)||
-    (a[0x640]|(unsigned)a[0x641]<<8)!=r->entry_number||a[0x1650]!=r->appearance||
-    a[0x2f4]!=1||a[0x2f5]!=0x1d||a[0x2f7]!=1||(row[0x14]&&!same_source)||
-    row[0x13]!=r->entry_number||row[0x10]!=r->appearance||row[0x11]!=0||
-    row[0x12]!=((stage7_short||r201_short)?(r->object_kind&0xffu):balcony?4u:2u))
-  return 0;
+ if (!a || attacker->size <= 0x1650 || attacker->original_vtable214 != 0x4479c8 ||
+     entry != live.model->enemy_entry || entry->handle != handle ||
+     entry->b.init != owner->bindings->actor.entry.init ||
+     r->object_kind != (r408_short     ? 0x20au
+                        : r201_short   ? 0x208u
+                        : stage7_short ? (entry->b.work->room == 0x700   ? 0x276u
+                                          : entry->b.work->room == 0x701 ? 0x21du
+                                                                         : 0x21eu)
+                        : balcony      ? 0x204u
+                                       : 0x202u) ||
+     r->dependency_kind != (r408_short     ? 0x240u
+                            : r201_short   ? entry->request.dependency_kind
+                            : stage7_short ? 0x224u
+                                           : 0x200u) ||
+     (!canonical && !exchanged && !balcony &&
+      (owner->room->record->room != 0x101 ||
+       (!card && (r->appearance != 6 || (r->entry_number != 30 && r->entry_number != 38))))) ||
+     object_word(a + 0x564) != (r408_short     ? 0x240u
+                                : r201_short   ? entry->request.dependency_kind
+                                : stage7_short ? 0x224u
+                                : canonical    ? 0x200u
+                                               : 0x227u) ||
+     (a[0x640] | (unsigned)a[0x641] << 8) != r->entry_number || a[0x1650] != r->appearance ||
+     a[0x2f4] != 1 || a[0x2f5] != 0x1d || a[0x2f7] != 1 || (row[0x14] && !same_source) ||
+     row[0x13] != r->entry_number || row[0x10] != r->appearance || row[0x11] != 0 ||
+     row[0x12] != ((r408_short || stage7_short || r201_short) ? (r->object_kind & 0xffu)
+                   : balcony                                  ? 4u
+                                                              : 2u))
+   return 0;
  if((canonical||exchanged||balcony)&&(!motion||!motion->bound||!motion->complete||!motion->sequence_valid||
     !entry->resource.bytes||!entry->resource.file_extent_known||entry->resource.file_extent<0x540||
     entry->resource.file_extent>entry->resource.size||motion->b.model!=live.model||

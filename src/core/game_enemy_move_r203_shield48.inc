@@ -1,18 +1,27 @@
 /* 233E50/233E84: EM1C chooses1/2 nearby, then optionally3 beyond3m.
  * Every MT read and C1 release is committed before a retry can repeat it. */
+static int r302_shield48_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
+         s->runtime.entry->object.view.bytes == p && gh_r302_shield48_resource(&s->runtime.motion->b) &&
+         r302_reinforcement_jump_equipment(s, p) && registered_motion(&s->runtime) &&
+         registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) && positive_hp(p);
+}
 static int r203_shield48_return(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_actor_motion *m = s->runtime.motion;
   return s->pending_ai_pc == 0x233dd8 && s->substate67_stage == 218 && word(p + 0x2f4) == 0x00014800u &&
-         r203_held_shield(s, p) && gh_r203_shield48_pair(m) && m->motion.frames &&
+         (r203_held_shield(s, p)||r302_shield48_owner(s,p)) && gh_r203_shield48_pair(m) && m->motion.frames &&
          card_attack_ended(m, p, m->motion.frames, 0x10);
 }
 static int r203_shield48_give(const gh_enemy202_move *s, const uint8_t *p, size_t params, unsigned profile)
 {
   const unsigned row = gh_r203_shield48_pair(s->runtime.motion);
   return s->pending_ai_pc == 0x233dd8 && s->substate67_stage == 219 && word(p + 0x2f4) == 0x00014800u &&
-         r203_held_shield(s, p) &&
-         ((row == 0x11a8 && profile == 0x14 && word(p + params + 4) == 20 &&
+         (r203_held_shield(s, p)||r302_shield48_owner(s,p)) &&
+         ((row==0x1170&&r302_shield48_owner(s,p)&&profile==0x14&&word(p+params+4)==30&&word(p+params+8)==0x3e)||
+          (row == 0x11a8 && profile == 0x14 && word(p + params + 4) == 20 &&
            word(p + params + 8) == 0x3e) ||
           ((row == 0x1188 || row == 0x1194) && profile == 0x15 && word(p + params + 4) == 30 &&
            word(p + params + 8) == 0x45)) &&
@@ -24,7 +33,8 @@ static gh_actor_motion_status advance_r203_shield48_00233dd8(gh_enemy202_move *s
   gh_enemy_actor *e = s->enemy;
   gh_actor_motion *m = s->runtime.motion;
   uint32_t pc = 0;
-  if (!r203_held_shield(s, p) || !positive_hp(p) || p[0x2f7] || p[0x17c3] > 1 ||
+  const int r302=r302_shield48_owner(s,p);
+  if ((!r203_held_shield(s, p)&&!r302) || !positive_hp(p) || p[0x2f7] || p[0x17c3] > 1 ||
       !registered_motion(&s->runtime) || invalid_registered_motion_witness(s) ||
       !registered_own_motion_resource(s) ||
       (half(p + 0x2f4) != 0x4800 && s->substate67_stage < ROTATE &&
@@ -55,17 +65,17 @@ static gh_actor_motion_status advance_r203_shield48_00233dd8(gh_enemy202_move *s
     uint32_t draw;
     if (gh_game_mt_next_0030f348(&e->entry.b.init->random, &draw))
       return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-    unsigned choice = (draw & 1u) ? 1u : 2u;
-    if (d > 9.0f) {
+    unsigned choice = r302?(draw&1u):((draw&1u)?1u:2u);
+    if (!r302 && d > 9.0f) {
       if (gh_game_mt_next_0030f348(&e->entry.b.init->random, &draw))
         return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
       if (draw & 1u)
         choice = 3;
     }
     s->substate67_phase = (uint8_t)choice;
-    s->reaction_resource_offset = choice == 1 ? 0x1188 : choice == 2 ? 0x11a8 : 0x1194;
-    stamp19_attack_parameters(p, choice == 2 ? 20 : 30, choice == 2 ? 0x14 : 0x15,
-                              choice == 2 ? 0x3e : 0x45);
+    s->reaction_resource_offset = choice==0?0x1170:choice==1?0x1188:choice==2?0x11a8:0x1194;
+    stamp19_attack_parameters(p,choice==2?20:30,(choice==0||choice==2)?0x14:0x15,
+                              (choice==0||choice==2)?0x3e:0x45);
     put(p + 0x187c, 0);
     put(p + 0x1890, 0);
     put_half(p + 0x1880, 0xf5);
@@ -95,7 +105,7 @@ static gh_actor_motion_status advance_r203_shield48_00233dd8(gh_enemy202_move *s
     const gh_enemy_weapon_init *left = gh_enemy_timers_held_weapon(&e->timers);
     if (!heat || !left || !left->weapon)
       return stop(s, 0x1d0528, GH_ACTOR_MOTION_UNSUPPORTED);
-    const unsigned phase = s->substate67_phase == 1 ? 6 : s->substate67_phase == 2 ? 14 : 12;
+    const unsigned phase = s->substate67_phase==0?2:s->substate67_phase==1?6:s->substate67_phase==2?14:12;
     put(left->weapon->object.view.bytes + 0x2f4, 0x600u | (phase << 16) | (heat == 5 ? 0x01000000u : 0));
     s->substate67_stage = TIMER;
   }
@@ -103,7 +113,7 @@ static gh_actor_motion_status advance_r203_shield48_00233dd8(gh_enemy202_move *s
     const unsigned heat = heat_category(s);
     if (!heat)
       return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
-    const unsigned base = s->substate67_phase == 2 ? 40 : 25;
+    const unsigned base = (s->substate67_phase==0||s->substate67_phase==2)?40:25;
     unsigned count = base;
     if (heat != 5) {
       fenv_t env;

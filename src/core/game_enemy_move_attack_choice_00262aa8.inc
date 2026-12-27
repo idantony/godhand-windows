@@ -69,7 +69,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
       return attack_choice_common(s, p, distance, chosen);
     }
     if (r302_reinforcement_home_choice(s, p) || r302_reinforcement_approach_choice(s, p) ||
-        r302_reinforcement_creep_choice(s, p)) {
+        r302_reinforcement_creep_choice(s, p) || r302_reinforcement_step_choice(s, p)) {
       if (!isfinite(distance) || distance < 0 || !isfinite(face))
         return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
       return attack_choice_common(s, p, distance, chosen);
@@ -462,7 +462,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
          (registered_wide_002326a0(s, p) || mixed_attack_owner(s, p) || em42_attack_owner(s, p) ||
           r402_md0_attack_owner(s, p))) ||
-        r402_md0_chase_choice(s, p) || stage4_md0_idle_choice(s, p) ||
+        r408_bridge_combat_idle(s, p) || r402_md0_chase_choice(s, p) || stage4_md0_idle_choice(s, p) ||
         (s->substate67_stage == 109 && stage4_md0_step(s, p)) || r702_step_choice ||
         r701_em2a_evade_call(s, p) || r702_armed_evade_call(s, p) || r702_plain_evade_call(s, p) ||
         (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&

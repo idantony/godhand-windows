@@ -1,25 +1,15 @@
 #include "game_actor_motion_r806_combo16.h"
 #include "game_enemy_late_choice.h"
-/* Native R700 stamp0 is distinct from the EM76 disguise MDs. */
+static int r401_em75_owner(const gh_enemy202_move *, const uint8_t *);
+static int r700_native_boss_combat_owner(const gh_enemy202_move *, const uint8_t *);
+/* 43AC50 and 43AEE0 give native EM75 and EM76 the same fixed wait
+ * (23BB58 / 23C864). Disguise MDs do not own this pair. */
 static int r700_native_boss_wait_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
-      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
-      s->runtime.entry->object.view.bytes != p || !s->runtime.entry->b.work ||
-      s->runtime.entry->b.work->room != 0x700 || invalid_registered_motion_witness(s) ||
-      !registered_own_motion_resource(s) || !positive_hp(p) ||
+  if ((!r700_native_boss_combat_owner(s,p) && !r401_em75_owner(s,p)) ||
       (s->pending_ai_pc != 0x23b968 && s->pending_ai_pc != 0x23c620) ||
       half(p + 0x2f4) != (s->pending_ai_pc == 0x23b968 ? 0x6b00 : 0x6c00) || p[0x2f6] > 1 || p[0x2f7] ||
       p[0x17c3] > 1)
-    return 0;
-  const gh_enemy_entry *e = s->runtime.entry;
-  const gh_late_boss *b = gh_late_boss_placement(&e->request, 0x700);
-  if (!b || b->dependency != 0x276 || e->resource.file_extent != 5777856 ||
-      e->initialize.model.occurrence ||
-      !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) || half(p + 0x640) ||
-      p[0x1650] || p[0x1651] || word(p + 0x1644) || word(p + 0x1648) != 0x276 || word(p + 0x164c) ||
-      word(p + 0x564) != 0x276 || word(p + 0x118) != b->scale || word(p + 0x6ec) || word(p + 0x6f0) ||
-      s->runtime.timers->held || s->runtime.timers->loose)
     return 0;
   /*23D134 may suspend while replacing the old C1. Keep the actual
    *pending23E8/23EC call, rather than trying to recertify its predecessor. */
@@ -84,7 +74,6 @@ static int r700_native_boss_combat_owner(const gh_enemy202_move *s, const uint8_
 /* Original native276 handoff: a new action selector does not turn
  *the retained C1 into idle. Authenticate the complete own invocation and
  *its original row/parameters, shared by each recovered destination. */
-static int r401_em75_owner(const gh_enemy202_move *, const uint8_t *);
 /* EM75/76 share the same motion and sequence pairs relative to
  * their own EFF directory. Only transfer completed calls from the
  * verified movement and charge set on the R401 branch. */
@@ -126,7 +115,16 @@ static int em75_76_walk_handoff(const gh_enemy202_move *s, const uint8_t *p)
   case 0x229c:
   case 0x22a4:
   case 0x22ac:
+  case 0x2330:
+  case 0x233c:
+  case 0x2348:
   case 0x2388:
+  case 0x23e8:
+  case 0x22bc:
+  case 0x22c8:
+  case 0x22d4:
+  case 0x2310:
+  case 0x2318:
   case 0x22ec:
   case 0x2324:
     return 1;
@@ -419,19 +417,20 @@ static int r806_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
          m->sequence_time >= 0;
 }
 
-/* 436120[276-205] -> 21508C leaves duration zero and speed one. */
+/* 436120[275/276-205] -> 21508C leaves duration zero and speed one. */
 static int r700_em76_rear_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   /* 21508C selects 22B4/22B8 without changing the initial zero
    * duration. Both variants at 2151E8 therefore start at sample zero. */
   if (s->pending_ai_pc != 0x214de0 || p[0x2f7] > 1 || p[0x17c3] > 1 ||
-      !r700_native_boss_combat_owner(s, p))
+      !em75_76_walk_owner(s, p))
     return 0;
   /* 215984 calls 262AA8 before 215C60 calls 2705D8. That first call
    * can change 2F5 even though the last 22B4 sample still owns the frame.
    * Keep both calls and the original random stream on this path. */
   if (s->substate67_stage == 245 && !p[0x2f4] && !p[0x2f6])
-    return r700_native_handoff_call(s, p) && bound_recovery_row(s, 0x22b4) &&
+    return (r401_em75_owner(s,p) ? completed_registered_motion_call(s,0,3,0x40u|2u*p[0x17c3])
+                                 : r700_native_handoff_call(s, p)) && bound_recovery_row(s, 0x22b4) &&
            (p[0x436] || (half(p + 0x3ac) & 0x10u));
   if (half(p + 0x2f4) != 0xa00)
     return 0;
@@ -442,7 +441,7 @@ static int r700_em76_rear_owner(const gh_enemy202_move *s, const uint8_t *p)
                                                         0x22b8, 0, 3, 0x40u | 2u * p[0x17c3], 1);
     /* 214298 can turn directly into this step. Keep the issued
      * turn, walk or idle sample until 2151E8 binds 22B4. */
-    return r700_native_handoff_call(s, p);
+    return em75_76_walk_handoff(s, p);
   }
   return p[0x2f6] == 1 && bound_recovery_row(s, 0x22b4) &&
          completed_registered_motion_call(s, 0, 3, 0x40u | 2u * p[0x17c3]);

@@ -25,7 +25,7 @@ static int r700_native39_pair(const gh_enemy202_move *s)
 }
 static int r700_native39_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!s || s->pending_ai_pc != 0x22bd10 || !r700_native_boss_combat_owner(s, p) || p[0x17c3] ||
+  if (!s || s->pending_ai_pc != 0x22bd10 || !em75_76_walk_owner(s, p) || p[0x17c3] ||
       p[0x2f7] > 1)
     return 0;
   if (s->substate67_stage >= N39_RETURN && s->substate67_stage <= N39_FLAGS && r700_native39_pair(s))
@@ -43,7 +43,7 @@ static int r700_native39_owner(const gh_enemy202_move *s, const uint8_t *p)
     return r700_native39_pair(s);
   if (p[0x2f6] & 1u)
     return r700_native39_pair(s);
-  return r700_native_handoff_call(s, p);
+  return em75_76_walk_handoff(s, p);
 }
 int gh_enemy_r700_native39_sound_request(const gh_actor_model *m, const gh_motion_sound_request *r)
 {

@@ -5,6 +5,7 @@
 #include "game_actor_motion_r802_take19.h"
 #include "game_actor_motion_r701_walk.h"
 #include "game_actor_motion_r201_grab.h"
+#include "game_actor_motion_r408_bridge_home.h"
 #include <string.h>
 static inline uint32_t gh_r402_short_word(const uint8_t *p)
 {
@@ -24,9 +25,23 @@ static inline int gh_r802_short_lender(const gh_actor_model *m)
          !gh_enemy_bundle_find(e->resource.bytes, e->resource.file_extent, "MD", 0, &md) &&
          md.bytes == m->script.bytes && md.size == m->script.size;
 }
+/* R408 REL388 releases actual leader1 into TXE240 combat. Original
+ *439DC0/439FE0 select234DE0/2358A8, exactly the same MD0 borrow.
+ *Keep this pure registered source independent of the mutable catch phase. */
+static inline int gh_r408_bridge_short_lender(const gh_actor_model *m)
+{
+  if (!m || !m->motion_owner || m->motion_owner->b.model != m ||
+      !gh_r408_bridge_home_resource(&m->motion_owner->b))
+    return 0;
+  const gh_enemy_entry *e = m->enemy_entry;
+  gh_bundle_entry md;
+  return !gh_enemy_bundle_find(e->resource.bytes, e->resource.file_extent, "MD", 0, &md) &&
+         md.bytes == m->script.bytes && md.size == m->script.size;
+}
 /* The two certified MD0 lenders share the original 50C/518/520/538 family. */
 static inline int gh_r402_short_lender(const gh_actor_model *m)
 {
+  if(gh_r408_bridge_short_lender(m))return 1;
   if(m&&m->motion_owner&&m->motion_owner->b.model==m&&gh_r201_wave_grab_resource(&m->motion_owner->b)==1u)return 1;
   if(gh_r802_short_lender(m))return 1;
   /*439DC0[228-202]=234DE0, matching201's original MD0 underflow. */

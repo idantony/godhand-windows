@@ -71,12 +71,17 @@ static inline const uint8_t *gh_em76_sequence_attach_record(const gh_actor_model
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_late_boss *b = e && model->work ? gh_late_boss_placement(&e->request, model->work->room) : NULL;
-  /* R401 EM75 uses the same frame-zero CD17/CD18 charge records.
+  /* R401 EM75 shares the native 21EBFC attack and charge sequence tables.
    * Its own MD0 and live SetEm0 are distinct from the spectator. */
   const int charge75 = b && b->dependency == 0x275 && m && gh_r401_em75_binding(&m->b) &&
                        actor == &e->object.view &&
                        (gh_em60_fx_word(actor->bytes + 0x2f4) == 0x18a00u ||
                         gh_em60_fx_word(actor->bytes + 0x2f4) == 0x38a00u ||
+                        gh_em60_fx_word(actor->bytes + 0x2f4) == 0x10a00u ||
+                        gh_em60_fx_word(actor->bytes + 0x2f4) == 0x1010a00u ||
+                        gh_em60_fx_word(actor->bytes + 0x2f4) == 0x33900u ||
+                        gh_em60_fx_word(actor->bytes + 0x2f4) == 0x1033900u ||
+                        gh_em60_fx_word(actor->bytes + 0x2f4) == 0x11500u ||
                         gh_em60_fx_word(actor->bytes + 0x2f4) == 0x11700u ||
                         gh_em60_fx_word(actor->bytes + 0x2f4) == 0x11901u);
   if (!charge75 &&

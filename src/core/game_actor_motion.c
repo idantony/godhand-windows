@@ -109,6 +109,7 @@
 #include "game_enemy_recovery_rows.h"
 #include "game_enemy_home_rows.h"
 #include "game_actor_motion_r408_bridge_home.h"
+#include "game_actor_motion_r408_bridge_combat.h"
 #include "registered_em27_room363.h"
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
@@ -3449,8 +3450,23 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
    return gh_r804_entry_parameters(b, motion, candidate, start, blend, flags);
  if (gh_r401_em75_binding(b)) {
    const uint8_t *p = b->model->root.bytes;
+   if (half(p + 0x2f4) == 0x6b00 || half(p + 0x2f4) == 0x6c00)
+     return !p[0x2f7] && p[0x2f6] <= 1 && half(p + 0x54a) && p[0x17c3] <= 1 && !start && blend == 10 &&
+            flags == 2u * p[0x17c3] && motion == rd(b->resource + 0x23e8) &&
+            candidate == rd(b->resource + 0x23ec);
+   if (half(p + 0x2f4) == 0x3900) {
+     if (p[0x2f6] > 5 || p[0x2f7] > 1 || p[0x17c3] || !half(p + 0x54a) || start || blend != 3 || flags)
+       return 0;
+     const unsigned row = p[0x2f6] < 2 ? 0x2330 : p[0x2f6] < 4 ? 0x233c : 0x2348;
+     return motion == rd(b->resource + row) &&
+            (candidate == rd(b->resource + row + 4) || candidate == rd(b->resource + row + 8));
+   }
+   if (half(p + 0x2f4) == 0xa00)
+     return p[0x2f7] <= 1 && p[0x2f6] <= 1 && p[0x17c3] <= 1 && half(p + 0x54a) && !start && blend == 3 &&
+            flags == (0x40u | 2u * p[0x17c3]) && motion == rd(b->resource + 0x22b4) &&
+            candidate == rd(b->resource + 0x22b8);
    if (half(p + 0x2f4) == 0x1901)
-     return !p[0x2f7] && p[0x2f6] <= 1 && !half(p + 0x54a) && !start && !blend && !flags &&
+     return !p[0x2f7]&&p[0x2f6]<=1&&!half(p+0x54a) && !start && !blend && !flags &&
             motion == rd(b->resource + 0x2374) && candidate == rd(b->resource + 0x2378);
    if (half(p + 0x2f4) == 0x1700) {
      const unsigned row = (rd(p + 0x16d4) & 0x80u) ? 0x22ec : 0x2324;
@@ -3515,6 +3531,20 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
    return gh_r302_grab_parameters(b, motion, candidate, start, blend, flags);
  if(gh_r302_signal8f_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r408_bridge_home_parameters(b,motion,candidate,start,blend,flags))return 1;
+ /*234DE0/2361E0: own50C catch and518 hold, both原release1. */
+ if (b && b->model && gh_r408_bridge_short_lender(b->model) && !start && !flags) {
+   const uint8_t *p = b->model->root.bytes;
+   const unsigned state = half(p + 0x2f4);
+   if (!p[0x2f7] && p[0x2f6] <= 1 && !rd(p + 0x16c4)) {
+     if (state == 0x4b00 && blend == 10)
+       return motion == rd(b->resource + 0x50c) &&
+              (candidate == rd(b->resource + 0x510) || candidate == rd(b->resource + 0x514));
+     if (state == 0x4d00 && !blend)
+       return motion == rd(b->resource + 0x518) && candidate == rd(b->resource + 0x51c);
+   }
+ }
+ if (gh_r408_bridge_attack_parameters(b, motion, candidate, start, blend, flags))
+   return 1;
  if(gh_r302_reinforcement_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r403_em06_follow_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r302_reinforcement_jump_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3522,8 +3552,8 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
    return 1;
  if (gh_r302_reinforcement_approach_parameters(b, motion, candidate, start, blend, flags))
    return 1;
- if (gh_r302_reinforcement_creep_parameters(b, motion, candidate, start, blend, flags))
-   return 1;
+ if(gh_r302_reinforcement_creep_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r302_reinforcement_step_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r403_em06_entry_parameters(b, motion, candidate, start, blend, flags))
    return 1;
  if(gh_r302_reinforcement_home_parameters(b,motion,candidate,start,blend,flags))return 1;

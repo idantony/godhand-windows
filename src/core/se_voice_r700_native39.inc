@@ -14,17 +14,18 @@ static int r700_native39_direct_voice(const struct voice *v, const gh_sequence_s
   const gh_actor_model *model = v->model;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (origin || !e || !m || !model->work || model->work->room != 0x700 || !v->source_owner ||
+  const int em75 = model && model->work && model->work->room == 0x401;
+  if (origin || !e || !m || !model->work || (!em75 && model->work->room != 0x700) || !v->source_owner ||
       !v->direct_request || v->part_index != -1 || v->requested_bank != 1 || v->info.bank <= 0 ||
       v->requested_program != 0x23 || v->info.program != 0x23 || v->variants ||
-      !gh_enemy_entry_model_has_registered_resource(model) || e->resource.file_extent != 5777856u ||
-      e->initialize.model.occurrence || model->part_count != 33 || m->b.model != model ||
+      !gh_enemy_entry_model_has_registered_resource(model) || e->resource.file_extent != (em75 ? 2764480u : 5777856u) ||
+      e->initialize.model.occurrence || model->part_count != (em75 ? 38u : 33u) || m->b.model != model ||
       m->b.resource != e->resource.bytes || m->b.resource_bytes != e->resource.file_extent ||
       m->b.borrowed_resource_owner || m->b.borrowed_resource_entry || m->b.borrowed_resource_pools ||
       m->b.borrowed_resource_handle || m->b.borrowed_resource_snapshot_known)
     return 0;
-  const gh_late_boss *profile = gh_late_boss_placement(&e->request, 0x700);
-  if (!profile || profile->dependency != 0x276 ||
+  const gh_late_boss *profile = gh_late_boss_placement(&e->request, model->work->room);
+  if (!profile || profile->stamp || profile->dependency != (em75 ? 0x275 : 0x276) ||
       w(v->descriptor) != (0x00230000u | (uint16_t)v->info.bank))
     return 0;
   uint64_t hash = UINT64_C(0xcbf29ce484222325);

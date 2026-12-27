@@ -975,7 +975,9 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
      type == 0x1f &&
      (((uint16_t)attack_profile == 6 &&
        (ev6c_trail(e, attack_profile, source.record, 0x1f) || el10_short_trail(source.record) ||
-        ev21_el10_part_row(source.record) || final_event_part_row(source.record))) ||
+        ev21_el10_part_row(source.record) || final_event_part_row(source.record) ||
+        (ev19_el10_part_row(source.record) && ev19_el10_part_row(source.record)==(attack_profile>>16) &&
+         event_owns_row(e,attack_profile,source.record)))) ||
       event_ev03_el46_trail_row(e,attack_profile,source.record) ||
       attack_profile == 0x00050006u || attack_profile == 0x00060006u || attack_profile == 0x00070006u ||
       attack_profile == 0x00090006u || attack_profile == 0x000d0006u ||

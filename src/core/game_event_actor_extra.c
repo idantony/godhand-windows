@@ -733,43 +733,8 @@ static gh_game_event_status extra_ev7b_em76(gh_event_actor_extra *s,
   return GH_EVENT_OK;
 }
 
-/* Event.rel2534 resolves EL34 with the same occurrence, then0358
- * maps parent parts9/10 to child0/1 and SetParentInfo(mode3). */
-static gh_game_event_status extra_ev20_el6e(gh_event_actor_extra *s, const gh_event_actor_create_request *q,
-                                            uint32_t handle, int *original, uint32_t *frontier)
-{
-  const gh_event_actor_extra_bindings *b = &s->bindings;
-  if (!q->data || !q->data->components || q->data->components->event_no != 0x20 || q->actor_index != 23 ||
-      q->source_kind != 0x66e || !q->info || q->info[4] || !b->math || !b->math->initialized)
-    return GH_EVENT_ARGUMENT;
-  gh_game_event_status status = extra_standalone(s, q, handle, original, frontier);
-  if (status)
-    return status;
-  *original = 0;
-  const uint8_t *row;
-  size_t cut;
-  if (gh_event_actor_create_work_at(b->creation, 9, &row, &cut) || word(row + 4) != 0x634 ||
-      row[8] != q->info[4])
-    return GH_EVENT_ARGUMENT;
-  gh_event_actor_factory *parent = &b->roster->rows[9], *child = &b->roster->rows[23];
-  if (!parent->handle || b->creation->actor_handles[9] != parent->handle || parent->kind != 0x634 ||
-      parent->init_stage != 4 || !parent->model.ready ||
-      parent->model.root.bytes != parent->object.view.bytes ||
-      word(parent->object.view.bytes + 0x2fc) >> 16 != 0x634)
-    return GH_EVENT_UNSUPPORTED;
-  gh_actor_external_parent_set *link = &s->row_parts[19];
-  if (!link->count) {
-    static const gh_actor_external_part_pair pairs[] = {{0, 9}, {1, 10}};
-    if (gh_actor_model_bind_external_parts(link, &child->model, &parent->model, pairs, 2))
-      return GH_EVENT_CALLEE;
-  } else if (link->count != 2 || link->child != &child->model || link->parent != &parent->model)
-    return GH_EVENT_ARGUMENT;
-  set_parent_info(&child->model, b->math, 3);
-  *original = 1;
-  if (frontier)
-    *frontier = 0;
-  return GH_EVENT_OK;
-}
+/* EV20 EL7B/7C/7D/7E take the original default Extra leaf.
+ * They are distinct from EL6E, the2534/0358 special branch. */
 gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor_create_request *request,
     uint32_t handle, int *original_success, uint32_t *frontier) {
     gh_event_actor_extra *s = opaque;
@@ -905,10 +870,10 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
          (request->data->components->event_no == 0x37 && request->source_kind == 0x65e)))
       return extra_standalone(s, request, handle, original_success, frontier);
     if (authored && request->data->components->event_no == 0x20) {
-      if (request->source_kind == 0x66e)
-        return extra_ev20_el6e(s, request, handle, original_success, frontier);
+      /* Event.rel1E30..1E5C: EL7B..7E do not match66E/650/676.
+       * Preserve their actual occurrence code without assigning a parent. */
       if (request->source_kind == 0x665 || request->source_kind == 0x66a ||
-          (request->source_kind >= 0x66b && request->source_kind <= 0x66d))
+          (request->source_kind >= 0x67b && request->source_kind <= 0x67e))
         return extra_standalone(s, request, handle, original_success, frontier);
     }
     /* Original ExtraInitialize REL1E28..1E48: EL65 takes the

@@ -153,8 +153,11 @@ static inline int gh_r700_native_grab_parameters(const gh_actor_motion_bindings 
            gh_r700_native_authored_call_row(b->resource, b->resource_bytes, motion, sequence, blend,
                                             flags) == 0x22e0;
   }
- if(!profile||profile->dependency!=0x276||start||(blend!=10&&blend!=0&&blend!=3&&blend!=5)||flags|| !b->resource ||
-      b->resource_bytes != 5777856)
+  const int em75_attack15 = profile && profile->dependency == 0x275 && b->resource_bytes == 2764480 &&
+                            gh_late_take_half(b->model->root.bytes + 0x2f4) == 0x1500 &&
+                            !b->model->root.bytes[0x17c3];
+  if (!profile || (!em75_attack15 && (profile->dependency != 0x276 || b->resource_bytes != 5777856)) ||
+      start || (blend != 10 && blend != 0 && blend != 3 && blend != 5) || flags || !b->resource)
     return 0;
   const uint8_t *p = b->model->root.bytes, *r = b->resource;
  const unsigned state=gh_late_take_word(p+0x2f4)&0xffffu;

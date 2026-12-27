@@ -3,6 +3,7 @@
 #include "game_om_r202_dagger.h"
 #include "game_actor_motion_r201_throw7c.h"
 #include "game_actor_motion_late_take.h"
+#include "game_actor_motion_r401_wait.h"
 #include "game_enemy_r704.h"
 #include "game_event_actor_extra.h"
 #include "game_actor_motion_r202_escort.h"
@@ -405,7 +406,7 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
         (b->work && b->work->room == 0x704 && gh_om_r704_37e_resource(object));
     const int r506 = gh_om_r506_37a_resource(object);
     const int ev7b=gh_om_ev7b_36e_resource(object);
-    const int native36a=b->work&&b->work->room==0x700&&gh_om_r700_36a_resource(object);
+    const int native36a=b->work&&(b->work->room==0x700||b->work->room==0x401)&&gh_om_r700_36a_resource(object);
     const int native373=b->work&&b->work->room==0x700&&gh_om_r700_373_resource(object);
     if (!paper && !room_weapon && !held_b1 && !dagger && !em11 && !r506 && !ev7b && !native373 && !native36a &&
         (object->runtime_created || !gh_om_placed_weapon_kind(object->source.type)))
@@ -1428,6 +1429,16 @@ static int r202_dagger_source(const gh_enemy_entry *e,unsigned part)
 
 /*26AA6C..26AB00: native36A create/init, root origin and zero Euler.
  *26BBD0 is a separate original call; no RNG, velocity or sender is invented. */
+/* Original275/276 share2080B8,26AA30,26BBD0 and1CD9C0.
+ *The MD0 embedded36A DAT is byte-identical; sources retain their own
+ *registered EM75/R401 or EM76/R700 placement and C1 identities. */
+static int native36a_launcher_owner(const gh_enemy_entry *e)
+{
+  const gh_actor_model *m = e ? &e->initialize.model.model : NULL;
+  const gh_actor_motion *a = m ? m->motion_owner : NULL;
+  const gh_late_boss *profile = m ? gh_late_take_profile(m) : NULL;
+  return a && a->b.model == m && ((profile && profile->dependency == 0x276) || gh_r401_em75_binding(&a->b));
+}
 gh_actor_motion_status gh_om_r700_native36a_0026aa30(gh_om_runtime_create *call, gh_om_factory *factory,
                                                      gh_enemy_entry *source, gh_om_object **object,
                                                      uint32_t *pc)
@@ -1438,11 +1449,10 @@ gh_actor_motion_status gh_om_r700_native36a_0026aa30(gh_om_runtime_create *call,
   if (!call || !factory || !factory->bound || !source || !object)
     return GH_ACTOR_MOTION_ARGUMENT;
   const gh_actor_model *parent = &source->initialize.model.model;
-  const gh_late_boss *profile = gh_late_take_profile(parent);
   const gh_actor_motion *motion = parent->motion_owner;
   const uint8_t *p = source->object.view.bytes, *r = source->resource.bytes;
   void *same = NULL;
-  if (!profile || profile->dependency != 0x276 || source->b.work != factory->bindings.work ||
+  if (!native36a_launcher_owner(source) || source->b.work != factory->bindings.work ||
       source->b.pools != factory->bindings.pools || !factory->bindings.initializer ||
       source->b.init != factory->bindings.initializer->init ||
       gh_room_object_lookup(factory->bindings.pools, source->handle, GH_ROOM_OBJECT_ENEMY, source, &same) ||
