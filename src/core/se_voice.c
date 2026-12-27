@@ -132,6 +132,7 @@ struct voice {
  uint32_t r603_pair3e_handle;
  uint8_t registered_em60_charge1a;
  uint8_t registered_r602_melee;
+ uint8_t registered_r602_hurt;
  uint8_t registered_r504_ranged23;
  uint8_t registered_r303_attack;
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
@@ -730,9 +731,11 @@ static int r200_plain_em02_voice_owner(const struct voice *v)
                                       .resource_bytes = e->resource.file_extent};
   return gh_r200_square_resource(&b);
 }
+static int r602_hurt_profile(const struct voice *,int16_t,int16_t,const uint8_t *,const uint8_t *);
 static int enemy_reaction_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
+ if(r602_hurt_profile(v,bank,program,p,sample))return 1;
  if(r203_em0b_recovery_voice(v,bank,program,p,sample)||
     em52_recovery_voice(v,bank,program,p,sample)||em50_recovery_voice(v,bank,program,p,sample)||em50_take_profile(v,bank,program,p,sample))return 1;
  /* Original program 0 and its MT-selected variations in R100 enemy banks.
@@ -6307,6 +6310,7 @@ static int literal_pending_sound_row(const gh_actor_motion *m, unsigned count, u
 }
 #include "se_voice_r303_em78_wait.inc"
 #include "se_voice_r303_em78_death.inc"
+#include "se_voice_r804_weak_death.inc"
 #include "se_voice_r300_md23_wait.inc"
 #include "se_voice_r304_guard20_entry.inc"
 #include "se_voice_r300_md23_death.inc"
@@ -6330,6 +6334,7 @@ static int literal_pending_sound_row(const gh_actor_motion *m, unsigned count, u
  * owner's resolved local SES, including CORE-AA ->local10. */
 #include "se_voice_em60_charge1a.inc"
 #include "se_voice_r602_em64_melee.inc"
+#include "se_voice_r602_em64_hurt.inc"
 static int em60_heavy22_voice_birth(const struct voice *v, const gh_sequence_sound_proof *o)
 {
   if(em60_charge1a_voice_birth(v,o,1))return 1;
@@ -6722,10 +6727,16 @@ static int r700_native15_voice(const struct voice *v, const gh_sequence_sound_pr
 }
 #include "se_voice_r700_em0d25.inc"
 #include "se_voice_r806_death.inc"
+#include "se_voice_r703_square_death.inc"
 
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
+  if (v->registered_r602_hurt || r602_hurt_profile(v, v->info.bank, v->info.program, v->descriptor, NULL))
+    return !origin && r602_hurt_profile(v, v->info.bank, v->info.program, v->descriptor, NULL) &&
+           !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 &&
+           r602_hurt_profile(v, v->info.bank, v->info.program, v->descriptor, sample->data);
   if (v->r301_step_detached)
     return !origin && !v->requested_bank && !v->info.bank && v->variants == 1 &&
            !gh_audio_sample_at(s->registry, 0, (int16_t)h(v->descriptor + 4), sample, tail) &&
@@ -6950,6 +6961,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r300_md23_death_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r300_md23_death_voice(v, origin, sample->data);
+  if(r804_weak_death_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r804_weak_death_voice(v,origin,sample->data);
   if(r303_em78_death_voice(v,origin,NULL))
     return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
       sample->size==16&&tail->size>=16&&r303_em78_death_voice(v,origin,sample->data);
@@ -7090,6 +7104,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if(r806_short_rear_walk_voice(v,origin,NULL))
     return !gh_audio_sample_at(s->registry,0,(int16_t)h(v->descriptor+4),sample,tail)&&
       sample->size==16&&tail->size>=16&&r806_short_rear_walk_voice(v,origin,sample->data);
+  if(r703_square_death_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r703_square_death_voice(v,origin,sample->data);
   if(r600_em01_full_attack_voice(v,origin,NULL))
     return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
       sample->size==16&&tail->size>=16&&r600_em01_full_attack_voice(v,origin,sample->data);
@@ -14544,6 +14561,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(origin){v->qa_origin_bank=origin->source_bank;v->qa_origin_program=origin->source_program;
   v->qa_origin_flags=origin->source_flags;v->qa_origin_variations=origin->variations;}
 #endif
+ if(!origin&&v->direct_request&&gh_enemy_r602_em64_hurt_sound_request(v->model,(const gh_motion_sound_request*)v->request_key))
+  v->registered_r602_hurt=1;
  if(!origin&&v->direct_request&&gh_enemy_r704_recovery_sound_request(v->model,(const gh_motion_sound_request*)v->request_key))
   v->registered_r704_recovery=1;
  if(!origin&&v->direct_request&&gh_enemy_r704_throw31_sound_request(v->model,(const gh_motion_sound_request*)v->request_key))
@@ -14683,12 +14702,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    *capture its epoch even when the generic PCM descriptor is familiar.
    *It must not fall through as an unregistered mode2 legacy voice. */
   if (r504_em60_ranged23_voice(v, origin, NULL) || r501_em17_attack_voice(v, origin, NULL) ||
-      r602_em64_melee_voice(v,origin,NULL) || em60_charge1a_pcm(v, origin, NULL) || v->registered_r801_a8 ||
-      r603_pair3e_voice(v,origin,NULL) || r607_3b7_voice(v,origin,NULL) ||
+      r602_em64_melee_voice(v, origin, NULL) || em60_charge1a_pcm(v, origin, NULL) ||
+      v->registered_r801_a8 || r603_pair3e_voice(v, origin, NULL) || r607_3b7_voice(v, origin, NULL) ||
       r506_entry_room_voice(v, origin, NULL) || r501_pl_long_voice(v, origin, NULL) ||
       r701_em26_entry_voice(v, origin, NULL) || r704_player_hold_voice(v, origin, NULL) ||
       r704_hold5e_voice(v, origin, NULL) || r805_entry_voice(v, origin, NULL) ||
-      r806_short_rear_walk_voice(v, origin, NULL) || r600_em01_full_attack_voice(v, origin, NULL) || r600_reinforcement_jump_voice(v, origin, NULL) ||
+      r806_short_rear_walk_voice(v, origin, NULL) || r703_square_death_voice(v, origin, NULL) ||
+      r600_em01_full_attack_voice(v, origin, NULL) || r600_reinforcement_jump_voice(v, origin, NULL) ||
       r605_em11_attack_voice(v, origin, NULL) || r701_em26_attack_voice(v, origin, NULL) ||
       r805_attack_voice(v, origin, NULL) || r804_hold54_voice(v, origin, NULL) ||
       r501_pl_long_voice(v, origin, NULL) || r804_player17_pcm_voice(v, origin, NULL) ||
@@ -14702,16 +14722,17 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       r301_devil222_attack_voice(v, origin, NULL) || r301_em0c_reverse44_voice(v, origin, NULL) ||
       r301_em0c_grab_voice(v, origin, NULL) || r301_em0c_attack_voice(v, origin, NULL) ||
       r301_em0c_step_voice(v, origin, NULL) || r303_em78_wait_voice(v, origin, NULL) ||
-      r303_em78_death_voice(v, origin, NULL) || r300_md23_wait_voice(v, origin, NULL) ||
-      r304_guard20_entry_voice(v, origin, NULL) || r300_md23_death_voice(v, origin, NULL) ||
-      r300_carrier_attack_voice(v, origin, NULL) || r300_carrier_jump_death_voice(v, origin, NULL) ||
-      r206_rear_evade_voice(v, origin, NULL) ||       r606_ema2_recovery_voice(v,origin,NULL) ||
-      r600_outer_voice(v,origin,NULL) ||
-      v->registered_em60_heavy22 || v->registered_r302_signal8f_adx || v->registered_r204_3b7_room_cue || v->registered_r201_pair_death ||
-      v->registered_r204_unarmed_death || v->registered_r204_far_attack || v->registered_r204_md0_attack ||
-      v->registered_r204_3b7_armed || r500_1a_throw_voice(v, origin, NULL) ||
-      r500_em0e_turn_voice(v, origin, NULL) || r301_em0c_jump_voice(v, origin, NULL) ||
-      r204_3b7_jump75_voice(v, origin, NULL) || r400_front_request || r400_death_request ||
+      r303_em78_death_voice(v, origin, NULL) || r804_weak_death_voice(v, origin, NULL) ||
+      r300_md23_wait_voice(v, origin, NULL) || r304_guard20_entry_voice(v, origin, NULL) ||
+      r300_md23_death_voice(v, origin, NULL) || r300_carrier_attack_voice(v, origin, NULL) ||
+      r300_carrier_jump_death_voice(v, origin, NULL) || r206_rear_evade_voice(v, origin, NULL) ||
+      r606_ema2_recovery_voice(v, origin, NULL) || r600_outer_voice(v, origin, NULL) ||
+      v->registered_em60_heavy22 || v->registered_r302_signal8f_adx || v->registered_r204_3b7_room_cue ||
+      v->registered_r201_pair_death || v->registered_r204_unarmed_death || v->registered_r204_far_attack ||
+      v->registered_r204_md0_attack || v->registered_r204_3b7_armed ||
+      r500_1a_throw_voice(v, origin, NULL) || r500_em0e_turn_voice(v, origin, NULL) ||
+      r301_em0c_jump_voice(v, origin, NULL) || r204_3b7_jump75_voice(v, origin, NULL) ||
+      r400_front_request || r400_death_request ||
       ((!origin || resolved_origin || !origin->source_bank || r801_a9_ground(v, origin) ||
         om350_sequence_origin(v, origin)) &&
        !legacy_attached_descriptor(s, v)))

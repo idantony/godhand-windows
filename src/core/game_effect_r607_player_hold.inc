@@ -5,6 +5,7 @@
 #include "game_actor_motion_r804_entry.h"
 #include "game_actor_motion_r701_em26_pair.h"
 #include "game_actor_motion_r200_em1a_pair.h"
+#include "game_enemy_r602_hold.h"
 /* 23A4FC/23A50C similarly lend EM79 rows 2138/2140 to PL00 in R804.
  * Both pairs issue frame-zero actor effects with an explicit bank. */
 static unsigned player_hold_count(unsigned bank, unsigned member)
@@ -14,6 +15,7 @@ static unsigned player_hold_count(unsigned bank, unsigned member)
   if (bank == 0xbd) return member == 0x29 ? 10u : member == 0x2a ? 15u : 0u;
   if(bank==0x72)return member==1?2u:0u;
   if(bank==0xcd)return member==0x71?16u:member==0x1d?6u:0u;
+  if(bank==0xbc)return member==0x65?17u:0u;
   if (bank == 0xd0)
     return member == 0x46 ? 22u : member == 6 ? 2u : member == 0x78 ? 6u : member == 0x79 ? 4u : 0u;
   return 0;
@@ -21,6 +23,7 @@ static unsigned player_hold_count(unsigned bank, unsigned member)
 static unsigned player_hold_bank(unsigned member)
 {
   if(member==0x71||member==0x1d)return 0xcd;
+  if(member==0x65)return 0xbc;
   if (member == 0x29 || member == 0x2a) return 0xbd;
   return member==1?0x72:member == 6 || member == 0x46 || member == 0x78 || member == 0x79 ? 0xd0 : 0;
 }
@@ -32,7 +35,7 @@ static int paired_hold_owner(const gh_actor_model *m, const gh_title_player_view
          m->native_identity == m && m->ready && m->parts_ready && m->part_count && m->work &&
          (m->work->room == 0x101 || m->work->room == 0x700 || m->work->room == 0x704 ||
           m->work->room == 0x607 || m->work->room == 0x804 || m->work->room == 0x702 ||
-          m->work->room == 0x701 || m->work->room == 0x200) &&
+          m->work->room == 0x701 || m->work->room == 0x200 || m->work->room == 0x602) &&
          a->original_vtable214 == 0x41d220 && w(a->bytes + 0x214) == 0x41d220 &&
          w(a->bytes + 0x2fc) >> 16 == 0x100;
 }
@@ -71,6 +74,10 @@ const uint8_t *gh_effect_em0f_player_hold_record(const gh_actor_model *m, const 
 }
 static const uint8_t *paired_hold_record(const gh_actor_model *m, const gh_title_player_view *a)
 {
+  if (paired_hold_owner(m, a) && m->work->room == 0x602) {
+    const uint8_t *r = gh_r602_em64_hold_effect_record(m->motion_owner);
+    return r && r[7] == 0xbc && r[8] == 0x65 && r[9] == 255 && r[10] == 7 && !w(r) ? r : NULL;
+  }
   const uint8_t *em0f=gh_effect_em0f_player_hold_record(m,a);
   if(em0f)return em0f;
   /* Only the borrowed 1014/1018 call above belongs to R101. */
@@ -201,6 +208,17 @@ static int paired_hold_row(const uint8_t *r, unsigned member, unsigned ordinal)
     static const uint64_t em0f[3] = {UINT64_C(0x57b960a507006884), UINT64_C(0x71ef31e7e7dd54f0),
                                      UINT64_C(0x4319027ef84e12aa)};
     return value == em0f[ordinal];
+  }
+  /* Original EM64 EFF/TBL1:65 at1384D0, all17 authored rows. */
+  if (member == 0x65) {
+    static const uint64_t em64[17] = {
+        UINT64_C(0x688867e3c5d86ae2), UINT64_C(0xa01d0ca4c0d13027), UINT64_C(0x7c75f5de7e7d106a),
+        UINT64_C(0xe5b67d9b902a4b9e), UINT64_C(0x3714fb27a25b7c6b), UINT64_C(0x6142e2ff515c8897),
+        UINT64_C(0xa624d2b7369012a8), UINT64_C(0x6c6044039363d41e), UINT64_C(0xdd72823692b3159e),
+        UINT64_C(0xc40a7f67634dd243), UINT64_C(0x789f804e573639df), UINT64_C(0x672d9887f1e57716),
+        UINT64_C(0xffd6927b16687eb0), UINT64_C(0xd216135e87a6783e), UINT64_C(0x3f640961ac7626ea),
+        UINT64_C(0x7387ecb4ae4e6f1b), UINT64_C(0xa25e9e7d248e87e4)};
+    return value == em64[ordinal];
   }
   if (member == 1) {
     static const uint64_t em25[2] = {UINT64_C(0xef638245a9efd50b), UINT64_C(0x50f53a979691e231)};

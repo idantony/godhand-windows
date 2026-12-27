@@ -41,6 +41,8 @@
 #include "game_enemy_entry.h"
 #include "game_enemy_damage.h"
 #include "game_actor_motion_late19_death.h"
+#include "game_actor_motion_r703_square_death.h"
+#include "game_actor_motion_r804_weak_square_death.h"
 #include "game_actor_motion_late_take.h"
 #include "game_actor_motion_r806_counter70.h"
 #include "game_actor_motion_r704_hold5e.h"
@@ -386,6 +388,9 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
        md.bytes == model->script.bytes && md.size == model->script.size)
      return admitted | 8u;
  }
+ if(gh_r703_square_death_row(s))return admitted|8u;
+ /* 25E790 sets 434:8 after binding the EM79 ACC/AD4 death clip. */
+ if(gh_r804_weak_square_death_bound(s))return admitted|8u;
  if(registered_om3bb_sample(s)||gh_late_bound_death(s))return admitted|8u;
  /* 25EC50/25EC6C sets bit8 before sampling this exact native death C1. */
  if(gh_r204_md2_locomotion_bound(s))return admitted|8u;
@@ -396,6 +401,8 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(rd(p+0x2f4)==0x10002u&&gh_r204_3b7_death_bound(s))return admitted|8u;
  /*24D400 raises the same root bit for the registered paid2BEC call. */
  if(gh_em56_short_rear_call(s))return admitted|8u;
+ /*24C7BC selects one of3300/3308/3310;24CCD4 sets434:8. */
+ if(gh_em64_front_take_step_row(s))return admitted|8u;
  /* 24C3C8 and 24DA80 raise root bit 8 for a paid EM56 front hit. */
  if ((rd(p + 0x2f4) == 0x10001u || rd(p + 0x2f4) == 0x10101u) &&
      gh_em56_front_parameters(&s->b, s->motion.offset, s->sequence_offset, s->start_frame_bits,

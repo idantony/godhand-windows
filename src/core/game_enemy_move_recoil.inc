@@ -3214,6 +3214,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int stamp8_square=r100_stamp8_square_front(s,p);
         if (!(registered_r702_take19_wall(s, p) || registered_r702_lethal19_recoil(s, p) ||
               registered_late19_wall(s, p) || registered_r804_lethal19_recoil(s, p) ||
+              r602_front_hurt(s,p) ||
               (dependency == 0x256 &&
                (em56_front_reaction(s, p) || em56_air_owner(s, p) || em56_recovery_owner(s, p))) ||
               (dependency == 0x26a && (r801_lethal_reaction(s, p) || r801_arm_recoil_owner(s, p))) ||

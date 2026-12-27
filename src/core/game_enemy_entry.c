@@ -373,7 +373,9 @@ int gh_enemy_entry_model_has_r703_death_tail_resource(const gh_actor_model *mode
          gh_enemy_stage7_is_cem00_entry(&e->request, 0x703) && !e->request.flags &&
          !e->request.dependency_flags && !e->initialize.model.occurrence &&
          e->resource.file_extent == 1312256u && word(p, 0x2f4) == 0x40202u && !(word(p, 0x548) >> 16) &&
-         p[0x615] == 1 && before > 0 && before <= power && (power == 10 || power == 20) &&
+         p[0x615] == 1 && before > 0 && before <= power &&
+         (power == 10 || power == 20 ||
+          (power == 3 && before <= 3 && !p[0x17c3] && word(p, 0x17a4) >= 3 && word(p, 0x17a8) >= 3)) &&
          entry_model_resource_matches(model, 2);
 }
 /* The original mode3 mark has been consumed inside the final Move.

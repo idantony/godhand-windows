@@ -1039,9 +1039,16 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
      ((attack_profile == 0x002100bcu && r[0xbe] == 32) ||
       ((attack_profile == 0x002200bcu || attack_profile == 0x002300bcu) && r[0xbe] == 10)) &&
      !r[0xbf] && em60_attack_emitter_bound(e, &source);
+ /*BC65 rows13/14: original part0 model5 mode2 shards, with no
+  *impact subroutine. The whole17-row EST and captured paired owner
+  *remain authoritative through their independent child lifetimes. */
+ const int em64_player_shard = type == 4 && player_attachment && attack_profile == 0x006500bcu &&
+                               !w(source.payload + 0x110) && !r[0xbe] && !r[0xbf] && r[0x12e] == 5 &&
+                               w(r + 0x16c) == 2 && !w(r + 0x170) && w(r + 0x13c) == 0x40a00000u &&
+                               !w(r + 0x18c) && paired_hold_registered_row(e, source.record, 0x65);
  const int event_model=type==4&&!source.actor&&!source.selector&&!source.model&&!source.part&&
      ev7a_world_model(e,attack_profile,w(source.payload+0x110),source.record);
- if (type == 4 && !r602_attack_model && !em65_player_effect && !event_model && !r704_step_model && !r704_fx_emitter(e, &source) &&
+ if (type == 4 && !r602_attack_model && !em65_player_effect && !em64_player_shard && !event_model && !r704_step_model && !r704_fx_emitter(e, &source) &&
      !gh_effect_em6a_entry_emitter_is_bound(&source) && !radial && !paired_kick && !roulette_charge &&
      !om307_child && !held_impact && !devil_player_hold && !shield_player_hold &&
      !((attack_profile >> 16) >= 4 && (attack_profile >> 16) <= 9 &&
@@ -1065,6 +1072,11 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   const int r203_hold=player_attachment&&tag==0x003c0063u&&mode==UINT32_MAX&&r203_hold_row(e,source.record);
   const int boss_throw=mode==UINT32_MAX&&r103_boss_throw_sparks(tag,r);
   const int em79_hold17=player_attachment&&tag==0x004600d0u&&!mode&&paired_hold_registered_row(e,source.record,0x46);
+  /*BC65 row15 is the authored mode0 12-segment ring. Its complete
+   *17-row EST is already pinned by the real PL1D paired-hold source. */
+  const int em64_hold_ring = player_attachment && tag == 0x006500bcu && !mode && !r[0xbe] &&
+                             !w(r + 0x16c) && !w(r + 0x170) && w(r + 0x13c) == 0x3e4ccccdu &&
+                             w(r + 0x18c) == 12 && paired_hold_registered_row(e, source.record, 0x65);
   const int heat_activation=tag==0x00220000u&&mode==UINT32_MAX&&
     player_heat_activation_row(r,20)&&w(r+0x18c)==15;
   const int em03_ground=tag==0x000300a8u&&mode==UINT32_MAX&&!source.actor&&!source.selector&&
@@ -1089,7 +1101,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   if (!r602_attack_model && !r302_signal_copies && !r704_dart_copies && !event_copies && !nested_copies && !r501_cannon &&
       !r804_world && !late_death && !r704_fx_emitter(e, &source) &&
       !gh_effect_em6a_entry_emitter_is_bound(&source) && !r406_attack_emitter_bound(e, &source) &&
-      !r203_hold && !shield_player_hold && !r203_evade && !em03_ground && !radial && !em79_hold17 &&
+      !r203_hold && !shield_player_hold && !r203_evade && !em03_ground && !radial && !em79_hold17 && !em64_hold_ring &&
       !em65_player_effect && (!player_attachment || (!boost && !boss_throw && !heat_activation))) {
     *f = 0x2faca8;
     return GH_EFFECT_UNSUPPORTED;

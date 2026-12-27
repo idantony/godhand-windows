@@ -12,6 +12,7 @@
 #include "game_actor_motion_r406_ranged.h"
 #include "game_actor_motion_r804_entry.h"
 #include "game_enemy_r704.h"
+#include "game_enemy_r602_hold.h"
 #include "registered_em27_room363.h"
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r701_em26_pair.h"
@@ -83,7 +84,8 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       owner->pools!=s->b.borrowed_resource_pools||
       (!gh_enemy_entry_model_is_registered(owner)&&
        !(owner->motion_owner&&gh_r805_em4f_attack_binding(&owner->motion_owner->b))&&
-       !gh_r700_hold53_lender(entry,m->work) && !gh_r700_em0f64_lender(entry,m->work)))return 0;
+       !gh_r700_hold53_lender(entry,m->work) && !gh_r700_em0f64_lender(entry,m->work) &&
+       !gh_r602_em64_hold_lender(entry,m->work)))return 0;
    const gh_object_view *resource=&entry->resource;
    if(entry->handle!=s->b.borrowed_resource_handle||
       !resource->file_extent_known||resource->file_extent>resource->size||
@@ -156,10 +158,13 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    const int em0f_hold = state == 0x11a01u && gh_r700_em0f64_player_bound(s);
    const int em76_hold=(state==0x00011001u||state==0x00031001u)&&
      gh_r700_hold53_lender(entry,m->work);
+   /* 1212D0 uses the real EM64 33DC/33E0 on PL00 through phase one. */
+   const int em64_hold=state==0x00011d01u && !s->b.borrowed_resource_snapshot_known &&
+                        gh_r602_em64_player1d_row(s);
    const int em65_hold=(state==0x00011f01u||state==0x00031f01u)&&
        !s->b.borrowed_resource_snapshot_known&&gh_em65_lender(entry,m->work);
    const int r200_near=(state==0x00011501u||state==0x00031501u)&&gh_r200_em1a_player15_bound(s);
-   if(r200_near||em76_hold||em65_hold||em26_pair||md2_pair||twin_grab||exchanged_escape||r104_pair_phase||em56_hold||em79_hold||em25_hold){
+   if(r200_near||em76_hold||em64_hold||em65_hold||em26_pair||md2_pair||twin_grab||exchanged_escape||r104_pair_phase||em56_hold||em79_hold||em25_hold){
     const gh_actor_motion_invocation *call=&s->original_call;
     if (!call->complete || !call->release_previous || call->model != m || call->work != m->work ||
         call->resource != data || call->resource_bytes != n || call->motion_offset != s->motion.offset ||
@@ -203,6 +208,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
         (owner->root.bytes[0x2f5]==0x50||owner->root.bytes[0x2f5]==0x6c)&&
         owner->root.bytes[0x2f6]<=1&&!owner->root.bytes[0x2f7])||gh_actor_motion_bound_devil_hold(s));
    const size_t row = r200_near ? (m->root.bytes[0x2f6]==1?0x1474u:0x147cu) : em0f_hold ? (h(m->root.bytes + 0x54a) ? 0x1064u : 0x106cu)
+                      : em64_hold ? 0x33dcu
                       : em76_hold ? (m->root.bytes[0x2f6]==1?0x2428u:0x2430u) : em65_hold ? (m->root.bytes[0x2f6]==1?0x39ec:0x39f4)
                       : em26_pair ? gh_r701_em26_pair_row(m->root.bytes[0x2f6]) : r104_pair_phase       ? 0x1a7cu + 4u * (r104_pair_phase - 1u)
                       : borrowed            ? 0xc88
@@ -220,13 +226,14 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
                       : state == 0x00030b01 ? 0x7f8
                                             : 0x808;
    if ((!r200_near && !borrowed && !short_grab && !long_grab && !escape && !paired_release && !boss_throw &&
-        !devil_hold && !shield_hold && !r104_pair_phase && !em56_hold && !em79_hold && !em25_hold && !em26_pair && !em65_hold && !em76_hold && !em0f_hold) ||
+        !devil_hold && !shield_hold && !r104_pair_phase && !em56_hold && !em79_hold && !em25_hold &&
+        !em26_pair && !em64_hold && !em65_hold && !em76_hold && !em0f_hold) ||
        !span(resource->file_extent, row, 8) || s->motion.offset != w(data + row) ||
        s->sequence_offset != w(data + row + 4) ||
-       s->start_frame_bits != (em26_pair&&m->root.bytes[0x2f6]>=4?0x3f800000u:0u) || s->flags ||
+       s->start_frame_bits != (em26_pair && m->root.bytes[0x2f6] >= 4 ? 0x3f800000u : 0u) || s->flags ||
        s->blend_frames != ((r104_pair_phase && r104_pair_phase != 1) ||
                                    (long_grab && (state == 0x00070b01 || dead_long)) || paired_release ||
-                                   borrowed||(em26_pair&&m->root.bytes[0x2f6]>=4)
+                                   borrowed || (em26_pair && m->root.bytes[0x2f6] >= 4)
                                ? 3
                                : 0))
      return 0;
@@ -234,7 +241,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    n=resource->file_extent;
    /* The last two PL13 cues in EM79 213C are surface-dependent CORE46 steps. */
    release_steps=r200_near||em0f_hold||em65_hold||em26_pair||paired_release||r104_pair_phase==5||(em79_hold&&state==0x11301u);
-   literal_core_origin = r200_near || em0f_hold || em76_hold || em65_hold || em26_pair || escape || paired_release || boss_throw ||
+   literal_core_origin = em64_hold || r200_near || em0f_hold || em76_hold || em65_hold || em26_pair || escape || paired_release || boss_throw ||
                          devil_hold || shield_hold || twin_grab || r104_pair_phase || em56_hold ||
                          em79_hold;
   }else if(s->b.borrowed_resource_handle||s->b.borrowed_resource_entry||s->b.borrowed_resource_pools||gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||

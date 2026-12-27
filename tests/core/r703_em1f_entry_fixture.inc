@@ -3,6 +3,7 @@
 #ifdef GH_TEST_MIXED_AUDIO
 #include "r703_em1f_melee_audio_fixture.inc"
 #endif
+#include "r703_square_death_contract_fixture.inc"
 static void verify_r703_em1f_entry(gh_disc *disc, const gh_enemy_actor_bindings *parent)
 {
   unsigned total = 0;
@@ -240,6 +241,7 @@ static void verify_r703_em1f_entry(gh_disc *disc, const gh_enemy_actor_bindings 
 #ifdef GH_TEST_MIXED_AUDIO
         verify_r703_em1f_melee_audio(disc,actor);
 #endif
+        verify_r703_square_death_contract(actor, &b);
         verify_r703_em1f_update(actor, &b, &bundle, &room, elf, elf_bytes, &release);
       }
       const gh_actor_motion_status retired = gh_enemy_actor_shutdown_native(actor);

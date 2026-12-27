@@ -5,6 +5,27 @@
 static int r602_em64_melee_birth(const struct voice *v, const gh_sequence_sound_proof *o)
 {
   const gh_actor_motion *m = v->model ? v->model->motion_owner : NULL;
+  const unsigned hold = o ? gh_r602_em64_hold_row(m) : 0;
+  if (hold) {
+    static const uint32_t walk[3][3] = {{0x00270001, 0, 1}, {0x00040065, 0, 1}, {0x00aa000a, 0, 0}};
+    static const uint32_t finish[2][3] = {{0x00270005, 0, 1}, {0x00aa0011, 0, 0}};
+    const unsigned i = o->record_index, count = hold == 0x33cc ? 3u : 2u;
+    if (i >= count || v->direct_request || v->part_index != -1 || v->request_key != &m->pending_sound ||
+        o->model != v->model || o->resource != m->b.resource || o->resource_bytes != m->b.resource_bytes ||
+        o->sequence_offset != m->sequence_offset || o->source_flags || o->variations || o->bank != 1 ||
+        v->requested_bank != 1 || v->info.bank != 1 || o->program != v->requested_program)
+      return 0;
+    const uint32_t *r = hold == 0x33cc ? walk[i] : finish[i];
+    if (!literal_pending_sound_row_at(m, 0x20, count, i, r) || o->source_bank != r[2] ||
+        o->source_program != (r[0] >> 16))
+      return 0;
+    if (!r[2])
+      return !h(v->model->root.bytes + 0x424) && v->requested_program == 17 && v->info.program == 17 &&
+             !v->variants;
+    return v->requested_program == o->source_program &&
+           (v->requested_program == 4 ? (v->variants == 1 && (v->info.program == 4 || v->info.program == 5))
+                                      : (!v->variants && v->info.program == v->requested_program));
+  }
   if (o && gh_r602_em64_wait_row(m) && !v->direct_request && v->part_index == -1 &&
       v->request_key == &m->pending_sound && o->model == v->model && o->resource == m->b.resource &&
       o->resource_bytes == m->b.resource_bytes && o->sequence_offset == m->sequence_offset &&

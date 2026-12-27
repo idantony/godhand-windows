@@ -89,7 +89,9 @@ int gh_enemy_r700_native19_selected_drop(const gh_enemy202_move *s, const gh_ene
       a->entry.b.work->room == 0x401 && kind == 0x3c4 && s->death_fade_phase == DEATH_DROP_CURRENCY;
   const int authored =
       a->entry.b.work->room == 0x700 && kind == 0x3dc && s->death_fade_phase == DEATH_DROP_AUTHORED;
-  return s->enemy == a && (currency || authored) && s->death_item == kind &&
+  const int fallback = a->entry.b.work->room == 0x401 &&
+      gh_enemy202_move_has_selected_fallback_drop(s,a,kind);
+  return s->enemy == a && (currency || authored || fallback) && s->death_item == kind &&
          (!s->death_drop.selected_kind || s->death_drop.selected_kind == kind) &&
          s->pending_ai_pc == 0x25b158 && s->state1_phase == 202 &&
          r700_native19_owner(s, a->entry.object.view.bytes) &&

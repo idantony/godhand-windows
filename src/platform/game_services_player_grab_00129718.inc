@@ -1,4 +1,5 @@
 #include "../core/game_actor_motion_r301_em0c_grab.h"
+#include "../core/game_actor_motion_r602_em64_grab.h"
 static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_actor *enemy,unsigned argument,uint32_t *frontier)
 {
  gh_game_services*s=context;
@@ -93,6 +94,17 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
                        enemy->motion.motion.motion.offset == u32(enemy->entry.resource.bytes + 0x36c4) &&
                        (enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0x36c8) ||
                         enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0x36cc));
+ /*235994 passes21 after the real33C0 catch sampled its flag1 window.
+  *41CE10[21] selects129854, PL00 class1/mode1D. This publishes only
+  *the original receiver; it does not borrow a different hold controller. */
+ const int em64_grab = argument == 21 && enemy && enemy->entry.b.work == s->b.work &&
+                       enemy->entry.b.init == s->b.init && enemy->stage == 13 && enemy->entry.published &&
+                       enemy->entry.object.view.bytes && enemy->entry.object.view.size >= 0x1944 &&
+                       enemy->motion.motion.b.model == &enemy->entry.initialize.model.model &&
+                       enemy->entry.initialize.model.model.root.bytes == enemy->entry.object.view.bytes &&
+                       u32(enemy->entry.object.view.bytes + 0x2f4) == 0x5d00u &&
+                       (u32(enemy->entry.object.view.bytes + 0x3ac) & 1u) &&
+                       gh_r602_em64_grab_row(&enemy->motion.motion);
  const int em56_grab =
      argument == 19 && enemy && enemy->entry.b.work == s->b.work && enemy->entry.b.init == s->b.init &&
      enemy->entry.published && gh_r406_ranged_binding(&enemy->motion.motion.b) &&
@@ -144,7 +156,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
      (s->b.work->room != 0x100 && !em27 && !r102_em00 && !east_em00 && !west_em00 && !owned_short &&
       !owned_escape && !long_grab && !arena && !arena_em03 && !em0a_grab && !boss_em14 && !boss_em15 &&
       !r104 && !r202 && !em42_grab && !em56_grab && !em79_grab && !em25_far && !charge && !shield &&
-      !em26_grab && !em65_grab && !native276_grab && !em0f64_grab && !r200_pair) ||
+      !em26_grab && !em65_grab && !em64_grab && !native276_grab && !em0f64_grab && !r200_pair) ||
      !enemy || enemy->entry.b.init != s->b.init || !enemy->entry.published ||
      (s->b.work->room == 0x100 && enemy->entry.request.entry_number == 31 && !west_stamp31)) {
    *frontier = 0x129718;
@@ -173,6 +185,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  /*41CE10[19] ->129818: PL00 state01/18;235938 copies variant. */
  else if(native276_grab)selector=0x10;
  else if(em65_grab)selector=0x1f;
+ else if(em64_grab)selector=0x1d;
  else if(em56_grab)selector=0x18;
  /* 41CE10[20] ->129824 writes state01/19. */
  else if(em42_grab)selector=0x19;

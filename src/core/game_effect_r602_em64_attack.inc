@@ -1,4 +1,5 @@
 #include "game_actor_motion_r602_em64_attack.h"
+#include "game_enemy_r602_hold.h"
 /* Real authored BC queue; no phase-only proof and no fabricated particle. */
 static const uint8_t *r602_em64_attack_fx_record(const gh_actor_model *model,
                                                  const gh_title_player_view *actor)
@@ -6,6 +7,9 @@ static const uint8_t *r602_em64_attack_fx_record(const gh_actor_model *model,
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   if (m && e && actor == &e->object.view && m->b.model == model) {
+    const uint8_t *held=gh_r602_em64_hold_effect_record(m);
+    if(held&&held[7]==0xbc&&held[8]==0x1b&&held[9]==255&&held[10]==7&&!w(held))
+      return held;
     const uint8_t *reverse = gh_r602_em64_reverse_effect_record(m);
     if (reverse)
       return reverse;

@@ -209,6 +209,7 @@ gh_actor_motion_status gh_enemy202_move_bind_targets(gh_enemy202_move *,const gh
 gh_actor_motion_status gh_enemy202_move_bind_near_sound(gh_enemy202_move *,gh_enemy_ema2_hit_sound,void *);
 /* Borrow the selected RoomSave for original 2736F8 -> 295498. */
 int gh_enemy_r704_death_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
+int gh_enemy_r804_weak_death_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
 int gh_enemy_r704_knockdown_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
 int gh_enemy_r704_periodic_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
 int gh_enemy_r704_throw31_sound_request(const gh_actor_model*,const gh_motion_sound_request*);
@@ -238,6 +239,7 @@ gh_actor_motion_status gh_enemy202_move_bind_player_grab(gh_enemy202_move *,gh_e
 int gh_enemy202_move_has_selected_fallback_drop(const gh_enemy202_move *,const gh_enemy_actor *,uint16_t);
 int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *,const gh_enemy_actor *,uint16_t);
 int gh_enemy_r703_lethal19_retirement_owner(const gh_enemy202_move *,const gh_enemy_actor *);
+int gh_enemy_r703_square_death_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r702_take19_selected_drop(const gh_enemy202_move *,const gh_enemy_actor *,uint16_t);
 int gh_enemy_r702_take19_retirement_owner(const gh_enemy202_move *,const gh_enemy_actor *);
 int gh_enemy_r300_retirement_owner(const gh_enemy202_move *,const gh_enemy_actor *);

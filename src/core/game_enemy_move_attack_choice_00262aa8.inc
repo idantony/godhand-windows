@@ -443,7 +443,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         r704_ranged_choice_owner(s, p) || r704_retreat9e_choice_owner(s, p) ||
         r205_em1a_choice_owner(s, p) || r205_carrier_combo_followup(s, p) ||
         r205_carrier_attack_followup(s, p) || r201_guard_attack_followup(s, p) ||
-        r303_em78_attack_owner(s, p, 1) || r602_em64_attack_owner(s,p,1) || original_em65_attack_owner(s, p, 1) ||
+        r303_em78_attack_owner(s, p, 1) || r602_em64_attack_owner(s, p, 1) ||
+        original_em65_attack_owner(s, p, 1) ||
         (s->substate67_stage == 79 &&
          (r303_em78_approach_owner(s, p, 1) || r301_em0c_approach_owner(s, p, 1))) ||
         (s->substate67_stage == 109 && r301_em0c_step_owner(s, p, 1)) || r703_em1f_choice_owner(s, p) ||
@@ -452,12 +453,14 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (s->pending_ai_pc == 0x214298 && (s->substate67_stage == 59 || s->substate67_stage == 61) &&
          r301_em0c_creep_turn_owner(s, p, 0x800, 1)) ||
         r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||
-        r704_sidestep_choice_owner(s, p) || r704_turn_choice_owner(s, p) ||
-        (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) || r602_turn_choice(s,p) || r806_turn_choice(s, p) ||
+        r704_sidestep_choice_owner(s, p) || r704_turn_choice_owner(s, p) || r804_turn_choice(s, p) ||
+        (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) || r602_turn_choice(s, p) ||
+        r602_front_hurt_choice(s, p) || r602_hold5d_choice(s, p) || r806_turn_choice(s, p) ||
         r806_guard_choice(s, p) ||
-        (s->pending_ai_pc==0x24c3c8&&s->state1_phase==40&&!word(p+0x5f4)&&
-         em56_short_rear_reaction(s,p)&&gh_em56_short_rear_call(s->runtime.motion)&&
-         !s->runtime.motion->step_stage&&!s->runtime.motion->sequence_stage&&!s->runtime.motion->sequence_pending) ||
+        (s->pending_ai_pc == 0x24c3c8 && s->state1_phase == 40 && !word(p + 0x5f4) &&
+         em56_short_rear_reaction(s, p) && gh_em56_short_rear_call(s->runtime.motion) &&
+         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
+         !s->runtime.motion->sequence_pending) ||
         (s->pending_ai_pc == 0x24da80 && (s->state1_phase == 22 || s->state1_phase == 26) &&
          word(p + 0x2f4) == 0x10101u && em56_front_reaction(s, p)) ||
         late_boss_sidestep_choice(s, p) || late_boss_choice_owner(s, p) ||
@@ -499,7 +502,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
          (registered_wide_002326a0(s, p) || mixed_attack_owner(s, p) || em42_attack_owner(s, p) ||
           r402_md0_attack_owner(s, p))) ||
-        (s->pending_ai_pc==0x21a538&&registered_md1_melee_window(s,p)&&gh_r500_em0e_attack_row(s->runtime.motion)) ||
+        (s->pending_ai_pc == 0x21a538 && registered_md1_melee_window(s, p) &&
+         gh_r500_em0e_attack_row(s->runtime.motion)) ||
         r500_em0e_idle_choice(s, p) || (s->substate67_stage == 79 && r500_em0e_approach_owner(s, p)) ||
         r408_bridge_combat_idle(s, p) || r402_md0_chase_choice(s, p) || stage4_md0_idle_choice(s, p) ||
         (s->substate67_stage == 109 && stage4_md0_step(s, p)) || r702_step_choice ||
@@ -508,10 +512,11 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          gh_r702_em25_pair(s->runtime.motion)) ||
         (word(p + 0x564) != 0x21c && r702_idle_choice_owner(s, p)) ||
         (word(p + 0x564) != 0x21c && stage_turn_choice(s, p)) || ordinary_approach_range(s, p, distance) ||
-        (s->pending_ai_pc==0x234d30&&s->substate67_stage==GRAB_FOLLOWUP_STAGE&&
-         gh_r602_em64_grab_row(s->runtime.motion)&&completed_interval_sample(s->runtime.motion,p,2)) ||
-        r607_approach_choice || r600_initial_idle || r600_em01_approach_choice || ordinary || r101_em02_stamp5(room, p) || r101_em03_stamp0(room, p) ||
-        r101_box || r101_arena_em0f(enemy) || r100_formation ||
+        (s->pending_ai_pc == 0x234d30 && s->substate67_stage == GRAB_FOLLOWUP_STAGE &&
+         gh_r602_em64_grab_row(s->runtime.motion) && completed_interval_sample(s->runtime.motion, p, 2)) ||
+        r607_approach_choice || r600_initial_idle || r600_em01_approach_choice || ordinary ||
+        r101_em02_stamp5(room, p) || r101_em03_stamp0(room, p) || r101_box || r101_arena_em0f(enemy) ||
+        r100_formation ||
         ((area11_em02 || gate_reinforcement || east_em27 || r101_gate || side_em02_em03 || arena_em27) &&
          distance <= 144.0f) ||
         ((locomotion || r100_armed_em02(enemy, p)) && distance <= 144.0f) ||

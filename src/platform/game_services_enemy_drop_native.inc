@@ -104,7 +104,7 @@ static int registered_item_death_drop(const gh_game_services *s, const gh_enemy_
       entry->request.dependency_kind == 0x206)
     return gh_enemy_r201_operator206_key_drop(live.move202, enemy, kind) ? 1 : -1;
   if ((s->b.work->room == 0x700 && kind == 0x3dc) ||
-      (s->b.work->room == 0x401 && kind == 0x3c4 && entry->request.object_kind==0x275))
+      (s->b.work->room == 0x401 && entry->request.object_kind==0x275))
     return gh_enemy_r700_native19_selected_drop(live.move202, enemy, kind) ? 1 : -1;
   if ((s->b.work->room == 0x600 && entry->request.object_kind == 0x20d &&
        gh_enemy_stage6_is_cem00_entry(&entry->request, 0x600)) ||
@@ -211,8 +211,13 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context, gh_om_box_
     return GH_ACTOR_MOTION_UNSUPPORTED;
   }
   const gh_title_player_view *source = &enemy->entry.object.view;
-  const int r401_currency = registered > 0 && kind == 0x3c4 && s->b.work->room == 0x401 &&
-      enemy->entry.request.object_kind == 0x275;
+  /* Native25B158 keeps1901 while292650 publishes its selected item.
+   * registered_item_death_drop already authenticates the actual Move,
+   * stable death_drop address, selected kind and registered source. The
+   * original2929A8 virtual Init has no0202 requirement, including3E2. */
+  const int r401_currency = registered > 0 && s->b.work->room == 0x401 &&
+                            enemy->entry.request.object_kind == 0x275 &&
+                            (kind == 0x3c4 || drop->selected_kind == kind);
   if (!source->alias_f0 || (!r700_native19 && !r401_currency && (source->bytes[0x2f4] != 2 || source->bytes[0x2f5] != 2))) {
     *frontier = 0x2929a8;
     return GH_ACTOR_MOTION_UNSUPPORTED;

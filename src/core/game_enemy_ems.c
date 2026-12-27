@@ -1236,11 +1236,14 @@ gh_actor_motion_status gh_enemy_ems_devil_move_00212c08(gh_enemy_ems *owner,uint
     /* 212CCC selects the common 1D08/1D0C wake for 220 through 222.
      * The alternate rise below still needs its own entry proof. */
     const unsigned dep = object_word(p + 0x564);
-    const int r200_wake = entry->b.work && (entry->b.work->room == 0x200 || entry->b.work->room == 0x301) &&
-                          (dep == 0x221 || dep == 0x222) &&
-                          dep == entry->request.dependency_kind && !entry->request.flags &&
-                          gh_enemy_entry_has_registered_transform_resource(entry) && !devil->rise_stage &&
-                          !p[0x2f4] && p[0x2f5] == 4 && p[0x2f6] <= 1;
+    /*212CCC dispatches221/222 to the same1D08 wake. The shared
+     *registered transform request already restricts zero-flag births
+     *to their certified native25E790 rooms (including R804/R504). */
+    const int r200_wake =
+        entry->b.work && gh_enemy220_transform_request(&entry->request, entry->b.work->room) &&
+        (dep == 0x221 || dep == 0x222) && dep == entry->request.dependency_kind && !entry->request.flags &&
+        gh_enemy_entry_has_registered_transform_resource(entry) && !devil->rise_stage && !p[0x2f4] &&
+        p[0x2f5] == 4 && p[0x2f6] <= 1;
     if ((dep != 0x220 && !r200_wake) || !b->canonical_rate)
       return GH_ACTOR_MOTION_UNSUPPORTED;
     if(devil->move.devil_wake_stage||(!devil->rise_stage&&!p[0x2f4]&&p[0x2f5]==4&&p[0x2f6]<=1)){

@@ -1,3 +1,5 @@
+import gzip
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -26,6 +28,21 @@ class TimingTests(unittest.TestCase):
             path.write_text(text if text is not None else 'other log\n' + ''.join(
                 MOD.TAG + json.dumps(r) + '\n' for r in rows))
             return MOD.summarize(path)
+
+    def test_streamed_gzip_keeps_archive_digest_and_metrics(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'trace'
+            plain = ('ignored\n' * 16384 + MOD.TAG + json.dumps(row()) + '\n').encode()
+            packed = gzip.compress(plain)
+            for body in (packed, plain):
+                with self.subTest(size=len(body)):
+                    path.write_bytes(body)
+                    result = MOD.summarize(path)
+                    self.assertEqual(result['source_sha256'], hashlib.sha256(body).hexdigest())
+                    self.assertEqual(result['groups'], self.summarize([row()])['groups'])
+            path.write_bytes(packed[:-4])
+            with self.assertRaises((EOFError, OSError)):
+                MOD.summarize(path)
 
     def test_weighted_totals_nesting_and_context_groups(self):
         a, b, c = row(), row(), row()

@@ -1,6 +1,8 @@
 """Aggregate opt-in native main-thread timing windows without launching a process."""
 import argparse
+import gzip
 import hashlib
+import io
 import json
 import math
 from pathlib import Path
@@ -40,10 +42,29 @@ def metric(total, loops, calls=None):
                 **({} if calls is None else dict(calls=calls, wall_ms_per_call=total / calls if calls else None)))
 
 
+class HashedInput(io.FileIO):
+    """Hash bytes on disk, including the gzip header and footer if present."""
+    def __init__(self, path):
+        super().__init__(path, 'rb')
+        self.digest = hashlib.sha256()
+
+    def readinto(self, buffer):
+        size = super().readinto(buffer)
+        if size:
+            self.digest.update(memoryview(buffer)[:size])
+        return size
+
+
+def _text(source):
+    if source.peek(2)[:2] == b'\x1f\x8b':
+        source = gzip.GzipFile(fileobj=source, mode='rb')
+    return io.TextIOWrapper(source, encoding='utf-8')
+
+
 def summarize(path):
     groups, previous, seen = {}, {}, set()
     count = 0
-    with path.open(encoding='utf-8') as stream:
+    with HashedInput(path) as raw, io.BufferedReader(raw) as source, _text(source) as stream:
         for number, line in enumerate(stream, 1):
             if not line.startswith('NATIVE_STAGE_TIMING'):
                 continue
@@ -129,7 +150,7 @@ def summarize(path):
         total, calls = group.pop('unallocated_ms'), group.pop('unallocated_calls')
         group['frame_build_unallocated'] = (dict(metric(total, measured, calls), measured_loops=measured,
             unknown_loops=loops-measured) if measured else dict(wall_ms=None, unknown_loops=loops))
-    return dict(source=str(path.resolve()), source_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+    return dict(source=str(path.resolve()), source_sha256=raw.digest.hexdigest(),
         timing_windows=count, total_loops=sum(g['loops'] for g in groups.values()),
         total_loop_wall_ms=sum(g['loop_wall_ms'] for g in groups.values()),
         main_thread_cpu=dict(known_ms=sum(g['main_thread_cpu']['known_ms'] for g in groups.values()),
@@ -153,5 +174,5 @@ if __name__ == '__main__':
                 output.write(result)
         else:
             print(result, end='')
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, EOFError) as error:
         parser.exit(1, f'Timing summary failed: {error}\n')

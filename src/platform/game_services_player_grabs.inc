@@ -307,6 +307,21 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
           r->sequence_candidate_offset == u32(o->bytes + row + 4) && !r->start_frame_bits &&
           !r->blend_frames && !r->flags && r->release_previous_sequence == 1;
  }
+ if (selector == 0x1d && p[0x2f4] == 1 && !phase && !p[0x2f7] && live.enemy202) {
+   const gh_enemy_entry *e = &live.enemy202->entry;
+   const gh_actor_motion_bindings pair = {.model = r->model,
+                                          .work = r->work,
+                                          .resource = r->resource,
+                                          .resource_bytes = r->resource_bytes,
+                                          .borrowed_resource_owner = live.model,
+                                          .borrowed_resource_entry = e,
+                                          .borrowed_resource_pools = e->b.pools,
+                                          .borrowed_resource_handle = e->handle};
+   return live.actor == &e->object && e->b.init == s->b.init && e->handle == s->player_grab_attacker &&
+          r->release_previous_sequence == 1 &&
+          gh_r602_em64_player1d_parameters(&pair, r->motion_offset, r->sequence_candidate_offset,
+                                           r->start_frame_bits, r->blend_frames, r->flags);
+ }
  if (selector == 0x18 && p[0x2f4] == 1 && phase == 2 && p[0x2f7] <= 1 && live.enemy202) {
    const gh_enemy_entry *e = &live.enemy202->entry;
    const gh_object_view *o = &e->resource;

@@ -1747,12 +1747,15 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     /* 21E760 is also the real R301 transformed child. 260B30 has
      * already applied power_rate/Heat to its authored 50-point Give.
      * 1099E0 splits that committed Take, not the unscaled directory value. */
-    const gh_actor_model *r301_street_model = b->work->room == 0x301 && source_kind == 0x220 &&
-                                                      dependency == 0x221 && stamp == 0xff &&
-                                                      source_move == 0x1500 && source->size >= 0x1978 &&
-                                                      source->bytes[0x2f6] == 1 && !source->bytes[0x2f7]
-                                                  ? gh_enemy_ems_transform_take_model(b->enemies, source)
-                                                  : NULL;
+    /*21E760 is shared by the genuinely registered native221 in R804.
+     *Keep the actual street C1/Give template and committed scaled Take
+     *below;1099E0 splits that published power, not the base50. */
+    const gh_actor_model *r301_street_model =
+        (b->work->room == 0x301 || b->work->room == 0x804) && source_kind == 0x220 && dependency == 0x221 &&
+                stamp == 0xff && source_move == 0x1500 && source->size >= 0x1978 &&
+                source->bytes[0x2f6] == 1 && !source->bytes[0x2f7]
+            ? gh_enemy_ems_transform_take_model(b->enemies, source)
+            : NULL;
     gh_title_player_view *r301_street_receiver = NULL;
     unsigned r301_street_effect = 0;
     const int r301_street_take =
@@ -3910,6 +3913,8 @@ static int r203_grab_lender(const gh_player_frame_bindings*b)
 #include "game_player_frame_em56_hold.inc"
 #include "game_actor_motion_em42_hold.h"
 #include "game_player_frame_em65_hold.inc"
+#include "game_enemy_r602_hold.h"
+#include "game_player_frame_em64_hold.inc"
 #include "game_player_frame_em42_hold.inc"
 #include "game_player_frame_r702_far_hold.inc"
 #include "game_player_frame_r200_em1a_near_hold.inc"
@@ -6576,6 +6581,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   const int em79_hold17=selector==0x11&&em79_hold_owner(b);
   const int native10=selector==0x10&&r700_player10_owner(b);
   const int em65_hold=selector==0x1f&&em65_hold_owner(b);
+  const int em64_hold=selector==0x1d&&em64_hold_owner(b);
   const int em42_hold=selector==0x19&&em42_hold_owner(b);
   const int em25_far=selector==0x16&&r702_far_hold_owner(b);
   const int r200_near=selector==0x15&&r200_em1a_player15_owner(b);
@@ -6587,7 +6593,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
    (b->grab_attacker&&b->enemies&&w(p+0x694)&&
     gh_enemy_ems_transform_take_model(b->enemies,b->grab_attacker)));
   if (!em0f64 && !em26_hold && selector != 0 && selector != 1 && selector != 2 && selector != 3 &&
-      selector != 4 && selector != 5 && selector != 6 && selector != 8 && !em65_hold && !em42_hold &&
+      selector != 4 && selector != 5 && selector != 6 && selector != 8 && !em64_hold && !em65_hold && !em42_hold &&
       !em79_hold && !em25_far && !r200_near && !em79_hold17 && !native10 && !em56_hold && !r104_grab &&
       selector != 0xa && selector != 0xb && !devil_grab && !charge && !shield && selector != 0xf)
     return fail(s, 0x11a820, GH_PLAYER_FRAME_UNSUPPORTED);
@@ -6612,6 +6618,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
                             : em79_hold       ? 0x11e748
                             : r200_near      ? 0x11f0d0
                             : em25_far       ? 0x11f438
+                            : em64_hold       ? 0x1212d0
                             : em65_hold       ? 0x121798
                             : em42_hold       ? 0x1205d8
                             : em56_hold       ? 0x11fd10
@@ -6643,6 +6650,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
  if(s->stage==15&&s->state_entry==0x11e748){const gh_player_frame_status z=hurt_em79_0011e748(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11f0d0){const gh_player_frame_status z=hurt_r200_near_0011f0d0(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11f438){const gh_player_frame_status z=hurt_r702_far_0011f438(s);if(z)return z;s->stage=16;}
+ if(s->stage==15&&s->state_entry==0x1212d0){const gh_player_frame_status z=hurt_em64_001212d0(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x121798){const gh_player_frame_status z=hurt_em65_00121798(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x1205d8){const gh_player_frame_status z=hurt_em42_001205d8(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11fd10){const gh_player_frame_status z=hurt_em56_hold_0011fd10(s);if(z)return z;s->stage=16;}
@@ -7175,6 +7183,12 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
        p[0x2f6]==1&&!p[0x2f7]&&entry[1]>=0x29&&entry[1]<=0x2b&&mode==0;
      const int held_impact=(b->work->room==0x104||(b->model&&gh_actor_motion_bound_r202_pair(b->model->motion_owner)))&&s->state_entry==0x11bf20&&p[0x2f6]==3&&!p[0x2f7]&&
        entry[0]==0xa8&&entry[1]==0x19&&!entry[8]&&mode==UINT32_MAX&&flags==1;
+     const uint8_t *em64_record = s->state_entry == 0x1212d0 && em64_hold_owner(b) && b->model
+                                      ? gh_r602_em64_hold_effect_record(b->model->motion_owner)
+                                      : NULL;
+     const int em64_hold_fx = em64_record && entry[0] == 0xbc && entry[1] == 0x65 && !mode &&
+                              entry[8] == 0xff && flags == 7 && em64_record[7] == 0xbc &&
+                              em64_record[8] == 0x65;
      const int em65_hold=s->state_entry==0x121798&&em65_hold_owner(b)&&half(p+0x2f4)==0x1f01&&
         !p[0x2f7]&&entry[0]==0xbd&&entry[8]==0xff&&!mode&&flags==7&&
         ((p[0x2f6]==1&&entry[1]==0x29)||(p[0x2f6]==3&&entry[1]==0x2a));
@@ -7194,7 +7208,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      if (!b->effect_create ||
          (!held_impact &&
           (entry[8] != 0xff ||
-           (!(r700_sink || native10_hold || em65_hold || boss_throw || r203_hold || em79_hold || em25_far) &&
+           (!(r700_sink || native10_hold || em64_hold_fx || em65_hold || boss_throw || r203_hold || em79_hold || em25_far) &&
             (entry[0] != 0 ||
              (!(flags == 7 && (rise || takeoff || grab || heat_finish || roulette_launch ||
                                roulette_radial || forward_evade || shield_hold || em42_hold || em0f_hold || r200_near_hold)) &&

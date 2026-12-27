@@ -47,7 +47,8 @@ static int r804_combo16_owner(const gh_enemy202_move *s, const uint8_t *p)
          completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
          (bound_recovery_row(s, 0x1fb0) || bound_recovery_row(s, 0x1fb8) || bound_recovery_row(s, 0x1fc8) ||
           bound_recovery_row(s, 0x1fc0) ||
-          gh_em79_attack_pair(&m->b, m->motion.offset, m->sequence_offset));
+          gh_em79_attack_pair(&m->b, m->motion.offset, m->sequence_offset)||
+          r804_sidestep_native_call(s,p));
 }
 /*437750[260-204] ->21FDDC selects phase2 before the shared entry.
  *221A54 owns the EM60 DAT30E4 pair; its raw t1=0 releases C1. */

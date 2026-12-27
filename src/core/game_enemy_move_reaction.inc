@@ -1744,6 +1744,8 @@ static int em27_combo_front(const gh_enemy202_move *s,const uint8_t *p)
  return gh_enemy_r105_combo_sample(s->enemy);
 }
 
+#include "game_enemy_move_r602_hurt.inc"
+
 static int em56_front_reaction(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_actor_motion *m = s->runtime.motion;
@@ -2044,6 +2046,7 @@ resume_drop:
             /* 24CA20 draws once for the weaker 0220 hit. 24DFB4 selects
              * the fixed stronger pair without consuming a selection draw. */
             if(native_front_take)s->reaction_resource_offset=0x2364;
+            else if(!triangle&&r602_front_hurt(s,p))s->reaction_resource_offset=0x3300u+8u*(random%3u);
             else if(dependency==0x256&&em56_front_reaction(s,p))s->reaction_resource_offset=gh_em56_front_row(triangle,random);
             /*43E140 ->24DF84 is the fixed EM24 short hurt. No MT draw. */
             else if(triangle&&gh_r700_em24_recovery_binding(&motion->b))s->reaction_resource_offset=0x1690;
@@ -2117,10 +2120,17 @@ rear_reaction:
         const int em0d_voice=gh_r700_em0d_hurt_paid(&motion->b)||(gh_r205_carrier_small_bound(motion)||gh_r201_small_hurt_bound(motion));
         const gh_enemy202_move *previous=owner->reaction_move;
         if(em0d_voice)s->runtime.entry->reaction_move=s;
-        gh_actor_motion_status status=r202_square?r202_square_sound(s,&request,&handle,&pc):
-            (em52_reaction||(!strike&&dependency==0x248&&r400_square_reaction(s,p)))?
-             registered_front_hit_sound(s,&request,&handle,&pc):
-            motion->b.sound(motion->b.sound_context,&request,&handle,&pc);
+        gh_actor_motion_status status;
+        if (r602_front_hurt(s, p)) {
+          s->reaction_sound = request;
+          s->runtime.entry->reaction_move = s;
+          status = motion->b.sound(motion->b.sound_context, &s->reaction_sound, &handle, &pc);
+          s->runtime.entry->reaction_move = previous;
+        } else
+          status = r202_square ? r202_square_sound(s, &request, &handle, &pc)
+                   : (em52_reaction || (!strike && dependency == 0x248 && r400_square_reaction(s, p)))
+                       ? registered_front_hit_sound(s, &request, &handle, &pc)
+                       : motion->b.sound(motion->b.sound_context, &request, &handle, &pc);
         if(em0d_voice)s->runtime.entry->reaction_move=previous;
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->state1_phase=9;
@@ -2278,7 +2288,7 @@ rear_reaction:
                                                  number(word(p + 0x17cc)) > 0);
     const int common_square_recovery =
         r203_em0b_square_response(s, p) || gh_r205_carrier_small_bound(motion) || em1a_square ||
-        arena_md0_square || arena_md1_square || front_square || em56_front_reaction(s, p) || escort_hit ||
+        arena_md0_square || arena_md1_square || front_square || em56_front_reaction(s, p) || r602_front_hurt(s,p) || escort_hit ||
         boss_square || bound_em0a_square || bound_md4_square ||
         (!triangle && devil && registered_devil_front_motion(s));
     /* Matched24DA80 case1: a positive26F1D8 decrements600 before root
@@ -2587,6 +2597,7 @@ static int late_death_owner(const gh_enemy202_move *, const uint8_t *);
 /*25E790 calls25FE30 after its own death C1, before the death voice.
  *Late authored owners and EM0D's native25E8D4 ACC/AD4 share that call. */
 #include "game_actor_motion_r300_md2_square_death.h"
+#include "game_actor_motion_r804_weak_square_death.h"
 static int registered_native_death_transform(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
@@ -2597,6 +2608,12 @@ static int registered_native_death_transform(const gh_enemy202_move *s, const ui
     return 0;
   if (late_death_owner(s, p))
     return 1;
+  /*443AC0[279-205] ->25E8D4 reaches this probe after the real
+   *ACC/AD4 bind. Preserve manager/rank/ready-kind/MT decisions below. */
+  if (gh_r804_weak_square_death_bound(s->runtime.motion)) {
+    const uint8_t *leaf = elf_span(s->elf, s->elf_bytes, 0x443ac0u + 4u * (0x279u - 0x205u), 4);
+    return leaf && word(leaf) == 0x25e8d4;
+  }
   const uint32_t exchanged = word(p + 0x564);
   if (gh_r205_carrier_resource(&s->runtime.motion->b) && gh_r200_em28_death_bound(s->runtime.motion) &&
       !s->enemy->timers.held && !s->enemy->timers.room_weapon_handle &&

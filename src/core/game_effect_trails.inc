@@ -183,9 +183,9 @@ static int r602_reverse_strip(const gh_game_effects *e, const gh_effect_esp_view
       v->record.size != 0x2f0)
     return 0;
   const uint32_t tag = w(v->payload + 0x23a), index = tag >> 16;
-  return (tag & 65535u) == 0xbcu && index >= 0x12 && index <= 0x15 && !w(v->payload + 0x10c) &&
+  return (tag & 65535u) == 0xbcu && ((index >= 0x12 && index <= 0x15)||index==0x1b) && !w(v->payload + 0x10c) &&
          (v->record.bytes[0xbe] == 12 || v->record.bytes[0xbe] == 15) &&
-         w(v->record.bytes + 0x18c) == (index <= 0x13 ? 0x3703u : 0x2303u) && !w(v->record.bytes + 0x16c) &&
+         w(v->record.bytes + 0x18c) == (index==0x1b?0x1903u:index <= 0x13 ? 0x3703u : 0x2303u) && !w(v->record.bytes + 0x16c) &&
          w(v->record.bytes + 0x170) == 4u && em60_attack_esp_bound(e, v);
 }
 int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_view *v)
@@ -895,7 +895,7 @@ gh_effect_status gh_effect_create_esp_trail_edges_002f62f8(gh_game_effects *e,un
  if(w(r+0x16c)||(em1f?w(r+0x170)!=4u:w(r+0x170)!=0u)||w(r+0x148)||p[0x245]!=1||
     ((final_last||r704_pair_strip)?(p[0x246]!=2||trail_fields!=2):
      em1f?(p[0x246]!=2||
-       (em64_reverse?trail_fields!=((profile>>16)<=0x13?0x3703u:0x2303u):
+       (em64_reverse?trail_fields!=((profile>>16)==0x1b?0x1903u:(profile>>16)<=0x13?0x3703u:0x2303u):
         e->native->esps[slot].r703_attack==10?(trail_fields!=0x1903 && trail_fields!=0x1403):
         (trail_fields!=0xf03&&trail_fields!=0x1403))):
      ev6f_trail?(p[0x246]!=1||(trail_fields!=0&&trail_fields!=0x1e00u)):

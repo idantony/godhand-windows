@@ -52,7 +52,14 @@ static inline unsigned gh_late_boss_part_motion(const gh_actor_model*m)
     * issued source/part identity after this action changes. */
    return c &&
                   (gh_late_part_word(m->root.bytes + 0x2f4) == 0x10500u ||
-                   gh_late_part_word(m->root.bytes + 0x2f4) == 0x10600u) &&
+                   gh_late_part_word(m->root.bytes + 0x2f4) == 0x10600u ||
+                   /*213C74/213E14 may already publish the next action.
+                    *The unchanged released3734 call still owns its
+                    *sampled BD28 queue until this same Move consumes it.*/
+                   (!c->sequence_stage && c->sequence_effect_gate && (p[0x410] & 0x80u) &&
+                    gh_late_part_half(p + 0x3ae) == 1 && gh_late_part_word(p + 0x3b0) == 0x28bdu &&
+                    gh_late_part_word(p + 0x3b4) == UINT32_MAX &&
+                    !memcmp(p + 0x41c, &c->sequence_time, 4))) &&
                   !m->root.bytes[0x17c3] && c->bound && c->complete && c->sequence_valid &&
                   c->b.model == m && c->b.work == m->work && c->b.resource == r &&
                   c->b.resource_bytes == e->resource.file_extent && !c->flags && c->blend_frames == 10 &&

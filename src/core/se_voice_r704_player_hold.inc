@@ -1,9 +1,14 @@
 #include "game_enemy_r704.h"
+#include "game_enemy_r602_hold.h"
 /*121798 PL00 uses EM65's39EC/39F4, while retaining its own real MD.
  *The issuer and every later voice hold a separate immutable lender epoch. */
 static int r704_player_hold_parameters(const struct voice *v, const uint8_t *sample)
 {
   if(r200_player15_voice_parameters(v,sample))return 1;
+  /* The borrowed PL1D clip also issues the existing CORE 50 and 121. */
+  if (v && !v->requested_bank && (v->requested_program == 0x50 || v->requested_program == 0x121) &&
+      v->model && v->model->work && v->model->work->room == 0x602)
+    return r804_hold54_parameters(v, sample);
   if (!v || !v->model || !v->source_owner || v->direct_request || v->part_index != -1 || v->requested_bank)
     return 0;
   static const struct {
@@ -202,7 +207,8 @@ static int r704_player_hold_sound_live(const struct voice *v, const uint8_t *dat
       registered != &e->object)
     return 0;
   return e->handle == v->r704_player_hold_handle && e->b.pools == v->r704_player_hold_pools &&
-         (gh_em65_lender(e, model->work)||gh_r200_em1a_pair_lender(&e->initialize.model.model)) && model->native_identity == model && model->ready &&
+         (gh_em65_lender(e, model->work)||gh_r200_em1a_pair_lender(&e->initialize.model.model)||
+          gh_r602_em64_hold_lender(e,model->work)) && model->native_identity == model && model->ready &&
          model->parts_ready && model->root.bytes == v->r704_player_hold_root &&
          model->root.size >= GH_TITLE_PLAYER_BYTES && model->root.original_vtable214 == 0x41d220 &&
          w(model->root.bytes + 0x214) == 0x41d220 && (w(model->root.bytes + 0x2fc) >> 16) == 0x100 &&
@@ -214,6 +220,26 @@ static const gh_enemy_entry *r704_player_hold_sound_birth(const struct voice *v,
                                                           const gh_sequence_sound_proof *o)
 {
   const gh_enemy_entry*r200=r200_player15_voice_birth(v,o);if(r200)return r200;
+  if (o && v && v->model && gh_r602_em64_player1d_row(v->model->motion_owner)) {
+    const gh_actor_model *pl = v->model;
+    const gh_actor_motion *held = pl->motion_owner;
+    const gh_enemy_entry *lender = held->b.borrowed_resource_entry;
+    const unsigned idx = o->record_index;
+    static const uint32_t records[9] = {0x00cf0002, 0x00250001, 0x00d00020, 0x00d70053, 0x011c005d,
+                                        0x0123005d, 0x0050008a, 0x01230001, 0x01210001};
+    if (idx >= 9 || !lender || held->b.model != pl || pl->enemy_entry || pl->native_identity != pl ||
+        !pl->ready || !pl->parts_ready || pl->root.size < GH_TITLE_PLAYER_BYTES ||
+        pl->root.original_vtable214 != 0x41d220 || w(pl->root.bytes + 0x214) != 0x41d220 ||
+        h(pl->root.bytes + 0x2fe) != 0x100 || v->request_key != &held->pending_sound ||
+        !r704_player_hold_parameters(v, NULL) || o->source_bank || o->source_flags || o->variations ||
+        o->bank || o->model != pl || o->resource != lender->resource.bytes ||
+        o->resource_bytes != lender->resource.file_extent || o->sequence_offset != held->sequence_offset ||
+        o->source_program != (records[idx] >> 16) || o->program != v->requested_program ||
+        o->source_program != v->requested_program)
+      return NULL;
+    const uint32_t record[3] = {records[idx], 0, 0};
+    return !memcmp(held->pending_sound.sequence_record, record, 12) ? lender : NULL;
+  }
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = m ? m->b.borrowed_resource_entry : NULL;

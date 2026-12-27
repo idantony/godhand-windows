@@ -1413,6 +1413,7 @@ static int r103_md2_exhaustion_recoil_birth(const gh_actor_model *model,const gh
 }
 #include "game_actor_motion_r804_recoil.h"
 #include "game_actor_motion_late19_death.h"
+#include "game_actor_motion_r703_square_death.h"
 #include "game_actor_motion_r703_recoil.h"
 #include "game_actor_motion_r702_lethal19.h"
 #include "game_actor_motion_r702_take19_wall.h"
@@ -8324,6 +8325,7 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  if (player_hold_count(profile & 65535u, profile >> 16) && !w(payload + 0x110) &&
      paired_hold_owner(view->model, actor) &&
      view->model->work->room == ((profile==0x00470000u||profile==0x00480000u)?0x200:
+                               (profile & 65535u) == 0xbc ? 0x602 :
                                (profile & 65535u) == 0xbd ? 0x704
                                                             : ((profile & 65535u) == 0xcd ? 0x700
                                                             : ((profile & 65535u) == 0x72 ? 0x702
@@ -9809,12 +9811,28 @@ static int r301_em0c_death_dust_bound(const gh_actor_model *model)
   }
   return 0;
 }
+/* The captured native DAT/owner, not a later mutable C1, owns unlinked dust. */
+static int r703_saved_death_dust_source(const gh_actor_model *model, const gh_title_player_view *actor,
+                                        const gh_object_view *saved)
+{
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  return e && actor == &e->object.view && model == &e->initialize.model.model &&
+         model->root.bytes == actor->bytes && model->work == e->b.work && model->work &&
+         model->work->room == 0x703 && e->request.object_kind == 0x21f &&
+         e->request.dependency_kind == 0x21f && gh_enemy_stage7_is_cem00_entry(&e->request, 0x703) &&
+         !e->initialize.model.occurrence && saved && saved->kind == 0x21f && saved->file_extent_known &&
+         saved->file_extent == 1312256u && saved->file_extent <= saved->size &&
+         saved->bytes == e->resource.bytes && saved->source.owner &&
+         saved->file_extent == e->resource.file_extent &&
+         !gh_game_objects_validate_source(saved->source.owner, &saved->source, saved->bytes,
+                                          saved->file_extent);
+}
 static int standing_dust_source(const gh_actor_model *m, const gh_title_player_view *a)
 {
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   return e && a == &e->object.view && a->bytes && a->size >= 0x1978 && m == &e->initialize.model.model &&
          m->root.bytes == a->bytes && m->motion_owner && m->work && m->motion_owner->b.model == m &&
-         (r301_em0c_death_dust_bound(m)||
+         (gh_r703_square_death_row(m->motion_owner)||r301_em0c_death_dust_bound(m)||
           (m->work->room==0x303&&gh_r303_em78_square_death_bound(m->motion_owner))||
           (gh_em70_paid_death(&m->motion_owner->b)&&gh_r101_md3_square_death_row(m->motion_owner))||
           r300_standing_dust_source(m,a)||r200_ground_source(m,a)||r101_md3_ground_source(m,a)||
@@ -9962,7 +9980,7 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
  }
  /* EM0D can also issue 58:02 from the standing death sequence.
   * Its original part-zero EST is independent of the jump emitter. */
- if (v->model->work && v->model->work->room == 0x600 && standing_dust_source(v->model, v->actor) &&
+ if (v->model->work && (v->model->work->room == 0x600 || v->model->work->room == 0x703) && standing_dust_source(v->model, v->actor) &&
      enemy_landing_emitter(v))
    return 1;
  /* A 58:02 emitter can also come from this actor's ordinary landing.
@@ -14495,6 +14513,9 @@ unsigned gh_effect_esp_type15_copies(const gh_game_effects *e,const gh_effect_es
  if ((tag==0x002900bdu || tag==0x002a00bdu) && !mode && paired_hold_registered_row(e,v->record,tag>>16))
    return w(row+0x18c)+1;
  if(tag==0x004600d0u&&!mode&&paired_hold_registered_row(e,v->record,0x46))return w(row+0x18c)+1;
+ /*BC65's authored mode0 ring has12 segments plus its closing vertex. */
+ if(tag==0x006500bcu&&!mode&&paired_hold_registered_row(e,v->record,0x65)&&
+    !w(row+0x16c)&&!w(row+0x170)&&w(row+0x18c)==12)return 13;
  if(tag==0x00450000u&&!mode&&r203_shield_row(e,v->record))return w(row+0x18c)+1;
  if(tag==0x003a0000u&&mode==UINT32_MAX&&r700_em0f64_hold_row(e,v->record))return w(row+0x18c)+1;
  if(tag==0x003c0063u&&mode==UINT32_MAX&&r203_hold_row(e,v->record))return w(row+0x18c)+1;
@@ -16415,7 +16436,9 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
  const int standing_dust =
      actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 && !h(actor->bytes + 0x54a) &&
      (h(actor->bytes + 0x2f4) == 2 || h(actor->bytes + 0x2f4) == 0x202) &&
-     ((h(actor->bytes + 0x2fe) == 0x270 && w(actor->bytes + 0x564) == 0x20c &&
+     ((h(actor->bytes + 0x2fe) == 0x21f && w(actor->bytes + 0x564) == 0x21f && actor->bytes[0x615] == 1 &&
+       w(actor->bytes + 0x17b4) == 3 && w(actor->bytes + 0x17ac) > 0 && w(actor->bytes + 0x17ac) <= 3) ||
+      (h(actor->bytes + 0x2fe) == 0x270 && w(actor->bytes + 0x564) == 0x20c &&
        w(actor->bytes + 0x1648) == 0x20c && !w(actor->bytes + 0x164c) &&
        gh_enemy_placement_flags_match(0x50100000u, w(actor->bytes + 0x1644)) &&
        (h(actor->bytes + 0x640) == 5 || h(actor->bytes + 0x640) == 6) && actor->bytes[0x1650] == 6 &&
@@ -16631,7 +16654,8 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
         (model->work->room != 0x101 && model->work->room != 0x803 && model->work->room != 0x501 &&
          model->work->room != 0x506 && model->work->room != 0x600 && model->work->room != 0x200 &&
          model->work->room != 0x204 && model->work->room != 0x201 && model->work->room != 0x205 &&
-         model->work->room != 0x300 && model->work->room != 0x303 && model->work->room!=0x301 && model->work->room!=0x603) ||
+         model->work->room != 0x300 && model->work->room != 0x303 && model->work->room!=0x301 && model->work->room!=0x603 && model->work->room!=0x703) ||
+        (model->work->room==0x703&&!r703_saved_death_dust_source(model,actor,saved)) ||
         ((model->work->room==0x301||model->work->room==0x603)&&!em70_saved_dust(model,actor,saved)) ||
         (model->work->room == 0x300 && !r300_saved_death_dust_source(model,actor,saved)) ||
         (model->work->room == 0x303 && !r303_saved_death_dust_source(model,actor,saved)) ||
@@ -16679,6 +16703,7 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
         saved->file_extent != (model->work->room == 0x201                                   ? 4093120u
                                : model->work->room == 0x204                                 ? 5064320u
                                : (model->work->room == 0x200 || model->work->room == 0x205) ? 5101120u
+                               : model->work->room == 0x703                                 ? 1312256u
                                : (model->work->room==0x301||model->work->room==0x603) ? 5085312u
                                : model->work->room == 0x303                                 ? 2935232u
                                : model->work->room == 0x300                                 ? 5366464u

@@ -228,9 +228,11 @@ static int wall_jump75_owner(const gh_enemy202_move *s, const uint8_t *p)
     return completed_registered_motion_call(s,0,10,0)&&
         (bound_recovery_row(s,em42_walk_row(s,p)+16)||
          (em42_walk_row(s,p)==0x10b0&&bound_recovery_row(s,0x10b0)));
-  /* 24BB68 schedules the same jump from a moving 213710 call. */
+  /* The same 24BB68 wall ray interrupts both 2130C8 (1568) and
+   * 213710 (1578). 240548 still consumes the previous released C1. */
   if (!p[0x2f6] && dep == 0x205 && r206_landed_em05(s, p) &&
-      completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x1578))
+      completed_registered_motion_call(s, 0, 10, 0) &&
+      (bound_recovery_row(s, 0x1568) || bound_recovery_row(s, 0x1578)))
     return 1;
   if (!p[0x2f6])
     return completed_registered_motion_call(s, 0, idle ? 0 : 10, flags) &&

@@ -540,11 +540,13 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
          *admitted recovery owner. Publish this exact Move while sound
          *captures its native resource epoch; a room list must not omit
          *R701 and turn an authenticated finite cue into a legacy voice. */
-        const int recovery_sound_context = r500_wait || gh_r403_em06_resource(&motion->b,0x20b) || street_wait ||
+        const int recovery_sound_context =
+            r500_wait || gh_r403_em06_resource(&motion->b, 0x20b) || street_wait ||
             gh_actor_motion_r203_em08_binding(&motion->b) ||
-            (md2_wait&&gh_r700_em0d25_owner(&motion->b)) ||
-            gh_r205_carrier_resource(&motion->b) || r301_368 || r205_recovery || gh_r200_em1a_group_resource(&motion->b) ||
-            r303_em78_wait || r204_md0_wait || r704_wait || r400_wait || shield_wait || fixed_17f8 || late_wait || later_recovery;
+            (md2_wait && gh_r700_em0d25_owner(&motion->b)) || gh_r205_carrier_resource(&motion->b) ||
+            r301_368 || r205_recovery || gh_r200_em1a_group_resource(&motion->b) ||
+            r408_em1d_movement_owner(s, p) || r303_em78_wait || r204_md0_wait || r704_wait || r400_wait ||
+            shield_wait || fixed_17f8 || late_wait || later_recovery;
         if (recovery_sound_context) {
           if (runtime->entry->reaction_move)
             return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);

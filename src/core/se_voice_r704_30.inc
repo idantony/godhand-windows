@@ -368,12 +368,14 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
     const uint8_t *r = e->resource.bytes, *p = v->model->root.bytes;
     const int footstep = o->source_program == 0xaa && !o->source_bank && v->requested_program == 17 &&
                          o->bank == 1 && o->program == 17 && !h(p + 0x424);
+    const int approach = w(p + 0x2f4) == 0x10500u || w(p + 0x2f4) == 0x10600u;
     if (!m || v->request_key != &m->pending_sound || o->model != v->model ||
         (!footstep && o->source_bank != 1) || o->bank != 1 ||
         (!footstep && o->source_program != v->requested_program) || o->program != v->requested_program ||
         o->source_flags || o->variations || o->resource != r ||
         o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
-        (((h(p + 0x2f4) != 0x6b00 && h(p + 0x2f4) != 0x6c00) || p[0x2f6] != 1 || m->blend_frames != 10) &&
+        ((!approach || !footstep || m->blend_frames != 10 || m->start_frame_bits || m->motion.frames != 84) &&
+         ((h(p + 0x2f4) != 0x6b00 && h(p + 0x2f4) != 0x6c00) || p[0x2f6] != 1 || m->blend_frames != 10) &&
          (h(p + 0x2f4) != 0x3000 || m->blend_frames != 3) &&
          (h(p + 0x2f4) != 0x9a00 || p[0x2f6] > 3 || m->blend_frames != (p[0x2f6] < 2 ? 0u : 3u)) &&
          (h(p + 0x2f4) != 0x9e00 || p[0x2f6] != 1 || m->blend_frames != 10) &&
@@ -394,6 +396,16 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
     } authored[] = {
         /* Original CORE-AA records normalize to EM65 local17. Keep the
          * existing exact C1, sampled record and full SES/PCM proof. */
+        /* The two ground approach sequences have different interval
+         * tables but identical four steps. The omitted record bytes are zero. */
+        {0x3734, 0x3738, 0, 0xaa, {14, 0, 0xaa}},
+        {0x3734, 0x3738, 1, 0xaa, {38, 0, 0xaa}},
+        {0x3734, 0x3738, 2, 0xaa, {59, 0, 0xaa}},
+        {0x3734, 0x3738, 3, 0xaa, {79, 0, 0xaa}},
+        {0x3734, 0x373c, 0, 0xaa, {14, 0, 0xaa}},
+        {0x3734, 0x373c, 1, 0xaa, {38, 0, 0xaa}},
+        {0x3734, 0x373c, 2, 0xaa, {59, 0, 0xaa}},
+        {0x3734, 0x373c, 3, 0xaa, {79, 0, 0xaa}},
         {0x3768, 0x376c, 0, 0xaa, {32, 0, 170, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
         {0x37c8, 0x37cc, 1, 0xaa, {8, 0, 170, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
         {0x37c8, 0x37cc, 2, 0xaa, {26, 0, 170, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
@@ -565,6 +577,8 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
     };
     int found = 0;
     for (unsigned i = 0; i < sizeof(authored) / sizeof(*authored); i++) {
+      if ((authored[i].motion == 0x3734) != approach)
+        continue;
       if (r704_melee_voice_row(authored[i].motion) != (h(p + 0x2f4) == 0x1500))
         continue;
       if((authored[i].motion==0x39d0)!=(h(p+0x2f4)==0x4b00))continue;

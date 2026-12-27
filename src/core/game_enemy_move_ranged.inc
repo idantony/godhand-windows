@@ -32,6 +32,11 @@ static int r704_ranged_owner(const gh_enemy202_move *s, const uint8_t *p)
                s->runtime.entry, &s->substate67_motion, s->runtime.motion, row,
                row + (row == 0x37e8 && heat == 5 ? 8 : 4), 0, 10, 0, 1);
   }
+  /*The native terminal chooser may select23 again. Consume the
+   *old complete sample once, then use the existing original Bind. */
+  if (!p[0x2f7] && (!s->substate67_stage || s->substate67_stage == 200) &&
+      gh_r704_ranged_issued_row(s->runtime.motion) && r702_issued_attack_ended_sample(s->runtime.motion, p))
+    return 1;
   return !p[0x2f7] && completed_registered_motion_call(s, 0, 10, 0) &&
          (bound_recovery_row(s, 0x3724) || bound_recovery_row(s, 0x372c) || bound_recovery_row(s, 0x3734) ||
           bound_recovery_row(s, 0x3768) || bound_recovery_row(s, 0x3770) ||

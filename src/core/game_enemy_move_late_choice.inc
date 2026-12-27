@@ -399,6 +399,28 @@ static const gh_late_boss *late_boss_choice_family(const gh_enemy202_move*s,cons
 }
 /* Only the observed R806 native EM56 turn C1. Reuse262AA8 and
  *2705D8 at their existing completed-sample continuation points. */
+/* 2146F0 uses the completed turn, while 2147AC can select a follow-up
+ * after clearing the packed state. Neither call replaces the issued C1. */
+static int r804_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !p || !s->enemy || s->pending_ai_pc != 0x214298 || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
+      !positive_hp(p) || p[0x17c3] > 1 || !registered_own_motion_resource(s) || word(p + 0x6ec) ||
+      word(p + 0x6f0) || s->enemy->timers.held || s->enemy->timers.loose ||
+      s->enemy->timers.room_weapon_handle)
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const int stage = s->substate67_stage;
+  if ((stage != 56 && stage != 59 && stage != 60 && stage != 61) ||
+      !completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) ||
+      !gh_r804_turn_pair(&m->b, m->motion.offset, m->sequence_offset) || m->motion.frames != 29 ||
+      m->step_stage || m->sequence_stage || m->sequence_pending || !completed_interval_sample(m, p, 0))
+    return 0;
+  if (half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1)
+    return 1;
+  return (stage == 59 || stage == 61) && !word(p + 0x2f4) && card_attack_ended(m, p, 29, 0);
+}
+
 static int r806_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_late_boss *b = late_boss_choice_family(s, p);
@@ -416,6 +438,19 @@ static int r806_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
   const gh_actor_motion *m = s->runtime.motion;
   return !m->step_stage && !m->sequence_stage && !m->sequence_pending && isfinite(m->sequence_time) &&
          m->sequence_time >= 0;
+}
+
+/* 24CF18 has already consumed the original modulo-12 recovery draw.
+ * Its ordinary failure arm calls262AA8 at24CF90 while the short hurt
+ * is still playing: this is a completed sample, not an end-frame gate.
+ * Keep the paid own3300/3308/3310 receipt; never substitute idle C1. */
+static int r602_front_hurt_choice(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || s->pending_ai_pc != 0x24c3c8 || s->state1_phase != 26 || !late_boss_choice_family(s, p) ||
+      !r602_front_hurt(s, p) || word(p + 0x2f4) != 0x10001u || word(p + 0x5f4) ||
+      !isfinite(number(word(p + 0x17cc))) || number(word(p + 0x17cc)) > 0)
+    return 0;
+  return completed_interval_sample(s->runtime.motion, p, 0);
 }
 
 static int r602_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
@@ -505,6 +540,7 @@ static int r700_native_chase_sample(const gh_enemy202_move *s, const uint8_t *p)
 }
 static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
+  if (r804_turn_choice(s,p))return 1;
   if(s&&s->substate67_stage==206&&r700_native16_owner(s,p)&&!p[0x1864]&&
      (half(p+0x3ac)&0x10u)&&completed_interval_sample(s->runtime.motion,p,6))return 1;
   /* 214274 passes the sampled 2284 chase to the common attack
@@ -578,7 +614,8 @@ static int late_boss_wait_owner(const gh_enemy202_move*s,const uint8_t*p)
    /*2705D8 replaces the finished own attack at23D134.  Keep the
     * actual sampled C1, not a fictitious intervening idle bind. */
    if (s->pending_ai_pc == 0x23c620 &&
-       (gh_r602_em64_reverse_row(m) || gh_r602_em64_attack_row(m) || gh_r602_em64_turn_row(m)) &&
+       (gh_r602_em64_reverse_row(m) || gh_r602_em64_attack_row(m) || gh_r602_em64_turn_row(m) ||
+        gh_r602_em64_hold_row(m)) &&
        r702_issued_attack_ended_sample(m, p))
      return 1;
  }

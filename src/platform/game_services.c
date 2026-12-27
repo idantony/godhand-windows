@@ -27,6 +27,7 @@
 #include "../core/game_enemy_r303_em78_death.h"
 #include "../core/room_save_reset.h"
 #include "game_services.h"
+#include "../core/game_enemy_r602_hold.h"
 #include "../core/game_actor_motion_r300_md2_square_death.h"
 #include "../core/game_actor_motion_r702_em25.h"
 #include "../core/game_player_carry.h"
@@ -17778,7 +17779,7 @@ static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_
     (request.bank==0xd0&&(request.index==0x46||request.index==6||request.index==0x78||request.index==0x79))||
     (request.bank==0xbd&&(request.index==0x29||request.index==0x2a))||
     (request.bank==0xcd&&(request.index==0x71||request.index==0x1d))||
-    (request.bank==0x72&&request.index==1)) && !request.mode &&
+    (request.bank==0x72&&request.index==1)||(request.bank==0xbc&&request.index==0x65)) && !request.mode &&
                        r->actor == &s->title_player.view;
  if (!c->active || c->complete) {
    e = paired_hold ? gh_effect_create_paired_hold_0014fb48(c, &request, r->sequence_scale, model)
@@ -19826,7 +19827,8 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
                (v->bytes[0x2f5] == 0x16 && s->b.work->room == 0x702) ||
                (v->bytes[0x2f5] == 0x15 && s->b.work->room == 0x200) || v->bytes[0x2f5] == 0x1b ||
                v->bytes[0x2f5] == 0x18 || v->bytes[0x2f5] == 0x19 ||
-               (v->bytes[0x2f5] == 0x1f && s->b.work->room == 0x704))) ||
+               (v->bytes[0x2f5] == 0x1f && s->b.work->room == 0x704) ||
+               (v->bytes[0x2f5] == 0x1d && s->b.work->room == 0x602))) ||
              (v->bytes[0x2f4] == 0 && v->bytes[0x2f5] == 0x39))) {
    gh_enemy_ems_live grab = {0};
    const gh_scene_placement_status lookup =
@@ -19988,19 +19990,36 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
      grab_resource.bytes == r200_near_live.enemy202->entry.resource.bytes &&
      grab_resource.source.owner == r200_near_live.enemy202->entry.resource.source.owner &&
      grab_resource.source.generation == r200_near_live.enemy202->entry.resource.source.generation;
- const int paired_grab=grab_attacker&&!grab_attacker_retired&&
-    v->bytes[0x2f4]==1&&(r200_near_pair||r700_native10_pair||r803_shield_pair||(v->bytes[0x2f5]==0xc&&r701_em26_player_pair(s,grab_attacker))||
-      (v->bytes[0x2f5]==0x1a&&s->b.work->room==0x700)||
-      r702_far_pair||v->bytes[0x2f5]==8||
-      ((v->bytes[0x2f5]==0x13||v->bytes[0x2f5]==0x11)&&s->b.work->room==0x804&&grab_attacker->size>=0x186c&&
-       u32(grab_attacker->bytes+0x564)==0x279u)||
-      (v->bytes[0x2f5]==0x1f&&s->b.work->room==0x704&&grab_attacker->size>=0x770&&
-       u32(grab_attacker->bytes+0x564)==0x265u)||
-      (v->bytes[0x2f5]==0x19&&s->b.work->room==0x607&&grab_attacker->size>=0x1944&&
-       (u32(grab_attacker->bytes+0x564)==0x242u||u32(grab_attacker->bytes+0x564)==0x243u))||
-      (v->bytes[0x2f5]==0x18&&(s->b.work->room==0x406||s->b.work->room==0x806)&&
-       grab_attacker->size>=0x56c&&u32(grab_attacker->bytes+0x564)==0x256u)||
-      (v->bytes[0x2f5]==9&&s->b.work->room==0x202)||(s->b.work->room==0x203&&(v->bytes[0x2f5]==0x1b||v->bytes[0x2f5]==0x14)));
+ /*The candidate above is not yet a published player lender handle.
+  *PL1D needs the same second-stage registry/resource proof as other pairs. */
+ gh_enemy_ems_live r602_hold_live = {0};
+ const int r602_hold_pair =
+     v->bytes[0x2f4] == 1 && v->bytes[0x2f5] == 0x1d && grab_attacker && !grab_attacker_retired &&
+     s->player_grab_attacker &&
+     !gh_enemy_ems_live_at(s->enemies, s->player_grab_attacker, &r602_hold_live) &&
+     r602_hold_live.enemy202 && r602_hold_live.actor == &r602_hold_live.enemy202->entry.object &&
+     &r602_hold_live.actor->view == grab_attacker &&
+     r602_hold_live.model == &r602_hold_live.enemy202->entry.initialize.model.model &&
+     r602_hold_live.enemy202->entry.b.init == s->b.init &&
+     gh_r602_em64_hold_lender(&r602_hold_live.enemy202->entry, s->b.work) &&
+     grab_resource.bytes == r602_hold_live.enemy202->entry.resource.bytes &&
+     grab_resource.source.owner == r602_hold_live.enemy202->entry.resource.source.owner &&
+     grab_resource.source.generation == r602_hold_live.enemy202->entry.resource.source.generation;
+ const int paired_grab =
+     grab_attacker && !grab_attacker_retired && v->bytes[0x2f4] == 1 &&
+     (r602_hold_pair || r200_near_pair || r700_native10_pair || r803_shield_pair ||
+      (v->bytes[0x2f5] == 0xc && r701_em26_player_pair(s, grab_attacker)) ||
+      (v->bytes[0x2f5] == 0x1a && s->b.work->room == 0x700) || r702_far_pair || v->bytes[0x2f5] == 8 ||
+      ((v->bytes[0x2f5] == 0x13 || v->bytes[0x2f5] == 0x11) && s->b.work->room == 0x804 &&
+       grab_attacker->size >= 0x186c && u32(grab_attacker->bytes + 0x564) == 0x279u) ||
+      (v->bytes[0x2f5] == 0x1f && s->b.work->room == 0x704 && grab_attacker->size >= 0x770 &&
+       u32(grab_attacker->bytes + 0x564) == 0x265u) ||
+      (v->bytes[0x2f5] == 0x19 && s->b.work->room == 0x607 && grab_attacker->size >= 0x1944 &&
+       (u32(grab_attacker->bytes + 0x564) == 0x242u || u32(grab_attacker->bytes + 0x564) == 0x243u)) ||
+      (v->bytes[0x2f5] == 0x18 && (s->b.work->room == 0x406 || s->b.work->room == 0x806) &&
+       grab_attacker->size >= 0x56c && u32(grab_attacker->bytes + 0x564) == 0x256u) ||
+      (v->bytes[0x2f5] == 9 && s->b.work->room == 0x202) ||
+      (s->b.work->room == 0x203 && (v->bytes[0x2f5] == 0x1b || v->bytes[0x2f5] == 0x14)));
  const int exchanged_escape=s->b.work->room==0x105&&s->player_grab_escape_stamp==2&&
     !v->bytes[0x2f4]&&v->bytes[0x2f5]==0x39;
  const uint32_t grab_handle=s->player_frame.bound?s->player_frame.b.grab_attacker_handle:

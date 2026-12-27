@@ -7,6 +7,7 @@
 #include "game_actor_motion_r303_em78_wait.h"
 #include "game_actor_motion_r602_em64_attack.h"
 #include "game_actor_motion_r602_em64_grab.h"
+#include "game_enemy_r602_hold.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_enemy_placement_flags.h"
 #include "game_effect_r103_stun.h"
@@ -1658,6 +1659,9 @@ static int registered_r302_em52_attack_pair(const gh_enemy202_move *,const uint8
 static int r400_strike_pair(const gh_enemy202_move *,const uint8_t *);
 static int r302_square_reaction(const gh_enemy202_move *,const uint8_t *);
 static int em56_front_reaction(const gh_enemy202_move *,const uint8_t *);
+static int r602_front_hurt(const gh_enemy202_move *,const uint8_t *);
+static int r602_front_hurt_choice(const gh_enemy202_move *,const uint8_t *);
+static int r602_hold5d_choice(const gh_enemy202_move *,const uint8_t *);
 static int em56_short_rear_reaction(const gh_enemy202_move *,const uint8_t *);
 static int registered_boss_stun_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_boss_reaction_owner(const gh_enemy202_move *,const uint8_t *);
@@ -1704,6 +1708,7 @@ static int r703_lethal19_marked_no_spring(const gh_enemy202_move *s, const uint8
 #include "game_enemy_move_r702_marked_tail.inc"
 #include "game_enemy_move_r205_carrier_marked_tail.inc"
 #include "game_enemy_move_r300_marked_tail.inc"
+#include "game_enemy_move_r703_square_marked_tail.inc"
 static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *actor=&s->runtime;
@@ -1770,7 +1775,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
                     !em0e_no_spring && !em78_no_spring && !r302_no_spring &&
                     !(actor->motion&&gh_r403_em06_resource(&actor->motion->b,0x21c)) && !r205_carrier_marked_no_spring(s,p) &&
                     !r300_marked_no_spring(s,p) &&
-                    !r703_lethal19_marked_no_spring(s, p) &&
+                    !r703_lethal19_marked_no_spring(s, p) && !r703_square_marked_no_spring(s,p) &&
                     !r702_take19_marked_no_spring(s,p)&&!r700_marked_no_spring(s,p)) ||
                    word(p + 0x1860))
           return stop(s, 0x2714e8, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1994,6 +1999,7 @@ static int r600_mount_passenger(const gh_enemy_actor *);
 static int r101_arena_airborne(const gh_enemy_actor *);
 static int r101_arena_em0f(const gh_enemy_actor *);
 static int r806_turn_choice(const gh_enemy202_move *,const uint8_t *);
+static int r804_turn_choice(const gh_enemy202_move *,const uint8_t *);
 static int r602_turn_choice(const gh_enemy202_move *,const uint8_t *);
 static int r602_turn_owner(const gh_enemy202_move *,const uint8_t *);
 static int r806_guard_choice(const gh_enemy202_move *,const uint8_t *);
@@ -2248,6 +2254,7 @@ static int r203_held_shield(const gh_enemy202_move *,const uint8_t *);
 #include "game_actor_motion_r100_om307_getup.h"
 static int registered_stage6_owner(const gh_enemy202_move *, const uint8_t *);
 #include "game_actor_motion_r600_md0_attack_effect.h"
+#include "game_actor_motion_r703_square_death.h"
 static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **effect_record)
 {
     *effect_record=NULL;
@@ -2257,6 +2264,29 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     if(!entry||!motion||!motion->bound||!motion->complete||!motion->sequence_valid||
        !entry->object.view.bytes)return 0;
     const uint8_t *actor=entry->object.view.bytes;
+    if (s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25e790 && gh_r703_square_death_row(motion)) {
+      if (!half(actor + 0x3ae))
+        return 1;
+      const unsigned frame = gh_r703_square_death_row(motion) == 0x1760 ? 27u : 23u;
+      const size_t at = motion->sequence_offset, n = motion->b.resource_bytes;
+      if (at > n || n - at < 64 || memcmp(motion->b.resource + at, "SEQ\0", 4))
+        return 0;
+      const uint8_t *seq = motion->b.resource + at;
+      const unsigned off = half(seq + 0x14);
+      static const uint8_t literal[12] = {255, 255, 255, 255, 0, 0, 128, 88, 2, 0, 1, 0};
+      uint8_t expected[12];
+      memcpy(expected, literal, 12);
+      expected[4] = (uint8_t)frame;
+      if (seq[0x1c] != 1 || half(seq + 0x16) != 1 || off != 52 || n - at - off < 12 ||
+          memcmp(seq + off, expected, 12) || half(actor + 0x3ae) != 1)
+        return 0;
+      const uint8_t *r = seq + off;
+      if (half(actor + 0x3b0) != half(r + 7) || word(actor + 0x3b4) != word(r) ||
+          half(actor + 0x3b8) != half(r + 9))
+        return 0;
+      *effect_record = r;
+      return 1;
+    }
     if (s->pending_ai_pc == 0x257948 && s->enemy && entry == &s->enemy->entry &&
         motion == &s->enemy->motion.motion &&
         (gh_r603_pair_getup_row(motion) == 0xf34 || gh_r603_pair_getup_row(motion) == 0xf3c)) {
@@ -2298,6 +2328,13 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
       if (!half(actor + 0x3ae))
         return 1;
       *effect_record = gh_r602_em64_turn_effect_record(motion);
+      return *effect_record != NULL;
+    }
+    if (s->pending_ai_pc == 0x238c50 && s->enemy && entry == &s->enemy->entry &&
+        motion == &s->enemy->motion.motion && gh_r602_em64_hold_row(motion)) {
+      if (!half(actor + 0x3ae))
+        return 1;
+      *effect_record = gh_r602_em64_hold_effect_record(motion);
       return *effect_record != NULL;
     }
     if (s->pending_ai_pc == 0x231ac0 && s->enemy && entry == &s->enemy->entry &&
@@ -10239,6 +10276,7 @@ static gh_actor_motion_status enemy_door_ray_0024bb68(gh_enemy202_move *s,uint8_
     if(work->room!=0x102&&!r103_arena_jumper(actor->entry)&&!r103_arena_em0a(actor->entry)&&
        !r103_arena_boss(actor->entry)&&!r204_3b7_approach_owner(s,p,1)&&!registered_creep_owner(s,p)&&!r206_initial_approach(s,p)&&
        !(s->substate67_stage==80&&r206_landed_em05(s,p)&&r202_escort_locomotion_owner(s,p,0x600))&&
+       !(s->substate67_stage==189&&r206_landed_em05(s,p)&&r202_escort_locomotion_owner(s,p,0x500))&&
        !(s->pending_ai_pc==0x211c08&&s->substate67_stage==101&&word(p+0x2f4)==0x30000&&
          em42_walk_row(s,p)==0x10b0&&completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x10b0))&&
        !((gh_r600_reinforcement_binding(&s->runtime.motion->b)||gh_r201_solo_resource(&s->runtime.motion->b))&&
@@ -17167,6 +17205,7 @@ static gh_actor_motion_status advance_r500_appearance1a_00246698(gh_enemy202_mov
 
 static gh_actor_motion_status direct_damage_0028fb88(gh_enemy202_move *,uint8_t *,unsigned,int);
 #include "game_enemy_move_r804_hold54.inc"
+#include "game_enemy_move_r602_hold5d.inc"
 #include "game_enemy_move_r700_hold53.inc"
 #include "game_enemy_move_r804_hold56.inc"
 
@@ -17353,6 +17392,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x234d30)return advance_substate4b_00234d30(s,p);
     if(s->pending_ai_pc==0x235db8)return advance_grab_substate4c_00235db8(s,p);
     if(s->pending_ai_pc==0x236190)return advance_em00_substate4d_00236190(s,p);
+    if(s->pending_ai_pc==0x238c50)return advance_r602_hold5d_00238c50(s,p);
     if(s->pending_ai_pc==0x2373b0)return advance_r804_hold54_002373b0(s,p);
     if(s->pending_ai_pc==0x237078)return advance_r700_hold53_00237078(s,p);
     if(s->pending_ai_pc==0x237ab0)return advance_r804_hold56_00237ab0(s,p);

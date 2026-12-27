@@ -658,9 +658,57 @@ static inline unsigned gh_em56_guard_take_row(const gh_actor_motion *m)
   const unsigned off = gh_late_take_half(r + se + 16);
   return off >= 32 && off <= n - se ? row : 0;
 }
+/* Original EM64 24C7BC short hurt stays interruptible by the next
+ * genuine Give07. This is an own-C1 certificate, not a room/state waiver. */
+/* Original24CCC8..24CD24 sets root bit8 before157C18. Keep this
+ * own-C1 proof usable inside Step/158328; the hit-entry helper below
+ * additionally requires quiescent step and sequence cursors. */
+static inline unsigned gh_em64_front_take_step_row(const gh_actor_motion *m)
+{
+  const gh_late_boss *b = m ? gh_late_take_profile(m->b.model) : NULL;
+  if (!b || b->dependency != 0x264 || m->b.model->work->room != 0x602 ||
+      m->b.model->enemy_entry->resource.file_extent != 1579712 || m->b.resource_bytes != 1579712 ||
+      m->b.resource != m->b.model->enemy_entry->resource.bytes || m->motion.frames != 21 ||
+      m->start_frame_bits || m->blend_frames != 2 || m->flags ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  const unsigned hp = gh_late_take_half(p + 0x54a), before = gh_late_take_word(p + 0x17ac),
+                 power = gh_late_take_word(p + 0x17b4);
+  if (gh_late_take_word(p + 0x2f4) != 0x00010001u || !hp || !power || before != hp + power ||
+      before > gh_late_take_half(p + 0x548) || gh_late_take_half(p + 0x3ac))
+    return 0;
+  for (unsigned row = 0x3300; row <= 0x3310; row += 8) {
+    const unsigned se = gh_late_take_word(m->b.resource + row + 4);
+    if (m->motion.offset == gh_late_take_word(m->b.resource + row) && m->sequence_offset == se &&
+        se <= m->b.resource_bytes && m->b.resource_bytes - se >= 32 &&
+        !memcmp(m->b.resource + se, "SEQ\0", 4) && !gh_late_take_half(m->b.resource + se + 14) &&
+        !gh_late_take_half(m->b.resource + se + 18) && !gh_late_take_half(m->b.resource + se + 22))
+      return row;
+  }
+  return 0;
+}
+static inline unsigned gh_em64_front_take_row(const gh_actor_motion *m)
+{
+  const gh_late_boss *b = m ? gh_late_take_profile(m->b.model) : NULL;
+  if (!b || b->dependency != 0x264 || m->b.model->work->room != 0x602 ||
+      m->b.model->enemy_entry->resource.file_extent != 1579712 || m->b.resource_bytes != 1579712 ||
+      m->b.resource != m->b.model->enemy_entry->resource.bytes || m->motion.frames != 21 ||
+      m->start_frame_bits || m->blend_frames != 2 || m->flags || m->step_stage || m->sequence_stage ||
+      m->sequence_pending || !isfinite(m->sequence_time) || m->sequence_time < 0 ||
+      m->sequence_time >= 21 || gh_late_take_half(m->b.model->root.bytes + 0x3ac) ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0))
+    return 0;
+  for (unsigned row = 0x3300; row <= 0x3310; row += 8)
+    if (m->motion.offset == gh_late_take_word(m->b.resource + row) &&
+        m->sequence_offset == gh_late_take_word(m->b.resource + row + 4))
+      return row;
+  return 0;
+}
 static inline int gh_late_square_call(const gh_actor_motion*m)
 {
  if(!m)return 0;const gh_late_boss*b=gh_late_take_profile(m->b.model);if(!b)return 0;
+ if(b->dependency==0x264&&gh_em64_front_take_row(m))return 1;
  if (b->dependency == 0x256 && (gh_em56_short_rear_call(m) || gh_em56_guard_take_row(m) || gh_em56_front_take_row(m) ||
                                 gh_em56_first_wait_square_call(m) || gh_em56_attack_take_row(m)))
    return 1;

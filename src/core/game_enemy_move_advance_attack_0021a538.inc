@@ -326,6 +326,11 @@ static int original_em65_attack_owner(const gh_enemy202_move *s, const uint8_t *
     return (half(p + 0x3ac) & 0x10u) != 0;
   if (m->step_stage || m->sequence_stage || m->sequence_pending)
     return 0;
+  /*226E28's actual terminal sample can select1500 without an
+   *intervening idle C1. This is only a predecessor certificate;
+   *post/Give/FX still require the newly issued own melee pair above. */
+  if (gh_r704_ranged_issued_row(m) && r702_issued_attack_ended_sample(m, p))
+    return 1;
   if (completed_registered_motion_call(s, 0, 5, 0))
     return bound_recovery_row(s, 0x3748) || bound_recovery_row(s, 0x3750) ||
            bound_recovery_row(s, 0x38d0) || bound_recovery_row(s, 0x38d8);
@@ -416,8 +421,12 @@ static int r602_em64_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
     return 1;
   if(!p[0x2f6]&&(!s->substate67_stage||s->substate67_stage==160)&&
      gh_r602_em64_turn_row(s->runtime.motion))return completed_interval_sample(s->runtime.motion,p,1);
+  /*The shared idle toggles326C/3274 before262AA8 selects15.
+   *3274 is the original56-frame loop, not a finished hurt or wait;
+   *keep the real own blend10/release1 C1 until21F5A4 replaces it. */
   return !p[0x2f6] && (!s->substate67_stage || s->substate67_stage == 160) &&
-         completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x326c);
+         completed_registered_motion_call(s, 0, 10, 0) &&
+         (bound_recovery_row(s, 0x326c) || bound_recovery_row(s, 0x3274));
 }
 static int r602_reverse44_owner(const gh_enemy202_move *s, const uint8_t *p, int post)
 {

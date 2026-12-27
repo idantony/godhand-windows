@@ -1781,7 +1781,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])) &&
         !(s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 245 &&
           gh_r406_ranged_binding(&s->runtime.motion->b)) &&
-        !r806_phase8d_return(s, p) && !r602_turn_choice(s,p) && !r806_turn_choice(s, p) && !r806_guard_choice(s, p) &&
+        !r806_phase8d_return(s, p) && !r602_hold5d_choice(s,p) && !r602_turn_choice(s,p) && !r806_turn_choice(s, p) &&
+        !r804_turn_choice(s, p) && !r806_guard_choice(s, p) &&
         !late_boss_ranged_return(s, p) && !late_boss_sidestep_return(s, p) &&
         !late_boss_approach_return(s, p) &&
         !((s->substate67_stage == 203 || s->substate67_stage == 207) && r700_native_chase_sample(s, p)) &&
@@ -1847,7 +1848,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->state1_phase==37&&em56_short_rear_reaction(s,p)&&gh_em56_short_rear_call(return_motion)&&
           p[0x436]==1&&card_attack_ended(return_motion,p,51,half(p+0x3ac))&&
           !return_motion->step_stage&&!return_motion->sequence_stage&&!return_motion->sequence_pending) &&
-        !em56_front_reaction(s, p) && !r302_square_reaction(s, p) && !r400_square_reaction(s, p) &&
+        !em56_front_reaction(s, p) && !r602_front_hurt(s,p) && !r302_square_reaction(s, p) && !r400_square_reaction(s, p) &&
         !r203_far_end &&
         !(s->pending_ai_pc == 0x22b790 && mode == 0x3700 && p[0x2f6] == 1 && !p[0x2f7] &&
           s->substate67_stage == 234 && s->state71_exit && registered_stage6_owner(s, p) &&
