@@ -15554,7 +15554,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                                                        &enemy->entry.object.view) &&
             registered_player_ledger(enemy, body, player) && owned_reaction_invocation(enemy) &&
             current_md2->sequence_time >= 0 && current_md2->sequence_time < current_md2->motion.frames &&
-            ((word(p + 0x2f4) == 0x20000u && word(p + 0x16d0) == 0x04000402u &&
+            /* Original203A18 appearance4 can still own40C/410 after its
+             * wait clears action00.20BB40 checks paid HP before live probes;
+             * Give07 with SEQ8 clear selects0200 through20BB80/9C.
+             * Keep the same registered carrier, real Take and debit gates. */
+            ((!word(p + 0x2f4) && word(p + 0x16d0) == 0x04208400u && current_md2->motion.frames == 91 &&
+              current_md2->motion.flags == 1 && arena_motion_sample(current_md2, p, 0x40c, 0, 0, 0)) ||
+             (word(p + 0x2f4) == 0x20000u && word(p + 0x16d0) == 0x04000402u &&
               arena_motion_sample(current_md2, p, 0x98, 10, 0, 0)) ||
              (word(p + 0x2f4) == 0x10700u && word(p + 0x16d0) == 0x04000502u &&
               arena_motion_sample(current_md2, p, 0xb8, 10, 0, 0)));

@@ -25,7 +25,9 @@ static void check_r101_stamp9_idle_square_standing(gh_enemy_actor *enemy, gh_gam
   for (unsigned i = 0; i < model->part_count; i++)
     memcpy(parts + 0x220 * i, model->parts[i].bytes, 0x220);
   const gh_hitarea_object original_take = enemy->hitareas.units[0];
-  for (unsigned boundary = 0; boundary < 2; boundary++) {
+  for (unsigned boundary = 0; boundary < 4; boundary++) {
+    const unsigned initial = boundary >= 2, idle_row = initial ? 0x40c : 0x98;
+    const unsigned idle_blend = initial ? 0 : 10, idle_action = initial ? 0 : 0x20000;
     memcpy(p, saved, actor->view.size);
     *m = original;
     *model = saved_model;
@@ -48,9 +50,9 @@ static void check_r101_stamp9_idle_square_standing(gh_enemy_actor *enemy, gh_gam
     memcpy(player->view.alias_f0, contact_position, sizeof(contact_position));
     memcpy(player->view.bytes + 0x490, contact_position, sizeof(contact_position));
     memcpy(player->view.bytes + 0x630, contact_position, sizeof(contact_position));
-    put(p + 0x2f4, 0x20000);
+    put(p + 0x2f4, idle_action);
     put(p + 0x16c4, 1);
-    put(p + 0x16d0, 0x04000402);
+    put(p + 0x16d0, initial ? 0x04208400 : 0x04000402);
     put(p + 0x16d4, 0x08000000);
     put(p + 0x560, 0x3e3);
     put(p + 0x6ec, 0);
@@ -62,7 +64,7 @@ static void check_r101_stamp9_idle_square_standing(gh_enemy_actor *enemy, gh_gam
     p[0x17bb] = 1;
     p[0x17bd] = 2;
     p[0x17c3] = 0;
-    const unsigned hp = boundary ? 3 : 1;
+    const unsigned hp = (boundary & 1u) ? 3 : 1;
     put(p + 0x548, (hp << 16) | 322);
     memset(p + 0x17ca, 0, 2);
     memset(init->heat, 0, sizeof(heat));
@@ -75,8 +77,8 @@ static void check_r101_stamp9_idle_square_standing(gh_enemy_actor *enemy, gh_gam
     m->b.sound_context = &sound;
     gh_actor_motion_call idle = {0};
     uint32_t pc = 0;
-    C(!gh_actor_motion_call_open_parameters_002a8578(&idle, m, &m->b, word(resource.bytes + 0x98),
-                                                     word(resource.bytes + 0x9c), 0, 10, 0, 1) &&
+    C(!gh_actor_motion_call_open_parameters_002a8578(&idle, m, &m->b, word(resource.bytes + idle_row),
+                                                     word(resource.bytes + idle_row + 4), 0, idle_blend, 0, 1) &&
       !gh_actor_motion_call_step_002a8578(&idle) && idle.complete);
     int ended = 0;
     C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !ended);
@@ -102,7 +104,7 @@ static void check_r101_stamp9_idle_square_standing(gh_enemy_actor *enemy, gh_gam
      * rejects the missing native owner. Do not require a fictitious
      * rollback at phase0; do require no reaction, selection or MT. */
     C(gh_enemy202_hit_0020a178(&denied, enemy, &player->view, 1, &pc) == GH_ACTOR_MOTION_UNSUPPORTED &&
-      pc == 0x20a7e0 && denied.phase == 3 && !denied.reacted && word(p + 0x2f4) == 0x20000 &&
+      pc == 0x20a7e0 && denied.phase == 3 && !denied.reacted && word(p + 0x2f4) == idle_action &&
       !(word(p + 0x548) >> 16) && word(p + 0x17ac) == hp && word(p + 0x17b4) == 3 &&
       !memcmp(&before, &init->random, sizeof(before)) && !memcmp(m, &before_motion, sizeof(before_motion)));
     /* Each exclusion starts from the same actual published collision.
@@ -124,11 +126,28 @@ static void check_r101_stamp9_idle_square_standing(gh_enemy_actor *enemy, gh_gam
     memcpy(init->heat, before_heat, sizeof(before_heat));
     *m = before_motion;
     init->random = before;
+    if (initial) {
+      C(m->motion.frames == 91 && m->motion.flags == 1 && !word(p + 0x3ac));
+      /* The real collision cannot authorize a different owned C1 or sample. */
+      for (unsigned bad = 0; bad < 2; bad++) {
+        if (!bad)
+          ++m->original_call.candidate_offset;
+        else
+          ++m->motion.offset;
+        gh_enemy202_hit_call altered = {0};
+        C(gh_enemy202_hit_0020a178(&altered, enemy, &player->view, 1, &pc) && !altered.reacted &&
+          word(p + 0x2f4) != 2 && !memcmp(&before, &init->random, sizeof(before)));
+        memcpy(p, before_take, actor->view.size);
+        memcpy(init->heat, before_heat, sizeof(before_heat));
+        *m = before_motion;
+        init->random = before;
+      }
+    }
     gh_enemy202_hit_call hit = {0};
     C(!gh_enemy202_hit_0020a178(&hit, enemy, &player->view, 1, &pc) && hit.phase == 5 && hit.reacted &&
       !hit.effect && word(p + 0x2f4) == 2 && !(word(p + 0x548) >> 16) && word(p + 0x17ac) == hp &&
-      word(p + 0x17b4) == 3 && m->motion.offset == word(resource.bytes + 0x98) &&
-      m->sequence_offset == word(resource.bytes + 0x9c) && !memcmp(&before, &init->random, sizeof(before)));
+      word(p + 0x17b4) == 3 && m->motion.offset == word(resource.bytes + idle_row) &&
+      m->sequence_offset == word(resource.bytes + idle_row + 4) && !memcmp(&before, &init->random, sizeof(before)));
     const gh_actor_motion paid = *m;
     for (unsigned row = 0x338; row <= 0x340; row += 8) {
       *m = paid;
@@ -186,5 +205,5 @@ static void check_r101_stamp9_idle_square_standing(gh_enemy_actor *enemy, gh_gam
   free(parts);
   free(saved);
   puts(
-      "PASS R101 actual stamp9 idle98 C1, real published Square3 HP1/3->0,338/340 original first two Steps, foreign-source/unpublished/model refusals; no claim full fade/drop or pickup");
+      "PASS R101 actual stamp9 idle98 and authored wait40C C1, altered-motion refusals, real published Square3 HP1/3->0,338/340 original first two Steps, foreign-source/unpublished/model refusals; no claim full fade/drop or pickup");
 }
