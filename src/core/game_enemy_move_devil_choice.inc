@@ -249,19 +249,25 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
          registered_devil_front_motion(s)||registered_devil_square_rear_motion(s,p)||
          registered_devil_counter_motion(s)||registered_devil_air_landing(s)||
          registered_devil_combo_motion(s,p));
-    if((entry->transform_owner&&!registered)||
+    if ((entry->transform_owner && !registered) ||
         /* Both 220 and 221 use 263450, 26368C and 272670. */
-        (work->room!=0x100&&!registered)||
-        word(p+0x564)!=(registered?entry->request.dependency_kind:0x220)||
-        !isfinite(distance)||distance<0||!isfinite(behind)||!isfinite(face)||!isfinite(guard)||
-        word(p+0x6ec)||word(p+0x16c0)||word(p+0x1734)||word(p+0x770)||
+        (work->room != 0x100 && !registered) ||
+        word(p + 0x564) != (registered ? entry->request.dependency_kind : 0x220) || !isfinite(distance) ||
+        distance < 0 || !isfinite(behind) || !isfinite(face) || !isfinite(guard) || word(p + 0x6ec) ||
+        word(p + 0x16c0) || word(p + 0x1734) || word(p + 0x770) ||
         /* 293750 latches the R103 pair's turn request at 5A5. 29050C
          * publishes 5A2 only while both bosses live. 262BD4 checks 5B5
          * independently, even after the pair leaves the room. */
-        manager[0x53b]||manager[0x53d]||manager[0x5b5]||
-        (int32_t)word(manager+0x530)>0||(word((const uint8_t*)work+0x5e4)&0x01000000u)||
-        s->player->size<0x69c||!s->player_aux_698_known||s->player_aux_698||word(s->player->bytes+0x698))
-        return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
+        manager[0x53b] || manager[0x53d] || manager[0x5b5] ||
+        /*262B44 calls26E258 for the live explosive warning at530.
+         *4457B0[220..222-20A] all select26E310's literal zero return:
+         *these registered devils do not enter the generic escape arm.
+         *Continue their original attack/idle choice with no added MT. */
+        ((int32_t)word(manager + 0x530) > 0 && !(registered && entry->request.dependency_kind >= 0x220 &&
+                                                 entry->request.dependency_kind <= 0x222)) ||
+        (word((const uint8_t *)work + 0x5e4) & 0x01000000u) || s->player->size < 0x69c ||
+        !s->player_aux_698_known || s->player_aux_698 || word(s->player->bytes + 0x698))
+      return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
     /* 262CA4 calls the signed 293100 grab-counter predicate before attack draws. */
     if((int8_t)manager[0x53c]>0)return GH_ACTOR_MOTION_OK;
     if(manager[0x53c])return stop(s,0x293100,GH_ACTOR_MOTION_UNSUPPORTED);

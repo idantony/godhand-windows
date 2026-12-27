@@ -180,16 +180,32 @@ static int r101_em0f_locomotion_return(const gh_enemy202_move *s, const uint8_t 
       e->initialize.model.occurrence != 3 || e->object.view.bytes != p ||
       m->b.model != &e->initialize.model.model ||
       !gh_enemy_entry_model_has_registered_resource(m->b.model) || invalid_registered_motion_witness(s) ||
-      !registered_own_motion_resource(s) || !positive_hp(p) || p[0x17c3] > 1 || word(p + 0x16c4) ||
-      m->step_stage || m->sequence_stage || m->sequence_pending || !m->motion.frames)
+      !registered_own_motion_resource(s) || !positive_hp(p) || p[0x17c3] > 1 ||
+ m->step_stage || m->sequence_stage || m->sequence_pending || !m->motion.frames)
     return 0;
   /* After 213EA8 translation, a clear SEQ bit 20 permits the far
   * decision mid-stride. The paired D40/D48 turn must reach its end. */
-  if (s->pending_ai_pc == 0x213ea8)
-    return word(p + 0x2f4) == 0x10700u && s->substate67_stage == 207 && !(half(p + 0x3ac) & 0x20u) &&
-           !word(p + 0x6ec) && number(word(p + 0x618)) > 9.0f &&
-           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-           bound_recovery_row(s, gh_enemy_chase_motion_row_00213ea8(0x20f));
+  if (s->pending_ai_pc == 0x213ea8) {
+    /* CHOOSE_ENDED may clear all four mode bytes before root translation
+   * triggers CHOOSE_FAR on the same wrapped sample. */
+    const int wrapped_far = !word(p + 0x2f4) && !p[0x1864] && s->substate67_stage == 207 &&
+                            !(half(p + 0x3ac) & 0x20u) && number(word(p + 0x618)) > 9.0f;
+    if ((!wrapped_far && (half(p + 0x2f4) != 0x700 || p[0x2f6] != 1 || p[0x2f7] > 1)) || word(p + 0x6ec) ||
+        !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) ||
+        !bound_recovery_row(s, gh_enemy_chase_motion_row_00213ea8(0x20f)))
+      return 0;
+    /* The D08 loop also selects a new action on wrap, before the
+   * translation and distance gates, including the grenade escape. */
+    if (s->substate67_stage == 203 || wrapped_far)
+      return (word(p + 0x16c4) == 0 || word(p + 0x16c4) == 7) && p[0x436] == 1 && (m->motion.flags & 1u) &&
+             m->motion.frames == 40 && m->step_dt > 0 && m->sequence_time > 39.0f - m->step_dt &&
+             m->sequence_time <= 39.0f && number(word(p + 0x430)) > 0 &&
+             number(word(p + 0x430)) <= m->step_dt;
+    return (word(p + 0x16c4) == 0 || word(p + 0x16c4) == 7) && !p[0x2f7] && s->substate67_stage == 207 &&
+           !(half(p + 0x3ac) & 0x20u) && number(word(p + 0x618)) > 9.0f;
+  }
+  if (word(p + 0x16c4))
+    return 0;
   if (word(p + 0x2f4) != 0x01010800u || s->pending_ai_pc != 0x214298 || s->substate67_stage != 60 ||
       !completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) ||
       (!bound_recovery_row(s, 0xd40) && !bound_recovery_row(s, 0xd48)))
@@ -225,7 +241,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           s->pending_ai_pc==0x218c48&&word(p+0x16c4)==7)||
          (mode==0x0800&&p[0x2f6]==1&&(!p[0x2f7]||
           (p[0x2f7]==1&&word(p+0x16c4)==7)))||
- ((mode==0x700||mode==0x800)&&r101_em0f_locomotion_return(s,p))||
+ ((!mode||mode==0x700||mode==0x800)&&r101_em0f_locomotion_return(s,p))||
          ((mode==0x0900||mode==0x0a00)&&p[0x2f6]==1&&p[0x2f7]==1)||
          (mode==0x3400&&p[0x2f6]==1&&p[0x2f7]<=1)||
          (mode==0x1300&&p[0x2f6]==1&&p[0x2f7]<=1&&word(p+0x16c4)==7));
@@ -252,6 +268,19 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int r700_warning_turn =
         s->pending_ai_pc == 0x218c48 && s->substate67_stage == 104 && word(p + 0x2f4) == 0x01000800u &&
         (word(p+0x16d4)&1u)&&r700_warning_issued_sample(s,p);
+    /* Original219F2C reaches2705D8 when the warning timer expires,
+     * including an interrupted (not necessarily final-frame) row114.
+     * Keep that exact released own C1 through the selector's turn handoff. */
+    const int r101_warning_return =
+        s->pending_ai_pc == 0x218c48 && s->substate67_stage == 104 &&
+        ((mode == 0x1300 && p[0x2f6] == 1 && p[0x2f7] <= 1) ||
+         (word(p + 0x2f4) == 0x01000800u && (word(p + 0x16d4) & 1u))) &&
+        word(p + 0x16c4) == 7 && gh_enemy_entry_model_is_r101_wave4(return_motion->b.model) &&
+        registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) &&
+        bound_recovery_row(s, 0x114) && return_motion->motion.frames == 33 &&
+        completed_registered_motion_call(s, 0, 10, 0) && !return_motion->step_stage &&
+        !return_motion->sequence_stage && !return_motion->sequence_pending &&
+        completed_interval_sample(return_motion, p, 0);
     const int r700_warning_return =
         s->pending_ai_pc == 0x218c48 && s->substate67_stage == 104 && mode == 0x1300 && p[0x2f6] == 1 &&
         p[0x2f7] <= 1 && word(p + 0x16c4) == 7 && r700_warning_owner(s, p) &&
@@ -1053,7 +1082,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->substate67_stage == 60 && stage_turn_sample(s, p)) && dependency != 0x200 &&
         dependency != 0x202 && dependency != 0x203 && dependency != 0x20a &&
         !r604_entry_goto_return(s, p) && !r604_jump_goto_return(s, p) && !r604_arrival_return(s, p) &&
-        !r604_near_return(s, p) && !r604_turn_return(s, p) && !r101_em0f_return && !r700_warning_return &&
+        !r604_near_return(s, p) && !r604_turn_return(s, p) && !r101_em0f_return && !r101_warning_return && !r700_warning_return &&
         !r700_warning_turn && !r700_throw34_return &&
         !(s->pending_ai_pc == 0x239b88 && s->substate67_stage == 210 && mode == 0x6300 && p[0x2f6] == 7 &&
           r700_em0f63_owner(s, p) && card_attack_ended(return_motion, p, 36, half(p + 0x3ac))) &&

@@ -2608,6 +2608,37 @@ static int room363_amplified_swing(const gh_actor_model *model,int post)
 static int wave4_attack_expiry(const gh_actor_model *);
 int gh_enemy_em27_critical_post(const gh_actor_model *model)
 {
+  /*271D5C/271DF4 keep the R101 fourth-wave attack after 20BB80
+  * commits02. Authenticate the actual paid Square and sampled own C1,
+  * rather than requiring the old live/airborne reaction state. */
+  if (model && model->enemy_entry && model->motion_owner && model->root.bytes &&
+      model->root.size >= 0x1978 && gh_enemy_entry_model_is_r101_wave4(model)) {
+    const gh_enemy_actor *enemy = (const gh_enemy_actor *)model->enemy_entry;
+    const gh_enemy_entry *entry = &enemy->entry;
+    const gh_actor_motion *motion = model->motion_owner;
+    const uint8_t *p = model->root.bytes;
+    const gh_hitarea_object *body = &enemy->hitareas.units[0];
+    const gh_title_player_view *source = NULL;
+    const unsigned flags = half(p + 0x3ac);
+    if (model == &entry->initialize.model.model && motion == &enemy->motion.motion &&
+        motion->b.model == model && p == entry->object.view.bytes && entry->b.init &&
+        !entry->b.init->heat[0x10] && word(p + 0x2f4) == 2u && !half(p + 0x54a) &&
+        word(p + 0x16d0) == 0x24200002u && word(p + 0x16d4) == 0x08000400u && word(p + 0x17ac) > 0 &&
+        word(p + 0x17ac) <= 6 && word(p + 0x17ac) <= half(p + 0x548) && word(p + 0x17b4) == 6 &&
+        (flags & 0x100u) && p[0x17bd] == 2 && p[0x17c3] <= 1 && !word(p + 0x6ec) &&
+        gh_enemy_entry_has_exchange_item(entry) && !gh_hitarea_object_last_hit_actor(body, &source) &&
+        source && source->bytes && source->size >= 0x1684 && !word(source->bytes + 0x5e8) &&
+        word(source->bytes + 0x2f4) == 0x10b00u && registered_player_ledger(enemy, body, source) &&
+        square_combo_packet(body) && word(body->bytes + 0x4c) == 3 && owned_reaction_invocation(enemy) &&
+        motion->flags == 2u * p[0x17c3] && motion->sequence_time >= 0 &&
+        motion->sequence_time < motion->motion.frames &&
+        (((motion->motion.frames == 43 || motion->motion.frames == 45) &&
+          (md0_attack_sample(motion, p, 0x11500u, 0, flags) ||
+           arena_motion_sample_pair(motion, p, 0x144, 0x14c, 10, motion->flags, 5, flags) ||
+           arena_motion_sample_pair(motion, p, 0x150, 0x158, 10, motion->flags, 5, flags))) ||
+         (motion->motion.frames == 96 && md0_attack_sample(motion, p, 0x11600u, 0, flags))))
+      return 1;
+  }
  if(wave4_attack_expiry(model)&&(half(model->root.bytes+0x3ac)&0x100u)&&word(model->root.bytes+0x2f4)==0x101)return 1;
  if(room363_amplified_swing(model,1))return 1;
  /* 271D5C requests CORE 01 while the interrupted attack is still
@@ -5168,6 +5199,129 @@ static int md3_throw_hands(const gh_enemy_entry *entry,const uint8_t *p,const gh
 /* 20A178 can replace the action before 208F34 and 271810 read the
  * retained Take. 239B88 binds the last lunge with no previous release,
  * while 214298 releases the prior clip for the D40 turn. */
+/* The R101 MD3 actors use mode 2 with all four probe selectors zero.
+ * 20BB40 tests exhausted HP before 20A7E0's live reaction gate.
+ * Keep the real unamplified Square debit and the issued attack/throw C1. */
+/* Actual common20F C1 operands that differ from the ordinary released
+ * flags2*mirror call. This is only a motion certificate; the caller below
+ * still requires the same real player contact, exact3 debit and HP0 ledger. */
+static int r101_em0f_square_lethal_authored_call(const gh_enemy_actor *enemy, const uint8_t *p)
+{
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  if (!p || e->object.view.size < 0x1978 || p[0x17c3] > 1)
+    return 0;
+  const unsigned action = half(p + 0x2f4), behavior = word(p + 0x16d0), status = word(p + 0x16d4);
+  const unsigned mirror = 2u * p[0x17c3], sample = half(p + 0x3ac);
+  if (action == 0x0a00 && p[0x2f6] == 1 && p[0x2f7] <= 1 && (behavior & ~0x300u) == 0x24200002u &&
+      status == 0x08000000u && m->motion.frames == 40 && m->flags == (0x40u | mirror)) {
+    /*436120[20F-205]->215070: own D08/D0C. 2151E4 resets
+   * f20 to0 for variant1; variant0 keeps6. 215238 adds40 to
+   *276468's mirror, a3=3 and rawt1=0 releases the old sequence. */
+    const uint32_t start = p[0x2f7] ? 0u : 0x40c00000u;
+    return gh_actor_motion_matches_enemy_call(e, m, 0x42u, 1, start) &&
+           arena_motion_sample_flags(m, p, 0xd08, 3, 0x40u | mirror, 2, sample);
+  }
+  if ((action == 0x6b00 || action == 0x6c00) && p[0x2f6] == 1 && !p[0x2f7] && behavior == 0x24200402u &&
+      status == 0x08000000u && m->motion.frames == 93 && !sample && m->flags == mirror) {
+    /*23C090/23CF90 select the same fixed F94/F98 pair without MT.
+   *23C344/348 and23D134/138 pass rawt1=0. Original
+   *2A85B8 releases the previous sequence before installing this C1. */
+    return registered_reaction_call(e, m, 2u, 1) &&
+           arena_motion_sample_flags(m, p, 0xf94, 10, mirror, 0, 0);
+  }
+  return 0;
+}
+
+static int r101_em0f_square_lethal_take(const gh_enemy_actor *enemy, const gh_title_player_view *player)
+{
+  if (!enemy || !player)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const uint8_t *p = e->object.view.bytes;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  const int authored_call = p && r101_em0f_square_lethal_authored_call(enemy, p);
+  if (!p || e->object.view.size < 0x1978 || !e->b.work || e->b.work->room != 0x101 ||
+      e->request.object_kind != 0x202 || e->request.dependency_kind != 0x20f ||
+      e->request.dependency_flags || e->request.flags || e->request.appearance != 6 ||
+      !gh_enemy202_is_room_supported_profile(&e->request, 0x101) || e->initialize.model.occurrence != 3 ||
+      half(p + 0x2fe) != 0x202 || word(p + 0x564) != 0x20f || p[0x1650] != 6 ||
+      half(p + 0x640) != e->request.entry_number || (word(p + 0x16c4) && word(p + 0x16c4) != 7) ||
+      !gh_enemy_entry_model_has_registered_resource(m->b.model) ||
+      !registered_player_ledger(enemy, body, player) || !square_combo_packet(body) ||
+      word(body->bytes + 0x4c) != 3 || word(player->bytes + 0x5e8) ||
+      word(player->bytes + 0x2f4) != 0x10b00u || (!owned_reaction_invocation(enemy) && !authored_call) ||
+      p[0x17c3] > 1 || (m->flags != 2u * p[0x17c3] && !authored_call) || p[0x17b9] || p[0x17ba] ||
+      p[0x17bb] || p[0x17bc] || p[0x17bd] != 2 || word(p + 0x6ec) || half(p + 0x54a) || !word(p + 0x17ac) ||
+      word(p + 0x17ac) > 3 || word(p + 0x17ac) > half(p + 0x548) || word(p + 0x17b4) != 3 ||
+      !(m->sequence_time >= 0 && m->sequence_time < m->motion.frames))
+    return 0;
+  if (authored_call)
+    return 1;
+  const unsigned action = word(p + 0x2f4), behavior = word(p + 0x16d0), status = word(p + 0x16d4),
+                 flags = half(p + 0x3ac);
+  const unsigned mirror = 2u * p[0x17c3];
+  if (action == 0x11500u && (behavior & ~0x200u) == 0x24200002u && status == 0x08000400u &&
+      m->motion.frames == 85)
+    return (flags == 0xc0 || flags == 0xc1) && arena_motion_sample_flags(m, p, 0xdb0, 10, mirror, 6, flags);
+  /*262AA8 has selected34 before the completed214298 turn is replaced.
+  * The original turn flag and released C1 remain valid in this frame. */
+  /* Escape mode 7 can select the 0A dodge without yet replacing the
+ * terminal D40/D48 turn. Its original blend and flags are still live. */
+  const int queued_evade = action == 0x1000a00u && word(p + 0x16c4) == 7 && p[0x436] == 1;
+  if ((action == 0x3400u || queued_evade || action == 0x10800u || action == 0x1010800u) &&
+      behavior == 0x24200002u && status == 0x08000001u && !flags) {
+    /*214298's two signed turns own the same Take before and after
+   *262AA8 selects34. Retain their real variant and already-issued row. */
+    const int short_turn =
+        m->motion.frames == 15 && (arena_motion_sample_flags(m, p, 0xd40, 5, mirror, 0, 0) ||
+                                   arena_motion_sample_flags(m, p, 0xd48, 5, mirror, 0, 0));
+    const int long_turn =
+        (m->motion.frames == 43 && arena_motion_sample_flags(m, p, 0xd28, 5, mirror, 0, 0)) ||
+        (m->motion.frames == 45 && arena_motion_sample_flags(m, p, 0xd30, 5, mirror, 0, 0));
+    return action == 0x3400u                        ? (short_turn || long_turn)
+           : (queued_evade || action == 0x1010800u) ? short_turn
+                                                    : long_turn;
+  }
+  if (action == 0x20000u && (behavior & ~0x00200200u) == 0x24000402u && status == 0x08000000u &&
+      m->motion.frames == 29 && !flags)
+    return arena_motion_sample_flags(m, p, 0xd18, 10, mirror, 0, 0);
+  if (action == 0x01013400u && behavior == 0x24200002u &&
+      (status == 0x08000400u || status == 0x08000000u) && m->motion.frames == 34 && !(flags & 0x12cu) &&
+      md3_throw_hands(e, p, m))
+    return arena_motion_sample_flags(m, p, 0xdd0, 3, mirror, 2, flags);
+  /*239B88 releases each of its four own C1 pairs. The phase may
+  * advance before the prior pair is replaced (including the short dash). */
+  if (half(p + 0x2f4) == 0x6300 && !p[0x2f7] && behavior == 0x24200002u && status == 0x08000000u) {
+    const unsigned phase = p[0x2f6];
+    if ((phase == 1 || phase == 2) && m->motion.frames == 27 && !flags)
+      return arena_motion_sample_flags(m, p, 0x1034, 5, mirror, 0, 0);
+    if ((phase == 3 || phase == 4) && m->motion.frames == 28 && !flags)
+      return arena_motion_sample_flags(m, p, 0x103c, 3, mirror, 1, 0);
+    if ((phase == 5 || phase == 6) && m->motion.frames == 22 && !flags)
+      return arena_motion_sample_flags(m, p, 0x1044, 3, mirror, 0, 0);
+    return phase == 7 && m->motion.frames == 36 && (flags == 0 || flags == 0xc000) &&
+           arena_motion_sample_flags(m, p, 0x104c, 3, mirror, 1, flags);
+  }
+  if ((behavior & ~0x100u) != 0x24200402u || status != 0x08000000u)
+    return 0;
+  if (half(p + 0x2f4) == 0x1300 && p[0x2f6] == 1 && p[0x2f7] <= 1 && word(p + 0x16c4) == 7 &&
+      m->motion.frames == 53 && !flags)
+    return arena_motion_sample_flags(m, p, 0xd10, 10, mirror, 0, 0);
+  if (action == 0x30000u && m->motion.frames == 27 && !flags)
+    return arena_motion_sample_flags(m, p, 0xd20, 10, mirror, 0, 0);
+  if (!md3_throw_hands(e, p, m))
+    return 0;
+  if (action == 0x13400u && m->motion.frames == 76)
+    return arena_motion_sample_flags(m, p, 0xdc4, 3, mirror, 2, flags) && !(flags & 0x12cu);
+
+  if (action == 0x33600u && m->motion.frames == 25 && !flags)
+    return arena_motion_sample_flags(m, p, 0xde4, 3, mirror, 0, 0);
+  return action == 0x53600u && m->motion.frames == 33 && !flags &&
+         arena_motion_sample_flags(m, p, 0xdec, 3, mirror, 0, 0);
+}
+
 static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
 {
  const gh_enemy_entry *e=&enemy->entry;
@@ -5228,15 +5382,15 @@ static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
  if((post||!action)&&p[0x436]&&word(p+0x16d4)==0x08000000&&
     registered_reaction_call(e,m,0x42,1)&&m->motion.frames==40&&
     arena_motion_sample_flags(m,p,0xd08,3,0x40u|mirror,2,0))return 1;
- /* 219358's mode-seven escape retains the D10 pair, without the
-  * previous release used by 213A58 for the same pair. */
+ /* Both 2193B4 (mode seven) and 213A58 release the prior sequence
+ * before installing D10/D14 on the R101 actor. */
  const unsigned status=word(p+0x16d4);
  const int escape=(post||action==0x11300||action==0x1011300)&&!(status&~0x08000000u);
  /* 218C48 can select a turn before the final D10 sample. */
  const int turning=(post||action==0x1000800)&&(status&~0x08000000u)==1;
  if((escape||turning)&&
-    (post||word(p+0x16d0)==0x24200402)&&registered_reaction_call(e,m,2,0)&&
-    arena_motion_sample_flags(m,p,0xd10,10,mirror,0,0))return 1;
+    (post||word(p+0x16d0)==0x24200402)&&registered_reaction_call(e,m,2,e->b.work->room==0x101)&&
+ arena_motion_sample_flags(m,p,0xd10,10,mirror,0,0))return 1;
  /* 211C08 installs the idle pair before 262AA8 can change the
   * action to escape. Until 219358, the old SEQ is still current. */
  if((post||action==0x10000||action==0x1300||action==0x1001300)&&
@@ -5266,10 +5420,10 @@ static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
     (((post||action==0x33600)&&m->motion.frames==25&&arena_motion_sample_flags(m,p,0xde4,3,mirror,0,0))||
      ((post||action==0x53600)&&m->motion.frames==33&&arena_motion_sample_flags(m,p,0xdec,3,mirror,0,0))))return 1;
  if((post||action==0x36300||action==0x46300)&&status==0x08000000&&
-    registered_reaction_call(e,m,2,0)&&m->motion.frames==28&&
+    registered_reaction_call(e,m,2,1)&&m->motion.frames==28&&
     arena_motion_sample_flags(m,p,0x103c,3,mirror,1,0))return 1;
  if((post||action==0x56300)&&status==0x08000000&&
-    registered_reaction_call(e,m,2,0)&&m->motion.frames==22&&
+    registered_reaction_call(e,m,2,1)&&m->motion.frames==22&&
     arena_motion_sample_flags(m,p,0x1044,3,mirror,0,0))return 1;
  /* 22AD10 returns to idle before the next bind. Its completed
   * close throw still owns DD0/DD4 after both objects were released. */
@@ -5290,7 +5444,7 @@ static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
         ((post||action==0x30101)&&arena_motion_sample_flags(m,p,0x540,2,0x40u|mirror,1,mask))))return 1;
  }
  return (post||action==0x76300)&&status==0x08000000&&
-    registered_reaction_call(e,m,2,0)&&m->motion.frames==36&&
+    registered_reaction_call(e,m,2,1)&&m->motion.frames==36&&
     (seq==0||seq==0xc000)&&arena_motion_sample_flags(m,p,0x104c,3,mirror,1,seq);
 }
 
@@ -14837,8 +14991,28 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const uint32_t excluded_behavior = gate_em0a_lethal ? 0x6020u : 0x806020u;
 
         const int r102_em00 = r102_close_em00_punch(enemy, p, effect);
-        const int lethal_wave4=effect==7&&r101_wave4_em27(enemy,p)&&half(p+0x2f4)==0x0f01&&
-            p[0x2f6]==1&&!p[0x2f7]&&word(p+0x17b4)==3&&p[0x17bd]==2;
+        /* 20A4CC doubles Square for the critical SEQ100 interval of
+ * 21FD50 and 21A538. Re-read that interval from the issued track. */
+        const unsigned wave4_power = (flags & 0x100u) ? 6u : 3u;
+        const int wave4_strike =
+            effect == 7 && rank == 1 && !call->effect && source == player && !body->state->heat[0x10] &&
+            !half(p + 0x54a) && word(p + 0x17ac) > 0 && word(p + 0x17ac) <= wave4_power &&
+            word(p + 0x17ac) <= half(p + 0x548) && word(p + 0x17b4) == wave4_power &&
+            word(body->bytes + 0x4c) == 3 && square_combo_packet(body) && word(p + 0x16d0) == 0x24200002u &&
+            p[0x17c3] <= 1 && !word(p + 0x6ec) && current_md2->flags == 2u * p[0x17c3] &&
+            gh_enemy_entry_model_is_r101_wave4(current_md2->b.model) &&
+            gh_enemy_entry_has_exchange_item(&enemy->entry) &&
+            registered_player_ledger(enemy, body, player) && owned_reaction_invocation(enemy) &&
+            current_md2->sequence_time >= 0 && current_md2->sequence_time < current_md2->motion.frames &&
+            (((word(p + 0x2f4) == 0x11500u || word(p + 0x2f4) == 0x11600u) &&
+              word(p + 0x16d4) == 0x08000400u &&
+              md0_attack_sample(current_md2, p, word(p + 0x2f4), 0, flags)) ||
+             (word(p + 0x2f4) == 0x1010800u && word(p + 0x16d4) == 0x08000001u && !flags &&
+              current_md2->motion.frames == 11 &&
+              arena_motion_sample_flags(current_md2, p, 0xdc, 5, 0, 0, 0)));
+        const int lethal_wave4 = effect == 7 && r101_wave4_em27(enemy, p) && p[0x17bd] == 2 &&
+                                 (wave4_strike || (word(p + 0x17b4) == 3 && half(p + 0x2f4) == 0x0f01 &&
+                                                   p[0x2f6] == 1 && !p[0x2f7]));
         /* Registered AT0B EM02 on the same original Give07 dead-HP table. */
         const int lethal_area11_em02=effect==7&&r102_at0b_em02_punch(enemy,p,effect)&&
             registered_default_counter_owner(enemy,body,player)&&half(p+0x2f4)==0x0f01&&
@@ -14892,7 +15066,34 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             ((interrupted_kick || em27_kick) && lethal_interruption && word(p + 0x17b4) == 12) ||
             (balcony_strike && triangle && p[0x17bd] == 2 &&
              balcony_lethal_attack(&enemy->entry, &enemy->motion.motion, p));
-        const int lethal_em0f=em0f_kick&&word(p+0x17ac)&&word(p+0x17ac)<=12&&word(p+0x17b4)==12;
+        const int lethal_em0f =
+            (rank == 1 && !call->effect && source == player && effect == 7 &&
+             r101_em0f_square_lethal_take(enemy, player)) ||
+            (em0f_kick && word(p + 0x17ac) && word(p + 0x17ac) <= 12 && word(p + 0x17b4) == 12);
+        /* Original20B960 tests SEQ24 before ordinary standing death.
+         * D08 carries authored20:20B9B0 calls20DA18, whose Give07
+         * slot432438 is20DB14; selector0 returns false without MT.
+         * 4314D8 then selects20B9F0:0801/variant1 even at zero HP. */
+        if (lethal_em0f && r101_em0f_square_lethal_take(enemy, player) && (flags & 0x24u) &&
+            !(flags & ~0x20u) && r101_em0f_square_lethal_authored_call(enemy, p) &&
+            half(p + 0x2f4) == 0x0a00) {
+          int recovered = 0;
+          if (p[0x17b8]) {
+            gh_actor_motion_status result =
+                fall_counter_0020da18(&enemy->entry, enemy, player, &recovered, frontier);
+            if (result)
+              return result;
+          }
+          if (!recovered) {
+            p[0x2f4] = 1;
+            p[0x2f5] = 8;
+            p[0x2f6] = 0;
+            p[0x2f7] = 1;
+          }
+          call->reacted = !recovered;
+          call->phase = 5;
+          return GH_ACTOR_MOTION_OK;
+        }
         if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike || lethal_em27 ||
              lethal_em0f || r101_side_arena_punch(enemy, p, effect) || lethal_wave4 || lethal_area11_em02 ||
              registered_square_lethal || flip_lethal || r400_square || selector3_square || r202_square || partner_square ||

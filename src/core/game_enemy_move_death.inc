@@ -1,3 +1,4 @@
+#include "game_enemy_move_r101_md3_square_death.inc"
 #include "game_actor_motion_r702_lethal19_death.h"
 #include "game_actor_motion_r702_take19_wall.h"
 static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
@@ -576,7 +577,8 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
     const int indirect=entry->exchange_item==0x9c1&&gh_enemy_entry_has_exchange_item(entry)&&
         (gh_enemy_entry_model_is_r105_em27(model)||gh_enemy_entry_model_is_r103_balcony(model)||
          gh_enemy_em27_unarmed_exchange(s->enemy)||
-         (entry->b.work->room==0x101&&gh_enemy_entry_model_is_placed_em27(model)));
+         gh_enemy_entry_model_is_r101_wave4(model)||
+  (entry->b.work->room==0x101&&gh_enemy_entry_model_is_placed_em27(model)));
     return (indirect||gh_enemy_entry_model_is_default_counter(model)||
         (r101_md3_drop_domain(s)&&r101_arena_em0f(s->enemy)&&
          gh_enemy202_is_r101_em0f_defeat(actor)&&entry->initialize.model.occurrence==3&&
@@ -1385,6 +1387,7 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
 static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(r700_native19_owner(s,p)&&half(p+0x2f4)==0x202)return 1;
+    if(r101_md3_square_death_owner(s,p))return 1;
     if(r802_body_default_death_owner(s,p))return 1;
     if(!s->enemy||!registered_motion(&s->runtime)||!p||positive_hp(p)||p[0x2f7])return 0;
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -2018,6 +2021,13 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             !(devil && (p[0x2f5] == 1 || p[0x2f5] == 2) && !p[0x2f7]))
           return stop(s, 0x25e600, GH_ACTOR_MOTION_UNSUPPORTED);
         if(r702_armed_body_death_owner(s,p))s->wait_resource=entry->resource.source;
+        if ((word(p + 0x6e4) || word(p + 0x6e8)) && r101_md3_square_death_owner(s, p)) {
+          for (unsigned hand = 0; hand < 2; hand++) {
+            const gh_actor_motion_status released = em0f_release_throw(s, p, hand, 1, 0);
+            if (released)
+              return released;
+          }
+        }
         if(word(p+0x6e4)||word(p+0x6e8))return stop(s,0x26a938,GH_ACTOR_MOTION_UNSUPPORTED);
         /* 25E630 unconditionally calls 26B1E8. The live room object has
          * no guest 6EC pointer. A retry after detach must finish 1CF4A8. */
@@ -2142,7 +2152,13 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
                 (gh_r506_native_resource(&motion->b)&&word(p+0x564)==0x20e)))?
                 ((draw&1u)?0xaccu:0xad4u):partner+8u*(draw&1u);
             else if(gate_em0a)s->reaction_resource_offset=(draw&1u)?0xacc:0xad4;
-            else s->reaction_resource_offset=(draw&1u)?0x340:0x338;
+            else if (r101_md3_square_death_owner(s, p)) {
+              const uint8_t *leaf = elf_span(s->elf, s->elf_bytes, 0x443ac0u + 4u * (0x20fu - 0x205u), 4);
+              if (!leaf || word(leaf) != 0x25eabc)
+                return stop(s, 0x25e790, GH_ACTOR_MOTION_UNSUPPORTED);
+              s->reaction_resource_offset = (draw & 1u) ? 0xf0c : 0xf14;
+            } else
+              s->reaction_resource_offset = (draw & 1u) ? 0x340 : 0x338;
             s->death_phase=(r202||r104)?12:2;
         }
     }
@@ -2204,7 +2220,11 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         if(!s->reaction_sound.actor)s->reaction_sound=(gh_motion_sound_request){
             .model=motion->b.model,.actor=actor,.bank=1,.program=(int16_t)(half(p+0x424)+8u)};
         uint32_t handle;
+        const gh_enemy202_move *previous=entry->reaction_move;
+        const int md3_square=r101_md3_square_death_owner(s,p)&&gh_r101_md3_square_death_row(motion);
+        if(md3_square){if(previous&&previous!=s)return stop(s,0x2cba48,GH_ACTOR_MOTION_BUSY);s->enemy->entry.reaction_move=s;}
         gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&s->reaction_sound,&handle,&pc);
+        if(md3_square)s->enemy->entry.reaction_move=previous;
         if(status)return stop(s,pc?pc:0x2cba48,status);
         ++p[0x2f6];
         s->death_phase=5;

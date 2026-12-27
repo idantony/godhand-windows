@@ -525,7 +525,7 @@ static gh_actor_motion_status advance_em0f_substate63_00239b88(gh_enemy202_move 
             p[0x1864]=0;
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),
-                0,p[0x2f6]?3:5,p[0x17c3]?2:0,0);
+                0,p[0x2f6]?3:5,p[0x17c3]?2:0,work->room==0x101?1:0);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

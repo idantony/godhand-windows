@@ -7,6 +7,7 @@
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_step.h"
+#include "game_enemy_r101_md3_square_death.h"
 #include "game_effect_create.h"
 #include "game_enemy_r402_short_grab.h"
 #include "game_actor_motion_r701_em26_pair.h"
@@ -265,7 +266,12 @@ static int registered_default_standing_death_sample(const gh_actor_motion *s)
                            !entry->initialize.model.occurrence && rd(p + 0x1648) == 0x200u &&
                            (rd(p + 0x164c) & 1u) && p[0x17b9] == 2 && p[0x17ba] == 2 && p[0x17bb] == 1 &&
                            p[0x17bc] == 2 && p[0x17bd] == 2;
- const int exchanged = (r102_exchange || gh_enemy_entry_model_is_r105_em27(m)) &&
+ const int wave4_square = gh_enemy_entry_model_is_r101_wave4(m) && !rd(p + 0x6ec) &&
+                          (rd(p + 0x17b4) == 3 || rd(p + 0x17b4) == 6) && p[0x17bd] == 2 &&
+                          !s->b.borrowed_resource_owner && !s->b.borrowed_resource_entry &&
+                          !s->b.borrowed_resource_pools && !s->b.borrowed_resource_handle &&
+                          !s->b.borrowed_resource_snapshot_known;
+ const int exchanged = (wave4_square || r102_exchange || gh_enemy_entry_model_is_r105_em27(m)) &&
                        gh_enemy_entry_has_exchange_item(entry) && rd(p + 0x564) == 0x227 &&
                        p[0x17c3] <= 1 && rd(p + 0x17ac) && rd(p + 0x17ac) <= rd(p + 0x17b4) &&
                        (rd(p + 0x17b4) == 3 || rd(p + 0x17b4) == 4 || rd(p + 0x17b4) == 6);
@@ -583,6 +589,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(model->root.size>=0x642&&dependency==0x200&&half(p+0x640)==8&&
     model->work&&(uint16_t)model->work->room==0x100&&p[0x2f4]==2&&p[0x2f5]==3)
   return 0x48u;
+ if(gh_r101_md3_square_death_row(s)&&rd(p+0x2f4)==0x10002u)return admitted|8u;
  if(r100_md0_throw_sample(s))return admitted|8u;
  if(west_leap_sample(s)||md0_front_square_sample(s)||registered_default_square_sample(s))return 0x48u;
  if(p[0x2f5])return 0x40u;

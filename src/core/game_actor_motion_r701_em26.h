@@ -124,9 +124,34 @@ static inline unsigned gh_r700_turn_pair(const gh_actor_motion_bindings *b)
     return 0;
   }
 }
+/* The R101 EMS appearance6 MD3 uses the same original2359EC
+ * arg4/2367C0 captor and PL0C directory as the arena EM0F. */
+static inline int gh_r101_em0f_pair_resource(const gh_actor_motion_bindings *b)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !b->work || b->work->room != 0x101 || m->work != b->work || e->b.work != b->work ||
+      m != &e->initialize.model.model || !e->published ||
+      !gh_enemy_entry_model_has_registered_resource(m) || e->request.object_kind != 0x202 ||
+      e->request.dependency_kind != 0x20f || e->request.appearance != 6 || e->request.flags ||
+      e->request.dependency_flags || !gh_enemy202_is_r101_em0f_stamp(e->request.entry_number) ||
+      !gh_enemy202_is_room_supported_profile(&e->request, 0x101) || e->initialize.model.occurrence != 3 ||
+      m->root.bytes != e->object.view.bytes || !m->motion_owner || m->motion_owner->b.model != m ||
+      e->resource.kind != 0x202 || !e->resource.file_extent_known || e->resource.file_extent < 0x1034 ||
+      e->resource.file_extent > e->resource.size || b->resource != e->resource.bytes ||
+      b->resource_bytes != e->resource.file_extent || b->borrowed_resource_owner ||
+      b->borrowed_resource_entry || b->borrowed_resource_pools || b->borrowed_resource_handle ||
+      b->borrowed_resource_snapshot_known)
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  return (gh_r702_word(p + 0x2fc) >> 16) == 0x202 && gh_r702_word(p + 0x564) == 0x20f &&
+         gh_r702_word(p + 0x1648) == 0x20f && !gh_r702_word(p + 0x164c) && !gh_r702_word(p + 0x1644) &&
+         p[0x640] == e->request.entry_number && !p[0x641] && p[0x1650] == 6 &&
+         p[0x1651] == e->request.entry_number;
+}
 static inline int gh_em0f_hold4f_binding(const gh_actor_motion_bindings *b)
 {
-  if (!gh_r701_em26_resource(b) && !gh_r700_wave_walk_binding(b))
+  if (!gh_r701_em26_resource(b) && !gh_r700_wave_walk_binding(b) && !gh_r101_em0f_pair_resource(b))
     return 0;
   const uint8_t *p = b->model->root.bytes;
   return !gh_r702_word(p + 0x6e4) && !gh_r702_word(p + 0x6e8) && !gh_r702_word(p + 0x6ec) &&

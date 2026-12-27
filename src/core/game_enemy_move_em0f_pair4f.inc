@@ -65,6 +65,13 @@ static gh_actor_motion_status advance_em0f_hold_002367c0(gh_enemy202_move *s, ui
       motion != &enemy->motion.motion || s->runtime.timers != &enemy->timers || actor->bytes != p ||
       !gh_em0f_hold4f_binding(&motion->b) ||
       (!registered_stage6_owner(s, p) &&
+       /* R101 D68's actual MD3 already passed hold4f_binding above.
+        * Its native2367C0 eight-phase table is identical; stage6's
+        * room-domain helper must not reject this registered own lender.
+        * Full request/stamp/appearance/occurrence/epoch remains in the
+        * shared pair certificate, with all live owner/empty-slot/player
+        * and solid checks below unchanged. */
+       !(gh_r101_em0f_pair_resource(&motion->b) && positive_hp(p) && !p[0x17c3]) &&
        !(s->substate67_phase == 7 && s->state71_exit &&
          (s->substate67_stage == HOLD_ROTATE || s->substate67_stage == HOLD_TRANSLATE) &&
          word(p + 0x2f4) == 0x102u && !half(p + 0x54a) && bound_recovery_row(s, 0xffc) &&

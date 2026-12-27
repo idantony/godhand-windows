@@ -5,6 +5,7 @@
 #include "game_enemy_actor.h"
 #include "game_actor_motion_r102_take19_wall.h"
 #include "game_enemy_move.h"
+#include "game_actor_motion_r101_em0f_getup.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_em60_heavy22.h"
 #include "game_actor_motion_r506_grab.h"
@@ -65,6 +66,7 @@
 #include "registered_em27_room363.h"
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
+#include "game_enemy_r101_md3_square_death.h"
 #include "game_actor_motion_r103_md1_stun.h"
 #include "game_actor_motion_r103_md2_jump_air.h"
 #include "game_actor_motion_r103_twin_death.h"
@@ -2946,6 +2948,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
    if (half(p + 0x2f4) == 0x4500 && !p[0x2f7] && p[0x2f6] <= 1 && p[0x17c3] <= 1 && flags == 2u * p[0x17c3])
      return gh_r702_pair(b, motion, candidate, 0x15dc);
  }
+ if(gh_r101_em0f_getup_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_em24_getup_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_em24_combo_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_em24_29_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3577,6 +3580,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r303_em78_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(registered_r303_partner_motion(b,motion,candidate,start,blend,flags))return 1;
  if(registered_default_partner_motion(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r101_md3_square_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  const int registered_mirror=registered_enemy_mirror_backend(b,motion,candidate,start,blend,flags);
  /* An accepted own-resource mirror has already validated its flags and
   * nonzero blend. Avoid rescanning the same arena bundle for every lane. */

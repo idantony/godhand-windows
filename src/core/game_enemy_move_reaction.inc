@@ -2476,6 +2476,11 @@ static int registered_native_death_transform(const gh_enemy202_move *s, const ui
     return 0;
   if (late_death_owner(s, p))
     return 1;
+  if (gh_r101_md3_square_death_resource(&s->runtime.motion->b) &&
+      gh_r101_md3_square_death_row(s->runtime.motion)) {
+    const uint8_t *leaf = elf_span(s->elf, s->elf_bytes, 0x443ac0u + 4u * (0x20fu - 0x205u), 4);
+    return leaf && word(leaf) == 0x25eabc;
+  }
   const gh_enemy_entry *e = s->runtime.entry;
   /* 443AD4 ->25E8D4 also reaches25FE30 after the R101 key
    * carrier's own ACC/AD4 standing death, not only253DE8/ABC. */

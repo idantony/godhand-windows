@@ -1036,8 +1036,8 @@ static void check_wave4_partner(gh_enemy_ems *owner,gh_room_state *room,gh_game_
  put(p+0x250,word(p+0x250)&~0x8000u);put(raw+0x250,word(raw+0x250)&~0x8000u);
  memcpy(actor->view.alias_f0,(float[]){1000,0,1000,1},16);
  memcpy(player.alias_f0,(float[]){1000,0,1001,1},16);
- /* 26E258 includes squared distance 25. 218C48 consumes the issued
-  * escape without releasing the prior turn's effects. */
+ /* 26E258 includes squared distance 25. 2193B4 passes t1=0, so the escape
+  * releases the previous turn via 2A84A8 before binding. */
  const float *old_rate=enemy->b.canonical_rate;
  uint8_t warning[20];memcpy(warning,init->enemies+0x520,sizeof(warning));
  memcpy(init->enemies+0x520,(float[]){995,0,1000,1},16);put(init->enemies+0x530,2);
@@ -1067,7 +1067,7 @@ static void check_wave4_partner(gh_enemy_ems *owner,gh_room_state *room,gh_game_
   gh_enemy202_move_00208be0(&escape,enemy,&player,elf,elf_bytes);
   if(escape.frontier!=0x157c18)fprintf(stderr,"W4_BIND stamp%u pc%X act%X mode%u stage%u\n",
    stamp,escape.frontier,word(p+0x2f4),word(p+0x16c4),escape.substate67_stage);
-  C(escape.frontier==0x157c18&&m->original_call.complete&&!m->original_call.release_previous&&
+  C(escape.frontier==0x157c18&&m->original_call.complete&&m->original_call.release_previous&&
     m->original_call.blend_frames==10&&m->original_call.flags==2*mirror&&
     m->motion.offset==word(r.bytes+0x114)&&m->sequence_offset==word(r.bytes+0x118)&&
     word(p+0x2f4)==0x1011300&&!memcmp(&before,&init->random,sizeof(before)));
@@ -1131,6 +1131,95 @@ static void check_wave4_partner(gh_enemy_ems *owner,gh_room_state *room,gh_game_
    C(!gh_actor_motion_bound_wave4_blast(m));m->original_call.candidate_offset--;
    put(p+0x17ac,321);C(!gh_actor_motion_bound_wave4_blast(m));put(p+0x17ac,322);
   }
+ }
+ /* The real fourth wave retains MD0 after TXE0 selects runtime227.
+  * 21A538's 144/150 and 21FD50's 138 all keep the authored SEQ100
+  * amplification: publish Square3, then pay3 or6 with saturated HP.
+  * Unlike a live counter, a lethal Square must not consume another MT. */
+ {
+   memcpy(p, saved, actor->view.size);
+   put(p + 0x54c, 0);
+   put(p + 0x250, word(p + 0x250) & ~0x8000u);
+   put(raw + 0x250, word(raw + 0x250) & ~0x8000u);
+   put(raw + 0x15f4, 0);
+   put(raw + 0x2f4, 0x11500);
+   init->heat[0x10] = 0;
+   memcpy(actor->view.alias_f0, (float[]){1000, 0, 1000, 1}, 16);
+   memcpy(player.alias_f0, (float[]){1000, 0, 1001, 1}, 16);
+   publish_em27_strike(enemy, actor, NULL, &player, elf, elf_bytes, 3, give, &take, matrices, &lb, pause);
+   enemy->hitareas.units[0] = take;
+   C(word(take.bytes + 0x44) == 0x00070064u && word(take.bytes + 0x4c) == 3 &&
+     word(take.bytes + 0x60) == 3);
+   static const unsigned square_rows[] = {0x144, 0x150, 0x138};
+   for (unsigned k = 0; k < 3; k++)
+     for (unsigned doubled = 0; doubled < 2; doubled++)
+       for (unsigned mirror = 0; mirror < 2; mirror++) {
+         const unsigned at = square_rows[k], power = doubled ? 6u : 3u, hp = power - (mirror != 0);
+         const uint32_t action = at == 0x138 ? 0x11600u : 0x11500u;
+         memcpy(p, saved, actor->view.size);
+         init->random = before;
+         put(p + 0x250, word(p + 0x250) & ~0x8000u);
+         put(p + 0x2f4, action);
+         put(p + 0x548, (hp << 16) | 322u);
+         put(p + 0x54c, 0);
+         put(p + 0x16d0, 0x24200002);
+         put(p + 0x16d4, 0x08000400);
+         put(p + 0x16ec, 0);
+         put(p + 0x1734, 0);
+         put(p + 0x1740, 0);
+         put(p + 0x17cc, 0);
+         put(p + 0x6ec, 0);
+         put(p + 0x17ac, 0);
+         put(p + 0x17b4, 0);
+         put(p + 0x17b8, 0x01020202);
+         p[0x17bc] = p[0x17bd] = 2;
+         put(p + 0x570, 0xffff);
+         put(p + 0x104, 0);
+         put(p + 0x5a8, 0x3f800000);
+         p[0x17c3] = (uint8_t)mirror;
+         memcpy(actor->view.alias_f0, (float[]){1000, 0, 1000, 1}, 16);
+         stamp9_6b_sound_probe square_voice = {0};
+         gh_actor_motion_bindings square_mb = mb;
+         square_mb.sound = stamp9_6b_record_sound;
+         square_mb.sound_context = &square_voice;
+         *m = (gh_actor_motion){.b = square_mb, .bound = 1, .complete = 1};
+         live.model->motion_owner = m;
+         gh_actor_motion_call square_bind = {0};
+         release = (turn_release_probe){0};
+         C(!gh_actor_motion_call_open_parameters_002a8578(&square_bind, m, &square_mb, word(r.bytes + at),
+                                                          word(r.bytes + at + 8), 0, 10, 2u * mirror, 1) &&
+           !gh_actor_motion_call_step_002a8578(&square_bind) && square_bind.complete);
+         const float sample = doubled ? 20.f : 10.f;
+         memcpy(p + 0x430, &sample, 4);
+         C(!gh_actor_motion_sequence_002c7fd0(m, 1, GH_STATIC_BINARY32_REFERENCE, &pc) &&
+           !!(word(p + 0x3ac) & 0x100u) == (int)doubled && m->sequence_time == sample);
+         const gh_game_mt square_rng = init->random;
+         const uint32_t sampled_flags = word(p + 0x3ac);
+         /* The published hit is paid before 20A7E0 validates the interrupted attack.
+ * Restoring the original call lets phase 3 resume without another debit. */
+         const unsigned before_voices = square_voice.calls;
+         m->original_call.release_previous = 0;
+         gh_enemy202_hit_call square = {0};
+         C(gh_enemy202_hit_0020a178(&square, enemy, &player, 1, &pc) && pc == 0x20a7e0 &&
+           square.phase == 3 && word(p + 0x2f4) == action && !(word(p + 0x548) >> 16) &&
+           word(p + 0x17ac) == hp && word(p + 0x17b4) == power && square_voice.calls == before_voices &&
+           !memcmp(&square_rng, &init->random, sizeof(square_rng)));
+         m->original_call.release_previous = 1;
+         const int rc = gh_enemy202_hit_0020a178(&square, enemy, &player, 1, &pc);
+         if (rc)
+           fprintf(stderr, "W4_SQUARE row%X doubled%u mirror%u pc%X phase%u hp%u flags%X\n", at, doubled,
+                   mirror, pc, square.phase, word(p + 0x548) >> 16, sampled_flags);
+         C(!rc && square.phase == 5 && square.reacted && !square.effect && word(p + 0x2f4) == 2 &&
+           !(word(p + 0x548) >> 16) && word(p + 0x17ac) == hp && word(p + 0x17b4) == power &&
+           !memcmp(&square_rng, &init->random, sizeof(square_rng)));
+         const unsigned voices = square_voice.calls;
+         C(!gh_enemy202_hit_0020a178(&square, enemy, &player, 1, &pc) && word(p + 0x2f4) == 2 &&
+           !(word(p + 0x548) >> 16) && word(p + 0x17ac) == hp && word(p + 0x17b4) == power &&
+           square_voice.calls == voices && !memcmp(&square_rng, &init->random, sizeof(square_rng)));
+       }
+   enemy->hitareas.units[0] = old;
+   C(!gh_hitarea_shapes_abort_object(give, &pc) && !gh_hitarea_object_release_empty_001fe278(give, &pc));
+   C(!gh_hitarea_shapes_abort_object(&take, &pc) && !gh_hitarea_object_release_empty_001fe278(&take, &pc));
  }
  memcpy(p,saved,actor->view.size);put(p+0x54c,0);put(p+0x250,word(p+0x250)&~0x8000u);
  memcpy(actor->view.alias_f0,(float[]){1000,0,1000,1},16);init->random=before;
@@ -1458,20 +1547,20 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
  static const struct {
   unsigned row,action,blend,release,hp,mask;
  } clips[]={
-  {0x104c,0x66300,3,0,37,0}, {0x104c,0x66300,3,0,13,0xc000}, {0xd40,0x1000800,5,1,37,0},
-  {0xfec,0x4b00,10,1,37,0},  {0xd10,0x1300,10,0,37,0},
+  {0x104c,0x66300,3,1,37,0}, {0x104c,0x66300,3,1,13,0xc000}, {0xd40,0x1000800,5,1,37,0},
+  {0xfec,0x4b00,10,1,37,0},  {0xd10,0x1300,10,1,37,0},
   {0x784,0x101,2,1,25,0},    {0x78c,0x101,2,1,25,0}, {0x540,0x20101,2,1,25,0},
   {0x784,0x101,2,1,1,0},     {0x78c,0x101,2,1,1,0},  {0x540,0x20101,2,1,1,0},
   {0xefc,0x701,5,1,0,4},     {0xd18,0,10,1,13,0},
-  {0xd10,0x1001300,10,0,13,0}, {0xd30,0x800,5,1,37,0},
+  {0xd10,0x1001300,10,1,13,0}, {0xd30,0x800,5,1,37,0},
   {0xd28,0x800,5,1,37,0},     {0xd48,0x1000800,5,1,13,0},
   {0xdc4,0x3400,3,1,37,0},     {0xdd0,0x1003400,3,1,37,0},
-  {0x103c,0x26300,3,0,37,0}, {0xd10,0x1300,10,0,25,0},
-  {0xd08,0x1000a00,3,1,13,0},         {0x1044,0x46300,3,0,37,0},
+  {0x103c,0x26300,3,1,37,0}, {0xd10,0x1300,10,1,25,0},
+  {0xd08,0x1000a00,3,1,13,0},         {0x1044,0x46300,3,1,37,0},
   {0xfec,0x4b00,10,1,37,0x900}, {0xfec,0x4b00,10,1,25,0x900},
   {0xfec,0x4b00,10,1,37,0x920},
   {0xf64,0x102,5,1,0,8},     {0xf6c,0x102,5,1,0,0x208},
-  {0xde4,0x23600,3,1,13,0},   {0xdec,0x43600,3,1,13,0}, {0x103c,0x26300,3,0,13,0},
+  {0xde4,0x23600,3,1,13,0},   {0xdec,0x43600,3,1,13,0}, {0x103c,0x26300,3,1,13,0},
  };
  for(unsigned k=0;k<sizeof(clips)/sizeof(*clips);k++)for(unsigned mirror=0;mirror<2;mirror++){
   const unsigned at=clips[k].row,hp=clips[k].hp;
@@ -1617,6 +1706,37 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
      word(p+0x548)>>16==remaining);
   }
  }
+ /* Actual SetEm EM02/MD3 owner; equal-sized foreign sources stay rejected. */
+ memcpy(p, saved, actor->view.size);
+ *m = (gh_actor_motion){.b = mb};
+ live.model->motion_owner = m;
+ put(p + 0x548, 37);
+ put(p + 0x17ac, 1);
+ put(p + 0x17b4, 3);
+ put(p + 0x6ec, 0);
+ put(p + 0x16d0, 0x24200002);
+ put(p + 0x16d4, 0x08000000);
+ p[0x17c3] = 0;
+ C(gh_r101_md3_square_death_resource(&m->b));
+ const gh_actor_motion_bindings valid_source = m->b;
+ m->b.resource++;
+ C(!gh_r101_md3_square_death_resource(&m->b));
+ m->b = valid_source;
+ m->b.resource_bytes--;
+ C(!gh_r101_md3_square_death_resource(&m->b));
+ m->b = valid_source;
+ const uint16_t original_dependency = enemy->entry.request.dependency_kind;
+ enemy->entry.request.dependency_kind = 0x200;
+ C(!gh_r101_md3_square_death_resource(&m->b));
+ enemy->entry.request.dependency_kind = original_dependency;
+ const unsigned original_occurrence = enemy->entry.initialize.model.occurrence;
+ enemy->entry.initialize.model.occurrence = 2;
+ C(!gh_r101_md3_square_death_resource(&m->b));
+ enemy->entry.initialize.model.occurrence = original_occurrence;
+ put(p + 0x17b4, 4);
+ C(!gh_r101_md3_square_death_resource(&m->b));
+ put(p + 0x17b4, 3);
+ C(gh_r101_md3_square_death_resource(&m->b));
  enemy->hitareas.units[0]=old;
  for(unsigned j=0;j<5;j++)C(!gh_hitarea_shapes_abort_object(give+j,&pc)&&
     !gh_hitarea_object_release_empty_001fe278(give+j,&pc));

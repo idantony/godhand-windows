@@ -34,7 +34,7 @@ static inline int gh_r700_em0f64_lender(const gh_enemy_entry *e, const gh_boot_w
  * 23A094 paired hold passes zero flags unconditionally. */
 static inline int gh_r700_em0f64_approach(const gh_enemy_entry *e, const gh_actor_motion *m)
 {
-  if (!m || !gh_r700_em0f64_lender(e, m->b.work) || !gh_actor_motion_matches_enemy_call(e, m, 2, 0, 0))
+  if (!m || !gh_r700_em0f64_lender(e, m->b.work) || !gh_actor_motion_matches_enemy_call(e, m, 2, m->b.work->room == 0x101 ? 1 : 0, 0))
     return 0;
   const uint8_t *p = e->object.view.bytes;
   return p[0x17c3] <= 1 && m->flags == 2u * p[0x17c3] && m->blend_frames == 3 &&

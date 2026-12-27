@@ -332,7 +332,11 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                  * must be released before installing F94 in both wait states. */
                 /*23C348 and23D138 both pass raw t1=0 for every
                  * R506 EM13 recovery: run the actual old-SEQ release. */
-                (later_recovery && gh_r506_native_resource(&motion->b)) ||
+                /* Original20F's23C344/348 and23D134/138 pass t1=0.
+                 * R101's older special-case boolean must not suppress the
+                 * same native old-SEQ release proved by the fixedF94 row. */
+                (work->room == 0x101 && r101_arena_em0f(enemy)) ||
+                    (later_recovery && gh_r506_native_resource(&motion->b)) ||
                     (later_recovery && dependency == 0x211 && gh_r605_em11_resource(&motion->b)) ||
                     r700_native_wait || r303_em78_wait || r204_md0_wait || r704_wait ||
                     (!(later_recovery &&

@@ -1,26 +1,35 @@
 /* EM0F's genuine OM364 Give30 ledger owns EAC/EBC/A78, not EM24's1710. */
 #include "game_actor_motion_r701_em26.h"
 #include "game_enemy_damage.h"
+#include "game_actor_motion_r101_md3_square_air.h"
 static int r700_em0f_grenade_sound_birth(const gh_actor_model *model, const gh_sequence_sound_proof *o,
                                          const void *key)
 {
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
-  if (!m || !e || !gh_r700_wave_resource(&m->b) || e->request.dependency_kind != 0x20f ||
-      e->request.dependency_flags || !gh_enemy_r700_grenade_retained((const gh_enemy_actor *)e) ||
-      m->b.model != model || !m->bound || !m->complete || !m->sequence_valid || m->start_frame_bits ||
-      m->blend_frames != 3 || model->root.bytes[0x17c3] > 1 || m->flags != 2u * model->root.bytes[0x17c3] ||
+  const uint8_t *rp = model ? model->root.bytes : NULL;
+  const int r101 = m && e && gh_r101_em0f_getup_resource(&m->b) && rp && !h(rp + 0x54a) &&
+                   w(rp + 0x17ac) > 0 && w(rp + 0x17ac) <= w(rp + 0x17b4) &&
+                   (w(rp + 0x17b4) == 3 || w(rp + 0x17b4) == 50);
+  if (!m || !e || (!r101 && !gh_r700_wave_resource(&m->b)) || e->request.dependency_kind != 0x20f ||
+      e->request.dependency_flags ||
+      (!r101 && !gh_enemy_r700_grenade_retained((const gh_enemy_actor *)e)) || m->b.model != model ||
+      !m->bound || !m->complete || !m->sequence_valid || m->start_frame_bits || m->blend_frames != 3 ||
+      model->root.bytes[0x17c3] > 1 || m->flags != 2u * model->root.bytes[0x17c3] ||
       !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0))
     return 0;
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   if (!o)
-    return m->motion.offset == w(r + 0xeac) && m->sequence_offset == w(r + 0xeb0) &&
+    return m->motion.offset == w(r + (r101&&w(p+0x17b4)==3?0xeb4:0xeac)) &&
+           m->sequence_offset == w(r + (r101&&w(p+0x17b4)==3?0xeb8:0xeb0)) &&
            gh_r700_wave_body_air_sound(model, (const gh_motion_sound_request *)key);
   if (key != &m->pending_sound || o->model != model || o->resource != r ||
       o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
       o->source_bank || o->source_flags || o->variations || o->bank)
     return 0;
-  const unsigned row = w(p + 0x2f4) == 0x02030801u ? 0xebc : w(p + 0x2f4) == 0x02050801u ? 0xa78 : 0;
+  const unsigned row = (w(p + 0x2f4) == 0x02030801u ||
+     (r101&&w(p+0x17b4)==3&&w(p+0x2f4)==0x01030801u)) ? 0xebc :
+     w(p + 0x2f4) == 0x02050801u ? 0xa78 : 0;
   if (!row || m->motion.offset != w(r + row) || m->sequence_offset != w(r + row + 4))
     return 0;
   static const uint8_t landing[12] = {1, 0, 0xb4};
@@ -46,7 +55,8 @@ static int r700_em0f_grenade_voice_live(const struct voice *v)
   const gh_actor_model *m = v->model;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   return v->registered_r700_em0f_grenade && e && m->motion_owner &&
-         gh_r700_wave_owner(&m->motion_owner->b, 1) && e->request.dependency_kind == 0x20f &&
+         (gh_r700_wave_owner(&m->motion_owner->b, 1)||
+          gh_r101_em0f_getup_resource(&m->motion_owner->b)) && e->request.dependency_kind == 0x20f &&
          !e->request.dependency_flags && e->handle == v->r700_em0f_grenade_handle && v->source_owner &&
          v->part_index == -1 && v->finite_source_known && e->resource.bytes == v->sequence_resource &&
          same_finite_source(&e->resource.source, &v->finite_source);

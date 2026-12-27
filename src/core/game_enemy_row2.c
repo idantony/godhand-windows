@@ -249,7 +249,8 @@ int gh_enemy202_is_r101_em0f_defeat(const gh_title_player_view *actor)
     memcpy(&kind,p+0x2fe,2);memcpy(&stamp,p+0x640,2);memcpy(&hp,p+0x54a,2);
     memcpy(&dependency,p+0x564,4);memcpy(&prior,p+0x17ac,4);memcpy(&power,p+0x17b4,4);
     return kind==0x202&&dependency==0x20f&&p[0x1650]==6&&!hp&&
-        gh_enemy202_is_r101_em0f_stamp(stamp)&&(power==50||(power==12&&prior<=12));
+        gh_enemy202_is_r101_em0f_stamp(stamp)&&(power==50||(power==12&&prior<=12)||
+        (power==3&&prior>0&&prior<=3));
 }
 
 static int is_r101_arena_appearance6_profile(const gh_enemy_request *request)

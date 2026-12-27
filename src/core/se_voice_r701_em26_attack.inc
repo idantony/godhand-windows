@@ -230,7 +230,7 @@ static int em0f_player0c_sequence_voice(const struct voice *v, const gh_sequence
   if (!lender || !lender->resource.file_extent_known || lender->resource.file_extent > m->b.resource_bytes)
     return 0;
   const size_t proof_bytes = lender->resource.file_extent;
-  if (!model->work || (model->work->room != 0x700 && model->work->room != 0x701) || !m->bound ||
+  if (!model->work || (model->work->room != 0x101 && model->work->room != 0x700 && model->work->room != 0x701) || !m->bound ||
       !m->complete || !m->sequence_valid || !m->original_call.complete ||
       !m->original_call.release_previous || m->original_call.model != model ||
       m->original_call.work != m->b.work || m->original_call.resource != m->b.resource ||
@@ -277,7 +277,7 @@ static int em0f_player0c_sound_live(const struct voice *v, const uint8_t *data, 
   const gh_actor_model *m = v ? v->model : NULL;
   void *registered = NULL;
   if (!e || !m || !v->source_owner || v->direct_request || v->part_index != -1 || !m->work ||
-      (m->work->room != 0x700 && m->work->room != 0x701) || m->native_identity != m || !m->ready ||
+      (m->work->room != 0x101 && m->work->room != 0x700 && m->work->room != 0x701) || m->native_identity != m || !m->ready ||
       !m->parts_ready || m->enemy_entry || !m->root.bytes || m->root.bytes != v->em0f_player0c_root ||
       m->root.size < GH_TITLE_PLAYER_BYTES || m->root.original_vtable214 != 0x41d220 ||
       w(m->root.bytes + 0x214) != 0x41d220 || (w(m->root.bytes + 0x2fc) >> 16) != 0x100 ||

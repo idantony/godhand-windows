@@ -1014,6 +1014,7 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
 #include "registered_md4_paired_fixture.inc"
 #include "registered_md0_escape_fixture.inc"
 #include "registered_md0_counter_fx_fixture.inc"
+#include "game_actor_motion_r101_md3_square_death.h"
 #include "r101_md0_wave_counter_fixture.inc"
 #include "r101_em00_fall_take_fixture.inc"
 

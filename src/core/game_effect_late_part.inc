@@ -107,10 +107,14 @@ static int late_part_owner_live(const burst_owner*o,const gh_object_source_witne
  const gh_enemy_entry*e=o->entry;const gh_late_boss*b=e->b.work?gh_late_boss_placement(&e->request,e->b.work->room):NULL;
  if (profile == 8) {
    const gh_object_source_witness *r = &e->resource.source;
-   return m->motion_owner && m->motion_owner->b.model == m && gh_r700_wave_owner(&m->motion_owner->b, 1) &&
-          e->b.pools == o->pools && m->pools == o->pools && m == &e->initialize.model.model &&
-          m->native_identity == m && m->enemy_entry == e && actor == &e->object.view &&
-          m->root.bytes == actor->bytes && e->handle == o->handle && source->owner == r->owner &&
+   const int r101 = e->b.work && e->b.work->room == 0x101 && r101_wave4_em27_actor(actor) &&
+                    e->request.appearance == 6 && !e->initialize.model.occurrence &&
+                    (gh_enemy_entry_model_is_r101_wave4(m) || gh_enemy_entry_model_has_marked_resource(m));
+   return m->motion_owner && m->motion_owner->b.model == m &&
+          (gh_r700_wave_owner(&m->motion_owner->b, 1) || r101) && e->b.pools == o->pools &&
+          m->pools == o->pools && m == &e->initialize.model.model && m->native_identity == m &&
+          m->enemy_entry == e && actor == &e->object.view && m->root.bytes == actor->bytes &&
+          e->handle == o->handle && source->owner == r->owner &&
           source->owner_identity == r->owner_identity && source->generation == r->generation &&
           source->bytes == r->bytes && source->size == r->size && source->kind == r->kind &&
           !gh_game_objects_validate_source(source->owner, source, e->resource.bytes,

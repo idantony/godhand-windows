@@ -64,6 +64,27 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
     const int exhausted=md2_exhaustion_landed(s,p);
     const int take19_landed=registered_take19_landing(s,p);
     const int wall_landed = registered_take19_wall_transform(s, p);
+    /* 254F64/25500C reach25FE30 for the same own MD3 EBC.
+     * 25FE98 consumes the manager wait BEFORE testing dep/transform;
+     * 25FEA8 tests raw1644 bit08000000, not00800000.
+     * If no transform bit200 remains,25FED0 also returns false.
+     * The caller commits death substate1 for either false result. */
+    if (s->enemy && s->pending_ai_pc == 0x254450 && !s->pending_transform_resource &&
+        s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+        half(p + 0x2f4) == 0x801 && p[0x2f6] == 3 && (p[0x2f7] == 1 || p[0x2f7] == 2) && !half(p + 0x54a) &&
+        !(word(p + 0x16d4) & 0x1100000u) && !(word(p + 0x1644) & 0x08000000u) &&
+        ((word(p + 0x17b4) == 3 && gh_r101_md3_square_air_row(s->runtime.motion) == 0xebc) ||
+         (p[0x2f7] == 2 && word(p + 0x17b4) == 50 && word(p + 0x17ac) > 0 && word(p + 0x17ac) <= 50 &&
+          gh_r101_em0f_getup_resource(&s->runtime.motion->b) && bound_recovery_row(s, 0xebc) &&
+          completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]))) &&
+        !invalid_registered_motion_witness(s)) {
+      const int waiting = gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init);
+      if (waiting || !(word(p + 0x16d0) & 0x200u)) {
+        enemy_decision(p, 2, 1, 0);
+        return GH_ACTOR_MOTION_OK;
+      }
+    }
+
     /* 25FE98 consumes one wait before testing the dependent kind or
      * transformation bit. The original caller resumes at death substate 1. */
     if (take19_landed && !s->pending_transform_resource && !(word(p + 0x16d4) & 0x1100000u) &&

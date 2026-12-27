@@ -19543,7 +19543,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
                 *Resolve that candidate before r701_em26_player_pair below
                 *authenticates its actual registered owner/resource/MD. */
                v->bytes[0x2f5] == 0xc ||
-               (v->bytes[0x2f5]==0x1a&&s->b.work->room==0x700) ||
+               (v->bytes[0x2f5]==0x1a&&(s->b.work->room==0x700||s->b.work->room==0x101)) ||
                (v->bytes[0x2f5] == 0x10 && s->b.work->room == 0x700) ||
                ((v->bytes[0x2f5] == 0x13 || v->bytes[0x2f5] == 0x11) && s->b.work->room == 0x804) ||
                v->bytes[0x2f5] == 0xd || v->bytes[0x2f5] == 0xf || v->bytes[0x2f5] == 0x14 ||
@@ -19561,6 +19561,17 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
       *class1 allowlist previously omitted0C entirely. */
      if (v->bytes[0x2f4] == 1 && v->bytes[0x2f5] == 0xc && !r701_em26_player_pair(s, grab_attacker)) {
        *f = 0x11c988;
+       return GH_SERVICES_FRONTIER;
+     }
+     /*129830's arg9 PL01/1A keeps the same live MD3 lender in
+      * R101 too. Resolve only its captured manager handle, then prove
+      * the registered resource before publishing player bindings. */
+     if (v->bytes[0x2f4] == 1 && v->bytes[0x2f5] == 0x1a &&
+         (grab.actor != &grab.enemy202->entry.object ||
+          grab.model != &grab.enemy202->entry.initialize.model.model ||
+          grab.enemy202->entry.b.init != s->b.init ||
+          !gh_r700_em0f64_lender(&grab.enemy202->entry, s->b.work))) {
+       *f = 0x11a820;
        return GH_SERVICES_FRONTIER;
      }
      grab_resource = grab.enemy202->entry.resource;

@@ -4,11 +4,12 @@
 static int r701_em26_pair_owner(gh_game_services *s, const gh_enemy_actor *enemy)
 {
   if (!s || !enemy || !s->enemies || !s->b.work ||
-      (s->b.work->room != 0x701 && s->b.work->room != 0x605 && s->b.work->room != 0x700) ||
+      (s->b.work->room != 0x101 && s->b.work->room != 0x701 && s->b.work->room != 0x605 && s->b.work->room != 0x700) ||
       enemy->stage != 13 || enemy->entry.b.work != s->b.work || enemy->entry.b.init != s->b.init ||
       !enemy->entry.published ||
       !(gh_r701_em26_resource(&enemy->motion.motion.b) ||
         gh_r700_wave_walk_binding(&enemy->motion.motion.b) ||
+        gh_r101_em0f_pair_resource(&enemy->motion.motion.b) ||
         gh_r605_em11_binding(&enemy->motion.motion.b)) ||
       enemy->motion.motion.b.model != &enemy->entry.initialize.model.model ||
       enemy->entry.initialize.model.model.motion_owner != &enemy->motion.motion)

@@ -2,10 +2,12 @@
 #define GH_GAME_ENEMY_R700_BODY_AIR_H
 #include "game_actor_motion.h"
 #include "game_actor_motion_r701_em26.h"
+#include "game_actor_motion_r101_md3_square_air.h"
 static inline int gh_r700_body_air_parameters(const gh_actor_motion_bindings *b, uint32_t motion,
                                               uint32_t sequence, uint32_t start, unsigned blend,
                                               unsigned flags, unsigned sample)
 {
+  if(gh_r101_md3_square_air_parameters(b,motion,sequence,start,blend,flags,sample))return 1;
   if (start || blend != 3 || !gh_r700_wave_walk_binding(b))
     return 0;
   const uint8_t *p = b->model->root.bytes;
