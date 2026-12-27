@@ -42,6 +42,12 @@ gh_player_target_status gh_player_enemy_target_00291010(const gh_player_target_b
 gh_player_target_status gh_enemy_target_from_00291010(const gh_player_target_bindings *,
  const gh_game_init_state *,const float origin[3],float yaw,float range,float cone,
  const gh_title_player_view *exclude,gh_player_target *,uint32_t *);
+/* Original cEma2 mode4/options0. Enemy X<=0 arm is exact; a
+ * qualified object keeps its distinct2915DC continuation frontier. */
+gh_player_target_status gh_enemy_switch_target_00291010(const gh_player_target_bindings *,
+                                                        const gh_game_init_state *, const float origin[3],
+                                                        float yaw, float range, float cone,
+                                                        gh_player_target *, uint32_t *);
 /* Original241480: mode2/options0, independent of PL00 throw's options1. */
 gh_player_target_status gh_enemy_entry_target_00291010(const gh_player_target_bindings *,
  const gh_game_init_state *,const float origin[3],float yaw,float range,float cone,

@@ -1,4 +1,6 @@
 #include "game_enemy_2a2_init.h"
+#include "game_actor_model_nodes.h"
+#include "game_player_node_cache.h"
 #include <string.h>
 
 enum {
@@ -48,11 +50,12 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
     const int entry_stage3=gh_enemy2a2_is_stage3_entry(request,bindings->work->room);
     const int entry_r500=gh_enemy2a2_is_r500_entry(request,bindings->work->room);
     const int entry_later=gh_enemy2a2_is_later_entry(request,bindings->work->room);
+    const int entry_r408=gh_enemy2a2_is_r408_entry(request,bindings->work->room);
     const int cheer=entry_later&&kind==0x2a7&&request->appearance==11;
     const int lookout=entry_later&&kind==0x2a4&&request->appearance==14;
     const int scripted=entry_later&&kind==0x2a8&&request->appearance==12;
     const int pose_loop=entry_later&&kind==0x2a8&&request->appearance==15;
-    const int ema3 = gh_enemy2a2_is_r205_entry(request, bindings->work->room) || entry_r200 ||
+    const int ema3 = gh_enemy2a2_is_r205_entry(request, bindings->work->room) || entry_r200 || entry_r408 ||
                      (bindings->work->room == 0x101 && gh_enemy2a2_is_r101_entry(request));
     if (root->original_vtable214!=0x448ca0 || request->object_kind!=kind ||
         (!ema3 && !entry_later && (kind!=0x2a2 || request->dependency_kind<0x2a2 ||
@@ -118,14 +121,14 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
         }
         /* 448A90[4] -> 284D38 binds resource offsets +D8/+DC.
          * 448A90[5] -> 284D70 binds the default pair with detail 1. */
-        const uint32_t row_pc = scripted ? 0x2850a8 : pose_loop ? 0x285174 : lookout ? 0x285124 : cheer              ? 0x285074
+        const uint32_t row_pc = entry_r408 ? 0x284e1c : scripted ? 0x2850a8 : pose_loop ? 0x285174 : lookout ? 0x285124 : cheer              ? 0x285074
                                 : entry_r500       ? 0x284eb8
                                 : appearance == 10 ? 0x285054
                                 : entry_r204       ? 0x284e10
                                 : entry_r200       ? 0x284d64
                                 : appearance == 5  ? 0x284da0
                                                    : 0x284c7c;
-        const size_t pair = scripted ? 0x180 : (pose_loop||lookout) ? 0x140 : cheer              ? 0x168
+        const size_t pair = entry_r408 ? 0x140 : scripted ? 0x180 : (pose_loop||lookout) ? 0x140 : cheer              ? 0x168
                             : entry_r500       ? 0x168
                             : appearance == 10 ? 0x148
                             : entry_r204       ? 0x120
@@ -138,9 +141,14 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
             return GH_ACTOR_MODEL_BOUNDS;
         }
         bytes[0x2f4]=0;
-        bytes[0x2f5]=scripted?10:pose_loop?12:lookout?11:cheer?9:entry_r500?8:appearance==10?3:entry_r204?6:entry_r200?3:2;
+        bytes[0x2f5]=entry_r408?7:scripted?10:pose_loop?12:lookout?11:cheer?9:entry_r500?8:appearance==10?3:entry_r204?6:entry_r200?3:2;
         bytes[0x2f6]=0;
         bytes[0x2f7]=appearance==10?4:entry_r200?3:(uint8_t)(appearance==5);
+        if (entry_r408) {
+          const uint16_t hp = 200; /*284E1C, independent of chapter HP table.*/
+          memcpy(bytes + 0x548, &hp, 2);
+          memcpy(bytes + 0x54a, &hp, 2);
+        }
         if(lookout)put(bytes+0x15b0,word(bytes+0x15b0)|0x40u);
         if(entry_r500){put(bytes+0x600,0x41f00000);put(bytes+0x604,0x41f00000);}
         s->motion_offset=motion;
@@ -150,7 +158,7 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
     if (s->stage==MOTION_SELECTED) {
         gh_actor_motion_bindings motion={.model=&s->model.model,.resource=s->resource.bytes,
             .resource_bytes=s->resource.file_extent,.work=s->bindings.work,.ik_globals=s->bindings.ik};
-        gh_actor_motion_status status=(entry_r500||cheer||lookout||scripted||pose_loop||s->request.appearance==10)?
+        gh_actor_motion_status status=(entry_r408||entry_r500||cheer||lookout||scripted||pose_loop||s->request.appearance==10)?
             gh_actor_motion_begin_initial_zero_rate_00157568(&s->motion,&motion,s->motion_offset,s->sequence_offset):
             gh_actor_motion_begin_initial_00157568(&s->motion,&motion,s->motion_offset,s->sequence_offset);
         if (status) {
@@ -163,6 +171,22 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
             }
         }
         s->stage=MOTION_READY;
+    }
+    if (entry_r408 && s->stage == MOTION_READY) {
+      /*284E68..EAC hides these two real MD0 mesh nodes after the
+         * zero-rate140 bind. Missing names have the original NULL no-op.*/
+      static const uint8_t names[2][8] = {{'z', '_', 'm', 'a', 's', 'k', '0', '0'},
+                                          {'z', '_', 'm', 'a', 's', 'k', '0', '1'}};
+      for (unsigned i = 0; i < 2; i++) {
+        gh_player_mesh_reference node = {0};
+        int nonnull = 0;
+        if (gh_actor_model_find_mesh_0014b730(&s->model.model, names[i], 8, &node, &nonnull) ||
+            (nonnull &&
+             gh_actor_model_node_or_flags(&s->model.model, (unsigned)node.mesh_index, 0x380, 1))) {
+          s->frontier = 0x14b730;
+          return GH_ACTOR_MODEL_UNSUPPORTED;
+        }
+      }
     }
     /* Appearance9's virtual Init has not yet returned: real3B1 creation,
      * part2 attach and roomEST1:2 precede its first157C18 sample. */

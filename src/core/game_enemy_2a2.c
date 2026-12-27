@@ -15,8 +15,16 @@ static uint32_t word(const uint8_t *bytes)
     return value;
 }
 
+/* R408 REL42C's actual SetEm0 clears the authored80000000 bit.
+ * This is EMA3/MD0 appearance8, independent of its four EM0A escorts. */
+int gh_enemy2a2_is_r408_entry(const gh_enemy_request *r, uint16_t room)
+{
+  return r && room == 0x408 && r->object_kind == 0x2a3 && r->dependency_kind == 0x2a7 && !r->entry_number &&
+         r->appearance == 8 && !r->flags && !r->dependency_flags;
+}
 int gh_enemy2a2_is_later_entry(const gh_enemy_request *r, uint16_t room)
 {
+  if(gh_enemy2a2_is_r408_entry(r,room))return 1;
   if (!r)
     return 0;
   if (room == 0x701 && r->object_kind == 0x2a2 && r->dependency_kind == 0x2a2 && !r->entry_number &&
@@ -179,7 +187,8 @@ gh_actor_model_status gh_enemy2a2_model_00288da8(gh_enemy_model *state,
                                     .flags = word(root->bytes + 0x1554),
                                     .dependency_flags = word(root->bytes + 0x155c)};
     const int ema3 = ((work->room == 0x101 || work->room == 0x200) && kind == 0x2a3 &&
-                      word(root->bytes + 0x564) == 0x2a7) || gh_enemy2a2_is_r205_entry(&later,work->room);
+                      word(root->bytes + 0x564) == 0x2a7) || gh_enemy2a2_is_r205_entry(&later,work->room) ||
+        gh_enemy2a2_is_r408_entry(&later,work->room);
     const int ema7 = (kind == 0x2a7 || kind == 0x2a4 || kind == 0x2a8) && gh_enemy2a2_is_later_entry(&later, work->room);
     if ((!ema3 && !ema7 && kind != 0x2a2) || root->original_vtable214 != 0x448ca0) {
       state->frontier = 0x288da8;

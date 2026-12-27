@@ -5603,7 +5603,8 @@ static int em56_pair17_core(const struct voice *v, const gh_sequence_sound_proof
 {
   const gh_actor_model *m = v->model;
   const unsigned program = (unsigned)v->info.program;
-  if (v->direct_request || v->part_index != -1 || !m || !m->work || m->work->room != 0x806 ||
+  if (v->direct_request || v->part_index != -1 || !m || !m->work ||
+      (m->work->room != 0x406 && m->work->room != 0x806) ||
       !m->enemy_entry || m->enemy_entry->request.dependency_kind != 0x256 || v->requested_bank ||
       v->info.bank || v->requested_program != v->info.program || v->variants ||
       (program != 0x3d && program != 0x11b))
@@ -5751,9 +5752,17 @@ static int em56_pair17_sound_parameters(const gh_actor_motion *c)
 static int em56_combo16_finite(const struct voice*v,const gh_sequence_sound_proof*origin,const uint8_t*sample)
 {
  const gh_actor_model*m=v->model;const uint8_t*p=v->descriptor;
- if(v->direct_request||v->part_index!=-1||!m||!m->work||m->work->room!=0x806||!m->enemy_entry||
-  m->enemy_entry->request.dependency_kind!=0x256||v->requested_bank!=v->info.bank||v->info.bank<=0||
-  ((v->requested_program==4)?(v->variants!=2||v->info.program<4||v->info.program>6):(v->requested_program!=v->info.program||v->variants))||w(p)!=(((uint32_t)(uint16_t)v->info.program<<16)|(uint16_t)v->info.bank))return 0;
+ /* R406 and R806 mount the same original EM56 resource. The existing
+  * complete C1/literal, SES/sample and finite-generation checks below
+  * authenticate each birth; issued PCM must survive the next action. */
+ if (v->direct_request || v->part_index != -1 || !m || !m->work ||
+     (m->work->room != 0x406 && m->work->room != 0x806) || !m->enemy_entry ||
+     m->enemy_entry->request.dependency_kind != 0x256 || v->requested_bank != v->info.bank ||
+     v->info.bank <= 0 ||
+     ((v->requested_program == 4) ? (v->variants != 2 || v->info.program < 4 || v->info.program > 6)
+                                  : (v->requested_program != v->info.program || v->variants)) ||
+     w(p) != (((uint32_t)(uint16_t)v->info.program << 16) | (uint16_t)v->info.bank))
+   return 0;
  if(origin){
   const gh_actor_motion*c=m->motion_owner;
   if (!c || !c->bound || !c->complete || !c->sequence_valid || !c->original_call.complete ||
@@ -11163,6 +11172,13 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(!strcmp(archive,"se/r803.afs"))return program==0x3c?r8_boss_intro:NULL;
  if(!strcmp(archive,"se/r804.afs"))return program==0x3c?r8_boss_intro+1:NULL;
  if(!strcmp(archive,"se/r805.afs"))return program==0x3c?r8_boss_intro+2:NULL;
+ /* 1BD85C Door2 opening and R408 REL77C bridge. Both clips are
+  * stereo at 48 kHz, but only the door descriptor has position mode 2. */
+ if (!strcmp(archive, "se/r408.afs")) {
+   static const sequence_clip door = {0xba, 2, 1, 2, 48, 100, 1, 162994, 144832, 0x0901bb80, 0x02007f7f};
+   static const sequence_clip bridge = {0x32, 0, 0, 2, 48, 100, 1, 186106, 165376, 0x0901bb80, 0x0200717f};
+   return program == 0xba ? &door : program == 0x32 ? &bridge : NULL;
+ }
  if(!strcmp(archive,"se/r206.afs")){
   for(unsigned i=0;i<sizeof r206_events/sizeof *r206_events;i++)
    if(program==r206_events[i].program)return &r206_events[i];
@@ -11574,6 +11590,20 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
  if (r301_room && program == 0xba && arg3 == -1 && arg4 == -1 && !flags && !delay &&
      gh_audio_get_program(s->registry, bank, program, 0, p) == GH_AUDIO_BOUNDS)
    return GH_VOICE_OK;
+ /* R302 REL9B0 opens the realOL0A through1BD85C. Its original
+  * room BA exists but is disabled; 374CB8 returns before creating a
+  * voice, duplicate selection, random pitch or PCM request. */
+ if (bank == 2 && program == 0xba && archive && !strcmp(archive, "se/r302.afs") && arg3 == -1 &&
+     arg4 == -1 && !flags && !delay) {
+   gh_sound_span r302_programs = {0}, r302_sys = {0}, r302_samples = {0}, r302_afd = {0};
+   static const uint8_t r302_disabled_ba[48] = {[15] = 0x80, [40] = 0xff, [41] = 0xff};
+   if (!gh_audio_bank_views(s->registry, 2, &r302_programs, &r302_sys, &r302_samples, &r302_afd) &&
+       r302_programs.data && r302_programs.size >= 0x20u + 0xbbu * 48u && w(r302_programs.data) == 0xd2u &&
+       w(r302_programs.data + 4) == 0x20u &&
+       !memcmp(r302_programs.data + 0x20u + 0xbau * 48u, r302_disabled_ba, 48) &&
+       gh_audio_get_program(s->registry, 2, 0xba, 0, p) == GH_AUDIO_DISABLED)
+     return GH_VOICE_OK;
+ }
  const int r301_motor = r301_room && program == 0x85;
  const int bridge_wobble=bank==2&&program==0x1e&&archive&&!strcmp(archive,"se/r508.afs");
  const int r206_lever=bank==2&&program==0x85&&r206_rock_bank(s->registry);
@@ -11600,6 +11630,7 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
   if(!s->origin_scene_bound||!r206_rock_profile(&candidate,bank,program,p,NULL))return unsupported(s,0x2cdff0);
  }else if(sequence){
   const int bridge_sequence=archive&&!strcmp(archive,"se/r508.afs")&&(program==0x1f||program==0x20);
+  const int r408_bridge=bank==2&&program==0x32&&archive&&!strcmp(archive,"se/r408.afs");
   const int r501_failure=bank==2&&program==0x32&&archive&&!strcmp(archive,"se/r501.afs");
   /* The three R802 AFD programs have centered mode and zero duplicate
    * age. Leave the three-tick window on earlier sequences intact. */
@@ -11614,7 +11645,7 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
   /* 2CE324 combines request flags with SES[20] and SES[24]<<8.
    * For the verified boss and gondola entries this yields 4. 2CE618
    * skips 2CAE10 when bit 0 is clear even with a room SEH table. */
-  if(!s->origin_scene_bound||(!boss&&!gondola&&!r702&&!r701&&!r700&&!r600&&(s->origin_seh||s->origin_seh_size)))
+  if(!s->origin_scene_bound||(!r408_bridge&&!boss&&!gondola&&!r702&&!r701&&!r700&&!r600&&(s->origin_seh||s->origin_seh_size)))
    return unsupported(s,0x2cae10);
   uint8_t selected[48];
   const uint8_t *profile = p;
@@ -11627,7 +11658,11 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
     profile = selected;
   }
   if (boss ? !r8_boss_origin_profile(archive, p)
-           : !sequence_profile_mode(sequence, profile, (bridge_sequence || r501_failure || tower || gondola || r702 || r701 || r700 || r600) ? 0u : 0x200u,
+           : !sequence_profile_mode(sequence, profile,
+                                    (r408_bridge || bridge_sequence || r501_failure || tower || gondola ||
+                                     r702 || r701 || r700 || r600)
+                                        ? 0u
+                                        : 0x200u,
                                     tower ? 0 : 3))
     return unsupported(s, 0x2cdff0);
  }else if(r806){

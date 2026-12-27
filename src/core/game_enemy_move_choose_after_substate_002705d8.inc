@@ -96,6 +96,34 @@ static int r300_destination_bound(const gh_enemy202_move *s, unsigned dependency
  * street/AT2 family and must preserve its original variant2. */
 /* R304's original unarmed 205 entrants retain 20FBB8's1560
  * invocation when210A48 calls2705D8. Phase2 need not await clip end. */
+static int r408_em1d_movement_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r408_em1d_movement_owner(s, p))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (m->step_stage || m->sequence_stage || m->sequence_pending || !completed_interval_sample(m, p, 0))
+    return 0;
+  if (s->pending_ai_pc == 0x20fbb8 && !p[0x2f7]) {
+    if (s->substate67_stage == 93 && word(p + 0x2f4) == 0x20100u)
+      return m->motion.frames == 121 && bound_recovery_row(s, 0x10a8) &&
+             completed_registered_motion_call(s, 0, 0, 0);
+    if (s->substate67_stage == 77 && word(p + 0x2f4) == 0x30100u)
+      return m->motion.frames == 16 && bound_recovery_row(s, 0x1420) &&
+             completed_registered_motion_call(s, 0, 10, 0) && card_attack_ended(m, p, 16, 0);
+  }
+  if (s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && !half(p + 0x2f4) && p[0x2f6] <= 3 &&
+      !p[0x2f7])
+    return completed_registered_motion_call(s, 0, 10, 0) &&
+           (bound_recovery_row(s, 0x10a8) || bound_recovery_row(s, 0x10b0));
+  if (s->pending_ai_pc == 0x214298 &&
+      (s->substate67_stage == 56 || s->substate67_stage == 59 || s->substate67_stage == 60 ||
+       s->substate67_stage == 61) &&
+      p[0x2f7] <= 1 && (half(p + 0x2f4) == 0x800 || !word(p + 0x2f4)))
+    return m->motion.frames == 16 && completed_registered_motion_call(s, 0, 5, 0) &&
+           (bound_recovery_row(s, 0x10cc) || bound_recovery_row(s, 0x10d4));
+  return 0;
+}
+
 static int r304_em05_entry_return(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
@@ -1074,6 +1102,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         completed_interval_sample(return_motion, p, 0);
     const int exchanged_entry =
         (s->substate67_stage == 70 && r300_carrier_jump(s, p)) || r300_md4_step_end || street_wait_end || street_home_end ||
+        r408_em1d_movement_return(s,p) ||
         r304_em05_entry_return(s,p) || r300_em45_appearance1_return(s, p) || street_goto_return || r300_default_turn_call(s, p) ||
         r205_paid_square_return || r205_carrier_step_end(s, p) || r205_em1a_motion_return(s, p) ||
         r205_carrier_combo_return(s, p) || r205_carrier_attack_return(s, p) ||
@@ -1603,7 +1632,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           card_attack_ended(return_motion, p, 89, half(p + 0x3ac))) &&
         !r600_melee_end && !r600_walk_return && !r700_body_return &&
         !(s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && r700_wave_idle_call(s, p)) &&
-        !registered_flip_return && !registered_getup_return && !registered_chase_return &&
+        !registered_flip_return && !registered_getup_return && !registered_chase_return && !r402_md0_chase_return(s,p) &&
         !r803_shield_chase_return && !r804_chase_return && !r702_chase_return && !r702_armed_chase_return &&
         !registered_reaction_return && !paired_grab_attempt_return && !registered_counter_return &&
         !(s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 &&

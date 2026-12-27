@@ -8219,8 +8219,69 @@ static void room_r402_ambush(void *context,int32_t argument)
  gh_game_services *s=context;uint32_t *pc=&s->r402_task_frontier;
  if(argument!=-1||!s->r402_work.pointer){*pc=0x3e0;return;}
  if(room_r402_wait_count(s,4)||room_wait_event_start_ok_002c3e88(s,pc))return;
- /* REL0470 starts the original A00 camera sequence for stamps 6..8. */
- *pc=0x470;
+ /* Original REL0470..0694, using the three existing suspended wrappers.
+  * Stack transactions survive the native coroutine sleeps. No SetEm or
+  * artificial completion is substituted for their actual movement. */
+ gh_soft_event_start soft = {0};
+ gh_room_camera_start camera = {0};
+ if (room_r100_start_soft(s, &soft, 0, pc) || room_r100_set_camera(s, &camera, "A00", pc) ||
+     room_r100_program_se(s, 0x32, pc))
+   return;
+ for (uint8_t stamp = 6; stamp <= 8; ++stamp)
+   if (gh_enemy_ems_set_stamp_suspend_00295bc0(s->enemies, s->b.init, stamp, 0, pc))
+     return;
+ for (uint8_t stamp = 6; stamp <= 8; ++stamp)
+   if (gh_enemy_ems_set_stamp_alpha_00296230(s->enemies, s->b.init, stamp, 0, pc))
+     return;
+ if (room_script_sleep(s, 10, pc))
+   return;
+ gh_at_native_unit area = {0};
+ float center[3];
+ if (gh_scene_at_find_id_002c3118(&s->scene_at, 0, &area) || !area.bytes ||
+     gh_scene_at_center_002c0e78(area, center)) {
+   *pc = 0x2c2a48;
+   return;
+ }
+ /* REL0534/0568/059C each consumes one original MT word before
+  * sleeping (irand&7)+2 and setting mode1/arg0/time999999.875f. */
+ for (uint8_t stamp = 6; stamp <= 8; ++stamp) {
+   uint32_t draw = 0;
+   if (gh_game_mt_next_0030f348(&s->b.init->random, &draw)) {
+     *pc = 0x30f348;
+     return;
+   }
+   if (room_script_sleep(s, (draw & 7u) + 2u, pc) ||
+       gh_enemy_ems_set_stamp_goto_timed_00295f80(s->enemies, s->b.init, stamp, center, 1, 0, 0x497423feu,
+                                                  pc))
+     return;
+ }
+ if (room_script_sleep(s, 10, pc))
+   return;
+ for (;;) {
+   int ended = 0;
+   if (room_r100_camera_ended(s, &ended, pc))
+     return;
+   if (ended)
+     break;
+   if (room_script_sleep(s, 1, pc))
+     return;
+ }
+ /* Each original Getplayer/virtual+84 call obtains a fresh root position,
+  * so do not retain the pre-camera player position across the wait. */
+ for (uint8_t stamp = 6; stamp <= 8; ++stamp) {
+   if (!s->title_player.ready || !s->title_player.view.alias_f0) {
+     *pc = 0x2db6b0;
+     return;
+   }
+   float position[3];
+   memcpy(position, s->title_player.view.alias_f0, sizeof(position));
+   if (gh_enemy_ems_set_stamp_goto_timed_00295f80(s->enemies, s->b.init, stamp, position, 2, 0, 0x497423feu,
+                                                  pc))
+     return;
+ }
+ if (room_r100_end_soft(s, pc))
+   return;
+ *pc = 0;
 }
 static gh_scene_status room_r402_init(void *context,uint32_t *pc)
 {
@@ -8278,6 +8339,8 @@ static gh_scene_status room_r408_exit(void *context,uint32_t *pc)
  for(unsigned i=0;i<2;i++){uint16_t value;memcpy(&value,s->b.save.bytes+counters[i],2);value++;memcpy(s->b.save.bytes+counters[i],&value,2);}
  return GH_SCENE_OK;
 }
+#include "game_services_r408_switch_native.inc"
+
 static void room_r408_event(void *context,int32_t argument)
 {
  gh_game_services *s=context;uint32_t *pc=&s->r408_task_frontier;
@@ -8296,9 +8359,9 @@ static void room_r408_event(void *context,int32_t argument)
  }
  s->r408_task_stage=3;
  if(room_wait_event_start_ok_002c3e88(s,pc))return;
- /* REL388 next searches real dor1 then sets its Door2 open type1.
-  * Keep this precise frontier until that complete event branch is supplied. */
- s->r408_task_stage=4;*pc=0x388;
+ s->r408_task_stage=4;
+ uint32_t child=0;
+ if(room_r408_open(s,&child)&&!*pc)*pc=child?child:0x388;
 }
 /* R405. The two platform tasks poll independent levers. The gate
  * task reads free[0] one tick before the counter updates it. */

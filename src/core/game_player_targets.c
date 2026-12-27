@@ -406,7 +406,7 @@ static gh_player_target_status consider_focus(const gh_player_target_bindings *b
  return GH_PLAYER_TARGET_OK;
 }
 
-enum focus_mode { FOCUS_ORDINARY, FOCUS_FALLBACK, FOCUS_THROW, FOCUS_DROP_NEARBY, FOCUS_ROULETTE, FOCUS_ENTRY_WAIT };
+enum focus_mode { FOCUS_ORDINARY, FOCUS_FALLBACK, FOCUS_THROW, FOCUS_DROP_NEARBY, FOCUS_ROULETTE, FOCUS_ENTRY_WAIT, FOCUS_SWITCH };
 
 static gh_player_target_status enemy_focus(const gh_player_target_bindings *b,
  const gh_game_init_state *init,const float origin[3],float heading,float range,float cone,
@@ -442,6 +442,21 @@ static gh_player_target_status enemy_focus(const gh_player_target_bindings *b,
   gh_player_target_status status=gh_enemy_target_position_bound(b,view,candidate);
   if(status)return fail(f,0x275978,status);
   const int ignores_height=p[0x2f4]==1||(p[0x2f4]==2&&p[0x2f5]!=2);
+  /* Original291378 mode4 bypasses angular/visibility selection,
+   * while2913E4 rejects virtual positions with positiveX. The manager
+   * insertion order therefore remains authoritative for this arm. */
+  if (mode == FOCUS_SWITCH) {
+    const float dx = sub(candidate[0], origin[0]), dz = sub(candidate[2], origin[2]);
+    const float squared = add(mul(dx, dx), mul(dz, dz));
+    const float radius = add(range, dependency == 0x26a ? 8 : extended ? 4 : 0);
+    if (!isfinite(squared) || !isfinite(radius))
+      return fail(f, 0x1f7eb0, GH_PLAYER_TARGET_NUMERIC);
+    if (squared > mul(radius, radius) || (!ignores_height && fabsf(sub(candidate[1], origin[1])) > 1.5f) ||
+        candidate[0] > 0)
+      continue;
+    selected_enemy = actor;
+    continue;
+  }
   if(mode==FOCUS_THROW||mode==FOCUS_ENTRY_WAIT){
    float dy=fabsf(sub(candidate[1],origin[1]));
    if(dy>3.5f)continue;
@@ -484,6 +499,18 @@ static gh_player_target_status enemy_focus(const gh_player_target_bindings *b,
   status=object_target_position(b,handle,&view,candidate,0x2915ac,f);
   if(status)return status;
   const int wide=(flags&0x400u)!=0;
+  if (mode == FOCUS_SWITCH) {
+    const float dx = sub(candidate[0], origin[0]), dz = sub(candidate[2], origin[2]);
+    const float radius = wide ? add(range, range) : range;
+    const float squared = add(mul(dx, dx), mul(dz, dz));
+    if (!isfinite(squared) || !isfinite(radius))
+      return fail(f, 0x1f7eb0, GH_PLAYER_TARGET_NUMERIC);
+    if (squared > mul(radius, radius) || fabsf(sub(candidate[1], origin[1])) > (wide ? 1.5f : 1.0f))
+      continue;
+    /* Original2915DC's object cone follows the original f20/f22
+    * continuation. Do not silently replace it by the enemy-only arm. */
+    return fail(f, 0x2915dc, GH_PLAYER_TARGET_UNSUPPORTED);
+  }
   int accepted;
   status=consider_focus(b,origin,candidate,heading,wide?add(range,range):range,
    wide?1.5f:1,wide?1.25f:1,mode!=FOCUS_DROP_NEARBY&&!(flags&0x80u),&cone,&accepted,f);
@@ -542,6 +569,15 @@ gh_player_target_status gh_enemy_target_from_00291010(const gh_player_target_bin
  const gh_title_player_view *exclude,gh_player_target *out,uint32_t *f)
 {
  return focus_from(b,init,origin,yaw,range,cone,0,exclude,out,f);
+}
+
+gh_player_target_status gh_enemy_switch_target_00291010(const gh_player_target_bindings *b,
+                                                        const gh_game_init_state *init,
+                                                        const float origin[3], float yaw, float range,
+                                                        float cone, gh_player_target *out,
+                                                        uint32_t *frontier)
+{
+  return focus_from(b, init, origin, yaw, range, cone, FOCUS_SWITCH, NULL, out, frontier);
 }
 
 gh_player_target_status gh_enemy_entry_target_00291010(const gh_player_target_bindings *b,

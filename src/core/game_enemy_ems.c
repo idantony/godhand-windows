@@ -1851,6 +1851,27 @@ gh_actor_motion_status gh_enemy2a2_start_escape_00289028(gh_game_title_player *a
   return GH_ACTOR_MOTION_OK;
 }
 
+gh_actor_motion_status gh_enemy2a2_goto_switch_00289480(gh_game_title_player *actor,
+                                                        const float position[3])
+{
+  if (!actor || !actor->view.bytes || !position)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  const gh_title_player_view *v = &actor->view;
+  uint32_t vt, kind, flags;
+  if (v->size < GH_EM2A2_BYTES || v->original_vtable214 != 0x448ca0 || v->original_kind4ac != 0x448a00)
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  memcpy(&vt, v->bytes + 0x214, 4);
+  memcpy(&kind, v->bytes + 0x4ac, 4);
+  if (vt != 0x448ca0 || kind != 0x448a00)
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  if ((const void *)position != v->bytes + 0x15a0)
+    memmove(v->bytes + 0x15a0, position, 12);
+  memcpy(&flags, v->bytes + 0x15b0, 4);
+  flags |= 0x80u;
+  memcpy(v->bytes + 0x15b0, &flags, 4);
+  return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_enemy2a2_set_escape_position_00289038(gh_game_title_player *actor,
     const float position[4])
 {
@@ -2194,6 +2215,14 @@ static gh_actor_motion_status set_enemy_goto(const gh_title_player_view *view,
     memcpy(bytes+0x16c0,&timer,4);
     memcpy(bytes+0x16c4,&mode,4);
     if(immediate)memcpy(bytes+0x2f4,(const uint8_t[]){0,0x13,0,0},4);
+    if (mode == 0xf) {
+      /*26E9E4 ->273D28(0), then both original HP halfwords become1.
+         * This is the alpha selector1868, not the displayed opacity24C.*/
+      const uint16_t one = 1;
+      bytes[0x1868] = 0;
+      memcpy(bytes + 0x548, &one, 2);
+      memcpy(bytes + 0x54a, &one, 2);
+    }
     if(object_word(bytes+0x738)){*frontier=0x1d0408;return GH_ACTOR_MOTION_UNSUPPORTED;}
     return GH_ACTOR_MOTION_OK;
 }
@@ -2264,11 +2293,32 @@ gh_actor_motion_status gh_enemy_ems_set_stamp_goto_timed_00295f80(const gh_enemy
     if(!manager||!destination||!isfinite(destination[0])||!isfinite(destination[1])||
        !isfinite(destination[2])||!isfinite(timer)||(immediate!=0&&immediate!=1))
         return GH_ACTOR_MOTION_ARGUMENT;
-    /* Mode15 is the separate alpha and one-HP path in 26E988. */
-    if(mode==0xf)return GH_ACTOR_MOTION_UNSUPPORTED;
+    /* Keep15 exclusive to R408 REL's original four actors and call.
+     * A concrete registered owner is checked below before any mutation. */
+    if (mode == 0xf && (immediate || timer_bits != 0x497423feu || !owner || !owner->bindings ||
+                        !owner->bindings->actor.entry.work ||
+                        owner->bindings->actor.entry.work->room != 0x408 || stamp < 1 || stamp > 4))
+      return GH_ACTOR_MOTION_UNSUPPORTED;
     const ems_entry *entry;
     gh_actor_motion_status status=find_stamp_entry(owner,manager,stamp,&entry,frontier);
     if(status)return status;
+    if (mode == 0xf && entry) {
+      const gh_enemy_actor *enemy = entry->enemy202;
+      const gh_enemy_entry *e = enemy ? &enemy->entry : NULL;
+      const gh_actor_model *m = e ? &e->initialize.model.model : NULL;
+      const gh_enemy_request *r = e ? &e->request : NULL;
+      const uint8_t *p = entry->actor->view.bytes;
+      if (!e || !p || entry->actor != &e->object || entry->handle != e->handle ||
+          !actor_registered(owner, entry) || !gh_enemy_stage4_is_cem00_entry(r, 0x408) ||
+          r->object_kind != 0x20a || r->dependency_kind != 0x240 || r->dependency_flags || r->appearance ||
+          r->entry_number != stamp || r->flags != 0x54000000u || e->initialize.model.occurrence ||
+          !gh_enemy_entry_model_has_registered_resource(m) || m->root.bytes != p ||
+          m->work != owner->bindings->actor.entry.work || object_word(p + 0x564) != 0x240 ||
+          (uint16_t)object_word(p + 0x2fe) != 0x20a || (uint16_t)object_word(p + 0x640) != stamp ||
+          p[0x1650] || p[0x1651] != stamp || object_word(p + 0x1648) != 0x240 || object_word(p + 0x164c) ||
+          (object_word(p + 0x1644) != 0x54000000u && object_word(p + 0x1644) != 0x44000000u))
+        return GH_ACTOR_MOTION_UNSUPPORTED;
+    }
     if(entry&&entry->actor->view.original_kind4ac==0x42c7f0){
         const gh_title_player_view *view=&entry->actor->view;
         if(!entry->enemy202||!suspend_view(view,0x4479c8,0x1978))return GH_ACTOR_MOTION_UNSUPPORTED;
@@ -3484,8 +3534,17 @@ static gh_actor_motion_status retire_weapon_mode3(gh_enemy_ems *owner,
       (room==0x407||room==0x803)&&retiring_entry->mixed_shield_retire_room==room;
     const int r501_deck_368=retiring_entry && room==0x501 && kind==0x368 &&
       retiring_entry->mixed_shield_retire_room==0x501;
+    /* The real1CF4A8 drop mints a different immutable receipt from
+     *208858's still-held retirement. The parent may already be gone.
+     * Validate its registered loose factory before starting the destructor;
+     * thereafter the transaction owns the same factory through resource free. */
+    const int r301_dropped_368 =
+        retiring_entry && room == 0x301 && kind == 0x368 && weapon->r301_368_drop_issued == 1 &&
+        weapon->loose_source_handle && weapon->loose_model == &held->model &&
+        (call->stage ||
+         gh_ems_dropped_live(owner->bindings->actor.entry.pools, weapon, handle, &held->model, 0x368));
     const int r301_guard_368=retiring_entry && room==0x301 && kind==0x368 &&
-      retiring_entry->mixed_shield_retire_room==0x301;
+      (retiring_entry->mixed_shield_retire_room==0x301||r301_dropped_368);
     const int room_weapon=r301_guard_368||r501_deck_368||mixed_shield||(kind==0x366&&(room==0x200||room==0x203||room==0x204||room==0x205||
         room==0x206||room==0x300||room==0x304||room==0x400||room==0x405||room==0x503||room==0x508||room==0x600||room==0x601||room==0x604||room==0x606))||
         (kind==0x368&&(room==0x200||room==0x205||room==0x601||room==0x606))||(kind==0x3b7&&(room==0x204||room==0x607))||(kind==0x379&&room==0x402);

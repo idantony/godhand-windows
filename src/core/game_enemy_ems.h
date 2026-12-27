@@ -177,6 +177,8 @@ gh_actor_motion_status gh_enemy_manager_get_00290868(const gh_game_init_state *,
     uint8_t entry_number, gh_game_title_player **);
 /* Original289028, after cEmWrap296180 confirms cEma2. */
 gh_actor_motion_status gh_enemy2a2_start_escape_00289028(gh_game_title_player *);
+/* Native cEma2::gotoSwitch: XYZ at15A0, then15B0 bit80. */
+gh_actor_motion_status gh_enemy2a2_goto_switch_00289480(gh_game_title_player *,const float position[3]);
 
 gh_actor_motion_status gh_enemy2a2_set_escape_position_00289038(gh_game_title_player *,
     const float position[4]);

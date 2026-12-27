@@ -1133,10 +1133,13 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
     const int em50_projectile = tag == 0x1500a8u && v->record.bytes && v->record.size == 0x2f0 &&
                                 (word(v->record.bytes + 4) & 0x200000u) &&
                                 gh_effect_registered_object_emitter_is_bound(effects, v);
+    const int em52_signal=tag==0x000400aau&&v->record.bytes&&v->record.size==0x2f0&&
+        !v->record.bytes[0x133]&&!v->record.bytes[0xbe]&&
+        word(v->record.bytes+4)==0x00e00000u&&gh_effect_em03_emitter_is_bound(effects,v);
     if ((!wall && !fade && !em6a && !ev22 && !ev33 && !r702 && !em30 && !ship && !em76 &&
-         !em50_projectile) ||
-        (scale != 1.0f && !em6a && !r702 && !em30 && !em76 && !em50_projectile) ||
-        ((em6a || r702 || em30 || em76 || em50_projectile) && scale != number(word(v->payload + 0x1e0))))
+         !em50_projectile && !em52_signal) ||
+        (scale != 1.0f && !em6a && !r702 && !em30 && !em76 && !em50_projectile && !em52_signal) ||
+        ((em6a || r702 || em30 || em76 || em50_projectile || em52_signal) && scale != number(word(v->payload + 0x1e0))))
       return GH_EFFECT_UNSUPPORTED;
     return position_init_scaled(p,v->record,mirrored,scale,position,frontier,1);
 }
@@ -1238,7 +1241,12 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
     const int ev33=(part_wave||v->type==0x20||v->type==1||v->type==0x1a)&&word(v->payload+0x104)==6&&
         word(v->payload+0x10c)==0x24ffu+(word(v->payload+0x23a)>>16)&&
         gh_effect_final_radial_bound(effects,word(v->payload+0x23a),v->record,v->actor,v->selector);
-    int supported = (word(v->payload + 0x23a) == 0x1500a8u && (v->type == 0 || v->type == 9) &&
+    /* The same captured AA04 record owns radial integration after its
+     * emitter has stopped or the source has changed from2504 to24EC. */
+    const int em52_signal = v->type == 0 && word(v->payload + 0x23a) == 0x000400aau && !r[0xbe] &&
+                            flags == 0x00e00000u && gh_effect_em03_esp_is_bound(effects, v);
+    int supported = em52_signal ||
+                    (word(v->payload + 0x23a) == 0x1500a8u && (v->type == 0 || v->type == 9) &&
                      gh_effect_registered_object_esp_is_bound(effects, v)) ||
                     gh_effect_r501_ship_esp_is_bound(effects, v) ||
                     (!v->type && (word(v->payload + 0x23a) & 65535u) == 0xcd &&

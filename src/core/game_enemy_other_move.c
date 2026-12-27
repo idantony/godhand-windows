@@ -1823,7 +1823,8 @@ static gh_actor_motion_status heavy_move_tail(gh_enemy_other_move *s,gh_enemy2a2
         /* 2890CC selects the same joint for the EMA3 escape actors. */
         if ((prefix->bindings.work->room == 0x101 && gh_enemy2a2_is_r101_entry(&prefix->request)) ||
             (((prefix->bindings.work->room == 0x200 && gh_enemy2a2_is_r200_entry(&prefix->request)) ||
-              gh_enemy2a2_is_r205_entry(&prefix->request,prefix->bindings.work->room)) &&
+              gh_enemy2a2_is_r205_entry(&prefix->request,prefix->bindings.work->room) ||
+              gh_enemy2a2_is_r408_entry(&prefix->request,prefix->bindings.work->room)) &&
              word(p + 0x564) == 0x2a7)) {
           pc = heavy_part_spring_002890a0(prefix);
           if (pc)
@@ -2074,6 +2075,8 @@ static gh_actor_motion_status heavy_hit_00285c58(gh_enemy_other_move *s, gh_enem
   return GH_ACTOR_MOTION_OK;
 }
 
+#include "game_enemy_other_r408_switch.inc"
+
 gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
     gh_enemy2a2_virtual_init *actor,const gh_title_player_view *player)
 {
@@ -2142,10 +2145,17 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
         put(p+0x600,word(p+0x600)&0x7fffffffu);
         s->stage=5;
     }
-    if((s->stage==5&&p[0x2f4]==2)||
-       (s->stage>=HEAVY_DEATH_DISPATCH&&s->stage<=HEAVY_DEATH_RELEASE)){
-        gh_actor_motion_status status=heavy_death(s,actor);
-        if(status)return status;
+    if ((s->stage == 5 && !p[0x2f4] && p[0x2f5] == 7 &&
+         gh_enemy2a2_is_r408_entry(&actor->prefix.request, work->room)) ||
+        (s->stage >= R408_SW_BIND && s->stage <= R408_SW_TIMER)) {
+      gh_actor_motion_status z = heavy_r408_switch_002873b8(s, actor);
+      if (z)
+        return z;
+    } else if ((s->stage == 5 && p[0x2f4] == 2) ||
+               (s->stage >= HEAVY_DEATH_DISPATCH && s->stage <= HEAVY_DEATH_RELEASE)) {
+      gh_actor_motion_status status = heavy_death(s, actor);
+      if (status)
+        return status;
     } else if ((s->stage == 5 && p[0x2f4] == 1 && p[0x2f5] == 0 &&
                 heavy_registered_reaction_owner(&actor->prefix)) ||
                (s->stage >= HEAVY_LIGHT_SELECT && s->stage <= HEAVY_LIGHT_OPACITY)) {

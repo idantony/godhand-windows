@@ -419,6 +419,17 @@ int gh_enemy252_is_r302_entry(const gh_enemy_request *r,uint16_t room)
   !r->appearance&&!r->entry_number&&r->flags==0x40080000u&&!r->dependency_flags;
 }
 
+/* R302 REL688 ->SetEm1/2 after the original A00 camera. Source EMS
+ * flags88000000/84000008 lose only the deferred bit at2952D0; preserve
+ * app6 and DF1 so the real MD1/MD2 and TXE22B/22F are selected. */
+int gh_enemy252_is_r302_reinforcement(const gh_enemy_request *r, uint16_t room)
+{
+  if (!r || room != 0x302 || r->object_kind != 0x252 || r->appearance != 6 || r->dependency_flags != 1)
+    return 0;
+  return (r->entry_number == 1 && r->dependency_kind == 0x204 && r->flags == 0x08000000u) ||
+         (r->entry_number == 2 && r->dependency_kind == 0x21e && r->flags == 0x04000008u);
+}
+
 /* Original REL644 SetEm clears only the deferred80000000 bit. */
 int gh_enemy278_is_r303_partner(const gh_enemy_request *r,uint16_t room)
 {
@@ -511,7 +522,7 @@ int gh_enemy_stage4_is_cem00_entry(const gh_enemy_request*r,uint16_t room){
   * actors in the same EM0A pack. The first2A3 row is a separate factory. */
  if (r && room == 0x408 && r->object_kind == 0x20a && !r->appearance && !r->dependency_flags) {
    return (r->entry_number >= 1 && r->entry_number <= 4 && r->dependency_kind == 0x240 &&
-           r->flags == 0xd4000000u) ||
+           (r->flags == 0xd4000000u || r->flags == 0x54000000u)) ||
           (r->entry_number >= 5 && r->entry_number <= 6 && r->dependency_kind == 0x21d && !r->flags);
  }
 
@@ -704,7 +715,8 @@ int gh_enemy_is_cem00_placement(const gh_enemy_request *request,uint16_t room)
          gh_enemy_stage6_is_cem00_entry(request, room) || gh_enemy_stage5_is_cem00_entry(request, room) ||
          gh_enemy_stage2_is_cem00_entry(request, room) || gh_enemy_stage3_is_cem00_entry(request, room) ||
          gh_enemy_stage4_is_cem00_entry(request, room) || gh_enemy278_is_r303_entry(request, room) ||
-         gh_enemy278_is_r303_partner(request, room) || gh_enemy252_is_r302_entry(request, room);
+         gh_enemy278_is_r303_partner(request, room) || gh_enemy252_is_r302_entry(request, room) ||
+         gh_enemy252_is_r302_reinforcement(request,room);
 }
 
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room)

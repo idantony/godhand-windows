@@ -1074,11 +1074,15 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   const int r704_dart_copies = registered_object && attack_profile == 0x001f00bdu && mode == 8 &&
                                !r[0xbe] && r[0xbf] == 255 && w(r + 0x16c) == 1 && !w(r + 0x170) &&
                                !w(r + 0x13c) && w(r + 0x18c) == 30;
-  if (!r704_dart_copies && !event_copies && !nested_copies && !r501_cannon && !r804_world && !late_death &&
-      !r704_fx_emitter(e, &source) && !gh_effect_em6a_entry_emitter_is_bound(&source) &&
-      !r406_attack_emitter_bound(e, &source) && !r203_hold && !shield_player_hold && !r203_evade &&
-      !em03_ground && !radial && !em79_hold17 && !em65_player_effect &&
-      (!player_attachment || (!boost && !boss_throw && !heat_activation))) {
+  /* AA04 row11 is the real part0 mode0 ring. The captured producer
+   * validates the complete16-row EST, actual part and resource epoch. */
+  const int r302_signal_copies =
+      attack_profile == 0x000400aau && !mode && !r[0xbe] && r302_attack_emitter_bound(&source);
+  if (!r302_signal_copies && !r704_dart_copies && !event_copies && !nested_copies && !r501_cannon &&
+      !r804_world && !late_death && !r704_fx_emitter(e, &source) &&
+      !gh_effect_em6a_entry_emitter_is_bound(&source) && !r406_attack_emitter_bound(e, &source) &&
+      !r203_hold && !shield_player_hold && !r203_evade && !em03_ground && !radial && !em79_hold17 &&
+      !em65_player_effect && (!player_attachment || (!boost && !boss_throw && !heat_activation))) {
     *f = 0x2faca8;
     return GH_EFFECT_UNSUPPORTED;
   }

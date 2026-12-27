@@ -56,19 +56,32 @@ static int r400_wake_pair(const gh_enemy202_move*s,size_t row,unsigned blend)
 {return bound_recovery_row(s,row)&&completed_registered_motion_call(s,0,blend,2u*s->runtime.entry->object.view.bytes[0x17c3]);}
 static int registered_r400_wait(const gh_enemy202_move*s,const uint8_t*p)
 {
- if(!registered_r400_wake_owner(s,p)||p[0x2f7]||
-  (s->pending_ai_pc!=0x23b968&&s->pending_ai_pc!=0x23c620))return 0;
- const unsigned stage=s->substate67_stage;
- if(s->substate67_phase==(s->pending_ai_pc==0x23b968?0x6b:0x6c)&&
-  ((stage>=106&&stage<=109)||(stage>=5&&stage<=32)))
-  return r400_wake_pair(s,0x13e8,10)||r400_wake_pair(s,0x13f0,10);
- if(half(p+0x2f4)!=(s->pending_ai_pc==0x23b968?0x6b00:0x6c00)||p[0x2f6]>1)return 0;
- if(p[0x2f6])return r400_wake_pair(s,0x13e8,10)||r400_wake_pair(s,0x13f0,10);
- if(s->substate67_motion.active)return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry,&s->substate67_motion,
-  s->runtime.motion,s->reaction_resource_offset,s->reaction_resource_offset+4,0,10,2u*p[0x17c3],1)&&
-  (s->reaction_resource_offset==0x13e8||s->reaction_resource_offset==0x13f0);
- if(s->pending_ai_pc==0x23c620&&p[0x436]&&r400_strike_pair(s,p))return 1;
- return r400_wake_pair(s,0x10a8,0)||r400_wake_pair(s,0x10a8,10)||r400_wake_pair(s,0x10b0,10)||r400_wake_pair(s,0x10c0,10);
+  /* 43AC50/43AEE0[21D-202] select 23BBF4/23C998. R408 MD3
+  * shares the 13E8/13F0 selector and its single original MT draw. */
+  const int md3 = r408_em1d_movement_owner(s, p);
+  if ((!md3 && !registered_r400_wake_owner(s, p)) || p[0x2f7] ||
+      (s->pending_ai_pc != 0x23b968 && s->pending_ai_pc != 0x23c620))
+    return 0;
+  const unsigned stage = s->substate67_stage;
+  if (s->substate67_phase == (s->pending_ai_pc == 0x23b968 ? 0x6b : 0x6c) &&
+      ((stage >= 106 && stage <= 109) || (stage >= 5 && stage <= 32)))
+    return r400_wake_pair(s, 0x13e8, 10) || r400_wake_pair(s, 0x13f0, 10);
+  if (half(p + 0x2f4) != (s->pending_ai_pc == 0x23b968 ? 0x6b00 : 0x6c00) || p[0x2f6] > 1)
+    return 0;
+  if (p[0x2f6])
+    return r400_wake_pair(s, 0x13e8, 10) || r400_wake_pair(s, 0x13f0, 10);
+  if (s->substate67_motion.active)
+    return gh_actor_motion_matches_pending_enemy_call(
+               s->runtime.entry, &s->substate67_motion, s->runtime.motion, s->reaction_resource_offset,
+               s->reaction_resource_offset + 4, 0, 10, 2u * p[0x17c3], 1) &&
+           (s->reaction_resource_offset == 0x13e8 || s->reaction_resource_offset == 0x13f0);
+  if (s->pending_ai_pc == 0x23c620 && p[0x436] && r400_strike_pair(s, p))
+    return 1;
+  if (md3)
+    return r400_wake_pair(s, 0x10a8, 0) || r400_wake_pair(s, 0x10a8, 10) || r400_wake_pair(s, 0x10b0, 10) ||
+           r400_wake_pair(s, 0x1420, 10);
+  return r400_wake_pair(s, 0x10a8, 0) || r400_wake_pair(s, 0x10a8, 10) || r400_wake_pair(s, 0x10b0, 10) ||
+         r400_wake_pair(s, 0x10c0, 10);
 }
 static int registered_r400_approach(const gh_enemy202_move*s,const uint8_t*p)
 {
@@ -119,7 +132,9 @@ static int registered_r400_choice(const gh_enemy202_move*s,const uint8_t*p)
 }
 static int registered_r400_return(const gh_enemy202_move*s,const uint8_t*p)
 {
- if(!registered_r400_wake_owner(s,p))return 0;
+ if(!registered_r400_wake_owner(s,p)&&
+    !((s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620)&&
+      s->substate67_stage==105&&r408_em1d_movement_owner(s,p)))return 0;
  if (s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 && s->state71_exit &&
      word(p + 0x2f4) == 0x11500 && p[0x436])
    return r400_strike_pair(s, p);

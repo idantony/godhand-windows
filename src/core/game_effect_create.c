@@ -14241,6 +14241,14 @@ int gh_effect_r704_37e_copies15_is_bound(const gh_game_effects *e, const gh_effe
 unsigned gh_effect_esp_type15_copies(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
  if(!v||v->type!=0x15||v->payload_size!=0x400||v->record.size!=0x2f0)return 0;
+ /* Original2F28E8 adds one for mode0: authored15 means16 copies.
+  * AA04 row11 FNV C23A23F4EAF409A1 is already part of the full
+  * captured R302 EST proof; retain it across the2504->24EC transition. */
+ if (v->payload && w(v->payload + 0x23a) == 0x000400aau && !w(v->payload + 0x10c) &&
+     !v->record.bytes[0xbe] && !v->record.bytes[0xbf] && w(v->record.bytes + 0x13c) == 0x3e4ccccdu &&
+     !w(v->record.bytes + 0x16c) && !w(v->record.bytes + 0x170) && w(v->record.bytes + 0x18c) == 15 &&
+     r302_attack_esp_bound(e, v))
+   return 16;
  if(gh_effect_r501_cannon_esp_is_bound(e,v))return w(v->record.bytes+0x18c)+1;
  /* 1CA2D4's37E uses BD1F mode1: exactly30 line copies, not31 ring points. */
  if(gh_effect_r704_37e_copies15_is_bound(e,v))return 30;

@@ -555,9 +555,23 @@ static int registered_heavy_model(const gh_actor_model *model,unsigned kind,int 
     registered==&entry->object;
 }
 
+static int registered_r408_ema3_model(const gh_actor_model *model)
+{
+  if (!registered_heavy_model(model, 0x2a3, 0) ||
+      !gh_enemy2a2_is_r408_entry(&model->enemy_entry->request, model->work->room))
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const gh_object_view *r = &e->resource;
+  gh_bundle_entry md;
+  return r->kind == 0x2a3 && r->file_extent == 544352u && r->source.owner &&
+         !gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent) &&
+         !gh_enemy_bundle_find(r->bytes, r->file_extent, "MD", 0, &md) && model->script.bytes == md.bytes &&
+         model->script.size == md.size && model->root.bytes[0x1560] == 8 && !model->root.bytes[0x1561] &&
+         !word(model->root.bytes, 0x1554) && !word(model->root.bytes, 0x155c);
+}
 int gh_enemy_entry_model_is_registered_heavy(const gh_actor_model *model)
 {
-  return registered_heavy_model(model, 0x2a2, 0) ||
+  return registered_r408_ema3_model(model) || registered_heavy_model(model, 0x2a2, 0) ||
          (registered_heavy_model(model, 0x2a3, 0) &&
           gh_enemy2a2_is_r205_entry(&model->enemy_entry->request, model->work->room) &&
           model->root.bytes[0x1560] == 5 && model->root.bytes[0x1561] == 10) ||

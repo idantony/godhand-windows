@@ -39,6 +39,7 @@
 #include "sdk_rotation_trig.h"
 #include "game_actor_motion_r302_square.h"
 #include "game_actor_motion_r302_signal8f.h"
+#include "game_actor_motion_r302_reinforcement.h"
 #include "game_actor_motion_r401_wait.h"
 #include "game_actor_motion_r804_entry.h"
 #include "game_actor_motion_late_take.h"
@@ -5007,6 +5008,7 @@ static int registered_exchanged_grab_owner(const gh_enemy202_move *,const uint8_
 static int registered_default_grab_motion(const gh_enemy202_move *);
 static int r804_em79_grab_owner(const gh_enemy202_move *,const uint8_t *);
 static int r402_md0_default_grab_owner(const gh_enemy202_move *,const uint8_t *);
+static int r402_md0_chase_return(const gh_enemy202_move *,const uint8_t *);
 static int registered_released_triangle_reaction(const gh_enemy202_move *,const uint8_t *);
 
 static int runtime_motion_invocation(const gh_enemy202_move *s,uint32_t start,unsigned blend,
@@ -5498,6 +5500,29 @@ static int registered_own_motion_resource(const gh_enemy202_move *);
 static int r206_initial_owner(const gh_enemy202_move *, const uint8_t *);
 /* 435940 and 435B40 use the live dependency after texture exchange.
  * 209 reverses row order. 21C keeps its own pair with the left shield. */
+/* The two original R408 MD3 actors share physical EM0A, not R400's
+ * EM10/MD1 resource. Keep their authored EMS and acquired MD identity. */
+static int r408_em1d_movement_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
+  if (!e || !s->runtime.motion || s->runtime.entry != e || s->runtime.motion != &s->enemy->motion.motion ||
+      s->runtime.timers != &s->enemy->timers || !e->b.work || e->b.work->room != 0x408 ||
+      e->object.view.bytes != p || e->request.object_kind != 0x20a || e->request.dependency_kind != 0x21d ||
+      e->request.entry_number < 5 || e->request.entry_number > 6 || e->request.appearance ||
+      e->request.flags || e->request.dependency_flags ||
+      !gh_enemy_stage4_is_cem00_entry(&e->request, 0x408) || e->initialize.model.occurrence != 3 ||
+      e->initialize.model.model.part_count != 30 || !e->resource.file_extent_known ||
+      e->resource.file_extent != 4351616u || !registered_motion(&s->runtime) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) ||
+      !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model) || !positive_hp(p) ||
+      word(p + 0x564) != 0x21d || word(p + 0x1648) != 0x21d || word(p + 0x1644) || word(p + 0x164c) ||
+      p[0x1650] || p[0x1651] != e->request.entry_number || half(p + 0x640) != e->request.entry_number ||
+      p[0x17c3] || word(p + 0x6e4) || word(p + 0x6e8) || word(p + 0x6ec) || word(p + 0x6f0) ||
+      s->enemy->timers.held || s->enemy->timers.loose || s->enemy->timers.room_weapon_factory ||
+      s->enemy->timers.room_weapon_handle || s->enemy->timers.room_weapon_stage)
+    return 0;
+  return 1;
+}
 static unsigned stage_turn_row(const gh_enemy202_move *s, const uint8_t *p, int positive)
 {
   /*The same dependency turn selector authenticates the issued C1
@@ -5508,6 +5533,15 @@ static unsigned stage_turn_row(const gh_enemy202_move *s, const uint8_t *p, int 
     return 0;
   const gh_enemy_entry *e = &s->enemy->entry;
   const uint32_t dep = word(p + 0x564);
+  /* 435940[40] and 435B40[40] select 214378 and 214524.
+   * The R402 home turn keeps its C1 through the common 2705D8 tail. */
+  if (dep == 0x240 && r402_md0_default_grab_owner(s, p) &&
+      ((half(p + 0x2f4) == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1) ||
+       (!word(p + 0x2f4) && (s->substate67_stage == 59 || s->substate67_stage == 61))))
+    return positive ? 0xe4u : 0xdcu;
+  /*435940/435B40[21D-200] select the actual MD3 10CC/10D4 pair. */
+  if (r408_em1d_movement_owner(s, p) && p[0x2f7] <= 1)
+    return positive ? 0x10d4 : 0x10cc;
   if (e->b.work && e->b.work->room == 0x700 && (dep == 0x224 || dep == 0x20f || dep == 0x226)) {
     unsigned row = gh_r700_turn_pair(&s->runtime.motion->b);
     /* 214728 calls the selector once more after 2705D8 restored idle.
@@ -8755,6 +8789,27 @@ static int stage4_md0_idle_choice(const gh_enemy202_move *s, const uint8_t *p)
 
 /*435720[240-202] ->213F68: own R402 MD0 chaseB8/BC.
  *214274 calls262AA8 after the real sample/root/rank gate. */
+/* Original214184 chooses on a wrapped own B8 sample. The same
+ * invocation can reach2141EC after the first choice has already written
+ * idle; do not rebind it or consume another selector draw to certify it. */
+static int r402_md0_chase_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !r402_md0_default_grab_owner(s, p) || s->pending_ai_pc != 0x213ea8 || !s->runtime.motion ||
+      s->runtime.timers != &s->enemy->timers || s->enemy->entry.object.view.bytes != p || p[0x1864] > 1 ||
+      !completed_registered_motion_call(s, 0, 10, 0) || !bound_recovery_row(s, 0xb8))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!m->motion.frames || m->step_stage || m->sequence_stage || m->sequence_pending ||
+      !completed_interval_sample(m, p, 0))
+    return 0;
+  const int wrapped = stride_wrapped(m, p, m->motion.frames);
+  if (half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1)
+    return (s->substate67_stage == 203 && wrapped) ||
+           (s->substate67_stage == 207 && !p[0x2f7] && isfinite(number(word(p + 0x618))) &&
+            number(word(p + 0x618)) > 9.0f);
+  return !word(p + 0x2f4) && s->substate67_stage == 207 && wrapped;
+}
+
 static int r402_md0_chase_choice(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !stage4_md0_registered(s, p) || s->runtime.entry->b.work->room != 0x402 ||
@@ -11581,6 +11636,11 @@ static size_t airborne_wait_row(const gh_enemy202_move *s, const uint8_t *p)
     if (!entry->b.work || r->appearance != 6)
       return 0;
     const uint32_t room = entry->b.work->room;
+    if (registered_motion(&s->runtime) && gh_r302_reinforcement_resource(&enemy->motion.motion.b) &&
+        s->runtime.entry == entry && s->runtime.motion == &enemy->motion.motion &&
+        p == entry->object.view.bytes && !p[0x2f7] && !word(p + 0x6ec) && !enemy->timers.held &&
+        !enemy->timers.loose)
+      return r->entry_number == 2 ? 0x10a8 : 0x98;
     /* R301 REL11C8 deposits the two real appearance6 EM0C/MD2
      * guards.434470[20C-202]->211088 uses their own1EAC/1EB0. */
     if (room == 0x301 && r->object_kind == 0x270 && r->dependency_kind == 0x20c &&
@@ -11657,6 +11717,10 @@ static gh_actor_motion_status advance_airborne_wait_00210ee8(gh_enemy202_move *s
         const int held=word(p+0x6ec)||gh_enemy_timers_held_weapon(&enemy->timers);
         size_t motion_row=0x648,sequence_row=0x9c;
         if(held){motion_row=0x44c;sequence_row=0x450;
+        } else if (gh_r302_reinforcement_resource(&motion->b)) {
+          /*434470[22B/22F-202] ->210F88/210FC8. */
+          motion_row = request->entry_number == 2 ? 0x10a8 : 0x98;
+          sequence_row = motion_row + 4;
         } else if (r600_mount_passenger(enemy)) {
           /*434470 indexes the live TXE emNo, not request dependency. */
           motion_row = word(p + 0x564) == 0x21a ? 0x10a8 : 0x98;
@@ -17545,7 +17609,8 @@ static gh_actor_motion_status enemy_move(gh_enemy202_move *s,gh_enemy_actor *ene
     gh_title_player_view *view=&rt->entry->object.view;
     uint8_t *p=view->bytes;
     if(view->size<0x1774||view->original_vtable214!=0x4479c8)return GH_ACTOR_MOTION_ARGUMENT;
-    if(half(p+0x2fe)==0x252&&!registered_r302_em52_owner(rt))
+    if(half(p+0x2fe)==0x252&&!registered_r302_em52_owner(rt)&&
+       !(registered_motion(rt)&&gh_r302_reinforcement_resource(&rt->motion->b)))
         return stop(s,0x208be0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(half(p+0x2fe)==0x278&&!registered_r303_em78_owner(rt)&&!registered_r303_partner_owner(rt))
         return stop(s,0x208be0,GH_ACTOR_MOTION_UNSUPPORTED);

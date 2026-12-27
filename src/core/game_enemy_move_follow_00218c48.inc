@@ -46,8 +46,13 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                                            !enemy->timers.room_weapon_factory
                                        ? gh_r200_at07_goto_row(&motion->b)
                                        : 0;
+    /* R402 EMS0's original mode6 home walk: 4366E0[240-202]
+     * is218D30 (C0/C4), followed by436F00[6]->219EE0. */
+    const int r402_home_walk = mode == 6 && r402_md0_default_grab_owner(s, p) &&
+                               !enemy->timers.room_weapon_factory && !enemy->timers.room_weapon_stage &&
+                               !enemy->timers.room_weapon_drop_stage;
     const int walk_owner =
-        at07_goto_row || deck_row ||
+        r402_home_walk || at07_goto_row || deck_row ||
         ((mode == 2 || mode == 6) && gh_r501_em17_binding(&motion->b) && registered_stage6_owner(s, p)) ||
         em05_walk || r206_walk || r604_walk || md2_walk ||
         (dependency != 0x227 && (mode == 6 || mode == 2) && registered_home_owner(s, p));
@@ -75,7 +80,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                                     r300_home_equipment(s) && !enemy->timers.loose && !word(p + 0x6ec)
                                 ? r300_destination_row(dependency)
                                 : 0;
-    const size_t destination_row = street                                              ? street
+    const size_t destination_row = r402_home_walk ? 0xc0u : street                                              ? street
                                    : at07_goto_row                                     ? at07_goto_row
                                    : (walk_owner && gh_r201_solo_resource(&motion->b)) ? 0xd10
                                    : md4_goto                                          ? md4_goto

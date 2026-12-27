@@ -220,19 +220,25 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
      gh_effect_event_part_is_bound(emitter->record,emitter->actor,NULL);
   /* EM30 room2 uses the same original bit21 position wave on part20. */
   const int transform =
-      (w(source+0x18c)==0x1500a8u&&part==0&&(w(r+4)&0x200000u)&&
-       gh_effect_registered_object_emitter_is_bound(c->b.storage.effects,emitter)) ||
+      /*AA04 rows12..15: real attached part0 radial sprites. The
+       * source predicate includes the issued R302 slot/part/epoch and
+       * complete16-row EST hashes; this does not admit arbitrary type0.*/
+      (w(source + 0x18c) == 0x000400aau && part == 0 && !r[0x133] && w(r + 4) == 0x00e00000u &&
+       gh_effect_em03_emitter_is_bound(c->b.storage.effects, emitter)) ||
+      (w(source + 0x18c) == 0x1500a8u && part == 0 && (w(r + 4) & 0x200000u) &&
+       gh_effect_registered_object_emitter_is_bound(c->b.storage.effects, emitter)) ||
       gh_effect_r501_ship_root_emitter_is_bound(c->b.storage.effects, emitter) ||
       gh_enemy3031_em30_emitter_bound(c->b.storage.effects, emitter) ||
       gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, emitter) || ev22_radial ||
-      (!r[0x133]&&h(source+0x18c)==0xcd&&gh_effect_em03_emitter_is_bound(c->b.storage.effects,emitter)) ||
+      (!r[0x133] && h(source + 0x18c) == 0xcd &&
+       gh_effect_em03_emitter_is_bound(c->b.storage.effects, emitter)) ||
       gh_effect_final_radial_bound(c->b.storage.effects, w(source + 0x18c), emitter->record, emitter->actor,
                                    emitter->selector) ||
       (w(source + 0x18c) == 0x00010058u && part == 0) || (w(source + 0x18c) == 0x003d0058u && part >= 0) ||
       ((w(source + 0x18c) == 0x000600c2u || w(source + 0x18c) == 0x000a00c2u ||
-        w(source + 0x18c) == 0x000b00c2u ||
-        w(source + 0x18c) == 0x001d00c2u || w(source + 0x18c) == 0x001e00c2u ||
-        w(source + 0x18c) == 0x000f00c2u || w(source + 0x18c) == 0x002000c2u) &&
+        w(source + 0x18c) == 0x000b00c2u || w(source + 0x18c) == 0x001d00c2u ||
+        w(source + 0x18c) == 0x001e00c2u || w(source + 0x18c) == 0x000f00c2u ||
+        w(source + 0x18c) == 0x002000c2u) &&
        part == 0 && r[0x133] == 4 && gh_effect_em6a_entry_emitter_is_bound(emitter));
   gh_effect_status status=transform?
      gh_effect_transform_position_00301c20(next,c->b.storage.effects,emitter,mirrored,scale,position,&f):

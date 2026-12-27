@@ -351,6 +351,17 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
   if(gh_enemy225_is_r604_entry(&e->request,e->b.work->room))scale=0x3f99999a; /*42CD00[204]->202A78.*/
   const gh_late_boss *late=gh_late_boss_placement(&e->request,e->b.work->room);
   if(late)scale=late->scale;
+  if (gh_enemy252_is_r302_reinforcement(&e->request, e->b.work->room)) {
+    /*42CD00[22B-204] ->202A78, [22F-204] ->202A9C. The
+    * real DF1 texture exchange has already published the live dependency.*/
+    if ((e->request.entry_number == 1 && runtime_dependency != 0x22b) ||
+        (e->request.entry_number == 2 && runtime_dependency != 0x22f)) {
+      s->frontier = 0x2082c0;
+      e->frontier = s->frontier;
+      return GH_ACTOR_MODEL_UNSUPPORTED;
+    }
+    scale = runtime_dependency == 0x22b ? 0x3f99999au : 0x3f933333u;
+  }
   if(r302)scale=0x3f8ccccd; /* Original202B5C. */
   put(p,0x110,scale);put(p,0x118,scale);put(p,0x114,scale);s->stage=3;
  }
