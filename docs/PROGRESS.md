@@ -5,6 +5,40 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="stage4-entry"></a>
+## From the ship to Stage 4 / 从甲板到第四关
+
+An assisted CPU run started in R304, boarded the ship, scored all 15
+cannon hits and defeated both ambushers. It returned to R304 at point 2,
+spent the key at the door and crossed R305. After the R302 boss fight
+it ran the results, EV15, the map menu and EV16. R400 became active at
+update 15,633. The run continued to update 18,174.
+
+CPU 辅助回放从 R304 登船，命中全部 15 炮，击败两名伏兵，回到 R304 的 2 号入口。
+在门前使用钥匙后穿过 R305，打完 R302 首领战，经过结算、EV15、地图菜单和 EV16。
+第 15,633 次更新进入第四关 R400，继续运行到第 18,174 次更新。
+
+| Check / 检查 | Result / 结果 |
+|---|---|
+| Boss / 首领 | Test lowered HP from 2,144 to 1. The player's punch took it to zero at update 8,766. / 测试把首领从 2,144 血降到 1 血，玩家在第 8,766 次更新出拳打倒首领。 |
+| Return checkpoint / 下船后检查点 | Compared 6,503–16,674 against 729–10,900. All 10,172 updates and 5,771 observed enemy records on each side matched after fixed counter offsets. / 对齐固定计数差值后，两条路线重叠的 10,172 次更新及各自记录的 5,771 条敌人数据全部一致。 |
+| Windows / 原生窗口 | The shorter replay presented 2,968 scenes. All 10,172 gameplay samples matched the CPU run exactly. / 短路线显示了 2,968 帧画面，10,172 次游戏状态采样与 CPU 逐项一致。 |
+| Captures / 画面 | All six world and composite pairs showed content. They cover the hit, EV14, EV15, the map, EV16 and R400. / 六组场景图和合成图均有内容，覆盖最后一击、EV14、EV15、地图、EV16 和 R400。 |
+| Audio / 声音 | All 80 exit waits were accepted. Active sound counts differed at 72 waits and raw readiness differed at 71. Strict verification failed. / 80 次退出等待均被接受，其中 72 次音效节点数不同，71 次底层就绪状态不同，严格验证未通过。 |
+
+The Windows test used a hidden, muted window and skipped drawing during
+eight intervals. Simulation continued throughout. The route used scripted
+inputs, positioning, player protection and combat assists. A separate
+Windows run kept the boss at full HP and saw player HP fall from 100
+to 38. It ended during the fight. One composite was black during a door
+fade in that earlier run. Normal full-health victory, continuous graphics
+and real-time audio remain open.
+
+Windows 测试使用隐藏静音窗口，八段区间跳过绘制，游戏逻辑持续运行。测试用了脚本输入、
+定位、玩家保护和战斗辅助。另一次 Windows 回放保留首领满血，玩家从 100 血被打到
+38 血，测试在战斗中结束。那次回放有一张合成图遇到开门淡出，全屏为黑色。
+正常血量下取胜、连续画面和实时声音仍需验证。
+
 <a id="stage3-mast"></a>
 ## R301 cannon victory and Retry / R301 炮战胜利与重试
 

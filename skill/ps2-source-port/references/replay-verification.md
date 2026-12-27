@@ -1,5 +1,23 @@
 # Replay verification
 
+## Compare a later checkpoint against a long route
+
+Keep the room's numeric pages, random state, object handles and timers.
+Use two real first-active samples. Replay inputs from each checkpoint
+with the same simulation offsets. Compare the exact shared window with
+`tools/compare-native-routes.py LONG.gz SHORT.gz --left-start 6503 --right-start 729 --length 10172 --relative-tick --relative-scene --relative-player-counter --relative-room-epoch --require-match`.
+The last flag returns 1 on a difference and 2 for invalid input.
+Record both observed enemy row counts. For R304 to R400 the counts were
+5771 each. Long minus short was 5774 ticks, 5772 scenes, 3349 player
+updates and 2 room epochs. Allow only a fixed offset per counter over
+the whole window. Keep enemy handles, HP, stamps, RNG and all later
+epoch changes exact. A missing trace cannot prove a room was empty.
+
+Separately replay the exact short input in Windows with no offsets.
+Check the actual capture images, sound exit waits, raw readiness and
+live sound counts independently. Matching an accepted wait tape does
+not show that the device drained its queue on the same ticks.
+
 ## Read effect and sound tables before extending a replay
 
 For a repeated effect lookup use `tools/inspect-effect-source.py --iso ISO

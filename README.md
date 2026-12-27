@@ -12,11 +12,18 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**Windows reached Stage 4 through the Stage 3 results and map.**
+An assisted replay defeated the R302 boss, played both transition scenes
+and entered R400. All 10,172 recorded gameplay samples matched the CPU
+run. The test lowered the boss to 1 HP. Sound queue timing still differed.
+[Route, screenshots checked and limits](docs/PROGRESS.md#stage4-entry)
+
 **Windows now shows the ship battle and the falling mast in R301.**
 The assisted replay landed all 15 cannon hits. All 27,022 gameplay samples
 matched the CPU run. Sound queues drained at different times. A separate
 CPU test lost the encounter and restarted it from Retry.
 [Results and test conditions](docs/PROGRESS.md#stage3-mast)
+
 **Windows now shows the Stage 3 street key, the open door and the R303 boss fight.**
 The boss landed a hit that took the player from 100 HP to 72. A separate CPU
 replay used assisted positioning and reduced enemy HP to defeat the boss,
@@ -778,10 +785,16 @@ substantial verified milestones.
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
 
+**Windows 已经从第三关结算和地图菜单进入第四关。**
+辅助回放把 R302 首领降至 1 点血，用拳击完成最后一击，经过两段过场进入 R400。
+10,172 次游戏状态采样与 CPU 回放一致，声音队列清空时间仍有差异。
+[路线、画面检查和限制](docs/PROGRESS.md#stage4-entry)
+
 **Windows 已能显示 R301 的炮战和桅杆倒下的过程。**
 辅助回放命中全部 15 炮，27,022 次游戏状态采样与 CPU 一致。两边的声音队列清空
 时间仍有差异。另一次 CPU 测试验证了炮战失败后选择重试并恢复战斗。
 [结果与测试条件](docs/PROGRESS.md#stage3-mast)
+
 **Windows 已能显示第三关街道拿钥匙、开门和 R303 首领战。**
 首领击中玩家，玩家生命值从 100 降到 72。另一次 CPU 回放使用辅助定位，
 把目标降到 1 点血后出拳击倒首领，拾取下一把钥匙并进入 R304。

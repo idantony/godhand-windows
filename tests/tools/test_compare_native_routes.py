@@ -79,5 +79,97 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(r[0]["fields"]["hp"], {"left": 10, "right": 9})
 
 
+class WindowComparisonTests(unittest.TestCase):
+    setUp = ComparisonTests.setUp
+
+    def window_log(self, name, start, scene_base, counter_base, epoch_base, *, handle=7, drift=False, count=3):
+        import gzip
+        rows = []
+        for index in range(count):
+            tick = start + index
+            enemy = dict(tick=tick, room=261, room_epoch=epoch_base + (2 if drift and index == 2 else index // 2),
+                         handle=handle, stamp=2, hp=30-index)
+            row = state(tick)
+            row.update(scene=scene_base + index, room_epoch=enemy["room_epoch"])
+            row["player"][1] = counter_base + index
+            rows.extend(["NATIVE_ENEMY_STATE " + json.dumps(enemy), "QA_NATIVE_STATE " + json.dumps(row)])
+        path = Path(self.tmp.name) / name
+        payload = ("\n".join(rows) + "\n").encode()
+        if path.suffix == ".gz":
+            with gzip.open(path, "wb") as stream:
+                stream.write(payload)
+        else:
+            path.write_bytes(payload)
+        return path
+
+    def window(self, a, b, **changes):
+        options = dict(left_start=10, right_start=20, length=3, relative_tick=True, relative_scene=True,
+                       relative_player_counter=True, relative_room_epoch=True)
+        options.update(changes)
+        return core.compare(a, b, **options)
+
+    def test_gzip_equal_window_and_fixed_offsets(self):
+        a = self.window_log("a.gz", 10, 100, 300, 4)
+        b = self.window_log("b.gz", 20, 200, 500, 9)
+        result = self.window(a, b)
+        self.assertEqual(result["compared_ticks"], 3)
+        self.assertTrue(all(value is None for value in result["first_differences"].values()))
+        self.assertEqual(result["window"]["first_samples"][1]["room_epoch"], 9)
+        raw = self.window(a, b, relative_tick=False, relative_scene=False,
+                          relative_player_counter=False, relative_room_epoch=False)
+        self.assertIsNotNone(raw["first_differences"]["state"])
+
+    def test_require_match_reports_only_observed_rows(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from unittest.mock import patch
+        import sys
+
+        def cli(*args):
+            out = StringIO()
+            with patch.object(sys, "argv", ["compare-native-routes.py", *map(str, args)]), redirect_stdout(out):
+                code = core.main()
+            return code, json.loads(out.getvalue())
+
+        a = self.window_log("a.gz", 1, 100, 300, 4)
+        b = self.window_log("b.gz", 1, 100, 300, 4, handle=8)
+        code, result = cli(a, a, "--require-match")
+        self.assertEqual(code, 0)
+        self.assertTrue(result["matched"])
+        self.assertEqual(result["observed_enemy_rows"], [3, 3])
+        self.assertEqual(cli(a, b)[0], 0)
+        self.assertEqual(cli(a, b, "--require-match")[0], 1)
+        b.write_bytes(b.read_bytes()[:-5])
+        self.assertEqual(cli(a, b, "--require-match")[0], 2)
+
+    def test_reversed_tick_cannot_escape_window(self):
+        a = self.window_log("a", 10, 100, 300, 4)
+        b = self.window_log("b", 20, 200, 500, 9)
+        with a.open("a") as log:
+            print("QA_NATIVE_STATE", json.dumps(state(9)), file=log)
+        with self.assertRaisesRegex(ValueError, "reversed"):
+            self.window(a, b)
+
+    def test_enemy_handles_remain_strict_and_epoch_cannot_drift(self):
+        a = self.window_log("a", 10, 100, 300, 4)
+        b = self.window_log("b", 20, 200, 500, 9, handle=8)
+        self.assertIsNotNone(self.window(a, b)["first_differences"]["enemies"])
+        b = self.window_log("b", 20, 200, 500, 9, drift=True)
+        self.assertEqual(self.window(a, b)["first_differences"]["enemies"]["tick"], 2)
+
+    def test_window_must_have_exact_length_and_start(self):
+        a = self.window_log("a", 10, 100, 300, 4)
+        b = self.window_log("b", 20, 200, 500, 9, count=2)
+        with self.assertRaisesRegex(ValueError, "requested 3"):
+            self.window(a, b)
+        b = self.window_log("b", 21, 200, 500, 9)
+        with self.assertRaisesRegex(ValueError, "gapped"):
+            self.window(a, b)
+        with self.assertRaises(ValueError):
+            core.compare(a, b, relative_tick=True)
+        with self.assertRaises(ValueError):
+            core.compare(a, b, left_start=10, length=3)
+
+
 if __name__ == "__main__":
     unittest.main()

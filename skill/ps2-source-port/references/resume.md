@@ -1,5 +1,22 @@
 # God Hand — active native source-port checkpoint
 
+## Ship return and Stage 4, source f7d58fa2
+
+The long assisted path reaches R301 at 976, returns to R304 point 2 at
+6503 and uses JMP1 to reach R305, then R302. Preserve the original
+3D9 item award and debit. The R304 return can leave an OM353 pending
+before Init. Retire its registered object without manufacturing a model.
+R302 had 2144 HP before the test lowered it to one. The last punch at
+8766 led to R021, R002 (EV15), R021, R004 (EV16) and R400 at 15633.
+When the map has finished its marker animation, press Down once and
+confirm Continue. A confirm on the initial Save selection opens the
+card flow. Give the marker time to reach phase two before sending input.
+
+On event teardown, inspect the surviving emitter's bank, tag, mode
+and part. EL10 used bank 6 parts 4 and 29 during EV15. The live borrow
+at Quit belonged to the shared bank 1, index 2, mode 0 on part 29.
+Keep the live resource proof separate from the teardown proof.
+
 ## R301 cannon and deck ambush, source 8285e043
 
 Test a win and a loss separately. Let the cannon script score each input.

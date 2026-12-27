@@ -1,6 +1,7 @@
 """Offline diagnostic only; does not authenticate replay evidence."""
 
 import argparse
+import gzip
 import itertools
 import json
 from pathlib import Path
@@ -15,11 +16,12 @@ def unique(pairs):
     return result
 
 
-def frames(path):
+def frames(path, *, start_tick=1, end_tick=None):
     current = None
     enemies = {}
-    last = 0
-    with Path(path).open("rb") as stream:
+    last = start_tick - 1
+    opener = gzip.open if Path(path).suffix.lower() == ".gz" else open
+    with opener(path, "rb") as stream:
         for number, raw in enumerate(stream, 1):
             if not raw.endswith(b"\n"):
                 raise ValueError(f"{path}:{number}: truncated line")
@@ -32,6 +34,15 @@ def frames(path):
             tick = row.get("tick")
             if type(tick) is not int or tick < 1:
                 raise ValueError(f"{path}:{number}: invalid tick")
+            if tick < start_tick:
+                if current is not None or enemies or last >= start_tick:
+                    raise ValueError(f"{path}:{number}: reversed tick before window start")
+                continue
+            if end_tick is not None and tick > end_tick:
+                if current is not None:
+                    yield current, enemies
+                current, enemies = None, {}
+                break
             if current is not None and tick > current["tick"]:
                 yield current, enemies
                 current, enemies = None, {}
@@ -66,7 +77,7 @@ def frames(path):
             yield current, enemies
         elif enemies:
             raise ValueError(f"{path}: enemy observations without state")
-    if not last:
+    if last < start_tick:
         raise ValueError(f"{path}: no state observations")
 
 
@@ -94,17 +105,76 @@ def enemy_hits(previous, current):
     ]
 
 
-def compare(left, right):
+def selected_frames(path, start, length, relative, anchor):
+    count = 0
+    for state, enemies in frames(path, start_tick=start, end_tick=start + length - 1):
+        if not anchor:
+            anchor["tick"] = state["tick"]
+            anchor["scene"] = state.get("scene")
+            anchor["player_counter"] = state["player"][1]
+            anchor["room_epoch"] = None
+        state = dict(state)
+        state["player"] = list(state["player"])
+        if relative.get("tick"):
+            state["tick"] -= anchor["tick"]
+        if relative.get("scene"):
+            if type(state.get("scene")) is not int:
+                raise ValueError(f"{path}: relative scene requires integer samples")
+            state["scene"] -= anchor["scene"]
+        if relative.get("player_counter"):
+            state["player"][1] -= anchor["player_counter"]
+        normalized = {}
+        # A single epoch base per log, never a new base at a room change.
+        for row in [state] + list(enemies.values()):
+            if relative.get("room_epoch") and "room_epoch" in row:
+                if type(row["room_epoch"]) is not int:
+                    raise ValueError(f"{path}: room_epoch must be an integer")
+                if anchor["room_epoch"] is None:
+                    anchor["room_epoch"] = row["room_epoch"]
+                # Enemy rows are copied below; the state itself is already a copy.
+                if row is state:
+                    row["room_epoch"] -= anchor["room_epoch"]
+        for row in enemies.values():
+            row = dict(row)
+            if relative.get("tick"):
+                row["tick"] -= anchor["tick"]
+            if relative.get("room_epoch"):
+                row["room_epoch"] -= anchor["room_epoch"]
+            identity = tuple(row[k] for k in ("room", "room_epoch", "handle", "stamp"))
+            normalized[identity] = row
+        count += 1
+        yield state, normalized
+    if count != length:
+        raise ValueError(f"{path}: requested {length} consecutive samples at {start}, observed {count}")
+
+
+def compare(left, right, *, left_start=None, right_start=None, length=None,
+            relative_tick=False, relative_scene=False, relative_player_counter=False,
+            relative_room_epoch=False):
+    window = any(value is not None for value in (left_start, right_start, length))
+    relative = dict(tick=relative_tick, scene=relative_scene, player_counter=relative_player_counter,
+                    room_epoch=relative_room_epoch)
+    if window:
+        if any(type(value) is not int or value < 1 for value in (left_start, right_start, length)):
+            raise ValueError("window requires positive left_start, right_start and length")
+    elif any(relative.values()):
+        raise ValueError("relative fields require an explicit two-start, equal-length window")
+    anchors = [{}, {}]
+    streams = (selected_frames(left, left_start, length, relative, anchors[0]),
+               selected_frames(right, right_start, length, relative, anchors[1])) if window else (frames(left), frames(right))
+
     first = dict.fromkeys(("state", "rng", "player_hp", "room", "input"))
     first["enemies"] = None
     previous = [None, None]
     enemies = [{}, {}]
     count = 0
     lengths = [0, 0]
-    for pair in itertools.zip_longest(frames(left), frames(right)):
+    observed_enemy_rows = [0, 0]
+    for pair in itertools.zip_longest(*streams):
         for i, frame in enumerate(pair):
             if frame is not None:
                 lengths[i] = frame[0]["tick"]
+                observed_enemy_rows[i] += len(frame[1])
         if None in pair:
             continue
         (a, ae), (b, be) = pair
@@ -134,27 +204,47 @@ def compare(left, right):
                     )
         previous = [a["player"][0], b["player"][0]]
         enemies = [ae, be]
-    return {
+    result = {
         "scope": "Diagnostic only; no receipt/hash authentication or proof of complete execution. input is recorded QA_NATIVE_STATE.input.",
         "compared_ticks": count,
+        "observed_enemy_rows": observed_enemy_rows,
         "last_ticks": lengths,
         "unequal_trace_lengths": lengths[0] != lengths[1],
         "first_differences": first,
     }
+    if window:
+        # Both generators have required the exact same sample count.
+        result["unequal_trace_lengths"] = False
+        result["window"] = dict(left_start=left_start, right_start=right_start, length=length,
+                                relative_fields=[key for key, value in relative.items() if value],
+                                first_samples=anchors,
+                                epoch_policy="one fixed first-observed offset per log; no per-room remapping")
+    result["matched"] = not result["unequal_trace_lengths"] and all(v is None for v in first.values())
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("left")
     parser.add_argument("right")
+    parser.add_argument("--left-start", type=int)
+    parser.add_argument("--right-start", type=int)
+    parser.add_argument("--length", type=int, help="Require exactly this many consecutive samples on both sides")
+    parser.add_argument("--relative-tick", action="store_true")
+    parser.add_argument("--relative-scene", action="store_true")
+    parser.add_argument("--relative-player-counter", action="store_true", help="Normalize player[1] to each first sample")
+    parser.add_argument("--relative-room-epoch", action="store_true", help="Use one fixed epoch offset per log")
+    parser.add_argument("--require-match", action="store_true", help="Exit 1 for differences and 2 for invalid input")
     args = parser.parse_args()
     try:
-        result = compare(args.left, args.right)
-    except (ValueError, OSError, TypeError) as error:
+        result = compare(args.left, args.right, left_start=args.left_start, right_start=args.right_start,
+                         length=args.length, relative_tick=args.relative_tick, relative_scene=args.relative_scene,
+                         relative_player_counter=args.relative_player_counter, relative_room_epoch=args.relative_room_epoch)
+    except (ValueError, OSError, TypeError, EOFError) as error:
         print(json.dumps({"status": "rejected", "error": str(error)}))
         return 2
     print(json.dumps(result, indent=2))
-    return 0
+    return int(args.require_match and not result["matched"])
 
 
 if __name__ == "__main__":

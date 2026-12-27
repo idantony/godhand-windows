@@ -1,5 +1,73 @@
 {
   "schema_version": 1,
+  "stage4_entry": {
+    "source": "f7d58fa20418a9180c4080f5d5c9122cf356ad7e",
+    "date": "2026-12-27",
+    "scope": "Development replays before source formatting. Assisted positioning, input, player protection, enemy holds, cooldown and reduced enemy HP. No continuous unassisted gameplay claim.",
+    "cpu": {
+      "active_rooms": [
+        "304",
+        "301",
+        "304",
+        "305",
+        "302",
+        "021",
+        "002",
+        "021",
+        "004",
+        "400"
+      ],
+      "active_ticks": [
+        729,
+        976,
+        6503,
+        6790,
+        7021,
+        9855,
+        10719,
+        13129,
+        14159,
+        15633
+      ],
+      "boss_hp_before_assist": 2144,
+      "boss_hp_after_assist": 1,
+      "finishing_hit": 8766,
+      "checked_through": 18174,
+      "short_replay": {
+        "start": 729,
+        "reference_start": 6503,
+        "updates": 10172,
+        "observed_enemy_rows_per_replay": 5771,
+        "fixed_deltas": {
+          "tick": 5774,
+          "scene": 5772,
+          "player_counter": 3349,
+          "room_epoch": 2
+        }
+      }
+    },
+    "windows": {
+      "start_room": "304",
+      "start_tick": 729,
+      "last_tick": 10900,
+      "end_room": "400",
+      "matching_gameplay_samples": 10172,
+      "scene_presentations": 2968,
+      "skipped_draw_intervals": 8,
+      "capture_pairs": 6,
+      "nonblack_world": 6,
+      "nonblack_composite": 6,
+      "accepted_exit_waits": 80,
+      "se_nodes_differences": 72,
+      "raw_ready_differences": 71,
+      "strict_verification_passed": false
+    },
+    "limits": [
+      "Assisted checkpoints and combat",
+      "Continuous rendering and visual fidelity",
+      "Real-time sound queue timing and waveform"
+    ]
+  },
   "stage3_mast": {
     "source": "43d7dac88aca064fbcddc635d5259be43c64c98d",
     "date": "2026-12-27",
