@@ -37,6 +37,7 @@ static void check_native_completion(gh_audio_output *output,const gh_se_voice_in
 
 #include "r101_death_voice_fixture.inc"
 #include "r102_pickup_de_fade_fixture.inc"
+#include "slot2_positioned_voice_fixture.inc"
 
 static void check_devil_impact(gh_audio_registry *registry,gh_disc *disc,gh_audio_output *output)
 {
@@ -244,6 +245,7 @@ int main(int argc,char **argv){
  check_devil_impact(registry,disc,output);
  check_r102_pickup_de_fade(registry,disc,output);
  check_west_em00_recovery(registry,disc,output);
+ check_slot2_positioned_pcm(disc,output);
  gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);gh_disc_close(disc);
  printf("PASS actualMC/logo program->sample->nativePCM/ADSR->muted realXAudio2 voices; LIFO, five channels, equalpriority replacement, completion/reuse; progress%llu\n",(unsigned long long)progress);return 0;
 }

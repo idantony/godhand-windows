@@ -1,3 +1,4 @@
+#include "game_casino_background_source.h"
 /* Original1D4FD0's15BCF0->15DDF8 fixed T32 upload. No cache-channel
  * allocation: the original supplies TBP3800 and CBP1CF0 explicitly. */
 gh_stage_status gh_stage_r007_background_resolve(gh_stage_textures *s, const void *raw, size_t bytes,
@@ -17,11 +18,7 @@ gh_stage_status gh_stage_r007_background_resolve(gh_stage_textures *s, const voi
       *out = &n->view;
       return GH_STAGE_OK;
     }
-  uint64_t hash = UINT64_C(14695981039346656037);
-  for (size_t i = 0; i < bytes; i++)
-    hash = (hash ^ b[i]) * UINT64_C(1099511628211);
-  if (hash != UINT64_C(0xceb92532958ed69d) && hash != UINT64_C(0xfa92a5348a346bce) &&
-      hash != UINT64_C(0x0b22467c0258a869))
+  if (!gh_casino_background_source(b, bytes))
     return GH_STAGE_UNSUPPORTED;
   gh_font_slot slot = {0};
   slot.bound = 1;

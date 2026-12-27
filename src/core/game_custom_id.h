@@ -85,6 +85,34 @@ static inline int gh_custom_id_lerp_x_002d6768(gh_custom_id_work *w, int32_t fro
   return 1;
 }
 
+/* Original2D67B0/2D6838 periodic offsets share the original phase clock. */
+static inline int gh_custom_id_sine_x_002d67b0(gh_custom_id_work *w, int32_t amplitude, uint16_t step)
+{
+  if (!w || !w->entry)
+    return 0;
+  w->offset_flags = 5;
+  w->offset_from = (float)amplitude;
+  w->offset_count = step;
+  w->offset_frame = 0;
+  return 1;
+}
+static inline int gh_custom_id_sine_y_002d6838(gh_custom_id_work *w, int32_t amplitude, uint16_t step)
+{
+  if (!w || !w->entry)
+    return 0;
+  w->offset_flags = 17;
+  w->offset_to = (float)amplitude;
+  w->offset_count = step;
+  w->offset_frame = 0;
+  return 1;
+}
+static inline void gh_custom_id_offset_reset_002d6870(gh_custom_id_work *w)
+{
+  if (w && w->entry) {
+    w->offset_flags = 0;
+    w->entry->off_x = w->entry->off_y = 0;
+  }
+}
 static inline int gh_custom_id_lerp_y_002d67f0(gh_custom_id_work *w, int32_t from, int32_t to,
                                                uint16_t frames)
 {
@@ -155,7 +183,8 @@ static inline int gh_custom_id_move_002d5de0(gh_custom_id_work *w, uint32_t *pc)
   if (!w->entry || !(w->offset_flags | w->color_flags | w->scale_flags))
     return 1;
   if (w->offset_flags &&
-      ((w->offset_flags != 3 && w->offset_flags != 9) || w->offset_frame >= w->offset_count)) {
+      ((w->offset_flags != 3 && w->offset_flags != 9 && w->offset_flags != 5 && w->offset_flags != 17) ||
+       ((w->offset_flags == 3 || w->offset_flags == 9) && w->offset_frame >= w->offset_count))) {
     *pc = 0x2d5ea8;
     return 0;
   }
@@ -181,10 +210,24 @@ static inline int gh_custom_id_move_002d5de0(gh_custom_id_work *w, uint32_t *pc)
   uint32_t color = 0;
   int ok = 1;
   if (w->offset_flags) {
-    ++next.offset_frame;
-    offset = gh_custom_id_lerp(w->offset_from, w->offset_to, (float)next.offset_frame / w->offset_count);
-    if (next.offset_frame >= w->offset_count)
-      next.offset_flags = 0;
+    if (w->offset_flags == 5 || w->offset_flags == 17) {
+      next.offset_frame = (uint16_t)(w->offset_frame + w->offset_count);
+      if (next.offset_frame >= 180)
+        next.offset_frame -= 180;
+      const uint32_t bits = 0x3c8efa35;
+      float radians, sine, cosine;
+      memcpy(&radians, &bits, 4);
+      if (gh_id_sincos_reference((float)next.offset_frame * radians, &sine, &cosine)) {
+        *pc = 0x1f7ef0;
+        ok = 0;
+      } else
+        offset = sine * (w->offset_flags == 5 ? w->offset_from : w->offset_to);
+    } else {
+      ++next.offset_frame;
+      offset = gh_custom_id_lerp(w->offset_from, w->offset_to, (float)next.offset_frame / w->offset_count);
+      if (next.offset_frame >= w->offset_count)
+        next.offset_flags = 0;
+    }
   }
   if (w->color_flags) {
     float t = 0;
@@ -228,9 +271,9 @@ static inline int gh_custom_id_move_002d5de0(gh_custom_id_work *w, uint32_t *pc)
   }
   if (fesetenv(&prior) || !ok)
     return 0;
-  if (w->offset_flags == 3)
+  if (w->offset_flags == 3 || w->offset_flags == 5)
     w->entry->off_x = offset;
-  if (w->offset_flags == 9)
+  if (w->offset_flags == 9 || w->offset_flags == 17)
     w->entry->off_y = offset;
   if (w->color_flags)
     w->entry->color_base = color;

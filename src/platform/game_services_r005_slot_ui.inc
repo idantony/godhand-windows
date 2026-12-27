@@ -33,58 +33,10 @@ static gh_scene_status room_r005_ui_initialize(gh_game_services *s,uint32_t *pc)
       *pc = 0x1e71b8;
     return GH_SCENE_ARGUMENT;
   }
-  gh_dvd_jobs *dvd = s->b.assets->dvd;
-  if (!u->stage) {
-    const char *path = s->b.work->language == 0   ? "id/idslot.idd"
-                       : s->b.work->language == 1 ? "id/local/us/idslot_us.idd"
-                                                  : NULL;
-    *pc = 0x2acfa8;
-    if (!path)
-      return GH_SCENE_UNSUPPORTED;
-    if (s->b.id->pair[0x11].bound) {
-      *pc = 0x2accf8;
-      return GH_SCENE_CALLEE;
-    }
-    size_t index;
-    gh_disc_entry file;
-    if (gh_disc_find(dvd->disc, path, &index) || gh_disc_entry_at(dvd->disc, index, &file) ||
-        file.size > SIZE_MAX)
-      return GH_SCENE_CALLEE;
-    u->image.size = (size_t)file.size;
-    u->job = gh_dvd_read_alloc(dvd, path, &u->idd, s->b.assets->heap, 0, 0, 0, 0);
-    if (!u->job) {
-      *pc = 0x200cb0;
-      return GH_SCENE_CALLEE;
-    }
-    u->stage = 1;
-  }
-  if (u->stage == 1) {
-    while (gh_dvd_check(dvd, u->job))
-      if (gh_dvd_pump(dvd) != GH_DVD_OK) {
-        *pc = 0x201160;
-        return GH_SCENE_CALLEE;
-      }
-    if (dvd->failed_id == u->job || !u->idd.pointer) {
-      *pc = 0x201160;
-      return GH_SCENE_CALLEE;
-    }
-    u->image.bytes = u->idd.pointer;
-    if (gh_id_set_data_002accf8(s->b.id, 0x11, &u->image)) {
-      *pc = 0x2accf8;
-      return GH_SCENE_CALLEE;
-    }
-    u->pair = s->b.id->pair[0x11];
-    u->stage = 2;
-  }
-  if (u->stage >= 2) {
-    const gh_id_pair *p = &s->b.id->pair[0x11];
-    if (!p->bound || p->data.bytes != u->pair.data.bytes || p->data.size != u->pair.data.size ||
-        p->texture_data.bytes != u->pair.texture_data.bytes ||
-        p->texture_data.size != u->pair.texture_data.size) {
-      *pc = 0x2accf8;
-      return GH_SCENE_CALLEE;
-    }
-  }
+  gh_scene_status status = room_casino_idd_load(s, 0x11, "id/idslot.idd", "id/local/us/idslot_us.idd",
+                                                &u->stage, &u->job, &u->idd, &u->image, &u->pair, pc);
+  if (status)
+    return status;
   if (u->stage == 2) {
     int result = 0;
     if (gh_id_base_initialize_002a9ea0(*s->b.runtime, &slot->hud, 0x11, 1, room_results_random,

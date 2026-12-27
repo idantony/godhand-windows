@@ -8,8 +8,9 @@ static int r007_background_0015bcf0(void *context, const gh_id_base *base, const
     return 0;
   *pc = 0x15bcf0;
   int live = 0;
-  if (!h || h->work.room != 7 || !base || !base->initialized ||
-      (base->resource_number != 19 && base->resource_number != 18) || base->id || !table || !h->id_global ||
+  if (!h || !base || !base->initialized ||
+      !((h->work.room == 7 && (base->resource_number == 19 || base->resource_number == 18)) ||
+        (h->work.room == 0 && base->resource_number == 20)) || base->id || !table || !h->id_global ||
       !h->id_runtime || gh_id_runtime_base_is_live(h->id_runtime, base, &live) || !live ||
       table->bytes != h->id_global->pair[base->resource_number].texture_data.bytes ||
       table->size != h->id_global->pair[base->resource_number].texture_data.size || !table->bytes ||

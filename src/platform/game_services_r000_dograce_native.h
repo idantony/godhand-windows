@@ -20,5 +20,12 @@ typedef struct {
   gh_custom_id_work custom[80];
   gh_id_entry *entries[80];
   uint8_t id_stage, panel_stage[3], panel_cursor[3], panel;
+  gh_actor_motion_call wait[5];
+  unsigned wait_cursor;
+  gh_id_draw_job draws[45];
+  size_t draw_count, draw_cursor, move_cursor;
+  uint8_t camera_bound, main_phase, ui_phase;
+  uint8_t control_phase, control_op;
+  uint32_t control_next;
 } gh_r000_dograce_native;
 #endif

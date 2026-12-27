@@ -2,6 +2,7 @@
  * Display/IDD allocation remains the true next dependency, not a mock race. */
 #include "../core/game_actor_model_material.h"
 #include "game_services_r000_dograce_idd.inc"
+#include "game_services_r000_dograce_bet_first.inc"
 static int room_r000_dog_texture(gh_om_object *o, unsigned lane, uint32_t *pc)
 {
   if (lane >= 5 || !o || !o->initialization ||
@@ -151,8 +152,8 @@ static int room_r000_race_prepare(gh_game_services *s, uint32_t *pc)
       return 1;
     r->prepare_stage = 4;
   }
-  *pc = 0x1eb718;
-  return 1; /* Original camera bind precedes displayed betting data. */
+ if(r->prepare_stage==4){if(room_r000_dograce_camera_ui(s,pc))return 1;r->prepare_stage=5;}
+ *pc=0;return 0;
 }
 static void room_r000_dograce_task(void *context, int32_t argument)
 {
@@ -193,12 +194,29 @@ static void room_r000_dograce_task(void *context, int32_t argument)
       return;
     }
   }
-  if (r->task_stage == 3 && room_r000_race_prepare(s, &pc)) {
-    r->frontier = pc;
-    return;
+  if (r->task_stage == 3) {
+    if (room_r000_race_prepare(s, &pc)) {
+      r->frontier = pc;
+      return;
+    }
+    uint8_t *w = (uint8_t *)s->b.work;
+    w32(w + 0x5e0, u32(w + 0x5e0) | 0xde200000u);
+    r->task_stage = 4;
   }
-  /* Never publish the DE200000 Main mask or pretend completed preparation. */
-  r->frontier = 0x1ea1a8;
+  while (r->task_stage == 4) {
+    if (u32((uint8_t *)s->r000_work.pointer + 0x54) & 1u) {
+      r->frontier = 0x1e9e40;
+      return;
+    }
+    if (room_r000_dograce_bet_first(s, &pc)) {
+      r->frontier = pc;
+      return;
+    }
+    if (gh_task_threads_sleep(s->scenario_threads, 1)) {
+      r->frontier = 0x2d5aa0;
+      return;
+    }
+  }
 }
 gh_action_step_status gh_game_services_r000_dograce_action(void *context, uint32_t entry, void *argument,
                                                            uint32_t *pc)

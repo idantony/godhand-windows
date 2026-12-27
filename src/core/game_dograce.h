@@ -46,39 +46,7 @@ static inline int gh_dograce_rules_from_elf(gh_dograce_rules *out, const void *e
   *out = r;
   return 0;
 }
-/* Bounded finite binary32 chop, used only by the verified table domain.
- * A product of two binary32 operands is exact in binary64; the sums below
- * have <=25 significant bits. Never fuse the original MUL/ADD instructions. */
-static inline float gh_dograce_chop(double x)
-{
-  float r = (float)x;
-  uint32_t bits;
-  memcpy(&bits, &r, 4);
-  if ((x > 0 && (double)r > x) || (x < 0 && (double)r < x)) {
-    --bits;
-    memcpy(&r, &bits, 4);
-  }
-  return r;
-}
-static inline float gh_dograce_add(float a, float b)
-{
-  return gh_dograce_chop((double)a + b);
-}
-static inline float gh_dograce_mul(float a, float b)
-{
-  return gh_dograce_chop((double)a * b);
-}
-static inline int gh_dograce_range(gh_game_mt *mt, float a, float b, float *out)
-{
-  uint32_t n;
-  if (!mt || !out || !isfinite(a) || !isfinite(b) || gh_game_mt_next_0030f348(mt, &n))
-    return 1;
-  uint32_t bits = gh_frame_jitter_bits_0031d020_word(n);
-  float j = gh_dograce_float(&bits);
-  float half = gh_dograce_mul(gh_dograce_add(b, -a), .5f);
-  *out = gh_dograce_add(gh_dograce_mul(half, j), gh_dograce_add(a, half));
-  return !isfinite(*out);
-}
+#include "game_random_range.h"
 /* The optional 0..100 draw precedes the factory, but the per-dog speed and
  * mishap draws follow the real OM371 virtual Init and texture exchange. */
 static inline int gh_dograce_choose_001e9880(const gh_dograce_rules *r, gh_game_mt *mt, unsigned lane,
@@ -91,7 +59,7 @@ static inline int gh_dograce_choose_001e9880(const gh_dograce_rules *r, gh_game_
   int32_t value = (int32_t)gh_dograce_word(row + 4);
   if (value < 16) {
     float draw;
-    if (gh_dograce_range(mt, 0, 100, &draw))
+    if (gh_game_random_range_0031d050(mt, 0, 100, &draw))
       return 1;
     if (draw > (float)(value * 2))
       return 0;
@@ -106,11 +74,11 @@ static inline int gh_dograce_finish_001ee868(gh_game_mt *mt, const uint8_t row[3
     return 1;
   memcpy(dog + 8, row, 36);
   float speed;
-  if (gh_dograce_range(mt, gh_dograce_float(dog + 0x24), gh_dograce_float(dog + 0x28), &speed))
+  if (gh_game_random_range_0031d050(mt, gh_dograce_float(dog + 0x24), gh_dograce_float(dog + 0x28), &speed))
     return 1;
   memcpy(dog + 0x3c, &speed, 4);
-  float a = gh_dograce_mul(gh_dograce_float(dog + 0x10), speed),
-        b = gh_dograce_mul(gh_dograce_float(dog + 0x18), speed);
+  float a = gh_casino_mul(gh_dograce_float(dog + 0x10), speed),
+        b = gh_casino_mul(gh_dograce_float(dog + 0x18), speed);
   memcpy(dog + 0x10, &a, 4);
   memcpy(dog + 0x18, &b, 4);
   uint32_t n;
@@ -118,13 +86,13 @@ static inline int gh_dograce_finish_001ee868(gh_game_mt *mt, const uint8_t row[3
     return 1;
   if (gh_dograce_word(dog + 0x20) >= n % 100) {
     float slow;
-    if (gh_dograce_range(mt, -43, -25, &slow))
+    if (gh_game_random_range_0031d050(mt, -43, -25, &slow))
       return 1;
     memcpy(dog + 0x1c, &slow, 4);
   }
-  int32_t rating = (int32_t)gh_dograce_mul(a, 100) - (int32_t)gh_dograce_word(dog + 0xc) * 10 +
-                   (int32_t)gh_dograce_mul(gh_dograce_float(dog + 0x14), 10) +
-                   (int32_t)gh_dograce_mul(b, 100);
+  int32_t rating = (int32_t)gh_casino_mul(a, 100) - (int32_t)gh_dograce_word(dog + 0xc) * 10 +
+                   (int32_t)gh_casino_mul(gh_dograce_float(dog + 0x14), 10) +
+                   (int32_t)gh_casino_mul(b, 100);
   uint32_t odds = 11, zero = 0;
   memcpy(dog + 0x2c, &odds, 4);
   memcpy(dog + 0x30, &zero, 4);

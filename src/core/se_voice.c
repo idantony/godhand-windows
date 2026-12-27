@@ -204,7 +204,7 @@ struct voice {
  const gh_enemy_entry *r804_player17_entry;gh_room_pools *r804_player17_pools;
  uint32_t r804_player17_handle;const uint8_t *r804_player17_root;
  uint8_t registered_r801_wait, registered_boss_step, registered_r801_a9, registered_r801_positioned,
-     registered_r301_positioned, registered_r301_ball, registered_r801_ac_core, registered_r801_aaab_core;
+     registered_slot2_positioned, registered_r301_positioned, registered_r301_ball, registered_r801_ac_core, registered_r801_aaab_core;
  uint8_t registered_r801_a8;uint32_t r801_a8_handle;
  uint8_t registered_r701_entry_room;
  uint8_t r202_take;
@@ -7462,6 +7462,36 @@ static int r301_mast_impact_pcm(const gh_se_voice_engine *s, const struct voice 
     return 0;
   return !sample_bytes || !memcmp(sample_bytes, sample.data, 16);
 }
+/* R005/R006 internal SES: separate from R301 cannon resources. Birth is
+ * authorized synchronously by the real Slot2 issuer; retained voices own PCM. */
+static int slot2_positioned_pcm(const gh_se_voice_engine *s, const struct voice *v,
+                                const uint8_t *sample_bytes)
+{
+  if (!v->registered_slot2_positioned || v->model || v->source_owner || v->part_index != -1 ||
+      v->requested_bank != 2 || v->info.bank != 2 || v->requested_program < 0 || v->requested_program > 2 ||
+      v->info.program != v->requested_program || w(v->descriptor) != ((uint32_t)v->info.program << 16 | 2u))
+    return 0;
+  const unsigned program = (unsigned)v->info.program;
+  uint64_t hash = UINT64_C(0xcbf29ce484222325);
+  for (unsigned i = 4; i < 48; i++)
+    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hashes[3] = {UINT64_C(0x60177828e64717fb), UINT64_C(0x03c467d9b5996b3c),
+                              UINT64_C(0xb37e8fe070238021)};
+  if (hash != hashes[program])
+    return 0;
+  uint8_t current[48];
+  gh_sound_span sample, tail;
+  if (gh_audio_get_program(s->registry, 2, (int16_t)program, 0, current) ||
+      memcmp(current, v->descriptor, 48) || gh_audio_sample_at(s->registry, 2, program, &sample, &tail) ||
+      sample.size != 16 || tail.size < 16 ||
+      w(sample.data) != (program == 2 ? 0u
+                         : program    ? 0x54c0u
+                                      : 0x3dd0u) ||
+      w(sample.data + 4) != (program == 2 ? 22050u : 16000u) || w(sample.data + 8) != 0x5fc080ffu ||
+      w(sample.data + 12) != (program != 0))
+    return 0;
+  return !sample_bytes || !memcmp(sample_bytes, sample.data, 16);
+}
 static int r301_positioned_finite(const gh_se_voice_engine *s, const struct voice *v,
                                   const uint8_t *sample_bytes)
 {
@@ -7539,6 +7569,7 @@ static int r301_ball_core104_voice(const gh_se_voice_engine *s, const struct voi
 static int registered_finite_voice_profile(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *sample_bytes)
 {
+ if(v->registered_slot2_positioned)return slot2_positioned_pcm(s,v,sample_bytes);
  if(v->registered_r301_ball)return r301_ball_core104_voice(s,v,sample_bytes);
  if(v->registered_r301_positioned)return r301_positioned_finite(s,v,sample_bytes);
  if(v->registered_r801_positioned)return r801_positioned_finite(s,v,sample_bytes);
@@ -10293,8 +10324,9 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int r505_3b0_loop=r505_3b0_voice_profile(candidate,bank,program,p,descriptor.data);
  if(candidate->registered_r505_3b0&&(!r505_3b0_loop||!r505_3b0_pcm_bank(s->registry,candidate)))return PCM_UNSUPPORTED();
  const int r201_machine_loop=r201_machine_cue&&program==0x7d;
+ const int slot2_loop=candidate->registered_slot2_positioned&&program>=1&&program<=2&&slot2_positioned_pcm(s,candidate,descriptor.data);
  const int press_loop=press_cue&&program==0xb5;
- if(emad_loop||gate_loop||r806_loop||ts_loop||fuse_loop||fire_loop||press_loop||cart_loop||r201_machine_loop||r300_ticket_loop||r505_3b0_loop){
+ if(slot2_loop||emad_loop||gate_loop||r806_loop||ts_loop||fuse_loop||fire_loop||press_loop||cart_loop||r201_machine_loop||r300_ticket_loop||r505_3b0_loop){
   const int r506=ts_loop&&bank==2&&program==0x73;
   const int r604=ts_loop&&bank==2&&r604_ts_voice_program(s->registry,program,p);
   const int pyramid=ts_loop&&bank==2&&program==0x100;
@@ -10302,37 +10334,50 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   /* R804's slot 4 and R206's slot 6 carry the same 723 ADPCM blocks. */
   const int r804=ts_loop&&bank==2&&program==0x22&&w(p+4)==0x04100004u;
   const int lava=ts_loop&&bank==2&&(program==0x18||program==0x19);
-  const unsigned rate=r201_machine_loop?14000u:fire_loop?18000u:fuse_loop?20000u:lava&&program==0x18?18000u:16000u;
-  const size_t extent = r505_3b0_loop ? 23424u : r300_ticket_loop ? 6080u : r201_machine_loop ? 9392u : r806_loop    ? 15744u
-                        : r604 ? (program==0x22?723u:594u)*16u
-                        : (r206||r804) ? 723u * 16u
-                        : r506       ? 0x23a0u
-                        : pyramid    ? 369u * 16u
-                        : cart_loop  ? 967u * 16u
-                        : press_loop ? 4640u
-                        : fire_loop  ? 15312u
-                        : lava       ? (program == 0x18 ? 14080u : 17872u)
-                        : ts_loop    ? 13440u
-                        : emad_loop  ? 12736u
-                        : fuse_loop  ? 8544u
-                                     : 13040u;
+  const unsigned rate = slot2_loop                ? (program == 2 ? 22050u : 16000u)
+                        : r201_machine_loop       ? 14000u
+                        : fire_loop               ? 18000u
+                        : fuse_loop               ? 20000u
+                        : lava && program == 0x18 ? 18000u
+                                                  : 16000u;
+  const size_t extent = slot2_loop          ? (program == 2 ? 15824u : 3648u)
+                        : r505_3b0_loop     ? 23424u
+                        : r300_ticket_loop  ? 6080u
+                        : r201_machine_loop ? 9392u
+                        : r806_loop         ? 15744u
+                        : r604              ? (program == 0x22 ? 723u : 594u) * 16u
+                        : (r206 || r804)    ? 723u * 16u
+                        : r506              ? 0x23a0u
+                        : pyramid           ? 369u * 16u
+                        : cart_loop         ? 967u * 16u
+                        : press_loop        ? 4640u
+                        : fire_loop         ? 15312u
+                        : lava              ? (program == 0x18 ? 14080u : 17872u)
+                        : ts_loop           ? 13440u
+                        : emad_loop         ? 12736u
+                        : fuse_loop         ? 8544u
+                                            : 13040u;
   /* Both Stage 2 loops use identical ADPCM blocks, shifted by the
    * R204 internal sample table. The loop endpoints remain unchanged. */
   const uint32_t shift=lava&&r204_internal_bank(s->registry)?0x970u:0;
-  const uint32_t offset = r505_3b0_loop ? 0x124e0u : r300_ticket_loop ? 0xb530u : r201_machine_loop ? 0x1cca0u : r806_loop        ? 0u
-                          : r604 ? (program==0x22?0xa9c0u:0x12db0u)
-                          : r206           ? 0xac60u
-                          : r804           ? 0x2b80u
-                          : pyramid         ? (h(p+4)==10?0x1b70u:0u)
-                          : r506            ? 0u
-                          : cart_loop      ? 0xd950u
-                          : press_loop     ? 0x11b70u
-                          : fire_loop      ? 0u
-                          : lava           ? (program == 0x18 ? 0x8cf0u : 0xc3f0u) + shift
-                          : ts_loop        ? 0xdf40u
-                          : emad_loop      ? 0
-                          : fuse_loop      ? 0x2f0c0u
-                                           : 0x2b80u;
+  const uint32_t offset = slot2_loop          ? (program == 2 ? 0u : 0x54c0u)
+                          : r505_3b0_loop     ? 0x124e0u
+                          : r300_ticket_loop  ? 0xb530u
+                          : r201_machine_loop ? 0x1cca0u
+                          : r806_loop         ? 0u
+                          : r604              ? (program == 0x22 ? 0xa9c0u : 0x12db0u)
+                          : r206              ? 0xac60u
+                          : r804              ? 0x2b80u
+                          : pyramid           ? (h(p + 4) == 10 ? 0x1b70u : 0u)
+                          : r506              ? 0u
+                          : cart_loop         ? 0xd950u
+                          : press_loop        ? 0x11b70u
+                          : fire_loop         ? 0u
+                          : lava              ? (program == 0x18 ? 0x8cf0u : 0xc3f0u) + shift
+                          : ts_loop           ? 0xdf40u
+                          : emad_loop         ? 0
+                          : fuse_loop         ? 0x2f0c0u
+                                              : 0x2b80u;
   if(w(descriptor.data)!=offset||w(descriptor.data+4)!=rate||
      adsr1!=0x80ff||adsr2!=(emad_loop?0x5fcb:0x5fc0)||w(descriptor.data+12)!=1||
      (emad_loop?tail.size!=extent:tail.size<extent))return PCM_UNSUPPORTED();
@@ -10343,8 +10388,21 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     if (hash != (program == 0x22 ? UINT64_C(0x6f1b8817b7b6ff27) : UINT64_C(0x4d650849853dbec3)))
       return PCM_UNSUPPORTED();
   }
+  if (slot2_loop) {
+    uint64_t hash = UINT64_C(0xcbf29ce484222325);
+    for (size_t j = 0; j < extent; j++)
+      hash = (hash ^ tail.data[j]) * UINT64_C(0x100000001b3);
+    if (hash != (program == 2 ? UINT64_C(0x24492a254a3f8785) : UINT64_C(0xec39dd68d2e02665)))
+      return PCM_UNSUPPORTED();
+  }
   result=gh_audio_decode_ps_adpcm_loop(tail.data,extent,&candidate->pcm);
   if(result){s->frontier=0x35fc;return result;}
+  if (slot2_loop && (candidate->pcm.source_bytes != (program == 2 ? 15824u : 3648u) ||
+                     candidate->pcm.loop_first != (program == 2 ? 989u : 228u) * 28u ||
+                     candidate->pcm.loop_frames != (program == 2 ? 962u : 198u) * 28u)) {
+    gh_audio_pcm_release(&candidate->pcm);
+    return PCM_UNSUPPORTED();
+  }
   if (r300_ticket_loop &&
       (candidate->pcm.source_bytes != 6080u || candidate->pcm.loop_first != 380u * 28u ||
        candidate->pcm.loop_frames != 339u * 28u)) {
@@ -10396,7 +10454,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   for(size_t i=candidate->pcm.loop_first;i<candidate->pcm.frames;i++)
    candidate->pcm.samples[i]=(int16_t)floor_shift((int64_t)candidate->pcm.samples[i]*env.level,15);
   candidate->emad_loop=(uint8_t)emad_loop;
-  if(fuse_loop||fire_loop||press_loop||cart_loop||r201_machine_loop||r300_ticket_loop||r505_3b0_loop)candidate->combat_profile=1;
+  if(slot2_loop||fuse_loop||fire_loop||press_loop||cart_loop||r201_machine_loop||r300_ticket_loop||r505_3b0_loop)candidate->combat_profile=1;
   candidate->info.pitch_q12=pitch;
   candidate->info.stop_current=0x7f00;
   candidate->base_gain=(gate_loop||r806_loop)?(uint16_t)((uint64_t)s->mix.se_level_q8*(h(p+0x10)<<8)/0x7f00u):0;
@@ -12418,6 +12476,65 @@ static gh_voice_status r301_mast_impact_positioned(gh_se_voice_engine *s, const 
   gh_voice_status status = prepare_pcm(s, 0, program, v.descriptor, &v);
   if (status)
     return status;
+  v.used = 1;
+  v.priority = v.descriptor[8];
+  v.group_first = v.descriptor[6];
+  v.group_count = (uint8_t)(v.descriptor[7] + 1);
+  v.replace_equal = 1;
+  if (!++s->serial)
+    ++s->serial;
+  v.info.original_handle = s->serial;
+  v.next = s->head;
+  s->voices[slot] = v;
+  s->head = (int)slot;
+  *handle = s->serial;
+  return GH_VOICE_OK;
+}
+
+gh_voice_status gh_se_voice_request_slot2_002cb968(gh_se_voice_engine *s, const void *owner,
+                                                   gh_se_positioned_authorize authorize, int16_t program,
+                                                   const float position[4], gh_se_attached_probe probe,
+                                                   void *context, uint32_t *handle)
+{
+  if (!s || !handle || !position || !probe || !owner || !authorize)
+    return GH_VOICE_ARGUMENT;
+  *handle = 0;
+  s->frontier = 0;
+  if (program < 0 || program > 2 || !authorize(owner, program, position))
+    return unsupported(s, 0x2cb968);
+  unsigned slot = 0;
+  while (slot < 64 && s->voices[slot].used)
+    ++slot;
+  if (slot == 64)
+    return GH_VOICE_OK;
+  for (unsigned i = 0; i < 4; i++)
+    if (!isfinite(position[i]))
+      return unsupported(s, 0x2cde28);
+  struct voice v = {.part_index = -1,
+                    .requested_bank = 2,
+                    .requested_program = program,
+                    .registered_slot2_positioned = 1,
+                    .probe = probe,
+                    .probe_context = context,
+                    .info = {.bank = 2, .program = program, .channel = NONE, .position_mode = 2}};
+  gh_audio_status result = gh_audio_get_program(s->registry, 2, program, 0, v.descriptor);
+  if (result == GH_AUDIO_NOT_FOUND || result == GH_AUDIO_DISABLED || result == GH_AUDIO_BOUNDS)
+    return GH_VOICE_OK;
+  if (result)
+    return unsupported(s, 0x374cb8);
+  if (!slot2_positioned_pcm(s, &v, NULL))
+    return unsupported(s, 0x2cdff0);
+  memcpy(v.info.source_position, position, 16);
+  v.info.source_position[1] += 1.3f;
+  v.flags18 = v.descriptor[0x20] | (uint32_t)v.descriptor[0x24] << 8;
+  v.flags1c = v.descriptor[0x25] | (uint32_t)v.descriptor[0x26] << 8;
+  if (v.flags1c & 6u)
+    v.flags1c |= 1u;
+  {
+    gh_voice_status status = prepare_pcm(s, 2, program, v.descriptor, &v);
+    if (status)
+      return status;
+  }
   v.used = 1;
   v.priority = v.descriptor[8];
   v.group_first = v.descriptor[6];
@@ -15978,6 +16095,13 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
    return unsupported(s,0x2ce588);
  if (v->registered_r301_ball && v->info.pending && !r301_ball_core104_voice(s, v, NULL))
    return unsupported(s, 0x2ce588);
+ if (v->registered_slot2_positioned) {
+   if (v->info.pending && !slot2_positioned_pcm(s, v, NULL))
+     return unsupported(s, 0x2cdff0);
+   gh_se_attached_environment current = {0};
+   gh_voice_status status = v->probe(v->probe_context, v->info.source_position, 1, &current, &s->frontier);
+   return status ? status : spatial_update(s, v, &current);
+ }
  if (v->registered_r301_positioned) {
    if (v->info.pending && !r301_positioned_finite(s, v, NULL) && !r301_positioned_adx_clip(s, v))
      return unsupported(s, 0x2cdff0);

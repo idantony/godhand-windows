@@ -210,6 +210,109 @@ static int room_slot2_ready_control(gh_game_services *s, gh_slot2_native *slot, 
   *pc = 0;
   return 0;
 }
+static int room_slot2_sound_authorize(const void *owner, int16_t program, const float position[4])
+{
+  gh_game_services *s = (gh_game_services *)owner;
+  if (!s || !position || program < 0 || program > 2)
+    return 0;
+  gh_slot2_native *slot = room_slot2_current_owner(s);
+  gh_slot2_play_state *p = &s->slot2_play;
+  if (!slot || s->r005_task_owner != slot || !p->active || p->complete || !p->sound_active ||
+      p->sound_program != program || memcmp(position, p->sound_position, 16))
+    return 0;
+  const void *source = program ? slot->reels[0].reel.scroll : slot->stick;
+  room_slot2_scroll_context context = {s, slot};
+  gh_title_player_view view;
+  if (p->sound_source != source || !room_slot2_scroll_view(&context, source, &view) ||
+      (!view.alias_f0 || memcmp(position, view.alias_f0, 16)))
+    return 0;
+  if (program == 2) {
+    unsigned sub = u32(slot->bytes + 8);
+    return u32(slot->bytes + 4) == 3 && u32(slot->bytes + 0xc) == 1 && p->control_stage == 13 &&
+           ((sub == 1 && p->sound_call_pc == 0x1e5e38) || (sub == 3 && p->sound_call_pc == 0x1e63a0) ||
+            (sub == 4 && p->sound_call_pc == 0x1e65cc));
+  }
+  if (u32(slot->bytes + 4) != 1 || u32(slot->bytes + 8) != 1)
+    return 0;
+  if (program == 1)
+    return p->sound_call_pc == 0x1e5300 && p->control_stage == 12 && (u32(slot->bytes + 0x364) & 1) != 0;
+  return p->sound_call_pc == 0x1e7b98 && p->stick_stage == 1 && u32(slot->bytes + 0x314) == 3 &&
+         u32(slot->bytes + 0x320) == 20 && u32(view.bytes + 0x340) == 0x3db2b8c1 &&
+         (u32(view.bytes + 0x350) & 0x10000000u) != 0;
+}
+static int room_slot2_positioned_cue(room_slot2_scroll_context *c, const void *source, int16_t program,
+                                     uint32_t callpc, uint32_t *handle, uint32_t *pc)
+{
+  gh_title_player_view view;
+  if (!pc || !handle)
+    return 0;
+  *pc = callpc;
+  if (!room_slot2_scroll_view(c, source, &view))
+    return 0;
+  gh_slot2_play_state *p = &c->s->slot2_play;
+  p->sound_call_pc = callpc;
+  p->sound_program = program;
+  p->sound_source = source;
+  if (!view.alias_f0)
+    return 0;
+  memcpy(p->sound_position, view.alias_f0, 16);
+  p->sound_active = 1;
+  gh_actor_motion_status status = gh_actor_attached_sound_slot2_positioned(
+      &c->s->enemy_sound, c->s, room_slot2_sound_authorize, program, p->sound_position, handle, pc);
+  p->sound_active = 0;
+  return status == GH_ACTOR_MOTION_OK;
+}
+static int room_slot2_loop_begin(void *context, uint32_t *handle, uint32_t *pc)
+{
+  room_slot2_scroll_context *c = context;
+  return room_slot2_positioned_cue(c, c->slot->reels[0].reel.scroll, 1, 0x1e5300, handle, pc);
+}
+static int room_slot2_stick_cue(void *context, const void *source, uint32_t *pc)
+{
+  uint32_t handle = 0;
+  return room_slot2_positioned_cue(context, source, 0, 0x1e7b98, &handle, pc);
+}
+static int room_slot2_stick_snap(void *context, const void *source, uint32_t angle, uint32_t *pc)
+{
+  room_slot2_scroll_context *c = context;
+  gh_title_player_view view;
+  *pc = 0x1e7c64;
+  if (source != c->slot->stick || !room_slot2_scroll_view(c, source, &view))
+    return 0;
+  /* Original stick writes X directly; reel150128 refresh/mode4 does not apply. */
+  w32(view.bytes + 0x100, angle);
+  *pc = 0;
+  return 1;
+}
+#include "../core/game_slot2_stop.h"
+static int room_slot2_loop_stop(void *context, uint32_t handle)
+{
+  gh_game_services *s = context;
+  return s->b.voices && !gh_se_voice_stop_actor_002cbba0(s->b.voices, handle);
+}
+#include "../core/game_slot2_result.h"
+#include "game_services_slot2_result_native.inc"
+static int room_slot2_result_control(gh_game_services *s, gh_slot2_native *slot, uint32_t *pc)
+{
+  unsigned sub = u32(slot->bytes + 8);
+  if (!sub) {
+    gh_slot2_result_rules rules = {0};
+    if (!gh_slot2_result_rules_from_elf(&rules, s->b.boot_elf, s->b.boot_elf_bytes)) {
+      *pc = 0x1e58f8;
+      return 0;
+    }
+    return gh_slot2_result_001e58f8(slot, &rules, pc);
+  }
+  if (sub == 5)
+    return gh_slot2_result_loss_001e66c0(slot, pc);
+  if (sub == 1 || sub == 3 || sub == 4)
+    return room_slot2_small_award(s, slot, pc);
+  if (sub == 2)
+    return room_slot2_ticket_award(s, slot, pc);
+  static const uint32_t entry[] = {0, 0x1e5d08, 0x1e5f30, 0x1e6270, 0x1e6498};
+  *pc = sub < 5 ? entry[sub] : 0x1e58b8;
+  return 0;
+}
 static int room_slot2_main_frame(gh_game_services *s, gh_slot2_native *slot, uint32_t *pc)
 {
   if (!s || !slot || slot != room_slot2_current_owner(s) || s->r005_ui.owner != slot ||
@@ -233,25 +336,29 @@ static int room_slot2_main_frame(gh_game_services *s, gh_slot2_native *slot, uin
     memcpy(&p->press, (const uint8_t *)s->b.work + 0x1a0, 8);
     memcpy(&p->repeat, (const uint8_t *)s->b.work + 0x1b0, 8);
   }
+  room_slot2_scroll_context context = {s, slot};
   if (!p->move_stage) {
-    if (room_slot2_ready_control(s, slot, pc))
+    if (u32(slot->bytes + 4) == 1) {
+      p->control_stage = 12;
+      if (!gh_slot2_spin_start_001e5268(slot, room_slot2_loop_begin, &context, pc))
+        return 1;
+    } else if (u32(slot->bytes + 4) == 2) {
+      if (!gh_slot2_stop_001e5448(slot, &s->b.init->random, room_slot2_loop_stop, s, pc))
+        return 1;
+    } else if (u32(slot->bytes + 4) == 3) {
+      if (!room_slot2_result_control(s, slot, pc))
+        return 1;
+    } else if (room_slot2_ready_control(s, slot, pc))
       return 1;
     p->move_stage = 1;
   }
-  room_slot2_scroll_context context = {s, slot};
   if (p->move_stage == 1) {
-    uint32_t phase = u32(slot->bytes + 0x314);
-    if (!phase) {
-      if (!room_slot2_speed(&context, slot->stick, 0, pc))
-        return 1;
-      w32(slot->bytes + 0x364, 0);
-      w32(slot->bytes + 0x314, 1);
-      w32(slot->bytes + 0x318, 0);
-      w32(slot->bytes + 0x31c, 0);
-    } else if (phase != 1) {
-      *pc = 0x1e79e8;
+    if (!room_slot2_blink_frame(s, slot, pc))
       return 1;
-    }
+    const gh_slot2_stick_bindings stick = {&context, room_slot2_speed, room_slot2_stick_snap,
+                                           room_slot2_stick_cue};
+    if (!gh_slot2_stick_move_001e79e8(slot, &p->stick_stage, &stick, pc))
+      return 1;
     p->move_stage = 2;
   }
   const gh_slot_reel_move_bindings bindings = {&context, room_slot2_rotation, room_slot2_speed,

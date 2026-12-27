@@ -13,6 +13,7 @@
 #include <algorithm>
 #include "model_renderer.h"
 #include "../core/game_r007_background.h"
+#include "../core/game_casino_background_source.h"
 #include "../core/game_effects_trans.h"
 #include "model_raster_bounds.h"
 #include "d3d11_adapter.h"
@@ -271,11 +272,7 @@ gh_model_renderer_upload_r007_background(gh_model_renderer *r, const gh_stage_ma
       break;
     }
   if (!cached) {
-    uint64_t hash = UINT64_C(14695981039346656037);
-    for (size_t i = 0; i < m->source_bytes; i++)
-      hash = (hash ^ m->source[i]) * UINT64_C(1099511628211);
-    if (hash != UINT64_C(0xceb92532958ed69d) && hash != UINT64_C(0xfa92a5348a346bce) &&
-        hash != UINT64_C(0x0b22467c0258a869))
+    if (!gh_casino_background_source(m->source, m->source_bytes))
       return GH_MODEL_GPU_UNSUPPORTED;
   }
   return upload_material(r, m, out, true);

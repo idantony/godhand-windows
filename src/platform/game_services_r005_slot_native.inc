@@ -121,6 +121,38 @@ static gh_scene_status room_r005_init(void *context, uint32_t *pc)
   return GH_SCENE_OK;
 }
 #include "game_services_r005_slot_ui.inc"
+/* Original 1E5D08/1E5F30/1E6270. The task owns the award emitter.
+ * It has neither an actor transform nor a positional override. The caller
+ * advances result_stage only after the native effect has been acquired. */
+static int room_slot2_prize_effect(gh_game_services *s, unsigned index, uint32_t *pc)
+{
+  gh_slot2_native *slot = room_slot2_current_owner(s);
+  *pc = 0x306528;
+  if (!slot || !s->b.init || slot != s->r005_task_owner || slot != s->r005_ui.owner ||
+      s->r005_ui.stage != 8 || !s->slot2_play.active || s->slot2_play.complete ||
+      s->slot2_play.control_stage != 13 || s->slot2_play.result_stage || u32(slot->bytes + 4) != 3)
+    return 1;
+  const unsigned sub = u32(slot->bytes + 8), counter = u32(slot->bytes + 0xc);
+  if (!((index == 1 && sub == 1 && !counter) ||
+        (index == 2 && ((sub == 3 && !counter) || (sub == 2 && counter == 1)))))
+    return 1;
+
+  gh_effect_create_call call = {0};
+  const gh_effect_create_request request = {.bank = 1, .index = index, .mode = -1, .selector = -1};
+  const gh_effect_create_bindings bindings = {
+      .storage = player_effect_storage(s),
+      .work = s->b.work,
+      .random = &s->b.init->random,
+      .atan_coeff = s->b.camera_envelope ? s->b.camera_envelope->atan_coeff : NULL};
+  if (gh_effect_create_begin(&call, &request) || gh_game_effect_create_00306528(&call, &bindings) ||
+      !call.complete) {
+    if (call.frontier)
+      *pc = call.frontier;
+    return 1;
+  }
+  *pc = 0;
+  return 0;
+}
 #include "game_services_slot2_play_native.inc"
 #include "game_services_r005_slot_start.inc"
 static gh_scene_status room_r005_move(void *context,uint32_t *pc)

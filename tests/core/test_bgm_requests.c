@@ -152,6 +152,7 @@ static void check_fade_all_002d2178(gh_bgm_requests *s, gh_audio_registry *r, gh
   control->event_mask50 = old_mask;
 }
 
+#include "slot2_win_bgm_fixture.inc"
 int main(int argc,char**argv){
  gh_disc*d;gh_audio_registry*r;gh_sound_control control={0};gh_heap*h;gh_bgm_requests*s=NULL;
  CHECK(argc==2&&gh_disc_open(argv[1],&d)==GH_DISC_OK&&gh_audio_registry_create(&r)==GH_AUDIO_OK&&gh_heap_create(64*1024*1024,&h)==GH_MEM_OK);
@@ -242,6 +243,7 @@ int main(int argc,char**argv){
  for (unsigned i = 0; i < 61; i++)
    CHECK(!gh_bgm_requests_update_002d0938(s, &work));
  CHECK(!gh_bgm_requests_active(s) && !gh_heap_used(h));
+ check_slot2_win_bgm(s,&control,h,&work);
  free(init);gh_game_children_destroy(children);
  CHECK(!gh_bgm_requests_finish_native(s)&&!gh_bgm_requests_finish_native(s));
  CHECK(!gh_bgm_requests_enable_native(s,&key,1,GH_BGM_GAIN_NATIVE_DB_REFERENCE));

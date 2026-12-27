@@ -523,8 +523,13 @@ static gh_bgm_status create_native_request_mode(gh_bgm_requests*s,uint32_t event
  if(!own(s))return GH_BGM_ARGUMENT;
  if(!s->native_enabled){gh_bgm_status prefix=gh_bgm_event_set_prefix_002d15a8(s,event,a3,a4);if(mode==1)for(unsigned i=0;i<16;i++)if(s->requests[i].occupied&&!s->requests[i].linked){w32(s->requests[i].scalar+0x94,1);w32(s->requests[i].scalar+0x98,0);break;}return prefix==GH_BGM_NOT_READY?GH_BGM_OK:prefix;}
  /* Direct, unpaused calls with zero optional arguments. The two table
-  * result cues come from 1D3508/1D3808 and slot entry from 1E4A54. */
- if((mode==5&&event!=0&&(paused||(event!=0x28&&event!=0x29&&event!=0x31)))||event>55||a3||a4)return fail(s,0x2cc728,GH_BGM_UNSUPPORTED);
+  * result cues come from 1D3508/1D3808; Slot2 uses entry31 at1E4A54,
+  * win32 at1E5DE8/1E5FCC and win33 at1E6350. Original BGM0 AFD/AFS
+  * association, stream format and ordinary EventStop remain authoritative. */
+ if ((mode == 5 && event != 0 &&
+      (paused || (event != 0x28 && event != 0x29 && event != 0x31 && event != 0x32 && event != 0x33))) ||
+     event > 55 || a3 || a4)
+   return fail(s, 0x2cc728, GH_BGM_UNSUPPORTED);
  gh_bgm_status e=gh_bgm_event_set_prefix_002d15a8(s,event,a3,a4);if(e==GH_BGM_NOT_READY||e==GH_BGM_OK)return GH_BGM_OK; /*actualvoid ignoresnotready/full*/
  if(e!=GH_BGM_UNSUPPORTED||s->frontier!=0x329438)return e;
  request*q=NULL;for(unsigned i=0;i<16;i++)if(s->requests[i].occupied&&!s->requests[i].linked){q=&s->requests[i];break;}
