@@ -1,5 +1,6 @@
 #include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_r301_em0c_jump.h"
+#include "game_actor_motion_r300_carrier_attack.h"
 #include "game_actor_motion_r301_em0c_reverse44.h"
 #include "game_actor_motion_r202_native_guard_square.h"
 #include "game_actor_motion_r205_carriers.h"
@@ -7971,7 +7972,7 @@ int gh_enemy_r102_em00_combo19_recoil(const gh_enemy_actor *enemy, const gh_titl
  * landing-to-Goto boundary.20BB40 tests saturated HP before the live
  * selector probes;431620[Give07-1] selects20BB80/9C and mode02. */
 #include "game_enemy_damage_r303_em78.inc"
-static int r300_md4_landed_square_contact(const gh_enemy_actor *enemy, const gh_title_player_view *player,
+static int r300_md4_square_contact(const gh_enemy_actor *enemy, const gh_title_player_view *player,
                                           int debit)
 {
   if (!enemy || !player)
@@ -7999,17 +8000,25 @@ static int r300_md4_landed_square_contact(const gh_enemy_actor *enemy, const gh_
       word(p + 0x6e8) || word(p + 0x6ec) || word(p + 0x6f0))
     return 0;
   static const uint8_t selectors[6] = {2, 2, 2, 1, 2, 2};
-  if (memcmp(p + 0x17b8, selectors, 6) || m->motion.frames != 16 || m->sequence_time < 15 ||
-      !arena_motion_sample_pair(m, p, 0x10c, 0x110, 3, 0, 0, 0) || half(p + 0x17ca) != (debit ? 10u : 0u))
+  /* In 21A654 the MD4 carrier can be hit during its 1AC strike.
+   * The authored SEQ mask 0x800 at frames 10..30 grants no immunity
+   * at 20A314. At 20BB40 zero HP skips all live counter probes. Keep
+   * the issued motion and its sample through debit and impact. */
+  const int attack = gh_r300_carrier_attack_bound(m) && gh_r300_carrier_attack_row(m) == 0x1ac &&
+                     arena_motion_sample_pair(m, p, 0x1ac, 0x1b0, 10, 0, 4, 0x800);
+  const int landed = m->motion.frames == 16 && m->sequence_time >= 15 &&
+                     arena_motion_sample_pair(m, p, 0x10c, 0x110, 3, 0, 0, 0);
+  if (memcmp(p + 0x17b8, selectors, 6) || (!attack && !landed) || half(p + 0x17ca) != (debit ? 10u : 0u))
     return 0;
   const unsigned power = word(body->bytes + 0x4c), hp = half(p + 0x54a), before = word(p + 0x17ac);
-  /* This sampled landing has no SEQ100 multiplier. Keep the published
+  /* Neither sampled motion has a SEQ100 multiplier. Keep the published
   * Give, the real HP snapshot, and the committed full debit separate. */
   if (debit == 2)
     return word(p + 0x2f4) == 2 && !hp && before && before <= power && before <= half(p + 0x548) &&
            word(p + 0x17b4) == power;
-  return word(p + 0x2f4) == 0x1300u && hp && hp <= power && hp <= half(p + 0x548) &&
-         (!debit || before == hp) && word(p + 0x16d0) == 0x04200000u && word(p + 0x16d4) == 0x08000000u;
+  return word(p + 0x2f4) == (attack ? 0x11500u : 0x1300u) && hp && hp <= power && hp <= half(p + 0x548) &&
+         (!debit || before == hp) && word(p + 0x16d0) == 0x04200000u &&
+         word(p + 0x16d4) == (attack ? 0x08000400u : 0x08000000u);
 }
 
 /* 20A178 lethal Square against the registered EM70 team. Both
@@ -8137,7 +8146,7 @@ static int r300_street_square_contact(const gh_enemy_actor *enemy, const gh_titl
                                       int debit)
 {
   if(r301_pair_square_contact(enemy,player,debit))return 1;
-  if(em70_team_square(enemy,player,debit)||r300_md4_landed_square_contact(enemy,player,debit))return 1;
+  if(em70_team_square(enemy,player,debit)||r300_md4_square_contact(enemy,player,debit))return 1;
   if (!enemy || !player || !enemy->entry.b.work || enemy->entry.b.work->room != 0x300)
     return 0;
   const gh_enemy_entry *e = &enemy->entry;
