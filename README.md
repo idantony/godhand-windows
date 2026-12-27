@@ -12,6 +12,12 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**Windows reached the Stage 4 results from the factory entrance.**
+An assisted run triggered the factory escape and finished the R401 boss
+with a punch at 1 HP. All 9,306 sampled gameplay states matched the CPU
+replay. Sound queue timing still differed.
+[Factory route, capture limits and test assists](docs/PROGRESS.md#stage4-factory)
+
 **Windows reached Stage 4 through the Stage 3 results and map.**
 An assisted replay defeated the R302 boss, played both transition scenes
 and entered R400. All 10,172 recorded gameplay samples matched the CPU
@@ -784,6 +790,11 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**Windows 版已从第四关工厂入口跑到关卡结算。**
+辅助回放触发工厂逃脱过场，再把 R401 首领降到 1 点血，用拳击完成最后一击。
+9,306 次游戏状态采样与 CPU 回放一致，声音队列时序仍有差异。
+[工厂路线、画面检查和测试辅助](docs/PROGRESS.md#stage4-factory)
 
 **Windows 已经从第三关结算和地图菜单进入第四关。**
 辅助回放把 R302 首领降至 1 点血，用拳击完成最后一击，经过两段过场进入 R400。

@@ -5,6 +5,36 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="stage4-factory"></a>
+## Factory entrance to Stage 4 results / 从工厂入口到第四关结算
+
+The Windows replay started at the R400 checkpoint. It opened the factory
+route through R402, R408, R403, R404, R405 and R409. In R406 the test
+lowered enemy HP from 4,287 to 1,700 to trigger the escape sequence.
+It crossed R407 and reached the R401 boss introduction. The test reduced
+the boss from 2,243 HP to 1. A punch took the last point at update 8,603.
+EV37 played and the results screen became active at update 9,599.
+
+Windows 回放从 R400 检查点出发，经过 R402、R408、R403、R404、R405 和 R409。
+测试在 R406 把敌人血量从 4,287 调到 1,700，触发逃脱过场，随后穿过 R407，
+进入 R401 首领登场过场。测试把首领从 2,243 血调到 1 血，第 8,603 次更新时
+玩家出拳打掉最后一点血。播放 EV37 后，第 9,599 次更新进入结算界面。
+
+| Check / 检查 | Result / 结果 |
+|---|---|
+| Gameplay / 游戏状态 | All 9,306 samples from updates 695–10,000 matched the CPU replay. / 第 695 至 10,000 次更新的 9,306 个采样全部与 CPU 回放一致。 |
+| Graphics / 画面 | Windows presented 3,478 scenes. Of six captured world and composite pairs, one had a black composite during a fade. The underlying world was visible. / Windows 显示了 3,478 帧场景。六组截图中有一张合成图在淡出时全黑，底层场景可见。 |
+| Results / 结算 | State and transition verified. A separate capture attempt found no matching pre-UI world frame at the results screen. / 已核对结算状态和转场。单独尝试截取结算画面时，未取得对应的界面合成前场景图。 |
+| Audio / 声音 | All 131 exit waits followed the recorded schedule. Sound node counts differed at 120 waits and raw readiness differed at 108. Strict verification failed. / 131 次退出等待均按记录执行，120 次音效节点数不同，108 次底层就绪状态不同。严格验证未通过。 |
+
+This hidden, muted Windows run used scripted inputs, positioning, player
+protection and enemy holds. Simulation continued through eight draw skips.
+Continuous rendering, normal combat from full HP and audible playback
+still need testing.
+
+本次 Windows 测试使用隐藏静音窗口、脚本输入、定位、玩家保护和敌人暂停。
+八段区间跳过绘制，其间游戏逻辑持续运行。连续渲染、满血正常战斗和实际听感仍需验证。
+
 <a id="stage4-entry"></a>
 ## From the ship to Stage 4 / 从甲板到第四关
 

@@ -72,6 +72,15 @@ class Suggestions(unittest.TestCase):
         self.assertEqual(stable['windows'][0]['capture_tick_ranges'],[[6,6],[8,8]])
         self.assertEqual(result['requests'][1]['suggested_tick'],2)
 
+    def test_results_screen_publication_keeps_explicit_request_but_warns(self):
+        states = {t: (dict(tick=t, scene=t, phase=0, room=0x21, state=4), t) for t in range(1, 51)}
+        result = TOOL.suggest(states, [40], 1, 50)
+        self.assertEqual(result['suggested_capture_ticks'], [40])
+        self.assertTrue(result['requests'][0]['risks'])
+        self.assertEqual(result['capture_tick_warnings'], [
+            dict(tick=40, scene=40, state=4, nearby_state4_ticks=[], world_frame_proven=False)])
+        self.assertEqual(TOOL.DEVICE.stable_state4_windows(states, 1, 50, 32)['windows'], [])
+
     def test_reload_warns_with_first_publications_in_the_same_room_and_drawn_tail(self):
         states = {i: (dict(tick=i, scene=i, phase=0, room=259, state=4), i) for i in range(1, 103)}
         states[34][0]['state'] = 5

@@ -80,7 +80,7 @@ def suggest(states, ticks, first, last, skip=None):
         item['suggested_state'] = states[candidate][0].get('state')
         if any(value in (3, 5) for value in (item['requested_state'], item['suggested_state'])):
             item['risks'].append('high-risk-state3-or-state5: pre-UI world frame may be absent; state5 first tick may still have one')
-        elif item['suggested_state'] != 4 or states[candidate][0].get('room') == 0x20:
+        elif not DEVICE.world_capture_candidate(states[candidate][0]):
             item['risks'].append('pre-UI world-frame availability is unknown')
         if candidate != tick:item['issues'].append('repeated-scene-use-first-tick')
         try:

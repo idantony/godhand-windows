@@ -1,5 +1,59 @@
 {
   "schema_version": 1,
+  "stage4_factory": {
+    "source": "2cf8485a5b4db513cd14b59771ebd248f3256bca",
+    "date": "2026-12-27",
+    "scope": "Development replay before formatting. Scripted movement, positioning, player protection, enemy holds and HP adjustments. Rendering skipped in eight intervals. Normal play remains unverified.",
+    "active_rooms": [
+      "400",
+      "402",
+      "408",
+      "403",
+      "404",
+      "405",
+      "409",
+      "406",
+      "407",
+      "401",
+      "021"
+    ],
+    "threshold": {
+      "room": "406",
+      "tick": 5434,
+      "before": 4287,
+      "after": 1700
+    },
+    "boss": {
+      "room": "401",
+      "hp_before_assist": 2243,
+      "assisted_hp": 1,
+      "last_hit_tick": 8603,
+      "hp_after": 0
+    },
+    "results_tick": 9599,
+    "windows": {
+      "hidden": true,
+      "muted": true,
+      "ticks": [
+        695,
+        10000
+      ],
+      "matched_gameplay_samples": 9306,
+      "scenes_presented": 3478,
+      "world_composite_pairs": 6,
+      "black_composite_during_fade": 8402,
+      "strict_verification": false,
+      "exit_waits": 131,
+      "matched_exit_schedule": 131,
+      "sound_node_count_differences": 120,
+      "raw_ready_differences": 108
+    },
+    "checks": {
+      "focused_native": 101,
+      "sound_transport": 3,
+      "windows_main_linked": true
+    }
+  },
   "stage4_entry": {
     "source": "f7d58fa20418a9180c4080f5d5c9122cf356ad7e",
     "date": "2026-12-27",

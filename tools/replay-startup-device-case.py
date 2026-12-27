@@ -297,6 +297,11 @@ def capture_ticks_to_scenes(ticks, states, first, last, skip_interval=None):
     return scenes, mapping
 
 
+def world_capture_candidate(row):
+    """Map and results screens can publish a scene without a pre-UI world frame."""
+    return row.get('state') == 4 and row.get('room') not in (0x20, 0x21)
+
+
 def stable_state4_windows(states, first, last, minimum, skip=None):
     """Independent alternatives only. The device still has to supply the world layer."""
     windows, first_by_scene = [], {}
@@ -304,7 +309,7 @@ def stable_state4_windows(states, first, last, minimum, skip=None):
     for tick, (row, _) in sorted(states.items()):
         scene = row['scene']
         first_by_scene.setdefault(scene, tick)
-        if (not first <= tick <= last or row.get('phase') != 0 or row.get('state') != 4 or row.get('room') == 0x20 or
+        if (not first <= tick <= last or row.get('phase') != 0 or not world_capture_candidate(row) or
                 row.get('frontier', '00000000') != '00000000'):
             continue
         if previous != tick - 1 or previous_room != row.get('room'):
@@ -335,7 +340,7 @@ def stable_state4_windows(states, first, last, minimum, skip=None):
 
 def capture_tick_warnings(ticks, states, first, last, skip=None):
     """Advisory only. CPU scene publication has no renderer world/depth information."""
-    risky = [t for t in ticks if states[t][0].get('state') != 4 or states[t][0].get('room') == 0x20]
+    risky = [t for t in ticks if not world_capture_candidate(states[t][0])]
     if not risky:
         return []
     windows = stable_state4_windows(states, first, last, 32, skip)['windows']
