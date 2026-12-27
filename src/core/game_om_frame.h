@@ -49,6 +49,7 @@ typedef struct gh_om_frame_runtime {
  /* Explicit original SetEffect integer ABI; caller retains retry cursor. */
  gh_object_step_status (*create_effect)(void *,gh_effect_create_call *,const gh_actor_model *,uint32_t *);
  gh_motion_sound_consumer break_sound;
+ gh_frame_random *frame_random; /* original independent31CEF8 owner */
  /* Original global2CB8A0 default-argument call. No actor attachment. */
  gh_object_step_status (*origin_sound)(void *,int16_t bank,int16_t program,uint32_t *frontier);
  gh_om_break_collision break_collision;
@@ -86,6 +87,7 @@ typedef struct gh_om_frame_state {const gh_om_factory *factory;gh_om_object *obj
   *6=display countdown,7=box fade,8=book/UI cleanup,9=done survive NextCall. */
  uint8_t r204_book_stage;
  uint8_t runtime_bound,special_phase,box_lottery_phase;
+ struct {uint8_t stage,mode,phase,root,bind_token,choice,fx_index;unsigned rank;int ended;} r201_arm;
  struct {float delta[3];uint32_t cursor;const gh_title_player_view*player;} ol21;
  gh_om_sub_rotation_call control_motion;uint32_t lever_action_entry;uint8_t lever_action_phase;
 } gh_om_frame_state;

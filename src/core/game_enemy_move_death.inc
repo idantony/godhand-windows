@@ -288,6 +288,7 @@ static int late19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
 #include "game_enemy_move_r202_escort_death.inc"
 #include "game_enemy_move_r302_death.inc"
 #include "game_enemy_move_late_death.inc"
+#include "game_enemy_move_r201_wave_death.inc"
 #include "game_enemy_move_r202_death.inc"
 
 /*25F1F0 has completed the real lottery/count/fade. Its mode3 callback
@@ -1505,6 +1506,7 @@ static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_
     if(r101_md3_square_death_owner(s,p))return 1;
     if(r204_3b7_square_death_owner(s,p))return 1;
     if(r204_unarmed_square_death_owner(s,p))return 1;
+    if(r201_wave_death_owner(s,p))return 1;
     if(r802_body_default_death_owner(s,p))return 1;
     if(!s->enemy||!registered_motion(&s->runtime)||!p||positive_hp(p)||p[0x2f7])return 0;
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -2395,7 +2397,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         s->death_phase=4;
     }
     if(s->death_phase==4&&(gh_enemy203_is_r104_entry(&entry->request,work->room)||
-       r400_death_owner(s,p)||r202_death_owner(s,p)||r202_escort_death_owner(s,p)||r302_death_owner(s,p)||late_death_owner(s,p)||
+       r201_wave_death_owner(s,p)||r400_death_owner(s,p)||r202_death_owner(s,p)||r202_escort_death_owner(s,p)||r302_death_owner(s,p)||late_death_owner(s,p)||
        gh_r704_hold_death_binding(&motion->b)||r103_arena_boss(entry))){
         gh_actor_motion_status status=registered_death_sound(s,p,8);
         if(status)return status;

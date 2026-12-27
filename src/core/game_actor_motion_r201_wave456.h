@@ -13,7 +13,7 @@ static inline int gh_r201_wave456_resource(const gh_actor_motion_bindings *b)
       !gh_enemy_entry_model_has_registered_resource(m) ||
       !gh_enemy_stage2_is_cem00_entry(&e->request, 0x201) || e->request.object_kind != 0x208 ||
       e->request.entry_number < 4 || e->request.entry_number > 6 || e->request.appearance ||
-      e->request.flags || e->request.dependency_flags || e->resource.kind != 0x208 ||
+      e->request.dependency_flags||e->resource.kind!=0x208||
       !e->resource.file_extent_known || e->resource.file_extent != 4093120u ||
       e->resource.file_extent > e->resource.size || b->resource != e->resource.bytes ||
       b->resource_bytes != e->resource.file_extent || b->borrowed_resource_owner ||
@@ -24,11 +24,14 @@ static inline int gh_r201_wave456_resource(const gh_actor_motion_bindings *b)
   static const uint8_t md[3] = {1, 0, 4};
   const unsigned i = e->request.entry_number - 4;
   const uint8_t *p = e->object.view.bytes;
-  return e->request.dependency_kind == deps[i] && e->initialize.model.occurrence == md[i] &&
-         (gh_r202_entry_word(p + 0x2fc) >> 16) == 0x208 &&
+  /* On re-registration the two guards carry the saved placement bit.
+  * The hidden operator does not set it on entry. */
+  const uint32_t flags = e->request.flags;
+  return (!flags || (i < 2 && flags == 0x40000000u)) && e->request.dependency_kind == deps[i] &&
+         e->initialize.model.occurrence == md[i] && (gh_r202_entry_word(p + 0x2fc) >> 16) == 0x208 &&
          gh_r202_entry_word(p + 0x214) == e->object.view.original_vtable214 &&
          e->object.view.original_vtable214 == 0x4479c8 && gh_r202_entry_word(p + 0x564) == deps[i] &&
-         !gh_r202_entry_word(p + 0x1644) && gh_r202_entry_word(p + 0x1648) == deps[i] &&
+         gh_r202_entry_word(p + 0x1644) == flags && gh_r202_entry_word(p + 0x1648) == deps[i] &&
          !gh_r202_entry_word(p + 0x164c) && !p[0x1650] && p[0x1651] == e->request.entry_number &&
          (uint16_t)gh_r202_entry_word(p + 0x640) == e->request.entry_number;
 }

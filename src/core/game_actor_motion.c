@@ -15,6 +15,7 @@
 #include "game_actor_motion_r204_far_exchange.h"
 #include "game_actor_motion_r204_md2_locomotion.h"
 #include "game_actor_motion_r204_unarmed_death.h"
+#include "game_actor_motion_r201_wave_death.h"
 #include "game_actor_motion_r204_3b7_death.h"
 #include "game_actor_motion_em60_heavy22.h"
 #include "game_actor_motion_r506_grab.h"
@@ -78,6 +79,7 @@
 #include "registered_em27_room363.h"
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
+#include "game_om359.h"
 #include "game_enemy_r101_md3_square_death.h"
 #include "game_actor_motion_r103_md1_stun.h"
 #include "game_actor_motion_r103_md2_jump_air.h"
@@ -2780,6 +2782,8 @@ static int r703_em1f_attack_parameters(const gh_actor_motion_bindings *b, size_t
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
 size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
+  if(b&&gh_om359_registered_owner(b->model,NULL))
+    return gh_om359_parameters(b,motion,candidate,start,blend,flags);
   /* An unmirrored call has the same paired MOT/SEQ requirement as
      * arena_md2_mirror_pair. Do not let a crossed ACC/AD4 pair through
      * the default unmirrored backend. */
@@ -3095,6 +3099,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r704_hold_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r506_entry_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_md2_locomotion_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r201_wave_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_unarmed_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_approach_parameters(b,motion,candidate,start,blend,flags))return 1;

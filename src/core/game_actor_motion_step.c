@@ -1,5 +1,6 @@
 #include "game_actor_motion_r200_em29_368.h"
 #include "game_actor_motion_r202_escort_death.h"
+#include "game_actor_motion_r201_wave_death.h"
 #include "game_actor_motion_r200_em28_death.h"
 #include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_r200_em00_grab.h"
@@ -498,6 +499,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if (gh_r201_pair205_death_model(model) && gh_r202_escort_bound_death(s) && rd(p + 0x2f4) == 0x10002u &&
      gh_actor_motion_matches_enemy_call(model->enemy_entry, s, 0, 1, 0))
    return admitted | 8u;
+ if(gh_r201_wave_death_bound(s)&&rd(p+0x2f4)==0x10002u)return admitted|8u;
  /* R202 marks both the standing hit and standing death with bit 8.
   * Verify the issued C1 and HP transition before sampling either clip. */
  if(s->b.work&&s->b.work->room==0x202&&model->enemy_entry&&

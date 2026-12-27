@@ -25,6 +25,7 @@
 #include "native_frontier_summary.h"
 #include "game_enemy_row2.h"
 #include "game_actor_motion_r202_escort.h"
+#include "game_actor_motion_r201_wave456.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_actor_motion_late_take.h"
 #include "game_camera.h"
@@ -6968,6 +6969,52 @@ static int r201_pair_square_take(const gh_enemy_actor *enemy, const gh_title_pla
   return arena_motion_sample_pair(m, p, 0x1560, 0x1564, 0, 0, 0, 0);
 }
 
+/* Native R201 REL0A88 wave: real PL00 Square retained by its own
+ * completed wait/turn C1. Logical202 and200 preserve their distinct
+ * CAC8/D398/CD00 selectors; no guessed source/MD substitution. */
+static int r201_wave_square_take(const gh_enemy_actor *enemy, const gh_title_player_view *player, int post)
+{
+  if (!enemy || !player)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  if (!gh_r201_wave456_resource(&m->b) || !registered_player_take(enemy, body, player, 0x208) ||
+      !owned_reaction_invocation(enemy) || !square_combo_packet(body) ||
+      word(player->bytes + 0x2f4) != 0x10b00u || word(player->bytes + 0x5e8) ||
+      word(player->bytes + 0x5fc) || (word(body->bytes + 0x4c) != 3 && word(body->bytes + 0x4c) != 4) ||
+      p[0x17c3] || enemy->timers.held || enemy->timers.loose || enemy->timers.room_weapon_handle ||
+      word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x708) || (word(p + 0x16d0) & 0x806020u) ||
+      (word(p + 0x16d4) & 0x180040u) || !(number(p + 0x1740) <= 0) || !(number(p + 0x1734) <= 0) ||
+      !(number(p + 0x17cc) <= 0) || p[0x17b9] != (word(p + 0x564) == 0x200 ? 1u : 0u) || p[0x17ba] != 1 ||
+      p[0x17bb] != 1 || p[0x17bc] != 1 || p[0x17bd] != 1)
+    return 0;
+  const unsigned power = word(body->bytes + 0x4c);
+  const uint32_t state = word(p + 0x2f4);
+  if (post) {
+    const uint32_t saved = word(p + 0x17ac);
+    if (!saved || saved > 0x7fff || word(p + 0x17b4) != power ||
+        half(p + 0x54a) != (saved > power ? saved - power : 0) || state != (saved > power ? 1u : 2u))
+      return 0;
+  } else if (!half(p + 0x54a) || half(p + 0x54a) >= 0x8000)
+    return 0;
+  const unsigned dep = word(p + 0x564);
+  if (dep == 0x202) {
+    if ((post || state == 0x30000u || state == 0x10000u) &&
+        arena_motion_sample_pair(m, p, 0x650, 0x654, 10, 0, 0, 0))
+      return 1;
+    return (post || state == 0x10100u) && arena_motion_sample_pair(m, p, 0x98, 0x9c, 0, 0, 0, 0);
+  }
+  if (dep == 0x200) {
+    if ((post || state == 0x10000u || state == 0x30000u) &&
+        arena_motion_sample_pair(m, p, 0x98, 0x9c, 10, 0, 0, 0))
+      return 1;
+    return (post || state == 0x10800u) && (arena_motion_sample_pair(m, p, 0xdc, 0xe0, 5, 0, 0, 0) ||
+                                           arena_motion_sample_pair(m, p, 0xe4, 0xe8, 5, 0, 0, 0));
+  }
+  return 0;
+}
+
 static int escort_square_take(const gh_enemy_actor *enemy,const gh_title_player_view *player,int post)
 {
  if(r201_pair_square_take(enemy,player,post))return 1;
@@ -7694,6 +7741,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
          !(power == 3 && em0b_melee_take(enemy, player, 0)) &&
          !(power == ((half(view->bytes + 0x3ac) & 0x100u) ? 6 : 3) && word(view->bytes + 0x564) == 0x252 &&
            em52_wait_square(enemy, player, 0)) &&
+         !(r201_wave_square_take(enemy,player,0)&&(uint32_t)power==word(enemy->hitareas.units[0].bytes+0x4c)) &&
          !(power == 3 && word(view->bytes + 0x564) == 0x205 && escort_square_take(enemy, player, 0)) &&
          !(power == 4 && r201_pair_square_take(enemy, player, 0)) &&
          !(power == (half(view->bytes + 0x3ac) == 0x901 ? 6 : 3) &&
@@ -13954,7 +14002,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /*20CAC8 reads17BC, not the summary's hit_selector(17B9).
      *201/202 retains selector1's initial MT draw before Give07 is declined. */
     const int r204_rest=effect==7 && rank==1 && source==player && r204_rest_last_square(enemy,p);
-    const int hit_probe_selector = (r204_rest && p[0x17bc]) || r204_armed || r200_em28 || r200_square || (
+    const int r201_wave_square=effect==7&&rank==1&&source==player&&r201_wave_square_take(enemy,player,0);
+    const int hit_probe_selector = r201_wave_square || (r204_rest && p[0x17bc]) || r204_armed || r200_em28 || r200_square || (
         !r400_idle_combo19_take(enemy, player, effect) &&
         (r102_combo19 || r402_wait_combo19_take(enemy, player, effect) || opening_pair ||
          (ordinary_punch && !boss_strike) || r102_at0b_em02_punch(enemy, p, effect) || r200_triangle || r200_em1a_square ||
@@ -14086,7 +14135,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int r200_em1a=triangle&&r200_em1a_triangle(enemy,p)&&word(body->bytes+0x4c)==12&&
         half(body->bytes+0x44)==0xa&&rank==1&&word(player->bytes+0x2f4)==0x00010b00u&&
         (word(p+0x2f4)==0x00010900u||word(p+0x2f4)==0x00010101u);
-    const int counter_selector = r102_combo19 || r400_square || opening_200 || (ordinary_punch && dependency==0x200) || boss_strike||r200_em1a;
+    const int counter_selector = (r201_wave_square && dependency == 0x200) || r102_combo19 || r400_square ||
+                                 opening_200 || (ordinary_punch && dependency == 0x200) || boss_strike ||
+                                 r200_em1a;
     const int arena_em0a=triangle&&r103_arena_em0a(enemy,p);
     const int arena_stun_airborne=arena_em0a&&effect==0x12&&number(p+0x17cc)>0;
     const int dead_airborne=triangle&&!half(p+0x54a)&&
@@ -15393,7 +15444,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if ((r204_armed || r204_rest || r200_em28 || r200_em1a_square || opening_pair || r102_em00 ||
              gate_em0a_lethal || arena_em0a || boss_strike || lethal_em27 || lethal_em0f ||
              r101_side_arena_punch(enemy, p, effect) || lethal_wave4 || lethal_area11_em02 ||
-             registered_square_lethal || flip_lethal || r400_square || selector3_square || r202_square ||
+             registered_square_lethal || flip_lethal || r400_square || r201_wave_square || selector3_square || r202_square ||
              partner_square || r104_short_lethal) &&
             !half(p + 0x54a) && rank && (triangle || rank < 3) &&
             (p[0x17bd] == 1 || r204_rest || r200_em28 || lethal_wave4 || lethal_em27 || lethal_em0f ||
@@ -16101,11 +16152,12 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const gh_title_player_view *em0b_source=NULL;
     const int em0b=effect==7&&word(p+0x564)==0x20b&&
         !gh_hitarea_object_last_hit_actor(body,&em0b_source)&&em0b_melee_take(enemy,em0b_source,1);
-    const int partner=effect==7&&!gh_hitarea_object_last_hit_actor(body,&em0b_source)&&
+    const int r201_post=effect==7&&!gh_hitarea_object_last_hit_actor(body,&em0b_source)&&r201_wave_square_take(enemy,em0b_source,1);
+    const int partner=r201_post||(effect==7&&!gh_hitarea_object_last_hit_actor(body,&em0b_source)&&
         (word(p+0x564)==0x205?escort_square_take(enemy,em0b_source,1):
          word(p+0x564)==0x252?em52_wait_square(enemy,em0b_source,1):
          (r400_wait_square_take(enemy,em0b_source,1)||
-         ((word(p+0x564)==0x208||word(p+0x564)==0x21c)&&partner_square_take(enemy,em0b_source,1))));
+         ((word(p+0x564)==0x208||word(p+0x564)==0x21c)&&partner_square_take(enemy,em0b_source,1)))));
     if (!isfinite(timer) ||
         (!partner && !em0b && !catapult && !grenade && !shockwave && !r202_punch && !r104_punch &&
          !r200_punch &&
@@ -16785,11 +16837,11 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     /* Original271CAC reaches271CF8 only when manager+514 <=0.
      * The authenticated positive-manager contacts above use CORE0:C,
      * independently of amplified/critical fields and292F08 byte538. */
-    const int partner=take_effect==7&&!call->effect&&
+    const int partner=take_effect==7&&!call->effect&&(r201_wave_square_take(enemy,player,1)||
     (dependency==0x205?escort_square_take(enemy,player,1):
      dependency==0x252?em52_wait_square(enemy,player,1):
      (r400_wait_square_take(enemy,player,1)||
-     ((dependency==0x208||dependency==0x21c)&&partner_square_take(enemy,player,1))));
+     ((dependency==0x208||dependency==0x21c)&&partner_square_take(enemy,player,1)))));
     /*271CF8 tests the retained SEQ100 even though Give2A deliberately
      *keeps power10. Authenticate its committed native source/ledger;
      *preserve the original CORE12/byte538 critical selection below. */

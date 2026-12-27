@@ -33,6 +33,156 @@ const gh_om_object *gh_om359_registered_owner(const gh_actor_model*m,const gh_om
   if(factory)*factory=f;return o;
  }return NULL;
 }
+int gh_om359_initial_motion(const gh_actor_motion *motion)
+{
+  const gh_om_object *o = motion ? gh_om359_registered_owner(motion->b.model, NULL) : NULL;
+  if (!o)
+    return 0;
+  const gh_om359_state *arm = (const gh_om359_state *)o->initialization;
+  const gh_actor_model *m = &arm->common.model;
+  if (motion != &arm->motion || m->motion_owner != motion || !motion->bound || !motion->complete ||
+      !motion->sequence_valid || motion->b.work != m->work || motion->b.resource != o->resource.bytes ||
+      motion->b.resource_bytes != o->resource.file_extent || o->resource.file_extent < 0x6c ||
+      motion->motion.bytes != o->resource.bytes || motion->motion.size != o->resource.file_extent ||
+      motion->motion.offset != rd(o->resource.bytes + 0x40) ||
+      motion->sequence_offset != rd(o->resource.bytes + 0x68) || motion->motion.frames != 87 ||
+      motion->motion.count != 40 || motion->motion.flags || motion->flags || motion->start_frame_bits ||
+      motion->blend_frames)
+    return 0;
+  gh_motion_view clip;
+  return !gh_motion_open_mtb3(o->resource.bytes, o->resource.file_extent, motion->motion.offset, &clip) &&
+         clip.frames == 87 && clip.count == 40 && !clip.flags;
+}
+static int arm359_pair(const gh_om_object *o, const gh_actor_motion *m, unsigned mo, unsigned seq,
+                       unsigned blend)
+{
+  return m->motion.offset == rd(o->resource.bytes + mo) &&
+         m->sequence_offset == (seq ? rd(o->resource.bytes + seq) : SIZE_MAX) && m->blend_frames == blend;
+}
+unsigned gh_om359_motion_row(const gh_actor_motion *m)
+{
+  const gh_om_object *o = m ? gh_om359_registered_owner(m->b.model, NULL) : NULL;
+  if (!o || m != &((const gh_om359_state *)o->initialization)->motion || !m->bound || !m->complete ||
+      m->b.model->motion_owner != m || m->b.work != m->b.model->work ||
+      m->b.resource != o->resource.bytes || m->b.resource_bytes != o->resource.file_extent ||
+      m->motion.bytes != o->resource.bytes || m->motion.size != o->resource.file_extent || m->flags ||
+      m->start_frame_bits)
+    return 0;
+  if (arm359_pair(o, m, 0x40, 0x68, 0) && gh_om359_initial_motion(m))
+    return 0x40;
+  if (arm359_pair(o, m, 0xc, 0x6c, 10) || arm359_pair(o, m, 0xc, 0, 0))
+    return 0xc;
+  for (unsigned i = 0; i < 3; i++) {
+    if (arm359_pair(o, m, 0x10 + 12 * i, 0x44 + 4 * i, 10))
+      return 0x10 + 12 * i;
+    if (arm359_pair(o, m, 0x14 + 12 * i, 0x5c + 4 * i, 10))
+      return 0x14 + 12 * i;
+    if (arm359_pair(o, m, 0x18 + 12 * i, 0x50 + 4 * i, 10) || arm359_pair(o, m, 0x18 + 12 * i, 0, 10))
+      return 0x18 + 12 * i;
+  }
+  for (unsigned row = 0x34; row <= 0x38; row += 4)
+    if (arm359_pair(o, m, row, 0, 10))
+      return row;
+  return 0;
+}
+int gh_om359_parameters(const gh_actor_motion_bindings *b, size_t mo, size_t seq, uint32_t start,
+                        uint32_t blend, uint16_t flags)
+{
+  const gh_om_object *o = b ? gh_om359_registered_owner(b->model, NULL) : NULL;
+  if (!o || b->work != b->model->work || b->resource != o->resource.bytes ||
+      b->resource_bytes != o->resource.file_extent || start || flags)
+    return 0;
+  const uint8_t *p = o->view.bytes;
+  const unsigned mode = p[0x2f5], phase = p[0x2f6], variant = p[0x2f7];
+  if (p[0x2f4])
+    return 0;
+  unsigned row = 0, srow = 0;
+  if (mode == 4 && !phase) {
+    row = 0x40;
+    srow = 0x68;
+    if (blend)
+      return 0;
+  } else if (!mode && !phase) {
+    row = 0xc;
+    srow = 0x6c;
+    if (blend != 10)
+      return 0;
+  } else if (!mode && phase == 2 && (int32_t)rd(p + 0x9d0) < 0) {
+    row = 0xc;
+    if (blend)
+      return 0;
+  } else if (mode == 1 && variant < 3 && blend == 10) {
+    if (phase <= 1 && mo == rd(b->resource + 0x10 + 12 * variant)) {
+      row = 0x10 + 12 * variant;
+      srow = 0x44 + 4 * variant;
+    } else if (phase == 2) {
+      row = 0x14 + 12 * variant;
+      srow = 0x5c + 4 * variant;
+    } else if (phase == 1 || phase == 3) {
+      row = 0x18 + 12 * variant;
+      srow = 0x50 + 4 * variant;
+    }
+  } else if (mode == 2 && !phase && variant < 3 && blend == 10)
+    row = 0x18 + 12 * variant;
+  else if (mode == 3 && blend == 10) {
+    if (!phase)
+      row = 0x34;
+    else if (phase == 1)
+      row = 0x38;
+  }
+  return row && mo == rd(b->resource + row) && seq == (srow ? rd(b->resource + srow) : SIZE_MAX);
+}
+const uint8_t *gh_om359_effect_record(const gh_actor_model *model, const gh_title_player_view *actor)
+{
+  const gh_om_object *o = gh_om359_registered_owner(model, NULL);
+  if (!o || actor != &o->view)
+    return NULL;
+  const gh_om359_state *arm = (const gh_om359_state *)o->initialization;
+  const gh_om_frame_state *f = arm->pending_frame;
+  const gh_actor_motion *m = &arm->motion;
+  const unsigned row = gh_om359_motion_row(m);
+  unsigned effect = 0;
+  for (unsigned i = 0; i < 3; i++) {
+    if (row == 0x10 + 12 * i)
+      effect = 4;
+    else if (row == 0x14 + 12 * i)
+      effect = 5;
+    else if (row == 0x18 + 12 * i && m->sequence_valid)
+      effect = 3;
+  }
+  if (!effect || !f || f->object != o || f->handle != o->handle || f->entry != 0x1aa188 || f->phase != 1 ||
+      f->special_phase != 8 || f->r201_arm.fx_index || hh(o->view.bytes + 0x3ae) != 1 ||
+      !m->sequence_valid || m->sequence_offset > o->resource.file_extent ||
+      24 > o->resource.file_extent - m->sequence_offset)
+    return NULL;
+  const uint8_t *seq = o->resource.bytes + m->sequence_offset;
+  const size_t offset = m->sequence_offset + hh(seq + 0x14);
+  if (seq[0x1c] != 1 || hh(seq + 0x16) != 1 || offset > o->resource.file_extent ||
+      12 > o->resource.file_extent - offset)
+    return NULL;
+  const uint8_t *record = o->resource.bytes + offset, *queued = o->view.bytes + 0x3b0;
+  if (hh(record + 4) != 1 || record[7] != 1 || record[8] != effect || record[9] != 0xff ||
+      record[10] != 1 || record[11] || rd(record) != (effect == 4 ? UINT32_MAX : 1u) || queued[0] != 1 ||
+      queued[1] != effect || rd(queued + 4) != rd(record) || queued[8] != 0xff || queued[9] != 1)
+    return NULL;
+  if (!(1.0f <= m->sequence_time && m->sequence_time < 1.0f + m->sequence_window))
+    return NULL;
+  return record;
+}
+int gh_om359_sequence_effect_request(const gh_actor_model *model, const gh_effect_create_call *call)
+{
+  const gh_om_object *o = gh_om359_registered_owner(model, NULL);
+  if (!o)
+    return 0;
+  const gh_om359_state *arm = (const gh_om359_state *)o->initialization;
+  const uint8_t *r = gh_om359_effect_record(model, &o->view);
+  const gh_om_frame_state *f = arm->pending_frame;
+  return r && f && call == &f->activation_effect && call->active && !call->complete &&
+         call->request.bank == 1 && call->request.index == r[8] && call->request.actor == &o->view &&
+         (uint32_t)call->request.mode == rd(r) && call->request.selector == -1 &&
+         call->configuration_model == model &&
+         call->configuration_nested_scale == rd(o->view.bytes + 0x114) && !call->configuration_nested_flags;
+}
 int gh_om359_init_effect_request(const gh_actor_model*m,const gh_effect_create_call*c)
 {
  const gh_om_object*o=gh_om359_registered_owner(m,NULL);if(!o||!c||!c->active)return 0;

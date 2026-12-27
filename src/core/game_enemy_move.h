@@ -240,6 +240,7 @@ int gh_enemy_r703_lethal19_retirement_owner(const gh_enemy202_move *,const gh_en
 int gh_enemy_r702_take19_selected_drop(const gh_enemy202_move *,const gh_enemy_actor *,uint16_t);
 int gh_enemy_r702_take19_retirement_owner(const gh_enemy202_move *,const gh_enemy_actor *);
 int gh_enemy_r204_retirement_owner(const gh_enemy202_move *,const gh_enemy_actor *);
+int gh_enemy_r201_wave_retirement_owner(const gh_enemy202_move *,const gh_enemy_actor *);
 int gh_enemy_r201_pair_retirement_owner(const gh_enemy202_move *,const gh_enemy_actor *);
 int gh_enemy_r204_unarmed_death_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 

@@ -4134,7 +4134,9 @@ static const stage2_gate stage2_gates[]={
  {0x304,0x1788,0x1000,0,0x17e8,1,1,0},
  {0x303,0x2a8,0x1000,0,0x300,1,1,0},
  /* R201 REL2430: message -> setKeyNum(0) -> flag -> Reset JMP3. */
- {0x201,0x2430,0x1000,0,0x24c8,3,1,0x80000000u}
+ {0x201,0x2430,0x1000,0,0x24c8,3,1,0x80000000u},
+ /* REL2528 repeats the same sequence with the operator's key and resets JMP1. */
+ {0x201,0x2528,0x1002,0,0x25c0,1,1,0x40000000u}
 };
 
 /* R800 has generated default doors1/3/5 and an authored JMP7 which REL
@@ -19410,7 +19412,7 @@ gh_action_step_status gh_game_services_om34f_action(void *context,uint32_t entry
  * the room scenario's direct calls to the same objects. */
 static gh_om_frame_runtime room_om_runtime(gh_game_services *s)
 {
- return (gh_om_frame_runtime){.init=s->b.init,.canonical_rate=s->b.rate,
+ return (gh_om_frame_runtime){.init=s->b.init,.canonical_rate=s->b.rate,.frame_random=s->b.frame_random,
    .solids=&s->collision_solids,.context=s,.break_effect=om_break_effect,.create_effect=om_create_effect,
    .break_sound=om_break_sound,.origin_sound=om_origin_sound,.break_collision=om_break_collision,.remove_sound=om_remove_sound,.stop_sound=om_stop_sound,.catapult_impact_sound=om_catapult_impact_sound,.ik_globals=s->b.motion_ik_globals,.release_effect=om_motion_effect,
   .throw_fuse_effect=om364_fuse_effect,.throw_blast_effect=om364_blast_effect,.stop_throw_voice=om364_stop_voice,.lever_event=om34f_soft_event,

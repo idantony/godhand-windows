@@ -55,6 +55,9 @@ int gh_enemy_r202_reaction_sound_request(const gh_actor_model*model,const gh_mot
           bound_recovery_row(s, 0x1634);
  }
 
+ if (gh_r201_wave_death_bound(m))
+   return q == &s->reaction_sound && s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25e790 &&
+          s->death_phase == 4 && q->program == 8 && r201_wave_death_owner(s, p);
  if (gh_r201_pair205_death_model(model))
    return q == &s->reaction_sound && s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25e790 &&
           s->death_phase == 4 && q->program == 8 && gh_r202_escort_bound_death(m) &&
@@ -107,7 +110,7 @@ static gh_actor_motion_status registered_death_sound(gh_enemy202_move*s,uint8_t*
                               ? gh_r103_twin_dead_bound(m) : 0;
     if (twin_row != 0x338 && twin_row != 0x340 && !em65 && !(cue == 8 && r400_death_owner(s, p)) && !r104 && !r202_death_owner(s, p) &&
      !((cue == 8 || cue == 0x23) && late_death_owner(s, p)) &&
-     !(cue == 8 && (r202_escort_death_owner(s, p) || r302_death_owner(s, p))))
+     !(cue == 8 && (r201_wave_death_owner(s,p) || r202_escort_death_owner(s, p) || r302_death_owner(s, p))))
    return stop(s, 0x25e908, GH_ACTOR_MOTION_UNSUPPORTED);
  if(!s->reaction_sound.actor)s->reaction_sound=(gh_motion_sound_request){.model=m->b.model,
    .actor=&a->entry.object.view,.bank=1,.program=(int16_t)(half(p+0x424)+cue)};

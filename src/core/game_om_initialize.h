@@ -62,11 +62,14 @@ gh_scene_placement_status gh_om34f_initialize_001a4430(gh_om_init_state *,gh_om_
 typedef struct {
  gh_om_init_state common;
  gh_om_object *arms[2];const gh_om_factory *arm_factories[2];uint32_t arm_handles[2];
+ const struct gh_om_frame_state *pending_frame; /* native direct2:7D callback only */
 } gh_om35c_state;
 gh_scene_placement_status gh_om35c_construct_001adb88(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_om35c_initialize_001adbe8(gh_om35c_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
 gh_scene_placement_status gh_om_factory_initialize_runtime_35c(gh_om_factory *,gh_om_object *);
 gh_scene_placement_status gh_om35c_set_arm_001ae5b0(gh_om_object *,unsigned,gh_om_object *,const float [4],const float [4]);
+struct gh_motion_sound_request;
+int gh_om35c_sound_request(const gh_actor_model *,const struct gh_motion_sound_request *);
 
 
 typedef struct {

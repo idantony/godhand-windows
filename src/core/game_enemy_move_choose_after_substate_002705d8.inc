@@ -768,6 +768,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
            return_motion->motion.offset == word(return_resource->bytes + 0x648) &&
            return_motion->sequence_offset == word(return_resource->bytes + 0x9c)) ||
           ((gh_enemy_stage7_is_cem00_entry(&enemy->entry.request, work->room) ||
+            gh_r201_wave456_resource(&return_motion->b) ||
             /* R600 REL13C8's actual six appearance-zero reinforcements
              * reach210A48 from20FBB8 while retaining the original home C1.
              * The surrounding completed invocation and row checks still apply. */

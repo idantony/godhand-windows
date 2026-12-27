@@ -19,6 +19,8 @@ gh_hitarea_status gh_hitarea_object_set_active_timed_001fd718(const gh_hitarea_o
  * radius110; kind2 radius114 +height110 bound; box base2BA468 is genuineempty.
  * Missing original signed index is a no-op, never a pointer conversion. */
 gh_hitarea_status gh_hitarea_object_set_node_active_001fd610(const gh_hitarea_object *,int16_t original_index,int enabled,uint32_t *frontier);
+/* Original1FD6B8 also replaces this selected node's signed16 expiry. */
+gh_hitarea_status gh_hitarea_object_set_node_active_timed_001fd6b8(const gh_hitarea_object *,int16_t,int,int16_t,uint32_t *);
 gh_hitarea_status gh_hitarea_object_set_node_scalar_001fd7b0(const gh_hitarea_object *,int16_t original_index,uint32_t scalar_bits,uint32_t *frontier);gh_hitarea_status gh_hitarea_node_at(const gh_hitarea_object *,unsigned ordinal,const uint8_t **record64,gh_collision_pair_shape *);
 /* Actual1FD580: ordered1FCBA0 pair removal, linked-node unlink and
  * 1FC7F8 exact reset. Mode2 leaves deferred pair record flags intact. */

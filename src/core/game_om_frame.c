@@ -5077,6 +5077,8 @@ static gh_object_step_status r204_fire_move(gh_om_frame_state *s,const gh_boot_w
 }
 
 /* Original1AA188, intact sub4 idle. No common1B76D8 tail. */
+#include "game_om_r201_arm_control.inc"
+
 static gh_object_step_status r201_arm_move(gh_om_frame_state*s,const gh_boot_work*w,gh_static_transform_policy policy,uint32_t*f)
 {
  gh_om359_state*arm=(gh_om359_state*)s->object->initialization;gh_om_init_state*c=&arm->common;uint8_t*p=s->object->view.bytes;
@@ -5090,26 +5092,64 @@ static gh_object_step_status r201_arm_move(gh_om_frame_state*s,const gh_boot_wor
   memcpy(p+0x5a8,&rate,4);float signed_rate=half(p+0x434)&4u?-rate:rate;memcpy(p+0x444,&signed_rate,4);
   arm->finish=(gh_actor_finish_model_call){0};s->special_phase=2;}
  if(s->special_phase==2){
-  if(p[0x2f4]||p[0x2f5]!=4)return fail(s,p[0x2f4]==1?0x1aa6c0:p[0x2f4]==2?0x1aa8b8:0x1aa510,f,GH_OBJSTEP_UNSUPPORTED);
+  if(p[0x2f4])return fail(s,p[0x2f4]==1?0x1aa6c0:p[0x2f4]==2?0x1aa8b8:0x1aa510,f,GH_OBJSTEP_UNSUPPORTED);
   /* New contacts remain a real1B7380 frontier, before damage/sound side effects. */
   if(c->hitarea_created&&(word(c->hitarea.bytes+0x60)&1))return fail(s,0x1b7380,f,GH_OBJSTEP_UNSUPPORTED);
   int hit=0;if(gh_om_check_damage_001b7380(s->damage_calls,&s->object->view,c->hitarea_created?&c->hitarea:NULL,NULL,policy,&hit,&pc))return fail(s,pc?pc:0x1b7380,f,GH_OBJSTEP_UNSUPPORTED);
   if(hit)return fail(s,0x1aa568,f,GH_OBJSTEP_UNSUPPORTED);
-  if(word(p+0x9d4))put(p+0x9d4,word(p+0x9d4)-1);s->special_phase=3;}
- if(s->special_phase==3){unsigned sub=p[0x2f6];if(sub>1)return fail(s,0x1abafc,f,GH_OBJSTEP_UNSUPPORTED);
-  if(!sub){put(p+0x9d0,word(p+0x9d0)&~0x40000000u);
-   const gh_actor_motion_bindings b={.model=&c->model,.work=c->bindings->work,.resource=s->object->resource.bytes,.resource_bytes=s->object->resource.file_extent,.effect=s->runtime.release_effect,.context=s->runtime.context,.ik_globals=s->runtime.ik_globals};
-   if(b.resource_bytes<0x6c||gh_actor_motion_begin_initial_00157568(&arm->motion,&b,word(b.resource+0x40),word(b.resource+0x68)))return fail(s,arm->motion.frontier?arm->motion.frontier:0x157568,f,GH_OBJSTEP_UNSUPPORTED);
-   int ended;if(gh_actor_motion_step_00157c18(&arm->motion,*s->runtime.canonical_rate,policy,&ended,&pc))return fail(s,pc?pc:0x157c18,f,GH_OBJSTEP_UNSUPPORTED);
-   p[0x2f6]=1;
-  }s->special_phase=4;}
+  if ((!p[0x2f5] || p[0x2f5] == 4) && word(p + 0x9d4))
+    put(p + 0x9d4, word(p + 0x9d4) - 1);
+  s->special_phase = 3;
+ }
+ if (s->special_phase == 3 && p[0x2f5] != 4) {
+   gh_object_step_status status = r201_arm_control(s, policy, f);
+   if (status)
+     return status;
+   s->special_phase = s->r201_arm.root ? 4 : 6;
+ }
+ if (s->special_phase == 3) {
+   unsigned sub = p[0x2f6];
+   if (!sub) {
+     put(p + 0x9d0, word(p + 0x9d0) & ~0x40000000u);
+     const gh_actor_motion_bindings b = {.model = &c->model,
+                                         .work = c->bindings->work,
+                                         .resource = s->object->resource.bytes,
+                                         .resource_bytes = s->object->resource.file_extent,
+                                         .effect = s->runtime.release_effect,
+                                         .context = s->runtime.context,
+                                         .ik_globals = s->runtime.ik_globals,
+                                         .sound = s->runtime.break_sound,
+                                         .sound_context = s->runtime.context};
+     if (b.resource_bytes < 0x6c || gh_actor_motion_begin_initial_00157568(
+                                        &arm->motion, &b, word(b.resource + 0x40), word(b.resource + 0x68)))
+       return fail(s, arm->motion.frontier ? arm->motion.frontier : 0x157568, f, GH_OBJSTEP_UNSUPPORTED);
+     int ended;
+     if (gh_actor_motion_step_00157c18(&arm->motion, *s->runtime.canonical_rate, policy, &ended, &pc))
+       return fail(s, pc ? pc : 0x157c18, f, GH_OBJSTEP_UNSUPPORTED);
+     p[0x2f6] = 1;
+   } else if (sub == 2 || sub == 3) {
+     /* 1ABA6C:2->3 resumes the SAME initial C1; it does not bind another clip. */
+     if (!gh_om359_initial_motion(&arm->motion))
+       return fail(s, 0x1abafc, f, GH_OBJSTEP_ARGUMENT);
+     if (sub == 2)
+       p[0x2f6] = 3;
+     int ended = 0;
+     if (gh_actor_motion_step_00157c18(&arm->motion, *s->runtime.canonical_rate, policy, &ended, &pc))
+       return fail(s, pc ? pc : 0x157c18, f, GH_OBJSTEP_UNSUPPORTED);
+     if (ended)
+       memset(p + 0x2f4, 0, 4);
+   } /* Other original1ABA20 subvalues return without motion. */
+   s->special_phase = 4;
+ }
  if(s->special_phase==4){if(gh_player_root_rotation_0014f9f0(&s->object->view,w,policy,&pc))return fail(s,pc?pc:0x14f9f0,f,GH_OBJSTEP_UNSUPPORTED);s->special_phase=5;}
  if(s->special_phase==5){if(gh_player_root_translation_0014f928(&s->object->view,w,policy,&pc))return fail(s,pc?pc:0x14f928,f,GH_OBJSTEP_UNSUPPORTED);s->special_phase=6;}
  if(s->special_phase==6){gh_object_step_status e=r201_object_prompt(s,9.0f,f);if(e)return e;s->special_phase=7;}
  if(s->special_phase==7){if(word(p+0x9e0))return fail(s,0x1aa478,f,GH_OBJSTEP_UNSUPPORTED);if(gh_om359_follow_001aade0(arm))return fail(s,c->frontier?c->frontier:0x1aade0,f,GH_OBJSTEP_UNSUPPORTED);s->special_phase=8;}
  if(s->special_phase==8){for(unsigned i=6;i<c->model.part_count&&i<15;i++)if(p[0x640+(i-6)*0x60+0x54]==1)return fail(s,0x173900,f,GH_OBJSTEP_UNSUPPORTED);
   /* Original14FB48 immediately returns when its real current list count3AE is0. */
-  if(half(p+0x3ae))return fail(s,0x14fb48,f,GH_OBJSTEP_UNSUPPORTED);s->special_phase=9;}
+  if(half(p+0x3ae)){
+   gh_object_step_status status=r201_arm_sequence_effect(s,f);if(status)return status;
+  }s->special_phase=9;}
  if(s->special_phase==9){if(gh_actor_model_update_hierarchy_00149eb8(&c->model,policy))return fail(s,c->model.frontier?c->model.frontier:0x149eb8,f,GH_OBJSTEP_CALLEE);s->special_phase=10;}
  if(gh_actor_finish_model_resume_0014a038(&arm->finish,&c->model,policy))return fail(s,c->model.frontier?c->model.frontier:0x14a038,f,GH_OBJSTEP_CALLEE);
  s->phase=8;s->complete=1;return GH_OBJSTEP_OK;
@@ -5479,6 +5519,8 @@ static int parent35c_distance(const void *a,const void *b,float *out)
  const float distance=add(mul(x,x),mul(z,z));const int valid=isfinite(x)&&isfinite(z)&&isfinite(distance);
  if(fesetenv(&saved))return 0;if(valid)*out=distance;return valid;
 }
+#include "game_om_r201_parent_control.inc"
+
 static gh_object_step_status parent35c_move(gh_om_frame_state *frame,const gh_boot_work *work,uint32_t *frontier)
 {
  gh_om35c_state *state=(gh_om35c_state *)frame->object->initialization;uint8_t *p=frame->object->view.bytes;
@@ -5524,10 +5566,7 @@ static gh_object_step_status parent35c_move(gh_om_frame_state *frame,const gh_bo
   }
   put(p+0x610,number(p+0x618)<=number(p+0x61c)?0:1);
  }
- static const uint32_t states[]={0x1ae0f8,0x1ae128,0x1ae24c,0x1ae3b8,0x1ae504};
- if(p[0x2f6]&&p[0x2f6]<5)return fail(frame,states[p[0x2f6]],frontier,GH_OBJSTEP_UNSUPPORTED);
- if(!p[0x2f6]&&number(p+0x614)<500){put(p+0x610,0);p[0x2f6]=1;}
- return GH_OBJSTEP_OK;
+ return r201_parent_control_001ae0f8(frame,arms,player,frontier);
 }
 
 /* Complete untriggered1B5B30/1B6A30 leaves. Unrecovered combat remains strict. */
@@ -6950,7 +6989,25 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
 gh_object_step_status gh_om_frame_move(gh_om_frame_state*s,const gh_om_factory*f,const gh_object_move_request*q,const gh_boot_work*w,gh_static_transform_policy policy,uint32_t*pc){
  if(pc)*pc=0;gh_object_step_status e=bind(s,f,q,w,pc);if(e)return e;s->frontier=0;if(s->complete)return GH_OBJSTEP_OK;fenv_t env;if(feholdexcept(&env))return fail(s,s->entry,pc,GH_OBJSTEP_CALLEE);if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return fail(s,s->entry,pc,GH_OBJSTEP_CALLEE);}e=body(s,w,policy,pc);if(fesetenv(&env))return fail(s,s->entry,pc,GH_OBJSTEP_CALLEE);return e;
 }
-gh_object_step_status gh_om_frame_next_call(gh_om_frame_state*s){if(!s||!s->bound)return GH_OBJSTEP_ARGUMENT;if(!s->complete)return GH_OBJSTEP_CALLEE;s->phase=0;s->complete=0;s->node_index=0;s->opacity_complete=0;s->hit_index=0;s->special_phase=0;s->om35d_activation_stage=0;memset(s->damage_calls,0,sizeof(s->damage_calls));memset(&s->om35e,0,sizeof(s->om35e));s->frontier=0;return GH_OBJSTEP_OK;}
+gh_object_step_status gh_om_frame_next_call(gh_om_frame_state *s)
+{
+  if (!s || !s->bound)
+    return GH_OBJSTEP_ARGUMENT;
+  if (!s->complete)
+    return GH_OBJSTEP_CALLEE;
+  s->phase = 0;
+  s->complete = 0;
+  s->node_index = 0;
+  s->opacity_complete = 0;
+  s->hit_index = 0;
+  s->special_phase = 0;
+  s->om35d_activation_stage = 0;
+  memset(&s->r201_arm, 0, sizeof(s->r201_arm));
+  memset(s->damage_calls, 0, sizeof(s->damage_calls));
+  memset(&s->om35e, 0, sizeof(s->om35e));
+  s->frontier = 0;
+  return GH_OBJSTEP_OK;
+}
 
 gh_object_step_status gh_om_frame_bind_environment(gh_om_frame_state*s,const gh_object_opacity_environment*b){
  if(!s||!b)return GH_OBJSTEP_ARGUMENT;
