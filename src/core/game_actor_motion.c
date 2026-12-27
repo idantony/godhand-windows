@@ -32,12 +32,14 @@
 #include "game_actor_motion_r300_at2.h"
 #include "game_player_r301_cannon.h"
 #include "game_actor_motion_r301_armed16.h"
+#include "game_actor_motion_r301_devil222_attack.h"
 #include "game_actor_motion_r301_em0c_jump.h"
 #include "game_actor_motion_r301_em0c_grab.h"
 #include "game_actor_motion_r301_em0c_attack.h"
 #include "game_actor_motion_r300_carrier_attack.h"
 #include "game_actor_motion_r300_wave245.h"
 #include "game_actor_motion_r300_street_walk.h"
+#include "game_actor_motion_r304_em05.h"
 #include "game_actor_motion_r300_md4_sidestep.h"
 #include "game_actor_motion_r300_md3_attack.h"
 #include "game_actor_motion_r201_solo_turn.h"
@@ -57,6 +59,7 @@
 #include "game_actor_motion_r202_escort11.h"
 #include "game_actor_motion_r202_escort_death.h"
 #include "game_actor_motion_r302_square.h"
+#include "game_actor_motion_r302_signal8f.h"
 #include "game_actor_motion_r401_wait.h"
 #include "game_actor_motion_r804_entry.h"
 #include "game_actor_motion_r704_ranged23.h"
@@ -3158,6 +3161,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
    return 1;
   if (gh_r300_md4_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
 if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r304_em05_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r300_md3_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r300_md3_combo_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r300_carrier_attack_parameters(b, motion, candidate, start, blend, flags))
@@ -3212,6 +3216,7 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
  if (gh_r301_armed47_parameters(b, motion, candidate, start, blend, flags))
    return 1;
  if(gh_r301_armed16_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r301_devil222_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_walk_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_803_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(em10_strike_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3440,6 +3445,7 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
      gh_enemy252_is_r302_entry(&b->model->enemy_entry->request, b->work->room) &&
      half(b->model->root.bytes + 0x2f4) == 0x4b00)
    return gh_r302_grab_parameters(b, motion, candidate, start, blend, flags);
+ if(gh_r302_signal8f_parameters(b,motion,candidate,start,blend,flags))return 1;
  /* Original24C62C's two MD0 front rows have an independent receipt. */
  if(b->work&&b->model->enemy_entry&&b->model->root.bytes&&b->model->root.size>0x2f7&&
     (gh_enemy252_is_r302_entry(&b->model->enemy_entry->request,b->work->room)||

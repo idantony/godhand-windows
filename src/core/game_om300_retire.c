@@ -506,16 +506,40 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  }
 }
 
+/* R304 REL1D4 creates OM353. Only the two mount branches call its
+ * virtual Init at RELA7C. Leaving via area 5 still owns the factory
+ * allocation and object resource, but no model, parts or sound links. */
+static gh_om_object *pending_room_mount(gh_om_factory *factory, uint32_t handle)
+{
+  void *slot = NULL;
+  if (!factory || !factory->bound || !factory->bindings.initializer ||
+      gh_room_object_lookup(factory->bindings.pools, handle, GH_ROOM_OBJECT_OM, factory, &slot))
+    return NULL;
+  gh_om_object *o = slot;
+  if (!o || !o->registered || o->handle != handle || o->runtime_resource_id != 0xffff ||
+      o->allocation.pools != factory->bindings.pools || o->allocation.pointer != o->view.bytes ||
+      !gh_om_pending_mount(o, factory->bindings.work) || word(o->view.bytes + 0x238) ||
+      word(o->view.bytes + 0x144))
+    return NULL;
+  return o;
+}
+
 gh_room_pool_status gh_om_retire_mark_00312708(gh_om_factory *factory,uint32_t handle,
  gh_se_voice_engine *voices,uint32_t *frontier)
 {
  if(frontier)*frontier=0;
  gh_om_object *object=registered_om(factory,handle);
+ if(!object)object=pending_room_mount(factory,handle);
  if(!object)return GH_POOL_ARGUMENT;
  uint8_t *actor=object->view.bytes;
  if(word(actor+0x250)&0x80000000u)return GH_POOL_OK;
  if(object->runtime_created&&gh_om_item_factory_class(om_kind(object))&&!gh_om_runtime_item_resource(object))return GH_POOL_ARGUMENT;
  if(word(actor+0x214)!=class_vtable(object))return fail(frontier,0x312748);
+ if (!object->initialization) {
+   /* No model exists to borrow at 2CE488. Keep the real two-pass mark. */
+   put(actor + 0x250, word(actor + 0x250) | 0x80000002u);
+   return GH_POOL_OK;
+ }
  gh_actor_model *model=&object->initialization->model;
  if(!voices||!model->ready||model->native_identity!=model||model->root.bytes!=actor)
   return fail(frontier,0x2cbe18);
@@ -648,6 +672,18 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
  if(!state||!bindings||!bindings->factory||!bindings->tables||!bindings->scroll||!bindings->solids)
   return GH_POOL_ARGUMENT;
  gh_om_object *object=registered_om(bindings->factory,handle);
+ if (!object)
+   object = pending_room_mount(bindings->factory, handle);
+ if (!object && state->stage >= 3 && state->stage <= 6 && state->object && state->handle == handle &&
+     state->bindings.factory == bindings->factory) {
+   void *slot = NULL;
+   if (!gh_room_object_lookup(bindings->factory->bindings.pools, handle, GH_ROOM_OBJECT_OM,
+                              bindings->factory, &slot) &&
+       slot == state->object && !state->object->initialization && state->object->runtime_kind == 0x353 &&
+       state->object->acquired &&
+       word(state->object->view.bytes + 0x214) == (state->stage == 6 ? 0x41eaf0u : 0x428a20u))
+     object = state->object;
+ }
  if(!object)object=door2_retire_resume(state,bindings,handle);
  if(!object)object=resume_om31f_retirement(state,bindings,handle);
  if(!object)return GH_POOL_ARGUMENT;
@@ -677,6 +713,9 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
  uint8_t *actor=object->view.bytes;
  gh_om_init_state *init=object->initialization;
  state->frontier=0;
+ /* 1A77F8 only writes the class vtable before entering 1B6F38.
+  * Neither of the initialized shape owners exists before Init. */
+ if(!init && state->stage==1)state->stage=3;
  if(state->stage==1){
   switch(om_kind(object)){
   case 0x300:case 0x30f:case 0x314:case 0x333:case 0x354:case 0x420:case 0x42d:case 0x423:case 0x428:put(actor+0x214,0x4292f0);break;
@@ -1209,7 +1248,8 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
   state->stage=5;
  }
  if(state->stage==5){
-  if(release_remaining_hitareas(state,init->bindings->init,&object->view))return GH_POOL_UNSUPPORTED;
+  const struct gh_om_initializer_bindings *owner=init?init->bindings:bindings->factory->bindings.initializer;
+  if(!owner||release_remaining_hitareas(state,owner->init,&object->view))return GH_POOL_UNSUPPORTED;
   if(om_kind(object)==0x303||om_kind(object)==0x338||om_kind(object)==0x381||om_kind(object)==0x414||om_kind(object)==0x415||om_kind(object)==0x417||om_kind(object)==0x42f)((gh_om303_state *)init)->sphere_created=0;
   put(actor+0x214,0x44ae28);
   put(actor+0x214,0x41ebe8);
@@ -1239,17 +1279,24 @@ static gh_room_pool_status retire_mode3(gh_om300_full_retirement *state,
  }
  if(state->stage==2){
   gh_om_init_state *init=object->initialization;
-  if(!init->bindings->shapes||!init->bindings->dynamic||
-     gh_collision_pair_shapes_retire_model_native(init->bindings->shapes->pairs,&init->model)||
-     gh_hitarea_forget_actor_native(init->bindings->init,&object->view))
-   return fail(&state->frontier,0x1496c0);
-  gh_scene_dynamic_forget_sphere_actor(init->bindings->dynamic,&object->view);
+  const struct gh_om_initializer_bindings *owner = init ? init->bindings : factory->bindings.initializer;
+  if (!owner || !owner->shapes || !owner->dynamic ||
+      (init && gh_collision_pair_shapes_retire_model_native(owner->shapes->pairs, &init->model)) ||
+      gh_hitarea_forget_actor_native(owner->init, &object->view))
+    return fail(&state->frontier, 0x1496c0);
+  gh_scene_dynamic_forget_sphere_actor(owner->dynamic,&object->view);
   state->stage=3;
  }
  if(state->stage==3){
   uint32_t frontier;
-  if(gh_actor_model_retire_001496c0(&object->initialization->model,&state->model,&frontier))
-   return fail(&state->frontier,frontier?frontier:0x1496c0);
+  if (!object->initialization) {
+    /* 1496C0 takes the empty +238, node and part paths. */
+    uint8_t *p = object->view.bytes;
+    put(p + 0x214, 0x41ea90);
+    memset(p + 0x260, 0, 24);
+    put(p + 0x214, 0x41eca0);
+  } else if (gh_actor_model_retire_001496c0(&object->initialization->model, &state->model, &frontier))
+    return fail(&state->frontier, frontier ? frontier : 0x1496c0);
   if(gh_room_arena_free_002a9680(pools,object->allocation))return fail(&state->frontier,0x30f5a0);
   state->stage=4;
  }
@@ -1268,6 +1315,7 @@ gh_room_pool_status gh_om_retire_0030f8b0(gh_om300_full_retirement *state,
  gh_room_pools *pools=factory->bindings.pools;
  if(!state->stage){
   gh_om_object *object=registered_om(factory,handle);
+  if(!object)object=pending_room_mount(factory,handle);
   const gh_room_vector *primary,*dynamic;
   if(!object||word(object->view.bytes+0x214)!=class_vtable(object)||
      (word(object->view.bytes+0x250)&0xa0000000u)!=0xa0000000u||
@@ -1279,8 +1327,8 @@ gh_room_pool_status gh_om_retire_0030f8b0(gh_om300_full_retirement *state,
   while(primary_index<primary->count&&word(primary_entries+4*(size_t)primary_index)!=handle)
    ++primary_index;
   if(primary_index==primary->count)return GH_POOL_ARGUMENT;
-  gh_actor_model *model=&object->initialization->model;
-  if(model->external_owner||model->external_parts||model->external_borrowers||model->sound_borrowers)
+  gh_actor_model *model=object->initialization?&object->initialization->model:NULL;
+  if(model&&(model->external_owner||model->external_parts||model->external_borrowers||model->sound_borrowers))
    return fail(&state->frontier,0x1496c0);
   uint8_t *entries=dynamic->allocation.pointer;
   uint32_t i=0;

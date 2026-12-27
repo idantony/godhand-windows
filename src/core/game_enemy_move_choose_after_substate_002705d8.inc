@@ -1,8 +1,22 @@
 /* R300 REL0D88 releases the two placed EM0B actors. The first one
  * retains a remapped EM1E appearance. Check the request before the
  * texture exchange and the live dependency after it. */
+#include "game_actor_motion_r304_em05.h"
+static int r304_em05_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !gh_r304_em05_resource(&s->runtime.motion->b) ||
+      !registered_motion(&s->runtime) || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s) || !positive_hp(p) || s->enemy->timers.held ||
+      s->enemy->timers.loose || gh_enemy_timers_room_weapon(&s->enemy->timers) || word(p + 0x6ec) ||
+      word(p + 0x6f0))
+    return 0;
+  return 1;
+}
 static int r300_street_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if(r304_em05_owner(s,p))return 1;
   const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
   if (!e || !e->b.work || e->b.work->room != 0x300 || e->object.view.bytes != p ||
       e->object.view.size < 0x1978 || !gh_enemy_stage3_is_cem00_entry(&e->request, 0x300) ||
@@ -1025,7 +1039,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
             street_pair = 1;
       }
     }
-    const int street_wait_end = work->room == 0x300 && s->substate67_stage == 105 &&
+    const int street_wait_end = (work->room == 0x300 || r304_em05_owner(s,p)) && s->substate67_stage == 105 &&
                                 ((s->pending_ai_pc == 0x23b968 && mode == 0x6b00) ||
                                  (s->pending_ai_pc == 0x23c620 && mode == 0x6c00)) &&
                                 p[0x2f6] == 1 && !p[0x2f7] && r300_street_owner(s, p) &&
@@ -1437,6 +1451,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           completed_registered_motion_call(s, 0, 3, 0x40u | 2u * p[0x17c3]) &&
           bound_recovery_row(s, 0xd08) && !s->runtime.motion->step_stage &&
           !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending) &&
+        !(s->pending_ai_pc==0x2464e0&&s->substate67_stage==240&&mode==0x8f00&&
+          p[0x2f6]==3&&!p[0x2f7]&&(word(p+0x16d0)&0x20000000u)&&
+          gh_r302_signal8f_row(return_motion)==0x24ec&&completed_interval_sample(return_motion,p,0))&&
         !em25_pickup_end && !em52_wait_end &&
         !(s->pending_ai_pc == 0x259a88 && s->substate67_stage == 233 && word(p + 0x2f4) == 0x11401u &&
           r804_hold_flip(s, p) && return_motion->motion.frames &&

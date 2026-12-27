@@ -438,9 +438,10 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
        return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
    }
  } else if (r302_attack_request(c, b)) {
-   if (c->count != 7)
+   const unsigned rows = c->request.index == 4 ? 16u : 7u;
+   if (c->count != rows)
      return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
-   for (unsigned i = 0; i < 7; i++)
+   for (unsigned i = 0; i < rows; i++)
      if (!r302_attack_row(c->owner, c->request.index,
                           (gh_effect_view){entry.bytes + 16 + i * 0x2f0, 0x2f0}))
        return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
@@ -986,7 +987,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
      (gh_enemy_entry_model_is_registered(b->model)&&!registered))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<2;++i)
-   if(!devil_melee_effect_row(entry.bytes+16+i*0x2f0,i))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+   if(!devil_melee_member_row(c->request.index,entry.bytes+16+i*0x2f0,i))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
  const unsigned devil_combo=c->request.bank==0x58&&c->configuration_nested_scale?
     devil_combo_effect_rows(c->request.index):0;

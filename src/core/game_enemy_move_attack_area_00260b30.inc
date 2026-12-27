@@ -176,10 +176,15 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
          (runtime->entry->b.work->room==0x100&&word(p+0x564)==0x203&&half(p+0x640)==19&&!p[0x1650]))&&
         !word(p+params+4)&&
         word(p+params+8)==0x4a&&word(p+params+12)==UINT32_MAX&&!cue;
-    const int devil_melee=profile==0xd&&s->pending_ai_pc==0x21a538&&
-        (runtime->entry->b.work->room==0x100||registered_devil_attack_motion(s))&&word(p+0x564)==0x220&&half(p+0x2fe)==0x220&&
-        half(p+0x640)==0xff&&word(p+params+4)==40&&word(p+params+8)==0x3e&&
-        word(p+params+12)==UINT32_MAX&&!cue;
+    const unsigned devil222_row=s->pending_ai_pc==0x21a538?gh_r301_devil222_attack_row(runtime->motion):0;
+    const int devil222_close=devil222_row==0x1c70&&profile==0x22&&
+        word(p+params+4)==30&&word(p+params+8)==0x37&&!word(p+params+12)&&cue==0xf0;
+    const int devil_melee = profile == 0xd && s->pending_ai_pc == 0x21a538 &&
+                            (runtime->entry->b.work->room == 0x100 || registered_devil_attack_motion(s)) &&
+                            ((word(p + 0x564) == 0x220 && word(p + params + 4) == 40) ||
+                             (devil222_row == 0x1c44 && word(p + params + 4) == 60)) &&
+                            half(p + 0x2fe) == 0x220 && half(p + 0x640) == 0xff &&
+                            word(p + params + 8) == 0x3e && word(p + params + 12) == UINT32_MAX && !cue;
     const int em50_heavy=profile==0x1e&&s->pending_ai_pc==0x2266f0&&params==0x1870&&
         gh_r202_em50_row(runtime->motion,0x19ac)&&word(p+params+4)==80&&word(p+params+8)==0x3e&&
         word(p+params+12)==UINT32_MAX&&!cue;
@@ -291,7 +296,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
                             word(p + params + 8) == 0x3d && !word(p + params + 12) && cue == 0xf0;
     if ((profile > 2 && !native276_give && !em26_32_box && !em60_heavy && !r704_box && !node_kick &&
          !em1f_give && !em60_box && !escort29 && !weapon_swing && !long_kick && !wide_kick &&
-         !randomized_charge && !em14_special && !formation_capture && !devil_melee && !em50_heavy &&
+         !randomized_charge && !em14_special && !formation_capture && !devil_melee && !devil222_close && !em50_heavy &&
          !em08_guard && !r104_brace && !r104_wide && !alias_node_kick && !shield_box && !shield_wide) ||
         (profile == 1 && word(p + 0x564) != 0x200 && !r105_exchanged_enemy(runtime->entry->b.work, p) &&
          !r102_east_em27(runtime->entry->b.work, p) && !boss_attack && !wave4_short && !r200_wave_far &&
@@ -360,6 +365,26 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     power=(int32_t)scaled_power;
     if(word(work+0x594)&0x800u)power=(int32_t)mul((float)power,0.8f);
     if(fesetenv(&env)||!isfinite(height))return stop(s,0x260b30,GH_ACTOR_MOTION_UNSUPPORTED);
+    if (devil222_close) {
+      /*443FF0[22] ->261C0C/26265C: existing680 cylinder/node684,
+         * radius scalar1.5 and747B00 zero direction; no688 box substitute.*/
+      const gh_game_math_globals *math = runtime->hitareas->b.math;
+      if (!math || !math->initialized)
+        return stop(s, 0x1fd308, GH_ACTOR_MOTION_UNSUPPORTED);
+      put(p + 0x16d0, word(p + 0x16d0) | 0x100000u);
+      for (unsigned i = 0; i < 4; i++) {
+        put(give[i].bytes + 0x40, word(p + params + 12));
+        put_half(give[i].bytes + 0x44, half(p + params + 16));
+      }
+      put_half(give[2].bytes + 0x46, 0x37);
+      if (gh_hitarea_object_set_node_scalar_001fd7b0(&give[2], (int16_t)half(p + 0x684), 0x3fc00000u, &pc))
+        return stop(s, pc ? pc : 0x1fd7b0, GH_ACTOR_MOTION_UNSUPPORTED);
+      put(give[2].bytes + 0x4c, (uint32_t)power);
+      if (gh_hitarea_object_set_active_001fd668(&give[2], 1, &pc))
+        return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
+      memcpy(give[2].bytes + 0x10, math->zero_vector, 12);
+      return GH_ACTOR_MOTION_OK;
+    }
     const float front[]={0,1.3f,0.75f},side[]={0.75f,1.3f,0},base[]={0,1.3f,0};
     /* 444068 -> 2615D0 supplies a forward box at local (0,0,1.5). */
     const float box[] = {0,

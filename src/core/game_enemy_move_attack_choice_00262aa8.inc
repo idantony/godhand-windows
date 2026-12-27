@@ -2,7 +2,8 @@
  * dependency, appearance and registered pair before selecting its AI. */
 static int r300_wave_choice(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!r300_street_owner(s, p) || (half(p + 0x640) > 7 && half(p + 0x640) != 13) ||
+  if (!r300_street_owner(s, p) ||
+      (!r304_em05_owner(s,p) && half(p + 0x640) > 7 && half(p + 0x640) != 13) ||
       !r300_home_equipment(s) || s->enemy->timers.loose || word(p + 0x6ec) || p[0x2f7] ||
       s->runtime.motion->step_stage || s->runtime.motion->sequence_stage ||
       s->runtime.motion->sequence_pending || !completed_registered_motion_call(s, 0, 10, 0))

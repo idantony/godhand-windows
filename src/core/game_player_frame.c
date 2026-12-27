@@ -5,6 +5,7 @@
 #include "game_actor_motion_r301_em0c_grab.h"
 #include "game_actor_motion_r301_armed47.h"
 #include "game_actor_motion_r301_armed16.h"
+#include "game_actor_motion_r301_devil222_attack.h"
 #include "game_actor_motion_r204_unarmed.h"
 #include "game_actor_motion_r204_far_exchange.h"
 #include "game_actor_motion_r205_carrier_combo.h"
@@ -1733,10 +1734,68 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     const gh_actor_model *transform = (long_em20 || street_em20 || deflect_em20)
                                           ? gh_enemy_ems_transform_take_model(b->enemies, source)
                                           : NULL;
-    const int registered_em20_take = transform && transform->work == b->work &&
-                                     transform->enemy_entry->request.dependency_kind == dependency &&
-                                     transform->enemy_entry->b.init == b->init &&
-                                     (deflect_em20 || (half(take + 0x46) == 0x3e && w(take + 0x60) == 3));
+    /* 21E760 is also the real R301 transformed child. 260B30 has
+     * already applied power_rate/Heat to its authored 50-point Give.
+     * 1099E0 splits that committed Take, not the unscaled directory value. */
+    const gh_actor_model *r301_street_model = b->work->room == 0x301 && source_kind == 0x220 &&
+                                                      dependency == 0x221 && stamp == 0xff &&
+                                                      source_move == 0x1500 && source->size >= 0x1978 &&
+                                                      source->bytes[0x2f6] == 1 && !source->bytes[0x2f7]
+                                                  ? gh_enemy_ems_transform_take_model(b->enemies, source)
+                                                  : NULL;
+    gh_title_player_view *r301_street_receiver = NULL;
+    unsigned r301_street_effect = 0;
+    const int r301_street_take =
+        r301_street_model && r301_street_model->work == b->work &&
+        r301_street_model->enemy_entry->b.init == b->init &&
+        source == &r301_street_model->enemy_entry->object.view &&
+        gh_actor_motion_street_melee(r301_street_model->motion_owner, &r301_street_effect) &&
+        w(source->bytes + 0x1870) == 0 && w(source->bytes + 0x1874) == 50 &&
+        w(source->bytes + 0x1878) == 0x3e && !w(source->bytes + 0x187c) &&
+        half(source->bytes + 0x1880) == 0xf0 &&
+        !memcmp(source->bytes + 0x1870, source->bytes + 0x1884, 18) && b->take_object->state == b->init &&
+        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r301_street_receiver) &&
+        r301_street_receiver == &b->player->view && !override_bank && half(take + 0x44) == 0xf0 &&
+        half(take + 0x46) == 0x3e && s->pending_damage_kind == 0x3e && w(take + 0x60) == 3 &&
+        take_power > 0 && take_power <= INT32_MAX && residual == take_power / 4u &&
+        s->pending_damage == (int32_t)(take_power - residual);
+    /* 21E904: the same registered transformed child slot owns MD2.
+     * Near 1C70 publishes Give37; far 1C44/+8 publishes Give3E.
+     * Keep the original Give template and the committed scaled Take separate. */
+    const gh_actor_model *r301_devil222_model = b->work->room == 0x301 && source_kind == 0x220 &&
+                                                        dependency == 0x222 && stamp == 0xff &&
+                                                        source_move == 0x1500 && source->size >= 0x1978 &&
+                                                        source->bytes[0x2f6] == 1 && !source->bytes[0x2f7]
+                                                    ? gh_enemy_ems_transform_take_model(b->enemies, source)
+                                                    : NULL;
+    const unsigned r301_devil222_row =
+        r301_devil222_model ? gh_r301_devil222_attack_row(r301_devil222_model->motion_owner) : 0;
+    gh_title_player_view *r301_devil222_receiver = NULL;
+    const int r301_devil222_near = r301_devil222_row == 0x1c70;
+    const int r301_devil222_far = r301_devil222_row == 0x1c44;
+    const int r301_devil222_take =
+        (r301_devil222_near || r301_devil222_far) && r301_devil222_model->work == b->work &&
+        r301_devil222_model->enemy_entry->b.init == b->init &&
+        source == &r301_devil222_model->enemy_entry->object.view &&
+        w(source->bytes + 0x1870) == (r301_devil222_near ? 0x22u : 0xdu) &&
+        w(source->bytes + 0x1874) == (r301_devil222_near ? 30u : 60u) &&
+        w(source->bytes + 0x1878) == (r301_devil222_near ? 0x37u : 0x3eu) &&
+        w(source->bytes + 0x187c) == (r301_devil222_near ? 0u : UINT32_MAX) &&
+        half(source->bytes + 0x1880) == (r301_devil222_near ? 0xf0u : 0u) &&
+        !memcmp(source->bytes + 0x1870, source->bytes + 0x1884, 18) && b->take_object->state == b->init &&
+        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r301_devil222_receiver) &&
+        r301_devil222_receiver == &b->player->view &&
+        override_bank == (r301_devil222_near ? 0u : UINT32_MAX) &&
+        half(take + 0x44) == (r301_devil222_near ? 0xf0u : 0u) &&
+        half(take + 0x46) == (r301_devil222_near ? 0x37u : 0x3eu) &&
+        s->pending_damage_kind == half(take + 0x46) && w(take + 0x60) == 3 && take_power > 0 &&
+        take_power <= INT32_MAX && residual == (r301_devil222_far ? take_power / 4u : 0u) &&
+        s->pending_damage == (int32_t)(take_power - residual);
+    const int registered_em20_take = r301_street_take || r301_devil222_take ||
+                                     (transform && transform->work == b->work &&
+                                      transform->enemy_entry->request.dependency_kind == dependency &&
+                                      transform->enemy_entry->b.init == b->init &&
+                                      (deflect_em20 || (half(take + 0x46) == 0x3e && w(take + 0x60) == 3)));
     const int devil_melee = long_em20 && take_power == 40 && b->work->room == 0x100 &&
                             source->size > 0x1651 && w(source->bytes + 0x1644) == 0x400000u &&
                             source->bytes[0x1651] == 0xff && source_move == 0x1500 &&

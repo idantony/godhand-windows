@@ -166,6 +166,7 @@ static int registered_devil_attack_motion(const gh_enemy202_move *s)
     c->motion_offset!=m->motion.offset||c->candidate_offset!=m->sequence_offset||
     c->start_frame_bits||m->start_frame_bits||c->blend_frames!=10||m->blend_frames!=10||
     c->flags!=m->flags||(c->flags&~2u))return 0;
+ if(e->request.dependency_kind==0x222)return gh_r301_devil222_attack_row(m)!=0;
  if(e->request.dependency_kind==0x221){
     unsigned effect;
     return gh_actor_motion_street_melee(m,&effect);

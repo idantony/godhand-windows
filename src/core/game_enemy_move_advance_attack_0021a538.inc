@@ -492,16 +492,20 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int released_attack=s->enemy&&registered_released_formation_owner(s,p)&&
         s->pending_ai_pc==0x21a538&&half(p+0x2f4)==0x1500&&p[0x2f6]<=1&&!p[0x2f7];
     const int registered_devil=registered_devil_resource(s);
+    const int devil222=dependency==0x222&&registered_devil&&gh_r301_devil222_resource(&motion->b);
     const int street_melee=dependency==0x221&&registered_devil&&gh_enemy_entry_r101_devil_matches(runtime->entry,p);
-    const int devil=((dependency==0x220&&(work->room==0x100||registered_devil))||street_melee)&&half(p+0x2fe)==0x220&&
+    const int devil=((dependency==0x220&&(work->room==0x100||registered_devil))||street_melee||devil222)&&half(p+0x2fe)==0x220&&
         half(p+0x640)==0xff&&s->pending_ai_pc==0x21a538&&(!p[0x2f7]||post_sample);
     /* A typed transform witness is authoritative even in an old admitted room.
      * Before the bind use its issued resource; thereafter retain the actual
      * 21F5A4 C1, including across a chooser which rewrites the AI state. */
-    if((runtime->entry->transform_owner||gh_enemy_entry_model_is_registered(&runtime->entry->initialize.model.model))&&(dependency==0x220||street_melee)&&
-       (!registered_devil||(!post_sample&&(half(p+0x2f4)!=0x1500||p[0x2f6]>1||p[0x2f7]))||
-        ((p[0x2f6]||post_sample||s->substate67_stage==ATTACK_EFFECT)&&!registered_devil_attack_motion(s))))
-        return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
+    if ((runtime->entry->transform_owner ||
+         gh_enemy_entry_model_is_registered(&runtime->entry->initialize.model.model)) &&
+        (dependency == 0x220 || street_melee || devil222) &&
+        (!registered_devil || (!post_sample && (half(p + 0x2f4) != 0x1500 || p[0x2f6] > 1 || p[0x2f7])) ||
+         ((p[0x2f6] || post_sample || s->substate67_stage == ATTACK_EFFECT) &&
+          !registered_devil_attack_motion(s))))
+      return stop(s, 0x21a538, GH_ACTOR_MOTION_UNSUPPORTED);
     if(registered_devil&&!s->wait_resource.owner)s->wait_resource=runtime->entry->resource.source;
     uint32_t pc=0;
     if ((s->pending_ai_pc == 0x231ac0 && !reverse) ||
@@ -622,9 +626,19 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             put(p+0x187c,0);put_half(p+0x1880,0xf0);
             put(p+0x1890,0);put_half(p+0x1894,0xf0);
             s->reaction_resource_offset=close?((draw&1u)?0x1cb8:0x1c30):((draw&1u)?0x1c28:0x1cc4);
-        }else{
-            stamp19_attack_parameters(p,40,close?0:0xd,0x3e);
-            s->reaction_resource_offset=close?0x1c30:0x1c44;
+        } else if (devil222) {
+          /*21E904: fixed near30/profile22/Give37, far60/profileD/Give3E.*/
+          stamp19_attack_parameters(p, close ? 30 : 60, close ? 0x22 : 0xd, close ? 0x37 : 0x3e);
+          if (close) {
+            put(p + 0x187c, 0);
+            put_half(p + 0x1880, 0xf0);
+            put(p + 0x1890, 0);
+            put_half(p + 0x1894, 0xf0);
+          }
+          s->reaction_resource_offset = close ? 0x1c70 : 0x1c44;
+        } else {
+          stamp19_attack_parameters(p, 40, close ? 0 : 0xd, 0x3e);
+          s->reaction_resource_offset = close ? 0x1c30 : 0x1c44;
         }
         s->substate67_stage = OPEN_ATTACK;
     }
@@ -1483,6 +1497,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             const unsigned heat=heat_category(s);
             if(reverse&&!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
             const int long_sequence =
+                (devil222 && (row==0x1c44 || (row==0x1c70 && heat==5))) ||
                 (em27 && row == 0x6b8) ||
                 (!em24_wide && heat == 5 &&
                  (r803_reverse || r700_reverse44 || wide_2326a0 || mixed_melee || em42_melee || r200_em0c || group_21ba1c || default_attack ||
@@ -1678,6 +1693,13 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 if(status)return status;
             }
         }else if(devil){
+          /*21F910:222 consumes the authored secondary interval as the
+             * original six-tick contact latch, not a second active Give.*/
+          if (devil222 && !word(p + 0x5f4) && (half(p + 0x3ac) & 2u)) {
+            put_half(p + 0x3ac, (uint16_t)(half(p + 0x3ac) & ~2u));
+            p[0x1865] = 2;
+            put(p + 0x17d4, 0x40c00000u);
+          }
             const unsigned flags=half(p+0x3ac);
             if(word(p+0x5f4))stamp19_attack_parameters(p,flags&2u?20:5,0,flags&2u?0x3f:0x3d);
             gh_actor_motion_status status=gh_enemy_attack_area_00260b30(s);

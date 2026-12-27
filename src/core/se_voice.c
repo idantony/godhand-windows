@@ -128,6 +128,7 @@ struct voice {
  uint8_t registered_r303_attack;
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
  uint8_t registered_em60_heavy22;
+ uint8_t registered_r302_signal8f_adx;
  uint8_t registered_r204_3b7_room_cue;
  uint8_t registered_r204_3b7_armed;
  uint8_t registered_r204_md0_attack;
@@ -6286,6 +6287,8 @@ static int em60_heavy22_pcm(const struct voice *v, const gh_sequence_sound_proof
 #include "se_voice_r204_3b7_death.inc"
 #include "se_voice_r204_3b7_armed.inc"
 #include "se_voice_r301_em0c_jump.inc"
+#include "se_voice_r301_devil222_attack.inc"
+#include "se_voice_r302_signal8f.inc"
 #include "se_voice_r204_unarmed_md0_attack.inc"
 #include "se_voice_r204_far_exchange_attack.inc"
 static int r204_3b7_room_voice(const struct voice *v, const gh_sequence_sound_proof *o,
@@ -6631,6 +6634,12 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r301_em0c_wait_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r301_em0c_wait_voice(v, origin, sample->data);
+  if (r302_signal8f_pcm(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r302_signal8f_pcm(v, origin, sample->data);
+  if (r301_devil222_attack_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r301_devil222_attack_voice(v, origin, sample->data);
   if (r301_em0c_grab_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r301_em0c_grab_voice(v, origin, sample->data);
@@ -11099,6 +11108,10 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
    static const sequence_clip heavy22 = {0x40, 0, 0, 2, 48, 100, 0, 142294, 126404, 0x0901bb80, 0x02005a71};
    return &heavy22;
  }
+ if (bank > 0 && program == 0x26 && !strcmp(archive, "se/em52.afs")) {
+   static const sequence_clip signal = {0x26, 0, 0, 2, 48, 100, 0, 91498, 81256, 0x0901bb80, 0x0200485a};
+   return &signal;
+ }
  if(bank==1&&program==0x2b&&!strcmp(archive,"se/em65.afs"))return &em65_adx;
  if(bank!=2)return NULL;
  if (!strcmp(archive, "se/r301.afs")) {
@@ -11218,6 +11231,7 @@ static int r203_em0b_projectile_live(const struct voice*v)
   o->resource.bytes==v->em0b_projectile_resource.bytes&&o->resource.file_extent==v->em0b_projectile_resource.file_extent&&
   same_finite_source(&o->resource.source,&v->em0b_projectile_resource.source);
 }
+#include "se_voice_r302_signal8f_adx.inc"
 static const sequence_clip *em60_heavy22_adx(const gh_se_voice_engine *s, const struct voice *v)
 {
   if (!v->registered_em60_heavy22 || v->requested_bank < 1 || v->info.bank != v->requested_bank ||
@@ -12724,6 +12738,7 @@ static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct v
   if (r801_a8_adx_clip(s, candidate) || r203_em0b_shot_clip(s, candidate) ||
       r203_guard_adx_clip(s, candidate) || r704_adx_clip(s, candidate))
     return 1;
+  if(r302_signal8f_adx_clip(s,candidate))return 1;
   if (em60_heavy22_adx(s, candidate))
     return 1;
   if (om350_adx_clip(s, candidate))
@@ -14266,6 +14281,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       v->model->enemy_entry->request.object_kind == 0x210 &&
       v->model->enemy_entry->request.dependency_kind == 0x248 &&
       !v->model->enemy_entry->request.entry_number && v->direct_request && v->requested_program == 0;
+  if (v->info.program == 0x26 && r302_signal8f_birth(v, origin)) {
+    v->registered_r302_signal8f_adx = 1;
+    v->finite_resource = origin->resource;
+    v->finite_resource_bytes = origin->resource_bytes;
+    v->finite_source = v->model->enemy_entry->resource.source;
+    v->finite_source_known = 1;
+  }
   if (em60_heavy22_voice_birth(v, origin)) {
     v->registered_em60_heavy22 = 1;
     v->finite_resource = v->model->enemy_entry->resource.bytes;
@@ -14318,12 +14340,14 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       r301_cannon_wait_voice(v, origin, NULL) || r301_cannon_attack_voice(v, origin, NULL) ||
       r301_cannon_turn_voice(v, origin, NULL) || r301_cannon_step_voice(v, origin, NULL) ||
       r301_cannon_grab_voice(v, origin, NULL) || r301_armed_move_voice(v, origin, NULL) ||
+      r302_signal8f_pcm(v,origin,NULL) ||
+      r301_devil222_attack_voice(v,origin,NULL) ||
       r301_em0c_reverse44_voice(v,origin,NULL) || r301_em0c_grab_voice(v,origin,NULL) || r301_em0c_attack_voice(v,origin,NULL) ||
       r301_em0c_step_voice(v, origin, NULL) || r303_em78_wait_voice(v, origin, NULL) ||
       r303_em78_death_voice(v, origin, NULL) || r300_md23_wait_voice(v, origin, NULL) ||
       r304_guard20_entry_voice(v, origin, NULL) || r300_md23_death_voice(v, origin, NULL) ||
       r300_carrier_attack_voice(v, origin, NULL) || r300_carrier_jump_death_voice(v, origin, NULL) ||
-      r206_rear_evade_voice(v, origin, NULL) || v->registered_em60_heavy22 ||
+      r206_rear_evade_voice(v, origin, NULL) || v->registered_em60_heavy22 || v->registered_r302_signal8f_adx ||
       v->registered_r204_3b7_room_cue || v->registered_r201_pair_death ||
       v->registered_r204_unarmed_death || v->registered_r204_far_attack || v->registered_r204_md0_attack ||
       v->registered_r204_3b7_armed || r301_em0c_jump_voice(v, origin, NULL) ||
@@ -14351,6 +14375,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   if(!clip)clip=om350_adx_clip(s,v);
   if(!clip)clip=r201_machine_adx_clip(s,v);
   if(!clip)clip=r203_em0b_shot_clip(s,v);
+  if(!clip)clip=r302_signal8f_adx_clip(s,v);
   if(!clip)clip=em60_heavy22_adx(s,v);
   if(!clip)clip=r801_a8_adx_clip(s,v);
   if(!clip)clip=r203_guard_adx_clip(s,v);
@@ -14364,7 +14389,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  }
  if(clip){
   if(!s->sequence.disc)return unsupported(s,0x2ca34c);
-  if ((v->flags18 != 4 && !(v->flags18 == 5 && (em60_heavy22_adx(s, v) || r801_a8_adx_clip(s, v) ||
+  if ((v->flags18 != 4 && !(v->flags18 == 5 && (r302_signal8f_adx_clip(s,v) || em60_heavy22_adx(s, v) || r801_a8_adx_clip(s, v) ||
                                                 r203_em0b_shot_clip(s, v) || r203_guard_adx_clip(s, v) ||
                                                 r704_adx_clip(s, v)))) ||
       v->flags1c || v->info.position_mode != ((v->info.program == 0x137 || om350_adx_clip(s, v)) ? 0u : 2u))
@@ -14828,6 +14853,7 @@ static gh_voice_status select_attached_reverb(gh_se_voice_engine *s,struct voice
    * this invocation-local selection; do not rewrite its source descriptor. */
    const sequence_clip *clip = r203_em0b_shot_clip(s, v);
    /* EM08.SES31 also uses AFD 0/1, both pointing to ADX member 0. */
+   if(!clip)clip=r302_signal8f_adx_clip(s,v);
    if(!clip)clip=r801_a8_adx_clip(s,v);
    if(!clip)clip=r203_guard_adx_clip(s,v);
    const int r704=!clip&&r704_adx_clip(s,v)!=NULL;

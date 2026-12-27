@@ -147,7 +147,20 @@ static void check_r304_room(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,un
   for(unsigned i=0;i<3;i++){gh_at_native_unit area;C(!gh_scene_at_find_id_002c3118(&s->scene_at,(unsigned[]){8,9,5}[i],&area));w32(area.bytes+0x50,i>=branch?0x80000000u:0);}
   w32((uint8_t*)&work+0x5ec,0);s->r304_task_frontier=0;
   C(!gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,room_r304_watch,s,0,&slot,&pc));
-  r206_visits(s,10);
+  if (branch < 2) {
+    /* Observe the original delayed1A7820 completion boundary itself.
+    * C20 is now a complete task: branch1 skips its1610 wait and can
+    * leave the three-task startup state after the following five-frame sleep.
+    * Its full soft/camera/audio encounter belongs to a separate fixture. */
+    unsigned mount_visits = 0;
+    for (; mount_visits < 10; mount_visits++) {
+      r206_visits(s, 1);
+      if (mount->initialization && mount->initialization->stage == 4)
+        break;
+    }
+    C(mount_visits < 10);
+  } else
+    r206_visits(s, 10);
   if(s->r304_task_frontier)fprintf(stderr,"R304 branch%u pc%X live%u serial%u\n",branch,s->r304_task_frontier,r206_running(s),serial);
   C((!s->r304_task_frontier&&u32((uint8_t*)&work+0x5ec)==(uint32_t[]){0x80000000u,0x40000000u,0x20000000u}[branch]));
   for(unsigned i=0;i<3;i++){
@@ -172,6 +185,25 @@ static void check_r304_room(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,un
    C(!gh_scenario_quit_002c32c0(scene,s->scenario_threads,&pc)&&!r206_running(s));
   }else{
    C(!mount->initialization&&!r206_running(s)&&u32((uint8_t*)s->r304_work.pointer+4)==10);
+   /* Area 5 can leave through JMP1 without ever calling 1A7820. */
+   const uint32_t pending_handle = mount->handle, prior_flags = u32(mount->view.bytes + 0x250);
+   mount->view.bytes[0x615] = 1;
+   C(gh_om_retire_mark_00312708(&s->om_factory, pending_handle, NULL, &pc) == GH_POOL_ARGUMENT);
+   C(u32(mount->view.bytes + 0x250) == prior_flags && mount->registered && mount->acquired);
+   mount->view.bytes[0x615] = 0;
+   C(!gh_om_retire_mark_00312708(&s->om_factory, pending_handle, NULL, &pc) && !pc);
+   C(u32(mount->view.bytes + 0x250) == (prior_flags | 0x80000002u));
+   w32(mount->view.bytes + 0x250, prior_flags | 0xe0000002u);
+   gh_om300_retire_bindings rb_mount = {.factory = &s->om_factory,
+                                        .tables = &actors,
+                                        .scroll = &scroll,
+                                        .solids = &solids,
+                                        .effects = storage};
+   gh_om300_full_retirement end_mount = {0};
+   C(!gh_om_retire_0030f8b0(&end_mount, &rb_mount, pending_handle) && end_mount.stage == 5);
+   C(!mount->registered && !mount->acquired && !mount->view.bytes && !mount->initialization);
+   C(!gh_om_retire_0030f8b0(&end_mount, &rb_mount, pending_handle));
+   C(gh_om_retire_mark_00312708(&s->om_factory, pending_handle, NULL, &pc) == GH_POOL_ARGUMENT);
    for(unsigned i=21;i<=22;i++){gh_game_title_player *actor=NULL;C(!gh_enemy_manager_get_00290868(init,i,&actor)&&actor);}
   }
  }

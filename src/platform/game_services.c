@@ -6227,6 +6227,7 @@ static int room_stamp_zero_dead(gh_game_services*s,int*dead,uint32_t*pc){
  gh_game_title_player*actor=NULL;if(gh_enemy_manager_get_00290868(s->b.init,0,&actor)){*pc=0x295978;return 1;}
  *dead=1;if(actor&&gh_r100_enemy_dead_0028fb38(&s->room_state,actor,dead)){*pc=0x28fb38;return 1;}return 0;
 }
+static int room_exec_up_cut_sync_002c40c8(gh_game_services *, uint16_t, const char *, uint32_t *);
 static int room_r305_reset(gh_game_services*s,uint32_t*pc){
  gh_at_native_unit area;if(gh_scene_at_find_id_002c3118(&s->scene_at,1,&area)||gh_scene_at_reset_unit_002c2808(&s->scene_at,area)){*pc=0x2c2808;return 1;}return 0;
 }
@@ -6240,8 +6241,8 @@ static void room_r305_area(void*context,int32_t arg){
  gh_game_services*s=context;if(!s||arg){if(s)s->r305_task_frontier=0x508;return;}int dead;
  if(room_stamp_zero_dead(s,&dead,&s->r305_task_frontier))return;
  if(dead){(void)room_r305_reset(s,&s->r305_task_frontier);return;}
- /* Live original execUpCut1000 is a separate event operation. */
- s->r305_task_frontier=0x560;
+ /* REL550..568 passes (1000,NULL,0,0,1) and exits after the blocking message. */
+ (void)room_exec_up_cut_sync_002c40c8(s,0x1000,NULL,&s->r305_task_frontier);
 }
 static gh_scene_status room_r305_init_body(void*context,uint32_t*pc){
  gh_game_services*s=context;if(!s||!pc||!s->module.bound||s->module.room!=0x305||s->module.init_offset!=0x1a0||s->module.move_offset!=0x4b8||!s->b.work||s->b.work->room!=0x305||!s->b.init||!s->b.assets)return GH_SCENE_ARGUMENT;*pc=0;

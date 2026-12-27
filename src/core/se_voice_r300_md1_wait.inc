@@ -1,12 +1,14 @@
 /* Original274520 consumes one MT low bit and calls local10/11.
  * EM0B's registered MD1/native205 owns EM05.SES, not EM03.SES.
  * The same17F8 SEQ has exactly three CORE82 records at9/20/29. */
+#include "game_actor_motion_r304_em05.h"
 static int r300_md1_wait_voice_live(const struct voice *v)
 {
   const gh_actor_model *m = v ? v->model : NULL;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   return v && v->registered_r300_md1_wait && e && e->handle == v->r300_md1_wait_handle && m->work &&
-         m->work->room == 0x300 && gh_enemy_stage3_is_cem00_entry(&e->request, 0x300) &&
+         (m->work->room == 0x300 || (m->motion_owner && gh_r304_em05_resource(&m->motion_owner->b))) &&
+         gh_enemy_stage3_is_cem00_entry(&e->request, m->work->room) &&
          e->request.object_kind == 0x20b && e->request.dependency_kind == 0x205 &&
          !e->request.dependency_flags && e->initialize.model.occurrence == 1 && m->part_count == 30 &&
          gh_enemy_entry_model_has_registered_resource(m) && v->finite_source_known &&
@@ -19,7 +21,8 @@ static int r300_md1_wait_voice(const struct voice *v, const gh_sequence_sound_pr
   const gh_actor_model *m = v ? v->model : NULL;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   const gh_actor_motion *t = m ? m->motion_owner : NULL;
-  if (!e || !t || !m->work || m->work->room != 0x300 || !v->source_owner || v->part_index != -1 ||
+  if (!e || !t || !m->work || (m->work->room != 0x300 && !gh_r304_em05_resource(&t->b)) ||
+      !v->source_owner || v->part_index != -1 ||
       v->variants || v->info.bank != v->requested_bank || v->info.program != v->requested_program)
     return 0;
   const int core = !v->requested_bank && v->requested_program == 0x82;
@@ -44,7 +47,7 @@ static int r300_md1_wait_voice(const struct voice *v, const gh_sequence_sound_pr
     return 0;
   if (v->registered_finite_voice)
     return r300_md1_wait_voice_live(v);
-  if (!gh_enemy_stage3_is_cem00_entry(&e->request, 0x300) || e->request.object_kind != 0x20b ||
+  if (!gh_enemy_stage3_is_cem00_entry(&e->request, m->work->room) || e->request.object_kind != 0x20b ||
       e->request.dependency_kind != 0x205 || e->request.dependency_flags ||
       e->initialize.model.occurrence != 1 || m->part_count != 30 ||
       !gh_enemy_entry_model_has_registered_resource(m) || e->resource.kind != 0x20b ||

@@ -844,6 +844,11 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
         request->actor_index >= 3 && request->actor_index <= 7 &&
         request->source_kind == 0x270 + request->actor_index - 3)
       return extra_standalone(s, request, handle, original_success, frontier);
+    /* Original ExtraInitialize REL1E28..1E48: EL65 takes the
+     * ordinary no-accessory leaf, not EL6E/EL50's special branches. */
+    if (authored && request->data->components->event_no == 0x16 && request->actor_index == 6 &&
+        request->source_kind == 0x665)
+      return extra_standalone(s, request, handle, original_success, frontier);
     if(authored){
         if(request->source_kind==0x610)return extra_el10(s,request,handle,original_success,frontier);
         if(request->source_kind==0x611||request->source_kind==0x612)return attach_el_pair(s,request,handle,original_success,frontier);

@@ -29,6 +29,14 @@ static int r301_em0c_jump_voice(const struct voice *v, const gh_sequence_sound_p
     if (gh_enemy_se_resolve_002cb418(e->b.banks, 0x20c, &bank) || bank != v->info.bank)
       return 0;
   }
+  /* 213EA8's actual31-frame 1EBC has one interval21..31/10.
+   * Literal sound proof is independent of the current interval value. */
+  const int chase = gh_r301_em0c_jump_resource(&m->b) && m->bound && m->complete && m->sequence_valid &&
+                    m->b.model == model && model->motion_owner == m && m->motion.frames == 31 &&
+                    !m->start_frame_bits && m->blend_frames == 10 && model->root.bytes[0x17c3] <= 1 &&
+                    m->flags == 2u * model->root.bytes[0x17c3] &&
+                    gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) &&
+                    gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x1ebc);
   if (v->registered_finite_voice) {
     gh_object_source_witness now;
     if (!v->finite_source_known || v->finite_resource != e->resource.bytes ||
@@ -36,8 +44,8 @@ static int r301_em0c_jump_voice(const struct voice *v, const gh_sequence_sound_p
         !finite_resource_source(model, v->finite_resource, v->finite_resource_bytes, &now) ||
         !same_finite_source(&now, &v->finite_source))
       return 0;
-  } else if ((deck || turn) && (gh_r301_em0c_walk_row(m) || gh_r301_em0c_creep_turn_row(m))) {
-    const unsigned row = gh_r301_em0c_walk_row(m) ? 0x1ec4 : gh_r301_em0c_creep_turn_row(m);
+  } else if ((deck || turn) && (chase || gh_r301_em0c_walk_row(m) || gh_r301_em0c_creep_turn_row(m))) {
+    const unsigned row = chase ? 0x1ebc : gh_r301_em0c_walk_row(m) ? 0x1ec4 : gh_r301_em0c_creep_turn_row(m);
     /* The deck maps CORE AA footsteps to EM0C program 11. The turn
    * still uses bank zero for 8D. */
     if (!o || o->model != model || o->resource != e->resource.bytes || o->resource_bytes != 5085312u ||
@@ -46,20 +54,21 @@ static int r301_em0c_jump_voice(const struct voice *v, const gh_sequence_sound_p
         o->source_program != (v->requested_bank ? 0xaa : 0x8d) || o->bank != (v->requested_bank ? 1 : 0) ||
         o->program != v->requested_program)
       return 0;
-    static const unsigned rows[4] = {0x1ec4, 0x1eb4, 0x864, 0x85c};
-    static const uint32_t records[4][4] = {{0xaa0007, 0xaa000e, 0xaa0015, 0xaa001b},
+    static const unsigned rows[5] = {0x1ec4, 0x1eb4, 0x864, 0x85c, 0x1ebc};
+    static const uint32_t records[5][4] = {{0xaa0007, 0xaa000e, 0xaa0015, 0xaa001b},
                                            {0xaa0009, 0xaa0014, 0xaa0021, 0xaa002c},
                                            {0xaa000f, 0xaa0018, 0x8d0006, 0},
-                                           {0xaa0010, 0xaa001a, 0x8d0008, 0}};
+                                           {0xaa0010, 0xaa001a, 0x8d0008, 0},
+                                           {0xaa0005, 0xaa0011, 0xaa0014, 0x8d000a}};
     unsigned n = 0;
-    while (n < 4 && row != rows[n])
+    while (n < 5 && row != rows[n])
       ++n;
-    const unsigned count = n < 2 ? 4 : 3;
-    if (n == 4 || o->record_index >= count)
+    const unsigned count = (n < 2 || n == 4) ? 4 : 3;
+    if (n == 5 || o->record_index >= count)
       return 0;
     const uint32_t literal[3] = {records[n][o->record_index], 0, 0};
     if ((literal[0] >> 16) != o->source_program ||
-        !literal_pending_sound_row_at(m, n < 2 ? 0x20 : 0x28, count, o->record_index, literal))
+        !literal_pending_sound_row_at(m, (n < 2 || n == 4) ? 0x20 : 0x28, count, o->record_index, literal))
       return 0;
   } else {
     const unsigned row = gh_r301_em0c_jump_row(m), index = core ? 1 : 0;

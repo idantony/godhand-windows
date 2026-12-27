@@ -78,16 +78,51 @@ static void check_r206_lever_hot(gh_disc*disc,gh_game_services*s,gh_om_object*le
  fprintf(stderr,"LEVER door frames%u y%.9g delta%.9g\n",travel,r206_lever_float(door->view.alias_f0+4),r206_lever_float(door->view.alias_f0+4)-original_y);
  C(travel==31&&door->view.bytes[0x774]==1&&!door->view.bytes[0x775]&&r206_lever_float(door->view.alias_f0+4)==r206_lever_add(original_y,2.5f)&&!memcmp(&oracle,&s->b.init->random,sizeof(oracle)));
  /* The reverse lever uses its real second button and the same native soft
-  * camera. Keep the separate door acceleration consumer an honest frontier. */
+  * camera. Ordinary close now executes original1BD910/1C6B68 and its bounce. */
  r206_lever_tick(s,lever,0x1a4528);w32((uint8_t*)s->b.work+0x1a4,8);gh_action_button_frame closing={0};C(!gh_action_button_frame_begin(&closing)&&!gh_action_button_step_001f7360(&closing,&action)&&closing.complete&&lever->view.bytes[0x2f4]==2);
  unsigned reverse=0;for(;lever->view.bytes[0x2f4]&&reverse<80;reverse++){r206_lever_tick(s,lever,0x1a4528);if(gh_game_services_active_fixed_camera(s))C(!gh_game_fixed_camera_step_00138fc8(&s->fixed_camera,&s->camera,s->b.init,&s->acd,&s->title_player.view,s->b.work,&projection,&pc));}
  C(reverse==frames&&!lever->view.bytes[0x761]&&!s->scenario_scalar[0xe8]&&!s->lever_event_handle&&s->b.init->camera.mode==1);
  for(unsigned i=0;i<26;i++){uint32_t value;C(!gh_game_mt_next_0030f348(&oracle,&value));}C(!memcmp(&oracle,&s->b.init->random,sizeof(oracle)));
- r206_lever_tick(s,lever,0x1a4528);C(door->view.bytes[0x2f4]==2);C(r206_lever_try_tick(s,door,0x1b0c78,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x1c6b68);
- const uint64_t blocked_door=r206_lever_hash(door->view.bytes,door->view.size);for(unsigned retry=0;retry<2;retry++)C(r206_lever_try_tick(s,door,0x1b0c78,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x1c6b68&&blocked_door==r206_lever_hash(door->view.bytes,door->view.size)&&!memcmp(&oracle,&s->b.init->random,sizeof(oracle)));
+ r206_lever_tick(s, lever, 0x1a4528);
+ C(door->view.bytes[0x2f4] == 2);
+ /* Keep a real rejection at the original ballistic initializer: byte1
+  * selects an unsupported Sub mode. Retrying cannot move the door or draw MT. */
+ C(!door->view.bytes[0x611]);
+ door->view.bytes[0x611] = 1;
+ C(r206_lever_try_tick(s, door, 0x1b0c78, &pc) == GH_OBJSTEP_UNSUPPORTED && pc == 0x1c6b68);
+ const uint64_t blocked_door = r206_lever_hash(door->view.bytes, door->view.size);
+ for (unsigned retry = 0; retry < 2; retry++)
+   C(r206_lever_try_tick(s, door, 0x1b0c78, &pc) == GH_OBJSTEP_UNSUPPORTED && pc == 0x1c6b68 &&
+     blocked_door == r206_lever_hash(door->view.bytes, door->view.size) &&
+     !memcmp(&oracle, &s->b.init->random, sizeof(oracle)));
+ door->view.bytes[0x611] = 0;
+ const float close_start = r206_lever_float(door->view.alias_f0 + 4);
+ const float close_floor = r206_lever_add(close_start, -r206_lever_float(door->view.bytes + 0x770));
+ unsigned close_frames = 0, saw_bounce = 0;
+ float previous_y = close_start;
+ for (; door->view.bytes[0x2f4] && close_frames < 64; close_frames++) {
+   r206_lever_tick(s, door, 0x1b0c78);
+   const float current_y = r206_lever_float(door->view.alias_f0 + 4);
+   C(current_y >= close_floor && current_y <= close_start &&
+     !memcmp(&oracle, &s->b.init->random, sizeof(oracle)));
+   if (current_y > previous_y)
+     saw_bounce = 1;
+   previous_y = current_y;
+   if (door->view.bytes[0x2f4])
+     C(door->view.bytes[0x774] == 1 && door->view.bytes[0x775] == 1 && door->view.bytes[0x612] == 2 &&
+       door->view.bytes[0x613] == 0x10);
+ }
+ /* Zero initial velocity, fall floatbitsBCA3D70A, bounce3E4CCCCD:
+  * at unit rate the authored2.5-unit fall lands/bounces, then settles in22 ticks. */
+ C(close_frames == 22 && saw_bounce && !u32(door->view.bytes + 0x2f4) && !door->view.bytes[0x774] &&
+   !door->view.bytes[0x775] && door->view.bytes[0x610] == 3 &&
+   r206_lever_float(door->view.alias_f0 + 4) == close_floor && close_floor == original_y &&
+   !memcmp(&oracle, &s->b.init->random, sizeof(oracle)));
  C(!gh_game_cockpit_destroy(cockpit)&&!ids->pool_used&&!gh_id_runtime_destroy(id_runtime));free(ids);free(language);
  C(!gh_effect_create_begin_native_shutdown(&s->effects));free(core);
  C(!gh_game_title_player_release(&s->title_player));free(s->om_frames);s->om_frames=NULL;s->om_frames_capacity=0;s->b.sound_control=NULL;s->b.sound_scene=NULL;s->b.audio_registry=NULL;s->b.camera_follow=NULL;s->b.display=NULL;s->b.rate=old_rate;s->b.init->random=saved;
- (void)heap;puts("PASS R206 actual lever/door button-highword native soft/manual-camera/bothleverturns26+26MT/stable85retry/cameraHandoff/31default-open Moves; acceleration close remains1C6B68");
+ (void)heap;
+ puts(
+     "PASS R206 actual lever/door button-highword native soft/manual-camera/bothleverturns26+26MT/stable85retry/cameraHandoff/31default-open/22ballistic-close+bounce Moves; invalidSub1C6B68 stable rejection");
 }
 #pragma clang diagnostic pop

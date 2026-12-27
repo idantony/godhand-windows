@@ -20,12 +20,14 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     /* 23C168 dispatches by dependency, including an issued transformation
      * after the originating enemy has retired. After 2705D8 the current
      * selector may already belong to the next frame. */
-    /* Both dependency tables (43AC50 and 43AEE0) map 220 and 221
+    /* Both dependency tables (43AC50 and 43AEE0) map 220, 221 and 222
      * to the same one-draw 1D68/1D70 pair at 23C168 and 23CFF0. */
     const int street=dependency==0x221&&gh_enemy_entry_r101_devil_matches(runtime->entry,p)&&
         registered_devil_resource(s);
+    const int child222 = dependency==0x222 && !enemy && registered_devil_resource(s) &&
+        gh_r301_devil222_resource(&motion->b);
     const int devil=!enemy&&(s->pending_ai_pc==0x23b968||substate6c)&&
-        (dependency==0x220||street)&&half(p+0x2fe)==0x220&&stamp==0xff;
+        (dependency==0x220||street||child222)&&half(p+0x2fe)==0x220&&stamp==0xff;
     if(!enemy&&!devil)return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
     const int registered_devil=street||(devil&&registered_devil_resource(s));
     if(registered_devil){
@@ -172,7 +174,8 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         (work->room == 0x300 || work->room == 0x304) && !p[0x2f7] && p[0x2f6] <= 1 &&
         (half(p + 0x2f4) == (substate6c ? 0x6c00 : 0x6b00) || s->substate67_stage >= 105) &&
         ((work->room == 0x300 && r300_street_owner(s, p) && r300_home_equipment(s)) ||
-         (work->room == 0x304 && dependency == 0x200 && registered_unarmed_em00_choice_owner(s,p)));
+         (work->room == 0x304 && ((dependency == 0x200 && registered_unarmed_em00_choice_owner(s,p)) ||
+                                  r304_em05_owner(s,p))));
     const int shield_wait =
         registered_r203_shield_wait(s, p) || (street_wait && (dependency == 0x22f || dependency == 0x21e));
     const int late_wait=late_boss_wait_owner(s,p);

@@ -39,6 +39,9 @@ static inline const gh_boss_track_profile *gh_boss_track_lookup(unsigned event)
 }
 static inline unsigned gh_event_authored_camera_count(unsigned event)
 {
+ /* EV15 original DAT: eighteen primary camera cuts. */
+ if(event==0x15)return 18;
+ if(event==0x16)return 8;
  if(event==0x2d)return 2;
  if(event==0x5a)return 9;
  if(event==0x5b)return 5;
@@ -588,12 +591,20 @@ static inline int gh_event_authored_track_domain(unsigned event,unsigned cameras
  if(!track||!gh_event_authored_camera_count(event)||cameras!=gh_event_authored_camera_count(event))return 0;
  /* Exact fingerprints of the supplied original event records. Native
   * consumers still evaluate mounted light/filter payloads in order. */
- if (event == 0x2d || event == 0x4c || event == 0x6f || event == 0x5a || event == 0x5b) {
+ if (event == 0x16 || event == 0x15 || event == 0x2d || event == 0x4c || event == 0x6f || event == 0x5a || event == 0x5b) {
    static const struct {
      unsigned event, component, count, stride;
      uint32_t hash;
-   } rows[] = {{45, 5, 0, 0, 0x811c9dc5u}, {45, 6, 1, 28, 0x4a38ed86u}, {45, 7, 1, 744, 0x213f029au},
-               {45, 10, 0, 0, 0x811c9dc5u}, {45, 14, 6, 68, 0x7ae720e6u},
+   } rows[] = {/* Supplied EV15.DAT SHA256 495788c1a70f6bbb1e6ac34879e29f0ce7b7989375ea59827db5bcda57e5a643.
+                * Keep complete original payload fingerprints. Existing native
+                * side-track bodies evaluate the mounted parameters in order. */
+               /* EV16.DAT SHA256 2b659ab06aca2bb2352832dc33f8431e82c329a11f1e8ff9c4193942626e52be.
+                * All mounted side-track bytes are verified before native play. */
+               {22, 5, 7, 96, 0x6d42572au},    {22, 6, 1, 28, 0xb6037212u},   {22, 7, 8, 744, 0x4220e7f8u},
+               {22, 10, 3, 40, 0x1d29f371u},   {22, 14, 24, 68, 0xff39608du}, {21, 5, 10, 96, 0x85789993u},
+               {21, 6, 1, 28, 0x751f9935u},    {21, 7, 22, 744, 0x7de3c705u}, {21, 10, 1, 40, 0x29f5c023u},
+               {21, 14, 54, 68, 0xcd3fb6adu},  {45, 5, 0, 0, 0x811c9dc5u},    {45, 6, 1, 28, 0x4a38ed86u},
+               {45, 7, 1, 744, 0x213f029au},   {45, 10, 0, 0, 0x811c9dc5u},   {45, 14, 6, 68, 0x7ae720e6u},
                {76, 5, 0, 0, 0x811c9dc5u},     {76, 6, 1, 28, 0x3ff5b4eau},   {76, 7, 9, 744, 0xcd9c840fu},
                {76, 10, 0, 0, 0x811c9dc5u},    {76, 14, 31, 68, 0x4d87bcaau}, {111, 5, 0, 0, 0x811c9dc5u},
                {111, 6, 1, 28, 0x2ba99e4au},   {111, 7, 0, 0, 0x811c9dc5u},   {111, 10, 0, 0, 0x811c9dc5u},
