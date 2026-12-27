@@ -393,6 +393,12 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         r604_idle_owner(s, p) || r604_creep_owner(s, p) || r604_turn_owner(s, p) || r104 ||
         (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
          gh_r300_245_attack_bound(s->runtime.motion) && completed_md2_melee_sample(s, p)) ||
+        (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
+         gh_r300_md3_attack_bound(s->runtime.motion) &&
+         completed_interval_sample(
+             s->runtime.motion, p,
+             s->runtime.motion->motion.offset == word(s->runtime.entry->resource.bytes + 0x1134) ? 4
+                                                                                                 : 5)) ||
         r300_wave_choice(s, p) || r300_area2_choice(s, p) || r300_default_turn_call(s, p) ||
         r303_em78_idle_choice(s, p) || registered_r302_em52_owner(&s->runtime) ||
         r103_arena_boss(&enemy->entry) ||

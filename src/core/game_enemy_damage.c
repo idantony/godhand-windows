@@ -7912,9 +7912,54 @@ int gh_enemy_r102_em00_combo19_recoil(const gh_enemy_actor *enemy, const gh_titl
 /* The street wave's selected MD changes the move and voice tables.
  * The body still uses the CEm00 damage virtual and its live Give packet.
  * Leave nonlethal selector branches to their native reaction handlers. */
+/* The released carrier keeps original selector2 throughout its
+ * landing-to-Goto boundary.20BB40 tests saturated HP before the live
+ * selector probes;431620[Give07-1] selects20BB80/9C and mode02. */
+static int r300_md4_landed_square_contact(const gh_enemy_actor *enemy, const gh_title_player_view *player,
+                                          int debit)
+{
+  if (!enemy || !player)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const gh_actor_model *model = &e->initialize.model.model;
+  const uint8_t *p = e->object.view.bytes;
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  if (!e->b.work || e->b.work->room != 0x300 || e->request.object_kind != 0x20b ||
+      !gh_enemy_stage3_is_cem00_entry(&e->request, 0x300) || e->request.entry_number ||
+      e->request.appearance || e->request.dependency_kind != 0x204 || e->request.dependency_flags != 1 ||
+      e->request.flags != 0x10000000u || e->initialize.model.occurrence != 4 || model->part_count != 30 ||
+      e->resource.kind != 0x20b || e->resource.file_extent != 5366464u ||
+      !gh_enemy_entry_model_has_registered_resource(model) || !p || e->object.view.size < 0x1978 ||
+      !registered_player_take(enemy, body, player, 0x20b) || !square_combo_packet(body) ||
+      !owned_reaction_invocation(enemy) || m->b.model != model || m->b.work != e->b.work ||
+      m->b.resource != e->resource.bytes || m->b.resource_bytes != e->resource.file_extent ||
+      m->b.borrowed_resource_owner || m->b.borrowed_resource_entry || m->b.borrowed_resource_pools ||
+      m->b.borrowed_resource_handle || m->b.borrowed_resource_snapshot_known || m->step_stage ||
+      m->sequence_pending || m->sequence_stage || word(p + 0x564) != 0x22b || word(p + 0x1648) != 0x204 ||
+      word(p + 0x164c) != 1 || !gh_enemy_placement_flags_match(e->request.flags, word(p + 0x1644)) ||
+      half(p + 0x640) || p[0x1650] || p[0x1651] || p[0x17c3] || enemy->timers.held || enemy->timers.loose ||
+      enemy->timers.room_weapon_handle || enemy->timers.room_weapon_factory || word(p + 0x6e4) ||
+      word(p + 0x6e8) || word(p + 0x6ec) || word(p + 0x6f0))
+    return 0;
+  static const uint8_t selectors[6] = {2, 2, 2, 1, 2, 2};
+  if (memcmp(p + 0x17b8, selectors, 6) || m->motion.frames != 16 || m->sequence_time < 15 ||
+      !arena_motion_sample_pair(m, p, 0x10c, 0x110, 3, 0, 0, 0) || half(p + 0x17ca) != (debit ? 10u : 0u))
+    return 0;
+  const unsigned power = word(body->bytes + 0x4c), hp = half(p + 0x54a), before = word(p + 0x17ac);
+  /* This sampled landing has no SEQ100 multiplier. Keep the published
+  * Give, the real HP snapshot, and the committed full debit separate. */
+  if (debit == 2)
+    return word(p + 0x2f4) == 2 && !hp && before && before <= power && before <= half(p + 0x548) &&
+           word(p + 0x17b4) == power;
+  return word(p + 0x2f4) == 0x1300u && hp && hp <= power && hp <= half(p + 0x548) &&
+         (!debit || before == hp) && word(p + 0x16d0) == 0x04200000u && word(p + 0x16d4) == 0x08000000u;
+}
+
 static int r300_street_square_contact(const gh_enemy_actor *enemy, const gh_title_player_view *player,
                                       int debit)
 {
+  if(r300_md4_landed_square_contact(enemy,player,debit))return 1;
   if (!enemy || !player || !enemy->entry.b.work || enemy->entry.b.work->room != 0x300)
     return 0;
   const gh_enemy_entry *e = &enemy->entry;
@@ -15242,7 +15287,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              street_square || registered_square_lethal || flip_lethal || r400_square || r201_wave_square || selector3_square || r202_square ||
              partner_square || r104_short_lethal) &&
             !half(p + 0x54a) && rank && (triangle || rank < 3) &&
-            (p[0x17bd] == 1 || r204_rest || r200_em28 || lethal_wave4 || lethal_em27 || lethal_em0f ||
+            (p[0x17bd] == 1 || street_square || r204_rest || r200_em28 || lethal_wave4 || lethal_em27 || lethal_em0f ||
              selector3_square || r202_square || partner_square || r104_short_lethal) &&
             !(flags & 0x2cu) && !(behavior & excluded_behavior) && !(status & 0x180040u) &&
             !(p[0x2f4] == 1 && p[0x2f5] == 0x16)) {

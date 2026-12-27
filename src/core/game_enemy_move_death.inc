@@ -1,5 +1,6 @@
 #include "game_enemy_move_r101_md3_square_death.inc"
 #include "game_actor_motion_r300_md2_square_death.h"
+#include "game_actor_motion_r300_md4_square_death.h"
 static int r300_md2_square_death_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
@@ -15,6 +16,34 @@ static int r300_md2_square_death_owner(const gh_enemy202_move *s, const uint8_t 
     return gh_r300_md2_square_death_bound(m);
   const gh_actor_motion_invocation *c = &m->original_call;
   return completed_registered_motion_call(s, c->start_frame_bits, c->blend_frames, c->flags);
+}
+static int r300_md4_square_death_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || invalid_registered_motion_witness(s) ||
+      !gh_r300_md4_square_death_resource(&s->runtime.motion->b))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (p[0x2f5] == 2)
+    return gh_r300_md4_square_death_row(m) && p[0x436] &&
+           (m->original_call.complete || (half(p + 0x62c) & 4u));
+  if (p[0x2f6])
+    return gh_r300_md4_square_death_bound(m);
+  const gh_actor_motion_invocation *c = &m->original_call;
+  return completed_registered_motion_call(s, c->start_frame_bits, c->blend_frames, c->flags);
+}
+int gh_enemy_r300_md4_death_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  return s && q && r300_md4_square_death_owner(s, m->root.bytes) && s->stage == 8 &&
+         s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25e790 && s->death_phase == 4 &&
+         gh_r300_md4_square_death_bound(m->motion_owner) && q == &s->reaction_sound && q->model == m &&
+         q->actor == &e->object.view && q->bank == 1 &&
+         q->program == (int16_t)(half(m->root.bytes + 0x424) + 8u) && !q->other_actor && !q->part &&
+         !q->argument7 && !q->argument8 && !q->sequence_owner && !q->sequence_record_index &&
+         !q->sequence_surface && !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
 }
 int gh_enemy_r300_md2_death_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
 {
@@ -1119,6 +1148,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
           s->death_item = 0x3dc;
           s->death_fade_phase = DEATH_DROP_AUTHORED;
         } else if (r506_retained_authored_drop(s, p, item) || r605_retained_reward(s, p, item) ||
+                   (item==0x3d9&&r300_md4_square_death_owner(s,p)) ||
                    r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key || r300_key ||
                    (item == 0x3d9 && gh_r205_carrier_resource(&s->runtime.motion->b) &&
                     gh_r200_em28_death_paid(&s->runtime.motion->b) &&
@@ -1629,6 +1659,7 @@ int gh_enemy_r204_unarmed_death_sound_request(const gh_actor_model *model, const
 
 static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+    if(r300_md4_square_death_owner(s,p))return 1;
     if(r300_md2_square_death_owner(s,p))return 1;
     if(r700_native19_owner(s,p)&&half(p+0x2f4)==0x202)return 1;
     if(r101_md3_square_death_owner(s,p))return 1;
@@ -2579,7 +2610,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const gh_enemy202_move *previous=entry->reaction_move;
         const int md3_square=r101_md3_square_death_owner(s,p)&&gh_r101_md3_square_death_row(motion);
         const int r204_unarmed=(r204_unarmed_square_death_owner(s,p)&&gh_r204_unarmed_death_bound(motion))||
-          (r300_md2_square_death_owner(s,p)&&gh_r300_md2_square_death_bound(motion));
+          (r300_md2_square_death_owner(s,p)&&gh_r300_md2_square_death_bound(motion)) ||
+          (r300_md4_square_death_owner(s,p)&&gh_r300_md4_square_death_bound(motion));
         const int r205_square=(gh_r205_carrier_resource(&motion->b)&&gh_r200_em28_death_bound(motion))||
           ((gh_r205_em1a_shield_square_resource(&motion->b)||gh_r205_em1a_melee_resource(&motion->b))&&
            gh_r200_em1a_square_death_bound(motion));

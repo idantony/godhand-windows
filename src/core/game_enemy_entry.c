@@ -490,6 +490,25 @@ int gh_enemy_entry_model_has_r205_carrier_death_tail_resource(const gh_actor_mod
          p[0x1651] == 1 &&
          (entry_model_resource_matches(model, 1) || entry_model_resource_matches(model, 2));
 }
+/* EM0B's last Move may run after the manager unlinks the actor.  Only the
+ * completed death path can retain its own original DAT and MD here. */
+int gh_enemy_entry_model_has_r300_death_tail_resource(const gh_actor_model *m)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !m->work || e->b.work != m->work || m->work->room != 0x300 || !m->root.bytes ||
+      m->root.size < 0x1978 || e->request.object_kind != 0x20b || e->request.entry_number > 2 ||
+      e->request.appearance || !gh_enemy_stage3_is_cem00_entry(&e->request, 0x300) ||
+      e->resource.file_extent != 5366464u)
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  const unsigned id = e->request.entry_number, dep = id == 0 ? 0x22b : id == 1 ? 0x245 : 0x21e;
+  const unsigned before = word(p, 0x17ac), power = word(p, 0x17b4);
+  return e->request.dependency_kind == (id ? dep : 0x204) && e->request.dependency_flags == !id &&
+         e->initialize.model.occurrence == (id ? id + 1 : 4) && word(p, 0x564) == dep &&
+         word(p, 0x2f4) == 0x40202u && !(word(p, 0x548) >> 16) && before && before <= power &&
+         before <= (word(p, 0x548) & 0xffffu) && (power == 3 || power == 4 || power == 6) &&
+         (entry_model_resource_matches(m, 1) || entry_model_resource_matches(m, 2));
+}
 int gh_enemy_entry_model_has_marked_resource(const gh_actor_model *model)
 {
  return entry_model_resource_matches(model,1);

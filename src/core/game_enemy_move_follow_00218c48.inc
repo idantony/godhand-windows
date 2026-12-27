@@ -109,6 +109,10 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         ((mode <= 1 && registered_unarmed_destination_kind(s, p, mode)) ||
          (street && mode == 0 &&
           (destination_resume ||
+           /* 240A9C resumes the interrupted mode-zero destination through
+            * 2705D8. The carrier still owns the ended landing, not idle. */
+           (!p[0x2f6] && dependency == 0x22b && !stamp && p[0x436] &&
+            completed_registered_motion_call(s, 0, 3, 0) && bound_recovery_row(s, 0x10c)) ||
            (!p[0x2f6] && bound_recovery_row(s, gh_enemy_home_row(dependency, 0, 1, 0)) &&
             completed_registered_motion_call(s, 0, 0, 0)) ||
            (p[0x2f6] == 1 && r300_destination_bound(s, dependency))))) &&

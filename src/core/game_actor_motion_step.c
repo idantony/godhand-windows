@@ -20,6 +20,7 @@
 #include "game_actor_motion_r204_md2_locomotion.h"
 #include "game_actor_motion_r204_unarmed_death.h"
 #include "game_actor_motion_r300_md2_square_death.h"
+#include "game_actor_motion_r300_md4_square_death.h"
 #include "game_actor_motion_r204_3b7_death.h"
 #include "game_enemy_r101_md3_square_death.h"
 #include "game_effect_create.h"
@@ -387,6 +388,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(registered_om3bb_sample(s)||gh_late_bound_death(s))return admitted|8u;
  /* 25EC50/25EC6C sets bit8 before sampling this exact native death C1. */
  if(gh_r204_md2_locomotion_bound(s))return admitted|8u;
+ if(rd(p+0x2f4)==0x10002u&&gh_r300_md4_square_death_bound(s))return admitted|8u;
  if(rd(p+0x2f4)==0x10002u&&gh_r300_md2_square_death_bound(s))return admitted|8u;
  if(rd(p+0x2f4)==0x10002u&&gh_r204_unarmed_death_bound(s))return admitted|8u;
  if(rd(p+0x2f4)==0x10002u&&gh_r204_3b7_death_bound(s))return admitted|8u;

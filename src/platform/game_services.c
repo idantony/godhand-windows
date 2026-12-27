@@ -25,6 +25,7 @@
 #include "../core/game_enemy_move.h"
 #include "../core/room_save_reset.h"
 #include "game_services.h"
+#include "../core/game_actor_motion_r300_md2_square_death.h"
 #include "../core/game_actor_motion_r702_em25.h"
 #include "../core/game_player_carry.h"
 #include "../core/game_effects_frame.h"
@@ -18868,6 +18869,18 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
                   live.move202->stage == 8 && live.move202->dispatch_pc == 0x25e600 &&
                   live.move202->pending_ai_pc == 0x25f1f0 && live.move202->death_fade_phase == 16 &&
                   (!drop->selected_kind || drop->selected_kind == kind)
+              ? 1
+              : -1;
+ }
+ /* R300 ordinary guards keep the real25F1F0 currency/pity cursor.
+  * This does not authorize the EC8 stamp0 authored3D9 room ticket. */
+ if (s->b.work->room == 0x300 && entry->request.object_kind == 0x20b &&
+     (entry->request.entry_number == 1 || entry->request.entry_number == 2)) {
+   if (!live.move202->runtime.motion ||
+       !gh_r300_md2_square_death_resource(&live.move202->runtime.motion->b))
+     return -1;
+   return gh_enemy202_move_has_selected_currency_drop(live.move202, enemy, kind) ||
+                  gh_enemy202_move_has_selected_fallback_drop(live.move202, enemy, kind)
               ? 1
               : -1;
  }

@@ -13,7 +13,12 @@ static int r300_street_owner(const gh_enemy202_move *s, const uint8_t *p)
       !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) ||
       (int16_t)half(p + 0x54a) <= 0 || half(p + 0x2fe) != 0x20b ||
       half(p + 0x640) != e->request.entry_number || p[0x1650] != e->request.appearance ||
-      p[0x1650] != (e->request.entry_number == 13) || p[0x17c3] || word(p + 0x1644) != e->request.flags ||
+      p[0x1650] !=
+          (e->request.entry_number == 13) || /* 1110 clears suspension on the live carrier, retaining the
+       * original authored bit on its EMS request. */
+      p[0x17c3] ||
+      word(p + 0x1644) !=
+          (e->request.entry_number ? e->request.flags : (e->request.flags & ~0x10000000u)) ||
       word(p + 0x164c) != e->request.dependency_flags)
     return 0;
   unsigned selection = 0;
@@ -98,6 +103,19 @@ static int r300_em45_appearance1_return(const gh_enemy202_move *s, const uint8_t
          completed_registered_motion_call(s, 0, 0, 0) && completed_interval_sample(m, p, 0);
 }
 
+/* REL1110: the carrier crosses the ledge using 240604/24096C,
+ * the default 104 and 10C rows even after TXE changes 204 to 22B. */
+static int r300_carrier_jump(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (s->pending_ai_pc != 0x240548 || half(p + 0x2f4) != 0x7500 || p[0x2f6] > 3 || p[0x2f7] ||
+      !r300_street_owner(s, p) || half(p + 0x640) || word(p + 0x564) != 0x22b || !r300_home_equipment(s) ||
+      word(p + 0x6ec))
+    return 0;
+  if (!p[0x2f6])
+    return r300_destination_bound(s, 0x22b);
+  return completed_registered_motion_call(s, 0, 3, 0) &&
+         bound_recovery_row(s, p[0x2f6] == 3 ? 0x10c : 0x104);
+}
 static int r300_area2_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!r300_street_owner(s, p))
@@ -139,7 +157,7 @@ static int r300_default_turn_call(const gh_enemy202_move *s, const uint8_t *p)
       (!bound_recovery_row(s, row) && !bound_recovery_row(s, row + 8)) ||
       !s->runtime.motion->motion.frames || s->runtime.motion->step_stage ||
       s->runtime.motion->sequence_stage || s->runtime.motion->sequence_pending ||
-      !completed_interval_sample(s->runtime.motion, p, row == 0xdc ? 0 : 1))
+      !completed_interval_sample(s->runtime.motion,p,0))
     return 0;
   return (word(p + 0x2f4) & ~0x01000000u) == 0x10800u ||
          (!word(p + 0x2f4) && r702_issued_attack_ended_sample(s->runtime.motion, p));
@@ -955,23 +973,29 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         word(p+0x2f4)==0x11300u&&r501_deck_walk_bound(s,p);
     /* The recovery clip is selected once at 23B968/23C620. The
      * completed C1 must still own that exact row at 2705D8. */
-    const int street_wait_end =
-        work->room == 0x300 && s->substate67_stage == 105 &&
-        ((s->pending_ai_pc == 0x23b968 && mode == 0x6b00) ||
-         (s->pending_ai_pc == 0x23c620 && mode == 0x6c00)) &&
-        p[0x2f6] == 1 && !p[0x2f7] && r300_street_owner(s, p) && r300_home_equipment(s) &&
-        completed_registered_motion_call(s, 0, 10, 0) &&
-        ((dependency == 0x205 && bound_recovery_row(s, 0x17f8)) ||
-         ((dependency == 0x21e || dependency == 0x22f) &&
-          (bound_recovery_row(s, 0x13e8) || bound_recovery_row(s, 0x13f0))) ||
-         (dependency == 0x245 && s->reaction_resource_offset >= 0xb84 &&
-          s->reaction_resource_offset < (mode == 0x6b00 ? 0xbcc : 0xbb4) &&
-          !((s->reaction_resource_offset - 0xb84) & 7u) &&
-          bound_recovery_row(s, s->reaction_resource_offset)) ||
-         ((dependency == 0x200 || dependency == 0x22b) && s->reaction_resource_offset >= 0x3c4 &&
-          s->reaction_resource_offset < 0x3f4 && !((s->reaction_resource_offset - 0x3c4) & 7u) &&
-          bound_recovery_row(s, s->reaction_resource_offset))) &&
-        r702_issued_attack_ended_sample(return_motion, p);
+    int street_pair = 0;
+    if (work->room == 0x300 && s->substate67_stage == 105 && (mode == 0x6b00 || mode == 0x6c00)) {
+      const int six_c = mode == 0x6c00;
+      if (dependency == 0x245) {
+        for (unsigned row = 0xb84; row < (six_c ? 0xbb4u : 0xbccu); row += 8)
+          if (bound_recovery_row(s, row))
+            street_pair = 1;
+      } else if (dependency == 0x200 || dependency == 0x22b) {
+        for (unsigned i = 0; i < (six_c ? DEFAULT_6C_COUNT : DEFAULT_6C_COUNT - 1); i++)
+          if (bound_recovery_row(s, six_c ? default_6c_rows[i] : default_6b_row(i)))
+            street_pair = 1;
+      }
+    }
+    const int street_wait_end = work->room == 0x300 && s->substate67_stage == 105 &&
+                                ((s->pending_ai_pc == 0x23b968 && mode == 0x6b00) ||
+                                 (s->pending_ai_pc == 0x23c620 && mode == 0x6c00)) &&
+                                p[0x2f6] == 1 && !p[0x2f7] && r300_street_owner(s, p) &&
+                                r300_home_equipment(s) && completed_registered_motion_call(s, 0, 10, 0) &&
+                                ((dependency == 0x205 && bound_recovery_row(s, 0x17f8)) ||
+                                 ((dependency == 0x21e || dependency == 0x22f) &&
+                                  (bound_recovery_row(s, 0x13e8) || bound_recovery_row(s, 0x13f0))) ||
+                                 street_pair) &&
+                                r702_issued_attack_ended_sample(return_motion, p);
     /* 2112F0 publishes phase 2 before its periodic 2705D8. The
      * completed idle clip still precedes the turn at this call. */
     const int street_home_end =
@@ -979,19 +1003,24 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !p[0x2f7] && r300_street_owner(s, p) && r300_home_equipment(s) &&
         completed_registered_motion_call(s, 0, 10, 0) &&
         bound_recovery_row(s, gh_enemy_home_row(dependency, p[0x2f6] == 0 || p[0x2f6] == 3, 1, 0));
-    const int street_goto_return = s->pending_ai_pc == 0x218c48 &&
-                                   (s->substate67_stage == 102 || s->substate67_stage == 104) &&
-                                   word(p + 0x2f4) == 0x11300u && r300_street_owner(s, p) &&
-                                   r300_home_equipment(s) && r300_destination_bound(s, dependency);
+    const int street_goto_return =
+        s->pending_ai_pc == 0x218c48 && (s->substate67_stage == 102 || s->substate67_stage == 104) &&
+        /* 218C48 can publish turn variant 1 before checking
+                                    * arrival, while the original C0/C8 is still bound. */
+        (word(p + 0x2f4) == 0x11300u ||
+         (dependency == 0x22b && !half(p + 0x640) && s->substate67_stage == 104 &&
+          word(p + 0x2f4) == 0x01000800u && (word(p + 0x16d4) & 1u) && !word(p + 0x16c0) &&
+          completed_interval_sample(return_motion, p, 0))) &&
+        r300_street_owner(s, p) && r300_home_equipment(s) && r300_destination_bound(s, dependency);
     const int exchanged_entry =
-        street_wait_end || street_home_end || r300_em45_appearance1_return(s, p) || street_goto_return ||
-        r300_default_turn_call(s, p) || r205_paid_square_return || r205_carrier_step_end(s, p) ||
-        r205_em1a_motion_return(s, p) || r205_carrier_combo_return(s, p) ||
-        r205_carrier_attack_return(s, p) || r201_guard_attack_return(s, p) ||
-        r501_deck_combo16_owner(s, p) || r501_deck_approach_owner(s, p) || deck_return ||
-        r501_deck_arrival_return(s, p) || r302_walk05_return(s, p) || escort11_return(s, p) ||
-        escort29_return(s, p) || r202_charge_return(s, p) || em08_guard_end || em08_rush_end ||
-        escort_combo_end || escort_0c_end || escort_0d_end ||
+        (s->substate67_stage == 70 && r300_carrier_jump(s, p)) || street_wait_end || street_home_end ||
+        r300_em45_appearance1_return(s, p) || street_goto_return || r300_default_turn_call(s, p) ||
+        r205_paid_square_return || r205_carrier_step_end(s, p) || r205_em1a_motion_return(s, p) ||
+        r205_carrier_combo_return(s, p) || r205_carrier_attack_return(s, p) ||
+        r201_guard_attack_return(s, p) || r501_deck_combo16_owner(s, p) || r501_deck_approach_owner(s, p) ||
+        deck_return || r501_deck_arrival_return(s, p) || r302_walk05_return(s, p) ||
+        escort11_return(s, p) || escort29_return(s, p) || r202_charge_return(s, p) || em08_guard_end ||
+        em08_rush_end || escort_combo_end || escort_0c_end || escort_0d_end ||
         (s->substate67_stage == 245 && (r603_d08_evade_owner(s, p) || r700_em0f_d08_evade_owner(s, p))) ||
         r202_escort_evade_end(s, p) || r202_escort_attack_end(s, p) || r202_escort_turn_end(s, p) ||
         r202_escort_locomotion_end(s, p) || r202_escort_wait_return(s, p) || r202_escort_escape_end(s, p) ||
@@ -1483,6 +1512,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !registered_triangle_rear_return && !r805_em4f_hold_escape_return && !registered_hold_return &&
         !(s->pending_ai_pc==0x21a538&&s->substate67_stage==166&&
           gh_r300_245_attack_bound(return_motion)&&return_motion->motion.frames&&
+          card_attack_ended(return_motion,p,return_motion->motion.frames,half(p+0x3ac))) &&
+        !(s->pending_ai_pc==0x21a538&&s->substate67_stage==166&&
+          gh_r300_md3_attack_bound(return_motion)&&return_motion->motion.frames&&
           card_attack_ended(return_motion,p,return_motion->motion.frames,half(p+0x3ac))) &&
         !r600_melee_end && !r600_walk_return && !r700_body_return &&
         !(s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && r700_wave_idle_call(s, p)) &&

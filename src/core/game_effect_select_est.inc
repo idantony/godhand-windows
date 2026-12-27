@@ -589,10 +589,16 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
        if (!r603_c8_row(c->owner, b->model, c->request.actor, c->request.index,
                         (gh_effect_view){entry.bytes + 16 + (size_t)i * 0x2f0, 0x2f0}))
          return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
-   } else if (c->configuration_model && !em56_counter70_request(c,b) &&
+   } else if (c->configuration_model && !em56_counter70_request(c, b) &&
               !(c->request.bank == 0x58 && c->request.index == 0x66 && c->configuration_nested_scale &&
-                c->configuration_model == b->model && r205_em1a_melee_owner(b->model,c->request.actor) &&
+                c->configuration_model == b->model && r205_em1a_melee_owner(b->model, c->request.actor) &&
                 gh_r205_em1a_melee_effect_record(b->model->motion_owner)) &&
+              !(c->request.bank == 0x58 && c->request.index == 0x66 && !c->request.mode &&
+                c->request.selector == -1 && c->configuration_model == b->model &&
+                r300_md3_trail_owner(b->model, c->request.actor) &&
+                gh_r300_md3_attack_effect_record(b->model->motion_owner) &&
+                c->configuration_nested_scale == w(c->request.actor->bytes + 0x114) &&
+                c->configuration_nested_scale) &&
               !r506_37a_fx_request(c, b) && !r704_take4d_request(c, b->model) &&
               !(c->request.bank == 0x58 && c->request.index == 0x5c &&
                 gh_r603_short_strike_record(b->model, c->request.actor)) &&
@@ -601,8 +607,9 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
                 c->configuration_model == b->model &&
                 gh_effect_r700_em0f_combo5f_record(b->model, c->request.actor)) &&
               !paired_hold_request(c, b) && !r601_shield_effect_request(c) && !r202_hold_request(c, b) &&
-              !gh_om359_init_effect_request(b->model, c) && !gh_om359_sequence_effect_request(b->model,c) &&
-              !gh_om359_control_effect_request(b->model,c) && !c->configuration_part4_stun &&
+              !gh_om359_init_effect_request(b->model, c) &&
+              !gh_om359_sequence_effect_request(b->model, c) &&
+              !gh_om359_control_effect_request(b->model, c) && !c->configuration_part4_stun &&
               !(c->request.bank == 0x58 && em0a_timed_index(c->request.index)) &&
               !registered_short_counter_effect(c->configuration_model, c->request.actor,
                                                c->request.index)) {

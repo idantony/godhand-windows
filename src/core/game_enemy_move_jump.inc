@@ -38,7 +38,7 @@ static gh_actor_motion_status advance_jump_00240548_00240fa0(gh_enemy202_move *s
         const gh_enemy_entry *entry=&enemy->entry;
         if(!r103_balcony_actor(entry,p)||half(p+0x2f4)!=0x7600||p[0x2f7])
             return stop(s,0x240fa0,GH_ACTOR_MOTION_UNSUPPORTED);
-    }else if(!wall_jump75_owner(s,p)&&!r203_jump75_owner(s,p)&&!r202_jump75_owner(s,p)&&
+    }else if(!r300_carrier_jump(s,p)&&!wall_jump75_owner(s,p)&&!r203_jump75_owner(s,p)&&!r202_jump75_owner(s,p)&&
         !r102_area11_obstacle(work,p)&&!r600_mount_passenger(enemy)&&!r102_mount_passenger(enemy)&&!r101_arena_airborne(enemy)&&
         !r103_arena_jumper(&enemy->entry)&&!arena_em0a&&!r103_arena_boss(&enemy->entry)&&!r604_jump75_owner(s,p))
         return stop(s,0x240548,GH_ACTOR_MOTION_UNSUPPORTED);

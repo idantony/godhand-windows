@@ -255,6 +255,7 @@ static int r604_jump75_owner(const gh_enemy202_move*s,const uint8_t*p)
 }
 /* Authenticate the landing dust against both the live C1 and its
  * authored queue record. The EM0C wall jump uses frame 5. */
+static int r300_carrier_jump(const gh_enemy202_move *,const uint8_t *);
 static int jump_landing_root(const gh_enemy202_move*s,const uint8_t*p)
 {
   if (s->substate67_stage != 9 || half(p + 0x3ae) != 1)
@@ -270,7 +271,7 @@ static int jump_landing_root(const gh_enemy202_move*s,const uint8_t*p)
       return 0;
     if (r202_jump75_owner(s, p))
       frame = 1;
-    else if (!wall_jump75_owner(s, p) && !r604_jump75_owner(s, p) && !r203_jump75_owner(s, p))
+    else if (!r300_carrier_jump(s,p) && !wall_jump75_owner(s, p) && !r604_jump75_owner(s, p) && !r203_jump75_owner(s, p))
       return 0;
   }
  const gh_actor_motion*m=s->runtime.motion;const uint8_t*r=m->b.resource;

@@ -185,6 +185,23 @@ int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_eff
  if(!v||!v->payload||v->payload_size!=0x400||v->actor!=v->selector||
     !v->record.bytes||v->record.size!=0x2f0)return 0;
  const uint32_t profile=w(v->payload+0x23a);
+ /* The model-aware114C birth captured its actual MD3 lender in
+  * heat_model. Validate that allocation/epoch after the C1 changed;
+  * raw physical EM0B alone cannot authenticate a surviving ESP. */
+ int r300_melee = 0;
+ if (profile == 0x00660058u && owner && owner->native && owner->native->owner == owner) {
+   const uintptr_t base = (uintptr_t)owner->native->esp, at = (uintptr_t)v->payload;
+   if (at < base || at - base >= 1024u * 0x400u || (at - base) % 0x400u)
+     return 0;
+   const esp_metadata *m = owner->native->esps + (at - base) / 0x400u;
+   if (r300_md3_trail_owner(m->heat_model, v->actor)) {
+     r300_melee = m->associated && !m->quiesced && m->serial == v->serial &&
+                  m->record.bytes == v->record.bytes && m->actor == v->actor &&
+                  m->selector == v->selector && r603_c8_source_live(m->heat_model, &m->source);
+     if (!r300_melee)
+       return 0;
+   }
+ }
  int r205_melee = 0;
  if (profile == 0x00660058u && owner && owner->native && owner->native->owner == owner &&
      r205_em1a_melee_actor(v->actor)) {
@@ -199,7 +216,7 @@ int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_eff
    if (!r205_melee)
      return 0;
  }
- if (profile == 0x00660058u && (r205_melee || r200_em1a_effect_actor(v->actor) ||
+ if (profile == 0x00660058u && (r300_melee || r205_melee || r200_em1a_effect_actor(v->actor) ||
                                 em10_trail_actor(v->actor) || em2c_trail_actor(v->actor))) {
    gh_effect_view est;
    if (gh_effect_est_at_00306030(owner, 0x58, 0x66, &est) || !est.bytes || est.size < 16 + 4 * 0x2f0 ||

@@ -16,6 +16,7 @@
 #include "game_actor_motion_r300_at2.h"
 #include "game_actor_motion_r300_wave245.h"
 #include "game_actor_motion_r300_street_walk.h"
+#include "game_actor_motion_r300_md3_attack.h"
 #include "game_actor_motion_r201_solo_turn.h"
 #include "game_actor_motion_r205_em1a.h"
 #include "game_actor_motion_r205_em1a_melee.h"
@@ -1646,6 +1647,7 @@ static int r703_lethal19_marked_no_spring(const gh_enemy202_move *s, const uint8
 }
 #include "game_enemy_move_r702_marked_tail.inc"
 #include "game_enemy_move_r205_carrier_marked_tail.inc"
+#include "game_enemy_move_r300_marked_tail.inc"
 static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *actor=&s->runtime;
@@ -1707,6 +1709,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
                    (dependency >= 0x214 && dependency != 0x220 && dependency != 0x227 && !stage2_021a &&
                     !stage2_elite && !street_child && !em0b_no_spring && !em0a_no_spring &&
                     !em0e_no_spring && !em78_no_spring && !r205_carrier_marked_no_spring(s,p) &&
+                    !r300_marked_no_spring(s,p) &&
                     !r703_lethal19_marked_no_spring(s, p) &&
                     !r702_take19_marked_no_spring(s,p)&&!r700_marked_no_spring(s,p)) ||
                    word(p + 0x1860))
@@ -3448,8 +3451,10 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         return stop(s, 0x14fb48, GH_ACTOR_MOTION_UNSUPPORTED);
       r600_md4_fx = header + offset;
     }
+    const uint8_t *r300_md3_fx=s->pending_ai_pc==0x21a538?
+      gh_r300_md3_attack_effect_record(s->runtime.motion):NULL;
     const int em1a_trail =
-        r600_md4_fx ||
+        r300_md3_fx || r600_md4_fx ||
         (s->pending_ai_pc == 0x21a538 && word(p + 0x2f4) == 0x00011500u &&
          ((work->room == 0x200 && dependency == 0x21a &&
            gh_r200_em1a_group_resource(&s->runtime.motion->b) && s->runtime.entry == &s->enemy->entry &&
@@ -3716,7 +3721,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     }
     if(charge_records&&(count>2||s->death_effect_cursor>count))
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
-    if((bound_slide||md2_record)&&count>1)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
+    if((bound_slide||md2_record||r300_md3_fx)&&count>1)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     if(registered_sequence&&count&&(!registered_sequence_record||(count!=1&&!r701_sequence)))
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     const gh_title_player_view *actor=&s->runtime.entry->object.view;
@@ -3737,6 +3742,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
                                 : em60_fx               ? em60_fx
                                 : em4f_fx             ? em4f_fx
                                 : transform_root      ? transform_root
+                                : r300_md3_fx          ? r300_md3_fx
                                 : md2_record          ? md2_record
                                 : timed_record        ? timed_record
                                 : registered_sequence ? registered_sequence_record
@@ -3889,7 +3895,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
                 : transform_root ? gh_effect_create_transform_part0_00306900(call, &request, bindings.model)
                 : (explicit_root || r701_root)
                     ? gh_effect_create_enemy_death_part0_00306900(call, actor, mode)
-                : (melee_fx || em60_fx || em4f_fx || arrival_row || street_ranged || street_combo || street_melee ||
+                : (r300_md3_fx || melee_fx || em60_fx || em4f_fx || arrival_row || street_ranged || street_combo || street_melee ||
                    registered_sequence || r200_em02 || bound_slide || md2_record || timed_record ||
                    ((charge || charge_records) &&
                     (gh_effect_registered_em0a_charge_owner(bindings.model, actor) ||
@@ -10854,7 +10860,9 @@ static gh_actor_motion_status enemy_door_ray_0024bb68(gh_enemy202_move *s,uint8_
        !r604_walk_wall_jump(s,p)&&!shield_walk_wall_jump(s,p)&&
        !r607_lighter_walk_wall_jump(s,p)&&
        !(s->substate67_stage==80&&r303_em78_approach_owner(s,p,1))&&
-       !(s->pending_ai_pc==0x218c48&&s->substate67_stage==100&&word(p+0x2f4)==0x11300u&&r501_deck_walk_bound(s,p)))
+       !(s->pending_ai_pc==0x218c48&&s->substate67_stage==100&&word(p+0x2f4)==0x11300u&&
+         (r501_deck_walk_bound(s,p) || (r300_street_owner(s,p) && r300_home_equipment(s) &&
+          r300_destination_bound(s,word(p+0x564))))))
         return stop(s,0x24bcd4,GH_ACTOR_MOTION_UNSUPPORTED);
 
     /* 24BCD4 takes the horizontal heading opposite the surface normal,

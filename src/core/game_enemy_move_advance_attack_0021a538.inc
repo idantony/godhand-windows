@@ -1,6 +1,32 @@
 /* R300 AT2 physical EM0B stamp18 uses the original default200
  * selector. Validate the preceding navigation C1 at birth, then keep
  * the issued attack receipt across Give, 21FC4C and chooser tails. */
+static int r300_md3_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r300_street_owner(s, p) || !gh_r300_md3_attack_resource(&s->runtime.motion->b) ||
+      s->pending_ai_pc != 0x21a538)
+    return 0;
+  if (gh_r300_md3_attack_bound(s->runtime.motion))
+    return 1;
+  if (half(p + 0x2f4) != 0x1500 || p[0x2f6] || p[0x2f7])
+    return 0;
+  if (s->substate67_stage == 161 && s->substate67_motion.active) {
+    static const uint16_t rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
+    for (unsigned i = 0; i < 4; i++)
+      if (s->reaction_resource_offset == rows[i])
+        for (unsigned delta = 4; delta <= 8; delta += 4)
+          if (gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
+                                                         s->runtime.motion, rows[i], rows[i] + delta, 0, 10,
+                                                         0, 1))
+            return 1;
+    return 0;
+  }
+  return (!s->substate67_stage || s->substate67_stage == 160) &&
+         completed_registered_motion_call(s, 0, 10, 0) &&
+         (bound_recovery_row(s, 0x10a8) || bound_recovery_row(s, 0x10b0) || bound_recovery_row(s, 0x10b8) ||
+          bound_recovery_row(s, 0x10c0));
+}
+
 static int r300_245_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!r300_street_owner(s, p) || !gh_r300_245_resource(&s->runtime.motion->b) ||
@@ -273,7 +299,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
            s->substate67_stage == ATTACK_FOLLOWUP ||
            (s->substate67_stage >= 5 && s->substate67_stage <= 38)) &&
           gh_r203_shield15_pair(motion)));
-    const int group_21ba1c = (((work->room==0x803||work->room==0x600)&&dependency==0x22c&&mixed_attack_owner(s,p)) ||
+    const int group_21ba1c = r300_md3_attack_owner(s,p) || (((work->room==0x803||work->room==0x600)&&dependency==0x22c&&mixed_attack_owner(s,p)) ||
         (work->room==0x600&&dependency==0x21a&&gh_r600_mount_resource(&motion->b)&&mixed_attack_owner(s,p)))||r200_em1a || r400_melee || r203_shield15;
     /* dep0201 underflows 21A628 to the original default attack at 21A654. */
     const unsigned stamp=half(p+0x640);
@@ -385,10 +411,11 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int r201_attack=r201_guard_attack_owner(s,p,post_sample);
     const int canonical_post_sample=s->pending_ai_pc==0x21a538&&post_sample&&
         registered_em00_motion_owner(s,p);
-    const int canonical_attack = r300_245_attack_owner(s,p) || r300_at2_attack_owner(s,p) || r205_carrier_attack || r205_carrier_post || r201_attack ||
-                                 native276_attack || r303_attack || original_em65 || r605_attack ||
-                                 r701_em26 || r805_attack || r702_em25 || r702_em24 || em1f ||
-                                 mixed_melee || em42_melee || r402_melee || canonical_post_sample ||
+    const int canonical_attack = r300_md3_attack_owner(s, p) || r300_245_attack_owner(s, p) ||
+                                 r300_at2_attack_owner(s, p) || r205_carrier_attack || r205_carrier_post ||
+                                 r201_attack || native276_attack || r303_attack || original_em65 ||
+                                 r605_attack || r701_em26 || r805_attack || r702_em25 || r702_em24 ||
+                                 em1f || mixed_melee || em42_melee || r402_melee || canonical_post_sample ||
                                  registered_unarmed_em00_attack(s, p);
     if(s->pending_ai_pc==0x21a538&&registered_unarmed_em00_choice_owner(s,p)&&!canonical_attack)
         return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
