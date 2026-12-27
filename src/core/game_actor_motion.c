@@ -140,6 +140,7 @@
 #include "game_enemy_damage.h"
 #include "game_enemy_row2.h"
 #include "game_actor_motion_r500_em0e.h"
+#include "game_actor_motion_r500_em0e_wait.h"
 #include "game_actor_motion_r500_em0e_attack.h"
 #include "game_effect_create.h"
 #include <fenv.h>
@@ -3641,6 +3642,7 @@ if(gh_em60_heavy22_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r500_em0e_approach_parameters(b,motion,candidate,start,blend,flags))return 1;
 if(gh_r500_em0e_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r500_em0e_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r500_em0e_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(r500_appearance1a_motion(b,motion,candidate,start,blend,flags))return 1;
  if(gh_om_r506_37a_motion_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(b->model->root.original_vtable214==0x4272f8)return gh_om350_motion_parameters(b,motion,candidate,start,blend,flags);
@@ -4071,6 +4073,7 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
    motion==rd(r->bytes+0x15a4)&&candidate==rd(r->bytes+0x15a8);
  }
  if(gh_r500_em0e_attack_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
+ if(gh_r500_em0e_wait_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(r500_appearance1a_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(start_bits==0x41200000u&&!blend_frames&&!flags&&gh_actor_motion_r202_entry_owner(b)&&
     rd(b->model->root.bytes+0x2f4)==0x00027700u&&motion==rd(b->resource+0x18f0)&&candidate==rd(b->resource+0x18f4))return 1; /* Original2413D0. */

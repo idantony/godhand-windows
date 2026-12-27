@@ -3,6 +3,7 @@
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r701_walk.h"
+#include "game_actor_motion_r600_initial.h"
 #include "game_actor_motion_r506_grab.h"
 #include "game_enemy_3031.h"
 #include "game_enemy_row2.h"
@@ -459,6 +460,12 @@ int gh_enemy_entry_model_has_r600_death_tail_resource(const gh_actor_model *mode
   const gh_enemy_entry *e = model->enemy_entry;
   const uint8_t *p = model->root.bytes;
   const unsigned before = word(p, 0x17ac), power = word(p, 0x17b4);
+  /* Variant1 original209E10 exit has no hit/debit ledger and no drop.
+   * Only its marked1040202 tail borrows the already released resource. */
+  if (gh_r600_initial_md_matches(e) && e->resource.kind == 0x20d && e->resource.file_extent_known &&
+      e->resource.file_extent == 5121344u && !(word(p, 0x548) >> 16) && !p[0x54a] && !p[0x54b] &&
+      word(p, 0x2f4) == 0x1040202u)
+    return entry_model_resource_matches(model, 2);
   return e->request.object_kind == 0x20d &&
          ((e->request.entry_number >= 20 && e->request.entry_number <= 25 && !e->request.appearance) ||
           (e->request.entry_number >= 27 && e->request.entry_number <= 30 && e->request.appearance == 6)) &&
@@ -626,14 +633,20 @@ static int later_offer_model(const gh_actor_model *model, uint32_t handle)
     return 0;
   const gh_enemy_entry *e = model->enemy_entry;
   const gh_object_view *r = &e->resource;
-  if (e->handle != handle || e->request.object_kind != 0x2a4 ||
+  /* R606 REL setup assigns the real EMA2 stamp14 its green3D0.
+   * Same28645C/1C2280 attachment, without admitting other EMA2 actors. */
+  const int r606 = model->work->room == 0x606 && e->request.object_kind == 0x2a2 &&
+                   e->request.dependency_kind == 0x2a2 && e->request.entry_number == 14 &&
+                   !e->request.appearance && !e->request.flags && !e->request.dependency_flags;
+  const unsigned kind = r606 ? 0x2a2u : 0x2a4u;
+  if (e->handle != handle || e->request.object_kind != kind ||
       !gh_enemy2a2_is_later_entry(&e->request, model->work->room) ||
-      !registered_heavy_model(model, 0x2a4, !e->published) || r->kind != 0x2a4 || !r->file_extent_known ||
-      r->file_extent > r->size || r->file_extent < 0x100 ||
+      !registered_heavy_model(model, kind, !e->published) || r->kind != kind || !r->file_extent_known ||
+      (r606 && r->file_extent != 778784u) || r->file_extent > r->size || r->file_extent < 0x100 ||
       gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent))
     return 0;
   const uint32_t chosen = word(model->root.bytes, 0x560);
-  if (chosen != 0x3c1 && chosen != 0x3c8 && chosen != 0x3d0 && chosen != 0x3d1)
+  if (r606?chosen!=0x3d0:(chosen != 0x3c1 && chosen != 0x3c8 && chosen != 0x3d0 && chosen != 0x3d1))
     return 0;
   gh_bundle_entry md;
   return !gh_enemy_bundle_find(r->bytes, r->file_extent, "MD", 0, &md) && model->script.bytes == md.bytes &&
@@ -646,7 +659,8 @@ int gh_enemy_entry_later_offer_owner(const gh_actor_model *model, uint32_t handl
   const uint8_t *p = model->root.bytes;
   const gh_object_view *r = &model->enemy_entry->resource;
   const gh_actor_motion *m = model->motion_owner;
-  if (!m)
+  if (!m || (model->work->room==0x606 &&
+             (m->motion.frames!=64u||m->motion.offset!=0x9af20u||m->sequence_offset!=0x9cc60u)))
     return 0;
   const gh_actor_motion_invocation *c = &m->original_call;
   return word(p, 0x2f4) == 0x90000u && (word(p, 0x3ac) & 1u) && !word(p, 0x15c4) && m->bound &&

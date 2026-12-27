@@ -9,7 +9,8 @@ static int r600_exit_released_motion(const gh_enemy202_move *s, const uint8_t *p
   if (!a || !e || !m || !p || s->runtime.entry != e || m != &a->motion.motion ||
       s->runtime.timers != &a->timers || e->object.view.bytes != p || half(p + 0x2f4) != 0x202 ||
       p[0x2f7] != 1 || p[0x2f6] < 1 || p[0x2f6] > 4 || half(p + 0x54a) ||
-      !gh_r600_reinforcement_resource_state(&m->b, !!(word(p + 0x250) & 0x80000000u)) || !m->bound ||
+      (!gh_r600_reinforcement_resource_state(&m->b, !!(word(p + 0x250) & 0x80000000u)) &&
+       !gh_r600_initial_resource_state(&m->b, !!(word(p + 0x250) & 0x80000000u))) || !m->bound ||
       !m->complete || !m->sequence_valid || m->original_call.complete ||
       m->motion.bytes != e->resource.bytes || m->motion.size != e->resource.file_extent ||
       /*208BE0 recomputes617 from old16D4 bit21 every Move. The source

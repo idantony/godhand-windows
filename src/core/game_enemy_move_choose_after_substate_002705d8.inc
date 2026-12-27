@@ -629,6 +629,31 @@ static int r500_appearance1a_return(const gh_enemy202_move *s, const uint8_t *p)
          m->motion.offset == word(e->resource.bytes + row) &&
          m->sequence_offset == word(e->resource.bytes + row + 4);
 }
+/* 20FBB8/210A48 can leave the original waiting entry before its
+ * looping98 C1 ends. This is the actual93 caller, not an attack/end gate.
+ * REL's initial EM0D MD0 placements retain their own resource and EMS. */
+static int r600_initial_entry_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
+  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  if (!e || !m || !e->b.work || e->b.work->room != 0x600 || e->request.object_kind != 0x20d ||
+      e->request.entry_number >= 20 || e->request.appearance || e->initialize.model.occurrence ||
+      e->resource.kind != 0x20d || !e->resource.file_extent_known || e->resource.file_extent != 5121344u ||
+      e->resource.file_extent > e->resource.size || m->b.model != &e->initialize.model.model ||
+      m->b.model->part_count != 30 || s->runtime.entry != e || m != &s->enemy->motion.motion ||
+      s->runtime.timers != &s->enemy->timers || e->object.view.bytes != p ||
+      !registered_stage6_owner(s, p) || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s) || !positive_hp(p) || s->pending_ai_pc != 0x20fbb8 ||
+      s->substate67_stage != 93 || half(p + 0x2f4) != 0x100 || p[0x2f6] != 2 || p[0x2f7] || p[0x17c3] ||
+      word(p + 0x6ec) || word(p + 0x6f0) || s->runtime.timers->held || s->runtime.timers->loose ||
+      gh_enemy_timers_room_weapon(s->runtime.timers))
+    return 0;
+  const unsigned dep = word(p + 0x564);
+  return (dep == 0x201 || dep == 0x228) && completed_registered_motion_call(s, 0, 0, 0) &&
+         bound_recovery_row(s, 0x98) && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+         completed_interval_sample(m, p, 0);
+}
+
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -1153,7 +1178,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
          completed_registered_motion_call(s, 0, 3, p[0x17c3] ? 2u : 0u));
     /* 219EAC/219F20 return the issued destination walk; this does not
      * require an animation end because arrival/ray can interrupt it. */
-    const unsigned r600_walk_row = gh_r501_em17_binding(&return_motion->b)&&registered_stage6_owner(s,p)&&
+    const unsigned r600_walk_row = gh_r600_initial_resource_state(&return_motion->b,0)&&registered_stage6_owner(s,p)&&
+      (word(p+0x16c4)==2||word(p+0x16c4)==6)?0xc0:
+      gh_r501_em17_binding(&return_motion->b)&&registered_stage6_owner(s,p)&&
       (word(p+0x16c4)==2||word(p+0x16c4)==6)?0x660:r600_reinforcement_walk_row(s,p);
     const gh_actor_motion_call *r600_walk_call = &s->substate67_motion;
     const int r600_walk_return =
@@ -1172,7 +1199,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           * but has no new Bind invocation. The canonical motion/resource,
           * exact660 pair, parameters and102/104 ray/arrival receipts above
           * still prove this return. Never require an invented second Bind. */
-         (gh_r501_em17_binding(&return_motion->b) && !r600_walk_call->active && !r600_walk_call->complete &&
+         ((gh_r501_em17_binding(&return_motion->b)||gh_r600_initial_resource_state(&return_motion->b,0)) &&
+          !r600_walk_call->active && !r600_walk_call->complete &&
           !r600_walk_call->current && !r600_walk_call->next.resource && !r600_walk_call->motion_offset &&
           !r600_walk_call->candidate_offset && !r600_walk_call->start_frame_bits &&
           !r600_walk_call->blend_frames && !r600_walk_call->flags && !r600_walk_call->release_previous));
@@ -1747,6 +1775,11 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           p[0x2f6] == 1 && !p[0x2f7] && gh_r500_em0e_attack_row(return_motion) && positive_hp(p) &&
           !s->runtime.timers->held && !s->runtime.timers->loose &&
           r702_issued_attack_ended_sample(return_motion, p)) &&
+        !(s->pending_ai_pc == 0x23b968 || s->pending_ai_pc == 0x23c620
+              ? (s->substate67_stage == 105 && gh_r500_em0e_wait_row(return_motion) && positive_hp(p) &&
+                 !s->runtime.timers->held && !s->runtime.timers->loose &&
+                 r702_issued_attack_ended_sample(return_motion, p))
+              : 0) &&
         !r500_appearance1a_return(s, p) && !em25_pickup_end && !em52_wait_end &&
         !(s->pending_ai_pc == 0x259a88 && s->substate67_stage == 233 && word(p + 0x2f4) == 0x11401u &&
           r804_hold_flip(s, p) && return_motion->motion.frames &&
@@ -1894,7 +1927,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 205 &&
           gh_r300_md3_combo_bound(return_motion) &&
           card_attack_ended(return_motion, p, 89, half(p + 0x3ac))) &&
-        !r600_melee_end && !r600_walk_return && !r700_body_return &&
+        !r600_initial_entry_return(s, p) && !r600_melee_end && !r600_walk_return && !r700_body_return &&
         !(s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && r700_wave_idle_call(s, p)) &&
         !registered_flip_return && !registered_getup_return && !registered_chase_return &&
         !r402_md0_chase_return(s, p) && !r803_shield_chase_return && !r804_chase_return &&

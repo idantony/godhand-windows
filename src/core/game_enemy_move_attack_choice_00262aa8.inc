@@ -91,6 +91,14 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         r101_em00_stamp15(room,p)||r103_arena_em00(&enemy->entry)||side_arena);
     /* REL13C8 MD0 reinforcements retain the real C0 approach C1
      * while213710/79 calls the original common chooser. */
+    const int r600_initial_idle =
+        room == 0x600 && word(p + 0x564) == 0x201 && s->pending_ai_pc == 0x211c08 &&
+        s->substate67_stage == 46 && !half(p + 0x2f4) && p[0x2f6] == 1 && !p[0x2f7] && positive_hp(p) &&
+        !s->runtime.timers->held && !s->runtime.timers->loose &&
+        gh_r600_initial_resource_state(&s->runtime.motion->b, 0) &&
+        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x98) &&
+        !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
+        !s->runtime.motion->sequence_pending;
     const int r600_em01_approach_choice =
         room == 0x600 && word(p + 0x564) == 0x201 && s->pending_ai_pc == 0x213710 &&
         s->substate67_stage == 79 && r600_reinforcement_owner(s, p) &&
@@ -483,7 +491,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          gh_r702_em25_pair(s->runtime.motion)) ||
         (word(p + 0x564) != 0x21c && r702_idle_choice_owner(s, p)) ||
         (word(p + 0x564) != 0x21c && stage_turn_choice(s, p)) || ordinary_approach_range(s, p, distance) ||
-        r600_em01_approach_choice || ordinary || r101_em02_stamp5(room, p) || r101_em03_stamp0(room, p) ||
+        r600_initial_idle || r600_em01_approach_choice || ordinary || r101_em02_stamp5(room, p) || r101_em03_stamp0(room, p) ||
         r101_box || r101_arena_em0f(enemy) || r100_formation ||
         ((area11_em02 || gate_reinforcement || east_em27 || r101_gate || side_em02_em03 || arena_em27) &&
          distance <= 144.0f) ||

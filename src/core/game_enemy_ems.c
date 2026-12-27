@@ -2512,14 +2512,19 @@ gh_actor_motion_status gh_enemy_ems_start_stamp_action_00295ce8(const gh_enemy_e
     if(status)return status;
     if(entry){
         const gh_title_player_view *view=&entry->actor->view;
-        if(entry->enemy2a2&&suspend_view(view,0x448ca0,GH_EM2A2_BYTES)&&
-           gh_enemy_entry_model_is_registered_heavy(entry->enemy2a2->entry.heavy_model)){
-            /* Original448CA0+D8/+DC is28FE48: JR RA / NOP. */
-        }else{
-            if(!entry->enemy202||!suspend_view(view,0x4479c8,0x1978)){
-                *frontier=0x295ce8;return GH_ACTOR_MOTION_UNSUPPORTED;
-            }
-            gh_enemy_start_action_00272570(view->bytes);
+        if (entry->enemy3031) {
+          status = gh_enemy3031_start_action_00279c88(entry->enemy3031, frontier);
+          if (status)
+            return status;
+        } else if (entry->enemy2a2 && suspend_view(view, 0x448ca0, GH_EM2A2_BYTES) &&
+                   gh_enemy_entry_model_is_registered_heavy(entry->enemy2a2->entry.heavy_model)) {
+          /* Original448CA0+D8/+DC is28FE48: JR RA / NOP. */
+        } else {
+          if (!entry->enemy202 || !suspend_view(view, 0x4479c8, 0x1978)) {
+            *frontier = 0x295ce8;
+            return GH_ACTOR_MOTION_UNSUPPORTED;
+          }
+          gh_enemy_start_action_00272570(view->bytes);
         }
     }
     *frontier=0;

@@ -197,7 +197,16 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         mode == 6 && walk_owner && gh_enemy_entry_model_is_em1f_clone(motion->b.model);
     /*436690[6]->218D04,4366E0[21F-202]->218F48.
      * The original home walk is3430/3434, never default660/664. */
-    const unsigned r600_walk_row=((mode==2||mode==6)&&gh_r501_em17_binding(&motion->b)&&registered_stage6_owner(s,p))?0x660:r600_reinforcement_walk_row(s,p);
+    /*436690[2/6]->218D04; initial201 is below4366E0's202 lower
+     * bound and takes218D30 C0/C4.219434 may already write0800v1
+     * before436F00[2]->219F20 invokes the same arrival chooser. */
+    const unsigned r600_walk_row =
+        ((mode == 2 || mode == 6) && gh_r600_initial_resource_state(&motion->b, 0) &&
+         registered_stage6_owner(s, p))
+            ? 0xc0
+        : ((mode == 2 || mode == 6) && gh_r501_em17_binding(&motion->b) && registered_stage6_owner(s, p))
+            ? 0x660
+            : r600_reinforcement_walk_row(s, p);
     const unsigned r607_goto_row=(mode==2||mode==6)?r607_lighter_goto_row(s,p):0;
     /*4366E0[224-202] ->218F0C: mode2/6 uses1578/157C,
      * rather than the generic MD4 660 fallback. */

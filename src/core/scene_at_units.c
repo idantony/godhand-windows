@@ -50,7 +50,7 @@ gh_scene_at_status gh_scene_at_initialize_units_002c0f90(gh_scene_at_manager*s,c
  if(!s||!b||!heap||(reference!=0&&reference!=1))return GH_AT_ARGUMENT;
  struct gh_scene_at_units*t=s->native_units;
  if(!t){t=calloc(1,sizeof(*t));if(!t)return GH_AT_BOUNDS;t->heap=heap;t->source=b->bytes;t->room=room;t->reference=(uint8_t)reference;s->native_units=t;s->ready=0;s->frontier=0;s->detail=0;
-  static const char*names[]={"SCA","MEH","SCI","SCL"};size_t count=room==0x603?13:room==0x103?10:room==0x303||room==0x501?9:8;
+  static const char*names[]={"SCA","MEH","SCI","SCL"};size_t count=room==0x603?13:(room==0x103||room==0x600)?10:room==0x303||room==0x501?9:8;
   s->units[0]=(gh_at_unit_view){0};s->units[1]=(gh_at_unit_view){0};for(unsigned g=0;g<16;g++)s->heads[g]=(gh_at_link){g?GH_AT_LINK_SLOT:GH_AT_LINK_END,g?g-1:0};
   for(unsigned g=0;g<4;g++){gh_bundle_entry e={0};gh_bundle_error be=gh_bundle_find(b,names[g],0,&e);if(be&&be!=GH_BUNDLE_NOT_FOUND)return fail(s,0x31ccf0,g,GH_AT_BOUNDS);s->headers[g]=e;if(!e.bytes||e.size<8||h(e.bytes+4)!=0x100)continue;unsigned n=h(e.bytes+6);if(e.size<16||(size_t)n>(e.size-16)/0x9c)return fail(s,0x2c0f90,g,GH_AT_BOUNDS);count+=n;}
   t->nodes=calloc(count,sizeof(*t->nodes));if(!t->nodes)return GH_AT_BOUNDS;t->capacity=count;
@@ -460,6 +460,68 @@ gh_scene_at_add_r606_hm_message_002c2f90(gh_scene_at_manager *s, gh_r207_allocat
   memset(n, 0, sizeof(*n));
   n->parent_context = context;
   n->parent_matrix = resolve;
+  n->view = (gh_at_native_unit){p, 0x9c, (uint32_t)t->count};
+  insert(s, n, 1);
+  *out = n->view;
+  return GH_AT_OK;
+}
+
+/*R600 REL2340: two borrowed A4-byte blocks inside the real150 work.
+ * Their local9C message follows EMA8 stampF/10, not an allocated copy.*/
+gh_scene_at_status gh_scene_at_add_r600_civilian_002c2f90(gh_scene_at_manager *s, gh_r207_allocation memory,
+                                                          unsigned index, const gh_title_player_view *actor,
+                                                          uint32_t handle, void *context,
+                                                          gh_at_parent_matrix parent,
+                                                          gh_at_native_unit *out)
+{
+  if (!s || !s->ready || !s->native_units || !out || !memory.pointer || !memory.owner || index > 1 ||
+      !context || !parent || (actor ? (!actor->bytes || actor->size < 0x642 || !handle) : handle != 0))
+    return GH_AT_ARGUMENT;
+  struct gh_scene_at_units *t = s->native_units;
+  size_t bytes = 0;
+  if (t->room != 0x600 || !t->reference || gh_heap_allocation_bytes(t->heap, memory, &bytes) ||
+      bytes != 0x150)
+    return fail(s, 0x2c2f90, 0, GH_AT_UNSUPPORTED);
+  uint8_t *block = (uint8_t *)memory.pointer + index * 0xa4, *p = block + 8;
+  const unsigned stamp = 15 + index, message = h(block + 4);
+  if (w(block) != stamp || (index ? (message != 0x1004 && message != 0x1005) : message != 0x1004) ||
+      w(block + 4) != message ||
+      (actor && (actor->original_vtable214 != 0x448ca0 || w(actor->bytes + 0x214) != 0x448ca0 ||
+                 h(actor->bytes + 0x2fe) != 0x2a8 || w(actor->bytes + 0x564) != 0x2a2 + index ||
+                 h(actor->bytes + 0x640) != stamp)))
+    return fail(s, 0x2c2f90, 0, GH_AT_UNSUPPORTED);
+  for (size_t i = 0; i < t->count; ++i)
+    if (t->nodes[i].view.bytes == p) {
+      node *n = t->nodes + i;
+      if (!n->linked || n->view.size != 0x9c || w(p + 0x48) != handle || h(p + 0x5e) != message ||
+          n->parent_context != (handle ? context : NULL) || n->parent_matrix != (handle ? parent : NULL))
+        return GH_AT_ARGUMENT;
+      *out = n->view;
+      return GH_AT_OK;
+    }
+  if (t->count >= t->capacity)
+    return fail(s, 0x2c2f90, 0, GH_AT_BOUNDS);
+  memset(p, 0, 0x9c);
+  p[4] = p[5] = 1;
+  wf(p + 12, 2);
+  wf(p + 16, 2);
+  static const float xz[] = {-2, -2, -2, 2, 2, 2, 2, -2};
+  for (unsigned i = 0; i < 8; ++i)
+    wf(p + 20 + 4 * i, xz[i]);
+  p[0x34] = 3;
+  p[0x35] = 4;
+  wh(p + 0x36, 0xffff);
+  p[0x38] = p[0x39] = 1;
+  p[0x3a] = 14;
+  p[0x3b] = 8;
+  ww(p + 0x48, handle);
+  wh(p + 0x4c, 0xffff);
+  p[0x54] = 0x31;
+  wh(p + 0x5e, (uint16_t)message);
+  node *n = &t->nodes[t->count++];
+  memset(n, 0, sizeof(*n));
+  n->parent_context = handle ? context : NULL;
+  n->parent_matrix = handle ? parent : NULL;
   n->view = (gh_at_native_unit){p, 0x9c, (uint32_t)t->count};
   insert(s, n, 1);
   *out = n->view;

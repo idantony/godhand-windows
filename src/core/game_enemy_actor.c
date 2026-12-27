@@ -1,5 +1,6 @@
 #include "game_enemy_actor.h"
 #include "game_actor_motion_r701_walk.h"
+#include "game_actor_motion_r600_initial.h"
 #include "game_enemy_em11_child.h"
 #include "game_actor_external_parent.h"
 #include "game_enemy_damage.h"
@@ -15,7 +16,9 @@ int gh_enemy_r600_void_death(const gh_actor_model *m)
       m->root.bytes != m->enemy_entry->object.view.bytes || !m->motion_owner ||
       m->motion_owner->b.model != m ||
       (!gh_r600_reinforcement_resource(&m->motion_owner->b) &&
-       !gh_r600_reinforcement_marked_resource(&m->motion_owner->b)))
+       !gh_r600_reinforcement_marked_resource(&m->motion_owner->b) &&
+       !gh_r600_initial_resource_state(&m->motion_owner->b,0) &&
+       !gh_r600_initial_resource_state(&m->motion_owner->b,1)))
     return 0;
   const gh_enemy_actor *a = (const gh_enemy_actor *)m->enemy_entry;
   const gh_object_source_witness *x = &a->r600_void_death.resource, *y = &a->entry.resource.source;

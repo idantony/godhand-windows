@@ -1125,6 +1125,7 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
     *frontier=0x301c20;
     if(!v||!v->payload||v->payload_size!=0x260||!isfinite(scale))return GH_EFFECT_UNSUPPORTED;
     const uint32_t tag=word(v->payload+0x18c);
+    const int em60_impact=gh_effect_em60_impact_emitter_is_bound(effects,v);
     const int wall=tag==0x00010058u&&gh_effect_knockdown_emitter_is_bound(v)&&
         transform_wall_radial(effects,v->record);
     const int fade=tag==0x003d0058u&&gh_effect_devil_emitter_is_bound(effects,v)&&
@@ -1163,9 +1164,9 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
         word(v->record.bytes+4)==0x00e00000u&&gh_effect_em03_emitter_is_bound(effects,v);
     const int ev24=tag==0x10001u && ev24_el0a_radial(effects,v->record,v->actor,v->selector);
     if ((!ev24 && !wall && !fade && !em6a && !ev22 && !ev33 && !r702 && !em30 && !ship && !em76 &&
-         !em50_projectile && !em52_signal) ||
-        (scale != 1.0f && !em6a && !r702 && !em30 && !em76 && !em50_projectile && !em52_signal) ||
-        ((em6a || r702 || em30 || em76 || em50_projectile || em52_signal) && scale != number(word(v->payload + 0x1e0))))
+         !em50_projectile && !em52_signal && !em60_impact) ||
+        (scale != 1.0f && !em6a && !r702 && !em30 && !em76 && !em50_projectile && !em52_signal && !em60_impact) ||
+        ((em6a || r702 || em30 || em76 || em50_projectile || em52_signal || em60_impact) && scale != number(word(v->payload + 0x1e0))))
       return GH_EFFECT_UNSUPPORTED;
     return position_init_scaled(p,v->record,mirrored,scale,position,frontier,1);
 }
@@ -1279,7 +1280,7 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
                             flags == 0x00e00000u && gh_effect_em03_esp_is_bound(effects, v);
     const int ev24 = !v->type && word(v->payload+0x23a)==0x10001u &&
         ev24_el0a_radial(effects,v->record,v->actor,v->selector);
-    int supported = ev24 || em52_signal ||
+    int supported = gh_effect_em60_impact_esp_is_bound(effects,v) || ev24 || em52_signal ||
                     (word(v->payload + 0x23a) == 0x1500a8u && (v->type == 0 || v->type == 9) &&
                      gh_effect_registered_object_esp_is_bound(effects, v)) ||
                     gh_effect_r501_ship_esp_is_bound(effects, v) ||

@@ -39,5 +39,41 @@ int main(int argc,char**argv){C(argc==2);FILE*f=fopen(argv[1],"rb");C(f&&!fseek(
  setup(&tables.ray,0,-3,0,0,3,0);tables.ray.mask174=6;C(!gh_scene_ray_dynamic_00130700(&owner,&request,&pc)&&!tables.ray.hit_kind180);setup(&tables.ray,0,3,0,0,-3,0);tables.ray.mask174=6;C(!gh_scene_ray_dynamic_00130700(&owner,&request,&pc)&&tables.ray.hit_kind180&&tables.ray.hit_position120[1]==bits(1));
  /* Same actor attached to two boxes deduplicates output allocation identity. */
  struct gh_scene_dynamic_box*second;float offset[]={4,0,0};C(!gh_scene_dynamic_box_create_0012ead8(&owner,&actor,raw+0x80,offset,zero,size,attr,&second,&original));setup(&tables.ray,-3,0,0,7,0,0);C(gh_scene_ray_dynamic_00130700(&owner,&request,&pc)==GH_RAY_UNSUPPORTED&&pc==0x12dcb8);C(!gh_scene_dynamic_box_update_0012dcb8(&owner,second,&corners,GH_STATIC_BINARY32_REFERENCE,&pc));setup(&tables.ray,-3,0,0,7,0,0);tables.ray.reports18c=reports;tables.ray.report_limit140=8;C(!gh_scene_ray_dynamic_00130700(&owner,&request,&pc)&&count==1&&tables.ray.triangle17c==2&&tables.ray.hit_position120[0]==bits(-1)&&reports[0].attributes!=reports[1].attributes);setup(&tables.ray,-3,0,0,7,0,0);tables.ray.reports18c=reports;tables.ray.report_limit140=1;C(!gh_scene_ray_dynamic_00130700(&owner,&request,&pc)&&tables.ray.triangle17c==1&&!tables.ray.report_limit140);
+ /* 1307A8 uses one attribute at A8, the quad's own C0 array and the
+  * original 41D630 winding. The ray misses both boxes at x=8. */
+ struct gh_scene_dynamic_box *quad;
+ float offset_quad[] = {8, 0, 0};
+ uint8_t qa[16] = {0, 0, 0, 0x80, 0x40};
+ C(!gh_scene_dynamic_quad_create_0012e990(&owner, &actor, raw + 0x80, offset_quad, zero, 2, 2, qa, &quad,
+                                          &original) &&
+   original);
+ setup(&tables.ray, 0, 0, 3, 0, 0, -3);
+ tables.ray.mask174 = 0;
+ C(!gh_scene_ray_dynamic_00130700(&owner, &request, &pc) && !tables.ray.hit_kind180);
+ tables.ray.mask174 = 0x8000;
+ C(gh_scene_ray_dynamic_00130700(&owner, &request, &pc) == GH_RAY_UNSUPPORTED && pc == 0x12d1a8);
+ C(!gh_scene_dynamic_quad_update_0012d1a8(&owner, quad, &corners, GH_STATIC_BINARY32_REFERENCE, &pc));
+ gh_scene_dynamic_box_view qview;
+ C(!gh_scene_dynamic_box_view_at(&owner, quad, &qview));
+ setup(&tables.ray, 8, 0, 3, 8, 0, -3);
+ tables.ray.mask174 = 0x8000;
+ tables.ray.flags178 = 0x40;
+ C(!gh_scene_ray_dynamic_00130700(&owner, &request, &pc) && !tables.ray.hit_kind180);
+ setup(&tables.ray, 8, 0, -3, 8, 0, 3);
+ tables.ray.mask174 = 0x8000;
+ C(!gh_scene_ray_dynamic_00130700(&owner, &request, &pc) && !tables.ray.hit_kind180);
+ for (unsigned mode = 0; mode < 2; mode++) {
+   setup(&tables.ray, 8, 0, 3, 8, 0, -3);
+   tables.ray.mask174 = 0x8000;
+   tables.ray.mode181 = (uint8_t)mode;
+   tables.ray.reports18c = reports;
+   tables.ray.report_limit140 = 1;
+   C(!gh_scene_ray_dynamic_00130700(&owner, &request, &pc) && tables.ray.hit_kind180);
+   C(tables.ray.hit_position120[0] == bits(8) && tables.ray.hit_position120[2] == bits(0));
+   C(tables.ray.hit_normal130[2] == bits(1) && tables.ray.distance188 == bits(9));
+   C(tables.ray.tof0[2] == bits(mode ? 0 : -3) && count == 1 && ids[0] == raw);
+   C(tables.ray.triangle17c == 1 && reports[0].attributes == qview.bytes + 0xa8 &&
+     reports[0].attribute_bytes == 16);
+ }
  /* Unknown active kind never silently misses, inactive original gate can skip. */
  gh_scene_dynamic_box_view view;C(!gh_scene_dynamic_box_view_at(&owner,second,&view));uint32_t saved=w(view.bytes+4),unknown=1;memcpy(view.bytes+4,&unknown,4);setup(&tables.ray,2,0,0,7,0,0);C(gh_scene_ray_dynamic_00130700(&owner,&request,&pc)==GH_RAY_UNSUPPORTED&&pc==0x130700);uint32_t inactive=4;memcpy(view.bytes+8,&inactive,4);C(!gh_scene_ray_dynamic_00130700(&owner,&request,&pc));memcpy(view.bytes+4,&saved,4);inactive=5;memcpy(view.bytes+8,&inactive,4);gh_scene_dynamic_owner copied=owner;C(gh_scene_ray_dynamic_00130700(&copied,&request,&pc)==GH_RAY_UNSUPPORTED&&pc==0x130700);owner.update_active=1;C(gh_scene_ray_dynamic_00130700(&owner,&request,&pc)==GH_RAY_UNSUPPORTED&&pc==0x12e840);gh_scene_dynamic_cancel_update(&owner);C(!gh_scene_dynamic_release(&owner)&&!gh_heap_destroy(heap));free(elf);puts("PASS actual ELF corners/door attributes +130700 positive/mask/flags/backface/strict-endpoint/report/identity/segmented/foreign/update/FEnv");return 0;}

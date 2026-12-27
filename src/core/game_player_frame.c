@@ -1341,6 +1341,7 @@ static int registered_arena_boss_source(const gh_player_frame_bindings *b,
 }
 
 #include "game_player_r700_native_melee_take.inc"
+#include "game_player_r504_em60_charge_take.inc"
 
 /* 1AB39C and the spin finish use the same Give52 packet. The timed
  * sphere can already be inactive when 109928 consumes the contact. */
@@ -2031,6 +2032,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
         take_model && take_model->work == b->work && take_model->enemy_entry->b.init == b->init;
     /* Both are real276-backed owners; keep the distinct0D C1 and
      *published packet certificate separate from the boss15/17 catalogue. */
+    const int em60_charge_take=r504_em60_charge_take(s,source);
     const int native276_take = registered_r200 && (r700_native_melee_take(s, take_model, source) ||
                                                    r700_wave_melee_take(s, take_model, source));
     /* Original260B30 16/1A boxes publish37 with CORE F0. The real
@@ -2404,7 +2406,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
             s->pending_damage_kind == 0x45))) &&
          half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
          residual == em0b_residual && s->pending_damage == (int32_t)(take_power - em0b_residual));
-    if (!native276_take && !r701_em2a_take && !r203_melee && !r702_md2_take && !r702_weapon_take && !stage78_melee_take &&
+    if (!em60_charge_take && !native276_take && !r701_em2a_take && !r203_melee && !r702_md2_take && !r702_weapon_take && !stage78_melee_take &&
         source_kind != 0x202 && !registered_deflect && !arena_hit && !em14_sphere &&
         !registered_em20_take && !devil_melee && !devil_combo && !em50_strike && !r200_short &&
         !r200_em0c && !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take) {
@@ -2484,10 +2486,11 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        s->pending_damage_kind==0x3a&&s->pending_damage==20)||
       (source->bytes[0x2f6]==7&&w(source->bytes+0x188c)==0x3b&&half(source->bytes+0x1894)==0x11d&&
        s->pending_damage_kind==0x3b&&s->pending_damage==40)));
-   if (override_bank != UINT32_MAX && !native276_take && !r702_md2_take && !r702_weapon_take && !stage78_melee_take && !r203_melee && !devil_combo &&
-       !registered_em20_take && !registered_em0a_take && !boss_melee && !em0a_override && !arena_slide &&
-       !arena_em0a_f6 && !em0a_wide && !west_em0a_face_kick && !r101_weapon && !armed47 && !armed16 &&
-       !em50_strike && !r200_em0c && !mixed_take && !em1f_take && !em79_take && !r704_take)
+   if (override_bank != UINT32_MAX && !em60_charge_take && !native276_take && !r702_md2_take &&
+       !r702_weapon_take && !stage78_melee_take && !r203_melee && !devil_combo && !registered_em20_take &&
+       !registered_em0a_take && !boss_melee && !em0a_override && !arena_slide && !arena_em0a_f6 &&
+       !em0a_wide && !west_em0a_face_kick && !r101_weapon && !armed47 && !armed16 && !em50_strike &&
+       !r200_em0c && !mixed_take && !em1f_take && !em79_take && !r704_take)
      return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
    const int stamp8_attack=b->work->room==0x100&&dependency==0x200&&stamp==8&&
      source->size>0x1650&&source->bytes[0x1650]==5&&source->bytes[0x2f4]==0&&
@@ -2736,7 +2739,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      take_power>0&&take_power<=INT32_MAX&&
      half(take+0x46)==s->pending_damage_kind&&residual==take_power/4u&&
      s->pending_damage==(int32_t)(take_power-take_power/4u);
-   if (!native276_take && !r701_em2a_take && !r203_melee && !r702_md2_take && !r702_weapon_take && !stage78_melee_take &&
+   if (!em60_charge_take && !native276_take && !r701_em2a_take && !r203_melee && !r702_md2_take && !r702_weapon_take && !stage78_melee_take &&
        !registered_deflect && !registered_em0a_take && !ordinary_unarmed_take && !ordinary_unarmed_fall &&
        !r101_em0f_short && !r101_wide_strike && !r101_side_em02_fall && !r200_short && !r200_em0c &&
        !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take && !r101_short &&
@@ -2888,9 +2891,9 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     p[0x2f4]=dead?2:1;p[0x2f5]=dead?1:3;p[0x2f6]=0;
     p[0x2f7]=(uint8_t)((dead?2:3)+draw%3u);
    }
-  }else if(kind==0x41||kind==0x42||kind==0x45||kind==0x46){
-   static const uint32_t lethal_entries[]={0,0x109e28,0x109e40,0,0,0x109e90,0x109eac};
-   static const uint32_t living_entries[]={0,0x10a094,0x10a0c4,0,0,0x10a15c,0x10a190};
+  }else if(kind>=0x41&&kind<=0x46){
+   static const uint32_t lethal_entries[]={0,0x109e28,0x109e40,0x109e58,0x109e74,0x109e90,0x109eac};
+   static const uint32_t living_entries[]={0,0x10a094,0x10a0c4,0x10a0f8,0x10a128,0x10a15c,0x10a190};
    const uint8_t variant=(uint8_t)(kind-0x40);
    const unsigned slot=4*(kind-0x37);
    uint32_t entry;

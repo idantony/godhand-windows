@@ -347,6 +347,24 @@ int gh_enemy3031_model_owner(const gh_actor_model *model)
 {
   return model_owner_mode(model, 0);
 }
+/* Original447D48+D8/DC: this method sets1560 bit2 and returns.
+ * It does not resume the actor or replace its current action/animation. */
+gh_actor_motion_status gh_enemy3031_start_action_00279c88(gh_enemy3031 *s, uint32_t *frontier)
+{
+  if (!frontier)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  *frontier = 0x279c88;
+  if (!s || s->entry.request.object_kind != 0x231 || !s->entry.b.work || s->entry.b.work->room != 0x600 ||
+      s->entry.request.entry_number < 0x3b || s->entry.request.entry_number > 0x3f ||
+      s->entry.request.appearance || s->entry.request.flags || s->entry.request.dependency_kind != 0x231 ||
+      s->entry.request.dependency_flags || !gh_enemy3031_model_owner(&s->model.model) ||
+      s->entry.object.view.size < 0x1564 || s->entry.object.view.original_vtable214 != 0x447d48 ||
+      word(s->entry.object.view.bytes + 0x214) != 0x447d48)
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  put(s->entry.object.view.bytes + 0x1560, word(s->entry.object.view.bytes + 0x1560) | 4u);
+  *frontier = 0;
+  return GH_ACTOR_MOTION_OK;
+}
 int gh_enemy3031_model_retained(const gh_actor_model *model)
 {
   return model_owner_mode(model, 1);

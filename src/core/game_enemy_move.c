@@ -92,6 +92,7 @@
 #include "game_actor_motion_r408_bridge_home.h"
 #include "game_enemy_r402_short_grab.h"
 #include "game_actor_motion_r701_walk.h"
+#include "game_actor_motion_r600_initial.h"
 #include "game_actor_motion_r600_mount.h"
 #include "game_scene_at_geometry.h"
 #include "game_scene_at_damage.h"
@@ -121,6 +122,7 @@
 #include "game_om_initialize.h"
 #include "game_enemy_row2.h"
 #include "game_actor_motion_r500_em0e.h"
+#include "game_actor_motion_r500_em0e_wait.h"
 #include "game_actor_motion_r500_em0e_attack.h"
 static int registered_md1_melee_window(const gh_enemy202_move *,const uint8_t *);
 #include "game_enemy_r400_dead_retire.h"
@@ -1480,7 +1482,8 @@ static gh_actor_motion_status advance_terrain_tail(gh_enemy202_move *s,uint8_t *
             float limit=sub(other,50);
             if(fesetenv(&fp))return stop(s,0x209e10,GH_ACTOR_MOTION_CALLEE);
             if(own<limit){
-              if (s->enemy && gh_r600_reinforcement_resource(&s->runtime.motion->b)) {
+              if (s->enemy && (gh_r600_reinforcement_resource(&s->runtime.motion->b) ||
+                               gh_r600_initial_resource_state(&s->runtime.motion->b,0))) {
                 const gh_actor_motion *m = s->runtime.motion;
                 s->enemy->r600_void_death.resource = runtime->entry->resource.source;
                 s->enemy->r600_void_death.motion = m->motion.offset;
@@ -8519,6 +8522,11 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
         motion==&s->enemy->motion.motion&&gh_r804_entry_binding(&motion->b);
     const int em50_idle=r104_boss||r202_boss||(late_idle&&dependency==0x250);
     const int r604_idle=r604_idle_owner(s,p);
+    const int r600_initial = room_work->room == 0x600 && s->enemy &&
+                             actor_state->entry == &s->enemy->entry && motion == &s->enemy->motion.motion &&
+                             !actor_state->timers->held &&
+                             !gh_enemy_timers_room_weapon(actor_state->timers) && !p[0x2f7] &&
+                             gh_r600_initial_resource_state(&motion->b, 0);
     if(dependency==0x204&&!r604_idle)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
     const int player_alive=(int16_t)half(s->player->bytes+0x54a)>0;
     const int r200=gh_enemy_stage2_is_cem00_entry(&actor_state->entry->request,room_work->room);
@@ -8617,7 +8625,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             if(!carrier28)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             /* fall through */
         case 0x201:
-            if(!r200)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!r200&&!r600_initial)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 211CBC is the underflow path for the ordinary stage-two cEm01. */
             offset=0x98;break;
         case 0x204:if(!r604_idle||held)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);offset=0x98;break;
@@ -8653,6 +8661,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             if((!r400_idle&&!stage4_md3)||held)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             offset=0x10a8;break;
         case 0x21a:
+          if(r600_initial){offset=0x10a8;break;}
           /* The other native EM1A placements use the same 211CFC idle.
              * Exclude the TXE variants whose runtime dependency differs. */
           if (p[0x2f7] || (!(r200 && (!half(p + 0x640) ||

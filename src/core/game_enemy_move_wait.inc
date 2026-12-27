@@ -1,3 +1,44 @@
+static int r500_em0e_wait_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
+  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  if (!e || !m || s->runtime.entry != e || m != &s->enemy->motion.motion ||
+      s->runtime.timers != &s->enemy->timers || e->object.view.bytes != p ||
+      !gh_r500_em0e_resource(&m->b) || !positive_hp(p) || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s) ||
+      (s->pending_ai_pc != 0x23b968 && s->pending_ai_pc != 0x23c620) || p[0x17c3] > 1 || word(p + 0x6ec) ||
+      word(p + 0x6f0) || s->runtime.timers->held || s->runtime.timers->loose ||
+      gh_enemy_timers_room_weapon(s->runtime.timers))
+    return 0;
+  if (s->substate67_stage >= 105)
+    return gh_r500_em0e_wait_row(m) != 0;
+  if (half(p + 0x2f4) != (s->pending_ai_pc == 0x23c620 ? 0x6c00 : 0x6b00) || p[0x2f6] > 1 || p[0x2f7])
+    return 0;
+  if (s->substate67_stage == 102 && s->substate67_motion.active && !s->substate67_motion.complete) {
+    const unsigned row = s->reaction_resource_offset;
+    return gh_r500_em0e_wait_pair(&m->b, s->substate67_motion.motion_offset,
+                                  s->substate67_motion.candidate_offset) &&
+           gh_actor_motion_matches_pending_enemy_call(e, &s->substate67_motion, m, row, row + 4, 0, 10,
+                                                      2u * p[0x17c3], 1);
+  }
+  if (p[0x2f6])
+    return gh_r500_em0e_wait_row(m) != 0;
+  return m->bound && m->complete && m->sequence_valid && gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0);
+}
+int gh_enemy_r500_em0e_wait_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  if (!s || !q || !r500_em0e_wait_owner(s, m->root.bytes) || s->substate67_stage != 109 ||
+      !gh_r500_em0e_wait_row(m->motion_owner) || q != &s->reaction_sound || q->model != m ||
+      q->actor != &e->object.view || q->bank != 1 || q->other_actor || q->part || q->argument7 ||
+      q->argument8 || q->sequence_owner || q->sequence_record_index || q->sequence_surface ||
+      memcmp(q->sequence_record, (const uint8_t[12]){0}, 12))
+    return 0;
+  const unsigned base = half(m->root.bytes + 0x424);
+  return (uint16_t)q->program == (uint16_t)(base + 10) || (uint16_t)q->program == (uint16_t)(base + 11);
+}
+
 /* Shared 23B968/23C620 recovery dispatch, native phase 0/1. */
 static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8_t *p)
 {
@@ -186,9 +227,10 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int fixed_17f8=r202_escort_wait(s,p) || (street_wait && dependency==0x205);
     const int street_default=street_wait && (dependency==0x200 || dependency==0x22b);
     const int r206_recovery=registered_r206_6b_recovery(s,p);
+    const int r500_wait=r500_em0e_wait_owner(s,p);
     const int later_recovery=later_recovery_owner(s,p);
     const int known_recovery_variant =
-        street_default || r700_native_wait || r303_em78_wait || r204_md0_wait || r704_wait || later_recovery || late_wait ||
+        r500_wait || street_default || r700_native_wait || r303_em78_wait || r204_md0_wait || r704_wait || later_recovery || late_wait ||
         fixed_17f8 || r206_recovery || r203_partner || r203_em0b || em52_wait || devil || r200_recovery ||
         r205_368 || r204_carrier || r101_held || r101_em0f || r101_side_unarmed_6c || r101_em00_recovery ||
         r101_em02_6b || r101_em03_recovery || r105 || r102_em00_6b || r102_em03_6b || em50_recovery ||
@@ -197,13 +239,16 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         formation_em00_6c ||
         (work->room == 0x100 && ((opening_actor && !p[0x1650]) || common_6b || stamp8_6c));
     const int shared_recovery=!known_recovery_variant&&registered_em02_em03_6b_recovery(s,p);
-    const int md2_wait=!known_recovery_variant&&(((dependency==0x20a||dependency==0x20d)&&registered_em0a_wait(s,p)) ||
-        (street_wait && dependency==0x245 && (stamp==1 || stamp==13) && !held && !room_weapon));
+    const int md2_wait =
+        (r500_wait && (dependency == 0x20a || dependency == 0x245)) ||
+        (!known_recovery_variant &&
+         (((dependency == 0x20a || dependency == 0x20d) && registered_em0a_wait(s, p)) ||
+          (street_wait && dependency == 0x245 && (stamp == 1 || stamp == 13) && !held && !room_weapon)));
     if(!unarmed_em00 && !known_recovery_variant && !shared_recovery && !md2_wait && !r400_wait && !shield_wait)
         return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
     if(scenery_recovery||shared_recovery||r206_recovery||fixed_17f8)s->substate67_phase=0x6b;
     if(street_wait||md2_wait||r204_md0_wait||r303_em78_wait)s->substate67_phase=substate6c?0x6c:0x6b;
-    if(r205_368||r205_recovery||r704_wait||later_recovery||r400_wait||shield_wait)s->substate67_phase=substate6c?0x6c:0x6b;
+    if(r500_wait||r205_368||r205_recovery||r704_wait||later_recovery||r400_wait||shield_wait)s->substate67_phase=substate6c?0x6c:0x6b;
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         if(p[0x2f6]>1)return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -372,7 +417,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                  * R101's older special-case boolean must not suppress the
                  * same native old-SEQ release proved by the fixedF94 row. */
                 /*23D134's native21A call passes raw t1=0 as well. */
-                gh_r301_em0c_jump_resource(&motion->b) ||
+                r500_wait || gh_r301_em0c_jump_resource(&motion->b) ||
                 r205_plain_wait || r200_em29 ||
                 (r200_recovery && (dependency == 0x21a ||
                  ((dependency==0x200&&gh_r200_creep05_resource(&motion->b))||
@@ -475,7 +520,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
          *admitted recovery owner. Publish this exact Move while sound
          *captures its native resource epoch; a room list must not omit
          *R701 and turn an authenticated finite cue into a legacy voice. */
-        const int recovery_sound_context = gh_r403_em06_resource(&motion->b,0x20b) || street_wait ||
+        const int recovery_sound_context = r500_wait || gh_r403_em06_resource(&motion->b,0x20b) || street_wait ||
             gh_actor_motion_r203_em08_binding(&motion->b) ||
             (md2_wait&&gh_r700_em0d25_owner(&motion->b)) ||
             gh_r205_carrier_resource(&motion->b) || r301_368 || r205_recovery || gh_r200_em1a_group_resource(&motion->b) ||

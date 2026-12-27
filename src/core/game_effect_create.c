@@ -11160,6 +11160,9 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
         part == m->model->parts && em0f_route_effect_row(m->record))) &&
       m->source.kind == (m->model->work->room == 0x700 ? 0x276 : m->model->work->room == 0x201 ? 0x208 : 0x270) &&
       r603_short_carrier(m->model, m->actor) && r603_c8_source_live(m->model, &m->source)) ||
+     (m->initialized&&!m->actor&&!m->selector&&!m->model&&!m->object.handle&&
+      w(payload+0x18c)==0x000500b8u&&w(payload+0x110)==UINT32_MAX&&
+      em60_projectile_impact_row(s,0xb8,(gh_effect_view){m->record,0x2f0})) ||
      m->retired_event40_radial ||
      (m->provider_model && m->r203_owner.handle && boss_part_count(w(payload + 0x18c))) ||
      /*2EFFF0's real detached group1 emitter uses base44FD58, not

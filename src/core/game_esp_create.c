@@ -220,6 +220,7 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
      gh_effect_event_part_is_bound(emitter->record,emitter->actor,NULL);
   /* EM30 room2 uses the same original bit21 position wave on part20. */
   const int transform =
+      gh_effect_em60_impact_emitter_is_bound(c->b.storage.effects,emitter) ||
       /*AA04 rows12..15: real attached part0 radial sprites. The
        * source predicate includes the issued R302 slot/part/epoch and
        * complete16-row EST hashes; this does not admit arbitrary type0.*/

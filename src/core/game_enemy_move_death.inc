@@ -239,7 +239,9 @@ static int r702_take19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
            m->start_frame_bits == s->enemy->r600_void_death.start &&
            m->blend_frames == s->enemy->r600_void_death.blend &&
            m->flags == s->enemy->r600_void_death.flags &&
-           gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, 1, 0);
+           /*209E10 releases the original current C1, including the real
+            * nonzero authored entry seek (stamp4 captured20.0). */
+           gh_actor_motion_matches_enemy_call(s->runtime.entry,m,2,1,s->enemy->r600_void_death.start);
   }
   if(r802_body_default_death_owner(s,p))return 1;
   if(r702_armed_body_death_owner(s,p))return 1;
@@ -2477,10 +2479,13 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         if(word(p+0x6ec))return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
         const int left_shield =
             runtime->timers && runtime->timers->held && enemy && runtime->timers == &enemy->timers &&
-            ((word(p+0x564)==0x21e && r300_md2_square_death_owner(s,p)) ||
+            ((gh_r600_initial_resource_state(&motion->b, 0) && gh_enemy_r600_void_death(motion->b.model) &&
+              !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
+              gh_registered_equipment_owner(entry, gh_enemy_timers_held_weapon(runtime->timers), 0x366)) ||
+             (word(p + 0x564) == 0x21e && r300_md2_square_death_owner(s, p)) ||
              (r200 && gh_r200_em1a_square_dead(&motion->b) && !enemy->timers.loose &&
-          !enemy->timers.room_weapon_handle && r200_em1a_independent_shield(s,p)) ||
-         (r203_held_shield(s, p) && (r203_partner_death(s, p) || r203_retained_boss(s, p))) ||
+              !enemy->timers.room_weapon_handle && r200_em1a_independent_shield(s, p)) ||
+             (r203_held_shield(s, p) && (r203_partner_death(s, p) || r203_retained_boss(s, p))) ||
              /* The attack owner requires positive HP. At death the retained
               * hit and the registered left-hand OM366 prove ownership. */
              (work->room == 0x803 && gh_r803_em1c_take19_binding(&s->runtime.motion->b) &&

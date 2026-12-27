@@ -1,4 +1,5 @@
 #include "game_actor_motion_r500_em0e.h"
+#include "se_voice_r500_em0e_wait.inc"
 #include "se_voice_r500_em0e_attack.inc"
 /* The six original EM0E placements share the turn controller. AA stays
  * CORE/surface for203/216/24B;20A/245 normalize to their own local424+17. */
@@ -6,6 +7,7 @@ static int r500_em0e_turn_voice(const struct voice *v, const gh_sequence_sound_p
                                 const uint8_t *sample)
 {
   if(r500_em0e_attack_voice(v,o,sample))return 1;
+  if(r500_em0e_wait_voice(v,o,sample))return 1;
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;

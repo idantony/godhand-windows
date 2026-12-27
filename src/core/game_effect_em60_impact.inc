@@ -1,6 +1,6 @@
 /* 1B9458 copies the projectile root into B8:05 world children. 1BA420
  * calls C8:03 with no actor; its first bone row follows 30678C's zero return. */
-static int em60_projectile_impact_row(const gh_game_effects *e, unsigned bank, gh_effect_view row)
+static int em60_projectile_impact_row(const gh_game_effects *e,unsigned bank,gh_effect_view row)
 {
   const unsigned index = bank == 0xb8 ? 5u : 3u, count = bank == 0xb8 ? 8u : 5u;
   if ((bank != 0xb8 && bank != 0xc8) || !row.bytes || row.size != 0x2f0)
@@ -27,7 +27,7 @@ static int em60_projectile_impact_row(const gh_game_effects *e, unsigned bank, g
 }
 /* Issued world particles own their copied position; they do not borrow a
  * projectile which has already entered retirement. */
-static int em60_projectile_impact_esp_bound(const gh_game_effects *e, const gh_effect_esp_view *v)
+static int em60_projectile_impact_esp_bound(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
   if (!e || !e->native || e->native->owner != e || !v || !v->payload || v->payload_size != 0x400 ||
       v->creator_identity != e->native->identity || v->actor || v->selector ||
@@ -40,4 +40,25 @@ static int em60_projectile_impact_esp_bound(const gh_game_effects *e, const gh_e
   const esp_metadata *m = e->native->esps + (at - base) / 0x400;
   return m->associated && !m->quiesced && m->serial == v->serial && m->type == v->type &&
          m->record.bytes == v->record.bytes && !m->actor && !m->selector && !m->object.handle;
+}
+
+/* World impact children do not borrow the retired projectile/shooter. */
+int gh_effect_em60_impact_emitter_is_bound(const gh_game_effects *e, const gh_effect_emitter_view *v)
+{
+  if (!e || !e->native || e->native->owner != e || !v || v->creator != e ||
+      v->creator_identity != e->native->identity || !v->initialized || !v->payload ||
+      v->payload_size != 0x260 || v->actor || v->selector || v->model || v->part ||
+      w(v->payload + 0x18c) != 0x000500b8u || w(v->payload + 0x110) != UINT32_MAX ||
+      w(v->payload + 0xf0) != 0x44fd58u || !em60_projectile_impact_row(e, 0xb8, v->record))
+    return 0;
+  uintptr_t at = (uintptr_t)v->payload, base = (uintptr_t)e->native->emitters;
+  if (at < base || at - base >= 256u * 0x260u || (at - base) % 0x260u)
+    return 0;
+  const emitter_metadata *m = e->native->slots + (at - base) / 0x260;
+  return m->associated && m->initialized && !m->quiesced && m->serial == v->serial &&
+         m->record == v->record.bytes && !m->actor && !m->selector && !m->model && !m->object.handle;
+}
+int gh_effect_em60_impact_esp_is_bound(const gh_game_effects *e, const gh_effect_esp_view *v)
+{
+  return em60_projectile_impact_esp_bound(e, v);
 }
