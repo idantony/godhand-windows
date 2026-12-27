@@ -1,4 +1,5 @@
 #include "game_actor_motion_r602_em64_attack.h"
+#include "game_actor_motion_r602_em64_grab.h"
 /* 2146C0 publishes the two original BC:01 part contacts.  The row
  * helper authenticates the current sampled queue even when the same
  * tick has already selected the next packed state. */
@@ -11,6 +12,7 @@ static int r602_em64_turn_foot_source(const gh_actor_model *m, const gh_effect_c
       q->selector != -1 || (part != 25 && part != 35))
     return 0;
   const uint8_t *r = gh_r602_em64_turn_effect_record(m->motion_owner);
+  if(!r)r=gh_r602_em64_grab_effect_record(m->motion_owner);
   return r && r[7] == q->bank && r[8] == q->index && r[9] == part && r[10] == 1 && (int32_t)w(r) == q->mode;
 }
 gh_effect_status gh_effect_create_late_boss_part_00306900(gh_effect_create_call*c,

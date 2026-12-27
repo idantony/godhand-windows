@@ -505,6 +505,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          gh_r702_em25_pair(s->runtime.motion)) ||
         (word(p + 0x564) != 0x21c && r702_idle_choice_owner(s, p)) ||
         (word(p + 0x564) != 0x21c && stage_turn_choice(s, p)) || ordinary_approach_range(s, p, distance) ||
+        (s->pending_ai_pc==0x234d30&&s->substate67_stage==GRAB_FOLLOWUP_STAGE&&
+         gh_r602_em64_grab_row(s->runtime.motion)&&completed_interval_sample(s->runtime.motion,p,2)) ||
         r607_approach_choice || r600_initial_idle || r600_em01_approach_choice || ordinary || r101_em02_stamp5(room, p) || r101_em03_stamp0(room, p) ||
         r101_box || r101_arena_em0f(enemy) || r100_formation ||
         ((area11_em02 || gate_reinforcement || east_em27 || r101_gate || side_em02_em03 || arena_em27) &&

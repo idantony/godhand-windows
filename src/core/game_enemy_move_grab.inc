@@ -1,3 +1,4 @@
+#include "game_actor_motion_r602_em64_grab.h"
 /* Original 270DB0 reach test, including the registered EM20 size. The
  * short ray consults the canonical scene owner with the original mask. */
 static gh_actor_motion_status grab_reach_00270db0(gh_enemy202_move *s,uint8_t *p,int *reached)
@@ -32,8 +33,9 @@ static gh_actor_motion_status grab_reach_00270db0(gh_enemy202_move *s,uint8_t *p
     /*446058 ->270EEC uses the actual left-hand shield, not+6EC. */
     const int shield=r203_shield_grab_owner(s,p);
     const int em65=r704_em65_grab_owner(s,p);
-    const float half_width=shield?1.5f:(own220||em65)?1.0f:number(0x3f333333);
-    const float depth=shield?2.5f:(own220||em65)?2.0f:word(p+0x564)==0x20a?number(0x3fe66666):1.5f;
+    const int em64=gh_r602_em64_grab_row(s->runtime.motion)!=0;
+    const float half_width=shield?1.5f:(own220||em65||em64)?1.0f:number(0x3f333333);
+    const float depth=em64?4.0f:shield?2.5f:(own220||em65)?2.0f:word(p+0x564)==0x20a?number(0x3fe66666):1.5f;
     if(local[0]<-half_width||local[0]>half_width||local[1]<-0.5f||local[1]>0.5f||
        local[2]<0||local[2]>depth)
         return GH_ACTOR_MOTION_OK;
@@ -255,6 +257,28 @@ static int r700_native_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
   return mode==0x4b00&&!p[0x2f6]&&(!s->substate67_stage||s->substate67_stage==170)&&
     r700_native_handoff_call(s,p);
 }
+static int r602_em64_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->pending_ai_pc != 0x234d30 || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !gh_r602_em64_attack_resource(&s->runtime.motion->b) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) || !positive_hp(p) ||
+      p[0x17c3] || p[0x2f7] || word(p + 0x6ec) || word(p + 0x6f0) || s->enemy->timers.held ||
+      s->enemy->timers.loose || s->enemy->timers.room_weapon_handle)
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (s->substate67_stage == 170 && s->substate67_motion.active && !s->substate67_motion.complete)
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, 0x33c0,
+                                                      heat_category(s) == 5 ? 0x33c8 : 0x33c4, 0, 10, 0, 1);
+  if (gh_r602_em64_grab_row(m))
+    return 1;
+  return word(p + 0x2f4) == 0x4b00 && !p[0x2f6] && (!s->substate67_stage || s->substate67_stage == 170) &&
+         (gh_r602_em64_wait_row(m) || gh_r602_em64_turn_row(m) || gh_r602_em64_reverse_row(m) ||
+          gh_r602_em64_attack_row(m) ||
+          ((bound_recovery_row(s, 0x326c) || bound_recovery_row(s, 0x3274)) &&
+           (completed_registered_motion_call(s, 0, 0, 0) ||
+            completed_registered_motion_call(s, 0, 10, 0))));
+}
 static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,uint8_t *p)
 {
     enum { OPEN_MOTION=170, ADVANCE_OFFSET, TURN, SAMPLE, CHOOSE, ROTATE, TRANSLATE, FINISH, GRAB_SOLID, GRAB_PLAYER, TAIL=GRAB_FOLLOWUP_STAGE };
@@ -365,6 +389,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
            (s->substate67_stage == GRAB_PLAYER &&
             (half(p + 0x2f4) == (em2c_grab ? 0x6100u : 0x5800u) || half(p + 0x2f4) == 0x5900)))));
     /* 234E68 uses the same EM56 grab row in R406 and R806. */
+    const int em64_grab=r602_em64_grab_owner(s,p);
     const int em56_grab=enemy&&dependency==0x256&&p[0x2f7]<=1&&
         gh_r406_ranged_binding(&motion->b)&&registered_own_motion_resource(s)&&
         !invalid_registered_motion_witness(s)&&positive_hp(p)&&
@@ -381,7 +406,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
          ((!p[0x2f6]&&half(p+0x2f4)==0x4b00)||
           ((word(p+0x2f4)==0x14b00||(s->substate67_stage==GRAB_PLAYER&&word(p+0x2f4)==0x4c00))&&
            gh_actor_motion_bound_r202_grab(motion)))));
-    if (!paired_grab && !em56_grab && !registered_grab && !devil && !r101 && !em0f && !em50 && !r102_em00 &&
+    if (!em64_grab && !paired_grab && !em56_grab && !registered_grab && !devil && !r101 && !em0f && !em50 && !r102_em00 &&
         !area11_em00 && !gate_guard && !gate_em0a && !r102_area11_em02(work, p) &&
         !r102_gate_reinforcement(work, p) && !r105 && !arena && !arena_em0a && !boss_grab && !wave_em02 &&
         !r200_wave &&
@@ -437,6 +462,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
                                : em79_grab    ? em79_row
                                : em42_grab    ? 0x36c4
                                : paired_grab  ? (p[0x2f7] ? 0x1494 : 0x1460)
+                               : em64_grab    ? 0x33c0
                                : em56_grab    ? 0x2bd8
                                : shield_grab  ? 0x1544
                                : devil        ? 0x1d90
@@ -456,7 +482,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x235648,GH_ACTOR_MOTION_CALLEE);
             const uint32_t tracking = (uint32_t)mul(native276_grab ? 15.0f : em79_grab                     ? (float)em79_ticks
                                                     : devil                       ? 25.0f
-                                                    : (em65_grab || em50 || em0a) ? 40.0f
+                                                    : (em64_grab || em65_grab || em50 || em0a) ? 40.0f
                                                     : boss_grab                   ? 30.0f
                                                     : em0f                        ? 50.0f
                                                                                   : 20.0f,
@@ -466,7 +492,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             /* 235040 preserves the chosen EM79 catch until 235AFC. */
             if(!em79_grab)put(p+0x5f8,0);
             put(p+0x5f0,tracking);
-            put(p+0x5f4,em65_grab||em79_grab||em50||em0a?30:0);
+            put(p+0x5f4,em64_grab||em65_grab||em79_grab||em50||em0a?30:0);
             memset(p+0x580,0,12);
             if(devil){
                 /* 235160 transforms PL00's local (0,0,-1), then retains the
@@ -659,6 +685,10 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
               /*439FE0[276-202] ->235A70: retain this frame's motion tail.*/
               enemy_decision(p, 0, 0x53, 0);
               s->substate67_stage = GRAB_PLAYER;
+            } else if (reached && em64_grab) {
+              /*439FE0[264-202] ->235994: native5D, player argument21.*/
+              enemy_decision(p, 0, 0x5d, 0);
+              s->substate67_stage = GRAB_PLAYER;
             } else if (reached && em0f) {
               enemy_decision(p, 0, 0x4f, 0);
               s->substate67_stage = GRAB_PLAYER;
@@ -684,7 +714,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
         gh_actor_motion_status status =
             devil ? s->devil_player_grab(s->devil_grab_context, runtime->entry, 5, &pc)
                   : s->player_grab(s->player_grab_context, enemy,
-                                   native276_grab ? 8u
+                                   em64_grab ? 21u : native276_grab ? 8u
                                    : paired_grab     ? (p[0x2f5] == 0x59 ? 17u : em2c_grab?26u:16u)
                                    : em65_grab   ? 0x17u
                                    : em79_grab   ? (word(p+0x5f8)?14u:12u)
@@ -741,7 +771,8 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             paired_grab && completed_registered_motion_call(s, 0, 10, paired_flags) &&
             ((bound_paired_grab_row(s, 0x1460) && completed_interval_sample(motion, p, 4)) ||
              (bound_paired_grab_row(s, 0x1494) && completed_interval_sample(motion, p, 5)));
-        const int followup = em52_tail || wave4_grab || side_grab || registered_grab || twin_grab ||
+        const int followup = (em64_grab&&gh_r602_em64_grab_row(motion)&&
+                                  completed_interval_sample(motion,p,2)) || em52_tail || wave4_grab || side_grab || registered_grab || twin_grab ||
                              arena_grab || at3_em00 || opening || west_em0a;
         const unsigned heat=heat_category(s);
         const int choose=heat>=3&&!(number(word(p+0x17cc))>0)&&(flags&0x10u);

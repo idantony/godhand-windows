@@ -3092,8 +3092,17 @@ static int r600_md4_trail_actor(const gh_title_player_view *actor)
     return 0;
   const uint8_t *p = actor->bytes;
   const unsigned stamp = h(p + 0x640);
-  return p[0x1651]==stamp&&w(p+0x564)==0x22c&&w(p+0x1648)==0x21a&&w(p+0x164c)==1&&
-    gh_r600_wave_actor_fields(w(p+0x2fc)>>16,w(p+0x1644),stamp,p[0x1650],0x22c);
+  if (p[0x1651] != stamp || w(p + 0x1648) != 0x21a)
+    return 0;
+  if (w(p + 0x564) == 0x21a && !w(p + 0x164c)) {
+    const uint32_t flags = w(p + 0x1644);
+    /* The immutable initial EMS retains54000000 after the live
+     * placement has cleared10000000. The owner below checks that EMS. */
+    return gh_r600_initial_actor_fields(w(p + 0x2fc) >> 16, flags, stamp, p[0x1650], 0x21a) ||
+           gh_r600_initial_actor_fields(w(p + 0x2fc) >> 16, flags | 0x10000000u, stamp, p[0x1650], 0x21a);
+  }
+  return w(p + 0x564) == 0x22c && w(p + 0x164c) == 1 &&
+         gh_r600_wave_actor_fields(w(p + 0x2fc) >> 16, w(p + 0x1644), stamp, p[0x1650], 0x22c);
 }
 static int r600_md4_trail_owner(const gh_actor_model *model, const gh_title_player_view *actor)
 {
@@ -14278,6 +14287,20 @@ int gh_effect_type16_row_is_bound(gh_game_effects *e,uint32_t tag,uint32_t mode,
  if(tag==0x10001u&&mode==UINT32_MAX)return gh_effect_r806_row_is_bound(e,row,8)||gh_effect_r806_row_is_bound(e,row,39);
  if(mode==0x24ffu+index&&ev8a_member(e,tag,row,0x16))return 1;
  if(mode==0x24ffu+index&&ev32_member(e,tag,row,0x16))return 1;
+ /* EV31 has only EST2: the camera-relative16 burst followed by
+  * the authored00 sprite. Reuse2F3020/2F3090/2FE0D8 and their
+  * normal retirement through this exact registered source proof. */
+ if (tag == 0x00020006u && mode == 0x2501u && e->event_registered_41c && e->event_data.bytes &&
+     e->event_data.size == 0x16c0u && event_owns_row(e, tag, row)) {
+   gh_effect_view group;
+   if (gh_effect_est_at_00306030(e, 6, 2, &group) || !group.bytes || group.size != 16u + 2u * 0x2f0u ||
+       w(group.bytes + 4) != 2 || row.bytes != group.bytes + 16)
+     return 0;
+   uint64_t hash = UINT64_C(0xcbf29ce484222325);
+   for (size_t n = 0; n < group.size; n++)
+     hash = (hash ^ group.bytes[n]) * UINT64_C(0x100000001b3);
+   return hash == UINT64_C(0xa0fa6262101532a0);
+ }
  if((tag&0xffffu)==3)
   return mode==0x2200u+index&&gh_effect_ambient_row_is_bound(e,index,row);
  if((tag&0xffffu)!=6||(index!=1&&index!=11)||mode!=0x24ffu+index)return 0;

@@ -1,8 +1,36 @@
 #include "game_actor_motion_r602_em64_attack.h"
+#include "game_actor_motion_r602_em64_grab.h"
+#include "game_actor_motion_r602_em64_wait.h"
 /* Original328C/32B8 normal and Heat SEQs have the same five sound records. */
 static int r602_em64_melee_birth(const struct voice *v, const gh_sequence_sound_proof *o)
 {
   const gh_actor_motion *m = v->model ? v->model->motion_owner : NULL;
+  if (o && gh_r602_em64_wait_row(m) && !v->direct_request && v->part_index == -1 &&
+      v->request_key == &m->pending_sound && o->model == v->model && o->resource == m->b.resource &&
+      o->resource_bytes == m->b.resource_bytes && o->sequence_offset == m->sequence_offset &&
+      !o->source_flags && !o->variations && !o->record_index && o->source_bank == 1 && o->bank == 1 &&
+      o->source_program == 4 && o->program == 4 && v->requested_bank == 1 && v->requested_program == 4 &&
+      v->variants == 1 && v->info.bank == 1 && v->info.program >= 4 && v->info.program <= 5) {
+    static const uint32_t literal[3] = {0x00040016, 0, 1};
+    return literal_pending_sound_row_at(m, 0x20, 1, 0, literal);
+  }
+  if (o && gh_r602_em64_grab_row(m) && !v->direct_request && v->part_index == -1 &&
+      v->request_key == &m->pending_sound && o->model == v->model && o->resource == m->b.resource &&
+      o->resource_bytes == m->b.resource_bytes && o->sequence_offset == m->sequence_offset &&
+      !o->source_flags && !o->variations && o->record_index < 4) {
+    static const uint32_t rows[4][3] = {
+        {0x00aa000d, 0, 0}, {0x00060005, 0, 1}, {0x00270019, 0, 1}, {0x00aa0024, 0, 0}};
+    const uint32_t *r = rows[o->record_index];
+    if (!literal_pending_sound_row_at(m, 0x28, 4, o->record_index, r) || o->source_bank != (int)r[2] ||
+        o->source_program != (int)(r[0] >> 16))
+      return 0;
+    if (!r[2])
+      return !h(v->model->root.bytes + 0x424) && o->bank == 1 && v->requested_bank == 1 &&
+             v->requested_program == 17 && v->info.bank == 1 && v->info.program == 17 && !v->variants;
+    return o->bank == 1 && o->program == (int)(r[0] >> 16) && v->requested_bank == 1 && v->info.bank == 1 &&
+           v->requested_program == (int)(r[0] >> 16) && v->info.program == v->requested_program &&
+           !v->variants;
+  }
   const unsigned row = gh_r602_em64_attack_row(m);
  const unsigned turn=gh_r602_em64_turn_row(m);
  const unsigned rear=gh_r602_em64_reverse_row(m);

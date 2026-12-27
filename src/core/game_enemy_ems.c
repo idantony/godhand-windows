@@ -3508,8 +3508,21 @@ gh_actor_motion_status gh_enemy_ems_mark_held_weapon_00312708(gh_enemy_ems *owne
         parent->resource.file_extent == 5085312u && parent->resource.file_extent <= parent->resource.size &&
         object_word(parent->object.view.bytes + 0x564) == 0x229 &&
         gh_registered_equipment_owner(parent, held, 0x368);
+    /* The original second R802 wave's stamp11 requests379 through
+     *54120040. Preserve its real holder before208858 clears +6EC
+     * and ends the hierarchy borrow; the parent can retire first. */
+    const int r802_wave_379 =
+        parent_room == 0x802 && held->weapon->kind == 0x379 && parent->request.object_kind == 0x23a &&
+        parent->request.dependency_kind == 0x23a && !parent->request.dependency_flags &&
+        parent->request.entry_number == 11 && parent->request.appearance == 6 &&
+        parent->request.flags == 0x54120040u && gh_enemy_stage8_is_cem00_entry(&parent->request, 0x802) &&
+        parent->initialize.model.occurrence == 0 && parent->resource.kind == 0x23a &&
+        parent->resource.file_extent_known && parent->resource.file_extent == 5620864u &&
+        parent->resource.file_extent <= parent->resource.size &&
+        object_word(parent->object.view.bytes + 0x564) == 0x23a &&
+        gh_registered_equipment_owner(parent, held, 0x379);
     const uint16_t mixed_shield =
-        (r301_guard_368 || r501_deck_368 || (held->weapon->kind == 0x366 && (parent_room == 0x407 || parent_room == 0x803) &&
+        (r802_wave_379 || r301_guard_368 || r501_deck_368 || (held->weapon->kind == 0x366 && (parent_room == 0x407 || parent_room == 0x803) &&
          gh_enemy_mixed_matches_runtime(&parent->request, (uint16_t)parent_room,
                                         object_word(parent->object.view.bytes + 0x564))))
             ? (uint16_t)parent_room
@@ -3583,8 +3596,10 @@ static gh_actor_motion_status retire_weapon_mode3(gh_enemy_ems *owner,
          gh_ems_dropped_live(owner->bindings->actor.entry.pools, weapon, handle, &held->model, 0x368));
     const int r301_guard_368=retiring_entry && room==0x301 && kind==0x368 &&
       (retiring_entry->mixed_shield_retire_room==0x301||r301_dropped_368);
+    const int r802_wave_379 = retiring_entry && room == 0x802 && kind == 0x379 &&
+        retiring_entry->mixed_shield_retire_room == 0x802;
     const int room_weapon =
-        r301_guard_368 || r501_deck_368 || mixed_shield ||
+        r802_wave_379 || r301_guard_368 || r501_deck_368 || mixed_shield ||
         (kind == 0x366 && (room == 0x200 || room == 0x203 || room == 0x204 || room == 0x205 ||
                            room == 0x206 || room == 0x300 || room == 0x304 || room == 0x400 ||
                            room == 0x403 || room == 0x405 || room == 0x503 || room == 0x508 ||

@@ -2912,10 +2912,9 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const int fall=kind==0x3e||kind==0x3b; /* 41BA70, independent of room. */
    const int short_hit=kind==0x37|| /* Original global109DE8 table. */
                        kind==0x3d|| /* Original 109DE8 table has no room predicate. */
-                       (kind==0x3a&&(b->work->room==0x100||b->work->room==0x101||b->work->room==0x102))||
+                       kind==0x3a|| /* 41BA70[3A-37] is global109F04 after the real debit. */
                        kind==0x38||kind==0x39||kind==0x3c||kind==0x4d||
-                       ((kind==0x49||kind==0x4e)&&b->work->room==0x103)||
-                       (kind==0x53&&b->work->room==0x100);
+                       kind==0x49||kind==0x4e||kind==0x53; /* Same global109F04 slots. */
    uint32_t target;
    if((!fall&&!short_hit)||!elf_word(b,0x41ba70+4*(kind-0x37),&target)||
       target!=(fall?0x109e10u:0x109f04u))
@@ -2958,7 +2957,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     if(!elf_word(b,0x41baf0+4*(s->pending_damage_kind-0x37),&target)||target!=0x10a064u)
      return fail(s,0x109f80,GH_PLAYER_FRAME_UNSUPPORTED);
    }
-   if(((b->work->room==0x100||b->work->room==0x102)&&s->pending_damage_kind==0x3a)||
+   if(s->pending_damage_kind==0x3a||
       s->pending_damage_kind==0x38||s->pending_damage_kind==0x3c){
     uint32_t target;
     if(!elf_word(b,0x41baf0+4*(s->pending_damage_kind-0x37),&target)||target!=0x109facu)

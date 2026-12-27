@@ -9,6 +9,7 @@
 #include "game_enemy_recovery_rows.h"
 #include "game_actor_motion_r205_em1a.h"
 #include "game_enemy_r600_wave_identity.h"
+#include "game_enemy_placement_flags.h"
 #include "game_actor_motion_r201_wave456.h"
 #include "game_actor_motion_r301_cannon_wait.h"
 #include "game_actor_motion_r301_cannon_turn.h"
@@ -88,7 +89,9 @@ static inline int gh_r600_reinforcement_resource_state(const gh_actor_motion_bin
   return gh_r600_wave_runtime_matches(&e->request,gh_r701_word(p + 0x564)) &&
          (gh_r701_word(p + 0x2fc) >> 16) == 0x20d && p[0x640] == e->request.entry_number && !p[0x641] &&
          p[0x1650] == e->request.appearance && p[0x1651] == e->request.entry_number && p[0x17c3] <= 1 &&
-         gh_r701_word(p + 0x1644) == e->request.flags &&
+         (gh_r701_word(p + 0x1644) == e->request.flags ||
+          (gh_r600_initial_wave_request(&e->request) &&
+           gh_enemy_placement_flags_match(e->request.flags,gh_r701_word(p + 0x1644)))) &&
          gh_r701_word(p + 0x1648) == e->request.dependency_kind &&
          gh_r701_word(p + 0x164c) == e->request.dependency_flags;
 }
@@ -206,11 +209,11 @@ static inline int gh_r600_em01_attack_parameters(const gh_actor_motion_bindings 
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned dep = gh_r701_word(p + 0x564);
-  if ((dep != 0x201 && dep != 0x22c) || (gh_r701_word(p + 0x2f4) & 65535u) != 0x1500 || p[0x2f6] > 1 ||
+  if ((dep != 0x201 && dep != 0x21a && dep != 0x22c) || (gh_r701_word(p + 0x2f4) & 65535u) != 0x1500 || p[0x2f6] > 1 ||
       p[0x2f7])
     return 0;
-  /*437150[22C-202] selects21BA1C's own four MD4 rows, both SEQ ranks. */
-  if (dep == 0x22c) {
+  /*437150[21A/22C-202] selects21BA1C's own four MD4 rows, both SEQ ranks. */
+  if (dep == 0x21a || dep == 0x22c) {
     const unsigned rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
     for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
       if (mot == gh_r701_word(b->resource + rows[i]) && (seq == gh_r701_word(b->resource + rows[i] + 4) ||

@@ -3,6 +3,7 @@
 #include "game_effect_r704_attack.h"
 #include "game_effect_r702.h"
 #include "game_esp14.h"
+#include "game_effect_r704_radial.h"
 #include "game_enemy_3031.h"
 #include "game_effect_event_ev14.h"
 #include "game_actor_motion_step.h"
@@ -1132,6 +1133,10 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
     *frontier=0x301c20;
     if(!v||!v->payload||v->payload_size!=0x260||!isfinite(scale))return GH_EFFECT_UNSUPPORTED;
     const uint32_t tag=word(v->payload+0x18c);
+    /*301C20 uses the identical three random draws and authored angular
+     *wave on the two real EM65 hand parts, including configuration scale. */
+    if (gh_effect_r704_radial_emitter_bound(effects, v) && scale == number(word(v->payload + 0x1e0)))
+      return position_init_scaled(p, v->record, mirrored, scale, position, frontier, 1);
     if(gh_effect_ev28_world_radial(effects,tag,v->record) &&
        gh_effect_ev6b_world10_child_scale_bound(effects,v) && scale==number(word(v->payload+0x1e0)))
       return position_init_scaled(p,v->record,mirrored,scale,position,frontier,1);
@@ -1304,6 +1309,7 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
     int supported = gh_effect_em60_impact_esp_is_bound(effects, v) || ev24 || ev28 || em52_signal ||
                     (word(v->payload + 0x23a) == 0x1500a8u && (v->type == 0 || v->type == 9) &&
                      gh_effect_registered_object_esp_is_bound(effects, v)) ||
+                    gh_effect_r704_radial_esp_bound(effects,v) ||
                     gh_effect_r501_ship_esp_is_bound(effects, v) ||
                     (!v->type && (word(v->payload + 0x23a) & 65535u) == 0xcd &&
                      gh_effect_em03_esp_is_bound(effects, v)) ||

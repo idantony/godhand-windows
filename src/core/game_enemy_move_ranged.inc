@@ -5,7 +5,8 @@ static int r704_ranged_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
   return s && s->enemy && s->pending_ai_pc == 0x2269f0 && s->substate67_stage == 203 &&
          s->runtime.entry == &s->enemy->entry && m == &s->enemy->motion.motion && gh_r704_ranged_bound(m) &&
          !invalid_registered_motion_witness(s) && p == s->runtime.entry->object.view.bytes &&
-         p[0x2f6] == 1 && m->motion.frames && card_attack_ended(m, p, m->motion.frames, 0) &&
+         p[0x2f6] == 1 && gh_r704_ranged_issued_row(m) &&
+         r702_issued_attack_ended_sample(m,p) &&
          !m->step_stage && !m->sequence_stage && !m->sequence_pending;
 }
 static int r704_ranged_owner(const gh_enemy202_move *s, const uint8_t *p)
@@ -13,9 +14,13 @@ static int r704_ranged_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
       s->runtime.timers != &s->enemy->timers || !gh_r704_ranged_binding(&s->runtime.motion->b) ||
       invalid_registered_motion_witness(s) || !registered_own_motion_resource(s) || !positive_hp(p) ||
-      half(p + 0x2f4) != 0x2300 || p[0x17c3] || word(p + 0x6ec) || word(p + 0x6f0) ||
+      ((s->substate67_stage<204||s->substate67_stage>206)&&half(p + 0x2f4)!=0x2300) ||
+      p[0x17c3] || word(p + 0x6ec) || word(p + 0x6f0) ||
       s->runtime.timers->held || s->runtime.timers->loose || s->runtime.timers->room_weapon_handle)
     return 0;
+  if(s->substate67_stage>=204&&s->substate67_stage<=206)
+    return gh_r704_ranged_issued_row(s->runtime.motion)&&
+           r702_issued_attack_ended_sample(s->runtime.motion,p);
   if (p[0x2f6] == 1)
     return gh_r704_ranged_bound(s->runtime.motion);
   if (p[0x2f6])

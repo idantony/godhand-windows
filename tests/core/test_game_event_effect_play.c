@@ -744,6 +744,38 @@ int main(int argc, char **argv) {
     gh_effect_create_forget_on_owner_destroy(effects);
     free(effects);
     free(ev33);
+
+    /* EV31 cut 0 has no group. Cut 1 owns a two-row group whose first
+     * row is type 16. A change in its sibling must invalidate the pair. */
+    size_t ev31_size;
+    uint8_t *ev31 = load(disc, "event/ev31.dat", &ev31_size);
+    CHECK(ev31_size >= 0x28 && !word(ev31 + 0x20));
+    begin = word(ev31 + 0x1c);
+    end = word(ev31 + 0x24);
+    CHECK(begin < end && end <= ev31_size);
+    effects = calloc(1, sizeof(*effects));
+    CHECK(effects);
+    memset(esp, 0, 0x100180);
+    memset(emitters, 0, 0x26060);
+    CHECK(!gh_game_effects_initialize_00305a68(effects, esp, 0x100180, emitters, 0x26060, core_data,
+                                               core_size, &room));
+    CHECK(!gh_game_effects_register_event_002fa0b0(effects, ev31 + begin, end - begin));
+    gh_effect_view pair;
+    CHECK(!gh_effect_est_at_00306030(effects, 6, 2, &pair) && pair.size == 16 + 2 * 0x2f0);
+    gh_effect_view first = {pair.bytes + 16, 0x2f0}, second = {pair.bytes + 16 + 0x2f0, 0x2f0};
+    CHECK(gh_effect_type16_row_is_bound(effects, 0x20006, 0x2501, first));
+    CHECK(!gh_effect_type16_row_is_bound(effects, 0x20006, 0x2501, second));
+    CHECK(!gh_effect_type16_row_is_bound(effects, 0x20006, 0x2500, first));
+    CHECK(!gh_effect_type16_row_is_bound(effects, 0x10006, 0x2501, first));
+    size_t offset = (size_t)(second.bytes - ev31);
+    CHECK(offset < end);
+    ev31[offset] ^= 1;
+    CHECK(!gh_effect_type16_row_is_bound(effects, 0x20006, 0x2501, first));
+    ev31[offset] ^= 1;
+    CHECK(gh_effect_type16_row_is_bound(effects, 0x20006, 0x2501, first));
+    gh_effect_create_forget_on_owner_destroy(effects);
+    free(effects);
+    free(ev31);
     free(esp);
     free(emitters);
     free(core_data);

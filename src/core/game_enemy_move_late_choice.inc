@@ -1,4 +1,5 @@
 #include "game_actor_motion_r806_combo16.h"
+#include "game_actor_motion_r602_em64_wait.h"
 #include "game_enemy_late_choice.h"
 static int r401_em75_owner(const gh_enemy202_move *, const uint8_t *);
 static int r700_native_boss_combat_owner(const gh_enemy202_move *, const uint8_t *);
@@ -566,6 +567,21 @@ static int late_boss_wait_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
  const gh_late_boss*b=late_boss_choice_family(s,p);if(!b||p[0x2f7]||
   (s->pending_ai_pc!=0x23b968&&s->pending_ai_pc!=0x23c620))return 0;
+ if (b->dependency == 0x264 && !p[0x2f6]) {
+   const gh_actor_motion *m = s->runtime.motion;
+   const gh_actor_motion_call *c = &s->substate67_motion;
+   if (s->substate67_stage == 102 && c->active && !c->complete)
+     return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, m, 0x33b8, 0x33bc, 0, 10,
+                                                       2u * p[0x17c3], 1);
+   if (s->substate67_stage >= 102 && s->substate67_stage <= 109 && gh_r602_em64_wait_row(m))
+     return 1;
+   /*2705D8 replaces the finished own attack at23D134.  Keep the
+    * actual sampled C1, not a fictitious intervening idle bind. */
+   if (s->pending_ai_pc == 0x23c620 &&
+       (gh_r602_em64_reverse_row(m) || gh_r602_em64_attack_row(m) || gh_r602_em64_turn_row(m)) &&
+       r702_issued_attack_ended_sample(m, p))
+     return 1;
+ }
  if (!p[0x2f6]) {
    if (completed_registered_motion_call(s, 0, 0, late_boss_call_flags(p)) && bound_recovery_row(s, b->first))
      return 1;

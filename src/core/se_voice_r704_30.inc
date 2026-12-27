@@ -392,6 +392,14 @@ static int r704_literal_voice(const struct voice *v, const gh_sequence_sound_pro
       uint16_t motion, seq, index, program;
       uint8_t record[12];
     } authored[] = {
+        /* Original CORE-AA records normalize to EM65 local17. Keep the
+         * existing exact C1, sampled record and full SES/PCM proof. */
+        {0x3768, 0x376c, 0, 0xaa, {32, 0, 170, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37c8, 0x37cc, 1, 0xaa, {8, 0, 170, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37c8, 0x37cc, 2, 0xaa, {26, 0, 170, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x37c8, 0x37cc, 3, 0xaa, {34, 0, 170, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x380c, 0x3810, 7, 0xaa, {55, 0, 170, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        {0x380c, 0x3814, 7, 0xaa, {55, 0, 170, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
         {0x39d0, 0x39d4, 0, 0x5, {2, 0, 5, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x39d0, 0x39d4, 1, 0x6, {35, 0, 6, 0, 0, 0, 0, 0, 1, 0, 0, 0}},
         {0x39d0, 0x39d4, 2, 0x21, {3, 0, 33, 0, 0, 0, 0, 0, 1, 0, 0, 0}},

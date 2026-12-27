@@ -8,6 +8,7 @@
 #include "game_effect_event_ev14.h"
 #include "game_effect_event_curve.h"
 #include "game_esp14.h"
+#include "game_effect_r704_radial.h"
 #include "game_enemy_3031.h"
 #include "game_effects_frame.h"
 #include "game_effect_exp.h"
@@ -223,6 +224,7 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
   const int transform =
       gh_effect_ev28_world_radial(c->b.storage.effects,w(source+0x18c),emitter->record) ||
       gh_effect_em60_impact_emitter_is_bound(c->b.storage.effects,emitter) ||
+      gh_effect_r704_radial_emitter_bound(c->b.storage.effects,emitter) ||
       /*AA04 rows12..15: real attached part0 radial sprites. The
        * source predicate includes the issued R302 slot/part/epoch and
        * complete16-row EST hashes; this does not admit arbitrary type0.*/

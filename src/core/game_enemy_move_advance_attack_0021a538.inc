@@ -490,7 +490,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                              (((work->room == 0x803 || work->room == 0x600) && dependency == 0x22c &&
                                mixed_attack_owner(s, p)) ||
                               (work->room == 0x600 && dependency == 0x21a &&
-                               gh_r600_mount_resource(&motion->b) && mixed_attack_owner(s, p))) ||
+                               r600_reinforcement_owner(s,p) && mixed_attack_owner(s, p))) ||
                              r200_em1a || r400_melee || r203_shield15;
     /* dep0201 underflows 21A628 to the original default attack at 21A654. */
     const unsigned stamp=half(p+0x640);

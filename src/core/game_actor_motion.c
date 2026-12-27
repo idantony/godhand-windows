@@ -1,6 +1,8 @@
 #include "game_actor_motion_r200_em29_368.h"
 #include "game_actor_motion_r603_pair_getup.h"
 #include "game_actor_motion_r602_em64_attack.h"
+#include "game_actor_motion_r602_em64_grab.h"
+#include "game_actor_motion_r602_em64_wait.h"
 #include "game_actor_motion_r200_em28_death.h"
 #include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_r200_em1a_stun.h"
@@ -3261,6 +3263,8 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
  if(gh_r201_solo_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_initial_approach_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r602_em64_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r602_em64_grab_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_initial_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_em01_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r301_cannon_wait_parameters(b, motion, candidate, start, blend, flags))

@@ -1442,6 +1442,26 @@ int main(int argc,char **argv)
         check_gate_clip(voices,registry,disc,elf,elf_bytes,"se/r206.afs",&r206_events[i]);
         gh_se_voice_destroy(voices);
     }
+    /* The three side arenas share the SES22 sample 4 loop. The first
+     * pass covers 723 ADPCM blocks, then playback returns to block 160. */
+    const char *arenas[] = {"se/r803.ses", "se/r804.ses", "se/r805.ses"};
+    for (unsigned i = 0; i < sizeof arenas / sizeof *arenas; ++i) {
+      ses = read_asset(disc, arenas[i], &ses_bytes);
+      CHECK(!gh_audio_commit_se_with_external_index(registry, 2, ses, ses_bytes, disc, &token) &&
+            gh_audio_token_complete(registry, token));
+      free(ses);
+      voices = new_engine(registry, disc, &control, elf, elf_bytes);
+      const gh_se_attached_environment env = {.output_mode = 1};
+      const float pos[4] = {1, 2, 3, 1};
+      uint32_t handle = 0;
+      CHECK(!gh_se_voice_request_ts_002cb968(voices, 2, 0x22, pos, &env, &handle) && handle);
+      const gh_se_voice_info info = voice_info(voices, handle);
+      CHECK(info.pending && info.bank == 2 && info.program == 0x22 && info.sample_slot == 4 &&
+            info.rate == 16000 && info.frames == (723 + 723 - 160) * 28 && info.position_mode == 3);
+      int found = 0;
+      CHECK(!gh_se_voice_update_ts_002cbf48(voices, handle, pos, 64, &found) && found);
+      gh_se_voice_destroy(voices);
+    }
     ses=read_asset(disc,"se/r802.ses",&ses_bytes);
     CHECK(!gh_audio_commit_se_with_external_index(registry,2,ses,ses_bytes,disc,&token)&&
         gh_audio_token_complete(registry,token));

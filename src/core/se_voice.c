@@ -5017,11 +5017,12 @@ static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof 
  if (gh_enemy_r704_model(model)) {
    const uint8_t *r = e->resource.bytes;
    const uint8_t *p = model->root.bytes;
-   /*21E3A0's original37D0@45 and37DC normal/Heat@90 CORE-AA
-    *normalize to the same EM65 local17 as navigation. Reuse the full
-    *existing own-C1/literal/48-byte SES proof, not a phase-only gate.*/
-   if (w(p + 0x2f4) == 0x11500u && !origin->source_bank && origin->bank == 1 && origin->program == 17 &&
-       v->requested_program == 17 && r704_literal_voice(v, origin, NULL))
+   /* All admitted original CORE-AA literals share EM65 local17: the
+    * six melee choices, 380C combo, 3768 wait and 37C8 recovery.
+    * r704_literal_voice checks the registered owner, original state/C1,
+    * exact sampled SEQ record and complete local17 descriptor. */
+   if (!origin->source_bank && origin->source_program == 0xaa && origin->bank == 1 &&
+       origin->program == 17 && v->requested_program == 17 && r704_literal_voice(v, origin, NULL))
      return 1;
    if (h(p + 0x2f4) == 0x9f00 && p[0x2f6] == 3 && p[0x2f7] <= 1 && !p[0x17c3] && !origin->source_bank &&
        origin->bank == 1 && origin->program == 0x11 && !origin->source_flags && !origin->variations &&
@@ -12185,11 +12186,11 @@ static int room_ts_voice_program(const gh_audio_registry *registry,int16_t progr
  if(r604_ts_voice_program(registry,program,p))return 1;
  const char *archive=NULL;
  if(program==0x22){
-   /*R803/R804 original SES22 share this exact descriptor, including
-    *sample4 and the5-channel authored loop. Native PCM validation remains
-    *in prepare_pcm; matching a program number alone is insufficient. */
+   /* R803 through R805 use identical SES22 descriptors and the same
+    * sample 4 loop. prepare_pcm still validates and decodes the bank. */
    if (!gh_audio_external_path(registry, 2, &archive) &&
-       (!strcmp(archive, "se/r803.afs") || !strcmp(archive, "se/r804.afs")))
+       (!strcmp(archive, "se/r803.afs") || !strcmp(archive, "se/r804.afs") ||
+        !strcmp(archive, "se/r805.afs")))
      return w(p) == 0x00220002u && w(p + 4) == 0x04100004u && w(p + 8) == 0x27au &&
             w(p + 12) == 0x00200000u && w(p + 16) == 0x00780078u && w(p + 20) == 0x005a0040u &&
             !w(p + 24) && w(p + 28) == 0x00040000u && w(p + 32) == 5 && w(p + 36) == 0x300u &&

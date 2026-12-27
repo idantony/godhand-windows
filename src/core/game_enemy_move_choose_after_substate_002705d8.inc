@@ -1988,6 +1988,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !r402_md0_chase_return(s, p) && !r803_shield_chase_return && !r804_chase_return &&
         !r702_chase_return && !r702_armed_chase_return && !registered_reaction_return &&
         !paired_grab_attempt_return && !registered_counter_return &&
+        !(s->pending_ai_pc==0x234d30&&s->substate67_stage==174&&s->state71_exit&&
+          gh_r602_em64_grab_row(return_motion)&&r702_issued_attack_ended_sample(return_motion,p)) &&
         !(s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 &&
           (r303_em78_attack_owner(s, p, 1) || r602_em64_attack_owner(s,p,1) || r605_em11_attack_owner(s, p, 1) ||
            r501_em16_attack_owner(s, p, 1)) &&

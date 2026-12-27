@@ -6,6 +6,7 @@
 #include "game_actor_motion_r200_em1a_stun.h"
 #include "game_actor_motion_r303_em78_wait.h"
 #include "game_actor_motion_r602_em64_attack.h"
+#include "game_actor_motion_r602_em64_grab.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_enemy_placement_flags.h"
 #include "game_effect_r103_stun.h"
@@ -2284,6 +2285,13 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
       *effect_record = gh_effect_r701_native_sequence_record(motion->b.model, &entry->object.view, 0);
       return *effect_record != NULL;
     }
+    if (s->pending_ai_pc == 0x234d30 && s->enemy && entry == &s->enemy->entry &&
+        motion == &s->enemy->motion.motion && gh_r602_em64_grab_row(motion)) {
+      if (!half(actor + 0x3ae))
+        return 1;
+      *effect_record = gh_r602_em64_grab_effect_record(motion);
+      return *effect_record != NULL;
+    }
     if (s->pending_ai_pc == 0x214298 && s->enemy && entry == &s->enemy->entry &&
         motion == &s->enemy->motion.motion && gh_r602_em64_turn_row(motion)) {
       if (!half(actor + 0x3ae))
@@ -3687,7 +3695,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     /* The native MD4 row114C owns this same CORE58:66 trail.
      * Authenticate its actual normal/high C1 before consuming the queue. */
     const uint8_t *r600_md4_fx = NULL;
-    if (s->pending_ai_pc == 0x21a538 && word(p + 0x2f4) == 0x11500u && word(p + 0x564) == 0x22c &&
+    if (s->pending_ai_pc == 0x21a538 && word(p + 0x2f4) == 0x11500u &&
+        (word(p + 0x564) == 0x22c || word(p + 0x564) == 0x21a) &&
         s->reaction_resource_offset == 0x114c && r600_reinforcement_owner(s, p) &&
         gh_r600_reinforcement_binding(&s->runtime.motion->b) && bound_recovery_row(s, 0x114c) &&
         gh_actor_motion_matches_enemy_call(s->runtime.entry, s->runtime.motion, 2, 1, 0) &&
@@ -3751,8 +3760,9 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const uint8_t *registered_sequence_record=NULL;
     const int registered_sequence=registered_attack_sequence(s,&registered_sequence_record);
     const int r701_sequence=registered_sequence&&gh_effect_r701_native_sequence_record(s->runtime.motion->b.model,&s->runtime.entry->object.view,0)!=NULL;
-    const int r602_turn_foot = registered_sequence && s->pending_ai_pc == 0x214298 &&
-                               gh_r602_em64_turn_effect_record(s->runtime.motion) &&
+    const int r602_turn_foot = registered_sequence &&
+                               ((s->pending_ai_pc == 0x214298 && gh_r602_em64_turn_effect_record(s->runtime.motion)) ||
+                                (s->pending_ai_pc == 0x234d30 && gh_r602_em64_grab_effect_record(s->runtime.motion))) &&
                                registered_sequence_record && registered_sequence_record[7] == 0xbc &&
                                registered_sequence_record[8] == 1 &&
                                (registered_sequence_record[9] == 25 || registered_sequence_record[9] == 35);
@@ -6496,8 +6506,28 @@ static int stage7_sidestep_owner(const gh_enemy202_move*s,const uint8_t*p)
            (p[0x2f7] == 2 && bound_recovery_row(s, 0x343c));
   return bound_recovery_row(s, 0x3418) || bound_recovery_row(s, 0x3420) || bound_recovery_row(s, 0x3430);
 }
+/* Original2149E4/214A00 unarmed EM0D MD0/MD4 pair. */
+static int r600_sidestep_owner(const gh_enemy202_move *s, const uint8_t *p, int issued)
+{
+  if (!s || !s->runtime.motion || !p || !r600_reinforcement_owner(s, p) || !positive_hp(p) ||
+      invalid_registered_motion_witness(s) || s->runtime.motion != &s->enemy->motion.motion ||
+      p != s->enemy->entry.object.view.bytes || half(p + 0x2f4) != 0x900 || p[0x2f6] > 1 || p[0x2f7] > 2)
+    return 0;
+  if (!issued)
+    return !p[0x2f6] || r600_sidestep_owner(s, p, 1);
+  return p[0x2f6] == 1 && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+         (bound_recovery_row(s, gh_enemy_sidestep_row(word(p + 0x564), (p[0x2f7] == 1) ^ p[0x17c3], 0)) ||
+          (p[0x2f7] == 2 &&
+           bound_recovery_row(s,
+                              gh_enemy_sidestep_row(word(p + 0x564), !((p[0x2f7] == 1) ^ p[0x17c3]), 0))));
+}
 static int stage7_sidestep_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if (s && s->pending_ai_pc == 0x2147d0 && (s->substate67_stage == 106 || s->substate67_stage == 109) &&
+      r600_sidestep_owner(s, p, 1) && !s->runtime.motion->step_stage &&
+      !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending &&
+      (s->substate67_stage == 109 || p[0x436] == 1))
+    return 1;
   if(r802_sidestep_owner(s,p,1))return 1;
   if(s && (s->substate67_stage==106 || s->substate67_stage==109) && r501_deck_sidestep_owner(s,p))return 1;
   if (!s || !s->enemy || s->pending_ai_pc != 0x2147d0 ||
@@ -9662,7 +9692,8 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
             registered_stage6_owner(s, p) &&
             (!p[0x2f6] || (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
                            mixed_sidestep_bound(s, p, dependency)));
-        if (!r607_armed_step && !r302_step && !r300_md4_step && !r205_carrier_step(s, p) && !stage7_step && !em65_step && !mixed_step &&
+        if (!r600_sidestep_owner(s, p, 0) && !r607_armed_step && !r302_step && !r300_md4_step &&
+            !r205_carrier_step(s, p) && !stage7_step && !em65_step && !mixed_step &&
             !stage4_md0_step(s, p) && !r206_initial_step(s, p) && !em10_step && !r203_shield_step(s, p) &&
             !late_sidestep && !r202 && !r202_escort && !boss && !em27 && !em0a && !em0b && !em0f && !r104 &&
             !r200 && !r200_wave && !em0c_sidestep && dependency != 0x200 && dependency != 0x202 &&
@@ -14923,7 +14954,8 @@ static int mixed_attack_owner(const gh_enemy202_move*s,const uint8_t*p)
   const int r600_mount_md4 =
       dep == 0x21a && gh_r600_mount_resource(&s->runtime.motion->b) && registered_stage6_owner(s, p);
   const int r600_md4 =
-      r600_mount_md4 || (dep == 0x22c && gh_r600_reinforcement_binding(&s->runtime.motion->b) &&
+      r600_mount_md4 || ((dep == 0x22c || dep == 0x21a) &&
+                         gh_r600_reinforcement_binding(&s->runtime.motion->b) &&
                          r600_reinforcement_owner(s, p));
   if (!r501 && !r600_md4 && !gh_enemy_mixed_matches_runtime(&e->request, room, dep))
     return 0;

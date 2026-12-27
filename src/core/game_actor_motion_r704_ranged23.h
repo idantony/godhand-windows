@@ -37,4 +37,21 @@ static inline int gh_r704_ranged_bound(const gh_actor_motion *m)
                                    m->blend_frames, m->flags) &&
          gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0);
 }
+/* The issued C1 survives the same-frame262AA8 state update. Birth
+ * still uses the strict live2300 selector above; this certificate is
+ * only the original two complete native call pairs, not a new Bind. */
+static inline unsigned gh_r704_ranged_issued_row(const gh_actor_motion *m)
+{
+  if (!m || !gh_r704_ranged_binding(&m->b) || !m->bound || !m->complete || !m->sequence_valid ||
+      m->b.model->motion_owner != m || m->motion.bytes != m->b.resource ||
+      m->motion.size != m->b.resource_bytes || m->start_frame_bits || m->blend_frames != 10 || m->flags ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1, 0))
+    return 0;
+  for (unsigned row = 0x37e8; row <= 0x38e8; row += 0x100)
+    if (m->motion.frames == 65u && m->motion.offset == gh_r704_ranged_word(m->b.resource + row) &&
+        (m->sequence_offset == gh_r704_ranged_word(m->b.resource + row + 4) ||
+         (row == 0x37e8 && m->sequence_offset == gh_r704_ranged_word(m->b.resource + row + 8))))
+      return row;
+  return 0;
+}
 #endif
