@@ -14,7 +14,7 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
         !word(p + 0x708) && !p[0x17c3] && gh_enemy_entry_model_is_em1f_clone(s->runtime.motion->b.model) &&
         gh_enemy_entry_is_em1f_combatant(s->runtime.entry))
       return registered_stage6_owner(s, p) && registered_own_motion_resource(s);
-    if(s->runtime.motion && gh_r201_wave456_resource(&s->runtime.motion->b))
+    if(s->runtime.motion && (gh_r201_wave456_resource(&s->runtime.motion->b)||gh_r201_solo_resource(&s->runtime.motion->b)))
         return !t->held && !t->loose && !word(p+0x6ec) && !word(p+0x6f0) &&
                registered_stage6_owner(s,p);
     if(gh_enemy_stage6_is_cem00_entry(&s->enemy->entry.request,s->enemy->entry.b.work->room)||

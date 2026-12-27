@@ -76,6 +76,7 @@ gh_effect_status gh_effect_r501_ship_release_scroll_borrows(gh_game_effects *,
 /* Explicit host companion for original 1AA000's actor-pointer selector. */
 #define GH_EFFECT_SELECTOR_OM359 INT32_MIN
 gh_effect_status gh_effect_create_r201_om359_begin(gh_effect_create_call *,const gh_actor_model *,unsigned index);
+gh_effect_status gh_effect_create_om359_break_begin_00306838(gh_effect_create_call *,const uint32_t[3]);
 /* Actual registered EM06 ESP02 collision-producer Init. Move is still strict. */
 gh_effect_status gh_effect_create_esp02_initialize_002e25b0(gh_game_effects *,unsigned,uint32_t);
 gh_effect_status gh_effect_create_esp26_initialize_002f9d30(gh_game_effects *,unsigned,uint32_t);

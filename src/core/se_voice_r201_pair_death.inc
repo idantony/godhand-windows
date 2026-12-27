@@ -10,7 +10,9 @@ static int r201_pair_death_live(const struct voice *v)
   return v && v->registered_r201_pair_death && v->source_owner && v->part_index == -1 && e && e->b.work &&
          e->b.work->room == 0x201 && e->request.object_kind == 0x208 && !e->request.dependency_flags &&
          gh_enemy_stage2_is_cem00_entry(&e->request, 0x201) &&
-         ((e->request.dependency_kind == 0x205 && e->request.entry_number >= 2 &&
+         ((e->request.dependency_kind==0x206&&e->request.entry_number==6&&!e->request.appearance&&
+           !e->request.flags&&e->initialize.model.occurrence==4)||
+          (e->request.dependency_kind == 0x205 && e->request.entry_number >= 2 &&
            e->request.entry_number <= 3 && e->request.appearance == 14 &&
            e->request.flags == 0x40020000u) ||
           (!e->request.appearance && e->request.flags == 0x40000000u &&
@@ -59,7 +61,7 @@ static int r201_pair_death_profile(const struct voice *v, int16_t bank, int16_t 
   if (!r201_pair_death_live(v) || !v->direct_request || bank <= 0 || v->requested_bank != bank ||
       v->requested_program != 8 || (program != 8 && program != 9))
     return 0;
-  static const uint32_t r[6][16] = {
+  static const uint32_t r[8][16] = {
       {0x0u, 0x12e0006u, 0x25fu, 0x200000u, 0x6e006eu, 0x5a0040u, 0x64ff38u, 0x0u, 0x10145u, 0x400u,
        0xffffu, 0x0u, 0x6940u, 0x2b11u, 0x5fcb80ffu, 0x0u},
       {0x0u, 0x12e0007u, 0x25fu, 0x200000u, 0x7d007du, 0x5a0040u, 0x64ff38u, 0x0u, 0x10045u, 0x400u,
@@ -71,9 +73,11 @@ static int r201_pair_death_profile(const struct voice *v, int16_t bank, int16_t 
       {0x0u, 0x12e0007u, 0x25fu, 0x200000u, 0x780078u, 0x5a0040u, 0x64ff38u, 0x0u, 0x10145u, 0x400u,
        0xffffu, 0x0u, 0x7b40u, 0x2b11u, 0x5fcb80ffu, 0x0u},
       {0x0u, 0x12e0008u, 0x25fu, 0x200000u, 0x780078u, 0x5a0040u, 0x64ff38u, 0x0u, 0x10045u, 0x400u,
-       0xffffu, 0x0u, 0xa4c0u, 0x2b11u, 0x5fcb80ffu, 0x0u}};
+       0xffffu, 0x0u, 0xa4c0u, 0x2b11u, 0x5fcb80ffu, 0x0u},
+      {0x0u,0x12e0006u,0x25fu,0x200000u,0x690069u,0x5a0040u,0x64ff38u,0x0u,0x10145u,0x400u,0xffffu,0x0u,0x7290u,0x2b11u,0x5fcb80ffu,0x0u},
+      {0x0u,0x12e0007u,0x25fu,0x200000u,0x7f007fu,0x5a0040u,0x64ff38u,0x0u,0x10045u,0x400u,0xffffu,0x0u,0x8290u,0x2b11u,0x5fcb80ffu,0x0u}};
   const unsigned dep = v->model->enemy_entry->request.dependency_kind;
-  const uint32_t *x = r[(dep == 0x205 ? 0u : dep == 0x202 ? 2u : 4u) + (unsigned)(program - 8)];
+  const uint32_t *x = r[(dep == 0x206 ? 6u : dep == 0x205 ? 0u : dep == 0x202 ? 2u : 4u) + (unsigned)(program - 8)];
   return w(p) == ((uint32_t)(uint16_t)program << 16 | (uint16_t)bank) && !memcmp(p + 4, x + 1, 44) &&
          (!sample || !memcmp(sample, x + 12, 16));
 }

@@ -5078,6 +5078,7 @@ static gh_object_step_status r204_fire_move(gh_om_frame_state *s,const gh_boot_w
 
 /* Original1AA188, intact sub4 idle. No common1B76D8 tail. */
 #include "game_om_r201_arm_control.inc"
+#include "game_om_r201_arm_damage.inc"
 
 static gh_object_step_status r201_arm_move(gh_om_frame_state*s,const gh_boot_work*w,gh_static_transform_policy policy,uint32_t*f)
 {
@@ -5092,14 +5093,8 @@ static gh_object_step_status r201_arm_move(gh_om_frame_state*s,const gh_boot_wor
   memcpy(p+0x5a8,&rate,4);float signed_rate=half(p+0x434)&4u?-rate:rate;memcpy(p+0x444,&signed_rate,4);
   arm->finish=(gh_actor_finish_model_call){0};s->special_phase=2;}
  if(s->special_phase==2){
-  if(p[0x2f4])return fail(s,p[0x2f4]==1?0x1aa6c0:p[0x2f4]==2?0x1aa8b8:0x1aa510,f,GH_OBJSTEP_UNSUPPORTED);
-  /* New contacts remain a real1B7380 frontier, before damage/sound side effects. */
-  if(c->hitarea_created&&(word(c->hitarea.bytes+0x60)&1))return fail(s,0x1b7380,f,GH_OBJSTEP_UNSUPPORTED);
-  int hit=0;if(gh_om_check_damage_001b7380(s->damage_calls,&s->object->view,c->hitarea_created?&c->hitarea:NULL,NULL,policy,&hit,&pc))return fail(s,pc?pc:0x1b7380,f,GH_OBJSTEP_UNSUPPORTED);
-  if(hit)return fail(s,0x1aa568,f,GH_OBJSTEP_UNSUPPORTED);
-  if ((!p[0x2f5] || p[0x2f5] == 4) && word(p + 0x9d4))
-    put(p + 0x9d4, word(p + 0x9d4) - 1);
-  s->special_phase = 3;
+  const gh_object_step_status status=r201_arm_damage(s,w,policy,f);
+  if(status||s->complete)return status;
  }
  if (s->special_phase == 3 && p[0x2f5] != 4) {
    gh_object_step_status status = r201_arm_control(s, policy, f);
@@ -5144,12 +5139,28 @@ static gh_object_step_status r201_arm_move(gh_om_frame_state*s,const gh_boot_wor
  if(s->special_phase==4){if(gh_player_root_rotation_0014f9f0(&s->object->view,w,policy,&pc))return fail(s,pc?pc:0x14f9f0,f,GH_OBJSTEP_UNSUPPORTED);s->special_phase=5;}
  if(s->special_phase==5){if(gh_player_root_translation_0014f928(&s->object->view,w,policy,&pc))return fail(s,pc?pc:0x14f928,f,GH_OBJSTEP_UNSUPPORTED);s->special_phase=6;}
  if(s->special_phase==6){gh_object_step_status e=r201_object_prompt(s,9.0f,f);if(e)return e;s->special_phase=7;}
- if(s->special_phase==7){if(word(p+0x9e0))return fail(s,0x1aa478,f,GH_OBJSTEP_UNSUPPORTED);if(gh_om359_follow_001aade0(arm))return fail(s,c->frontier?c->frontier:0x1aade0,f,GH_OBJSTEP_UNSUPPORTED);s->special_phase=8;}
- if(s->special_phase==8){for(unsigned i=6;i<c->model.part_count&&i<15;i++)if(p[0x640+(i-6)*0x60+0x54]==1)return fail(s,0x173900,f,GH_OBJSTEP_UNSUPPORTED);
-  /* Original14FB48 immediately returns when its real current list count3AE is0. */
-  if(half(p+0x3ae)){
-   gh_object_step_status status=r201_arm_sequence_effect(s,f);if(status)return status;
-  }s->special_phase=9;}
+ if (s->special_phase == 7) {
+   const gh_object_step_status status = r201_arm_flash(s, f);
+   if (status)
+     return status;
+   if (gh_om359_follow_001aade0(arm))
+     return fail(s, c->frontier ? c->frontier : 0x1aade0, f, GH_OBJSTEP_UNSUPPORTED);
+   s->special_phase = 8;
+ }
+ if (s->special_phase == 8) {
+   if (!s->r201_damage.fragments_done) {
+     const gh_object_step_status status = fragment_tick_records(s, w, &c->model, p + 0x400, 6, 15, f);
+     if (status)
+       return status;
+     s->r201_damage.fragments_done = 1;
+   }
+   /* Original14FB48 immediately returns when its real current list count3AE is0. */
+   if (half(p + 0x3ae)) {
+     gh_object_step_status status = r201_arm_sequence_effect(s, f);
+     if (status)
+       return status;
+   }s->special_phase=9;
+ }
  if(s->special_phase==9){if(gh_actor_model_update_hierarchy_00149eb8(&c->model,policy))return fail(s,c->model.frontier?c->model.frontier:0x149eb8,f,GH_OBJSTEP_CALLEE);s->special_phase=10;}
  if(gh_actor_finish_model_resume_0014a038(&arm->finish,&c->model,policy))return fail(s,c->model.frontier?c->model.frontier:0x14a038,f,GH_OBJSTEP_CALLEE);
  s->phase=8;s->complete=1;return GH_OBJSTEP_OK;
@@ -7003,6 +7014,7 @@ gh_object_step_status gh_om_frame_next_call(gh_om_frame_state *s)
   s->special_phase = 0;
   s->om35d_activation_stage = 0;
   memset(&s->r201_arm, 0, sizeof(s->r201_arm));
+  memset(&s->r201_damage, 0, sizeof(s->r201_damage));
   memset(s->damage_calls, 0, sizeof(s->damage_calls));
   memset(&s->om35e, 0, sizeof(s->om35e));
   s->frontier = 0;
@@ -7403,14 +7415,21 @@ gh_object_step_status gh_om_frame_bind_runtime(gh_om_frame_state*s,const gh_om_f
  if(!s||!b||!b->init||!b->canonical_rate||!b->solids)return GH_OBJSTEP_ARGUMENT;
  if(s->runtime_bound){
   const gh_om_frame_runtime *old=&s->runtime;
-  return old->init==b->init&&old->canonical_rate==b->canonical_rate&&old->solids==b->solids&&
-   old->origin_sound==b->origin_sound&&old->context==b->context&&old->break_effect==b->break_effect&&old->create_effect==b->create_effect&&old->break_sound==b->break_sound&&
-   old->break_collision==b->break_collision&&old->remove_sound==b->remove_sound&&old->ik_globals==b->ik_globals&&
-   old->throw_fuse_effect==b->throw_fuse_effect&&old->release_effect==b->release_effect&&old->fragment_atan_coeff==b->fragment_atan_coeff&&
-   old->action_buttons==b->action_buttons&&old->resolve_actor==b->resolve_actor&&
-   old->scene_tables==b->scene_tables&&old->drop_item==b->drop_item&&old->award_item==b->award_item&&
-   old->mount_release==b->mount_release&&old->lever_event==b->lever_event?
-   GH_OBJSTEP_OK:GH_OBJSTEP_ARGUMENT;
+  return old->init == b->init && old->canonical_rate == b->canonical_rate && old->solids == b->solids &&
+                 old->origin_sound == b->origin_sound && old->context == b->context &&
+                 old->break_effect == b->break_effect && old->create_effect == b->create_effect &&
+                 old->break_sound == b->break_sound && old->break_collision == b->break_collision &&
+                 old->remove_sound == b->remove_sound && old->ik_globals == b->ik_globals &&
+                 old->throw_fuse_effect == b->throw_fuse_effect &&
+                 old->release_effect == b->release_effect &&
+                 old->release_effect_timed == b->release_effect_timed &&
+                 old->fragment_atan_coeff == b->fragment_atan_coeff &&
+                 old->action_buttons == b->action_buttons && old->resolve_actor == b->resolve_actor &&
+                 old->scene_tables == b->scene_tables && old->drop_item == b->drop_item &&
+                 old->award_item == b->award_item && old->mount_release == b->mount_release &&
+                 old->lever_event == b->lever_event
+             ? GH_OBJSTEP_OK
+             : GH_OBJSTEP_ARGUMENT;
  }
  s->runtime=*b;s->runtime_bound=1;return GH_OBJSTEP_OK;
 }

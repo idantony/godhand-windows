@@ -15,6 +15,9 @@ typedef struct {gh_game_effects *effects;uint8_t *esp,*emitters;size_t esp_bytes
  * and kind/actor matching. Matchinglive destructors remain strict2FBE50 or
  *302918; no handle0 shortcut, no fake deletion or pool reset. */
 gh_effect_status gh_game_effect_release_00306200(const gh_effect_release_bindings *,const gh_title_player_view *actor,int32_t kind,uint32_t mode,uint32_t *frontier,unsigned *slot);
+gh_effect_status gh_game_effect_release_timed_003063b8(const gh_effect_release_bindings *,
+                                                       const gh_title_player_view *, int32_t, uint32_t,
+                                                       uint8_t, uint32_t *, unsigned *);
 /* Original 3062A8 mode2: increasing active/nonpaused/nonhidden ESP slots,
  * then emitter stop requests. Cursor resumes the first unsuccessful ESP;
  * storage and selected resource must remain bound across retries. */

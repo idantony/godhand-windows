@@ -1,11 +1,13 @@
 #ifndef GH_GAME_ACTOR_MOTION_R202_ESCORT_DEATH_H
 #define GH_GAME_ACTOR_MOTION_R202_ESCORT_DEATH_H
 #include "game_actor_motion_r202_escort.h"
+#include "game_actor_motion_r201_wave456.h"
 /* R201 appearance14 uses EM08's own MD2 death1760/1768, selected
  * by the same443AC0 native205 leaf25EA54. This is a resource certificate,
  * not an admission for unrelated208 actors or their logical variants. */
 static inline int gh_r201_pair205_death_model(const gh_actor_model *m)
 {
+ if(m&&m->motion_owner&&gh_r201_operator206_resource(&m->motion_owner->b))return 1;
   if (!m || !m->enemy_entry || !m->work || m->work->room != 0x201 ||
       !gh_enemy_entry_model_has_registered_resource(m))
     return 0;

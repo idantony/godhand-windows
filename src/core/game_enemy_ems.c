@@ -2799,12 +2799,15 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
             gh_enemy_r703_lethal19_retirement_owner(&entry->move202,entry->enemy202);
         const int r201_wave_dead=kind==0x208&&entry&&entry->enemy202&&
             gh_enemy_r201_wave_retirement_owner(&entry->move202,entry->enemy202);
-        const int r201_dead =r201_wave_dead||(
-            kind == 0x208 && entry && entry->enemy202 && actor == &entry->enemy202->entry && !hp &&
-            object_word(bytes + 0x2f4) == 0x30202 && (object_word(bytes + 0x16d4) & 2u) &&
-            gh_enemy201_is_pair_carrier(&actor->request, actor->b.work->room, request_stamp, bytes[0x1650],
-                                        object_word(bytes + 0x564)) &&
-            gh_enemy_entry_model_has_registered_resource(&actor->initialize.model.model));
+        const int r201_dead =
+            r201_wave_dead ||
+            (kind == 0x208 && entry && entry->enemy202 && actor == &entry->enemy202->entry && !hp &&
+             object_word(bytes + 0x2f4) == 0x30202 && (object_word(bytes + 0x16d4) & 2u) &&
+             (gh_enemy201_is_pair_carrier(&actor->request, actor->b.work->room, request_stamp,
+                                          bytes[0x1650], object_word(bytes + 0x564)) ||
+              (request_stamp == 6 && object_word(bytes + 0x564) == 0x206 &&
+               gh_enemy_r201_pair_retirement_owner(&entry->move202, entry->enemy202))) &&
+             gh_enemy_entry_model_has_registered_resource(&actor->initialize.model.model));
         const int r204_dead=kind==0x205&&entry&&gh_enemy_r204_retirement_owner(&entry->move202,entry->enemy202);
         const int r702_dead=entry&&entry->enemy202&&
             gh_enemy_r702_take19_retirement_owner(&entry->move202,entry->enemy202);

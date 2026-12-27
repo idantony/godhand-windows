@@ -770,6 +770,14 @@ int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room
  if(room==0x201&&request&&request->object_kind==0x208&&!request->dependency_flags){
   static const uint16_t dependencies[]={0x205,0x205,0x202,0x200,0x206};
   const unsigned stamp=request->entry_number;
+  /* SetEm clears the inactive bit on the five solo and six paired
+   * reinforcements from the room's original EM08 placement table. */
+  if (stamp >= 7 && stamp <= 17) {
+    static const uint16_t reinforcements[] = {0x20f, 0x20f, 0x20f, 0x20f, 0x20f, 0x200,
+                                              0x202, 0x205, 0x200, 0x200, 0x202};
+    return request->dependency_kind == reinforcements[stamp - 7] && !request->appearance &&
+           request->flags == 0x40000000u;
+  }
   if(stamp<2||stamp>6)return 0;
   return request->dependency_kind==dependencies[stamp-2]&&
       request->appearance==(stamp<4?14:0)&&

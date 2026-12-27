@@ -26,6 +26,7 @@
 #include "game_enemy_row2.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r201_wave456.h"
+#include "game_actor_motion_r204_unarmed.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_actor_motion_late_take.h"
 #include "game_camera.h"
@@ -6972,6 +6973,22 @@ static int r201_pair_square_take(const gh_enemy_actor *enemy, const gh_title_pla
 /* Native R201 REL0A88 wave: real PL00 Square retained by its own
  * completed wait/turn C1. Logical202 and200 preserve their distinct
  * CAC8/D398/CD00 selectors; no guessed source/MD substitution. */
+/* Native200's issued attack remains the source after20A524 changes
+ * state to02. Match the actual completed interval before the next430. */
+static int r201_md0_attack_square_sample(const gh_actor_motion *m, const uint8_t *p)
+{
+  if (!m || !gh_r201_wave456_resource(&m->b) || !gh_stage2_md0_attack_bound(m) ||
+      word(p + 0x564) != 0x200 || (half(p + 0x3ac) & 0x100u))
+    return 0;
+  static const uint16_t rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c};
+  static const uint8_t intervals[] = {5, 5, 5, 4, 5, 4, 5};
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
+    for (unsigned col = 4; col <= 8; col += 4)
+      if (arena_motion_sample_pair(m, p, rows[i], rows[i] + col, 10, 0, intervals[i], half(p + 0x3ac)))
+        return 1;
+  return 0;
+}
+
 static int r201_wave_square_take(const gh_enemy_actor *enemy, const gh_title_player_view *player, int post)
 {
   if (!enemy || !player)
@@ -6981,8 +6998,9 @@ static int r201_wave_square_take(const gh_enemy_actor *enemy, const gh_title_pla
   const gh_hitarea_object *body = &enemy->hitareas.units[0];
   if (!gh_r201_wave456_resource(&m->b) || !registered_player_take(enemy, body, player, 0x208) ||
       !owned_reaction_invocation(enemy) || !square_combo_packet(body) ||
-      word(player->bytes + 0x2f4) != 0x10b00u || word(player->bytes + 0x5e8) ||
-      word(player->bytes + 0x5fc) || (word(body->bytes + 0x4c) != 3 && word(body->bytes + 0x4c) != 4) ||
+      word(player->bytes+0x2f4)!=0x10b00u||word(player->bytes+0x5fc)||
+  (word(player->bytes+0x5e8)&&!(word(player->bytes+0x5e8)==4&&word(body->bytes+0x4c)==4))||
+  (word(body->bytes+0x4c)!=3&&word(body->bytes+0x4c)!=4) ||
       p[0x17c3] || enemy->timers.held || enemy->timers.loose || enemy->timers.room_weapon_handle ||
       word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x708) || (word(p + 0x16d0) & 0x806020u) ||
       (word(p + 0x16d4) & 0x180040u) || !(number(p + 0x1740) <= 0) || !(number(p + 0x1734) <= 0) ||
@@ -7006,17 +7024,57 @@ static int r201_wave_square_take(const gh_enemy_actor *enemy, const gh_title_pla
     return (post || state == 0x10100u) && arena_motion_sample_pair(m, p, 0x98, 0x9c, 0, 0, 0, 0);
   }
   if (dep == 0x200) {
+    if ((post || state == 0x11500u) && r201_md0_attack_square_sample(m, p))
+      return 1;
     if ((post || state == 0x10000u || state == 0x30000u) &&
         arena_motion_sample_pair(m, p, 0x98, 0x9c, 10, 0, 0, 0))
       return 1;
+    if (post || state == 0x16b00u) {
+      static const unsigned wait_rows[] = {0x3c4, 0x3cc, 0x3d4, 0x3dc, 0x3ec};
+      for (unsigned i = 0; i < sizeof(wait_rows) / sizeof(wait_rows[0]); i++)
+        if (arena_motion_sample_pair(m, p, wait_rows[i], wait_rows[i] + 4, 10, 0, 0, 0))
+          return 1;
+    }
     return (post || state == 0x10800u) && (arena_motion_sample_pair(m, p, 0xdc, 0xe0, 5, 0, 0, 0) ||
                                            arena_motion_sample_pair(m, p, 0xe4, 0xe8, 5, 0, 0, 0));
   }
   return 0;
 }
 
+static int r201_operator206_square_take(const gh_enemy_actor *enemy, const gh_title_player_view *player,
+                                        int post)
+{
+  if (!enemy || !player)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  if (!gh_r201_operator206_resource(&m->b) || !owned_reaction_invocation(enemy) ||
+      !registered_player_take(enemy, body, player, 0x208) || !square_combo_packet(body) ||
+      (word(body->bytes + 0x4c) != 3 && word(body->bytes + 0x4c) != 4) ||
+      word(player->bytes + 0x2f4) != 0x10b00u || word(player->bytes + 0x5e8) ||
+      word(player->bytes + 0x5fc) || p[0x17c3] || p[0x17b9] != 2 || p[0x17ba] || p[0x17bb] != 1 ||
+      p[0x17bc] || p[0x17bd] != 2 || word(p + 0x560) != 0x3d9 || enemy->timers.held ||
+      enemy->timers.loose || enemy->timers.room_weapon_handle || word(p + 0x6ec) || word(p + 0x6f0) ||
+      word(p + 0x708) || (word(p + 0x16d0) & 0x806020u) || (word(p + 0x16d4) & 0x180040u) ||
+      !(number(p + 0x1740) <= 0) || !(number(p + 0x1734) <= 0) || !(number(p + 0x17cc) <= 0))
+    return 0;
+  if (post) {
+    const uint32_t saved = word(p + 0x17ac), power = word(body->bytes + 0x4c);
+    if (!saved || saved > 0x7fff || word(p + 0x17b4) != power ||
+        half(p + 0x54a) != (saved > power ? saved - power : 0) ||
+        word(p + 0x2f4) != (saved > power ? 1u : 2u))
+      return 0;
+  } else if ((word(p + 0x2f4) != 0x10800u && word(p + 0x2f4) != 0x1010800u) || !half(p + 0x54a) ||
+             half(p + 0x54a) >= 0x8000)
+    return 0;
+  return arena_motion_sample_pair(m, p, 0x1594, 0x1598, 5, 0, 0, 0) ||
+         arena_motion_sample_pair(m, p, 0x159c, 0x15a0, 5, 0, 0, 0);
+}
+
 static int escort_square_take(const gh_enemy_actor *enemy,const gh_title_player_view *player,int post)
 {
+ if(r201_operator206_square_take(enemy,player,post))return 1;
  if(r201_pair_square_take(enemy,player,post))return 1;
  const gh_actor_motion *m=&enemy->motion.motion;
  const gh_title_player_view *a=&enemy->entry.object.view;
@@ -7742,8 +7800,8 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
          !(power == ((half(view->bytes + 0x3ac) & 0x100u) ? 6 : 3) && word(view->bytes + 0x564) == 0x252 &&
            em52_wait_square(enemy, player, 0)) &&
          !(r201_wave_square_take(enemy,player,0)&&(uint32_t)power==word(enemy->hitareas.units[0].bytes+0x4c)) &&
-         !(power == 3 && word(view->bytes + 0x564) == 0x205 && escort_square_take(enemy, player, 0)) &&
-         !(power == 4 && r201_pair_square_take(enemy, player, 0)) &&
+         !(power == 3 && (word(view->bytes + 0x564) == 0x205||word(view->bytes + 0x564) == 0x206) && escort_square_take(enemy, player, 0)) &&
+         !(power == 4 && (r201_pair_square_take(enemy, player, 0)||r201_operator206_square_take(enemy,player,0))) &&
          !(power == (half(view->bytes + 0x3ac) == 0x901 ? 6 : 3) &&
            partner_square_take(enemy, player, 0)) &&
          !(r200_em1a_triangle(enemy, view->bytes) && power == 12 &&
@@ -13988,7 +14046,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (call->phase==3&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+3u||
          word(p+0x17b4)!=3))))return stop(frontier,0x20a178);
     const int side_heat=heat_contact&&enemy->entry.b.work->room==0x101;
-    const int escort_square=dependency==0x205&&rank==1&&effect==7&&escort_square_take(enemy,player,0);
+    const int escort_square=(dependency==0x205||dependency==0x206)&&rank==1&&effect==7&&escort_square_take(enemy,player,0);
+    const int r201_operator_square=escort_square&&dependency==0x206;
     const int partner_square=escort_square||((dependency==0x208||dependency==0x21c)&&rank==1&&effect==7&&partner_square_take(enemy,player,0));
     const int em0b_square=dependency==0x20b&&rank==1&&effect==7&&em0b_melee_take(enemy,player,0);
     const int selector3_square=em0b_square||(dependency==0x252&&rank==1&&effect==7&&em52_wait_square(enemy,player,0));
@@ -15587,9 +15646,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 20A7D0 suppresses the ordinary pressure gain for EM27 at rank one. */
         const int card_combo=effect==7&&registered_card_combo_take(enemy,p);
         if((em27_punch||side_em0f)&&p[0x17bd]==2&&rank>=2&&!selector_two_pressure)return stop(frontier,0x26ecd0);
-        if (!rank || p[0x17bd] != ((boss_recovery||side_em0f||card_combo||selector3_square) ? 2u : 1u) || !half(p + 0x54a) || (flags & 0x2cu) ||
-            (behavior & (opening_pair ? 0x806020u : 0x802020u) & ~ignored) ||
-            (status & 0x80040u) || (p[0x2f4] == 1 && p[0x2f5] == 0x16)) {
+        if (!rank ||
+            p[0x17bd] !=
+                ((r201_operator_square || boss_recovery || side_em0f || card_combo || selector3_square)
+                     ? 2u
+                     : 1u) ||
+            !half(p + 0x54a) || (flags & 0x2cu) ||
+            (behavior & (opening_pair ? 0x806020u : 0x802020u) & ~ignored) || (status & 0x80040u) ||
+            (p[0x2f4] == 1 && p[0x2f5] == 0x16)) {
 #ifdef GH_NATIVE_STARTUP_QA
             qa_stamp8_take("reaction-state",enemy,p,body,source,owner,player,rank,call->phase,
                 (unsigned)hit_probe_selector,ordinary_punch,opening_pair,triangle);
@@ -16154,7 +16218,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         !gh_hitarea_object_last_hit_actor(body,&em0b_source)&&em0b_melee_take(enemy,em0b_source,1);
     const int r201_post=effect==7&&!gh_hitarea_object_last_hit_actor(body,&em0b_source)&&r201_wave_square_take(enemy,em0b_source,1);
     const int partner=r201_post||(effect==7&&!gh_hitarea_object_last_hit_actor(body,&em0b_source)&&
-        (word(p+0x564)==0x205?escort_square_take(enemy,em0b_source,1):
+        ((word(p+0x564)==0x205||word(p+0x564)==0x206)?escort_square_take(enemy,em0b_source,1):
          word(p+0x564)==0x252?em52_wait_square(enemy,em0b_source,1):
          (r400_wait_square_take(enemy,em0b_source,1)||
          ((word(p+0x564)==0x208||word(p+0x564)==0x21c)&&partner_square_take(enemy,em0b_source,1)))));
@@ -16838,7 +16902,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
      * The authenticated positive-manager contacts above use CORE0:C,
      * independently of amplified/critical fields and292F08 byte538. */
     const int partner=take_effect==7&&!call->effect&&(r201_wave_square_take(enemy,player,1)||
-    (dependency==0x205?escort_square_take(enemy,player,1):
+    ((dependency==0x205||dependency==0x206)?escort_square_take(enemy,player,1):
      dependency==0x252?em52_wait_square(enemy,player,1):
      (r400_wait_square_take(enemy,player,1)||
      ((dependency==0x208||dependency==0x21c)&&partner_square_take(enemy,player,1)))));

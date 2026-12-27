@@ -16,6 +16,7 @@
 #include "game_actor_motion_r204_md2_locomotion.h"
 #include "game_actor_motion_r204_unarmed_death.h"
 #include "game_actor_motion_r201_wave_death.h"
+#include "game_actor_motion_r201_guard_attack.h"
 #include "game_actor_motion_r204_3b7_death.h"
 #include "game_actor_motion_em60_heavy22.h"
 #include "game_actor_motion_r506_grab.h"
@@ -3099,6 +3100,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r704_hold_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r506_entry_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_md2_locomotion_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r201_guard_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r201_wave_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_unarmed_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_death_parameters(b,motion,candidate,start,blend,flags))return 1;

@@ -6456,6 +6456,7 @@ static int r101_em0f64_sequence_voice(const struct voice *v)
 #include "se_voice_r607_jump75.inc"
 #include "se_voice_r703_em1f_melee.inc"
 #include "se_voice_r703_recovery.inc"
+#include "se_voice_r201_operator_recovery.inc"
 /* The pending command is a copy. Verify it against both the live SEQ row
  * and the expected literal, including across retries. */
 static int literal_pending_sound_row(const gh_actor_motion *m, unsigned count, unsigned index,
@@ -6958,6 +6959,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r804_attack17_core11c_voice(v, origin, sample->data);
   }
+  if(r201_operator_recovery_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r201_operator_recovery_voice(v,origin,sample->data);
   if (r703_em1f_recovery_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r703_em1f_recovery_voice(v, origin, sample->data);
@@ -10064,7 +10068,9 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int rock_cue=r206_rock_profile(candidate,bank,program,p,descriptor.data);
  if(candidate->registered_r206_rock&&(!rock_cue||!r206_rock_bank(s->registry)))return PCM_UNSUPPORTED();
  const int r201_machine_cue=r201_machine_voice_profile(candidate,bank,program,p,descriptor.data);
- if(candidate->registered_r201_machine&&(!r201_machine_cue||!r201_machine_pcm_bank(s->registry,candidate)))return PCM_UNSUPPORTED();
+ if (candidate->registered_r201_machine && candidate->requested_program != 0x7e &&
+     (!r201_machine_cue || !r201_machine_pcm_bank(s->registry, candidate)))
+   return PCM_UNSUPPORTED();
  const int r201_machine_loop=r201_machine_cue&&program==0x7d;
  const int press_loop=press_cue&&program==0xb5;
  if(emad_loop||gate_loop||r806_loop||ts_loop||fuse_loop||fire_loop||press_loop||cart_loop||r201_machine_loop){
@@ -11046,6 +11052,7 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
   * REL22A0 completion uses AFD2/AFS1 on channel49. */
  static const sequence_clip r201_machine = {0x97, 10,     5,      2,          48,        100,
                                             1,    468562, 416417, 0x0901bb80, 0x02007f7f};
+ static const sequence_clip r201_sweep={0x7e,0,0,2,48,100,1,92362,82046,0x0901bb80,0x02007f7f};
  static const sequence_clip r201_complete = {0x0d, 2,     1,     2,          49,        100,
                                              1,    55930, 49664, 0x0901bb80, 0x02007f7f};
  static const sequence_clip r200_catapult={0x32,0,0,2,49,100,1,218578,194212,0x0901bb80,0x02007f7f};
@@ -11170,7 +11177,7 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(!strcmp(archive,"se/r101.afs"))
   return program>=0x28&&program<=0x29?r101_gate+(program-0x28):NULL;
  if(!strcmp(archive,"se/r200.afs"))return program==0x32?&r200_catapult:NULL;
- if(!strcmp(archive,"se/r201.afs"))return program==0x96?&r201_intro:program==0x97?&r201_machine:program==0x0d?&r201_complete:NULL;
+ if(!strcmp(archive,"se/r201.afs"))return program==0x96?&r201_intro:program==0x97?&r201_machine:program==0x0d?&r201_complete:program==0x7e?&r201_sweep:NULL;
  if(!strcmp(archive,"se/r105.afs"))return program==0x32?&r105_gate:NULL;
  if(!strcmp(archive,"se/r600.afs"))return program==0x33?r600_calls:program==0x34?r600_calls+1:NULL;
  if(!strcmp(archive,"se/r102.afs")){
@@ -11295,6 +11302,19 @@ static const sequence_clip*om350_adx_clip(const gh_se_voice_engine*s,const struc
  const sequence_clip*clip=find_sequence_clip(path,2,0x92);
  return clip&&w(v->descriptor)==0x00920002u&&sequence_profile_mode(clip,v->descriptor,0,3)?clip:NULL;
 }
+static const sequence_clip *r201_machine_adx_clip(const gh_se_voice_engine *s, const struct voice *v)
+{
+  const gh_om_factory *factory = NULL;
+  const char *path = NULL;
+  if (!v || v->registered_r201_machine != 1 || v->direct_request || v->part_index != 5 ||
+      v->requested_bank != 2 || v->info.bank != 2 || v->requested_program != 0x7e ||
+      v->info.program != 0x7e || v->variants || !r201_machine_voice_owner(v, &factory) ||
+      gh_audio_external_path(s->registry, 2, &path) || strcmp(path, "se/r201.afs"))
+    return NULL;
+  const sequence_clip *clip = find_sequence_clip(path, 2, 0x7e);
+  return clip && w(v->descriptor) == 0x007e0002u && sequence_profile(clip, v->descriptor) ? clip : NULL;
+}
+
 /* R103 REL0448 attaches each original line to its authored arena stamp. */
 static const sequence_clip *r103_dialogue_clip(const gh_se_voice_engine *s,const struct voice *v)
 {
@@ -12418,6 +12438,7 @@ static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct v
  if(r801_a8_adx_clip(s,candidate)||r203_em0b_shot_clip(s,candidate)||r203_guard_adx_clip(s,candidate)||r704_adx_clip(s,candidate))return 1;
  if(em60_heavy22_adx(s,candidate))return 1;
  if(om350_adx_clip(s,candidate))return 1;
+ if(r201_machine_adx_clip(s,candidate))return 1;
  if(r407_shutter_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL))return 1;
  if(r500_drinking_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&r500_drinking_bank(s->registry))return 1;
  if((candidate->info.bank!=2||candidate->info.program!=10||candidate->descriptor[0x22]!=3)&&
@@ -12982,10 +13003,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  const gh_om_factory *r201_machine_factory = NULL;
  const unsigned r201_machine_kind = r201_machine_voice_birth(model, part, bank, program, key, origin,
                                                              &r201_machine_object, &r201_machine_factory);
- const int r201_machine_site =
-     bank == 2 && model->work && model->work->room == 0x201 && model->root.size >= 0x300 &&
-     ((h(model->root.bytes + 0x2fe) == 0x359 && (program == 0x78 || program == 0x79 || program == 0x7b)) ||
-      (h(model->root.bytes + 0x2fe) == 0x35c && program == 0x7d));
+ const int r201_machine_site=model->work&&model->work->room==0x201&&model->root.size>=0x300&&
+   ((h(model->root.bytes+0x2fe)==0x359&&((bank==2&&(program==0x78||program==0x79||program==0x7a||program==0x7b||program==0x7e))||(!bank&&program==0x11c)))||
+    (h(model->root.bytes+0x2fe)==0x35c&&bank==2&&program==0x7d));
  if (index == 64 && r201_machine_site && !r201_machine_kind)
    return unsupported(s, 0x2cbf78);
  const int press_site=bank==2&&program>=0xb5&&program<=0xb7&&
@@ -13890,6 +13910,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(v->setup_stage==5){
   clip=r103_dialogue_clip(s,v);
   if(!clip)clip=om350_adx_clip(s,v);
+  if(!clip)clip=r201_machine_adx_clip(s,v);
   if(!clip)clip=r203_em0b_shot_clip(s,v);
   if(!clip)clip=em60_heavy22_adx(s,v);
   if(!clip)clip=r801_a8_adx_clip(s,v);
@@ -14975,7 +14996,9 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
    memcmp(descriptor,v->descriptor,48)||gh_audio_sample_at(s->registry,2,h(descriptor+4),&sample,&tail)||sample.size!=16||
    !r206_rock_profile(v,2,v->info.program,descriptor,sample.data))return unsupported(s,0x2ce588);
  }
- if(v->registered_r201_machine&&v->info.pending&&!r201_machine_pcm_bank(s->registry,v))return unsupported(s,0x2ce588);
+ if (v->registered_r201_machine && v->info.pending &&
+     (v->requested_program == 0x7e ? !r201_machine_adx_clip(s, v) : !r201_machine_pcm_bank(s->registry, v)))
+   return unsupported(s, 0x2ce588);
  if(v->registered_r404_press&&v->info.pending){
   uint8_t descriptor[48];gh_sound_span sample,tail;
   if(!r404_press_bank(s->registry)||gh_audio_get_program(s->registry,2,v->requested_program,0,descriptor)||

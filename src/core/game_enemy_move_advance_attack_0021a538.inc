@@ -324,9 +324,10 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int r303_attack=r303_em78_attack_owner(s,p,post_sample);
     const int r702_em25=r702_em25_attack_owner(s,p,post_sample);
     const int r702_em24=r702_em24_attack_owner(s,p,post_sample);
+    const int r201_attack=r201_guard_attack_owner(s,p,post_sample);
     const int canonical_post_sample=s->pending_ai_pc==0x21a538&&post_sample&&
         registered_em00_motion_owner(s,p);
-    const int canonical_attack = native276_attack || r303_attack || original_em65 || r605_attack ||
+    const int canonical_attack = r201_attack || native276_attack || r303_attack || original_em65 || r605_attack ||
                                  r701_em26 || r805_attack || r702_em25 || r702_em24 || em1f ||
                                  mixed_melee || em42_melee || r402_melee || canonical_post_sample ||
                                  registered_unarmed_em00_attack(s, p);

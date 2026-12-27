@@ -192,6 +192,60 @@ gh_effect_status gh_game_effect_release_00306200(const gh_effect_release_binding
  return GH_EFFECT_OK;
 }
 
+/* Actual3063B8: mode1/2 runs2FBA60's ESP VT+34 first; mode0/2
+ * then requests3009F8 emitter stop.2FEBE0 only stores the byte timer. */
+gh_effect_status gh_game_effect_release_timed_003063b8(const gh_effect_release_bindings *b,
+                                                       const gh_title_player_view *actor, int32_t kind,
+                                                       uint32_t mode, uint8_t ticks, uint32_t *f,
+                                                       unsigned *slot)
+{
+  if (!f || !slot)
+    return GH_EFFECT_ARGUMENT;
+  *f = 0;
+  *slot = 0;
+  if ((!actor && kind == -1) || mode > 2)
+    return GH_EFFECT_OK;
+  if (!b || !b->effects || !b->effects->ready || !b->esp || b->esp_bytes < 0x100180 || !b->emitters ||
+      b->emitter_bytes < 0x26060 || (actor && (!actor->bytes || actor->size < 0x214)))
+    return GH_EFFECT_ARGUMENT;
+  if (mode == 1 || mode == 2)
+    for (unsigned i = 0; i < 1024; i++) {
+      const unsigned off = (i >> 5) * 4;
+      const uint32_t bit = UINT32_C(0x80000000) >> (i & 31);
+      if (!(rd(b->esp + 0x100000 + off) & bit) || (rd(b->esp + 0x100080 + off) & bit) ||
+          (rd(b->esp + 0x100100 + off) & bit))
+        continue;
+      uint8_t *p = b->esp + (size_t)i * 0x400;
+      if (rd(p + 0x10c) != (uint32_t)kind)
+        continue;
+      *slot = i;
+      int match = 0;
+      if (!b->actor_match) {
+        *f = 0x2feb80;
+        return GH_EFFECT_UNSUPPORTED;
+      }
+      gh_effect_status status = b->actor_match(b->context, 0, i, actor, &match, f);
+      if (status)
+        return status;
+      if (!match)
+        continue;
+      gh_effect_esp_view view;
+      if (!actor || actor->size != 0xa00 || actor->original_vtable214 != 0x427cf0 ||
+          rd(actor->bytes + 0x214) != 0x427cf0 || (rd(actor->bytes + 0x2fc) >> 16) != 0x359 || kind != 3 ||
+          gh_effect_create_esp_at(b->effects, i, &view) || !view.initialized || view.type != 0x26 ||
+          view.payload != p || view.actor != actor || view.selector != actor || rd(p + 0xf0) != 0x44f880u ||
+          rd(p + 0x23a) != 0x00030001u || !gh_effect_registered_object_esp_is_bound(b->effects, &view)) {
+        *f = 0x2febe0;
+        return GH_EFFECT_UNSUPPORTED;
+      }
+      /* Keep the native2FEC38 lifetime and hidden virtual destructor. */
+      p[0x24c] = ticks;
+    }
+  if (mode == 0 || mode == 2)
+    return gh_game_effect_release_00306200(b, actor, kind, 0, f, slot);
+  return GH_EFFECT_OK;
+}
+
 /* Shared original bank/flag retirement; mode2 visits ESP before emitters. */
 static int live(const uint8_t *masks, unsigned stride, unsigned slot)
 {

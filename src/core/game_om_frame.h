@@ -69,6 +69,7 @@ typedef struct gh_om_frame_runtime {
  gh_object_step_status (*throw_blast_effect)(void *,gh_om364_state *,uint32_t *);
  gh_object_step_status (*stop_throw_voice)(void *,uint32_t,uint32_t *);
  gh_object_step_status (*lever_event)(void *,gh_om_object *,int begin,gh_game_pl_camera **,uint32_t *);
+ gh_actor_motion_status (*release_effect_timed)(void *,const gh_title_player_view *,int32_t,uint32_t,uint8_t,uint32_t *);
 } gh_om_frame_runtime;
 typedef struct gh_om_frame_state {const gh_om_factory *factory;gh_om_object *object;
  const gh_title_player_view *contact634;uint32_t handle,entry,frontier;
@@ -86,6 +87,8 @@ typedef struct gh_om_frame_state {const gh_om_factory *factory;gh_om_object *obj
  /*R204 book20/21/22/23 transaction. Unlike om35d's per-call cursor,
   *6=display countdown,7=box fade,8=book/UI cleanup,9=done survive NextCall. */
  uint8_t r204_book_stage;
+ /* Retry cursor for one original1AA510/1AA6C0 invocation, not a second HP ledger. */
+ struct {uint8_t stage,base_phase,flash_done,fragments_done;} r201_damage;
  uint8_t runtime_bound,special_phase,box_lottery_phase;
  struct {uint8_t stage,mode,phase,root,bind_token,choice,fx_index;unsigned rank;int ended;} r201_arm;
  struct {float delta[3];uint32_t cursor;const gh_title_player_view*player;} ol21;

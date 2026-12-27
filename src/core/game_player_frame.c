@@ -2045,7 +2045,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     gh_title_player_view *r204_md0_receiver = NULL;
     const int r204_md0_take =
         registered_r200 && take_model->motion_owner &&
-        gh_r204_unarmed_md0_attack_bound(take_model->motion_owner) &&
+        gh_stage2_md0_attack_bound(take_model->motion_owner) &&
         source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
         b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r204_md0_receiver) &&
         r204_md0_receiver == &b->player->view && w(take + 0x60) == 3 && override_bank == UINT32_MAX &&

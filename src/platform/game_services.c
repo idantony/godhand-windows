@@ -2092,7 +2092,22 @@ static gh_actor_motion_status release_actor_motion_effect(gh_game_services *s,co
  int32_t kind,uint32_t mode,uint32_t *frontier){
  gh_effect_release_bindings b=player_effect_storage(s);unsigned slot=0;
  gh_effect_status e=gh_game_effect_release_00306200(&b,actor,kind,mode,frontier,&slot);
- return !e?GH_ACTOR_MOTION_OK:e==GH_EFFECT_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;
+ return !e                           ? GH_ACTOR_MOTION_OK
+        : e == GH_EFFECT_UNSUPPORTED ? GH_ACTOR_MOTION_UNSUPPORTED
+                                     : GH_ACTOR_MOTION_CALLEE;
+}
+static gh_actor_motion_status om_motion_effect_timed(void *context, const gh_title_player_view *actor,
+                                                     int32_t kind, uint32_t mode, uint8_t ticks,
+                                                     uint32_t *frontier)
+{
+  gh_game_services *s = context;
+  gh_effect_release_bindings b = player_effect_storage(s);
+  unsigned slot = 0;
+  const gh_effect_status e =
+      gh_game_effect_release_timed_003063b8(&b, actor, kind, mode, ticks, frontier, &slot);
+  return !e                           ? GH_ACTOR_MOTION_OK
+         : e == GH_EFFECT_UNSUPPORTED ? GH_ACTOR_MOTION_UNSUPPORTED
+                                      : GH_ACTOR_MOTION_CALLEE;
 }
 static gh_actor_motion_status om_motion_effect(void *context,const gh_title_player_view *actor,
  int32_t kind,uint32_t mode,uint32_t *frontier)
@@ -18728,6 +18743,8 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
     live.actor!=&entry->object||!live.move202||live.move202->enemy!=enemy||
     &live.move202->death_drop!=drop||live.move202->death_item!=kind||
     !gh_enemy_entry_model_is_registered(live.model))return declared?-1:0;
+ if(s->b.work->room==0x201&&kind==0x3d9&&entry->request.entry_number==6&&entry->request.dependency_kind==0x206)
+  return gh_enemy_r201_operator206_key_drop(live.move202,enemy,kind)?1:-1;
  if(s->b.work->room==0x700&&kind==0x3dc)
   return gh_enemy_r700_native19_selected_drop(live.move202,enemy,kind)?1:-1;
  if((s->b.work->room==0x600&&entry->request.object_kind==0x20d&&
@@ -18797,7 +18814,9 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
                                  actor[0x1650], u32(actor + 0x564)) &&
      s->r201_work.pointer && (u32((const uint8_t *)s->b.work + 0x5ec) & 0x80000000u);
  const int key_drop =
-     key_card || road_key || pair_key || (registered && kind == 0x3e3 && s->b.work->room == 0x701);
+     key_card || road_key || pair_key || (registered>0&&kind==0x3d9&&s->b.work->room==0x201&&
+       enemy->entry.request.entry_number==6&&enemy->entry.request.dependency_kind==0x206) ||
+     (registered && kind == 0x3e3 && s->b.work->room == 0x701);
  const int side_currency=kind==0x3c4&&s->b.work->room==0x101&&actor&&enemy->entry.object.view.size>=0x1651&&
      actor[0x1650]==6&&actor[0x641]==0&&
      ((actor[0x640]==0x16&&u32(actor+0x564)==0x200)||
@@ -18993,11 +19012,16 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
                       r204_key_owner && r204_key_owner->initialization &&
                       r204_key_owner->initialization->stage == 4;
  const gh_om_object *r201_owner = NULL;
- const int pair_key = room == 0x201 && kind == 0x3d9 && s->r201_work.pointer && s->room_state.active &&
-                      s->room_state.size >= 8 && !(u32(s->room_state.active + 4) & 0x80000000u) &&
-                      gh_om_factory_runtime_item_owner(&s->om_factory, item, kind, &r201_owner) &&
-                      r201_owner && r201_owner->initialization && r201_owner->initialization->stage == 4;
- const int road_key = ((room == 0x200 || room == 0x506) && kind == 0x3d9) || r204_key || pair_key;
+ /* The same pickup is assigned twice. The first pair opens JMP3 and
+  * the operator opens JMP1. Each door keeps its own consumed bit. */
+ const int r201_key =
+     room == 0x201 && kind == 0x3d9 && s->r201_work.pointer && s->room_state.active &&
+     s->room_state.size >= 8 &&
+     (!(u32(s->room_state.active + 4) & 0x80000000u) ||
+      (u32(s->r201_work.pointer) == 1 && (u32(s->room_state.active + 4) & 0xd0000000u) == 0x90000000u)) &&
+     gh_om_factory_runtime_item_owner(&s->om_factory, item, kind, &r201_owner) && r201_owner &&
+     r201_owner->initialization && r201_owner->initialization->stage == 4;
+ const int road_key = ((room == 0x200 || room == 0x506) && kind == 0x3d9) || r204_key || r201_key;
  const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
  /* 429AC0 selects 1C1794 (500) or 1C17D8 (200) before 1C2408. */
  const int large_currency=kind==0x3c3&&gh_om_runtime_pickup_supported(room,kind);
@@ -19419,7 +19443,7 @@ static gh_om_frame_runtime room_om_runtime(gh_game_services *s)
    .fragment_atan_coeff=s->b.camera_envelope?s->b.camera_envelope->atan_coeff:NULL,
    .action_buttons=&s->action_buttons,.resolve_actor=om_canopy_actor,.scene_tables=&s->scene_tables,
    .drop_item=om_box_drop_item_002923e8,.award_item=om_item_award_001c2408,
-   .mount_release=room_mount_release_001a7f58};
+   .mount_release=room_mount_release_001a7f58,.release_effect_timed=om_motion_effect_timed};
 }
 
 gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services*s,uint32_t handle,

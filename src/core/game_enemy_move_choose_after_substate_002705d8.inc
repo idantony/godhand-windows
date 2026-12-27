@@ -748,6 +748,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int deck_return=s->pending_ai_pc==0x218c48&&(s->substate67_stage==102||s->substate67_stage==104)&&
         word(p+0x2f4)==0x11300u&&r501_deck_walk_bound(s,p);
     const int exchanged_entry =
+        r201_guard_attack_return(s,p) ||
         r501_deck_combo16_owner(s,p) || r501_deck_approach_owner(s,p) || deck_return || r501_deck_arrival_return(s, p) ||
         r302_walk05_return(s, p) || escort11_return(s, p) || escort29_return(s, p) ||
         r202_charge_return(s, p) || em08_guard_end || em08_rush_end || escort_combo_end || escort_0c_end ||
@@ -761,6 +762,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
          word(p + 0x2f4) == (dependency == 0x252 ? 0x01020100u : 0x20100u) &&
          completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]) &&
          (late_home ||
+          (gh_r201_solo_resource(&return_motion->b) && registered_stage6_owner(s,p) && bound_recovery_row(s,0x98)) ||
           /* Original4331E0 sends all four EM17 dependencies to20FCB8,
            * MOT648 / SEQ9C. 648/64C is the Init/home pair, not this call. */
           (gh_r501_em17_binding(&return_motion->b) && registered_stage6_owner(s, p) &&

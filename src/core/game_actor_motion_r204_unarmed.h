@@ -5,6 +5,7 @@
 #include "game_enemy_model.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_placement_flags.h"
+#include "game_actor_motion_r201_wave456.h"
 #include <string.h>
 static inline uint32_t gh_r204_md0_word(const uint8_t *p)
 {
@@ -78,6 +79,21 @@ static inline int gh_r204_unarmed_md0_attack_bound(const gh_actor_motion *m)
 {
   return m && gh_r204_unarmed_md0_resource(&m->b) && !m->start_frame_bits && m->blend_frames == 10 &&
          m->flags == 2u * m->b.model->root.bytes[0x17c3] &&
+         gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0) &&
+         gh_r204_unarmed_md0_attack_pair(&m->b, m->motion.offset, m->sequence_offset);
+}
+/* The unarmed bridge guard and the R204 fighter issue the same MD0
+ * attack family from different DATs. Validate the original owner before
+ * comparing rows in that actor's resource. The sequence can outlive 15. */
+static inline int gh_stage2_md0_attack_bound(const gh_actor_motion *m)
+{
+  if (gh_r204_unarmed_md0_attack_bound(m))
+    return 1;
+  if (!m || !gh_r201_wave456_resource(&m->b) || m->b.model->enemy_entry->request.dependency_kind != 0x200)
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  return !gh_r204_md0_word(p + 0x6ec) && !gh_r204_md0_word(p + 0x6f0) && !m->start_frame_bits &&
+         m->blend_frames == 10 && p[0x17c3] <= 1 && m->flags == 2u * p[0x17c3] &&
          gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0) &&
          gh_r204_unarmed_md0_attack_pair(&m->b, m->motion.offset, m->sequence_offset);
 }

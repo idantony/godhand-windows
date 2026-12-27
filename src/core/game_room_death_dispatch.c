@@ -2,6 +2,7 @@
 #include "game_enemy_row2.h"
 #include "game_enemy_em11_child.h"
 #include "game_om3bb.h"
+#include "game_om359.h"
 #include "game_om_r202_dagger.h"
 #include <string.h>
 #ifdef GH_NATIVE_STARTUP_QA
@@ -265,7 +266,7 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
   const int exiting_object = borrowed &&
                              (kind == 0x350 || kind == 0x31f || kind == 0x35d || kind == 0x3be ||
                               kind == 0x3bb || kind == 0x3bd || kind == 0x425 || kind == 0x3ae ||
-                              kind == 0x365) &&
+                              kind == 0x365 || kind == 0x359) &&
                              actor == &om_view && b->door.factory &&
                              !gh_om_factory_model_at(b->door.factory, handle, &object_model) &&
                              object_model && object_model->pools == pools &&
@@ -274,6 +275,15 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
   /* OM lookup returned a descriptor copy. Validate the canonical view
    * against the same factory and handle before inspecting its FX slots. */
   const gh_title_player_view *retiring_view = actor;
+  /* State5 can retire the player first. Use the registered arm factory for Work. */
+  if (exiting_object && kind == 0x359) {
+    const gh_om_factory *owner = NULL;
+    const gh_om_object *arm = gh_om359_registered_owner(object_model, &owner);
+    if (!arm || owner != b->door.factory || arm->handle != handle || arm->view.bytes != actor->bytes ||
+        object_model->work != owner->bindings.work)
+      return fail(state, handle, 0x305b90);
+    retiring_view = &arm->view;
+  }
   if (exiting_object && kind == 0x365) {
     const gh_om_factory *owner = NULL;
     const gh_om_object *dagger = gh_om_r202_dagger_owner(object_model, &owner);

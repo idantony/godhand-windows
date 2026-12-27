@@ -140,6 +140,18 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   for(unsigned i=0;i<15;i++)if(!om425_effect_record((const gh_ol25_state*)o->initialization,
     (gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0}))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
+ if (c->request.bank == 1 && (c->request.index == 4 || c->request.index == 5 || c->request.index == 0xa) &&
+     c->request.actor && c->request.actor->size == 0xa00 && h(c->request.actor->bytes + 0x2fe) == 0x359) {
+   const int debris = c->request.index == 0xa;
+   if (!(debris ? gh_om359_control_effect_request(b->model, c)
+                : gh_om359_sequence_effect_request(b->model, c)) ||
+       b->model->work != b->work || c->count != (debris ? 8u : 10u))
+     return fail(c, 0x303a30, GH_EFFECT_UNSUPPORTED);
+   for (unsigned i = 0; i < c->count; i++)
+     if (!om359_effect_record(c->owner, c->request.index << 16 | 1u,
+                              (gh_effect_view){entry.bytes + 16 + i * 0x2f0, 0x2f0}))
+       return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+ }
  if(c->request.bank==1&&(c->request.index==3||c->request.index==0xb)&&c->request.actor&&
     c->request.actor->size>=0x300&&(w(c->request.actor->bytes+0x2fc)>>16)==0x359){
   if(!gh_om359_init_effect_request(b->model,c)||b->model->work!=b->work||
@@ -586,7 +598,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
                 c->configuration_model == b->model &&
                 gh_effect_r700_em0f_combo5f_record(b->model, c->request.actor)) &&
               !paired_hold_request(c, b) && !r601_shield_effect_request(c) && !r202_hold_request(c, b) &&
-              !gh_om359_init_effect_request(b->model, c) && !c->configuration_part4_stun &&
+              !gh_om359_init_effect_request(b->model, c) && !gh_om359_sequence_effect_request(b->model,c) &&
+              !gh_om359_control_effect_request(b->model,c) && !c->configuration_part4_stun &&
               !(c->request.bank == 0x58 && em0a_timed_index(c->request.index)) &&
               !registered_short_counter_effect(c->configuration_model, c->request.actor,
                                                c->request.index)) {
@@ -1296,7 +1309,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
     return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
   }
  }
- if(c->attachment_selector&&!gh_om359_init_effect_request(b->model,c)){
+ if(c->attachment_selector&&!gh_om359_init_effect_request(b->model,c)&&
+    !(c->request.bank==1&&c->request.index==0xa&&gh_om359_control_effect_request(b->model,c))){
   const int16_t room=weapon_swing_room(c->request.actor,c->attachment_selector);
   if(!room||!weapon_effect_model(b->model,c->request.actor,c->attachment_selector)||
      (room==REGISTERED_R702_OM361_SWING?b->work->room!=0x702:(room!=REGISTERED_EM02_SWING&&b->work->room!=room))||!b->model||b->model->work!=b->work||

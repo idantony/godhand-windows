@@ -390,6 +390,22 @@ enum {
 
 /* Declare the native MD2 domain before source validation, so a stale
  * acquisition cannot fall through a historical placement exception. */
+int gh_enemy_r201_operator206_key_drop(const gh_enemy202_move *s, const gh_enemy_actor *a, uint16_t kind)
+{
+  if (!s || !a || s->enemy != a || s->runtime.entry != &a->entry ||
+      s->runtime.motion != &a->motion.motion || s->runtime.timers != &a->timers || kind != 0x3d9 ||
+      s->death_item != kind || s->stage != 8 || s->dispatch_pc != 0x25e600 ||
+      s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 || s->death_fade_phase != DEATH_DROP_AUTHORED ||
+      !gh_r201_operator206_resource(&a->motion.motion.b) ||
+      !gh_r202_escort_bound_death(&a->motion.motion) ||
+      (s->death_drop.selected_kind && s->death_drop.selected_kind != kind))
+    return 0;
+  const uint8_t *p = a->entry.object.view.bytes;
+  return word(p + 0x2f4) == 0x202u && word(p + 0x560) == 0x3d9 && p[0x436] &&
+         (word(p + 0x16d4) & 0x101002u) == 2u && p[0x531] == 0xff && (half(p + 0x62c) & 4u) &&
+         !a->motion.motion.original_call.complete;
+}
+
 static int registered_md2_drop_domain(const gh_enemy202_move *s)
 {
  return s->enemy&&s->runtime.entry==&s->enemy->entry&&
@@ -999,7 +1015,8 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
           s->death_fade_phase = DEATH_DROP_AUTHORED;
         } else if (r506_retained_authored_drop(s, p, item) || r605_retained_reward(s, p, item) ||
                    r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key ||
-                   (item==0x3d9&&gh_enemy201_is_pair_carrier(&entry->request,entry->b.work->room,stamp,p[0x1650],word(p+0x564)))||
+                   (item==0x3d9&&(gh_enemy201_is_pair_carrier(&entry->request,entry->b.work->room,stamp,p[0x1650],word(p+0x564))||
+                    (gh_r201_operator206_resource(&s->runtime.motion->b)&&gh_r202_escort_bound_death(s->runtime.motion))))||
                    r203_retained_drop(s, p, item) ||
                    (item == 0x3c3 &&
                     (r702_take19_authored_currency(s, p) || r802_exchanged_currency(s, p) ||

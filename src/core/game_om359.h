@@ -28,6 +28,8 @@ unsigned gh_om359_motion_row(const gh_actor_motion *);
 int gh_om359_parameters(const gh_actor_motion_bindings *, size_t, size_t, uint32_t, uint32_t, uint16_t);
 const uint8_t *gh_om359_effect_record(const gh_actor_model *, const gh_title_player_view *);
 int gh_om359_sequence_effect_request(const gh_actor_model *, const gh_effect_create_call *);
+int gh_om359_control_effect_request(const gh_actor_model *,const gh_effect_create_call *);
+int gh_om359_control_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_om359_init_effect_request(const gh_actor_model *,const gh_effect_create_call *);
 gh_scene_placement_status gh_om359_set_parent_001aad88(gh_om_object *arm,gh_om_object *parent,int32_t part,const float position[4],const float rotation[4]);
 gh_scene_placement_status gh_om359_follow_001aade0(gh_om359_state *);

@@ -1,4 +1,5 @@
 #include "game_actor_motion_r201_wave_death.h"
+#include "game_actor_motion_r204_unarmed.h"
 int gh_enemy_r201_wave_retirement_owner(const gh_enemy202_move *s, const gh_enemy_actor *a)
 {
   if (!s || !a || s->enemy != a || s->runtime.entry != &a->entry ||
@@ -29,9 +30,17 @@ static int r201_wave_death_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (p[0x2f5] || p[0x2f6] || s->death_phase > 1)
     return 0;
   const unsigned dep = word(p + 0x564);
+  if(dep==0x200&&gh_stage2_md0_attack_bound(m)&&completed_registered_motion_call(s,0,10,0)&&
+     !m->step_stage&&!m->sequence_stage&&!m->sequence_pending)return 1;
   if (dep == 0x202)
     return (bound_recovery_row(s, 0x650) && completed_registered_motion_call(s, 0, 10, 0)) ||
            (bound_recovery_row(s, 0x98) && completed_registered_motion_call(s, 0, 0, 0));
+  if (completed_registered_motion_call(s, 0, 10, 0)) {
+    static const unsigned wait_rows[] = {0x3c4, 0x3cc, 0x3d4, 0x3dc, 0x3ec};
+    for (unsigned i = 0; i < sizeof(wait_rows) / sizeof(wait_rows[0]); i++)
+      if (bound_recovery_row(s, wait_rows[i]))
+        return 1;
+  }
   return (bound_recovery_row(s, 0x98) && completed_registered_motion_call(s, 0, 10, 0)) ||
          ((bound_recovery_row(s, 0xdc) || bound_recovery_row(s, 0xe4)) &&
           completed_registered_motion_call(s, 0, 5, 0));

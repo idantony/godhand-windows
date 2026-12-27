@@ -70,6 +70,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
             ? 0x1578u
             : 0;
     const size_t destination_row = at07_goto_row                      ? at07_goto_row
+                                   : (walk_owner && gh_r201_solo_resource(&motion->b)) ? 0xd10
                                    : md4_goto                         ? md4_goto
                                    : deck_row                         ? deck_row
                                    : r607_goto_row                    ? r607_goto_row

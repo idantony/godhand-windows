@@ -35,4 +35,32 @@ static inline int gh_r201_wave456_resource(const gh_actor_motion_bindings *b)
          !gh_r202_entry_word(p + 0x164c) && !p[0x1650] && p[0x1651] == e->request.entry_number &&
          (uint16_t)gh_r202_entry_word(p + 0x640) == e->request.entry_number;
 }
+static inline int gh_r201_operator206_resource(const gh_actor_motion_bindings *b)
+{
+  return gh_r201_wave456_resource(b) && b->model->enemy_entry->request.entry_number == 6 &&
+         b->model->enemy_entry->request.dependency_kind == 0x206 &&
+         b->model->enemy_entry->initialize.model.occurrence == 4 && b->model->part_count == 32;
+}
+/* REL1248 activates one of the five EM08/MD3 units through SetEm. */
+static inline int gh_r201_solo_resource(const gh_actor_motion_bindings *b)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !e->b.work || e->b.work->room != 0x201 || b->work != e->b.work || m->work != e->b.work ||
+      m != &e->initialize.model.model || m->root.bytes != e->object.view.bytes || m->root.size < 0x1898 ||
+      !m->parts_ready || m->part_count != 29 || !gh_enemy_entry_model_has_registered_resource(m) ||
+      !gh_enemy_stage2_is_cem00_entry(&e->request, 0x201) || e->request.entry_number < 7 ||
+      e->request.entry_number > 11 || e->request.dependency_kind != 0x20f ||
+      e->initialize.model.occurrence != 3 || !e->resource.file_extent_known || e->resource.kind != 0x208 ||
+      e->resource.file_extent != 4093120u || e->resource.size < e->resource.file_extent ||
+      b->resource != e->resource.bytes || b->resource_bytes != e->resource.file_extent ||
+      b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
+      b->borrowed_resource_handle || b->borrowed_resource_snapshot_known)
+    return 0;
+  const uint8_t *p = e->object.view.bytes;
+  return (gh_r202_entry_word(p + 0x2fc) >> 16) == 0x208 && gh_r202_entry_word(p + 0x564) == 0x20f &&
+         gh_r202_entry_word(p + 0x1644) == e->request.flags && gh_r202_entry_word(p + 0x1648) == 0x20f &&
+         !gh_r202_entry_word(p + 0x164c) && !p[0x1650] && p[0x1651] == e->request.entry_number &&
+         (uint16_t)gh_r202_entry_word(p + 0x640) == e->request.entry_number;
+}
 #endif
