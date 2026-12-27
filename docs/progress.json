@@ -1,5 +1,88 @@
 {
   "schema_version": 1,
+  "stage8_entry": {
+    "source": "34828b088d7005a53150f76834391455da3ff007",
+    "date": "2026-12-28",
+    "scope": "Separate checkpoint runs on development sources before formatting. Selected frames rendered. Assisted positioning, three cards, actor holds and scripted defeats. Window cadence comparisons use a recorded exit schedule. No waveform or unassisted clear claim.",
+    "windows": {
+      "arena": {
+        "ticks": [
+          705,
+          2580
+        ],
+        "active_rooms": [
+          "703",
+          "701"
+        ],
+        "first_active_ticks": [
+          705,
+          1894
+        ],
+        "matched_gameplay_samples": 1876,
+        "scenes_presented": 687,
+        "world_composite_pairs": 6,
+        "black_images": 1,
+        "strict_verification": false,
+        "exit_waits": 26,
+        "matched_exit_schedule": 26,
+        "sound_node_count_differences": 24,
+        "raw_ready_differences": 24,
+        "window_cadence_matched_wait_rows": 26
+      },
+      "gate": {
+        "ticks": [
+          731,
+          3240
+        ],
+        "active_rooms": [
+          "701",
+          "704"
+        ],
+        "first_active_ticks": [
+          731,
+          1527
+        ],
+        "matched_gameplay_samples": 2510,
+        "scenes_presented": 691,
+        "world_composite_pairs": 6,
+        "black_images": 0,
+        "strict_verification": false,
+        "exit_waits": 26,
+        "matched_exit_schedule": 26,
+        "sound_node_count_differences": 24,
+        "raw_ready_differences": 14,
+        "window_cadence_matched_wait_rows": 26
+      },
+      "stage8_entry": {
+        "ticks": [
+          703,
+          6230
+        ],
+        "active_rooms": [
+          "704",
+          "021",
+          "802"
+        ],
+        "first_active_ticks": [
+          703,
+          4255,
+          5087
+        ],
+        "matched_gameplay_samples": 5528,
+        "scenes_presented": 1107,
+        "world_composite_pairs": 6,
+        "black_images": 0,
+        "strict_verification": false,
+        "exit_waits": 27,
+        "matched_exit_schedule": 27,
+        "sound_node_count_differences": 24,
+        "raw_ready_differences": 24,
+        "window_cadence_matched_wait_rows": 27
+      }
+    },
+    "focused_native_checks": 105,
+    "tool_tests": 3
+  },
   "stage7_entry": {
     "source": "e1fa6413552ad384944880543b41856b5de39567",
     "date": "2026-12-27",

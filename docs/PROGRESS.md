@@ -5,6 +5,42 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="stage8-entry"></a>
+## Stage 7 arenas and Stage 8 entry / 第七关竞技场与第八关入口
+
+Three Windows replays started from separate checkpoints. In R703 the test
+held actors and marked the boss defeated after EV7A. In R701 it supplied
+three cards on the first inspection and positioned the player at the gate.
+The game took the cards, opened the gate and enabled the exit. In R704
+the test held enemies and marked the boss defeated after EV29. The game
+ran EV30, entered results at update 4,255 and reached R802 at 5,087 after
+menu input. A separate R802 checkpoint replay matched the first 450
+updates with enemies free to act.
+
+三段 Windows 回放分别从检查点启动。R703 测试暂停角色行动，在 EV7A 后将首领
+标记为已击败。R701 测试在首次检查大门时补给三张卡，并把玩家移到门前。
+游戏收取卡片、打开大门并启用出口。R704 测试暂停敌人行动，在 EV29 后将首领
+标记为已击败。游戏播放 EV30，在第 4,255 次更新时进入结算，随后接收菜单输入，
+在第 5,087 次更新时进入 R802。单独从 R802 检查点启动后，敌人可自由行动，
+前 450 次更新与转场路线一致。
+
+| Route / 路线 | Matching gameplay samples / 状态匹配 | Frames presented / 显示帧 | Paced sound waits / 同节奏声音等待 | Fast differences, nodes / readiness / 快速回放差异（节点数、就绪状态） |
+| --- | ---: | ---: | ---: | ---: |
+| R703 → R701 | 1,876 / 1,876 | 687 | 26 / 26 | 24 / 24 |
+| R701 → R704 | 2,510 / 2,510 | 691 | 26 / 26 | 24 / 14 |
+| R704 → R021 → R802 | 5,528 / 5,528 | 1,107 | 27 / 27 | 24 / 24 |
+
+The renderer reported no error in the 18 sampled world/composite pairs.
+One early R703 composite was black with a visible world pass. All three
+strict fast comparisons failed on sound timing. At window cadence with
+the recorded exit schedule, all 11 fields matched for all 79 waits.
+Continuous drawing, audio waveforms and unassisted clears remain open.
+
+共采集 18 组场景图和合成图，渲染器未报错。R703 开头一张合成图为黑屏，
+对应场景图有画面。三次快速回放均因声音时序差异未通过严格检查。使用已记录的
+退出时序并按窗口节奏回放后，79 条等待记录的 11 个字段全部匹配。连续绘制、
+音频波形和无辅助通关仍待验证。
+
 <a id="stage7-entry"></a>
 ## From Stage 6 to Stage 7 / 从第六关进入第七关
 
