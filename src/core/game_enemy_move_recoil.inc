@@ -2948,7 +2948,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_boot_work *work=entry->b.work;
     const uint32_t dependency=word(p+0x564);
-    if(dependency==0x276&&work->room==0x700&&half(p+0x2f4)==0x1901)
+    if(((dependency==0x276&&work->room==0x700)||(dependency==0x275&&work->room==0x401))&&half(p+0x2f4)==0x1901)
         return advance_r700_native19_0025b158(s,p);
     /* An old R102 placement gate must not mask a rejected issued Square
      * certificate. Only the new phase-zero Give7/0101 entry is affected. */

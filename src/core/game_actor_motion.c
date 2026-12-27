@@ -61,6 +61,8 @@
 #include "game_actor_motion_r302_square.h"
 #include "game_actor_motion_r302_signal8f.h"
 #include "game_actor_motion_r302_reinforcement.h"
+#include "game_actor_motion_r302_reinforcement_attack.h"
+#include "game_actor_motion_r403_em06.h"
 #include "game_actor_motion_r401_wait.h"
 #include "game_actor_motion_r804_entry.h"
 #include "game_actor_motion_r704_ranged23.h"
@@ -106,6 +108,7 @@
 #include "game_actor_motion_r202_melee.h"
 #include "game_enemy_recovery_rows.h"
 #include "game_enemy_home_rows.h"
+#include "game_actor_motion_r408_bridge_home.h"
 #include "registered_em27_room363.h"
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
@@ -2383,6 +2386,7 @@ int gh_actor_motion_r203_em0b_owner(const gh_actor_motion_bindings *b)
 /* An interrupted C1 remains bound after the last point of HP is lost. */
 int gh_actor_motion_r203_em0b_binding(const gh_actor_motion_bindings *b)
 {
+ if(gh_r403_em06_resource(b,0x20b))return 1;
  if(!b||!b->model||!b->work||b->work->room!=0x203||!b->resource||
     !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
  const gh_actor_model*m=b->model;const gh_enemy_entry*e=m->enemy_entry;const uint8_t*p=m->root.bytes;
@@ -2422,11 +2426,11 @@ static int r203_partner_binding(const gh_actor_motion_bindings*b,unsigned dep,un
 }
 int gh_actor_motion_r203_em08_binding(const gh_actor_motion_bindings*b)
 {
- return r203_partner_binding(b,0x208,1);
+ return gh_r403_em06_resource(b,0x208)||r203_partner_binding(b,0x208,1);
 }
 int gh_actor_motion_r203_em1c_binding(const gh_actor_motion_bindings*b)
 {
- return r203_partner_binding(b,0x21c,2)&&gh_enemy_entry_model_requests_weapon(b->model,0x366)&&
+ return (gh_r403_em06_resource(b,0x21c)||r203_partner_binding(b,0x21c,2))&&gh_enemy_entry_model_requests_weapon(b->model,0x366)&&
     !rd(b->model->root.bytes+0x6f0);
 }
 int gh_actor_motion_r203_em08_owner(const gh_actor_motion_bindings*b)
@@ -3443,6 +3447,51 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
  }
  if (gh_r804_entry_binding(b) && b->model->root.bytes[0x2f5] == 0x98)
    return gh_r804_entry_parameters(b, motion, candidate, start, blend, flags);
+ if (gh_r401_em75_binding(b)) {
+   const uint8_t *p = b->model->root.bytes;
+   if (half(p + 0x2f4) == 0x1901)
+     return !p[0x2f7] && p[0x2f6] <= 1 && !half(p + 0x54a) && !start && !blend && !flags &&
+            motion == rd(b->resource + 0x2374) && candidate == rd(b->resource + 0x2378);
+   if (half(p + 0x2f4) == 0x1700) {
+     const unsigned row = (rd(p + 0x16d4) & 0x80u) ? 0x22ec : 0x2324;
+     return !p[0x2f7] && p[0x2f6] <= 1 && half(p + 0x54a) && !start && blend == 3 && !flags &&
+            motion == rd(b->resource + row) &&
+            (candidate == rd(b->resource + row + 4) || candidate == rd(b->resource + row + 8));
+   }
+ }
+ if (gh_r401_em75_binding(b) && (b->model->root.bytes[0x2f5] == 5 || b->model->root.bytes[0x2f5] == 8)) {
+   const uint8_t *p = b->model->root.bytes;
+   if (p[0x2f4] || p[0x2f6] > 1 || p[0x17c3] || start || flags)
+     return 0;
+   if (p[0x2f5] == 5)
+     return !p[0x2f7] && blend == 10 && motion == rd(b->resource + 0x227c) &&
+            candidate == rd(b->resource + 0x2280);
+   return p[0x2f7] <= 1 && blend == 5 &&
+          ((motion == rd(b->resource + 0x22a4) && candidate == rd(b->resource + 0x22a8)) ||
+           (motion == rd(b->resource + 0x22ac) && candidate == rd(b->resource + 0x22b0)));
+ }
+ /*435D60[275/276-202] shares214B74: original2294/229C,
+  *selected direction or the single native variant2 MT draw. */
+ if (gh_r401_em75_binding(b) && half(b->model->root.bytes + 0x2f4) == 0x900) {
+   const uint8_t *p = b->model->root.bytes;
+   if (p[0x2f6] > 1 || p[0x2f7] > 2 || p[0x17c3] || start || blend != 10 || flags || !half(p + 0x54a))
+     return 0;
+   const unsigned row =
+       gh_r700_native_authored_call_row(b->resource, b->resource_bytes, motion, candidate, blend, flags);
+   return (row == 0x2294 || row == 0x229c) && (p[0x2f7] == 2 || row == 0x2294 + 8u * p[0x2f7]);
+ }
+ if (gh_r401_em75_binding(b) && b->model->root.bytes[0x2f5] == 6) {
+   const uint8_t *p = b->model->root.bytes;
+   return !p[0x2f4] && !p[0x2f7] && p[0x2f6] <= 1 && !start && p[0x17c3] <= 1 && flags == 2u * p[0x17c3] &&
+          blend == 10 && motion == rd(b->resource + 0x228c) && candidate == rd(b->resource + 0x2290);
+ }
+ if (gh_r401_em75_binding(b) && b->model->root.bytes[0x2f5] == 0x8a) {
+   const uint8_t *p = b->model->root.bytes;
+   unsigned phase = p[0x2f6];
+   unsigned row = phase < 2 ? 0x23d8 : phase < 4 ? 0x23e0 : 0x2388;
+   return !p[0x2f4] && !p[0x2f7] && phase <= 5 && !start && !flags && blend == (phase < 2 ? 3u : 0u) &&
+          motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4);
+ }
  if(gh_r401_wait_binding(b)&&b->model->root.bytes[0x2f5]==0x96)
   return gh_r401_wait_parameters(b,motion,candidate,start,blend,flags);
  if(b->work&&b->work->room==0x203&&b->model->root.bytes&&b->model->root.size>0x17c3&&
@@ -3465,8 +3514,18 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
      half(b->model->root.bytes + 0x2f4) == 0x4b00)
    return gh_r302_grab_parameters(b, motion, candidate, start, blend, flags);
  if(gh_r302_signal8f_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r408_bridge_home_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r302_reinforcement_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r403_em06_follow_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r302_reinforcement_jump_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if (gh_r302_reinforcement_attack_parameters(b, motion, candidate, start, blend, flags))
+   return 1;
+ if (gh_r302_reinforcement_approach_parameters(b, motion, candidate, start, blend, flags))
+   return 1;
+ if (gh_r302_reinforcement_creep_parameters(b, motion, candidate, start, blend, flags))
+   return 1;
+ if (gh_r403_em06_entry_parameters(b, motion, candidate, start, blend, flags))
+   return 1;
  if(gh_r302_reinforcement_home_parameters(b,motion,candidate,start,blend,flags))return 1;
  /* Original24C62C's two MD0 front rows have an independent receipt. */
  if(b->work&&b->model->enemy_entry&&b->model->root.bytes&&b->model->root.size>0x2f7&&

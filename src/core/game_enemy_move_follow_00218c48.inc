@@ -5,7 +5,7 @@ static gh_actor_motion_status r408_bridge_arrival_wait(gh_enemy202_move *s, uint
   gh_enemy_actor *e = s->enemy;
   gh_actor_motion *m = s->runtime.motion;
   uint32_t pc = 0;
-  if (!r408_bridge_follower_owner(s, p) || word(p + 0x16c4) != 4 || half(p + 0x2f4) != 0x1300 || p[0x2f7] ||
+  if (!r408_bridge_follower_owner(s, p) || half(p + 0x2f4) != 0x1300 || p[0x2f7] ||
       (p[0x2f6] != 10 && p[0x2f6] != 11))
     return stop(s, 0x219b74, GH_ACTOR_MOTION_UNSUPPORTED);
   if (!s->substate67_stage)
@@ -80,6 +80,41 @@ static gh_actor_motion_status r408_bridge_arrival_wait(gh_enemy202_move *s, uint
   }
   return advance_state0_tail(s, p);
 }
+static int r403_em06_follow_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      p != s->enemy->entry.object.view.bytes || s->pending_ai_pc != 0x218c48 || word(p + 0x16c4) != 3 ||
+      !positive_hp(p) || !registered_motion(&s->runtime) || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s) || !gh_r403_em06_resource(&s->runtime.motion->b, 0) ||
+      word(p + 0x6ec) || s->enemy->timers.loose || s->enemy->timers.room_weapon_factory ||
+      s->enemy->timers.room_weapon_handle)
+    return 0;
+  const gh_enemy_timers *t = &s->enemy->timers;
+  const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(t);
+  if (word(p + 0x564) == 0x21c) {
+    if (!held || !held->weapon || held->weapon->kind != 0x366 || held->attach_stage != 5 ||
+        held != gh_enemy_timers_held_weapon_runtime_at(t, held->weapon->handle) ||
+        held->parent != &s->enemy->entry.object.view ||
+        held->parent_model != &s->enemy->entry.initialize.model.model ||
+        !gh_enemy_entry_model_requests_weapon(held->parent_model, 0x366))
+      return 0;
+  } else if (held || t->held || word(p + 0x6f0))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const unsigned row = gh_r403_em06_follow_directory(&m->b);
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (c->active && !c->complete)
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, m, row, row + 4, 0, 10,
+                                                      2u * p[0x17c3], 1);
+  if (gh_r403_em06_follow_row(m))
+    return 1;
+  if (half(p + 0x2f4) != 0x1300 || p[0x2f6] || p[0x2f7])
+    return 0;
+  const unsigned landing = gh_r403_em06_jump_base(&m->b) + 8;
+  return completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) && bound_recovery_row(s, landing) &&
+         m->motion.frames && card_attack_ended(m, p, m->motion.frames, half(p + 0x3ac));
+}
 static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -88,7 +123,9 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     const gh_title_player_view *actor=&enemy->entry.object.view;
     uint32_t pc=0;
     const uint32_t dependency=word(p+0x564);
-    if(r408_bridge_follower_owner(s,p)&&word(p+0x16c4)==4&&p[0x2f6]>=10)
+    /*436660 dispatches phase10/11 before436690 reads home mode.
+     * Scripted0/4 handoff retains this real98 wait; no rebind or timer reset. */
+    if(r408_bridge_follower_owner(s,p)&&(p[0x2f6]==10||p[0x2f6]==11))
       return r408_bridge_arrival_wait(s,p);
     const unsigned stamp=half(p+0x640);
     const uint32_t mode=word(p+0x16c4);
@@ -149,6 +186,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         em05_walk || r206_walk || r604_walk || md2_walk ||
         (dependency != 0x227 && (mode == 6 || mode == 2) && registered_home_owner(s, p));
     /* 436690[3] -> 218FC4, 4368E0[244-202] -> 219010. */
+    const int r403_pursuit=r403_em06_follow_owner(s,p);
     const int mixed_pursuit = work->room == 0x803 && mode == 3 && dependency == 0x244 && !stamp &&
                               p[0x1650] == 35 && !p[0x17c3] && !word(p + 0x6ec) && !word(p + 0x6f0) &&
                               gh_enemy_mixed_matches_runtime(&enemy->entry.request, 0x803, dependency) &&
@@ -172,7 +210,8 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                                     r300_home_equipment(s) && !enemy->timers.loose && !word(p + 0x6ec)
                                 ? r300_destination_row(dependency)
                                 : 0;
-    const size_t destination_row = r408_follower                                       ? 0xc0u
+    const size_t destination_row = r403_pursuit ? gh_r403_em06_follow_directory(&motion->b)
+                                   : r408_follower                                       ? 0xc0u
                                    : r406_home                                         ? 0x25ecu
                                    : r402_home_walk                                    ? 0xc0u
                                    : street                                            ? street
@@ -234,7 +273,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                                            : bound_recovery_row(s, destination_row)))))));
     /* Original436690 mode3 shares mode1's 218FC4 dependency row table.
      * Its tail additionally performs the original near-player ray/choice. */
-    const int registered_pursuit=(mixed_pursuit||(dependency==0x200&&
+    const int registered_pursuit=(r403_pursuit||mixed_pursuit||(dependency==0x200&&
         registered_unarmed_destination_kind(s,p,3)))&&
         ((half(p+0x2f4)==0x1300&&p[0x2f6]<=1&&!p[0x2f7])||destination_resume);
     const int r202_escape=r202_escort_escape_owner(s,p);
@@ -345,43 +384,62 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         s->substate67_stage=p[0x2f6]?95:94;
     }
     if(s->substate67_stage==94){
-        if(!r102&&(word(p+0x6ec)||(!registered_walk&&!r200_home&&!r101_armed&&!returning_attached&&gh_enemy_timers_weapon_kind(&enemy->timers))))
-            return stop(s,0x219364,GH_ACTOR_MOTION_UNSUPPORTED);
-        const gh_object_view *resource=&enemy->entry.resource;
-        gh_actor_motion_call *call=&s->substate67_motion;
-        if(!call->active){
-            /* Modes 0, 2, 6 and 8 use the same dependency table. Mode 3
+      if (!r102 &&
+          (word(p + 0x6ec) || (!registered_walk && !r403_pursuit && !r200_home && !r101_armed &&
+                               !returning_attached && gh_enemy_timers_weapon_kind(&enemy->timers))))
+        return stop(s, 0x219364, GH_ACTOR_MOTION_UNSUPPORTED);
+      const gh_object_view *resource = &enemy->entry.resource;
+      gh_actor_motion_call *call = &s->substate67_motion;
+      if (!call->active) {
+        /* Modes 0, 2, 6 and 8 use the same dependency table. Mode 3
              * uses 10B0/10B4 for the EM14 and EM15 walking animation. */
-            size_t row=dependency==0x200?0xc0:(em0a||(arena_reinforcement&&dependency==0x20a))?0x840:0x660;
-            if(registered_destination||registered_pursuit||registered_walk)row=destination_row;
-            if(r802_pickup)row=0x35e4;
-            if(em25_pickup)row=0x3ca0;
-            if(r200_home)row=dependency==0x20c?0x1ec4:r200_em1a_home?0x10c0:
-                dependency==0x202?0x660:0xc0;
-            /* Mode 7 uses 436AE0, not the pursuit table at 4366E0. */
-            if(explosive_escape)row=r700_warning_owner(s,p)?gh_r700_warning_row(&motion->b):r202_escape?0x1578:dependency==0x227?0x114:0xd10;
-            if(arena_boss)row=0x10b0;
-            if(r101_armed)row=0x4b8;
-            if(r102)row=held?(held->weapon->kind==0x3b7?0x4f4:0x4b8):word(p+0x6ec)?0x4b8:0xd10;
-            /* 436774 dispatches EM27 to 218D5C and its C0/C8 pair. */
-            if(east_em27_home||exchanged_route)row=0xc0;
-            /* 219360 overrides the dependency row after dispatch. A live
+        size_t row = dependency == 0x200                                      ? 0xc0
+                     : (em0a || (arena_reinforcement && dependency == 0x20a)) ? 0x840
+                                                                              : 0x660;
+        if (registered_destination || registered_pursuit || registered_walk)
+          row = destination_row;
+        if (r802_pickup)
+          row = 0x35e4;
+        if (em25_pickup)
+          row = 0x3ca0;
+        if (r200_home)
+          row = dependency == 0x20c ? 0x1ec4 : r200_em1a_home ? 0x10c0 : dependency == 0x202 ? 0x660 : 0xc0;
+        /* Mode 7 uses 436AE0, not the pursuit table at 4366E0. */
+        if (explosive_escape)
+          row = r700_warning_owner(s, p) ? gh_r700_warning_row(&motion->b)
+                : r202_escape            ? 0x1578
+                : dependency == 0x227    ? 0x114
+                                         : 0xd10;
+        if (arena_boss)
+          row = 0x10b0;
+        if (r101_armed)
+          row = 0x4b8;
+        if (r102)
+          row = held ? (held->weapon->kind == 0x3b7 ? 0x4f4 : 0x4b8) : word(p + 0x6ec) ? 0x4b8 : 0xd10;
+        /* 436774 dispatches EM27 to 218D5C and its C0/C8 pair. */
+        if (east_em27_home || exchanged_route)
+          row = 0xc0;
+        /* 219360 overrides the dependency row after dispatch. A live
              * attached OM363 follows 21936C..219384, selecting 4B8/4BC. */
-            if(returning_attached)row=0x4b8;
-            const size_t candidate=(street||at07_goto_row)?destination_seq:
-                deck_row?deck_seq:row+(((east_em27_home&&!returning_attached)||exchanged_route)?8:4);
-            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<candidate+4||
-                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
-                return stop(s,0x219358,GH_ACTOR_MOTION_BOUNDS);
-            gh_actor_motion_status status = gh_actor_motion_call_open_parameters_002a8578(
-                call, motion, &motion->b, word(resource->bytes + row), word(resource->bytes + candidate),
-                /* 2193B4 sets t1=0 for both arena escape rows. */
-                0, 10, p[0x17c3] ? 2 : 0,
-                (r200_home && dependency == 0x202) || r202_escape ||
-                    (explosive_escape && (work->room == 0x101 || r700_warning_owner(s, p))) ||
-                    (!r101_home && !r200_home && !explosive_escape));
-            if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
-        }
+        if (returning_attached)
+          row = 0x4b8;
+        const size_t candidate =
+            (street || at07_goto_row) ? destination_seq
+            : deck_row ? deck_seq
+                       : row + (((east_em27_home && !returning_attached) || exchanged_route) ? 8 : 4);
+        if (!resource->bytes || !resource->file_extent_known || resource->file_extent < candidate + 4 ||
+            resource->file_extent > resource->size || motion->b.resource != resource->bytes)
+          return stop(s, 0x219358, GH_ACTOR_MOTION_BOUNDS);
+        gh_actor_motion_status status = gh_actor_motion_call_open_parameters_002a8578(
+            call, motion, &motion->b, word(resource->bytes + row), word(resource->bytes + candidate),
+            /* 2193B4 sets t1=0 for both arena escape rows. */
+            0, 10, p[0x17c3] ? 2 : 0,
+            (r200_home && dependency == 0x202) || r202_escape ||
+                (explosive_escape && (work->room == 0x101 || r700_warning_owner(s, p))) ||
+                (!r101_home && !r200_home && !explosive_escape));
+        if (status)
+          return stop(s, call->frontier ? call->frontier : 0x2a8578, status);
+      }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         put(p+0x5f0,90);

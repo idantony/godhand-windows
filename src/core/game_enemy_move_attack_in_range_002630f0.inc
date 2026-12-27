@@ -437,7 +437,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
     enemy->b.entry.init->random = random;
     return GH_ACTOR_MOTION_OK;
   }
-  if (r300_street_owner(s, p) && (dependency == 0x22f || dependency == 0x21e)) {
+  if ((r300_street_owner(s, p) || r302_reinforcement_jump_equipment(s,p)) && (dependency == 0x22f || dependency == 0x21e)) {
     if (distance < (heat < 2 ? 4.0f : 6.25f)) {
       if (gh_game_mt_next_0030f348(&random, &draw))
         return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -475,6 +475,10 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
       enemy->b.entry.init->random = random;
       return GH_ACTOR_MOTION_OK;
     }
+    /* Original267AB4 tests the actual left6F0 before its first MT.
+     * R302's22F owns that real366, unlike the unarmed R300 caller. */
+    if (r302_reinforcement_jump_equipment(s, p) && dependency == 0x22f && word(p + 0x6f0) && distance < 25)
+      return commit_attack_0026ee40(s, p, random, heat, 0x48, 100, 30, chosen);
     /* 267A94: this certified unarmed source has no room weapon. */
     if (distance > 6.25f && distance < number(0x43610000u)) {
       if (gh_game_mt_next_0030f348(&random, &draw))
@@ -495,7 +499,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
     return GH_ACTOR_MOTION_OK;
   }
   const int em27 = dependency == 0x227;
-  if (dependency == 0x200 || em27 || (dependency == 0x22b && r300_street_owner(s, p))) {
+  if (dependency == 0x200 || em27 || (dependency == 0x22b && (r300_street_owner(s,p)||r302_reinforcement_jump_equipment(s,p)))) {
     if (heat > 1 && distance > 9.0f && distance < 25.0f && !word(p + 0x16e0)) {
       fenv_t yaw_env;
       if (!set_round(&yaw_env, FE_TOWARDZERO))

@@ -24,7 +24,8 @@ static inline const gh_late_boss*gh_late_take_profile(const gh_actor_model*m)
  const int em56=b&&b->kind==0x256&&b->dependency==0x256&&m->work->room==0x806;
  const int em6a=b&&b->kind==0x26a&&b->dependency==0x26a&&m->work->room==0x801;
  const int em76=b&&b->kind==0x276&&b->dependency==0x276&&m->work->room==0x700&&e->resource.file_extent==5777856;
- if(!b||(!em76&&!em6a&&!em56&&((b->kind!=0x260&&b->kind!=0x264)||(b->dependency!=0x260&&b->dependency!=0x250&&b->dependency!=0x264)))||
+ const int em75=b&&b->kind==0x275&&b->dependency==0x275&&!b->stamp&&m->work->room==0x401&&e->resource.file_extent==2764480;
+ if(!b||(!em75&&!em76&&!em6a&&!em56&&((b->kind!=0x260&&b->kind!=0x264)||(b->dependency!=0x260&&b->dependency!=0x250&&b->dependency!=0x264)))||
   m!=&e->initialize.model.model||m->root.bytes!=e->object.view.bytes||m->root.size<0x1944||
   e->initialize.model.occurrence!=(b->dependency==0x250)||m->work!=e->b.work||m->pools!=e->b.pools||
   gh_late_take_word(p+0x214)!=0x4479c8||e->object.view.original_vtable214!=0x4479c8||gh_late_take_half(p+0x2fe)!=b->kind||
@@ -71,7 +72,7 @@ static inline unsigned gh_r700_native_own_call_row(const gh_actor_motion *m)
   const gh_actor_model *model = m ? m->b.model : NULL;
   const gh_late_boss *profile = gh_late_take_profile(model);
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
-  if (!profile || profile->dependency != 0x276 || !e || model->motion_owner != m ||
+  if (!profile || (profile->dependency != 0x276 && profile->dependency != 0x275) || !e || model->motion_owner != m ||
       m->b.work != model->work || m->b.resource != e->resource.bytes ||
       m->b.resource_bytes != e->resource.file_extent || m->b.borrowed_resource_owner ||
       m->b.borrowed_resource_entry || m->b.borrowed_resource_pools || m->b.borrowed_resource_handle ||
@@ -661,7 +662,7 @@ static inline int gh_late_square_call(const gh_actor_motion*m)
       gh_em6a_ac_square_row(m) || gh_em6a_projectile_square_row(m)))
    return 1;
  const uint8_t*p=m->b.model->root.bytes,*r=m->b.resource;const size_t n=m->b.resource_bytes;
- if (b->dependency == 0x276) {
+ if (b->dependency == 0x276 || b->dependency == 0x275) {
    /* Preserve the original Take gates below. Only the own C1
     *certificate is shared with movement: native08/09/15/17 can be
     *hit without disguising the current clip as an idle predecessor. */
@@ -860,7 +861,7 @@ static inline int gh_late_square_post(const gh_actor_motion*m)
    const unsigned flags = gh_late_take_half(p + 0x3ac);
    return power == 6 ? (flags & 0x12cu) == 0x100u && gh_em56_ground_contact_clip(m) : !(flags & 0x12cu);
  }
- if (gh_late_take_word(p + 0x564) == 0x276) {
+ if (gh_late_take_word(p + 0x564) == 0x276 || gh_late_take_word(p + 0x564) == 0x275) {
    if (!before || before > gh_late_take_half(p + 0x548) ||
        !gh_r700_native_square_power(power, gh_late_take_half(p + 0x3ac)))
      return 0;

@@ -265,7 +265,7 @@ int gh_enemy_target_is_3031(const gh_title_player_view *view)
     return 0;
   unsigned kind = half(view->bytes + 0x2fe);
   return ((kind == 0x230 && view->size == 0x1570 && view->original_vtable214 == 0x447ba0) ||
-          (kind == 0x231 && view->size == 0x15b0 && view->original_vtable214 == 0x447d48)) &&
+          ((kind == 0x231 || kind == 0x232) && view->size == 0x15b0 && view->original_vtable214 == 0x447d48)) &&
          w(view->bytes + 0x214) == view->original_vtable214 && w(view->bytes + 0x564) == kind;
 }
 

@@ -1,5 +1,54 @@
 /* EV25 EL15's room EST3 row2 is the authored root-space ESP09 trail.
  * Keep its original registered row and creator identity after parent unlink. */
+/* EV37's original cut3 part4 trails and EL5E root trails at5/6/8/9.
+ * The event cut table issues these without an EFFECT sequence track.
+ * Pin the mounted EFF extent, exact EST ordinal/full row and live Event
+ * part borrow; all history allocation, sampling and drawing remain native. */
+static int ev37_original_trail09(const gh_game_effects *e, const gh_effect_esp_view *v)
+{
+  if (!e || !e->native || e->native->owner != e || !e->event_registered_41c || !e->event_data.bytes ||
+      e->event_data.size != 0xf0a0u || !v || v->type != 9 || !v->payload || v->payload_size != 0x400 ||
+      !v->actor || v->selector || v->creator_identity != e->native->identity || !v->record.bytes ||
+      v->record.size != 0x2f0 || !gh_effect_event_part_is_bound(v->record, v->actor, NULL))
+    return 0;
+  const uintptr_t base = (uintptr_t)e->native->esp, at = (uintptr_t)v->payload;
+  if (at < base || at - base >= 1024u * 0x400u || (at - base) % 0x400u)
+    return 0;
+  const unsigned slot = (unsigned)((at - base) / 0x400u);
+  const esp_metadata *m = e->native->esps + slot;
+  if (!m->associated || m->quiesced || m->serial != v->serial || m->emitter_serial != v->emitter_serial ||
+      m->emitter_slot != v->emitter_slot || m->parent_emitter != v->parent_emitter ||
+      m->parent_serial != v->parent_serial || m->initialized != v->initialized ||
+      m->record.bytes != v->record.bytes || m->record.size != v->record.size || m->actor != v->actor ||
+      m->selector || m->type != 9 ||
+      !(w(e->native->esp + 0x100000 + (slot >> 5) * 4) & (UINT32_C(0x80000000) >> (slot & 31))))
+    return 0;
+  const uint32_t tag = w(v->payload + 0x23a);
+  if ((tag & 65535u) != 6)
+    return 0;
+  static const struct {
+    uint8_t group, count, row;
+    uint16_t actor;
+    uint64_t hash;
+  } rows[] = {
+      {3, 3, 1, 0x275, UINT64_C(0xEDD34866768FA9F9)},  {3, 3, 2, 0x275, UINT64_C(0x6833BD8140F987FC)},
+      {5, 9, 8, 0x65e, UINT64_C(0x31732414710EBF7F)},  {6, 18, 8, 0x65e, UINT64_C(0x31732414710EBF7F)},
+      {8, 12, 6, 0x65e, UINT64_C(0x2AB828C4E2F1D0E2)}, {9, 10, 6, 0x65e, UINT64_C(0x31732414710EBF7F)}};
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++) {
+    if (tag >> 16 != rows[i].group || (w(v->actor->bytes + 0x2fc) >> 16) != rows[i].actor)
+      continue;
+    gh_effect_view est;
+    if (gh_effect_est_at_00306030(e, 6, rows[i].group, &est) || !est.bytes ||
+        est.size < 16 + rows[i].count * 0x2f0u || w(est.bytes + 4) != rows[i].count ||
+        v->record.bytes != est.bytes + 16 + rows[i].row * 0x2f0u)
+      continue;
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (unsigned j = 0; j < 0x2f0; j++)
+      hash = (hash ^ v->record.bytes[j]) * UINT64_C(1099511628211);
+    return hash == rows[i].hash;
+  }
+  return 0;
+}
 static int event_el15_trail(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
  if(!e||!e->native||e->native->owner!=e||!v||v->type!=9||!v->payload||v->payload_size!=0x400||
@@ -150,6 +199,7 @@ int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_vi
         v->record.bytes == est.bytes + 16 + 3 * 0x2f0)
       return 1;
   }
+ if(ev37_original_trail09(e,v))return 1;
  if(ev6f_original_free_trail(e,v))return 1;
  if(final_event_last_trail(e,v)||ev32_special_esp(e,v,0x20))return 1;
  if(v&&v->type==0x20&&v->payload&&

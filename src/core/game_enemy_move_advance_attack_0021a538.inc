@@ -106,6 +106,34 @@ static int r304_md0_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
           bound_recovery_row(s, 0xc0));
 }
 
+static unsigned r302_reinforcement_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !r302_reinforcement_jump_equipment(s, p) || s->pending_ai_pc != 0x21a538 || !positive_hp(p))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const unsigned family = s->runtime.entry->request.entry_number;
+  if (gh_r302_reinforcement_attack_row(m))
+    return family;
+  if (half(p + 0x2f4) != 0x1500 || p[0x2f6] || p[0x2f7])
+    return 0;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (s->substate67_stage == 161 && c->active && !c->complete) {
+    static const uint16_t rows[] = {0x12c, 0x144,  0x150,  0x18c,  0x19c, 0x1ac,
+                                    0x21c, 0x1134, 0x114c, 0x1158, 0x1164};
+    const unsigned lo = family == 2 ? 7 : 0, hi = lo ? 11 : 7;
+    for (unsigned i = lo; i < hi; i++)
+      if (s->reaction_resource_offset == rows[i])
+        for (unsigned d = 4; d <= 8; d += 4)
+          if (gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, m, rows[i], rows[i] + d, 0,
+                                                         10, 2u * p[0x17c3], 1))
+            return family;
+    return 0;
+  }
+  return (!s->substate67_stage || s->substate67_stage == 160) &&
+                 (gh_r302_reinforcement_home_row(m) || gh_r302_reinforcement_approach_row(m))
+             ? family
+             : 0;
+}
 static int r300_carrier_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || !s->runtime.motion || s->runtime.entry != &s->enemy->entry ||
@@ -356,8 +384,13 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
            s->substate67_stage == ATTACK_FOLLOWUP ||
            (s->substate67_stage >= 5 && s->substate67_stage <= 38)) &&
           gh_r203_shield15_pair(motion)));
-    const int group_21ba1c = r300_md3_attack_owner(s,p) || (((work->room==0x803||work->room==0x600)&&dependency==0x22c&&mixed_attack_owner(s,p)) ||
-        (work->room==0x600&&dependency==0x21a&&gh_r600_mount_resource(&motion->b)&&mixed_attack_owner(s,p)))||r200_em1a || r400_melee || r203_shield15;
+    const unsigned r302_attack = r302_reinforcement_attack_owner(s, p);
+    const int group_21ba1c = r302_attack == 2 || r300_md3_attack_owner(s, p) ||
+                             (((work->room == 0x803 || work->room == 0x600) && dependency == 0x22c &&
+                               mixed_attack_owner(s, p)) ||
+                              (work->room == 0x600 && dependency == 0x21a &&
+                               gh_r600_mount_resource(&motion->b) && mixed_attack_owner(s, p))) ||
+                             r200_em1a || r400_melee || r203_shield15;
     /* dep0201 underflows 21A628 to the original default attack at 21A654. */
     const unsigned stamp=half(p+0x640);
     const int r200_wave=dependency==0x201&&(stamp==6||stamp==7)&&
@@ -407,7 +440,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int em42_melee=em42_attack_owner(s,p);
     const int r402_melee=r402_md0_attack_owner(s,p);
     const int r600_em01_attack=r600_em01_attack_owner(s,p);
-    const int default_attack = r300_carrier_attack_owner(s, p) ||
+    const int default_attack = r302_attack==1 || r300_carrier_attack_owner(s, p) ||
                                (r205_carrier_attack && dependency == 0x228) || r600_em01_attack ||
                                r402_melee || em00_family || boss || r200_wave || r200_alias;
     const int recovered_selector=(r205_carrier_attack&&dependency==0x228)||r200_em0c||r200_alias||em27||gh_r702_plain_binding(&motion->b);
@@ -470,14 +503,15 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int r702_em25=r702_em25_attack_owner(s,p,post_sample);
     const int r702_em24=r702_em24_attack_owner(s,p,post_sample);
     const int r201_attack=r201_guard_attack_owner(s,p,post_sample);
-    const int canonical_post_sample=s->pending_ai_pc==0x21a538&&post_sample&&
-        registered_em00_motion_owner(s,p);
-    const int canonical_attack = r304_md0_attack_owner(s,p) || r300_carrier_attack_owner(s,p) || r300_md3_attack_owner(s,p) || r300_245_attack_owner(s, p) ||
-                                 r300_at2_attack_owner(s, p) || r205_carrier_attack || r205_carrier_post ||
-                                 r201_attack || native276_attack || r303_attack || original_em65 ||
-                                 r605_attack || r701_em26 || r805_attack || r702_em25 || r702_em24 ||
-                                 em1f || mixed_melee || em42_melee || r402_melee || canonical_post_sample ||
-                                 registered_unarmed_em00_attack(s, p);
+    const int canonical_post_sample =
+        s->pending_ai_pc == 0x21a538 && post_sample && (r302_attack || registered_em00_motion_owner(s, p));
+    const int canonical_attack =
+        r302_attack || r304_md0_attack_owner(s, p) || r300_carrier_attack_owner(s, p) ||
+        r300_md3_attack_owner(s, p) || r300_245_attack_owner(s, p) || r300_at2_attack_owner(s, p) ||
+        r205_carrier_attack || r205_carrier_post || r201_attack || native276_attack || r303_attack ||
+        original_em65 || r605_attack || r701_em26 || r805_attack || r702_em25 || r702_em24 || em1f ||
+        mixed_melee || em42_melee || r402_melee || canonical_post_sample ||
+        registered_unarmed_em00_attack(s, p);
     if(s->pending_ai_pc==0x21a538&&registered_unarmed_em00_choice_owner(s,p)&&!canonical_attack)
         return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
     const int registered_melee=registered_em02_unarmed_melee(s,p,post_sample)||
@@ -510,15 +544,16 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     uint32_t pc=0;
     if ((s->pending_ai_pc == 0x231ac0 && !reverse) ||
         (s->pending_ai_pc == 0x232500 && !wide_kick && !r104_wide && !em03_45 && !wide_2326a0) ||
-        (!r600_em01_attack && !r803_reverse && !r700_reverse44 && !r701_em2a && !em08_em60 && !r202_escort && !em0b && !em52 &&
-         !em56 && !r702_wide && !canonical_attack && !md2_attack && !unarmed_attack && !released_attack &&
-         !r101 && !r102 && !r105 && !r200 && !r400_melee && !r203_shield15 && !arena && !arena_em0a &&
-         !arena_em27 && !em0f && !boss && !devil && !r104 && !r104_wide && !em03_45 && !wide_2326a0 &&
-         !west_patrol && !r100_at2_formation(work, p) && !r100_at2_enemy(work, p) &&
-         !r100_at3_enemy(work, p) &&
+        (!r600_em01_attack && !r803_reverse && !r700_reverse44 && !r701_em2a && !em08_em60 &&
+         !r202_escort && !em0b && !em52 && !em56 && !r702_wide && !canonical_attack && !md2_attack &&
+         !unarmed_attack && !released_attack && !r101 && !r102 && !r105 && !r200 && !r400_melee &&
+         !r203_shield15 && !arena && !arena_em0a && !arena_em27 && !em0f && !boss && !devil && !r104 &&
+         !r104_wide && !em03_45 && !wide_2326a0 && !west_patrol && !r100_at2_formation(work, p) &&
+         !r100_at2_enemy(work, p) && !r100_at3_enemy(work, p) &&
          (work->room != 0x100 ||
           (!em00_family && !em0a && (dependency != 0x203 || half(p + 0x640) != 19)))) ||
-        (!r205_carrier_attack && !r205_carrier_post && !canonical_post_sample && !r803_reverse && !r203_shield15 && !r200_em1a && !wide_2326a0 &&
+        (!r302_attack && !r205_carrier_attack && !r205_carrier_post && !canonical_post_sample &&
+         !r803_reverse && !r203_shield15 && !r200_em1a && !wide_2326a0 &&
          (word(p + 0x6ec) || gh_enemy_timers_weapon_kind(runtime->timers))))
       return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){

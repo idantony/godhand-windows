@@ -84,6 +84,14 @@ static int r700_native_boss_combat_owner(const gh_enemy202_move *s, const uint8_
 /* Original native276 handoff: a new action selector does not turn
  *the retained C1 into idle. Authenticate the complete own invocation and
  *its original row/parameters, shared by each recovered destination. */
+static int r401_em75_owner(const gh_enemy202_move *, const uint8_t *);
+/* EM75/76 share the same motion and sequence pairs relative to
+ * their own EFF directory. Only transfer completed calls from the
+ * verified movement and charge set on the R401 branch. */
+static int em75_76_walk_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return r700_native_boss_combat_owner(s, p) || r401_em75_owner(s, p);
+}
 static int r700_native_handoff_call(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!r700_native_boss_combat_owner(s, p) || p[0x17c3])
@@ -99,9 +107,36 @@ static int r700_native_handoff_call(const gh_enemy202_move *s, const uint8_t *p)
   return gh_r700_native_own_call_row(m) != 0;
 }
 
+static int em75_76_walk_handoff(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r401_em75_owner(s, p))
+    return r700_native_handoff_call(s, p);
+  const gh_actor_motion *m = s->runtime.motion;
+  if (p[0x17c3] || !m->bound || !m->complete || !m->sequence_valid || m->step_stage || m->sequence_stage ||
+      m->sequence_pending || !m->motion.frames || !isfinite(m->sequence_time) || m->sequence_time < 0 ||
+      m->sequence_time > m->motion.frames || memcmp(p + 0x41c, &m->sequence_time, 4) ||
+      !completed_registered_motion_call(s, 0, m->blend_frames, 0))
+    return 0;
+  switch (gh_r700_native_authored_call_row(m->b.resource, m->b.resource_bytes, m->motion.offset,
+                                           m->sequence_offset, m->blend_frames, m->flags)) {
+  case 0x2274:
+  case 0x227c:
+  case 0x228c:
+  case 0x2294:
+  case 0x229c:
+  case 0x22a4:
+  case 0x22ac:
+  case 0x2388:
+  case 0x22ec:
+  case 0x2324:
+    return 1;
+  default:
+    return 0;
+  }
+}
 static int r700_native08_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!s || s->pending_ai_pc != 0x214298 || !r700_native_boss_combat_owner(s, p) || p[0x17c3] ||
+  if (!s || s->pending_ai_pc != 0x214298 || !em75_76_walk_owner(s, p) || p[0x17c3] ||
       p[0x2f7] > 1)
     return 0;
   const unsigned stage = s->substate67_stage;
@@ -121,7 +156,7 @@ static int r700_native08_owner(const gh_enemy202_move *s, const uint8_t *p)
   }
   if (stage && stage != 54)
     return 0;
-  return r700_native_handoff_call(s, p);
+  return em75_76_walk_handoff(s, p);
 }
 static int r700_native08_return(const gh_enemy202_move *s, const uint8_t *p)
 {
@@ -154,7 +189,7 @@ static int r700_native16_owner(const gh_enemy202_move *s, const uint8_t *p)
 /*438E90[276-209] ->2302E8: two fixed own MD0 pairs, no draw. */
 static int r700_native17_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!s || s->pending_ai_pc != 0x22fae0 || !r700_native_boss_combat_owner(s, p) ||
+  if (!s || s->pending_ai_pc != 0x22fae0 || !em75_76_walk_owner(s, p) ||
       half(p + 0x2f4) != 0x1700 || p[0x2f6] > 1 || p[0x2f7] || p[0x17c3])
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
@@ -167,7 +202,7 @@ static int r700_native17_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 1;
   if (p[0x2f6] || s->substate67_stage)
     return 0;
-  return r700_native_handoff_call(s, p);
+  return em75_76_walk_handoff(s, p);
 }
 static int r700_native17_return(const gh_enemy202_move *s, const uint8_t *p)
 {
@@ -245,17 +280,26 @@ static int r700_native_front_take_return(const gh_enemy202_move *s, const uint8_
   return r700_native_front_take_owner(s, p) && s->state1_phase == 13 && half(p + 0x2f4) == 0x101 &&
          p[0x2f6] == 1;
 }
+/* EV36 removes the spectator. SetEm0 owns the EM75 MD0 resource. */
+static int r401_em75_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
+         s->runtime.entry->object.view.bytes == p && gh_r401_em75_binding(&s->runtime.motion->b) &&
+         !invalid_registered_motion_witness(s) && registered_own_motion_resource(s) && positive_hp(p) &&
+         !word(p + 0x6ec) && !word(p + 0x6f0) && !s->runtime.timers->held && !s->runtime.timers->loose;
+}
 static int r700_native_buff_return(const gh_enemy202_move *s, const uint8_t *p)
 {
   return s && s->pending_ai_pc == 0x2457d0 && s->substate67_stage == 232 && word(p + 0x2f4) == 0x58a00u &&
-         r700_native_boss_combat_owner(s, p) && completed_registered_motion_call(s, 0, 0, 0) &&
+         (r700_native_boss_combat_owner(s, p) || r401_em75_owner(s, p)) && completed_registered_motion_call(s, 0, 0, 0) &&
          bound_recovery_row(s, 0x2388) && card_attack_ended(s->runtime.motion, p, 15, 0);
 }
 /* Original2457D0, three real C1s. Buff flags are written only after the
  * second Bind returns; no original state is forced to bypass a clip. */
 static gh_actor_motion_status advance_r700_native_buff_002457d0(gh_enemy202_move *s, uint8_t *p)
 {
-  if (!r700_native_boss_combat_owner(s, p) || half(p + 0x2f4) != 0x8a00 || p[0x2f6] > 5 || p[0x2f7])
+  if ((!r700_native_boss_combat_owner(s, p) && !r401_em75_owner(s, p)) || half(p + 0x2f4) != 0x8a00 || p[0x2f6] > 5 || p[0x2f7])
     return stop(s, 0x2457d0, GH_ACTOR_MOTION_UNSUPPORTED);
   gh_enemy_actor *a = s->enemy;
   gh_actor_motion *m = s->runtime.motion;
@@ -283,9 +327,9 @@ static gh_actor_motion_status advance_r700_native_buff_002457d0(gh_enemy202_move
         p[0x17be] = (uint8_t)(((unsigned)p[0x17be] + 1u) % 3u);
         uint32_t flags = word(p + 0x16d4) & 0xfffefc7fu;
         if (p[0x17be] == 1)
-          flags |= 0x280u;
+          flags |= word(p + 0x564) == 0x276 ? 0x280u : 0x80u;
         else if (p[0x17be] == 2)
-          flags |= 0x300u;
+          flags |= word(p + 0x564) == 0x276 ? 0x300u : 0x100u;
         put(p + 0x16d4, flags);
         p[0x1869] = 4;
         put(p + 0x17a8, 0);
@@ -458,7 +502,7 @@ static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
   if (r700_native_front_take_owner(s, p) && s->pending_ai_pc == 0x24da80 && s->state1_phase == 22 &&
       half(p + 0x2f4) == 0x101 && p[0x2f6] == 1)
     return 1;
-  if (r700_native_boss_combat_owner(s, p) && s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 &&
+  if ((r700_native_boss_combat_owner(s, p) || r401_em75_owner(s, p)) && s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 &&
       !half(p + 0x2f4) && p[0x2f6] <= 3 && !p[0x2f7] && p[0x17c3] <= 1 &&
       completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
       (bound_recovery_row(s, 0x2274) || bound_recovery_row(s, 0x227c)))
@@ -584,9 +628,11 @@ static gh_actor_motion_status late_boss_unarmed_choice(gh_enemy202_move*s,uint8_
  uint32_t draw;gh_game_init_state*init=s->enemy->b.entry.init;
  /*444770[276] ->26466C. The first native state has1869=0 and
   * therefore selects the original8A preparation without an MT draw. */
- if (word(p + 0x564) == 0x276) {
+ /* 444770[275] enters at2646C4, after the 276-only grab test.
+  * 2458FC/245914 likewise add the 0x200 bit only for 276. */
+ if (word(p + 0x564) == 0x276 || word(p + 0x564) == 0x275) {
    uint32_t route = word(p + 0x16d4);
-   if (distance < 25.0f && (route & 0x200u)) {
+   if (word(p + 0x564) == 0x276 && distance < 25.0f && (route & 0x200u)) {
      int grab = (route & 0x100u) != 0;
      if (!grab) {
        if (gh_game_mt_next_0030f348(&random, &draw))

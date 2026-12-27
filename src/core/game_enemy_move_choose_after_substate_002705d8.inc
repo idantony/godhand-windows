@@ -101,11 +101,28 @@ static int r408_bridge_follower_return(const gh_enemy202_move *s, const uint8_t 
   if (!r408_bridge_follower_owner(s, p))
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
+  if (s->pending_ai_pc == 0x2112f0 && s->substate67_stage == 91 && word(p + 0x16c4) == 15 &&
+      half(p + 0x2f4) == 0x300 && p[0x2f6] <= 3 && !p[0x2f7] && !word(p + 0x6ec) &&
+      gh_r408_bridge_home_bound(m) && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+      completed_interval_sample(m, p, 0))
+    return 1;
   if (m->step_stage || m->sequence_stage || m->sequence_pending)
     return 0;
   const size_t off = m->sequence_offset, n = m->b.resource_bytes;
   if (off > n || n - off < 32 || !completed_interval_sample(m, p, half(m->b.resource + off + 18)))
     return 0;
+  /* REL388 can lose the runner while the pursuer's original
+   * 23F028 call is still live. Preserve the actual seek and mirror. */
+  if (s->pending_ai_pc == 0x23f028 && half(p + 0x2f4) == 0x7100 && p[0x2f7] == 1 &&
+      (p[0x2f6] == 1 || p[0x2f6] == 3) &&
+      (s->state71_phase == 14 || s->state71_phase == 19 ||
+       /*The original phase10 calls the chooser while the authored goto
+       * timer or pending route remains active, before clip completion. */
+       (s->state71_phase == 10 && (number(word(p + 0x16c0)) > 0 || (int32_t)word(p + 0x16ec) > 0)))) {
+    const size_t row = p[0x2f6] == 1 ? 0x41c : 0x1430;
+    const uint32_t start = p[0x2f6] == 1 ? gh_state71_start_bits(word(p + 0x17d0)) : 0;
+    return bound_recovery_row(s, row) && completed_registered_motion_call(s, start, 10, 0);
+  }
   if (s->pending_ai_pc == 0x218c48 && s->substate67_stage == 104 && !word(p + 0x16c0) &&
       (word(p + 0x16d4) & 1u) && (word(p + 0x2f4) == 0x11300u || word(p + 0x2f4) == 0x01000800u))
     return completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0xc0);
@@ -1122,16 +1139,37 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         p[0x436] == 1 && !return_motion->step_stage && !return_motion->sequence_stage &&
         !return_motion->sequence_pending && return_motion->sequence_time >= 82 &&
         completed_interval_sample(return_motion, p, 0);
+    const int r302_reinforcement_attack_end =
+        s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 &&
+        r302_reinforcement_attack_owner(s, p) && gh_r302_reinforcement_attack_row(return_motion) &&
+        return_motion->motion.frames &&
+        card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac));
+    const int r403_follow_return =
+        s->pending_ai_pc == 0x218c48 && (s->substate67_stage == 102 || s->substate67_stage == 104) &&
+        r403_em06_follow_owner(s, p) && gh_r403_em06_follow_row(return_motion) && !word(p + 0x16c0) &&
+        (word(p + 0x16d4) & 1u) && (word(p + 0x2f4) == 0x11300u || word(p + 0x2f4) == 0x01000800u) &&
+        !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending &&
+        completed_interval_sample(return_motion, p, 0);
     const int exchanged_entry =
-        (s->substate67_stage == 70 && r300_carrier_jump(s, p)) || r300_md4_step_end || street_wait_end || street_home_end ||
-        r408_bridge_follower_return(s,p) || r408_em1d_movement_return(s,p) ||
-        r304_em05_entry_return(s,p) || r300_em45_appearance1_return(s, p) || street_goto_return || r300_default_turn_call(s, p) ||
-        r205_paid_square_return || r205_carrier_step_end(s, p) || r205_em1a_motion_return(s, p) ||
-        r205_carrier_combo_return(s, p) || r205_carrier_attack_return(s, p) ||
-        r201_guard_attack_return(s, p) || r501_deck_combo16_owner(s, p) || r501_deck_approach_owner(s, p) ||
-        deck_return || r501_deck_arrival_return(s, p) || r302_walk05_return(s, p) ||
-        escort11_return(s, p) || escort29_return(s, p) || r202_charge_return(s, p) || em08_guard_end ||
-        em08_rush_end || escort_combo_end || escort_0c_end || escort_0d_end ||
+        (s->substate67_stage == 70 && r300_carrier_jump(s, p)) || r300_md4_step_end || street_wait_end ||
+        street_home_end ||
+        (s->pending_ai_pc == 0x213710 && (s->substate67_stage == 78 || s->substate67_stage == 79) &&
+         r302_reinforcement_approach_owner(s, p, 1) && !return_motion->step_stage &&
+         !return_motion->sequence_stage && !return_motion->sequence_pending &&
+         completed_interval_sample(return_motion, p, 0)) ||
+        (s->pending_ai_pc == 0x2130c8 && s->substate67_stage == 190 &&
+         r302_reinforcement_creep_owner(s, p, 1) && !return_motion->step_stage &&
+         !return_motion->sequence_stage && !return_motion->sequence_pending &&
+         completed_interval_sample(return_motion, p, 0)) ||
+        r408_bridge_follower_return(s, p) || r408_em1d_movement_return(s, p) ||
+        r304_em05_entry_return(s, p) || r300_em45_appearance1_return(s, p) || street_goto_return ||
+        r300_default_turn_call(s, p) || r205_paid_square_return || r205_carrier_step_end(s, p) ||
+        r205_em1a_motion_return(s, p) || r205_carrier_combo_return(s, p) ||
+        r205_carrier_attack_return(s, p) || r201_guard_attack_return(s, p) ||
+        r501_deck_combo16_owner(s, p) || r501_deck_approach_owner(s, p) || deck_return ||
+        r501_deck_arrival_return(s, p) || r302_walk05_return(s, p) || escort11_return(s, p) ||
+        escort29_return(s, p) || r202_charge_return(s, p) || em08_guard_end || em08_rush_end ||
+        escort_combo_end || escort_0c_end || escort_0d_end ||
         (s->substate67_stage == 245 && (r603_d08_evade_owner(s, p) || r700_em0f_d08_evade_owner(s, p))) ||
         r202_escort_evade_end(s, p) || r202_escort_attack_end(s, p) || r202_escort_turn_end(s, p) ||
         r202_escort_locomotion_end(s, p) || r202_escort_wait_return(s, p) || r202_escort_escape_end(s, p) ||
@@ -1536,7 +1574,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !r203_turn_end && !mixed_step_end && !mixed_walk_end &&
         !(s->substate67_stage == 106 && (r206_initial_step(s, p) || r203_shield_step(s, p))) &&
         !later_wait_end && !em08_attack_end && !em0b_attack_end && !r101_em27_run_tail && !r702_far59_end &&
-        !exchanged_entry && !street_home &&
+        !r302_reinforcement_attack_end && !r403_follow_return && !exchanged_entry && !street_home &&
         !(s->pending_ai_pc == 0x238f10 && s->substate67_stage == 235 && p[0x2f6] == 3 &&
           gh_r704_hold_bound(s->runtime.motion, 0x39e4) && s->runtime.motion->motion.frames &&
           card_attack_ended(s->runtime.motion, p, s->runtime.motion->motion.frames, 0) &&

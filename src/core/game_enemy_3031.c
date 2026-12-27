@@ -425,6 +425,8 @@ int gh_enemy3031_motion_parameters(const gh_actor_motion_bindings *b, size_t mot
   }
  if(e->request.object_kind==0x230&&word(p+0x2f4)==0x100&&!start&&blend==3)
   return r->file_extent>=0x5c&&motion==word(r->bytes+0x54)&&candidate==word(r->bytes+0x58);
+ if(e->request.object_kind==0x232&&word(p+0x2f4)==0x200&&!start&&!blend)
+   return r->file_extent==86464u&&motion==word(r->bytes+0x24)&&candidate==word(r->bytes+0x28);
  if((e->request.object_kind!=0x231&&e->request.object_kind!=0x232)||p[0x2f4]||p[0x2f7]>1)return 0;
   if (!p[0x2f5] && (!p[0x2f6] || p[0x2f6] == 2)) {
     row = p[0x2f6] ? 0x14 : 0xc;
@@ -464,6 +466,8 @@ static int arithmetic_begin(fenv_t *env)
   (void)fesetenv(env);
   return 0;
 }
+
+#include "game_enemy_r401_em32_flight.inc"
 
 /* Original14FBFC skips bit4 records after a completed motion loop (436). */
 static gh_actor_motion_status sequence_effects_gate(gh_enemy3031 *s, const gh_enemy_actor_bindings *b)
@@ -751,7 +755,8 @@ gh_actor_motion_status gh_enemy3031_move(gh_enemy3031 *s, const gh_enemy_actor_b
     if (fesetenv(&env) || !isfinite(distance))
       return move_stop(s, 0x1f7eb0);
     put_number(p + 0x618, distance);
-    if ((int16_t)(word(p + 0x548) >> 16) > 0 && s->hitarea_created && s->hitarea.bytes &&
+    /* Original278574 returns before inspecting Take for dependency232. */
+    if (word(p+0x564)!=0x232 && (int16_t)(word(p + 0x548) >> 16) > 0 && s->hitarea_created && s->hitarea.bytes &&
         (word(s->hitarea.bytes + 0x60) & 1u) && number(p + 0x54c) <= 0)
       put(p + 0x2f4, 0x100);
     put(p + 0x1560, word(p + 0x1560) & ~2u);
@@ -759,7 +764,7 @@ gh_actor_motion_status gh_enemy3031_move(gh_enemy3031 *s, const gh_enemy_actor_b
       return move_stop(s, p[0x2f4] == 1 ? 0x279670 : 0x279678);
     if (p[0x2f5] >= 6)
       p[0x2f5] = 0;
-    if (p[0x2f5] > 1) {
+    if (p[0x2f5] > 1 && !(e->request.object_kind==0x232 && p[0x2f5]==2)) {
       static const uint32_t callees[] = {0x278690, 0x278878, 0x278940, 0x278c30, 0x279390, 0x278e18};
       return move_stop(s, callees[p[0x2f5]]);
     }
@@ -784,7 +789,7 @@ gh_actor_motion_status gh_enemy3031_move(gh_enemy3031 *s, const gh_enemy_actor_b
       } else if (p[0x2f6] == 2)
         s->move_row = 0x14;
     } else if (!p[0x2f6])
-      s->move_row = 0x1c;
+      s->move_row = p[0x2f5]==2 ? 0x24 : 0x1c;
     s->move_stage = s->move_row ? 2 : 3;
   }
   if (s->move_stage == 2) {
@@ -796,7 +801,8 @@ gh_actor_motion_status gh_enemy3031_move(gh_enemy3031 *s, const gh_enemy_actor_b
       mb.sound_context = sound_context;
       const uint8_t *row = e->resource.bytes + s->move_row;
       gh_actor_motion_status result = gh_actor_motion_call_open_parameters_002a8578(
-          &s->call, &s->motion, &mb, word(row), word(row + 4), s->move_start, p[0x2f5] ? 2 : 5, 0, 1);
+          &s->call, &s->motion, &mb, word(row), word(row + 4), s->move_start,
+          p[0x2f5]==2 ? 0 : p[0x2f5] ? 2 : 5, 0, 1);
       if (result) {
         s->frontier = s->call.frontier ? s->call.frontier : 0x2a8578;
         return result;
@@ -807,11 +813,17 @@ gh_actor_motion_status gh_enemy3031_move(gh_enemy3031 *s, const gh_enemy_actor_b
       s->frontier = s->call.frontier ? s->call.frontier : 0x2a8578;
       return result;
     }
+    if(e->request.object_kind==0x232&&p[0x2f5]==2)r401_em32_flight_begin(s);
     ++p[0x2f6];
     s->move_stage = 3;
   }
   if (s->move_stage == 3) {
-    if (p[0x2f6] == 1 || (!p[0x2f5] && p[0x2f6] == 3)) {
+    if (e->request.object_kind == 0x232 && p[0x2f5] == 2) {
+      gh_actor_motion_status result = r401_em32_flight_step(s, b, player);
+      if (result)
+        return result;
+      s->move_stage = 5;
+    } else if (p[0x2f6] == 1 || (!p[0x2f5] && p[0x2f6] == 3)) {
       int ended;
       if (!b->canonical_rate)
         return move_stop(s, 0x157c18);

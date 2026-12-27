@@ -47,13 +47,13 @@ static int r804_sidestep_native_entry(const gh_enemy202_move *s, const uint8_t *
  *later sample, pending bind, chooser and root-motion continuation. */
 static int r700_native09_call(const gh_enemy202_move *s, const uint8_t *p)
 {
-  return r700_native_boss_combat_owner(s, p) && !p[0x17c3] &&
+  return em75_76_walk_owner(s, p) && !p[0x17c3] &&
          completed_registered_motion_call(s, 0, 10, 0) &&
          (bound_recovery_row(s, 0x2294) || bound_recovery_row(s, 0x229c));
 }
 static int r700_native09_entry(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!s || s->pending_ai_pc != 0x2147d0 || !r700_native_boss_combat_owner(s, p) || p[0x17c3])
+  if (!s || s->pending_ai_pc != 0x2147d0 || !em75_76_walk_owner(s, p) || p[0x17c3])
     return 0;
   const unsigned stage = s->substate67_stage;
   if (half(p + 0x2f4) == 0x900 && !p[0x2f6] && p[0x2f7] <= 2) {
@@ -65,7 +65,7 @@ static int r700_native09_entry(const gh_enemy202_move *s, const uint8_t *p)
                                                         s->reaction_resource_offset,
                                                         s->reaction_resource_offset + 4, 0, 10, 0, 1);
     if (!stage || stage == 102)
-      return r700_native_handoff_call(s, p);
+      return em75_76_walk_handoff(s, p);
     return stage == 103 && r700_native09_call(s, p);
   }
   return (

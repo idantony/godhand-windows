@@ -1473,6 +1473,7 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
          * Count the defeat once and leave the sampled actor for the room script. */
         (stage8_retained_death(s, p) || late19_death_owner(s, p) || late_death_owner(s, p) ||
          r302_death_owner(s, p) || r202_death_owner(s, p) || r704_death_owner(s, p) ||
+         (entry->b.work->room==0x401 && r700_native19_owner(s,p)) ||
          /*25F260: retained flag1000 publishes phase5 before the table
           * dispatch. R506 keeps the authenticated corpse for its room. */
          (gh_r506_native_resource(&runtime->motion->b)&&r702_take19_death_owner(s,p)) ||
@@ -1501,7 +1502,7 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
                              half(p + 0x640) != 0xff && half(p + 0x2f4) == 0x202 && !positive_hp(p) &&
                              (r700_native19_owner(s,p) || gh_enemy_r600_void_death(&entry->initialize.model.model) ||
                               gh_enemy_r600_wall_timeout_death(&entry->initialize.model.model));
-        if ((p[0x2f7] && !fell_out) || number(word(p + 0x770)) != 0)
+        if ((p[0x2f7] && !fell_out && !(retained_boss && entry->b.work->room==0x401 && r700_native19_owner(s,p))) || number(word(p + 0x770)) != 0)
           return stop(s, 0x25f1f0, GH_ACTOR_MOTION_UNSUPPORTED);
         if(retained_boss){
             /* 25F900 records the defeat and leaves the body for the room outro. */

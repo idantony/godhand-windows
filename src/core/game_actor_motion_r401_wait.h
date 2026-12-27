@@ -22,6 +22,27 @@ static inline int gh_r401_wait_binding(const gh_actor_motion_bindings *b)
   gh_r401_wait_word(p+0x1644)==e->request.flags&&!gh_r401_wait_word(p+0x164c)&&
   p[0x640]==2&&!p[0x641]&&p[0x1650]==1&&p[0x1651]==2;
 }
+static inline int gh_r401_em75_binding(const gh_actor_motion_bindings *b)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !b->work || b->work != e->b.work || b->work->room != 0x401 || m->work != b->work ||
+      m != &e->initialize.model.model || m->root.bytes != e->object.view.bytes || m->root.size < 0x186c ||
+      e->initialize.model.occurrence || !gh_enemy_entry_model_has_registered_resource(m) ||
+      b->resource != e->resource.bytes || !e->resource.file_extent_known ||
+      b->resource_bytes != e->resource.file_extent || b->resource_bytes != 2764480 ||
+      b->resource_bytes > e->resource.size || b->borrowed_resource_owner || b->borrowed_resource_entry ||
+      b->borrowed_resource_pools || b->borrowed_resource_handle || b->borrowed_resource_snapshot_known)
+    return 0;
+  const gh_late_boss *profile = gh_late_boss_placement(&e->request, 0x401);
+  const uint8_t *p = m->root.bytes;
+  return profile && profile->dependency == 0x275 && !profile->stamp && !profile->appearance &&
+         gh_r401_wait_word(p + 0x214) == 0x4479c8 && (gh_r401_wait_word(p + 0x2fc) >> 16) == 0x275 &&
+         gh_r401_wait_word(p + 0x564) == 0x275 && gh_r401_wait_word(p + 0x1648) == 0x275 &&
+         gh_r401_wait_word(p + 0x1644) == profile->flags && !gh_r401_wait_word(p + 0x164c) &&
+         gh_r401_wait_word(p + 0x118) == profile->scale && !p[0x640] && !p[0x641] && !p[0x1650] &&
+         !p[0x1651];
+}
 /* 247854..24786C supplies own23F8/23FC, start0/blend0/mirror2. */
 static inline int gh_r401_wait_parameters(const gh_actor_motion_bindings *b,size_t motion,size_t seq,uint32_t start,uint32_t blend,uint16_t flags)
 {

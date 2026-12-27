@@ -5,6 +5,9 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
     if(!s->enemy)return 0;
     const gh_enemy_timers *t=&s->enemy->timers;
     if(t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_handle)return 0;
+    if(word(p+0x16c4)==15&&r408_bridge_follower_owner(s,p)&&
+       gh_r408_bridge_home_resource(&s->runtime.motion->b)&&s->runtime.timers==t&&
+       !t->room_weapon_drop_stage)return 1;
     if(word(p+0x16c4)==6 && !t->loose && !word(p+0x6ec) &&
        s->runtime.timers==t && r300_street_owner(s,p) && r300_home_equipment(s))return 1;
     /* Dynamic EM1F clones are absent from authored EMS. Resolve the

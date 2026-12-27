@@ -407,9 +407,9 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
    return admitted | 8u;
  /* 25B158 raises the same root-motion flag while sampling the native
   * EM76 stagger. Bind it to the original MD0 pair and completed C1. */
- if (rd(p + 0x2f4) == 0x11901u && model->root.size >= 0x1978 && model->work && model->work->room == 0x700) {
+ if (rd(p + 0x2f4) == 0x11901u && model->root.size >= 0x1978 && model->work && (model->work->room == 0x700 || model->work->room == 0x401)) {
    const gh_late_boss *boss = gh_late_take_profile(model);
-   if (boss && boss->dependency == 0x276 && s->b.resource_bytes >= 0x237c &&
+   if (boss && (boss->dependency == 0x275 || boss->dependency == 0x276) && s->b.resource_bytes >= 0x237c &&
        gh_actor_motion_matches_enemy_call(model->enemy_entry, s, 0, 1, 0) && !s->blend_frames &&
        s->motion.offset == rd(s->b.resource + 0x2374) && s->sequence_offset == rd(s->b.resource + 0x2378) &&
        s->motion.frames == 32 && !(s->motion.flags & 1u))

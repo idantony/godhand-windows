@@ -95,7 +95,10 @@ gh_object_step_status gh_object_static_move_one(gh_game_object_step*s,gh_scene_m
   if(!p[0x32c]){frontier=0x3187d8;goto unsupported;}
   const float alpha=rf(p+0x24c);
   /* R104 REL0540 submits its last .04 increment and sleeps before setting 1. */
-  const float limit=work->room==0x104&&p[0x2fd]==3?1.04f:1.0f;
+  /* R403 REL4F8..528 has the same authored .1 + .04 fade-in:
+   * it sleeps once at the overshoot, then REL52C submits exactly1.
+   * Keep this bounded allowance exclusive to these original layer3 paths. */
+  const float limit = (work->room == 0x104 || work->room == 0x403) && p[0x2fd] == 3 ? 1.04f : 1.0f;
   if(!isfinite(alpha)||alpha<0||alpha>limit){frontier=0x319d60;goto unsupported;}
   uint64_t test;
   if(info&0x08000000u)test=0x5100d;

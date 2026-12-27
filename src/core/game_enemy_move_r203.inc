@@ -2,12 +2,19 @@
  * dependencies select their own rows; phase2/4 deliberately pass NULLSEQ. */
 static int r203_arrival_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
- const gh_enemy_actor*a=s->enemy;const gh_enemy_entry*e=a?&a->entry:NULL;
- return e&&e->object.view.bytes==p&&e->b.work&&e->b.work->room==0x203&&
-  gh_enemy_stage2_is_cem00_entry(&e->request,0x203)&&e->request.appearance==12&&
-  (e->request.dependency_kind==0x208||e->request.dependency_kind==0x21c)&&
-  gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)&&registered_motion(&s->runtime)&&
-  p[0x17c3]<=1&&word(p+0x564)==e->request.dependency_kind;
+  if (s && s->enemy && s->runtime.motion == &s->enemy->motion.motion &&
+      (gh_r403_em06_resource(&s->runtime.motion->b, 0x208) ||
+       gh_r403_em06_resource(&s->runtime.motion->b, 0x21c)) &&
+      s->runtime.entry == &s->enemy->entry && p == s->enemy->entry.object.view.bytes &&
+      registered_stage6_owner(s, p))
+    return 1;
+  const gh_enemy_actor *a = s->enemy;
+  const gh_enemy_entry *e = a ? &a->entry : NULL;
+  return e && e->object.view.bytes == p && e->b.work && e->b.work->room == 0x203 &&
+         gh_enemy_stage2_is_cem00_entry(&e->request, 0x203) && e->request.appearance == 12 &&
+         (e->request.dependency_kind == 0x208 || e->request.dependency_kind == 0x21c) &&
+         gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) &&
+         registered_motion(&s->runtime) && p[0x17c3] <= 1 && word(p + 0x564) == e->request.dependency_kind;
 }
 static int r203_held_shield(const gh_enemy202_move *s,const uint8_t *p)
 {
@@ -249,6 +256,24 @@ static gh_actor_motion_status r203_shield_choice(gh_enemy202_move *s,uint8_t *p,
  * subsequent samples must keep the correct airborne or landing pair. */
 static int r203_jump75_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+  if (s->pending_ai_pc == 0x240548 && half(p + 0x2f4) == 0x7500 && p[0x2f6] <= 3 && !p[0x2f7] &&
+      gh_r403_em06_resource(&s->runtime.motion->b, 0) && registered_stage6_owner(s, p)) {
+    const unsigned base = gh_r403_em06_jump_base(&s->runtime.motion->b), phase = p[0x2f6];
+    const gh_actor_motion_call *call = &s->substate67_motion;
+    if (call->active &&
+        ((!phase && s->substate67_stage == 60) || (phase == 2 && s->substate67_stage == 67))) {
+      const unsigned row = base + (phase ? 8 : 0);
+      return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, call, s->runtime.motion, row,
+                                                        row + 4, 0, 3, 2u * p[0x17c3], 1);
+    }
+    if (!phase) {
+      const unsigned dep = word(p + 0x564), row = dep == 0x20b ? 0x828 : dep == 0x208 ? 0x1560 : 0x10a8;
+      return completed_registered_motion_call(s, 0, dep == 0x21c ? 10 : 0, 2u * p[0x17c3]) &&
+             bound_recovery_row(s, row);
+    }
+    return completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
+           bound_recovery_row(s, base + (phase == 3 ? 8 : 0));
+  }
  if(s->pending_ai_pc!=0x240548||half(p+0x2f4)!=0x7500||p[0x2f6]>3||p[0x2f7]||
     !r203_arrival_owner(s,p))return 0;
  const int first=word(p+0x564)==0x208;

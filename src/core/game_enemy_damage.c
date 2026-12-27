@@ -7672,14 +7672,14 @@ static int late_square_contact(const gh_enemy_actor*enemy,const gh_title_player_
          * Square can return PL00 to0B00 before this enemy consumes it.
          * Original20F27C dispatches the retained HitArea effect;20F2A8
          * does not query the player's new phase. Keep the canonical
-         * published source, exact07/3/CORE64 packet and own EM6A C1. */
+         * published source, exact07/3/CORE64 packet and own EM6A or EM75 C1. */
         (word(player->bytes + 0x2f4) == 0x10b00 ||
-         (b->dependency == 0x26a && word(player->bytes + 0x2f4) == 0x0b00 &&
+         ((b->dependency == 0x26a || b->dependency == 0x275) && word(player->bytes + 0x2f4) == 0x0b00 &&
           !word(player->bytes + 0x5e8)))) ||
        (b->dependency == 0x276 && word(body->bytes + 0x44) == 0x19000a &&
         word(body->bytes + 0x4c) == 10)) ||
      word(p + 0x16d0) &
-         ((b->dependency == 0x276 || (b->dependency==0x26a && (gh_em6a_projectile_square_row(m) || gh_em6a_a45_square_call(m))) ||
+         ((b->dependency == 0x276 || b->dependency == 0x275 || (b->dependency==0x26a && (gh_em6a_projectile_square_row(m) || gh_em6a_a45_square_call(m))) ||
            (b->dependency == 0x256 &&
             (half(p + 0x2f4) == 0x2300 ||
              (half(p + 0x2f4) == 0x1600 &&
@@ -7692,6 +7692,14 @@ static int late_square_contact(const gh_enemy_actor*enemy,const gh_title_player_
      !isfinite(number(p + 0x1734)) || number(p + 0x1734) > 0)
    return 0;
  const unsigned state=word(p+0x2f4);
+ if (b->dependency == 0x275) {
+   /* Stamp zero has its own unarmed MD0. The original 20A178
+    * contact can interrupt the turn before the next action is chosen. */
+   const unsigned row = gh_r700_native_own_call_row(m);
+   return half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1 && (row == 0x22a4 || row == 0x22ac) &&
+          isfinite(number(p + 0x173c)) && number(p + 0x173c) <= 0 && !(word(p + 0x16d0) & 0x2000u) &&
+          !(word(p + 0x16d4) & 0x2000u);
+ }
  if (b->dependency == 0x276) {
    const unsigned mode = state & 65535u, phase = (state >> 16) & 255u, variant = state >> 24;
    if (!isfinite(number(p + 0x173c)) || number(p + 0x173c) > 0 ||
@@ -14529,7 +14537,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int r104_braced_triangle=r104_triangle&&(grab_windup||angry_grab_windup||brace_windup)&&
             (behavior&0x800000u)&&!body->state->heat[0x10];
         const int r104_braced_kick=r104_back_circle&&(behavior&0x800000u);
-        if (late_square && dependency == 0x276) {
+        if (late_square && (dependency == 0x276 || dependency == 0x275)) {
           /*20DCF0: lethal takes20E34C; positive HP continues20E360.
              * This exact native profile has17BC/17BB/17BA=0 and17B9=2. */
           if (!half(p + 0x54a)) {

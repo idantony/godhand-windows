@@ -161,6 +161,8 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
        : (gh_enemy_stage5_is_cem00_entry(&e->request, e->b.work->room) && e->request.appearance == 0x1a)
            ? 0x90
        : gh_enemy278_is_r303_partner(&e->request, e->b.work->room) ? 0x7b
+       : e->b.work->room==0x403&&e->request.object_kind==0x206&&
+         e->request.dependency_kind==0x21c&&e->request.appearance==16 ? 0x79
        : e->request.appearance == 6                                ? 2
        : e->request.appearance == 12                               ? 0x74
        : e->request.appearance == 14                               ? 0x7c

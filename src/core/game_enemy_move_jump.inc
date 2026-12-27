@@ -61,7 +61,8 @@ static gh_actor_motion_status advance_jump_00240548_00240fa0(gh_enemy202_move *s
         /* 43C240 and 43C420 dispatch the two app12 entrants separately. */
         const unsigned em42=(work->room==0x607||gh_r600_reinforcement_binding(&motion->b))?em42_jump75_row(s,p):0;
         const unsigned deck=work->room==0x501?gh_r501_deck_jump_row(&motion->b):0;
-        const size_t base = r302   ? (enemy->entry.request.entry_number == 2 ? 0x110cu : 0x104u)
+        const size_t base = gh_r403_em06_resource(&motion->b, 0) ? gh_r403_em06_jump_base(&motion->b)
+                            : r302 ? (enemy->entry.request.entry_number == 2 ? 0x110cu : 0x104u)
                             : r301 ? 0xd60u
                             : deck ? deck
                             : em42 ? em42

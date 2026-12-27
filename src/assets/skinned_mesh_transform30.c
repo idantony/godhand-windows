@@ -27,7 +27,17 @@ gh_static_mesh_status gh_skinned_transform_program30_batch(const gh_skinned_mesh
   if(!isfinite(dot)){status=bad(frontier,0x388);break;}if(dot<0)dot=0;if(dot>1)dot=1;
   for(unsigned square=0;square<in->squarings;square++)dot=mul(dot,dot);
   float alpha=mul((float)raw.color[3],in->base.normal_light[15]);alpha=mul(alpha,in->base.light_color[15]);alpha=mul(alpha,dot);
-  if(!isfinite(alpha)||alpha<0){status=bad(frontier,0x3c8);break;}if(alpha>255)alpha=255;prepared[i].rgba[3]=(uint32_t)alpha;
+  /* VU3C8 MINIw only supplies the upper bound. VU3D0 FTOI0
+   * retains negative values, saturates signed overflow, then RGBAQ packing
+   * consumes the low byte; there is no lower-bound MAX instruction. */
+  if (!isfinite(alpha)) {
+    status = bad(frontier, 0x3c8);
+    break;
+  }
+  if (alpha > 255)
+    alpha = 255;
+  int32_t packed_alpha = alpha <= -2147483648.0f ? INT32_MIN : (int32_t)alpha;
+  prepared[i].rgba[3] = (uint8_t)packed_alpha;
  }
  if(fesetenv(&env))return bad(frontier,0x3c8);if(status)return status;
  memcpy(vertices,prepared,geometry.vertices*sizeof(*vertices));memcpy(indices,prepared_indices,geometry.triangles*3*sizeof(*indices));*result=geometry;return GH_STATIC_OK;

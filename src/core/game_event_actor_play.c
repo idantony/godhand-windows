@@ -84,21 +84,40 @@ static int select_primary(const gh_event_actor_cut_lane *lane, float frame, uint
 static gh_game_event_status ev04_accessory_visibility(const gh_event_actor_extra *extra, size_t row,
     uint32_t associated, int active, int transition)
 {
-    const unsigned index = associated == 0x253 ? (row == 7 && extra->ev04_accessory[2].handle ? 2 : 0) : 1;
-    const gh_event_actor_factory *child = &extra->ev04_accessory[index];
-    if (!child->handle) return GH_EVENT_OK;
-    if (child->actor_index != row || child->kind != (index == 1 ? 0x628 : 0x253) ||
-        !child->object.view.bytes || child->model.external_owner != child)
-        return GH_EVENT_ARGUMENT;
-    uint8_t *p = child->object.view.bytes;
-    const uint32_t flags = word(p + 0x250);
-    if (active) {
-        if (transition || (flags & 0x8000u))
-            put(p + 0x2f0, word(p + 0x2f0) | (transition ? 2u : 1u));
-        put(p + 0x250, flags & ~0x8002u);
-    } else {
-        put(p + 0x250, flags | 0x8002u);
-    }
+  /* REL3810 selects the accessory saved in this actual actor row.
+     * EL1A is row7 in EV04, but row6 in EV19; its slot is independent
+     * of the EL15 accessory, even when both are visible in the same cut. */
+  if (!extra || !extra->bindings.creation || !extra->bindings.roster ||
+      !extra->bindings.creation->bindings.data ||
+      row >= extra->bindings.creation->bindings.data->actor_count ||
+      row >= extra->bindings.roster->capacity)
+    return GH_EVENT_ARGUMENT;
+  const uint8_t *work;
+  size_t cut;
+  if (gh_event_actor_create_work_at(extra->bindings.creation, row, &work, &cut))
+    return GH_EVENT_BOUNDS;
+  const uint32_t source = word(work + 4);
+  if (word(work + 0x30) != associated ||
+      (associated == 0x253 ? (source != 0x615 && source != 0x61a) : associated != 0x257 || source != 0x625))
+    return GH_EVENT_ARGUMENT;
+  const unsigned index = source == 0x625 ? 1 : source == 0x61a ? 2 : 0;
+  const gh_event_actor_factory *child = &extra->ev04_accessory[index];
+  if (!child->handle)
+    return GH_EVENT_OK;
+  if (child->actor_index != row || child->kind != (index == 1 ? 0x628 : 0x253) ||
+      !child->object.view.bytes || child->model.external_owner != child ||
+      child->model.external_parent != &extra->bindings.roster->rows[row].model ||
+      child->model.external_parent_index != (index == 1 ? 17u : 2u))
+    return GH_EVENT_ARGUMENT;
+  uint8_t *p = child->object.view.bytes;
+  const uint32_t flags = word(p + 0x250);
+  if (active) {
+    if (transition || (flags & 0x8000u))
+      put(p + 0x2f0, word(p + 0x2f0) | (transition ? 2u : 1u));
+    put(p + 0x250, flags & ~0x8002u);
+  } else {
+    put(p + 0x250, flags | 0x8002u);
+  }
     return GH_EVENT_OK;
 }
 

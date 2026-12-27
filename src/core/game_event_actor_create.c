@@ -116,6 +116,20 @@ int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source
   /* EV29/40/5C/7A actor-info occurrences are all zero. Event.rel 0470
    * excludes EM66 from EmdManager lookup. EL21/22 attach to EL20. */
   /* REL0470 excludes EM76; REL04D0 maps its event body to EL4D. */
+  /* Original fourth-stage interludes: actor occurrence codes select
+   * distinct Event rows, retaining the mounted actor resources. */
+  if (event == 0x19) {
+    static const uint16_t kinds[] = {0x610, 0x611, 0x612, 0x615, 0x616, 0x617, 0x61a, 0x620, 0x621,
+                                     0x622, 0x625, 0x626, 0x627, 0x660, 0x660, 0x661, 0x662};
+    return row < 17 && source == kinds[row] && code == (row == 14);
+  }
+  if (event == 0x20) {
+    static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x60a, 0x60b, 0x60c, 0x625, 0x626,
+                                     0x627, 0x634, 0x636, 0x637, 0x665, 0x66a, 0x66b, 0x66b,
+                                     0x66b, 0x66c, 0x66c, 0x66c, 0x66d, 0x66d, 0x66d, 0x66e};
+    const unsigned expected = row >= 14 && row <= 22 ? (unsigned)(row - 14) % 3u : 0;
+    return row < 24 && source == kinds[row] && code == expected;
+  }
   if (event == 0x7b) {
     static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x276};
     return row < 4 && source == kinds[row] && !code;
@@ -243,6 +257,13 @@ int gh_event_actor_authored_accessory(const gh_event_actor_create_request *q)
  const int32_t event=q->data->components->event_no;
  /* REL1A30's EL15/EL1A reuse the two distinct EM53 attachment
   * slots, and EL25 creates its original EL28 child at parent part17. */
+ if (event == 0x19) {
+   return (q->source_kind == 0x253 && ((q->actor_index == 3 && !memcmp(info, "el15", 4)) ||
+                                       (q->actor_index == 6 && !memcmp(info, "el1a", 4)))) ||
+          (q->source_kind == 0x628 && q->actor_index == 10 && !memcmp(info, "el25", 4));
+ }
+ if (event == 0x20 && q->source_kind == 0x628 && q->actor_index == 6 && !memcmp(info, "el25", 4))
+   return 1;
  if (event == 0x15) {
    return (q->source_kind == 0x253 && ((q->actor_index == 3 && !memcmp(info, "el15", 4)) ||
                                        (q->actor_index == 7 && !memcmp(info, "el1a", 4)))) ||

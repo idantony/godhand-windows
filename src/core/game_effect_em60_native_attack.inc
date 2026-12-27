@@ -117,19 +117,28 @@ static int boss_part_row(const gh_game_effects *e, unsigned tag, gh_effect_view 
     return em60_attack_row(e, tag >> 16, row);
   const unsigned count = boss_part_count(tag), index = tag >> 16;
   const gh_enemy_entry *owner = model ? model->enemy_entry : NULL;
-  if (!count || !owner || owner->request.dependency_kind != 0x276 || !owner->resource.file_extent_known ||
-      owner->resource.file_extent != 5777856 || owner->resource.size < 5777856 || !owner->resource.bytes ||
-      !row.bytes || row.size != 0x2f0 || row.bytes[0xbe] >= model->part_count)
+  /* The EM75 and EM76 directories have identical CD tables but
+   * live at different offsets in their own model resources. */
+  const int em75 = owner && model->work && model->work->room == 0x401 &&
+                   owner->request.object_kind == 0x275 && owner->request.dependency_kind == 0x275 &&
+                   !owner->request.entry_number && gh_late_boss_placement(&owner->request, 0x401);
+  const size_t extent = em75 ? 2764480u : 5777856u;
+  const size_t directory = em75 ? 0x217840u : 0x4f7340u;
+  if (!count || !owner || (!em75 && owner->request.dependency_kind != 0x276) ||
+      !owner->resource.file_extent_known || owner->resource.file_extent != extent ||
+      owner->resource.size < extent || !owner->resource.bytes || !row.bytes || row.size != 0x2f0 ||
+      row.bytes[0xbe] >= model->part_count)
     return 0;
   /* The 2270 EFF directory owns the live EST table. Only the selected
   * row of that same mounted bank may supply the child. */
   const uint8_t *r = owner->resource.bytes;
-  if (w(r + 0x2270) != 0x4f7340)
+  if (w(r + 0x2270) != directory || w(r + directory + 8) != 0x8a0)
     return 0;
-  const uint8_t *table = r + 0x4f7be0;
+  const size_t table_offset = directory + 0x8a0;
+  const uint8_t *table = r + table_offset;
   gh_effect_view group;
   if (lookup_est(e, 0xcd, index, &group) || !group.bytes || group.size != 16 + count * 0x2f0 ||
-      w(table + index * 4) > 5777856 - 0x4f7be0 - group.size ||
+      w(table + index * 4) > extent - table_offset - group.size ||
       group.bytes != table + w(table + index * 4) || w(group.bytes) != 0x545345u ||
       w(group.bytes + 4) != count)
     return 0;

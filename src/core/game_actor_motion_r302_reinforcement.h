@@ -124,4 +124,59 @@ static inline unsigned gh_r302_reinforcement_home_row(const gh_actor_motion *m)
   }
   return 0;
 }
+/*435500[22B/22F-202] selectsC0/10C0;213A58 tests right6EC,
+ * independently of the real left366 held by the second reinforcement. */
+/*4352E0[22B/22F-202] ->213198/2131D8: native slow walk
+ *B0/B4 or10B0/10B4; left366 never selects the right6EC override. */
+static inline unsigned gh_r302_reinforcement_creep_row(const gh_actor_motion *m)
+{
+  if (!m || !gh_r302_reinforcement_resource(&m->b) || !m->bound || !m->complete || !m->sequence_valid ||
+      m->blend_frames != 10 || m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  const unsigned row = m->b.model->enemy_entry->request.entry_number == 2 ? 0x10b0 : 0xb0;
+  return m->motion.offset == gh_r302_square_word(m->b.resource + row) &&
+                 m->sequence_offset == gh_r302_square_word(m->b.resource + row + 4) &&
+                 m->motion.frames == 61
+             ? row
+             : 0;
+}
+static inline int gh_r302_reinforcement_creep_parameters(const gh_actor_motion_bindings *b, size_t mot,
+                                                         size_t seq, uint32_t start, unsigned blend,
+                                                         uint16_t flags)
+{
+  if (!gh_r302_reinforcement_resource(b) || start || blend != 10)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if (gh_r302_square_half(p + 0x2f4) != 0x500 || p[0x2f6] > 1 || p[0x2f7] || flags != 2u * p[0x17c3] ||
+      gh_r302_square_word(p + 0x6ec))
+    return 0;
+  const unsigned row = b->model->enemy_entry->request.entry_number == 2 ? 0x10b0 : 0xb0;
+  return mot == gh_r302_square_word(b->resource + row) && seq == gh_r302_square_word(b->resource + row + 4);
+}
+static inline int gh_r302_reinforcement_approach_parameters(const gh_actor_motion_bindings *b, size_t mot,
+                                                            size_t seq, uint32_t start, unsigned blend,
+                                                            uint16_t flags)
+{
+  if (!gh_r302_reinforcement_resource(b) || start || blend != 10)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if (gh_r302_square_half(p + 0x2f4) != 0x600 || p[0x2f6] > 1 || p[0x2f7] || flags != 2u * p[0x17c3] ||
+      gh_r302_square_word(p + 0x6ec))
+    return 0;
+  const unsigned row = b->model->enemy_entry->request.entry_number == 2 ? 0x10c0 : 0xc0;
+  return mot == gh_r302_square_word(b->resource + row) && seq == gh_r302_square_word(b->resource + row + 4);
+}
+static inline unsigned gh_r302_reinforcement_approach_row(const gh_actor_motion *m)
+{
+  if (!m || !gh_r302_reinforcement_resource(&m->b) || !m->bound || !m->complete || !m->sequence_valid ||
+      m->blend_frames != 10 || m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  const unsigned row = m->b.model->enemy_entry->request.entry_number == 2 ? 0x10c0 : 0xc0;
+  return m->motion.offset == gh_r302_square_word(m->b.resource + row) &&
+                 m->sequence_offset == gh_r302_square_word(m->b.resource + row + 4)
+             ? row
+             : 0;
+}
 #endif

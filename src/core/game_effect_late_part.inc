@@ -121,14 +121,19 @@ static int late_part_owner_live(const burst_owner*o,const gh_object_source_witne
                                            e->resource.file_extent);
  }
  return (profile == 6 ? gh_enemy_r704_model(m)
-                      : (b && b->dependency == (profile == 7                     ? 0x276u
-                                                : (profile == 1 || profile == 3) ? 0x264u
-                                                                                 : 0x260u))) &&
+                      : (b && b->dependency == (profile == 7 && b->room == 0x401 && !b->stamp ? 0x275u
+                                                : profile == 7                                ? 0x276u
+                                                : (profile == 1 || profile == 3)              ? 0x264u
+                                                                                              : 0x260u))) &&
         e->b.pools == o->pools && m->pools == o->pools && m == &e->initialize.model.model &&
         m->native_identity == m && m->enemy_entry == e && actor == &e->object.view &&
         m->root.bytes == actor->bytes && e->handle == o->handle &&
         (gh_enemy_entry_model_has_registered_resource(m) ||
-         (profile >= 3 && !h(actor->bytes + 0x54a) && w(actor->bytes + 0x2f4) == 0x60202 &&
+         (profile >= 3 && !h(actor->bytes + 0x54a) &&
+          (w(actor->bytes + 0x2f4) == 0x60202 ||
+           /* Marked during EV37 after 25F900. 25B31C retains variant 1. */
+           (profile == 7 && b && b->room == 0x401 && b->dependency == 0x275 && !b->stamp &&
+            w(actor->bytes + 0x2f4) == 0x01060202u && (w(actor->bytes + 0x16d4) & 0x1002u) == 0x1002u)) &&
           gh_enemy_entry_model_has_marked_resource(m))) &&
         source->owner == e->resource.source.owner && source->generation == e->resource.source.generation &&
         source->bytes == e->resource.bytes &&

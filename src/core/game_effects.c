@@ -303,7 +303,9 @@ static gh_effect_status release_embedded_effects(gh_game_effects *s,unsigned kin
           if (status)
             return status;
           if (borrowed) {
-            status = gh_effect_om373_finish_bank_release(s, data);
+            status = gh_effect_retired_boss_bank_is_bound(s, data, kind)
+                        ? gh_effect_release_retired_boss_bank(s, data, kind)
+                        : gh_effect_om373_finish_bank_release(s, data);
             if (status)
               return status;
           }

@@ -2,7 +2,7 @@
  * The same completed own C1 survives selection until the common tail. */
 static int r700_native05_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!s || s->pending_ai_pc != 0x2130c8 || !r700_native_boss_combat_owner(s, p) || p[0x2f7] ||
+  if (!s || s->pending_ai_pc != 0x2130c8 || !em75_76_walk_owner(s, p) || p[0x2f7] ||
       p[0x17c3] > 1)
     return 0;
   const unsigned stage = s->substate67_stage;
@@ -14,7 +14,7 @@ static int r700_native05_owner(const gh_enemy202_move *s, const uint8_t *p)
                                                         0x2280, 0, 10, 2u * p[0x17c3], 1);
     if (stage && stage != 180)
       return 0;
-    return r700_native_handoff_call(s, p);
+    return em75_76_walk_handoff(s, p);
   }
   return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x227c) &&
          ((half(p + 0x2f4) == 0x500 && p[0x2f6] == 1) || (stage >= 184 && stage <= 191) ||
@@ -49,14 +49,14 @@ static int r806_original05_owner(const gh_enemy202_move *s, const uint8_t *p)
 }
 static size_t late_boss_approach_row(const gh_enemy202_move*s,const uint8_t*p)
 {
- (void)s;if(word(p+0x564)==0x276)return 0x228c; /*435500[276-202]->213A44*/
+ (void)s;if(word(p+0x564)==0x275||word(p+0x564)==0x276)return 0x228c; /*435500[275/276-202]->213A44*/
  if(word(p+0x564)==0x279)return 0x1fc8;
  return word(p+0x564)==0x256?(word(p+0x16d4)&0x04000000u?0x25f4:0x25ec):
   word(p+0x564)==0x260?0x3050:0x3274;
 }
 static int late_boss_approach_call(const gh_enemy202_move*s,const uint8_t*p)
 {
-  if(r700_native_boss_combat_owner(s,p)&&p[0x17c3]<=1&&
+  if((r700_native_boss_combat_owner(s,p)||r401_em75_owner(s,p))&&p[0x17c3]<=1&&
      completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&bound_recovery_row(s,0x228c))
     return 1;
   if (s->enemy && s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
@@ -73,14 +73,14 @@ static int late_boss_approach_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
   /* Native stamp0 follows the same213710 controller, not an EM76
    * disguise.23E8 is an actual predecessor alongside2274/227C. */
-  if (s->pending_ai_pc == 0x213710 && r700_native_boss_combat_owner(s, p) && !p[0x2f7] && p[0x17c3] <= 1) {
+  if (s->pending_ai_pc == 0x213710 && (r700_native_boss_combat_owner(s, p) || r401_em75_owner(s, p)) && !p[0x2f7] && p[0x17c3] <= 1) {
     const gh_actor_motion_call *c = &s->substate67_motion;
     if (half(p + 0x2f4) == 0x600 && !p[0x2f6]) {
       if (c->active && !c->complete)
         return s->substate67_stage == 72 &&
                gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, 0x228c,
                                                           0x2290, 0, 10, 2u * p[0x17c3], 1);
-      return r700_native_handoff_call(s,p);
+      return em75_76_walk_handoff(s,p);
     }
     return ((half(p + 0x2f4) == 0x600 && p[0x2f6] == 1) ||
             (s->substate67_stage >= 78 && s->substate67_stage <= 81)) &&

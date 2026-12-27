@@ -205,6 +205,7 @@ struct voice {
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_em0a_strike,sequence_em0a_recovery,sequence_local_slide;
  uint8_t sequence_heavy_turn,sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
+ uint8_t registered_r408_ema3_death;uint32_t r408_ema3_death_handle;
  uint8_t sequence_player_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
  uint8_t sequence_r102_wall;
  uint32_t r102_wall_handle;
@@ -1953,6 +1954,30 @@ static int ema2_death_cue_profile(const struct voice *v,int16_t bank,int16_t pro
     !model->root.bytes||model->root.size<0x642||
     model->root.original_vtable214!=0x448ca0)return 0;
  const uint8_t *actor=model->root.bytes;
+ /* 408 switch runner has a different SES sample for the same death cue. */
+ if (model->work->room == 0x408 && model->root.size > 0x1561 && model->enemy_entry &&
+     gh_enemy_entry_model_is_registered_heavy(model) &&
+     gh_enemy2a2_is_r408_entry(&model->enemy_entry->request, 0x408) && h(actor + 0x2fe) == 0x2a3 &&
+     w(actor + 0x564) == 0x2a7 && !h(actor + 0x640) && !actor[0x1561] && !h(actor + 0x54a) &&
+     w(actor + 0x2f4) == 0x0102) {
+   const uint32_t row[] = {0x005f0000u | (uint16_t)bank,
+                           0x022d0005,
+                           0x250,
+                           0x00200000,
+                           0x00780078,
+                           0x005a0040,
+                           0,
+                           0x00030000,
+                           5,
+                           0x401,
+                           0xffff,
+                           0};
+   for (unsigned i = 0; i < 12; i++)
+     if (w(p + 4 * i) != row[i])
+       return 0;
+   return !sample ||
+          (w(sample) == 0xc90 && w(sample + 4) == 11025 && w(sample + 8) == 0x5fcb80ff && !w(sample + 12));
+ }
  const int ordinary=model->work->room==0x100&&w(actor+0x2f4)==0x0102;
  const int poisoned=model->work->room==0x102&&h(actor+0x640)==17&&w(actor+0x2f4)==0x00020500;
  if(h(actor+0x2fe)!=0x2a2||w(actor+0x564)!=0x2a2||h(actor+0x54a)||
@@ -4810,9 +4835,10 @@ static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof 
     v->request_key!=&m->pending_sound||!gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *e=model->enemy_entry;
  const gh_late_boss *native = gh_late_boss_placement(&e->request, model->work->room);
- if (native && native->dependency == 0x276) {
+ if (native && (native->dependency == 0x276 || (native->dependency == 0x275 && !native->stamp))) {
    const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
-   if (model->work->room != 0x700 || e->resource.file_extent != 5777856 || e->initialize.model.occurrence ||
+   const int em75=native->dependency==0x275;
+   if (model->work->room != (em75?0x401:0x700) || e->resource.file_extent != (em75?2764480u:5777856u) || e->initialize.model.occurrence ||
        !p || h(p + 0x640) || !h(p + 0x54a) || p[0x17c3] > 1 || h(p + 0x424) || origin->model != model ||
        origin->source_bank || origin->bank != 1 || origin->program != 17 || origin->source_flags ||
        origin->variations || origin->resource != r || origin->resource_bytes != e->resource.file_extent ||
@@ -4829,7 +4855,8 @@ static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof 
        gh_r700_warning_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
                                   m->blend_frames, m->flags))
      row = 0x228c;
-   if ((state == 0x500 || state == 0x600) && p[0x2f6] == 1 && !p[0x2f7]) {
+   if (p[0x2f6] == 1 && (((state == 0x500 || state == 0x600) && !p[0x2f7]) ||
+                            (em75 && state == 0x900 && p[0x2f7] <= 2))) {
      for (unsigned walk = 0x227c; walk <= 0x229c; walk += 8)
        if (m->motion.offset == w(r + walk) && m->sequence_offset == w(r + walk + 4))
          row = walk;
@@ -5060,13 +5087,13 @@ static int boss_step_parameters(const struct voice *v,const uint8_t *sample)
  if(!v->registered_boss_step||!v->model||!v->model->work||!v->model->enemy_entry||
     v->requested_program!=0x11||v->info.program!=0x11||v->variants||v->direct_request)return 0;
  const gh_late_boss *native = gh_late_boss_placement(&v->model->enemy_entry->request, v->model->work->room);
- if (native && native->dependency == 0x276) {
+ if (native && (native->dependency == 0x276 || (native->dependency == 0x275 && !native->stamp))) {
    /* EM75 SES program17 at390, sample14 atB60. The literal CORE AA
    * is normalized before resolving the actor's real local bank. */
    static const uint32_t d[11] = {0x021c000e, 0x20a,   0x200000, 0x780078, 0x5a0040, 0x64ff9c,
                                   0,          0x10084, 0x400,    0xffff,   0};
    static const uint32_t pcm[4] = {0x380d0, 0x4650, 0x5fcb80ff, 0};
-   return v->model->work->room == 0x700 && w(v->descriptor) == ((17u << 16) | (uint16_t)v->info.bank) &&
+   return v->model->work->room == (native->dependency==0x275 ? 0x401 : 0x700) && w(v->descriptor) == ((17u << 16) | (uint16_t)v->info.bank) &&
           !memcmp(v->descriptor + 4, d, 44) && (!sample || !memcmp(sample, pcm, 16));
  }
  if (native && native->dependency == 0x256 && v->model->work->room == 0x806) {
@@ -6305,6 +6332,7 @@ static int em60_heavy22_pcm(const struct voice *v, const gh_sequence_sound_proof
 #include "se_voice_r301_devil222_attack.inc"
 #include "se_voice_r302_signal8f.inc"
 #include "se_voice_r302_reinforcement_jump.inc"
+#include "se_voice_r403_em06_jump.inc"
 #include "se_voice_r204_unarmed_md0_attack.inc"
 #include "se_voice_r204_far_exchange_attack.inc"
 static int r204_3b7_room_voice(const struct voice *v, const gh_sequence_sound_proof *o,
@@ -6522,17 +6550,18 @@ static int r700_native15_voice(const struct voice *v, const gh_sequence_sound_pr
   const gh_actor_model *model = v->model;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (!e || !m || !model->work || model->work->room != 0x700 || !v->source_owner || v->direct_request ||
+  const int em75 = model && model->work && model->work->room==0x401;
+  if (!e || !m || !model->work || (!em75 && model->work->room != 0x700) || !v->source_owner || v->direct_request ||
       v->part_index != -1 || !gh_enemy_entry_model_has_registered_resource(model) ||
-      e->resource.file_extent != 5777856u || e->initialize.model.occurrence || model->part_count != 33 ||
+      e->resource.file_extent != (em75?2764480u:5777856u) || e->initialize.model.occurrence || model->part_count != (em75?38u:33u) ||
       m->b.model != model || m->b.resource != e->resource.bytes ||
       m->b.resource_bytes != e->resource.file_extent || m->b.borrowed_resource_owner ||
       m->b.borrowed_resource_entry || m->b.borrowed_resource_pools || m->b.borrowed_resource_handle ||
       m->b.borrowed_resource_snapshot_known || v->requested_bank != 1 || v->info.bank <= 0 || v->variants ||
       v->info.program != v->requested_program)
     return 0;
-  const gh_late_boss *profile = gh_late_boss_placement(&e->request, 0x700);
-  if (!profile || profile->dependency != 0x276)
+  const gh_late_boss *profile = gh_late_boss_placement(&e->request, model->work->room);
+  if (!profile || profile->stamp || profile->dependency != (em75?0x275:0x276))
     return 0;
   static const struct {
     unsigned program;
@@ -6650,6 +6679,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r301_em0c_wait_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r301_em0c_wait_voice(v, origin, sample->data);
+  if(r403_em06_jump_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r403_em06_jump_voice(v,origin,sample->data);
   if(r302_reinforcement_jump_voice(v,origin,NULL))
     return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
       sample->size==16&&tail->size>=16&&r302_reinforcement_jump_voice(v,origin,sample->data);
@@ -6734,7 +6766,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
            sample->size == 16 && tail->size >= 16 && r700_native_front_voice(v, origin, sample->data);
   if (v->registered_boss_step && v->model && v->model->enemy_entry && v->model->work) {
     const gh_late_boss *b = gh_late_boss_placement(&v->model->enemy_entry->request, v->model->work->room);
-    if (b && (b->dependency == 0x276 ||
+    if (b && (b->dependency == 0x276 || (b->dependency==0x275 && !b->stamp) ||
               (b->dependency == 0x256 && v->model->work->room == 0x806)))
       return boss_step_parameters(v, NULL) &&
              !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
@@ -7536,14 +7568,17 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
        origin->model == v->model && !origin->source_bank && origin->bank == 1 &&
        (origin->source_program == 0xaa || origin->source_program == 0xae) && v->model && v->model->work &&
        v->model->root.bytes && v->model->root.size >= 0x568 &&
-       (r301_em0c_wait_voice(v,origin,NULL) || r301_em0c_grab_voice(v,origin,NULL) || r301_em0c_reverse44_voice(v,origin,NULL) ||
-        r301_em0c_step_voice(v, origin, NULL) || r301_em0c_attack_voice(v, origin, NULL) ||
-        r301_em0c_jump_voice(v, origin, NULL) || r303_em78_attack_voice(v, origin, NULL) || r504_em60_melee15_voice(v, origin, NULL) || r202_step ||
-        r202_run_step || boss_step || r204_far_attack_voice(v,origin,NULL) || r204_md0_attack_voice(v,origin,NULL) || r204_3b7_armed_voice(v,origin,NULL) ||
-        (v->registered_transform_step&&registered_transform_step_live(v)) ||
-        r508_arrival_local_step(v, origin) ||
-        em26_32_voice(v, origin, NULL) || r700_em0d25_finite_voice(v, origin, NULL) ||
-        r303_em78_wait_voice(v, origin, NULL) || r304_guard20_entry_voice(v,origin,NULL) || r701_family_grab_voice(v, origin, NULL) ||
+       (r301_em0c_wait_voice(v, origin, NULL) || r301_em0c_grab_voice(v, origin, NULL) ||
+        r301_em0c_reverse44_voice(v, origin, NULL) || r301_em0c_step_voice(v, origin, NULL) ||
+        r301_em0c_attack_voice(v, origin, NULL) || r403_em06_jump_voice(v, origin, NULL) ||
+        r301_em0c_jump_voice(v, origin, NULL) || r303_em78_attack_voice(v, origin, NULL) ||
+        r504_em60_melee15_voice(v, origin, NULL) || r202_step || r202_run_step || boss_step ||
+        r204_far_attack_voice(v, origin, NULL) || r204_md0_attack_voice(v, origin, NULL) ||
+        r204_3b7_armed_voice(v, origin, NULL) ||
+        (v->registered_transform_step && registered_transform_step_live(v)) ||
+        r508_arrival_local_step(v, origin) || em26_32_voice(v, origin, NULL) ||
+        r700_em0d25_finite_voice(v, origin, NULL) || r303_em78_wait_voice(v, origin, NULL) ||
+        r304_guard20_entry_voice(v, origin, NULL) || r701_family_grab_voice(v, origin, NULL) ||
         r702_em01_family_voice(v, origin, NULL) || r702_em25_melee_voice(v, origin, NULL) ||
         r702_em24_melee_voice(v, origin, NULL) || r702_md2_melee_voice(v, origin, NULL) ||
         r702_ordinary_voice(v, origin, NULL) || r702_arrival_voice(v, origin, NULL) ||
@@ -7739,12 +7774,13 @@ static int r101_md3_square_death_b4_birth(const struct voice *v)
   return h(seq + 12) == 0x20 && h(seq + 14) == 1 && !memcmp(seq + 0x20, literal, 12) &&
          !memcmp(t->pending_sound.sequence_record, literal, 12);
 }
+#include "se_voice_r408_ema3_death.inc"
 static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
  if(!v->source_owner||bank||program!=180||v->requested_bank||v->requested_program!=180||
     v->part_index!=-1||w(p)!=0x00b40000u)return 0;
- if (r201_pair_death_b4_birth(v) ||
+ if (r408_ema3_death_b4_finite(v) || r201_pair_death_b4_birth(v) ||
      (v->registered_r201_pair_death && r201_pair_death_live(v)) ||
      r204_unarmed_death_b4_birth(v) ||
      (v->registered_r204_unarmed_death && r204_unarmed_death_voice_live(v)) || r204_3b7_death_b4_birth(v) ||
@@ -13869,6 +13905,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     }
    }
   }
+  if (origin && part == -1 && r408_ema3_death_b4_birth(model, origin, key)) {
+    v->registered_r408_ema3_death = 1;
+    v->r408_ema3_death_handle = model->enemy_entry->handle;
+    v->sequence_resource = model->enemy_entry->resource.bytes;
+    v->finite_source = model->enemy_entry->resource.source;
+    v->finite_source_known = 1;
+  }
   if (origin && part == -1 && r700_em0f_44_sound_birth(model, origin, key)) {
     v->registered_r700_em0f_44 = 1;
     v->r700_em0f_44_handle = model->enemy_entry->handle;
@@ -14385,7 +14428,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       r301_cannon_wait_voice(v, origin, NULL) || r301_cannon_attack_voice(v, origin, NULL) ||
       r301_cannon_turn_voice(v, origin, NULL) || r301_cannon_step_voice(v, origin, NULL) ||
       r301_cannon_grab_voice(v, origin, NULL) || r301_armed_move_voice(v, origin, NULL) ||
-      r302_signal8f_pcm(v,origin,NULL) || r302_reinforcement_jump_voice(v,origin,NULL) ||
+      r302_signal8f_pcm(v,origin,NULL) || r302_reinforcement_jump_voice(v,origin,NULL) || r403_em06_jump_voice(v,origin,NULL) ||
       r301_devil222_attack_voice(v,origin,NULL) ||
       r301_em0c_reverse44_voice(v,origin,NULL) || r301_em0c_grab_voice(v,origin,NULL) || r301_em0c_attack_voice(v,origin,NULL) ||
       r301_em0c_step_voice(v, origin, NULL) || r303_em78_wait_voice(v, origin, NULL) ||

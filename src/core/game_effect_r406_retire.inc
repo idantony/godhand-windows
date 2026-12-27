@@ -38,6 +38,7 @@ static unsigned retired_boss_member(unsigned kind,uint32_t tag)
 {
  if((tag&0xffffu)!=kind)return 0;
  if(kind==0xae)return r406_attack_member(tag);
+ if(kind==0xcd)return tag==0x001200cdu?0x12:0;
  const unsigned profile=late_part_profile(tag);
  return profile>=3?profile:0;
 }
@@ -46,7 +47,15 @@ int gh_effect_retired_boss_bank_is_bound(const gh_game_effects*e,gh_effect_view 
  if(!e||!e->native||e->native->owner!=e||!bank.bytes||!bank.size)return 0;
  gh_bundle bundle;gh_bundle_entry a,b;
  if(gh_bundle_open(bank.bytes,bank.size,&bundle)||gh_bundle_find(&bundle,"TBL",0,&a)||gh_bundle_find(&bundle,"TBL",1,&b))return 0;
- if(kind!=0xae&&kind!=0xb8&&kind!=0xbc)return 0;
+ if (kind != 0xae && kind != 0xb8 && kind != 0xbc && kind != 0xcd)
+   return 0;
+ /* Only the detached CD:12 emitters from the EM75 death sequence may
+  * retire here. CD:1A still needs the projectile's own deferred rows. */
+ gh_effect_view group = {0};
+ if (kind == 0xcd &&
+     (bank.size != 260480 || lookup_est(e, 0xcd, 0x12, &group) || !group.bytes ||
+      group.size != 16 + 17 * 0x2f0 || w(group.bytes) != 0x545345u || w(group.bytes + 4) != 17))
+   return 0;
  const gh_effect_resource*resource=NULL;for(unsigned i=0;i<64;i++)if(e->resources[i].kind==(int32_t)kind){resource=e->resources+i;break;}
  if(!resource||resource->tbl0.bytes!=a.bytes||resource->tbl0.size!=a.size||resource->tbl1.bytes!=b.bytes||resource->tbl1.size!=b.size||
     (!resource->releasing&&resource->references!=1)||(resource->releasing&&resource->references))return 0;
@@ -58,10 +67,20 @@ int gh_effect_retired_boss_bank_is_bound(const gh_game_effects*e,gh_effect_view 
   const emitter_metadata*m=n->slots+i;const uint8_t*p=n->emitters+i*0x260u;
   const unsigned member=retired_boss_member(kind,w(p+0x18c));
   if(!member){if(r406_bank_pointer(bank,m->record))return 0;continue;}
-  if(!m->associated||!m->initialized||m->quiesced||m->actor||m->selector||m->model||m->first_esp_child!=-1||
-     (!(w(n->emitters+0x26020+off)&bit)&&!(w(n->emitters+0x26040+off)&bit))||
-     w(p+0xf0)!=0x44fd58u||!(w(p+0x114)&0x40000000u)||w(p+4)||w(p+8)||w(p+0x10)||
-     kind!=0xae||!r406_attack_row(e,member,(gh_effect_view){m->record,0x2f0}))return 0;
+  if (!m->associated || !m->initialized || m->quiesced || m->actor || m->selector || m->model ||
+      m->first_esp_child != -1 ||
+      (!(w(n->emitters + 0x26020 + off) & bit) && !(w(n->emitters + 0x26040 + off) & bit)) ||
+      w(p + 0xf0) != 0x44fd58u || !(w(p + 0x114) & 0x40000000u) || w(p + 4) || w(p + 8) || w(p + 0x10) ||
+      (kind != 0xae && kind != 0xcd))
+    return 0;
+  if (kind == 0xcd) {
+    unsigned row = 0;
+    while (row < 17 && m->record != group.bytes + 16 + row * 0x2f0)
+      row++;
+    if (row == 17)
+      return 0;
+  } else if (!r406_attack_row(e, member, (gh_effect_view){m->record, 0x2f0}))
+    return 0;
  }
  for(unsigned i=0;i<1024;i++){
   const unsigned off=(i>>5)*4;const uint32_t bit=UINT32_C(0x80000000)>>(i&31);
@@ -69,7 +88,7 @@ int gh_effect_retired_boss_bank_is_bound(const gh_game_effects*e,gh_effect_view 
   const esp_metadata*m=n->esps+i;const uint8_t*p=n->esp+i*0x400u;
   const unsigned member=retired_boss_member(kind,w(p+0x23a));
   if(!member){if(r406_bank_pointer(bank,m->record.bytes)||r406_bank_pointer(bank,m->texture.bytes)||r406_bank_pointer(bank,m->secondary_texture.bytes))return 0;continue;}
-  if(!m->associated||!m->initialized||m->quiesced||m->actor||m->selector||m->parent_emitter!=-1||m->parent_serial||m->previous!=-1||m->next!=-1||
+  if(kind==0xcd||!m->associated||!m->initialized||m->quiesced||m->actor||m->selector||m->parent_emitter!=-1||m->parent_serial||m->previous!=-1||m->next!=-1||
      !m->target120_known_null||!m->retired_actor.valid||(m->retired_actor.flags&0xe0000002u)!=0xe0000002u||m->object_profile!=w(p+0x23a)||
      w(p+0xf0)!=esp_vtable(m->type)||w(p+4)||w(p+8)||w(p+12)||w(p+16)||w(p+0x114)||w(p+0x120)||
      (kind==0xae?((m->type!=0&&m->type!=0x1a)||m->type!=m->record.bytes[0x133]||

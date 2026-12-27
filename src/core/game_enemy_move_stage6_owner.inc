@@ -7,21 +7,23 @@ static int registered_stage6_owner_mirror(const gh_enemy202_move *s,const uint8_
  const gh_enemy_actor *enemy=s?s->enemy:NULL;const gh_enemy_entry *e=enemy?&enemy->entry:NULL;
  const gh_actor_motion *m=enemy?&enemy->motion.motion:NULL;
  if (!e || !e->b.work || e->object.view.bytes != p || e->object.view.size < 0x1978 ||
-     !(gh_r205_carrier_resource(&m->b) || gh_r205_em1a_resource(&m->b) || gh_r201_wave456_resource(&m->b) || gh_r201_solo_resource(&m->b) ||
-       gh_r501_em17_binding(&m->b) || gh_r501_deck_native_binding(&m->b) || gh_enemy_stage6_is_cem00_entry(&e->request, e->b.work->room) ||
+     !(gh_r403_em06_resource(&m->b, 0) || gh_r205_carrier_resource(&m->b) || gh_r205_em1a_resource(&m->b) ||
+       gh_r201_wave456_resource(&m->b) || gh_r201_solo_resource(&m->b) || gh_r501_em17_binding(&m->b) ||
+       gh_r501_deck_native_binding(&m->b) || gh_enemy_stage6_is_cem00_entry(&e->request, e->b.work->room) ||
        gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) ||
        gh_enemy_entry_model_is_em1f_clone(&e->initialize.model.model) ||
        gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room) ||
-       gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)) ||
+       gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room)) ||
      s->runtime.entry != e || s->runtime.motion != m || !registered_motion(&s->runtime) ||
      !registered_own_motion_resource(s) || m->b.model != &e->initialize.model.model ||
-     (int16_t)half(p + 0x54a) <= 0 ||
-     mirror>1 || p[0x17c3]!=mirror || half(p + 0x2fe) != e->request.object_kind ||
-     half(p + 0x640) != e->request.entry_number || p[0x1650] != e->request.appearance ||
+     (int16_t)half(p + 0x54a) <= 0 || mirror > 1 || p[0x17c3] != mirror ||
+     half(p + 0x2fe) != e->request.object_kind || half(p + 0x640) != e->request.entry_number ||
+     p[0x1650] != e->request.appearance ||
      (word(p + 0x1644) != e->request.flags &&
-      !((gh_r501_deck_native_binding(&m->b) || e->b.work->room == 0x607 || gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) ||
+      !((gh_r501_deck_native_binding(&m->b) || e->b.work->room == 0x607 ||
+         gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) ||
          gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room) ||
-         gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)) &&
+         gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room)) &&
         word(p + 0x1644) == gh_enemy_cleared_placement_flags(e->request.flags))) ||
      word(p + 0x164c) != e->request.dependency_flags)
    return 0;

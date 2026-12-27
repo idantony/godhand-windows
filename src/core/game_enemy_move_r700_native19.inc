@@ -4,26 +4,37 @@ static int r700_native19_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
       s->runtime.entry->object.view.bytes != p || !s->runtime.entry->b.work ||
-      s->runtime.entry->b.work->room != 0x700 || half(p + 0x54a))
+      (s->runtime.entry->b.work->room != 0x700 && s->runtime.entry->b.work->room != 0x401) || half(p + 0x54a))
     return 0;
   const gh_enemy_entry *e = s->runtime.entry;
   const gh_actor_motion *m = s->runtime.motion;
   const gh_late_boss *profile = gh_late_take_profile(m->b.model);
   const unsigned before = word(p + 0x17ac), power = word(p + 0x17b4);
-  if (!profile || profile->dependency != 0x276 || e->resource.file_extent != 5777856 || !before ||
-      before > half(p + 0x548) || before > power || !gh_r700_native_square_base(power) ||
-      word(p + 0x560) != 0x9c2 || e->initialize.model.occurrence || s->runtime.timers->held ||
-      s->runtime.timers->loose || word(p + 0x6e4) || word(p + 0x6e8) || word(p + 0x6ec) ||
-      word(p + 0x6f0) || word(p + 0x70c) || word(p + 0x730))
+  /* R401 SetEm0 uses the ordinary no-item value. R700's authored
+   * drop and the 276-only route bit at 25B278 remain separate. */
+  const int em75 = profile && profile->dependency == 0x275 && !profile->stamp && profile->room == 0x401;
+  if (!profile || (!em75 && profile->dependency != 0x276) ||
+      e->resource.file_extent != (em75 ? 2764480u : 5777856u) || !before || before > half(p + 0x548) ||
+      before > power || !gh_r700_native_square_base(power) ||
+      word(p + 0x560) != (em75 ? 0xffffu : 0x9c2u) || e->initialize.model.occurrence ||
+      s->runtime.timers->held || s->runtime.timers->loose || word(p + 0x6e4) || word(p + 0x6e8) ||
+      word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x70c) || word(p + 0x730))
     return 0;
   const unsigned mode = half(p + 0x2f4);
   if (mode == 0x202) {
     /* The Move cursor is per tick. The actor keeps the original 273D30
    * drop bit, terminal 2374 sample, and then 25F488 release flags. */
-    if (p[0x2f7] != 1 || p[0x2f6] > 4 || !(word(p + 0x16d4) & 2u) ||
+    if (p[0x2f7] != 1 || (em75 ? (p[0x2f6]!=0 && p[0x2f6]!=5 && p[0x2f6]!=6) : p[0x2f6] > 4) ||
+        !(word(p + 0x16d4) & 2u) ||
         m->b.model != &e->initialize.model.model || m->b.resource != e->resource.bytes ||
         m->b.resource_bytes != e->resource.file_extent)
       return 0;
+    /* 25F260 sends the retained EM75 straight to 25F900, even for
+     * 0202 variant one. The issued 2374 remains live across EV37. */
+    if (em75)
+      return (word(p + 0x16d4) & 0x1000u) && (!p[0x2f6] || !word(p + 0x608)) &&
+             (p[0x2f6] != 6 || p[0x531] == 0xff) && bound_recovery_row(s, 0x2374) &&
+             completed_registered_motion_call(s, 0, 0, 0) && card_attack_ended(m, p, 32, 0);
     if (p[0x2f6])
       return p[0x531] == 0xff && (half(p + 0x62c) & 4u) &&
              word(p + 0x608) == 0; /* Move resets 16D0 collision inhibits each tick. */
@@ -70,8 +81,15 @@ static int r700_marked_no_spring(const gh_enemy202_move *s, const uint8_t *p)
 }
 int gh_enemy_r700_native19_selected_drop(const gh_enemy202_move *s, const gh_enemy_actor *a, uint16_t kind)
 {
-  return s && a && s->enemy == a && kind == 0x3dc && s->death_item == kind &&
-         s->death_fade_phase == DEATH_DROP_AUTHORED &&
+  /* Both 25B30C calls occur before publishing 0202v1. EMS0 in R401
+   * rolls for currency, while R700 gives its explicit 9C2 reward. */
+  if (!s || !a || !a->entry.b.work)
+    return 0;
+  const int currency =
+      a->entry.b.work->room == 0x401 && kind == 0x3c4 && s->death_fade_phase == DEATH_DROP_CURRENCY;
+  const int authored =
+      a->entry.b.work->room == 0x700 && kind == 0x3dc && s->death_fade_phase == DEATH_DROP_AUTHORED;
+  return s->enemy == a && (currency || authored) && s->death_item == kind &&
          (!s->death_drop.selected_kind || s->death_drop.selected_kind == kind) &&
          s->pending_ai_pc == 0x25b158 && s->state1_phase == 202 &&
          r700_native19_owner(s, a->entry.object.view.bytes) &&
@@ -115,9 +133,9 @@ static gh_actor_motion_status advance_r700_native19_0025b158(gh_enemy202_move *s
     p[0x17be] = (uint8_t)((uint8_t)(p[0x17be] + 1u) % 3u);
     uint32_t flags = word(p + 0x16d4) & 0xfffefc7fu;
     if (p[0x17be] == 1)
-      flags |= 0x280u;
+      flags |= word(p+0x564)==0x276 ? 0x280u : 0x80u;
     else if (p[0x17be] == 2)
-      flags |= 0x300u;
+      flags |= word(p+0x564)==0x276 ? 0x300u : 0x100u;
     put(p + 0x16d4, flags);
     p[0x1869] = 4;
     uint32_t raw;

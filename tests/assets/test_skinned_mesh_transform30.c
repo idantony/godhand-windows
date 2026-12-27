@@ -16,6 +16,21 @@ int main(int argc,char**argv){
  }}}if(!mode)reference=h;else C(h==reference);}
  C(vertices>3000&&!fesetround(FE_TONEAREST));gh_skinned_mesh_stream s;C(!gh_skinned_mesh_stream_at(&model,0,0,&s));gh_skinned_mesh_vertex first_raw;C(!gh_skinned_mesh_vertex_at(&s,0,&first_raw)&&first_raw.color[3]);float unit_palette[42][16]={0};for(unsigned i=0;i<42;i++)for(unsigned k=0;k<4;k++)unit_palette[i][k*5]=1;gh_skinned_program30_inputs quant=spec;quant.base.palette=(uint8_t*)unit_palette;quant.base.palette_bytes=sizeof(unit_palette);quant.base.normal_light[15]=1.5f/(float)first_raw.color[3];quant.base.light_color[15]=1;quant.squarings=1;gh_skinned_blend_result blended;uint32_t fp;C(!gh_skinned_mesh_blend_program2(&first_raw,unit_palette,42,GH_STATIC_BINARY32_REFERENCE,&blended,&fp));float norm=0;for(unsigned k=0;k<3;k++)norm+=blended.normal[k]*blended.normal[k];C(norm>0);for(unsigned k=0;k<3;k++)quant.half_vector[k]=blended.normal[k]*(sqrtf(.75f)/norm);
  gh_static_gs_vertex highlighted[26];uint32_t hi[72];gh_static_geometry_result hr;gh_static_transform_frontier hf;C(!gh_skinned_transform_program30_batch(&s,0,&quant,GH_STATIC_BINARY32_REFERENCE,highlighted,26,hi,72,&hr,&hf)&&highlighted[0].rgba[3]==1);C((uint32_t)(1.0f*.75f)==0);/* truncating1.5 BEFORE highlight would give0, proving actual float ordering */
+ /* Original VU3C8 is upper-only MINI, followed by signed FTOI0 at3D0.
+  * A negative fractional highlight truncates toward zero and packs low8;
+  * a finite negative overflow saturates to INT32_MIN before packing. */
+ quant.base.normal_light[15] = -1.5f / (float)first_raw.color[3];
+ C(!gh_skinned_transform_program30_batch(&s, 0, &quant, GH_STATIC_BINARY32_REFERENCE, highlighted, 26, hi,
+                                         72, &hr, &hf) &&
+   highlighted[0].rgba[3] == 255);
+ quant.base.normal_light[15] = -0x1p40f / (float)first_raw.color[3];
+ C(!gh_skinned_transform_program30_batch(&s, 0, &quant, GH_STATIC_BINARY32_REFERENCE, highlighted, 26, hi,
+                                         72, &hr, &hf) &&
+   highlighted[0].rgba[3] == 0);
+ quant.base.normal_light[15] = 1024.0f / (float)first_raw.color[3];
+ C(!gh_skinned_transform_program30_batch(&s, 0, &quant, GH_STATIC_BINARY32_REFERENCE, highlighted, 26, hi,
+                                         72, &hr, &hf) &&
+   highlighted[0].rgba[3] == 255);
  gh_static_gs_vertex out[26],before[26];memset(out,0xa5,sizeof(out));memcpy(before,out,sizeof(out));uint32_t indices[72];gh_static_geometry_result result;gh_static_transform_frontier frontier;spec.base.screen[15]=0x1p-140f;C(gh_skinned_transform_program30_batch(&s,0,&spec,GH_STATIC_BINARY32_REFERENCE,out,26,indices,72,&result,&frontier)==GH_STATIC_UNSUPPORTED&&frontier.vu_byte_pc==0x280&&!memcmp(out,before,sizeof(out)));spec.base.screen[15]=1;spec.squarings=0;C(gh_skinned_transform_program30_batch(&s,0,&spec,GH_STATIC_BINARY32_REFERENCE,out,26,indices,72,&result,&frontier)==GH_STATIC_UNSUPPORTED&&frontier.vu_byte_pc==0x3a8&&!memcmp(out,before,sizeof(out)));spec.squarings=3;spec.base.part_count=1;spec.base.palette_bytes=64;C(gh_skinned_transform_program30_batch(&s,0,&spec,GH_STATIC_BINARY32_REFERENCE,out,26,indices,72,&result,&frontier)==GH_STATIC_BOUNDS&&frontier.vu_byte_pc==0x148&&!memcmp(out,before,sizeof(out)));
  free(bytes);printf("PASS actual PL00 %zu batch vertices/%zu triangles, program30 actual repeated-square highlight alpha + shared skin/light/STQ/XYZF2/fog/ADC, vertex-first longdouble oracle, fourFEnv/atomic errors; explicit numeric pose only, no GPU/frame claim\n",vertices,triangles);return 0;
 }

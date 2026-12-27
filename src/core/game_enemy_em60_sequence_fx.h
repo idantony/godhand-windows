@@ -4,6 +4,7 @@
 #include "game_actor_motion_em60_heavy22.h"
 #include <string.h>
 #include "game_enemy_late_boss.h"
+#include "game_actor_motion_r401_wait.h"
 static inline uint32_t gh_em60_fx_word(const uint8_t *p)
 {
   uint32_t v;
@@ -70,12 +71,21 @@ static inline const uint8_t *gh_em76_sequence_attach_record(const gh_actor_model
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_late_boss *b = e && model->work ? gh_late_boss_placement(&e->request, model->work->room) : NULL;
-  if (!b || b->dependency != 0x276 || !m || actor != &e->object.view || model->work->room != 0x700 ||
-      m->b.model != model || !gh_enemy_entry_model_has_registered_resource(model) ||
-      m->b.resource_bytes != 5777856u ||
-      actor->size < 0x1978 || gh_em60_fx_word(actor->bytes + 0x564) != 0x276 ||
-      e->initialize.model.occurrence)
+  /* R401 EM75 uses the same frame-zero CD17/CD18 charge records.
+   * Its own MD0 and live SetEm0 are distinct from the spectator. */
+  const int charge75 = b && b->dependency == 0x275 && m && gh_r401_em75_binding(&m->b) &&
+                       actor == &e->object.view &&
+                       (gh_em60_fx_word(actor->bytes + 0x2f4) == 0x18a00u ||
+                        gh_em60_fx_word(actor->bytes + 0x2f4) == 0x38a00u ||
+                        gh_em60_fx_word(actor->bytes + 0x2f4) == 0x11700u ||
+                        gh_em60_fx_word(actor->bytes + 0x2f4) == 0x11901u);
+  if (!charge75 &&
+      (!b || b->dependency != 0x276 || !m || actor != &e->object.view || model->work->room != 0x700 ||
+       m->b.model != model || !gh_enemy_entry_model_has_registered_resource(model) ||
+       m->b.resource_bytes != 5777856u || actor->size < 0x1978 ||
+       gh_em60_fx_word(actor->bytes + 0x564) != 0x276 || e->initialize.model.occurrence))
     return NULL;
+  if (m->b.model != model) return NULL;
   const unsigned state = gh_em60_fx_word(actor->bytes + 0x2f4);
   /* 22BF3C selects the middle throw. Only this clip of the three
    * publishes a frame-zero effect. The heat variant uses the next SEQ. */

@@ -38,6 +38,18 @@ static int r300_area2_choice(const gh_enemy202_move *s, const uint8_t *p)
 static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,int *chosen)
 {
     if(invalid_registered_motion_witness(s))return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
+    if (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
+        r302_reinforcement_attack_owner(s, p)) {
+      const unsigned row = gh_r302_reinforcement_attack_row(s->runtime.motion);
+      const unsigned n = (row == 0x18c || row == 0x1ac || row == 0x1134) ? 4 : 5;
+      if (row && completed_interval_sample(s->runtime.motion, p, n)) {
+        *chosen = 0;
+        const float distance = number(word(p + 0x618));
+        if (!isfinite(distance) || distance < 0)
+          return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
+        return attack_choice_common(s, p, distance, chosen);
+      }
+    }
     gh_enemy_actor *enemy=s->enemy;
     gh_game_init_state *init=enemy->b.entry.init;
     const uint8_t *work=(const uint8_t*)enemy->b.entry.work,*manager=init->enemies;
@@ -52,6 +64,12 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     /*2146F0's ended turn uses stage56, not only the lower-rank61 tail.
      * All five native20C callers retain their own sampled C1 here. */
     if (r301_em0c_choice_owner(s, p)) {
+      if (!isfinite(distance) || distance < 0 || !isfinite(face))
+        return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
+      return attack_choice_common(s, p, distance, chosen);
+    }
+    if (r302_reinforcement_home_choice(s, p) || r302_reinforcement_approach_choice(s, p) ||
+        r302_reinforcement_creep_choice(s, p)) {
       if (!isfinite(distance) || distance < 0 || !isfinite(face))
         return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
       return attack_choice_common(s, p, distance, chosen);
