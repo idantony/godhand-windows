@@ -32,6 +32,95 @@ def bundle():
 
 
 class MotionCuesTests(unittest.TestCase):
+    @staticmethod
+    def literal_bundle():
+        data = bytearray(192)
+        struct.pack_into("<4I", data, 0, 3, 32, 64, 128)
+        data[16:28] = b"MOT\0SEQ\0SEQ\0"
+        struct.pack_into("<4sHBB", data, 32, b"mtb3", 60, 1, 0)
+        raw = [bytes.fromhex("100014010000cdab0080adde"),
+               bytes.fromhex("070004000000009901112233")]
+        for sequence, offset in ((64, 0x20), (128, 0x28)):
+            data[sequence:sequence + 4] = b"SEQ\0"
+            struct.pack_into("<HH", data, sequence + 12, offset, 2)
+            data[sequence + 26] = 1
+            data[sequence + offset:sequence + offset + 24] = b"".join(raw)
+        return data, raw
+
+    def test_sound_literal_optin_keeps_default_and_every_original_byte(self):
+        data, raw = self.literal_bundle()
+        before = bytes(data)
+        plain = CUES.sound_records(data, 4)
+        self.assertNotIn("sound_table", plain)
+        self.assertNotIn("literal_hex", plain["records"][0])
+        rows = CUES.cue_rows(data, [(4, None)], both_sequences=True, sound_literals=True)
+        self.assertEqual([r["sound_table"]["offset"] for r in rows], [0x20, 0x28])
+        self.assertEqual([r["sound_table"]["sequence_end"] for r in rows], [128, 192])
+        for row, sequence, offset in zip(rows, (64, 128), (0x20, 0x28)):
+            self.assertEqual(row["sound_table"]["directory_offset"], sequence + 12)
+            self.assertEqual(row["sound_table"]["data_offset"], sequence + offset)
+            self.assertEqual(row["sound_table"]["record_size"], 12)
+            self.assertEqual(row["sound_table"]["offset_hex"], hex(offset))
+            for i, record in enumerate(row["records"]):
+                self.assertEqual(record["record_index"], i)
+                self.assertEqual(record["record_offset"], sequence + offset + 12 * i)
+                self.assertEqual(record["sequence_relative_offset"], offset + 12 * i)
+                self.assertEqual(record["literal_hex"], raw[i].hex())
+                self.assertEqual(record["literal_words"], list(struct.unpack("<3I", raw[i])))
+        self.assertEqual(bytes(data), before)
+        self.assertEqual(CUES.sound_records(data, 4), plain)
+
+    def test_sound_literal_bounds_include_member_and_other_tables(self):
+        for offset, count in ((0x1c, 2), (0x22, 2), (0xffff, 2), (0x28, 3)):
+            data, _ = self.literal_bundle()
+            struct.pack_into("<HH", data, 128 + 12, offset, count)
+            with self.subTest(offset=offset, count=count), self.assertRaises(ValueError):
+                CUES.cue_rows(data, [(4, 12)], sound_literals=True)
+        data, _ = self.literal_bundle()
+        # In the file, but outside this SEQ and inside the next member.
+        struct.pack_into("<HH", data, 64 + 12, 0x40, 2)
+        with self.assertRaises(ValueError):
+            CUES.cue_rows(data, [(4, 8)], sound_literals=True)
+        data, _ = self.literal_bundle()
+        struct.pack_into("<HH", data, 64 + 8, 0x20, 1)
+        data[64 + 25] = 1
+        with self.assertRaisesRegex(ValueError, "table offset"):
+            CUES.cue_rows(data, [(4, 8)], sound_literals=True)
+        for size in (80, 191):
+            data, _ = self.literal_bundle()
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                CUES.cue_rows(data[:size], [(4, None)], both_sequences=True, sound_literals=True)
+
+    def test_sound_literals_empty_and_unknown_format_do_not_invent_records(self):
+        data, _ = self.literal_bundle()
+        struct.pack_into("<HH", data, 64 + 12, 0x20, 0)
+        row, = CUES.cue_rows(data, [(4, 8)], sound_literals=True)
+        self.assertEqual(row["records"], [])
+        self.assertEqual(row["sound_table"]["offset"], 0x20)
+        data[64 + 26] = 2
+        struct.pack_into("<HH", data, 64 + 12, 0xffff, 0xffff)
+        row, = CUES.cue_rows(data, [(4, 8)], sound_literals=True)
+        self.assertEqual(row["status"], "no-stored-format-one-records")
+        self.assertEqual(row["records"], [])
+
+    def test_sound_literals_cli_is_explicit_and_reports_both_directories(self):
+        data, raw = self.literal_bundle()
+        with tempfile.TemporaryDirectory() as tmp:
+            iso = Path(tmp) / "fixture.bin"
+            iso.write_bytes(data)
+            index = Path(tmp) / "index.json"
+            entry = dict(path="clip", iso_offset=0, size=len(data), sha256=hashlib.sha256(data).hexdigest())
+            index.write_text(json.dumps(dict(source_iso=dict(path=str(iso), size=len(data)), entries=[entry])))
+            out = Path(tmp) / "out.json"
+            argv = ["inspect-motion-cues.py", "--asset", "clip", "--index", str(index),
+                    "--row", "4", "--both-sequences", "--sound-literals", "--output", str(out)]
+            with patch.object(sys, "argv", argv):
+                CUES.main()
+            rows = json.loads(out.read_text())["rows"]
+            self.assertEqual([r["sound_table"]["offset"] for r in rows], [32, 40])
+            self.assertEqual(rows[1]["records"][0]["literal_hex"], raw[0].hex())
+            self.assertEqual(iso.read_bytes(), bytes(data))
+
     def test_effects_keep_zero_frame_and_use_the_selected_sequence(self):
         data = bundle()
         rows = CUES.cue_rows(data, [(4, None)], effects=True, both_sequences=True)

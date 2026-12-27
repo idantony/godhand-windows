@@ -101,7 +101,7 @@ def effect_records(resource, sequence, end):
     return result
 
 
-def sound_records(resource, row, sequence_row=None):
+def sound_records(resource, row, sequence_row=None, *, sound_literals=False, sequence_end=None):
     bounds(row, 4, len(resource))
     sequence_word = row + 4 if sequence_row is None else sequence_row
     bounds(sequence_word, 4, len(resource))
@@ -117,6 +117,12 @@ def sound_records(resource, row, sequence_row=None):
         return result
     bounds(sequence, 32, len(resource))
     offset, count = struct.unpack_from("<HH", resource, sequence + 12)
+    if sound_literals:
+        end = len(resource) if sequence_end is None else sequence_end
+        sequence_tables(resource, sequence, end)
+        result["sound_table"] = dict(directory_offset=sequence + 12, offset=offset,
+                                    offset_hex=hex(offset), data_offset=sequence + offset,
+                                    record_size=12, sequence_end=end)
     result["format"] = resource[sequence + 26]
     result["count"] = count
     if result["format"] != 1:
@@ -131,6 +137,12 @@ def sound_records(resource, row, sequence_row=None):
         result["records"].append({"frame": frame, "raw_bank": bank, "sound": sound,
                                   "program_before_remap": sound + (bank & 0x30) * 16,
                                   "variants_field": variants, "flags": resource[record + 6]})
+        if sound_literals:
+            raw = bytes(resource[record:record + 12])
+            result["records"][-1].update(record_index=i, record_offset=record,
+                                         sequence_relative_offset=offset + 12 * i,
+                                         literal_hex=raw.hex(),
+                                         literal_words=list(struct.unpack("<3I", raw)))
     result["status"] = "decoded"
     return result
 
@@ -214,13 +226,14 @@ def reverse_rows(members, mot, seq):
     return matches
 
 
-def cue_rows(resource, rows, *, effects=False, both_sequences=False, timeline=False, mot=None, seq=None):
+def cue_rows(resource, rows, *, effects=False, both_sequences=False, timeline=False, mot=None, seq=None,
+             sound_literals=False):
     reverse = mot is not None or seq is not None
     if reverse and (rows or both_sequences):
         raise ValueError("reverse lookup excludes --row, --rows and --both-sequences")
     timeline = timeline or reverse
     effects = effects or timeline
-    if not effects and not both_sequences:
+    if not effects and not both_sequences and not sound_literals:
         return [sound_records(resource, row, word) for row, word in rows]
     members = bundle_members(resource)
     if reverse:
@@ -250,7 +263,8 @@ def cue_rows(resource, rows, *, effects=False, both_sequences=False, timeline=Fa
                 cues = effect_records(resource, sequence, end)
             else:
                 sequence_tables(resource, sequence, end)
-            result = sound_records(resource, row, sequence_word)
+            result = sound_records(resource, row, sequence_word, sound_literals=sound_literals,
+                                   sequence_end=end)
             if effects:
                 result["effects"] = cues
             if timeline:
@@ -354,6 +368,8 @@ def main():
                         help="include stored effect triggers from tagged MOT/SEQ members, before runtime gates")
     parser.add_argument("--both-sequences", action="store_true",
                         help="inspect both tagged SEQ words at row+4 and row+8, in order")
+    parser.add_argument("--sound-literals", action="store_true",
+                        help="include bounded SEQ sound-directory offsets and exact 12-byte records/LE words")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     rows = [(row, None) for row in args.rows] if args.rows else args.row
@@ -374,7 +390,8 @@ def main():
         data = {"asset": args.asset, "resource_sha256": hashlib.sha256(resource).hexdigest(),
                 "scope": "authored records before actor, surface and bank remapping",
                 "rows": cue_rows(resource, rows, effects=args.effects, both_sequences=args.both_sequences,
-                                 timeline=timeline, mot=args.mot, seq=args.seq)}
+                                 timeline=timeline, mot=args.mot, seq=args.seq,
+                                 sound_literals=args.sound_literals)}
         if args.frontier:
             data["recorded_binding"] = binding
             for row in data["rows"]:
