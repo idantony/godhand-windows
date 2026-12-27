@@ -17,6 +17,9 @@ typedef struct {
  uint8_t phase38,verify_phase39,force3a,unknown3b;
  uint8_t initialized,step_stage,begin_stage;uint32_t frontier;
  uint8_t save_prompt_stage;
+ /* Separate original CasinoPos/CasinoAng, never the stage return backup. */
+ uint32_t casino_position_bits[2][4],casino_yaw_bits[2];
+ uint8_t casino_pose_ready;
 } gh_game_door;
 typedef enum {GH_DOOR_OK,GH_DOOR_ARGUMENT,GH_DOOR_BOUNDS,GH_DOOR_FORMAT,
  GH_DOOR_BUSY,GH_DOOR_UNSUPPORTED,GH_DOOR_CALLEE} gh_door_status;
@@ -64,6 +67,9 @@ gh_door_status gh_game_room_jump_set_next_pose_002be998(gh_boot_work *,
 /* Original 2008B8 resolves the casino return point from RoomJmpTbl. */
 gh_door_status gh_game_door_set_casino_jump_point_002008b8(gh_game_door *,
  const uint8_t *table,size_t table_size,uint16_t room,uint8_t point);
+/* R021 REL0794 reads these two original cold-constructor entry poses. */
+gh_door_status gh_game_door_casino_entry_pose(const gh_game_door *,unsigned index,
+ float position[3],float *yaw);
 /* Original per-frame1FFE10: wait decrement, Fade readiness,2000F8. No hidden
  * Fade stepping, no forced frame waits, and no room asset loading shortcut.
  * R020 kind1/force1 changes canonical Main state to5 and Work's next-room data;

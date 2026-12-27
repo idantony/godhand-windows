@@ -8,7 +8,9 @@
 #include "mc_exit.h"
 #include "game_loaded_room.h"
 #include "game_subscreen_save.h"
+#include "r007_card_table_fixture.inc"
 #include "game_scene_exit.h"
+#include "game_casino_ticket.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -202,6 +204,10 @@ static void verify_control(gh_disc *disc,save_call *call,const char *profile)
     C(gh_mc_selected_load_step(&loaded,&frontier)==GH_MC_LOAD_PENDING);
     C(gh_mc_selected_load_step(&loaded,&frontier)==GH_MC_LOAD_VERIFIED&&!frontier);
     C(!memcmp(loaded.record,record,GH_MC_SAVE_RECORD_BYTES));
+    /* The save slot has a 32-byte header before the CoreSave image. */
+    uint8_t restored[GH_CORE_SAVE_BYTES];
+    memcpy(restored, loaded.record + 0x20, sizeof restored);
+    C(gh_core_save_get_casino_tickets_001fc3d0((gh_core_save_view){restored, sizeof restored}) == 6);
     file_matches(profile,"BASLUS-21503GODHD000",record,GH_MC_SAVE_RECORD_BYTES);
     file_matches(profile,"godh0.ico",call->save.icon_model.bytes,0x8618);
     file_matches(profile,"icon.sys",call->save.icon_template.bytes,0x3c4);
@@ -346,6 +352,8 @@ static void save_entry_fixture(gh_disc *disc,gh_mc_task_bindings *bindings,const
     uint8_t raw_core[GH_CORE_SAVE_BYTES];
     call->core=(gh_core_save_view){raw_core,sizeof(raw_core)};
     C(gh_core_save_system_init(call->core)==GH_INIT_OK);
+    gh_core_save_set_casino_tickets_001fc388(call->core,8);
+    gh_core_save_add_casino_tickets_001fc3e8(call->core,-2);
     gh_boot_work *work=bindings->work;
     work->room=0x100;
     int original;
@@ -448,8 +456,40 @@ static void save_entry_fixture(gh_disc *disc,gh_mc_task_bindings *bindings,const
     free(call);
     puts("PASS actual Door map variant2, empty-slot Save, map variant3, and Continue into the same Door");
 }
+static void casino_ticket_bounds(void)
+{
+  uint8_t data[GH_CORE_SAVE_BYTES];
+  memset(data, 0xa5, sizeof data);
+  const gh_core_save_view view = {data, sizeof data};
+  const gh_core_save_view short_view = {data, 0xb97};
+  const gh_core_save_view absent = {0};
+  gh_core_save_set_casino_tickets_001fc388(view, 15);
+  C(gh_core_save_get_casino_tickets_001fc3d0(view) == 9);
+  gh_core_save_set_casino_tickets_001fc388(short_view, 1);
+  gh_core_save_add_casino_tickets_001fc3e8(absent, 4);
+  C(!gh_core_save_get_casino_tickets_001fc3d0(short_view));
+  C(!gh_core_save_get_casino_tickets_001fc3d0(absent));
+  C(gh_core_save_get_casino_tickets_001fc3d0(view) == 9);
+  gh_core_save_add_casino_tickets_001fc3e8(view, INT32_MAX);
+  C(!gh_core_save_get_casino_tickets_001fc3d0(view));
+  gh_core_save_add_casino_tickets_001fc3e8(view, 12);
+  gh_core_save_add_casino_tickets_001fc3e8(view, -4);
+  C(gh_core_save_get_casino_tickets_001fc3d0(view) == 5);
+  gh_core_save_add_casino_tickets_001fc3e8(view, -6);
+  C(!gh_core_save_get_casino_tickets_001fc3d0(view));
+  const int32_t raw = -10;
+  memcpy(data + 0xb94, &raw, sizeof raw);
+  C(gh_core_save_get_casino_tickets_001fc3d0(view) == raw);
+  gh_core_save_set_casino_tickets_001fc388(view, -1);
+  C(!gh_core_save_get_casino_tickets_001fc3d0(view));
+  for (size_t i = 0; i < sizeof data; ++i)
+    C(data[i] == (i >= 0xb94 && i < 0xb98 ? 0 : 0xa5));
+}
+
 int main(int argc,char **argv)
 {
+    C(r007_native_card_table_regression()==0);
+    casino_ticket_bounds();
     char scratch[1200],profile[1450];
     static const char suffix[]="\\memory-card-tests\\scratch";
     C(argc==3&&GetFullPathNameA(argv[1],sizeof(scratch),scratch,NULL));

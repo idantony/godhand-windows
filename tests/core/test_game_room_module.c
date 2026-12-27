@@ -64,7 +64,7 @@ int main(int argc,char **argv)
   if(profiles[i].room==0x22)memset(module.r022_move_line,0xab,12);
   /* Exercise list, literal source and destination independently. */
   static const size_t mutations[][4]={
-   {0x206,0x100,0x1818,0x1b08},{0x301,0x4fa0,0x40ec,0x4c34},
+   {0,0x3880,0x1930,0x3794},{0x206,0x100,0x1818,0x1b08},{0x301,0x4fa0,0x40ec,0x4c34},
    {0x501,0x7940,0x2c64,0x7528},{0x607,0x26e0,0x1a44,0x2518},
    {0x700,0x34c0,0x26fc,0x30b8},{0x701,0x1bc0,0x14a4,0x1988},
    {0x702,0x1310,0xfec,0x1208}
@@ -115,6 +115,7 @@ int main(int argc,char **argv)
      CHECK(module.hook4.kind==((module.room==0x100||module.room==0x202||module.room==0x300||
        module.room==0x400||module.room==0x503||module.room==0x801)?GH_SCENE_HOOK_UNRESOLVED:GH_SCENE_HOOK_ABSENT)&&!module.hook4.call);
     }
+    if(!module.room)CHECK(!memcmp(module.vectors.r000_skill_list_3880,(uint8_t[0x94]){0},0x94));
     if(module.room==0x22)CHECK(!memcmp(module.r022_move_line,(uint32_t[3]){0},12));
     const gh_room_static_vectors *v=&module.vectors;
     const uint8_t *raw=module.input.allocation.pointer;

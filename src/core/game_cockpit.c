@@ -399,6 +399,15 @@ gh_id_error gh_game_cockpit_load_ticket_0013e418(gh_game_cockpit *s,gh_id_state 
 
 /* R103's original 13F330 binds bank 0D and initializes six ID bases. The
  * source data must remain owned until all native ID views are detached. */
+gh_id_error gh_game_cockpit_set_casino_ticket_count(gh_game_cockpit *s, int32_t count)
+{
+  if (!s || !s->ready || s->ticket.stage != 5 || count < -32768 || count > 32767)
+    return GH_ID_ARGUMENT;
+  w32(s, 0x1a10, 0);
+  w32(s, 0x1a10, (uint32_t)count);
+  return GH_ID_OK;
+}
+
 gh_id_error gh_game_cockpit_load_middle_boss_0013f330(gh_game_cockpit *s,
  gh_id_state *manager,gh_dvd_jobs *dvd,gh_heap *heap)
 {

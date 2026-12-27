@@ -41,6 +41,8 @@ gh_id_error gh_game_cockpit_load_ticket_0013e418(gh_game_cockpit *,gh_id_state *
  gh_dvd_jobs *,gh_heap *room_heap,int32_t language);
 /* REL1D48 uses the original ticket-presentation byte at Cockpit+1A14. */
 gh_id_error gh_game_cockpit_set_ticket_visible(gh_game_cockpit *,int visible);
+/* R000 REL1A88..1AA0 writes its signed-half casino balance to CockItem+100. */
+gh_id_error gh_game_cockpit_set_casino_ticket_count(gh_game_cockpit *,int32_t count);
 /* Host shutdown after cancelling the Scenario fibers, before the ID-pool watermark check. */
 gh_id_error gh_game_cockpit_abort_ticket(gh_game_cockpit *);
 /* Original R103 stage-1 arena HUD data. The room initially keeps it disabled. */

@@ -1,9 +1,9 @@
 #include "game_om_item_benefit.h"
+#include "game_core_gold.h"
 #include "game_om_initialize.h"
 #include <math.h>
 #include <string.h>
 static uint32_t word(const uint8_t *p){uint32_t v;memcpy(&v,p,4);return v;}
-static void put(uint8_t *p,uint32_t v){memcpy(p,&v,4);}
 static gh_object_step_status stop(gh_om_item_heat_benefit *c,uint32_t pc,uint32_t *out,gh_object_step_status status)
 {c->frontier=pc;*out=pc;return status;}
 
@@ -97,16 +97,9 @@ gh_object_step_status gh_om_item_gold_001c2408(gh_core_save_view view,const gh_b
 {
  if(!view.bytes||view.size<GH_CORE_SAVE_BYTES||!owner)return GH_OBJSTEP_ARGUMENT;
  uint8_t *save=view.bytes;const uint8_t *work=(const uint8_t *)owner;
- int32_t count;memcpy(&count,save+0x24,4);
- if(count<0)return GH_OBJSTEP_UNSUPPORTED;
  const int premium=save[0x10]||save[0x11]||(word(work+0x59c)&0x40000u);
  const uint32_t amount=premium?2u*price:price;
- if(count<16){put(save+0x28+4*(size_t)count,amount);put(save+0x24,(uint32_t)count+1u);}
- const uint32_t sum=word(save+0x20)+amount;
- const int64_t signed_sum=sum<=INT32_MAX?(int64_t)sum:(int64_t)sum-INT64_C(4294967296);
- const uint32_t money=(word(work+0x594)&0x2000000u)||signed_sum>999999?999999u:
-    signed_sum<0?0u:(uint32_t)signed_sum;
- put(save+0x20,money);return GH_OBJSTEP_OK;
+ return gh_core_save_add_gold_001fa750(view,owner,amount,0)?GH_OBJSTEP_OK:GH_OBJSTEP_UNSUPPORTED;
 }
 /* 429B50, 429B54 and 429B48: count stock once (1FABB0), then obtain
  * capacity (1FAEE0). The six-slot override is applied after the count. */

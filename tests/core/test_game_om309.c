@@ -21,6 +21,7 @@
 #include <math.h>
 #include "disc.h"
 #include <stdio.h>
+#include "game_core_gold.h"
 #include <stdlib.h>
 #include <string.h>
 #include <fenv.h>
@@ -1487,6 +1488,17 @@ static void check_gold_queue(void)
  C(!gh_om_item_gold_001c2408(v,&work,200)&&!w(save+0x20));
  memcpy(save+0x24,&(uint32_t){UINT32_MAX},4);
  C(gh_om_item_gold_001c2408(v,&work,200)==GH_OBJSTEP_UNSUPPORTED&&!w(save+0x20)&&w(save+0x24)==UINT32_MAX);
+ /* Card tables spend the unmodified sum and never enqueue debits. */
+ memset(save, 0, sizeof save);
+ save[0x10] = 1;
+ C(gh_core_save_add_gold_001fa750(v, &work, 300, 1));
+ C(w(save + 0x20) == 300 && !w(save + 0x24) && w(save + 0x28) == 300);
+ C(gh_core_save_sub_gold_001fa870(v, &work, 100) && w(save + 0x20) == 200 && !w(save + 0x24));
+ C(gh_core_save_sub_gold_001fa870(v, &work, 201) && !w(save + 0x20));
+ C(gh_core_save_sub_gold_001fa870(v, &work, UINT32_MAX) && w(save + 0x20) == 1);
+ memcpy((uint8_t *)&work + 0x594, &(uint32_t){0x02000000}, 4);
+ C(gh_core_save_get_gold_001fa710(v, &work) == 999999 && w(save + 0x20) == 999999);
+ C(gh_core_save_sub_gold_001fa870(v, &work, 999999) && w(save + 0x20) == 999999);
 }
 
 static void check_carry_entries(void)

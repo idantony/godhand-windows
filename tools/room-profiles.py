@@ -152,7 +152,17 @@ def read_profile(main, elf, room, data):
     for name in ("__CTOR_LIST__", "__DTOR_LIST__"):
         off = export(name)
         count, = struct.unpack("<I", read(off, 4))
-        if room == 0x022 and name == "__CTOR_LIST__":
+        if room == 0:
+            # 1930 and 1950 call 18F0 with opposite flags. The native
+            # constructor and AllRelease clear the same SkillListManager.
+            ctor = name == "__CTOR_LIST__"
+            require(off == (0x3784 if ctor else 0x3790)
+                    and read(off, 12) == struct.pack("<3I", 1, 0x1930 if ctor else 0x1950, 0)
+                    and read(0x3880, 0x94) == bytes(0x94)
+                    and hashlib.sha256(data).hexdigest() ==
+                    "6d85b6866884830ffa46e1be84fbca26e1fea8de6fdcf2760f4cfb69051713cf",
+                    f"R000 {name} changed")
+        elif room == 0x022 and name == "__CTOR_LIST__":
             # 1FF0 -> 1FC0(1, FFFF) clears three words at Move_Line.
             require(off == 0x3B04 and read(off, 12) == struct.pack("<3I", 1, 0x1FF0, 0)
                     and read(0x3D00, 12) == bytes(12)
@@ -190,7 +200,7 @@ def generate(boot, index, iso):
     interlude = None
     for entry in sorted(index["entries"], key=lambda e: e["path"]):
         name = entry["path"]
-        match = re.fullmatch(r"dll/debugoptimize/r(00[248]|02[23]|[3-8][0-9a-f]{2})\.rel", name)
+        match = re.fullmatch(r"dll/debugoptimize/r(00[01245678]|02[23]|[3-8][0-9a-f]{2})\.rel", name)
         if not match:
             continue
         room = int(match[1], 16)
@@ -219,7 +229,7 @@ def generate(boot, index, iso):
         digest = ",".join(f"0x{byte:02x}" for byte in sha)
         rows.append(f'GH_ROOM_PROFILE(0x{room:03x},"{name}",{size},0x{pre:x},'
                     f'0x{init:x},0x{move:x},0x{end:x},\n {digest})')
-    require({2, 4, 8, 0x300} <= seen, "incomplete disc inventory")
+    require({0, 1, 2, 4, 5, 6, 7, 8, 0x300} <= seen, "incomplete disc inventory")
     print(f"{len(rows)-1} profiles verified, {len(seen)-len(rows)} held for review")
     require(VECTOR_ROOMS.keys() <= seen, "missing constructor modules")
     return "\n".join(rows) + "\n", "\n".join(vectors) + "\n"

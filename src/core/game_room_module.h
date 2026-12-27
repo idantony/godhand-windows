@@ -23,6 +23,7 @@ typedef struct {
  * is bound at a time. Preserve R301's independent, discontiguous objects. */
 typedef union {
  struct {float r301_4f80[1][4],r301_4fa0[1][4];};
+ uint8_t r000_skill_list_3880[0x94];
  float r607_26c0[3][4];
  float r700_3280[37][4];
  float r701_1a80[21][4];

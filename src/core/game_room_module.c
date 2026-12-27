@@ -133,6 +133,16 @@ static void r501_construct(gh_room_module *s)
  ++s->r501_globals.constructor_calls;
 }
 
+/* R000's single static object at 3880 is zero-initialized with the
+ * module. Its constructor (100) and destructor's AllRelease (190)
+ * both clear the first four words and the list, leaving +10 intact. */
+static void r000_clear_skill_list(gh_room_module *s)
+{
+  uint8_t *list = s->vectors.r000_skill_list_3880;
+  memset(list, 0, 0x10);
+  memset(list + 0x14, 0, 0x80);
+}
+
 gh_room_module_status gh_room_module_load_002be708(gh_room_module*s,uint16_t room){
  size_t index;gh_disc_entry entry;gh_dvd_error de;gh_room_module_status e;
  if(!s||!s->input.dvd||!s->input.dvd->disc||!s->input.heap||!s->input.threads)return GH_ROOM_MODULE_ARGUMENT;
@@ -157,6 +167,7 @@ gh_room_module_status gh_room_module_load_002be708(gh_room_module*s,uint16_t roo
 #include "game_room_vectors.inc"
  default:break;
  }
+ if(room==0)r000_clear_skill_list(s);
  if(room==0x22)memset(s->r022_move_line,0,sizeof(s->r022_move_line));
  if(room==0x501)r501_construct(s);
  if(room==0x206){e=r206_construct(s);if(e){s->frontier=0x394dd8;return e;}}
@@ -179,6 +190,7 @@ gh_room_module_status gh_room_module_load_002be708(gh_room_module*s,uint16_t roo
 gh_room_module_status gh_room_module_release(gh_room_module*s){
  if(!s)return GH_ROOM_MODULE_ARGUMENT;
  gh_room_pack_status e=gh_game_room_pack_release(&s->input);if(e)return e==GH_PACK_BUSY?GH_ROOM_MODULE_BUSY:GH_ROOM_MODULE_DVD;
+ if(s->bound&&s->room==0)r000_clear_skill_list(s);
  memset(&s->r206_globals,0,sizeof(s->r206_globals));
  memset(&s->r501_globals,0,sizeof(s->r501_globals));
  memset(&s->vectors,0,sizeof(s->vectors));s->vector_constructors=0;

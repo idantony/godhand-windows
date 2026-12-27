@@ -85,6 +85,109 @@ static void loaded_room_fixture(gh_disc *disc,const gh_display_state *display)
     puts("PASS loaded R100 cursor handoff, special checkpoint reset, and canonical Door Main5");
 }
 
+static uint8_t *casino_disc_asset(gh_disc *disc, const char *path, size_t *size)
+{
+  size_t index;
+  gh_disc_entry entry;
+  CHECK(!gh_disc_find(disc, path, &index) && !gh_disc_entry_at(disc, index, &entry));
+  *size = (size_t)entry.size;
+  uint8_t *bytes = malloc(*size);
+  CHECK(bytes && !gh_disc_read(disc, index, 0, bytes, *size));
+  return bytes;
+}
+static gh_door_status casino_return_external(void *context, uint32_t address, uint32_t *frontier)
+{
+  unsigned *calls = context;
+  CHECK(address == (*calls ? 0x12b9f0u : 0x12ac60u));
+  ++*calls;
+  *frontier = 0;
+  return GH_DOOR_OK;
+}
+static void casino_return_fixture(gh_disc *disc, gh_display_state *display)
+{
+  size_t table_size, room_size;
+  uint8_t *table = casino_disc_asset(disc, "etc/debugres/RoomJmpTbl.dat", &table_size);
+  uint8_t *room_bytes = casino_disc_asset(disc, "st0/r000.dat", &room_size);
+  gh_bundle room;
+  gh_bundle_entry jump;
+  CHECK(!gh_bundle_open(room_bytes, room_size, &room) && !gh_bundle_find(&room, "JMP", 0, &jump));
+  CHECK(jump.size >= 64 && w(jump.bytes) > 2);
+  const uint8_t *record = jump.bytes + 44;
+  const uint16_t destination = (uint16_t)(record[8] | (uint16_t)record[9] << 8);
+  CHECK(destination == 0x100);
+  gh_game_door door = {0};
+  CHECK(!gh_game_door_from_disc(&door, disc));
+  /* Results2008B8 stores the next-stage return independently of the R000 JMP. */
+  CHECK(!gh_game_door_set_casino_jump_point_002008b8(&door, table, table_size, 0x200, 0));
+  uint8_t backup[24];
+  memcpy(backup, door.backup, sizeof(backup));
+  CHECK(backup[16] == 0 && backup[17] == 2 && backup[18] == 255);
+  gh_boot_work work = {.room = 0x20};
+  uint8_t *raw = (uint8_t *)&work;
+  gh_game_loop loop = {.work = &work, .game_state = {4}};
+  gh_menu_state menu = {0};
+  gh_game_scene_ui messages = {.root = &menu, .ready = 1, .active_head = -1};
+  gh_task_manager scenario = {0};
+  uint8_t fields[0x114] = {0};
+  static gh_game_prepare prepare;
+  gh_screen_fade fade = {0};
+  gh_game_scene_step scene = {0};
+  unsigned calls = 0;
+  static uint8_t player_bytes[GH_TITLE_PLAYER_BYTES];
+  gh_game_title_player player = {.view = {.bytes = player_bytes, .size = sizeof(player_bytes)}, .ready = 1};
+  gh_game_door_bindings b = {.work = &work,
+                             .loop = &loop,
+                             .scenario = {fields, sizeof(fields), &scenario},
+                             .messages = &messages,
+                             .prepare = &prepare,
+                             .player = &player,
+                             .fade = &fade,
+                             .display = display,
+                             .external = casino_return_external,
+                             .context = &calls,
+                             .scene_step = &scene};
+  float position[3], yaw;
+  CHECK(!gh_game_door_casino_entry_pose(&door, 1, position, &yaw));
+  CHECK(position[0] == -48.f && position[1] == .25f && position[2] == -57.3f);
+  CHECK(!gh_game_door_request_001ffeb8(&door, &b, 0, position, yaw, 0, 0, 1));
+  CHECK(!gh_game_door_step_001ffe10(&door, &b) && loop.game_state[0] == 5);
+  CHECK(!w(raw + 0x5b4) && !memcmp(raw + 0x5c0, position, 12) && !memcmp(backup, door.backup, 24));
+  /* Real R0002424 is getJumpData(2,kind0,flags2,override0,force0).
+  * Flags2 is a fade flag, NOT kind2 or an instruction to restore backup. */
+  memset(&work, 0, sizeof(work));
+  work.room = 0;
+  put(raw + 0x598, 0x40);
+  loop.game_state[0] = 4;
+  memset(&fade, 0, sizeof(fade));
+  door.step_stage = door.begin_stage = 0;
+  gh_bundle_entry truncated = jump;
+  truncated.size = 63;
+  uint32_t old_position[3];
+  memcpy(old_position, door.position_bits, 12);
+  CHECK(gh_game_door_request_jump_002004c8(&door, &b, &truncated, 2, 0, 2, 0) == GH_DOOR_BOUNDS);
+  CHECK(!memcmp(old_position, door.position_bits, 12) && !memcmp(backup, door.backup, 24));
+  CHECK(!gh_game_door_request_jump_002004c8(&door, &b, &jump, 2, 0, 2, 0));
+  CHECK(calls == 2 && door.target_room == destination && door.kind == 0 && door.flags == 2 &&
+        !door.force3a);
+  CHECK(door.point == record[10] && !memcmp(backup, door.backup, 24));
+  memcpy(position, door.position_bits, 12);
+  memcpy(&yaw, &door.yaw_bits, 4);
+  finish_fade(&fade, display);
+  CHECK(!gh_game_door_step_001ffe10(&door, &b) && loop.game_state[0] == 5);
+  CHECK(raw[0x5b4] == 0 && raw[0x5b5] == 1 && raw[0x5b8] == 0 && raw[0x5ba] == record[10]);
+  CHECK(!memcmp(raw + 0x5c0, position, 12) && !memcmp(raw + 0x5d0, &yaw, 4) &&
+        !memcmp(backup, door.backup, 24));
+  float unchanged[3] = {11, 22, 33}, old_yaw = 44;
+  CHECK(gh_game_door_casino_entry_pose(&door, 2, unchanged, &old_yaw) == GH_DOOR_ARGUMENT);
+  CHECK(unchanged[0] == 11 && unchanged[1] == 22 && unchanged[2] == 33 && old_yaw == 44);
+  door.casino_pose_ready = 0;
+  CHECK(gh_game_door_casino_entry_pose(&door, 0, unchanged, &old_yaw) == GH_DOOR_UNSUPPORTED &&
+        old_yaw == 44);
+  free(room_bytes);
+  free(table);
+  puts("PASS actual R000 casino entry/flags2 JMP2 return preserves independent next-stage backup");
+}
+
 int main(int argc,char**argv){
  gh_disc*disc;CHECK(argc==2&&!gh_disc_open(argv[1],&disc));size_t n=(size_t)gh_disc_boot_elf_size(disc);uint8_t*elf=malloc(n);CHECK(elf&&!gh_disc_read_boot_elf(disc,0,elf,n));
  gh_game_door owner={0},from_memory={0};CHECK(!gh_game_door_from_disc(&owner,disc)&&!gh_game_door_from_elf(&from_memory,elf,n));
@@ -141,6 +244,7 @@ int main(int argc,char**argv){
  CHECK(gh_game_door_request_001ffeb8(&owner,&b,0x100,position,yaw,1,0,1)==GH_DOOR_BOUNDS&&owner.frontier==0x2aecd0&&!memcmp(payload,messages.blocks[2].payload,sizeof(payload))&&!(w(raw+0x5e4)&0x2000000));
  messages.blocks[2].next=-1;CHECK(!gh_game_door_request_001ffeb8(&owner,&b,0x100,position,yaw,1,0,1));
  memset(&work,0,sizeof(work));work.room=0x20;work.flags=0x100;owner.step_stage=0;b.messages=NULL;CHECK(!gh_game_door_request_001ffeb8(&owner,&b,0x100,position,yaw,1,0,1)&&!(work.flags&0x100));
+ casino_return_fixture(disc,&display);
  loaded_room_fixture(disc,&display);
  free(prepare);free(elf);gh_disc_close(disc);puts("PASS realELF DoorBSS/only-wait-reset/input-width/MenuKill-state/ONE-Scenario-flags/Fade-readiness/nextroom-Main5/clock+4/frontiers");return 0;
 }

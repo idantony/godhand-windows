@@ -28,11 +28,44 @@ static gh_door_status load(gh_game_door*s,read_fn read,void*ctx,uint64_t total){
   if(w(ph)!=1||address<base||address+sizeof(scalar)>base+ms)continue;
   if(fs>ms||off>total||fs>total-off)return GH_DOOR_BOUNDS;
   uint64_t delta=address-base;if(delta<fs){uint64_t n=fs-delta;if(n>sizeof(scalar))n=sizeof(scalar);if(read(ctx,off+delta,scalar,(size_t)n))return GH_DOOR_BOUNDS;}
-  memset(s,0,sizeof(*s));memcpy(s,scalar,sizeof(scalar));s->initialized=1;return GH_DOOR_OK;
+  uint8_t angles[8];
+  const uint64_t casino_angles = 0x3bf198;
+  const int has_angles = casino_angles >= base && casino_angles + sizeof(angles) <= base + fs;
+  if (has_angles && read(ctx, off + casino_angles - base, angles, sizeof(angles)))
+    return GH_DOOR_BOUNDS;
+  memset(s, 0, sizeof(*s));
+  memcpy(s, scalar, sizeof(scalar));
+  s->initialized = 1;
+  if (has_angles) {
+    /* Main2009E8 constructor: two Vec4 assignments, not RoomJmpTbl entries. */
+    const float positions[2][4] = {{.66f, .01f, -52.4f, 1.f}, {-48.f, .25f, -57.3f, 1.f}};
+    memcpy(s->casino_position_bits, positions, sizeof(positions));
+    s->casino_yaw_bits[0] = w(angles);
+    s->casino_yaw_bits[1] = w(angles + 4);
+    s->casino_pose_ready = 1;
+  }
+  return GH_DOOR_OK;
  }return GH_DOOR_BOUNDS;
 }
 gh_door_status gh_game_door_from_elf(gh_game_door*s,const uint8_t*b,size_t n){if(!b)return GH_DOOR_ARGUMENT;memory_source src={b,n};return load(s,read_memory,&src,n);}
 gh_door_status gh_game_door_from_disc(gh_game_door*s,gh_disc*d){if(!d)return GH_DOOR_ARGUMENT;return load(s,read_disc,d,gh_disc_boot_elf_size(d));}
+gh_door_status gh_game_door_casino_entry_pose(const gh_game_door *s, unsigned index, float position[3],
+                                              float *yaw)
+{
+  if (!s || !s->initialized || !position || !yaw || index >= 2)
+    return GH_DOOR_ARGUMENT;
+  if (!s->casino_pose_ready)
+    return GH_DOOR_UNSUPPORTED;
+  /* Reject a corrupt typed owner without publishing a partial pose. */
+  for (unsigned i = 0; i < 3; i++)
+    if ((s->casino_position_bits[index][i] & 0x7f800000u) == 0x7f800000u)
+      return GH_DOOR_FORMAT;
+  if ((s->casino_yaw_bits[index] & 0x7f800000u) == 0x7f800000u)
+    return GH_DOOR_FORMAT;
+  memcpy(position, s->casino_position_bits[index], 12);
+  memcpy(yaw, s->casino_yaw_bits + index, 4);
+  return GH_DOOR_OK;
+}
 gh_door_status gh_game_door_reset_001ffe08(gh_game_door*s){if(!s||!s->initialized)return GH_DOOR_ARGUMENT;s->wait=0;return GH_DOOR_OK;}
 /* 31AFA0 ->31B410. Its first parameter is unused; Work+178 is the genuine
  * input destination, not a new pad owner. All loads/stores are 64/8 bit. */
