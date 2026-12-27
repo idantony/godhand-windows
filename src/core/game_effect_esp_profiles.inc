@@ -130,7 +130,8 @@ static int r201_md0_short_issued_esp(const gh_game_effects *owner, const gh_effe
   if (!m->associated || m->quiesced || m->serial != v->serial || (member != 0x2c && member != 0x5a) ||
       m->actor != v->actor || m->selector != v->selector || m->record.bytes != v->record.bytes ||
       m->type != v->type || v->type != v->record.bytes[0x133] || !m->emitter_serial ||
-      m->emitter_slot >= 256 || !model || !model->work || model->work->room != 0x201 || !e ||
+      m->emitter_slot >= 256 || !model || !model->work ||
+      (model->work->room != 0x201 && model->work->room != 0x300) || !e ||
       !stage2_md0_retained_trail_owner(model, v->actor) || m->source.owner != e->resource.source.owner ||
       m->source.owner_identity != e->resource.source.owner_identity ||
       m->source.generation != e->resource.source.generation || !m->source.owner ||
@@ -907,7 +908,8 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
      ((gh_effect_em03_emitter_is_bound(e,&source)||(gh_effect_r500_drinking_emitter_is_bound(e,&source)||gh_effect_em6a_entry_emitter_is_bound(&source)))||gh_effect_registered_object_emitter_is_bound(e,&source));
  const int enemy_light=gh_effect_enemy_light_emitter_is_bound(e,&source);
  const int object_root=gh_effect_registered_object_root_emitter_is_bound(e,&source);
- const int r201_short = source.model && source.model->work && source.model->work->room == 0x201 &&
+ const int r201_short = source.model && source.model->work &&
+                        (source.model->work->room == 0x201 || source.model->work->room == 0x300) &&
                         stage2_md0_retained_trail_owner(source.model, source.actor) &&
                         (attack_profile == 0x002c0058u || attack_profile == 0x005a0058u) &&
                         gh_effect_em00_attack_emitter_is_bound(&source);

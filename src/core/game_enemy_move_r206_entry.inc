@@ -157,6 +157,8 @@ static unsigned em42_walk_row(const gh_enemy202_move *s, const uint8_t *p)
 }
 static unsigned registered_creep_row(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if(r300_street_owner(s,p)&&gh_r300_street_walk_resource(&s->runtime.motion->b))
+    return gh_r300_street_walk_row(&s->runtime.motion->b,0x500);
   /* 4352E0[240/24A - 202] selects 213198 for both unarmed
    * stage-four MD0 dependencies. 2133D0 binds the B0/B4 pair. */
   if (s->runtime.entry && (word(p + 0x564) == 0x240 || word(p + 0x564) == 0x24a) &&
@@ -223,7 +225,11 @@ static int r206_initial_approach(const gh_enemy202_move *s, const uint8_t *p)
     return 0;
   const unsigned dep = word(p + 0x564), stage = s->substate67_stage;
   const unsigned em42 = em42_walk_row(s, p);
-  if (em42) {
+  const int r300 = r300_street_owner(s, p) && gh_r300_street_walk_resource(&s->runtime.motion->b);
+  if (r300) {
+    if (p[0x17c3] || p[0x2f7])
+      return 0;
+  } else if (em42) {
     if (p[0x17c3]&&!(s->runtime.entry->b.work->room==0x803&&
         gh_enemy_mixed_is_cem00_entry(&s->runtime.entry->request,0x803)))
       return 0;
@@ -237,7 +243,11 @@ static int r206_initial_approach(const gh_enemy202_move *s, const uint8_t *p)
   } else if ((dep != 0x201 && dep != 0x20c) || !r206_initial_owner(s, p) || !positive_hp(p) ||
              word(p + 0x6f0) || s->runtime.timers->loose)
     return 0;
-  const unsigned row = em42?(dep>=0x270&&dep<=0x274?0x2154:em42+16):dep == 0x201 ? 0xc0 : dep == 0x21a ? 0x10c0 : 0x1ec4;
+  const unsigned row = r300           ? gh_r300_street_walk_row(&s->runtime.motion->b, 0x600)
+                       : em42         ? (dep >= 0x270 && dep <= 0x274 ? 0x2154 : em42 + 16)
+                       : dep == 0x201 ? 0xc0
+                       : dep == 0x21a ? 0x10c0
+                                      : 0x1ec4;
   const gh_actor_motion_call *call = &s->substate67_motion;
   if (call->active && !call->complete)
     return stage == 72 && word(p + 0x2f4) == 0x600 &&

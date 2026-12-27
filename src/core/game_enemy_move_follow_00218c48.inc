@@ -69,22 +69,29 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                                      (dependency == 0x206 && gh_r201_wave456_resource(&motion->b)))
             ? 0x1578u
             : 0;
-    const size_t destination_row = at07_goto_row                      ? at07_goto_row
+    /* REL0E44/0E68 use mode 0. 4366E0 sends the exchanged EM1E
+     * to 218E00 and the MD0 recipient to 218D30. */
+    const unsigned street = (mode == 0 || mode == 2 || mode == 6) && r300_street_owner(s, p) &&
+                                    r300_home_equipment(s) && !enemy->timers.loose && !word(p + 0x6ec)
+                                ? r300_destination_row(dependency)
+                                : 0;
+    const size_t destination_row = street                                              ? street
+                                   : at07_goto_row                                     ? at07_goto_row
                                    : (walk_owner && gh_r201_solo_resource(&motion->b)) ? 0xd10
-                                   : md4_goto                         ? md4_goto
-                                   : deck_row                         ? deck_row
-                                   : r607_goto_row                    ? r607_goto_row
-                                   : r600_walk_row                    ? r600_walk_row
-                                   : em1f_clone_home                  ? 0x3430
-                                   : mixed_pursuit                    ? 0x35d4
-                                   : em05_walk                        ? 0x1578
-                                   : r206_walk                        ? 0x10c0
-                                   : r604_walk                        ? 0xc0
-                                   : md2_walk                         ? 0x840
-                                   : walk_owner && enemy->timers.held ? 0x4b8
+                                   : md4_goto                                          ? md4_goto
+                                   : deck_row                                          ? deck_row
+                                   : r607_goto_row                                     ? r607_goto_row
+                                   : r600_walk_row                                     ? r600_walk_row
+                                   : em1f_clone_home                                   ? 0x3430
+                                   : mixed_pursuit                                     ? 0x35d4
+                                   : em05_walk                                         ? 0x1578
+                                   : r206_walk                                         ? 0x10c0
+                                   : r604_walk                                         ? 0xc0
+                                   : md2_walk                                          ? 0x840
+                                   : walk_owner && enemy->timers.held                  ? 0x4b8
                                    : (mode == 0 || walk_owner) ? (dependency == 0x200 ? 0xc0 : 0x660)
                                                                : (dependency == 0x200 ? 0xb0 : 0x650);
-    const size_t destination_seq=at07_goto_row?
+    const size_t destination_seq=street && dependency==0x22b ? 0xc8 : at07_goto_row?
         destination_row+gh_r200_at07_goto_sequence_word(&motion->b):deck_row?deck_seq:destination_row+4;
     const gh_actor_motion_call *destination_call=&s->substate67_motion;
     const int destination_resume=s->substate67_stage>=95&&s->substate67_stage<=104&&
@@ -98,16 +105,29 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     /* Original mode1 (the deferred 295F80 destination) shares this handler
      * across registered unarmed defaults. 436690 selects 218FC4, whose
      * dependency table selects B0/B4 or 650/654, not the mode0 walk rows. */
-    const int registered_destination=(mode<=1&&registered_unarmed_destination_kind(s,p,mode))&&
-        ((half(p+0x2f4)==0x1300&&p[0x2f6]<=1&&!p[0x2f7])||destination_resume);
-    const int registered_walk=walk_owner&&(destination_resume||
-        (half(p+0x2f4)==0x1300&&!p[0x2f7]&&(!p[0x2f6]||
-         (p[0x2f6]==1&&!(motion->original_call.flags&~2u)&&
-          completed_registered_motion_call(s,0,10,motion->original_call.flags)&&
-          (deck_row ? motion->motion.offset==word(motion->b.resource+deck_row) &&
-                      motion->sequence_offset==word(motion->b.resource+deck_seq)
-                    : at07_goto_row ? gh_r200_at07_walk_bound(motion)
-                    : bound_recovery_row(s,destination_row))))));
+    const int registered_destination =
+        ((mode <= 1 && registered_unarmed_destination_kind(s, p, mode)) ||
+         (street && mode == 0 &&
+          (destination_resume ||
+           (!p[0x2f6] && bound_recovery_row(s, gh_enemy_home_row(dependency, 0, 1, 0)) &&
+            completed_registered_motion_call(s, 0, 0, 0)) ||
+           (p[0x2f6] == 1 && r300_destination_bound(s, dependency))))) &&
+        ((half(p + 0x2f4) == 0x1300 && p[0x2f6] <= 1 && !p[0x2f7]) || destination_resume);
+    const int street_walk =
+        street && mode != 0 &&
+        (destination_resume || (half(p + 0x2f4) == 0x1300 && !p[0x2f7] &&
+                                (!p[0x2f6] || (p[0x2f6] == 1 && r300_destination_bound(s, dependency)))));
+    const int registered_walk =
+        street_walk ||
+        (walk_owner &&
+         (destination_resume ||
+          (half(p + 0x2f4) == 0x1300 && !p[0x2f7] &&
+           (!p[0x2f6] || (p[0x2f6] == 1 && !(motion->original_call.flags & ~2u) &&
+                          completed_registered_motion_call(s, 0, 10, motion->original_call.flags) &&
+                          (deck_row ? motion->motion.offset == word(motion->b.resource + deck_row) &&
+                                          motion->sequence_offset == word(motion->b.resource + deck_seq)
+                           : at07_goto_row ? gh_r200_at07_walk_bound(motion)
+                                           : bound_recovery_row(s, destination_row)))))));
     /* Original436690 mode3 shares mode1's 218FC4 dependency row table.
      * Its tail additionally performs the original near-player ray/choice. */
     const int registered_pursuit=(mixed_pursuit||(dependency==0x200&&
@@ -244,7 +264,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
             /* 219360 overrides the dependency row after dispatch. A live
              * attached OM363 follows 21936C..219384, selecting 4B8/4BC. */
             if(returning_attached)row=0x4b8;
-            const size_t candidate=at07_goto_row?destination_seq:
+            const size_t candidate=(street||at07_goto_row)?destination_seq:
                 deck_row?deck_seq:row+(((east_em27_home&&!returning_attached)||exchanged_route)?8:4);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<candidate+4||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)

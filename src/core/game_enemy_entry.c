@@ -624,9 +624,39 @@ int gh_enemy_entry_is_released_formation(const gh_enemy_entry *entry)
     resource->file_extent<=resource->size&&resource->file_extent>=0x700;
 }
 
+/* R300 physical EM0B reuses the original dep200/MD0 default probes.
+ * Keep the authored SetEm tuple and acquired MD generation, rather than
+ * equating the physical 20B factory with the old physical 202 factory. */
+static int r300_em0b_default_model(const gh_actor_model *model)
+{
+  if (!model || !model->work || model->work->room != 0x300 ||
+      !gh_enemy_entry_model_has_registered_resource(model))
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const gh_object_view *r = &e->resource;
+  const gh_actor_motion *m = model->motion_owner;
+  const uint8_t *p = model->root.bytes;
+  gh_bundle_entry md;
+  return e->b.work == model->work && model == &e->initialize.model.model &&
+         gh_enemy_stage3_is_cem00_entry(&e->request, 0x300) && e->request.dependency_kind == 0x200 &&
+         !e->request.dependency_flags && e->initialize.model.occurrence == 0 && model->part_count == 30 &&
+         model->root.size >= 0x17d0 && p == e->object.view.bytes &&
+         model->root.original_vtable214 == 0x4479c8 && word(p, 0x214) == 0x4479c8 &&
+         (word(p, 0x2fc) >> 16) == 0x20b && word(p, 0x564) == 0x200 && word(p, 0x1648) == 0x200 &&
+         !word(p, 0x164c) && p[0x1651] == e->request.entry_number && p[0x640] == e->request.entry_number &&
+         !p[0x641] && p[0x1650] == e->request.appearance && p[0x17c3] <= 1 && r->kind == 0x20b &&
+         r->file_extent == 5366464u && r->file_extent <= r->size &&
+         !gh_enemy_bundle_find(r->bytes, r->file_extent, "MD", 0, &md) && model->script.bytes == md.bytes &&
+         model->script.size == md.size && m && m->b.model == model && m->b.work == e->b.work &&
+         m->b.resource == r->bytes && m->b.resource_bytes == r->file_extent &&
+         !m->b.borrowed_resource_owner && !m->b.borrowed_resource_entry && !m->b.borrowed_resource_pools &&
+         !m->b.borrowed_resource_handle && !m->b.borrowed_resource_snapshot_known;
+}
+
 int gh_enemy_entry_model_is_default_counter(const gh_actor_model *model)
 {
  if(!gh_enemy_entry_model_is_registered(model))return 0;
+ if(r300_em0b_default_model(model))return 1;
  const gh_enemy_entry *entry=model->enemy_entry;
  const uint8_t *p=model->root.bytes;
  return entry->request.object_kind==0x202&&

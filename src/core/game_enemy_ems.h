@@ -229,6 +229,9 @@ gh_actor_motion_status gh_enemy_ems_start_goto_at3(const gh_enemy_ems *,uint8_t 
 /* REL1FC4..203C original unsuspend, StartAction and deferred mode0 Goto. */
 gh_actor_motion_status gh_enemy_ems_start_goto_battle(const gh_enemy_ems *,
     const gh_game_init_state *,uint8_t stamp,const float destination[3],uint32_t *frontier);
+/* Original cEmWrap::SetKeepLength -> cEm00+16C8, on the registered stamp. */
+gh_actor_motion_status gh_enemy_ems_set_stamp_keep_length_002960d0(const gh_enemy_ems *,
+    const gh_game_init_state *,uint8_t stamp,float length,uint32_t *frontier);
 gh_actor_motion_status gh_enemy_ems_set_stamp_keep_00296070(const gh_enemy_ems *,
     const gh_game_init_state *,uint8_t stamp,const float destination[3],uint32_t *frontier);
 gh_actor_motion_status gh_enemy_ems_start_stamp_action_00295ce8(const gh_enemy_ems *,

@@ -1,6 +1,7 @@
 /* Original149738 whole ordered node loop,14B640 boxunion and14BFE0.
  * Native semantic packetrefs replace PS2 DMA addresses; no skin execution. */
 #include "game_actor_model_nodes.h"
+#include "game_om3b3.h"
 #include "game_enemy_3031.h"
 #include "game_om_fragments.h"
 #include <stdlib.h>
@@ -136,6 +137,7 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
       model->root.original_vtable214 != 0x423e48 && model->root.original_vtable214 != 0x423f58 &&
       /* OM3B2 uses the same model retirement after its class destructor.
       * Verify the factory allocation and kind, as the live vtable has changed. */
+      !gh_om3b3_registered_owner(model,NULL)&&!gh_om3b3_retirement_owner(model) &&
       !(model->root.original_vtable214 == 0x428650u && model->root.size == 0x770u &&
         (w(model->root.bytes + 0x2fc) >> 16) == 0x3b2u) &&
       model->root.original_vtable214 != 0x424128 && model->root.original_vtable214 != 0x4241f0 &&

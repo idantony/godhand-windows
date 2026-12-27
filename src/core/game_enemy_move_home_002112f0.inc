@@ -5,6 +5,8 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
     if(!s->enemy)return 0;
     const gh_enemy_timers *t=&s->enemy->timers;
     if(t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_handle)return 0;
+    if(word(p+0x16c4)==6 && !t->loose && !word(p+0x6ec) &&
+       s->runtime.timers==t && r300_street_owner(s,p) && r300_home_equipment(s))return 1;
     /* Dynamic EM1F clones are absent from authored EMS. Resolve the
      * live typed parent and own registered resource before their native
      * mode6 return/home; an orphan must keep failing this certificate. */
@@ -44,7 +46,7 @@ static int registered_home_002112f0(const gh_enemy202_move *s,const uint8_t *p)
     const gh_actor_motion *motion=s->runtime.motion;
     const unsigned flags=motion->original_call.flags;
     const int stage6=registered_stage6_owner(s,p);
-    const int attached=s->enemy->timers.held!=NULL&&(!stage6||gh_enemy_timers_weapon_kind(&s->enemy->timers)!=0x366);
+    const int attached=s->enemy->timers.held!=NULL&&((!stage6&&!r300_street_owner(s,p))||gh_enemy_timers_weapon_kind(&s->enemy->timers)!=0x366);
     return !(flags&~2u)&&completed_registered_motion_call(s,0,10,flags)&&
         (bound_recovery_row(s,gh_enemy_home_row(word(p+0x564),p[0x2f6]==3,0,attached))||
          (stage6&&bound_recovery_row(s,gh_enemy_home_row(word(p+0x564),p[0x2f6]==3,1,attached))));
@@ -107,7 +109,8 @@ static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uin
             const int equipped=held&&(registered_em02_equipped_owner(s,p)||
                 (stage6&&gh_enemy_timers_weapon_kind(&enemy->timers)!=0x366))&&equipped_resource_matches(s);
             if(word(p+0x6ec)||(east_em27_home&&enemy->timers.room_weapon_handle&&!returning_attached)||
-               (!r200_home&&!r101_armed&&!returning_attached&&!equipped&&!stage6&&gh_enemy_timers_weapon_kind(&enemy->timers)))
+               (!r200_home&&!r101_armed&&!returning_attached&&!equipped&&!stage6&&
+                !(r300_street_owner(s,p)&&r300_home_equipment(s))&&gh_enemy_timers_weapon_kind(&enemy->timers)))
                 return stop(s,turning?0x211978:0x21151c,GH_ACTOR_MOTION_UNSUPPORTED);
             const gh_object_view *resource=&enemy->entry.resource;
             int negative=0;

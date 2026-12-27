@@ -1,4 +1,5 @@
 #include "game_enemy_r204_recovery_sound.h"
+#include "game_enemy_row2.h"
 #include "game_enemy_r204_3b7_movement.h"
 /* EM05 MD0 recovery uses dependency200 -> EM00.SES, not EM05.SES.
  * Finite reservations retain the native resource epoch across C1 replacement. */
@@ -8,10 +9,18 @@ static int r204_md0_recovery_voice(const struct voice *v, const gh_sequence_soun
   const gh_actor_model *model = v->model;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  /* R300's physical EM0B uses the same six MD0 recovery records and
+   * EM00.SES. Keep its own registration and sample lifetime. */
+  const int street = e && model->work && model->work->room == 0x300 &&
+                     gh_enemy_stage3_is_cem00_entry(&e->request, 0x300) &&
+                     e->request.object_kind == 0x20b && !e->request.dependency_flags &&
+                     !e->request.appearance;
   if (!e || !m || model != &e->initialize.model.model || !model->work ||
-      !gh_enemy205_is_r204_entry(&e->request, model->work->room) || e->request.dependency_kind != 0x200 ||
-      (e->request.dependency_flags && e->request.entry_number != 12) || e->initialize.model.occurrence || e->resource.kind != 0x205 ||
-      !e->resource.file_extent_known || e->resource.file_extent != 5064320u ||
+      (!street && !gh_enemy205_is_r204_entry(&e->request, model->work->room)) ||
+      e->request.dependency_kind != 0x200 ||
+      (e->request.dependency_flags && e->request.entry_number != 12) || e->initialize.model.occurrence ||
+      e->resource.kind != (street ? 0x20b : 0x205) || !e->resource.file_extent_known ||
+      e->resource.file_extent != (street ? 5366464u : 5064320u) ||
       e->resource.file_extent > e->resource.size || !gh_enemy_entry_model_has_registered_resource(model) ||
       model->root.bytes != e->object.view.bytes || model->root.size < 0x1869 || !v->source_owner ||
       v->part_index != -1 || v->requested_bank < 1 || v->requested_bank != v->info.bank || v->variants ||
@@ -20,11 +29,11 @@ static int r204_md0_recovery_voice(const struct voice *v, const gh_sequence_soun
   const uint8_t *p = model->root.bytes;
   int32_t normalized = 0, bank = -1;
   /* The far post's flag-one MD0 resolves EM27.SES at runtime. */
-  const int exchange = e->request.entry_number == 12;
+  const int exchange = !street && e->request.entry_number == 12;
   const int32_t dependency = exchange ? 0x227 : 0x200;
   if ((exchange &&
        (!gh_enemy_entry_has_exchange_item(e) || w(p + 0x1648) != 0x200 || w(p + 0x164c) != 1)) ||
-      w(p + 0x564) != (uint32_t)dependency || h(p + 0x2fe) != 0x205 ||
+      w(p + 0x564) != (uint32_t)dependency || h(p + 0x2fe) != (street ? 0x20b : 0x205) ||
       h(p + 0x640) != e->request.entry_number || !e->b.banks ||
       gh_enemy_se_normalize_002cb3a8(e->b.banks, dependency, &normalized) || normalized != dependency ||
       gh_enemy_se_resolve_002cb418(e->b.banks, dependency, &bank) || bank != v->requested_bank)

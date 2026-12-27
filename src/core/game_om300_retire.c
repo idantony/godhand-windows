@@ -14,6 +14,7 @@
 #include "game_om041c.h"
 #include "game_om382.h"
 #include "game_om3bb.h"
+#include "game_om3b3.h"
 #include "game_object_sound.h"
 #include "game_om307.h"
 #include "game_om311.h"
@@ -132,6 +133,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(om_kind(actor)==0x3b5)return 0x428840;
  if(om_kind(actor)==0x3b6)return 0x428928;
  if(actor->runtime_created&&om_kind(actor)==0x3b2)return 0x428650;
+ if(actor->runtime_created&&om_kind(actor)==0x3b3)return 0x428778;
  if(actor->runtime_created&&om_kind(actor)==0x427)return 0x428a20;
  if(gh_om_r204_book_owner(actor))return 0x428a20;
  if(om_kind(actor)==0x34f)return 0x427230;
@@ -180,6 +182,13 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
  if(om_kind(actor)==0x3b5||om_kind(actor)==0x3b6)
   return gh_om3b5_registered_owner(&actor->initialization->model,NULL)==actor?actor:NULL;
  if(om_kind(actor)==0x3c7)return gh_om_r204_book_owner(actor)==factory?actor:NULL;
+ if (om_kind(actor) == 0x3b3) {
+   const gh_actor_model *m = &actor->initialization->model;
+   return actor->r300_3b3_factory == factory &&
+                  (gh_om3b3_registered_owner(m, NULL) == actor || gh_om3b3_retirement_owner(m) == actor)
+              ? actor
+              : NULL;
+ }
  if (actor->runtime_created && (om_kind(actor) == 0x3b2 || om_kind(actor) == 0x427)) {
    const gh_actor_model *m = &actor->initialization->model;
    const uint16_t kind = om_kind(actor);
@@ -423,6 +432,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x338:return 0x19df58;
  case 0x339:return 0x19e248;
  case 0x3b2:return 0x1b37a8;
+ case 0x3b3:return 0x1b3a70;
  case 0x3c7:case 0x427:return 0x1b6f38;
  case 0x353:return 0x1a77f8;
  case 0x355:return 0x1a8380;
@@ -657,35 +667,84 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
   case 0x310:box_field=0x654;break;
   default:break;
   }
-  if(om_kind(object)==0x425){
-   gh_ol25_state *ol=(gh_ol25_state*)init;
-   if(ol->effects!=bindings->effects.effects)return GH_POOL_ARGUMENT;
-   if(gh_ol25_release_effect_0017ec40(ol))return fail(&state->frontier,ol->common.frontier);
-  }else if(om_kind(object)==0x430||om_kind(object)==0x40c||om_kind(object)==0x41c||om_kind(object)==0x357){
-   /* Both authored cloth class destructors call 2AD288 with mode2. */
-   const size_t cloth=om_kind(object)==0x430?0xb10:om_kind(object)==0x40c?0x1ae0:om_kind(object)==0x357?0xe40:0xd80;
-   put(actor+cloth+0x10,0);
-   put(actor+cloth+0x14,0);
-  }else if(om_kind(object)==0x412||om_kind(object)==0x413){
-   /* 175630/176CB8: B600, B604, A608, then1B6F38. */
-   gh_om346_state *pair=(gh_om346_state*)init;
-   if(word(actor+0x600)||word(actor+0x604)||word(actor+0x608))return fail(&state->frontier,0x1fe278);
-   if(init->hitarea_created){if(release_hitarea(&init->hitarea,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe278);init->hitarea_created=0;}
-   if(pair->b2_created){if(release_hitarea(&pair->box_b2,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe278);pair->b2_created=0;}
-   if(pair->a_created){if(release_hitarea(&pair->box_a,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);pair->a_created=0;}
-  }else if(om_kind(object)==0x31f){
-   gh_om31f_state *press=(gh_om31f_state*)init;
-   /* Original193FD8/194004/194024: B604 then A608. */
-   if(word(actor+0x604))return fail(&state->frontier,0x1fe278);
-   if(init->hitarea_created){if(release_hitarea(&init->hitarea,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe278);init->hitarea_created=0;put(actor+0x604,0);}
-   if(word(actor+0x608))return fail(&state->frontier,0x1fe148);
-   if(press->attack_created){if(release_hitarea(&press->attack,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);press->attack_created=0;put(actor+0x608,0);}
-  }else if(om_kind(object)==0x359){
-   gh_om359_state *arm=(gh_om359_state*)init;
-   /* Original1A9938: B604, A608, then threeboxes, namedFX3/B/A, cOm. */
-   if(word(actor+0x604)||word(actor+0x608))return fail(&state->frontier,0x1fe278);
-   if(init->hitarea_created){if(release_hitarea(&init->hitarea,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe278);init->hitarea_created=0;}
-   if(arm->attack_created){if(release_hitarea(&arm->attack,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);arm->attack_created=0;}
+  if (om_kind(object) == 0x3b3) {
+    gh_om3b3_state *box = (gh_om3b3_state *)init;
+    if (!box->retirement_authorized) {
+      if (gh_om3b3_registered_owner(&init->model, NULL) != object)
+        return GH_POOL_ARGUMENT;
+      box->retirement_authorized = 1;
+    }
+    if (gh_om3b3_release_collision_001b55a0(box))
+      return fail(&state->frontier, init->frontier ? init->frontier : 0x1b55a0);
+  } else if (om_kind(object) == 0x425) {
+    gh_ol25_state *ol = (gh_ol25_state *)init;
+    if (ol->effects != bindings->effects.effects)
+      return GH_POOL_ARGUMENT;
+    if (gh_ol25_release_effect_0017ec40(ol))
+      return fail(&state->frontier, ol->common.frontier);
+  } else if (om_kind(object) == 0x430 || om_kind(object) == 0x40c || om_kind(object) == 0x41c ||
+             om_kind(object) == 0x357) {
+    /* Both authored cloth class destructors call 2AD288 with mode2. */
+    const size_t cloth = om_kind(object) == 0x430   ? 0xb10
+                         : om_kind(object) == 0x40c ? 0x1ae0
+                         : om_kind(object) == 0x357 ? 0xe40
+                                                    : 0xd80;
+    put(actor + cloth + 0x10, 0);
+    put(actor + cloth + 0x14, 0);
+  } else if (om_kind(object) == 0x412 || om_kind(object) == 0x413) {
+    /* 175630/176CB8: B600, B604, A608, then1B6F38. */
+    gh_om346_state *pair = (gh_om346_state *)init;
+    if (word(actor + 0x600) || word(actor + 0x604) || word(actor + 0x608))
+      return fail(&state->frontier, 0x1fe278);
+    if (init->hitarea_created) {
+      if (release_hitarea(&init->hitarea, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe278);
+      init->hitarea_created = 0;
+    }
+    if (pair->b2_created) {
+      if (release_hitarea(&pair->box_b2, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe278);
+      pair->b2_created = 0;
+    }
+    if (pair->a_created) {
+      if (release_hitarea(&pair->box_a, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe148);
+      pair->a_created = 0;
+    }
+  } else if (om_kind(object) == 0x31f) {
+    gh_om31f_state *press = (gh_om31f_state *)init;
+    /* Original193FD8/194004/194024: B604 then A608. */
+    if (word(actor + 0x604))
+      return fail(&state->frontier, 0x1fe278);
+    if (init->hitarea_created) {
+      if (release_hitarea(&init->hitarea, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe278);
+      init->hitarea_created = 0;
+      put(actor + 0x604, 0);
+    }
+    if (word(actor + 0x608))
+      return fail(&state->frontier, 0x1fe148);
+    if (press->attack_created) {
+      if (release_hitarea(&press->attack, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe148);
+      press->attack_created = 0;
+      put(actor + 0x608, 0);
+    }
+  } else if (om_kind(object) == 0x359) {
+    gh_om359_state *arm = (gh_om359_state *)init;
+    /* Original1A9938: B604, A608, then threeboxes, namedFX3/B/A, cOm. */
+    if (word(actor + 0x604) || word(actor + 0x608))
+      return fail(&state->frontier, 0x1fe278);
+    if (init->hitarea_created) {
+      if (release_hitarea(&init->hitarea, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe278);
+      init->hitarea_created = 0;
+    }
+    if (arm->attack_created) {
+      if (release_hitarea(&arm->attack, &state->frontier))
+        return fail(&state->frontier, state->frontier ? state->frontier : 0x1fe148);
+      arm->attack_created = 0;
+    }
   } else if (om_kind(object) == 0x3bb) {
     /* Fire state at +600 is not a HitArea. The destructor starts with
     * the group-zero release before it enters cOm. */
@@ -822,10 +881,10 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
       return fail(&state->frontier, 0x1fe148);
   } else if (om_kind(object) != 0x426 && om_kind(object) != 0x429 && om_kind(object) != 0x3eb &&
              om_kind(object) != 0x353 && om_kind(object) != 0x356 && om_kind(object) != 0x3b2 &&
-             om_kind(object) != 0x427 && om_kind(object) != 0x3c7 && om_kind(object) != 0x358 && om_kind(object) != 0x35b &&
-             om_kind(object) != 0x35c && om_kind(object) != 0x371 && om_kind(object) != 0x34e &&
-             om_kind(object) != 0x40b && om_kind(object) != 0x40f && om_kind(object) != 0x41e &&
-             om_kind(object) != 0x3b6 && word(actor + box_field))
+             om_kind(object) != 0x427 && om_kind(object) != 0x3c7 && om_kind(object) != 0x358 &&
+             om_kind(object) != 0x35b && om_kind(object) != 0x35c && om_kind(object) != 0x371 &&
+             om_kind(object) != 0x34e && om_kind(object) != 0x40b && om_kind(object) != 0x40f &&
+             om_kind(object) != 0x41e && om_kind(object) != 0x3b6 && word(actor + box_field))
     return fail(&state->frontier, om_kind(object) == 0x355 ? 0x12ec58 : 0x1fe278);
   if((om_kind(object)==0x3eb||om_kind(object)==0x353)&&init->hitarea_created)return fail(&state->frontier,0x1b6f38);
   if(init->hitarea_created){
@@ -986,7 +1045,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
   } else if (om_kind(object) == 0x42b || om_kind(object) == 0x421 || om_kind(object) == 0x422 ||
              om_kind(object) == 0x426 || om_kind(object) == 0x429 || om_kind(object) == 0x3b0 ||
              om_kind(object) == 0x425 || om_kind(object) == 0x353 || om_kind(object) == 0x356 ||
-             om_kind(object) == 0x358 || om_kind(object) == 0x3b2 || om_kind(object) == 0x427 ||
+             om_kind(object) == 0x358 || om_kind(object) == 0x3b2 || om_kind(object) == 0x3b3 || om_kind(object) == 0x427 ||
              gh_om_r204_book_owner(object) ||
              om_kind(object) == 0x35b || om_kind(object) == 0x34e || om_kind(object) == 0x40b ||
              om_kind(object) == 0x40f || om_kind(object) == 0x41e || om_kind(object) == 0x35e ||
@@ -1264,7 +1323,10 @@ int gh_om_r501_runtime_destroy_descriptor(gh_om_factory *factory, uint32_t handl
   return object && object->runtime_created &&
          (((om_kind(object) == 0x3b2 || om_kind(object) == 0x427) && factory->bindings.work &&
            factory->bindings.work->room == 0x501) ||
-          gh_om_r204_book_owner(object) == factory) &&
+          gh_om_r204_book_owner(object) == factory ||
+          (om_kind(object) == 0x3b3 &&
+           (gh_om3b3_registered_owner(&object->initialization->model, NULL) == object ||
+            gh_om3b3_retirement_owner(&object->initialization->model) == object))) &&
          view && view->bytes == object->view.bytes && view->size == object->view.size &&
          entry == gh_om_retire_entry(om_kind(object)) && vtable == class_vtable(object);
 }
@@ -1318,7 +1380,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
        om_kind(object) != 0x363 && om_kind(object) != 0x365 && om_kind(object) != 0x37e &&
        om_kind(object) != 0x3b8 && om_kind(object) != 0x3b0 && om_kind(object) != 0x3b1 &&
        om_kind(object) != 0x376 && om_kind(object) != 0x382 && om_kind(object) != 0x3b4 &&
-       om_kind(object) != 0x3b5 && om_kind(object) != 0x3b2 && om_kind(object) != 0x427 &&
+       om_kind(object) != 0x3b5 && om_kind(object) != 0x3b2 && om_kind(object) != 0x3b3 && om_kind(object) != 0x427 &&
        !gh_om_r204_book_owner(object) && !gh_om_r204_reward_ticket(object) &&
        om_kind(object) != 0x3b6 && om_kind(object) != 0x3bb && om_kind(object) != 0x3bd &&
        om_kind(object) != 0x364 && om_kind(object) != 0x3be &&

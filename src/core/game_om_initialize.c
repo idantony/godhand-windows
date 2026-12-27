@@ -6,6 +6,7 @@
 #include "game_om3bb.h"
 #include "game_om3b5.h"
 #include "game_om_base.h"
+#include "game_om3b3.h"
 #include "game_player_node_cache.h"
 #include "game_om_factory.h"
 #include "game_enemy_entry.h"
@@ -19,6 +20,8 @@
 #include "game_actor_model_material.h"
 #include <string.h>
 #include <math.h>
+#include <fenv.h>
+#include "id_layout_rotation.h"
 #include <stdlib.h>
 #include "game_om_base.h"
 #include "game_scene_at_geometry.h"
@@ -63,6 +66,7 @@ gh_scene_placement_status gh_om_common_initialize_001b6fb8(gh_om_init_state*s,gh
       (b->work->room == 0x704 && gh_om_r704_37e_resource(o)) || gh_om_r506_37a_resource(o) ||
       gh_om_ev7b_36e_resource(o) || (kind == 0x3b1 && b->work->room == 0x500) || gh_om3b8_parent(o) ||
       kind == 0x364 || kind == 0x353 || kind == 0x3be || kind == 0x350 || kind == 0x371 || kind == 0x3b6 ||
+      gh_om3b3_resource(o) ||
       ((kind == 0x3b2 || kind == 0x427) && b->work->room == 0x501) ||
       (kind == 0x3c7 && b->work->room == 0x204 && o->r204_book_factory &&
        o->r204_book_factory->bindings.initializer == b) ||
@@ -431,7 +435,8 @@ int gh_om3be_r202_em50_launch_source(const gh_enemy_entry *entry)
  if(!entry)return 0;const gh_actor_model *model=&entry->initialize.model.model;
  const gh_actor_motion *motion=model->motion_owner;const uint8_t *p=entry->object.view.bytes;
  if(!motion||motion->b.model!=model||model->enemy_entry!=entry||p!=model->root.bytes||
-    !gh_actor_motion_bound_r202_ranged(motion,0)||w(p+0x2f4)!=0x12300u||
+    p[0x2f7]>1||!gh_actor_motion_bound_r202_ranged(motion,p[0x2f7])||
+    w(p+0x2f4)!=(0x12300u|((uint32_t)p[0x2f7]<<24))||
     motion->sequence_stage||motion->sequence_pending||memcmp(p+0x41c,&motion->sequence_time,4)||
     !isfinite(motion->sequence_time)||!isfinite(motion->sequence_window)||motion->sequence_time<0||
     motion->sequence_time>=(float)motion->motion.frames-1||motion->sequence_window<=0)return 0;
@@ -537,11 +542,13 @@ const gh_om_object *gh_om3be_r202_em50_registered_owner(const gh_actor_model *m,
  if(factory)*factory=NULL;const gh_om_factory *owner=NULL;const gh_om_object *o=registered_3be_model(m,&owner);if(!o)return NULL;
  const gh_om3be_state *s=(const gh_om3be_state*)o->initialization;const gh_object_view *r=&s->em50_resource;
  if(!s->em50_issued||s->stage<7||m->work->room!=0x202||!m->parts_ready||o->resource.kind!=0x3be||
-    w(o->view.bytes+0x214)!=0x4290c8||w(o->view.bytes+0x610)||!s->em50_shooter||
+    s->em50_issued>2||w(o->view.bytes+0x214)!=0x4290c8||
+    w(o->view.bytes+0x610)!=(unsigned)s->em50_issued-1||!s->em50_shooter||
     s->shooter!=&s->em50_shooter->object.view||!r->file_extent_known||r->file_extent>r->size||!r->source.owner||
     gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent))return NULL;
  const gh_effect_create_call *call=&s->launch_effect;
- if(!call->active||call->request.actor!=&o->view||call->request.bank!=0xa8||call->request.index!=0xf||
+ if(!call->active||call->request.actor!=&o->view||call->request.bank!=0xa8||
+    call->request.index!=(s->em50_issued==2?0x15:0xf)||
     call->request.mode||call->request.selector!=-1||(s->stage==9&&!call->complete))return NULL;
  if(factory)*factory=owner;return o;
 }
@@ -575,10 +582,10 @@ gh_scene_placement_status gh_om3be_launch_r202_em50_001bb548(gh_om3be_state *s,c
  if(!s->em50_issued){
   if(s->stage!=6||!gh_om3be_r202_em50_launch_source(entry)||s->common.model.work!=entry->b.work||
      s->common.model.pools!=entry->b.pools||registered_3be_model(&s->common.model,NULL)!=s->common.object)return GH_PLACE_ARGUMENT;
-  s->em50_resource=entry->resource;s->em50_shooter=entry;s->em50_issued=1;
+  s->em50_resource=entry->resource;s->em50_shooter=entry;s->em50_issued=(uint8_t)(entry->object.view.bytes[0x2f7]+1);
  }else if(s->em50_shooter!=entry||!s->em50_resource.source.owner||
     gh_game_objects_validate_source(s->em50_resource.source.owner,&s->em50_resource.source,s->em50_resource.bytes,s->em50_resource.file_extent))return GH_PLACE_ARGUMENT;
- return gh_om3be_launch_001bb548(s,&entry->object.view,origin,velocity,heat,0,effects);
+ return gh_om3be_launch_001bb548(s,&entry->object.view,origin,velocity,heat,(unsigned)s->em50_issued-1,effects);
 }
 
 int gh_om3be_em0b_sound_request(const gh_actor_model*m,const gh_motion_sound_request*q)
@@ -785,6 +792,7 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
   if (!s || !s->common.object || s->stage < 6 || !origin || !velocity || (!effects && launch_type != 4) ||
       !shooter || !shooter->bytes || !heat || heat > 5 ||
       (launch_type != 0 && launch_type != 3 && launch_type != 4 &&
+       !(launch_type==1&&s->em50_issued==2&&s->em50_shooter&&shooter==&s->em50_shooter->object.view) &&
        !(launch_type==0x13&&s->em0d25_issued&&s->em0d25_shooter&&shooter==&s->em0d25_shooter->object.view) &&
        !(launch_type == 17 && s->r704_issued && s->r704_shooter &&
          shooter == &s->r704_shooter->object.view) &&
@@ -871,7 +879,7 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
   gh_effect_create_call *call=&s->launch_effect;
   if(!call->active){
    const gh_effect_create_request request={.bank=launch_type==17?0xbd:launch_type==31?0xc2:(launch_type==3||launch_type==0x13)?0x58:0xa8,
-       .index=launch_type==17?2:launch_type==31?0x0d:(launch_type==3||launch_type==0x13)?0x40:0x0f,.actor=&object->view,.selector=-1};
+       .index=launch_type==17?2:launch_type==31?0x0d:(launch_type==3||launch_type==0x13)?0x40:launch_type==1?0x15:0x0f,.actor=&object->view,.selector=-1};
    if(gh_effect_create_begin(call,&request))return fail(&s->common,0x306528,GH_PLACE_UNSUPPORTED);
   }
   gh_effect_create_bindings bindings=*effects;
@@ -879,6 +887,40 @@ gh_scene_placement_status gh_om3be_launch_001bb548(gh_om3be_state *s,
   gh_effect_status status=gh_game_effect_create_00306528(call,&bindings);
   if(status||!call->complete)
    return fail(&s->common,call->frontier?call->frontier:0x306528,GH_PLACE_UNSUPPORTED);
+  /*428FF0[1]=1BB610: real A8:15 first, then local speed and one
+   *31D020 yaw perturbation. Retry before the completed effect draws none. */
+  if (launch_type == 1) {
+    if (!s->common.bindings || !s->common.bindings->init)
+      return fail(&s->common, 0x31d020, GH_PLACE_ARGUMENT);
+    gh_game_mt random = s->common.bindings->init->random;
+    uint32_t draw = 0;
+    if (gh_game_mt_next_0030f348(&random, &draw))
+      return fail(&s->common, 0x31d020, GH_PLACE_UNSUPPORTED);
+    const uint32_t jitter_bits = gh_frame_jitter_bits_0031d020_word(draw), limit_bits = 0x3f060a92u;
+    float jitter, limit, yaw;
+    memcpy(&jitter, &jitter_bits, 4);
+    memcpy(&limit, &limit_bits, 4);
+    memcpy(&yaw, raw + 0x104, 4);
+    fenv_t saved;
+    if (feholdexcept(&saved))
+      return fail(&s->common, 0x1bb65c, GH_PLACE_UNSUPPORTED);
+    if (fesetround(FE_TOWARDZERO)) {
+      (void)fesetenv(&saved);
+      return fail(&s->common, 0x1bb65c, GH_PLACE_UNSUPPORTED);
+    }
+    volatile float delta = jitter * limit;
+    volatile float candidate = yaw + delta;
+    float wrapped = 0;
+    const int bad = gh_id_angle_reference_001f7d48(candidate, &wrapped);
+    const int restored = fesetenv(&saved);
+    if (bad || restored || !isfinite(wrapped))
+      return fail(&s->common, 0x1f7d48, GH_PLACE_UNSUPPORTED);
+    put(raw, 0x580, 0);
+    put(raw, 0x584, 0);
+    put(raw, 0x588, 0x3d4ccccd);
+    memcpy(raw + 0x104, &wrapped, 4);
+    s->common.bindings->init->random = random;
+  }
   if(launch_type==17){put(raw,0x624,0x42700000);put(raw,0x628,0x3c54fdf4);}
   if(launch_type==31)put(raw,0x624,0x43160000); /* 1BB994 */
   s->stage=8;
@@ -1285,6 +1327,8 @@ gh_scene_placement_status gh_om3b5_initialize_001b57e8(gh_om3b5_state *s,gh_om_o
   put(p,0x5b8,(w(p+0x5b8)&~1u)|0x80u);s->stage=8;}
  c->frontier=0;*out=1;return GH_PLACE_OK;
 }
+
+#include "game_om3b3_initialize.inc"
 
 gh_scene_placement_status gh_om_initialize_abort(gh_om_init_state*s){if(!s)return GH_PLACE_ARGUMENT;
  if(s->catapult_attack_created){

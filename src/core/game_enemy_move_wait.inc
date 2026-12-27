@@ -163,16 +163,25 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     if (r704_wait && word(p + 0x744))
       return stop(s, 0x27ea50, GH_ACTOR_MOTION_UNSUPPORTED);
     const int r400_wait=registered_r400_wait(s,p);
-    const int shield_wait=registered_r203_shield_wait(s,p);
+    /* 43AC50/43AEE0 map the street guard's runtime 245 to
+     * 23BC30/23C9F8 (nine/six rows), and 22F to 23BBF4/23C998. */
+    const int street_wait =
+        work->room == 0x300 && !p[0x2f7] && p[0x2f6] <= 1 &&
+        (half(p + 0x2f4) == (substate6c ? 0x6c00 : 0x6b00) || s->substate67_stage >= 105) &&
+        r300_street_owner(s, p) && r300_home_equipment(s);
+    const int shield_wait =
+        registered_r203_shield_wait(s, p) || (street_wait && (dependency == 0x22f || dependency == 0x21e));
     const int late_wait=late_boss_wait_owner(s,p);
     const int r700_native_wait=r700_native_boss_wait_owner(s,p);
     if(late_wait&&dependency==0x264&&word(p+0x740))return stop(s,0x27daf0,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int r202_wait=r202_escort_wait(s,p);
+    /* 23BE70/23CCD0: runtime 205 has a fixed pair, no MT. */
+    const int fixed_17f8=r202_escort_wait(s,p) || (street_wait && dependency==0x205);
+    const int street_default=street_wait && (dependency==0x200 || dependency==0x22b);
     const int r206_recovery=registered_r206_6b_recovery(s,p);
     const int later_recovery=later_recovery_owner(s,p);
     const int known_recovery_variant =
-        r700_native_wait || r303_em78_wait || r204_md0_wait || r704_wait || later_recovery || late_wait ||
-        r202_wait || r206_recovery || r203_partner || r203_em0b || em52_wait || devil || r200_recovery ||
+        street_default || r700_native_wait || r303_em78_wait || r204_md0_wait || r704_wait || later_recovery || late_wait ||
+        fixed_17f8 || r206_recovery || r203_partner || r203_em0b || em52_wait || devil || r200_recovery ||
         r205_368 || r204_carrier || r101_held || r101_em0f || r101_side_unarmed_6c || r101_em00_recovery ||
         r101_em02_6b || r101_em03_recovery || r105 || r102_em00_6b || r102_em03_6b || em50_recovery ||
         em27_recovery || r102_em00_6c || r102_armed_6c || r102_area11_6c || r100_armed_6c ||
@@ -180,11 +189,12 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         formation_em00_6c ||
         (work->room == 0x100 && ((opening_actor && !p[0x1650]) || common_6b || stamp8_6c));
     const int shared_recovery=!known_recovery_variant&&registered_em02_em03_6b_recovery(s,p);
-    const int md2_wait=!known_recovery_variant&&(dependency==0x20a||dependency==0x20d)&&registered_em0a_wait(s,p);
+    const int md2_wait=!known_recovery_variant&&(((dependency==0x20a||dependency==0x20d)&&registered_em0a_wait(s,p)) ||
+        (street_wait && dependency==0x245 && (stamp==1 || stamp==13) && !held && !room_weapon));
     if(!unarmed_em00 && !known_recovery_variant && !shared_recovery && !md2_wait && !r400_wait && !shield_wait)
         return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(scenery_recovery||shared_recovery||r206_recovery||r202_wait)s->substate67_phase=0x6b;
-    if(md2_wait||r204_md0_wait||r303_em78_wait)s->substate67_phase=substate6c?0x6c:0x6b;
+    if(scenery_recovery||shared_recovery||r206_recovery||fixed_17f8)s->substate67_phase=0x6b;
+    if(street_wait||md2_wait||r204_md0_wait||r303_em78_wait)s->substate67_phase=substate6c?0x6c:0x6b;
     if(r205_368||r205_recovery||r704_wait||later_recovery||r400_wait||shield_wait)s->substate67_phase=substate6c?0x6c:0x6b;
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
@@ -217,7 +227,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
             : late_wait                                               ? (dependency == 0x264   ? 0x33c0u
                                                                          : dependency == 0x260 ? 0x31e4u
                                                                                                : 0x2becu)
-            : r202_wait                                               ? 0x1800
+            : fixed_17f8                                               ? 0x1800
             : r203_partner                                            ? 0x1ea8
             : r203_em0b                                               ? 0x1e5c
             : em52_wait                                               ? 0x24fc
@@ -249,7 +259,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
           fixed_row = (choice & 1u) ? 0x372c : 0x3768;
         }
         uint32_t random=0;
-        if (!fixed_row && !(late_wait && dependency == 0x264) && !boss && !r203_partner && !r202_wait &&
+        if (!fixed_row && !(late_wait && dependency == 0x264) && !boss && !r203_partner && !fixed_17f8 &&
             !em52_wait && !r101_em0f && gh_game_mt_next_0030f348(&runtime->entry->b.init->random, &random))
           return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
         /* 23BD38/23CB04: one real31CFE0 draw, four authored pairs. */
@@ -262,7 +272,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
             s->reaction_resource_offset=dependency==0x264?0x33b8:
                 dependency==0x260?0x31c4+8u*(random&3u):
                 substate6c?(random%3u==2?0x2be4:0x2afc+8u*(random%3u)):0x2afc+8u*(random&1u);
-        }else if(r202_wait){
+        }else if(fixed_17f8){
             s->reaction_resource_offset=0x17f8;
         }else if(r203_partner){
             s->reaction_resource_offset=0x1ea0;
@@ -456,11 +466,11 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
          *admitted recovery owner. Publish this exact Move while sound
          *captures its native resource epoch; a room list must not omit
          *R701 and turn an authenticated finite cue into a legacy voice. */
-        const int recovery_sound_context =
+        const int recovery_sound_context = street_wait ||
             gh_actor_motion_r203_em08_binding(&motion->b) ||
             (md2_wait&&gh_r700_em0d25_owner(&motion->b)) ||
             gh_r205_carrier_resource(&motion->b) ||             r205_recovery || gh_r200_em1a_group_resource(&motion->b) ||
-            r303_em78_wait || r204_md0_wait || r704_wait || r400_wait || shield_wait || r202_wait || late_wait || later_recovery;
+            r303_em78_wait || r204_md0_wait || r704_wait || r400_wait || shield_wait || fixed_17f8 || late_wait || later_recovery;
         if (recovery_sound_context) {
           if (runtime->entry->reaction_move)
             return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);

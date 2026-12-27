@@ -1,6 +1,7 @@
 /* Readable original waiting-state Move for verified R100 OM classes.
  * Patched SLUS_215.03; semantic host pointers replace raw644/634/414. */
 #include "game_om_frame.h"
+#include "game_om3b3.h"
 #include "game_om30e.h"
 #include "game_om309.h"
 #include "game_om3bb.h"
@@ -433,7 +434,7 @@ static gh_om_init_state *common(const gh_om_frame_state *s)
     return NULL;
   if (o->source.type == 0x42b || o->source.type == 0x42c)
     return o->initialization;
-  if (r501_runtime(o) || (o->runtime_created && (o->runtime_kind == 0x350 || o->runtime_kind == 0x371)) ||
+  if (gh_om3b3_resource(o) || r501_runtime(o) || (o->runtime_created && (o->runtime_kind == 0x350 || o->runtime_kind == 0x371)) ||
       om_b5(o) || tutorial(o) || mount(o) || catapult(o) || r204_fire(o) || parent35c(o) || r201_arm(o))
     return o->initialization;
   if (devil_projectile(o))
@@ -541,6 +542,7 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
                                        o->resource.file_extent))
      return fail(s, 0x30f15c, pc, GH_OBJSTEP_ARGUMENT);
  }
+ if(gh_om3b3_resource(o)&&gh_om3b3_registered_owner(&o->initialization->model,NULL)!=o)return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  if(om_b5(o)){
   const gh_actor_model *m=&o->initialization->model;
   if(gh_om3b5_registered_owner(m,NULL)!=o)return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
@@ -701,7 +703,7 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
     (o->source.type==0x422&&gh_ol22_registered_owner(&o->initialization->model,NULL)!=o))return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  if(s->bound)return s->factory==f&&s->object==o&&s->handle==q->handle&&s->entry==q->original_entry?GH_OBJSTEP_OK:fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  const gh_om_fragment_profile *fragment=profile;
- uint32_t expected = r501_runtime(o) ? (o->runtime_kind == 0x3b2 ? 0x1b3800u : 0x1b7168u)
+ uint32_t expected = gh_om3b3_resource(o)?0x1b4068u : r501_runtime(o) ? (o->runtime_kind == 0x3b2 ? 0x1b3800u : 0x1b7168u)
                      : (o->runtime_created && o->runtime_kind == 0x350) ? 0x1a5470
                      : o->source.type == 0x42c                          ? 0x180fd0
                      : o->source.type == 0x42b                          ? 0x17fcb8
@@ -1727,41 +1729,64 @@ static gh_object_step_status fragment_break_001c2da0(gh_om_frame_state *s,const 
  return fragment_tick(s,work,0,capacity,f);
 }
 
+/* 292048 preserves 9C1. It enters the random-item branch at 292650
+ * without the ordinary unspecified-item pity roll. */
+static int om3b3_drop_source(const gh_om_frame_state *s)
+{
+  const gh_om_object *o = s->object;
+  const gh_om_factory *factory = NULL;
+  return o && o->runtime_kind == 0x3b3 && o->initialization && o->handle == s->handle &&
+         gh_om3b3_registered_owner(&o->initialization->model, &factory) == o && factory == s->factory &&
+         o->view.bytes[0x2f4] == 3 && !o->view.bytes[0x2f5] && word(o->view.bytes + 0x560) == 0x9c1 &&
+         (word(o->view.bytes + 0x5b0) & 1u);
+}
+
 static gh_object_step_status box_fragments_spawn(gh_om_frame_state *s,uint32_t *f)
 {
- gh_om303_state *fragment=(gh_om303_state*)s->object->initialization;
- gh_actor_model *model=&fragment->common.model;
- uint8_t *actor=s->object->view.bytes;
- uint32_t pc=0;
- const int kind304=s->object->source.type==0x304;
- const int kind33f=s->object->source.type==0x33f;
- const uint16_t kind=s->object->source.type;
- const int r101_cylinder=kind==0x30b||kind==0x30c;
- const int cylinder=kind==0x332||kind==0x301||r101_cylinder;
- const unsigned first=kind304?0:1, limit=(kind304||cylinder)?6:kind33f?13:9;
- const uint32_t entry=kind==0x301?0x1873f0:kind304?0x188798:kind==0x30b?0x18d8f8:kind==0x30c?0x18e6b0:cylinder?0x19cfe0:kind33f?0x19fb20:
-  s->object->source.type==0x309?0x18bd10:s->object->source.type==0x325?0x199a38:0x18cb18;
- const unsigned count=model->part_count<limit?model->part_count:limit;
- /* 188798, 18CB18 and 19FB20 share the mesh/part changes but have different
+  const int ticket = om3b3_drop_source(s);
+  gh_om_init_state *common = s->object->initialization;
+  gh_actor_model *model = &common->model;
+  uint8_t *segments = ticket ? s->object->view.bytes + 0x660 : ((gh_om303_state *)common)->segments;
+  uint8_t *actor = s->object->view.bytes;
+  uint32_t pc = 0;
+  const int kind304 = s->object->source.type == 0x304;
+  const int kind33f = s->object->source.type == 0x33f;
+  const uint16_t kind = s->object->source.type;
+  const int r101_cylinder = kind == 0x30b || kind == 0x30c;
+  const int cylinder = kind == 0x332 || kind == 0x301 || r101_cylinder || ticket;
+  const unsigned first = kind304 ? 0 : 1, limit = ticket ? 8 : (kind304 || cylinder) ? 6 : kind33f ? 13 : 9;
+  const uint32_t entry = ticket                            ? 0x1b4f48
+                         : kind == 0x301                   ? 0x1873f0
+                         : kind304                         ? 0x188798
+                         : kind == 0x30b                   ? 0x18d8f8
+                         : kind == 0x30c                   ? 0x18e6b0
+                         : cylinder                        ? 0x19cfe0
+                         : kind33f                         ? 0x19fb20
+                         : s->object->source.type == 0x309 ? 0x18bd10
+                         : s->object->source.type == 0x325 ? 0x199a38
+                                                           : 0x18cb18;
+  const unsigned count = model->part_count < limit ? model->part_count : limit;
+  /* 188798, 18CB18 and 19FB20 share the mesh/part changes but have different
   * starting indices and record storage. */
- if(!model->part_count||model->part_count!=actor[0x2b4]||
-    model->script.mesh_count<2||!s->runtime.fragment_atan_coeff||
-    fragment->segments!=actor+(kind304?0x610:0x660)||
-    word(actor+(kind304?0x604:0x650)))
-  return fail(s,entry,f,GH_OBJSTEP_UNSUPPORTED);
- if(fragment->common.hitarea_created&&
-    gh_hitarea_object_set_active_001fd668(&fragment->common.hitarea,0,&pc))
-  return fail(s,pc?pc:0x1fd668,f,GH_OBJSTEP_CALLEE);
- if(cylinder){
-  /* 1B7280/1B7300 select the authored layer across the mesh list. */
-  for(unsigned i=0;i<model->script.mesh_count;i++){
-   const gh_actor_node_packets *packet;
-   if(gh_actor_model_packet_at(model,i,&packet))return fail(s,0x14b6f8,f,GH_OBJSTEP_CALLEE);
-   uint8_t *node=packet->node;
-   const uint32_t flags=word(node+0x380);
-   if(!node[0x40c])put(node+0x380,flags|0x2001u);
-   else if(node[0x40c]==0x40)put(node+0x380,(flags&~1u)|0x2000u);
-  }
+  if (!model->part_count || model->part_count != actor[0x2b4] || model->script.mesh_count < 2 ||
+      !s->runtime.fragment_atan_coeff || segments != actor + (kind304 ? 0x610 : 0x660) ||
+      (!ticket && word(actor + (kind304 ? 0x604 : 0x650))))
+    return fail(s, entry, f, GH_OBJSTEP_UNSUPPORTED);
+  if (common->hitarea_created && gh_hitarea_object_set_active_001fd668(&common->hitarea, 0, &pc))
+    return fail(s, pc ? pc : 0x1fd668, f, GH_OBJSTEP_CALLEE);
+  if (cylinder) {
+    /* 1B7280/1B7300 select the authored layer across the mesh list. */
+    for (unsigned i = 0; i < model->script.mesh_count; i++) {
+      const gh_actor_node_packets *packet;
+      if (gh_actor_model_packet_at(model, i, &packet))
+        return fail(s, 0x14b6f8, f, GH_OBJSTEP_CALLEE);
+      uint8_t *node = packet->node;
+      const uint32_t flags = word(node + 0x380);
+      if (!node[0x40c] || (ticket && node[0x40c] == 1))
+        put(node + 0x380, flags | 0x2001u);
+      else if (node[0x40c] == 0x40)
+        put(node + 0x380, (flags & ~1u) | 0x2000u);
+    }
  }else if(gh_actor_model_node_mask_flags(model,1,0x380,UINT32_MAX,0x2001u)||
           gh_actor_model_node_mask_flags(model,0,0x380,~1u,0x2000u))
   return fail(s,0x14b6f8,f,GH_OBJSTEP_CALLEE);
@@ -1786,7 +1811,7 @@ static gh_object_step_status box_fragments_spawn(gh_om_frame_state *s,uint32_t *
  const float kick[3]={mul(number(actor+0x5c0),.01f),
      add(mul(number(actor+0x5c4),.01f),.099999994f),mul(number(actor+0x5c8),.01f)};
  for(unsigned i=first;i<count;i++){
-  uint8_t *part=model->parts[i].bytes,*record=fragment->segments+(size_t)i*0x60;
+  uint8_t *part=model->parts[i].bytes,*record=segments+(size_t)i*0x60;
   float velocity[3],spin[3];
   velocity[0]=add(kick[0],mul(fragment_random(random,0),.2f));
   velocity[1]=add(kick[1],mul(fragment_random(random,1),cylinder?.2f:.4f));
@@ -1829,6 +1854,7 @@ static int registered_om309_drop_owner(const gh_om_frame_state *s)
 int gh_om_box_lottery_owner(const gh_om_frame_state *s)
 {
  if(!s||!s->factory)return 0;
+ if(om3b3_drop_source(s))return (word(s->object->view.bytes+0x5b0)&0x12u)==0x10u;
  const gh_om_object *o=s->object;
  const gh_om_initializer_bindings *init=s->factory->bindings.initializer;
  if(!o||!o->registered||o->handle!=s->handle||!init||!init->work||init->work!=s->factory->bindings.work||
@@ -2452,24 +2478,63 @@ static gh_object_step_status om_break_room_object_001b7908(gh_om_frame_state *s,
   if(gh_collision_solid_release_unit_001347e8(s->runtime.solids,&object->view,&pc))
    return fail(s,pc?pc:0x1347e8,f,GH_OBJSTEP_CALLEE);
   const uint32_t flags=word(p+0x5b0),item=word(p+0x560);
-  if(!(flags&0x10u)&&item!=0xffffu&&item!=0x9c3u){
-   if(!object->initialization||gh_om410_r801_break_factory(&object->initialization->model)!=s->factory||
-     (item!=0x3d0u&&item!=0x3e0u))return fail(s,0x2923e8,f,GH_OBJSTEP_UNSUPPORTED);
-   /* 1B7BE4 commits bit10 before 2923E8. Original CanDrop returns zero
+  if (!(flags & 0x10u) && om3b3_drop_source(s)) {
+    put(p + 0x5b0, flags | 0x10u);
+    if (flags & 2u) {
+      put(p + 0x5b0, (flags & ~8u) | 0x12u);
+      s->special_phase = 6;
+    } else
+      s->special_phase = 12;
+  } else if (!(flags & 0x10u) && item != 0xffffu && item != 0x9c3u) {
+    if (!object->initialization ||
+        gh_om410_r801_break_factory(&object->initialization->model) != s->factory ||
+        (item != 0x3d0u && item != 0x3e0u))
+      return fail(s, 0x2923e8, f, GH_OBJSTEP_UNSUPPORTED);
+    /* 1B7BE4 commits bit10 before 2923E8. Original CanDrop returns zero
     * for an already broken object. A resumed item call skips release again. */
-   put(p+0x5b0,flags|0x10u);
-   if(flags&2u){put(p+0x5b0,(flags&~8u)|0x12u);s->special_phase=6;}
-   else{
-    uint16_t kind=(uint16_t)item;
-    if(item==0x3d0u){
-     const gh_om_initializer_bindings*init=s->factory->bindings.initializer;
-     if(!init||!init->save.bytes||init->save.size<GH_CORE_SAVE_BYTES)return fail(s,0x1fa010,f,GH_OBJSTEP_UNSUPPORTED);
-     const int16_t score=(int16_t)half(init->save.bytes+0x1c);
-     if(score>=3000){uint32_t draw;if(gh_game_mt_next_0030f348(&s->runtime.init->random,&draw))return fail(s,0x31cfe0,f,GH_OBJSTEP_CALLEE);if(draw&1u)kind=0x3d1;}
+    put(p + 0x5b0, flags | 0x10u);
+    if (flags & 2u) {
+      put(p + 0x5b0, (flags & ~8u) | 0x12u);
+      s->special_phase = 6;
+    } else {
+      uint16_t kind = (uint16_t)item;
+      if (item == 0x3d0u) {
+        const gh_om_initializer_bindings *init = s->factory->bindings.initializer;
+        if (!init || !init->save.bytes || init->save.size < GH_CORE_SAVE_BYTES)
+          return fail(s, 0x1fa010, f, GH_OBJSTEP_UNSUPPORTED);
+        const int16_t score = (int16_t)half(init->save.bytes + 0x1c);
+        if (score >= 3000) {
+          uint32_t draw;
+          if (gh_game_mt_next_0030f348(&s->runtime.init->random, &draw))
+            return fail(s, 0x31cfe0, f, GH_OBJSTEP_CALLEE);
+          if (draw & 1u)
+            kind = 0x3d1;
+        }
+      }
+      s->box_item_drop.selected_kind = kind;
+      s->box_item_drop.configured = 1;
+      s->box_lottery_phase = 3;
+      s->special_phase = 14;
     }
-    s->box_item_drop.selected_kind=kind;s->box_item_drop.configured=1;s->box_lottery_phase=3;s->special_phase=14;
+  } else {
+    put(p + 0x5b0, (flags & ~8u) | 0x12u);
+    s->special_phase = 6;
+  }
+ }
+ if ((s->special_phase == 12 || s->special_phase == 7) && om3b3_drop_source(s)) {
+   if (s->special_phase == 12) {
+     const gh_object_step_status draw = fragment30a_drop_002923e8(s, f);
+     if (draw)
+       return draw;
    }
-  }else{put(p+0x5b0,(flags&~8u)|0x12u);s->special_phase=6;}
+   if (!s->runtime.drop_item || !gh_om_box_lottery_owner(s) || s->box_lottery_phase != 2)
+     return fail(s, 0x2923e8, f, GH_OBJSTEP_UNSUPPORTED);
+   const gh_object_step_status result =
+       s->runtime.drop_item(s->runtime.context, &s->box_item_drop, &object->view, &pc);
+   if (result)
+     return fail(s, pc ? pc : 0x2923e8, f, result);
+   put(p + 0x5b0, (word(p + 0x5b0) & ~8u) | 0x12u);
+   s->special_phase = 6;
  }
  if(s->special_phase==14){
   if(!gh_om410_r801_configured_drop_owner(s,&s->box_item_drop,&object->view)||!s->runtime.drop_item)
@@ -2484,6 +2549,8 @@ static gh_object_step_status om_break_room_object_001b7908(gh_om_frame_state *s,
 /* OM325 1994A0/199A38/1997E8. This class owns nine 60-byte
  * records at660; only children1..8 are split. The same fragment backend
  * applies the original per-record matrix/rate/gravity operations. */
+#include "game_om3b3_move.inc"
+
 static gh_object_step_status om325_break_001994a0(gh_om_frame_state *s, const gh_boot_work *w,
                                                   gh_static_transform_policy policy, uint32_t *f)
 {
@@ -4104,6 +4171,63 @@ int gh_om3be_em56_effect_request(const gh_actor_model *model, const gh_effect_cr
  * The original jumps over the world segment query for this kind. */
 static int parent35c_distance(const void *, const void *, float *);
 
+/*428DB0[1]=1BA100: subtype1 keeps LOCAL forward speed, accelerates
+ *by .005 to .2 and tracks only outside the original squared radius16.
+ *Its614 steering lifetime and624 object lifetime are independent. */
+static gh_object_step_status r202_em50_type1_step(gh_om_frame_state *frame, gh_om3be_state *state,
+                                                  gh_static_transform_policy policy, uint32_t *frontier)
+{
+  uint8_t *p = frame->object->view.bytes, *position = frame->object->view.alias_f0;
+  const float rate = frame->runtime_rate, window = number(p + 0x614);
+  if (!isfinite(window) || !isfinite(rate) || rate < 0 || number(p + 0x580) || number(p + 0x584))
+    return fail(frame, 0x1ba100, frontier, GH_OBJSTEP_UNSUPPORTED);
+  if (window <= 0) {
+    memcpy(frame->projectile_impact, position, 12);
+    frame->special_phase = 5;
+    return GH_OBJSTEP_OK;
+  }
+  const gh_title_player_view *player = frame->environment.current_player;
+  if (!frame->environment.player_binding_known || !player || !player->alias_f0 || !state->common.bindings ||
+      !frame->runtime.canonical_rate)
+    return fail(frame, 0x2db6b0, frontier, GH_OBJSTEP_UNSUPPORTED);
+  float distance = 0;
+  if (!parent35c_distance(position, player->alias_f0, &distance))
+    return fail(frame, 0x1f7eb0, frontier, GH_OBJSTEP_UNSUPPORTED);
+  const float remaining = add(window, -rate);
+  float speed = add(number(p + 0x588), mul(rate, .005f)), yaw = number(p + 0x104);
+  if (speed > .2f)
+    speed = .2f;
+  if (!isfinite(remaining) || !isfinite(speed) || !isfinite(yaw))
+    return fail(frame, 0x1ba144, frontier, GH_OBJSTEP_UNSUPPORTED);
+  uint32_t pc = 0;
+  if (distance > 16.f) {
+    float from[3], to[3], delta;
+    memcpy(from, position, 12);
+    memcpy(to, player->alias_f0, 12);
+    const uint32_t limit_bits = 0x3da0d97cu;
+    float step;
+    memcpy(&step, &limit_bits, 4);
+    const float limit = mul(mul(rate, step), *frame->runtime.canonical_rate);
+    if (gh_player_target_angle_002da038(state->common.bindings->elf, state->common.bindings->elf_bytes,
+                                        from, to, yaw, limit, &delta, &pc) ||
+        gh_id_angle_reference_001f7d48(add(yaw, delta), &yaw))
+      return fail(frame, pc ? pc : 0x2a7498, frontier, GH_OBJSTEP_UNSUPPORTED);
+  }
+  float sn, cs;
+  if (gh_sdk_rotation_sincos_reference_0030a5d0(yaw, &sn, &cs, policy, &pc))
+    return fail(frame, pc ? pc : 0x147988, frontier, GH_OBJSTEP_UNSUPPORTED);
+  const float x = add(number(position), mul(mul(sn, speed), rate)),
+              z = add(number(position + 8), mul(mul(cs, speed), rate));
+  if (!isfinite(x) || !isfinite(z))
+    return fail(frame, 0x1ba228, frontier, GH_OBJSTEP_UNSUPPORTED);
+  memcpy(p + 0x614, &remaining, 4);
+  memcpy(p + 0x588, &speed, 4);
+  memcpy(p + 0x104, &yaw, 4);
+  memcpy(position, &x, 4);
+  memcpy(position + 8, &z, 4);
+  frame->special_phase = 2;
+  return GH_OBJSTEP_OK;
+}
 static gh_object_step_status em56_homing_step(gh_om_frame_state *frame, gh_om3be_state *state,
                                               gh_static_transform_policy policy, uint32_t *frontier)
 {
@@ -4169,8 +4293,9 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  const int devil=kind==3&&state->shooter&&state->common.object==frame->object&&
     launch->complete&&launch->request.actor==&frame->object->view&&
     launch->request.bank==0x58&&launch->request.index==0x40;
- const int em50=kind==0&&gh_om3be_r202_em50_registered_owner(&state->common.model,NULL)==frame->object;
- const int em03=kind==0&&state->shooter&&(work->room==0x104||em50);
+ const int em50=kind<=1&&gh_om3be_r202_em50_registered_owner(&state->common.model,NULL)==frame->object;
+ const int em03=state->shooter&&((kind==0&&work->room==0x104)||em50);
+ const int em50_type1=em50&&kind==1;
  const int em0b=kind==4&&gh_om3be_em0b_registered_owner(&state->common.model,NULL)==frame->object;
  const int r801 = (kind == 31 || kind == 33 || kind == 34 || kind == 35 || kind == 36 || kind == 37 || kind == 38 ||
                    kind == 39 || kind == 40) &&
@@ -4321,6 +4446,11 @@ em56_impact:
   * Both paths bypass the world segment query at 1BA278. */
   if (frame->special_phase == 1 && r801 && !spread)
     frame->special_phase = 3;
+  if (frame->special_phase == 1 && em50_type1) {
+    const gh_object_step_status status = r202_em50_type1_step(frame, state, policy, frontier);
+    if (status)
+      return status;
+  }
   if (frame->special_phase == 1 && homing) {
     gh_object_step_status status = em56_homing_step(frame, state, policy, frontier);
     if (status)
@@ -6432,6 +6562,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   if(p[0x2f4]){gh_object_step_status e=remove_object(s,f);if(e)return e;}
   s->phase=4;
  }
+ if(s->phase==1&&gh_om3b3_resource(s->object)){gh_object_step_status status=om3b3_move_001b4068(s,w,f);if(status)return status;}
  if (s->phase == 1 && r501_runtime(s->object)) {
    if (s->object->runtime_kind == 0x3b2 && p[0x2f4]) {
      static const uint32_t states[] = {0x1b38c8, 0x1b38d0, 0x1b38f0, 0x1b43c8};
@@ -6890,7 +7021,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   const gh_object_step_status result=fragment_tick_records(s,w,&c->model,p+0x610,0,20,f);
   if(result)return result;
  }else if(segments(s->object)){unsigned count=p[0x2b4],limit=s->object->source.type==0x346?20:ol12_pair(s->object)?19:10;if(count!=c->model.part_count)return fail(s,0x14bfe0,f,GH_OBJSTEP_UNSUPPORTED);if(count>limit)count=limit;for(unsigned i=0;i<count;i++){size_t offset=0x610+(size_t)i*0x60;if(offset>s->object->view.size||0x55>s->object->view.size-offset)return fail(s,0x173900,f,GH_OBJSTEP_ARGUMENT);if(p[offset+0x54]==1)return fail(s,0x292f50,f,GH_OBJSTEP_UNSUPPORTED);}}
- if (((r501_runtime(s->object) && s->object->runtime_kind == 0x3b2) ||
+ if ((gh_om3b3_resource(s->object) || (r501_runtime(s->object) && s->object->runtime_kind == 0x3b2) ||
       (s->object->source.type == 0x40e && !p[0xd9b]) ||
       (s->object->source.type == 0x3b0 && !p[0x2f4] && !p[0x2f5]) || s->object->source.type == 0x425 ||
       s->object->source.type == 0x42c || fragments(s->object) || fragment_cylinders(s->object) ||
@@ -6985,7 +7116,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
  }
  if(s->phase==7){if(!s->object->view.alias_f0)return fail(s,0x1b7880,f,GH_OBJSTEP_ARGUMENT);memmove(p+0x490,s->object->view.alias_f0,12);memmove(p+0x5d0,p+0x100,12);s->phase=8;}
  if ((!c||!c->model.external_owner)&&number(s->object->view.alias_f0+4)<-1000) {
-   if (s->object->source.type != 0x41b && s->object->source.type != 0x425 && !r501_runtime(s->object) &&
+   if (s->object->source.type != 0x41b && s->object->source.type != 0x425 && !r501_runtime(s->object) && !gh_om3b3_resource(s->object) &&
        !plain(s->object) && !base_scenery(s->object) && s->object->source.type != 0x430 &&
        s->object->source.type != 0x41c && !weapon(s->object) && !mount(s->object) &&
        !parent35c(s->object) && s->object->runtime_kind != 0x371 && s->object->source.type != 0x34f)
@@ -7013,6 +7144,7 @@ gh_object_step_status gh_om_frame_next_call(gh_om_frame_state *s)
   s->hit_index = 0;
   s->special_phase = 0;
   s->om35d_activation_stage = 0;
+  s->r300_3b3_move_stage = 0;
   memset(&s->r201_arm, 0, sizeof(s->r201_arm));
   memset(&s->r201_damage, 0, sizeof(s->r201_damage));
   memset(s->damage_calls, 0, sizeof(s->damage_calls));

@@ -2446,6 +2446,8 @@ static gh_actor_motion_status weapon_move_001c9860(gh_enemy_other_move *s,
              * 3BDEC8 ->1CB030 PMF. Retain both registered generations. */
                     (actor->parent_model && actor->parent_model->enemy_entry &&
                      (work->room == 0x206 ||
+                      (work->room == 0x300 && actor->parent_model->enemy_entry->request.entry_number == 2 &&
+                       gh_enemy_stage3_is_cem00_entry(&actor->parent_model->enemy_entry->request, 0x300)) ||
                       gh_enemy_stage6_is_cem00_entry(&actor->parent_model->enemy_entry->request,
                                                      work->room) ||
                       gh_enemy_stage5_is_cem00_entry(&actor->parent_model->enemy_entry->request,

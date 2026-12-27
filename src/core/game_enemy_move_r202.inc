@@ -105,6 +105,7 @@ static int r202_square_reaction(const gh_enemy202_move *s,const uint8_t *p)
   return completed_registered_motion_call(s,0,2,p[0x17c3]?2:0)&&
    (escort?(bound_recovery_row(s,0x1680)||bound_recovery_row(s,0x1688)):
     (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0)));
+ if(escort&&gh_r202_native_guard_square_sample(m))return 1;
  if(escort)return completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x17f8);
  return registered_motion(&s->runtime)&&!invalid_registered_motion_witness(s)&&m->bound&&m->complete&&m->sequence_valid;
 }

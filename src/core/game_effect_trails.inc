@@ -119,6 +119,8 @@ static int ev6f_original_free_trail(const gh_game_effects *e, const gh_effect_es
 }
 int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
+ if(e&&v&&v->type==9&&v->payload&&v->payload_size==0x400&&
+    w(v->payload+0x23a)==0x1500a8u&&gh_effect_registered_object_esp_is_bound(e,v))return 1;
   /* EV4C EL25 uses the original15/20-sample spring history. The
   * existing2F5788 initializer and native trail update own all motion. */
   if (e && v && v->type == 0x1f && v->payload && v->payload_size == 0x400 && v->record.bytes &&
@@ -573,8 +575,12 @@ gh_effect_status gh_effect_create_esp_trail_init_002ebf98(gh_game_effects *e,uns
  /* 2EBF98 uses sixteen points for zero in the authored history byte. */
  const unsigned count=r[0x18d]?r[0x18d]:16u;
  const int split_atlas=p[0x245]==1&&p[0x246]==2&&r[0x12c]==1&&r[0x12d]==2;
- if(count<2||count>120||r[0x18e]||(!split_atlas&&(p[0x245]!=1||p[0x246]!=1))||
-    w(p+0x2e0)||w(p+0x2dc)||w(p+0x2d4)!=0x3f800000u||view.parent_emitter<0){
+ const int r202_atlas = w(p + 0x23a) == 0x1500a8u && p[0x245] == 16 && p[0x246] == 2 && r[0x12c] == 16 &&
+                        r[0x12d] == 2 && count == 50 && r[0x18c] == 1 &&
+                        gh_effect_registered_object_esp_is_bound(e, &view);
+ if (count < 2 || count > 120 || r[0x18e] ||
+     (!split_atlas && !r202_atlas && (p[0x245] != 1 || p[0x246] != 1)) || w(p + 0x2e0) || w(p + 0x2dc) ||
+     w(p + 0x2d4) != 0x3f800000u || view.parent_emitter < 0) {
 #ifdef GH_NATIVE_STARTUP_QA
   fprintf(stderr,"QA_TRAIL_INIT_STOP slot=%u serial=%u reason=parameters count=%u "
     "control=%u atlas=%ux%u flags=%08X phase=%08X scale=%08X parent=%d\n",
@@ -584,7 +590,7 @@ gh_effect_status gh_effect_create_esp_trail_init_002ebf98(gh_game_effects *e,uns
  }
  const gh_effect_status status=initialize_trail(e,slot,&view,work594,position,NULL,count,frontier);
  /* 2EBE90 sets bit zero when the texture spans more than one cell. */
- if(!status&&split_atlas)ww(view.payload+0x2e0,1);
+ if(!status&&(split_atlas||r202_atlas))ww(view.payload+0x2e0,1);
  return status;
 }
 

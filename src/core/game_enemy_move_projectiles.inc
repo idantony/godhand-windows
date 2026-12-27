@@ -51,7 +51,9 @@ static gh_actor_motion_status launch_devil_projectile_0026bef0(gh_enemy202_move 
 static gh_actor_motion_status launch_em03_projectile_0026bef0(gh_enemy202_move *s,uint8_t *p)
 {
     gh_om_factory *factory=s->projectile_factory;
-    if(!factory||p[0x2f7])return stop(s,0x26bef0,GH_ACTOR_MOTION_UNSUPPORTED);
+    const unsigned selector=p[0x2f7];
+    if(!factory||selector>1||(selector&&!gh_om3be_r202_em50_launch_source(s->runtime.entry)))
+        return stop(s,0x26bef0,GH_ACTOR_MOTION_UNSUPPORTED);
     const unsigned heat=heat_category(s);
     if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
     put(p+0x5f8,0);
@@ -63,14 +65,14 @@ static gh_actor_motion_status launch_em03_projectile_0026bef0(gh_enemy202_move *
     if(!object)return GH_ACTOR_MOTION_OK;
 
     float matrix[16],origin[4],sine,cosine;
-    const float local[3]={0,1.3f,.3f};
+    const float local[3]={0,1.3f,selector?1.2f:.3f};
     memcpy(matrix,p+0x80,sizeof(matrix));
     if(gh_scene_at_apply_world_001508d8(matrix,local,origin))
         return stop(s,0x30a2b0,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t pc=0;
     if(gh_sdk_rotation_sincos_reference_0030a5d0(number(word(p+0x104)),&sine,&cosine,
         GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x147988,GH_ACTOR_MOTION_UNSUPPORTED);
-    const float speed=heat==5?1.2f:.8f;
+    const float speed=selector?.1f:heat==5?1.2f:.8f;
     const float velocity[3]={mul(sine,speed),0,mul(cosine,speed)};
     placement=gh_om_factory_initialize_runtime_3be(factory,object);
     if(placement)return stop(s,factory->frontier?factory->frontier:0x1b90d0,GH_ACTOR_MOTION_UNSUPPORTED);

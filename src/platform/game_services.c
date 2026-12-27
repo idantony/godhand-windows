@@ -6992,6 +6992,75 @@ static void room_r300_counter(void *context,int32_t argument)
  room_count_defeated_opponents(s,(uint8_t *)s->r300_work.pointer+0x114,&s->r300_task_frontier);
 }
 
+#include "game_services_r300_tickets.inc"
+
+static int room_enemy_stamp_dead(gh_game_services *, uint8_t, int *, uint32_t *);
+
+/* REL1110 releases the key carrier only after the two front guards
+ * have died. A missing stamp follows cEmWrap::isDead. */
+static void room_r300_carrier_00001110(void *context, int32_t argument)
+{
+  gh_game_services *s = context;
+  uint32_t *pc = &s->r300_task_frontier;
+  if (argument || !s->r300_work.pointer || s->b.work->room != 0x300) {
+    *pc = 0x1110;
+    return;
+  }
+  for (;;) {
+    int dead = 0;
+    if (gh_task_threads_sleep(s->scenario_threads, 1) != GH_THREAD_OK)
+      return;
+    if (room_enemy_stamp_dead(s, 1, &dead, pc))
+      return;
+    if (dead != 1)
+      continue;
+    if (room_enemy_stamp_dead(s, 2, &dead, pc))
+      return;
+    if (dead == 1)
+      break;
+  }
+  float center[3] = {0};
+  gh_at_native_unit unit;
+  if (gh_scene_at_find_id_002c3118(&s->scene_at, 4, &unit) || gh_scene_at_center_002c0e78(unit, center)) {
+    *pc = 0x2c2a48;
+    return;
+  }
+  if (gh_enemy_ems_set_stamp_goto_timed_00295f80(s->enemies, s->b.init, 0, center, 0, 0, 0x497423feu, pc))
+    return;
+  if (gh_enemy_ems_set_stamp_suspend_00295bc0(s->enemies, s->b.init, 0, 0, pc))
+    return;
+}
+
+/* REL0EC8 creates stamps 0..7. SetEm can return no actor for a defeated
+ * placement. The REL still advances work+114 for each issued stamp. */
+static int room_r300_wave_00000ec8(gh_game_services *s)
+{
+  uint32_t *pc = &s->r300_task_frontier;
+  uint8_t *count = (uint8_t *)s->r300_work.pointer + 0x114;
+  for (uint8_t stamp = 0; stamp < 8; stamp++) {
+    gh_enemy_ems_set_call call = {0};
+    gh_game_title_player *actor = NULL;
+    if (gh_enemy_ems_set_002952d0(s->enemies, &call, stamp, &actor, pc))
+      return 1;
+    if (stamp) {
+      if (gh_enemy_ems_start_stamp_action_00295ce8(s->enemies, s->b.init, stamp, pc))
+        return 1;
+    } else {
+      if (actor) {
+        if (!actor->view.bytes || actor->view.size < 0x564) {
+          *pc = 0x295e38;
+          return 1;
+        }
+        w32(actor->view.bytes + 0x560, 0x3d9);
+      }
+      if (gh_enemy_ems_set_stamp_radar_type_00295ee0(s->enemies, s->b.init, 0, 4, pc))
+        return 1;
+    }
+    w32(count, u32(count) + 1u);
+  }
+  return 0;
+}
+
 static void room_r300_trigger(void *context,int32_t area)
 {
  gh_game_services *s=context;
@@ -7003,8 +7072,37 @@ static void room_r300_trigger(void *context,int32_t area)
      (unit.bytes&&unit.size<0x54)){s->r300_task_frontier=0x2c2a98;return;}
   if(unit.bytes&&(u32(unit.bytes+0x50)&0x80000000u))break;
  }
- /* Preserve the first unresolved Goto or ticket creation call. */
- s->r300_task_frontier=area==2?0xe2c:0x700;
+ if (area == 2) {
+   /* REL0D88 sends the two resident enemies to AT3 in stamp order.
+   * Each timed Goto precedes the corresponding setSuspend(false). */
+   uint32_t *pc = &s->r300_task_frontier;
+   gh_at_native_unit target;
+   float center[3] = {0};
+   if (gh_scene_at_find_id_002c3118(&s->scene_at, 3, &target) ||
+       gh_scene_at_center_002c0e78(target, center)) {
+     *pc = 0x2c2a48;
+     return;
+   }
+   static const uint8_t stamps[] = {0x0c, 0x12};
+   for (unsigned i = 0; i < 2; i++) {
+     if (gh_enemy_ems_set_stamp_goto_timed_00295f80(s->enemies, s->b.init, stamps[i], center, 0, 0,
+                                                    0x497423feu, pc) ||
+         gh_enemy_ems_set_stamp_suspend_00295bc0(s->enemies, s->b.init, stamps[i], 0, pc))
+       return;
+   }
+   w32(s->room_state.active + 4, u32(s->room_state.active + 4) | 0x40000000u);
+   *pc = 0;
+   return;
+ }
+ /* REL1068 dispatches both calls on the same area-5 hit. */
+ if (room_r300_tickets_00000700(s) || room_r300_wave_00000ec8(s))
+   return;
+ gh_scene_scenario_view scene = {s->scenario_scalar, sizeof(s->scenario_scalar), &s->scenario};
+ int32_t slot;
+ if (gh_scenario_exec_002c3890(scene, s->scenario_threads, -1, room_r300_carrier_00001110, s, 0, &slot,
+                               &s->r300_task_frontier) &&
+     !s->r300_task_frontier)
+   s->r300_task_frontier = 0x2c3890;
 }
 
 static int room_street_doors(gh_game_services *s,const char *first,const char *second,int open,uint32_t *pc)
@@ -7028,6 +7126,8 @@ static int room_street_doors(gh_game_services *s,const char *first,const char *s
  return 0;
 }
 
+#include "game_services_r300_roof_success.inc"
+
 static void room_r300_roofs(void *context,int32_t argument)
 {
  gh_game_services *s=context;
@@ -7042,7 +7142,7 @@ static void room_r300_roofs(void *context,int32_t argument)
  while((int32_t)u32(s->room_state.active+0x1610)<7)
   if(gh_task_threads_sleep(s->scenario_threads,1)!=GH_THREAD_OK)return;
  if(gh_task_threads_sleep(s->scenario_threads,15)!=GH_THREAD_OK)return;
- *pc=0x12dc;
+ room_r300_roof_success(s,pc);
 }
 
 static gh_scene_status room_r300_init(void *context,uint32_t *pc)
@@ -18623,6 +18723,7 @@ static int registered_prop_drop_owner(const gh_game_services *s,const gh_om_box_
   /* A lottery cylinder must retain its registered source and the
    * completed 292650 selection through every pending create. */
   if((cylinder&&drop->selected_kind)||
+     (object&&object->runtime_kind==0x3b3&&s->b.work->room==0x300)||
      barrel||s->b.work->room==0x103||
      ((s->b.work->room==0x101||s->b.work->room==0x105)&&object&&object->source.type==0x30a))
    return frame->factory==&s->om_factory&&frame->special_phase==7&&
@@ -18698,6 +18799,9 @@ static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_i
  const int barrel301=source_kind==0x301&&source->original_vtable214==0x423078&&
      registered_prop_drop_owner(s,drop,source,0);
  const int configured410=registered_om410_configured_drop(s,drop,source);
+ if(room==0x300&&source_kind==0x3b3&&source->original_vtable214==0x428778&&drop->selected_kind&&
+    registered_prop_drop_owner(s,drop,source,0))
+  return om_spawn_dropped_item_002923e8(s,drop,source,drop->selected_kind,0,frontier);
  if(!box&&!arena_fixture&&!west_prop&&!gong&&!cylinder&&!registered309&&!barrel301&&!configured410)return GH_OBJSTEP_ARGUMENT;
  const uint16_t kind=drop->selected_kind?drop->selected_kind:0x3d6;
  if(drop->selected_kind&&!configured410&&!gong&&!(box&&room==0x100)&&!registered309&&!cylinder&&!barrel301&&
@@ -18744,6 +18848,29 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
     live.actor!=&entry->object||!live.move202||live.move202->enemy!=enemy||
     &live.move202->death_drop!=drop||live.move202->death_item!=kind||
     !gh_enemy_entry_model_is_registered(live.model))return declared?-1:0;
+ /* R300 REL0EC8 assigns the global 3D9 to stamp0 before its native
+  * 204/1 ->22B actor is released. Only its real authored-drop cursor
+  * may create the key; a lookalike corpse must not borrow another room. */
+ if (s->b.work->room == 0x300 && kind == 0x3d9) {
+   const uint8_t *p = entry->object.view.bytes;
+   const gh_actor_model *m = live.model;
+   return gh_enemy_stage3_is_cem00_entry(&entry->request, 0x300) && entry->request.object_kind == 0x20b &&
+                  !entry->request.entry_number && entry->request.dependency_kind == 0x204 &&
+                  entry->request.dependency_flags == 1 && entry->request.flags == 0x10000000u &&
+                  !entry->request.appearance && m == &entry->initialize.model.model &&
+                  gh_enemy_entry_model_has_registered_resource(m) &&
+                  entry->initialize.model.occurrence == 4 && m->part_count == 30 &&
+                  entry->resource.kind == 0x20b && entry->resource.file_extent == 5366464u &&
+                  entry->object.view.size >= 0x1978 && u32(p + 0x564) == 0x22b &&
+                  u32(p + 0x1648) == 0x204 && u32(p + 0x164c) == 1 && !p[0x1650] && !p[0x1651] &&
+                  (u32(p + 0x640) & 0xffffu) == 0 && u32(p + 0x560) == kind && u32(p + 0x2f4) == 0x202u &&
+                  !(u32(p + 0x548) >> 16) && (u32(p + 0x16d4) & 0x101002u) == 2u &&
+                  live.move202->stage == 8 && live.move202->dispatch_pc == 0x25e600 &&
+                  live.move202->pending_ai_pc == 0x25f1f0 && live.move202->death_fade_phase == 16 &&
+                  (!drop->selected_kind || drop->selected_kind == kind)
+              ? 1
+              : -1;
+ }
  if(s->b.work->room==0x205&&kind==0x3d9&&entry->request.entry_number<=1)
   return gh_enemy_r205_carrier_key_drop(live.move202,enemy,kind)?1:-1;
  if(s->b.work->room==0x201&&kind==0x3d9&&entry->request.entry_number==6&&entry->request.dependency_kind==0x206)
@@ -18817,7 +18944,8 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
                                  actor[0x1650], u32(actor + 0x564)) &&
      s->r201_work.pointer && (u32((const uint8_t *)s->b.work + 0x5ec) & 0x80000000u);
  const int key_drop =
-     key_card || road_key || pair_key || (registered>0&&kind==0x3d9&&s->b.work->room==0x205) || (registered>0&&kind==0x3d9&&s->b.work->room==0x201&&
+     key_card || road_key || pair_key || (registered>0&&kind==0x3d9&&
+       (s->b.work->room==0x205||s->b.work->room==0x300)) || (registered>0&&kind==0x3d9&&s->b.work->room==0x201&&
        enemy->entry.request.entry_number==6&&enemy->entry.request.dependency_kind==0x206) ||
      (registered && kind == 0x3e3 && s->b.work->room == 0x701);
  const int side_currency=kind==0x3c4&&s->b.work->room==0x101&&actor&&enemy->entry.object.view.size>=0x1651&&
@@ -19029,8 +19157,17 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
                       gh_om_factory_runtime_item_owner(&s->om_factory, item, kind, &r205_key_owner) &&
                       r205_key_owner && r205_key_owner->initialization &&
                       r205_key_owner->initialization->stage == 4;
+ /* Original OM03D9 is the same independently acquired cOmItem.
+  * Pickup owns its registered factory/model/source generation; the
+  * already retired carrier is not a borrowed runtime parent. */
+ const gh_om_object *r300_key_owner = NULL;
+ const int r300_key = room == 0x300 && kind == 0x3d9 && s->r300_work.pointer && s->r300_init_stage == 11 &&
+                      s->module.bound && s->module.room == 0x300 && s->room_state.active &&
+                      gh_om_factory_runtime_item_owner(&s->om_factory, item, kind, &r300_key_owner) &&
+                      r300_key_owner && r300_key_owner->initialization &&
+                      r300_key_owner->initialization->stage == 4;
  const int road_key =
-     ((room == 0x200 || room == 0x506) && kind == 0x3d9) || r204_key || r201_key || r205_key;
+     ((room == 0x200 || room == 0x506) && kind == 0x3d9) || r204_key || r201_key || r205_key || r300_key;
  const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
  /* 429AC0 selects 1C1794 (500) or 1C17D8 (200) before 1C2408. */
  const int large_currency=kind==0x3c3&&gh_om_runtime_pickup_supported(room,kind);

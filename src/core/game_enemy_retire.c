@@ -290,6 +290,7 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
         (kind == 0x202 && vtable == 0x4479c8 && entry.enemy202 && view->size >= 0x1978) ||
         devil_220(&entry, kind) || r103_204(&entry, kind) || r104_203(&entry, kind) ||
         (kind == 0x201 && vtable == 0x4479c8 && gh_enemy_r205_carrier_retirement_owner(entry.move202, entry.enemy202)) ||
+        (kind == 0x20b && vtable == 0x4479c8 && gh_enemy_r300_retirement_owner(entry.move202, entry.enemy202)) ||
         (kind == 0x205 && vtable == 0x4479c8 && gh_enemy_r204_retirement_owner(entry.move202, entry.enemy202)) ||
         (kind == 0x208 && vtable == 0x4479c8 &&
          (gh_enemy_r201_pair_retirement_owner(entry.move202, entry.enemy202)||

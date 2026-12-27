@@ -1,3 +1,39 @@
+/* REL EC8 entries share the physical EM0B model. Match the active
+ * dependency, appearance and registered pair before selecting its AI. */
+static int r300_wave_choice(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r300_street_owner(s, p) || (half(p + 0x640) > 7 && half(p + 0x640) != 13) ||
+      !r300_home_equipment(s) || s->enemy->timers.loose || word(p + 0x6ec) || p[0x2f7] ||
+      s->runtime.motion->step_stage || s->runtime.motion->sequence_stage ||
+      s->runtime.motion->sequence_pending || !completed_registered_motion_call(s, 0, 10, 0))
+    return 0;
+  return s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && !half(p + 0x2f4) && p[0x2f6] <= 3 &&
+         (bound_recovery_row(s, gh_enemy_home_row(word(p + 0x564), 0, 1, 0)) ||
+          bound_recovery_row(s, gh_enemy_home_row(word(p + 0x564), 1, 1, 0)));
+}
+
+/* REL0D88's two EM0B placements retain their own C1 after setGoto.
+ * Authenticate the actual idle/turn/approach callers, not the physical
+ * EM0B dependency: TXE selects different original attack tables. */
+static int r300_area2_choice(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r300_area2_owner(s, p) || s->enemy->timers.held || s->enemy->timers.loose || word(p + 0x6ec) ||
+      word(p + 0x6f0) || p[0x2f7] || s->runtime.motion->step_stage || s->runtime.motion->sequence_stage ||
+      s->runtime.motion->sequence_pending || !completed_registered_motion_call(s, 0, 10, 0))
+    return 0;
+  const int exchanged = word(p + 0x564) == 0x22f;
+  if (s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && !half(p + 0x2f4) &&
+      (p[0x2f6] == 1 || p[0x2f6] == 2))
+    return bound_recovery_row(s, exchanged ? 0x10a8 : 0x98) &&
+           s->runtime.motion->motion.frames == (exchanged ? 121u : 101u);
+  if (s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && !half(p + 0x2f4) &&
+      (p[0x2f6] == 3 || !p[0x2f6]))
+    return bound_recovery_row(s, exchanged ? 0x10b0 : 0xb0);
+  if (s->pending_ai_pc == 0x213710 && s->substate67_stage == 79 && half(p + 0x2f4) == 0x600)
+    return bound_recovery_row(s, exchanged ? 0x10c0 : 0xc0) && s->runtime.motion->motion.frames == 36;
+  return 0;
+}
+
 static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,int *chosen)
 {
     if(invalid_registered_motion_witness(s))return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -322,7 +358,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          (gh_enemy_timers_weapon_kind(s->runtime.timers) == 0x368 || word(p + 0x564) == 0x202 ||
           word(p + 0x564) == 0x203 || word(p + 0x564) == 0x216 || word(p + 0x564) == 0x229 ||
           word(p + 0x564) == 0x22a || word(p + 0x564) == 0x24b)) ||
-        (s->pending_ai_pc==0x2130c8&&s->substate67_stage==188&&r201_solo_creep_owner(s,p)) ||
+        (s->pending_ai_pc == 0x2130c8 && s->substate67_stage == 188 && r201_solo_creep_owner(s, p)) ||
         r501_deck_approach_owner(s, p) || r704_em65_grab_owner(s, p) || r701_walk_return_owner(s, p) ||
         /*The original EM24 returns through262AA8 from all three
          *shared recovery callers. Keep each actual issued C1/SEQ sample;
@@ -342,8 +378,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (s->pending_ai_pc == 0x229268 && s->substate67_stage == 216 && r203_em08_guard_clip(s, p) &&
          (half(p + 0x3ac) & 0x10u) && completed_interval_sample(s->runtime.motion, p, 1)) ||
         r704_ranged_choice_owner(s, p) || r704_retreat9e_choice_owner(s, p) ||
-        r205_em1a_choice_owner(s,p) ||
-        r205_carrier_combo_followup(s,p) || r205_carrier_attack_followup(s,p) || r201_guard_attack_followup(s,p) ||
+        r205_em1a_choice_owner(s, p) || r205_carrier_combo_followup(s, p) ||
+        r205_carrier_attack_followup(s, p) || r201_guard_attack_followup(s, p) ||
         r303_em78_attack_owner(s, p, 1) || original_em65_attack_owner(s, p, 1) ||
         (s->substate67_stage == 79 && r303_em78_approach_owner(s, p, 1)) || r703_em1f_choice_owner(s, p) ||
         r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||
@@ -355,6 +391,9 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         late_boss_sidestep_choice(s, p) || late_boss_choice_owner(s, p) ||
         late_boss_approach_choice(s, p) || r202_melee_owner(s, p, 0x16) || r202_ai_choice_owner(s, p) ||
         r604_idle_owner(s, p) || r604_creep_owner(s, p) || r604_turn_owner(s, p) || r104 ||
+        (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
+         gh_r300_245_attack_bound(s->runtime.motion) && completed_md2_melee_sample(s, p)) ||
+        r300_wave_choice(s, p) || r300_area2_choice(s, p) || r300_default_turn_call(s, p) ||
         r303_em78_idle_choice(s, p) || registered_r302_em52_owner(&s->runtime) ||
         r103_arena_boss(&enemy->entry) ||
         (word(p + 0x564) != 0x21c &&

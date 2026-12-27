@@ -1127,9 +1127,16 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
     const int em76 = (uint16_t)tag == 0xcd && v->record.bytes && v->record.size == 0x2f0 &&
                      !v->record.bytes[0x133] && word(v->record.bytes + 4) == 0x00e00000u &&
                      gh_effect_em03_emitter_is_bound(effects, v);
-    if ((!wall && !fade && !em6a && !ev22 && !ev33 && !r702 && !em30 && !ship && !em76) ||
-        (scale != 1.0f && !em6a && !r702 && !em30 && !em76) ||
-        ((em6a || r702 || em30 || em76) && scale != number(word(v->payload + 0x1e0))))
+    /* A8:15 rows1/3/4/5/6 carry the same original bit21 radial operation.
+     * The issued subtype1 receipt proves all seven complete EST records,
+     * the real OM3BE factory, part0 and source epoch before this numeric path. */
+    const int em50_projectile = tag == 0x1500a8u && v->record.bytes && v->record.size == 0x2f0 &&
+                                (word(v->record.bytes + 4) & 0x200000u) &&
+                                gh_effect_registered_object_emitter_is_bound(effects, v);
+    if ((!wall && !fade && !em6a && !ev22 && !ev33 && !r702 && !em30 && !ship && !em76 &&
+         !em50_projectile) ||
+        (scale != 1.0f && !em6a && !r702 && !em30 && !em76 && !em50_projectile) ||
+        ((em6a || r702 || em30 || em76 || em50_projectile) && scale != number(word(v->payload + 0x1e0))))
       return GH_EFFECT_UNSUPPORTED;
     return position_init_scaled(p,v->record,mirrored,scale,position,frontier,1);
 }
@@ -1231,9 +1238,11 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
     const int ev33=(part_wave||v->type==0x20||v->type==1||v->type==0x1a)&&word(v->payload+0x104)==6&&
         word(v->payload+0x10c)==0x24ffu+(word(v->payload+0x23a)>>16)&&
         gh_effect_final_radial_bound(effects,word(v->payload+0x23a),v->record,v->actor,v->selector);
-    int supported = gh_effect_r501_ship_esp_is_bound(effects, v) ||
-                    (!v->type&&(word(v->payload+0x23a)&65535u)==0xcd&&
-                     gh_effect_em03_esp_is_bound(effects,v)) ||
+    int supported = (word(v->payload + 0x23a) == 0x1500a8u && (v->type == 0 || v->type == 9) &&
+                     gh_effect_registered_object_esp_is_bound(effects, v)) ||
+                    gh_effect_r501_ship_esp_is_bound(effects, v) ||
+                    (!v->type && (word(v->payload + 0x23a) & 65535u) == 0xcd &&
+                     gh_effect_em03_esp_is_bound(effects, v)) ||
                     gh_effect_em30_esp_is_bound(effects, v) ||
                     gh_effect_r702_wave_esp_is_bound(effects, v) || ev33 || ev21 || ev29 || ev22 || em6a ||
                     v->type == 0x14 || trail || collateral || roulette || wall || fade || event_spark ||

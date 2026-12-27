@@ -28,6 +28,7 @@ static int r202_escort_death_owner(const gh_enemy202_move *s,const uint8_t *p)
     (bound_recovery_row(s,0x1594)||bound_recovery_row(s,0x159c)))||
    (gh_r201_pair205_death_model(m->b.model)&&
     completed_registered_motion_call(s,0,0,0)&&bound_recovery_row(s,0x1560))||
+   gh_r202_native_guard_square_sample(m)||
    (completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x17f8))||
    gh_r202_escort_attack_clip(m->b.model,&a->entry.object.view,1))&&
   !m->step_stage&&!m->sequence_stage&&!m->sequence_pending;

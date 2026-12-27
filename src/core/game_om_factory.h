@@ -34,6 +34,7 @@ typedef struct {gh_room_arena_allocation allocation;gh_title_player_view view;
  uint32_t item_creator,item_constructor;uint16_t item_kind;
  /* Original 1C1E00 display-book birth; the parent handle is never an item id. */
  struct gh_om_factory *r204_book_factory;uint32_t r204_book_parent;
+ struct gh_om_factory *r300_3b3_factory;
  const struct gh_om_frame_state *r700_casket_pending_frame;
  uint32_t r700_casket_reward_parent; /* generation-bearing native producer receipt */
  const struct gh_enemy_entry *r506_parent;struct gh_om_factory *r506_factory;uint32_t r506_parent_handle;

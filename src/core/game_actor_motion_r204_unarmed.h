@@ -6,6 +6,7 @@
 #include "game_enemy_row2.h"
 #include "game_enemy_placement_flags.h"
 #include "game_actor_motion_r201_wave456.h"
+#include "game_actor_motion_r300_at2.h"
 #include <string.h>
 static inline uint32_t gh_r204_md0_word(const uint8_t *p)
 {
@@ -85,11 +86,37 @@ static inline int gh_r204_unarmed_md0_attack_bound(const gh_actor_motion *m)
 /* The unarmed bridge guard and the R204 fighter issue the same MD0
  * attack family from different DATs. Validate the original owner before
  * comparing rows in that actor's resource. The sequence can outlive 15. */
+/* Original MD0 EST source, retained after its issued C1 advances. */
+static inline int gh_r300_md0_effect_resource(const gh_actor_motion_bindings *b)
+{
+  if (!b || !b->model || !b->work || b->work->room != 0x300 || !b->model->enemy_entry)
+    return 0;
+  const gh_actor_model *m = b->model;
+  const gh_enemy_entry *e = m->enemy_entry;
+  const uint8_t *p = m->root.bytes;
+  return m == &e->initialize.model.model && m->native_identity == m && m->work == b->work &&
+         e->b.work == b->work && gh_enemy_stage3_is_cem00_entry(&e->request, 0x300) &&
+         e->request.object_kind == 0x20b && e->request.dependency_kind == 0x200 &&
+         !e->request.dependency_flags && !e->initialize.model.occurrence && m->part_count == 30 &&
+         p == e->object.view.bytes && m->root.size >= 0x1978 && gh_r204_md0_word(p + 0x564) == 0x200 &&
+         gh_r204_md0_word(p + 0x1648) == 0x200 && !gh_r204_md0_word(p + 0x164c) &&
+         p[0x1650] == e->request.appearance && p[0x1651] == e->request.entry_number &&
+         gh_r204_md0_half(p + 0x640) == e->request.entry_number &&
+         gh_enemy_placement_flags_match(e->request.flags, gh_r204_md0_word(p + 0x1644)) &&
+         e->resource.kind == 0x20b && e->resource.file_extent == 5366464u &&
+         b->resource == e->resource.bytes && b->resource_bytes == e->resource.file_extent &&
+         !b->borrowed_resource_owner && !b->borrowed_resource_entry && !b->borrowed_resource_pools &&
+         !b->borrowed_resource_handle && !b->borrowed_resource_snapshot_known &&
+         (gh_enemy_entry_model_has_registered_resource(m) || gh_enemy_entry_model_has_marked_resource(m));
+}
+
 static inline int gh_stage2_md0_attack_bound(const gh_actor_motion *m)
 {
+  if (gh_r300_at2_attack_bound(m)) return 1;
   if (gh_r204_unarmed_md0_attack_bound(m))
     return 1;
-  if (!m || !gh_r201_wave456_resource(&m->b) || m->b.model->enemy_entry->request.dependency_kind != 0x200)
+  if (!m || (!gh_r201_wave456_resource(&m->b)&&!gh_r300_md0_effect_resource(&m->b)) ||
+      m->b.model->enemy_entry->request.dependency_kind != 0x200)
     return 0;
   const uint8_t *p = m->b.model->root.bytes;
   return !gh_r204_md0_word(p + 0x6ec) && !gh_r204_md0_word(p + 0x6f0) && !m->start_frame_bits &&

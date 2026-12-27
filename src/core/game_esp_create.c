@@ -220,6 +220,8 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
      gh_effect_event_part_is_bound(emitter->record,emitter->actor,NULL);
   /* EM30 room2 uses the same original bit21 position wave on part20. */
   const int transform =
+      (w(source+0x18c)==0x1500a8u&&part==0&&(w(r+4)&0x200000u)&&
+       gh_effect_registered_object_emitter_is_bound(c->b.storage.effects,emitter)) ||
       gh_effect_r501_ship_root_emitter_is_bound(c->b.storage.effects, emitter) ||
       gh_enemy3031_em30_emitter_bound(c->b.storage.effects, emitter) ||
       gh_effect_r702_wave_emitter_is_bound(c->b.storage.effects, emitter) || ev22_radial ||

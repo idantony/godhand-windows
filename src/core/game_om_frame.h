@@ -84,6 +84,7 @@ typedef struct gh_om_frame_state {const gh_om_factory *factory;gh_om_object *obj
  gh_om_box_item_drop box_item_drop;
  gh_om_item_pickup pickup;
  gh_om_sub_binding sub_motion;gh_effect_create_call activation_effect;uint8_t om35d_activation_stage;
+ uint8_t r300_3b3_move_stage; /* one Move invocation only; NextCall resets */
  /*R204 book20/21/22/23 transaction. Unlike om35d's per-call cursor,
   *6=display countdown,7=box fade,8=book/UI cleanup,9=done survive NextCall. */
  uint8_t r204_book_stage;

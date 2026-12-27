@@ -1,4 +1,34 @@
 #include "game_enemy_move_r101_md3_square_death.inc"
+#include "game_actor_motion_r300_md2_square_death.h"
+static int r300_md2_square_death_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || invalid_registered_motion_witness(s) ||
+      !gh_r300_md2_square_death_resource(&s->runtime.motion->b))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (p[0x2f5] == 2)
+    return gh_r300_md2_square_death_row(m) && p[0x436] &&
+           (m->original_call.complete || (half(p + 0x62c) & 4u));
+  if (p[0x2f6])
+    return gh_r300_md2_square_death_bound(m);
+  const gh_actor_motion_invocation *c = &m->original_call;
+  return completed_registered_motion_call(s, c->start_frame_bits, c->blend_frames, c->flags);
+}
+int gh_enemy_r300_md2_death_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  return s && q && r300_md2_square_death_owner(s, m->root.bytes) && s->stage == 8 &&
+         s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25e790 && s->death_phase == 4 &&
+         gh_r300_md2_square_death_bound(m->motion_owner) && q == &s->reaction_sound && q->model == m &&
+         q->actor == &e->object.view && q->bank == 1 &&
+         q->program == (int16_t)(half(m->root.bytes + 0x424) + 8u) && !q->other_actor && !q->part &&
+         !q->argument7 && !q->argument8 && !q->sequence_owner && !q->sequence_record_index &&
+         !q->sequence_surface && !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
+}
+
 #include "game_actor_motion_r702_lethal19_death.h"
 #include "game_actor_motion_r702_take19_wall.h"
 static int r702_body_death_owner(const gh_enemy202_move *s, const uint8_t *p)
@@ -454,6 +484,7 @@ int gh_enemy_r205_carrier_retirement_owner(const gh_enemy202_move *s, const gh_e
 
 static int registered_md2_drop_domain(const gh_enemy202_move *s)
 {
+ if(s&&s->enemy&&r300_md2_square_death_owner(s,s->enemy->entry.object.view.bytes))return 1;
  return s->enemy&&s->runtime.entry==&s->enemy->entry&&
     s->runtime.motion==&s->enemy->motion.motion&&
     (s->runtime.entry->request.object_kind==0x202||
@@ -546,6 +577,22 @@ int gh_enemy_r201_pair_retirement_owner(const gh_enemy202_move *s, const gh_enem
   return word(p + 0x2f4) == 0x30202u && r202_escort_death_owner(s, p) &&
          (word(p + 0x16d0) & 0x30000u) == 0x30000u && p[0x617] == 1 && isfinite(number(word(p + 0x600))) &&
          number(word(p + 0x600)) <= 0 && number(word(p + 0x24c)) == 0;
+}
+
+int gh_enemy_r300_retirement_owner(const gh_enemy202_move *s, const gh_enemy_actor *a)
+{
+  if (!s || !a || s->enemy != a || s->runtime.entry != &a->entry ||
+      s->death_fade_phase != DEATH_FADE_RELEASE_ACTOR || !a->entry.b.work ||
+      a->entry.b.work->room != 0x300 || a->entry.request.object_kind != 0x20b ||
+      !gh_enemy_stage3_is_cem00_entry(&a->entry.request, 0x300) ||
+      !gh_enemy_entry_model_has_registered_resource(&a->entry.initialize.model.model) ||
+      !a->entry.object.view.bytes || a->entry.object.view.size < 0x1978)
+    return 0;
+  const uint8_t *p = a->entry.object.view.bytes;
+  return half(p + 0x640) == a->entry.request.entry_number && half(p + 0x2fe) == 0x20b && !half(p + 0x54a) &&
+         word(p + 0x2f4) == 0x30202 && (word(p + 0x16d4) & 2u) &&
+         (word(p + 0x16d0) & 0x30000u) == 0x30000u && p[0x617] == 1 && number(word(p + 0x600)) <= 0 &&
+         number(word(p + 0x24c)) == 0;
 }
 
 int gh_enemy_r204_retirement_owner(const gh_enemy202_move *s, const gh_enemy_actor *a)
@@ -705,7 +752,8 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
             entry->request.dependency_kind==0x203))||
         (registered_md2_drop_domain(s)&&(entry->request.object_kind==0x204?
             gh_effect_registered_em0a_charge_owner(model,actor):
-            gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b))))&&
+            (gh_r300_md2_square_death_resource(&s->runtime.motion->b)||
+             gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)))))&&
         gh_enemy_entry_model_has_registered_resource(model)&&s->runtime.motion->b.model==model&&
         actor->alias_f0&&half(actor->bytes+0x2f4)==0x0202&&!actor->bytes[0x2f6]&&
         !actor->bytes[0x2f7]&&!half(actor->bytes+0x54a)&&(indirect||word(actor->bytes+0x560)==0xffff)&&
@@ -1052,6 +1100,15 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
         const gh_enemy_entry *entry=&s->enemy->entry;
         const int r200_key=item==0x3d9&&!p[0x1650]&&
             gh_enemy201_is_r200_key_carrier(&entry->request,entry->b.work->room,stamp);
+        /* R300 REL EC8 assigns the authored room key to the suspended
+         * carrier. The released 204/1 uses the 22B texture exchange. */
+        const int r300_key =
+            item == 0x3d9 && entry->b.work->room == 0x300 && !stamp && !entry->request.entry_number &&
+            entry->request.object_kind == 0x20b && entry->request.dependency_kind == 0x204 &&
+            entry->request.dependency_flags == 1 &&
+            gh_enemy_stage3_is_cem00_entry(&entry->request, 0x300) && word(p + 0x564) == 0x22b &&
+            !half(p + 0x54a) && word(p + 0x2f4) == 0x202 && (word(p + 0x16d4) & 2u) &&
+            gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model);
         if(item==0x9c1&&registered_default_drop_owner(s)){
             s->death_drop_registered=1;
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
@@ -1062,7 +1119,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
           s->death_item = 0x3dc;
           s->death_fade_phase = DEATH_DROP_AUTHORED;
         } else if (r506_retained_authored_drop(s, p, item) || r605_retained_reward(s, p, item) ||
-                   r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key ||
+                   r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key || r300_key ||
                    (item == 0x3d9 && gh_r205_carrier_resource(&s->runtime.motion->b) &&
                     gh_r200_em28_death_paid(&s->runtime.motion->b) &&
                     gh_r200_em28_death_row(s->runtime.motion)) ||
@@ -1572,6 +1629,7 @@ int gh_enemy_r204_unarmed_death_sound_request(const gh_actor_model *model, const
 
 static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+    if(r300_md2_square_death_owner(s,p))return 1;
     if(r700_native19_owner(s,p)&&half(p+0x2f4)==0x202)return 1;
     if(r101_md3_square_death_owner(s,p))return 1;
     if(r204_3b7_square_death_owner(s,p))return 1;
@@ -1584,6 +1642,21 @@ static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_
     const gh_actor_motion *motion=s->runtime.motion;
     const gh_object_view *resource=&entry->resource;
     const unsigned dep=entry->request.dependency_kind;
+    /* Physical EM0B's authored dep200 reaches the very same default
+     * 25E790 leaf (dep200 is below the 443AC0 lower bound205).
+     * Retain the real clamped Give07 debit through C1 release/fade. */
+    if (entry->request.object_kind == 0x20b && entry->b.work && entry->b.work->room == 0x300 &&
+        gh_enemy_entry_model_is_default_counter(model)) {
+      const unsigned before = word(p + 0x17ac), power = word(p + 0x17b4);
+      if (entry != &s->enemy->entry || motion != &s->enemy->motion.motion || model->root.bytes != p ||
+          dep != 0x200 || !before || before > power || before > half(p + 0x548) ||
+          (power != 3 && power != 4 && power != 6) || p[0x2f4] != 2)
+        return 0;
+      if (p[0x2f6])
+        return 1;
+      const gh_actor_motion_invocation *call = &motion->original_call;
+      return completed_registered_motion_call(s, call->start_frame_bits, call->blend_frames, call->flags);
+    }
     unsigned occurrence;
     gh_bundle_entry md;
     if(entry!=&s->enemy->entry||motion!=&s->enemy->motion.motion||model->root.bytes!=p||
@@ -1604,6 +1677,7 @@ static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_
  * registered MD2 and completed prior invocation supply the native owner. */
 static int registered_em0a_death_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+    if(r300_md2_square_death_owner(s,p))return 1;
     if(s&&p&&r204_unarmed_square_death_owner(s,p)&&word(p+0x564)!=0x200)return 1;
     if(!s->enemy||!p||half(p+0x54a)||p[0x2f4]!=2||p[0x2f7]||
        !registered_motion(&s->runtime))return 0;
@@ -2309,7 +2383,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         if(word(p+0x6ec))return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
         const int left_shield =
             runtime->timers && runtime->timers->held && enemy && runtime->timers == &enemy->timers &&
-            ((r200 && gh_r200_em1a_square_dead(&motion->b) && !enemy->timers.loose &&
+            ((word(p+0x564)==0x21e && r300_md2_square_death_owner(s,p)) ||
+             (r200 && gh_r200_em1a_square_dead(&motion->b) && !enemy->timers.loose &&
           !enemy->timers.room_weapon_handle && r200_em1a_independent_shield(s,p)) ||
          (r203_held_shield(s, p) && (r203_partner_death(s, p) || r203_retained_boss(s, p))) ||
              /* The attack owner requires positive HP. At death the retained
@@ -2413,7 +2488,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
               s->wait_resource = entry->resource.source;
             /*443AC0[21A-205]=25EAF0: one original low-bit draw,
              * 0 ->1338, 1 ->1340. Do not use the MD0 338/340 pair. */
-            const size_t partner = gh_r200_em1a_square_dead(&motion->b) ? 0x1338u
+            const size_t partner = (gh_r200_em1a_square_dead(&motion->b) ||
+                (word(p+0x564)==0x21e && r300_md2_square_death_owner(s,p))) ? 0x1338u
                                    : r702_body_death_owner(s, p) ? gh_r702_body_death_base(&motion->b)
                                    : (late19_death_owner(s, p) && word(p + 0x564) == 0x21f) ? 0x1760
                                    : (r400_death_owner(s, p) || r302_death_owner(s, p))     ? 0x1338
@@ -2502,7 +2578,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         uint32_t handle;
         const gh_enemy202_move *previous=entry->reaction_move;
         const int md3_square=r101_md3_square_death_owner(s,p)&&gh_r101_md3_square_death_row(motion);
-        const int r204_unarmed=r204_unarmed_square_death_owner(s,p)&&gh_r204_unarmed_death_bound(motion);
+        const int r204_unarmed=(r204_unarmed_square_death_owner(s,p)&&gh_r204_unarmed_death_bound(motion))||
+          (r300_md2_square_death_owner(s,p)&&gh_r300_md2_square_death_bound(motion));
         const int r205_square=(gh_r205_carrier_resource(&motion->b)&&gh_r200_em28_death_bound(motion))||
           ((gh_r205_em1a_shield_square_resource(&motion->b)||gh_r205_em1a_melee_resource(&motion->b))&&
            gh_r200_em1a_square_death_bound(motion));

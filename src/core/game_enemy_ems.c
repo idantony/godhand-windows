@@ -2318,6 +2318,28 @@ static void set_enemy_keep_position(const gh_title_player_view *view,const float
     if(view->original_kind4ac==0x42c7f0)memmove(view->bytes+0x1660,destination,12);
 }
 
+gh_actor_motion_status gh_enemy_ems_set_stamp_keep_length_002960d0(const gh_enemy_ems *owner,
+                                                                   const gh_game_init_state *manager,
+                                                                   uint8_t stamp, float length,
+                                                                   uint32_t *frontier)
+{
+  if (!frontier || !manager || !isfinite(length))
+    return GH_ACTOR_MOTION_ARGUMENT;
+  *frontier = 0x2960d0;
+  const ems_entry *entry;
+  gh_actor_motion_status status = find_stamp_entry(owner, manager, stamp, &entry, frontier);
+  if (status)
+    return status;
+  if (entry && entry->actor->view.original_kind4ac == 0x42c7f0) {
+    const gh_title_player_view *view = &entry->actor->view;
+    if (!entry->enemy202 || !suspend_view(view, 0x4479c8, 0x1978))
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+    memcpy(view->bytes + 0x16c8, &length, 4);
+  }
+  *frontier = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_enemy_ems_set_stamp_keep_00296070(const gh_enemy_ems *owner,
     const gh_game_init_state *manager,uint8_t stamp,const float destination[3],uint32_t *frontier)
 {
@@ -2867,7 +2889,8 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
         if (kind != 0x202 && kind != 0x2a2 && !scenery && !r103 && !r104 && !ema3 && !ema7 && !ema4 &&
             !ema8 && !em3031 && !r200_key && !r200_release_all && !r302 && !r303 && !late && !r400_dead &&
-            !r703_dead && !r702_dead && !r201_dead && !r204_dead && !r205_dead && !retired_devil && !street_devil)
+            !r703_dead && !r702_dead && !r201_dead && !r204_dead && !r205_dead && !retired_devil && !street_devil &&
+            !(entry && kind==0x20b && gh_enemy_r300_retirement_owner(&entry->move202,entry->enemy202)))
           return retire_stop(frontier, 0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */

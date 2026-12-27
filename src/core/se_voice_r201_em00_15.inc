@@ -5,6 +5,14 @@ static int r201_em00_15_resource(const struct voice *v)
 {
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (m && model->work && model->work->room == 0x300 && model->enemy_entry &&
+      gh_enemy_entry_model_is_default_counter(model)) {
+    const gh_enemy_entry *e = model->enemy_entry;
+    return e->request.object_kind == 0x20b && e->request.dependency_kind == 0x200 &&
+           !e->request.dependency_flags && e->initialize.model.occurrence == 0 &&
+           m->b.resource == e->resource.bytes && m->b.resource_bytes == 5366464u &&
+           (!v->registered_finite_voice || v->r300_md0_attack_handle == e->handle);
+  }
   return m && gh_r201_wave456_resource(&m->b) && model->enemy_entry->request.dependency_kind == 0x200;
 }
 static int r201_em00_15_birth(const struct voice *v, const gh_sequence_sound_proof *o)
@@ -49,11 +57,32 @@ static int r201_em00_15_birth(const struct voice *v, const gh_sequence_sound_pro
   }
   if (!row_match)
     return 0;
+  /* The R300 pack uses the same authored default MD0 family. Mint
+   * its witness only from the literal that actually became pending,
+   * including the original cold/hot sequence and normalized footsteps. */
+  if (model->work->room == 0x300) {
+    if (m->sequence_offset > e->resource.file_extent || e->resource.file_extent - m->sequence_offset < 0x20)
+      return 0;
+    const uint8_t *seq = e->resource.bytes + m->sequence_offset;
+    const unsigned offset = h(seq + 0xc), count = h(seq + 0xe);
+    if (o->record_index >= count || offset > e->resource.file_extent - m->sequence_offset ||
+        (size_t)count * 12 > e->resource.file_extent - m->sequence_offset - offset)
+      return 0;
+    uint32_t literal[3];
+    memcpy(literal, seq + offset + 12u * o->record_index, 12);
+    if (!literal_pending_sound_row(m, count, o->record_index, literal))
+      return 0;
+  }
+  if (v->requested_bank > 0) {
+    int32_t bank = -1;
+    if (gh_enemy_se_resolve_002cb418(e->b.banks, 0x200, &bank) || bank != v->requested_bank)
+      return 0;
+  }
   if (o->source_bank == 1)
     return o->bank == 1 &&
            (wait ? (o->source_program == 0xa || o->source_program == 0xb || o->source_program == 0x10)
                  : (o->source_program == 4 || o->source_program == 6)) &&
-           o->program == o->source_program && v->requested_bank == 8 && v->requested_program == o->program;
+           o->program == o->source_program && v->requested_bank > 0 && v->requested_program == o->program;
   if (o->source_bank || o->bank || v->requested_bank)
     return 0;
   if (o->source_program == 0xaa)
@@ -69,7 +98,9 @@ static int r201_em00_15_voice(const struct voice *v, const uint8_t *sample)
       !v->source_owner || v->direct_request || v->requested_bank != v->info.bank)
     return 0;
   const unsigned request = (unsigned)v->requested_program, program = (unsigned)v->info.program;
-  if (v->requested_bank == 8) {
+  if (v->requested_bank > 0) {
+    int32_t bank=-1;
+    if(gh_enemy_se_resolve_002cb418(v->model->enemy_entry->b.banks,0x200,&bank)||bank!=v->requested_bank)return 0;
     if (request == 4 || request == 6) {
       if ((program != request && program != request + 1) || v->variants != 1)
         return 0;
@@ -137,9 +168,11 @@ static int r201_em00_15_voice(const struct voice *v, const uint8_t *sample)
        0x401u, 0xffffu, 0x0u, 0x9cf00u, 0x36b0u, 0x5fc080ffu, 0x0u}};
   for (unsigned i = 0; i < sizeof(original) / sizeof(original[0]); i++) {
     const uint32_t *expected = original[i];
-    if (expected[0] != w(v->descriptor))
+    /* Only the local bank slot differs between the acquired rooms;
+     * original program, all other48-byte descriptor words and SYS stay exact. */
+    if (((expected[0]&0xffff0000u)|((expected[0]&65535u)?(uint16_t)v->info.bank:0u)) != w(v->descriptor))
       continue;
-    for (unsigned j = 0; j < 12; j++)
+    for (unsigned j = 1; j < 12; j++)
       if (w(v->descriptor + 4 * j) != expected[j])
         return 0;
     if (sample)

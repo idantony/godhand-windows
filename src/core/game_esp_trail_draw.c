@@ -124,29 +124,44 @@ static gh_effect_status prepare(const gh_effects_trans_bindings*b,unsigned slot,
  float u=flags&0x10000000u?-1:1,v_step=flags&0x08000000u?1:-1;
  if(devil)v_step=-v_step; /* 2F5788 seeds signed V before the shared Draw. */
  float u_origin=0,v_origin=0;
- if(packet_edges&&(mode&1)){
-  const int frame=(int8_t)p[0x244];
-  const unsigned cols=p[0x245],rows=p[0x246];
-  if(!cols||!rows||frame<0||(unsigned)frame>=cols*rows||!material->width||!material->height)
-   return reject(f,pc,GH_EFFECT_UNSUPPORTED);
-  u=divf((float)(material->width/cols),(float)material->width);
-  v_step=divf((float)(material->height/rows),(float)material->height);
-  u_origin=mul((float)((unsigned)frame%cols),u);
-  v_origin=mul((float)((unsigned)frame/cols),v_step);
-  const float offset=mul(num(p+0x2d8),v_step);
-  if(flags&0x10000000u){u_origin=add(u_origin,u);u=-u;}
-  if(flags&0x08000000u){v_origin=add(v_origin,v_step);v_step=-v_step;}
-  v_origin=add(offset,v_origin);
- }else if((two_edges&&(mode&1))||atlas_ribbon){
-  const int frame=(int8_t)p[0x244];
-  if(p[0x245]!=1||p[0x246]!=2||frame<0||frame>=2||
-     !material->height||material->height%2||word(p+0x2d8)||word(p+0x2d4)!=0x3f800000u)
-   return reject(f,pc,GH_EFFECT_UNSUPPORTED);
-  /* Both 2ECF70 and 2EEB44 read the current cell. */
-  u_origin=flags&0x10000000u?1.0f:0.0f;
-  v_origin=mul((float)frame,0.5f);
-  v_step=0.5f;
-  if(flags&0x08000000u){v_origin=add(v_origin,v_step);v_step=-v_step;}
+ /* Original2ECF70 uses integer texture dimensions / atlas columns and
+  * rows, then frame modulo/division. A8:15 owns the real16x2 variant. */
+ const int r202_atlas = v->type == 9 && stride == 2 && mode == 1 && word(p + 0x23a) == 0x1500a8u &&
+                        p[0x245] == 16 && p[0x246] == 2 &&
+                        gh_effect_registered_object_esp_is_bound(b->storage.effects, v);
+ if ((packet_edges && (mode & 1)) || r202_atlas) {
+   const int frame = (int8_t)p[0x244];
+   const unsigned cols = p[0x245], rows = p[0x246];
+   if (!cols || !rows || frame < 0 || (unsigned)frame >= cols * rows || !material->width ||
+       !material->height)
+     return reject(f, pc, GH_EFFECT_UNSUPPORTED);
+   u = divf((float)(material->width / cols), (float)material->width);
+   v_step = divf((float)(material->height / rows), (float)material->height);
+   u_origin = mul((float)((unsigned)frame % cols), u);
+   v_origin = mul((float)((unsigned)frame / cols), v_step);
+   const float offset = mul(num(p + 0x2d8), v_step);
+   if (flags & 0x10000000u) {
+     u_origin = add(u_origin, u);
+     u = -u;
+   }
+   if (flags & 0x08000000u) {
+     v_origin = add(v_origin, v_step);
+     v_step = -v_step;
+   }
+   v_origin = add(offset, v_origin);
+ } else if ((two_edges && (mode & 1)) || atlas_ribbon) {
+   const int frame = (int8_t)p[0x244];
+   if (p[0x245] != 1 || p[0x246] != 2 || frame < 0 || frame >= 2 || !material->height ||
+       material->height % 2 || word(p + 0x2d8) || word(p + 0x2d4) != 0x3f800000u)
+     return reject(f, pc, GH_EFFECT_UNSUPPORTED);
+   /* Both 2ECF70 and 2EEB44 read the current cell. */
+   u_origin = flags & 0x10000000u ? 1.0f : 0.0f;
+   v_origin = mul((float)frame, 0.5f);
+   v_step = 0.5f;
+   if (flags & 0x08000000u) {
+     v_origin = add(v_origin, v_step);
+     v_step = -v_step;
+   }
  }
  unsigned kick_history=6;
  gh_effect_trans_vertex prior[2]={0};
