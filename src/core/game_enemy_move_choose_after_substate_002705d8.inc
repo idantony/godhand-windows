@@ -1193,7 +1193,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         (registered_north_exchange(s,p)||registered_gate_unarmed(s,p))&&registered_home_002112f0(s,p);
     const int stage6_home=s->pending_ai_pc==0x2112f0&&s->substate67_stage==91&&
         half(p+0x2f4)==0x300&&(p[0x2f6]==1||p[0x2f6]==3)&&!p[0x2f7]&&
-        (registered_stage6_owner(s,p)||r300_street_owner(s,p))&&registered_home_002112f0(s,p);
+        (registered_stage6_owner(s,p)||r300_street_owner(s,p)||
+         (work->room==0x406&&word(p+0x16c4)==6&&gh_r406_ranged_binding(&return_motion->b)))&&
+        registered_home_002112f0(s,p);
     const int em52_turn_end=dependency==0x252&&s->pending_ai_pc==0x214298&&
         s->substate67_stage==60&&registered_r302_em52_owner(&s->runtime)&&
         (bound_recovery_row(s,0x10cc)||bound_recovery_row(s,0x10d4));

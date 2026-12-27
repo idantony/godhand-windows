@@ -269,7 +269,9 @@ static int jump_landing_root(const gh_enemy202_move*s,const uint8_t*p)
   } else {
     if (word(p + 0x2f4) != 0x37500u)
       return 0;
-    if (r202_jump75_owner(s, p))
+    if (s->pending_ai_pc==0x240548&&gh_r302_reinforcement_landing_record(s->runtime.motion))
+      frame = 0;
+    else if (r202_jump75_owner(s, p))
       frame = 1;
     else if (gh_r301_em0c_jump_row(s->runtime.motion)==0xd68 && registered_stage6_owner(s,p))
       frame = 0; /* EM70 D68: authored58:2/part0/flags1 at frame zero. */

@@ -131,6 +131,10 @@ int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source
     static const uint16_t ev37[] = {0x600, 0x601, 0x602, 0x65e, 0x275};
     return row < 5 && !code && source == (event == 0x36 ? ev36[row] : ev37[row]);
   }
+  if (event == 0x4b) {
+    static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x65f, 0x208, 0x20b, 0x21c, 0x366, 0x367};
+    return row < 9 && !code && source == kinds[row];
+  }
   if (event == 0x4a) {
     static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x208, 0x20b, 0x21c, 0x366, 0x367};
     return row < 8 && !code && source == kinds[row];
@@ -288,6 +292,7 @@ int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t co
         if(row==6)return source==0x321;
         return (row==7&&source==0x366)||(row==8&&source==0x367);
     }
+    if(event==0x4b)return (row==7&&source==0x366)||(row==8&&source==0x367);
     return (event==0x2a||event==0x4a)&&((row==6&&source==0x366)||(row==7&&source==0x367));
 }
 
@@ -324,6 +329,10 @@ int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t
     return row == 5 && source == 0x278 && !code;
   if ((event == 0x36 || event == 0x37) && row == 4)
     return source == 0x275 && !code;
+  if (event == 0x4b && row >= 4 && row <= 6) {
+    static const uint16_t kinds[] = {0x208, 0x20b, 0x21c};
+    return source == kinds[row - 4] && !code;
+  }
   if ((event == 0x2a || event == 0x2b || event == 0x4a) && row >= 3 && row <= 5) {
     static const uint16_t kinds[] = {0x208, 0x20b, 0x21c};
     return source == kinds[row - 3] && !code;

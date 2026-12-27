@@ -2311,7 +2311,25 @@ static int registered_state71_idle_seek(const gh_actor_motion_bindings *b,size_t
      !p[0x2f7] && e->object.view.bytes == p && b->model == &e->initialize.model.model &&
      e->resource.kind == 0x201 && e->resource.file_extent_known && e->resource.file_extent == 5101120 &&
      e->resource.file_extent <= e->resource.size;
- return (((exchanged || placed) && e->request.dependency_kind == 0x200) || stage6 || lever_pair) &&
+ /* R408 REL0388/0AA8: the four real MD0 bridge followers arrive
+  * through mode15 and23F028. Only serial%3's authored0/20/60 seek on
+  * 41C/420 is admitted; the enclosing checks retain phase0/568=0. */
+ const int bridge_pair =
+     b->work->room == 0x408 && e->b.work == b->work && e->object.view.bytes == p &&
+     b->model == &e->initialize.model.model && b->model->native_identity == b->model &&
+     e->request.object_kind == 0x20a && e->request.dependency_kind == 0x240 &&
+     !e->request.dependency_flags && !e->request.appearance && e->request.flags == 0x54000000u &&
+     e->request.entry_number >= 1 && e->request.entry_number <= 4 &&
+     gh_enemy_stage4_is_cem00_entry(&e->request, 0x408) && !e->initialize.model.occurrence &&
+     b->model->part_count == 30 && e->resource.file_extent_known && e->resource.file_extent == 4351616u &&
+     e->resource.file_extent <= e->resource.size && half(p + 0x2fe) == 0x20a && rd(p + 0x564) == 0x240 &&
+     rd(p + 0x1648) == 0x240 && !rd(p + 0x164c) &&
+     (rd(p + 0x1644) == 0x54000000u || rd(p + 0x1644) == 0x44000000u) && !p[0x1650] &&
+     p[0x1651] == e->request.entry_number && half(p + 0x640) == e->request.entry_number && !p[0x17c3] &&
+     p[0x2f7] <= 1 && half(p + 0x54a) > 0 && half(p + 0x54a) < 0x8000 && !rd(p + 0x6e4) && !rd(p + 0x6e8) &&
+     !rd(p + 0x6ec) && !rd(p + 0x6f0);
+ return (((exchanged || placed) && e->request.dependency_kind == 0x200) || stage6 || lever_pair ||
+         bridge_pair) &&
         b->work == e->b.work && b->resource == e->resource.bytes &&
         b->resource_bytes == e->resource.file_extent && motion == rd(b->resource + 0x41c) &&
         candidate == rd(b->resource + 0x420);
@@ -3449,6 +3467,7 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
  if(gh_r302_signal8f_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r302_reinforcement_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r302_reinforcement_jump_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r302_reinforcement_home_parameters(b,motion,candidate,start,blend,flags))return 1;
  /* Original24C62C's two MD0 front rows have an independent receipt. */
  if(b->work&&b->model->enemy_entry&&b->model->root.bytes&&b->model->root.size>0x2f7&&
     (gh_enemy252_is_r302_entry(&b->model->enemy_entry->request,b->work->room)||

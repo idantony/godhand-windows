@@ -8,12 +8,15 @@ static gh_effect_status detach_r406_event_sprites(gh_game_effects*e,const gh_tit
     (int16_t)h(actor->bytes+0x54a)<=0)return GH_EFFECT_OK;
  for(unsigned i=0;i<1024;i++){
   esp_metadata*m=n->esps+i;const uint32_t bit=UINT32_C(0x80000000)>>(i&31);
-  if(!(w(n->esp+0x100000+(i>>5)*4)&bit)||!m->associated||!m->initialized||m->quiesced||m->type||
+  if(!(w(n->esp+0x100000+(i>>5)*4)&bit)||!m->associated||!m->initialized||m->quiesced||(m->type!=0&&m->type!=0x1a)||
      m->actor!=actor||m->selector!=actor||m->parent_emitter!=-1||m->parent_serial||m->previous!=-1||m->next!=-1||
      !m->emitter_serial||m->emitter_slot>=256||!m->target120_known_null)continue;
   gh_effect_esp_view v;if(gh_effect_create_esp_at(e,i,&v)||!r406_attack_esp_bound(e,&v))continue;
   const gh_actor_model*model=m->heat_model;
   if(!model||!model->enemy_entry||model->enemy_entry->published||!gh_enemy_entry_model_has_marked_resource(model))continue;
+  /* 2FBED0 only pauses linked children on actor death. ESP1A here
+   * has already unlinked, owns its world transform, and follows the same
+   * retained 2FB0E8/2FEC38 display inputs as ESP00 until natural expiry. */
   const uint8_t*p=v.payload;
   if(w(p+4)||w(p+8)||w(p+12)||w(p+16)||w(p+0x114)||w(p+0x120)||(w(p+0x11c)&0x80u))continue;
   if(!retain_actor_display(m,actor->bytes))return GH_EFFECT_UNSUPPORTED;
@@ -69,7 +72,8 @@ int gh_effect_retired_boss_bank_is_bound(const gh_game_effects*e,gh_effect_view 
   if(!m->associated||!m->initialized||m->quiesced||m->actor||m->selector||m->parent_emitter!=-1||m->parent_serial||m->previous!=-1||m->next!=-1||
      !m->target120_known_null||!m->retired_actor.valid||(m->retired_actor.flags&0xe0000002u)!=0xe0000002u||m->object_profile!=w(p+0x23a)||
      w(p+0xf0)!=esp_vtable(m->type)||w(p+4)||w(p+8)||w(p+12)||w(p+16)||w(p+0x114)||w(p+0x120)||
-     (kind==0xae?(m->type||!r406_attack_row(e,member,m->record)):
+     (kind==0xae?((m->type!=0&&m->type!=0x1a)||m->type!=m->record.bytes[0x133]||
+!r406_attack_row(e,member,m->record)):
        ((m->type!=0x1a&&m->type!=0x15)||!late_part_row(e,member,m->record)||m->record.bytes[0x133]!=m->type)))return 0;
  }
  return 1;

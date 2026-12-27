@@ -16,6 +16,15 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
         !word(p + 0x708) && !p[0x17c3] && gh_enemy_entry_model_is_em1f_clone(s->runtime.motion->b.model) &&
         gh_enemy_entry_is_em1f_combatant(s->runtime.entry))
       return registered_stage6_owner(s, p) && registered_own_motion_resource(s);
+    /* 4347C0/4349C0 select native EM56 home25AC/25DC after
+     * 219EE0 completed the original mode6 walk25EC. */
+    if (word(p + 0x16c4) == 6 && s->runtime.motion && s->enemy->entry.b.work->room == 0x406 &&
+        gh_r406_ranged_binding(&s->runtime.motion->b) && s->runtime.entry == &s->enemy->entry &&
+        s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == t &&
+        s->runtime.entry->object.view.bytes == p && registered_motion(&s->runtime) &&
+        registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) && positive_hp(p) &&
+        !t->held && !t->loose && !t->room_weapon_drop_stage && !word(p + 0x6ec) && !word(p + 0x6f0))
+      return 1;
     if(word(p+0x16c4)==6&&r402_md0_default_grab_owner(s,p)&&
        s->runtime.timers==t&&!t->room_weapon_drop_stage)return 1;
     if(s->runtime.motion && (gh_r201_wave456_resource(&s->runtime.motion->b)||gh_r201_solo_resource(&s->runtime.motion->b)))

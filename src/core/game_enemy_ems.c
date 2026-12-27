@@ -992,6 +992,12 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
       if (!entry->enemy2a2)
         return GH_PLACE_MEMORY;
       status = enter_2a2(entry, owner->bindings, request, frontier);
+    } else if (room == 0x401 && gh_enemy3031_is_entry(request, room)) {
+      if (!entry->enemy3031)
+        entry->enemy3031 = calloc(1, sizeof(*entry->enemy3031));
+      if (!entry->enemy3031)
+        return GH_PLACE_MEMORY;
+      status = enter_3031(entry, owner->bindings, request, frontier);
     } else if (gh_enemy2ad_is_room_supported_profile(request, room)) {
       if (!entry->enemy2ad)
         entry->enemy2ad = calloc(1, sizeof(*entry->enemy2ad));
@@ -1014,6 +1020,15 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
     if(!entry->actor&&entry->enemy2a2){
         status=release_2a2(entry,frontier);
         if(status)return motion_error(status);
+    }
+    if (!entry->actor && entry->enemy3031) {
+      gh_actor_model_status aborted = gh_enemy3031_abort_native(entry->enemy3031, &owner->bindings->actor);
+      if (aborted) {
+        *frontier = entry->enemy3031->frontier;
+        return motion_error(model_error(aborted));
+      }
+      free(entry->enemy3031);
+      entry->enemy3031 = NULL;
     }
     if(!entry->actor&&entry->enemy2ad){
         status=release_2ad(entry,owner->bindings->effects_2ad.storage.effects,frontier);
@@ -1953,7 +1968,7 @@ static gh_actor_motion_status set_entry_suspend(const ems_entry *entry, int susp
     if (entry->enemy3031) {
       const unsigned kind = entry->enemy3031->entry.request.object_kind;
       *frontier = 0x2a9350;
-      if (entry->actor != &entry->enemy3031->entry.object || (kind != 0x230 && kind != 0x231) ||
+      if (entry->actor != &entry->enemy3031->entry.object || (kind != 0x230 && kind != 0x231 && kind != 0x232) ||
           !suspend_view(view, kind == 0x230 ? 0x447ba0u : 0x447d48u, kind == 0x230 ? 0x1570u : 0x15b0u))
         return GH_ACTOR_MOTION_ARGUMENT;
       set_enemy_suspend_flags(view, suspend);
@@ -3545,9 +3560,14 @@ static gh_actor_motion_status retire_weapon_mode3(gh_enemy_ems *owner,
          gh_ems_dropped_live(owner->bindings->actor.entry.pools, weapon, handle, &held->model, 0x368));
     const int r301_guard_368=retiring_entry && room==0x301 && kind==0x368 &&
       (retiring_entry->mixed_shield_retire_room==0x301||r301_dropped_368);
-    const int room_weapon=r301_guard_368||r501_deck_368||mixed_shield||(kind==0x366&&(room==0x200||room==0x203||room==0x204||room==0x205||
-        room==0x206||room==0x300||room==0x304||room==0x400||room==0x405||room==0x503||room==0x508||room==0x600||room==0x601||room==0x604||room==0x606))||
-        (kind==0x368&&(room==0x200||room==0x205||room==0x601||room==0x606))||(kind==0x3b7&&(room==0x204||room==0x607))||(kind==0x379&&room==0x402);
+    const int room_weapon =
+        r301_guard_368 || r501_deck_368 || mixed_shield ||
+        (kind == 0x366 && (room == 0x200 || room == 0x203 || room == 0x204 || room == 0x205 ||
+                           room == 0x206 || room == 0x300 || room == 0x304 || room == 0x400 ||
+                           room == 0x403 || room == 0x405 || room == 0x503 || room == 0x508 ||
+                           room == 0x600 || room == 0x601 || room == 0x604 || room == 0x606)) ||
+        (kind == 0x368 && (room == 0x200 || room == 0x205 || room == 0x601 || room == 0x606)) ||
+        (kind == 0x3b7 && (room == 0x204 || room == 0x607)) || (kind == 0x379 && room == 0x402);
     if((kind<0x361||kind>0x363)&&!room_weapon)
         return retire_stop(frontier,0x1c91b0);
     if(!call->stage){

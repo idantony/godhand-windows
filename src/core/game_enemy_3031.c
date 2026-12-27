@@ -29,6 +29,11 @@ int gh_enemy3031_is_entry(const gh_enemy_request *r, uint16_t room)
 {
   if (!r || r->appearance || r->dependency_flags)
     return 0;
+  /* 3100EC sends232 to the same311B18/313580/278018 cEm32
+   * factory as231. Only the real R401 EMS1 is added here. */
+  if (room == 0x401)
+    return r->object_kind == 0x232 && r->dependency_kind == 0x232 && r->entry_number == 1 &&
+           r->flags == 0x44080000u;
   if (room == 0x600)
     return r->object_kind == 0x231 && r->dependency_kind == 0x231 && r->entry_number >= 59 &&
            r->entry_number <= 63 && !r->flags;
@@ -38,7 +43,7 @@ int gh_enemy3031_is_entry(const gh_enemy_request *r, uint16_t room)
 gh_title_player_status gh_enemy3031_allocate(gh_game_title_player *actor, gh_heap *heap,
                                              const gh_boot_work *work, unsigned kind, int *present)
 {
-  if (!actor || !heap || !work || !present || (kind != 0x230 && kind != 0x231))
+  if (!actor || !heap || !work || !present || (kind != 0x230 && kind != 0x231 && kind != 0x232))
     return GH_PLAYER_ARGUMENT;
   *present = 0;
   if (actor->allocation.pointer || actor->arena_allocation.pointer)
@@ -63,7 +68,7 @@ gh_title_player_status gh_enemy3031_allocate(gh_game_title_player *actor, gh_hea
   put(p + 0x214, kind == 0x230 ? 0x447ba0 : 0x447d48);
   put(p + 0x4ac, kind == 0x230 ? 0x447b88 : 0x447cb0);
   memset(p + 0x1530, 0, 0x30);
-  if (kind == 0x231)
+  if (kind == 0x231 || kind == 0x232)
     memset(p + 0x1590, 0, 0x20);
   view.original_vtable214 = word(p + 0x214);
   view.original_kind4ac = word(p + 0x4ac);
@@ -95,6 +100,7 @@ gh_actor_model_status gh_enemy3031_initialize(gh_enemy3031 *s, const gh_enemy_ac
       root->size != (kind == 0x230 ? 0x1570u : 0x15b0u) ||
       root->original_vtable214 != (kind == 0x230 ? 0x447ba0u : 0x447d48u) || r->kind != kind || !r->bytes ||
       !r->file_extent_known || r->file_extent > r->size || r->file_extent < 0x5c ||
+      (kind == 0x232 && r->file_extent != 86464u) ||
       gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent))
     return stop(s, kind == 0x230 ? 0x277348 : 0x278110);
   if (!s->stage) {
@@ -143,7 +149,7 @@ gh_actor_model_status gh_enemy3031_initialize(gh_enemy3031 *s, const gh_enemy_ac
       return status;
     }
     put(p + 0x2f4, kind == 0x230 ? 0x100u : 0);
-    if (kind == 0x231) {
+    if (kind == 0x231 || kind == 0x232) {
       put(p + 0x1580, 0);
       put(p + 0x1584, 0);
     }
@@ -211,7 +217,7 @@ gh_actor_model_status gh_enemy3031_initialize(gh_enemy3031 *s, const gh_enemy_ac
     s->stage = 8;
   }
   if (s->stage == 8) {
-    if (kind == 0x231) {
+    if (kind == 0x231 || kind == 0x232) {
       p[0x616] = 1;
       p[0x531] = 0xff;
     }
@@ -224,7 +230,7 @@ gh_actor_model_status gh_enemy3031_initialize(gh_enemy3031 *s, const gh_enemy_ac
     s->stage = 9;
   }
   if (s->stage == 9) {
-    if (kind == 0x231) {
+    if (kind == 0x231 || kind == 0x232) {
       int nonnull;
       if (gh_hitarea_object_create_001fe218(eb->init, root, 1, &s->hitarea, &nonnull, &pc))
         return stop(s, pc ? pc : 0x1fe218);
@@ -233,7 +239,7 @@ gh_actor_model_status gh_enemy3031_initialize(gh_enemy3031 *s, const gh_enemy_ac
     s->stage = 10;
   }
   if (s->stage == 10) {
-    if (kind == 0x231) {
+    if (kind == 0x231 || kind == 0x232) {
       const gh_actor_part *part;
       const uint32_t local[] = {0, 0, 0};
       if (gh_actor_model_part_at(m, 1, &part))
@@ -259,7 +265,7 @@ gh_actor_model_status gh_enemy3031_initialize(gh_enemy3031 *s, const gh_enemy_ac
     s->stage = 13;
   }
   if (s->stage == 13) {
-    if (kind == 0x231) {
+    if (kind == 0x231 || kind == 0x232) {
       static const uint8_t names[2][8] = {{'R', 'H', '_', '0', '0', 0, 0, 0},
                                           {'R', 'H', '_', '0', '1', 0, 0, 0}};
       for (unsigned i = 0; i < 2; i++) {
@@ -332,6 +338,7 @@ static int model_owner_mode(const gh_actor_model *model, int retained)
          (word(model->root.bytes + 0x640) & 65535u) == e->request.entry_number &&
          !gh_room_object_lookup(e->b.pools, e->handle, GH_ROOM_OBJECT_ENEMY, e, &registered) &&
          registered == &e->object && r->kind == kind && r->file_extent_known && r->file_extent <= r->size &&
+         (kind != 0x232 || r->file_extent == 86464u) &&
          !gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent) &&
          !gh_enemy_bundle_find(r->bytes, r->file_extent, "MD", 0, &md) && model->script.bytes == md.bytes &&
          model->script.size == md.size;
@@ -418,7 +425,7 @@ int gh_enemy3031_motion_parameters(const gh_actor_motion_bindings *b, size_t mot
   }
  if(e->request.object_kind==0x230&&word(p+0x2f4)==0x100&&!start&&blend==3)
   return r->file_extent>=0x5c&&motion==word(r->bytes+0x54)&&candidate==word(r->bytes+0x58);
- if(e->request.object_kind!=0x231||p[0x2f4]||p[0x2f7]>1)return 0;
+ if((e->request.object_kind!=0x231&&e->request.object_kind!=0x232)||p[0x2f4]||p[0x2f7]>1)return 0;
   if (!p[0x2f5] && (!p[0x2f6] || p[0x2f6] == 2)) {
     row = p[0x2f6] ? 0x14 : 0xc;
     if (blend != 5 || !isfinite(frame) || frame < 0 || frame > 239 || floorf(frame) != frame ||

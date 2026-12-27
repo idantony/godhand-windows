@@ -436,13 +436,15 @@ static int heavy_registered_reaction_owner(const gh_enemy2a2_init *pfx)
     return 0;
   const uint16_t room = pfx->bindings.work->room;
   const int ema8 = pfx->request.object_kind == 0x2a8 && gh_enemy2a2_is_later_entry(&pfx->request, room);
-  const int ema3 = gh_enemy2a2_is_r205_entry(&pfx->request, room) && pfx->root->size >= 0x1610 &&
-                   half(pfx->root->bytes + 0x2fe) == 0x2a3 && pfx->root->bytes[0x1560] == 5 &&
-                   pfx->root->bytes[0x1561] == 10 && pfx->root->original_vtable214 == 0x448ca0 &&
-                   pfx->resource.kind == 0x2a3 && pfx->resource.file_extent_known &&
-                   pfx->resource.file_extent <= pfx->resource.size && b->model == &pfx->model.model &&
-                   b->resource == pfx->resource.bytes && b->resource_bytes == pfx->resource.file_extent &&
-                   b->work == pfx->bindings.work;
+  const int ema3 =
+      (gh_enemy2a2_is_r205_entry(&pfx->request, room) || gh_enemy2a2_is_r408_entry(&pfx->request, room)) &&
+      pfx->root->size >= 0x1610 && half(pfx->root->bytes + 0x2fe) == 0x2a3 &&
+      pfx->root->bytes[0x1560] == pfx->request.appearance &&
+      pfx->root->bytes[0x1561] == pfx->request.entry_number && pfx->root->original_vtable214 == 0x448ca0 &&
+      pfx->resource.kind == 0x2a3 && pfx->resource.file_extent_known &&
+      pfx->resource.file_extent <= pfx->resource.size && b->model == &pfx->model.model &&
+      b->resource == pfx->resource.bytes && b->resource_bytes == pfx->resource.file_extent &&
+      b->work == pfx->bindings.work;
   return (ema8 || ema3) && pfx->root->size >= 0x1610 &&
          half(pfx->root->bytes + 0x640) == pfx->request.entry_number &&
          word(pfx->root->bytes + 0x564) == pfx->request.dependency_kind &&
@@ -2491,7 +2493,7 @@ static gh_actor_motion_status weapon_move_001c9860(gh_enemy_other_move *s,
         } else if (kind == 0x366 && kind == actor->weapon->kind && p[0x2f5] == 6 &&
                    (work->room == 0x200 ||
                     ((work->room == 0x203 || work->room == 0x204 || work->room == 0x205 ||
-                      work->room == 0x400 || work->room == 0x405) &&
+                      work->room == 0x400 || work->room == 0x403 || work->room == 0x405) &&
                      gh_enemy_entry_model_requests_weapon(actor->parent_model, kind)) ||
                     /* R206's real EMS/20C shield carriers use the same original
              * 3BDEC8 ->1CB030 PMF. Retain both registered generations. */

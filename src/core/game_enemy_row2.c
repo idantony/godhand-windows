@@ -503,6 +503,14 @@ int gh_enemy_stage3_is_cem00_entry(const gh_enemy_request *request,uint16_t room
 /* R404 actual EM0A placement family; positions are original inputs.
  * Original SetEm consumes only the deferred bit before the same Init. */
 int gh_enemy_stage4_is_cem00_entry(const gh_enemy_request*r,uint16_t room){
+  /* REL0440..045C creates the three EM06 models after EV4A.
+  * 2952D0 consumes the deferred bit before the virtual Init call. */
+  if (r && room == 0x403 && r->object_kind == 0x206 && !r->dependency_flags) {
+    static const uint16_t deps[] = {0x20b, 0x208, 0x21c};
+    const unsigned i = r->entry_number;
+    return i < 3 && r->dependency_kind == deps[i] && r->appearance == (i == 2 ? 16 : 6) &&
+           r->flags == (i == 2 ? 0x40100008u : 0x50100000u);
+  }
  /* R400 EM10: original2DE1AC models, then shared cEm00 Init. */
  if(r&&room==0x400&&r->object_kind==0x210&&!r->appearance){
   static const struct{uint8_t dependency,exchange;uint32_t flags;} rows[]={

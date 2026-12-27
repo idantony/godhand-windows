@@ -724,8 +724,27 @@ static uint32_t ev40_ev5c_child_birth(const gh_game_effects *e, const gh_effect_
 {
   if(s&&s->record.bytes&&s->record.size==0x2f0&&s->record.bytes[0x133]==0x12)
     return ev40_world12_birth(e,s);
-  if (s && s->record.bytes && s->record.size == 0x2f0 && s->record.bytes[0x133] == 7)
+  if (s && s->record.bytes && s->record.size == 0x2f0 && s->record.bytes[0x133] == 7) {
+    /* EV36/37 use both actor-only and bone-attached distortion nodes.
+     * Capture the original live EST identity before emitter retirement. */
+    const int part = s->record.bytes[0xbe] != 255;
+    if (e && s->initialized && s->payload && s->payload_size == 0x260 &&
+        factory_event_attachment(s->record, s->actor, s->selector, part)) {
+      const uint32_t tag = w(s->payload + 0x18c);
+      if ((tag & 65535u) != 6u || w(s->payload + 0x110) != 0x24ffu + (tag >> 16) ||
+          !event_owns_row(e, tag, s->record))
+        return 0;
+      if (!part)
+        return (!s->model && !s->part) ? tag : 0;
+      const gh_actor_part *node = NULL;
+      if (!s->model || s->model->native_identity != s->model || !s->model->ready ||
+          !s->model->parts_ready || s->model->root.bytes != s->actor->bytes ||
+          gh_actor_model_part_at(s->model, s->record.bytes[0xbe], &node) || !node || node != s->part)
+        return 0;
+      return tag;
+    }
     return ev40_ev5c_world07_birth(e, s);
+  }
 
   if (!e || !s || !s->initialized || !s->payload || s->payload_size != 0x260 || !s->record.bytes ||
       s->record.size != 0x2f0 || s->record.bytes[0x133] != 0x14 ||

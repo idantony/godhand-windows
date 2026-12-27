@@ -367,7 +367,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
  }
  /* 271410 dispatches by live dependency, including EM50 inside EM60. */
  int spring_allocation=r104||r302||(r103&&e->request.entry_number<2)||
-    (r200&&e->b.work->room==0x203&&e->request.dependency_kind==0x21c);
+    (r200&&(e->b.work->room==0x203||e->b.work->room==0x403)&&e->request.object_kind==0x206&&e->request.dependency_kind==0x21c);
  if((gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)||word(p,0x564)==0x243||gh_late_boss_placement(&e->request,e->b.work->room))&&
     gh_actor_spring_allocation_00271410(word(p,0x564),e->b.boot_elf,e->b.boot_elf_bytes,&spring_allocation)){
   s->frontier=0x271410;e->frontier=s->frontier;return GH_ACTOR_MODEL_UNSUPPORTED;

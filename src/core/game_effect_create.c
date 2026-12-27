@@ -95,6 +95,7 @@ static int ev6c_release_est(const gh_game_effects *,unsigned,gh_effect_view,cons
 #include "game_enemy_2a2.h"
 #include "game_actor_motion.h"
 #include "game_actor_motion_r806_melee.h"
+#include "game_actor_motion_r302_reinforcement.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_r600_wave_identity.h"
 #include "game_actor_two_bone.h"
@@ -517,6 +518,10 @@ static int native_jump_counter_landing_source(const gh_actor_model *model,
       model->root.bytes != actor->bytes || !actor->bytes || model->root.size != actor->size ||
       !gh_enemy_entry_model_has_registered_resource(model))
     return 0;
+  /* REL688's actual EM52 reinforcements use original MD1/MD2
+   * 10C/1114 landings. The captured serial owns the retained source. */
+  if (gh_r302_reinforcement_resource(&m->b))
+    return !issuing || gh_r302_reinforcement_landing_record(m) != NULL;
   /* The AT6 EM70/MD2 landing uses the same canonical58:2 row.
    * Capture its real D68 invocation once; retained emitters/ESP use the
    * existing serial, canonical owner, handle and resource epoch below. */
@@ -6454,9 +6459,51 @@ int gh_effect_ev6b_world_ring_bound(const gh_game_effects *e, uint32_t tag, uint
     hash = (hash ^ row.bytes[i]) * UINT64_C(1099511628211);
   return hash == (tag == 0x20006u ? UINT64_C(0x27b604ac8c3c65a2) : UINT64_C(0x48b970d799da895c));
 }
+/* EV4A repeats the three original world sprite/radius pairs in
+ * EST1/3/5/6. Whole EST fingerprints include every authored parameter;
+ * the attached prefix of EST3 is deliberately outside this capability. */
+int gh_effect_ev4a_world_row_bound(const gh_game_effects *e, uint32_t tag, uint32_t mode,
+                                   gh_effect_view row)
+{
+  if (!e || !e->event_registered_41c || (tag & 65535u) != 6 || mode != 0x24ffu + (tag >> 16) ||
+      !row.bytes || row.size != 0x2f0 || !event_owns_row(e, tag, row))
+    return 0;
+  const unsigned index = tag >> 16;
+  static const struct {
+    unsigned index, count, first;
+    uint64_t hash;
+  } groups[] = {{1, 6, 0, UINT64_C(0xbff73add2165ec0f)},
+                {3, 10, 4, UINT64_C(0x236fc4ce1897f51f)},
+                {5, 6, 0, UINT64_C(0x1b250911eb6cfab9)},
+                {6, 7, 0, UINT64_C(0xffcc5cc7cce15333)}};
+  for (unsigned i = 0; i < sizeof(groups) / sizeof(*groups); i++)
+    if (index == groups[i].index) {
+      gh_effect_view est;
+      if (lookup_est(e, 6, index, &est) || !est.bytes || est.size != 16 + groups[i].count * 0x2f0 ||
+          w(est.bytes + 4) != groups[i].count)
+        return 0;
+      unsigned ordinal = groups[i].first;
+      while (ordinal < groups[i].count && row.bytes != est.bytes + 16 + ordinal * 0x2f0)
+        ++ordinal;
+      if (ordinal == groups[i].count || row.bytes[0xbe] != 0xff || w(row.bytes + 0x2a0))
+        return 0;
+      uint64_t hash = UINT64_C(0xcbf29ce484222325);
+      for (size_t n = 0; n < est.size; n++)
+        hash = (hash ^ est.bytes[n]) * UINT64_C(0x100000001b3);
+      return hash == groups[i].hash;
+    }
+  return 0;
+}
+
 static int event_class2(const gh_effect_create_call *c,const gh_effect_create_bindings *b,
  const uint8_t *r)
 {
+  if (b->work && b->work->room == 0x403 && c->configuration_2fa158 && c->request.bank == 6 &&
+      !c->request.actor && c->request.selector == -1 && !c->event_row_actor && !c->event_row_model &&
+      r[0x128] == 2 &&
+      gh_effect_ev4a_world_row_bound(c->owner, (c->request.index << 16) | 6u, (uint32_t)c->request.mode,
+                                     (gh_effect_view){r, 0x2f0}))
+    return 1;
   if (room_400_506_radial_create(c, b, r) || r602_room1_radial_create(c, b, r) ||
       event_attached_class2_create(c, b, r))
     return 1;
@@ -9733,6 +9780,10 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
      ((v->model->work->room != 0x300 &&
        !(v->model->motion_owner && gh_r301_em0c_jump_resource(&v->model->motion_owner->b))) ||
       (landing && landing->r206_jump_landing)) &&
+     /* This actor also has standing death dust: only the exact
+      * landing birth receipt may select the new retained landing lane. */
+     (!(v->model->motion_owner && gh_r302_reinforcement_resource(&v->model->motion_owner->b)) ||
+      (landing && landing->r206_jump_landing)) &&
      r206_jump_landing_source(v->model, v->actor, 0)) {
    const emitter_metadata *m = landing;
    gh_effect_view est;
@@ -10985,6 +11036,9 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
       (w(payload + 0x18c) == 0x00930058u || w(payload + 0x18c) == 0x00620058u ||
        w(payload + 0x18c) == 0x00630058u || w(payload + 0x18c) == 0x00770058u ||
        w(payload + 0x18c) == 0x00780058u || w(payload + 0x18c) == 0x00940058u)) ||
+     (m->initialized&&!m->actor&&!m->selector&&!m->model&&
+      gh_effect_ev4a_world_row_bound(s,w(payload+0x18c),w(payload+0x110),
+        (gh_effect_view){m->record,0x2f0})) ||
      gh_effect_ev6b_world_ring_bound(s, w(payload + 0x18c), w(payload + 0x110),
                                      (gh_effect_view){m->record, 0x2f0}) ||
      (w(payload + 0x18c) == 0x10001u &&
@@ -11379,9 +11433,12 @@ static int final_event_nopart_row(gh_effect_view row)
   for(;j<9;j++)if(w(r+offsets[j])!=keys[i][j])break;if(j==9)return 1;
  }return 0;
 }
+#include "game_effect_factory_event_attachments.inc"
+#include "game_effect_r403_event_attachments.inc"
 int gh_effect_event_without_part_is_bound(gh_effect_view row,const gh_title_player_view *actor,
  const gh_title_player_view *selector)
 {
+ if(factory_event_attachment(row,actor,selector,0))return 1;
  if(actor&&!selector&&actor->bytes&&actor->size>=0x300&&actor->original_vtable214==0x44b528u&&
     final_event_nopart_row(row)&&w(row.bytes+0x2a0)==((w(actor->bytes+0x2fc)>>16)<<16))return 1;
  const unsigned room1=r602_room1_shape(row,actor,selector);if(room1==1)return 1;
@@ -12029,6 +12086,8 @@ int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view 
     (w(actor->bytes+0x214)==0x44b840u||(w(actor->bytes+0x214)==0x41eca0u&&(w(actor->bytes+0x250)&0x80000000u)))&&
     (w(actor->bytes+0x2fc)>>16)==0x500u&&ev34_nested_part_row(row))return 1;
 
+ if(r403_event_attachment_row(row,actor,selector,0,0))return 1;
+ if(factory_event_attachment(row,actor,selector,1))return 1;
  if(ev40_ev5c_original_part(row,actor,selector))return 1;
  if(ev32_part(row,actor,selector))return 1;
  if(ev7b_part(row,actor,selector)||ev8a_part(row,actor,selector))return 1;
@@ -13586,6 +13645,7 @@ static int event_ev14_warp_row(uint32_t tag,gh_effect_view row)
 int gh_effect_event_curve_bound(const gh_game_effects *e,uint32_t tag,uint32_t mode,gh_effect_view row)
 {
  if(mode!=0x24ffu+(tag>>16)||!row.bytes||!event_owns_row(e,tag,row))return 0;
+ if(gh_effect_ev4a_world_row_bound(e,tag,mode,row))return 1;
  /* EV3B cut16 closes with a world sprite, after two distortion rows. */
  if (tag == 0x100006u && row.size == 0x2f0 && row.bytes[0xbe] == 252 && row.bytes[0x133] == 0) {
    gh_effect_view est;

@@ -83,11 +83,21 @@ static int r406_attack_esp_bound(const gh_game_effects*e,const gh_effect_esp_vie
  if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
  const unsigned slot=(unsigned)((at-base)/0x400u);const esp_metadata*m=e->native->esps+slot;
  const unsigned profile=r406_attack_member(m->object_profile);if(!profile)return 0;
- return m->associated&&!m->quiesced&&m->serial==v->serial&&m->type==v->record.bytes[0x133]&&v->type==m->type&&
-  m->actor==v->actor&&m->selector==v->selector&&v->actor==v->selector&&m->record.bytes==v->record.bytes&&
-  r406_attack_owner_live(&m->r203_owner,&m->source,m->heat_model,v->actor,profile)&&r406_attack_row(e,profile,v->record)&&
-  (!m->initialized||(w(v->payload+0x23a)==m->object_profile&&!w(v->payload+0x10c)))&&
-  (w(e->native->esp+0x100000+(slot>>5)*4)&(0x80000000u>>(slot&31)));
+ return m->associated && !m->quiesced && m->serial == v->serial && m->type == v->record.bytes[0x133] &&
+        v->type == m->type && m->actor == v->actor && m->selector == v->selector &&
+        v->actor == v->selector && m->record.bytes == v->record.bytes &&
+        (r406_attack_owner_live(&m->r203_owner, &m->source, m->heat_model, v->actor, profile) ||
+         (!m->actor && !m->selector && m->initialized && m->retired_actor.valid && v->retired_actor.valid &&
+          (m->retired_actor.flags & 0xe0000002u) == 0xe0000002u && !m->heat_model && !m->light_part &&
+          !m->r203_owner.pools && !m->r203_owner.entry && !m->r203_owner.handle && !m->source.owner &&
+          m->emitter_serial && m->emitter_slot < 256 && m->parent_emitter == -1 && !m->parent_serial &&
+          m->previous == -1 && m->next == -1 && m->target120_known_null &&
+          (m->type == 0 || m->type == 0x1a) && !w(v->payload + 4) && !w(v->payload + 8) &&
+          !w(v->payload + 12) && !w(v->payload + 16) && !w(v->payload + 0x114) &&
+          !w(v->payload + 0x120))) &&
+        r406_attack_row(e, profile, v->record) &&
+        (!m->initialized || (w(v->payload + 0x23a) == m->object_profile && !w(v->payload + 0x10c))) &&
+        (w(e->native->esp + 0x100000 + (slot >> 5) * 4) & (0x80000000u >> (slot & 31)));
 }
 
 int gh_effect_r406_attack_esp_is_bound(const gh_game_effects*e,const gh_effect_esp_view*v){return r406_attack_esp_bound(e,v);}

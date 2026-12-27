@@ -1703,8 +1703,9 @@ static int registered_heavy_core_impact_source(const struct voice *v)
   const uint8_t *a = model->root.bytes;
   const int ema8 = e->request.object_kind == 0x2a8 && r->kind == 0x2a8 && h(a + 0x2fe) == 0x2a8 &&
                    gh_enemy2a2_is_later_entry(&e->request, model->work->room);
-  const int ema3 = r->kind == 0x2a3 && h(a + 0x2fe) == 0x2a3 && a[0x1560] == 5 &&
-                   gh_enemy2a2_is_r205_entry(&e->request, model->work->room);
+  const int ema3 = r->kind == 0x2a3 && h(a + 0x2fe) == 0x2a3 && a[0x1560] == e->request.appearance &&
+                   ((a[0x1560]==5 && gh_enemy2a2_is_r205_entry(&e->request, model->work->room)) ||
+                    (a[0x1560]==8 && gh_enemy2a2_is_r408_entry(&e->request, model->work->room)));
   return (ema8 || ema3) && w(a + 0x564) == e->request.dependency_kind &&
          h(a + 0x640) == e->request.entry_number && a[0x1561] == e->request.entry_number &&
          w(a + 0x1554) == e->request.flags && w(a + 0x1558) == e->request.dependency_kind &&

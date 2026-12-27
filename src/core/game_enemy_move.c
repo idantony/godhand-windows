@@ -9056,6 +9056,7 @@ static int r700_wave_idle_owner(const gh_enemy202_move *s, const uint8_t *p)
   return row && card_attack_ended(m, p, row == 0xf34 ? 46u : 33u, 0) &&
          completed_interval_sample(m, p, row == 0xf34 ? 2u : 1u);
 }
+static int r302_reinforcement_jump_equipment(const gh_enemy202_move *,const uint8_t *);
 static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *actor_state=&s->runtime;
@@ -9081,7 +9082,9 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
     /* 434C70/434E70 select the same MD1 idle/turn rows for 250 and 251. */
     const int r202_boss=dependency==0x251&&gh_actor_motion_r202_entry_owner(&motion->b);
     const gh_late_boss *late=gh_late_boss_placement(&actor_state->entry->request,room_work->room);
-    const int late_idle=late&&late->state==1&&late->dependency==dependency&&s->enemy&&
+    const int late_idle=late&&(late->state==1||
+        (room_work->room==0x401&&late->dependency==0x275&&!late->stamp&&!late->appearance&&late->state==0))&&
+        late->dependency==dependency&&s->enemy&&
         actor_state->entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
         half(p+0x640)==late->stamp&&gh_enemy_entry_model_has_registered_resource(&actor_state->entry->initialize.model.model);
     const int em78_idle = dependency == 0x278 && s->enemy && actor_state->entry == &s->enemy->entry &&
@@ -9143,8 +9146,9 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
     const int street_idle =
         (room_work->room == 0x300 || r304_em05_owner(s,p)) && r300_street_owner(s, p) &&
         r300_home_equipment(s) && !word(p + 0x6ec);
+    const int r302_home = r302_reinforcement_jump_equipment(s,p);
     /* Left-hand shields use +6F0, independent of the +6EC attack pair. */
-    unsigned held = (street_idle || r200 || r400_idle || gh_r501_deck_native_binding(&motion->b) ||
+    unsigned held = (street_idle || r302_home || r200 || r400_idle || gh_r501_deck_native_binding(&motion->b) ||
                      (gh_r205_em1a_resource(&motion->b) && r200_em1a_independent_shield(s, p))) &&
                             weapon == 0x366
                         ? 0
@@ -9166,7 +9170,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
     if(s->substate67_stage==40||s->substate67_stage==47){
         const int turning=s->substate67_stage==47;
         size_t offset;
-        if(street_idle||r702_idle)offset=gh_enemy_home_row(dependency,0,1,0);
+        if(street_idle||r702_idle||r302_home)offset=gh_enemy_home_row(dependency,0,1,0);
         else switch(dependency){
         case 0x227:
             if(!r105_exchanged_enemy(room_work,p)&&
@@ -9249,6 +9253,9 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             break;
         /* 434C70[220..222 - 202] shares the original 211EB0 idle pair. */
         case 0x220:case 0x221:case 0x222:offset=0x1bc0;break;
+        /*434C70[275-202] is the same211ED0 native2274/2278 leaf.
+         * The exact placement above excludes the still-waiting stamp2. */
+        case 0x275:
         case 0x276: /*434C70 ->211ED0: native2274/2278, same strict late owner.*/
         case 0x256:case 0x260:case 0x264:
             /* 434C70 selects the entry rows. EM60 goes to 211DF4. */
@@ -9289,7 +9296,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             const int boss_turn = r400_idle || stage4_md3 || stage4_379 ||
                                   r103_arena_boss(actor_state->entry) || dependency == 0x252 ||
                                   dependency == 0x21c; /* 434E70 -> 21228C */
-            if (!street_idle && !r702_idle && dependency != 0x205 && dependency != 0x208 && dependency != 0x20a &&
+            if (!street_idle && !r702_idle && !r302_home && dependency != 0x205 && dependency != 0x208 && dependency != 0x20a &&
                 dependency != 0x20b && dependency != 0x200 && !em02_turn && !devil && dependency != 0x227 &&
                 !boss_turn && !em50_idle && !em79_idle && !em78_idle && !late_idle && !r604_idle && !em0f_turn &&
                 !carrier28 && !(r200 && (dependency == 0x201 || dependency == 0x20c || dependency == 0x21a)))
@@ -9314,12 +9321,17 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             }
             /*434E70 is negative;435070 is nonnegative for this native wave. */
             offset = (em78_idle || em79_idle) ? 0x1fb8
-                     : (r702_idle || street_idle) ? gh_enemy_home_row(dependency, 1, (r700_idle||gh_r201_solo_resource(&motion->b))?idle_negative:1, 0)
-                     : dependency == 0x256    ? 0x25dc
-                     : dependency == 0x260    ? 0x3040
-                     : dependency == 0x264    ? 0x3274
-                     : dependency == 0x276    ? 0x227c /*434E70/435070 ->212504*/
-                     : dependency == 0x200 || dependency == 0x201 || dependency == 0x227 || carrier28 || r604_idle ? 0xb0
+                     : (r702_idle || street_idle || r302_home)
+                         ? gh_enemy_home_row(
+                               dependency, 1,
+                               (r700_idle || gh_r201_solo_resource(&motion->b)) ? idle_negative : 1, 0)
+                     : dependency == 0x256 ? 0x25dc
+                     : dependency == 0x260 ? 0x3040
+                     : dependency == 0x264 ? 0x3274
+                     : dependency == 0x276 ? 0x227c /*434E70/435070 ->212504*/
+                     : dependency == 0x200 || dependency == 0x201 || dependency == 0x227 || carrier28 ||
+                             r604_idle
+                         ? 0xb0
                      : em02_turn                                    ? 0x650
                      : devil                                        ? 0x1bc8
                      : (dependency == 0x205 || dependency == 0x208) ? 0x1568

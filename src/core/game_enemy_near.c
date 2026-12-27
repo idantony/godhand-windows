@@ -98,7 +98,7 @@ static gh_actor_motion_status eligible(enum near_kind kind,const gh_title_player
          * cEm00 active flag. The two smaller objects have no such
          * field. Never read an adjacent allocation to decide a match. */
         if (((id == 0x230 && view->size == 0x1570 && view->original_vtable214 == 0x447ba0) ||
-             (id == 0x231 && view->size == 0x15b0 && view->original_vtable214 == 0x447d48)) &&
+             ((id == 0x231 || id == 0x232) && view->size == 0x15b0 && view->original_vtable214 == 0x447d48)) &&
             word(p + 0x214) == view->original_vtable214)
           return GH_ACTOR_MOTION_OK;
         if(view->size<0x16d4)return stop(frontier,0x26ecc0,GH_ACTOR_MOTION_BOUNDS);

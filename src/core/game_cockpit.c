@@ -1794,8 +1794,8 @@ static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_wo
  if(!(s->hud_cold_known&2))return frame_stop(s,0x140860);
  if(!s->fields[widget+0x358]&&!u32(s->fields+widget+0xa0))return GH_ID_OK;
  /* Original13F5D0 is shared across rooms; only recovered name profiles
-  * below are admitted. R203 registers three bars (20B, 208, 21C). */
- const unsigned limit=work_state->room==0x203?3u:2u;
+  * below are admitted. R203 and R403 register three bars (20B, 208, 21C). */
+ const unsigned limit=(work_state->room==0x203||work_state->room==0x403)?3u:2u;
  if(s->fields[widget+0x358]>limit||s->middle_boss.stage!=8||
     !s->gameplay.room||!u32(s->fields+widget+0xa0))return frame_stop(s,0x140860);
  TRY(middle_boss_cleanup_00140860(s,!!(u32(work_bytes+0x5e4)&0x20000000u)));

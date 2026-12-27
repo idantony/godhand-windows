@@ -377,6 +377,18 @@ static gh_game_event_status extra_standalone(gh_event_actor_extra *s,
         if(request->actor_index==(request->data->components->event_no==0x2b?7u:6u)&&request->source_kind==0x366)
             put(p+0x250,word(p+0x250)|0x40000u);
     }
+    /* EV4B inserts the original EL5F at row3; the same REL2820/2830
+     * leaves therefore apply to EM1C row6 and OM66 row7. */
+    if (request->data && request->data->components && request->info &&
+        request->data->components->event_no == 0x4b && !request->info[4]) {
+      if (request->actor_index == 6 && request->source_kind == 0x21c) {
+        put(request->work + 0x34, 0x21c);
+        p[0x2fa0] = 1;
+        request->work[0x24] |= 8;
+      }
+      if (request->actor_index == 7 && request->source_kind == 0x366)
+        put(p + 0x250, word(p + 0x250) | 0x40000u);
+    }
     /* Verified Event.rel2514 EL4A and2830 OM66. These are the
      * EV4C native model's real associated-kind/bust and prop flags. */
     if (request->data && request->data->components && request->info &&
@@ -825,6 +837,10 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
         s->el03_jacket=(costume==4||costume==5)?NULL:b->child;
         return GH_EVENT_OK;
     }
+    /* Original REL1E28..1E48 defaults EL5F to the no-accessory leaf. */
+    if (authored && request->data->components->event_no == 0x4b && request->actor_index == 3 &&
+        request->source_kind == 0x65f)
+      return extra_standalone(s, request, handle, original_success, frontier);
     if (authored && request->data->components->event_no == 0x4c &&
         ((request->actor_index == 6 && request->source_kind == 0x648) ||
          (request->actor_index == 7 && request->source_kind == 0x64a) ||

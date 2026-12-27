@@ -39,6 +39,15 @@ static inline const gh_late_boss *gh_late_boss_pair(uint16_t room,uint32_t kind,
 static inline const gh_late_boss *gh_late_boss_placement(const gh_enemy_request *r,uint16_t room)
 {
  if(!r||r->dependency_flags)return NULL;
+ /* R401 REL releases appearance-one stamp2 before SetEm0. Original
+  * EMS C4080000 has consumed bit31 at295498, leaving44080000. This
+  * appearance-zero275 is204A48's native2274/state0, not96/23F8. */
+ if (room == 0x401 && r->object_kind == 0x275 && r->dependency_kind == 0x275 && !r->entry_number &&
+     !r->appearance && r->flags == 0x44080000u) {
+   static const gh_late_boss native275 = {0x401,  0x275, 0x275, 0, 0, 0x44080000,        0x3fa66666,
+                                          0x2274, 2100,  2100,  0, 2, {2, 2, 0, 0, 0, 2}};
+   return &native275;
+ }
  const gh_late_boss *b=gh_late_boss_pair(room,r->object_kind,r->dependency_kind);
  return b&&b->stamp==r->entry_number&&b->appearance==r->appearance&&b->flags==r->flags?b:NULL;
 }
