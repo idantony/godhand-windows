@@ -99,6 +99,14 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x98) &&
         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
         !s->runtime.motion->sequence_pending;
+    const int r607_approach_choice =
+        room == 0x607 && word(p + 0x564) == 0x201 && s->pending_ai_pc == 0x213710 &&
+        s->substate67_stage == 79 && gh_r607_lighter_resource(&s->runtime.motion->b) &&
+        registered_stage6_owner(s, p) && positive_hp(p) && !p[0x17c3] && !p[0x2f7] &&
+        half(p + 0x2f4) == 0x600 && p[0x2f6] == 1 && completed_registered_motion_call(s, 0, 10, 0) &&
+        bound_recovery_row(s, gh_enemy_timers_weapon_kind(s->runtime.timers) == 0x3b7 ? 0x4f4 : 0xc0) &&
+        !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
+        !s->runtime.motion->sequence_pending;
     const int r600_em01_approach_choice =
         room == 0x600 && word(p + 0x564) == 0x201 && s->pending_ai_pc == 0x213710 &&
         s->substate67_stage == 79 && r600_reinforcement_owner(s, p) &&
@@ -429,7 +437,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         r704_ranged_choice_owner(s, p) || r704_retreat9e_choice_owner(s, p) ||
         r205_em1a_choice_owner(s, p) || r205_carrier_combo_followup(s, p) ||
         r205_carrier_attack_followup(s, p) || r201_guard_attack_followup(s, p) ||
-        r303_em78_attack_owner(s, p, 1) || original_em65_attack_owner(s, p, 1) ||
+        r303_em78_attack_owner(s, p, 1) || r602_em64_attack_owner(s,p,1) || original_em65_attack_owner(s, p, 1) ||
         (s->substate67_stage == 79 &&
          (r303_em78_approach_owner(s, p, 1) || r301_em0c_approach_owner(s, p, 1))) ||
         (s->substate67_stage == 109 && r301_em0c_step_owner(s, p, 1)) || r703_em1f_choice_owner(s, p) ||
@@ -491,7 +499,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          gh_r702_em25_pair(s->runtime.motion)) ||
         (word(p + 0x564) != 0x21c && r702_idle_choice_owner(s, p)) ||
         (word(p + 0x564) != 0x21c && stage_turn_choice(s, p)) || ordinary_approach_range(s, p, distance) ||
-        r600_initial_idle || r600_em01_approach_choice || ordinary || r101_em02_stamp5(room, p) || r101_em03_stamp0(room, p) ||
+        r607_approach_choice || r600_initial_idle || r600_em01_approach_choice || ordinary || r101_em02_stamp5(room, p) || r101_em03_stamp0(room, p) ||
         r101_box || r101_arena_em0f(enemy) || r100_formation ||
         ((area11_em02 || gate_reinforcement || east_em27 || r101_gate || side_em02_em03 || arena_em27) &&
          distance <= 144.0f) ||

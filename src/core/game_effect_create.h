@@ -391,7 +391,8 @@ int gh_effect_event_ev6c_esp10_bound(const gh_game_effects *,const gh_effect_esp
 int gh_effect_em60_impact_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_em60_impact_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_event_ev24_esp10_bound(const gh_game_effects *,const gh_effect_esp_view *);
-gh_effect_status gh_effect_create_ev24_nested_002effec(gh_effect_create_call *,gh_game_effects *,
+int gh_effect_event_ev28_esp10_bound(const gh_game_effects *,const gh_effect_esp_view *);
+gh_effect_status gh_effect_create_r004_nested_002effec(gh_effect_create_call *,gh_game_effects *,
  unsigned,uint32_t,const float[3],const float[3],const float[4],float);
 gh_effect_status gh_effect_create_esp_commit_10(gh_game_effects *,unsigned,uint32_t);
 gh_effect_status gh_effect_create_esp_commit_12(gh_game_effects *,unsigned,uint32_t);
@@ -453,6 +454,7 @@ gh_effect_status gh_effect_create_esp_destroy_hidden_native(gh_game_effects *,un
  * until its reset, while releasing validated inactive D7 host borrows. */
 gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *,const gh_title_player_view *);
 int gh_effect_ev32_free_class2_bound(const gh_game_effects *,const gh_effect_emitter_view *);
+int gh_effect_ev28_world_radial(const gh_game_effects *,uint32_t,gh_effect_view);
 int gh_effect_ev6b_world10_child_scale_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 gh_effect_status gh_effect_create_source_has_live_refs(const gh_game_effects *,
  const void *source,size_t bytes,int *borrowed);

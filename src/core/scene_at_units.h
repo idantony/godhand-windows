@@ -46,6 +46,9 @@ gh_scene_at_status gh_scene_at_add_r603_messages_002c2f90(gh_scene_at_manager *,
 /* R803/804/805 transfer 9C, 2x2 message1000; R605 uses message1001. */
 gh_scene_at_status gh_scene_at_add_boss_message_002c2f90(gh_scene_at_manager *,
  uint16_t room,gh_r207_allocation,const float position[3],gh_at_native_unit *);
+/* R604 RELA60: borrowed work+4, original world2x2/type4/trigger8/action2. */
+gh_scene_at_status gh_scene_at_add_r604_message_002c2f90(gh_scene_at_manager *,
+ gh_r207_allocation,const float position[3],int used,gh_at_native_unit *);
 /* R501 REL27F8 owns an unattached message1005 area following stamp15.
  * Registered memory transfers to canonical room-lifetime ownership. */
 gh_scene_at_status gh_scene_at_add_r501_villager_002c2f90(gh_scene_at_manager *, gh_r207_allocation,

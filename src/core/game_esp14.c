@@ -1125,6 +1125,9 @@ gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
     *frontier=0x301c20;
     if(!v||!v->payload||v->payload_size!=0x260||!isfinite(scale))return GH_EFFECT_UNSUPPORTED;
     const uint32_t tag=word(v->payload+0x18c);
+    if(gh_effect_ev28_world_radial(effects,tag,v->record) &&
+       gh_effect_ev6b_world10_child_scale_bound(effects,v) && scale==number(word(v->payload+0x1e0)))
+      return position_init_scaled(p,v->record,mirrored,scale,position,frontier,1);
     const int em60_impact=gh_effect_em60_impact_emitter_is_bound(effects,v);
     const int wall=tag==0x00010058u&&gh_effect_knockdown_emitter_is_bound(v)&&
         transform_wall_radial(effects,v->record);
@@ -1185,7 +1188,10 @@ static gh_effect_status wave(const uint8_t *r, const float angles[3],
     float amplitude, float out[3], uint32_t *frontier) {
     for (unsigned i = 0; i < 3; ++i) {
         *frontier = i ? 0x1f7fb8 : 0x1f7ef0;
-        if (fabsf(angles[i]) > number(0x40490fdb)) return GH_EFFECT_UNSUPPORTED;
+        /* Original2FD7FC/824/84C evaluate the saved prior wave before
+         * advance_wave's1F7D48 normalization.301C20's authored random
+         * start can exceed pi. Both scalar VU entries consume that value
+         * directly; the numeric helpers still reject nonfinite results. */
         float value;
         if (i) {
             if (gh_id_cos_reference_001f7fb8(angles[i], &value)) return GH_EFFECT_UNSUPPORTED;
@@ -1280,15 +1286,19 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
                             flags == 0x00e00000u && gh_effect_em03_esp_is_bound(effects, v);
     const int ev24 = !v->type && word(v->payload+0x23a)==0x10001u &&
         ev24_el0a_radial(effects,v->record,v->actor,v->selector);
-    int supported = gh_effect_em60_impact_esp_is_bound(effects,v) || ev24 || em52_signal ||
+    const int ev28 = !v->type && !v->actor && !v->selector && word(v->payload + 0x104) == 6 &&
+                     word(v->payload + 0x10c) == UINT32_MAX &&
+                     gh_effect_ev28_world_radial(effects, word(v->payload + 0x23a), v->record);
+    int supported = gh_effect_em60_impact_esp_is_bound(effects, v) || ev24 || ev28 || em52_signal ||
                     (word(v->payload + 0x23a) == 0x1500a8u && (v->type == 0 || v->type == 9) &&
                      gh_effect_registered_object_esp_is_bound(effects, v)) ||
                     gh_effect_r501_ship_esp_is_bound(effects, v) ||
                     (!v->type && (word(v->payload + 0x23a) & 65535u) == 0xcd &&
                      gh_effect_em03_esp_is_bound(effects, v)) ||
                     gh_effect_em30_esp_is_bound(effects, v) ||
-                    gh_effect_r702_wave_esp_is_bound(effects, v) || ev19 || ev33 || ev21 || ev29 || ev22 || em6a ||
-                    v->type == 0x14 || trail || collateral || roulette || wall || fade || event_spark ||
+                    gh_effect_r702_wave_esp_is_bound(effects, v) || ev19 || ev33 || ev21 || ev29 || ev22 ||
+                    em6a || v->type == 0x14 || trail || collateral || roulette || wall || fade ||
+                    event_spark ||
                     (v->type == 0 && gh_effect_player_stun_row(v->record) &&
                      gh_effect_player_attachment_esp_is_bound(effects, v)) ||
                     (v->type == 9 && gh_effect_esp_trail_is_bound(effects, v)) ||

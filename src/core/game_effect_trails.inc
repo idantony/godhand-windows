@@ -205,6 +205,15 @@ int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_vi
         return 1;
   }
 
+  if (e && e->event_data.size == 0xb8e0 && v && v->type == 9 && v->payload && v->payload_size == 0x400 &&
+      !v->actor && !v->selector && w(v->payload + 0x104) == 6 && w(v->payload + 0x10c) == UINT32_MAX) {
+    const uint32_t tag = w(v->payload + 0x23a);
+    gh_effect_view est;
+    if ((tag & 65535u) == 6u && !gh_effect_est_at_00306030(e, 6, tag >> 16, &est) &&
+        ev28_world_est(tag >> 16, est) && v->record.bytes == est.bytes + est.size - 0x2f0 &&
+        event_owns_row(e, tag, v->record))
+      return 1;
+  }
   /* Real2EFFF0 world child of EV6C's EM74 ESP10. No actor is
   * forged or retained on this detached native trail. */
   if (e && v && v->type == 9 && v->payload && v->payload_size == 0x400 && !v->actor && !v->selector &&

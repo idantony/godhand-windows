@@ -91,6 +91,10 @@ static int em60_attack_row(const gh_game_effects *owner, unsigned index, gh_effe
 }
 static unsigned boss_part_count(unsigned tag)
 {
+  if ((uint16_t)tag == 0xbc) {
+    const unsigned member = tag >> 16;
+    return member == 8 || member == 9 ? 2u : member == 10 || member == 11 ? 3u : member == 0x21 ? 6u : 0u;
+  }
   if ((uint16_t)tag == 0xb8)
     return em60_attack_count(tag >> 16);
   if ((uint16_t)tag != 0xcd)
@@ -128,6 +132,39 @@ static unsigned boss_part_count(unsigned tag)
 static int boss_part_row(const gh_game_effects *e, unsigned tag, gh_effect_view row,
                          const gh_actor_model *model)
 {
+  if ((uint16_t)tag == 0xbc) {
+    const gh_enemy_entry *owner = model ? model->enemy_entry : NULL;
+    if (!owner || !model->work || model->work->room != 0x602 || owner->request.dependency_kind != 0x264 ||
+        owner->resource.kind != 0x264 || !owner->resource.file_extent_known ||
+        owner->resource.file_extent != 1579712u || owner->resource.file_extent > owner->resource.size ||
+        !owner->resource.bytes || !row.bytes || row.size != 0x2f0)
+      return 0;
+    static const uint32_t groups[][4] = {{8, 0x11afd0, 2, 0x85815d89},
+                                         {9, 0x11b5c0, 2, 0x07050e59},
+                                         {10, 0x11bbb0, 3, 0x31448839},
+                                         {11, 0x11c490, 3, 0x36de98cb},
+                                         {0x21, 0x132670, 6, 0x23681296}};
+    for (unsigned g = 0; g < 5; g++)
+      if ((tag >> 16) == groups[g][0]) {
+        const uint8_t *r = owner->resource.bytes;
+        gh_effect_view est;
+        if (w(r + 0x3268) != 0x10eb80 || w(r + 0x10eb80 + 8) != 0x8a0 ||
+            lookup_est(e, 0xbc, tag >> 16, &est) || est.bytes != r + groups[g][1] ||
+            est.size != 16 + groups[g][2] * 0x2f0 || w(est.bytes) != 0x545345u ||
+            w(est.bytes + 4) != groups[g][2])
+          return 0;
+        uint32_t hash = 2166136261u;
+        for (size_t i = 0; i < est.size; i++)
+          hash = (hash ^ est.bytes[i]) * 16777619u;
+        if (hash != groups[g][3])
+          return 0;
+        for (unsigned i = 0; i < groups[g][2]; i++)
+          if (row.bytes == est.bytes + 16 + i * 0x2f0)
+            return row.bytes[0xbe] < model->part_count && !row.bytes[0x128] && !row.bytes[0x136];
+        return 0;
+      }
+    return 0;
+  }
   if ((uint16_t)tag == 0xb8)
     return em60_attack_row(e, tag >> 16, row);
   const unsigned count = boss_part_count(tag), index = tag >> 16;
@@ -179,7 +216,7 @@ static int em60_attack_emitter_bound(const gh_game_effects *e, const gh_effect_e
   return m->associated && m->initialized && !m->quiesced && m->serial == v->serial &&
          m->record == v->record.bytes && m->actor == v->actor && m->selector == v->selector &&
          m->model == v->model && m->provider_model == v->model &&
-         late_part_owner_live(&m->r203_owner, &m->source, m->provider_model, v->actor, (uint16_t)tag==0xcd?7:4) &&
+         late_part_owner_live(&m->r203_owner, &m->source, m->provider_model, v->actor, (uint16_t)tag==0xbc?3:(uint16_t)tag==0xcd?7:4) &&
          m->part_index == v->record.bytes[0xbe] && m->part_index < v->model->part_count &&
          v->part == v->model->parts + m->part_index && v->part->handle == m->part_handle &&
          boss_part_row(e, tag, v->record,m->provider_model);
@@ -198,6 +235,6 @@ static int em60_attack_esp_bound(const gh_game_effects *e, const gh_effect_esp_v
          m->serial == v->serial && m->actor == v->actor && m->selector == v->selector &&
          v->actor == v->selector && m->record.bytes == v->record.bytes && m->type == v->type &&
          v->record.bytes && v->type == v->record.bytes[0x133] &&
-         late_part_owner_live(&m->r203_owner, &m->source, m->heat_model, v->actor, (uint16_t)tag==0xcd?7:4) &&
+         late_part_owner_live(&m->r203_owner, &m->source, m->heat_model, v->actor, (uint16_t)tag==0xbc?3:(uint16_t)tag==0xcd?7:4) &&
          boss_part_row(e, tag, v->record,m->heat_model) && (!m->initialized || w(v->payload + 0x23a) == tag);
 }

@@ -252,11 +252,12 @@ gh_game_event_status gh_event_actor_factory_initialize_model(gh_event_actor_fact
         if (geometry != GH_BUNDLE_OK && geometry != GH_BUNDLE_NOT_FOUND) return GH_EVENT_BOUNDS;
         if (texture != GH_BUNDLE_OK && texture != GH_BUNDLE_NOT_FOUND) return GH_EVENT_BOUNDS;
         /* 2B6688 has separate shadow presets for EL40 and the EM actors. */
-        const int full_body = request->packed_resource ||
-            request->source_kind == 0x600 || request->source_kind == 0x605 ||
+        const int full_body =
+            request->packed_resource || request->source_kind == 0x600 || request->source_kind == 0x605 ||
             s->kind == 0x60a || s->kind == 0x610 || s->kind == 0x615 || s->kind == 0x620 ||
-            s->kind == 0x625 || s->kind == 0x6f4 ||
-            s->kind == 0x630 || s->kind == 0x631 || s->kind == 0x634 || s->kind == 0x639 || s->kind==0x63b || s->kind == 0x641 || s->kind == 0x646;
+            s->kind == 0x625 || s->kind == 0x6f4 || s->kind == 0x630 || s->kind == 0x631 ||
+            s->kind == 0x634 || s->kind == 0x639 || (s->kind >= 0x63a && s->kind <= 0x63c) ||
+            s->kind == 0x641 || s->kind == 0x646;
         const unsigned profile = s->kind == 0x640 ? 2 : full_body ? 3 : 0;
         put(p + 0x4dc, profile);
         if (profile) {

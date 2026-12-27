@@ -1,14 +1,16 @@
 #include "game_player_r204_3b7_take.h"
 #include "game_enemy_r204_3b7_movement.h"
+#include "game_actor_motion_r607_3b7.h"
 /*109928 consumes the real260B30 committed power (including rank/Heat),
  *not the unscaled20/40/60 authoring field. Give3A/3B has no residual. */
 static int r204_3b7_player_take(const gh_game_player_frame *s, const gh_actor_model *m,
                                 const gh_title_player_view *source)
 {
   if (!s || !m || !source || !s->b.player || !s->b.take_object || !s->b.model || !s->b.work ||
-      s->b.work->room != 0x204 || !m->enemy_entry || m->work != s->b.work ||
+      (s->b.work->room != 0x204&&s->b.work->room != 0x607) || !m->enemy_entry || m->work != s->b.work ||
       m->enemy_entry->b.init != s->b.init || !m->motion_owner ||
-      !gh_r204_3b7_armed_bound(m->motion_owner) || source != &m->enemy_entry->object.view ||
+      !(s->b.work->room==0x204?gh_r204_3b7_armed_bound(m->motion_owner):
+        gh_r607_3b7_row(m->motion_owner)!=0) || source != &m->enemy_entry->object.view ||
       source->size < 0x1898)
     return 0;
   const gh_player_frame_bindings *b = &s->b;

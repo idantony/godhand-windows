@@ -31,15 +31,35 @@ int main(int argc,char**argv){
    C(u(s)==overshoot[i][1]&&u(c)==overshoot[i][2]);
    C(fegetround()==modes[mode]&&fetestexcept(FE_ALL_EXCEPT)==flags);
   }
-  /* The standalone cosine accepts unreduced inputs, while the two-lane
-   * sine/cosine entry retains its separate reduced-domain contract. */
+  /* Both scalar entries evaluate the unreduced original polynomial.
+   * 1F7EF0 signs the SQRT lane by input sign, even beyond pi; wrapping
+   * or libc sine would produce different signs on these authored starts. */
   C(gh_id_cos_reference_001f7fb8(4.0f, &c) == GH_ID_OK && isfinite(c));
   C(gh_id_cos_reference_001f7fb8(-4.0f, &a) == GH_ID_OK && u(c) == u(a));
   C(fegetround() == modes[mode] && fetestexcept(FE_ALL_EXCEPT) == flags);
   c = 19;
   C(gh_id_cos_reference_001f7fb8(f(0x7f800000), &c) == GH_ID_UNSUPPORTED && c == 19);
   s=17;c=19;
-  C(gh_id_sincos_reference(f(0x40490fdc),&s,&c)==GH_ID_UNSUPPORTED&&s==17&&c==19);
+  {
+    static const uint32_t unreduced[][3] = {{0x40490fdcu, 0x00000000u, 0xbf800000u},
+                                            {0xc0490fdcu, 0x80000000u, 0xbf800000u},
+                                            /* R601 SSD0 authored maximum:120*binary32(0x3D00ADFD). */
+                                            {0x4071463au, 0x3f1676c4u, 0xbf4f1d6eu},
+                                            {0xc071463au, 0xbf1676c4u, 0xbf4f1d6eu},
+                                            {0x40800000u, 0x3f41b78au, 0xbf275c72u},
+                                            {0xc0800000u, 0xbf41b78au, 0xbf275c72u}};
+    for (unsigned i = 0; i < sizeof(unreduced) / sizeof(*unreduced); i++) {
+      C(gh_id_sincos_reference(f(unreduced[i][0]), &s, &c) == GH_ID_OK);
+      C(u(s) == unreduced[i][1] && u(c) == unreduced[i][2]);
+      C(fegetround() == modes[mode] && fetestexcept(FE_ALL_EXCEPT) == flags);
+    }
+    s = 17;
+    c = 19;
+    C(gh_id_sincos_reference(f(0x7f7fffffu), &s, &c) == GH_ID_UNSUPPORTED && s == 17 && c == 19);
+    C(gh_id_sincos_reference(f(0x7f800000u), &s, &c) == GH_ID_UNSUPPORTED && s == 17 && c == 19);
+    C(gh_id_sincos_reference(f(0xff800000u), &s, &c) == GH_ID_UNSUPPORTED && s == 17 && c == 19);
+    C(fegetround() == modes[mode] && fetestexcept(FE_ALL_EXCEPT) == flags);
+  }
   C(gh_id_angle_reference_001f7d48(2.35318f,&a)==GH_ID_OK&&u(a)==u(2.35318f));
   C(gh_id_angle_reference_001f7d48(f(0x40c90fdb),&a)==GH_ID_OK&&a==0);
   C(gh_id_angle_reference_001f7d48(f(0x40490fdc),&a)==GH_ID_OK&&a<0);C(gh_id_angle_reference_001f7d48(f(0xc0490fdc),&a)==GH_ID_OK&&a>0);

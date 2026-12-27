@@ -9,8 +9,8 @@ static int r603_c8_row(const gh_game_effects *effects, const gh_actor_model *mod
       actor != &model->enemy_entry->object.view || !row.bytes || row.size != 0x2f0)
     return 0;
   static const uint32_t groups[][4] = {
-      {4, 0x49a960u, 5, 0x2cdef378u}, {10, 0x49ca10u, 4, 0x7279d32du}, {11, 0x49d5e0u, 4, 0x365ef5fdu}};
-  for (unsigned j = 0; j < 3; j++)
+      {9, 0x49c420u, 2, 0xc0b0e2f0u}, {4, 0x49a960u, 5, 0x2cdef378u}, {10, 0x49ca10u, 4, 0x7279d32du}, {11, 0x49d5e0u, 4, 0x365ef5fdu}};
+  for (unsigned j = 0; j < sizeof(groups)/sizeof(*groups); j++)
     if (member == groups[j][0]) {
       gh_effect_view est;
       const gh_object_view *resource = &model->enemy_entry->resource;
@@ -37,7 +37,8 @@ static int r603_c8_request(const gh_effect_create_call *c, const gh_effect_creat
       c->request.selector != -1 || !c->configuration_nested_scale ||
       c->configuration_nested_scale != w(b->model->root.bytes + 0x114))
     return 0;
-  const uint8_t *fx = gh_r603_attack_effect_record(b->model, c->request.actor);
+  const uint8_t *fx = r603_pair3e_effect_record(b->model,c->request.actor);
+  if(!fx)fx=gh_r603_attack_effect_record(b->model,c->request.actor);
   return fx && fx[8] == c->request.index;
 }
 static int r603_c8_source_live(const gh_actor_model *model, const gh_object_source_witness *source)
@@ -75,8 +76,8 @@ static int r603_c8_retired_row(const gh_game_effects *effects, const esp_metadat
       gh_game_objects_validate_source(m->source.owner, &m->source, m->source.bytes, 5085312u))
     return 0;
   static const uint32_t groups[][4] = {
-      {4, 0x49a960u, 5, 0x2cdef378u}, {10, 0x49ca10u, 4, 0x7279d32du}, {11, 0x49d5e0u, 4, 0x365ef5fdu}};
-  for (unsigned j = 0; j < 3; j++)
+      {9, 0x49c420u, 2, 0xc0b0e2f0u}, {4, 0x49a960u, 5, 0x2cdef378u}, {10, 0x49ca10u, 4, 0x7279d32du}, {11, 0x49d5e0u, 4, 0x365ef5fdu}};
+  for (unsigned j = 0; j < sizeof(groups)/sizeof(*groups); j++)
     if (m->r603_c8_member == groups[j][0]) {
       const uint8_t *est = m->source.bytes + groups[j][1];
       const size_t bytes = 16 + groups[j][2] * 0x2f0u;
@@ -143,8 +144,8 @@ static int r603_c8_bank_epoch(gh_effect_view bank, const gh_object_source_witnes
 static int r603_c8_bank_row(gh_effect_view bank, unsigned member, const uint8_t *row)
 {
   static const uint32_t groups[][3] = {
-      {4, 0x49a960u - 0x497540u, 5}, {10, 0x49ca10u - 0x497540u, 4}, {11, 0x49d5e0u - 0x497540u, 4}};
-  for (unsigned j = 0; j < 3; j++)
+      {9, 0x49c420u - 0x497540u, 2}, {4, 0x49a960u - 0x497540u, 5}, {10, 0x49ca10u - 0x497540u, 4}, {11, 0x49d5e0u - 0x497540u, 4}};
+  for (unsigned j = 0; j < sizeof(groups)/sizeof(*groups); j++)
     if (member == groups[j][0])
       for (unsigned i = 0; i < groups[j][2]; i++)
         if (row == bank.bytes + groups[j][1] + 16 + i * 0x2f0u)

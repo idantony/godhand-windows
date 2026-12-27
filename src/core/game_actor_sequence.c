@@ -3,6 +3,7 @@
 #include "game_actor_motion_r301_armed16.h"
 #include "game_enemy_actor.h"
 #include "game_enemy_r204_3b7_movement.h"
+#include "game_actor_motion_r607_3b7.h"
 #include "game_actor_motion_late_take.h"
 #include "game_actor_motion_r805_attack.h"
 #include "game_enemy_r402_short_grab.h"
@@ -360,7 +361,7 @@ static int normalize_weapon_swing_program(gh_actor_motion *s,unsigned program)
  }
  /*44C970[3B7-361] ->2C861C (room2:23),
   *44CAD0[3B7-361] ->2C8688 (CORE11D). Pin the actual typed hand. */
- if (!s->pending_sound.bank && weapon && gh_r204_3b7_armed_bound(s)) {
+ if (!s->pending_sound.bank && weapon && (gh_r204_3b7_armed_bound(s)||gh_r607_3b7_row(s))) {
    const gh_enemy_actor *enemy = (const gh_enemy_actor *)s->b.model->enemy_entry;
    const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(&enemy->timers);
    if (held && held->weapon && weapon == &held->weapon->object.view && held->weapon->kind == 0x3b7) {

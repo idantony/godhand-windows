@@ -41,7 +41,20 @@ static int check_stun_trail_wave(gh_game_effects *effects,unsigned slot,const gh
         !pc&&fegetround()==modes[i]&&word(p+0x260)==0x40390e78&&word(p+0x26c)==0x3f88f5c2&&
         word(p+0x280)==0xbd588010&&word(p+0x288)==0xbc0dd720);
   memcpy(p,sample,sizeof(sample));
-  const uint32_t bad=i&1?0x7fc00000:0x40490fdc;
+  /* Original1F7EF0 evaluates beyond pi. This one-ULP case has an
+   * exact binary32 polynomial result, independently of caller rounding. */
+  float outside, sv = 9, cv = 9, only_cos = 9;
+  memcpy(&outside, &(uint32_t){0x40490fdc}, 4);
+  CHECK(!gh_id_sincos_reference(outside, &sv, &cv) && !gh_id_cos_reference_001f7fb8(outside, &only_cos) &&
+        fegetround() == modes[i]);
+  uint32_t sb, cb, ob;
+  memcpy(&sb, &sv, 4);
+  memcpy(&cb, &cv, 4);
+  memcpy(&ob, &only_cos, 4);
+  CHECK(sb == 0 && cb == 0xbf800000u && ob == cb);
+  /* Finite polynomial overflow and NaN remain unsupported; neither
+   * may partially commit the X or Z wave before the failure. */
+  const uint32_t bad = i & 1 ? 0x7fc00000 : 0x7f7fffff;
   memcpy(p+0x260+(i>>1)*8,&bad,4);
   uint8_t rejected[0x400];memcpy(rejected,p,sizeof(rejected));
   CHECK(gh_esp14_position_move_002fd610(effects,slot,v,1,1,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_EFFECT_UNSUPPORTED&&

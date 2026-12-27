@@ -101,10 +101,63 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
   * suspends scenario tasks, so a request cannot be used to hide this stop. */
  C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&s->r604_frontier==0x8d4&&s->r604_set.stage==2&&s->r604_set.index==UINT8_MAX&&gh_heap_used(heap)==completed&&serial==saved_serial);
  C(gh_game_services_task_status(s,&pc)==GH_SCENE_STEP_UNSUPPORTED&&pc==0x8d4&&!strcmp(gh_game_services_frontier_module(s),"r604.rel"));
+ /* Original RELA60 wrapper getPos is zero when stamp0 was really retired.
+  * Both existing ISO runs exercise1000/1001 without synthesizing an enemy. */
+ const int used = (flags & 0x40000000u) != 0;
+ const size_t at_count = gh_scene_at_native_unit_count(&s->scene_at), tail_heap = gh_heap_used(heap);
+ gh_sound_control sound = {0};
+ sound.bgm_state_13c = 1;
+ s->b.sound_control = &sound;
+ s->b.math_globals = &math;
+ C(room_r604_boss_tail(s, 2, &pc) && pc == 0xa60 && sound.bgm_state_13c == 1 &&
+   gh_scene_at_native_unit_count(&s->scene_at) == at_count);
+ work.room = 0x605;
+ C(room_r604_boss_tail(s, used, &pc) && pc == 0xa60 && sound.bgm_state_13c == 1);
+ work.room = 0x604;
+ s->b.math_globals = NULL;
+ C(room_r604_boss_tail(s, used, &pc) && pc == 0x295ab8 && gh_heap_used(heap) == tail_heap);
+ s->b.math_globals = &math;
+ C(!room_r604_boss_tail(s, used, &pc) && !pc && !sound.bgm_state_13c && gh_heap_used(heap) == tail_heap &&
+   gh_scene_at_native_unit_count(&s->scene_at) == at_count + 1 &&
+   u32(s->r604_work.pointer) == original_counter);
+ gh_at_native_unit message = room_r604_message_unit(s, (uint8_t *)s->r604_work.pointer + 4);
+ C(message.bytes == (uint8_t *)s->r604_work.pointer + 4 && message.size == 0x9c &&
+   message.bytes[0x35] == 4 && message.bytes[0x3a] == 2 && message.bytes[0x3b] == 8 &&
+   message.bytes[0x5e] == used && message.bytes[0x5f] == 0x10);
+ const float shape[11] = {0, 2, 1, -1, -1, -1, 1, 1, 1, 1, -1};
+ C(!memcmp(message.bytes + 8, shape, sizeof(shape)) && !u32(message.bytes + 0x48));
+ gh_at_native_unit refused = {0};
+ const float origin[3] = {0};
+ C(gh_scene_at_add_r604_message_002c2f90(&s->scene_at, s->r604_work, origin, used, &refused) ==
+       GH_AT_UNSUPPORTED &&
+   gh_scene_at_native_unit_count(&s->scene_at) == at_count + 1 && gh_heap_used(heap) == tail_heap);
+ C(!room_r604_message_unit(s, copy).bytes &&
+   gh_game_services_r103_message_action(s, copy, &pc) == GH_ACTION_STEP_UNSUPPORTED);
+ gh_scene_at_task_request mq = {message, 1, 2, 0x2c2330, 0, 2};
+ gh_game_action_buttons_reset_001f72c0(&s->action_buttons);
+ C(!gh_game_services_stage2_action_offer(s, &mq, &pc) && !pc);
+ mq.mode = 14;
+ C(gh_game_services_stage2_action_offer(s, &mq, &pc) == GH_AT_UNSUPPORTED);
+ mq.mode = 2;
+ const uint8_t saved_trigger = message.bytes[0x3b];
+ message.bytes[0x3b] = 2;
+ C(gh_game_services_stage2_action_offer(s, &mq, &pc) == GH_AT_UNSUPPORTED);
+ message.bytes[0x3b] = saved_trigger;
+ memcpy(copy, message.bytes, sizeof(copy));
+ mq.unit.bytes = copy;
+ C(gh_game_services_stage2_action_offer(s, &mq, &pc) == GH_AT_UNSUPPORTED);
+ /* The next original test advances the independent door. No fake task success. */
+ s->r604_frontier = 0x8d4;
  gh_menu_state menu={0};C(!gh_scene_message_initialize_002aea18(&s->scene_ui,&menu,&room,0));gh_display_state display={0};gh_screen_fade fade={0};C(!gh_display_state_from_elf(&display,elf,elf_size)&&!gh_display_static_initialize_002a48a8(&display,1,0xffff));gh_game_loop loop={.work=&work,.game_state={4}};gh_game_door_bindings db={.work=&work,.loop=&loop,.scenario={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario},.messages=&s->scene_ui,.prepare=&s->prepare,.player=&s->title_player,.scene_step=&s->step,.fade=&fade,.display=&display,.external=null_aux,.context=s};C(!gh_game_door_from_elf(&s->door,elf,elf_size));gh_action_step_status action=gh_game_services_room_jump_action(s,&db,jump.bytes,&pc);fprintf(stderr,"R604 door action%d pc%x doorpc%x target%x point%u kind%u flags%u force%u fade%u\n",action,pc,s->door.frontier,s->door.target_room,s->door.point,s->door.kind,s->door.flags,s->door.force3a,fade.time);C(!action&&!pc&&s->door.target_room==0x602&&s->door.point==0&&s->door.kind==0&&s->door.flags==2&&!s->door.force3a&&fade.time==30);
 
  C(!gh_enemy_ems_release_native(&s->enemies,&pc));for(unsigned i=0;i<16;i++)C(!gh_task_threads_cancel(s->scenario_threads,(int32_t)i));C(!gh_task_threads_destroy(s->scenario_threads));s->scenario_threads=NULL;
- C(!gh_scene_at_quit_002c1270(&s->scene_at,&pc)&&!gh_effect_create_begin_native_shutdown(effects)&&!gh_om_factory_release(&s->om_factory)&&!release_stage2_room_init(s)&&!s->r604_work.pointer&&!s->r604_stage&&!s->r604_frontier);C(!release_stage2_room_init(s));
+ C(!gh_scene_at_quit_002c1270(&s->scene_at, &pc));
+ size_t borrowed_bytes = 0;
+ C(!gh_heap_allocation_bytes(heap, s->r604_work, &borrowed_bytes) && borrowed_bytes == 0xa0 &&
+   u32(s->r604_work.pointer) == original_counter);
+ C(!gh_effect_create_begin_native_shutdown(effects) && !gh_om_factory_release(&s->om_factory) &&
+   !release_stage2_room_init(s) && !s->r604_work.pointer && !s->r604_stage && !s->r604_frontier);
+ C(!release_stage2_room_init(s));
  C(!gh_room_module_release(&s->module)&&!gh_scene_meshes_release_prefix(&s->meshes)&&!gh_scene_dynamic_release(&dynamic)&&!gh_collision_scroll_mutation_release(&s->r100.collision)&&!gh_scene_actors_reset_0012e800(&s->scene_tables));
  C(!gh_game_title_player_release(&s->title_player)&&!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&s->pools)&&!gh_game_room_pack_release(&s->room_pack)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));gh_stage_textures_destroy(textures);free(light);C(hash(raw,rn)==rh&&!memcmp(&mt,&init->random,sizeof(mt)));free(init);for(unsigned i=0;i<6;i++)free(files[i]);free(raw);free(save);free(stage);gh_effect_create_forget_on_owner_destroy(effects);free(core);free(s);

@@ -60,7 +60,7 @@ static inline int gh_r607_lighter_parameters(const gh_actor_motion_bindings *b, 
   } else if (state == 0x300 && p[0x2f6] <= 3 && blend == 10) {
     rows[count++] = gh_enemy_home_row(0x201, p[0x2f6] >= 2, 0, 0);
     rows[count++] = gh_enemy_home_row(0x201, p[0x2f6] >= 2, 0, 1);
-  } else if (state == 0x1300 && p[0x2f6] <= 1 && blend == 10) {
+  } else if ((state == 0x1300 || state == 0x600) && p[0x2f6] <= 1 && blend == 10) {
     /*219388's actual supplied right-hand Zippo override. The behavior
    * caller proves the live typed3B7 or unarmed C0 selection separately. */
     rows[count++] = 0x4f4;

@@ -2398,7 +2398,7 @@ static gh_action_step_status room_stage2_action(void *context,uint32_t entry,voi
             GH_ACTION_STEP_ARGUMENT:GH_ACTION_STEP_OK;
     }
     if ((host->work.room == 0x303 || host->work.room == 0x506 || host->work.room == 0x205 ||
-         host->work.room == 0x600 || gh_room_boss_message(host->work.room)) &&
+         host->work.room == 0x600 || host->work.room == 0x604 || gh_room_boss_message(host->work.room)) &&
         entry == 0x2c2330)
       return gh_game_services_r103_message_action(host->services, argument, frontier);
     if(entry==0x1c20c8&&(host->work.room==0x204||host->work.room==0x301||host->work.room==0x500))

@@ -443,8 +443,16 @@ int gh_enemy3031_motion_parameters(const gh_actor_motion_bindings *b, size_t mot
   }
  if(e->request.object_kind==0x230&&word(p+0x2f4)==0x100&&!start&&blend==3)
   return r->file_extent>=0x5c&&motion==word(r->bytes+0x54)&&candidate==word(r->bytes+0x58);
- if(e->request.object_kind==0x232&&word(p+0x2f4)==0x200&&!start&&!blend)
-   return r->file_extent==86464u&&motion==word(r->bytes+0x24)&&candidate==word(r->bytes+0x28);
+ if ((e->request.object_kind == 0x232 || e->request.object_kind == 0x231) && word(p + 0x2f4) == 0x200 &&
+     !start && !blend) {
+   const int flight = e->request.object_kind == 0x232
+                          ? r->file_extent == 86464u
+                          : (e->b.work->room == 0x600 && e->request.entry_number >= 0x3b &&
+                             e->request.entry_number <= 0x3f && !e->request.flags &&
+                             !e->request.appearance && e->request.dependency_kind == 0x231 &&
+                             !e->request.dependency_flags && r->file_extent == 58816u);
+   return flight && motion == word(r->bytes + 0x24) && candidate == word(r->bytes + 0x28);
+ }
  if((e->request.object_kind!=0x231&&e->request.object_kind!=0x232)||p[0x2f4]||p[0x2f7]>1)return 0;
   if (!p[0x2f5] && (!p[0x2f6] || p[0x2f6] == 2)) {
     row = p[0x2f6] ? 0x14 : 0xc;
@@ -782,7 +790,7 @@ gh_actor_motion_status gh_enemy3031_move(gh_enemy3031 *s, const gh_enemy_actor_b
       return move_stop(s, p[0x2f4] == 1 ? 0x279670 : 0x279678);
     if (p[0x2f5] >= 6)
       p[0x2f5] = 0;
-    if (p[0x2f5] > 1 && !(e->request.object_kind==0x232 && p[0x2f5]==2)) {
+    if (p[0x2f5] > 1 && !((e->request.object_kind==0x232||e->request.object_kind==0x231) && p[0x2f5]==2)) {
       static const uint32_t callees[] = {0x278690, 0x278878, 0x278940, 0x278c30, 0x279390, 0x278e18};
       return move_stop(s, callees[p[0x2f5]]);
     }
@@ -831,12 +839,12 @@ gh_actor_motion_status gh_enemy3031_move(gh_enemy3031 *s, const gh_enemy_actor_b
       s->frontier = s->call.frontier ? s->call.frontier : 0x2a8578;
       return result;
     }
-    if(e->request.object_kind==0x232&&p[0x2f5]==2)r401_em32_flight_begin(s);
+    if((e->request.object_kind==0x232||e->request.object_kind==0x231)&&p[0x2f5]==2)r401_em32_flight_begin(s);
     ++p[0x2f6];
     s->move_stage = 3;
   }
   if (s->move_stage == 3) {
-    if (e->request.object_kind == 0x232 && p[0x2f5] == 2) {
+    if ((e->request.object_kind == 0x232 || e->request.object_kind == 0x231) && p[0x2f5] == 2) {
       gh_actor_motion_status result = r401_em32_flight_step(s, b, player);
       if (result)
         return result;

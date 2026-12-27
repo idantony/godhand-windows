@@ -413,11 +413,15 @@ static gh_effect_status update_10(gh_esp_update_call *c,const gh_effect_esp_view
            gh_actor_matrix_extract_euler_00147c88(world, b->atan_coeff, rotation, b->policy, &frontier))
     return stop(c, frontier ? frontier : 0x147c88, GH_EFFECT_UNSUPPORTED);
   memcpy(color,p+0x188,sizeof(color));
-  status=ev24?gh_effect_create_ev24_nested_002effec(&c->nested,b->storage.effects,c->slot,c->serial,
-      world+12,rotation,color,mul(rf(p+0x2c4),rf(p+0x20))):
-    r704?gh_effect_create_r704_esp10_nested(&c->nested,b->storage.effects,c->slot,c->serial,
-      world+12,rotation,color,mul(rf(p+0x2c4),rf(p+0x20))):
-    gh_effect_create_ev07_nested_002effec(&c->nested,tag,world+12,rotation,color,mul(rf(p+0x2c4),rf(p+0x20)));
+  status = (ev24 || gh_effect_event_ev28_esp10_bound(b->storage.effects, v))
+               ? gh_effect_create_r004_nested_002effec(&c->nested, b->storage.effects, c->slot, c->serial,
+                                                       world + 12, rotation, color,
+                                                       mul(rf(p + 0x2c4), rf(p + 0x20)))
+           : r704 ? gh_effect_create_r704_esp10_nested(&c->nested, b->storage.effects, c->slot, c->serial,
+                                                       world + 12, rotation, color,
+                                                       mul(rf(p + 0x2c4), rf(p + 0x20)))
+                  : gh_effect_create_ev07_nested_002effec(&c->nested, tag, world + 12, rotation, color,
+                                                          mul(rf(p + 0x2c4), rf(p + 0x20)));
   if(status)return stop(c,0x2effec,status);
  }
  const gh_effect_create_bindings nested={.storage=b->storage,.work=b->work,.random=b->random,

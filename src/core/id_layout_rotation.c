@@ -48,7 +48,9 @@ static gh_id_error cosine_polynomial(float theta,float*out){
  return GH_ID_OK;
 }
 static gh_id_error sincos_original(float theta,float*s,float*c){
- if(fabsf(theta)>bits(0x40490fdb))return GH_ID_UNSUPPORTED;
+ /* Original1F7EF0 has no range reduction or +/-pi guard. R601 SSD0
+  * uses (50+70*random_signed)*pi/100, which legitimately exceeds pi.
+  * Keep the original polynomial/sign/VSQRT(abs) and finite-result checks. */
  float p;
  gh_id_error status=cosine_polynomial(theta,&p);
  if(status)return status;

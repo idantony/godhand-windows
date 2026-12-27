@@ -301,6 +301,8 @@ r603_team_follow_call(gh_enemy202_move *s, const gh_title_player_view *team[5], 
         same != &self->object)
       return stop(s, 0x293b68, GH_ACTOR_MOTION_UNSUPPORTED);
     gh_enemy_actor *peer_actor = (gh_enemy_actor *)(void *)peer;
+    put(self->object.view.bytes+0x6b4,peer->handle);
+    put(peer->object.view.bytes+0x6b4,self->handle);
     s->enemy->em70_team_partner.entry = peer;
     s->enemy->em70_team_partner.handle = peer->handle;
     s->enemy->em70_team_partner.resource = peer->resource.source;

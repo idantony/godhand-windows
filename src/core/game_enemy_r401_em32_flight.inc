@@ -1,5 +1,7 @@
-/* Original278940..278C2C, actual R401 cEm32(232). The same original
- * idle/start C1, Step/root and model/solid tail remain in3031.c. */
+/* Original278940..278C2C shared cEm31/cEm32 flight: R401232 and
+ * the actual five R600231 outer guards. Keep each owned MD0 and exact
+ * row24. Height/turn are selected by the original constructor byte2FC,
+ * without another random draw. Step/root and model/solid tail stay shared. */
 #include "id_layout_rotation.h"
 static void r401_em32_flight_begin(gh_enemy3031 *s)
 {
@@ -19,8 +21,13 @@ static gh_actor_motion_status r401_em32_flight_step(gh_enemy3031 *s, const gh_en
 {
   gh_enemy_entry *e = &s->entry;
   uint8_t *p = e->object.view.bytes;
-  if (!gh_enemy3031_model_owner(&s->model.model) || e->b.work->room != 0x401 ||
-      e->request.object_kind != 0x232 || word(p + 0x564) != 0x232 || word(p + 0x2f4) != 0x10200u ||
+  const int native_flight =
+      (e->b.work->room == 0x401 && e->request.object_kind == 0x232 && word(p + 0x564) == 0x232) ||
+      (e->b.work->room == 0x600 && e->request.object_kind == 0x231 && word(p + 0x564) == 0x231 &&
+       e->request.entry_number >= 0x3b && e->request.entry_number <= 0x3f && !e->request.flags &&
+       !e->request.appearance && !e->request.dependency_flags && e->resource.file_extent_known &&
+       e->resource.file_extent == 58816u);
+  if (!gh_enemy3031_model_owner(&s->model.model) || !native_flight || word(p + 0x2f4) != 0x10200u ||
       !player || !player->alias_f0 || !e->object.view.alias_f0 || !b->canonical_rate ||
       !s->motion.original_call.complete || s->motion.original_call.start_frame_bits ||
       s->motion.original_call.blend_frames || s->motion.original_call.flags ||

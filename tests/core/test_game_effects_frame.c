@@ -37,9 +37,87 @@ int main(int argc,char**argv){C(argc==3);FILE*f=fopen(argv[2],"rb");C(f&&!fseek(
  C(gh_game_effects_frame_update_0030f228(&call,&b)==GH_EFFECT_UNSUPPORTED&&call.frontier==0x3060b0&&call.emitter_stage==5&&call.emitter_spawn_count==1&&call.esp_started&&call.esp_call.stage==3&&w(esp+0x100000)==0x80000000&&w(emit+0x180)==0x3f800000&&w(emit+0x228)==0x3f800000&&w(emit+0x30)==0&&w(emit+0x34)==0x80000000&&w(emit+0x38)==0&&w(emit+0x114)==0x800000&&w(emit+0x220)==particle_seed&&!memcmp(&after_particle,&init->random,sizeof(after_particle))&&memcmp(&before_particle,&after_particle,sizeof(after_particle)));
  gh_effect_esp_view particle;C(!gh_effect_create_esp_at(effects,0,&particle)&&particle.type==6&&!particle.initialized&&particle.payload==esp&&particle.payload_size==0x400&&particle.record.bytes==private_ssd+first_est+16&&!particle.actor&&!particle.selector&&particle.emitter_serial==call.emitter_serial&&particle.serial==call.esp_call.serial&&w(esp+0xf0)==0x44e6d8&&esp[0x102]==6&&w(esp+0x11c)==0x6000000&&w(esp+0x188)==0x3f800000&&w(esp+0x194)==0x3f800000&&w(esp+0x28c)==0x3f800000&&w(esp+0x29c)==0x3f800000&&w(esp+0x104)==0x40&&w(esp+0x220)==particle_seed&&!w(esp+0x110)&&w(esp+0x10c)==0x2200);
  uint8_t retained[0x260],retained_esp[0x400];memcpy(retained,emit,sizeof(retained));memcpy(retained_esp,esp,sizeof(retained_esp));gh_esp_create_call copied_particle=call.esp_call;gh_esp_create_bindings particle_bind={.storage=b.storage,.random=&init->random,.work=&work,.policy=GH_STATIC_BINARY32_REFERENCE,.globals=&globals};C(gh_game_esp_create_00300e30(&copied_particle,&particle_bind)==GH_EFFECT_ARGUMENT);
- for(unsigned fm=0;fm<4;fm++){C(!fesetround(modes[fm])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));C(gh_game_effects_frame_update_0030f228(&call,&b)==GH_EFFECT_UNSUPPORTED&&call.frontier==0x3060b0&&call.emitter_spawn_count==1&&!memcmp(retained,emit,sizeof(retained))&&!memcmp(retained_esp,esp,sizeof(retained_esp))&&!memcmp(&after_particle,&init->random,sizeof(after_particle)));C(fegetround()==modes[fm]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);}C(!fesetround(FE_TONEAREST));/* A malformed phase step still exceeds the original sine reference domain after
-  * the single wrap. Keep exercising retry behavior after particle initialization. */
- private_ssd[first_est+16+0x3c]=0xff;private_ssd[first_est+16+0x3d]=0x7f;private_ssd[first_est+16+0x28c]=(uint8_t)image_bank;private_ssd[first_est+16+0x28d]=(uint8_t)(image_bank>>8);C(gh_game_effects_frame_update_0030f228(&call,&b)==GH_EFFECT_UNSUPPORTED&&call.frontier==0x1f7ef0&&call.esp_call.complete&&call.esp_call.stage==12);uint32_t local_seed=particle_seed*UINT32_C(0x19660d)+UINT32_C(0x3c6ef35f);local_seed=local_seed*UINT32_C(0x19660d)+UINT32_C(0x3c6ef35f);for(unsigned draw=0;draw<16;draw++)local_seed=local_seed*UINT32_C(0x19660d)+UINT32_C(0x3c6ef35f);C(call.emitter.record.bytes[0x291]==1&&call.emitter.record.bytes[0x292]==1);C(w(esp+0x220)==local_seed&&w(emit+0x220)==particle_seed&&w(emit+0x1e8)==0x40&&w(esp+0x11c)==0xe7000000&&w(esp+0x20)==0x3f800000&&w(esp+0x24)==0x3f800000&&w(esp+0x28)==0x3f800000&&w(esp+0x144)==0x3f800000&&w(esp+0x148)==0x3f800000&&!memcmp(&after_particle,&init->random,sizeof(after_particle)));memcpy(retained_esp,esp,sizeof(retained_esp));for(unsigned fm=0;fm<4;fm++){C(!fesetround(modes[fm]));C(gh_game_effects_frame_update_0030f228(&call,&b)==GH_EFFECT_UNSUPPORTED&&call.frontier==0x1f7ef0&&call.esp_call.complete&&call.esp_call.stage==12&&!memcmp(retained_esp,esp,sizeof(retained_esp))&&w(esp+0x220)==local_seed);}C(!fesetround(FE_TONEAREST));C(w(esp+0x124)==0&&w(esp+0x128)==0&&w(esp+0x12c)==0&&w(esp+0x130)==0x3f800000&&w(esp+0x138)==0&&!esp[0x187]&&w(esp+0x2b0)==w(call.emitter.record.bytes+0x16c)&&w(esp+0x2b4)==w(call.emitter.record.bytes+0x13c)&&w(esp+0x2b8)==w(call.emitter.record.bytes+0x140)&&w(esp+0x2bc)>=1&&w(esp+0x2bc)<=32);const uint32_t kernel_golden[25]={0x3d25c4a6u,0x3d24f0feu,0x3d227c58u,0x3d1e7954u,0x3d1905f6u,0x3d124a36u,0x3d0a7611u,0x3d01bf5bu,0x3cf0beaau,0x3cdd2085u,0x3cc91641u,0x3cb50b22u,0x3ca16044u,0x3c8e69f3u,0x3c78dbc6u,0x3c5744a6u,0x3c385be2u,0x3c1c5117u,0x3c0338a1u,0x3bda1df5u,0x3bb37968u,0x3b92354eu,0x3b6bd88fu,0x3b3c53aau,0x3b14e2bcu};C(w(esp+0x2bc)==25&&w(esp+0x2b4)==0x41200000&&w(esp+0x2b8)==0x3f800000);for(unsigned g=0;g<32;g++){int32_t offset=g?((g&1)?(int32_t)((g-1)/2):-(int32_t)(g/2)):0;C(globals.gaussian_weights_61b5c0[g]==(g<25?kernel_golden[g]:0));C(globals.gaussian_offsets_61b540[g]==(g<25?(uint32_t)offset:0));}C(call.esp_count==1&&call.esp_stage==1);uint32_t kernel_first=globals.gaussian_weights_61b5c0[0];globals.gaussian_weights_61b5c0[0]=0x3f123456u;C(gh_game_effects_frame_update_0030f228(&call,&b)==GH_EFFECT_UNSUPPORTED&&call.frontier==0x1f7ef0&&call.esp_count==1&&globals.gaussian_weights_61b5c0[0]==0x3f123456u);globals.gaussian_weights_61b5c0[0]=kernel_first;C(!gh_effect_create_esp_at(effects,0,&particle)&&particle.initialized&&particle.globals==&globals&&particle.texture.bytes&&particle.texture.size&&particle.secondary_texture.bytes==particle.texture.bytes);gh_esp_create_call full_pool={0};C(!gh_esp_create_begin_00300e30(&full_pool,0,call.emitter_serial));for(unsigned word=0;word<32;word++)put(esp+0x100000+word*4,0xffffffffu);C(!gh_game_esp_create_00300e30(&full_pool,&particle_bind)&&full_pool.complete&&!full_pool.allocated&&!memcmp(&after_particle,&init->random,sizeof(after_particle)));for(unsigned word=0;word<32;word++)put(esp+0x100000+word*4,word?0:0x80000000u);int actor_match=0;uint32_t actor_frontier=0;C(!gh_effect_create_actor_match(effects,0,0,NULL,&actor_match,&actor_frontier)&&actor_match&&!actor_frontier);C(!gh_effect_create_actor_match(effects,0,0,&player,&actor_match,&actor_frontier)&&!actor_match);gh_effect_release_bindings esp_release=b.storage;esp_release.actor_match=gh_effect_create_actor_match;esp_release.context=effects;unsigned released_slot;/* Authored ambient 306200 mode 1 sends this live type-6 child to 2FBE50. */
+ for (unsigned fm = 0; fm < 4; fm++) {
+   C(!fesetround(modes[fm]) && !feclearexcept(FE_ALL_EXCEPT) && !feraiseexcept(FE_DIVBYZERO));
+   C(gh_game_effects_frame_update_0030f228(&call, &b) == GH_EFFECT_UNSUPPORTED &&
+     call.frontier == 0x3060b0 && call.emitter_spawn_count == 1 &&
+     !memcmp(retained, emit, sizeof(retained)) && !memcmp(retained_esp, esp, sizeof(retained_esp)) &&
+     !memcmp(&after_particle, &init->random, sizeof(after_particle)));
+   C(fegetround() == modes[fm] && fetestexcept(FE_ALL_EXCEPT) == FE_DIVBYZERO);
+ }
+ C(!fesetround(FE_TONEAREST)); /* Original1F7EF0 has no +/-pi guard: a large authored signed phase
+  * step is not itself malformed. Finish this same real constructor,
+  * then inject a genuine nonfinite scale-velocity multiplier. This
+  * fixture reaches2FD378 at Update stage9 before any radial wave;
+  * retain its atomic-retry and no-extra-RNG negative case. */
+ private_ssd[first_est + 16 + 0x3c] = 0xff;
+ private_ssd[first_est + 16 + 0x3d] = 0x7f;
+ private_ssd[first_est + 16 + 0x28c] = (uint8_t)image_bank;
+ private_ssd[first_est + 16 + 0x28d] = (uint8_t)(image_bank >> 8);
+ C(!gh_game_esp_create_00300e30(&call.esp_call, &call.esp_call.b) && call.esp_call.complete &&
+   call.esp_call.stage == 12);
+ put(esp + 0x154, 0x7fc00000u);
+ C(gh_game_effects_frame_update_0030f228(&call, &b) == GH_EFFECT_UNSUPPORTED && call.frontier == 0x2fd078 &&
+   call.esp_update.stage == 9 && call.esp_call.complete && call.esp_call.stage == 12);
+ uint32_t local_seed = particle_seed * UINT32_C(0x19660d) + UINT32_C(0x3c6ef35f);
+ local_seed = local_seed * UINT32_C(0x19660d) + UINT32_C(0x3c6ef35f);
+ for (unsigned draw = 0; draw < 16; draw++)
+   local_seed = local_seed * UINT32_C(0x19660d) + UINT32_C(0x3c6ef35f);
+ C(call.emitter.record.bytes[0x291] == 1 && call.emitter.record.bytes[0x292] == 1);
+ C(w(esp + 0x220) == local_seed && w(emit + 0x220) == particle_seed && w(emit + 0x1e8) == 0x40 &&
+   w(esp + 0x11c) == 0xe7000000 && w(esp + 0x20) == 0x3f800000 && w(esp + 0x24) == 0x3f800000 &&
+   w(esp + 0x28) == 0x3f800000 && w(esp + 0x144) == 0x3f800000 && w(esp + 0x148) == 0x3f800000 &&
+   !memcmp(&after_particle, &init->random, sizeof(after_particle)));
+ memcpy(retained_esp, esp, sizeof(retained_esp));
+ for (unsigned fm = 0; fm < 4; fm++) {
+   C(!fesetround(modes[fm]));
+   C(gh_game_effects_frame_update_0030f228(&call, &b) == GH_EFFECT_UNSUPPORTED &&
+     call.frontier == 0x2fd078 && call.esp_update.stage == 9 && call.esp_call.complete &&
+     call.esp_call.stage == 12 && !memcmp(retained_esp, esp, sizeof(retained_esp)) &&
+     w(esp + 0x220) == local_seed);
+ }
+ C(!fesetround(FE_TONEAREST));
+ C(w(esp + 0x124) == 0 && w(esp + 0x128) == 0 && w(esp + 0x12c) == 0 && w(esp + 0x130) == 0x3f800000 &&
+   w(esp + 0x138) == 0 && !esp[0x187] && w(esp + 0x2b0) == w(call.emitter.record.bytes + 0x16c) &&
+   w(esp + 0x2b4) == w(call.emitter.record.bytes + 0x13c) &&
+   w(esp + 0x2b8) == w(call.emitter.record.bytes + 0x140) && w(esp + 0x2bc) >= 1 && w(esp + 0x2bc) <= 32);
+ const uint32_t kernel_golden[25] = {0x3d25c4a6u, 0x3d24f0feu, 0x3d227c58u, 0x3d1e7954u, 0x3d1905f6u,
+                                     0x3d124a36u, 0x3d0a7611u, 0x3d01bf5bu, 0x3cf0beaau, 0x3cdd2085u,
+                                     0x3cc91641u, 0x3cb50b22u, 0x3ca16044u, 0x3c8e69f3u, 0x3c78dbc6u,
+                                     0x3c5744a6u, 0x3c385be2u, 0x3c1c5117u, 0x3c0338a1u, 0x3bda1df5u,
+                                     0x3bb37968u, 0x3b92354eu, 0x3b6bd88fu, 0x3b3c53aau, 0x3b14e2bcu};
+ C(w(esp + 0x2bc) == 25 && w(esp + 0x2b4) == 0x41200000 && w(esp + 0x2b8) == 0x3f800000);
+ for (unsigned g = 0; g < 32; g++) {
+   int32_t offset = g ? ((g & 1) ? (int32_t)((g - 1) / 2) : -(int32_t)(g / 2)) : 0;
+   C(globals.gaussian_weights_61b5c0[g] == (g < 25 ? kernel_golden[g] : 0));
+   C(globals.gaussian_offsets_61b540[g] == (g < 25 ? (uint32_t)offset : 0));
+ }
+ C(call.esp_count == 1 && call.esp_stage == 1);
+ uint32_t kernel_first = globals.gaussian_weights_61b5c0[0];
+ globals.gaussian_weights_61b5c0[0] = 0x3f123456u;
+ C(gh_game_effects_frame_update_0030f228(&call, &b) == GH_EFFECT_UNSUPPORTED && call.frontier == 0x2fd078 &&
+   call.esp_update.stage == 9 && call.esp_count == 1 && globals.gaussian_weights_61b5c0[0] == 0x3f123456u);
+ globals.gaussian_weights_61b5c0[0] = kernel_first;
+ C(!gh_effect_create_esp_at(effects, 0, &particle) && particle.initialized &&
+   particle.globals == &globals && particle.texture.bytes && particle.texture.size &&
+   particle.secondary_texture.bytes == particle.texture.bytes);
+ gh_esp_create_call full_pool = {0};
+ C(!gh_esp_create_begin_00300e30(&full_pool, 0, call.emitter_serial));
+ for (unsigned word = 0; word < 32; word++)
+   put(esp + 0x100000 + word * 4, 0xffffffffu);
+ C(!gh_game_esp_create_00300e30(&full_pool, &particle_bind) && full_pool.complete && !full_pool.allocated &&
+   !memcmp(&after_particle, &init->random, sizeof(after_particle)));
+ for (unsigned word = 0; word < 32; word++)
+   put(esp + 0x100000 + word * 4, word ? 0 : 0x80000000u);
+ int actor_match = 0;
+ uint32_t actor_frontier = 0;
+ C(!gh_effect_create_actor_match(effects, 0, 0, NULL, &actor_match, &actor_frontier) && actor_match &&
+   !actor_frontier);
+ C(!gh_effect_create_actor_match(effects, 0, 0, &player, &actor_match, &actor_frontier) && !actor_match);
+ gh_effect_release_bindings esp_release = b.storage;
+ esp_release.actor_match = gh_effect_create_actor_match;
+ esp_release.context = effects;
+ unsigned released_slot; /* Authored ambient 306200 mode 1 sends this live type-6 child to 2FBE50. */
  C(!gh_game_effect_release_00306200(&esp_release,NULL,0x2200,1,&actor_frontier,&released_slot)&&
    !actor_frontier&&released_slot==0&&w(esp+0x100000)==0x80000000u&&
    w(esp+0x100080)==0x80000000u&&!w(esp+0x100100));

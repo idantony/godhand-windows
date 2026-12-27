@@ -50,7 +50,7 @@ gh_scene_at_status gh_scene_at_initialize_units_002c0f90(gh_scene_at_manager*s,c
  if(!s||!b||!heap||(reference!=0&&reference!=1))return GH_AT_ARGUMENT;
  struct gh_scene_at_units*t=s->native_units;
  if(!t){t=calloc(1,sizeof(*t));if(!t)return GH_AT_BOUNDS;t->heap=heap;t->source=b->bytes;t->room=room;t->reference=(uint8_t)reference;s->native_units=t;s->ready=0;s->frontier=0;s->detail=0;
-  static const char*names[]={"SCA","MEH","SCI","SCL"};size_t count=room==0x603?13:(room==0x103||room==0x600)?10:room==0x303||room==0x501?9:8;
+  static const char*names[]={"SCA","MEH","SCI","SCL"};size_t count=room==0x603?13:(room==0x103||room==0x600)?10:room==0x303||room==0x501||room==0x604?9:8;
   s->units[0]=(gh_at_unit_view){0};s->units[1]=(gh_at_unit_view){0};for(unsigned g=0;g<16;g++)s->heads[g]=(gh_at_link){g?GH_AT_LINK_SLOT:GH_AT_LINK_END,g?g-1:0};
   for(unsigned g=0;g<4;g++){gh_bundle_entry e={0};gh_bundle_error be=gh_bundle_find(b,names[g],0,&e);if(be&&be!=GH_BUNDLE_NOT_FOUND)return fail(s,0x31ccf0,g,GH_AT_BOUNDS);s->headers[g]=e;if(!e.bytes||e.size<8||h(e.bytes+4)!=0x100)continue;unsigned n=h(e.bytes+6);if(e.size<16||(size_t)n>(e.size-16)/0x9c)return fail(s,0x2c0f90,g,GH_AT_BOUNDS);count+=n;}
   t->nodes=calloc(count,sizeof(*t->nodes));if(!t->nodes)return GH_AT_BOUNDS;t->capacity=count;
@@ -162,9 +162,9 @@ size_t gh_scene_at_native_unit_count(const gh_scene_at_manager*s){return s&&s->n
 
 /* R103 REL1000 and R303 REL0760 supply the same 2x2 message area
  * parameters. Transfer the room allocation only after validating all rows. */
-static gh_scene_at_status add_message_areas(gh_scene_at_manager *s,uint16_t room,
+static gh_scene_at_status add_message_areas_at(gh_scene_at_manager *s,uint16_t room,
  gh_r207_allocation memory,const float positions[][3],gh_at_native_unit *output,
- unsigned count,uint16_t first)
+ unsigned count,uint16_t first,unsigned offset)
 {
  if(!s||!s->ready||!s->native_units||!memory.pointer||!memory.owner||!positions||!output)
   return GH_AT_ARGUMENT;
@@ -172,10 +172,12 @@ static gh_scene_at_status add_message_areas(gh_scene_at_manager *s,uint16_t room
  size_t bytes=0;
  if(units->room!=room||!units->reference||units->count>units->capacity||
     units->capacity-units->count<count||count>(room==0x603?5u:2u)||
-    gh_heap_allocation_bytes(units->heap,memory,&bytes)||bytes!=count*0x9cu)
+    gh_heap_allocation_bytes(units->heap,memory,&bytes)||bytes!=count*0x9cu+offset||
+    (offset&&(room!=0x604||offset!=4||count!=1||(first!=0x1000&&first!=0x1001))))
   return fail(s,0x2c2f90,0,GH_AT_UNSUPPORTED);
 
- for(size_t i=0;i<units->count;++i)if(units->nodes[i].owned.pointer==memory.pointer)
+ for(size_t i=0;i<units->count;++i)if(units->nodes[i].owned.pointer==memory.pointer||
+    units->nodes[i].view.bytes==(uint8_t*)memory.pointer+offset)
   return fail(s,0x2c2f90,0,GH_AT_UNSUPPORTED);
  uint8_t records[5][0x9c]={{0}};
  fenv_t prior;
@@ -213,15 +215,34 @@ static gh_scene_at_status add_message_areas(gh_scene_at_manager *s,uint16_t room
  }
  if(fesetenv(&prior)||!finite)return fail(s,0x1f88a8,0,GH_AT_BOUNDS);
 
- memcpy(memory.pointer,records,count*0x9cu);
+ memcpy((uint8_t*)memory.pointer+offset,records,count*0x9cu);
  for(unsigned i=0;i<count;++i){
   node *entry=&units->nodes[units->count++];
-  if(!i)entry->owned=memory;
-  entry->view=(gh_at_native_unit){(uint8_t *)memory.pointer+i*0x9c,0x9c,(uint32_t)units->count};
+  if(!i&&!offset)entry->owned=memory;
+  entry->view=(gh_at_native_unit){(uint8_t *)memory.pointer+offset+i*0x9c,0x9c,(uint32_t)units->count};
   insert(s,entry,1);
   output[i]=entry->view;
  }
  return GH_AT_OK;
+}
+
+static gh_scene_at_status add_message_areas(gh_scene_at_manager *s, uint16_t room,
+                                            gh_r207_allocation memory, const float positions[][3],
+                                            gh_at_native_unit *output, unsigned count, uint16_t first)
+{
+  return add_message_areas_at(s, room, memory, positions, output, count, first, 0);
+}
+
+/* R604 RELA70..ADC borrows work+4; only room teardown owns the A0 allocation. */
+gh_scene_at_status gh_scene_at_add_r604_message_002c2f90(gh_scene_at_manager *s, gh_r207_allocation memory,
+                                                         const float position[3], int used,
+                                                         gh_at_native_unit *out)
+{
+  if (!position || (used != 0 && used != 1))
+    return GH_AT_ARGUMENT;
+  float xyz[1][3];
+  memcpy(xyz, position, sizeof(xyz));
+  return add_message_areas_at(s, 0x604, memory, xyz, out, 1, (uint16_t)(0x1000 + used), 4);
 }
 
 gh_scene_at_status gh_scene_at_add_r103_messages_002c2f90(gh_scene_at_manager *s,

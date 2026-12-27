@@ -44,6 +44,8 @@ static inline unsigned gh_event_authored_camera_count(unsigned event)
  if(event==0x16)return 8;
  if(event==0x23)return 14;
  if(event==0x24)return 14;
+ if(event==0x27)return 9;
+ if(event==0x28)return 17;
  if(event==0x19||event==0x20)return 18;
  if(event==0x5d)return 8;
  if(event==0x5e)return 7;
@@ -606,13 +608,23 @@ static inline int gh_event_authored_track_domain(unsigned event,unsigned cameras
  /* Exact fingerprints of the supplied original event records. Native
   * consumers still evaluate mounted light/filter payloads in order. */
  if (event == 0x5d || event == 0x5e || event == 0x5f ||
-     event == 0x23 || event == 0x24 ||
+     event == 0x23 || event == 0x24 || event == 0x27 || event == 0x28 ||
      event == 0x19 || event == 0x20 || event == 0x16 || event == 0x15 || event == 0x2d || event == 0x4c || event == 0x6f || event == 0x36 ||
      event == 0x37 || event == 0x4a || event == 0x4b || event == 0x5a || event == 0x5b) {
    static const struct {
      unsigned event, component, count, stride;
      uint32_t hash;
    } rows[] = {/* Factory fights: light, filter and layer tracks from the mounted DATs. */
+               {0x27, 5, 2, 96, 0x956289bdu},
+               {0x27, 6, 1, 28, 0x6fef0f84u},
+               {0x27, 7, 12, 744, 0x59d4d922u},
+               {0x27, 10, 8, 40, 0xbac924a5u},
+               {0x27, 14, 27, 68, 0x9ddb25efu},
+               {0x28, 5, 1, 96, 0x7d36086eu},
+               {0x28, 6, 1, 28, 0x27026818u},
+               {0x28, 7, 14, 744, 0x314202a0u},
+               {0x28, 10, 5, 40, 0xe75eeee6u},
+               {0x28, 14, 57, 68, 0x7fb36767u},
                {0x23, 5, 1, 96, 0x3373d498u},
                {0x23, 6, 3, 28, 0x96413757u},
                {0x23, 7, 16, 744, 0x39ecbb75u},

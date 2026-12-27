@@ -61,10 +61,8 @@ static int r600_reinforcement_owner(const gh_enemy202_move *s, const uint8_t *p)
       !registered_stage6_owner(s, p) || !registered_own_motion_resource(s))
     return 0;
   const gh_enemy_request *r = &s->enemy->entry.request;
-  if (r->object_kind != 0x20d ||
-      !((r->entry_number>=20&&r->entry_number<=25&&!r->appearance)||
-        (r->entry_number>=27&&r->entry_number<=30&&r->appearance==6)) ||
-      r->flags != 0x44020000u || s->enemy->timers.held || word(p + 0x6ec) || word(p + 0x6f0))
+  if (!gh_r600_wave_request(r) || !gh_r600_reinforcement_binding(&s->runtime.motion->b) ||
+      s->enemy->timers.held || word(p + 0x6ec) || word(p + 0x6f0))
     return 0;
   const unsigned dep = word(p + 0x564);
   return gh_r600_md0_dependency(dep) || dep == 0x21a || dep == 0x22c;

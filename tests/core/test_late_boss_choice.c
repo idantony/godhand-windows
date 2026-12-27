@@ -745,6 +745,13 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
   late_put((uint8_t*)&work+0x210,frame+1);
   const unsigned old_state=late_word(p+0x2f4)&0xffffu;
 
+  /* This fixture measures the idle, approach and sidestep handoff.
+   * The next 21A538 now consumes its own MT draw and spawns BC effects.
+   * Stop on natural selection before adding those to the sidestep counts. */
+  if (room_id == 0x602 && old_state == 0x1500) {
+    C(!p[0x2f6] && !p[0x2f7] && !native_enemy.entry.reaction_move && sidesteps && side_returns);
+    break;
+  }
   if(old_state==0x600&&walks>=40){float close[4];memcpy(close,actor->view.alias_f0,16);float facing;memcpy(&facing,p+0x104,4);close[0]+=.1f*sinf(facing);close[2]+=.1f*cosf(facing);memcpy(player.view.alias_f0,close,16);memcpy(player.view.bytes+0x630,close,12);}
 
   if(old_state==0x600&&!p[0x2f6]){
@@ -807,8 +814,12 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  frame_bind.display=&display;r406_esp_visits=0;
  const uint32_t retire_flags=late_word(p+0x250);const uint8_t slot_flag=init->enemies[native_enemy.entry.slot*20+16];
  #include "r406_ranged_fixture.inc"
- if(room_id==0x602){C(sidesteps&&side_returns&&boundary==0x21a538);fprintf(stderr,"SIDESTEP R602 completeMoves%u naturalReturns%u next%X\n",sidesteps,side_returns,boundary);}
- #include "r406_projectile_fixture.inc"
+ if (room_id == 0x602) {
+   C(sidesteps && side_returns && !boundary && late_word(p + 0x2f4) == 0x1500);
+   fprintf(stderr, "SIDESTEP R602 completeMoves%u naturalReturns%u selected 1500\n", sidesteps,
+           side_returns);
+ }
+#include "r406_projectile_fixture.inc"
  if(room_id!=0x406){C(retry_proved&&part_births==(room_id==0x602?2u:4u)&&late_part_esp_visits);C(late_parts_seen==((UINT64_C(1)<<25)|(UINT64_C(1)<<(room_id==0x602?35:21))));}
  for(unsigned drain=0;drain<(room_id==0x406?600u:180u);drain++)late_fx_step(&effect_frame,&frame_bind,&part_births);
  for(unsigned mask=0;mask<8;mask++)C(!late_word(emit+0x26000+mask*4));for(unsigned mask=0;mask<32;mask++)C(!late_word(esp+0x100000+mask*4));

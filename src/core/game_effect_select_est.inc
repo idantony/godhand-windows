@@ -1134,17 +1134,17 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   const int ev6c=cut&&b->work->room==0x603&&c->request.index==12&&ev6c_last_est(entry);
   const int ev6b=cut&&b->work->room==0x605&&ev6b_world10_burst_est(c->request.index,entry);
   const int ev5d=cut&&b->work->room==0x500&&ev5d_world10_burst_est(c->request.index,entry);
-  const int ev24=cut&&ev24_nested_request(c,b)&&ev24_nested_est(c->request.index,entry);
+  const int r004=cut&&r004_nested_request(c,b)&&(ev24_nested_est(c->request.index,entry)||ev28_world_est(c->request.index,entry));
   const int ev21b=cut&&b->work->room==0x504&&c->request.index==11&&c->count==24;
   const int group=(((b->work->room==2||b->work->room==0x202)&&c->request.index==2)||(b->work->room==0x504&&c->request.index==1))&&c->request.bank==1&&c->count==4;
   const int ev07=cut&&b->work->room==2&&c->request.index==13&&c->count==7;
   const int ev09=cut&&b->work->room==0x202&&c->request.index==7&&c->count==8;
   const int ev22=cut&&b->work->room==0x504&&c->request.index==7&&c->count==5;
-  if(!(group||ev07||ev09||ev22||ev21b||final_world10||ev6c||ev6b||ev5d||ev24)||!c->owner->event_registered_41c||!c->configuration_positioned||
+  if(!(group||ev07||ev09||ev22||ev21b||final_world10||ev6c||ev6b||ev5d||r004)||!c->owner->event_registered_41c||!c->configuration_positioned||
      c->request.actor||c->request.mode!=-1||c->request.selector!=-1||
      c->configuration_nested_group!=1||c->configuration_nested_flags!=(cut?6u:2u))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
-  if (ev6b||ev5d||ev24) {
+  if (ev6b||ev5d||r004) {
     /* Full mounted EST identity above certifies the original group1
     * children. Native traversal preserves their EST order and timers. */
   } else if (ev6c) {

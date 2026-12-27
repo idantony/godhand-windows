@@ -127,7 +127,10 @@ struct voice {
  const uint8_t *counter_resource;
  size_t counter_resource_bytes;
  uint8_t registered_r504_melee15;
+ uint8_t registered_r603_pair3e,r603_pair3e_detached;
+ uint32_t r603_pair3e_handle;
  uint8_t registered_em60_charge1a;
+ uint8_t registered_r602_melee;
  uint8_t registered_r504_ranged23;
  uint8_t registered_r303_attack;
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
@@ -4556,9 +4559,11 @@ static int literal_pending_sound_row(const gh_actor_motion *m, unsigned count, u
 static int r300_md1_wait_voice_live(const struct voice *);
 static int r300_md3_attack_voice_live(const struct voice *);
 static int r300_245_melee_voice_live(const struct voice *);
+#include "se_voice_r603_pair3e.inc"
 static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  const uint8_t *data,size_t bytes)
 {
+  if(v->registered_r603_pair3e)return r603_pair3e_voice_live(s,v)&&data==v->finite_resource&&bytes==v->finite_resource_bytes;
   if (v->r301_step_detached)
     return !v->model && v->source_owner && v->part_index == -1 && v->registered_finite_voice &&
            v->finite_source_known && v->finite_source.kind == 0x270 && v->finite_source.owner &&
@@ -6298,6 +6303,7 @@ static int literal_pending_sound_row(const gh_actor_motion *m, unsigned count, u
 /* EM60 original30BC/30C0: five literal records; positive bank is the
  * owner's resolved local SES, including CORE-AA ->local10. */
 #include "se_voice_em60_charge1a.inc"
+#include "se_voice_r602_em64_melee.inc"
 static int em60_heavy22_voice_birth(const struct voice *v, const gh_sequence_sound_proof *o)
 {
   if(em60_charge1a_voice_birth(v,o,1))return 1;
@@ -6366,6 +6372,7 @@ static int em60_heavy22_pcm(const struct voice *v, const gh_sequence_sound_proof
 #include "se_voice_r204_unarmed_md0_attack.inc"
 #include "se_voice_r204_far_exchange_attack.inc"
 #include "se_voice_r600_outer.inc"
+#include "se_voice_r606_ema2_recovery.inc"
 static int r204_3b7_room_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                const uint8_t *sample)
 {
@@ -6830,6 +6837,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r204_3b7_jump75_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r204_3b7_jump75_voice(v, origin, sample->data);
+  if(r606_ema2_recovery_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,3,sample,tail)&&sample->size==16&&tail->size>=16&&
+           r606_ema2_recovery_voice(v,origin,sample->data);
   if(r600_outer_voice(v,origin,NULL))
     return !gh_audio_sample_at(s->registry,2,(int16_t)h(v->descriptor+4),sample,tail)&&
            sample->size==16&&tail->size>=16&&r600_outer_voice(v,origin,sample->data);
@@ -6845,6 +6855,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r504_em60_ranged23_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r504_em60_ranged23_voice(v, origin, sample->data);
+  if (r602_em64_melee_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r602_em64_melee_voice(v,origin,sample->data);
   if (em60_charge1a_pcm(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && em60_charge1a_pcm(v, origin, sample->data);
@@ -6989,6 +7002,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && partner_attack_voice(v, origin, sample->data);
   }
+  if(r603_pair3e_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r603_pair3e_voice(v,origin,sample->data);
   if (r603_recovery_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r603_recovery_voice(v, origin, sample->data);
@@ -7643,7 +7659,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
         r301_em0c_reverse44_voice(v, origin, NULL) || r301_em0c_step_voice(v, origin, NULL) ||
         r301_em0c_attack_voice(v, origin, NULL) || r403_em06_jump_voice(v, origin, NULL) || r403_em06_follow_voice(v, origin, NULL) ||
         r301_em0c_jump_voice(v, origin, NULL) || r303_em78_attack_voice(v, origin, NULL) ||
-        em60_charge1a_pcm(v,origin,NULL) ||
+        r602_em64_melee_voice(v,origin,NULL) || em60_charge1a_pcm(v,origin,NULL) ||
         r504_em60_melee15_voice(v, origin, NULL) || r202_step || r202_run_step || boss_step ||
         r204_far_attack_voice(v, origin, NULL) || r204_md0_attack_voice(v, origin, NULL) ||
         r204_3b7_armed_voice(v, origin, NULL) ||
@@ -7740,6 +7756,11 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
  v->registered_r303_attack=(uint8_t)r303_em78_attack_voice(v,origin,NULL);
  v->registered_r504_ranged23=(uint8_t)r504_em60_ranged23_voice(v,origin,NULL);
  v->registered_em60_charge1a=(uint8_t)em60_charge1a_pcm(v,origin,NULL);
+ v->registered_r602_melee = (uint8_t)r602_em64_melee_voice(v, origin, NULL);
+ if (r603_pair3e_voice(v, origin, NULL)) {
+   v->registered_r603_pair3e = (uint8_t)(w(v->model->root.bytes + 0x564) == 0x274 ? 2 : 1);
+   v->r603_pair3e_handle = v->model->enemy_entry->handle;
+ }
  v->registered_r504_melee15=(uint8_t)r504_em60_melee15_voice(v,origin,NULL);
  v->registered_finite_voice=1;v->finite_resource=resource;v->finite_resource_bytes=bytes;
  v->finite_sample=sample.data;v->finite_sample_tail=tail.data;v->finite_sample_tail_bytes=tail.size;
@@ -9505,6 +9526,7 @@ static int r801_projectile_hit_live(const struct voice*v)
 #include "se_voice_r700_36a_hit.inc"
 #include "se_voice_r300_ticket.inc"
 #include "se_voice_r505_3b0.inc"
+#include "se_voice_r604_ts.inc"
 static int radial_or_om364_one_shot(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *row,const uint8_t *sample)
 {
@@ -10158,7 +10180,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int ema2_timer_voice=(adsr2==0x5fcb&&
     (ema2_timer_cue_profile(candidate,bank,program,p,descriptor.data)||
      ema3_recovery_cue(candidate,bank,program,p,descriptor.data)||
-     ema2_home_cue_profile(candidate,bank,program,p,descriptor.data)||
+     (r606_ema2_recovery_voice(candidate,NULL,descriptor.data)||
+      ema2_home_cue_profile(candidate,bank,program,p,descriptor.data))||
      ema2_death_cue_profile(candidate,bank,program,p,descriptor.data)||
      ema8_reaction_cue_profile(candidate,bank,program,p,descriptor.data)))||
     (adsr2==0x5fc0&&(r102_ema2_poison_profile(candidate,bank,program,p,descriptor.data)||
@@ -10195,6 +10218,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int press_loop=press_cue&&program==0xb5;
  if(emad_loop||gate_loop||r806_loop||ts_loop||fuse_loop||fire_loop||press_loop||cart_loop||r201_machine_loop||r300_ticket_loop||r505_3b0_loop){
   const int r506=ts_loop&&bank==2&&program==0x73;
+  const int r604=ts_loop&&bank==2&&r604_ts_voice_program(s->registry,program,p);
   const int pyramid=ts_loop&&bank==2&&program==0x100;
   const int r206=ts_loop&&bank==2&&program==0x22&&w(p+4)==0x08100006u;
   /* R804's slot 4 and R206's slot 6 carry the same 723 ADPCM blocks. */
@@ -10202,6 +10226,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   const int lava=ts_loop&&bank==2&&(program==0x18||program==0x19);
   const unsigned rate=r201_machine_loop?14000u:fire_loop?18000u:fuse_loop?20000u:lava&&program==0x18?18000u:16000u;
   const size_t extent = r505_3b0_loop ? 23424u : r300_ticket_loop ? 6080u : r201_machine_loop ? 9392u : r806_loop    ? 15744u
+                        : r604 ? (program==0x22?723u:594u)*16u
                         : (r206||r804) ? 723u * 16u
                         : r506       ? 0x23a0u
                         : pyramid    ? 369u * 16u
@@ -10217,6 +10242,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
    * R204 internal sample table. The loop endpoints remain unchanged. */
   const uint32_t shift=lava&&r204_internal_bank(s->registry)?0x970u:0;
   const uint32_t offset = r505_3b0_loop ? 0x124e0u : r300_ticket_loop ? 0xb530u : r201_machine_loop ? 0x1cca0u : r806_loop        ? 0u
+                          : r604 ? (program==0x22?0xa9c0u:0x12db0u)
                           : r206           ? 0xac60u
                           : r804           ? 0x2b80u
                           : pyramid         ? (h(p+4)==10?0x1b70u:0u)
@@ -10232,6 +10258,13 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   if(w(descriptor.data)!=offset||w(descriptor.data+4)!=rate||
      adsr1!=0x80ff||adsr2!=(emad_loop?0x5fcb:0x5fc0)||w(descriptor.data+12)!=1||
      (emad_loop?tail.size!=extent:tail.size<extent))return PCM_UNSUPPORTED();
+  if (r604) {
+    uint64_t hash = UINT64_C(0xcbf29ce484222325);
+    for (size_t j = 0; j < extent; j++)
+      hash = (hash ^ tail.data[j]) * UINT64_C(0x100000001b3);
+    if (hash != (program == 0x22 ? UINT64_C(0x6f1b8817b7b6ff27) : UINT64_C(0x4d650849853dbec3)))
+      return PCM_UNSUPPORTED();
+  }
   result=gh_audio_decode_ps_adpcm_loop(tail.data,extent,&candidate->pcm);
   if(result){s->frontier=0x35fc;return result;}
   if (r300_ticket_loop &&
@@ -10264,7 +10297,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   }
   /* The stable PCM repeat is appended after the full first pass.
    * Authored ADPCM block 197 marks its source, not its host PCM position. */
-  const size_t repeat_block=(r206||r804)?160u:r506?122u:pyramid?64u:lava?(program==0x18?223u:58u):197u;
+  const size_t repeat_block=r604?(program==0x22?160u:164u):(r206||r804)?160u:r506?122u:pyramid?64u:lava?(program==0x18?223u:58u):197u;
   const size_t blocks=extent/16;
   if(ts_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=blocks*28u||
                candidate->pcm.loop_frames!=(blocks-repeat_block)*28u)){
@@ -11159,6 +11192,12 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
      {0xbe, 4, 2, 1, 48, 100, 1, 41620, 73870, 0x0501bb80, 0x02006571},
      {0xbf, 6, 3, 1, 48, 100, 1, 41332, 73371, 0x0501bb80, 0x02006571},
      {0xb9, 2, 1, 1, 48, 100, 1, 54490, 96768, 0x0501bb80, 0x02007f7f}};
+ /* R604 REL BE announcement,32 encounter and E0 bridge cue. */
+ static const sequence_clip r604_calls[] = {
+     {0x32, 8, 4, 2, 48, 100, 1, 213754, 189952, 0x0901bb80, 0x02004065},
+     {0xbe, 4, 2, 1, 48, 100, 1, 41620, 73870, 0x0501bb80, 0x02005a71},
+     {0xbf, 6, 3, 1, 48, 100, 1, 41332, 73371, 0x0501bb80, 0x02005a71},
+     {0xe0, 2, 1, 2, 49, 100, 1, 183622, 163164, 0x0901bb80, 0x02007f7f}};
  static const sequence_clip roulette={4,16,2,2,48,115,0,253952,225044,0x0901bb80,0x02007171};
  static const sequence_clip counter={7,20,2,2,49,112,1,253952,225044,0x05015dc0,0x02007171};
  static const sequence_clip devil_spawn={5,0,0,2,49,114,0,80734,71689,0x09015dc0,0x02007f7f};
@@ -11340,7 +11379,9 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(!strcmp(archive,"se/r200.afs"))return program==0x32?&r200_catapult:NULL;
  if(!strcmp(archive,"se/r201.afs"))return program==0x96?&r201_intro:program==0x97?&r201_machine:program==0x0d?&r201_complete:program==0x7e?&r201_sweep:NULL;
  if(!strcmp(archive,"se/r105.afs"))return program==0x32?&r105_gate:NULL;
- if(!strcmp(archive,"se/r600.afs"))return program==0x33?r600_calls:program==0x34?r600_calls+1:
+if(!strcmp(archive,"se/r604.afs"))return program==0x32?r604_calls:program==0xbe?r604_calls+1:
+   program==0xbf?r604_calls+2:program==0xe0?r604_calls+3:NULL;
+  if(!strcmp(archive,"se/r600.afs"))return program==0x33?r600_calls:program==0x34?r600_calls+1:
    program==0x32?r600_calls+2:program==0xbe?r600_calls+3:program==0xbf?r600_calls+4:
    program==0xb9?r600_calls+5:NULL;
  if(!strcmp(archive,"se/r102.afs")){
@@ -11769,7 +11810,8 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
  const int r206_lever=bank==2&&program==0x85&&r206_rock_bank(s->registry);
  const int r205_motor=bank==2&&program==0x85&&archive&&!strcmp(archive,"se/r205.afs");
  const int r600_wave_pcm=bank==2&&(program==0xc0||program==0xc1)&&archive&&!strcmp(archive,"se/r600.afs");
- const int wave_arrival=r600_wave_pcm||(bank==2&&(program==0xc0||program==0xc1)&&archive&&!strcmp(archive,"se/r702.afs"));
+ const int r604_wave_pcm=bank==2&&(program==0xc0||program==0xc1)&&archive&&!strcmp(archive,"se/r604.afs");
+ const int wave_arrival=r604_wave_pcm||r600_wave_pcm||(bank==2&&(program==0xc0||program==0xc1)&&archive&&!strcmp(archive,"se/r702.afs"));
  const int r600_unlock=bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r600.afs");
  /* R506 REL0690 requests2:14(-1,-1,0,0), the native unlock SE.
   * Its own SES sample0 is internal ADPCM even though the bank has AFS. */
@@ -11805,6 +11847,7 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
                    (program == 0x32 || program == 0x33 || program == 0x34 || program == 0xbe ||
                     program == 0xbf || program == 0xb9) &&
                    archive && !strcmp(archive, "se/r600.afs");
+  const int r604=bank==2&&(program==0x32||program==0xbe||program==0xbf||program==0xe0)&&archive&&!strcmp(archive,"se/r604.afs");
   const int r700=bank==2&&(program==0xff||program==0x101)&&archive&&!strcmp(archive,"se/r700.afs");
   const int r701=bank==2&&(program==0x104||program==0x28||program==0x29)&&
       archive&&!strcmp(archive,"se/r701.afs");
@@ -11812,11 +11855,11 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
   /* 2CE324 combines request flags with SES[20] and SES[24]<<8.
    * For the verified boss and gondola entries this yields 4. 2CE618
    * skips 2CAE10 when bit 0 is clear even with a room SEH table. */
-  if(!s->origin_scene_bound||(!r408_bridge&&!r507_ambush&&!boss&&!gondola&&!r702&&!r701&&!r700&&!r600&&(s->origin_seh||s->origin_seh_size)))
+  if(!s->origin_scene_bound||(!r408_bridge&&!r507_ambush&&!boss&&!gondola&&!r702&&!r701&&!r700&&!r600&&!r604&&(s->origin_seh||s->origin_seh_size)))
    return unsupported(s,0x2cae10);
   uint8_t selected[48];
   const uint8_t *profile = p;
-  if ((r702||r600) && program == 0xbe) {
+  if ((r702||r600||r604) && program == 0xbe) {
     /* The first member still carries the variant count in SES[21]. */
     if (p[0x21] != 1)
       return unsupported(s, 0x2cdff0);
@@ -11827,7 +11870,7 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
   if (boss ? !r8_boss_origin_profile(archive, p)
            : !sequence_profile_mode(sequence, profile,
                                     (r408_bridge || r507_ambush || bridge_sequence || r501_failure || tower || gondola ||
-                                     r702 || r701 || r700 || r600)
+                                     r702 || r701 || r700 || r600 || r604)
                                         ? 0u
                                         : 0x200u,
                                     tower ? 0 : 3))
@@ -11890,14 +11933,23 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
  } else if (wave_arrival) {
    const int second = program == 0xc1;
    if (!s->origin_scene_bound || w(p) != ((uint32_t)program << 16 | 2u) ||
-       w(p + 4) != (r600_wave_pcm?(second?0x02190007u:0x02170006u):(second ? 0x02190003u : 0x02170002u)) || w(p + 8) != (second ? 120u : 110u) ||
-       w(p + 12) != 0x00210000u || w(p + 16) != 0x00780078u || w(p + 20) != 0x005a0040u || w(p + 24) ||
-       w(p + 28) != 0x00ff0000u || w(p + 32) != 5u || w(p + 36) != 0x300u || w(p + 40) != 0xffffu ||
-       w(p + 44))
+       w(p + 4) != (r604_wave_pcm   ? (second ? 0x02190004u : 0x02170003u)
+                    : r600_wave_pcm ? (second ? 0x02190007u : 0x02170006u)
+                                    : (second ? 0x02190003u : 0x02170002u)) ||
+       w(p + 8) != (second ? 120u : 110u) || w(p + 12) != 0x00210000u || w(p + 16) != 0x00780078u ||
+       w(p + 20) != 0x005a0040u || w(p + 24) || w(p + 28) != 0x00ff0000u || w(p + 32) != 5u ||
+       w(p + 36) != 0x300u || w(p + 40) != 0xffffu || w(p + 44))
      return unsupported(s, 0x2cdff0);
    gh_sound_span descriptor, tail;
-   if (gh_audio_sample_at(s->registry, bank, r600_wave_pcm?(second?7:6):(second ? 3 : 2), &descriptor, &tail) != GH_AUDIO_OK ||
-       descriptor.size != 16 || w(descriptor.data) != (r600_wave_pcm?(second?0xb800u:0x8b20u):(second ? 0x31d0u : 0x1710u)) ||
+   if (gh_audio_sample_at(s->registry, bank,
+                          r604_wave_pcm   ? (second ? 4 : 3)
+                          : r600_wave_pcm ? (second ? 7 : 6)
+                                          : (second ? 3 : 2),
+                          &descriptor, &tail) != GH_AUDIO_OK ||
+       descriptor.size != 16 ||
+       w(descriptor.data) != (r604_wave_pcm   ? (second ? 0xd6f0u : 0x7d20u)
+                              : r600_wave_pcm ? (second ? 0xb800u : 0x8b20u)
+                                              : (second ? 0x31d0u : 0x1710u)) ||
        w(descriptor.data + 4) != 16000 || w(descriptor.data + 8) != 0x5fc080ffu || w(descriptor.data + 12))
      return unsupported(s, 0x35fc);
  } else if (r205_lever) {
@@ -12096,6 +12148,7 @@ static int ts_voice_program(const uint8_t *p)
 
 static int room_ts_voice_program(const gh_audio_registry *registry,int16_t program,const uint8_t *p)
 {
+ if(r604_ts_voice_program(registry,program,p))return 1;
  const char *archive=NULL;
  if(program==0x22){
    /*R803/R804 original SES22 share this exact descriptor, including
@@ -13022,6 +13075,7 @@ static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct v
                             candidate->descriptor) &&
         !ema2_timer_cue_profile(candidate, candidate->info.bank, candidate->info.program,
                                 candidate->descriptor, NULL) &&
+        !r606_ema2_recovery_voice(candidate,NULL,NULL) &&
         !ema3_recovery_cue(candidate, candidate->info.bank, candidate->info.program, candidate->descriptor,
                            NULL) &&
         !core_r101_weapon_player_impact_profile(candidate, candidate->info.bank, candidate->info.program,
@@ -14590,7 +14644,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    *capture its epoch even when the generic PCM descriptor is familiar.
    *It must not fall through as an unregistered mode2 legacy voice. */
   if (r504_em60_ranged23_voice(v, origin, NULL) || r501_em17_attack_voice(v, origin, NULL) ||
-      em60_charge1a_pcm(v, origin, NULL) || v->registered_r801_a8 ||
+      r602_em64_melee_voice(v,origin,NULL) || em60_charge1a_pcm(v, origin, NULL) || v->registered_r801_a8 ||
+      r603_pair3e_voice(v,origin,NULL) ||
       r506_entry_room_voice(v, origin, NULL) || r501_pl_long_voice(v, origin, NULL) ||
       r701_em26_entry_voice(v, origin, NULL) || r704_player_hold_voice(v, origin, NULL) ||
       r704_hold5e_voice(v, origin, NULL) || r805_entry_voice(v, origin, NULL) ||
@@ -14611,7 +14666,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       r303_em78_death_voice(v, origin, NULL) || r300_md23_wait_voice(v, origin, NULL) ||
       r304_guard20_entry_voice(v, origin, NULL) || r300_md23_death_voice(v, origin, NULL) ||
       r300_carrier_attack_voice(v, origin, NULL) || r300_carrier_jump_death_voice(v, origin, NULL) ||
-      r206_rear_evade_voice(v, origin, NULL) ||       r600_outer_voice(v,origin,NULL) ||
+      r206_rear_evade_voice(v, origin, NULL) ||       r606_ema2_recovery_voice(v,origin,NULL) ||
+      r600_outer_voice(v,origin,NULL) ||
       v->registered_em60_heavy22 || v->registered_r302_signal8f_adx || v->registered_r204_3b7_room_cue || v->registered_r201_pair_death ||
       v->registered_r204_unarmed_death || v->registered_r204_far_attack || v->registered_r204_md0_attack ||
       v->registered_r204_3b7_armed || r500_1a_throw_voice(v, origin, NULL) ||
@@ -14679,7 +14735,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        core_enemy_footstep_profile(v, v->info.bank, v->info.program, v->descriptor, NULL) ||
            r204_3bb_voice_profile(v, v->info.bank, v->info.program, v->descriptor, NULL) ||
            core_close_impact_profile(v, v->descriptor) ||
-           (v->registered_finite_voice && r605_em11_attack_voice(v, NULL, NULL)),
+           (v->registered_finite_voice && r605_em11_attack_voice(v, NULL, NULL)) ||
+           (v->registered_r603_pair3e && registered_finite_voice_profile(s,v,NULL) &&
+            r603_pair3e_voice(v,NULL,NULL)),
        (r301_hatch_voice(v) || (v->registered_r801_a8 && registered_finite_voice_profile(s,v,NULL)) ||
         registered_object_core_cue(v, v->info.bank, v->info.program, v->descriptor, NULL) ||
         (v->registered_r700_player37 && registered_finite_voice_profile(s,v,NULL) &&
@@ -15966,6 +16024,11 @@ gh_voice_status gh_se_voice_detach_actor_002ce488(gh_se_voice_engine *s, gh_acto
         r301_cannon_grab_voice(v, NULL, NULL);
     if (r301_step && !registered_finite_voice_profile(s, v, NULL))
       return unsupported(s, 0x2ce488);
+    if (v->registered_r603_pair3e) {
+      if (!r603_pair3e_voice_live(s, v) || !registered_finite_voice_profile(s, v, NULL))
+        return unsupported(s, 0x2ce488);
+      v->r603_pair3e_detached = 1;
+    }
     const int verified = v->verified_live_gain || save_map_live_mono_gain_cue(v);
     if (gh_actor_model_sound_return(model))
       return GH_VOICE_ARGUMENT;

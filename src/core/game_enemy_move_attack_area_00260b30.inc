@@ -25,6 +25,9 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         ((profile==0x12&&s->pending_ai_pc==0x233738)||
          ((profile==0x12||profile==0x13)&&s->pending_ai_pc==0x21fd50));
     const uint16_t cue=half(p+params+16);
+    const unsigned em64_row=r602_em64_attack_owner(s,p,1)?gh_r602_em64_attack_row(runtime->motion):0;
+    const int em64_box=em64_row&&profile==(em64_row==0x328c?0x33u:0x36u)&&
+      word(p+params+4)==80&&word(p+params+8)==0x3e&&word(p+params+12)==UINT32_MAX&&!cue;
     const int native276_give=r700_native15_give(s,p,params)||r700_native16_give(s,p,params);
     const int native276_fist=native276_give&&(profile==0x26||profile==0x27||profile==0x28||profile==0x2a);
     const unsigned equipped=enemy&&registered_em02_equipped_owner(s,p)&&equipped_resource_matches(s)?
@@ -55,7 +58,8 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
      *20/40 combination or60/40 exchange. Keep both parameter slots exact. */
     const int r204_armed_owner = enemy && runtime->entry == &enemy->entry &&
                                  runtime->motion == &enemy->motion.motion && s->substate67_stage == 186 &&
-                                 gh_r204_3b7_armed_bound(runtime->motion) && !word(p + params + 12);
+                                 (gh_r204_3b7_armed_bound(runtime->motion)||
+                                  gh_r607_3b7_row(runtime->motion)) && !word(p + params + 12);
     const int r204_combination = r204_armed_owner && s->pending_ai_pc == 0x21fd50 &&
                                  half(p + 0x2f4) == 0x1600 &&
                                  (p[0x2f6] == 3 || p[0x2f6] == 5 || p[0x2f6] == 7) && cue == 0x11d &&
@@ -203,6 +207,13 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     const int wave4_short=profile==1&&s->pending_ai_pc==0x21a538&&
         r101_arena_em27(runtime->entry->b.work,p)&&half(p+0x2f4)==0x1500&&
         p[0x2f6]==1&&!p[0x2f7]&&word(p+params+4)==20&&word(p+params+8)==0x37;
+    /*21A860's default144 keeps the original profile1/260FF0 box.
+     *Authenticate the real R600201/228 C1, never just the numeric profile. */
+    const int r600_short =
+        profile == 1 && r600_em01_attack_owner(s, p) && s->substate67_stage == 166 &&
+        word(p + 0x2f4) == 0x00011500u && completed_registered_motion_call(s, 0, 10, 0) &&
+        bound_attack_pair(s, (const uint16_t[]){0x144}, 1) && word(p + params + 4) == 20 &&
+        word(p + params + 8) == 0x37 && word(p + params + 12) == UINT32_MAX && !cue;
     const int r200_wave_far=profile==1&&s->pending_ai_pc==0x21a538&&
         word(p+0x564)==0x201&&(half(p+0x640)==6||half(p+0x640)==7)&&
         gh_enemy201_is_r200_entry(&runtime->entry->request,runtime->entry->b.work->room)&&
@@ -298,13 +309,13 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     const int em26_32_box = profile == 0x23 && s->pending_ai_pc == 0x22a3f8 && s->substate67_stage == 216 &&
                             gh_em26_32_bound(runtime->motion) && word(p + params + 4) == 5 &&
                             word(p + params + 8) == 0x3d && !word(p + params + 12) && cue == 0xf0;
-    if ((profile > 2 && !native276_give && !em26_32_box && !em60_heavy && !r704_box && !node_kick &&
+    if ((profile > 2 && !em64_box && !native276_give && !em26_32_box && !em60_heavy && !r704_box && !node_kick &&
          !em1f_give && !em60_box && !escort29 && !weapon_swing && !long_kick && !wide_kick &&
          !randomized_charge && !em14_special && !formation_capture && !devil_melee && !devil222_close && !em50_heavy &&
          !em08_guard && !r104_brace && !r104_wide && !alias_node_kick && !shield_box && !shield_wide) ||
         (profile == 1 && word(p + 0x564) != 0x200 && !r105_exchanged_enemy(runtime->entry->b.work, p) &&
          !r102_east_em27(runtime->entry->b.work, p) && !boss_attack && !wave4_short && !r200_wave_far &&
-         !alias_short && !r101_card_short && !balcony_short && !r402_md0_attack_owner(s, p)))
+         !r600_short && !alias_short && !r101_card_short && !balcony_short && !r402_md0_attack_owner(s, p)))
       return stop(s, 0x260b30, GH_ACTOR_MOTION_UNSUPPORTED);
     gh_hitarea_object *give=&runtime->hitareas->units[1];
     const uint8_t *node;
@@ -465,6 +476,21 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
       if (gh_hitarea_object_set_active_001fd668(&give[3], 1, &pc))
         return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
       memcpy(give[3].bytes + 0x10, math->zero_vector, 12);
+      if (gh_collision_pair_box_size_002baaa8(&shapes[3], size, &pc))
+        return stop(s, pc ? pc : 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
+      return GH_ACTOR_MOTION_OK;
+    }
+    if (em64_box) {
+      /*443FF0[33/36] ->262558/262470: original688 actor-local boxes. */
+      const float offset[] = {profile == 0x36 ? 1.0f : 0.0f, 0, profile == 0x36 ? 1.0f : 2.0f};
+      const float size[] = {1, 2, profile == 0x36 ? 1.5f : 1.0f};
+      if (gh_collision_pair_shape_offset_002bb258(&shapes[3], offset, &pc))
+        return stop(s, pc ? pc : 0x1fd888, GH_ACTOR_MOTION_UNSUPPORTED);
+      put_half(give[3].bytes + 0x46, 0x3e);
+      put(give[3].bytes + 0x4c, (uint32_t)power);
+      if (gh_hitarea_object_set_active_001fd668(&give[3], 1, &pc))
+        return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
+      memcpy(give[3].bytes + 0x10, rotation + 8, 12);
       if (gh_collision_pair_box_size_002baaa8(&shapes[3], size, &pc))
         return stop(s, pc ? pc : 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
       return GH_ACTOR_MOTION_OK;

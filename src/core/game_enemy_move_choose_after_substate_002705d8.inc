@@ -654,6 +654,32 @@ static int r600_initial_entry_return(const gh_enemy202_move *s, const uint8_t *p
          completed_interval_sample(m, p, 0);
 }
 
+/* REL4A0's real FF Zippo holder reaches436F00[2]->219F20 with
+ * its supplied-hand4F4 C1 (or original C0 after losing the hand).
+ * 219434 may already have selected0800/side before this same call. */
+static int r607_lighter_goto_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
+  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  if (!e || !m || s->runtime.entry != e || m != &s->enemy->motion.motion ||
+      s->runtime.timers != &s->enemy->timers || e->object.view.bytes != p ||
+      !gh_r607_lighter_resource(&m->b) || !registered_stage6_owner(s, p) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) || !positive_hp(p) ||
+      s->pending_ai_pc != 0x218c48 || word(p + 0x16c4) != 2 ||
+      (s->substate67_stage != 102 && s->substate67_stage != 104) ||
+      !((half(p + 0x2f4) == 0x1300 && p[0x2f6] == 1 && !p[0x2f7]) ||
+        (half(p + 0x2f4) == 0x800 && !p[0x2f6] && p[0x2f7] <= 1)) ||
+      word(p + 0x6ec) || word(p + 0x6f0) || s->runtime.timers->loose ||
+      gh_enemy_timers_room_weapon(s->runtime.timers) || !completed_registered_motion_call(s, 0, 10, 0) ||
+      !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || m->step_stage || m->sequence_stage ||
+      m->sequence_pending)
+    return 0;
+  const unsigned held = gh_enemy_timers_weapon_kind(s->runtime.timers);
+  if (held && held != 0x3b7)
+    return 0;
+  return bound_recovery_row(s, held == 0x3b7 ? 0x4f4 : 0xc0);
+}
+
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -1052,14 +1078,15 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         completed_registered_motion_call(s,0,10,return_motion->original_call.flags);
     const int r702_armed_sweep_return = s->pending_ai_pc == 0x233738 && s->substate67_stage == 186 &&
                                         s->state71_exit && mode == 0x4700 && p[0x2f6] == 1 && !p[0x2f7] &&
-                                        (r702_armed_owner(s, p)||gh_r301_armed47_bound(return_motion)) &&
+                                        (r702_armed_owner(s, p)||gh_r301_armed47_bound(return_motion)||
+                                         ((gh_r607_3b7_row(return_motion)==0x474||gh_r607_3b7_row(return_motion)==0x4a4))) &&
                                         completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
                                         (bound_recovery_row(s, 0x474) || bound_recovery_row(s, 0x4a4)||
                                          gh_r301_armed47_bound(return_motion)) &&
                                         r702_issued_attack_ended_sample(return_motion, p);
     const int r702_armed_combo_return =
         s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 186 && s->state71_exit && mode == 0x1600 &&
-        p[0x2f6] == 7 && !p[0x2f7] && (r702_armed_owner(s, p)||gh_r301_armed16_row(return_motion)==0x4e0) &&
+        p[0x2f6] == 7 && !p[0x2f7] && (r702_armed_owner(s, p)||gh_r301_armed16_row(return_motion)==0x4e0||gh_r607_3b7_row(return_motion)==0x4e0) &&
         completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) && bound_recovery_row(s, 0x4e0) &&
         r702_issued_attack_ended_sample(return_motion, p);
     const int r702_plain_long_return =
@@ -1082,7 +1109,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     /* 2141EC also chooses during the actual R702 dependency's chase C1.
      * Keep that issued pair across a second choice after the first wrote idle. */
     const int r702_armed_chase_return =
-        s->pending_ai_pc == 0x213ea8 && r702_armed_owner(s, p) && p[0x17c3] <= 1 && p[0x1864] <= 1 &&
+        s->pending_ai_pc == 0x213ea8 && (r702_armed_owner(s, p)||
+        (gh_r607_3b7_row(return_motion)==0x45c)) && p[0x17c3] <= 1 && p[0x1864] <= 1 &&
         em02_locomotion_call(s, 1) && !return_motion->step_stage && !return_motion->sequence_stage &&
         !return_motion->sequence_pending &&
         ((mode == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1 &&
@@ -1927,14 +1955,14 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 205 &&
           gh_r300_md3_combo_bound(return_motion) &&
           card_attack_ended(return_motion, p, 89, half(p + 0x3ac))) &&
-        !r600_initial_entry_return(s, p) && !r600_melee_end && !r600_walk_return && !r700_body_return &&
+        !r600_initial_entry_return(s, p) && !r607_lighter_goto_return(s,p) && !r600_melee_end && !r600_walk_return && !r700_body_return &&
         !(s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && r700_wave_idle_call(s, p)) &&
         !registered_flip_return && !registered_getup_return && !registered_chase_return &&
         !r402_md0_chase_return(s, p) && !r803_shield_chase_return && !r804_chase_return &&
         !r702_chase_return && !r702_armed_chase_return && !registered_reaction_return &&
         !paired_grab_attempt_return && !registered_counter_return &&
         !(s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 &&
-          (r303_em78_attack_owner(s, p, 1) || r605_em11_attack_owner(s, p, 1) ||
+          (r303_em78_attack_owner(s, p, 1) || r602_em64_attack_owner(s,p,1) || r605_em11_attack_owner(s, p, 1) ||
            r501_em16_attack_owner(s, p, 1)) &&
           return_motion->motion.frames &&
           card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac))) &&

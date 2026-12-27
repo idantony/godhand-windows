@@ -25,6 +25,11 @@ static unsigned r607_lighter_goto_row(const gh_enemy202_move *s, const uint8_t *
 }
 static int r607_lighter_walk_wall_jump(const gh_enemy202_move *s, const uint8_t *p)
 {
+  /* A 213710 approach and a 218C48 scripted walk issue the same wall
+   * query after the live 4F4/C0 sample. Only the latter owns a goto timer. */
+  if (s->pending_ai_pc == 0x213710 && s->substate67_stage == 80 && word(p + 0x2f4) == 0x10600u)
+    return r607_lighter_wall_owner(s, p) && completed_registered_motion_call(s, 0, 10, 0) &&
+           bound_recovery_row(s, r607_lighter_goto_row(s, p));
   const float timer = number(word(p + 0x16c0));
   return s->pending_ai_pc == 0x218c48 && s->substate67_stage == 100 && word(p + 0x2f4) == 0x11300u &&
          word(p + 0x16c4) == 2 && isfinite(timer) && timer > 0 && timer <= number(0x497423feu) &&

@@ -405,6 +405,12 @@ static gh_game_event_status extra_standalone(gh_event_actor_extra *s,
     if (request->source_kind == 0x650 || request->source_kind == 0x676) p[0x2b5] = (uint8_t)-10;
     if (request->packed_resource || request->source_kind == 0x61a || request->source_kind == 0x630 || request->source_kind == 0x631 ||
         request->source_kind == 0x634 || request->source_kind == 0x639) p[0x4d8] = 1;
+    /* REL 1AFC..1B1C sets the one-body flag for 630..63F. */
+    if (request->source_kind >= 0x63a && request->source_kind <= 0x63c && request->data &&
+        request->data->components && request->data->components->event_no == 0x28 && request->info &&
+        gh_event_actor_authored_source_kind(0x28, request->actor_index, request->source_kind,
+                                            request->info[4]))
+      p[0x4d8] = 1;
     if(request->source_kind==0x63b&&request->data&&request->data->components&&request->info&&
        gh_event_actor_authored_03_09_10(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]))p[0x4d8]=1;
     static const uint8_t one_body_meshes[][9] = {"HD_01", "z_hana", "z_hana_m"};
@@ -911,6 +917,9 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
       return extra_ev5f_el6e(s, request, handle, original_success, frontier);
     if (authored && request->source_kind == 0x671 &&
         (request->data->components->event_no == 0x5d || request->data->components->event_no == 0x5f))
+      return extra_standalone(s, request, handle, original_success, frontier);
+    /* EV28 uses the default REL1E0C/1E44/1E58 leaves. */
+    if (authored && request->data->components->event_no==0x28 && request->actor_index>=3)
       return extra_standalone(s, request, handle, original_success, frontier);
     /* REL1C84 and REL1E44 leave OMC7 and EL65/66 unparented. */
     if (authored && request->data->components->event_no == 0x24 &&

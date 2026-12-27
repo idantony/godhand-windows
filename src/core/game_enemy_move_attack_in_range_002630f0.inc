@@ -258,8 +258,15 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
     if (!(weapon_kind == 0x368 && (r501_deck_idle_choice(s, p) || r200_em29_368_idle_choice(s, p) ||
                                    r205_carrier_choice_source(s, p) == 2)) &&
         !stamp18 && !r101 && !r102 && !exchanged && !evade_armed &&
-        !(weapon_kind == 0x3b7 && ((s->substate67_stage == 79 && r204_3b7_approach_owner(s, p, 1)) ||
-                                   r204_3b7_idle_choice(s, p))) &&
+        !(weapon_kind == 0x3b7 &&
+          ((s->substate67_stage == 79 && r204_3b7_approach_owner(s, p, 1)) || r204_3b7_idle_choice(s, p) ||
+           (dependency == 0x201 && gh_r607_lighter_resource(&s->runtime.motion->b) && positive_hp(p) &&
+            registered_own_motion_resource(s) && !s->runtime.timers->loose &&
+            ((half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1 && stage_turn_choice(s, p)) ||
+             (s->substate67_stage == 46 && r702_idle_choice_owner(s, p)) ||
+             (s->pending_ai_pc == 0x213710 && s->substate67_stage == 79 && word(p + 0x2f4) == 0x10600 &&
+              r607_lighter_wall_owner(s, p) && bound_recovery_row(s, 0x4f4) &&
+              completed_registered_motion_call(s, 0, 10, 0)))))) &&
         !registered_em02_equipped_choice(s, p))
       return stop(s, 0x263560, GH_ACTOR_MOTION_UNSUPPORTED);
     /* 263698 unsigned underflow and out-of-range both use 2636FC.

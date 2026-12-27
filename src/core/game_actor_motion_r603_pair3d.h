@@ -1,0 +1,55 @@
+#ifndef GH_R603_PAIR3D_H
+#define GH_R603_PAIR3D_H
+#include "game_actor_motion_r603_pair3e.h"
+static inline int gh_r603_pair3d_resource(const gh_actor_motion_bindings *b)
+{
+  return gh_r603_pair3e_resource(b);
+}
+static inline unsigned gh_r603_pair3d_pair(const gh_actor_motion_bindings *b, size_t mot, size_t seq)
+{
+  if (!gh_r603_pair3d_resource(b))
+    return 0;
+  static const uint16_t rows[] = {0x215c, 0x2164, 0x218c, 0x2174, 0x2184};
+  for (unsigned i = 0; i < 5; i++)
+    if (mot == gh_r607_light_word(b->resource + rows[i]) &&
+        seq == gh_r607_light_word(b->resource + rows[i] + 4))
+      return rows[i];
+  return 0;
+}
+static inline int gh_r603_pair3d_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                            uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r603_pair3d_resource(b) || flags)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if ((gh_r607_light_word(p + 0x2f4) & 65535u) != 0x3d00 || p[0x2f6] > 9 || p[0x2f7])
+    return 0;
+  const unsigned phase = p[0x2f6], row = phase < 2   ? 0x215c
+                                         : phase < 4 ? 0x2164
+                                         : phase < 6 ? 0x218c
+                                         : phase < 8 ? 0x2174
+                                                     : 0x2184;
+  /*22D9C0 passes original f12=1, unlike the assisting3E's zero. */
+  return start == (row == 0x215c ? 0x3f800000u : 0u) && blend == (phase < 4 ? 3u : 0u) &&
+         gh_r603_pair3d_pair(b, mot, seq) == row;
+}
+/* Captured own call; live AI changes do not revoke issued audio. */
+static inline unsigned gh_r603_pair3d_row(const gh_actor_motion *m)
+{
+  if (!m || !m->bound || !m->complete || !m->sequence_valid || !gh_r603_pair3d_resource(&m->b) || m->flags)
+    return 0;
+  const unsigned row = gh_r603_pair3d_pair(&m->b, m->motion.offset, m->sequence_offset);
+  const unsigned frames = row == 0x215c   ? 39
+                          : row == 0x2164 ? 31
+                          : row == 0x218c ? 10
+                          : row == 0x2174 ? 18
+                          : row == 0x2184 ? 66
+                                          : 0;
+  return frames && m->motion.frames == frames &&
+                 m->blend_frames == (row == 0x215c || row == 0x2164 ? 3u : 0u) &&
+                 gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0, 1,
+                                                    row == 0x215c ? 0x3f800000u : 0u)
+             ? row
+             : 0;
+}
+#endif

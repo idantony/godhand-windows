@@ -1,4 +1,5 @@
 #include "game_actor_motion_r200_em29_368.h"
+#include "game_actor_motion_r602_em64_attack.h"
 #include "game_actor_motion_r200_em28_death.h"
 #include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_r200_em1a_stun.h"
@@ -2828,10 +2829,14 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 #include "game_actor_motion_mixed_app35.h"
 #include "game_actor_motion_r805_arrival.h"
 #include "game_actor_motion_r701_walk.h"
+#include "game_actor_motion_r600_initial_melee.h"
 #include "game_actor_motion_r301_cannon_wait.h"
 #include "game_actor_motion_r600_mount.h"
 #include "game_actor_motion_r607_lighter.h"
+#include "game_actor_motion_r607_3b7.h"
 #include "game_actor_motion_r603_attack.h"
+#include "game_actor_motion_r603_pair3e.h"
+#include "game_actor_motion_r603_pair3d.h"
 #include "game_actor_motion_r701_em26_pair.h"
 #include "game_actor_motion_r700_em0f64.h"
 #include "game_enemy_r704.h"
@@ -2941,6 +2946,12 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
           return 1;
     }
   }
+  if (b && !start && blend == 5 && gh_em60_ranged23_resource(b) &&
+      half(b->model->root.bytes + 0x2f4) == 0x0800 && b->model->root.bytes[0x2f7] <= 1 &&
+      b->model->root.bytes[0x17c3] <= 1 && flags == 2u * b->model->root.bytes[0x17c3] &&
+      ((motion == rd(b->resource + 0x3068) && candidate == rd(b->resource + 0x306c)) ||
+       (motion == rd(b->resource + 0x3070) && candidate == rd(b->resource + 0x3074))))
+    return 1;
   if (b && gh_em08_em60_melee_family(b) == 0x260 && !start && blend == 5 && !flags &&
       b->model->root.bytes && half(b->model->root.bytes + 0x2f4) == 0x1600 &&
       b->model->root.bytes[0x2f6] >= 2 && b->model->root.bytes[0x2f6] <= 3 &&
@@ -2956,7 +2967,10 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
                                             (row == 0x30f0 && candidate == rd(b->resource + row + 8))))
       return 1;
   }
+ if(gh_r607_3b7_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r607_lighter_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r603_pair3d_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r603_pair3e_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r603_attack_parameters(b, motion, candidate, start, blend, flags))
    return 1;
  if(b&&gh_r700_wave_walk_binding(b)&&
@@ -3109,6 +3123,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r303_em78_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r605_em11_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r605_em11_air_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r602_em64_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r805_em4f_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_em0f_throw_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_counter70_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3241,6 +3256,7 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
  if(gh_r501_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r201_solo_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r600_initial_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_em01_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r301_cannon_wait_parameters(b, motion, candidate, start, blend, flags))
    return 1;
