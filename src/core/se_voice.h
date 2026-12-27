@@ -33,6 +33,9 @@ typedef struct {uint32_t system_flags_5e4,game_flags_5d8,gain64_bits;int32_t deb
  struct gh_game_scene_tables *scene_tables;
  uint32_t gain68_bits;uint8_t gain68_known;} gh_se_attached_environment;
 typedef gh_voice_status (*gh_se_attached_probe)(void *,const float position[4],int check_seh,gh_se_attached_environment *,uint32_t *frontier);
+typedef int (*gh_se_positioned_authorize)(const void *,int16_t,const float [4]);
+gh_voice_status gh_se_voice_request_r301_cannon_002cb968(gh_se_voice_engine *,const void *,gh_se_positioned_authorize,
+ int16_t,const float [4],gh_se_attached_probe,void *,uint32_t *);
 typedef gh_voice_status (*gh_se_attached_random)(void *,uint32_t *word,uint32_t *frontier);
 struct gh_scene_meshes;
 /* Registered R407 REL364 scroll-root direct SeCall; no skeletal model cast. */

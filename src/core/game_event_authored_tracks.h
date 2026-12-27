@@ -24,6 +24,8 @@ static inline const gh_boss_track_profile *gh_boss_track_lookup(unsigned event)
       {0x7b, 7, {1, 1, 0, 0, 24}},
       {0x32, 17, {1, 1, 17, 2, 86}},
       {0x33, 18, {5, 9, 23, 2, 78}},
+      {0x3b, 17, {0, 1, 9, 0, 48}},
+      {0x3c, 7, {0, 1, 5, 0, 12}},
       {0x8a, 4, {1, 1, 3, 1, 12}},
       /* EV6C: absent scroll-light; one object origin; filter per camera;
    * one original layer28 mask; three ordinary lights per cut. */
@@ -154,6 +156,31 @@ static inline int gh_boss_track_valid(const gh_boss_track_profile *profile,unsig
   if(gh_event_authored_word(p)!=(0xffffu|((unsigned)p[3]<<24))||p[3]>=profile->cuts||
      gh_event_authored_half(p+4)||time<previous||frame>INT16_MAX)return 0;
   previous=time;
+  if (profile->event == 0x3b || profile->event == 0x3c) {
+    /* The same five actors bookend the deck fight. Both events inherit
+     * lighting across cuts without new keys. Read values from the disc. */
+    const int intro = profile->event == 0x3b;
+    if (frame)
+      return 0;
+    if (component == 14) {
+      const unsigned cut = intro ? i / 3 + (i >= 21) : (i >= 9 ? 6 : i / 3);
+      const unsigned flag = intro ? (cut == 6                             ? 0
+                                     : (i == 12 || cut == 5 || cut == 15) ? 5
+                                                                          : 1)
+                                  : (cut == 0             ? 1
+                                     : (i == 5 || i == 6) ? 2
+                                                          : 0);
+      if (p[3] != cut || gh_event_authored_word(p + 8) != (intro ? 0xffffu : 0u) || p[12] ||
+          p[13] != flag || p[14] != (intro && i == 2 ? 0 : 2) || p[15] ||
+          gh_event_authored_half(p + 16) != i % 3 + 1)
+        return 0;
+    } else {
+      static const uint8_t before[] = {0, 1, 2, 4, 10, 11, 14, 15, 16}, after[] = {0, 2, 3, 4, 6};
+      if (gh_event_authored_word(p + 8) || p[3] != (component == 6 ? 0 : intro ? before[i] : after[i]))
+        return 0;
+    }
+    continue;
+  }
   if (profile->event == 0x29 || profile->event == 0x40 || profile->event == 0x5c ||
       profile->event == 0x7a) {
     if (!gh_event_first_visit_key(profile->event, component, i, p, frame))

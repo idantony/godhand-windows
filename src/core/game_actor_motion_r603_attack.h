@@ -8,7 +8,7 @@ static inline int gh_r603_attack_owner_mode(const gh_actor_motion_bindings *b, i
 {
   const gh_actor_model *m = b ? b->model : NULL;
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
-  if (!e || !b->work || b->work->room != 0x603 || e->b.work != b->work || m != &e->initialize.model.model ||
+  if (!e || !b->work || (b->work->room != 0x603 && b->work->room != 0x301) || e->b.work != b->work || m != &e->initialize.model.model ||
       !(gh_enemy_entry_model_has_registered_resource(m) ||
         (retained && gh_enemy_entry_model_has_marked_resource(m))) ||
       m->root.bytes != e->object.view.bytes ||
@@ -21,7 +21,7 @@ static inline int gh_r603_attack_owner_mode(const gh_actor_motion_bindings *b, i
     return 0;
   const uint8_t *p = m->root.bytes;
   unsigned dep = gh_r607_light_word(p + 0x564);
-  return dep >= 0x270 && dep <= 0x274 && gh_enemy_mixed_matches_runtime(&e->request, 0x603, dep) &&
+  return dep >= 0x270 && dep <= 0x274 && gh_enemy_mixed_matches_runtime(&e->request, e->b.work->room, dep) &&
          !gh_r607_light_word(p + 0x1644) && gh_r607_light_word(p + 0x1648) == e->request.dependency_kind &&
          gh_r607_light_word(p + 0x164c) == e->request.dependency_flags && p[0x17c3] <= 1;
 }

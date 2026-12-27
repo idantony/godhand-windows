@@ -3,6 +3,7 @@
 #include "game_scene_placements.h"
 #include "game_objects.h"
 #include "game_effects.h"
+#include "game_om_sub.h"
 #include "game_title_player.h"
 #ifdef __cplusplus
 extern "C" {
@@ -35,6 +36,8 @@ typedef struct {gh_room_arena_allocation allocation;gh_title_player_view view;
  /* Original 1C1E00 display-book birth; the parent handle is never an item id. */
  struct gh_om_factory *r204_book_factory;uint32_t r204_book_parent;
  struct gh_om_factory *r300_3b3_factory;
+ struct gh_om_factory *cannon3b2_factory;gh_om_sub_binding cannon3b2_motion;
+ const struct gh_motion_sound_request *r301_ball_sound_call;uint8_t r301_ball_sound_complete;
  const struct gh_om_frame_state *r700_casket_pending_frame;
  uint32_t r700_casket_reward_parent; /* generation-bearing native producer receipt */
  const struct gh_enemy_entry *r506_parent;struct gh_om_factory *r506_factory;uint32_t r506_parent_handle;
@@ -62,6 +65,7 @@ typedef struct {gh_om_factory *factory;gh_om_object *object;uint16_t kind,resour
 /* R501 native CreateObj(3B2/427,FFFF) returns the registered object;
  * its separate original virtualInit calls use these retryable adapters. */
 gh_scene_placement_status gh_om_factory_initialize_runtime_3b2_001b37d0(gh_om_factory *, gh_om_object *);
+gh_scene_placement_status gh_om3b2_set_move_001b3910(gh_om_object *,const float rotation[4],const float velocity[4],float fall,uint32_t *pc);
 gh_scene_placement_status gh_om_factory_initialize_runtime_427_001b6fb8(gh_om_factory *, gh_om_object *);
 /* Display only: the real casket awards the skill, not this cOm. */
 struct gh_se_voice_engine;
@@ -112,6 +116,9 @@ int gh_om_runtime_item_resource(const gh_om_object *);
 int gh_om_r700_reward_casket_resource(const gh_om_object *);
 int gh_om_r700_reward_casket(const gh_om_object *);
 int gh_om_r204_reward_ticket(const gh_om_object *);
+int gh_om_r301_key_casket(const gh_om_object *);
+const gh_om_object *gh_om_r301_ball_sound_owner(const gh_actor_model *,const gh_om_factory **);
+int gh_om_r301_ball_sound_request(const gh_actor_model *,const struct gh_motion_sound_request *);
 /* Exact original EM65 DAT@371C pinned companion, not an external OM DAT. */
 int gh_om_r704_37e_resource(const gh_om_object *);
 int gh_om_r506_37a_resource(const gh_om_object *);

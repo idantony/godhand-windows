@@ -14,7 +14,7 @@ static int mixed_melee_voice(const struct voice *v, const gh_sequence_sound_proo
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes, *d = v->descriptor;
   const unsigned dep = w(p + 0x564), stamp = e->request.entry_number, room = model->work->room;
   unsigned family = 99;
-  if (room == 0x603 && e->request.object_kind == 0x270 && stamp < 5 && model->part_count == 37 &&
+  if ((room == 0x603 || room == 0x301) && e->request.object_kind == 0x270 && stamp < 5 && model->part_count == 37 &&
       e->resource.file_extent == 5085312u) {
     static const unsigned exchange[] = {0, 0, 1, 2, 4};
     unsigned occurrence = 0;

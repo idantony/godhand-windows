@@ -847,7 +847,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  if(c->request.bank==0x58&&c->request.index==0x5c&&c->configuration_nested_scale){
   if(c->count!=6||!b->work||!b->model||b->model->work!=b->work||
      !((b->work->room==0x101&&em0f_route_effect_room(c->request.actor)==0x101)||
-       (r603_short_carrier(b->model,c->request.actor)&&gh_r603_short_strike_record(b->model,c->request.actor)))||
+       (r603_short_carrier(b->model,c->request.actor)&&(gh_r603_short_strike_record(b->model,c->request.actor)||
+        r301_em70_short_record(b->model,c->request.actor))))||
      b->model->root.bytes!=c->request.actor->bytes)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<6;i++)
    if(!em0f_short_strike_row(entry.bytes+16+i*0x2f0,i))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);

@@ -30,6 +30,7 @@
 #include "game_actor_motion_r201_guard_attack.h"
 #include "game_actor_motion_r201_solo_locomotion.h"
 #include "game_actor_motion_r300_at2.h"
+#include "game_player_r301_cannon.h"
 #include "game_actor_motion_r300_carrier_attack.h"
 #include "game_actor_motion_r300_wave245.h"
 #include "game_actor_motion_r300_street_walk.h"
@@ -3139,6 +3140,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r204_md2_locomotion_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r201_solo_evade_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r201_solo_idle_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r301_cannon_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r300_at2_walk_parameters(b, motion, candidate, start, blend, flags))
    return 1;
   if (gh_r300_md4_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3146,6 +3148,14 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
  if(gh_r300_md3_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r300_md3_combo_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r300_carrier_attack_parameters(b, motion, candidate, start, blend, flags))
+   return 1;
+ /* R304 uses the same original default200 seven-row selector on its
+  * own EM0B MD0; its EMS placement and resource remain authenticated. */
+ if (b && b->work && b->work->room == 0x304 && gh_r300_md0_effect_resource(b) && !start && blend == 10 &&
+     flags == 2u * b->model->root.bytes[0x17c3] && half(b->model->root.bytes + 0x2f4) == 0x1500 &&
+     b->model->root.bytes[0x2f6] <= 1 && !b->model->root.bytes[0x2f7] &&
+     !rd(b->model->root.bytes + 0x6ec) && !rd(b->model->root.bytes + 0x6f0) &&
+     gh_r204_unarmed_md0_attack_pair(b, motion, candidate))
    return 1;
  if (gh_r300_at2_attack_parameters(b, motion, candidate, start, blend, flags))
    return 1;

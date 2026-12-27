@@ -238,7 +238,12 @@ gh_object_step_status gh_om_carry_drop_0012b928(const gh_title_player_view *view
 static int r501_runtime(const gh_om_object *o)
 {return o&&((o->runtime_created&&(o->runtime_kind==0x3b2||o->runtime_kind==0x427)&&!o->source.bytes)||gh_om_r204_book_owner(o));}
 static int base_scenery(const gh_om_object *o)
-{ return o&&!o->runtime_created&&(o->source.type==0x358||o->source.type==0x35b||o->source.type==0x34e||o->source.type==0x40b||o->source.type==0x40f||o->source.type==0x41e); }
+{
+  return o && !o->runtime_created &&
+         (o->source.type == 0x416 || o->source.type == 0x358 || o->source.type == 0x35b ||
+          o->source.type == 0x34e || o->source.type == 0x40b || o->source.type == 0x40f ||
+          o->source.type == 0x41e);
+}
 static gh_om_init_state*common(const gh_om_frame_state*s);
 /* Complete1B7EE0 wrapper called by349 after its shared fragmentMove. */
 /* OL0E 172570. Both virtual +84 slots resolve to the +F0 position.
@@ -530,7 +535,7 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
    const gh_actor_model *m = &o->initialization->model;
    const unsigned kind = o->runtime_kind;
    const uint32_t vt = kind == 0x3b2 ? 0x428650u : 0x428a20u;
-   if ((w->room != 0x501 && !(w->room == 0x204 && gh_om_r204_book_owner(o) == f)) ||
+   if ((w->room != 0x501 && !(w->room == 0x301 && kind == 0x3b2 && o->cannon3b2_factory == f) && !(w->room == 0x204 && gh_om_r204_book_owner(o) == f)) ||
        o->stage != 4 || o->runtime_resource_id != 0xffff || !o->acquired ||
        o->view.size != (kind == 0x3b2 ? 0x770u : 0x600u) || o->initialization->stage != 3 ||
        o->view.original_vtable214 != vt || word(o->view.bytes + 0x214) != vt ||
@@ -615,8 +620,8 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
  }
  if(base_scenery(o)){
   const gh_actor_model *m=&o->initialization->model;
-  const uint32_t vt=o->source.type==0x358?0x427b20u:0x428a20u;
-  if(o->stage!=7||o->view.size!=0x600||o->initialization->stage!=3||
+  const uint32_t vt=o->source.type==0x416?0x421590u:o->source.type==0x358?0x427b20u:0x428a20u;
+  if(o->stage!=7||o->view.size!=(o->source.type==0x416?0x610u:0x600u)||o->initialization->stage!=3||
      !o->source.bytes||o->source.size<64||half(o->view.bytes+0x2fe)!=o->source.type||
      o->view.original_vtable214!=vt||word(o->view.bytes+0x214)!=vt||
      m->native_identity!=m||m->root.bytes!=o->view.bytes||m->work!=w||
@@ -685,6 +690,9 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
     (!gh_om_placed_item_class(o,w->room)||o->initialization->stage!=4||
      (word(o->view.bytes+0x560)!=(word(o->source.bytes+0x20)?word(o->source.bytes+0x20)+0x300u:0xffffu)&&
       /* Room scripts assign these item IDs after OMS Init. */
+      !(w->room==0x301&&o->source.type==0x3da&&word(o->source.bytes+0x20)==0x2c3&&
+        ((word(o->view.bytes+0x560)==0x3d9&&!memcmp(o->source.bytes+0x30,"tre00\0\0\0tre00\0\0",16))||
+         (word(o->view.bytes+0x560)==0x90a&&!memcmp(o->source.bytes+0x30,"tre01\0\0\0tre01\0\0",16))))&&
       !(w->room==0x604&&!word(o->source.bytes+0x20)&&
         ((o->source.type==0x3da&&!memcmp(o->source.bytes+0x30,"CasketR",8)&&word(o->view.bytes+0x560)==0xa3a)||
          (o->source.type==0x3dc&&!memcmp(o->source.bytes+0x30,"CasketG",8)&&word(o->view.bytes+0x560)==0x3d0)))&&
@@ -734,6 +742,7 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
                      : o->source.type == 0x333   ? 0x19d538
                      : o->source.type == 0x355   ? 0x1a85b8
                      : o->source.type == 0x356   ? 0x1a8778
+                     : o->source.type == 0x416   ? 0x1788a0
                      : o->source.type == 0x358   ? 0x1a9720
                      : (o->source.type == 0x35b || o->source.type == 0x34e || o->source.type == 0x40b ||
                         o->source.type == 0x40f || o->source.type == 0x41e)
@@ -3318,7 +3327,8 @@ int gh_om_r700_casket_sound_request(const gh_actor_model *model, const void *key
       continue;
     const gh_om_factory *factory = b->owner;
     const gh_om_object *o = b->object;
-    if ((!gh_om_r700_reward_casket(o)&&!gh_om_r204_reward_ticket(o)) || o->item_factory != factory || o->handle != b->handle ||
+    if ((!gh_om_r700_reward_casket(o) && !gh_om_r204_reward_ticket(o) && !gh_om_r301_key_casket(o)) ||
+        (!gh_om_r301_key_casket(o) && o->item_factory != factory) || o->handle != b->handle ||
         !o->initialization || &o->initialization->model != model)
       continue;
     const gh_om_frame_state *s = o->r700_casket_pending_frame;
@@ -3356,7 +3366,7 @@ static gh_object_step_status r700_reward_casket_confirm(gh_om_frame_state *s,
 {
   gh_om_object *o = s->object;
   uint8_t *p = o->view.bytes;
-  if ((!gh_om_r700_reward_casket(o)&&!gh_om_r204_reward_ticket(o)) || !p[0x674] || !player || !player->alias_f0)
+  if ((!gh_om_r700_reward_casket(o)&&!gh_om_r204_reward_ticket(o)&&!gh_om_r301_key_casket(o)) || !p[0x674] || !player || !player->alias_f0)
     return fail(s, 0x1c0cd8, pc, GH_OBJSTEP_ARGUMENT);
   if (!s->om35d_activation_stage) {
     float turn, yaw;
@@ -3377,15 +3387,24 @@ static gh_object_step_status r700_reward_casket_confirm(gh_om_frame_state *s,
     s->om35d_activation_stage = 2;
   }
   if (s->om35d_activation_stage == 2) {
-    const gh_core_save_view save = o->initialization->bindings->save;
-    if (!save.bytes || save.size < GH_CORE_SAVE_BYTES || (word(p + 0x5b0) & 0x20u))
-      return fail(s, 0x1fb2d8, pc, GH_OBJSTEP_UNSUPPORTED);
-    const uint16_t serial = half(p + 0x662);
-    for (unsigned i = 0; i < 128; i++)
-      if (half(save.bytes + 0x28a + i * 16 + 6) == serial) {
-        sh(save.bytes + 0x28a + i * 16, 0xffff);
-        break;
-      }
+    /* 1C0D90 branches on placed bit5. Named OMS objects persist in
+     * the room's broken-object list. Dropped items use the save serial. */
+    if (word(p + 0x5b0) & 0x20u) {
+      const uint64_t key = (uint64_t)word(p + 0x53c) << 32 | word(p + 0x538);
+      if (!gh_om_r301_key_casket(o) || !key ||
+          gh_room_state_mark_object_broken_002becb0(s->factory->bindings.room_state, key))
+        return fail(s, 0x2becb0, pc, GH_OBJSTEP_CALLEE);
+    } else {
+      const gh_core_save_view save = o->initialization->bindings->save;
+      if (!save.bytes || save.size < GH_CORE_SAVE_BYTES)
+        return fail(s, 0x1fb2d8, pc, GH_OBJSTEP_UNSUPPORTED);
+      const uint16_t serial = half(p + 0x662);
+      for (unsigned i = 0; i < 128; i++)
+        if (half(save.bytes + 0x28a + i * 16 + 6) == serial) {
+          sh(save.bytes + 0x28a + i * 16, 0xffff);
+          break;
+        }
+    }
     put(p + 0x630, 0);
     s->om35d_activation_stage = 9;
     s->special_phase = 1;
@@ -3494,7 +3513,7 @@ static gh_object_step_status r700_reward_casket_update(gh_om_frame_state *s,
   *handled = 0;
   gh_om_object *o = s->object;
   uint8_t *p = o->view.bytes;
-  if ((!gh_om_r700_reward_casket(o)&&!gh_om_r204_reward_ticket(o)))
+  if ((!gh_om_r700_reward_casket(o)&&!gh_om_r204_reward_ticket(o)&&!gh_om_r301_key_casket(o)))
     return fail(s, 0x1c0678, pc, GH_OBJSTEP_ARGUMENT);
   if(gh_om_r204_reward_ticket(o)&&p[0x2f6]>=20){
     *handled=1;return r204_reward_ticket_book(s,pc);
@@ -3551,7 +3570,7 @@ static gh_object_step_status r700_reward_casket_update(gh_om_frame_state *s,
       }
       if (!s->runtime.drop_item)
         return fail(s, 0x2923e8, pc, GH_OBJSTEP_UNSUPPORTED);
-      s->box_item_drop.selected_kind = gh_om_r204_reward_ticket(o)?0x3d7:0x3d2;
+      s->box_item_drop.selected_kind = gh_om_r301_key_casket(o)?0x3d9:gh_om_r204_reward_ticket(o)?0x3d7:0x3d2;
       s->box_item_drop.configured = 1;
       gh_object_step_status status =
           s->runtime.drop_item(s->runtime.context, &s->box_item_drop, &o->view, pc);
@@ -3560,7 +3579,7 @@ static gh_object_step_status r700_reward_casket_update(gh_om_frame_state *s,
       gh_om_object *child = s->box_item_drop.create.object;
       if (child) {
         if (!gh_om_runtime_item_resource(child) ||
-            child->runtime_kind != (gh_om_r204_reward_ticket(o)?0x3d7:0x3d2) ||
+            child->runtime_kind != (gh_om_r301_key_casket(o)?0x3d9:gh_om_r204_reward_ticket(o)?0x3d7:0x3d2) ||
             child->r700_casket_reward_parent != o->handle)
           return fail(s, 0x1c1d0c, pc, GH_OBJSTEP_ARGUMENT);
         child->view.bytes[0x676] = (uint8_t)((child->view.bytes[0x676] & ~5u) | (p[0x676] & 5u));
@@ -3600,7 +3619,9 @@ static gh_object_step_status r700_reward_casket_offer(gh_om_frame_state *s,
                                                       const gh_title_player_view *player,
                                                       const float position[4], uint32_t *pc)
 {
-  if ((!gh_om_r700_reward_casket(s->object)&&!gh_om_r204_reward_ticket(s->object)) || !s->runtime.action_buttons || !player || !player->alias_f0)
+  if ((!gh_om_r700_reward_casket(s->object) && !gh_om_r204_reward_ticket(s->object) &&
+       !gh_om_r301_key_casket(s->object)) ||
+      !s->runtime.action_buttons || !player || !player->alias_f0)
     return fail(s, 0x1c0c64, pc, GH_OBJSTEP_ARGUMENT);
   if (s->object->view.bytes[0x674])
     return r700_reward_casket_confirm(s, player, pc);
@@ -3689,7 +3710,7 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
  const int placed_item=gh_om_currency_item(s->object,room);
  const int dropped_item=s->object->runtime_created&&(gh_om_item_factory_class((uint16_t)kind)?
      gh_om_runtime_item_resource(s->object):gh_om_runtime_pickup_supported(room,kind));
- const int casket=(kind==0x3dc&&gh_om_r700_reward_casket(s->object))||gh_om_r204_reward_ticket(s->object);
+ const int casket=(kind==0x3dc&&gh_om_r700_reward_casket(s->object))||gh_om_r204_reward_ticket(s->object)||gh_om_r301_key_casket(s->object);
  if(s->object->runtime_created&&kind==0x3dc&&!casket)return fail(s,0x1c0678,f,GH_OBJSTEP_ARGUMENT);
  if(p[0x2f4]){
   if(p[0x2f4]==1&&(dropped_item||placed_item||casket))
@@ -5833,24 +5854,74 @@ static gh_object_step_status om34f_turn(gh_om_frame_state *s,uint32_t *pc)
 }
 static gh_object_step_status om35f_open(gh_om_frame_state *s,uint32_t *pc)
 {
- uint8_t *p=s->object->view.bytes;
- /* A door without its room sound provider cannot start either motor.
-  * Keep the Sub and RNG untouched so this frame can be retried. */
- if(!s->runtime_bound||!s->runtime.origin_sound)
-  return fail(s,p[0x2f4]==2?0x1bd8c8:0x1bd780,pc,GH_OBJSTEP_UNSUPPORTED);
- if(p[0x2f4]==2){if(!p[0x774]){memset(p+0x2f4,0,4);return GH_OBJSTEP_OK;}return fail(s,0x1c6b68,pc,GH_OBJSTEP_UNSUPPORTED);}
- if(p[0x2f4]!=1||!s->runtime.init||!s->runtime.canonical_rate)return fail(s,0x1bd780,pc,GH_OBJSTEP_ARGUMENT);
- if(p[0x2f5]==0){if(p[0x774]==1)return GH_OBJSTEP_OK;
-  if(word(p+0x778))return fail(s,0x1c6b68,pc,GH_OBJSTEP_UNSUPPORTED);
-  if(!s->special_phase){s->sub_motion=(gh_om_sub_binding){0};s->control_motion=(gh_om_sub_rotation_call){0};s->special_phase=1;}
-  if(s->special_phase==1){const float offset[3]={0,number(p+0x770),0};
-   if(gh_om_sub_init_position_001c6898(&s->sub_motion,p+0x610,GH_OM_SUB_BYTES,&s->object->initialization->model,-1,30,offset,.2f,.2f,pc))return fail(s,*pc?*pc:0x1c6898,pc,GH_OBJSTEP_UNSUPPORTED);s->special_phase=2;}
-  gh_object_step_status e=s->runtime.origin_sound(s->runtime.context,2,0xba,pc);if(e)return e;
-  p[0x2f5]=p[0x775]=1;p[0x2f6]=p[0x2f7]=0;
- }
- if(p[0x2f5]==1){int moving=0;
-  if(gh_om_sub_position_move_001c3f38(&s->sub_motion,&s->control_motion,number(s->runtime.init->enemies+0x548),*s->runtime.canonical_rate,&s->runtime.init->random,&moving,pc))return fail(s,*pc?*pc:0x1c3f38,pc,GH_OBJSTEP_UNSUPPORTED);
-  if(!moving){p[0x774]=1;p[0x775]=0;memset(p+0x2f4,0,4);}}
+  uint8_t *p = s->object->view.bytes;
+  const unsigned mode = p[0x2f4], close = mode == 2;
+  const unsigned special = word(p + 0x778) != 0;
+  if ((mode != 1 && mode != 2) || !s->runtime_bound || !s->runtime.init || !s->runtime.canonical_rate)
+    return fail(s, close ? 0x1bd8c8 : 0x1bd780, pc, GH_OBJSTEP_ARGUMENT);
+  /* Only original1BD780 calls room2:BA. 1BD8C8 itself is silent. */
+  if (!close && !s->runtime.origin_sound)
+    return fail(s, 0x1bd780, pc, GH_OBJSTEP_UNSUPPORTED);
+  if (p[0x2f5] == 0) {
+    if (close && !p[0x774]) {
+      memset(p + 0x2f4, 0, 4);
+      return GH_OBJSTEP_OK;
+    }
+    if (!close && p[0x774] == 1)
+      return GH_OBJSTEP_OK;
+    if (!s->special_phase) {
+      s->sub_motion = (gh_om_sub_binding){0};
+      s->control_motion = (gh_om_sub_rotation_call){0};
+      s->special_phase = 1;
+    }
+    if (s->special_phase == 1) {
+      const float height = number(p + 0x770);
+      gh_actor_motion_status status;
+      if (close ? !special : special) {
+        /* 1BD810 special open has bounce0; 1BD910 ordinary close has
+     * bounce .2. Both pass the original zero XYZ velocity and -.02 fall. */
+        const float velocity[3] = {0, 0, 0};
+        status = gh_om_sub_ballistic_init_parameters_001c6b68(
+            &s->sub_motion, p + 0x610, GH_OM_SUB_BYTES, &s->object->initialization->model, velocity,
+            -0x1.47ae14p-6f, -height, close ? 0x1.99999ap-3f : 0.0f, pc);
+      } else {
+        const float offset[3] = {0, height, 0};
+        status = gh_om_sub_init_position_001c6898(&s->sub_motion, p + 0x610, GH_OM_SUB_BYTES,
+                                                  &s->object->initialization->model, -1, 30, offset, .2f,
+                                                  .2f, pc);
+      }
+      if (status)
+        return fail(s, *pc ? *pc : 0x1c6b68, pc,
+                    status == GH_ACTOR_MOTION_ARGUMENT ? GH_OBJSTEP_ARGUMENT : GH_OBJSTEP_UNSUPPORTED);
+      s->special_phase = 2;
+    }
+    if (!close) {
+      gh_object_step_status status = s->runtime.origin_sound(s->runtime.context, 2, 0xba, pc);
+      if (status)
+        return status;
+    }
+    p[0x2f5] = p[0x775] = 1;
+    p[0x2f6] = p[0x2f7] = 0;
+  }
+  if (p[0x2f5] == 1) {
+    int moving = 0;
+    gh_actor_motion_status status;
+    const float enemy_rate = number(s->runtime.init->enemies + 0x548), rate = *s->runtime.canonical_rate;
+    if (p[0x612] == 2)
+      status = gh_om_sub_ballistic_move_001c3f38(&s->sub_motion, &s->control_motion, enemy_rate, rate,
+                                                 &moving, pc);
+    else
+      status = gh_om_sub_position_move_001c3f38(&s->sub_motion, &s->control_motion, enemy_rate, rate,
+                                                &s->runtime.init->random, &moving, pc);
+    if (status)
+      return fail(s, *pc ? *pc : 0x1c3f38, pc,
+                  status == GH_ACTOR_MOTION_ARGUMENT ? GH_OBJSTEP_ARGUMENT : GH_OBJSTEP_UNSUPPORTED);
+    if (!moving) {
+      p[0x774] = (uint8_t)!close;
+      p[0x775] = 0;
+      memset(p + 0x2f4, 0, 4);
+    }
+  }
  return GH_OBJSTEP_OK;
 }
 static gh_object_step_status om34f_move(gh_om_frame_state *s,uint32_t *frontier)
@@ -6565,14 +6636,47 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
  if(s->phase==1&&gh_om3b3_resource(s->object)){gh_object_step_status status=om3b3_move_001b4068(s,w,f);if(status)return status;}
  if (s->phase == 1 && r501_runtime(s->object)) {
    if (s->object->runtime_kind == 0x3b2 && p[0x2f4]) {
-     static const uint32_t states[] = {0x1b38c8, 0x1b38d0, 0x1b38f0, 0x1b43c8};
-     return fail(s, p[0x2f4] < 4 ? states[p[0x2f4]] : 0x1b3800, f, GH_OBJSTEP_UNSUPPORTED);
+     if (p[0x2f4] == 1) {
+       if (!s->runtime_bound || !s->runtime.init || !s->runtime.canonical_rate)
+         return fail(s, 0x1c3f38, f, GH_OBJSTEP_UNSUPPORTED);
+       int moving = 0;
+       uint32_t pc = 0;
+       gh_actor_motion_status status = gh_om_sub_ballistic_move_001c3f38(
+           &s->object->cannon3b2_motion, &s->control_motion, number(s->runtime.init->enemies + 0x548),
+           *s->runtime.canonical_rate, &moving, &pc);
+       if (status)
+         return fail(s, pc ? pc : 0x1c3f38, f,
+                     status == GH_ACTOR_MOTION_ARGUMENT ? GH_OBJSTEP_ARGUMENT : GH_OBJSTEP_UNSUPPORTED);
+     } else if (p[0x2f4] == 2) {
+       gh_object_step_status status = remove_object(s, f);
+       if (status)
+         return status;
+     } else
+       return fail(s, p[0x2f4] == 3 ? 0x1b43c8 : 0x1b3800, f, GH_OBJSTEP_UNSUPPORTED);
    }
    /* OM4271B7168 has no state dispatch. OM3B2 state0 calls the real
    * empty1B38C8, then opacity and the same1B76D8 model-update tail. */
    s->phase = 4;
  }
  if(s->phase==1&&base_scenery(s->object)){
+   if (s->object->source.type == 0x416) {
+     /* OL16 Move 1788A0, table 3BDA08. 178978 is the idle return. */
+     if (p[0x2f4] == 1) {
+       float velocity = add(number(p + 0x600), 0.008f);
+       if (velocity >= 2.0f)
+         velocity = 2.0f;
+       float pitch = add(number(p + 0x100), mul(mul(velocity, velocity), 0x1.1df46ap-6f));
+       if (pitch >= 0x1.921fb6p+0f)
+         pitch = 0x1.921fb6p+0f;
+       memcpy(p + 0x600, &velocity, 4);
+       memcpy(p + 0x100, &pitch, 4);
+     } else if (p[0x2f4] == 2) {
+       gh_object_step_status e = remove_object(s, f);
+       if (e)
+         return e;
+     } else if (p[0x2f4])
+       return fail(s, 0x1788a0, f, GH_OBJSTEP_UNSUPPORTED);
+   }
   if(s->object->source.type==0x358){
    /* 3BDC08 selects empty original1A97E0 for0;1A97E8 for1
     * calls1B79B0 before the SAME enclosing1B76D8 tail. */
@@ -7024,7 +7128,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
  if ((gh_om3b3_resource(s->object) || (r501_runtime(s->object) && s->object->runtime_kind == 0x3b2) ||
       (s->object->source.type == 0x40e && !p[0xd9b]) ||
       (s->object->source.type == 0x3b0 && !p[0x2f4] && !p[0x2f5]) || s->object->source.type == 0x425 ||
-      s->object->source.type == 0x42c || fragments(s->object) || fragment_cylinders(s->object) ||
+      s->object->source.type == 0x416 || s->object->source.type == 0x42c || fragments(s->object) || fragment_cylinders(s->object) ||
       (s->object->source.type == 0x351 && !(word(p + 0x5b0) & 2u)) || simple(s->object) ||
       s->object->source.type == 0x355 || s->object->source.type == 0x35d ||
       s->object->source.type == 0x35a || s->object->source.type == 0x34f ||
@@ -7124,6 +7228,20 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
    gh_object_step_status status = remove_object(s, f);
    if (status)
      return status;
+ }
+ if (s->object->source.type == 0x416) {
+   /* 178954..178960 follows 1B76D8 even on an idle frame. */
+   gh_ol16_state *mast = (gh_ol16_state *)s->object->initialization;
+   if (!s->special_phase) {
+     if (gh_actor_model_update_hierarchy_00149eb8(&mast->common.model, policy))
+       return fail(s, mast->common.model.frontier ? mast->common.model.frontier : 0x149eb8, f,
+                   GH_OBJSTEP_CALLEE);
+     mast->finish = (gh_actor_finish_model_call){0};
+     s->special_phase = 1;
+   }
+   if (gh_actor_finish_model_resume_0014a038(&mast->finish, &mast->common.model, policy))
+     return fail(s, mast->common.model.frontier ? mast->common.model.frontier : 0x14a038, f,
+                 GH_OBJSTEP_CALLEE);
  }
  if(s->object->source.type==0x349){gh_object_step_status status=r201_tree_prompt(s,f);if(status)return status;}
  s->complete=1;return GH_OBJSTEP_OK;

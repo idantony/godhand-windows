@@ -205,7 +205,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          *sidestep too. The existing family proof authenticates real21A/TXE,
          *and the direction-specific pair preserves selector/mirror ownership. */
         (room == 0x701 || room == 0x702 ||
-         ((room == 0x501 || room == 0x506 || room == 0x603) &&
+         ((room == 0x501 || room == 0x506 || (room == 0x603 || room == 0x301)) &&
           /* 2147D0 clears direction at the end of the step before
            * 214D10 asks for another choice. The registered actor
            * and the completed pair below still own that sample. */

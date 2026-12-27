@@ -89,13 +89,13 @@ static inline int gh_r204_unarmed_md0_attack_bound(const gh_actor_motion *m)
 /* Original MD0 EST source, retained after its issued C1 advances. */
 static inline int gh_r300_md0_effect_resource(const gh_actor_motion_bindings *b)
 {
-  if (!b || !b->model || !b->work || b->work->room != 0x300 || !b->model->enemy_entry)
+  if (!b || !b->model || !b->work || (b->work->room != 0x300 && b->work->room != 0x304) || !b->model->enemy_entry)
     return 0;
   const gh_actor_model *m = b->model;
   const gh_enemy_entry *e = m->enemy_entry;
   const uint8_t *p = m->root.bytes;
   return m == &e->initialize.model.model && m->native_identity == m && m->work == b->work &&
-         e->b.work == b->work && gh_enemy_stage3_is_cem00_entry(&e->request, 0x300) &&
+         e->b.work == b->work && gh_enemy_stage3_is_cem00_entry(&e->request, b->work->room) &&
          e->request.object_kind == 0x20b && e->request.dependency_kind == 0x200 &&
          !e->request.dependency_flags && !e->initialize.model.occurrence && m->part_count == 30 &&
          p == e->object.view.bytes && m->root.size >= 0x1978 && gh_r204_md0_word(p + 0x564) == 0x200 &&

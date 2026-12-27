@@ -98,6 +98,7 @@ typedef struct gh_player_frame_bindings {gh_game_title_player *player;gh_boot_wo
  gh_player_square_frame_consumer square_attack;void *square_context;
  gh_motion_sound_consumer damage_sound;void *damage_sound_context;
  gh_player_damage_positioned_effect damage_effect;
+ gh_player_damage_positioned_effect cannon_effect; /* Real PL06 positioned CORE40 only. */
  gh_player_damage_callee damage_abort,damage_camera_exit;
  void *damage_context;
  uint8_t (*damage_vibration_rows)[16];

@@ -1222,7 +1222,8 @@ gh_actor_motion_status gh_enemy_ems_devil_move_00212c08(gh_enemy_ems *owner,uint
     /* 212CCC selects the common 1D08/1D0C wake for 220 through 222.
      * The alternate rise below still needs its own entry proof. */
     const unsigned dep = object_word(p + 0x564);
-    const int r200_wake = entry->b.work && entry->b.work->room == 0x200 && (dep == 0x221 || dep == 0x222) &&
+    const int r200_wake = entry->b.work && (entry->b.work->room == 0x200 || entry->b.work->room == 0x301) &&
+                          (dep == 0x221 || dep == 0x222) &&
                           dep == entry->request.dependency_kind && !entry->request.flags &&
                           gh_enemy_entry_has_registered_transform_resource(entry) && !devil->rise_stage &&
                           !p[0x2f4] && p[0x2f5] == 4 && p[0x2f6] <= 1;

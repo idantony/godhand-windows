@@ -226,7 +226,9 @@ static inline int gh_native_evade_dust_owner(const gh_actor_model *m, const gh_t
   const gh_actor_motion *t = m ? m->motion_owner : NULL;
   if (!e || !t || !a || a != &e->object.view || m != &e->initialize.model.model ||
       m->root.bytes != a->bytes || !a->bytes || a->size < 0x1978 || m->root.size != a->size || !m->work ||
-      m->work != e->b.work || !gh_enemy_entry_model_has_registered_resource(m) || t->b.model != m ||
+      m->work != e->b.work ||
+      !(gh_enemy_entry_model_has_registered_resource(m)||
+        (m->work->room==0x301&&gh_enemy_entry_model_has_marked_resource(m))) || t->b.model != m ||
       t->b.work != m->work || t->b.resource != e->resource.bytes ||
       t->b.resource_bytes != e->resource.file_extent || t->b.borrowed_resource_owner ||
       t->b.borrowed_resource_entry || t->b.borrowed_resource_pools || t->b.borrowed_resource_handle ||
@@ -238,8 +240,22 @@ static inline int gh_native_evade_dust_owner(const gh_actor_model *m, const gh_t
     return 1;
   const uint8_t *p = a->bytes;
   const unsigned dep = gh_r202_entry_word(p + 0x564);
+  /* R301 EMS0..4: texture exchange is original1/2/4, not zero.
+   * This is the persistent own-MD identity, never a dust birthday. */
+  if (m->work->room == 0x301 && e->request.object_kind == 0x270 && e->request.entry_number <= 4 &&
+      gh_enemy_mixed_matches_runtime(&e->request, 0x301, dep))
+    return dep >= 0x270 && dep <= 0x274 && m->part_count == 37 && m->parts_ready &&
+           e->initialize.model.occurrence == (dep == 0x274 ? 1u : 0u) && e->resource.kind == 0x270 &&
+           e->resource.file_extent_known && e->resource.file_extent == 5085312u &&
+           e->resource.file_extent <= e->resource.size &&
+           gh_r202_entry_word(p + 0x1644) == e->request.flags &&
+           gh_r202_entry_word(p + 0x1648) == e->request.dependency_kind &&
+           gh_r202_entry_word(p + 0x164c) == e->request.dependency_flags &&
+           (gh_r202_entry_word(p + 0x2fc) >> 16) == 0x270 &&
+           (gh_r202_entry_word(p + 0x640) & 65535u) == e->request.entry_number &&
+           p[0x1650] == e->request.appearance && p[0x1651] == e->request.entry_number;
   return m->work->room == 0x603 && dep >= 0x270 && dep <= 0x274 &&
-         gh_enemy_mixed_matches_runtime(&e->request, 0x603, dep) && m->part_count == 37 && m->parts_ready &&
+         gh_enemy_mixed_matches_runtime(&e->request, e->b.work->room, dep) && m->part_count == 37 && m->parts_ready &&
          e->initialize.model.occurrence == (dep == 0x274 ? 1u : 0u) && e->resource.file_extent == 5085312 &&
          !gh_r202_entry_word(p + 0x1644) && gh_r202_entry_word(p + 0x1648) == e->request.dependency_kind &&
          !gh_r202_entry_word(p + 0x164c) && !p[0x17c3];
@@ -363,23 +379,24 @@ static inline const uint8_t *gh_native_evade_dust_record(const gh_actor_model *m
   const gh_enemy_entry *e = m->enemy_entry;
   const uint8_t *p = a->bytes, *r = e->resource.bytes;
   const size_t n = e->resource.file_extent;
-  const int el70 = m->work->room == 0x603;
+  const int el70 = (m->work->room == 0x603 || m->work->room == 0x301);
+  const int r301_chase = m->work->room == 0x301 && p[0x2f5] == 7;
   const size_t row = el70 ? 0xd08 : 0x15a4;
   const int native24 = gh_r700_em24_recovery_binding(&t->b);
   /*215460 can choose the successor before its authored19 root dust.
    *Retain the issued0/4-frame15A4 invocation, not the new action byte. */
-  const uint32_t start = native24 ? t->start_frame_bits : p[0x2f7] ? 0u : el70 ? 0x40c00000u : 0x40800000u;
+  const uint32_t start = r301_chase ? 0u : native24 ? t->start_frame_bits : p[0x2f7] ? 0u : el70 ? 0x40c00000u : 0x40800000u;
+  const uint16_t call_flags = r301_chase ? 0u : (uint16_t)(0x40u | (native24 ? 2u * p[0x17c3] : 0u));
   const float frame = el70 ? 21.0f : 19.0f;
   if ((!native24 &&
-       (gh_r202_entry_word(p + 0x2f4) != (0x10a00u | ((uint32_t)p[0x2f7] << 24)) || p[0x2f7] > 1)) ||
+       (gh_r202_entry_word(p + 0x2f4) != ((r301_chase ? 0x10700u : 0x10a00u) | ((uint32_t)p[0x2f7] << 24)) || p[0x2f7] > 1)) ||
       (native24 && start && start != 0x40800000u) || (native24 ? p[0x17c3] > 1 : p[0x17c3] != 0) ||
       !t->bound || !t->complete || !t->sequence_valid || t->motion.bytes != r || t->motion.size != n ||
       n < row + 8 || t->motion.offset != gh_r202_entry_word(r + row) ||
       t->sequence_offset != gh_r202_entry_word(r + row + 4) ||
-      !gh_actor_motion_matches_enemy_call(e, t, (uint16_t)(0x40u | (native24 ? 2u * p[0x17c3] : 0u)), 1,
-                                          start) ||
-      t->start_frame_bits != start || t->blend_frames != 3 ||
-      t->flags != (0x40u | (native24 ? 2u * p[0x17c3] : 0u)) || gh_r202_entry_word(p + 0x6ec) ||
+      !gh_actor_motion_matches_enemy_call(e, t, call_flags, 1, start) ||
+      t->start_frame_bits != start || t->blend_frames != (r301_chase ? 10u : 3u) ||
+      t->flags != call_flags || gh_r202_entry_word(p + 0x6ec) ||
       gh_r202_entry_word(p + 0x6f0) || !(gh_r202_entry_word(p + 0x548) >> 16) || t->sequence_stage ||
       !t->sequence_effect_gate || !(p[0x410] & 0x80) || (gh_r202_entry_word(p + 0x3ac) >> 16) != 1 ||
       gh_r202_entry_word(p + 0x3b0) != 0x258 || gh_r202_entry_word(p + 0x3b4) != UINT32_MAX ||

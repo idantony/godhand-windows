@@ -17,6 +17,8 @@ gh_voice_status gh_actor_attached_sound_bind(gh_actor_attached_sound *,const gh_
 /* Directrealprovider for motion.bindings.sound. Completes EEvoice construction
  * andownedPCM pendingqueue, actualoutput startsat ordinarySEupdate. */
 gh_actor_motion_status gh_actor_attached_sound_r801_positioned(void *,const gh_actor_model *,int16_t,const float [4],uint32_t *,uint32_t *);
+gh_actor_motion_status gh_actor_attached_sound_r301_cannon_positioned(void *,const void *,gh_se_positioned_authorize,
+ int16_t,const float [4],uint32_t *,uint32_t *);
 gh_actor_motion_status gh_actor_attached_sound_motion(void *,const gh_motion_sound_request *,uint32_t *original_handle,uint32_t *frontier);
 struct gh_scene_meshes;
 gh_actor_motion_status gh_actor_attached_sound_r407_shutter(void *,const struct gh_scene_meshes *,uint32_t,const void *,uint32_t *,uint32_t *);

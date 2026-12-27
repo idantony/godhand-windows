@@ -92,7 +92,47 @@ static void decrement_half(uint8_t*p){uint16_t n;memcpy(&n,p,2);if(n){n=(uint16_
 static void history_clear(uint8_t*p){memset(p+0x1644,0,20);}
 static void history_push(uint8_t*p,uint32_t value){for(unsigned i=0;i<5;i++)if(!w(p+0x1644+i*4)){put(p+0x1644+i*4,value);put(p+0x1658,15);return;}}
 gh_player_frame_status gh_game_player_button_history_00126820(gh_title_player_view*v,const gh_boot_work*work){if(!v||!v->bytes||v->size<0x165c||!work)return GH_PLAYER_FRAME_ARGUMENT;uint8_t*p=v->bytes;uint32_t pressed=w((const uint8_t*)work+8);if(!(pressed&0x90)){uint32_t n=w(p+0x1658);if(!n)history_clear(p);else put(p+0x1658,n-1);}else if(pressed&0x10){history_clear(p);history_push(p,2);}else history_push(p,1);return GH_PLAYER_FRAME_OK;}
-static int same(const gh_player_frame_bindings*a,const gh_player_frame_bindings*b){return a->player==b->player&&a->work==b->work&&a->init==b->init&&a->camera==b->camera&&a->opacity_camera==b->opacity_camera&&a->save.bytes==b->save.bytes&&a->save.size==b->save.size&&a->scenario.bytes==b->scenario.bytes&&a->scenario.size==b->scenario.size&&a->effects==b->effects&&a->current_player==b->current_player&&a->elf==b->elf&&a->elf_bytes==b->elf_bytes&&a->numeric_policy==b->numeric_policy&&a->effect_create==b->effect_create&&a->effect_context==b->effect_context&&a->scene_at==b->scene_at&&a->take_object==b->take_object&&a->give_objects==b->give_objects&&a->solids==b->solids&&a->collision_pairs==b->collision_pairs&&a->enemies==b->enemies&&a->take_binding_known==b->take_binding_known&&a->give_binding_known==b->give_binding_known&&a->give_present_mask==b->give_present_mask&&a->model==b->model&&a->resource==b->resource&&a->resource_bytes==b->resource_bytes&&a->rate==b->rate&&a->initialize_motion==b->initialize_motion&&a->advance_motion==b->advance_motion&&a->motion_context==b->motion_context&&a->death_fade==b->death_fade&&a->grab_camera==b->grab_camera&&a->grab_attacker==b->grab_attacker&&a->grab_attacker_retired==b->grab_attacker_retired&&a->grab_attacker_handle==b->grab_attacker_handle&&a->grab_resource.bytes==b->grab_resource.bytes&&a->grab_resource.size==b->grab_resource.size&&a->aux_698==b->aux_698&&a->aux_6a0==b->aux_6a0&&a->auxiliary_bindings_known==b->auxiliary_bindings_known&&a->idle_input==b->idle_input&&a->idle_input_bindings==b->idle_input_bindings&&a->node_cache==b->node_cache&&a->door_probe==b->door_probe&&a->door_context==b->door_context&&a->actors==b->actors&&a->ground_globals==b->ground_globals&&a->ik_globals==b->ik_globals&&a->atan_coeff==b->atan_coeff&&a->opacity_globals==b->opacity_globals&&a->aux_68c==b->aux_68c&&a->auxiliary_68c_binding_known==b->auxiliary_68c_binding_known&&a->target_644==b->target_644&&a->cockpit_flags_1ca0==b->cockpit_flags_1ca0&&a->square_attack==b->square_attack&&a->square_context==b->square_context&&a->damage_sound==b->damage_sound&&a->damage_sound_context==b->damage_sound_context&&a->damage_effect==b->damage_effect&&a->damage_abort==b->damage_abort&&a->damage_camera_exit==b->damage_camera_exit&&a->damage_context==b->damage_context&&a->damage_vibration_rows==b->damage_vibration_rows&&a->paper_release==b->paper_release&&a->paper_context==b->paper_context&&a->interact_prop==b->interact_prop&&a->throw_prop==b->throw_prop&&a->drop_prop==b->drop_prop&&a->roulette_target_owner==b->roulette_target_owner&&a->roulette_time_scale==b->roulette_time_scale&&a->roulette_projectile==b->roulette_projectile&&a->roulette_stop_sound==b->roulette_stop_sound;}
+static int same(const gh_player_frame_bindings *a, const gh_player_frame_bindings *b)
+{
+  return a->player == b->player && a->work == b->work && a->init == b->init && a->camera == b->camera &&
+         a->opacity_camera == b->opacity_camera && a->save.bytes == b->save.bytes &&
+         a->save.size == b->save.size && a->scenario.bytes == b->scenario.bytes &&
+         a->scenario.size == b->scenario.size && a->effects == b->effects &&
+         a->current_player == b->current_player && a->elf == b->elf && a->elf_bytes == b->elf_bytes &&
+         a->numeric_policy == b->numeric_policy && a->effect_create == b->effect_create &&
+         a->effect_context == b->effect_context && a->scene_at == b->scene_at &&
+         a->take_object == b->take_object && a->give_objects == b->give_objects && a->solids == b->solids &&
+         a->collision_pairs == b->collision_pairs && a->enemies == b->enemies &&
+         a->take_binding_known == b->take_binding_known && a->give_binding_known == b->give_binding_known &&
+         a->give_present_mask == b->give_present_mask && a->model == b->model &&
+         a->resource == b->resource && a->resource_bytes == b->resource_bytes && a->rate == b->rate &&
+         a->initialize_motion == b->initialize_motion && a->advance_motion == b->advance_motion &&
+         a->motion_context == b->motion_context && a->death_fade == b->death_fade &&
+         a->grab_camera == b->grab_camera && a->grab_attacker == b->grab_attacker &&
+         a->grab_attacker_retired == b->grab_attacker_retired &&
+         a->grab_attacker_handle == b->grab_attacker_handle &&
+         a->grab_resource.bytes == b->grab_resource.bytes &&
+         a->grab_resource.size == b->grab_resource.size && a->aux_698 == b->aux_698 &&
+         a->aux_6a0 == b->aux_6a0 && a->auxiliary_bindings_known == b->auxiliary_bindings_known &&
+         a->idle_input == b->idle_input && a->idle_input_bindings == b->idle_input_bindings &&
+         a->node_cache == b->node_cache && a->door_probe == b->door_probe &&
+         a->door_context == b->door_context && a->actors == b->actors &&
+         a->ground_globals == b->ground_globals && a->ik_globals == b->ik_globals &&
+         a->atan_coeff == b->atan_coeff && a->opacity_globals == b->opacity_globals &&
+         a->aux_68c == b->aux_68c && a->auxiliary_68c_binding_known == b->auxiliary_68c_binding_known &&
+         a->target_644 == b->target_644 && a->cockpit_flags_1ca0 == b->cockpit_flags_1ca0 &&
+         a->square_attack == b->square_attack && a->square_context == b->square_context &&
+         a->damage_sound == b->damage_sound && a->damage_sound_context == b->damage_sound_context &&
+         a->damage_effect == b->damage_effect && a->cannon_effect == b->cannon_effect &&
+         a->damage_abort == b->damage_abort && a->damage_camera_exit == b->damage_camera_exit &&
+         a->damage_context == b->damage_context && a->damage_vibration_rows == b->damage_vibration_rows &&
+         a->paper_release == b->paper_release && a->paper_context == b->paper_context &&
+         a->interact_prop == b->interact_prop && a->throw_prop == b->throw_prop &&
+         a->drop_prop == b->drop_prop && a->roulette_target_owner == b->roulette_target_owner &&
+         a->roulette_time_scale == b->roulette_time_scale &&
+         a->roulette_projectile == b->roulette_projectile &&
+         a->roulette_stop_sound == b->roulette_stop_sound;
+}
 static int elf_word(const gh_player_frame_bindings*b,uint32_t address,uint32_t*out){const uint8_t*p=b->elf;size_t n=b->elf_bytes;if(!p||n<52||memcmp(p,"\177ELF\1\1\1",7))return 0;uint32_t ph=w(p+28);uint16_t size,count;memcpy(&size,p+42,2);memcpy(&count,p+44,2);if(size!=32||count>128||ph>n||(size_t)count*32>n-ph)return 0;for(unsigned i=0;i<count;i++){const uint8_t*q=p+ph+i*32;uint32_t base=w(q+8),off=w(q+4),files=w(q+16);if(w(q)!=1||address<base||(uint64_t)address+4>(uint64_t)base+files)continue;uint64_t o=(uint64_t)off+address-base;if(o>n||4>n-o)return 0;*out=w(p+(size_t)o);return 1;}return 0;}
 static unsigned half(const uint8_t*p){return p[0]|(unsigned)p[1]<<8;}
 static void sh(uint8_t*p,uint16_t n){memcpy(p,&n,2);}
@@ -2014,10 +2054,15 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     * Default, EM1A and exchanged TXE producers share this published class;
     * current AI/timer/parameters may already differ from the retained Give.
     * The EMS owner authenticates the actual runtime/resource allocation. */
-    /* The R603 family publishes the scaled 2218 or DB0 Give.
+    /* The R301 and R603 crew publish the scaled 2218 or DB0 Give.
     * Both hit kinds are delivered intact by 109928. */
     const int mixed_take =
-        registered_r200 && b->work->room == 0x603 && dependency >= 0x270 && dependency <= 0x274 &&
+        registered_r200 &&
+        (b->work->room == 0x603 ||
+         (b->work->room == 0x301 && source_kind == 0x270 && stamp < 5 && take_model->part_count == 37 &&
+          take_model->enemy_entry->resource.file_extent_known &&
+          take_model->enemy_entry->resource.file_extent == 5085312u)) &&
+        dependency >= 0x270 && dependency <= 0x274 &&
         source_kind == take_model->enemy_entry->request.object_kind &&
         source == &take_model->enemy_entry->object.view &&
         gh_enemy_mixed_matches_runtime(&take_model->enemy_entry->request, b->work->room, dependency) &&
@@ -2801,6 +2846,7 @@ static gh_player_frame_status idle_select(gh_game_player_frame*s){const gh_playe
  size_t motion=mode==0?0x28:mode==1?0x2a0:0x2a8,sequence=motion+4;
  if(alternate){if(mode==0){motion=0x2b8;sequence=0x2bc;}else if(mode==1){e=idle_random(s,&random);if(e)return e;unsigned n=random%3;if(n==1&&w(p+0x690)){motion=0x2b0;sequence=0x2b4;}else if(n==2){motion=0x30;sequence=0x34;}else{motion=0x2a8;sequence=0x2ac;}}else{e=idle_random(s,&random);if(e)return e;unsigned n=random&1;if(n==1&&!w(p+0x690))n=0;motion=n?0x2b0:0x30;sequence=motion+4;}put(p+0x15b4,2);p[0x2f7]=2;}
  s->idle_motion_word=motion;s->idle_sequence_word=sequence;s->idle_phase=1;return GH_PLAYER_FRAME_OK;}
+#include "game_player_frame_r301_cannon.inc"
 static gh_player_frame_status idle_frame(gh_game_player_frame*s){const gh_player_frame_bindings*b=&s->b;uint8_t*p=b->player->view.bytes;uint32_t pc=0;
  if(!s->idle_phase){int16_t hp;uint16_t raw=(uint16_t)half(p+0x54a);memcpy(&hp,&raw,2);if(hp<1)sh(p+0x54a,1);if(p[0x2f6]==0){gh_player_frame_status e=idle_select(s);if(e)return e;}else s->idle_phase=p[0x2f6]==1?3:8;}
  if(s->idle_phase==1){if(!b->auxiliary_bindings_known)return fail(s,0x10c030,GH_PLAYER_FRAME_UNSUPPORTED);if(b->aux_6a0){
@@ -6357,6 +6403,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
  if(s->stage==11){if(!b->solids)return fail(s,0x1351d8,GH_PLAYER_FRAME_UNSUPPORTED);gh_solid_unit_status e=gh_collision_solid_set_enabled_001351d8(b->solids,&b->player->view,1,&pc);if(e)return fail(s,pc?pc:0x1351d8,GH_PLAYER_FRAME_CALLEE);put(p+0x250,w(p+0x250)&~0x10000u);s->stage=12;}
  if(s->stage==12){gh_player_frame_status e=reset_give(s);if(e)return e;put(p+0x1610,0x3f800000);s->stage=13;}
  if(s->stage==13){uint32_t selector,delta;if(!elf_word(b,0x3bd0b8+(uint32_t)p[0x2f4]*8,&delta)||!elf_word(b,0x3bd0bc+(uint32_t)p[0x2f4]*8,&selector))return fail(s,0x10931c,GH_PLAYER_FRAME_ARGUMENT);if((int16_t)(delta>>16)>=0)return fail(s,0x10931c,GH_PLAYER_FRAME_UNSUPPORTED);if((int16_t)delta!=0)return fail(s,0x10931c,GH_PLAYER_FRAME_UNSUPPORTED);s->state_entry=selector;s->stage=14;}
+ if(s->stage==14&&s->state_entry==0x10b9c0){const gh_player_frame_status e=cannon_0010b9c0(s);if(e)return e;s->stage=16;}
  if(s->stage==14&&s->state_entry==0x10b6b0){if(p[0x2f5]>0x46)p[0x2f5]=0;uint32_t method,descriptor;if(!elf_word(b,0x3bd0f0+(uint32_t)p[0x2f5]*8,&descriptor)||!elf_word(b,0x3bd0f4+(uint32_t)p[0x2f5]*8,&method))return fail(s,0x10b6b0,GH_PLAYER_FRAME_ARGUMENT);if((int16_t)(descriptor>>16)>=0||(int16_t)descriptor)return fail(s,0x10b6b0,GH_PLAYER_FRAME_UNSUPPORTED);s->state_entry=method;s->stage=15;}
  if(s->stage==14&&s->state_entry==0x122c48){
   const unsigned selector=p[0x2f5];

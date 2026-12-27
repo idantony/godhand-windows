@@ -49,9 +49,38 @@ static inline int gh_r101_md3_square_death_resource(const gh_actor_motion_bindin
           (a[0x2f4] == 2 && (gh_r101_md3_dead_w(a + 0x16d0) & ~0x700u) == 0x24000002u)) &&
          (gh_r101_md3_dead_w(a + 0x16d4) & ~0x01000403u) == 0x08000000u;
 }
+/* 443AC0 sends EM70..74 to 25EABC. Like EM0F the original
+ * reads F0C or F14, with the sequence stored in the following word. */
+static inline int gh_em70_paid_death(const gh_actor_motion_bindings *b)
+{
+  const gh_actor_model *m = b ? b->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || !b->work || e->b.work != b->work || (b->work->room != 0x301 && b->work->room != 0x603) ||
+      e->request.entry_number > 4 || e->request.object_kind != 0x270 || e->request.flags ||
+      e->request.appearance || !gh_enemy_entry_model_has_registered_resource(m) ||
+      m != &e->initialize.model.model || !e->resource.file_extent_known ||
+      e->resource.file_extent != 5085312u || e->resource.kind != 0x270 ||
+      b->resource != e->resource.bytes || b->resource_bytes != e->resource.file_extent ||
+      b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_handle ||
+      b->borrowed_resource_pools || m->root.bytes != e->object.view.bytes || m->root.size < 0x1978 ||
+      m->part_count != 37)
+    return 0;
+  const uint8_t *p = m->root.bytes;
+  const unsigned dep = gh_r101_md3_dead_w(p + 0x564), hp = gh_r101_md3_dead_w(p + 0x17ac);
+  const unsigned power = gh_r101_md3_dead_w(p + 0x17b4);
+  return gh_enemy_mixed_matches_runtime(&e->request, b->work->room, dep) && dep >= 0x270 && dep <= 0x274 &&
+         e->initialize.model.occurrence == (dep == 0x274) &&
+         gh_r101_md3_dead_h(p + 0x640) == e->request.entry_number &&
+         gh_r101_md3_dead_w(p + 0x1648) == e->request.dependency_kind &&
+         gh_r101_md3_dead_w(p + 0x164c) == e->request.dependency_flags && !gh_r101_md3_dead_w(p + 0x1644) &&
+         gh_r101_md3_dead_h(p + 0x2fe) == 0x270 && p[0x2f4] == 2 && p[0x2f5] <= 2 && !p[0x2f7] &&
+         p[0x17c3] <= 1 && !gh_r101_md3_dead_h(p + 0x54a) && hp && hp <= power &&
+         hp <= gh_r101_md3_dead_h(p + 0x548) &&
+         (power == 3 || power == 4 || power == 6 || power == 8 || power == 12);
+}
 static inline unsigned gh_r101_md3_square_death_row(const gh_actor_motion *m)
 {
-  if (!m || !gh_r101_md3_square_death_resource(&m->b) || !m->bound || !m->complete || !m->sequence_valid ||
+  if (!m || (!gh_r101_md3_square_death_resource(&m->b)&&!gh_em70_paid_death(&m->b)) || !m->bound || !m->complete || !m->sequence_valid ||
       m->b.model->motion_owner != m || m->motion.bytes != m->b.resource ||
       m->motion.size != m->b.resource_bytes || m->start_frame_bits || m->blend_frames != 5 ||
       m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
@@ -68,7 +97,7 @@ static inline int gh_r101_md3_square_death_parameters(const gh_actor_motion_bind
                                                       size_t sequence, uint32_t start, unsigned blend,
                                                       uint16_t flags)
 {
-  if (start || blend != 5 || !gh_r101_md3_square_death_resource(b) ||
+  if (start || blend != 5 || (!gh_r101_md3_square_death_resource(b)&&!gh_em70_paid_death(b)) ||
       flags != 2u * b->model->root.bytes[0x17c3])
     return 0;
   for (unsigned row = 0xf0c; row <= 0xf14; row += 8)

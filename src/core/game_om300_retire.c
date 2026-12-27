@@ -104,6 +104,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(om_kind(actor)==0x354)return 0x427690;
  if(om_kind(actor)==0x421)return 0x421f20;if(om_kind(actor)==0x422)return 0x421fe8;
  if(om_kind(actor)==0x426)return 0x422308;
+ if(om_kind(actor)==0x416)return 0x421590;
  if(om_kind(actor)==0x42c)return 0x4226a8;if(om_kind(actor)==0x42b)return 0x422560;
  if(om_kind(actor)==0x423)return 0x4220b0;if(om_kind(actor)==0x424)return 0x422178;if(om_kind(actor)==0x428)return 0x4223d0;
  if(om_kind(actor)==0x429)return 0x422498;if(om_kind(actor)==0x420)return 0x421e38;if(om_kind(actor)==0x42d)return 0x422770;
@@ -192,7 +193,8 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
  if (actor->runtime_created && (om_kind(actor) == 0x3b2 || om_kind(actor) == 0x427)) {
    const gh_actor_model *m = &actor->initialization->model;
    const uint16_t kind = om_kind(actor);
-   return factory->bindings.work && factory->bindings.work->room == 0x501 &&
+   return factory->bindings.work && (factory->bindings.work->room == 0x501 ||
+                  (factory->bindings.work->room == 0x301 && kind == 0x3b2 && actor->cannon3b2_factory == factory)) &&
                   actor->runtime_resource_id == 0xffff && !actor->source.bytes && actor->stage == 4 &&
                   actor->acquired && actor->initialization->stage == 3 &&
                   actor->view.size == (kind == 0x3b2 ? 0x770u : 0x600u) && m->native_identity == m &&
@@ -256,12 +258,17 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
   return actor->view.size==0x8f0&&actor->initialization->stage==7?actor:NULL;
  if(om_kind(actor)==0x333)
   return actor->view.size>=0x8f0&&actor->initialization->stage==7?actor:NULL;
- if(om_kind(actor)==0x358||om_kind(actor)==0x35b||om_kind(actor)==0x34e||om_kind(actor)==0x40b||om_kind(actor)==0x40f||om_kind(actor)==0x41e){
-  const gh_actor_model *m=&actor->initialization->model;
-  return !actor->runtime_created&&actor->view.size==0x600&&actor->initialization->stage==3&&
-    m->native_identity==m&&m->root.bytes==actor->view.bytes&&actor->resource_manager&&
-    !gh_game_objects_validate_source(actor->resource_manager,&actor->resource.source,
-      actor->resource.bytes,actor->resource.file_extent)?actor:NULL;
+ if (om_kind(actor) == 0x416 || om_kind(actor) == 0x358 || om_kind(actor) == 0x35b ||
+     om_kind(actor) == 0x34e || om_kind(actor) == 0x40b || om_kind(actor) == 0x40f ||
+     om_kind(actor) == 0x41e) {
+   const gh_actor_model *m = &actor->initialization->model;
+   return !actor->runtime_created && actor->view.size == (om_kind(actor) == 0x416 ? 0x610u : 0x600u) &&
+                  actor->initialization->stage == 3 && m->native_identity == m &&
+                  m->root.bytes == actor->view.bytes && actor->resource_manager &&
+                  !gh_game_objects_validate_source(actor->resource_manager, &actor->resource.source,
+                                                   actor->resource.bytes, actor->resource.file_extent)
+              ? actor
+              : NULL;
  }
  if(om_kind(actor)==0x31f)return actor->stage==7&&((gh_om31f_state*)actor->initialization)->stage==12&&gh_om31f_registered_owner(&actor->initialization->model,NULL)==actor?actor:NULL;
  if(om_kind(actor)==0x34f)return !actor->runtime_created&&actor->view.size==0x7a0&&actor->initialization->stage==6?actor:NULL;
@@ -412,7 +419,28 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x33f:return 0x19f130;
  case 0x346:return 0x1a0df0;
  case 0x314:return 0x192028;
- case 0x42c:return 0x1809b0;case 0x42b:return 0x17fc30;case 0x423:return 0x17e8b0;case 0x424:return 0x17ead0;case 0x428:return 0x17f2f8;case 0x354:return 0x1a81d8;case 0x426:return 0x17ee78;case 0x429:return 0x17f5a8;case 0x420:return 0x17d460;case 0x42d:return 0x1816c0;
+ case 0x416:
+   return 0x178848;
+ case 0x42c:
+   return 0x1809b0;
+ case 0x42b:
+   return 0x17fc30;
+ case 0x423:
+   return 0x17e8b0;
+ case 0x424:
+   return 0x17ead0;
+ case 0x428:
+   return 0x17f2f8;
+ case 0x354:
+   return 0x1a81d8;
+ case 0x426:
+   return 0x17ee78;
+ case 0x429:
+   return 0x17f5a8;
+ case 0x420:
+   return 0x17d460;
+ case 0x42d:
+   return 0x1816c0;
  case 0x35d:return 0x1ae8b0;case 0x35e:return 0x1b02c8;case 0x35f:return 0x1b0ba8;case 0x40a:return 0x170f38;case 0x40d:return 0x171b48;case 0x41d:return 0x17c4e0;
  case 0x308:return 0x18a620;
  case 0x309:return 0x18b318;
@@ -882,7 +910,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
   } else if (om_kind(object) != 0x426 && om_kind(object) != 0x429 && om_kind(object) != 0x3eb &&
              om_kind(object) != 0x353 && om_kind(object) != 0x356 && om_kind(object) != 0x3b2 &&
              om_kind(object) != 0x427 && om_kind(object) != 0x3c7 && om_kind(object) != 0x358 &&
-             om_kind(object) != 0x35b && om_kind(object) != 0x35c && om_kind(object) != 0x371 &&
+             om_kind(object) != 0x416 && om_kind(object) != 0x35b && om_kind(object) != 0x35c && om_kind(object) != 0x371 &&
              om_kind(object) != 0x34e && om_kind(object) != 0x40b && om_kind(object) != 0x40f &&
              om_kind(object) != 0x41e && om_kind(object) != 0x3b6 && word(actor + box_field))
     return fail(&state->frontier, om_kind(object) == 0x355 ? 0x12ec58 : 0x1fe278);
@@ -1047,7 +1075,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
              om_kind(object) == 0x425 || om_kind(object) == 0x353 || om_kind(object) == 0x356 ||
              om_kind(object) == 0x358 || om_kind(object) == 0x3b2 || om_kind(object) == 0x3b3 || om_kind(object) == 0x427 ||
              gh_om_r204_book_owner(object) ||
-             om_kind(object) == 0x35b || om_kind(object) == 0x34e || om_kind(object) == 0x40b ||
+             om_kind(object) == 0x416 || om_kind(object) == 0x35b || om_kind(object) == 0x34e || om_kind(object) == 0x40b ||
              om_kind(object) == 0x40f || om_kind(object) == 0x41e || om_kind(object) == 0x35e ||
              om_kind(object) == 0x35f || om_kind(object) == 0x40a || om_kind(object) == 0x40d ||
              om_kind(object) == 0x41d || om_kind(object) == 0x424 || om_kind(object) == 0x3eb ||
@@ -1278,6 +1306,7 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
 {
  if(!object||!object->source.bytes||object->runtime_created)return 0;
  const unsigned kind=om_kind(object);
+ if(kind==0x3da&&gh_om_r301_key_casket(object))return 1;
  /* 1960E0 and 197708 differ only in the vtable loaded at +C.
   * Both groups finish before Trans detaches the actor. */
  if(gh_om_plank_kind(kind))
@@ -1322,7 +1351,8 @@ int gh_om_r501_runtime_destroy_descriptor(gh_om_factory *factory, uint32_t handl
   gh_om_object *object = registered_om(factory, handle);
   return object && object->runtime_created &&
          (((om_kind(object) == 0x3b2 || om_kind(object) == 0x427) && factory->bindings.work &&
-           factory->bindings.work->room == 0x501) ||
+           (factory->bindings.work->room == 0x501 ||
+            (factory->bindings.work->room == 0x301 && om_kind(object) == 0x3b2 && object->cannon3b2_factory == factory))) ||
           gh_om_r204_book_owner(object) == factory ||
           (om_kind(object) == 0x3b3 &&
            (gh_om3b3_registered_owner(&object->initialization->model, NULL) == object ||
@@ -1370,7 +1400,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
        om_kind(object) != 0x413 && om_kind(object) != 0x331 && om_kind(object) != 0x332 &&
        om_kind(object) != 0x33f && om_kind(object) != 0x346 && om_kind(object) != 0x313 &&
        om_kind(object) != 0x324 && om_kind(object) != 0x326 && om_kind(object) != 0x356 &&
-       om_kind(object) != 0x358 && om_kind(object) != 0x35b && om_kind(object) != 0x34e &&
+       om_kind(object) != 0x416 && om_kind(object) != 0x358 && om_kind(object) != 0x35b && om_kind(object) != 0x34e &&
        om_kind(object) != 0x40b && om_kind(object) != 0x40f && om_kind(object) != 0x41e &&
        om_kind(object) != 0x35e && om_kind(object) != 0x35f && om_kind(object) != 0x40a &&
        om_kind(object) != 0x40d && om_kind(object) != 0x41d && om_kind(object) != 0x424 &&
@@ -1381,7 +1411,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
        om_kind(object) != 0x3b8 && om_kind(object) != 0x3b0 && om_kind(object) != 0x3b1 &&
        om_kind(object) != 0x376 && om_kind(object) != 0x382 && om_kind(object) != 0x3b4 &&
        om_kind(object) != 0x3b5 && om_kind(object) != 0x3b2 && om_kind(object) != 0x3b3 && om_kind(object) != 0x427 &&
-       !gh_om_r204_book_owner(object) && !gh_om_r204_reward_ticket(object) &&
+       !gh_om_r204_book_owner(object) && !gh_om_r204_reward_ticket(object) && !gh_om_r301_key_casket(object) &&
        om_kind(object) != 0x3b6 && om_kind(object) != 0x3bb && om_kind(object) != 0x3bd &&
        om_kind(object) != 0x364 && om_kind(object) != 0x3be &&
        !gh_om_runtime_field_item(om_kind(object))) ||

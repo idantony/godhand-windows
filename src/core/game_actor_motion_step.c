@@ -641,6 +641,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
     half(p+0x2f4)==0x0801&&p[0x2f7]==2&&p[0x2f6]<=4&&rd(p+0x17b4)==20)
   return 0x48u;
  if(gh_r201_small_hurt_bound(s)&&rd(p+0x2f4)==0x10001u)return admitted|8u;
+ if(kind==0x270&&rd(p+0x2f4)==0x10002u&&gh_r101_md3_square_death_row(s))return admitted|8u;
  if(kind!=0x202)return 0x40u;
  /* 25FA18 sets the same sample bit for the R100 transform death clip. */
  if(model->root.size>=0x642&&dependency==0x200&&half(p+0x640)==8&&

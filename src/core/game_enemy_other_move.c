@@ -1029,7 +1029,8 @@ static gh_actor_motion_status heavy_idle_00285f78(gh_enemy_other_move *s,
     return GH_ACTOR_MOTION_OK;
 }
 
-enum { R200_EMA3_BIND=90,R200_EMA3_POSITION,R200_EMA3_STEP,R200_EMA3_ROOT,R200_EMA3_TEST };
+enum { R200_EMA3_BIND=90,R200_EMA3_POSITION,R200_EMA3_STEP,R200_EMA3_ROOT,R200_EMA3_TEST,
+       R200_EMA3_ROUTE };
 
 static gh_actor_motion_status r200_ema3_wait_00286aa8(gh_enemy_other_move *s,
     gh_enemy2a2_virtual_init *actor)
@@ -1099,10 +1100,50 @@ static gh_actor_motion_status r200_ema3_wait_00286aa8(gh_enemy_other_move *s,
         s->stage=R200_EMA3_TEST;
     }
     if(s->stage==R200_EMA3_TEST){
-        if(scalar(p+0x618)<16)return stop(s,0x289328,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(s->nearby&&(word(p+0x15b0)&8u))
-            return stop(s,0x2a74e0,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->stage=12;
+      int approach = 0;
+      /* 286C78..286CC8: mode5 bypasses the player ray but still observes
+         * the original nearby/bit8 request. 289328 returns hit != 1. */
+      if (p[0x1560] != 5 && scalar(p + 0x618) < 16) {
+        gh_scene_ray_request ray = {.mask = 1, .flags = 0x18};
+        if (!point(root, ray.from) || !point(s->player, ray.to))
+          return stop(s, 0x289328, GH_ACTOR_MOTION_BOUNDS);
+        fenv_t env;
+        if (!begin(&env))
+          return stop(s, 0x289328, GH_ACTOR_MOTION_CALLEE);
+        ray.from[1] = add(ray.from[1], 1);
+        ray.to[1] = add(ray.to[1], 1);
+        const int finite = isfinite(ray.from[1]) && isfinite(ray.to[1]);
+        if (fesetenv(&env) || !finite)
+          return stop(s, 0x289328, GH_ACTOR_MOTION_CALLEE);
+        ray.from[3] = ray.to[3] = 1;
+        int hit;
+        uint32_t pc = 0;
+        if (gh_scene_ray_query_00131e10(actor->pose.bindings.actors, &ray, &hit, &pc))
+          return stop(s, pc ? pc : 0x131e10, GH_ACTOR_MOTION_UNSUPPORTED);
+        approach = hit != 1;
+      }
+      if ((p[0x1560] == 5 || s->nearby) && (word(p + 0x15b0) & 8u))
+        approach = 1;
+      if (approach) {
+        memset(&s->route, 0, sizeof(s->route));
+        s->stage = R200_EMA3_ROUTE;
+      } else
+        s->stage = 12;
+    }
+    if (s->stage == R200_EMA3_ROUTE) {
+      float origin[3];
+      if (!point(root, origin))
+        return stop(s, 0x2a74e0, GH_ACTOR_MOTION_BOUNDS);
+      /* 286CCC: retain the native route cursor on failure. The shared
+         * helper also performs the following 2A7CA0 waypoint copy. */
+      const gh_actor_motion_status status = heavy_home_route(s, actor, origin);
+      if (status)
+        return status;
+      p[0x2f7] = 0;
+      p[0x2f5] = 4;
+      p[0x2f4] = 0;
+      p[0x2f6] = 0;
+      s->stage = 12;
     }
     return GH_ACTOR_MOTION_OK;
 }
@@ -2152,7 +2193,7 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
                 ((work->room == 0x200 && gh_enemy2a2_is_r200_entry(&actor->prefix.request)) ||
                  (work->room == 0x304 && actor->prefix.request.appearance == 10 &&
                   gh_enemy2a2_is_stage3_entry(&actor->prefix.request, work->room)))) ||
-               (s->stage >= R200_EMA3_BIND && s->stage <= R200_EMA3_TEST)) {
+               (s->stage >= R200_EMA3_BIND && s->stage <= R200_EMA3_ROUTE)) {
       gh_actor_motion_status status = r200_ema3_wait_00286aa8(s, actor);
       if (status)
         return status;

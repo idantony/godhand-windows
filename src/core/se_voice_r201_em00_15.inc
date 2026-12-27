@@ -5,7 +5,7 @@ static int r201_em00_15_resource(const struct voice *v)
 {
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (m && model->work && model->work->room == 0x300 && model->enemy_entry &&
+  if (m && model->work && (model->work->room == 0x300 || model->work->room == 0x304) && model->enemy_entry &&
       gh_enemy_entry_model_is_default_counter(model)) {
     const gh_enemy_entry *e = model->enemy_entry;
     return e->request.object_kind == 0x20b && e->request.dependency_kind == 0x200 &&
@@ -60,7 +60,7 @@ static int r201_em00_15_birth(const struct voice *v, const gh_sequence_sound_pro
   /* The R300 pack uses the same authored default MD0 family. Mint
    * its witness only from the literal that actually became pending,
    * including the original cold/hot sequence and normalized footsteps. */
-  if (model->work->room == 0x300) {
+  if (model->work->room == 0x300 || model->work->room == 0x304) {
     if (m->sequence_offset > e->resource.file_extent || e->resource.file_extent - m->sequence_offset < 0x20)
       return 0;
     const uint8_t *seq = e->resource.bytes + m->sequence_offset;

@@ -6,7 +6,7 @@ static int r603_player_take_local(const struct voice *v, int16_t bank, int16_t p
 {
   const gh_actor_model *m = v->model;
   if (!v->source_owner || !v->direct_request || v->part_index != -1 || !m || !m->work ||
-      m->work->room != 0x603 || m->native_identity != m || !m->bound || !m->ready || !m->parts_ready ||
+      (m->work->room != 0x603 && m->work->room != 0x301) || m->native_identity != m || !m->bound || !m->ready || !m->parts_ready ||
       m->part_count != 32 || !m->root.bytes || m->root.size < GH_TITLE_PLAYER_BYTES ||
       m->root.original_vtable214 != 0x41d220 || w(m->root.bytes + 0x214) != 0x41d220 ||
       h(m->root.bytes + 0x2fe) != 0x100 || v->requested_bank < 1 || bank != v->requested_bank ||

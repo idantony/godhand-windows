@@ -1819,8 +1819,30 @@ const int registered_r102_em03=r102_em03_stamp8(work,p)&&actor->motion&&
             const int r702_no_light = work->room == 0x702 && dependency == 0x209 &&
                                       gh_enemy_stage7_is_cem00_entry(&actor->entry->request, work->room) &&
                                       actor->entry->request.object_kind == 0x209;
+            /* Original445000[270..274-200] all dispatch268770: the
+             * R301 parent updates its ambient flag after successful devil
+             * birth but issues no EST. Keep the real release4/mode2 path. */
+            const gh_enemy_entry *ambient_parent = actor->entry;
+            const gh_enemy_request *ambient_request = &ambient_parent->request;
+            const gh_actor_model *ambient_model = &ambient_parent->initialize.model.model;
+            const unsigned ambient_stamp = ambient_request->entry_number;
+            const int r301_em70_no_light =
+                work->room == 0x301 && ambient_parent->b.work == work &&
+                ambient_request->object_kind == 0x270 && !ambient_request->flags &&
+                !ambient_request->appearance &&
+                ((ambient_stamp == 0 && ambient_request->dependency_kind == 0x274 &&
+                  !ambient_request->dependency_flags) ||
+                 (ambient_stamp >= 1 && ambient_stamp <= 4 && ambient_request->dependency_kind == 0x270 &&
+                  ambient_request->dependency_flags ==
+                      (ambient_stamp == 1 ? 0u : 1u << (ambient_stamp - 2)))) &&
+                ambient_model->work == work && ambient_model->root.bytes == p &&
+                ambient_model->part_count == 37 && ambient_parent->resource.file_extent_known &&
+                ambient_parent->resource.file_extent == 5085312u &&
+                ambient_parent->resource.file_extent <= ambient_parent->resource.size &&
+                gh_enemy_entry_model_has_registered_resource(ambient_model) && dependency >= 0x270 &&
+                dependency <= 0x274;
             const int flag_only =
-                late_no_light || r702_no_light || dependency == 0x220 ||
+                late_no_light || r702_no_light || r301_em70_no_light || dependency == 0x220 ||
                 ((dependency == 0x221 || dependency == 0x222) && !s->enemy && actor->entry->request.dependency_kind == dependency &&
                  gh_enemy_entry_has_registered_transform_resource(actor->entry));
             if(!ambient){
@@ -2602,7 +2624,7 @@ static int mixed_step_family(const gh_enemy202_move *s, unsigned room, unsigned 
    * EM17/EM13 use 66C/674, EM0E uses 84C/854. The caller verifies the
    * registered stage actor and the exact selected call at each return. */
   return ((room == 0x506 && (dep == 0x217 || dep == 0x213 || dep == 0x20e)) ||
-          (room == 0x603 && dep >= 0x270 && dep <= 0x274) || (room == 0x803 && dep == 0x22c)) &&
+          ((room == 0x603 || room == 0x301) && dep >= 0x270 && dep <= 0x274) || (room == 0x803 && dep == 0x22c)) &&
          gh_enemy_mixed_matches_runtime(&s->enemy->entry.request, room, dep);
 }
 
@@ -3582,7 +3604,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         gh_r201_wave_death_root(s->runtime.motion->b.model,&s->runtime.entry->object.view) ||
         gh_r302_death_root(s->runtime.motion->b.model, &s->runtime.entry->object.view) ||
         gh_r202_escort_death_root(s->runtime.motion->b.model, &s->runtime.entry->object.view) ||
-        ((s->pending_ai_pc == 0x214de0 || s->pending_ai_pc == 0x216760 || s->pending_ai_pc == 0x216078 ||
+        (((s->pending_ai_pc == 0x213ea8 && work->room == 0x301) ||
+          s->pending_ai_pc == 0x214de0 || s->pending_ai_pc == 0x216760 || s->pending_ai_pc == 0x216078 ||
           s->pending_ai_pc == 0x2289b8) &&
          gh_r202_escort_evade_root(s->runtime.motion->b.model, &s->runtime.entry->object.view)) ||
         jump_landing_root(s, p) || partner_landing || transform_root || landing || balcony_landing ||
@@ -7232,8 +7255,8 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
     /*444770[270..274-200] ->265C90 performs the original shared
      * 293C40/294488/2937C0 team selection. Do not substitute the
      * generic near-attack default while that native roster call is absent. */
-    if (enemy->entry.b.work->room == 0x603 && dependency >= 0x270 && dependency <= 0x274 &&
-        gh_enemy_mixed_matches_runtime(&enemy->entry.request, 0x603, dependency) &&
+    if ((enemy->entry.b.work->room == 0x603 || enemy->entry.b.work->room == 0x301) && dependency >= 0x270 && dependency <= 0x274 &&
+        gh_enemy_mixed_matches_runtime(&enemy->entry.request, enemy->entry.b.work->room, dependency) &&
         registered_stage6_owner(s, p))
       return r603_original_team_choice_00265c90(s, p, distance, heat, random, chosen);
     /*444770[21F-200] ->265A48. Action-bit arm has no draw;
@@ -8554,7 +8577,8 @@ static int registered_em00_motion_owner(const gh_enemy202_move *s,const uint8_t 
   if (s->enemy && s->runtime.motion && s->runtime.entry == &s->enemy->entry &&
       s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
       s->runtime.entry->object.view.bytes == p && registered_motion(&s->runtime) &&
-      (gh_r204_unarmed_md0_resource(&s->runtime.motion->b)||
+      ((s->runtime.entry->b.work->room==0x304&&gh_r300_md0_effect_resource(&s->runtime.motion->b))||
+       gh_r204_unarmed_md0_resource(&s->runtime.motion->b)||
        (gh_r201_wave456_resource(&s->runtime.motion->b)&&word(p+0x564)==0x200)))
     return 1;
   if (s->enemy && gh_r702_plain_binding(&s->runtime.motion->b) && registered_stage6_owner(s, p) &&
@@ -15445,7 +15469,7 @@ static int mixed_attack_owner(const gh_enemy202_move*s,const uint8_t*p)
                          r600_reinforcement_owner(s, p));
   if (!r501 && !r600_md4 && !gh_enemy_mixed_matches_runtime(&e->request, room, dep))
     return 0;
-  const int stage_six = room == 0x603 && dep >= 0x270 && dep <= 0x274;
+  const int stage_six = (room == 0x603 || room == 0x301) && dep >= 0x270 && dep <= 0x274;
   const int kick = room == 0x506 && dep == 0x20e;
   const int high = (room == 0x803 && dep == 0x22c) || r600_md4;
   const int strike = (r501||(room == 0x506 && (dep == 0x213 || dep == 0x217))) &&

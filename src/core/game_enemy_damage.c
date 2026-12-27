@@ -7957,10 +7957,68 @@ static int r300_md4_landed_square_contact(const gh_enemy_actor *enemy, const gh_
          (!debit || before == hp) && word(p + 0x16d0) == 0x04200000u && word(p + 0x16d4) == 0x08000000u;
 }
 
+/* 20A178 lethal Square against the registered EM70 team. Both
+ * encounters use the same MD0/MD1 split and four TXE variants. */
+static int em70_team_square(const gh_enemy_actor *enemy, const gh_title_player_view *player, int debit)
+{
+  if (!enemy || !player || !enemy->entry.b.work)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const unsigned room = e->b.work->room;
+  const uint8_t *p = e->object.view.bytes;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const gh_hitarea_object *body = enemy->hitareas.units;
+  if ((room != 0x301 && room != 0x603) || !p || e->object.view.size < 0x1978 ||
+      e->request.entry_number > 4 || !e->resource.file_extent_known ||
+      e->resource.file_extent != 5085312u || e->resource.kind != 0x270 ||
+      !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) ||
+      !registered_player_take(enemy, body, player, 0x270) || !square_combo_packet(body))
+    return 0;
+  const unsigned dep = word(p + 0x564);
+  /* Original EM70 D08 is shared by213EA8 pursuit and214DE0 rear evade.
+  * SEQ20 is authored at0..28, not an unknown alternate resource. Keep
+  * its complete own C1/start/blend/release and actual interval sample;
+  * only the existing real lethal Square path below consumes this proof. */
+  const unsigned d08_state = word(p + 0x2f4), d08_flags = half(p + 0x3ac);
+  const int d08_chase = (d08_state & 0xffffu) == 0x700u;
+  const int d08_dead = debit == 2 && d08_state == 2u;
+  const int r301_d08 = room == 0x301 && !p[0x17c3] && (d08_flags & ~0x21u) == 0 &&
+                       (d08_dead || (p[0x2f4] == 0 && p[0x2f6] == 1 && p[0x2f7] <= 1 &&
+                                     (d08_chase || (d08_state & 0xffffu) == 0xa00u))) &&
+                       m->b.model == &e->initialize.model.model && m->b.work == e->b.work &&
+                       !m->b.borrowed_resource_pools && !m->b.borrowed_resource_handle &&
+                       !m->b.borrowed_resource_snapshot_known &&
+                       ((d08_chase && m->blend_frames == 10 && !m->flags && !m->start_frame_bits) ||
+                        (!d08_chase && m->blend_frames == 3 && m->flags == 0x40u &&
+                         (d08_dead ? (m->start_frame_bits == 0 || m->start_frame_bits == 0x40c00000u)
+                                   : m->start_frame_bits == (p[0x2f7] ? 0u : 0x40c00000u))) ||
+                        (d08_dead && m->blend_frames == 10 && !m->flags && !m->start_frame_bits)) &&
+                       gh_actor_motion_matches_enemy_call(e, m, m->flags, 1, m->start_frame_bits) &&
+                       issued_motion_interval(m, p, 0xd08, 0xd0c, m->blend_frames, m->flags, 2, d08_flags);
+  if (dep < 0x270 || dep > 0x274 || !gh_enemy_mixed_matches_runtime(&e->request, room, dep) ||
+      e->initialize.model.occurrence != (dep == 0x274) || half(p + 0x640) != e->request.entry_number ||
+      word(p + 0x1648) != e->request.dependency_kind || word(p + 0x164c) != e->request.dependency_flags ||
+      word(p + 0x1644) || p[0x1650] || p[0x17c3] > 1 || word(p + 0x6ec) || !m->bound || !m->complete ||
+      !m->sequence_valid || m->b.resource != e->resource.bytes ||
+      m->b.resource_bytes != e->resource.file_extent || m->b.borrowed_resource_owner ||
+      m->b.borrowed_resource_entry || m->step_stage || m->sequence_pending || m->sequence_stage ||
+      !(owned_reaction_invocation(enemy) || registered_reaction_call(e, m, 2, 0) || r301_d08))
+    return 0;
+  const unsigned power = word(body->bytes + 0x4c) * ((half(p + 0x3ac) & 0x100u) ? 2u : 1u);
+  const unsigned hp = half(p + 0x54a);
+  if (debit == 2) {
+    if (hp || word(p + 0x2f4) != 2 || !word(p + 0x17ac) || word(p + 0x17ac) > power ||
+        word(p + 0x17ac) > half(p + 0x548) || word(p + 0x17b4) != power)
+      return 0;
+  } else if (p[0x2f4] || !hp || hp > power || hp > half(p + 0x548))
+    return 0;
+  return !(half(p + 0x3ac) & (r301_d08 ? 0x0cu : 0x2cu)) && half(p + 0x17ca) == (debit ? 10 : 0) &&
+         p[0x17bd] == 1;
+}
 static int r300_street_square_contact(const gh_enemy_actor *enemy, const gh_title_player_view *player,
                                       int debit)
 {
-  if(r300_md4_landed_square_contact(enemy,player,debit))return 1;
+  if(em70_team_square(enemy,player,debit)||r300_md4_landed_square_contact(enemy,player,debit))return 1;
   if (!enemy || !player || !enemy->entry.b.work || enemy->entry.b.work->room != 0x300)
     return 0;
   const gh_enemy_entry *e = &enemy->entry;

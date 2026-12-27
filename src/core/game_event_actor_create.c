@@ -140,7 +140,7 @@ int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source
     return row < 3 && source == 0x600u + row && !code;
   /* Original R603 first-visit EV6C, preceding the later EV6F exit. */
   static const uint16_t ev6c[] = {0x600, 0x601, 0x602, 0x270, 0x271, 0x272, 0x273, 0x274};
-  if (event == 0x6c)
+  if (event == 0x6c || event == 0x3b || event == 0x3c)
     return row < sizeof(ev6c) / sizeof(*ev6c) && source == ev6c[row] && !code;
 
   /* Verified original ISO EV6F and EV4C actor-info tables; each row's
@@ -263,7 +263,7 @@ int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t co
 
 uint16_t gh_event_actor_pack_dependency(int32_t event, size_t row, uint16_t source, uint8_t code)
 {
-  if (event == 0x6c && row >= 3 && row <= 7 && source == 0x270 + row - 3 && !code)
+  if ((event == 0x6c || event == 0x3b || event == 0x3c) && row >= 3 && row <= 7 && source == 0x270 + row - 3 && !code)
     return source >= 0x271 && source <= 0x273 ? 0x270 : source;
   return source;
 }
@@ -277,7 +277,7 @@ int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t
     return !code && row == 4 && source == 0x21f;
   if (event == 0x6b && row == 3 && source == 0x211 && !code)
     return 1;
-  if (event == 0x6c && row >= 3 && row <= 7 && source == 0x270 + row - 3 && !code)
+  if ((event == 0x6c || event == 0x3b || event == 0x3c) && row >= 3 && row <= 7 && source == 0x270 + row - 3 && !code)
     return 1;
   /* Original EV5B actor-info has two EM17 instances, codes0/1.
      * The selected EmdManager pack supplies the real model occurrence;

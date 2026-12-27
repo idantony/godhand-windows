@@ -267,6 +267,162 @@ gh_actor_motion_status gh_om_sub_apply_rotation(gh_om_sub_binding *s,const float
 }
 /* Same original1C3F38 position lane. Numeric output/MT are retained when
  * the following hierarchy refresh cannot complete; never evaluate twice. */
+
+/* Original SubInit2/1C6B68 root binding, limited to its verified floor-50,
+ * bounce0 contract. Init may be called again for a reflected cannonball. */
+gh_actor_motion_status gh_om_sub_ballistic_init_parameters_001c6b68(gh_om_sub_binding *s, uint8_t *r,
+                                                                    size_t n, gh_actor_model *m,
+                                                                    const float velocity[3], float fall,
+                                                                    float boundary, float bounce,
+                                                                    uint32_t *pc)
+{
+  if (!s || !r || n < GH_OM_SUB_BYTES || !m || !velocity || !pc || !isfinite(fall) || !isfinite(boundary) ||
+      !isfinite(bounce))
+    return GH_ACTOR_MOTION_ARGUMENT;
+  *pc = 0x1c6b68;
+  gh_om_sub_binding b = {.model = m,
+                         .root_identity = m->root.bytes,
+                         .record = r,
+                         .record_bytes = n,
+                         .position = m->root.alias_f0,
+                         .angles = m->root.bytes ? m->root.bytes + 0x100 : NULL,
+                         .part_index = -1,
+                         .count = 8,
+                         .stage = 2};
+  if (sub_target(&b, pc))
+    return GH_ACTOR_MOTION_ARGUMENT;
+  for (unsigned k = 0; k < 3; k++)
+    if (!isfinite(velocity[k]) || !isfinite(gate_float(b.position + 4 * k)) ||
+        !isfinite(gate_float(b.angles + 4 * k)))
+      return GH_ACTOR_MOTION_ARGUMENT;
+  for (unsigned k = 0xc; k <= 0x28; k += 4)
+    if (word(r + k))
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+  if (r[1])
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  memcpy(r + 0x70, b.position, 12);
+  memcpy(r + 0x80, b.angles, 12);
+  memcpy(r + 0x50, velocity, 12);
+  memset(r + 0x90, 0, 12);
+  memcpy(r + 0x94, &boundary, 4);
+  memset(r + 0xf0, 0, 12);
+  memcpy(r + 0xf4, &fall, 4);
+  memcpy(r + 0x154, &bounce, 4);
+  memcpy(r + 0xd0, r + 0x70, 12);
+  memcpy(r + 0xe0, r + 0x80, 12);
+  memcpy(r + 0xb0, r + 0x70, 12);
+  memcpy(r + 0xc0, r + 0x80, 12);
+  fenv_t env;
+  if (!gate_round(&env))
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  float floor = gate_vector_add(gate_float(r + 0x74), boundary);
+  memcpy(r + 0xb4, &floor, 4);
+  if (fesetenv(&env))
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  r[0] = 0;
+  r[2] = 2;
+  r[3] = 0x10;
+  *s = b;
+  *pc = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+/* Original OM3B2 SetMove fixes the generic SubInit2 boundary/bounce. */
+gh_actor_motion_status gh_om_sub_ballistic_init_001c6b68(gh_om_sub_binding *s, uint8_t *r, size_t n,
+                                                         gh_actor_model *m, const float velocity[3],
+                                                         float fall, uint32_t *pc)
+{
+  return gh_om_sub_ballistic_init_parameters_001c6b68(s, r, n, m, velocity, fall, -50.0f, 0.0f, pc);
+}
+
+gh_actor_motion_status gh_om_sub_ballistic_move_001c3f38(gh_om_sub_binding *s,
+                                                         gh_om_sub_rotation_call *call, float enemy_rate,
+                                                         float rate, int *moving, uint32_t *pc)
+{
+  if (!s || !call || !moving || !pc || s->stage != 2 || !s->record || s->record_bytes < GH_OM_SUB_BYTES ||
+      !isfinite(enemy_rate) || enemy_rate <= 0 || !isfinite(rate) || rate < 0)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  *pc = 0x1c5f48;
+  gh_actor_motion_status e = sub_target(s, pc);
+  if (e)
+    return e;
+  uint8_t *r = s->record;
+  if (r[1] || r[2] != 2 || r[3] != 0x10 || r[0] > 3 || word(r + 0x90) || word(r + 0x98) ||
+      !isfinite(gate_float(r + 0x94)) || !isfinite(gate_float(r + 0xb4)) ||
+      !isfinite(gate_float(r + 0xf4)) || !isfinite(gate_float(r + 0x154)))
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  if (call->pending) {
+    if (call->native_identity != call || call->binding != s || call->flags != 0x10 ||
+        call->output.count != 1 || call->output.relative[0] != 1 || call->applied > 1)
+      return GH_ACTOR_MOTION_ARGUMENT;
+  } else {
+    call->output = (gh_om_sub_output){0};
+    float target[3] = {0}, before[3];
+    memcpy(before, s->position, 12);
+    for (unsigned k = 0; k < 3; k++)
+      if (!isfinite(before[k]) || !isfinite(gate_float(r + 0x50 + 4 * k)))
+        return GH_ACTOR_MOTION_UNSUPPORTED;
+    fenv_t env;
+    if (!gate_round(&env))
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+    float elapsed = gate_vector_add(gate_float(r + 0x2c), 1.0f);
+    memcpy(r + 0x2c, &elapsed, 4);
+    if (!r[0]) {
+      r[0] = 1;
+      put_word(r + 0x2c, 0x3f800000u);
+    }
+    if (r[0] == 1) {
+      const float step = gate_vector_mul(enemy_rate, rate);
+      for (unsigned k = 0; k < 3; k++) {
+        float v = gate_vector_add(gate_float(r + 0x50 + 4 * k),
+                                  gate_vector_mul(gate_float(r + 0xf0 + 4 * k), step));
+        memcpy(r + 0x50 + 4 * k, &v, 4);
+        target[k] = gate_vector_mul(v, step);
+      }
+      const float floor = gate_float(r + 0xb4), fall = gate_float(r + 0xf4),
+                  next_y = gate_vector_add(before[1], target[1]);
+      if ((fall > 0 && !(next_y < floor)) || (fall <= 0 && !(floor < next_y))) {
+        /* 1C6474 clamps the current crossing displacement before1C662C
+     * multiplies velocity by -bounce. Strict abs(fall)<abs(new velocity)
+     * retains state1; otherwise original2->3 fixes the final boundary. */
+        const float old_velocity = gate_float(r + 0x54);
+        target[1] =
+            gate_vector_add(target[1], -gate_vector_add(gate_vector_add(before[1], old_velocity), -floor));
+        const float bounced = gate_vector_mul(old_velocity, -gate_float(r + 0x154));
+        memcpy(r + 0x54, &bounced, 4);
+        if (!(fabsf(fall) < fabsf(bounced))) {
+          target[1] = gate_vector_add(floor, -before[1]);
+          r[0] = 3;
+        }
+      }
+    }
+    if (fesetenv(&env))
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+    call->output.count = 1;
+    call->output.relative[0] = 1;
+    call->output.moving = (uint8_t)(r[0] == 1);
+    memcpy(call->output.value[0], target, 12);
+    call->native_identity = call;
+    call->binding = s;
+    call->flags = 0x10;
+    call->pending = 1;
+    call->applied = 0;
+  }
+  if (!call->applied) {
+    e = gh_om_sub_apply_translation(s, call->output.value[0], 1, 0, pc);
+    if (e)
+      return e;
+    call->applied = 1;
+  }
+  if (gh_actor_model_update_hierarchy_00149eb8(s->model, GH_STATIC_BINARY32_REFERENCE)) {
+    *pc = s->model->frontier ? s->model->frontier : 0x149eb8;
+    return GH_ACTOR_MOTION_CALLEE;
+  }
+  *moving = call->output.moving;
+  *call = (gh_om_sub_rotation_call){0};
+  *pc = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_om_sub_position_move_001c3f38(gh_om_sub_binding *s,gh_om_sub_rotation_call *call,
  float enemy_rate,float rate,gh_game_mt *random,int *moving,uint32_t *pc)
 {

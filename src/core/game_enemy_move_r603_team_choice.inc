@@ -27,7 +27,7 @@ static gh_actor_motion_status r603_team_five(gh_enemy202_move *s, const gh_title
     const gh_enemy_entry *e =
         (const gh_enemy_entry *)((const uint8_t *)object - offsetof(gh_enemy_entry, object));
     if (e->b.init != init || e->b.work != s->enemy->entry.b.work || !e->published ||
-        !gh_enemy_mixed_matches_runtime(&e->request, 0x603, dep) ||
+        !gh_enemy_mixed_matches_runtime(&e->request, e->b.work->room, dep) ||
         !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) ||
         e->initialize.model.model.root.bytes != v->bytes)
       return stop(s, 0x293cb8, GH_ACTOR_MOTION_UNSUPPORTED);

@@ -648,7 +648,7 @@ int gh_enemy_entry_is_released_formation(const gh_enemy_entry *entry)
  * equating the physical 20B factory with the old physical 202 factory. */
 static int r300_em0b_default_model(const gh_actor_model *model)
 {
-  if (!model || !model->work || model->work->room != 0x300 ||
+  if (!model || !model->work || (model->work->room != 0x300 && model->work->room != 0x304) ||
       !gh_enemy_entry_model_has_registered_resource(model))
     return 0;
   const gh_enemy_entry *e = model->enemy_entry;
@@ -657,7 +657,7 @@ static int r300_em0b_default_model(const gh_actor_model *model)
   const uint8_t *p = model->root.bytes;
   gh_bundle_entry md;
   return e->b.work == model->work && model == &e->initialize.model.model &&
-         gh_enemy_stage3_is_cem00_entry(&e->request, 0x300) && e->request.dependency_kind == 0x200 &&
+         gh_enemy_stage3_is_cem00_entry(&e->request, model->work->room) && e->request.dependency_kind == 0x200 &&
          !e->request.dependency_flags && e->initialize.model.occurrence == 0 && model->part_count == 30 &&
          model->root.size >= 0x17d0 && p == e->object.view.bytes &&
          model->root.original_vtable214 == 0x4479c8 && word(p, 0x214) == 0x4479c8 &&

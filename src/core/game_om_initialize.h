@@ -2,6 +2,7 @@
 #define GH_GAME_OM_INITIALIZE_H
 #include "game_om_factory.h"
 #include "game_actor_model.h"
+#include "game_actor_finish_model.h"
 #include "game_hitarea_objects.h"
 #include "game_hitarea_shapes.h"
 #include "game_om_door_geometry.h"
@@ -24,6 +25,8 @@ typedef struct gh_om_init_state {gh_actor_model model;gh_bundle_entry geometry,t
  uint32_t stage,texture_mode,frontier;int model_return;uint8_t hitarea_created;
  const gh_actor_model *item_attachment_owner;
  gh_hitarea_object catapult_attack;uint8_t catapult_attack_created;} gh_om_init_state;
+/* OL16 owns the second matrix pass after its normal OM update. */
+typedef struct {gh_om_init_state common; gh_actor_finish_model_call finish;} gh_ol16_state;
 /* Original3177A0 ->17EC08, placed OL25 with an owned27D effect bank. */
 typedef struct {gh_om_init_state common;gh_effect_create_call effect;
  gh_game_effects *effects;gh_effect_view effect_data;gh_object_view resource;uint8_t stage,bank_registered;} gh_ol25_state;

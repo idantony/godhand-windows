@@ -1,6 +1,7 @@
 /* Actual313A60->186738->1BBEB8->1B6E90->shared2A7338.
  * Shared room arena, serial, source registries and lists are borrowed owners. */
 #include "game_om_factory.h"
+#include "game_object_sounds.h"
 #include "game_om3b3.h"
 #include "game_om300_retire.h"
 #include "game_om3bb.h"
@@ -55,7 +56,199 @@ static uint32_t creator(uint32_t type){
  if(gh_om_placed_weapon_kind(type))return 0x316150;
  const gh_om_fragment_profile *fragment=gh_om_fragment_profile_for(type);
  if(fragment)return fragment->creator;
- switch(type){case 0x300:return 0x313a60;case 0x301:return 0x313ad0;case 0x303:return 0x313bb0;case 0x304:return 0x313c20;case 0x305:return 0x313c90;case 0x307:return 0x313d70;case 0x308:return 0x313de0;case 0x309:return 0x313e50;case 0x30a:return 0x313ec0;case 0x30b:return 0x313f30;case 0x30c:return 0x313fa0;case 0x30e:return 0x314080;case 0x30f:return 0x3140f0;case 0x310:return 0x314160;case 0x311:return 0x3141d0;case 0x313:return 0x3142b0;case 0x314:return 0x314320;case 0x317:return 0x314400;case 0x318:return 0x314470;case 0x319:return 0x3144e0;case 0x31a:return 0x314550;case 0x31f:return 0x314780;case 0x320:return 0x3147f0;case 0x322:return 0x314860;case 0x323:return 0x3148d0;case 0x324:return 0x314940;case 0x325:return 0x3149b0;case 0x326:return 0x314a20;case 0x330:return 0x314e80;case 0x331:return 0x314ef0;case 0x332:return 0x314f60;case 0x333:return 0x314fd0;case 0x338:return 0x315200;case 0x339:return 0x315270;case 0x34f:return 0x3159e0;case 0x351:return 0x315ac0;case 0x33f:return 0x315510;case 0x346:return 0x315820;case 0x354:return 0x315c10;case 0x355:return 0x315c80;case 0x356:return 0x315cf0;case 0x358:return 0x315dd0;case 0x35a:return 0x315eb0;case 0x35b:case 0x34e:case 0x40b:case 0x40f:case 0x41e:return 0x314390;case 0x357:return 0x315d60;case 0x3d0:case 0x3d9:case 0x3e1:case 0x3e2:case 0x3da:case 0x3db:case 0x3dc:case 0x3dd:return 0x316540;case 0x35d:return 0x315f90;case 0x35e:return 0x316000;case 0x35f:return 0x316070;case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return 0x316150;case 0x406:return 0x316b60;case 0x407:return 0x316bd0;case 0x408:return 0x316c40;case 0x409:return 0x316cb0;case 0x40a:return 0x316d20;case 0x40d:return 0x316e00;case 0x41d:return 0x317490;case 0x426:return 0x317810;case 0x429:return 0x3178f0;case 0x420:return 0x317570;case 0x421:return 0x3175e0;case 0x422:return 0x317650;case 0x423:return 0x3176c0;case 0x424:return 0x317730;case 0x428:return 0x317880;case 0x42c:return 0x3179d0;case 0x42b:return 0x317960;case 0x42d:return 0x317a40;case 0x40e:return 0x316e70;case 0x40c:return 0x316d90;case 0x425:return 0x3177a0;case 0x410:return 0x316ee0;case 0x419:return 0x3172d0;case 0x41a:return 0x317340;case 0x41f:return 0x317500;case 0x42e:return 0x317ab0;case 0x41b:return 0x3173b0;case 0x430:return 0x317b90;case 0x411:return 0x316f50;case 0x412:return 0x316fc0;case 0x413:return 0x317030;case 0x41c:return 0x317420;case 0x3b0:return 0x3162a0;case 0x3b5:return 0x3163f0;case 0x3d3:case 0x3d4:case 0x3d5:return 0x316540;default:return 0x30fe68;}}
+ switch (type) {
+ case 0x300:
+   return 0x313a60;
+ case 0x301:
+   return 0x313ad0;
+ case 0x303:
+   return 0x313bb0;
+ case 0x304:
+   return 0x313c20;
+ case 0x305:
+   return 0x313c90;
+ case 0x307:
+   return 0x313d70;
+ case 0x308:
+   return 0x313de0;
+ case 0x309:
+   return 0x313e50;
+ case 0x30a:
+   return 0x313ec0;
+ case 0x30b:
+   return 0x313f30;
+ case 0x30c:
+   return 0x313fa0;
+ case 0x30e:
+   return 0x314080;
+ case 0x30f:
+   return 0x3140f0;
+ case 0x310:
+   return 0x314160;
+ case 0x311:
+   return 0x3141d0;
+ case 0x313:
+   return 0x3142b0;
+ case 0x314:
+   return 0x314320;
+ case 0x317:
+   return 0x314400;
+ case 0x318:
+   return 0x314470;
+ case 0x319:
+   return 0x3144e0;
+ case 0x31a:
+   return 0x314550;
+ case 0x31f:
+   return 0x314780;
+ case 0x320:
+   return 0x3147f0;
+ case 0x322:
+   return 0x314860;
+ case 0x323:
+   return 0x3148d0;
+ case 0x324:
+   return 0x314940;
+ case 0x325:
+   return 0x3149b0;
+ case 0x326:
+   return 0x314a20;
+ case 0x330:
+   return 0x314e80;
+ case 0x331:
+   return 0x314ef0;
+ case 0x332:
+   return 0x314f60;
+ case 0x333:
+   return 0x314fd0;
+ case 0x338:
+   return 0x315200;
+ case 0x339:
+   return 0x315270;
+ case 0x34f:
+   return 0x3159e0;
+ case 0x351:
+   return 0x315ac0;
+ case 0x33f:
+   return 0x315510;
+ case 0x346:
+   return 0x315820;
+ case 0x354:
+   return 0x315c10;
+ case 0x355:
+   return 0x315c80;
+ case 0x356:
+   return 0x315cf0;
+ case 0x358:
+   return 0x315dd0;
+ case 0x35a:
+   return 0x315eb0;
+ case 0x416:
+   return 0x317180;
+ case 0x35b:
+ case 0x34e:
+ case 0x40b:
+ case 0x40f:
+ case 0x41e:
+   return 0x314390;
+ case 0x357:
+   return 0x315d60;
+ case 0x3d0:
+ case 0x3d9:
+ case 0x3e1:
+ case 0x3e2:
+ case 0x3da:
+ case 0x3db:
+ case 0x3dc:
+ case 0x3dd:
+   return 0x316540;
+ case 0x35d:
+   return 0x315f90;
+ case 0x35e:
+   return 0x316000;
+ case 0x35f:
+   return 0x316070;
+ case 0x382:
+ case 0x3b4:
+ case 0x3a9:
+ case 0x3aa:
+   return 0x316150;
+ case 0x406:
+   return 0x316b60;
+ case 0x407:
+   return 0x316bd0;
+ case 0x408:
+   return 0x316c40;
+ case 0x409:
+   return 0x316cb0;
+ case 0x40a:
+   return 0x316d20;
+ case 0x40d:
+   return 0x316e00;
+ case 0x41d:
+   return 0x317490;
+ case 0x426:
+   return 0x317810;
+ case 0x429:
+   return 0x3178f0;
+ case 0x420:
+   return 0x317570;
+ case 0x421:
+   return 0x3175e0;
+ case 0x422:
+   return 0x317650;
+ case 0x423:
+   return 0x3176c0;
+ case 0x424:
+   return 0x317730;
+ case 0x428:
+   return 0x317880;
+ case 0x42c:
+   return 0x3179d0;
+ case 0x42b:
+   return 0x317960;
+ case 0x42d:
+   return 0x317a40;
+ case 0x40e:
+   return 0x316e70;
+ case 0x40c:
+   return 0x316d90;
+ case 0x425:
+   return 0x3177a0;
+ case 0x410:
+   return 0x316ee0;
+ case 0x419:
+   return 0x3172d0;
+ case 0x41a:
+   return 0x317340;
+ case 0x41f:
+   return 0x317500;
+ case 0x42e:
+   return 0x317ab0;
+ case 0x41b:
+   return 0x3173b0;
+ case 0x430:
+   return 0x317b90;
+ case 0x411:
+   return 0x316f50;
+ case 0x412:
+   return 0x316fc0;
+ case 0x413:
+   return 0x317030;
+ case 0x41c:
+   return 0x317420;
+ case 0x3b0:
+   return 0x3162a0;
+ case 0x3b5:
+   return 0x3163f0;
+ case 0x3d3:
+ case 0x3d4:
+ case 0x3d5:
+   return 0x316540;
+ default:
+   return 0x30fe68;
+ }
+}
 static gh_scene_placement_status construct(uint8_t*p,size_t n,gh_title_player_view*out){
  if(gh_om_base_construct_001b6e90(p,n,out)!=GH_PLACE_OK)return GH_PLACE_BOUNDS;
  /* 1BBEB8 */put(p,0x214,0x4292f0);vf0(p,0x610);put(p,0x620,0);put(p,0x634,0);half(p,0x630,0);put(p,0x644,0);
@@ -72,11 +265,177 @@ static gh_scene_placement_status construct_om30f(uint8_t *p,size_t n,gh_title_pl
 }
 /* Native bindings for the original creator/vtable targets. Unknown classes
  * have no allocation/empty virtual substitute. */
-static size_t class_bytes(uint32_t type){if(type==0x42c)return 0x780;if(type==0x42b)return 0xa30;if(type==0x421)return 0x680;if(type==0x422)return 0x780;if(type==0x426)return 0x610;if(type==0x429)return 0x770;if(type==0x420||type==0x42d||type==0x423||type==0x428)return 0x6b0;
- if(gh_om_placed_weapon_kind(type))return 0x790;
- const gh_om_fragment_profile *fragment=gh_om_fragment_profile_for(type);
- if(fragment)return fragment->bytes;
- switch(type){case 0x300:case 0x30f:return 0x8f0;case 0x301:return 0x8a0;case 0x303:return 0x9e0;case 0x304:return 0x850;case 0x305:return 0x860;case 0x307:return 0xce0;case 0x30a:return 0x9c0;case 0x30b:case 0x30c:case 0x332:return 0x8a0;case 0x30e:return 0x610;case 0x310:return 0x920;case 0x311:return GH_OM311_BYTES;case 0x313:return 0x8f0;case 0x317:case 0x318:return 0x860;case 0x319:return 0x800;case 0x31a:return GH_OM31A_BYTES;case 0x31f:return 0xb30;case 0x320:return 0x800;case 0x322:return 0x9e0;case 0x323:return 0x9e0;case 0x324:case 0x326:return 0x610;case 0x325:return 0x9c0;case 0x338:return GH_OM338_BYTES;case 0x339:return GH_OM339_BYTES;case 0x331:case 0x333:return 0x8f0;case 0x33f:return 0xb40;case 0x351:return 0x690;case 0x346:return 0xda0;case 0x314:case 0x354:return 0x6b0;case 0x355:return GH_OM355_BYTES;case 0x356:case 0x358:case 0x35b:case 0x34e:case 0x40b:case 0x40f:case 0x41e:return 0x600;case 0x34f:case 0x35a:return 0x7a0;case 0x357:return GH_OM357_BYTES;case 0x35d:return 0xb00;case 0x35e:return 0x630;case 0x35f:case 0x40a:case 0x40d:case 0x41d:case 0x424:return 0x780;case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return 0x790;case 0x3b0:return 0x640;case 0x3b5:return 0x860;case 0x308:return 0x910;case 0x309:return 0x9c0;case 0x330:case 0x406:case 0x407:case 0x408:case 0x409:return 0x610;case 0x40e:return 0xdb0;case 0x40c:return GH_OM40C_BYTES;case 0x425:return 0x600;case 0x410:case 0x419:case 0x41f:case 0x42e:return 0x8a0;case 0x41a:return 0x9c0;case 0x41b:return 0x8e0;case 0x411:return 0xb40;case 0x412:case 0x413:return 0xd40;case 0x41c:return GH_OM041C_BYTES;case 0x430:return GH_OL30_BYTES;case 0x3d0:case 0x3d9:case 0x3e1:case 0x3e2:case 0x3da:case 0x3db:case 0x3dc:case 0x3dd:case 0x3d3:case 0x3d4:case 0x3d5:return 0x690;default:return 0;}}
+static size_t class_bytes(uint32_t type)
+{
+  if (type == 0x416)
+    return 0x610;
+  if (type == 0x42c)
+    return 0x780;
+  if (type == 0x42b)
+    return 0xa30;
+  if (type == 0x421)
+    return 0x680;
+  if (type == 0x422)
+    return 0x780;
+  if (type == 0x426)
+    return 0x610;
+  if (type == 0x429)
+    return 0x770;
+  if (type == 0x420 || type == 0x42d || type == 0x423 || type == 0x428)
+    return 0x6b0;
+  if (gh_om_placed_weapon_kind(type))
+    return 0x790;
+  const gh_om_fragment_profile *fragment = gh_om_fragment_profile_for(type);
+  if (fragment)
+    return fragment->bytes;
+  switch (type) {
+  case 0x300:
+  case 0x30f:
+    return 0x8f0;
+  case 0x301:
+    return 0x8a0;
+  case 0x303:
+    return 0x9e0;
+  case 0x304:
+    return 0x850;
+  case 0x305:
+    return 0x860;
+  case 0x307:
+    return 0xce0;
+  case 0x30a:
+    return 0x9c0;
+  case 0x30b:
+  case 0x30c:
+  case 0x332:
+    return 0x8a0;
+  case 0x30e:
+    return 0x610;
+  case 0x310:
+    return 0x920;
+  case 0x311:
+    return GH_OM311_BYTES;
+  case 0x313:
+    return 0x8f0;
+  case 0x317:
+  case 0x318:
+    return 0x860;
+  case 0x319:
+    return 0x800;
+  case 0x31a:
+    return GH_OM31A_BYTES;
+  case 0x31f:
+    return 0xb30;
+  case 0x320:
+    return 0x800;
+  case 0x322:
+    return 0x9e0;
+  case 0x323:
+    return 0x9e0;
+  case 0x324:
+  case 0x326:
+    return 0x610;
+  case 0x325:
+    return 0x9c0;
+  case 0x338:
+    return GH_OM338_BYTES;
+  case 0x339:
+    return GH_OM339_BYTES;
+  case 0x331:
+  case 0x333:
+    return 0x8f0;
+  case 0x33f:
+    return 0xb40;
+  case 0x351:
+    return 0x690;
+  case 0x346:
+    return 0xda0;
+  case 0x314:
+  case 0x354:
+    return 0x6b0;
+  case 0x355:
+    return GH_OM355_BYTES;
+  case 0x356:
+  case 0x358:
+  case 0x35b:
+  case 0x34e:
+  case 0x40b:
+  case 0x40f:
+  case 0x41e:
+    return 0x600;
+  case 0x34f:
+  case 0x35a:
+    return 0x7a0;
+  case 0x357:
+    return GH_OM357_BYTES;
+  case 0x35d:
+    return 0xb00;
+  case 0x35e:
+    return 0x630;
+  case 0x35f:
+  case 0x40a:
+  case 0x40d:
+  case 0x41d:
+  case 0x424:
+    return 0x780;
+  case 0x382:
+  case 0x3b4:
+  case 0x3a9:
+  case 0x3aa:
+    return 0x790;
+  case 0x3b0:
+    return 0x640;
+  case 0x3b5:
+    return 0x860;
+  case 0x308:
+    return 0x910;
+  case 0x309:
+    return 0x9c0;
+  case 0x330:
+  case 0x406:
+  case 0x407:
+  case 0x408:
+  case 0x409:
+    return 0x610;
+  case 0x40e:
+    return 0xdb0;
+  case 0x40c:
+    return GH_OM40C_BYTES;
+  case 0x425:
+    return 0x600;
+  case 0x410:
+  case 0x419:
+  case 0x41f:
+  case 0x42e:
+    return 0x8a0;
+  case 0x41a:
+    return 0x9c0;
+  case 0x41b:
+    return 0x8e0;
+  case 0x411:
+    return 0xb40;
+  case 0x412:
+  case 0x413:
+    return 0xd40;
+  case 0x41c:
+    return GH_OM041C_BYTES;
+  case 0x430:
+    return GH_OL30_BYTES;
+  case 0x3d0:
+  case 0x3d9:
+  case 0x3e1:
+  case 0x3e2:
+  case 0x3da:
+  case 0x3db:
+  case 0x3dc:
+  case 0x3dd:
+  case 0x3d3:
+  case 0x3d4:
+  case 0x3d5:
+    return 0x690;
+  default:
+    return 0;
+  }
+}
 /* 316310 allocates/zeroes770 before original OM3B2 1B36E0.
  * SQC2 VF0 writes fourteen (0,0,0,1) vectors, not integer zero quads. */
 static gh_scene_placement_status construct_r501_3b2(void *memory, size_t size, gh_title_player_view *out)
@@ -141,15 +500,292 @@ static gh_scene_placement_status initialize_om358(gh_om_init_state *state,gh_om_
  return status;
 }
 
-static gh_scene_placement_status construct_class(uint32_t type,void*p,size_t bytes,gh_title_player_view*out){if(type==0x42c)return gh_ol2c_construct_001808e8(p,bytes,out);if(type==0x42b)return gh_ol2b_construct_0017fb48(p,bytes,out);if(type==0x421)return gh_ol21_construct_0017d5d0(p,bytes,out);if(type==0x422)return gh_ol22_construct_0017e0f8(p,bytes,out);
- if(type==0x426)return gh_ol26_construct_0017ee40(p,bytes,out);
- if(type==0x429)return gh_ol29_construct_0017f4e0(p,bytes,out);if(type==0x420||type==0x42d||type==0x423||type==0x428)return gh_om_single_door_construct(type,p,bytes,out);
- if(gh_om_placed_weapon_kind(type))return gh_om382_construct_001c9140(p,bytes,out);
- const gh_om_fragment_profile *fragment=gh_om_fragment_profile_for(type);
- if(fragment)return gh_om_fragment_construct(fragment,p,bytes,out);
- switch(type){case 0x41b:return gh_ol1b_construct_0017aad8(p,bytes,out);case 0x425:return gh_ol25_construct_0017ec08(p,bytes,out);case 0x300:return construct(p,bytes,out);case 0x30f:return construct_om30f(p,bytes,out);case 0x301:return gh_om301_construct_00186998(p,bytes,out);case 0x303:return gh_om303_construct_001879c8(p,bytes,out);case 0x304:return gh_om304_construct_00187c88(p,bytes,out);case 0x305:return gh_om305_construct_00188a68(p,bytes,out);case 0x307:return gh_om307_construct_00188f80(p,bytes,out);case 0x30b:return gh_om30b_construct_0018cea0(p,bytes,out);case 0x30c:return gh_om30c_construct_0018dc58(p,bytes,out);case 0x332:return gh_om332_construct_0019c588(p,bytes,out);case 0x30a:return gh_om30a_construct_0018c098(p,bytes,out);case 0x411:return gh_ol11_construct_001747a8(p,bytes,out);case 0x410:case 0x419:case 0x41a:case 0x41f:case 0x42e:return gh_ol10_19_construct(type,p,bytes,out);case 0x30e:return gh_om30e_construct_0018ec98(p,bytes,out);case 0x330:case 0x406:case 0x407:case 0x408:case 0x409:return gh_om_simple_box_construct(type,p,bytes,out);case 0x313:case 0x331:case 0x333:return gh_om_r101_door_construct(type,p,bytes,out);case 0x351:return gh_om351_construct_001a5fd8(p,bytes,out);case 0x317:case 0x318:case 0x319:return gh_om_r101_fragment_construct(type,p,bytes,out);case 0x310:return gh_om310_construct_0018f110(p,bytes,out);case 0x311:return gh_om311_construct_001901c8(p,bytes,out);case 0x31a:return gh_om31a_construct_001931f0(p,bytes,out);case 0x31f:return gh_om31f_construct_00193ea8(p,bytes,out);case 0x320:return gh_om320_construct_00195c20(p,bytes,out);case 0x322:return gh_om322_construct_00196058(p,bytes,out);case 0x323:return gh_om323_construct_00197680(p,bytes,out);case 0x324:return gh_om324_construct_00198ca8(p,bytes,out);case 0x325:return gh_om325_construct_00198fb8(p,bytes,out);case 0x326:return gh_om326_construct_00199dc0(p,bytes,out);case 0x338:return gh_om338_construct_0019ded0(p,bytes,out);case 0x339:return gh_om339_construct_0019e1c0(p,bytes,out);case 0x33f:return gh_om33f_construct_0019f0a8(p,bytes,out);case 0x346:return gh_om346_construct_001a0d68(p,bytes,out);case 0x412:case 0x413:return gh_ol12_pair_construct(type,p,bytes,out);case 0x34f:return gh_om34f_construct_001a42e8(p,bytes,out);case 0x314:return gh_om_single_door_construct(type,p,bytes,out);case 0x354:return gh_om354_construct_001a8150(p,bytes,out);case 0x357:return gh_om357_construct_001a88b0(p,bytes,out);case 0x355:return gh_om355_construct_001a8348(p,bytes,out);case 0x356:return construct_om356(p,bytes,out);case 0x358:return construct_om358(p,bytes,out);case 0x35a:return gh_om35a_construct_001abd40(p,bytes,out);case 0x35b:case 0x34e:case 0x40b:case 0x40f:case 0x41e:return gh_om_base_construct_001b6e90(p,bytes,out);case 0x35d:return gh_om35d_construct_001ae798(p,bytes,out);case 0x35e:return gh_om35e_construct_001b0290(p,bytes,out);case 0x35f:return gh_om35f_construct_001b0b70(p,bytes,out);case 0x40a:case 0x40d:case 0x41d:case 0x424:return gh_om_door2_construct(type,p,bytes,out);case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return gh_om382_construct_001c9140(p,bytes,out);case 0x3b0:return gh_om3b0_construct_001b24e8(p,bytes,out);case 0x3b5:return gh_om3b5_construct_001b56d8(p,bytes,out);case 0x308:return gh_om308_construct_0018a598(p,bytes,out);case 0x309:return gh_om309_construct_0018b290(p,bytes,out);case 0x3d0:case 0x3d9:case 0x3e1:case 0x3e2:case 0x3da:case 0x3db:case 0x3dc:case 0x3dd:case 0x3d3:case 0x3d4:case 0x3d5:return gh_om_r101_item_construct_001c0068(p,bytes,out);case 0x40e:return gh_ol0e_construct_00171c90(p,bytes,out);case 0x40c:return gh_om40c_construct_00171070(p,bytes,out);case 0x41c:return gh_om041c_construct_0017b870(p,bytes,out);case 0x430:return gh_ol30_construct_00182888(p,bytes,out);default:return GH_PLACE_UNSUPPORTED;}}
-static size_t state_bytes(uint32_t type){if(type==0x42c)return sizeof(gh_om_init_state);if(type==0x42b)return sizeof(gh_om_init_state);if(type==0x421)return sizeof(gh_ol21_state);if(type==0x422)return sizeof(gh_ol22_state);if(type==0x429)return sizeof(gh_ol29_state);if(type==0x426||type==0x420||type==0x42d||type==0x423||type==0x428)return sizeof(gh_om_init_state);if(gh_om_placed_weapon_kind(type))return sizeof(gh_om382_state);if(type==0x41b)return sizeof(gh_ol1b_state);if(gh_om_fragment_effect_bank(type))return sizeof(gh_om_ol_fragment_state);return type==0x40e?sizeof(gh_ol0e_state):type==0x425?sizeof(gh_ol25_state): type==0x31f?sizeof(gh_om31f_state):type==0x34f?sizeof(gh_om34f_state):(type==0x35e||type==0x35f||type==0x40a||type==0x40d||type==0x41d||type==0x424)?sizeof(gh_om35ef_state):type==0x3b0?sizeof(gh_om3b0_state):type==0x3b5?sizeof(gh_om3b5_state):type==0x311?sizeof(gh_om311_state):(type==0x41c||type==0x357||type==0x40c||type==0x430)?sizeof(gh_om041c_state):(type==0x382||type==0x3b4||type==0x3a9||type==0x3aa)?sizeof(gh_om382_state):type==0x35a?sizeof(gh_om35a_state):type==0x35d?sizeof(gh_om35d_state):(type==0x346||type==0x412||type==0x413)?sizeof(gh_om346_state):type==0x323?sizeof(gh_om323_state):type==0x322?sizeof(gh_om322_state):type==0x310?sizeof(gh_om310_state):(type==0x300||type==0x30f||type==0x313||type==0x331||type==0x333||type==0x351||type==0x34f||type==0x314||type==0x354||type==0x355||type==0x356||type==0x358||type==0x35b||type==0x34e||type==0x40b||type==0x40f||type==0x41e||type==0x3d0||type==0x3d9||type==0x3e1||type==0x3e2||type==0x3da||(type>=0x3db&&type<=0x3dd)||(type>=0x3d3&&type<=0x3d5))?sizeof(gh_om_init_state):type==0x307?sizeof(gh_om307_state):sizeof(gh_om303_state);}
-static uint32_t state_frontier(const gh_om_object*o){if(o->source.type==0x42c)return o->initialization->frontier;if(o->source.type==0x42b)return o->initialization->frontier;if(o->source.type==0x421||o->source.type==0x422)return o->initialization->frontier;if(o->source.type==0x426||o->source.type==0x429||o->source.type==0x420||o->source.type==0x42d||o->source.type==0x423||o->source.type==0x428)return o->initialization->frontier;if(gh_om_placed_weapon_kind(o->source.type))return ((gh_om382_state*)o->initialization)->frontier;return o->source.type==0x40e?((gh_ol0e_state*)o->initialization)->frontier:o->source.type==0x425?o->initialization->frontier: o->source.type==0x31f?o->initialization->frontier:(o->source.type==0x35e||o->source.type==0x35f||o->source.type==0x40a||o->source.type==0x40d||o->source.type==0x41d||o->source.type==0x424)?((gh_om35ef_state*)o->initialization)->frontier:o->source.type==0x3b0?o->initialization->frontier:o->source.type==0x3b5?o->initialization->frontier:o->source.type==0x311?((gh_om311_state*)o->initialization)->frontier:(o->source.type==0x41c||o->source.type==0x357||o->source.type==0x40c||o->source.type==0x430)?((gh_om041c_state*)o->initialization)->frontier:(o->source.type==0x382||o->source.type==0x3b4||o->source.type==0x3a9||o->source.type==0x3aa)?((gh_om382_state*)o->initialization)->frontier:o->source.type==0x35a?((gh_om35a_state*)o->initialization)->common.frontier:o->source.type==0x35d?((gh_om35d_state*)o->initialization)->frontier:(o->source.type==0x346||o->source.type==0x412||o->source.type==0x413)?((gh_om346_state*)o->initialization)->frontier:o->source.type==0x323?((gh_om323_state*)o->initialization)->frontier:o->source.type==0x322?((gh_om322_state*)o->initialization)->frontier:(o->source.type==0x300||o->source.type==0x30f||o->source.type==0x313||o->source.type==0x331||o->source.type==0x333||o->source.type==0x351||o->source.type==0x34f||o->source.type==0x314||o->source.type==0x354||o->source.type==0x355||o->source.type==0x356||o->source.type==0x358||o->source.type==0x35b||o->source.type==0x34e||o->source.type==0x40b||o->source.type==0x40f||o->source.type==0x41e||o->source.type==0x3d0||o->source.type==0x3d9||o->source.type==0x3e1||o->source.type==0x3e2||o->source.type==0x3da||(o->source.type>=0x3db&&o->source.type<=0x3dd)||(o->source.type>=0x3d3&&o->source.type<=0x3d5))?o->initialization->frontier:o->source.type==0x307?((gh_om307_state*)o->initialization)->frontier:((gh_om303_state*)o->initialization)->frontier;}
+static gh_scene_placement_status construct_class(uint32_t type, void *p, size_t bytes,
+                                                 gh_title_player_view *out)
+{
+  if (type == 0x416) {
+    /* 317180 -> 178810. OL16 and OM16 share the low byte only. */
+    if (bytes < 0x610)
+      return GH_PLACE_BOUNDS;
+    gh_scene_placement_status e = gh_om_base_construct_001b6e90(p, bytes, out);
+    if (e)
+      return e;
+    put((uint8_t *)p, 0x214, 0x421590);
+    out->original_vtable214 = 0x421590;
+    return GH_PLACE_OK;
+  }
+  if (type == 0x42c)
+    return gh_ol2c_construct_001808e8(p, bytes, out);
+  if (type == 0x42b)
+    return gh_ol2b_construct_0017fb48(p, bytes, out);
+  if (type == 0x421)
+    return gh_ol21_construct_0017d5d0(p, bytes, out);
+  if (type == 0x422)
+    return gh_ol22_construct_0017e0f8(p, bytes, out);
+  if (type == 0x426)
+    return gh_ol26_construct_0017ee40(p, bytes, out);
+  if (type == 0x429)
+    return gh_ol29_construct_0017f4e0(p, bytes, out);
+  if (type == 0x420 || type == 0x42d || type == 0x423 || type == 0x428)
+    return gh_om_single_door_construct(type, p, bytes, out);
+  if (gh_om_placed_weapon_kind(type))
+    return gh_om382_construct_001c9140(p, bytes, out);
+  const gh_om_fragment_profile *fragment = gh_om_fragment_profile_for(type);
+  if (fragment)
+    return gh_om_fragment_construct(fragment, p, bytes, out);
+  switch (type) {
+  case 0x41b:
+    return gh_ol1b_construct_0017aad8(p, bytes, out);
+  case 0x425:
+    return gh_ol25_construct_0017ec08(p, bytes, out);
+  case 0x300:
+    return construct(p, bytes, out);
+  case 0x30f:
+    return construct_om30f(p, bytes, out);
+  case 0x301:
+    return gh_om301_construct_00186998(p, bytes, out);
+  case 0x303:
+    return gh_om303_construct_001879c8(p, bytes, out);
+  case 0x304:
+    return gh_om304_construct_00187c88(p, bytes, out);
+  case 0x305:
+    return gh_om305_construct_00188a68(p, bytes, out);
+  case 0x307:
+    return gh_om307_construct_00188f80(p, bytes, out);
+  case 0x30b:
+    return gh_om30b_construct_0018cea0(p, bytes, out);
+  case 0x30c:
+    return gh_om30c_construct_0018dc58(p, bytes, out);
+  case 0x332:
+    return gh_om332_construct_0019c588(p, bytes, out);
+  case 0x30a:
+    return gh_om30a_construct_0018c098(p, bytes, out);
+  case 0x411:
+    return gh_ol11_construct_001747a8(p, bytes, out);
+  case 0x410:
+  case 0x419:
+  case 0x41a:
+  case 0x41f:
+  case 0x42e:
+    return gh_ol10_19_construct(type, p, bytes, out);
+  case 0x30e:
+    return gh_om30e_construct_0018ec98(p, bytes, out);
+  case 0x330:
+  case 0x406:
+  case 0x407:
+  case 0x408:
+  case 0x409:
+    return gh_om_simple_box_construct(type, p, bytes, out);
+  case 0x313:
+  case 0x331:
+  case 0x333:
+    return gh_om_r101_door_construct(type, p, bytes, out);
+  case 0x351:
+    return gh_om351_construct_001a5fd8(p, bytes, out);
+  case 0x317:
+  case 0x318:
+  case 0x319:
+    return gh_om_r101_fragment_construct(type, p, bytes, out);
+  case 0x310:
+    return gh_om310_construct_0018f110(p, bytes, out);
+  case 0x311:
+    return gh_om311_construct_001901c8(p, bytes, out);
+  case 0x31a:
+    return gh_om31a_construct_001931f0(p, bytes, out);
+  case 0x31f:
+    return gh_om31f_construct_00193ea8(p, bytes, out);
+  case 0x320:
+    return gh_om320_construct_00195c20(p, bytes, out);
+  case 0x322:
+    return gh_om322_construct_00196058(p, bytes, out);
+  case 0x323:
+    return gh_om323_construct_00197680(p, bytes, out);
+  case 0x324:
+    return gh_om324_construct_00198ca8(p, bytes, out);
+  case 0x325:
+    return gh_om325_construct_00198fb8(p, bytes, out);
+  case 0x326:
+    return gh_om326_construct_00199dc0(p, bytes, out);
+  case 0x338:
+    return gh_om338_construct_0019ded0(p, bytes, out);
+  case 0x339:
+    return gh_om339_construct_0019e1c0(p, bytes, out);
+  case 0x33f:
+    return gh_om33f_construct_0019f0a8(p, bytes, out);
+  case 0x346:
+    return gh_om346_construct_001a0d68(p, bytes, out);
+  case 0x412:
+  case 0x413:
+    return gh_ol12_pair_construct(type, p, bytes, out);
+  case 0x34f:
+    return gh_om34f_construct_001a42e8(p, bytes, out);
+  case 0x314:
+    return gh_om_single_door_construct(type, p, bytes, out);
+  case 0x354:
+    return gh_om354_construct_001a8150(p, bytes, out);
+  case 0x357:
+    return gh_om357_construct_001a88b0(p, bytes, out);
+  case 0x355:
+    return gh_om355_construct_001a8348(p, bytes, out);
+  case 0x356:
+    return construct_om356(p, bytes, out);
+  case 0x358:
+    return construct_om358(p, bytes, out);
+  case 0x35a:
+    return gh_om35a_construct_001abd40(p, bytes, out);
+  case 0x35b:
+  case 0x34e:
+  case 0x40b:
+  case 0x40f:
+  case 0x41e:
+    return gh_om_base_construct_001b6e90(p, bytes, out);
+  case 0x35d:
+    return gh_om35d_construct_001ae798(p, bytes, out);
+  case 0x35e:
+    return gh_om35e_construct_001b0290(p, bytes, out);
+  case 0x35f:
+    return gh_om35f_construct_001b0b70(p, bytes, out);
+  case 0x40a:
+  case 0x40d:
+  case 0x41d:
+  case 0x424:
+    return gh_om_door2_construct(type, p, bytes, out);
+  case 0x382:
+  case 0x3b4:
+  case 0x3a9:
+  case 0x3aa:
+    return gh_om382_construct_001c9140(p, bytes, out);
+  case 0x3b0:
+    return gh_om3b0_construct_001b24e8(p, bytes, out);
+  case 0x3b5:
+    return gh_om3b5_construct_001b56d8(p, bytes, out);
+  case 0x308:
+    return gh_om308_construct_0018a598(p, bytes, out);
+  case 0x309:
+    return gh_om309_construct_0018b290(p, bytes, out);
+  case 0x3d0:
+  case 0x3d9:
+  case 0x3e1:
+  case 0x3e2:
+  case 0x3da:
+  case 0x3db:
+  case 0x3dc:
+  case 0x3dd:
+  case 0x3d3:
+  case 0x3d4:
+  case 0x3d5:
+    return gh_om_r101_item_construct_001c0068(p, bytes, out);
+  case 0x40e:
+    return gh_ol0e_construct_00171c90(p, bytes, out);
+  case 0x40c:
+    return gh_om40c_construct_00171070(p, bytes, out);
+  case 0x41c:
+    return gh_om041c_construct_0017b870(p, bytes, out);
+  case 0x430:
+    return gh_ol30_construct_00182888(p, bytes, out);
+  default:
+    return GH_PLACE_UNSUPPORTED;
+  }
+}
+static size_t state_bytes(uint32_t type)
+{
+  if (type == 0x416)
+    return sizeof(gh_ol16_state);
+  if (type == 0x42c)
+    return sizeof(gh_om_init_state);
+  if (type == 0x42b)
+    return sizeof(gh_om_init_state);
+  if (type == 0x421)
+    return sizeof(gh_ol21_state);
+  if (type == 0x422)
+    return sizeof(gh_ol22_state);
+  if (type == 0x429)
+    return sizeof(gh_ol29_state);
+  if (type == 0x426 || type == 0x420 || type == 0x42d || type == 0x423 || type == 0x428)
+    return sizeof(gh_om_init_state);
+  if (gh_om_placed_weapon_kind(type))
+    return sizeof(gh_om382_state);
+  if (type == 0x41b)
+    return sizeof(gh_ol1b_state);
+  if (gh_om_fragment_effect_bank(type))
+    return sizeof(gh_om_ol_fragment_state);
+  return type == 0x40e   ? sizeof(gh_ol0e_state)
+         : type == 0x425 ? sizeof(gh_ol25_state)
+         : type == 0x31f ? sizeof(gh_om31f_state)
+         : type == 0x34f ? sizeof(gh_om34f_state)
+         : (type == 0x35e || type == 0x35f || type == 0x40a || type == 0x40d || type == 0x41d ||
+            type == 0x424)
+             ? sizeof(gh_om35ef_state)
+         : type == 0x3b0                                                      ? sizeof(gh_om3b0_state)
+         : type == 0x3b5                                                      ? sizeof(gh_om3b5_state)
+         : type == 0x311                                                      ? sizeof(gh_om311_state)
+         : (type == 0x41c || type == 0x357 || type == 0x40c || type == 0x430) ? sizeof(gh_om041c_state)
+         : (type == 0x382 || type == 0x3b4 || type == 0x3a9 || type == 0x3aa) ? sizeof(gh_om382_state)
+         : type == 0x35a                                                      ? sizeof(gh_om35a_state)
+         : type == 0x35d                                                      ? sizeof(gh_om35d_state)
+         : (type == 0x346 || type == 0x412 || type == 0x413)                  ? sizeof(gh_om346_state)
+         : type == 0x323                                                      ? sizeof(gh_om323_state)
+         : type == 0x322                                                      ? sizeof(gh_om322_state)
+         : type == 0x310                                                      ? sizeof(gh_om310_state)
+         : (type == 0x300 || type == 0x30f || type == 0x313 || type == 0x331 || type == 0x333 ||
+            type == 0x351 || type == 0x34f || type == 0x314 || type == 0x354 || type == 0x355 ||
+            type == 0x356 || type == 0x358 || type == 0x35b || type == 0x34e || type == 0x40b ||
+            type == 0x40f || type == 0x41e || type == 0x3d0 || type == 0x3d9 || type == 0x3e1 ||
+            type == 0x3e2 || type == 0x3da || (type >= 0x3db && type <= 0x3dd) ||
+            (type >= 0x3d3 && type <= 0x3d5))
+             ? sizeof(gh_om_init_state)
+         : type == 0x307 ? sizeof(gh_om307_state)
+                         : sizeof(gh_om303_state);
+}
+static uint32_t state_frontier(const gh_om_object *o)
+{
+  if (o->source.type == 0x416)
+    return o->initialization->frontier;
+  if (o->source.type == 0x42c)
+    return o->initialization->frontier;
+  if (o->source.type == 0x42b)
+    return o->initialization->frontier;
+  if (o->source.type == 0x421 || o->source.type == 0x422)
+    return o->initialization->frontier;
+  if (o->source.type == 0x426 || o->source.type == 0x429 || o->source.type == 0x420 ||
+      o->source.type == 0x42d || o->source.type == 0x423 || o->source.type == 0x428)
+    return o->initialization->frontier;
+  if (gh_om_placed_weapon_kind(o->source.type))
+    return ((gh_om382_state *)o->initialization)->frontier;
+  return o->source.type == 0x40e   ? ((gh_ol0e_state *)o->initialization)->frontier
+         : o->source.type == 0x425 ? o->initialization->frontier
+         : o->source.type == 0x31f ? o->initialization->frontier
+         : (o->source.type == 0x35e || o->source.type == 0x35f || o->source.type == 0x40a ||
+            o->source.type == 0x40d || o->source.type == 0x41d || o->source.type == 0x424)
+             ? ((gh_om35ef_state *)o->initialization)->frontier
+         : o->source.type == 0x3b0 ? o->initialization->frontier
+         : o->source.type == 0x3b5 ? o->initialization->frontier
+         : o->source.type == 0x311 ? ((gh_om311_state *)o->initialization)->frontier
+         : (o->source.type == 0x41c || o->source.type == 0x357 || o->source.type == 0x40c ||
+            o->source.type == 0x430)
+             ? ((gh_om041c_state *)o->initialization)->frontier
+         : (o->source.type == 0x382 || o->source.type == 0x3b4 || o->source.type == 0x3a9 ||
+            o->source.type == 0x3aa)
+             ? ((gh_om382_state *)o->initialization)->frontier
+         : o->source.type == 0x35a ? ((gh_om35a_state *)o->initialization)->common.frontier
+         : o->source.type == 0x35d ? ((gh_om35d_state *)o->initialization)->frontier
+         : (o->source.type == 0x346 || o->source.type == 0x412 || o->source.type == 0x413)
+             ? ((gh_om346_state *)o->initialization)->frontier
+         : o->source.type == 0x323 ? ((gh_om323_state *)o->initialization)->frontier
+         : o->source.type == 0x322 ? ((gh_om322_state *)o->initialization)->frontier
+         : (o->source.type == 0x300 || o->source.type == 0x30f || o->source.type == 0x313 ||
+            o->source.type == 0x331 || o->source.type == 0x333 || o->source.type == 0x351 ||
+            o->source.type == 0x34f || o->source.type == 0x314 || o->source.type == 0x354 ||
+            o->source.type == 0x355 || o->source.type == 0x356 || o->source.type == 0x358 ||
+            o->source.type == 0x35b || o->source.type == 0x34e || o->source.type == 0x40b ||
+            o->source.type == 0x40f || o->source.type == 0x41e || o->source.type == 0x3d0 ||
+            o->source.type == 0x3d9 || o->source.type == 0x3e1 || o->source.type == 0x3e2 ||
+            o->source.type == 0x3da || (o->source.type >= 0x3db && o->source.type <= 0x3dd) ||
+            (o->source.type >= 0x3d3 && o->source.type <= 0x3d5))
+             ? o->initialization->frontier
+         : o->source.type == 0x307 ? ((gh_om307_state *)o->initialization)->frontier
+                                   : ((gh_om303_state *)o->initialization)->frontier;
+}
 static gh_scene_placement_status initialize_class(gh_om_factory*f,gh_om_object*o,const gh_om_initializer_bindings*b,int*out){
  if(o->source.type==0x42c)return gh_ol2c_initialize_00180a10(o->initialization,o,b,out);
  if(o->source.type==0x42b)return gh_ol2b_initialize_0017fc58(o->initialization,o,b,out);
@@ -160,46 +796,209 @@ static gh_scene_placement_status initialize_class(gh_om_factory*f,gh_om_object*o
  const gh_om_fragment_profile *fragment=gh_om_fragment_profile_for(o->source.type);
  if(fragment)return gh_om_fragment_initialize(fragment,(gh_om303_state*)o->initialization,o,b,out);
  switch(o->source.type){case 0x40e:return gh_ol0e_initialize_00171de8((gh_ol0e_state*)o->initialization,o,b,out);case 0x41b:return gh_ol1b_initialize_0017ac90((gh_om303_state*)o->initialization,o,b,out);case 0x425:return gh_ol25_initialize_0017ec98((gh_ol25_state*)o->initialization,o,b,out);case 0x31f:return gh_om31f_initialize_00194080((gh_om31f_state*)o->initialization,o,b,out);case 0x3b0:return gh_om3b0_initialize_001b2548((gh_om3b0_state*)o->initialization,o,b,out);case 0x3b5:return gh_om3b5_initialize_001b57e8((gh_om3b5_state*)o->initialization,o,b,f,out);case 0x351:return gh_om351_initialize_001a6098(o->initialization,o,b,out);case 0x300:case 0x30f:case 0x313:case 0x331:case 0x333:return gh_om_door_initialize_001b7118(o->initialization,o,b,out);case 0x301:return gh_om301_initialize_00186a80((gh_om309_state*)o->initialization,o,b,out);case 0x303:return gh_om303_initialize_00187a78((gh_om303_state*)o->initialization,o,b,out);case 0x304:return gh_om304_initialize_00187d88((gh_om304_state*)o->initialization,o,b,out);case 0x305:return gh_om305_initialize_00188b50((gh_om305_state*)o->initialization,o,b,out);case 0x307:return gh_om307_initialize_001890b0((gh_om307_state*)o->initialization,o,b,out);case 0x30b:return gh_om30b_initialize_0018cf88((gh_om309_state*)o->initialization,o,b,out);case 0x30c:return gh_om30c_initialize_0018dd40((gh_om309_state*)o->initialization,o,b,out);case 0x332:return gh_om332_initialize_0019c670((gh_om309_state*)o->initialization,o,b,out);case 0x30a:return gh_om30a_initialize_0018c180((gh_om30a_state*)o->initialization,o,b,out);case 0x411:return gh_ol11_initialize_00174890((gh_om30a_state*)o->initialization,o,b,out);case 0x410:case 0x419:case 0x41a:case 0x41f:case 0x42e:return gh_ol10_19_initialize((gh_om30a_state*)o->initialization,o,b,out);case 0x30e:return gh_om30e_initialize_0018ed30((gh_om30e_state*)o->initialization,o,b,out);case 0x330:case 0x406:case 0x407:case 0x408:case 0x409:return gh_om_simple_box_initialize((gh_om30e_state*)o->initialization,o,b,out);case 0x310:return gh_om310_initialize_0018f218((gh_om310_state*)o->initialization,o,b,out);case 0x311:return gh_om311_initialize_001902f8((gh_om311_state*)o->initialization,o,b,out);case 0x317:case 0x318:case 0x319:case 0x31a:return gh_om31a_initialize_001932d8((gh_om303_state*)o->initialization,o,b,out);case 0x320:return gh_om320_initialize_00195d08((gh_om320_state*)o->initialization,o,b,out);case 0x322:return gh_om322_initialize_00196188((gh_om322_state*)o->initialization,o,b,out);case 0x323:return gh_om323_initialize_001977b0((gh_om323_state*)o->initialization,o,b,out);case 0x324:return gh_om324_initialize_00198d40((gh_om324_state*)o->initialization,o,b,out);case 0x325:return gh_om325_initialize_001990a0((gh_om309_state*)o->initialization,o,b,out);case 0x326:return gh_om326_initialize_00199e58((gh_om30e_state*)o->initialization,o,b,out);case 0x338:return gh_om338_initialize_0019dfb8((gh_om303_state*)o->initialization,o,b,out);case 0x339:return gh_om339_initialize_0019e2a8((gh_om303_state*)o->initialization,o,b,out);case 0x33f:return gh_om33f_initialize_0019f190((gh_om33f_state*)o->initialization,o,b,out);case 0x346:return gh_om346_initialize_001a0e98((gh_om346_state*)o->initialization,o,b,out);case 0x412:case 0x413:return gh_ol12_pair_initialize((gh_om346_state*)o->initialization,o,b,out);case 0x34f:return gh_om34f_initialize_001a4430(o->initialization,o,b,out);case 0x314:return gh_om_single_door_initialize(o->initialization,o,b,out);case 0x354:return gh_om354_initialize_001a8200(o->initialization,o,b,out);case 0x355:return gh_om355_initialize_001a83e0(o->initialization,o,b,out);
+ case 0x416: {
+   /* 178870: clear the fall velocity only after the base model is bound. */
+   gh_scene_placement_status e = gh_om_common_initialize_001b6fb8(o->initialization, o, b, out);
+   if (!e && *out)
+     put(o->view.bytes, 0x600, 0);
+   return e;
+ }
  case 0x358:return initialize_om358(o->initialization,o,b,out);
  case 0x35b:case 0x34e:case 0x40b:case 0x40f:case 0x41e:return gh_om_common_initialize_001b6fb8(o->initialization,o,b,out);
  case 0x356:return gh_om_common_initialize_001b6fb8(o->initialization,o,b,out); /* 1A8758 */case 0x35a:return gh_om35a_initialize_001abe80((gh_om35a_state*)o->initialization,o,b,out);
  case 0x40a:case 0x40d:case 0x41d:case 0x424:return gh_om_door2_initialize((gh_om_door2_state*)o->initialization,o,b,out);case 0x35e:case 0x35f:return gh_om35ef_initialize((gh_om35ef_state*)o->initialization,o,b,out);case 0x35d:return gh_om35d_initialize_001ae928((gh_om35d_state*)o->initialization,o,b,out);case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return gh_om382_initialize_001c9268((gh_om382_state*)o->initialization,o,b,out);case 0x308:return gh_om308_initialize_0018a680((gh_om309_state*)o->initialization,o,b,out);case 0x309:return gh_om309_initialize_0018b378((gh_om309_state*)o->initialization,o,b,out);case 0x3d0:case 0x3d9:case 0x3e1:case 0x3e2:case 0x3da:case 0x3db:case 0x3dc:case 0x3dd:case 0x3d3:case 0x3d4:case 0x3d5:return gh_om_r101_item_initialize_001c0128(o->initialization,o,b,out);case 0x40c:return gh_om40c_initialize_00171140((gh_om041c_state*)o->initialization,o,b,out);case 0x430:return gh_ol30_initialize_00182958((gh_om041c_state*)o->initialization,o,b,out);case 0x357:case 0x41c:return gh_om041c_initialize_0017b940((gh_om041c_state*)o->initialization,o,b,out);default:return GH_PLACE_UNSUPPORTED;}}
-static gh_scene_placement_status abort_class(gh_om_object*o){if(o->source.type==0x42c)return gh_om_initialize_abort(o->initialization);if(o->source.type==0x42b)return gh_om_initialize_abort(o->initialization);if(o->source.type==0x421)return gh_ol21_abort((gh_ol21_state*)o->initialization);if(o->source.type==0x422)return gh_om_initialize_abort(o->initialization);if(o->runtime_created){
- if(o->runtime_kind==0x350)return gh_om350_abort((gh_om350_state*)o->initialization);
- if(o->runtime_kind==0x371)return gh_om371_abort((gh_om371_state*)o->initialization);
- if(o->runtime_kind==0x359)return gh_om359_abort((gh_om359_state *)o->initialization);
- if(o->runtime_kind==0x3b3)return gh_om3b3_abort((gh_om3b3_state*)o->initialization);
- if(o->runtime_kind==0x3b2||o->runtime_kind==0x427||o->runtime_kind==0x3c7)return gh_om_initialize_abort(o->initialization);
- if(o->runtime_kind==0x3b6)return gh_om_initialize_abort(o->initialization);
- if(o->runtime_kind==0x3bb)return gh_om3bb_abort((gh_om3bb_state *)o->initialization);
- if(o->runtime_kind==0x35c||o->runtime_kind==0x3bd||o->runtime_kind==0x3eb||o->runtime_kind==0x353||
-    o->runtime_kind==0x3da||(o->runtime_kind>=0x3d3&&o->runtime_kind<=0x3d5)||gh_om_runtime_field_item(o->runtime_kind))
-  return gh_om_initialize_abort(o->initialization);
- if(o->runtime_kind==0x364)return gh_om364_abort((gh_om364_state *)o->initialization);
- if(o->runtime_kind==0x3be)return gh_om3be_abort((gh_om3be_state *)o->initialization);
- if (o->runtime_kind == 0x376 || o->runtime_kind == 0x363 || o->runtime_kind == 0x365 ||
-     o->runtime_kind == 0x373 || o->runtime_kind == 0x36a || o->runtime_kind == 0x36e ||
-     o->runtime_kind == 0x37a || o->runtime_kind == 0x37e || o->runtime_kind == 0x3b1 ||
-     o->runtime_kind == 0x3b8) {
-   /* Host owner cleanup may follow an already completed original mark. End
+static gh_scene_placement_status abort_class(gh_om_object *o)
+{
+  if (o->source.type == 0x416)
+    return gh_om_initialize_abort(o->initialization);
+  if (o->source.type == 0x42c)
+    return gh_om_initialize_abort(o->initialization);
+  if (o->source.type == 0x42b)
+    return gh_om_initialize_abort(o->initialization);
+  if (o->source.type == 0x421)
+    return gh_ol21_abort((gh_ol21_state *)o->initialization);
+  if (o->source.type == 0x422)
+    return gh_om_initialize_abort(o->initialization);
+  if (o->runtime_created) {
+    if (o->runtime_kind == 0x350)
+      return gh_om350_abort((gh_om350_state *)o->initialization);
+    if (o->runtime_kind == 0x371)
+      return gh_om371_abort((gh_om371_state *)o->initialization);
+    if (o->runtime_kind == 0x359)
+      return gh_om359_abort((gh_om359_state *)o->initialization);
+    if (o->runtime_kind == 0x3b3)
+      return gh_om3b3_abort((gh_om3b3_state *)o->initialization);
+    if (o->runtime_kind == 0x3b2 || o->runtime_kind == 0x427 || o->runtime_kind == 0x3c7)
+      return gh_om_initialize_abort(o->initialization);
+    if (o->runtime_kind == 0x3b6)
+      return gh_om_initialize_abort(o->initialization);
+    if (o->runtime_kind == 0x3bb)
+      return gh_om3bb_abort((gh_om3bb_state *)o->initialization);
+    if (o->runtime_kind == 0x35c || o->runtime_kind == 0x3bd || o->runtime_kind == 0x3eb ||
+        o->runtime_kind == 0x353 || o->runtime_kind == 0x3da ||
+        (o->runtime_kind >= 0x3d3 && o->runtime_kind <= 0x3d5) || gh_om_runtime_field_item(o->runtime_kind))
+      return gh_om_initialize_abort(o->initialization);
+    if (o->runtime_kind == 0x364)
+      return gh_om364_abort((gh_om364_state *)o->initialization);
+    if (o->runtime_kind == 0x3be)
+      return gh_om3be_abort((gh_om3be_state *)o->initialization);
+    if (o->runtime_kind == 0x376 || o->runtime_kind == 0x363 || o->runtime_kind == 0x365 ||
+        o->runtime_kind == 0x373 || o->runtime_kind == 0x36a || o->runtime_kind == 0x36e ||
+        o->runtime_kind == 0x37a || o->runtime_kind == 0x37e || o->runtime_kind == 0x3b1 ||
+        o->runtime_kind == 0x3b8) {
+      /* Host owner cleanup may follow an already completed original mark. End
    * the pending bank only while the real child model is still registered. */
-   if (o->runtime_kind == 0x3b8 && o->em11_deferred_effects) {
-     uint32_t at = 0;
-     if (gh_om3b8_finish_deferred_bank(o, o->em11_deferred_effects, &at))
-       return GH_PLACE_BUSY;
-   }
-  if(o->initialization->model.external_owner&&gh_actor_model_clear_external_parent(&o->initialization->model,o))return GH_PLACE_BUSY;
-  gh_scene_placement_status status=gh_om382_abort((gh_om382_state *)o->initialization);
-  if(status)return status;
-  return o->runtime_kind==0x3b8?gh_om3b8_release_bank_pin(o):GH_PLACE_OK;
- }
- return GH_PLACE_UNSUPPORTED;
- }
- if(o->source.type==0x426||o->source.type==0x429||o->source.type==0x420||o->source.type==0x42d||o->source.type==0x423||o->source.type==0x428)return gh_om_initialize_abort(o->initialization);
- if(gh_om_placed_weapon_kind(o->source.type))return gh_om382_abort((gh_om382_state*)o->initialization);
- if(gh_om_fragment_effect_bank(o->source.type))return gh_om_ol_fragment_abort((gh_om_ol_fragment_state*)o->initialization);
- if(gh_om_fragment_profile_for(o->source.type))return gh_om303_abort((gh_om303_state *)o->initialization);
- switch(o->source.type){case 0x40e:return gh_ol0e_abort((gh_ol0e_state*)o->initialization);case 0x3b0:return gh_om3b0_abort((gh_om3b0_state*)o->initialization);case 0x41b:return gh_om303_abort((gh_om303_state*)o->initialization);case 0x425:return gh_ol25_abort((gh_ol25_state*)o->initialization);case 0x31f:return gh_om31f_abort((gh_om31f_state*)o->initialization);case 0x300:case 0x30f:case 0x313:case 0x331:case 0x333:case 0x351:case 0x3d0:case 0x3d9:case 0x3e1:case 0x3e2:case 0x3da:case 0x3db:case 0x3dc:case 0x3dd:case 0x3d3:case 0x3d4:case 0x3d5:return gh_om_initialize_abort(o->initialization);case 0x303:return gh_om303_abort((gh_om303_state*)o->initialization);case 0x304:return gh_om304_abort((gh_om304_state*)o->initialization);case 0x305:return gh_om305_abort((gh_om305_state*)o->initialization);case 0x307:return gh_om307_abort((gh_om307_state*)o->initialization);case 0x30a:case 0x411:case 0x410:case 0x419:case 0x41a:case 0x41f:case 0x42e:return gh_om30a_abort((gh_om30a_state*)o->initialization);case 0x30e:case 0x326:case 0x330:case 0x406:case 0x407:case 0x408:case 0x409:return gh_om30e_abort((gh_om30e_state*)o->initialization);case 0x310:return gh_om310_abort((gh_om310_state*)o->initialization);case 0x311:return gh_om311_abort((gh_om311_state*)o->initialization);case 0x317:case 0x318:case 0x319:case 0x31a:return gh_om303_abort((gh_om303_state*)o->initialization);case 0x320:return gh_om320_abort((gh_om320_state*)o->initialization);case 0x322:return gh_om322_abort((gh_om322_state*)o->initialization);case 0x323:return gh_om323_abort((gh_om323_state*)o->initialization);case 0x324:return gh_om324_abort((gh_om324_state*)o->initialization);case 0x338:case 0x339:return gh_om303_abort((gh_om303_state*)o->initialization);case 0x33f:return gh_om33f_abort((gh_om33f_state*)o->initialization);case 0x346:case 0x412:case 0x413:return gh_om346_abort((gh_om346_state*)o->initialization);case 0x314:case 0x354:return gh_om354_abort(o->initialization);case 0x34f:case 0x355:case 0x356:case 0x358:case 0x35b:case 0x34e:case 0x40b:case 0x40f:case 0x41e:case 0x3b5:return gh_om_initialize_abort(o->initialization);case 0x35a:return gh_om35a_abort((gh_om35a_state*)o->initialization);case 0x40a:case 0x40d:case 0x41d:case 0x424:return gh_om_door2_abort((gh_om_door2_state*)o->initialization);case 0x35e:case 0x35f:return gh_om35ef_abort((gh_om35ef_state*)o->initialization);case 0x35d:return gh_om35d_abort((gh_om35d_state*)o->initialization);case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return gh_om382_abort((gh_om382_state*)o->initialization);case 0x301:case 0x308:case 0x309:case 0x30b:case 0x30c:case 0x325:case 0x332:return gh_om309_abort((gh_om309_state*)o->initialization);case 0x430:case 0x40c:case 0x357:case 0x41c:return gh_om041c_abort((gh_om041c_state*)o->initialization);default:return GH_PLACE_UNSUPPORTED;}}
+      if (o->runtime_kind == 0x3b8 && o->em11_deferred_effects) {
+        uint32_t at = 0;
+        if (gh_om3b8_finish_deferred_bank(o, o->em11_deferred_effects, &at))
+          return GH_PLACE_BUSY;
+      }
+      if (o->initialization->model.external_owner &&
+          gh_actor_model_clear_external_parent(&o->initialization->model, o))
+        return GH_PLACE_BUSY;
+      gh_scene_placement_status status = gh_om382_abort((gh_om382_state *)o->initialization);
+      if (status)
+        return status;
+      return o->runtime_kind == 0x3b8 ? gh_om3b8_release_bank_pin(o) : GH_PLACE_OK;
+    }
+    return GH_PLACE_UNSUPPORTED;
+  }
+  if (o->source.type == 0x426 || o->source.type == 0x429 || o->source.type == 0x420 ||
+      o->source.type == 0x42d || o->source.type == 0x423 || o->source.type == 0x428)
+    return gh_om_initialize_abort(o->initialization);
+  if (gh_om_placed_weapon_kind(o->source.type))
+    return gh_om382_abort((gh_om382_state *)o->initialization);
+  if (gh_om_fragment_effect_bank(o->source.type))
+    return gh_om_ol_fragment_abort((gh_om_ol_fragment_state *)o->initialization);
+  if (gh_om_fragment_profile_for(o->source.type))
+    return gh_om303_abort((gh_om303_state *)o->initialization);
+  switch (o->source.type) {
+  case 0x40e:
+    return gh_ol0e_abort((gh_ol0e_state *)o->initialization);
+  case 0x3b0:
+    return gh_om3b0_abort((gh_om3b0_state *)o->initialization);
+  case 0x41b:
+    return gh_om303_abort((gh_om303_state *)o->initialization);
+  case 0x425:
+    return gh_ol25_abort((gh_ol25_state *)o->initialization);
+  case 0x31f:
+    return gh_om31f_abort((gh_om31f_state *)o->initialization);
+  case 0x300:
+  case 0x30f:
+  case 0x313:
+  case 0x331:
+  case 0x333:
+  case 0x351:
+  case 0x3d0:
+  case 0x3d9:
+  case 0x3e1:
+  case 0x3e2:
+  case 0x3da:
+  case 0x3db:
+  case 0x3dc:
+  case 0x3dd:
+  case 0x3d3:
+  case 0x3d4:
+  case 0x3d5:
+    return gh_om_initialize_abort(o->initialization);
+  case 0x303:
+    return gh_om303_abort((gh_om303_state *)o->initialization);
+  case 0x304:
+    return gh_om304_abort((gh_om304_state *)o->initialization);
+  case 0x305:
+    return gh_om305_abort((gh_om305_state *)o->initialization);
+  case 0x307:
+    return gh_om307_abort((gh_om307_state *)o->initialization);
+  case 0x30a:
+  case 0x411:
+  case 0x410:
+  case 0x419:
+  case 0x41a:
+  case 0x41f:
+  case 0x42e:
+    return gh_om30a_abort((gh_om30a_state *)o->initialization);
+  case 0x30e:
+  case 0x326:
+  case 0x330:
+  case 0x406:
+  case 0x407:
+  case 0x408:
+  case 0x409:
+    return gh_om30e_abort((gh_om30e_state *)o->initialization);
+  case 0x310:
+    return gh_om310_abort((gh_om310_state *)o->initialization);
+  case 0x311:
+    return gh_om311_abort((gh_om311_state *)o->initialization);
+  case 0x317:
+  case 0x318:
+  case 0x319:
+  case 0x31a:
+    return gh_om303_abort((gh_om303_state *)o->initialization);
+  case 0x320:
+    return gh_om320_abort((gh_om320_state *)o->initialization);
+  case 0x322:
+    return gh_om322_abort((gh_om322_state *)o->initialization);
+  case 0x323:
+    return gh_om323_abort((gh_om323_state *)o->initialization);
+  case 0x324:
+    return gh_om324_abort((gh_om324_state *)o->initialization);
+  case 0x338:
+  case 0x339:
+    return gh_om303_abort((gh_om303_state *)o->initialization);
+  case 0x33f:
+    return gh_om33f_abort((gh_om33f_state *)o->initialization);
+  case 0x346:
+  case 0x412:
+  case 0x413:
+    return gh_om346_abort((gh_om346_state *)o->initialization);
+  case 0x314:
+  case 0x354:
+    return gh_om354_abort(o->initialization);
+  case 0x34f:
+  case 0x355:
+  case 0x356:
+  case 0x358:
+  case 0x35b:
+  case 0x34e:
+  case 0x40b:
+  case 0x40f:
+  case 0x41e:
+  case 0x3b5:
+    return gh_om_initialize_abort(o->initialization);
+  case 0x35a:
+    return gh_om35a_abort((gh_om35a_state *)o->initialization);
+  case 0x40a:
+  case 0x40d:
+  case 0x41d:
+  case 0x424:
+    return gh_om_door2_abort((gh_om_door2_state *)o->initialization);
+  case 0x35e:
+  case 0x35f:
+    return gh_om35ef_abort((gh_om35ef_state *)o->initialization);
+  case 0x35d:
+    return gh_om35d_abort((gh_om35d_state *)o->initialization);
+  case 0x382:
+  case 0x3b4:
+  case 0x3a9:
+  case 0x3aa:
+    return gh_om382_abort((gh_om382_state *)o->initialization);
+  case 0x301:
+  case 0x308:
+  case 0x309:
+  case 0x30b:
+  case 0x30c:
+  case 0x325:
+  case 0x332:
+    return gh_om309_abort((gh_om309_state *)o->initialization);
+  case 0x430:
+  case 0x40c:
+  case 0x357:
+  case 0x41c:
+    return gh_om041c_abort((gh_om041c_state *)o->initialization);
+  default:
+    return GH_PLACE_UNSUPPORTED;
+  }
+}
 gh_scene_placement_status gh_om_factory_bind(gh_om_factory*f,const gh_om_factory_bindings*b,size_t capacity){
  if(!f||!b||!b->pools||!b->pools->initialized||!b->work||!b->room_state||!b->room_state->active||!b->objects||!b->room_objects||!capacity||capacity>65535)return GH_PLACE_ARGUMENT;
  if(f->bound||f->objects)return GH_PLACE_BUSY;gh_om_object*o=calloc(capacity,sizeof(*o));if(!o)return GH_PLACE_MEMORY;
@@ -220,12 +1019,40 @@ static gh_scene_placement_status box_enemy_resource_00292af0(gh_om_factory *f)
   if(i>=count)return GH_PLACE_OK;
   e=gh_game_objects_ready_kind_0028fed8(b->room_objects,b->resources,i,&kind,&pc);
   if(e)return fail(f,pc?pc:0x28fed8,e,GH_PLACE_UNSUPPORTED);
+  /* 292AF0 selects the first eligible ready physical resource and
+   * supplies a separate dependency for the enemy hidden in an OMS 2C3
+   * container. 1C3E40 keeps the physical resource as the bank owner. */
+  uint32_t dependency;
   switch(kind){
-  case 0x202:case 0x208:case 0x278: /* 20F */
-  case 0x207:case 0x20d:case 0x270: /* 210 */
-  case 0x21d:case 0x276:             /* 226 */
-   return fail(f,0x1fe9b8,kind,GH_PLACE_UNSUPPORTED);
+  case 0x202:
+  case 0x208:
+  case 0x278:
+    dependency = 0x20f;
+    break;
+  case 0x207:
+  case 0x20d:
+  case 0x270:
+    dependency = 0x210;
+    break;
+  case 0x21d:
+  case 0x276:
+    dependency = 0x226;
+    break;
+  default:
+    continue;
   }
+  int ready = 0;
+  e = gh_game_objects_check_ready_001ff238(b->room_objects, kind, b->resources, &ready, &pc);
+  if (e || !ready)
+    return fail(f, pc ? pc : 0x1fe9b8, kind, GH_PLACE_UNSUPPORTED);
+  if (b->resources->sound_check != gh_enemy_se_object_sound_check || !b->resources->sound_context)
+    return fail(f, 0x1feaa0, kind, GH_PLACE_UNSUPPORTED);
+  gh_object_sound_load bank = {0};
+  e = gh_game_object_sounds_001feaa0(&bank, b->room_objects, kind, dependency, 0, b->work,
+                                     b->resources->sound_context, b->resources->threads, &pc);
+  if (e || bank.missing)
+    return fail(f, pc ? pc : 0x1feaa0, e, GH_PLACE_UNSUPPORTED);
+  return GH_PLACE_OK;
  }
 }
 
@@ -482,6 +1309,94 @@ int gh_om_r204_reward_ticket(const gh_om_object *o)
     hash = (hash ^ o->resource.bytes[i]) * UINT64_C(1099511628211);
   return hash == UINT64_C(0x9e6c63a2357bdcba);
 }
+/* REL1418 assigns3D9 to the actual placed tre00, not to tre01.
+ * Its object/resource generation survives the lid animation unchanged. */
+const gh_om_object *gh_om_r301_ball_sound_owner(const gh_actor_model *m, const gh_om_factory **factory)
+{
+  if (factory)
+    *factory = NULL;
+  if (!m || m->native_identity != m || !m->ready || !m->parts_ready || !m->work || m->work->room != 0x301 ||
+      !m->pools || !m->pools->initialized || !m->pools->objects ||
+      m->pools->object_slots > m->pools->object_capacity)
+    return NULL;
+  for (size_t i = 0; i < m->pools->object_slots; i++) {
+    const gh_room_object_binding *r = m->pools->objects + i;
+    if (r->kind != GH_ROOM_OBJECT_OM || !r->owner || !r->object)
+      continue;
+    const gh_om_factory *f = r->owner;
+    const gh_om_object *o = r->object;
+    gh_actor_model *actual = NULL;
+    if (!f->bound || f->bindings.work != m->work || f->bindings.pools != m->pools || !o->runtime_created ||
+        o->runtime_kind != 0x3b2 || o->runtime_resource_id != 0xffff || o->source.bytes || !o->registered ||
+        !o->handle || o->handle != r->handle || !o->acquired || !o->view.bytes || o->view.size != 0x770 ||
+        o->view.original_vtable214 != 0x428650 || word(o->view.bytes + 0x214) != 0x428650 ||
+        (word(o->view.bytes + 0x2fc) >> 16) != 0x3b2 || o->view.bytes != m->root.bytes ||
+        !o->initialization || &o->initialization->model != m || o->initialization->object != o ||
+        o->initialization->bindings != f->bindings.initializer ||
+        gh_om_factory_model_at(f, o->handle, &actual) || actual != m || !o->resource_manager ||
+        o->resource.kind != 0x3b2 || !o->resource.file_extent_known || o->resource.file_extent != 9440u ||
+        o->resource.size < 9440u ||
+        gh_game_objects_validate_source(o->resource_manager, &o->resource.source, o->resource.bytes, 9440u))
+      continue;
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (size_t n = 0; n < 9440u; n++)
+      hash = (hash ^ o->resource.bytes[n]) * UINT64_C(1099511628211);
+    if (hash != UINT64_C(0x073a68d57ddff54f))
+      return NULL;
+    if (factory)
+      *factory = f;
+    return o;
+  }
+  return NULL;
+}
+int gh_om_r301_ball_sound_request(const gh_actor_model *m, const struct gh_motion_sound_request *q)
+{
+  const gh_om_object *o = gh_om_r301_ball_sound_owner(m, NULL);
+  return o && q && q == o->r301_ball_sound_call && !o->r301_ball_sound_complete && q->model == m &&
+         q->actor == &o->view && !q->bank && q->program == 0x104 && !q->part && !q->other_actor &&
+         !q->argument7 && !q->argument8 && !q->sequence_owner && !q->sequence_record_index &&
+         !q->sequence_surface && !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
+}
+int gh_om_r301_key_casket(const gh_om_object *o)
+{
+  if (!o || o->runtime_created || o->source.type != 0x3da || !o->source.bytes || o->source.size < 64 ||
+      o->source.version < 2 || word(o->source.bytes + 0x20) != 0x2c3 ||
+      memcmp(o->source.bytes + 0x30, "tre00\0\0\0", 8) ||
+      memcmp(o->source.bytes + 0x38, "tre00\0\0\0", 8) || !o->registered || o->stage != 7 || !o->handle ||
+      !o->view.bytes || o->view.size != 0x690 || o->view.original_vtable214 != 0x429b88 ||
+      word(o->view.bytes + 0x214) != 0x429b88 || (word(o->view.bytes + 0x2fc) >> 16) != 0x3da ||
+      word(o->view.bytes + 0x560) != 0x3d9 || word(o->view.bytes + 0x670) || !o->initialization ||
+      o->initialization->stage != 4 || o->initialization->object != o || !o->initialization->bindings ||
+      !o->acquired || !o->resource_manager || o->resource.kind != 0x3da || !o->resource.file_extent_known ||
+      o->resource.file_extent != 18368u || o->resource.size < 18368u ||
+      gh_game_objects_validate_source(o->resource_manager, &o->resource.source, o->resource.bytes, 18368u))
+    return 0;
+  const gh_om_initializer_bindings *b = o->initialization->bindings;
+  const gh_actor_model *m = &o->initialization->model;
+  if (!b->work || b->work->room != 0x301 || !m->pools || !m->ready || !m->parts_ready ||
+      m->native_identity != m || m->root.bytes != o->view.bytes || m->work != b->work ||
+      !gh_om_placed_item_class(o, 0x301))
+    return 0;
+  const gh_room_pools *pools = m->pools;
+  if (pools->object_slots > pools->object_capacity)
+    return 0;
+  int registered = 0;
+  for (size_t i = 0; i < pools->object_slots; i++) {
+    const gh_room_object_binding *r = pools->objects + i;
+    if (r->kind == GH_ROOM_OBJECT_OM && r->object == o && r->handle == o->handle && r->owner) {
+      const gh_om_factory *f = r->owner;
+      registered = f->bound && f->bindings.pools == pools && f->bindings.work == b->work &&
+                   f->bindings.initializer == b;
+      break;
+    }
+  }
+  if (!registered)
+    return 0;
+  uint64_t hash = UINT64_C(14695981039346656037);
+  for (size_t i = 0; i < 18368u; i++)
+    hash = (hash ^ o->resource.bytes[i]) * UINT64_C(1099511628211);
+  return hash == UINT64_C(0x9e6c63a2357bdcba);
+}
 int gh_om_r700_reward_casket_resource(const gh_om_object *o)
 {
   if (!gh_om_runtime_item_resource(o) || o->runtime_kind != 0x3dc || !o->item_factory->bindings.work ||
@@ -534,7 +1449,7 @@ int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
         /* R204 REL14D4/1724 creates the same real global key after the
          * original bomb result event; retain the ordinary item factory. */
         ((room == 0x200 || room == 0x201 || room == 0x204 || room == 0x205 || room == 0x300 ||
-          room == 0x303 || room == 0x506 || room == 0x603) &&
+          room == 0x301 || room == 0x303 || room == 0x506 || room == 0x603) &&
          kind == 0x3d9);
 }
 
@@ -620,7 +1535,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int falling350=kind==0x350;
  const int chihuahua=kind==0x371;
  const int child_b6=kind==0x3b6;
- const int r501_3b2=room==0x501&&kind==0x3b2;
+ const int r501_3b2=(room==0x501||room==0x301)&&kind==0x3b2;
  const int r300_3b3=room==0x300&&kind==0x3b3;
  const int r501_427=room==0x501&&kind==0x427;
  const int r204_book=room==0x204&&kind==0x3c7;
@@ -708,6 +1623,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
   if(e)return fail(f,constructor,kind,e);
   o->view.initial_memory=GH_TITLE_MEMORY_ORIGINAL_FACTORY_ZERO;o->runtime_created=1;o->runtime_kind=kind;o->runtime_resource_id=id;o->stage=1;
   if(r204_book)o->r204_book_factory=f;
+  if(r501_3b2)o->cannon3b2_factory=f;
   if(r300_3b3)o->r300_3b3_factory=f;
   if(item||(ticket&&room==0x204)){o->item_factory=f;o->item_creator=creator;o->item_constructor=constructor;o->item_kind=kind;}
   c->object=o;f->runtime_pending=c;
@@ -985,7 +1901,8 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_ticket_001c0128(gh_om
  * completed registration. Retry common Init without reacquire or republish. */
 static gh_scene_placement_status initialize_r501_runtime(gh_om_factory *f, gh_om_object *o, uint16_t kind)
 {
-  if (!f || !f->bound || !f->bindings.work || f->bindings.work->room != 0x501 || !o ||
+  if (!f || !f->bound || !f->bindings.work || (f->bindings.work->room != 0x501 &&
+       !(f->bindings.work->room == 0x301 && kind == 0x3b2)) || !o ||
       !o->runtime_created || o->runtime_kind != kind || o->runtime_resource_id != 0xffff ||
       o->source.bytes || o->stage != 4 || !o->registered || !o->acquired || !o->view.bytes ||
       o->view.size != (kind == 0x3b2 ? 0x770u : 0x600u) ||
@@ -1035,6 +1952,55 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_3b2_001b37d0(gh_om_fa
 {
   return initialize_r501_runtime(f, o, 0x3b2);
 }
+
+static int cannon3b2_object(const gh_om_object *o)
+{
+  const gh_om_factory *f = o ? o->cannon3b2_factory : NULL;
+  if (!f || !f->bound || !f->bindings.work ||
+      (f->bindings.work->room != 0x301 && f->bindings.work->room != 0x501) || !o->runtime_created ||
+      o->runtime_kind != 0x3b2 || o->runtime_resource_id != 0xffff || o->source.bytes || o->stage != 4 ||
+      !o->registered || !o->acquired || !o->initialization || o->initialization->stage != 3 ||
+      !o->view.bytes || o->view.size != 0x770 || o->view.original_vtable214 != 0x428650 ||
+      word(o->view.bytes + 0x214) != 0x428650 || !o->resource_manager || !o->resource.file_extent_known ||
+      o->resource.file_extent > o->resource.size ||
+      gh_game_objects_validate_source(o->resource_manager, &o->resource.source, o->resource.bytes,
+                                      o->resource.file_extent))
+    return 0;
+  const gh_actor_model *m = &o->initialization->model;
+  void *same = NULL;
+  return m->native_identity == m && m->ready && m->parts_ready && m->root.bytes == o->view.bytes &&
+         m->root.alias_f0 == o->view.alias_f0 && m->work == f->bindings.work &&
+         m->pools == f->bindings.pools &&
+         !gh_room_object_lookup(f->bindings.pools, o->handle, GH_ROOM_OBJECT_OM, f, &same) && same == o;
+}
+gh_scene_placement_status gh_om3b2_set_move_001b3910(gh_om_object *o, const float rotation[4],
+                                                     const float velocity[4], float fall, uint32_t *pc)
+{
+  if (!pc)
+    return GH_PLACE_ARGUMENT;
+  *pc = 0x1b3910;
+  if (!cannon3b2_object(o) || !rotation || !velocity)
+    return GH_PLACE_ARGUMENT;
+  uint8_t *p = o->view.bytes;
+  if (p[0x2f4] > 1)
+    return GH_PLACE_ARGUMENT;
+  /* 1B3910 copies XYZ Euler first, then original SubInit2 with floor -50
+  * and bounce0. State1 is valid here: REL23A8 reflects an already live ball. */
+  for (unsigned i = 0; i < 3; i++)
+    if (!isfinite(rotation[i]) || !isfinite(velocity[i]))
+      return GH_PLACE_ARGUMENT;
+  if (!isfinite(fall))
+    return GH_PLACE_ARGUMENT;
+  memmove(p + 0x100, rotation, 12);
+  gh_actor_motion_status status = gh_om_sub_ballistic_init_001c6b68(
+      &o->cannon3b2_motion, p + 0x610, GH_OM_SUB_BYTES, &o->initialization->model, velocity, fall, pc);
+  if (status)
+    return status == GH_ACTOR_MOTION_ARGUMENT ? GH_PLACE_ARGUMENT : GH_PLACE_UNSUPPORTED;
+  p[0x2f4] = 1;
+  *pc = 0;
+  return GH_PLACE_OK;
+}
+
 gh_scene_placement_status gh_om_factory_initialize_runtime_427_001b6fb8(gh_om_factory *f, gh_om_object *o)
 {
   return initialize_r501_runtime(f, o, 0x427);

@@ -16,6 +16,15 @@ typedef struct {
  * across hierarchy retries. Self identity rejects copied pending calls. */
 typedef struct {const void *native_identity;gh_om_sub_binding *binding;gh_om_sub_output output;uint8_t pending,applied,flags;} gh_om_sub_rotation_call;
 gh_actor_motion_status gh_om_sub_position_move_001c3f38(gh_om_sub_binding *,gh_om_sub_rotation_call *,float,float,gh_game_mt *,int *,uint32_t *);
+gh_actor_motion_status gh_om_sub_ballistic_init_001c6b68(gh_om_sub_binding *, uint8_t *, size_t,
+                                                         gh_actor_model *, const float[3], float,
+                                                         uint32_t *);
+/* Original SubInit2 vertical boundary offset and rebound coefficient. */
+gh_actor_motion_status gh_om_sub_ballistic_init_parameters_001c6b68(gh_om_sub_binding *, uint8_t *, size_t,
+                                                                    gh_actor_model *, const float[3], float,
+                                                                    float, float, uint32_t *);
+gh_actor_motion_status gh_om_sub_ballistic_move_001c3f38(gh_om_sub_binding *, gh_om_sub_rotation_call *,
+                                                         float, float, int *, uint32_t *);
 gh_actor_motion_status gh_om_sub_rotation_move_001c3f38(gh_om_sub_binding *,gh_om_sub_rotation_call *,float,float,gh_game_mt *,int *,uint32_t *);
 
 typedef struct {

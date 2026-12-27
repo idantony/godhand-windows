@@ -7,14 +7,14 @@ static int r603_recovery_voice(const struct voice *v, const gh_sequence_sound_pr
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const uint8_t *d = v->descriptor;
   const unsigned program = (unsigned)v->requested_program;
-  if (!e || !model->work || model->work->room != 0x603 || e->b.work != model->work ||
+  if (!e || !model->work || (model->work->room != 0x603 && model->work->room != 0x301) || e->b.work != model->work ||
       !gh_enemy_entry_model_has_registered_resource(model) || model != &e->initialize.model.model ||
       model->root.bytes != e->object.view.bytes || model->part_count != 37 ||
       !e->resource.file_extent_known || e->resource.file_extent != 5085312u ||
       e->resource.file_extent > e->resource.size || e->request.object_kind != 0x270 ||
       e->request.entry_number > 4 || e->request.appearance || e->request.flags || !v->source_owner ||
       v->part_index != -1 || v->requested_bank < 1 || v->requested_bank != v->info.bank ||
-      (program != 10 && program != 11) || v->info.program != (int16_t)program || v->variants)
+      (program != 8 && ((program != 10 && program != 11) || v->info.program != (int16_t)program || v->variants)))
     return 0;
   const uint8_t *p = model->root.bytes, *r = e->resource.bytes;
   const unsigned stamp = e->request.entry_number;
@@ -29,6 +29,31 @@ static int r603_recovery_voice(const struct voice *v, const gh_sequence_sound_pr
       p[0x1650] || p[0x1651] != stamp || w(p + 0x1648) != e->request.dependency_kind ||
       w(p + 0x164c) != e->request.dependency_flags || w(p + 0x1644))
     return 0;
+  if (program == 8) {
+    /* 25E790 requests EM local 8. The SES header chooses one of two recordings.
+     * The shared EM70 model uses EM74.SES for the first placement only. */
+    const int alt = v->info.program == 9;
+    const unsigned vol = alt ? (dep == 0x274 ? 110 : 115) : 120;
+    const uint32_t offset = dep == 0x274 ? (alt ? 0x13d80u : 0xd060u) : (alt ? 0x12df0u : 0x10640u);
+    if (v->variants != 1 || (!alt && v->info.program != 8) ||
+        w(d) != ((uint32_t)v->info.program << 16 | (uint16_t)v->info.bank) ||
+        w(d + 4) != 0x012e0008u + (unsigned)alt || w(d + 8) != 0x25f || w(d + 12) != 0x200000 ||
+        w(d + 16) != (vol | (vol << 16)) || w(d + 20) != 0x5a0040 || w(d + 24) != 0x64ff38 || w(d + 28) ||
+        w(d + 32) != (alt ? 0x30045 : 0x30145) || w(d + 36) != 0x400 || w(d + 40) != 0xffff || w(d + 44) ||
+        (sample &&
+         (w(sample) != offset || w(sample + 4) != 11025 || w(sample + 8) != 0x5fcb80ff || w(sample + 12))))
+      return 0;
+    if (v->registered_finite_voice)
+      return 1;
+    const gh_enemy202_move *issue = e->reaction_move;
+    const gh_actor_motion *motion = model->motion_owner;
+    return !origin && v->direct_request && motion && issue && issue->runtime.entry == e &&
+           issue->runtime.motion == motion && issue->enemy && &issue->enemy->entry == e &&
+           issue->pending_ai_pc == 0x25e790 && issue->death_phase == 4 && !p[0x2f6] &&
+           v->request_key == &issue->reaction_sound && issue->reaction_sound.model == model &&
+           issue->reaction_sound.bank == 1 && issue->reaction_sound.program == 8 &&
+           gh_em70_paid_death(&motion->b) && gh_r101_md3_square_death_row(motion);
+  }
   const unsigned volume = program == 10 ? 125u : dep == 0x274 ? 115u : 110u;
   const uint32_t source_flags = program == 11 && dep != 0x274 ? 5u : 0x85u;
   const uint32_t sample_offset =

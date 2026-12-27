@@ -32,6 +32,7 @@ typedef struct gh_actor_model {gh_title_player_view root;gh_boot_work *work;gh_r
  const struct gh_actor_motion *motion_owner; /* canonical native binding, never guest data */
  uint32_t sound_borrowers; /* hostlifetime only, notguestfield */
  const void *counter_sound_request; /* borrowed only during274238 sound callback */
+ const struct gh_r301_cannon_contact *r301_cannon_contact; /* synchronous real10BD28 borrow */
  struct gh_actor_external_parent_set *external_parts;
 } gh_actor_model;
 /* Real149738 prefix and149C20 skeletalbind initialization. Current finite

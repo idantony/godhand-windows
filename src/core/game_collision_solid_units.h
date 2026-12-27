@@ -20,6 +20,9 @@ gh_solid_unit_status gh_collision_solid_set_enabled_001351d8(gh_game_collision_s
  * LookupNULL/missingobject is originalno-op. No query/ChkHit successimplied. */
 gh_solid_unit_status gh_collision_solid_release_unit_001347e8(gh_game_collision_solids *,gh_title_player_view *,uint32_t *frontier);
 /* Must be empty BEFORE existing134690 room reset; never clear livehead. */
+/* Original135210 FindUnit(object) ->134648 priority store; missing is no-op. */
+gh_solid_unit_status gh_collision_solid_set_priority_00135210(gh_game_collision_solids *,
+ gh_title_player_view *,uint32_t priority,uint32_t *frontier);
 int gh_collision_solid_units_empty(const gh_game_collision_solids *);
 /* Explicit native shutdown only, not substituted for originalroomdestructors. */
 gh_solid_unit_status gh_collision_solid_units_shutdown(gh_game_collision_solids *,uint32_t *frontier);

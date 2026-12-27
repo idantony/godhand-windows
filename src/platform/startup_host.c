@@ -1667,7 +1667,7 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
             : h->work.room == 0x800                                              ? &r800
             : h->work.room == 0x700                                              ? &r700
             : (h->work.room == 0x203 || h->work.room == 0x205 || h->work.room == 0x300 ||
-               h->work.room == 0x303 || h->work.room == 0x304 || h->work.room == 0x305 ||
+               h->work.room == 0x301 || h->work.room == 0x303 || h->work.room == 0x304 || h->work.room == 0x305 ||
                gh_room_exit_jump_index(h->work.room) >= 0)
                 ? &stage2_jump
                 : NULL;
@@ -2399,7 +2399,7 @@ static gh_action_step_status room_stage2_action(void *context,uint32_t entry,voi
     }
     if((host->work.room==0x303||host->work.room==0x506||host->work.room==0x205||gh_room_boss_message(host->work.room))&&entry==0x2c2330)
         return gh_game_services_r103_message_action(host->services,argument,frontier);
-    if(entry==0x1c20c8&&host->work.room==0x204)
+    if(entry==0x1c20c8&&(host->work.room==0x204||host->work.room==0x301))
         return gh_game_services_r700_casket_action(host->services,argument,frontier);
     if(entry==0x2c2138)
         return gh_game_services_stage2_gate_action(host->services,entry,argument,frontier);
@@ -2454,7 +2454,7 @@ static int update_state4(void *context,gh_game_loop *loop)
                       : h->work.room == 0x700                            ? room_r700_action
                       : (h->work.room == 0x200 || h->work.room == 0x201 || h->work.room == 0x203 ||
                          h->work.room == 0x204 || h->work.room == 0x205 || h->work.room == 0x206 ||
-                         h->work.room == 0x300 || h->work.room == 0x303 || h->work.room == 0x304 ||
+                         h->work.room == 0x300 || h->work.room == 0x301 || h->work.room == 0x303 || h->work.room == 0x304 ||
                          h->work.room == 0x804 || h->work.room == 0x305 ||
                          gh_room_exit_jump_index(h->work.room) >= 0)
                           ? room_stage2_action

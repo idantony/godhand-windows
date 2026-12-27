@@ -166,9 +166,10 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     /* 43AC50/43AEE0 map the street guard's runtime 245 to
      * 23BC30/23C9F8 (nine/six rows), and 22F to 23BBF4/23C998. */
     const int street_wait =
-        work->room == 0x300 && !p[0x2f7] && p[0x2f6] <= 1 &&
+        (work->room == 0x300 || work->room == 0x304) && !p[0x2f7] && p[0x2f6] <= 1 &&
         (half(p + 0x2f4) == (substate6c ? 0x6c00 : 0x6b00) || s->substate67_stage >= 105) &&
-        r300_street_owner(s, p) && r300_home_equipment(s);
+        ((work->room == 0x300 && r300_street_owner(s, p) && r300_home_equipment(s)) ||
+         (work->room == 0x304 && dependency == 0x200 && registered_unarmed_em00_choice_owner(s,p)));
     const int shield_wait =
         registered_r203_shield_wait(s, p) || (street_wait && (dependency == 0x22f || dependency == 0x21e));
     const int late_wait=late_boss_wait_owner(s,p);

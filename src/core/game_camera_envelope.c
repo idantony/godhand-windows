@@ -226,6 +226,46 @@ static int r300_em0b_camera_target(const gh_player_target_bindings *targets,
   return 0;
 }
 
+/* R301 EM70 retains physical270 and its original EMS identity while
+ * TXE changes live564 (270 ->271/272/273, 202 ->229). The +68 method
+ * remains the actual4479C8 virtual275978. Resolve its generation-bearing
+ * handle and own registered MD before taking the ordinary target path. */
+static int r301_em70_camera_target(const gh_player_target_bindings *targets,
+                                   const gh_title_player_view *target, const gh_actor_model *player,
+                                   uint32_t handle)
+{
+  const gh_room_pools *pools = targets ? targets->pools : NULL;
+  if (!player || !player->work || player->work->room != 0x301 || !pools || !pools->initialized ||
+      !pools->objects || pools->object_slots > pools->object_capacity || player->pools != pools ||
+      !handle || !target || !target->bytes || target->size < 0x1978 ||
+      !enemy_camera_method(targets, target))
+    return 0;
+  for (size_t i = 0; i < pools->object_slots; i++) {
+    const gh_room_object_binding *row = pools->objects + i;
+    if (row->kind != GH_ROOM_OBJECT_ENEMY || row->handle != handle || !row->owner || !row->object)
+      continue;
+    const gh_enemy_entry *e = row->owner;
+    const gh_game_title_player *o = row->object;
+    const gh_actor_model *m = &e->initialize.model.model;
+    const uint8_t *p = target->bytes;
+    return o == &e->object && e->handle == handle && e->b.pools == pools && e->b.work == player->work &&
+           (!targets->init || e->b.init == targets->init) && o->view.bytes == p &&
+           o->view.size == target->size && o->view.alias_f0 == target->alias_f0 &&
+           o->view.original_vtable214 == target->original_vtable214 && m->root.bytes == p &&
+           m->root.alias_f0 == target->alias_f0 && m->enemy_entry == e && m->work == player->work &&
+           m->pools == pools && m->parts_ready && e->request.object_kind == 0x270 &&
+           e->resource.kind == 0x270 && e->resource.file_extent_known &&
+           e->resource.file_extent == 5085312u && e->resource.file_extent <= e->resource.size &&
+           gh_enemy_mixed_is_cem00_entry(&e->request, 0x301) &&
+           gh_enemy_mixed_matches_runtime(&e->request, 0x301, word(p + 0x564)) &&
+           gh_enemy_entry_model_has_registered_resource(m) && (word(p + 0x2fc) >> 16) == 0x270 &&
+           word(p + 0x1644) == e->request.flags && word(p + 0x1648) == e->request.dependency_kind &&
+           word(p + 0x164c) == e->request.dependency_flags && p[0x1650] == e->request.appearance &&
+           p[0x1651] == e->request.entry_number && (word(p + 0x640) & 0xffffu) == e->request.entry_number;
+  }
+  return 0;
+}
+
 static int placed_enemy_target(const gh_player_target_bindings *targets,
  const gh_title_player_view *target,const gh_actor_model *player,unsigned kind)
 {
@@ -349,7 +389,8 @@ static gh_camera_status finish(gh_camera_envelope*s,gh_camera_follow*follow,
          ((word(target.bytes+0x640)&0xffffu)==6||(word(target.bytes+0x640)&0xffffu)==7)));
     const int r205=kind==0x201&&r205_carrier_camera_target(targets,&target,s->player_model,target_handle);
     const int r300=kind==0x20b&&r300_em0b_camera_target(targets,&target,s->player_model,target_handle);
-    if(target.original_vtable214==0x4479c8&&kind!=0x202&&!arena&&!devil&&!r104&&!r200&&!r205&&!r300&&
+    const int r301=kind==0x270&&r301_em70_camera_target(targets,&target,s->player_model,target_handle);
+    if(target.original_vtable214==0x4479c8&&kind!=0x202&&!arena&&!devil&&!r104&&!r200&&!r205&&!r300&&!r301&&
        !placed_enemy_target(targets,&target,s->player_model,kind))
      return fail(f,0x13a73c,GH_CAMERA_UNSUPPORTED);
     float point[3];

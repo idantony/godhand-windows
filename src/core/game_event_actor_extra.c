@@ -838,8 +838,11 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
       return extra_standalone(s, request, handle, original_success, frontier);
     if (authored && request->data->components->event_no == 0x6b && request->actor_index >= 3)
       return extra_standalone(s,request,handle,original_success,frontier);
-    if (authored && request->data->components->event_no == 0x6c && request->actor_index >= 3 &&
-        request->actor_index <= 7 && request->source_kind == 0x270 + request->actor_index - 3)
+    if (authored &&
+        (request->data->components->event_no == 0x6c || request->data->components->event_no == 0x3b ||
+         request->data->components->event_no == 0x3c) &&
+        request->actor_index >= 3 && request->actor_index <= 7 &&
+        request->source_kind == 0x270 + request->actor_index - 3)
       return extra_standalone(s, request, handle, original_success, frontier);
     if(authored){
         if(request->source_kind==0x610)return extra_el10(s,request,handle,original_success,frontier);
