@@ -1,5 +1,25 @@
 # God Hand — active native source-port checkpoint
 
+## R201 bridge and machine, gameplay source 67b56713
+
+Follow the R204 exit. Let AT0 register the live pair before targeting
+stamps 2 and 3. Collect the coin and the key, interact with JMP3, then
+release and press again after the balance falls to zero. Let the door
+finish its own traversal. AT1 places 6, 4 and 5. AT5 starts A01 and
+A02. Only the completed second shot reveals the operator. Test the
+R204 skill chest separately and confirm ownership changed before pickup.
+
+Use two test orders for rooms with delayed reinforcements. Reach the
+machine with both guards live, then defeat them before entering AT5.
+A position helper can put the player on AT1 before the door animation.
+Check the debit, transition and area entry separately. Record the
+actual callback and flag change before permitting the next assist.
+
+The actor histories agreed over the overlapping route. To compare compressed private CPU logs, use
+`scripts/compare-replay-window.py long.log.gz checkpoint.log.gz --reference-first 25072 --fixture-first 724 --length 3257 --relative-scene --relative-player-counter --enemies`.
+These ticks apply to this recording only. Keep the archive checksum
+and compare sound timing separately. The machine fight is still in progress.
+
 ## R204 exit to R201, gameplay source 725e6052
 
 Run the R200 checkpoint through the six observed defeats and EV2D.

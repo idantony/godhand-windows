@@ -7,6 +7,8 @@ own checks. Exit codes are 0 for a match, 2 for field differences and
 1 for invalid or incomplete evidence.
 """
 import argparse
+import gzip
+import zlib
 import json
 import math
 from pathlib import Path
@@ -254,6 +256,11 @@ def compare(reference, fixture, reference_first, fixture_first, length, *, refer
     return result
 
 
+def open_log(path):
+    """Read archived and live logs through the same bounded window reader."""
+    return gzip.open(path, "rb") if path.suffix.lower() == ".gz" else path.open("rb")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reference", type=Path)
@@ -274,13 +281,13 @@ def main(argv=None):
                         help="compare ordered QA enemy samples with local handles and epochs relabeled")
     args = parser.parse_args(argv)
     try:
-        with args.reference.open("rb") as ref, args.fixture.open("rb") as fixture:
+        with open_log(args.reference) as ref, open_log(args.fixture) as fixture:
             result = compare(ref, fixture, args.reference_first, args.fixture_first, args.length,
                              reference_format=args.reference_format, fixture_format=args.fixture_format,
                              ignore_player_counter=args.ignore_player_counter, card=args.card, input=args.input,
                              relative_scene=args.relative_scene, enemies=args.enemies,
                              relative_player_counter=args.relative_player_counter)
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, EOFError, zlib.error) as error:
         result = dict(status="invalid", integrity_errors=[str(error)])
     result.update(reference=str(args.reference), fixture=str(args.fixture))
     print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))

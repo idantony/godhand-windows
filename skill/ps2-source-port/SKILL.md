@@ -1015,7 +1015,10 @@ and new poll ticks and its ordinal. Keep any synthetic neutral tail in a
 separate test copy and disclose its start tick.
 Use [compare-replay-window.py](scripts/compare-replay-window.py) to
 check the same continuous segment of two native runs with different
-starting ticks. Use `--relative-scene --relative-player-counter` if a room
+starting ticks. Pass `.gz` logs directly, even when only one side is compressed.
+This avoids writing a second copy. Verify archive integrity separately when
+retiring raw logs because the reader can stop at the requested window.
+Use `--relative-scene --relative-player-counter` if a room
 restore resets cumulative counters. This still checks every increment.
 Keep the RNG cursor and block word in the comparison. A short replay
 can reproduce the same failed call with a different random history.

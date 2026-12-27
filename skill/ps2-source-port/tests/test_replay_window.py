@@ -1,5 +1,7 @@
 """Small regression tests for the independent replay-window comparison script."""
 import copy
+import gzip
+import tempfile
 import importlib.util
 import io
 import json
@@ -22,6 +24,20 @@ def row(tick, **changes):
 
 def stream(rows):
     return io.BytesIO(b"ordinary noise\n" + b"".join(b"QA_NATIVE_STATE " + json.dumps(v).encode() + b"\n" for v in rows))
+
+
+class ArchivedLogTests(unittest.TestCase):
+    def test_mixed_archives(self):
+        with tempfile.TemporaryDirectory() as root:
+            plain, packed = Path(root) / "cpu.log", Path(root) / "windows.log.GZ"
+            data = stream([row(4), row(5)]).getvalue()
+            plain.write_bytes(data)
+            packed.write_bytes(gzip.compress(data))
+            with MOD.open_log(plain) as left, MOD.open_log(packed) as right:
+                self.assertEqual(MOD.compare(left, right, 4, 4, 2)["status"], "matched")
+            packed.write_bytes(gzip.compress(data)[:12])
+            with self.assertRaises(EOFError), MOD.open_log(packed) as right:
+                right.read()
 
 
 def offset_rows():

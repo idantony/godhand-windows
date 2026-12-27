@@ -5,6 +5,43 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="r201-machine"></a>
+## R201 bridge and machine / R201 桥面与机械臂
+
+**Windows.** The player defeated the two bridge guards, received 200 G,
+picked up their key and spent it at the door. A second press took the
+player through the door. The game registered three more enemies and ran
+the two camera sequences that introduce the machine. The replay stopped
+just before its first attack. A separate CPU run opened the optional R204
+chest and learned skill 4 before collecting the rescue key.
+
+**Checks.** The Windows replay presented 3,595 scenes in 3,980 updates.
+All 3,257 gameplay samples matched the CPU replay. Ten scenes each
+produced a world image and a composite. From R102, the continuous CPU
+route covered 28,328 updates. Its overlap with the checkpoint run matched
+across 3,257 updates and 12,990 enemy records after aligning clocks and
+session IDs. All 46 sound waits finished as scheduled. Strict audio
+comparison still found 36 node-count and 12 raw readiness differences.
+
+Scripted inputs, position assistance, player protection and reduced
+enemy HP were enabled for testing. The game handled hits, drops, key
+debit and the encounter triggers. Normal difficulty and victory over the
+machine remain unverified.
+
+**Windows 图形版。** 玩家击败桥上的两名守卫，获得 200 G 和一把钥匙。
+游戏扣除钥匙后，再按一次互动键就能过门。门后生成三名敌人，随后播放
+机械臂登场的两段镜头。本次回放在机械臂首次出招前结束。另一条 CPU
+路线先开 R204 的红箱学会 4 号技能，再拾取解救人质后掉落的钥匙。
+
+**核对结果。** Windows 版更新 3,980 次，显示 3,595 帧场景，进入游戏后
+的 3,257 次采样与 CPU 回放一致，留存十组场景和合成画面。从 R102
+连续运行 28,328 次更新，对齐时钟和会话编号后，重叠区间的 3,257 次
+更新和 12,990 条敌人记录全部一致。46 次声音等待均按时结束，严格
+比对仍发现 36 条节点数量和 12 条原始就绪状态不同。
+
+测试使用脚本输入、辅助摆位、玩家保护和降低敌人生命值。命中、掉落、
+扣钥匙和战斗触发由游戏处理。尚未验证正常难度和机械臂战胜利流程。
+
 <a id="r204-bombs"></a>
 ## R204 bomb encounter and exit to R201 / R204 炸弹战与 R201 转场
 

@@ -1,5 +1,54 @@
 {
   "schema_version": 1,
+  "r201_bridge_to_machine": {
+    "source": "67b567133b79d7acb019783b915fadec8fe807ee",
+    "date": "2026-12-27",
+    "scope": "Assisted development replays. The machine introduction was recorded before the later combat work in this checkpoint. Scripted input, protected player, reduced enemy HP and position assistance.",
+    "r201": {
+      "bridge_stamps": [
+        2,
+        3
+      ],
+      "money_delta": 200,
+      "key_collected_clock": 63568,
+      "key_spent_clock": 63648,
+      "jump": 3,
+      "second_wave_order": [
+        6,
+        4,
+        5
+      ],
+      "machine_area": 5,
+      "intro_cameras": [
+        "A01",
+        "A02"
+      ],
+      "machine_active_clock": 63969
+    },
+    "r204_optional_cpu": {
+      "skill": 4,
+      "previously_owned": false,
+      "learned_before_key": true
+    },
+    "cpu_from_r102": {
+      "last_update": 28328,
+      "overlap_updates": 3257,
+      "enemy_records_matched": 12990
+    },
+    "windows": {
+      "updates": 3980,
+      "scene_presentations": 3595,
+      "gameplay_samples_matched": 3257,
+      "world_and_composite_pairs": 10,
+      "sound_waits_matched": 46,
+      "raw_ready_mismatches": 12,
+      "se_node_count_mismatches": 36,
+      "strict_audio_match": false,
+      "full_run_verified": false
+    },
+    "focused_native_checks": 98,
+    "audio_transport_tests": 3
+  },
   "r204_bombs_to_r201": {
     "source": "725e6052ccaa427c712c6255c1ee0a794f21dc29",
     "date": "2026-12-27",
