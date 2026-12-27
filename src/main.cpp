@@ -92,6 +92,7 @@ struct NativeApp {
     uint64_t presented_fade_serial=0;
     uint32_t display_base0_rgb=0;
     bool display_base0_known=false;
+    uint64_t last_sprite_scene=0, last_sprite_clamp=0;
     unsigned surface_kind=0; /*1=actual UI512448,2=Movie640448*/
     gh_window_error window_error=GH_WINDOW_OK;
     gh_model_gpu_error world_gpu_error=GH_MODEL_GPU_OK;
@@ -1024,8 +1025,19 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
                 if(!opacity){
                     gs_test=command.test;gs_alpha=command.alpha;tests_known=true;
                     sampler.write(command.tex1,command.clamp);
-                }else if(!tests_known||!sampler.known()){
-                    app.world_frontier=0x14b9a0;return GH_ID_UNSUPPORTED;
+                }else{
+                    // 15B0F0 writes TEX1 but leaves CLAMP_1 alone. A masked actor can
+                    // be the first geometry after the previous frame's HUD.
+                    if(!sampler.clamp_known && sampler.tex1_known && tests_known &&
+                       frame_mask==UINT32_MAX && app.last_sprite_scene &&
+                       app.last_sprite_scene+1==app.snapshot.scene_frame_serial){
+                        sampler.clamp=app.last_sprite_clamp;
+                        sampler.clamp_known=true;
+                    }
+                    if(!tests_known||!sampler.known()){
+                        app.world_frontier=0x14b9a0;
+                        return failure("opacity-state",GH_ID_UNSUPPORTED,i,g.packets);
+                    }
                 }
                 for(size_t j=0;j<g.packets;j++){
                     gh_actor_world_packet packet={};
@@ -1122,6 +1134,12 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
                 world_depth.empty()?nullptr:world_depth.data(),world_depth.size());});
         if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
     }
+    // Inspect the actual final command before flush consumes the queue.
+    // A trailing scene marker, skipped scene or failed submission cannot seed the next frame.
+    uint64_t final_clamp=0;
+    const bool final_sprite=scene&&!ui_order.empty()&&
+        (ordered_sprites.empty()||ordered_sprites.back().before_ui_index<ui_order.size())&&
+        gh_mc_renderer_queued_sprite_clamp(app.renderer,ui_order.back(),&final_clamp);
     gh_id_error error;
     {
     NativeStageTiming::Scope timing(app.timing,NativeStageTiming::UiFlush);
@@ -1147,6 +1165,8 @@ static gh_id_error prepare_ui_display(NativeApp &app,bool scene)
     size_t bytes=0;const unsigned char *base=gh_mc_renderer_pixels(app.renderer,&bytes);
     if(!base||bytes!=512*448*4)return GH_ID_UNSUPPORTED;
     app.queued_pixels.assign(base,base+bytes);app.display_pending=true;
+    app.last_sprite_scene=final_sprite?app.snapshot.scene_frame_serial:0;
+    app.last_sprite_clamp=final_clamp;
 #ifdef GH_NATIVE_STARTUP_QA
     app.queued_pixels_tick=app.snapshot.ticks;
 #endif

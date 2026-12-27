@@ -72,6 +72,8 @@ gh_id_error gh_mc_renderer_queue_message(gh_mc_renderer *,const gh_scene_message
  * Order is a complete permutation, as required by the flush functions. */
 /* The validated cover strips never change TEX1. */
 int gh_mc_renderer_queued_is_cover(const gh_mc_renderer *,size_t index);
+/* Only the normal 2AAEF0 textured quad path proves the trailing CLAMP_1 write. */
+int gh_mc_renderer_queued_sprite_clamp(const gh_mc_renderer *, size_t index, uint64_t *clamp);
 gh_id_error gh_mc_renderer_queued_message_depth(gh_mc_renderer *,const size_t *order,size_t count,int *required);
 /* Plural original packet groups: numeric digits each get their own tag,
  * genuine NULL texture returns count0, font/ordinary ID returns count1.

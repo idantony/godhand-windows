@@ -710,6 +710,19 @@ static gh_id_error message_depth_unavailable(gh_mc_renderer *r)
     return r->status.id_error=GH_ID_UNSUPPORTED;
 }
 
+extern "C" int gh_mc_renderer_queued_sprite_clamp(const gh_mc_renderer *r, size_t index, uint64_t *clamp)
+{
+    if (!r || !r->begun || !clamp || index >= r->queued.size()) return 0;
+    const auto &command = r->queued[index];
+    const auto &id = command.id;
+    if (command.kind != CommandKind::ID || id.entry.kind != 0 || id.consumer != 0x2aaef0 ||
+        !id.view.manager || null_texture(&id.view, &id.entry)) return 0;
+    gh_id_texture_quad quad{};
+    if (gh_id_texture_quad_prepare(id.view.manager, &id.base, &id.entry, &quad) != GH_ID_OK) return 0;
+    *clamp = sprite_state(false, false).clamp;
+    return 1;
+}
+
 extern "C" int gh_mc_renderer_queued_is_cover(const gh_mc_renderer *r, size_t index)
 {
   return r && r->begun && index < r->queued.size() && r->queued[index].kind == CommandKind::COVER;
