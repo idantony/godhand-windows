@@ -408,16 +408,17 @@ gh_scene_ui_status gh_scene_message_render_002af028(gh_game_scene_ui *ui,
           (!breaks[row] || half(source->primary.bytes + breaks[row]) == 0xa001))
         r600_text = 1;
     }
-    /* The three street doors share the same one-line MSD pair. */
-    const int street=work->room==0x300||work->room==0x303||work->room==0x304;
+    /* Both R201 gates use the same one-line lock and unlock notices as the street doors.
+     * Its English MSD repeats the pair at offsets 0x24/0x40 and 0x78/0x94. */
+    const int short_notice=work->room==0x201||work->room==0x300||work->room==0x303||work->room==0x304;
     const size_t line_break=work->room==0x204?44u:38u;
-    const size_t notice_end=street?24u:work->room==0x204?82u:id==0x1002?110u:106u;
+    const size_t notice_end=short_notice?24u:work->room==0x204?82u:id==0x1002?110u:106u;
     if(work->language&&block->next==-1&&!p[0xa4-0xc]&&
        (r600_text||(work->room==0x103&&(id==0x1000||id==0x1001))||
         ((work->room==0x101||work->room==0x701)&&(id==0x3002||id==0x3003))||
-        ((work->room==0x200||((work->room==0x204||work->room==0x205||street)&&id<=0x1001))&&source->primary.bytes&&
+        ((work->room==0x200||work->room==0x201||((work->room==0x204||work->room==0x205||short_notice)&&id<=0x1001))&&source->primary.bytes&&
          (((id==0x1000||id==0x1002)&&source->primary.size>=notice_end+4&&
-           (street||half(source->primary.bytes+line_break)==0xa001)&&
+           (short_notice||half(source->primary.bytes+line_break)==0xa001)&&
            half(source->primary.bytes+notice_end)==0xa301&&
            half(source->primary.bytes+notice_end+2)==0x8001)||
           ((id==0x1001||id==0x1003)&&source->primary.size>=54&&

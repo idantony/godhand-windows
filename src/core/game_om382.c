@@ -1,6 +1,7 @@
 #include "game_om382.h"
 #include "game_om_r700_373_launch.h"
 #include "game_om_r202_dagger.h"
+#include "game_actor_motion_r201_throw7c.h"
 #include "game_actor_motion_late_take.h"
 #include "game_enemy_r704.h"
 #include "game_event_actor_extra.h"
@@ -400,7 +401,7 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
     const int em11=gh_om3b8_parent(object)!=NULL;
     const int dagger =
         (object->runtime_created && object->runtime_kind == 0x365 && !object->source.bytes && b->work &&
-         (b->work->room == 0x202 || b->work->room == 0x206 || b->work->room == 0x700)) ||
+         (b->work->room == 0x201 || b->work->room == 0x202 || b->work->room == 0x206 || b->work->room == 0x700)) ||
         (b->work && b->work->room == 0x704 && gh_om_r704_37e_resource(object));
     const int r506 = gh_om_r506_37a_resource(object);
     const int ev7b=gh_om_ev7b_36e_resource(object);
@@ -1357,6 +1358,7 @@ static gh_actor_motion_status r202_dagger_stop(uint32_t *pc,uint32_t at,gh_actor
 {*pc=at;return status;}
 static int r202_dagger_source(const gh_enemy_entry *e,unsigned part)
 {
+ if(gh_r201_em08_7c_dagger_source(e,part))return 1;
   /*22A258 uses the same26AA30/26B240 transaction for original37E,
   * on parts14/18. Only its issued3914/3918 C1 and live bit1 window
   * may enter; consumers retain37E's distinct1CA2C0 projectile leaf. */
@@ -1598,7 +1600,10 @@ const gh_om_object *gh_om_r202_dagger_owner(const gh_actor_model *model,const gh
 {
  if(factory)*factory=NULL;
  if (!model || model->native_identity != model || !model->ready || !model->parts_ready || !model->pools ||
-     !model->work || (model->work->room!=0x202&&model->work->room!=0x206&&model->work->room!=0x704&&model->work->room!=0x700))return NULL;
+     !model->work ||
+     (model->work->room != 0x201 && model->work->room != 0x202 && model->work->room != 0x206 &&
+      model->work->room != 0x704 && model->work->room != 0x700))
+   return NULL;
  const gh_room_pools *pools=model->pools;if(!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return NULL;
  for(size_t i=0;i<pools->object_slots;i++){
   const gh_room_object_binding *binding=pools->objects+i;void *same=NULL;
@@ -1625,25 +1630,33 @@ const gh_om_object *gh_om_r202_dagger_owner(const gh_actor_model *model,const gh
 /* A thrown knife owns its Give independently of the throwing escort. */
 int gh_om_r202_dagger_give(const gh_room_pools *pools,const gh_boot_work *work,const gh_title_player_view *source)
 {
- if(!pools||!pools->initialized||!work||(work->room!=0x202&&work->room!=0x206&&work->room!=0x704&&work->room!=0x700)||!source||!pools->objects||
-    pools->object_slots>pools->object_capacity)return 0;
- for(size_t i=0;i<pools->object_slots;i++){
-  const gh_room_object_binding *slot=pools->objects+i;
-  if(slot->kind!=GH_ROOM_OBJECT_OM||!slot->owner||!slot->object)continue;
-  const gh_om_object *o=slot->object;
-  if(source!=&o->view)continue;
-  const gh_om_factory *factory=slot->owner;
-  gh_actor_model *model=NULL;
-  if(factory->bindings.pools!=pools||factory->bindings.work!=work||o->handle!=slot->handle||
-     gh_om_factory_model_at(factory,slot->handle,&model)||gh_om_r202_dagger_owner(model,NULL)!=o)return 0;
-  const gh_om382_state *s=(const gh_om382_state*)o->initialization;
-  const gh_hitarea_object *give=&s->hit[0];
-  gh_title_player_view *owner=NULL;
-  const uint32_t state=word(source->bytes+0x2f4);
-  return (state==0x10300||state==0x20300)&&s->dagger_setup==(o->runtime_kind==0x37e?1u:2u)&&!s->dagger_impact_stage&&
-     !give->fallback&&give->bytes&&give->size>=0x50&&!gh_hitarea_object_actor(give,&owner)&&owner==source&&
-     !word(give->bytes+0x40)&&word(give->bytes+0x44)==0x003700ff&&word(give->bytes+0x4c)==10;
- }
+  if (!pools || !pools->initialized || !work ||
+      (work->room != 0x201 && work->room != 0x202 && work->room != 0x206 && work->room != 0x704 &&
+       work->room != 0x700) ||
+      !source || !pools->objects || pools->object_slots > pools->object_capacity)
+    return 0;
+  for (size_t i = 0; i < pools->object_slots; i++) {
+    const gh_room_object_binding *slot = pools->objects + i;
+    if (slot->kind != GH_ROOM_OBJECT_OM || !slot->owner || !slot->object)
+      continue;
+    const gh_om_object *o = slot->object;
+    if (source != &o->view)
+      continue;
+    const gh_om_factory *factory = slot->owner;
+    gh_actor_model *model = NULL;
+    if (factory->bindings.pools != pools || factory->bindings.work != work || o->handle != slot->handle ||
+        gh_om_factory_model_at(factory, slot->handle, &model) || gh_om_r202_dagger_owner(model, NULL) != o)
+      return 0;
+    const gh_om382_state *s = (const gh_om382_state *)o->initialization;
+    const gh_hitarea_object *give = &s->hit[0];
+    gh_title_player_view *owner = NULL;
+    const uint32_t state = word(source->bytes + 0x2f4);
+    return (state == 0x10300 || state == 0x20300) &&
+           s->dagger_setup == (o->runtime_kind == 0x37e ? 1u : 2u) && !s->dagger_impact_stage &&
+           !give->fallback && give->bytes && give->size >= 0x50 && !gh_hitarea_object_actor(give, &owner) &&
+           owner == source && !word(give->bytes + 0x40) && word(give->bytes + 0x44) == 0x003700ff &&
+           word(give->bytes + 0x4c) == 10;
+  }
  return 0;
 }
 int gh_om_r202_dagger_effect_request(const gh_actor_model *model,const gh_effect_create_call *call)

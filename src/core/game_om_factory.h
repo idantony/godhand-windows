@@ -32,6 +32,8 @@ typedef struct {gh_room_arena_allocation allocation;gh_title_player_view view;
  /* Minted by the native 316540 -> 1C0068 constructor, before registration. */
  const struct gh_om_factory *item_factory;
  uint32_t item_creator,item_constructor;uint16_t item_kind;
+ /* Original 1C1E00 display-book birth; the parent handle is never an item id. */
+ struct gh_om_factory *r204_book_factory;uint32_t r204_book_parent;
  const struct gh_om_frame_state *r700_casket_pending_frame;
  uint32_t r700_casket_reward_parent; /* generation-bearing native producer receipt */
  const struct gh_enemy_entry *r506_parent;struct gh_om_factory *r506_factory;uint32_t r506_parent_handle;
@@ -60,6 +62,15 @@ typedef struct {gh_om_factory *factory;gh_om_object *object;uint16_t kind,resour
  * its separate original virtualInit calls use these retryable adapters. */
 gh_scene_placement_status gh_om_factory_initialize_runtime_3b2_001b37d0(gh_om_factory *, gh_om_object *);
 gh_scene_placement_status gh_om_factory_initialize_runtime_427_001b6fb8(gh_om_factory *, gh_om_object *);
+/* Display only: the real casket awards the skill, not this cOm. */
+struct gh_se_voice_engine;
+const gh_om_factory *gh_om_r204_book_owner(const gh_om_object *);
+gh_scene_placement_status gh_om_factory_initialize_runtime_book_001b6fb8(gh_om_factory *, gh_om_object *,
+                                                                         uint32_t *);
+gh_scene_placement_status gh_om_r204_book_configure(gh_om_object *, const gh_om_object *, uint32_t *);
+gh_scene_placement_status gh_om_r204_book_lift(gh_om_object *, const gh_om_object *, uint32_t *);
+gh_scene_placement_status gh_om_r204_book_mark(gh_om_object *, const gh_om_object *,
+                                               struct gh_se_voice_engine *, uint32_t *);
 
 gh_scene_placement_status gh_om_factory_initialize_runtime_350(gh_om_factory *,gh_om_object *);
 gh_scene_placement_status gh_om_factory_initialize_runtime_mount_001a7820(gh_om_factory *,gh_om_object *);
@@ -99,6 +110,7 @@ int gh_om_runtime_item_class(const gh_om_object *);
 int gh_om_runtime_item_resource(const gh_om_object *);
 int gh_om_r700_reward_casket_resource(const gh_om_object *);
 int gh_om_r700_reward_casket(const gh_om_object *);
+int gh_om_r204_reward_ticket(const gh_om_object *);
 /* Exact original EM65 DAT@371C pinned companion, not an external OM DAT. */
 int gh_om_r704_37e_resource(const gh_om_object *);
 int gh_om_r506_37a_resource(const gh_om_object *);

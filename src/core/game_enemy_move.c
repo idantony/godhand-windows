@@ -11,6 +11,8 @@
 #include "game_actor_motion_r103_md1_stun.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_r204_unarmed.h"
+#include "game_actor_motion_r201_wave456.h"
+#include "game_actor_motion_r204_far_exchange.h"
 #include "game_actor_motion_r204_md2_locomotion.h"
 #include "game_actor_motion_r204_unarmed_death.h"
 #include "game_actor_motion_r204_3b7_death.h"
@@ -51,6 +53,7 @@
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_escort11.h"
 #include "game_actor_motion_r202_escort29.h"
+#include "game_actor_motion_r201_throw7c.h"
 #include "game_actor_motion_r202_escort_death.h"
 #include "game_actor_motion_r302_death.h"
 #include "game_actor_motion_r202_melee.h"
@@ -2298,7 +2301,8 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     if(s->enemy&&entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
        s->pending_ai_pc==0x21a538&&motion->b.model==&entry->initialize.model.model&&
        motion->b.model->motion_owner==motion&&(gh_enemy_entry_model_is_r105_em27(motion->b.model)||
-       gh_enemy_entry_model_is_r103_balcony(motion->b.model)||r103_arena_boss(entry))){
+       gh_enemy_entry_model_is_r103_balcony(motion->b.model)||r103_arena_boss(entry)||
+       gh_r204_far_exchange_attack_bound(motion))){
         *effect_record=gh_effect_registered_em27_short_record(motion->b.model,&entry->object.view);
         if(!*effect_record)*effect_record=gh_effect_registered_em27_long_record(motion->b.model,&entry->object.view);
         return *effect_record!=NULL;
@@ -8226,7 +8230,8 @@ static int registered_em00_motion_owner(const gh_enemy202_move *s,const uint8_t 
   if (s->enemy && s->runtime.motion && s->runtime.entry == &s->enemy->entry &&
       s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
       s->runtime.entry->object.view.bytes == p && registered_motion(&s->runtime) &&
-      gh_r204_unarmed_md0_resource(&s->runtime.motion->b))
+      (gh_r204_unarmed_md0_resource(&s->runtime.motion->b)||
+       (gh_r201_wave456_resource(&s->runtime.motion->b)&&word(p+0x564)==0x200)))
     return 1;
   if (s->enemy && gh_r702_plain_binding(&s->runtime.motion->b) && registered_stage6_owner(s, p) &&
       s->runtime.entry == &s->enemy->entry && s->runtime.entry->object.view.bytes == p)
@@ -17335,6 +17340,27 @@ static gh_actor_motion_status turn_pi16_002a7498(gh_enemy202_move *s,uint8_t *p,
     return turn_limited_002a7498(s,p,from,to,0x3e490fdbu);
 }
 
+int gh_enemy_r201_7c_dagger_sound_request(const gh_actor_model *model, const gh_motion_sound_request *q)
+{
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  if (!s || !q || s->runtime.entry != e || s->runtime.motion != model->motion_owner ||
+      s->pending_ai_pc != 0x242388 || s->substate67_stage != 44 || !s->projectile_factory)
+    return 0;
+  for (unsigned i = 0; i < 2; i++) {
+    const gh_om_r202_dagger_call *shot = &s->dagger[i];
+    if (q == &shot->sound)
+      return shot->stage == 3 && !shot->complete && shot->source == e &&
+             shot->factory == s->projectile_factory && shot->source_handle == e->handle &&
+             shot->part == (i ? 16u : 10u) && gh_r201_em08_7c_dagger_source(e, shot->part) &&
+             q->model == model && q->actor == &e->object.view && q->bank == 1 && q->program == 0x1e &&
+             !q->part && !q->other_actor && !q->argument7 && !q->argument8 && !q->sequence_owner &&
+             !q->sequence_record_index && !q->sequence_surface &&
+             !memcmp(q->sequence_record, (uint8_t[12]){0}, 12);
+  }
+  return 0;
+}
+
 /* R201 EM08 appearance 14 uses the 7C wait/throw sequence. The timer
  * advances in actor time and the two motion marks have independent latches. */
 static gh_actor_motion_status advance_throw_wait_00242388(gh_enemy202_move *s,uint8_t *p)
@@ -17425,8 +17451,32 @@ static gh_actor_motion_status advance_throw_wait_00242388(gh_enemy202_move *s,ui
         const unsigned marks=half(p+0x3ac);
         for(unsigned i=0;i<2;i++){
             uint8_t *latch=p+0x5f8+4*i;
-            if(!(marks&(1u<<i)))put(latch,1);
-            else if(word(latch))return stop(s,0x26aa30,GH_ACTOR_MOTION_UNSUPPORTED);
+            if (!(marks & (1u << i))) {
+              put(latch, 1);
+              continue;
+            }
+            if (!s->projectile_factory && word(latch))
+              return stop(s, 0x26aa30, GH_ACTOR_MOTION_UNSUPPORTED);
+            gh_om_r202_dagger_call *shot = &s->dagger[i];
+            if (word(latch)) {
+              if (!gh_r201_em08_7c_dagger_source(entry, i ? 16 : 10))
+                return stop(s, 0x26aa30, GH_ACTOR_MOTION_UNSUPPORTED);
+              put(latch, 0);
+              *shot = (gh_om_r202_dagger_call){.part = i ? 16u : 10u};
+            } else if (!shot->part || shot->complete)
+              continue;
+            if (!s->projectile_factory)
+              return stop(s, 0x26aa30, GH_ACTOR_MOTION_UNSUPPORTED);
+            const gh_enemy202_move *previous = entry->reaction_move;
+            if (previous && previous != s)
+              return stop(s, 0x26b240, GH_ACTOR_MOTION_BUSY);
+            enemy->entry.reaction_move = s;
+            const gh_actor_motion_status rc = gh_om_r202_escort_dagger_0026aa30(
+                shot, s->projectile_factory, &enemy->entry, s->player, i ? 16 : 10, motion->b.sound,
+                motion->b.sound_context, &pc);
+            enemy->entry.reaction_move = previous;
+            if (rc)
+              return stop(s, pc ? pc : 0x26aa30, rc);
         }
         s->substate67_stage=5;
     }

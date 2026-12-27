@@ -5,6 +5,7 @@
 #include "game_effect_r103_stun.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_r204_unarmed.h"
+#include "game_actor_motion_r204_far_exchange.h"
 #include "game_actor_motion_r204_unarmed_death.h"
 #include "game_actor_motion_r204_3b7_death.h"
 #include "game_enemy_em60_sequence_fx.h"
@@ -1840,24 +1841,37 @@ static int r200_em00_retained_trail_owner(const gh_actor_model *m, const gh_titl
  * The episode's TXE exchange leaves the shared MOT/SEQ resource in EM02.DAT. */
 /* Once an EST row owns a slot, later HP/C1/equipment changes do not
  *renew or invalidate its source. The emitter metadata separately pins epoch. */
-static int r204_md0_retained_trail_owner(const gh_actor_model *m, const gh_title_player_view *a)
+static int r204_retained_trail_owner(const gh_actor_model *m, const gh_title_player_view *a,unsigned exchange)
 {
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   if (!e || m != &e->initialize.model.model || m->native_identity != m || !m->work ||
       m->work->room != 0x204 || e->b.work != m->work || e->request.object_kind != 0x205 ||
-      e->request.dependency_kind != 0x200 || e->request.dependency_flags || e->request.appearance ||
+      e->request.dependency_kind != 0x200 || e->request.dependency_flags!=exchange || e->request.appearance ||
       e->initialize.model.occurrence || !gh_enemy205_is_r204_entry(&e->request, 0x204) ||
       e->resource.kind != 0x205 || !e->resource.file_extent_known || e->resource.file_extent != 5064320u ||
       !a || !a->bytes || a->bytes != e->object.view.bytes || a->size != e->object.view.size ||
       a->alias_f0 != e->object.view.alias_f0 || m->root.bytes != a->bytes ||
       a->original_vtable214 != 0x4479c8 || w(a->bytes + 0x214) != 0x4479c8 ||
-      h(a->bytes + 0x2fe) != 0x205 || w(a->bytes + 0x564) != 0x200 ||
+      h(a->bytes + 0x2fe) != 0x205 || w(a->bytes + 0x564) != (exchange?0x227u:0x200u) ||
       h(a->bytes + 0x640) != e->request.entry_number || a->bytes[0x1650] ||
       a->bytes[0x1651] != e->request.entry_number ||
       !gh_enemy_placement_flags_match(e->request.flags, w(a->bytes + 0x1644)) ||
-      w(a->bytes + 0x1648) != 0x200 || w(a->bytes + 0x164c))
+      w(a->bytes + 0x1648) != 0x200 || w(a->bytes + 0x164c)!=exchange)
     return 0;
   return gh_enemy_entry_model_has_registered_resource(m) || gh_enemy_entry_model_has_marked_resource(m);
+}
+int gh_effect_r204_exchange_attack_room_exit_owner(const gh_actor_model *m, const gh_title_player_view *a)
+{
+  return r204_retained_trail_owner(m, a, 1);
+}
+static int r204_md0_retained_trail_owner(const gh_actor_model *m, const gh_title_player_view *a)
+{
+  return r204_retained_trail_owner(m, a, 0);
+}
+static int r204_far_attack_owner(const gh_actor_model *m, const gh_title_player_view *a)
+{
+  return m && m->motion_owner && gh_r204_far_exchange_attack_bound(m->motion_owner) &&
+         a == &m->enemy_entry->object.view;
 }
 static int em00_family_attack_actor(const gh_title_player_view *actor)
 {
@@ -3045,7 +3059,7 @@ static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
 const uint8_t *gh_effect_registered_em27_long_source(const gh_actor_model *model,
  const gh_title_player_view *actor)
 {
- if(!linked_md0_owner(model,actor)||actor->size<=0x17c3||
+ if((!linked_md0_owner(model,actor)&&!r204_far_attack_owner(model,actor))||actor->size<=0x17c3||
     w(actor->bytes+0x2f4)!=0x00011500u)return NULL;
  const uint8_t *record=own_attack_record(model,0x6b8,10,0x31);
  if(!record||record[6]||record[11])return NULL;
@@ -3075,7 +3089,7 @@ const uint8_t *gh_effect_registered_em27_short_source(const gh_actor_model *mode
  const gh_title_player_view *actor)
 {
   if (model && model->motion_owner &&
-      (gh_r702_plain_binding(&model->motion_owner->b)||gh_r204_unarmed_md0_attack_bound(model->motion_owner)) &&
+      (gh_r702_plain_binding(&model->motion_owner->b)||r204_far_attack_owner(model,actor)||gh_r204_unarmed_md0_attack_bound(model->motion_owner)) &&
       actor == &model->enemy_entry->object.view && w(actor->bytes + 0x2f4) == 0x11500) {
     const gh_actor_motion *m = model->motion_owner;
     const uint8_t *r = model->enemy_entry->resource.bytes;
@@ -3181,14 +3195,14 @@ static int registered_attack_request(const gh_actor_model *model,
  if(member==0xba||member==0xbb){const uint8_t *r=r701_em16_effect_record(model,actor);return r&&r[8]==member;}
  if(member>=0xa4&&member<=0xa7){const uint8_t*r=gh_effect_r607_attack_record(model,actor);return r&&r[8]==member;}
  if(member==0x31&&model&&model->native_identity==model&&model->work&&
-    (model->work->room==0x101||model->work->room==0x102||model->work->room==0x105||
+    (model->work->room==0x101||model->work->room==0x204||model->work->room==0x102||model->work->room==0x105||
      gh_enemy_entry_model_is_r103_balcony(model)))
   return gh_effect_registered_em27_long_record(model,actor)!=NULL;
  /* Short 144/148 and 19C/1A0 use frame zero. Validate the live
   * original invocation only at emission, before EST takes ownership. */
  if((member==0x2b||member==0x2c||member==0x46||member==0x5a)&&
     ((model&&model->motion_owner&&(gh_r702_plain_binding(&model->motion_owner->b)||
-       gh_r204_unarmed_md0_attack_bound(model->motion_owner)))||
+       r204_far_attack_owner(model,actor)||gh_r204_unarmed_md0_attack_bound(model->motion_owner)))||
      gh_enemy_entry_model_is_r105_em27(model)||gh_enemy_entry_model_is_r103_balcony(model)||
      gh_effect_r101_em27_attack_owner(model,actor)||
      ((member==0x46||member==0x5a)&&registered_twin_effect_actor(model,actor)))){
@@ -6488,7 +6502,7 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
   issued->counter_entry=entry;issued->counter_pools=entry->b.pools;issued->counter_handle=entry->handle;
  }
  if(c->configuration_death_part_zero==1&&c->request.bank==0x58&&c->request.index==2&&
-    c->request.mode==-1&&c->request.selector==-1&&b->model&&b->model->work&&(b->model->work->room==0x202||
+    c->request.mode==-1&&c->request.selector==-1&&b->model&&b->model->work&&(b->model->work->room==0x202||gh_r201_pair205_death_model(b->model)||
      (b->model->work->room==0x206&&w(actor->bytes+0x2f4)==0x50c00u&&gh_r202_escort_model(b->model,actor)))&&
     (gh_r202_escort_evade_root(b->model,actor)||gh_r202_escort_death_root(b->model,actor))){
   emitter_metadata*issued=e->native->slots+slot;const gh_enemy_entry*entry=b->model->enemy_entry;
@@ -7877,6 +7891,8 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
     unsigned member)
 {
  if(r607_attack_rows(member))return r607_attack_owner(model,actor);
+ if((member==0x31||member==0x2b||member==0x2c||member==0x46||member==0x5a)&&
+    r204_retained_trail_owner(model,actor,1))return 1;
  if((member==0x2b||member==0x2c||member==0x46||member==0x5a)&&model&&model->motion_owner&&
     gh_r702_plain_binding(&model->motion_owner->b)&&actor==&model->enemy_entry->object.view)return 1;
 
@@ -8982,14 +8998,18 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
  /* The 162C landing in EM0C uses the same part-zero 58:02 row.
   * The emitter keeps the issuing model and DAT after the clip changes. */
  if (v->model->work && v->model->enemy_entry &&
-     ((v->model->work->room == 0x202 && gh_enemy203_is_r202_entry(&v->model->enemy_entry->request, 0x202) &&
+     ((gh_r201_pair205_death_model(v->model) && emitter_creator_record(v) &&
+       emitter_creator_record(v)->r202_escort_death) ||
+      (v->model->work->room == 0x202 && gh_enemy203_is_r202_entry(&v->model->enemy_entry->request, 0x202) &&
        v->model->enemy_entry->request.entry_number) ||
       (v->model->work->room == 0x206 && gh_r202_escort_model(v->model, v->actor) &&
        emitter_creator_record(v) && emitter_creator_record(v)->r202_escort_landing))) {
    const emitter_metadata *m = emitter_creator_record(v);
    gh_effect_view est;
    if (!m || !m->r202_escort_landing || !counter_emitter_actor_live(m) ||
-       !gh_r202_escort_model(v->model, v->actor) || !m->partner_resource.file_extent_known ||
+       !(gh_r202_escort_model(v->model, v->actor) ||
+         (gh_r201_pair205_death_model(v->model) && v->actor == &v->model->enemy_entry->object.view &&
+          m->r202_escort_death)) || !m->partner_resource.file_extent_known ||
        m->partner_resource.bytes != v->model->enemy_entry->resource.bytes ||
        m->partner_resource.file_extent != v->model->enemy_entry->resource.file_extent ||
        !m->partner_resource.source.owner ||
@@ -14392,9 +14412,15 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
                            view.actor == actor && view.selector == actor &&
                            r603_short_carrier(view.model, actor) &&
                            gh_effect_em00_attack_emitter_is_bound(&view);
-  const int r204_attack=kind==0x205&&om_effect_pair(view.actor,view.selector,actor)&&
-      (profile==0x002b0058u||profile==0x002c0058u||profile==0x00460058u||profile==0x005a0058u)&&
-      r204_md0_retained_trail_owner(view.model,actor)&&gh_effect_em00_attack_emitter_is_bound(&view);
+  const int r204_attack = kind == 0x205 && om_effect_pair(view.actor, view.selector, actor) &&
+                          (((profile == 0x002b0058u || profile == 0x002c0058u || profile == 0x00460058u ||
+                             profile == 0x005a0058u) &&
+                            r204_md0_retained_trail_owner(view.model, actor) &&
+                            gh_effect_em00_attack_emitter_is_bound(&view)) ||
+                           ((profile == 0x00310058u || profile == 0x002b0058u || profile == 0x002c0058u ||
+                             profile == 0x00460058u || profile == 0x005a0058u) &&
+                            r204_retained_trail_owner(view.model, actor, 1) &&
+                            gh_effect_r200_attack_emitter_is_bound(effects, &view)));
   const int fuse364 = om364 && stopped_om364_fuse(effects, &view, actor);
   if (defer_fuse && (!fuse364 || w(view.payload+0x10))) return GH_EFFECT_UNSUPPORTED;
   if (om364 && !fuse364)
@@ -14555,9 +14581,15 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
       view.selector == actor && r603_short_carrier(m->heat_model, actor) && m->associated && !m->quiesced &&
       m->serial == view.serial && m->record.bytes == view.record.bytes &&
       r603_c8_source_live(m->heat_model, &m->source) && gh_effect_em00_attack_esp_is_bound(effects, &view);
-  const int r204_attack=kind==0x205&&om_effect_pair(view.actor,view.selector,actor)&&
-      (profile==0x002b0058u||profile==0x002c0058u||profile==0x00460058u||profile==0x005a0058u)&&
-      r204_md0_retained_trail_owner(m->heat_model,actor)&&gh_effect_em00_attack_esp_is_bound(effects,&view);
+  const int r204_attack = kind == 0x205 && om_effect_pair(view.actor, view.selector, actor) &&
+                          (((profile == 0x002b0058u || profile == 0x002c0058u || profile == 0x00460058u ||
+                             profile == 0x005a0058u) &&
+                            r204_md0_retained_trail_owner(m->heat_model, actor) &&
+                            gh_effect_em00_attack_esp_is_bound(effects, &view)) ||
+                           ((profile == 0x00310058u || profile == 0x002b0058u || profile == 0x002c0058u ||
+                             profile == 0x00460058u || profile == 0x005a0058u) &&
+                            r204_retained_trail_owner(m->heat_model, actor, 1) &&
+                            gh_effect_r200_attack_esp_is_bound(effects, &view)));
   const int fuse364 = om364 && stopped_om364_fuse_child(effects, &view, actor);
   if (om364 && !fuse364)
     return GH_EFFECT_UNSUPPORTED;
@@ -14586,6 +14618,8 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
       (om37a&&view.type==0x12&&r506_37a_fx_esp(effects,&view))||
       (kind==0x21f&&(view.type==0x20||view.type==0x24)&&r703_attack_esp_bound(effects,&view))||
       ((profile&0xffffu)==0x58&&r607_attack_rows(profile>>16)&&gh_effect_r200_attack_esp_is_bound(effects,&view)&&(view.type==0x12||view.type==0x20))||
+      (kind==0x205&&r204_retained_trail_owner(m->heat_model,actor,1)&&view.type==9&&
+       gh_effect_r200_attack_esp_is_bound(effects,&view))||
       ((devil || heat_active || gh_effect_enemy_light_esp_is_bound(effects, &view)) && view.type == 0x1f) ||
       ((fuse364 || r402_attack || arena_recoil || shield || stun || heat_ready || r302_attack_esp_bound(effects, &view)) && view.type == 9);
   if(m->trail_pools&&(!known_trail||m->trail_pools!=native->trail_pools))
@@ -14693,6 +14727,19 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
     memcpy(native->em11_retiring[row], m->record, 0x2f0);
     native->em11_retiring_known |= (uint8_t)(1u << row);
   }
+  if (kind == 0x205 && r204_retained_trail_owner(m->model, actor, 1)) {
+    /* CORE58 EST belongs to the stable bank, not the retiring EM05 DAT.
+     * Continue the existing stopped emitter destructor by its own serial. */
+    const unsigned slot = emitters[j], off = (slot >> 5) * 4;
+    const uint32_t bit = UINT32_C(0x80000000) >> (slot & 31);
+    *m = (emitter_metadata){.record = m->record,
+                            .serial = m->serial,
+                            .associated = 1,
+                            .initialized = 1,
+                            .first_esp_child = -1,
+                            .cleanup_stage = (w(native->emitters + 0x26040 + off) & bit) ? 1 : 2};
+    continue;
+  }
   *m = (emitter_metadata){.serial = m->serial,
                           .associated = 1,
                           .quiesced = 1,
@@ -14728,6 +14775,34 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
                         .initialized = 1,
                         .type = type,
                         .em11_cleanup = 1,
+                        .parent_emitter = -1,
+                        .previous = -1,
+                        .next = -1};
+  } else if (kind == 0x2ad && m->type == 0) {
+    /* The complete EMAD preflight above authenticated D7:1, its original
+     * EST row, initialized ESP00 and paused/hidden masks with no links.
+     * A State4 door transition still runs 2FB0E8 before arena reset.
+     * Its base 2FBE28 destructor reads no actor, DAT or texture. End those
+     * borrows now, but retain the serial/type until the original hidden
+     * traversal calls the destructor and clears the active bit itself. */
+    const uint32_t serial = m->serial;
+    *m = (esp_metadata){.serial = serial,
+                        .associated = 1,
+                        .initialized = 1,
+                        .type = 0,
+                        .parent_emitter = -1,
+                        .previous = -1,
+                        .next = -1};
+  } else if (kind == 0x205 && r204_retained_trail_owner(m->heat_model, actor, 1)) {
+    /* The exact issued CORE58 rows and all paused/unlinked children
+     * passed preflight; native trail allocations were released above.
+     * State4 still runs the original hidden virtual destructor. */
+    const uint32_t serial = m->serial;
+    const uint8_t type = m->type;
+    *m = (esp_metadata){.serial = serial,
+                        .associated = 1,
+                        .initialized = 1,
+                        .type = type,
                         .parent_emitter = -1,
                         .previous = -1,
                         .next = -1};
@@ -14870,7 +14945,9 @@ gh_effect_status gh_effect_create_detach_ol0e_debris(gh_game_effects *e, const g
 gh_effect_status gh_effect_create_detach_event_enemy(gh_game_effects *e,const gh_actor_model *model)
 {
  if(!e||!model)return GH_EFFECT_ARGUMENT;
- if(!e->native||!model->work||(model->work->room!=0x101&&model->work->room!=0x200)||
+ if(!e->native||!model->work||(model->work->room!=0x101&&model->work->room!=0x200&&
+    !(model->work->room==0x204&&model->enemy_entry&&
+      r204_retained_trail_owner(model,&model->enemy_entry->object.view,1)))||
     !model->enemy_entry||model->enemy_entry->published||
     !gh_enemy_entry_model_has_marked_resource(model))return GH_EFFECT_OK;
  struct gh_effect_native *n=e->native;
@@ -15152,12 +15229,19 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
  /* The registry is already unpublished here. The private ESP birth
   * witness below, rather than a fresh live-enemy lookup, owns this reader. */
  const unsigned escort_stamp=actor->size>=0x1898?h(actor->bytes+0x640):0;
- const int r202_escort_ground=actor->size>=0x1898&&actor->original_vtable214==0x4479c8&&
-    h(actor->bytes+0x2fe)==0x203&&w(actor->bytes+0x564)==0x205&&(escort_stamp==1||escort_stamp==2)&&
-    !actor->bytes[0x1650]&&actor->bytes[0x1651]==escort_stamp&&w(actor->bytes+0x1644)==0x04000000u&&
-    w(actor->bytes+0x1648)==0x205&&!w(actor->bytes+0x164c)&&w(actor->bytes+0x2f4)==0x40202u&&
-    !h(actor->bytes+0x54a)&&w(actor->bytes+0x17ac)&&w(actor->bytes+0x17ac)<=3&&w(actor->bytes+0x17b4)==3&&
-    !actor->bytes[0x17c3]&&(w(actor->bytes+0x250)&0xe0010000u)==0xe0010000u;
+ const int r202_escort_ground =
+     actor->size >= 0x1898 && actor->original_vtable214 == 0x4479c8 &&
+     ((h(actor->bytes + 0x2fe) == 0x203 && (escort_stamp == 1 || escort_stamp == 2) &&
+       !actor->bytes[0x1650] && w(actor->bytes + 0x1644) == 0x04000000u) ||
+      (h(actor->bytes + 0x2fe) == 0x208 && (escort_stamp == 2 || escort_stamp == 3) &&
+       actor->bytes[0x1650] == 14 && w(actor->bytes + 0x1644) == 0x40020000u)) &&
+     w(actor->bytes + 0x564) == 0x205 && actor->bytes[0x1651] == escort_stamp &&
+     w(actor->bytes + 0x1648) == 0x205 && !w(actor->bytes + 0x164c) &&
+     w(actor->bytes + 0x2f4) == 0x40202u && !h(actor->bytes + 0x54a) && w(actor->bytes + 0x17ac) &&
+     w(actor->bytes + 0x17ac) <= w(actor->bytes + 0x17b4) &&
+     (w(actor->bytes + 0x17b4) == 3 ||
+      (w(actor->bytes + 0x17b4) == 4 && h(actor->bytes + 0x2fe) == 0x208)) &&
+     !actor->bytes[0x17c3] && (w(actor->bytes + 0x250) & 0xe0010000u) == 0xe0010000u;
  /* The 58:02 children of R102 EMS04 already own their world transform.
   * The per-particle ground_dependency below was certified at live birth;
   * do not inspect its now-reused emitter slot to recover an owner. */
@@ -15301,7 +15385,8 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
   esp_metadata *m=n->esps+i;
   const uint32_t bit=UINT32_C(0x80000000)>>(i&31);
   if(!(w(n->esp+0x100000+(i>>5)*4)&bit)||!m->associated||!m->initialized||
-     ((standing_dust&&h(actor->bytes+0x2fe)==0x202&&w(actor->bytes+0x564)==0x20f)?
+     ((r202_escort_ground||
+       (standing_dust&&h(actor->bytes+0x2fe)==0x202&&w(actor->bytes+0x564)==0x20f))?
        !om_effect_pair(m->actor,m->selector,actor):(m->actor!=actor||m->selector!=actor))||
      m->parent_emitter!=-1||m->previous!=-1||m->next!=-1)
    continue;

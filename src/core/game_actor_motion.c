@@ -12,6 +12,7 @@
 #include "game_actor_motion_r101_em0f_getup.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_r204_unarmed.h"
+#include "game_actor_motion_r204_far_exchange.h"
 #include "game_actor_motion_r204_md2_locomotion.h"
 #include "game_actor_motion_r204_unarmed_death.h"
 #include "game_actor_motion_r204_3b7_death.h"
@@ -3100,6 +3101,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r204_3b7_chase_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_locomotion_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_unarmed_md0_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r204_far_exchange_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_armed_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_jump75_parameters(b,motion,candidate,start,blend,flags))return 1;

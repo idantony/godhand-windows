@@ -235,7 +235,7 @@ gh_object_step_status gh_om_carry_drop_0012b928(const gh_title_player_view *view
 /* Original base cOm35B and the 600-byte cOm58 share the complete
  * 1B76B0/1B76D8 model-update tail, without a derived hitarea prefix. */
 static int r501_runtime(const gh_om_object *o)
-{return o&&o->runtime_created&&(o->runtime_kind==0x3b2||o->runtime_kind==0x427)&&!o->source.bytes;}
+{return o&&((o->runtime_created&&(o->runtime_kind==0x3b2||o->runtime_kind==0x427)&&!o->source.bytes)||gh_om_r204_book_owner(o));}
 static int base_scenery(const gh_om_object *o)
 { return o&&!o->runtime_created&&(o->source.type==0x358||o->source.type==0x35b||o->source.type==0x34e||o->source.type==0x40b||o->source.type==0x40f||o->source.type==0x41e); }
 static gh_om_init_state*common(const gh_om_frame_state*s);
@@ -529,7 +529,8 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
    const gh_actor_model *m = &o->initialization->model;
    const unsigned kind = o->runtime_kind;
    const uint32_t vt = kind == 0x3b2 ? 0x428650u : 0x428a20u;
-   if (w->room != 0x501 || o->stage != 4 || o->runtime_resource_id != 0xffff || !o->acquired ||
+   if ((w->room != 0x501 && !(w->room == 0x204 && gh_om_r204_book_owner(o) == f)) ||
+       o->stage != 4 || o->runtime_resource_id != 0xffff || !o->acquired ||
        o->view.size != (kind == 0x3b2 ? 0x770u : 0x600u) || o->initialization->stage != 3 ||
        o->view.original_vtable214 != vt || word(o->view.bytes + 0x214) != vt ||
        half(o->view.bytes + 0x2fe) != kind || m->native_identity != m || !m->ready || !m->parts_ready ||
@@ -3250,7 +3251,7 @@ int gh_om_r700_casket_sound_request(const gh_actor_model *model, const void *key
       continue;
     const gh_om_factory *factory = b->owner;
     const gh_om_object *o = b->object;
-    if (!gh_om_r700_reward_casket(o) || o->item_factory != factory || o->handle != b->handle ||
+    if ((!gh_om_r700_reward_casket(o)&&!gh_om_r204_reward_ticket(o)) || o->item_factory != factory || o->handle != b->handle ||
         !o->initialization || &o->initialization->model != model)
       continue;
     const gh_om_frame_state *s = o->r700_casket_pending_frame;
@@ -3288,7 +3289,7 @@ static gh_object_step_status r700_reward_casket_confirm(gh_om_frame_state *s,
 {
   gh_om_object *o = s->object;
   uint8_t *p = o->view.bytes;
-  if (!gh_om_r700_reward_casket(o) || !p[0x674] || !player || !player->alias_f0)
+  if ((!gh_om_r700_reward_casket(o)&&!gh_om_r204_reward_ticket(o)) || !p[0x674] || !player || !player->alias_f0)
     return fail(s, 0x1c0cd8, pc, GH_OBJSTEP_ARGUMENT);
   if (!s->om35d_activation_stage) {
     float turn, yaw;
@@ -3324,6 +3325,101 @@ static gh_object_step_status r700_reward_casket_confirm(gh_om_frame_state *s,
   }
   return GH_OBJSTEP_OK;
 }
+/*1C1E00..2084: the red reward owns a temporary book and commits the
+ *roulette acquisition only after the authored signed30-frame countdown. */
+static gh_object_step_status r204_reward_ticket_book(gh_om_frame_state *s, uint32_t *pc)
+{
+  gh_om_object *parent = s->object;
+  uint8_t *p = parent->view.bytes;
+  if (!gh_om_r204_reward_ticket(parent))
+    return fail(s, 0x1c1e00, pc, GH_OBJSTEP_ARGUMENT);
+  if (s->special_phase)
+    return GH_OBJSTEP_OK;
+  gh_om_runtime_create *create = &s->box_item_drop.create;
+  gh_om_object *book = create->object;
+  if (p[0x2f6] == 20) {
+    gh_om_factory *f = (gh_om_factory *)(void *)s->factory;
+    gh_scene_placement_status status = gh_om_factory_create_0030fa98(f, create, 0x3c7, 0xffff, &book);
+    if (status)
+      return fail(s, f->frontier ? f->frontier : 0x30fa98, pc, GH_OBJSTEP_CALLEE);
+    if (book) {
+      status = gh_om_factory_initialize_runtime_book_001b6fb8(f, book, pc);
+      if (status)
+        return fail(s, *pc ? *pc : 0x1b6fb8, pc, GH_OBJSTEP_CALLEE);
+      status = gh_om_r204_book_configure(book, parent, pc);
+      if (status)
+        return fail(s, *pc ? *pc : 0x1c1e44, pc, GH_OBJSTEP_CALLEE);
+    }
+    sh(p + 0x568, 30);
+    p[0x2f6] = 21;
+    s->r204_book_stage = 6;
+  } else if (p[0x2f6] == 21) {
+    const uint16_t remaining = half(p + 0x568);
+    if (remaining & 0x8000u) {
+      if (!s->runtime.award_item)
+        return fail(s, 0x1fb8b8, pc, GH_OBJSTEP_UNSUPPORTED);
+      const gh_object_step_status status =
+          s->runtime.award_item(s->runtime.context, &s->pickup, &parent->view, pc);
+      if (status)
+        return fail(s, *pc ? *pc : 0x1fb8b8, pc, status);
+    }
+    /*The original acquisition frame still executes1C1F84's last lift.
+   *Commit its next phase only after the fallible native book call, so a
+   *retry cannot skip that lift or repeat the already-paid reward. */
+    if (book && gh_om_r204_book_lift(book, parent, pc))
+      return fail(s, *pc ? *pc : 0x1c1fa8, pc, GH_OBJSTEP_CALLEE);
+    sh(p + 0x568, (uint16_t)(remaining - 1u));
+    if (remaining & 0x8000u) {
+      p[0x2f6] = 22;
+      s->r204_book_stage = 7;
+    }
+  } else if (p[0x2f6] == 22) {
+    if (!s->runtime.break_collision)
+      return fail(s, 0x1b7680, pc, GH_OBJSTEP_UNSUPPORTED);
+    uint64_t key;
+    memcpy(&key, p + 0x540, 8);
+    gh_object_step_status status = s->runtime.break_collision(s->runtime.context, key, pc);
+    if (status)
+      return status;
+    p[0x660] = p[0x675] = 1;
+    float alpha = number(p + 0x24c);
+    if (alpha > 1)
+      alpha = 1;
+    alpha = add(alpha, -number((const uint8_t *)&(const uint32_t){0x3ca3d70a}));
+    const uint32_t flags = word(p + 0x250);
+    put(p + 0x250, flags | 0x10u);
+    memcpy(p + 0x24c, &alpha, 4);
+    if (alpha <= number((const uint8_t *)&(const uint32_t){0x3d4ccccd})) {
+      put(p + 0x250, (flags | 0x12u) & ~0x10u);
+      put(p + 0x24c, 0);
+      sh(p + 0x568, 120);
+      p[0x2f6] = 23;
+      s->r204_book_stage = 8;
+    }
+  } else if (p[0x2f6] == 23) {
+    uint16_t remaining = half(p + 0x568);
+    /*Once the signed timeout has expired, retain it during a suspended
+   *DetachActor/UI recycle rather than consuming another countdown. */
+    if (!(remaining & 0x8000u)) {
+      remaining = (uint16_t)(remaining - 1u);
+      sh(p + 0x568, remaining);
+    }
+    if (remaining & 0x8000u) {
+      if (!s->runtime.award_item)
+        return fail(s, 0x312708, pc, GH_OBJSTEP_UNSUPPORTED);
+      const gh_object_step_status status =
+          s->runtime.award_item(s->runtime.context, &s->pickup, &parent->view, pc);
+      if (status)
+        return fail(s, *pc ? *pc : 0x312708, pc, status);
+      put(p + 0x2f4, 1);
+      s->r204_book_stage = 9;
+    }
+  } else
+    return fail(s, 0x1c0744, pc, GH_OBJSTEP_UNSUPPORTED);
+  s->special_phase = 1;
+  return GH_OBJSTEP_OK;
+}
+
 static gh_object_step_status r700_reward_casket_update(gh_om_frame_state *s,
                                                        const gh_title_player_view *player, int *handled,
                                                        uint32_t *pc)
@@ -3331,8 +3427,11 @@ static gh_object_step_status r700_reward_casket_update(gh_om_frame_state *s,
   *handled = 0;
   gh_om_object *o = s->object;
   uint8_t *p = o->view.bytes;
-  if (!gh_om_r700_reward_casket(o))
+  if ((!gh_om_r700_reward_casket(o)&&!gh_om_r204_reward_ticket(o)))
     return fail(s, 0x1c0678, pc, GH_OBJSTEP_ARGUMENT);
+  if(gh_om_r204_reward_ticket(o)&&p[0x2f6]>=20){
+    *handled=1;return r204_reward_ticket_book(s,pc);
+  }
   if (s->om35d_activation_stage == 1 || s->om35d_activation_stage == 2) {
     *handled = 1;
     return r700_reward_casket_confirm(s, player, pc);
@@ -3370,9 +3469,22 @@ static gh_object_step_status r700_reward_casket_update(gh_om_frame_state *s,
       s->om35d_activation_stage = 4;
     }
     if (s->om35d_activation_stage == 4) {
+      if (gh_om_r204_reward_ticket(o)) {
+        const gh_core_save_view save = o->initialization->bindings->save;
+        if (!save.bytes || save.size < GH_CORE_SAVE_BYTES)
+          return fail(s, 0x1fb928, pc, GH_OBJSTEP_ARGUMENT);
+        /*Original1FB928: unowned roulette4 displays its real book first.
+        *Owned4 instead receives the authored duplicate1000 gold drop. */
+        if (!(word(save.bytes + 0x130) & (1u << 4))) {
+          p[0x2f6] = 20;
+          s->om35d_activation_stage = 5;
+          s->special_phase = 1;
+          return GH_OBJSTEP_OK;
+        }
+      }
       if (!s->runtime.drop_item)
         return fail(s, 0x2923e8, pc, GH_OBJSTEP_UNSUPPORTED);
-      s->box_item_drop.selected_kind = 0x3d2;
+      s->box_item_drop.selected_kind = gh_om_r204_reward_ticket(o)?0x3d7:0x3d2;
       s->box_item_drop.configured = 1;
       gh_object_step_status status =
           s->runtime.drop_item(s->runtime.context, &s->box_item_drop, &o->view, pc);
@@ -3380,7 +3492,8 @@ static gh_object_step_status r700_reward_casket_update(gh_om_frame_state *s,
         return fail(s, *pc ? *pc : 0x2923e8, pc, status);
       gh_om_object *child = s->box_item_drop.create.object;
       if (child) {
-        if (!gh_om_runtime_item_resource(child) || child->runtime_kind != 0x3d2 ||
+        if (!gh_om_runtime_item_resource(child) ||
+            child->runtime_kind != (gh_om_r204_reward_ticket(o)?0x3d7:0x3d2) ||
             child->r700_casket_reward_parent != o->handle)
           return fail(s, 0x1c1d0c, pc, GH_OBJSTEP_ARGUMENT);
         child->view.bytes[0x676] = (uint8_t)((child->view.bytes[0x676] & ~5u) | (p[0x676] & 5u));
@@ -3420,7 +3533,7 @@ static gh_object_step_status r700_reward_casket_offer(gh_om_frame_state *s,
                                                       const gh_title_player_view *player,
                                                       const float position[4], uint32_t *pc)
 {
-  if (!gh_om_r700_reward_casket(s->object) || !s->runtime.action_buttons || !player || !player->alias_f0)
+  if ((!gh_om_r700_reward_casket(s->object)&&!gh_om_r204_reward_ticket(s->object)) || !s->runtime.action_buttons || !player || !player->alias_f0)
     return fail(s, 0x1c0c64, pc, GH_OBJSTEP_ARGUMENT);
   if (s->object->view.bytes[0x674])
     return r700_reward_casket_confirm(s, player, pc);
@@ -3509,10 +3622,10 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
  const int placed_item=gh_om_currency_item(s->object,room);
  const int dropped_item=s->object->runtime_created&&(gh_om_item_factory_class((uint16_t)kind)?
      gh_om_runtime_item_resource(s->object):gh_om_runtime_pickup_supported(room,kind));
- const int casket=kind==0x3dc&&gh_om_r700_reward_casket(s->object);
+ const int casket=(kind==0x3dc&&gh_om_r700_reward_casket(s->object))||gh_om_r204_reward_ticket(s->object);
  if(s->object->runtime_created&&kind==0x3dc&&!casket)return fail(s,0x1c0678,f,GH_OBJSTEP_ARGUMENT);
  if(p[0x2f4]){
-  if(p[0x2f4]==1&&(dropped_item||placed_item))
+  if(p[0x2f4]==1&&(dropped_item||placed_item||casket))
    return remove_object(s,f); /* Original PMF[1] 1C2260 -> 1B79B0. */
   return fail(s,s->entry,f,GH_OBJSTEP_UNSUPPORTED);
  }
@@ -3646,7 +3759,7 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
       distance=add(distance,mul(delta,delta));
      }
      if(distance<((p[0x676]&4u)?16.0f:4.0f)){
-      if((!dropped_item&&!placed_item)||(word(p+0x670)!=0x31&&!casket))
+      if((!dropped_item&&!placed_item&&!casket)||(word(p+0x670)!=0x31&&!casket))
        return item_contact_stop(s,work,f);
       int blocked=0;
       if(p[0x676]&1u){

@@ -2797,6 +2797,12 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const int r400_dead=entry&&entry->enemy202&&gh_r400_dead_retirement_owner(entry->enemy202);
         const int r703_dead=entry&&entry->enemy202&&
             gh_enemy_r703_lethal19_retirement_owner(&entry->move202,entry->enemy202);
+        const int r201_dead =
+            kind == 0x208 && entry && entry->enemy202 && actor == &entry->enemy202->entry && !hp &&
+            object_word(bytes + 0x2f4) == 0x30202 && (object_word(bytes + 0x16d4) & 2u) &&
+            gh_enemy201_is_pair_carrier(&actor->request, actor->b.work->room, request_stamp, bytes[0x1650],
+                                        object_word(bytes + 0x564)) &&
+            gh_enemy_entry_model_has_registered_resource(&actor->initialize.model.model);
         const int r204_dead=kind==0x205&&entry&&gh_enemy_r204_retirement_owner(&entry->move202,entry->enemy202);
         const int r702_dead=entry&&entry->enemy202&&
             gh_enemy_r702_take19_retirement_owner(&entry->move202,entry->enemy202);
@@ -2824,8 +2830,9 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
          * and its no-op virtual mark before unlink_slot commits. Destruction
          * remains a separate operation, including its live-effect guards. */
         const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
-        if (kind != 0x202 && kind != 0x2a2 && !scenery && !r103 && !r104 && !ema3 && !ema7 && !ema4 && !ema8 && !em3031 && !r200_key &&
-            !r200_release_all && !r302 && !r303 && !late && !r400_dead && !r703_dead && !r702_dead && !r204_dead && !retired_devil && !street_devil)
+        if (kind != 0x202 && kind != 0x2a2 && !scenery && !r103 && !r104 && !ema3 && !ema7 && !ema4 &&
+            !ema8 && !em3031 && !r200_key && !r200_release_all && !r302 && !r303 && !late && !r400_dead &&
+            !r703_dead && !r702_dead && !r201_dead && !r204_dead && !retired_devil && !street_devil)
           return retire_stop(frontier, 0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */

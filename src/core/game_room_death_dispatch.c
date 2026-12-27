@@ -334,6 +334,16 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
         live.model->pools == pools && live.model->root.bytes == actor->bytes && live.model->enemy_entry &&
         live.model->enemy_entry->handle == handle && live.model->enemy_entry->request.object_kind == 0x230;
   }
+  int exiting_r204_attack = 0;
+  if (borrowed && kind == 0x205 && work && work->room == 0x204) {
+    gh_enemy_ems_live live = {0};
+    exiting_r204_attack = b->enemies && !gh_enemy_ems_live_at(b->enemies, handle, &live) && live.enemy202 &&
+                          live.actor && actor == &live.actor->view && live.model &&
+                          live.model == &live.enemy202->entry.initialize.model.model &&
+                          live.model->work == work && live.model->pools == pools &&
+                          live.enemy202->entry.handle == handle &&
+                          gh_effect_r204_exchange_attack_room_exit_owner(live.model, actor);
+  }
   int exiting_drinker=0;
   if(borrowed&&kind==0x2a2&&actor->size==0x1610&&
      actor->original_vtable214==0x448ca0&&word(actor->bytes+0x214)==0x448ca0&&
@@ -353,7 +363,7 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
                              word(actor->bytes + 0x214) == 0x42aa98;
   if (borrowed && !(kind == 0x2ad && b->defer_2ad) &&
       ((kind != 0x2ad && kind != 0x202 && kind != 0x220 && !exiting_drinker && !exiting_jumper &&
-        !exiting_player && !exiting_object && !exiting_shield && !exiting_em30) ||
+        !exiting_player && !exiting_object && !exiting_shield && !exiting_em30 && !exiting_r204_attack) ||
        b->enemy.effects != b->effects ||
        gh_effect_create_quiesce_actor_room_exit(b->enemy.effects, retiring_view))) {
 #ifdef GH_NATIVE_STARTUP_QA

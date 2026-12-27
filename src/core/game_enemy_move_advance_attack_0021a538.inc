@@ -239,9 +239,16 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         s->pending_ai_pc==0x21a538&&p[0x2f5]==0x15&&!p[0x2f7]);
     const int r105=r105_opening_enemy(work,p);
     const int arena=r103_arena_jumper(runtime->entry);
-    const int arena_em27=s->pending_ai_pc==0x21a538&&!p[0x2f7]&&
-        (r101_arena_em27(work,p)||(half(p+0x2f4)==0x1500&&p[0x2f6]<=1&&p[0x17c3]<=1&&
-         (registered_gate_unarmed(s,p)||registered_balcony_unarmed(s,p)||registered_em27_default_placement(s,p))));
+    const int r204_far_attack = s->pending_ai_pc == 0x21a538 && r204_far_exchange(s, p) &&
+                                ((half(p + 0x2f4) == 0x1500 && p[0x2f6] <= 1 &&
+                                  (!p[0x2f6] || gh_r204_far_exchange_attack_bound(motion))) ||
+                                 (s->substate67_stage && gh_r204_far_exchange_attack_bound(motion)));
+    const int arena_em27 =
+        r204_far_attack ||
+        (s->pending_ai_pc == 0x21a538 && !p[0x2f7] &&
+         (r101_arena_em27(work, p) || (half(p + 0x2f4) == 0x1500 && p[0x2f6] <= 1 && p[0x17c3] <= 1 &&
+                                       (registered_gate_unarmed(s, p) || registered_balcony_unarmed(s, p) ||
+                                        registered_em27_default_placement(s, p)))));
     const int em27=dependency==0x227&&(r200_alias||r105||east_em27||r101_scenery_enemy(work,p)||arena_em27);
     const int em00_family=dependency==0x200||em27||(gh_r702_plain_binding(&motion->b)&&registered_unarmed_em00_choice_owner(s,p));
     const int boss=r103_arena_boss(runtime->entry);

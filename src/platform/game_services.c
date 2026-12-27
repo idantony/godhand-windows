@@ -1,4 +1,5 @@
 #include "../core/game_enemy_entry.h"
+#include "../core/game_message_step.h"
 #include "../core/game_actor_motion_r200_grab.h"
 #include "../core/game_om364_runtime_owner.h"
 #include "../core/game_actor_motion_late_take.h"
@@ -281,6 +282,7 @@ struct gh_game_services {
  gh_object_resource_load r201_load[2];
  gh_om_runtime_create r201_machine[3];
  uint8_t r201_init_stage;
+ int32_t r201_clear_timer;uint8_t r201_arm_shutdown[2];
  gh_r207_allocation r205_work;
  gh_object_resource_load r205_load;
  uint8_t r205_init_stage;
@@ -4130,7 +4132,9 @@ static const stage2_gate stage2_gates[]={
  {0x205,0x300,0x1000,0x1610,0x3a4,1,2,0x80000000u},
  {0x300,0xc90,0x1000,0,0xce8,1,1,0x00800000u},
  {0x304,0x1788,0x1000,0,0x17e8,1,1,0},
- {0x303,0x2a8,0x1000,0,0x300,1,1,0}
+ {0x303,0x2a8,0x1000,0,0x300,1,1,0},
+ /* R201 REL2430: message -> setKeyNum(0) -> flag -> Reset JMP3. */
+ {0x201,0x2430,0x1000,0,0x24c8,3,1,0x80000000u}
 };
 
 /* R800 has generated default doors1/3/5 and an authored JMP7 which REL
@@ -4205,6 +4209,15 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const
  if(room==0x800)return room_r800_unit(services,identity,0,unit,frontier);
  uint8_t index=1;
  const int exit_index=gh_room_exit_jump_index(room);
+ if (room == 0x201 && identity) {
+   gh_at_native_unit internal;
+   if (!gh_scene_at_get_jump_002c2ae0(&services->scene_at, 3, &internal) && internal.bytes == identity) {
+     if (!services->r201_work.pointer || !services->room_state.active || services->room_state.size < 8 ||
+         !(u32(services->room_state.active + 4) & 0x80000000u))
+       return GH_AT_UNSUPPORTED;
+     index = 3; /* Original Reset restored the default door action; preserve its real JMP target. */
+   }
+ }
  if(room==0x606){
   if(services->r606_stage!=9||!services->r606_work.pointer)return GH_AT_UNSUPPORTED;
   const unsigned indices[]={1,4};for(unsigned n=0;n<2;n++){
@@ -6283,6 +6296,8 @@ static gh_scene_status room_r305_move(void*context,uint32_t*pc){
 }
 
 
+static gh_scene_status room_r201_native_move(gh_game_services *,uint32_t *);
+
 /* R201 REL01A0. Each slot holds a registered handle in place of the EE
  * pointer. The HUD, preloads and door mutations precede runtime creation. */
 static gh_scene_status room_r201_init(void *context,uint32_t *frontier)
@@ -6299,6 +6314,8 @@ static gh_scene_status room_r201_init(void *context,uint32_t *frontier)
  }
  uint8_t *work=s->r201_work.pointer;
  if(!s->r201_init_stage){
+  /* Original module .data 2B80 begins at120; no checkpoint/area resets it. */
+  s->r201_clear_timer=120;memset(s->r201_arm_shutdown,0,sizeof(s->r201_arm_shutdown));
   const gh_id_error hud=gh_game_cockpit_load_middle_boss_0013f330(
     s->cockpit,s->b.id,s->b.assets->dvd,s->b.assets->heap);
   if(hud){
@@ -6411,9 +6428,7 @@ static gh_scene_status room_r201_move(void *context,uint32_t *frontier)
  gh_game_services *s=context;
  if(!s||!frontier||!s->r201_work.pointer||s->b.work->room!=0x201)return GH_SCENE_ARGUMENT;
  *frontier=0;
- if(u32(s->r201_work.pointer)!=1||(u32(s->room_state.active+4)&0x08000000u))return GH_SCENE_OK;
- *frontier=0x78c;
- return GH_SCENE_UNSUPPORTED;
+ return room_r201_native_move(s,frontier);
 }
 
 /* REL0A18. Search both placed actors before changing the live collision
@@ -14379,7 +14394,11 @@ static gh_scene_at_status stage2_locked_gate(gh_game_services *s,const void *ide
   if(unit->size!=0x9c||row[0x35]!=1||row[0x79]!=gate->jump||row[0x7a]||!(row[0x3b]&8)||
      u32(row+0x40)||row[0x44]!=0xff)return GH_AT_UNSUPPORTED;
   const uint32_t callback=u32(row+0x3c);
-  if((gate->room==0x303||gate->room==0x304)&&(!(row[0x34]&1u)||row[0x39]!=4||row[0x3a]!=0x20||row[0x3b]!=8))return GH_AT_UNSUPPORTED;
+  if ((gate->room == 0x303 || gate->room == 0x304 || gate->room == 0x201) &&
+      (!(row[0x34] & 1u) || row[0x39] != 4 || row[0x3a] != 0x20 || row[0x3b] != 8))
+    return GH_AT_UNSUPPORTED;
+  if (gate->room == 0x201 && (!s->r201_work.pointer || !s->module.bound || s->module.room != 0x201))
+    return GH_AT_UNSUPPORTED;
   if(callback!=gate->callback&&!(gate->room==0x205&&callback==0x440&&
       s->room_state.active&&s->room_state.size>=8&&(u32(s->room_state.active+4)&gate->flag)))
    return GH_AT_UNSUPPORTED;
@@ -14418,7 +14437,8 @@ static void room_stage2_key_notice(void *context,int32_t index)
   s->b.work->room==0x304?&s->r304_task_frontier:
   s->b.work->room==0x300?&s->r300_task_frontier:
   s->b.work->room==0x205?&s->r205_task_frontier:
-  s->b.work->room==0x204?&s->r204_task_frontier:&s->r200_task_frontier;
+  s->b.work->room==0x204?&s->r204_task_frontier:
+  s->b.work->room==0x201?&s->r201_task_frontier:&s->r200_task_frontier;
  if((uint32_t)index>=sizeof(stage2_gates)/sizeof(stage2_gates[0])){*frontier=0x2c2138;return;}
  const stage2_gate *gate=&stage2_gates[index];
  if(s->b.work->room!=gate->room||!s->room_state.active||s->room_state.size<8){
@@ -14603,10 +14623,14 @@ gh_scene_at_status gh_game_services_stage2_action_offer(void *context,
               : GH_AT_OK;
  }
  const int opened=request->entry_address==0x2c2078;
- if((s->b.work->room!=0x200&&s->b.work->room!=0x204&&s->b.work->room!=0x300&&s->b.work->room!=0x303&&s->b.work->room!=0x304&&s->b.work->room!=0x305&&
-     !(!opened&&s->b.work->room==0x205)&&!(opened&&(s->b.work->room==0x201||s->b.work->room==0x203||s->b.work->room==0x206||gh_room_exit_jump_index(s->b.work->room)>=0)))||
-    request->argument_mode!=2||request->raw_argument||
-    (!opened&&request->entry_address!=0x2c2138))return GH_AT_UNSUPPORTED;
+ if ((s->b.work->room != 0x200 && s->b.work->room != 0x201 && s->b.work->room != 0x204 &&
+      s->b.work->room != 0x300 && s->b.work->room != 0x303 && s->b.work->room != 0x304 &&
+      s->b.work->room != 0x305 && !(!opened && s->b.work->room == 0x205) &&
+      !(opened && (s->b.work->room == 0x201 || s->b.work->room == 0x203 || s->b.work->room == 0x206 ||
+                   gh_room_exit_jump_index(s->b.work->room) >= 0))) ||
+     request->argument_mode != 2 || request->raw_argument ||
+     (!opened && request->entry_address != 0x2c2138))
+   return GH_AT_UNSUPPORTED;
  gh_at_native_unit unit;
  const gh_scene_at_status resolved=opened?room_action_jump_unit(s,request->unit.bytes,&unit,frontier):
      room_button_script_unit(s,request->unit.bytes,&unit,NULL);
@@ -14703,6 +14727,38 @@ static void room_r201_intro_00001698(void *context,int32_t argument)
  (void)room_checkpoint_pose(s,position,rotation,pc);
 }
 
+/* Both rooms call GetCenterPos, CreateObj(3D9, FFFF), then +44
+ * and +74 on the returned item. A null result is a real factory miss. */
+static int room_create_key_at_area(gh_game_services *s, uint16_t id, uint32_t *pc)
+{
+  gh_at_native_unit area = {0};
+  float key_position[3];
+  if (gh_scene_at_find_id_002c3118(&s->scene_at, id, &area) || !area.bytes ||
+      gh_scene_at_center_002c0e78(area, key_position)) {
+    *pc = 0x2c2a48;
+    return 0;
+  }
+  gh_om_runtime_create key_create = {0};
+  gh_om_object *key = NULL;
+  if (gh_om_factory_create_0030fa98(&s->om_factory, &key_create, 0x3d9, 0xffff, &key)) {
+    *pc = s->om_factory.frontier ? s->om_factory.frontier : 0x30fa98;
+    return 0;
+  }
+  if (key) {
+    int returned = 0;
+    if (gh_om_factory_initialize_runtime_item_001c0128(&s->om_factory, key, &returned) || !returned) {
+      *pc = s->om_factory.frontier ? s->om_factory.frontier : 0x1c0128;
+      return 0;
+    }
+    if (gh_om_r101_item_position_001c2630(key->initialization, (const uint8_t *)key_position)) {
+      *pc = key->initialization->frontier ? key->initialization->frontier : 0x1c2630;
+      return 0;
+    }
+  }
+  *pc = 0;
+  return key != NULL;
+}
+
 static void room_r201_pair_00000fd0(void *context,int32_t argument)
 {
  gh_game_services *s=context;
@@ -14730,7 +14786,36 @@ static void room_r201_pair_00000fd0(void *context,int32_t argument)
    if(defeated)++dead;
    else survivor=actor;
   }
-  if(dead==2){*pc=0x1134;return;}
+  if (dead == 2) {
+    /* REL1104..1134 sleeps once before rechecking for two deaths.
+    * REL1174 leaves the work flag intact and suppresses a second key. */
+    do {
+      if (gh_task_threads_sleep(s->scenario_threads, 1) != GH_THREAD_OK) {
+        *pc = 0x2d5aa0;
+        return;
+      }
+      if (u32(s->r201_work.pointer))
+        return;
+      unsigned gone = 0;
+      for (uint8_t stamp = 2; stamp <= 3; stamp++) {
+        gh_game_title_player *current = NULL;
+        int defeated = 1;
+        if (gh_enemy_manager_get_00290868(s->b.init, stamp, &current)) {
+          *pc = 0x295978;
+          return;
+        }
+        if (current && gh_r100_enemy_dead_0028fb38(&s->room_state, current, &defeated)) {
+          *pc = 0x28fb38;
+          return;
+        }
+        gone += defeated != 0;
+      }
+      if (gone == 2 && !(u32((const uint8_t *)s->b.work + 0x5ec) & 0x80000000u) &&
+          room_create_key_at_area(s, 8, pc))
+        return;
+    } while (!*pc);
+    return;
+  }
   if(dead&&survivor){
    w32(survivor->view.bytes+0x560,0x3d9);
    uint8_t *flags5ec=(uint8_t *)s->b.work+0x5ec;
@@ -14740,6 +14825,9 @@ static void room_r201_pair_00000fd0(void *context,int32_t argument)
   if(gh_task_threads_sleep(s->scenario_threads,1)!=GH_THREAD_OK){*pc=0x2d5aa0;return;}
  }
 }
+
+#include "game_services_r201_area1_native.inc"
+#include "game_services_r201_wave_native.inc"
 
 static void room_r201_entry_00000828(void *context,int32_t argument)
 {
@@ -14794,12 +14882,21 @@ gh_scene_at_status gh_game_services_r201_area_dispatch(void *context,uint32_t en
     area.bytes[0x37]||area.bytes[0x44]!=0xff)return GH_AT_UNSUPPORTED;
  const uint8_t id=area.bytes[0x36];
  gh_at_native_unit canonical;
- if((id!=0&&id!=2)||u32(area.bytes+0x3c)!=0x828||u32(area.bytes+0x40)!=(unsigned)(id==2)||
-    gh_scene_at_find_id_002c3118(&s->scene_at,id,&canonical)||
-    canonical.handle!=area.handle||canonical.bytes!=area.bytes)return GH_AT_UNSUPPORTED;
+ const int second = id == 1 || id == 3;
+ const int wave = id == 5;
+ if ((id != 0 && id != 1 && id != 2 && id != 3 && id != 5) ||
+     u32(area.bytes + 0x3c) != (wave     ? 0x1248u
+                                : second ? 0xa88u
+                                         : 0x828u) ||
+     u32(area.bytes + 0x40) != (unsigned)(id == 2 || id == 3) ||
+     gh_scene_at_find_id_002c3118(&s->scene_at, id, &canonical) || canonical.handle != area.handle ||
+     canonical.bytes != area.bytes)
+   return GH_AT_UNSUPPORTED;
  const gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};
  int32_t slot;
- if(gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,room_r201_entry_00000828,s,id==2,&slot,frontier))
+ if(gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,
+      wave?room_r201_wave_00001248:second?room_r201_area1_00000a88:room_r201_entry_00000828,
+      s,id==2||id==3,&slot,frontier))
   return GH_AT_UNSUPPORTED;
  if(slot>=0)w32(scene.bytes+0x58+(size_t)slot*8,trigger);
  *original_return=1;*frontier=0;
@@ -14972,30 +15069,7 @@ static void room_r204_success_000012d8(void *context, int32_t argument)
   }
   uint8_t *system = (uint8_t *)s->b.work + 0x5ec;
   w32(system, u32(system) | 0x40000000u);
-  float key_position[3];
-  if (gh_scene_at_find_id_002c3118(&s->scene_at, 14, &area) || !area.bytes ||
-      gh_scene_at_center_002c0e78(area, key_position)) {
-    *pc = 0x2c2a48;
-    return;
-  }
-  gh_om_runtime_create key_create = {0};
-  gh_om_object *key = NULL;
-  if (gh_om_factory_create_0030fa98(&s->om_factory, &key_create, 0x3d9, 0xffff, &key)) {
-    *pc = s->om_factory.frontier ? s->om_factory.frontier : 0x30fa98;
-    return;
-  }
-  if (key) {
-    int returned = 0;
-    if (gh_om_factory_initialize_runtime_item_001c0128(&s->om_factory, key, &returned) || !returned) {
-      *pc = s->om_factory.frontier ? s->om_factory.frontier : 0x1c0128;
-      return;
-    }
-    if (gh_om_r101_item_position_001c2630(key->initialization, (const uint8_t *)key_position)) {
-      *pc = key->initialization->frontier ? key->initialization->frontier : 0x1c2630;
-      return;
-    }
-  }
-  *pc = 0;
+  (void)room_create_key_at_area(s,14,pc);
 }
 
 static void room_r204_bombs_000009c8(void *context,int32_t argument)
@@ -15541,6 +15615,19 @@ gh_door_status gh_game_services_same_room_door_step(gh_game_services *s,const gh
    const uint8_t *control = s->r501_work.pointer;
    if (!control || s->r501_stage != 5 || u32(control + 0x340) != 2 || entry || door->point != 0xff ||
        door->kind || !door->force3a || door->flags != (control[0x399] ? 0 : 0x80000002u))
+     return GH_DOOR_UNSUPPORTED;
+   if (address == 0x2c4de0) {
+     *frontier = 0;
+     return GH_DOOR_OK;
+   }
+ } else if (s->b.work->room == 0x201) {
+   /* JMP3 in R201 leads back into the same room at point 2. Recheck
+    * the original unit after REL2430 restores its default action. */
+   gh_at_native_unit origin, checked;
+   uint32_t pc;
+   if (entry || door->kind || door->point != 2 || door->flags != 2 ||
+       gh_scene_at_get_jump_002c2ae0(&s->scene_at, 3, &origin) || !origin.bytes ||
+       room_action_jump_unit(s, origin.bytes, &checked, &pc) || checked.bytes != origin.bytes)
      return GH_DOOR_UNSUPPORTED;
    if (address == 0x2c4de0) {
      *frontier = 0;
@@ -17037,7 +17124,7 @@ gh_action_step_status gh_game_services_r700_casket_action(gh_game_services *s, v
     gh_om_object *o = s->om_factory.objects + i;
     if (o != argument)
       continue;
-    if (!gh_om_r700_reward_casket(o) || !o->initialization || o->initialization->stage != 4 ||
+    if ((!gh_om_r700_reward_casket(o)&&!gh_om_r204_reward_ticket(o)) || !o->initialization || o->initialization->stage != 4 ||
         !o->initialization->model.ready || u32(o->view.bytes + 0x2f4) != 0x00030000u ||
         o->view.bytes[0x674] > 1)
       return GH_ACTION_STEP_UNSUPPORTED;
@@ -18556,23 +18643,25 @@ static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_i
  const int west_prop=room==0x102&&
      (source->original_vtable214==0x425c78||source->original_vtable214==0x4237e8);
  const uint16_t source_kind=source->bytes&&source->size>=0x300?(uint16_t)(u32(source->bytes+0x2fc)>>16):0;
- if (room == 0x700 && source_kind == 0x3dc) {
+ if ((room == 0x700 && source_kind == 0x3dc)||(room==0x204&&source_kind==0x3da)) {
    for (size_t i = 0; i < s->om_factory.count && i < s->om_frames_capacity; i++) {
      gh_om_object *parent = s->om_factory.objects + i;
      const gh_om_frame_state *frame = s->om_frames + i;
      if (source != &parent->view)
        continue;
-     if (!gh_om_r700_reward_casket(parent) || !frame->bound || frame->object != parent ||
+     const int ticket=gh_om_r204_reward_ticket(parent);
+     const uint16_t reward=ticket?0x3d7:0x3d2;
+     if ((!gh_om_r700_reward_casket(parent)&&!ticket) || !frame->bound || frame->object != parent ||
          frame->factory != &s->om_factory || frame->entry != 0x1c0378 || frame->phase != 1 ||
          frame->om35d_activation_stage != 4 || &frame->box_item_drop != drop ||
-         u32(source->bytes + 0x2f4) != 0x000b0000u || drop->selected_kind != 0x3d2 || !drop->configured)
+         u32(source->bytes + 0x2f4) != 0x000b0000u || drop->selected_kind != reward || !drop->configured)
        return GH_OBJSTEP_ARGUMENT;
-     gh_object_step_status status = om_spawn_dropped_item_002923e8(s, drop, source, 0x3d2, 0, frontier);
+     gh_object_step_status status = om_spawn_dropped_item_002923e8(s, drop, source, reward, 0, frontier);
      if (status)
        return status;
      gh_om_object *child = drop->create.object;
      if (child) {
-       if (!gh_om_runtime_item_resource(child) || child->runtime_kind != 0x3d2)
+       if (!gh_om_runtime_item_resource(child) || child->runtime_kind != reward)
          return GH_OBJSTEP_ARGUMENT;
        child->r700_casket_reward_parent = parent->handle;
      }
@@ -18700,7 +18789,13 @@ static gh_actor_motion_status enemy_drop_item_002923e8(void *context,gh_om_box_i
  const int road_key=kind==0x3d9&&actor&&enemy->entry.object.view.size>=0x1651&&
      !actor[0x1650]&&u32(actor+0x560)==kind&&
      gh_enemy201_is_r200_key_carrier(&enemy->entry.request,s->b.work->room,u32(actor+0x640)&0xffffu);
- const int key_drop=key_card||road_key||(registered && kind==0x3e3 && s->b.work->room==0x701);
+ const int pair_key =
+     kind == 0x3d9 && actor && enemy->entry.object.view.size >= 0x1652 && u32(actor + 0x560) == kind &&
+     gh_enemy201_is_pair_carrier(&enemy->entry.request, s->b.work->room, u32(actor + 0x640) & 0xffffu,
+                                 actor[0x1650], u32(actor + 0x564)) &&
+     s->r201_work.pointer && (u32((const uint8_t *)s->b.work + 0x5ec) & 0x80000000u);
+ const int key_drop =
+     key_card || road_key || pair_key || (registered && kind == 0x3e3 && s->b.work->room == 0x701);
  const int side_currency=kind==0x3c4&&s->b.work->room==0x101&&actor&&enemy->entry.object.view.size>=0x1651&&
      actor[0x1650]==6&&actor[0x641]==0&&
      ((actor[0x640]==0x16&&u32(actor+0x564)==0x200)||
@@ -18766,6 +18861,76 @@ static gh_object_step_status om_attack_boost_0012c708(gh_game_services *s,gh_om_
  return GH_OBJSTEP_OK;
 }
 
+/*Original1FB8B8 ->1FC210/1FC170 and146978, called by the real
+ *red casket only after its book display's signed countdown. */
+static gh_object_step_status r204_ticket_book_award(gh_game_services *s, gh_om_item_pickup *pickup,
+                                                    const gh_title_player_view *item, uint32_t *pc)
+{
+  if (!s || !pickup || !item || !pc || !s->om_frames)
+    return GH_OBJSTEP_ARGUMENT;
+  gh_om_object *parent = NULL;
+  gh_om_frame_state *frame = NULL;
+  for (size_t i = 0; i < s->om_factory.count && i < s->om_frames_capacity; i++) {
+    gh_om_object *o = s->om_factory.objects + i;
+    gh_om_frame_state *f = s->om_frames + i;
+    if (item == &o->view && pickup == &f->pickup) {
+      parent = o;
+      frame = f;
+      break;
+    }
+  }
+  if (!parent || !frame || !gh_om_r204_reward_ticket(parent) || !frame->bound || frame->object != parent ||
+      frame->factory != &s->om_factory || frame->handle != parent->handle || frame->phase != 1 ||
+      frame->entry != 0x1c0378 || !frame->box_item_drop.create.bound ||
+      !frame->box_item_drop.create.complete || frame->box_item_drop.create.factory != &s->om_factory ||
+      frame->box_item_drop.create.kind != 0x3c7 || frame->box_item_drop.create.resource_id != 0xffff ||
+      pickup->stage > 4 || item->bytes[0x2f4] || item->bytes[0x2f5] || item->bytes[0x2f7] ||
+      !(u32(item->bytes + 0x568) & 0x8000u))
+    return GH_OBJSTEP_ARGUMENT;
+  const unsigned phase = item->bytes[0x2f6];
+  if (phase == 21 && frame->r204_book_stage == 6) {
+    const gh_core_save_view save = s->om_factory.bindings.initializer->save;
+    if (!save.bytes || save.size < GH_CORE_SAVE_BYTES || !s->cockpit) {
+      *pc = 0x1fb8b8;
+      return GH_OBJSTEP_UNSUPPORTED;
+    }
+    if (!pickup->stage) {
+      w32(save.bytes + 0x130, u32(save.bytes + 0x130) | (1u << 4));
+      for (unsigned i = 0; i < 10; i++)
+        if (save.bytes[0x98 + i] == 0x1f) {
+          save.bytes[0x98 + i] = 4;
+          break;
+        }
+      pickup->stage = 1;
+    }
+    if (pickup->stage == 1) {
+      if (gh_game_cockpit_on_scroll_00146978(s->cockpit, 4, 0)) {
+        *pc = 0x146978;
+        return GH_OBJSTEP_CALLEE;
+      }
+      pickup->stage = 2;
+    }
+    *pc = 0;
+    return GH_OBJSTEP_OK;
+  }
+  if (phase == 23 && frame->r204_book_stage == 8 && pickup->stage >= 2) {
+    if (pickup->stage == 2) {
+      gh_om_object *book = frame->box_item_drop.create.object;
+      if (book && gh_om_r204_book_mark(book, parent, s->b.voices, pc))
+        return GH_OBJSTEP_CALLEE;
+      pickup->stage = 3;
+    }
+    if (pickup->stage == 3) {
+      if (gh_scene_message_delete_by_id_002aec40(&s->scene_ui, 0x30f0, pc))
+        return GH_OBJSTEP_CALLEE;
+      pickup->stage = 4;
+    }
+    *pc = 0;
+    return GH_OBJSTEP_OK;
+  }
+  return GH_OBJSTEP_ARGUMENT;
+}
+
 static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pickup *pickup,
  const gh_title_player_view *item,uint32_t *frontier)
 {
@@ -18775,6 +18940,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   return GH_OBJSTEP_ARGUMENT;
  const int16_t room=s->b.work->room;
  const uint32_t kind=u32(item->bytes+0x2fc)>>16;
+ if(room==0x204&&kind==0x3da)return r204_ticket_book_award(s,pickup,item,frontier);
  if(kind==0x3e2||gh_om_roulette_orbs(kind)){
   gh_om_item_heat_benefit *call=&pickup->heat_benefit;
   const gh_om_item_heat_benefit_bindings b={.factory=&s->om_factory,.init=s->b.init,.work=s->b.work,
@@ -18824,7 +18990,12 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
                       gh_om_factory_runtime_item_owner(&s->om_factory, item, 0x3d9, &r204_key_owner) &&
                       r204_key_owner && r204_key_owner->initialization &&
                       r204_key_owner->initialization->stage == 4;
- const int road_key = ((room == 0x200 || room == 0x506) && kind == 0x3d9) || r204_key;
+ const gh_om_object *r201_owner = NULL;
+ const int pair_key = room == 0x201 && kind == 0x3d9 && s->r201_work.pointer && s->room_state.active &&
+                      s->room_state.size >= 8 && !(u32(s->room_state.active + 4) & 0x80000000u) &&
+                      gh_om_factory_runtime_item_owner(&s->om_factory, item, kind, &r201_owner) &&
+                      r201_owner && r201_owner->initialization && r201_owner->initialization->stage == 4;
+ const int road_key = ((room == 0x200 || room == 0x506) && kind == 0x3d9) || r204_key || pair_key;
  const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
  /* 429AC0 selects 1C1794 (500) or 1C17D8 (200) before 1C2408. */
  const int large_currency=kind==0x3c3&&gh_om_runtime_pickup_supported(room,kind);
@@ -19847,7 +20018,7 @@ static gh_game_services_status destroy_om(gh_game_services *s,
        gh_om_r700_36a_effect_owner(&object->initialization->model,NULL)==object)&&
      !(object->runtime_kind==0x3b8&&object->initialization&&object->em11_factory==&s->om_factory&&
        gh_om3b8_registered_owner(&object->initialization->model,NULL)==object)&&
-     !(((object->runtime_kind==0x365&&(s->b.work->room==0x202||s->b.work->room==0x206||s->b.work->room==0x700))||
+     !(((object->runtime_kind==0x365&&(s->b.work->room==0x201||s->b.work->room==0x202||s->b.work->room==0x206||s->b.work->room==0x700))||
         (object->runtime_kind==0x37e&&s->b.work->room==0x704&&gh_om_r704_37e_resource(object)))&&object->initialization&&
        gh_om_r202_dagger_owner(&object->initialization->model,NULL)==object)&&
      !(object->runtime_kind==0x36e&&s->b.work->room==0x700&&object->initialization&&

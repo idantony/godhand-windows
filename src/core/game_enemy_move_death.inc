@@ -473,6 +473,18 @@ static int r204_3b7_fallback_drop(const gh_enemy202_move *s)
   return r204_3b7_corpse(s, 0);
 }
 
+int gh_enemy_r201_pair_retirement_owner(const gh_enemy202_move *s, const gh_enemy_actor *a)
+{
+  if (!s || !a || s->enemy != a || s->death_fade_phase != DEATH_FADE_RELEASE_ACTOR ||
+      s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 || s->stage != 8 ||
+      !gh_r201_pair205_death_model(&a->entry.initialize.model.model))
+    return 0;
+  const uint8_t *p = a->entry.object.view.bytes;
+  return word(p + 0x2f4) == 0x30202u && r202_escort_death_owner(s, p) &&
+         (word(p + 0x16d0) & 0x30000u) == 0x30000u && p[0x617] == 1 && isfinite(number(word(p + 0x600))) &&
+         number(word(p + 0x600)) <= 0 && number(word(p + 0x24c)) == 0;
+}
+
 int gh_enemy_r204_retirement_owner(const gh_enemy202_move *s, const gh_enemy_actor *a)
 {
   if (!s || !a || s->enemy != a || s->death_fade_phase != DEATH_FADE_RELEASE_ACTOR ||
@@ -986,6 +998,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
           s->death_fade_phase = DEATH_DROP_AUTHORED;
         } else if (r506_retained_authored_drop(s, p, item) || r605_retained_reward(s, p, item) ||
                    r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key ||
+                   (item==0x3d9&&gh_enemy201_is_pair_carrier(&entry->request,entry->b.work->room,stamp,p[0x1650],word(p+0x564)))||
                    r203_retained_drop(s, p, item) ||
                    (item == 0x3c3 &&
                     (r702_take19_authored_currency(s, p) || r802_exchanged_currency(s, p) ||

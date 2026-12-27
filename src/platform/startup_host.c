@@ -467,8 +467,8 @@ static gh_game_door_bindings scene_door_bindings(gh_startup_host *h,const gh_gam
         .scenario={s->scenario_bytes,s->scenario_bytes_size,s->scenario},.messages=s->scene_ui,
         .prepare=s->prepare,.player=s->title_player,.scene_step=s->step,.fade=&h->fade,.display=&h->display,
         .external=scene_door_player_aux,.context=h,
-        .same_room=(h->work.room==0x101||h->work.room==0x200||h->work.room==0x204||
-                    h->work.room==0x501)?scene_door_same_room:NULL};
+        /* Game services validate the live room, jump and target at both door phases. */
+        .same_room=scene_door_same_room};
     return b;
 }
 static gh_checkpoint_bindings scene_checkpoint_bindings(gh_startup_host *h,
@@ -2396,6 +2396,8 @@ static gh_action_step_status room_stage2_action(void *context,uint32_t entry,voi
     }
     if((host->work.room==0x303||host->work.room==0x506||gh_room_boss_message(host->work.room))&&entry==0x2c2330)
         return gh_game_services_r103_message_action(host->services,argument,frontier);
+    if(entry==0x1c20c8&&host->work.room==0x204)
+        return gh_game_services_r700_casket_action(host->services,argument,frontier);
     if(entry==0x2c2138)
         return gh_game_services_stage2_gate_action(host->services,entry,argument,frontier);
     if(entry!=0x2c2078){*frontier=entry;return GH_ACTION_STEP_UNSUPPORTED;}

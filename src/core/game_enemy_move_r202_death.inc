@@ -55,6 +55,10 @@ int gh_enemy_r202_reaction_sound_request(const gh_actor_model*model,const gh_mot
           bound_recovery_row(s, 0x1634);
  }
 
+ if (gh_r201_pair205_death_model(model))
+   return q == &s->reaction_sound && s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25e790 &&
+          s->death_phase == 4 && q->program == 8 && gh_r202_escort_bound_death(m) &&
+          r202_escort_death_owner(s, p);
  if(a->entry.request.entry_number){
   if(!gh_r202_escort_model(model,&a->entry.object.view)||m->b.model!=model)return 0;
   if(q==&s->reaction_sound){

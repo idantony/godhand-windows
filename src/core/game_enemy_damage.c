@@ -6926,8 +6926,51 @@ static int twin_evade_strike_post(const gh_enemy_actor *enemy,const gh_title_pla
  * 20A690 excludes dependency 208 from the bank-1 program-2A override. */
 /* The MD2 205 attendants publish their own Take. They share the
  * ordinary standing damage path but do not queue the MD1 2A sound. */
+/* R201's two appearance14 EM08 attendants keep their own completed
+ * 242388 wait C1 when PL00 publishes Give07. Native205 uses the same
+ * original selector2/0/1 standing Take and saturated debit as its peers. */
+static int r201_pair_square_take(const gh_enemy_actor *enemy, const gh_title_player_view *player, int post)
+{
+  if (!enemy || !player)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_model *model = &e->initialize.model.model;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  const uint8_t *p = e->object.view.bytes;
+  if (!p || e->object.view.size < 0x1898 || !e->b.work || e->b.work->room != 0x201 ||
+      !gh_enemy_stage2_is_cem00_entry(&e->request, 0x201) || e->request.object_kind != 0x208 ||
+      e->request.dependency_kind != 0x205 || e->request.entry_number < 2 || e->request.entry_number > 3 ||
+      e->request.appearance != 14 || e->request.flags != 0x40020000u || e->request.dependency_flags ||
+      e->initialize.model.occurrence != 2 || e->resource.file_extent != 4093120u ||
+      !gh_enemy_entry_model_has_registered_resource(model) || m->b.model != model ||
+      m->b.resource != e->resource.bytes || m->b.resource_bytes != e->resource.file_extent ||
+      word(p + 0x564) != 0x205 || (word(p + 0x2fc) >> 16) != 0x208 ||
+      word(p + 0x1644) != e->request.flags || word(p + 0x1648) != 0x205 || word(p + 0x164c) ||
+      p[0x1650] != 14 || p[0x1651] != e->request.entry_number ||
+      half(p + 0x640) != e->request.entry_number || !registered_player_take(enemy, body, player, 0x208) ||
+      !owned_reaction_invocation(enemy) || !square_combo_packet(body) || word(body->bytes + 0x4c) > 4 ||
+      word(player->bytes + 0x2f4) != 0x10b00u || p[0x17c3] || p[0x17b9] != 2 || p[0x17ba] ||
+      p[0x17bb] != 1 || p[0x17bc] || p[0x17bd] != 1 || enemy->timers.held || enemy->timers.loose ||
+      enemy->timers.room_weapon_handle || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x708) ||
+      (word(p + 0x16d0) & 0x46020u) || (word(p + 0x16d4) & 0x180040u) || !(number(p + 0x1740) <= 0) ||
+      !(number(p + 0x1734) <= 0) || !(number(p + 0x17cc) <= 0))
+    return 0;
+  if (post) {
+    const uint32_t saved = word(p + 0x17ac);
+    const uint32_t power = word(body->bytes + 0x4c);
+    if (!saved || saved > 0x7fff || word(p + 0x17b4) != power ||
+        half(p + 0x54a) != (saved > power ? saved - power : 0) ||
+        word(p + 0x2f4) != (saved > power ? 1u : 2u))
+      return 0;
+  } else if (word(p + 0x2f4) != 0x17c00u || !half(p + 0x54a) || half(p + 0x54a) >= 0x8000)
+    return 0;
+  return arena_motion_sample_pair(m, p, 0x1560, 0x1564, 0, 0, 0, 0);
+}
+
 static int escort_square_take(const gh_enemy_actor *enemy,const gh_title_player_view *player,int post)
 {
+ if(r201_pair_square_take(enemy,player,post))return 1;
  const gh_actor_motion *m=&enemy->motion.motion;
  const gh_title_player_view *a=&enemy->entry.object.view;
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
@@ -7652,6 +7695,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
          !(power == ((half(view->bytes + 0x3ac) & 0x100u) ? 6 : 3) && word(view->bytes + 0x564) == 0x252 &&
            em52_wait_square(enemy, player, 0)) &&
          !(power == 3 && word(view->bytes + 0x564) == 0x205 && escort_square_take(enemy, player, 0)) &&
+         !(power == 4 && r201_pair_square_take(enemy, player, 0)) &&
          !(power == (half(view->bytes + 0x3ac) == 0x901 ? 6 : 3) &&
            partner_square_take(enemy, player, 0)) &&
          !(r200_em1a_triangle(enemy, view->bytes) && power == 12 &&

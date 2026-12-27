@@ -82,6 +82,9 @@ typedef struct gh_om_frame_state {const gh_om_factory *factory;gh_om_object *obj
  gh_om_box_item_drop box_item_drop;
  gh_om_item_pickup pickup;
  gh_om_sub_binding sub_motion;gh_effect_create_call activation_effect;uint8_t om35d_activation_stage;
+ /*R204 book20/21/22/23 transaction. Unlike om35d's per-call cursor,
+  *6=display countdown,7=box fade,8=book/UI cleanup,9=done survive NextCall. */
+ uint8_t r204_book_stage;
  uint8_t runtime_bound,special_phase,box_lottery_phase;
  struct {float delta[3];uint32_t cursor;const gh_title_player_view*player;} ol21;
  gh_om_sub_rotation_call control_motion;uint32_t lever_action_entry;uint8_t lever_action_phase;

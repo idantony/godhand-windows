@@ -3,6 +3,7 @@
 #include "game_actor_motion_r700_em24_wide45.h"
 #include "game_player_frame.h"
 #include "game_actor_motion_r204_unarmed.h"
+#include "game_actor_motion_r204_far_exchange.h"
 #include "game_om364_runtime_owner.h"
 #include "game_actor_motion_em26_32.h"
 #include "game_om_r700_36a_flight.h"
@@ -2050,7 +2051,19 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
         r204_md0_receiver == &b->player->view && w(take + 0x60) == 3 && override_bank == UINT32_MAX &&
         !half(take + 0x44) && s->pending_damage_kind == 0x37 && half(take + 0x46) == 0x37 &&
         take_power > 0 && take_power <= INT32_MAX && !residual && s->pending_damage == (int32_t)take_power;
-    int stage78_melee_take = r700_em24_wide_take || r204_md0_take;
+    gh_title_player_view *r204_far_receiver = NULL;
+    const uint32_t r204_far_residual = s->pending_damage_kind == 0x3f ? take_power / 4u : 0;
+    const int r204_far_take =
+        registered_r200 && take_model->motion_owner &&
+        gh_r204_far_exchange_attack_bound(take_model->motion_owner) &&
+        source == &take_model->enemy_entry->object.view && b->take_object->state == b->init &&
+        b->take_object->group == 2 && !gh_hitarea_object_actor(b->take_object, &r204_far_receiver) &&
+        r204_far_receiver == &b->player->view && w(take + 0x60) == 3 && override_bank == UINT32_MAX &&
+        !half(take + 0x44) && half(take + 0x46) == s->pending_damage_kind &&
+        (s->pending_damage_kind == 0x37 || s->pending_damage_kind == 0x3f) && take_power > 0 &&
+        take_power <= INT32_MAX && residual == r204_far_residual &&
+        s->pending_damage == (int32_t)(take_power - r204_far_residual);
+    int stage78_melee_take = r700_em24_wide_take || r204_md0_take || r204_far_take;
     if (!r700_em24_wide_take && registered_r200 && take_model->motion_owner &&
         (em11 || em4f || em26 || gh_r702_em24_binding(&take_model->motion_owner->b) ||
          /*Original437150[224-202] ->21C2A4 is shared by R700's real

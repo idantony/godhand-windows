@@ -1,4 +1,5 @@
 #include "game_actor_motion_r200_em29_368.h"
+#include "game_actor_motion_r202_escort_death.h"
 #include "game_actor_motion_r200_em28_death.h"
 #include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_r200_em00_grab.h"
@@ -492,6 +493,11 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
       (s->motion.offset == rd(s->b.resource + 0x1340) && s->sequence_offset == rd(s->b.resource + 0x1344))))
    return admitted | 8u;
 
+ /*25EC50's bit8 belongs to the actual R201 EM08 native205 death
+  * C1 as well. Keep the real paid3 ledger and current invocation. */
+ if (gh_r201_pair205_death_model(model) && gh_r202_escort_bound_death(s) && rd(p + 0x2f4) == 0x10002u &&
+     gh_actor_motion_matches_enemy_call(model->enemy_entry, s, 0, 1, 0))
+   return admitted | 8u;
  /* R202 marks both the standing hit and standing death with bit 8.
   * Verify the issued C1 and HP transition before sampling either clip. */
  if(s->b.work&&s->b.work->room==0x202&&model->enemy_entry&&

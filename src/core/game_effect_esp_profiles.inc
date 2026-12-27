@@ -424,7 +424,9 @@ static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
     !gh_game_objects_validate_source(issued->partner_resource.source.owner,&issued->partner_resource.source,
       issued->partner_resource.bytes,issued->partner_resource.file_extent))return 0x252;
  if(issued&&issued->r202_escort_death&&counter_emitter_actor_live(issued)&&
-    gh_r202_escort_model(model,actor)&&issued->provider_model==model&&issued->partner_resource.source.owner&&
+    (gh_r202_escort_model(model,actor)||
+     (gh_r201_pair205_death_model(model)&&actor==&model->enemy_entry->object.view))&&
+    issued->provider_model==model&&issued->partner_resource.source.owner&&
     issued->partner_resource.file_extent_known&&issued->partner_resource.file_extent<=issued->partner_resource.size&&
     !gh_game_objects_validate_source(issued->partner_resource.source.owner,&issued->partner_resource.source,
       issued->partner_resource.bytes,issued->partner_resource.file_extent))return 0x205;

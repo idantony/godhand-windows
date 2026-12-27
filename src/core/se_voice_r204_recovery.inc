@@ -73,7 +73,7 @@ static int r204_md0_recovery_voice(const struct voice *v, const gh_sequence_soun
         {0x00aa000b, 0, 0}, {0x00aa0014, 0, 0}, {0x00aa001c, 0, 0}, {0x00aa0001, 0, 0}};
     const uint8_t *seq = e->resource.bytes + m->sequence_offset;
     return h(seq + 0xc) == 0x20 && h(seq + 0xe) == 4 &&
-           m->pending_sound.sequence_record == seq + 0x20 + 12 * o->record_index &&
+           !memcmp(m->pending_sound.sequence_record, seq + 0x20 + 12 * o->record_index, 12) &&
            !memcmp(m->pending_sound.sequence_record, records[o->record_index], 12);
   }
   if (!o || !m->bound || !m->complete || !m->sequence_valid || m->b.model != model ||

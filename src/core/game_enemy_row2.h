@@ -40,6 +40,13 @@ static inline int gh_enemy201_is_r200_key_carrier(const gh_enemy_request *reques
 /* Same original cEm00 factory/Init for authored R200 and R204 placements. */
 int gh_enemy205_is_r204_entry(const gh_enemy_request *,uint16_t room);
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *,uint16_t room);
+/* REL FD0 can assign its one floor key to either surviving thrower. */
+static inline int gh_enemy201_is_pair_carrier(const gh_enemy_request *r, uint16_t room, unsigned stamp,
+                                              unsigned appearance, uint32_t dep)
+{
+  return room == 0x201 && (stamp == 2 || stamp == 3) && appearance == 14 && dep == 0x205 &&
+         gh_enemy_stage2_is_cem00_entry(r, room) && r->entry_number == stamp;
+}
 /* R608 original EM14 app23 bridge-event actor, before and after2761B0. */
 int gh_enemy214_is_r608_entry(const gh_enemy_request *,uint16_t);
 int gh_enemy_is_cem00_placement(const gh_enemy_request *,uint16_t room);
