@@ -39,6 +39,32 @@ class SplitTests(unittest.TestCase):
                 self.assertIn(b'static int second', fragment)
                 self.assertNotIn(b'static int first', main)
 
+    def test_keep_separator_bytes_comments_and_line_endings(self):
+        for newline in (b'\n', b'\r\n'):
+            for suffix in (b'', b'\n', b' \t\n\n'):
+                with self.subTest(newline=newline, suffix=suffix):
+                    source = (b'int f(void) {}\n/* comment */\n' + suffix +
+                              b'int after(void) {}\n').replace(b'\n', newline)
+                    main, fragment = TOOL.split(source, 'int f', 'int after', 'group.inc',
+                                                keep_separator=True)
+                    include = b'#include "group.inc"' + newline
+                    self.assertEqual(fragment, b'int f(void) {}' + newline + b'/* comment */' + newline)
+                    self.assertEqual(main, include + suffix.replace(b'\n', newline) +
+                                     b'int after(void) {}' + newline)
+                    self.assertEqual(main.replace(include, fragment), source)
+                    self.assertEqual(TOOL.split(source, 'int f', 'int after', 'group.inc'),
+                                     TOOL.split(source, 'int f', 'int after', 'group.inc',
+                                                keep_separator=False))
+
+    def test_keep_separator_retains_interior_blanks_and_directives(self):
+        source = b'#if X\nint f(void) {}\n\n/* kept */\n#endif\n\n\nint after(void) {}\n'
+        main, fragment = TOOL.split(source, '#if X', 'int after', 'group.inc',
+                                    keep_separator=True)
+        self.assertTrue(fragment.endswith(b'#endif\n'))
+        self.assertIn(b'{}\n\n/* kept */', fragment)
+        self.assertTrue(main.startswith(b'#include "group.inc"\n\n\n'))
+        self.assertEqual(main.replace(b'#include "group.inc"\n', fragment), source)
+
     def test_comment_marker_and_bytes_markers(self):
         source = b'/* group */\nint f(void) {return 1;}\n/* end */\n'
         main, fragment = TOOL.split(source, b'/* group */', b'/* end */', 'group.inc')
@@ -129,6 +155,14 @@ class SplitTests(unittest.TestCase):
                 with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as caught:
                     TOOL.main(args + ['--output-dir', str(target)])
                 self.assertEqual(caught.exception.code, 2)
+            separated = root / 'separated'
+            run(['--keep-separator', '--output-dir', str(separated)])
+            main = (separated / 'unit.c').read_bytes()
+            fragment = (separated / 'helpers.inc').read_bytes()
+            self.assertTrue(fragment.endswith(b'}\n'))
+            self.assertFalse(fragment.endswith(b'\n\n'))
+            self.assertIn(b'#include "helpers.inc"\n\nstatic int after', main)
+            self.assertEqual(main.replace(b'#include "helpers.inc"\n', fragment), SOURCE)
             self.assertEqual(source.read_bytes(), SOURCE)
 
 

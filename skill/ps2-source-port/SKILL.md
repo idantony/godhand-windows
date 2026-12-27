@@ -1819,7 +1819,13 @@ that the snapshot, object cache and build receipts track each include.
 Preserve function order, static linkage and LF normalization. Use
 [scripts/split-local-include.py](scripts/split-local-include.py) with
 `source.c --start PREFIX --end NEXT_PREFIX --inc group.inc --check`.
-Use unique column-zero prefixes for whole functions. To inspect the
+Use unique column-zero prefixes for whole functions. Add
+`--keep-separator` to leave trailing blank lines after the include in
+the parent file. This keeps the extracted file clean under `git diff
+--check` and preserves exact expansion. Check source byte counts before
+building large trials. When multiple contributors use the same working
+tree, record each finished patch's hash at merge time and check again
+before building. A changed patch needs a new review and a new identifier. To inspect the
 candidate files, replace `--check` with `--output-dir EMPTY_DIRECTORY`.
 Verify the re-expanded bytes against the original and compile the actual
 owner before adopting the change. Place declarations before the first

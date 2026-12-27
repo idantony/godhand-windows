@@ -1,5 +1,58 @@
 {
   "schema_version": 1,
+  "stage3_keys": {
+    "source": "2a5a4f8b02441234f7a74f4bd824e89c665bde4b",
+    "windows_source": "e1bbaf3af69226234bdb57bfcf27b34d64d1cf8f",
+    "date": "2026-12-27",
+    "scope": "Assisted positioning, player protection and one-HP target setup. Native punch, defeat, pickup and gate logic. Separate Windows and CPU endings.",
+    "windows_to_r303": {
+      "updates": 22600,
+      "scene_presentations": 6400,
+      "matching_gameplay_samples": 21877,
+      "capture_pairs": 8,
+      "skipped_draw_intervals": 8,
+      "accepted_exit_waits": 141,
+      "se_nodes_differences": 120,
+      "raw_ready_differences": 84,
+      "strict_verification_passed": false,
+      "player_hit_tick": 22563,
+      "player_hp": [
+        100,
+        72
+      ],
+      "visual_issues": [
+        "R300 background gaps",
+        "First guard capture off camera"
+      ]
+    },
+    "cpu_to_r304": {
+      "first_room": "R102",
+      "last_tick": 47748,
+      "short_replay": {
+        "first": 724,
+        "last": 23400,
+        "reference_first": 25072,
+        "overlap_ticks": 22677,
+        "matching_enemy_records": 56530,
+        "r300_defeats": [
+          20836,
+          20902,
+          21028
+        ],
+        "r303_ready": 21351,
+        "boss_hp_before_assist": 1372,
+        "boss_defeat": 22255,
+        "r304_ready": 22616,
+        "r304_initial_actors": 10
+      }
+    },
+    "limits": [
+      "Full-health R303 combat",
+      "R303 partner event",
+      "R304 encounter completion",
+      "Windows presentation through R304"
+    ]
+  },
   "stage3_street": {
     "source": "6c6d4988422fe382bc945fff2575e33ba2904484",
     "date": "2026-12-27",

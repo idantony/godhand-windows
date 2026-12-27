@@ -12,10 +12,11 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
-**An assisted Windows replay reached the opening street of Stage 3.**
-The replay used player protection, assisted positioning and one-HP enemies.
-The original stone puzzle, boss defeat and stage transitions ran.
-[Route, capture details and remaining gaps](docs/PROGRESS.md#stage3-street)
+**Windows now shows the Stage 3 street key, the open door and the R303 boss fight.**
+The boss landed a hit that took the player from 100 HP to 72. A separate CPU
+replay used assisted positioning and reduced enemy HP to defeat the boss,
+collect the next key and enter R304. Full-health combat remains unverified.
+[Route, graphics and audio limitations](docs/PROGRESS.md#stage3-keys)
 
 **An assisted Windows replay collected all three R101 cards and entered the
 R104 boss fight.** A separate CPU run continued from the R102 fight through
@@ -772,9 +773,11 @@ substantial verified milestones.
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
 
-**Windows 版辅助回放已进入第三关街道。**
-测试使用玩家保护、辅助定位和敌人 1 血，经过原版推石机关、首领战和关卡转场。
-[路线、画面验证与剩余问题](docs/PROGRESS.md#stage3-street)
+**Windows 已能显示第三关街道拿钥匙、开门和 R303 首领战。**
+首领击中玩家，玩家生命值从 100 降到 72。另一次 CPU 回放使用辅助定位，
+把目标降到 1 点血后出拳击倒首领，拾取下一把钥匙并进入 R304。
+常规血量下的完整战斗仍待验证。
+[路线、画面与音频限制](docs/PROGRESS.md#stage3-keys)
 
 **Windows 图形版辅助测试已在 R101 拿齐三张卡，开门进入 R104 首领战。**
 另一次 CPU 回放从 R102 的战斗出发，经过 R103 重试战、侧门四波敌人和第一关结算，

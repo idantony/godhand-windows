@@ -5,6 +5,47 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="stage3-keys"></a>
+## Stage 3 street key and R303 boss / 第三关街道钥匙和 R303 首领战
+
+Two assisted routes share the same street encounter. The first two guards
+went down at updates 20,836 and 20,902 of the shorter CPU replay. The room
+script released the carrier. He jumped from the ledge, landed and fell to a
+punch at 21,028. The original pickup and door routines led to R303. EV3A
+played and the boss entered combat.
+
+- **Windows** ran 22,600 updates on the first route. The boss hit the player
+  at 22,563, reducing HP from 100 to 72. The hidden, muted run presented
+  6,400 scenes and matched 21,877 CPU gameplay samples. Eight intervals
+  skipped drawing while simulation continued. All eight world and composite
+  image pairs contained visible output. Two street views have black gaps in
+  the background and the first guard capture missed the actors. All 141 exit
+  waits were accepted. The audio comparison still differs on 120 node counts
+  and 84 raw readiness samples.
+- **CPU** took a second route through R304. The test positioned the player and
+  reduced selected enemies to one HP, including the 1,372 HP boss at 22,240.
+  The player's strike at 22,255 interrupted an attack. The game awarded the
+  boss key and R304 became active at 22,616 with ten initial actors. The long
+  run from R102 ended at 47,748. Its last 22,677 updates and 56,530 enemy
+  records matched the shorter replay with relative scene and player counters.
+  The full-health fight, partner event and subsequent R304 objectives still
+  need verification. Setup controls stay out of the player build.
+
+两条路线都使用辅助定位和降血。短回放中，两名守卫在第 20,836 和 20,902 次更新倒下。
+原版脚本解除持钥匙敌人的暂停，他从高台跳下，落地后在第 21,028 次更新被击倒。
+玩家拾取钥匙、开门，进入 R303，看完 EV3A 过场后与首领交手。
+
+- **Windows 画面**覆盖第一条路线的 22,600 次更新。首领在第 22,563 次更新击中玩家，
+  玩家生命值从 100 降到 72。隐藏静音测试实际显示 6,400 个场景帧，8 段跳过绘制，
+  模拟持续运行。21,877 次游戏状态与 CPU 回放一致。8 组场景和合成图均有画面，
+  其中两张街景背景有黑色缺口，第一张守卫截图未拍到人物。141 次离场等待均获接受，
+  音频节点数仍有 120 处差异，原始就绪状态有 84 处差异。
+- **CPU 路线**继续到 R304。测试将首领从 1,372 点血降至 1 点，玩家在第 22,255 次
+  更新出拳打断其攻击并击倒首领。拾取钥匙后，第 22,616 次更新进入 R304 的活动状态，
+  首批 10 名角色已加载。从 R102 连续运行到第 47,748 次更新的长回放和短回放对齐后，
+  22,677 次更新及 56,530 条敌人记录一致。常规血量完整首领战、同伴事件和 R304 后续
+  目标仍待验证。正式程序不包含测试定位或降血控制。
+
 <a id="stage3-street"></a>
 ## Stage 2 clear to Stage 3 / 从第二关结算到第三关街道
 

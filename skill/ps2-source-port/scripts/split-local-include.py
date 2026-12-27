@@ -2,7 +2,9 @@
 """Extract complete C functions without changing their bytes.
 
 Markers are unique, nonempty literal prefixes at column zero. The start line
-is included; the end line is excluded. No whitespace is stripped or moved.
+is included; the end line is excluded. By default all selected bytes move.
+With --keep-separator, trailing blank lines stay after the include in main.
+Neither mode strips bytes; expanding the include restores the source.
 This deliberately conservative lexer rejects incomplete lexical constructs,
 unbalanced delimiters/conditionals, and boundaries inside a function/directive.
 It is a structural check, not a C compiler or preprocessor.
@@ -74,11 +76,13 @@ def _clean(data, boundaries=()):
     return bytes(out)
 
 
-def split(source_bytes, start_line_marker, end_line_marker, inc_basename):
+def split(source_bytes, start_line_marker, end_line_marker, inc_basename, *, keep_separator=False):
     """Return (main_bytes, fragment_bytes); raise ValueError on unsafe input.
 
     Replacing the single emitted include line with fragment_bytes reconstructs
     source_bytes exactly. LF and CRLF are preserved, including adjacent blanks.
+    With keep_separator=True, trailing whitespace-only lines remain in main,
+    after the include. Comments and the last content line ending still move.
     Mixed line endings, C line splices and conditional boundary crossings are
     rejected rather than guessed. Input is never changed or written.
     """
@@ -162,9 +166,18 @@ def split(source_bytes, start_line_marker, end_line_marker, inc_basename):
         raise ValueError('truncated C construct')
     if not functions or bytes(clean[last_close:end]).strip():
         raise ValueError('fragment must end after a complete function group')
-    fragment = source[start:end]
+    fragment_end = end
+    if keep_separator:
+        # Leave only complete trailing blank lines in main. Comments and the
+        # last content line terminator belong to the fragment. Slice original
+        # bytes to preserve spaces, tabs and LF/CRLF exactly.
+        for line in reversed(source[start:end].splitlines(keepends=True)):
+            if not line.endswith(newline) or line[:-len(newline)].strip(b' \t'):
+                break
+            fragment_end -= len(line)
+    fragment = source[start:fragment_end]
     include = b'#include "' + name + b'"' + newline
-    main = source[:start] + include + source[end:]
+    main = source[:start] + include + source[fragment_end:]
     if main[:start] + fragment + main[start+len(include):] != source:
         raise ValueError('internal re-expansion mismatch')
     return main, fragment
@@ -178,11 +191,14 @@ def main(argv=None):
     parser.add_argument('--inc', required=True, help='same-directory .inc basename')
     parser.add_argument('--output-dir', type=Path, help='new or empty directory; source is never overwritten')
     parser.add_argument('--check', action='store_true', help='report only, even when output-dir is supplied')
+    parser.add_argument('--keep-separator', action='store_true',
+                        help='leave trailing blank separator lines after the include in main')
     args = parser.parse_args(argv)
     try:
         source = args.source.resolve(strict=True)
         original = source.read_bytes()
-        main_bytes, fragment = split(original, args.start, args.end, args.inc)
+        main_bytes, fragment = split(original, args.start, args.end, args.inc,
+                                     keep_separator=args.keep_separator)
         if source.name.casefold() == args.inc.casefold():
             raise ValueError('source and fragment filenames collide')
         written = []

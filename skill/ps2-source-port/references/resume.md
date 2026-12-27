@@ -1,5 +1,29 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 3 keys, gameplay source 2a5a4f8b
+
+Use the R300 admission to test a new route before running the long prefix.
+On the calibrated fixture the local ready tick is 734. Spot-check the real
+guard defeats at 812 and 878, script release at 934, landing at 988 and
+carrier defeat at 1004. Preserve the physical model when a texture exchange
+changes the live dependency. For the final Move, check the spring allocation
+table and a null spring pointer separately from manager publication.
+
+Only approach a registered, settled key. Check the award, key debit,
+blocking message, jump reset, door request and destination ready separately.
+Stop repeated Circle input once the door starts fading. Use fresh Start and
+Cross edges on the save map. Continuing Circle can reopen the save prompt.
+Use the actual ready boundary for each room. Recheck it when audio timing
+changes. The R303 boss's lethal reaction retains the body in phase 6.
+The R304 route needs a separate test from the partner event and the
+full-health fight. Check the two authored doors individually. The side
+route uses JMP2 to R301. Verify the chest and return key before JMP1.
+
+Short replay 724–23400 matched long 25072–47748 including 56530 enemy
+records. Player positioning and low HP are private fixture controls only.
+The previous Windows capture on e1bbaf3a stops in R303. Record the missing
+street background and mismatched audio readiness when reporting it.
+
 ## Stage 3 street, gameplay source 6c6d4988
 
 R102 through the R300 street matches the short fixture from tick 724
