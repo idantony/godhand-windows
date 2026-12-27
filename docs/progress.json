@@ -1,5 +1,70 @@
 {
   "schema_version": 1,
+  "assisted_fresh_start": {
+    "date": "2026-12-28",
+    "source_changes": "bec4292d2161d34d7bc6dea115dd8e005498966f",
+    "scope": "CPU probe with the factory audio and grab changes, private scripted controls and combat assists. No continuous rendering or unassisted play claim.",
+    "fresh_start": {
+      "updates": 178905,
+      "input_rows": 178905,
+      "checkpoint_reads": 0,
+      "stage_entries": {
+        "100": 500,
+        "200": 60796,
+        "300": 80830,
+        "400": 97592,
+        "500": 113599,
+        "600": 135855,
+        "700": 148302,
+        "802": 159036
+      },
+      "ending": {
+        "023": 172371,
+        "022": 177649,
+        "020": 177939,
+        "100": 178223
+      },
+      "extra_neutral_title_polls": 1,
+      "unsupported_entries": 0,
+      "cannon_hits": 15,
+      "stop": "scheduled update limit"
+    },
+    "clear_save": "Absent card. Chose to leave without saving.",
+    "from_r102": {
+      "updates": 143181,
+      "input_rows": 143181,
+      "checkpoint_reads": 1,
+      "stage_entries": {
+        "102": 744,
+        "200": 25072,
+        "300": 45106,
+        "400": 61868,
+        "500": 77875,
+        "600": 100131,
+        "700": 112578,
+        "802": 123312
+      },
+      "ending": {
+        "023": 136647,
+        "022": 141925,
+        "020": 142272,
+        "100": 142521
+      },
+      "extra_neutral_title_polls": 1,
+      "unsupported_entries": 0,
+      "cannon_hits": 15,
+      "stop": "scheduled update limit"
+    }
+  },
+  "video_poker_payout_retry": {
+    "source": "64e33cdf8b35fa65097d6fd6787fa001c567e2cb",
+    "scope": "Production payout handler with a simulated missing panel on win and draw.",
+    "initial_gold": 1000,
+    "award": 200,
+    "previous_balance_after_retry": 1400,
+    "fixed_balance_after_retry": 1200,
+    "notification_count_after_retry": 1
+  },
   "assisted_campaign": {
     "date": "2026-12-28",
     "tested_source": "36c607360876e7ed81766825298f4f2e1cd6aee2",

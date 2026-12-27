@@ -12,10 +12,11 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
-**An assisted CPU run connected Stage 1 to the credits.**
-It started at the R102 checkpoint and used no further checkpoint loads.
-A separate new game reached Stage 4. Both runs used combat assists.
-[What the tests covered](docs/PROGRESS.md#campaign)
+**A fresh start reached the credits and returned to the opening fight.**
+A native CPU test crossed all eight stages without loading a checkpoint.
+It used scripted controls and combat assists. Continuous Windows rendering
+and a normal playthrough remain unverified.
+[Route and limits](docs/PROGRESS.md#fresh-start)
 
 **The Windows build now runs slot machines and Chihuahua Race alongside
 Blackjack and Video Poker.** Assisted runs paid out slot and race winnings and
@@ -838,9 +839,9 @@ substantial verified milestones.
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
 
-**一次辅助 CPU 测试从第一关连续跑到了片尾。**
-测试从 R102 检查点开始，中途没有再读检查点。另一条从空存档开始的路线
-进入了第四关。两条路线均使用战斗辅助。[测试范围](docs/PROGRESS.md#campaign)
+**从空存档开局，已连续跑到片尾并回到开场战斗。**
+原生 CPU 测试用脚本操作和战斗辅助走过八关，中途未读检查点。
+Windows 全程连续渲染和正常手玩仍待验证。[路线和限制](docs/PROGRESS.md#fresh-start)
 
 **Windows 版现在能运行老虎机、吉娃娃赛跑、二十一点和视频扑克。**
 辅助测试领到了老虎机和赛狗奖金，结算后可以继续操作。CPU 测试还验证了

@@ -5,8 +5,69 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="fresh-start"></a>
+## Fresh start through credits / 空存档开局至片尾
+
+The native CPU test started with a new profile, used the game's Continue
+after a death in R103 and reached all eight stages. No test checkpoint was
+loaded. At R406 the player could still have a factory footstep waiting to
+play when the room fade began. The fix checks the queued sound against the
+issuing player, the room, the selected sample and its decoded length.
+
+本次原生 CPU 测试从空存档启动，角色在 R103 死亡后使用游戏自带的续关功能，
+随后连续走过八关，中途未加载测试检查点。第四关 R406 淡出时，玩家的一条脚步声
+可能仍在等待播放。修复后会核对发出脚步声的角色、所在房间、选中的采样和解码长度。
+
+| Stage or event / 关卡或事件 | Room / 房间 | Update / 更新次数 |
+| --- | --- | ---: |
+| 1 | R100 | 500 |
+| 2 | R200 | 60,796 |
+| 3 | R300 | 80,830 |
+| 4 | R400 | 97,592 |
+| 5 | R500 | 113,599 |
+| 6 | R600 | 135,855 |
+| 7 | R700 | 148,302 |
+| 8 | R802 | 159,036 |
+| Credits / 片尾 | R023 | 172,371 |
+| Clear save / 通关存档 | R022 | 177,649 |
+| Title / 标题 | R020 | 177,939 |
+| Opening fight / 开场战斗 | R100 | 178,223 |
+
+A first run reached the clear-save screen but kept retrying the missing
+memory card. On the next run, two controller inputs selected and confirmed
+the exit without saving. The game requested one additional controller
+sample when resetting the title. The test supplied a neutral sample at
+that request and continued to the scheduled limit of 178,905 updates.
+
+首次测试在通关存档界面反复重试读取不存在的记忆卡。复测用方向键选择
+不保存，再按确认键退出。游戏重置标题时额外轮询了一次手柄，测试在收到
+请求时提供了一次空输入，随后运行到预设的 178,905 次更新上限。
+
+A separate test loaded R102 once. It reached the credits at 136,647,
+returned to the title at 142,272 and reentered the opening fight at
+142,521. It ended at its planned limit of 143,181 updates. Each run
+recorded one input and one native state per update. Neither encountered
+an unsupported entry. The extra controller poll was recorded separately.
+
+另一轮测试从 R102 读取一次检查点，在第 136,647 次更新进入片尾，
+第 142,272 次回到标题，第 142,521 次回到开场战斗。测试到预定的
+143,181 次更新结束。两轮每次更新都记录了输入和原生状态，均未遇到
+尚未实现的入口。标题重置时的额外手柄轮询另行记录。
+
+The run used scripted movement and buttons, player protection, reduced
+enemy HP, enemy holds, defeat marks, gate items, cannon input and faster
+movie polling. It skipped optional final lobby arenas. It did not test
+continuous Windows rendering, audible playback, normal difficulty or
+save compatibility throughout the campaign. The 850-update Windows
+startup check and 1,082 D3D11 sample checks are separate.
+
+本次测试使用脚本移动和按键、玩家保护、降低敌人血量、暂停敌人行动、标记击败、
+补给门卡、自动开炮和加速影片轮询，跳过了终章大厅的可选竞技场。
+全程连续渲染、实际听感、正常难度和存档兼容性尚待验证。独立 Windows 程序
+的 850 次启动更新和 1,082 个 D3D11 采样点属于单独检查。
+
 <a id="campaign"></a>
-## Stage 1 to the credits / 第一关至片尾
+## Earlier runs from Stage 1 / 早期第一关起跑记录
 
 One native CPU run loaded a single R102 checkpoint. It followed the original
 R103 death and Continue sequence, returned to collect the cards in R101
@@ -129,6 +190,21 @@ the full comparisons did not pass. The standalone startup check ran for
 以上分段测试使用 R704 检查点、首领战收尾辅助、脚本输入和角色定位，
 只绘制选定帧。底层音频就绪时机和活动音效数量仍有差异，完整比对未通过。
 独立程序另做了 850 次更新的启动检查，该检查未进入赌场。
+
+### Video Poker double-up payouts / 视频扑克翻倍结算
+
+A focused test deliberately interrupted the result panel after a payout.
+With a starting balance of 1,000 and an award of 200, retrying used to
+raise the balance to 1,400 and enqueue a second HUD notification. Both
+the win and draw paths now resume the panel with 1,200 and one notification.
+The test also covers a partial payout, a full notification queue, a failed
+gold update and collection in increments of ten. It calls the same payout
+function as the game. The interruption was injected for this test.
+
+定向测试在发奖后模拟结算面板加载失败。初始余额 1,000，奖金 200，修复前
+重试会让余额升到 1,400，并重复显示金币提示。现在赢局和平局恢复后都保留
+1,200，只增加一次提示。测试直接调用游戏的结算函数，还覆盖领了一部分后
+快速收款、提示队列已满、写入失败及每次领取 10 金币的情况。
 
 ### Table games / 牌局
 
