@@ -457,6 +457,17 @@ target flags. A first pass can use the nearest consumers of each edited file.
 The scan considers literal quoted includes, including those in inactive
 branches. Always run the normal dependency-aware build for acceptance.
 
+With a Clang-based compiler, a temporary virtual file system overlay
+can check proposed C edits before writing a new source snapshot. Map
+each original absolute path to a temporary file, set
+`use-external-names` to false and pass the overlay to
+`-ivfsoverlay` with `-fsyntax-only`. Include new headers and nested fragments.
+Use the project's target, defines, include paths, warnings and floating
+point options. Verify the overlay with a deliberate syntax error in a
+temporary copy before relying on it. Remove the temporary tree after the
+check. Keep captured inputs immutable when testing an alternate suffix.
+Record its starting update and any neutral extension.
+
 As native module counts grow, Windows process argument limits can fail linking
 before the compiler starts. Use compiler response files with tested path/token
 encoding instead of shortening evidence paths or dropping inputs. Fingerprint

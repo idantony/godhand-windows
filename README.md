@@ -12,10 +12,10 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
-**An assisted Windows replay opened the R205 gate and entered R110.**
-The player collected both keys, spent them at the exit and reached the
-EV03 cutscene. Unaided progression and audio timing remain open.
-[Replay conditions and limits](docs/PROGRESS.md#r205-exit)
+**An assisted Windows replay reached the opening street of Stage 3.**
+The replay used player protection, assisted positioning and one-HP enemies.
+The original stone puzzle, boss defeat and stage transitions ran.
+[Route, capture details and remaining gaps](docs/PROGRESS.md#stage3-street)
 
 **An assisted Windows replay collected all three R101 cards and entered the
 R104 boss fight.** A separate CPU run continued from the R102 fight through
@@ -772,9 +772,9 @@ substantial verified milestones.
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
 
-**Windows 图形版辅助回放已打开 R205 大门，进入 R110。**
-玩家拾取两把钥匙，在出口消耗后进入 EV03 过场。无辅助推进和音频时序仍需验证。
-[回放条件与验证范围](docs/PROGRESS.md#r205-exit)
+**Windows 版辅助回放已进入第三关街道。**
+测试使用玩家保护、辅助定位和敌人 1 血，经过原版推石机关、首领战和关卡转场。
+[路线、画面验证与剩余问题](docs/PROGRESS.md#stage3-street)
 
 **Windows 图形版辅助测试已在 R101 拿齐三张卡，开门进入 R104 首领战。**
 另一次 CPU 回放从 R102 的战斗出发，经过 R103 重试战、侧门四波敌人和第一关结算，

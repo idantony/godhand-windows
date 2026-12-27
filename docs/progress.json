@@ -1,5 +1,76 @@
 {
   "schema_version": 1,
+  "stage3_street": {
+    "source": "6c6d4988422fe382bc945fff2575e33ba2904484",
+    "date": "2026-12-27",
+    "scope": "Development inputs, player protection, assisted positioning and reduced HP for selected targets. Original damage, puzzle checks and room exits. No unaided clear claim.",
+    "native_cpu": {
+      "route": [
+        "R102",
+        "R103",
+        "R101",
+        "R104",
+        "R200",
+        "R204",
+        "R201",
+        "R205",
+        "R110",
+        "R203",
+        "R206",
+        "R202",
+        "R021",
+        "R002",
+        "R021",
+        "R003",
+        "R300"
+      ],
+      "last_tick": 45948,
+      "short_replay": {
+        "first": 724,
+        "last": 21600,
+        "reference_first": 25072,
+        "overlap_ticks": 20877,
+        "matching_enemy_records": 48125,
+        "r300_ready": 20758
+      },
+      "other_replay": {
+        "r300_ready": 20747,
+        "transition": "R021 to R003",
+        "exit_wait_observations": [
+          13,
+          2
+        ]
+      }
+    },
+    "windows_to_r202": {
+      "updates": 15830,
+      "scene_presentations": 15429,
+      "matching_gameplay_samples": 15107,
+      "capture_pairs": 9,
+      "accepted_exit_waits": 99,
+      "se_nodes_differences": 84,
+      "raw_ready_differences": 60,
+      "strict_verification_passed": false
+    },
+    "windows_to_r300": {
+      "updates": 21400,
+      "scene_presentations": 5813,
+      "matching_gameplay_samples": 20677,
+      "capture_pairs": 7,
+      "skipped_draw_intervals": 8,
+      "skipped_simulation": false,
+      "accepted_exit_waits": 128,
+      "se_nodes_differences": 108,
+      "raw_ready_differences": 84,
+      "strict_verification_passed": false
+    },
+    "limits": [
+      "Full-health combat, including ranged attacks",
+      "Unassisted playthrough",
+      "Audio timing",
+      "Stage 3 street encounters and ticket boxes"
+    ]
+  },
   "r205_gate_exit": {
     "source": "9102f3f491d982b3bd164ee289c1a94fc071d686",
     "date": "2026-12-27",

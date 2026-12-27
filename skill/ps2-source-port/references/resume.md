@@ -1,5 +1,25 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 3 street, gameplay source 6c6d4988
+
+R102 through the R300 street matches the short fixture from tick 724
+against 25072 through tick 21600 against 45948. Compare the paid R203
+hits, three pickups, R206 stone pressure and lever interactions, R202
+deaths (15806, 15872, 15921), EV10, results, EV11 and EV12. Keep the
+one-HP setup explicit. The R202 ranged variant and R300 enemies still
+need independent coverage. For EV11 release, check the stopped EL10
+emitter on part 29, actor zero, bank 1 row 2, mode zero. Retain the
+live-reference rejection after retirement.
+
+For R300, record the actual state-3 admission (45059) and ready boundary
+(45106) separately. Include the numeric room pages, handle counters,
+wave state and effect factors. The isolated test reached ready at 734.
+A 767-update calibration matched 8,437 enemy rows with relative scene
+and player counters. The R021 to R003 sound wait can shift this point.
+Read it from the capture. Do not reuse an offset across different tapes.
+The R021 results UI lacks a pre-UI world pass. Schedule paired world
+and composite captures in the preceding fight and the following street.
+
 ## R205 gate to R110, gameplay source 9102f3f4
 
 Keep the lever, arm breakup and two-key exit as independent fixtures.

@@ -5,6 +5,51 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="stage3-street"></a>
+## Stage 2 clear to Stage 3 / 从第二关结算到第三关街道
+
+**Route.** The CPU replay started at R102. After both R205 keys and EV03,
+the player defeated three opponents in R203 and collected three rewards.
+In R206 the player punched the two stones onto the switches. The game
+checked both targets and processed the lever and exit interactions.
+In R202 the replay lowered two guards from 148 HP each and the boss from
+1,610 HP to 1 HP each. Three player hits finished them. EV10 led to
+results, followed by EV11, the map, EV12 and the R300 street. This used
+scripted input, player protection and assisted positioning.
+
+**Checks.** The long replay reached update 45,948. All 20,877 overlapping
+updates and 48,125 enemy records matched the shorter replay with relative
+scene and player counters. An independent run spent 2 sound polls instead
+of 13 on the R021 to R003 exit and reached R300 eleven updates earlier.
+
+A hidden, muted Windows run drew continuously to R202. It presented
+15,429 scenes. All 15,107 gameplay samples and nine pairs of world and
+composited images were checked. All 99 sound waits were accepted, but 84
+node counts and 60 raw readiness values differed. Strict audio verification
+remains open. A separate Windows run drew selected intervals through R300. It presented
+5,813 scenes and matched 20,677 gameplay samples. The replay kept
+simulation running across all eight skipped draw intervals. All seven
+image pairs were nonblack. Audio readiness differed again. An earlier
+capture attempt requested a world buffer on the results UI and stopped
+at update 17,052.
+
+**路线与限制。** CPU 从 R102 连跑到第 45,948 次更新。玩家取得 R205 两把钥匙，
+通过 EV03，在 R203 击倒三名敌人并拾取三份奖励。R206 通过出拳推动两块石头，
+由原机关判定开关、拉杆和出口。R202 的两名护卫各有 148 点血，首领有 1,610 点血。
+测试将他们各降到 1 点血，再由玩家攻击击倒。随后经 EV10、结算页、EV11、
+地图和 EV12 进入第三关。回放用了脚本输入、玩家保护和辅助定位，常规血量
+战斗及无辅助通关仍待验证。
+
+按场景和玩家计数的相对值对齐后，长短两次回放重叠的 20,877 次更新和
+48,125 条敌人记录一致。另一次从结算页转到 R003 的音频等待由 13 次变为
+2 次，提前 11 次更新进入 R300。
+
+Windows 静音连续绘制至 R202，实际呈现 15,429 帧，15,107 次玩法采样一致，
+检查了 9 组世界与合成画面。99 次音频等待均获接受，其中 84 次声音节点数、
+60 次原始就绪值存在差异，音频时序尚未严格对齐。另一轮 Windows 回放按区间绘制，进入 R300，实际呈现 5,813 帧，20,677 次玩法采样一致。跳过绘制期间仍持续运行游戏逻辑。
+7 组截图均非黑屏。音频就绪时序仍有差异。早一轮在结算界面请求世界画面，
+因该页没有对应的世界绘制，截图程序在第 17,052 次更新停止。
+
 <a id="r205-exit"></a>
 ## R205 gate to R110 / 从 R205 开门进入 R110
 
