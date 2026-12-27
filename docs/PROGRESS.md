@@ -5,6 +5,48 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="stage7-entry"></a>
+## From Stage 6 to Stage 7 / 从第六关进入第七关
+
+Three separate Windows replays used checkpoints and selected frames.
+R600 ran both reinforcement groups. Test positioning put the player above
+the enemies and the game retired them after they fell out of bounds.
+The second replay crossed from R608 into the R603 encounter with enemy
+movement held. In R602 the test held enemies and marked the live boss
+defeated after EV25. The game then ran EV26, results, EV27, map selection
+and EV28. R700 became active at update 7,951.
+
+三段 Windows 回放分别从检查点启动，只绘制选定的帧。R600 生成了两批援军。
+测试调整了玩家位置，敌人落到场景外后由游戏处理退场。第二段暂停敌人行动，
+从 R608 进入 R603 的遭遇战。第三段在 R602 暂停敌人行动，等 EV25 结束后将
+场上首领标记为已击败。随后游戏运行 EV26、结算、EV27、地图选择和 EV28，
+在第 7,951 次更新时进入 R700。
+
+| Route / 路线 | Matching gameplay samples / 状态匹配 | Frames presented / 显示帧 | Sound waits / 声音等待 | Differences vs fast CPU / 快速回放差异 |
+| --- | ---: | ---: | ---: | ---: |
+| R600 → R606 | 1,392 / 1,392 | 709 | 26 | 24 |
+| R608 → R603 | 1,807 / 1,807 | 632 | 26 | 24 |
+| R602 → R021 → R002 → R021 → R004 → R700 | 8,477 / 8,477 | 2,708 | 31 | 25 |
+
+Each run sampled six world/composite pairs. One transition composite on
+the R608 route was black while the world capture contained an image.
+No renderer error was reported. Strict fast comparisons failed on sound
+node counts and raw readiness. At window cadence with the recorded exit
+schedule, all 83 waits matched across all 11 fields. This covers timing
+only. Continuous drawing, audio samples and ordinary combat remain open.
+
+各段采集六组场景图与合成图。R608 转场有一张合成图全黑，对应场景图有画面。
+渲染器未报错。快速回放的声音节点数和原始就绪状态有差异，严格检查未通过。
+按窗口节奏使用已记录的退出时序后，83 条等待记录的 11 个字段均匹配。
+这只验证了时序。连续绘制、音频采样和正常战斗仍待验证。
+
+A separate CPU test simulated both tower breaks and the R700 boss defeat,
+then retired the 12 R702 opponents through test controls. The original
+exit reached R703, where the test stopped during effect initialization.
+
+另一次分段 CPU 测试代为触发 R700 的两座塔被破坏和首领被击败，随后在 R702
+通过测试控制让 12 个敌人退场。游戏经原版出口进入 R703，停在特效初始化。
+
 <a id="stage6-entry"></a>
 ## From the ship to Stage 6 / 从船上进入第六关
 

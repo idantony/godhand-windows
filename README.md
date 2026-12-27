@@ -12,6 +12,11 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**Windows reached Stage 7 in an assisted test.** Three checkpoint runs
+covered the Stage 6 reinforcements, the bridge and the transition into
+R700. The test marked the Stage 6 boss defeated after the intro.
+[Recorded gameplay, rendering and sound checks](docs/PROGRESS.md#stage7-entry)
+
 **Windows reached Stage 6 in an assisted run.** From the Stage 5 boss room,
 the game played the victory scene, results, interludes and map transition.
 The test removed the boss after he spawned. Winning this fight through
@@ -803,6 +808,10 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**Windows 版已在辅助测试中进入第七关。** 三段检查点回放覆盖第六关的援军、
+过桥和进入 R700 的流程。测试在首领登场后将其标记为已击败。
+[游戏状态、画面和声音时序验证](docs/PROGRESS.md#stage7-entry)
 
 **Windows 版已在辅助测试中进入第六关。** 从第五关首领房出发，游戏依次播放
 胜利过场、结算和两段剧情，中间经过地图选择。测试在首领出场后移除了他，

@@ -1,5 +1,94 @@
 {
   "schema_version": 1,
+  "stage7_entry": {
+    "source": "e1fa6413552ad384944880543b41856b5de39567",
+    "date": "2026-12-27",
+    "scope": "Separate checkpoint runs on development sources before formatting. Selected frames rendered. Assisted positioning, enemy holds and scripted defeats. Window cadence comparisons use a recorded exit schedule. No waveform or unassisted clear claim.",
+    "windows": {
+      "reinforcements": {
+        "ticks": [
+          729,
+          2120
+        ],
+        "active_rooms": [
+          "600",
+          "606"
+        ],
+        "first_active_ticks": [
+          729,
+          1954
+        ],
+        "matched_gameplay_samples": 1392,
+        "scenes_presented": 709,
+        "world_composite_pairs": 6,
+        "black_images": 0,
+        "strict_verification": false,
+        "exit_waits": 26,
+        "matched_exit_schedule": 26,
+        "sound_node_count_differences": 24,
+        "raw_ready_differences": 24,
+        "window_cadence_matched_wait_rows": 26
+      },
+      "bridge": {
+        "ticks": [
+          724,
+          2530
+        ],
+        "active_rooms": [
+          "608",
+          "603"
+        ],
+        "first_active_ticks": [
+          724,
+          970
+        ],
+        "matched_gameplay_samples": 1807,
+        "scenes_presented": 632,
+        "world_composite_pairs": 6,
+        "black_images": 1,
+        "strict_verification": false,
+        "exit_waits": 26,
+        "matched_exit_schedule": 26,
+        "sound_node_count_differences": 24,
+        "raw_ready_differences": 24,
+        "window_cadence_matched_wait_rows": 26
+      },
+      "stage7_entry": {
+        "ticks": [
+          704,
+          9180
+        ],
+        "active_rooms": [
+          "602",
+          "021",
+          "002",
+          "021",
+          "004",
+          "700"
+        ],
+        "first_active_ticks": [
+          704,
+          3854,
+          4072,
+          6031,
+          6626,
+          7951
+        ],
+        "matched_gameplay_samples": 8477,
+        "scenes_presented": 2708,
+        "world_composite_pairs": 6,
+        "black_images": 0,
+        "strict_verification": false,
+        "exit_waits": 31,
+        "matched_exit_schedule": 31,
+        "sound_node_count_differences": 25,
+        "raw_ready_differences": 25,
+        "window_cadence_matched_wait_rows": 31
+      }
+    },
+    "focused_native_checks": 105,
+    "tool_tests": 3
+  },
   "stage6_entry": {
     "source": "a009479d1dea3f2ef399b787ef47e44b27b48089",
     "date": "2026-12-27",
