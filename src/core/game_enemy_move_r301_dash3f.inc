@@ -34,7 +34,15 @@ static gh_actor_motion_status advance_r301_dash3f_0022e6a0(gh_enemy202_move *s, 
                                       (bound_recovery_row(s, 0xd18) && m->motion.frames == 29) ||
                                       (bound_recovery_row(s, 0xd20) && m->motion.frames == 27) ||
                                       (bound_recovery_row(s, 0xdb0) && m->motion.frames == 85)));
-    if (!recovery && !ordinary)
+    /*22B790's real51-frame21F4 attack can select3F through2705D8.
+     *22B868 issues start0/blend5/2mirror/release1, independently of
+     *the ten-blend home/idle calls and after-shot6B rows above.*/
+    const int attack37 = !p[0x2f6] && completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
+                         m->bound && m->complete && m->sequence_valid && m->motion.frames == 51 &&
+                         m->motion.offset == word(m->b.resource + 0x21f4) &&
+                         (m->sequence_offset == word(m->b.resource + 0x21f8) ||
+                          m->sequence_offset == word(m->b.resource + 0x21fc));
+    if (!recovery && !ordinary && !attack37)
       return stop(s, 0x22e6a0, GH_ACTOR_MOTION_UNSUPPORTED);
     s->substate67_stage = p[0x2f6] ? MOVE : BIND;
   }

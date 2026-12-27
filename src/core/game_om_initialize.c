@@ -8,6 +8,7 @@
 #include "game_om3b5.h"
 #include "game_om_base.h"
 #include "game_om3b3.h"
+#include "game_om_card.h"
 #include "game_player_node_cache.h"
 #include "game_om_factory.h"
 #include "game_enemy_entry.h"
@@ -60,7 +61,7 @@ gh_scene_placement_status gh_om_common_initialize_001b6fb8(gh_om_init_state*s,gh
      ((kind!=0x3d8&&kind!=0x3d9)||gh_om_runtime_pickup_supported(b->work->room,kind));
  const int runtime =
      o->runtime_created && !o->source.bytes &&
-     (kind == 0x3eb || kind == 0x376 || kind == 0x363 ||
+     (kind == 0x3eb || gh_om_card_resource(o) || kind == 0x376 || kind == 0x363 ||
       (kind == 0x373 && b->work->room == 0x700 && gh_om_r700_373_resource(o)) ||
       (kind == 0x36a && (b->work->room == 0x700 || b->work->room == 0x401) && gh_om_r700_36a_resource(o)) ||
       (kind == 0x365 && (b->work->room == 0x201 || b->work->room == 0x202 || b->work->room == 0x206 || b->work->room == 0x700)) ||
@@ -76,7 +77,7 @@ gh_scene_placement_status gh_om_common_initialize_001b6fb8(gh_om_init_state*s,gh
       (kind == 0x3bd && b->work->room == 0x200) || (kind == 0x3bb && b->work->room == 0x204) ||
       (kind == 0x359 && b->work->room == 0x201) || kind == 0x3da || kind == 0x35c || field_item ||
       gh_om_currency_item(o, b->work->room));
- if (!runtime && o->source.type != 0x416 && o->source.type != 0x42c && o->source.type != 0x42b &&
+ if (!runtime && o->source.type != 0x3ea && o->source.type != 0x416 && o->source.type != 0x42c && o->source.type != 0x42b &&
      o->source.type != 0x421 && o->source.type != 0x422 && o->source.type != 0x426 &&
      o->source.type != 0x429 && o->source.type != 0x420 && o->source.type != 0x42d &&
      o->source.type != 0x423 && o->source.type != 0x428 && !gh_om_placed_weapon_kind(o->source.type) &&
@@ -1565,3 +1566,5 @@ gh_scene_placement_status gh_om364_abort(gh_om364_state *s)
  }
  return gh_om_initialize_abort(&s->common);
 }
+
+#include "game_om_card_initialize.inc"

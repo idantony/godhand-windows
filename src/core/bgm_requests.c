@@ -522,7 +522,8 @@ static gh_bgm_status update_one(gh_bgm_requests*s,request*q){
 static gh_bgm_status create_native_request_mode(gh_bgm_requests*s,uint32_t event,int16_t a3,int16_t a4,int paused,uint32_t mode){
  if(!own(s))return GH_BGM_ARGUMENT;
  if(!s->native_enabled){gh_bgm_status prefix=gh_bgm_event_set_prefix_002d15a8(s,event,a3,a4);if(mode==1)for(unsigned i=0;i<16;i++)if(s->requests[i].occupied&&!s->requests[i].linked){w32(s->requests[i].scalar+0x94,1);w32(s->requests[i].scalar+0x98,0);break;}return prefix==GH_BGM_NOT_READY?GH_BGM_OK:prefix;}
- if((mode==5&&event!=0)||event>55||a3||a4)return fail(s,0x2cc728,GH_BGM_UNSUPPORTED);
+ /* 1D3508/1D3808 start the two table result cues directly. */
+ if((mode==5&&event!=0&&(paused||(event!=0x28&&event!=0x29)))||event>55||a3||a4)return fail(s,0x2cc728,GH_BGM_UNSUPPORTED);
  gh_bgm_status e=gh_bgm_event_set_prefix_002d15a8(s,event,a3,a4);if(e==GH_BGM_NOT_READY||e==GH_BGM_OK)return GH_BGM_OK; /*actualvoid ignoresnotready/full*/
  if(e!=GH_BGM_UNSUPPORTED||s->frontier!=0x329438)return e;
  request*q=NULL;for(unsigned i=0;i<16;i++)if(s->requests[i].occupied&&!s->requests[i].linked){q=&s->requests[i];break;}

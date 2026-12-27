@@ -8,11 +8,13 @@ static uint16_t u16(const uint8_t *p){return (uint16_t)((unsigned)p[0]|(unsigned
 static uint8_t *payload(gh_disc *d,const char *path,size_t *size){size_t i;gh_disc_entry e;uint8_t *b;
  CHECK(gh_disc_find(d,path,&i)==GH_DISC_OK && gh_disc_entry_at(d,i,&e)==GH_DISC_OK);*size=(size_t)e.size;
  b=malloc(*size);CHECK(b && gh_disc_read(d,i,0,b,*size)==GH_DISC_OK);return b;}
+#include "r007_background_real_idd_fixture.inc"
 static int test_children(void *ctx,gh_stage_case1 *s){(void)ctx;(void)s;return 0;}
 int main(int argc,char **argv){
  gh_disc *disc;gh_disc_entry entry;size_t index;uint8_t *core,*bad,*rgba;
  gh_stage_textures *s;gh_stage_texture_cursor cursor;uint32_t pixel,channel;
  CHECK(argc==2 && gh_disc_open(argv[1],&disc)==GH_DISC_OK);
+ r007_real_background_stage_regression(disc);
  CHECK(gh_disc_find(disc,"etc/core.dat",&index)==GH_DISC_OK && gh_disc_entry_at(disc,index,&entry)==GH_DISC_OK);
  core=malloc((size_t)entry.size);CHECK(core);
  CHECK(gh_disc_read(disc,index,0,core,(size_t)entry.size)==GH_DISC_OK);

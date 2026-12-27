@@ -64,6 +64,8 @@ gh_id_error gh_game_cockpit_abort_middle_boss(gh_game_cockpit *);
 gh_id_error gh_game_cockpit_base(gh_game_cockpit *,uint32_t original_offset,gh_id_base **);
 gh_id_error gh_game_cockpit_widget_at(const gh_game_cockpit *,unsigned,gh_cockpit_widget *);
 gh_id_error gh_game_cockpit_entry_at(const gh_game_cockpit *,uint32_t original_pointer_field,gh_id_entry **);
+/* Original money widget143A90: only a present canonical +94 entry clears the queued gains. */
+gh_id_error gh_game_cockpit_refresh_money_00143a90(gh_game_cockpit *,gh_core_save_view,const gh_boot_work *);
 const uint8_t *gh_game_cockpit_fields(const gh_game_cockpit *,size_t *);
 uint32_t gh_game_cockpit_frontier(const gh_game_cockpit *);
 int gh_game_cockpit_ready(const gh_game_cockpit *);

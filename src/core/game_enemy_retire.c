@@ -506,6 +506,11 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                    entry.enemy202->entry.request.dependency_kind <= 0x274) ||
                   entry.enemy202->entry.request.dependency_kind == 0x244 ||
                   entry.enemy202->entry.request.dependency_kind == 0x21c)) ||
+                /* R001 EM18. 42C840 -> 202244 selects effect bank 9E. */
+                (r200_live && kind == 0x218 && dependency == kind &&
+                 entry.enemy202->entry.b.work->room == 1 &&
+                 entry.enemy202->entry.request.dependency_kind == kind &&
+                 gh_enemy_mixed_matches_runtime(&entry.enemy202->entry.request, 1, dependency)) ||
                 /* R501 42C83C -> 202220 releases bank 6F before 208858. */
                 (r200_live && kind == 0x217 && dependency == kind &&
                  entry.enemy202->entry.b.work->room == 0x501 &&

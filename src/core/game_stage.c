@@ -433,3 +433,5 @@ gh_stage_status gh_game_stage_002a5bb8(gh_stage_case1 *s){
  STAGE_TRY(0x2c8ef8,gh_stage_skills_initialize(&s->skills,s->core_bin,s->core_bin_bytes,work,s->save));
  *s->game_state=2;s->failed_entry=0;return GH_STAGE_OK;
 }
+
+#include "game_stage_r007_background.inc"

@@ -99,4 +99,5 @@ gh_card_table_wager_cancel(gh_card_table_wager *wager, gh_core_save_view save, c
   return GH_CARD_WAGER_REFUNDED;
 }
 #include "game_blackjack.h"
+#include "game_blackjack_round.h"
 #endif

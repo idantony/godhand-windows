@@ -47,6 +47,7 @@ gh_stage_status gh_stage_tim2_sprite_resolve(gh_stage_textures *,const void *,si
  * canonical 64x32 and 64x64 enemy marker atlases. Same native material cache owner. */
 gh_stage_status gh_stage_tim2_marker_resolve_0015e0a0(gh_stage_textures *,
  const void *,size_t,const gh_stage_material **);
+gh_stage_status gh_stage_r007_background_resolve(gh_stage_textures *,const void *,size_t,const gh_stage_material **);
 gh_stage_status gh_stage_tex0_material(gh_stage_textures *,uint64_t tex0,const gh_stage_material **);
 /* Clear before freeing borrowed room/TM3 source bytes. Core channels and VRAM
  * owner stay intact. Cache IDs are never recycled within this manager. */

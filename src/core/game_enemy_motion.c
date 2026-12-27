@@ -31,6 +31,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    case 0x213:case 0x217:
    case 0x203:case 0x216:case 0x22a:case 0x24b:
    case 0x202:case 0x229:first=0x648;break;
+   case 0x218: /*42D4C0[218-202] ->203778, same828/82C pair.*/
    case 0x20a:
    case 0x20e:
    case 0x20b:

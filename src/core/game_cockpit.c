@@ -4,6 +4,7 @@
  * Host handles replace every guest pointer. Finite UI source reconstruction,
  * not a GS interpreter or a claim of Cockpit Move/Trans implementation. */
 #include "game_cockpit.h"
+#include "game_core_gold.h"
 #include "../rooms/r100_counter_task.h"
 #include "id_entry_reset.h"
 #include "id_animation.h"
@@ -751,6 +752,24 @@ gh_id_error gh_game_cockpit_destroy(gh_game_cockpit *s){
 gh_id_error gh_game_cockpit_base(gh_game_cockpit *s,uint32_t o,gh_id_base **out){if(!s||!out)return GH_ID_ARGUMENT;*out=base(s,o);return *out?GH_ID_OK:GH_ID_NOT_FOUND;}
 gh_id_error gh_game_cockpit_widget_at(const gh_game_cockpit *s,unsigned i,gh_cockpit_widget *out){if(!s||!out)return GH_ID_ARGUMENT;if(i>=11)return GH_ID_BOUNDS;*out=s->widgets[i];return GH_ID_OK;}
 gh_id_error gh_game_cockpit_entry_at(const gh_game_cockpit *s,uint32_t o,gh_id_entry **out){if(!s||!out)return GH_ID_ARGUMENT;for(unsigned i=0;i<s->ref_count;i++)if(s->refs[i].offset==o){*out=s->refs[i].entry;return GH_ID_OK;}return GH_ID_NOT_FOUND;}
+gh_id_error gh_game_cockpit_refresh_money_00143a90(gh_game_cockpit *s, gh_core_save_view save,
+                                                   const gh_boot_work *work)
+{
+  if (!s || !work || !save.bytes || save.size < 0x28)
+    return GH_ID_ARGUMENT;
+  gh_id_entry *entry = NULL;
+  gh_id_error result = gh_game_cockpit_entry_at(s, 0x1ae0 + 0x94, &entry);
+  if (result == GH_ID_NOT_FOUND)
+    return GH_ID_OK;
+  if (result || !entry)
+    return result ? result : GH_ID_ARGUMENT;
+  w32(s, 0x1ae0 + 0x90, (uint32_t)gh_core_save_get_gold_001fa710(save, work));
+  entry->seed = (uint32_t)gh_core_save_get_gold_001fa710(save, work);
+  /* Actual1FA820, only after the live widget updated its number. */
+  memset(save.bytes + 0x24, 0, 4);
+  return GH_ID_OK;
+}
+
 const uint8_t *gh_game_cockpit_fields(const gh_game_cockpit *s,size_t *n){if(n)*n=s?sizeof(s->fields):0;return s?s->fields:NULL;}
 uint32_t gh_game_cockpit_frontier(const gh_game_cockpit *s){return s?s->frontier:0;}
 int gh_game_cockpit_ready(const gh_game_cockpit *s){return s&&s->ready;}

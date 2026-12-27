@@ -50,9 +50,29 @@ gh_scene_at_status gh_scene_at_initialize_units_002c0f90(gh_scene_at_manager*s,c
  if(!s||!b||!heap||(reference!=0&&reference!=1))return GH_AT_ARGUMENT;
  struct gh_scene_at_units*t=s->native_units;
  if(!t){t=calloc(1,sizeof(*t));if(!t)return GH_AT_BOUNDS;t->heap=heap;t->source=b->bytes;t->room=room;t->reference=(uint8_t)reference;s->native_units=t;s->ready=0;s->frontier=0;s->detail=0;
-  static const char*names[]={"SCA","MEH","SCI","SCL"};size_t count=room==0x603?13:(room==0x103||room==0x600)?10:room==0x303||room==0x501||room==0x604?9:8;
-  s->units[0]=(gh_at_unit_view){0};s->units[1]=(gh_at_unit_view){0};for(unsigned g=0;g<16;g++)s->heads[g]=(gh_at_link){g?GH_AT_LINK_SLOT:GH_AT_LINK_END,g?g-1:0};
-  for(unsigned g=0;g<4;g++){gh_bundle_entry e={0};gh_bundle_error be=gh_bundle_find(b,names[g],0,&e);if(be&&be!=GH_BUNDLE_NOT_FOUND)return fail(s,0x31ccf0,g,GH_AT_BOUNDS);s->headers[g]=e;if(!e.bytes||e.size<8||h(e.bytes+4)!=0x100)continue;unsigned n=h(e.bytes+6);if(e.size<16||(size_t)n>(e.size-16)/0x9c)return fail(s,0x2c0f90,g,GH_AT_BOUNDS);count+=n;}
+   static const char *names[] = {"SCA", "MEH", "SCI", "SCL"};
+   size_t count = room == 1                                         ? 18
+                  : room == 0x603                                   ? 13
+                  : (room == 0x103 || room == 0x600)                ? 10
+                  : room == 0x303 || room == 0x501 || room == 0x604 ? 9
+                                                                    : 8;
+   s->units[0] = (gh_at_unit_view){0};
+   s->units[1] = (gh_at_unit_view){0};
+   for (unsigned g = 0; g < 16; g++)
+     s->heads[g] = (gh_at_link){g ? GH_AT_LINK_SLOT : GH_AT_LINK_END, g ? g - 1 : 0};
+   for (unsigned g = 0; g < 4; g++) {
+     gh_bundle_entry e = {0};
+     gh_bundle_error be = gh_bundle_find(b, names[g], 0, &e);
+     if (be && be != GH_BUNDLE_NOT_FOUND)
+       return fail(s, 0x31ccf0, g, GH_AT_BOUNDS);
+     s->headers[g] = e;
+     if (!e.bytes || e.size < 8 || h(e.bytes + 4) != 0x100)
+       continue;
+     unsigned n = h(e.bytes + 6);
+     if (e.size < 16 || (size_t)n > (e.size - 16) / 0x9c)
+       return fail(s, 0x2c0f90, g, GH_AT_BOUNDS);
+     count += n;
+   }
   t->nodes=calloc(count,sizeof(*t->nodes));if(!t->nodes)return GH_AT_BOUNDS;t->capacity=count;
   for(unsigned g=0;g<4;g++){gh_bundle_entry e=s->headers[g];if(!e.bytes||e.size<8||h(e.bytes+4)!=0x100)continue;unsigned count_g=h(e.bytes+6);if(count_g){t->copies[g]=malloc((size_t)count_g*0x9c);if(!t->copies[g])return GH_AT_BOUNDS;memcpy(t->copies[g],e.bytes+16,(size_t)count_g*0x9c);}s->units[g]=(gh_at_unit_view){t->copies[g],(size_t)count_g*0x9c,(uint16_t)count_g};size_t base=t->count;for(unsigned i=0;i<count_g;i++){node*n=&t->nodes[t->count++];n->view=(gh_at_native_unit){t->copies[g]+(size_t)i*0x9c,0x9c,(uint32_t)t->count};if(g)wh(n->view.bytes+0x36,(uint16_t)(h(n->view.bytes+0x36)+g*0x80));if(n->view.bytes[0x39]>=16)return fail(s,0x2c3040,i,GH_AT_BOUNDS);}
    for(unsigned k=0;k<count_g;k++){unsigned i=g==1?k:count_g-1-k;node*n=&t->nodes[base+i];insert(s,n,n->view.bytes[0x39]);}}
@@ -170,11 +190,14 @@ static gh_scene_at_status add_message_areas_at(gh_scene_at_manager *s,uint16_t r
   return GH_AT_ARGUMENT;
  struct gh_scene_at_units *units=s->native_units;
  size_t bytes=0;
- if(units->room!=room||!units->reference||units->count>units->capacity||
-    units->capacity-units->count<count||count>(room==0x603?5u:2u)||
-    gh_heap_allocation_bytes(units->heap,memory,&bytes)||bytes!=count*0x9cu+offset||
-    (offset&&(room!=0x604||offset!=4||count!=1||(first!=0x1000&&first!=0x1001))))
-  return fail(s,0x2c2f90,0,GH_AT_UNSUPPORTED);
+ if (units->room != room || !units->reference || units->count > units->capacity ||
+     units->capacity - units->count < count || count > (room == 0x603 ? 5u : 2u) ||
+     gh_heap_allocation_bytes(units->heap, memory, &bytes) ||
+     (room == 1
+          ? (bytes != 0x628 || count != 1 || offset < 0x10 || offset > 0x58c || (offset - 0x10) % 0x9c)
+          : (bytes != count * 0x9cu + offset || (offset && (room != 0x604 || offset != 4 || count != 1 ||
+                                                            (first != 0x1000 && first != 0x1001))))))
+   return fail(s, 0x2c2f90, 0, GH_AT_UNSUPPORTED);
 
  for(size_t i=0;i<units->count;++i)if(units->nodes[i].owned.pointer==memory.pointer||
     units->nodes[i].view.bytes==(uint8_t*)memory.pointer+offset)
@@ -190,14 +213,17 @@ static gh_scene_at_status add_message_areas_at(gh_scene_at_manager *s,uint16_t r
  for(unsigned i=0;i<count;++i){
   uint8_t *row=records[i];
   const float *position=positions[i];
-  volatile float left=position[0]-1.0f,right=position[0]+1.0f;
-  volatile float near=position[2]-1.0f,far=position[2]+1.0f;
+  float half = 1.0f;
+  if (room == 1)
+    half = offset == 0xac ? 2.5f : offset == 0x31c ? 2.0f : offset == 0x58c ? 2.25f : 1.0f;
+  volatile float left = position[0] - half, right = position[0] + half;
+  volatile float near = position[2] - half, far = position[2] + half;
   finite&=isfinite(left)&&isfinite(right)&&isfinite(near)&&isfinite(far)&&isfinite(position[1]);
   row[4]=1;
   row[5]=1;
   wf(row+8,position[1]);
   wf(row+12,2.0f);
-  wf(row+16,1.0f);
+  wf(row+16,half);
   wf(row+20,left);wf(row+24,near);
   wf(row+28,left);wf(row+32,far);
   wf(row+36,right);wf(row+40,far);
@@ -206,8 +232,8 @@ static gh_scene_at_status add_message_areas_at(gh_scene_at_manager *s,uint16_t r
   row[0x35]=4;
   wh(row+0x36,0xffff);
   row[0x38]=1;
-  row[0x39]=1;
-  row[0x3a]=2;
+  row[0x39]=room==1 && (offset==0x148 || offset==0x1e4 || offset==0x280 || offset==0x4f0) ? 5 : 1;
+  row[0x3a]=room==1 ? 0x0e : 2;
   row[0x3b]=8;
   wh(row+0x4c,0xffff);
   row[0x54]=0x31;
@@ -220,10 +246,26 @@ static gh_scene_at_status add_message_areas_at(gh_scene_at_manager *s,uint16_t r
   node *entry=&units->nodes[units->count++];
   if(!i&&!offset)entry->owned=memory;
   entry->view=(gh_at_native_unit){(uint8_t *)memory.pointer+offset+i*0x9c,0x9c,(uint32_t)units->count};
-  insert(s,entry,1);
+  insert(s,entry,entry->view.bytes[0x39]);
   output[i]=entry->view;
  }
  return GH_AT_OK;
+}
+
+/* R001 10D8 and 13B8 build ten talk volumes inside the room's own
+ * work allocation. Disabled actors keep their original empty slots. */
+gh_scene_at_status gh_scene_at_add_r001_message_002c2f90(gh_scene_at_manager *s, gh_r207_allocation memory,
+                                                         unsigned index, const float position[3],
+                                                         int cleared, gh_at_native_unit *out)
+{
+  if (index >= 10 || !position || (cleared != 0 && cleared != 1))
+    return GH_AT_ARGUMENT;
+  uint16_t message = (uint16_t)(index == 0   ? 0x1005
+                                : index == 9 ? 0x1002
+                                             : 0x100b + (index - 1) * 2 + cleared);
+  float xyz[1][3];
+  memcpy(xyz[0], position, sizeof(xyz[0]));
+  return add_message_areas_at(s, 1, memory, xyz, out, 1, message, 0x10 + index * 0x9c);
 }
 
 static gh_scene_at_status add_message_areas(gh_scene_at_manager *s, uint16_t room,

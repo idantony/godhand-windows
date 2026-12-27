@@ -35,6 +35,8 @@ gh_scene_at_status gh_scene_at_type13_region_002c2568(gh_scene_at_manager *,
 gh_scene_at_status gh_scene_at_center_002c0e78(gh_at_native_unit,float destination[3]);
 /* Register the two original post-arena message areas and take ownership
  * of their 0x138-byte room allocation on success. */
+gh_scene_at_status gh_scene_at_add_r001_message_002c2f90(gh_scene_at_manager *, gh_r207_allocation,
+    unsigned index, const float position[3], int cleared, gh_at_native_unit *);
 gh_scene_at_status gh_scene_at_add_r103_messages_002c2f90(gh_scene_at_manager *,
  gh_r207_allocation,const float positions[2][3],gh_at_native_unit output[2]);
 /* REL0760 transfers its single 9C-byte post-boss message area on success. */

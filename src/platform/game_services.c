@@ -27,6 +27,7 @@
 #include "../core/game_enemy_r303_em78_death.h"
 #include "../core/room_save_reset.h"
 #include "game_services.h"
+#include "game_services_r007_native.h"
 #include "../core/game_enemy_r602_hold.h"
 #include "../core/game_actor_motion_r300_md2_square_death.h"
 #include "../core/game_actor_motion_r702_em25.h"
@@ -291,6 +292,16 @@ struct gh_game_services {
  gh_r207_allocation r201_work;
  gh_object_resource_load r201_load[2];
  gh_object_resource_load r000_load;gh_r207_allocation r000_work;unsigned r000_init_stage;
+ gh_object_resource_load r001_load[2];
+ gh_r207_allocation r001_work;
+ unsigned r001_init_stage;
+ gh_om_object *r001_box[3], *r001_coin_box;
+ uint8_t r001_box_cursor, r001_task_issued, r001_coin_stage;
+ gh_enemy_ems_set_call r001_spawn[7];
+ uint32_t r001_table_jump_entry;
+ uint8_t r001_table_jump_type, r001_table_jump_stage;
+ uint32_t r001_task_frontier;
+
  gh_casino_hall r000_hall;uint8_t *r000_scroll[15];unsigned r000_scroll_cursor;
  gh_enemy_ems_set_call r000_spawn[2];gh_object_resource_load r000_reward_load;
  uint32_t casino_flags;uint16_t casino_half10,casino_half12;
@@ -449,6 +460,7 @@ struct gh_game_services {
  gh_event_player_reset event_player_reset;gh_event_clear_bindings event_player_prefix;
  gh_player_abort_bindings event_player_abort;gh_event_weapon_slot player_weapon,event_paper_slot;
  gh_event_weapon_attachment event_paper_attachment;
+ gh_r007_native_state r007;
  gh_om_factory om_factory;
  gh_om_runtime_create roulette_projectile_create;
  gh_om300_full_retirement om_retirement;gh_object_sound_binding om_retire_sound;
@@ -574,8 +586,10 @@ static gh_game_services_status release_r101_room_init(gh_game_services *s)
 }
 int room_r301_cannon_id_4378(gh_game_services *,uint32_t *);
 
+static gh_game_services_status release_r007_room_init(gh_game_services *);
 static gh_game_services_status release_stage2_room_init(gh_game_services *s)
 {
+ if(release_r007_room_init(s))return s->status;
   /* R000 has five typed, currently uninitialized ID companions. Verify
   * their lifetime before releasing the aggregate room allocation. */
   if (gh_casino_hall_abort_constructed(&s->r000_hall))
@@ -589,6 +603,21 @@ static gh_game_services_status release_stage2_room_init(gh_game_services *s)
   s->r000_work = (gh_r207_allocation){0};
   s->r000_load = (gh_object_resource_load){0};
   s->r000_init_stage = 0;
+  if (s->r001_work.pointer && gh_heap_release(s->b.assets->heap, s->r001_work) != GH_MEM_OK)
+    return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
+  s->r001_work = (gh_r207_allocation){0};
+  memset(s->r001_load, 0, sizeof(s->r001_load));
+  s->r001_init_stage = 0;
+  memset(s->r001_box, 0, sizeof(s->r001_box));
+  memset(s->r001_spawn, 0, sizeof(s->r001_spawn));
+  s->r001_coin_box = NULL;
+  s->r001_coin_stage = 0;
+  s->r001_box_cursor = 0;
+  s->r001_task_issued = 0;
+  s->r001_table_jump_entry = 0;
+  s->r001_table_jump_type = 0;
+  s->r001_table_jump_stage = 0;
+  s->r001_task_frontier = 0;
   if (s->r201_work.pointer && gh_heap_release(s->b.assets->heap, s->r201_work) != GH_MEM_OK)
     return fail(s, GH_SERVICES_ASSET, 0x30ee08, 0);
   s->r201_work = (gh_r207_allocation){0};
@@ -4374,6 +4403,42 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const
  *frontier=0x2c2078;
  const uint16_t room=services->b.work->room;
  if(room==0x800)return room_r800_unit(services,identity,0,unit,frontier);
+ if (room == 1) {
+   if (!services->module.bound || services->module.room != 1 || services->module.init_offset != 0x1a0 ||
+       services->module.move_offset != 0x740 || services->r001_init_stage != 18 || !identity)
+     return GH_AT_UNSUPPORTED;
+   for (unsigned i = 0; i < 3; ++i) {
+     gh_at_native_unit candidate;
+     if (gh_scene_at_get_jump_002c2ae0(&services->scene_at, i, &candidate))
+       return GH_AT_UNSUPPORTED;
+     const uint8_t *p = candidate.bytes;
+     if (!p || p != identity)
+       continue;
+     if (candidate.size != 0x9c || !(p[0x34] & 1u) || p[0x35] != 1 || p[0x39] != 4 || p[0x3a] != 0x20 ||
+         p[0x3b] != 8 || u32(p + 0x3c) || u32(p + 0x40) || p[0x5e] != 1 || p[0x5f] || u32(p + 0x70) ||
+         u32(p + 0x74) || p[0x36] != (i ? i + 1 : 5) || p[0x37] || p[0x79] != i || p[0x7a])
+       return GH_AT_UNSUPPORTED;
+     *unit = candidate;
+     *frontier = 0;
+     return GH_AT_OK;
+   }
+   return GH_AT_UNSUPPORTED;
+ }
+
+ if (room == 0) {
+   if (!services->module.bound || services->module.room || services->module.init_offset != 0x1a10 ||
+       services->module.move_offset != 0x21d8 || services->r000_init_stage != 15 || !identity ||
+       gh_scene_at_get_jump_002c2ae0(&services->scene_at, 0, unit))
+     return GH_AT_UNSUPPORTED;
+   const uint8_t *p = unit->bytes;
+   if (!p || p != identity || unit->size != 0x9c || !(p[0x34] & 1u) || p[0x35] != 1 || p[0x39] != 4 ||
+       p[0x3a] != 0x20 || p[0x3b] != 8 || u32(p + 0x3c) || u32(p + 0x40) || p[0x36] != 2 || p[0x37] ||
+       p[0x5e] != 1 || p[0x5f] || u32(p + 0x70) || u32(p + 0x74) || p[0x79] || p[0x7a])
+     return GH_AT_UNSUPPORTED;
+   *frontier = 0;
+   return GH_AT_OK;
+ }
+
  /* Original R301 Init208 disables JMP1. Only REL13D8 re-enables the
   * canonical unit after the final fight and native retirement waits.
   * No key-payment callback exists on this return door. */
@@ -6512,6 +6577,9 @@ static gh_scene_status room_r305_move(void*context,uint32_t*pc){
 
 
 #include "game_services_r000_casino_init.inc"
+#include "game_services_r007_native.inc"
+#include "game_services_r001_casino_native.inc"
+#include "game_services_r001_casino_tasks.inc"
 
 static gh_scene_status room_r201_native_move(gh_game_services *,uint32_t *);
 
@@ -14752,7 +14820,7 @@ gh_scene_at_status gh_game_services_stage2_action_offer(void *context,
               : GH_AT_OK;
  }
  const int opened=request->entry_address==0x2c2078;
- if ((s->b.work->room != 0x200 && s->b.work->room != 0x201 && s->b.work->room != 0x204 &&
+ if ((s->b.work->room != 0 && s->b.work->room != 1 && s->b.work->room != 0x200 && s->b.work->room != 0x201 && s->b.work->room != 0x204 &&
       s->b.work->room != 0x300 && s->b.work->room != 0x303 && s->b.work->room != 0x304 &&
       s->b.work->room != 0x305 && !(!opened && s->b.work->room == 0x205) &&
       !(opened && (s->b.work->room == 0x201 || s->b.work->room == 0x203 || s->b.work->room == 0x206 || s->b.work->room == 0x301 ||
@@ -16624,6 +16692,8 @@ gh_game_services_status gh_game_services_state3(gh_game_services*s){
   gh_scene_room_hook init,move;
   switch(work->room){
    case 0:init=room_r000_init;move=room_r000_move;break;
+   case 7:init=room_r007_init;move=room_r007_move;break;
+   case 1:init=room_r001_init;move=room_r001_move;break;
    case 0x20:init=room_init_native;move=room_move_native;break;
    case 0x21:init=room_results_init;move=room_results_move;break;
    case 0x22:init=room_all_clear_init;move=room_all_clear_move;break;

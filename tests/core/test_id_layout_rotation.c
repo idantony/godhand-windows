@@ -10,6 +10,9 @@
 #define C(x) do{if(!(x)){fprintf(stderr,"FAIL%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static float f(uint32_t n){float v;memcpy(&v,&n,4);return v;}
 static uint32_t u(float v){uint32_t n;memcpy(&n,&v,4);return n;}
+#include "custom_id_fixture.inc"
+#include "slot_reel_fixture.inc"
+
 int main(int argc,char**argv){
  /* Independently walked actual VU lane/broadcast instructions and actual
   * ELF coefficient bytes, using a separate offline register-vector oracle. */
@@ -24,6 +27,7 @@ int main(int argc,char**argv){
   {0xb74dffe0u,0xba000000u,0x3f800001u}};
  static const int modes[]={FE_TONEAREST,FE_TOWARDZERO,FE_UPWARD,FE_DOWNWARD};fenv_t original;float s,c,a;gh_id_frontier frontier;
  C(argc==2&&fegetenv(&original)==0);
+ slot_reel_fixture(argv[1]);
  for(unsigned mode=0;mode<4;mode++){C(fesetround(modes[mode])==0);C(feclearexcept(FE_ALL_EXCEPT)==0&&feraiseexcept(FE_INVALID|FE_DIVBYZERO)==0);int flags=fetestexcept(FE_ALL_EXCEPT);
   for(unsigned i=0;i<sizeof(vectors)/sizeof(*vectors);i++){C(gh_id_sincos_reference(f(vectors[i][0]),&s,&c)==GH_ID_OK);C(u(s)==vectors[i][1]&&u(c)==vectors[i][2]);C(fegetround()==modes[mode]&&fetestexcept(FE_ALL_EXCEPT)==flags);}
   for(unsigned i=0;i<sizeof(overshoot)/sizeof(*overshoot);i++){
@@ -172,10 +176,24 @@ int main(int argc,char**argv){
    C(!gh_id_base_release_002aa078(r,&marker,&returned,&reclaimed)&&reclaimed);
    puts("PASS ISO ID8 marker projection, actual atlas and entry, affine ST/Q, GS TEST/TEX1/ALPHA, bank6 depth27");
   }
-  for(unsigned id=14;id<=21;id+=7){gh_id_base b={0};int ret,reclaimed;C(gh_id_base_initialize_002a9ea0(r,&b,1,(int)id,NULL,NULL,&ret)==GH_ID_OK&&ret==1);C(b.entry_count>2&&b.entries[2].rotation_speed>2.35f&&b.entries[2].rotation_speed<2.36f);b.playing=0;
-   C(gh_id_jobs_move_reference_rotation(&b,NULL,NULL,&frontier)==GH_ID_OK);C(b.entries[2].draw_rotation==b.entries[2].rotation_speed);C(b.entries[2].rotation_x==b.entries[2].pos_x&&b.entries[2].rotation_y==b.entries[2].pos_y);
-   printf("realID%u entry2 angle=%08x flags=%08x position unchanged, native layout PASS\n",id,u(b.entries[2].rotation_speed),b.entries[2].flags);C(gh_id_base_release_002aa078(r,&b,&ret,&reclaimed)==GH_ID_OK&&reclaimed);
-  }C(gh_id_runtime_destroy(r)==GH_ID_OK);free(m);free(data);
+  for (unsigned id = 14; id <= 21; id += 7) {
+    gh_id_base b = {0};
+    int ret, reclaimed;
+    C(gh_id_base_initialize_002a9ea0(r, &b, 1, (int)id, NULL, NULL, &ret) == GH_ID_OK && ret == 1);
+    C(b.entry_count > 2 && b.entries[2].rotation_speed > 2.35f && b.entries[2].rotation_speed < 2.36f);
+    if (id == 14)
+      custom_id_fixture(b.entries);
+    b.playing = 0;
+    C(gh_id_jobs_move_reference_rotation(&b, NULL, NULL, &frontier) == GH_ID_OK);
+    C(b.entries[2].draw_rotation == b.entries[2].rotation_speed);
+    C(b.entries[2].rotation_x == b.entries[2].pos_x && b.entries[2].rotation_y == b.entries[2].pos_y);
+    printf("realID%u entry2 angle=%08x flags=%08x position unchanged, native layout PASS\n", id,
+           u(b.entries[2].rotation_speed), b.entries[2].flags);
+    C(gh_id_base_release_002aa078(r, &b, &ret, &reclaimed) == GH_ID_OK && reclaimed);
+  }
+  C(gh_id_runtime_destroy(r) == GH_ID_OK);
+  free(m);
+  free(data);
  }
  puts("PASS explicit original rotation reference: VU vector goldens, angle edges, FEnv, hierarchy and real ISO IDs14/21; exact default remains strict");return 0;
 }

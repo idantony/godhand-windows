@@ -153,8 +153,12 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
       model->root.original_vtable214 != 0x4250f0 && model->root.original_vtable214 != 0x4251c0 &&
       model->root.original_vtable214 != 0x4479c8 && model->root.original_vtable214 != 0x448ca0 &&
       !(model->root.original_vtable214 == 0x448e20 && model->root.size == 0x1600 &&
-        w(model->root.bytes+0x214)==0x448e20 && w(model->root.bytes+0x4ac)==0x448db0 &&
-        (w(model->root.bytes+0x2fc)>>16)==0x2a5) &&
+        /* The EMS destructor has already stepped through cEm00 and
+         * cGameObj before 1496C0. Keep the original typed identity. */
+        (w(model->root.bytes + 0x214) == 0x448e20 ||
+         (w(model->root.bytes + 0x214) == 0x41eaf0 && model->work && model->work->room <= 1 &&
+          model->root.original_kind4ac == 0x448db0)) &&
+        w(model->root.bytes + 0x4ac) == 0x448db0 && (w(model->root.bytes + 0x2fc) >> 16) == 0x2a5) &&
       !gh_enemy3031_model_retained(model) && model->root.original_vtable214 != 0x44a528 &&
       model->root.original_vtable214 != 0x4267f8 && model->root.original_vtable214 != 0x426e78 &&
       model->root.original_vtable214 != 0x4275c8 && model->root.original_vtable214 != 0x427690 &&
@@ -185,6 +189,16 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
       model->root.original_vtable214 != 0x427cf0 && model->root.original_vtable214 != 0x427f48 &&
       model->root.original_vtable214 != 0x427230 && model->root.original_vtable214 != 0x427e60 &&
       model->root.original_vtable214 != 0x428a20 && model->root.original_vtable214 != 0x428840 &&
+      /* 183380 / 1BE8F0 / 1C8FC8 already retired the derived OM.
+       * The factory identity survives the base vtable replacement. */
+      !(model->work && model->root.size == 0x610 && w(model->root.bytes + 0x214) == 0x41eaf0 &&
+        ((model->work->room == 0 && model->root.original_vtable214 == 0x422b48 &&
+          (w(model->root.bytes + 0x2fc) >> 16) == 0x431) ||
+         (model->work->room == 1 && model->root.original_vtable214 == 0x429620 &&
+          (w(model->root.bytes + 0x2fc) >> 16) == 0x3ea) ||
+         (model->work->room == 7 && model->root.original_vtable214 == 0x429ec8 &&
+          (w(model->root.bytes + 0x2fc) >> 16) >= 0x3e4 &&
+          (w(model->root.bytes + 0x2fc) >> 16) <= 0x3e8))) &&
       model->root.original_vtable214 != 0x428928 && model->root.original_vtable214 != 0x42aa98) ||
      model->external_owner || model->external_parts || model->external_borrowers || model->sound_borrowers)
    return retirement_error(frontier, 0x1496c0);

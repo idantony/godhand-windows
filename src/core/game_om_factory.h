@@ -30,7 +30,10 @@ typedef struct {gh_room_arena_allocation allocation;gh_title_player_view view;
  /* Real runtime CreateObj has no OMS record. These are call arguments,
   * never a fabricated placement source or a copied second actor owner. */
  uint16_t runtime_kind,runtime_resource_id;uint8_t runtime_created;
+ uint8_t casino_range_long; /* R001 original1C25A0 bit4, safe cOmea adjunct. */
  /* Minted by the native 316540 -> 1C0068 constructor, before registration. */
+ struct gh_om_factory *r007_card_factory;uint8_t r007_card_rank,r007_card_initialized;
+ const struct gh_motion_sound_request *r007_card_sound;
  const struct gh_om_factory *item_factory;
  uint32_t item_creator,item_constructor;uint16_t item_kind;
  /* Original 1C1E00 display-book birth; the parent handle is never an item id. */

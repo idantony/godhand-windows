@@ -29,6 +29,11 @@ static int r701_wait_rows(unsigned dependency, unsigned appearance, int enter, u
     case 0x217:
       *mot = enter ? 0x648 : 0x7b4;
       break;
+    case 0x218:
+      /*4331E0[218-202]->20FD38;433E70[218-202]->210B34.
+       * The Init828/82C is not the later idle3BB4/3BB8. */
+      *mot = enter ? 0x3bb4 : 0x414;
+      break;
     case 0x20d:
     case 0x20e:
       *mot = enter ? 0x828 : 0x414;

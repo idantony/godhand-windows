@@ -21,8 +21,9 @@ static int fast4_dimensions(unsigned w,unsigned h){
  return ((w==128||w==256)&&(h==128||h==256||h==512))||(w==512&&(h==256||h==512));
 }
 static int direct8_dimensions(unsigned w,unsigned h){
- /* Transfer 0 keeps both the 64x64 rows and EM14's 64x32 rows linear. */
- return w==64&&(h==32||h==64);
+ /* Transfer 0 uploads unscaled PSMT8 rows. R000 SCP member 32 is
+  * 64x128 with an 8192-byte linear image and a 256-entry CSM1 CLUT. */
+ return w==64&&(h==32||h==64||h==128);
 }
 gh_tm3_error gh_tm3_member(const gh_tm3_bundle*t,unsigned index,gh_tm3_picture*out){
  if(!t||!out||!t->bytes)return GH_TM3_ARGUMENT;if(index>=t->count||index>255||t->size<16||(size_t)t->count>(t->size-16)/4)return GH_TM3_BOUNDS;

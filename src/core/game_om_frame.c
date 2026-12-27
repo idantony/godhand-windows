@@ -3,10 +3,12 @@
 #include "game_om_frame.h"
 #include "game_om_r301_em70_projectile.h"
 #include "game_om3b3.h"
+#include "game_om_card.h"
 #include "game_om30e.h"
 #include "game_om309.h"
 #include "game_om3bb.h"
 #include "game_om371.h"
+#include "game_om3ea.h"
 #include "game_om350.h"
 #include "game_enemy_manager.h"
 #include "game_om354.h"
@@ -138,6 +140,7 @@ static gh_object_step_status fail_at(gh_om_frame_state*s,uint32_t pc,uint32_t*f,
 }
 #define fail(s,pc,f,e) fail_at(s,pc,f,e,__LINE__)
 uint32_t gh_om_half_bits_00156488(uint16_t n){uint32_t fraction=n&0x3ff,exponent=(n>>10)&31;if(!exponent){exponent=1;if(!fraction)exponent=UINT32_C(0xffffff90);else{do{fraction<<=1;exponent--;}while(!(fraction&0x400));fraction&=0x3ff;}}return ((uint32_t)n&0x8000)<<16|((exponent+0x70)<<23)|(fraction<<13);}
+#include "game_om_card_flip.inc"
 static int tutorial(const gh_om_object*o){return o&&o->runtime_created&&o->runtime_kind==0x3eb&&!o->source.bytes;}
 static int r204_fire(const gh_om_object *o)
 {
@@ -439,10 +442,10 @@ static gh_om_init_state *common(const gh_om_frame_state *s)
   gh_om_object *o = s->object;
   if (!o)
     return NULL;
-  if (o->source.type == 0x42b || o->source.type == 0x42c)
+  if (o->source.type == 0x3ea || o->source.type == 0x42b || o->source.type == 0x42c)
     return o->initialization;
   if (gh_om3b3_resource(o) || r501_runtime(o) || (o->runtime_created && (o->runtime_kind == 0x350 || o->runtime_kind == 0x371)) ||
-      om_b5(o) || tutorial(o) || mount(o) || catapult(o) || r204_fire(o) || parent35c(o) || r201_arm(o))
+      om_b5(o) || tutorial(o) || gh_om_card_resource(o) || mount(o) || catapult(o) || r204_fire(o) || parent35c(o) || r201_arm(o))
     return o->initialization;
   if (devil_projectile(o))
     return &((gh_om3be_state *)o->initialization)->common;
@@ -714,7 +717,9 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
     (o->source.type==0x422&&gh_ol22_registered_owner(&o->initialization->model,NULL)!=o))return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  if(s->bound)return s->factory==f&&s->object==o&&s->handle==q->handle&&s->entry==q->original_entry?GH_OBJSTEP_OK:fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  const gh_om_fragment_profile *fragment=profile;
- uint32_t expected = gh_om3b3_resource(o)?0x1b4068u : r501_runtime(o) ? (o->runtime_kind == 0x3b2 ? 0x1b3800u : 0x1b7168u)
+ uint32_t expected = o->source.type == 0x3ea ? 0x1be950u
+                     : gh_om3b3_resource(o)  ? 0x1b4068u
+                     : r501_runtime(o)       ? (o->runtime_kind == 0x3b2 ? 0x1b3800u : 0x1b7168u)
                      : (o->runtime_created && o->runtime_kind == 0x350) ? 0x1a5470
                      : o->source.type == 0x42c                          ? 0x180fd0
                      : o->source.type == 0x42b                          ? 0x17fcb8
@@ -806,6 +811,7 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
                      : o->source.type == 0x40c ? 0x171200
                      : o->source.type == 0x41c ? 0x17ba28
                      : o->source.type == 0x357 ? 0x1a8a70
+                     : gh_om_card_resource(o)  ? 0x1c90b0
                      : tutorial(o)             ? 0x1bf518
                      : mount(o)                ? 0x1a7880
                      : r201_arm(o)             ? 0x1aa188
@@ -6677,6 +6683,19 @@ static gh_object_step_status falling350_move(gh_om_frame_state*s,const gh_boot_w
 static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_static_transform_policy policy,uint32_t*f){
  uint8_t*p=s->object->view.bytes;gh_om_init_state*c=common(s);
  if(!s->phase){if(word((const uint8_t*)w+0x5d8)&0x20000000u){s->complete=1;return GH_OBJSTEP_OK;}put(p+0x5b4,0);s->phase=1;}
+ if (s->phase == 1 && s->object->source.type == 0x3ea) {
+   if (gh_om3ea_registered_owner(&c->model, NULL) != s->object)
+     return fail(s, 0x1be950, f, GH_OBJSTEP_ARGUMENT);
+   if (p[0x2f4] == 2) {
+     gh_object_step_status status = remove_object(s, f);
+     if (status)
+       return status;
+   } else if (p[0x2f4])
+     return fail(s, p[0x2f4] == 1 ? 0x1beba0 : 0x1be950, f, GH_OBJSTEP_UNSUPPORTED);
+   /* PMF[0]=1BEA18 is genuinely empty; PMF[2]=1BEA20 calls1B79B0.
+   * Both retain the real opacity, model-rate, hierarchy and cache tail. */
+   s->phase = 4;
+ }
  if(s->phase==1&&s->object->source.type==0x421){
   if(p[0x2f4]==1){gh_object_step_status e=remove_object(s,f);if(e)return e;
    if(!s->runtime_bound||!s->runtime.init||!s->runtime.canonical_rate)return fail(s,0x292f50,f,GH_OBJSTEP_UNSUPPORTED);
@@ -6759,6 +6778,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   if(s->special_phase==7){e=remove_object(s,f);if(e)return e;}
   s->phase=5;
  }
+ if(s->phase==1&&gh_om_card_resource(s->object)){s->phase=4;}
  if(s->phase==1&&tutorial(s->object)){gh_object_step_status e=special3eb(s,policy,f);if(e)return e;s->phase=4;}
  if(s->phase==1&&mount(s->object)){
   /* 1A7880 dispatches the primary state, then 1A7940 the secondary state. */
@@ -7378,7 +7398,8 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
  if ((gh_om3b3_resource(s->object) || (r501_runtime(s->object) && s->object->runtime_kind == 0x3b2) ||
       (s->object->source.type == 0x40e && !p[0xd9b]) ||
       (s->object->source.type == 0x3b0 && !p[0x2f4] && !p[0x2f5]) || s->object->source.type == 0x425 ||
-      s->object->source.type == 0x416 || s->object->source.type == 0x42c || fragments(s->object) || fragment_cylinders(s->object) ||
+      s->object->source.type == 0x3ea || s->object->source.type == 0x416 ||
+      s->object->source.type == 0x42c || fragments(s->object) || fragment_cylinders(s->object) ||
       (s->object->source.type == 0x351 && !(word(p + 0x5b0) & 2u)) || simple(s->object) ||
       s->object->source.type == 0x355 || s->object->source.type == 0x35d ||
       s->object->source.type == 0x35a || s->object->source.type == 0x34f ||

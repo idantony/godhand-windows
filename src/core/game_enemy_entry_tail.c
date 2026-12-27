@@ -341,7 +341,9 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
      (runtime_dependency==0x23a||runtime_dependency==0x204||runtime_dependency==0x22b||
       runtime_dependency==0x225||runtime_dependency==0x24d))scale=0x3f99999a; /*42CD00.*/
   if (gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room)) {
-    if (runtime_dependency == 0x213 || runtime_dependency == 0x217)
+    if (runtime_dependency == 0x218)
+      scale = 0x3f99999a; /*42CD00[218-204] ->202B10.*/
+    else if (runtime_dependency == 0x213 || runtime_dependency == 0x217)
       scale = 0x3f8ccccd;
     else if (runtime_dependency == 0x22e)
       scale = 0x3f933333;

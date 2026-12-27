@@ -84,6 +84,7 @@
 #include "game_om371.h"
 #include "game_om350.h"
 #include "game_om_plank.h"
+#include "game_om_card.h"
 #include "registered_em27_room363.h"
 #include "game_camera.h"
 #include "game_actor_scroll_links.h"
@@ -9915,6 +9916,24 @@ static int em56_phase8d_core3f(const struct voice*v,int16_t bank,int16_t program
   w(p+32)==4&&!w(p+36)&&w(p+40)==0xffffu&&!w(p+44)&&
   w(sample)==0x1aab0u&&w(sample+4)==22050&&w(sample+8)==0x5fc080ffu&&!w(sample+12);
 }
+/* R007, card slide, collection and turn. Both table games issue the same
+ * attached request through the live card object, using the original room SES slots. */
+static int r007_card_voice(const struct voice *v, const uint8_t *sample)
+{
+  if (!v || v->requested_bank != 2 || (v->requested_program != 0 && v->requested_program != 1) ||
+      v->info.bank != 2 || v->info.program != v->requested_program || !v->direct_request || v->variants ||
+      v->part_index != -1 || !v->source_owner || !v->model || !v->model->work ||
+      v->model->work->room != 7 || !gh_om_card_registered_owner(v->model, NULL))
+    return 0;
+  const uint8_t *p = v->descriptor;
+  const int turn = v->requested_program == 1;
+  return w(p) == (turn ? 0x10002u : 2u) && w(p + 4) == (turn ? 0x04140001u : 0x040a0000u) &&
+         w(p + 8) == 0x78 && w(p + 12) == 0x210000 && w(p + 16) == 0x7f007f && w(p + 20) == 0x5a0040 &&
+         !w(p + 24) && w(p + 28) == 0xff0000 && w(p + 32) == 0x30000 && w(p + 36) == 0x300 &&
+         w(p + 40) == 0xffff && !w(p + 44) &&
+         (!sample || (w(sample) == (turn ? 0x420u : 0u) && w(sample + 4) == 16000 &&
+                      w(sample + 8) == 0x5fc080ffu && !w(sample + 12)));
+}
 static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,int16_t program,const uint8_t*p,struct voice*candidate,uint16_t selected_pitch){
 #ifdef GH_NATIVE_STARTUP_QA
  if(candidate->r100_direct5_origin||r100_stamp10_direct5_actor(candidate))
@@ -10157,6 +10176,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int player_hurt=player_hurt_profile(candidate,bank,program,p,descriptor.data);
  const int r603_take=r603_player_take_local(candidate,bank,program,p,descriptor.data);
  const int recovery=recovery_footing_profile(candidate,p,descriptor.data);
+ const int card=r007_card_voice(candidate,NULL);
+ if(card&&!r007_card_voice(candidate,descriptor.data))return PCM_UNSUPPORTED();
  const int door=scene_door_open_profile(candidate);
  const unsigned prop_break_room=room_prop_break_profile(candidate);
  const int om_rocker=om_rocker_profile(candidate,bank,program,p,NULL);
@@ -10461,20 +10482,21 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  /* OL0E's 2:2E is a positioned flags05 cue like the other break sounds.
   * om_rocker has already proved the owned request and sample. */
  /* Unlike the earlier door sounds, R301.SES local84 has flags1C zero. */
- if ((door && program>=0x82 && program<=0x84) || (om_rocker && candidate->registered_ol0e_break) || rock_cue || slide_cue || shutter_cue || press_cue ||
+ if (card || (door && program >= 0x82 && program <= 0x84) ||
+     (om_rocker && candidate->registered_ol0e_break) || rock_cue || slide_cue || shutter_cue || press_cue ||
      finite_sequence || roulette_windup || centered_motion || finish_voice || heat_aura || boosted_impact ||
      impact_voice || reaction_voice || ema2_voice || ema2_timer_voice || timed_voice || footstep ||
      sequence_voice || attack_core || evade_voice || local_cue_voice || weapon_swing || weapon_contact ||
-     turn_core || attack_voice || death_voice || knockdown_core || player_hurt || r301_cannon_pcm || recovery || devil_spawn ||
-     devil_rise || devil_idle || devil_ranged || phase8d_core3f || devil_retreat || transform_recoil ||
-     em0a_attack_voice || om410_cue || prop_break_room == 0x203 || prop_break_room == 0x703 ||
-     prop_break_room == 0x301 ||
-     prop_break_room == 0x803 || prop_break_room == 0x700 || prop_break_room == 0x701 || prop_break_room == 0x702 || drinking_cue ||
+     turn_core || attack_voice || death_voice || knockdown_core || player_hurt || r301_cannon_pcm ||
+     recovery || devil_spawn || devil_rise || devil_idle || devil_ranged || phase8d_core3f ||
+     devil_retreat || transform_recoil || em0a_attack_voice || om410_cue || prop_break_room == 0x203 ||
+     prop_break_room == 0x703 || prop_break_room == 0x301 || prop_break_room == 0x803 ||
+     prop_break_room == 0x700 || prop_break_room == 0x701 || prop_break_room == 0x702 || drinking_cue ||
      fire_cue || close_impact || hurt5_impact || ground_impact || item_drop || player_weapon_impact ||
      pressure_cue || area_cue || object_cue || om363_ground || ticket || mount_fall_sample)
    candidate->combat_profile = 1;
  /* The admitted cue keeps its spatial mix when 2CE488 detaches the actor. */
- candidate->door_spatial=(uint8_t)(door||prop_break_room||om_rocker);
+ candidate->door_spatial=(uint8_t)(card||door||prop_break_room||om_rocker);
  rate=w(descriptor.data+4);if(rate<1000 || rate>48000)return unsupported(s,0x38e4);
  candidate->info.pitch_q12=selected_pitch?selected_pitch:(uint16_t)((uint64_t)rate*4096/48000);
  result=gh_audio_decode_ps_adpcm(tail.data,tail.size,&candidate->pcm);if(result){s->frontier=0x35fc;return result;}
@@ -13081,7 +13103,7 @@ static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct v
                                 candidate->descriptor, NULL) &&
       !ol29_voice_profile(candidate, candidate->info.bank, candidate->info.program, candidate->descriptor,
                           NULL) &&
-      !scene_door_open_profile(candidate) && !room_prop_break_profile(candidate) &&
+      !r007_card_voice(candidate,NULL) && !scene_door_open_profile(candidate) && !room_prop_break_profile(candidate) &&
       !om_rocker_profile(candidate, candidate->info.bank, candidate->info.program, candidate->descriptor,
                          NULL) &&
       !item_drop_profile(candidate) && !core_grab_sequence(candidate) &&

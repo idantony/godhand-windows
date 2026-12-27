@@ -27,6 +27,7 @@
 #include "platform/ui_fade_renderer.h"
 #include "platform/model_renderer.h"
 #include "platform/native_effect_sprite.h"
+#include "core/game_r007_background.h"
 #include "platform/native_stage_timing.h"
 #include "platform/native_enemy_observation_trace.h"
 #include "platform/static_world_queue.h"
@@ -630,7 +631,7 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
             return GH_ID_UNSUPPORTED;
         if(marker){
             if(!p.inherits_scene_target||!p.writes_tex1||p.tex1!=0x60||p.inherited_sampler||
-                p.order.bank!=6||p.test!=0x5000d||p.alpha!=UINT64_C(0x8000000044)||
+                (!gh_r007_background_packet(&p)&&(p.order.bank!=6||p.test!=0x5000d))||p.alpha!=UINT64_C(0x8000000044)||
                 p.frame_mask||p.zbuf||p.restores_scene_target)
                 return GH_ID_UNSUPPORTED;
             sampler.write(p.tex1,p.clamp);
@@ -775,13 +776,19 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
                 for(unsigned c=0;c<4;c++)dest.rgba[c]=(v.rgba>>(8*c))&255;
             }
         }
-        uint32_t texture=0;app.world_gpu_error=gh_model_renderer_upload(app.world_renderer,p.material,&texture);
+        const bool r007_background = marker && gh_r007_background_packet(&p);
+        uint32_t texture = 0;
+        app.world_gpu_error =
+            r007_background
+                ? gh_model_renderer_upload_r007_background(app.world_renderer, p.material, &texture)
+                : gh_model_renderer_upload(app.world_renderer, p.material, &texture);
         if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
         static const uint32_t indices[]={0,1,2,2,1,3};
         for(unsigned i=0;i<p.quad_count;++i){
             const auto count=p.quads[i].vertex_count;
             if(!count)continue;
-            app.world_gpu_error=xyz2?
+            app.world_gpu_error=r007_background?
+                gh_model_renderer_draw_r007_background(app.world_renderer,&state,texture,vertices[i]):xyz2?
                 gh_model_renderer_draw_xyz2_sprite(app.world_renderer,&state,texture,vertices[i],xyz2_z):
                 gh_model_renderer_draw(app.world_renderer,&state,texture,vertices[i],count,indices,count==3?3:6);
             if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;

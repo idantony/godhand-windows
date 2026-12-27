@@ -1,4 +1,6 @@
 #include "game_blackjack.h"
+#include "r007_blackjack_round_fixture.inc"
+#include "r007_blackjack_result_fixture.inc"
 #include <string.h>
 static int r007_native_blackjack_regression(void)
 {
@@ -99,6 +101,8 @@ static int r007_native_blackjack_regression(void)
   memcpy(raw + 0x24, &bad_count, sizeof bad_count);
   BJ_CHECK(gh_blackjack_payout_step(&payout, 1) == -1 && payout.remaining == 100 && !payout.complete);
   BJ_CHECK(gh_core_save_get_gold_001fa710(save, &work) == 200);
+  BJ_CHECK(r007_native_blackjack_round_regression() == 0);
+  BJ_CHECK(r007_native_blackjack_result_regression() == 0);
 #undef BJ_CHECK
   return 0;
 }

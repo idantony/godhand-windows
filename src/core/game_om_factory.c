@@ -42,6 +42,8 @@
 #include "game_om309.h"
 #include "game_om_base.h"
 #include "game_om3eb.h"
+#include "game_om_card.h"
+#include "game_om3ea.h"
 #include "game_om041c.h"
 #include "game_ol1b.h"
 #include <stdlib.h>
@@ -53,6 +55,7 @@ static void half(uint8_t*p,size_t o,uint16_t n){memcpy(p+o,&n,2);}
 static void vf0(uint8_t*p,size_t o){memset(p+o,0,12);put(p,o+12,0x3f800000);}
 static gh_scene_placement_status fail(gh_om_factory*f,uint32_t pc,uint32_t detail,gh_scene_placement_status e){f->frontier=pc;f->detail=detail;return e;}
 static uint32_t creator(uint32_t type){
+ if(type==0x3ea)return 0x3167e0;
  if(gh_om_placed_weapon_kind(type))return 0x316150;
  const gh_om_fragment_profile *fragment=gh_om_fragment_profile_for(type);
  if(fragment)return fragment->creator;
@@ -269,6 +272,7 @@ static gh_scene_placement_status construct_om30f(uint8_t *p,size_t n,gh_title_pl
  * have no allocation/empty virtual substitute. */
 static size_t class_bytes(uint32_t type)
 {
+  if(type==0x3ea)return 0x610;
   if (type == 0x416)
     return 0x610;
   if (type == 0x42c)
@@ -506,6 +510,7 @@ static gh_scene_placement_status initialize_om358(gh_om_init_state *state,gh_om_
 static gh_scene_placement_status construct_class(uint32_t type, void *p, size_t bytes,
                                                  gh_title_player_view *out)
 {
+ if(type==0x3ea)return gh_om3ea_construct_001be8b0(p,bytes,out);
   if (type == 0x416) {
     /* 317180 -> 178810. OL16 and OM16 share the low byte only. */
     if (bytes < 0x610)
@@ -693,6 +698,7 @@ static gh_scene_placement_status construct_class(uint32_t type, void *p, size_t 
 }
 static size_t state_bytes(uint32_t type)
 {
+  if(type==0x3ea)return sizeof(gh_om_init_state);
   if (type == 0x416)
     return sizeof(gh_ol16_state);
   if (type == 0x42c)
@@ -743,6 +749,7 @@ static size_t state_bytes(uint32_t type)
 }
 static uint32_t state_frontier(const gh_om_object *o)
 {
+  if(o->source.type==0x3ea)return o->initialization->frontier;
   if (o->source.type == 0x416)
     return o->initialization->frontier;
   if (o->source.type == 0x42c)
@@ -791,6 +798,15 @@ static uint32_t state_frontier(const gh_om_object *o)
                                    : ((gh_om303_state *)o->initialization)->frontier;
 }
 static gh_scene_placement_status initialize_class(gh_om_factory*f,gh_om_object*o,const gh_om_initializer_bindings*b,int*out){
+  if (o->source.type == 0x3ea) {
+    if (!b || !b->work || b->work->room != 1 || !gh_om3ea_resource(o))
+      return GH_PLACE_ARGUMENT;
+    gh_scene_placement_status status = gh_om_common_initialize_001b6fb8(o->initialization, o, b, out);
+    if (!status && *out)
+      put(o->view.bytes, 0x5b8, word(o->view.bytes + 0x5b8) | 8u);
+    return status;
+  }
+
  if(o->source.type==0x42c)return gh_ol2c_initialize_00180a10(o->initialization,o,b,out);
  if(o->source.type==0x42b)return gh_ol2b_initialize_0017fc58(o->initialization,o,b,out);
  if(o->source.type==0x421)return gh_ol21_initialize_0017d680((gh_ol21_state*)o->initialization,o,b,out);if(o->source.type==0x422)return gh_ol22_initialize_0017e1e8((gh_ol22_state*)o->initialization,o,b,out);
@@ -910,6 +926,7 @@ static gh_scene_placement_status initialize_class(gh_om_factory*f,gh_om_object*o
 }
 static gh_scene_placement_status abort_class(gh_om_object *o)
 {
+  if(o->source.type==0x3ea)return gh_om_initialize_abort(o->initialization);
   if (o->source.type == 0x416)
     return gh_om_initialize_abort(o->initialization);
   if (o->source.type == 0x42c)
@@ -936,6 +953,7 @@ static gh_scene_placement_status abort_class(gh_om_object *o)
     if (o->runtime_kind == 0x3bb)
       return gh_om3bb_abort((gh_om3bb_state *)o->initialization);
     if (o->runtime_kind == 0x35c || o->runtime_kind == 0x3bd || o->runtime_kind == 0x3eb ||
+        gh_om_card_resource(o) ||
         o->runtime_kind == 0x353 || o->runtime_kind == 0x3da ||
         (o->runtime_kind >= 0x3d3 && o->runtime_kind <= 0x3d5) || gh_om_runtime_field_item(o->runtime_kind))
       return gh_om_initialize_abort(o->initialization);
@@ -1709,6 +1727,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int child_b6=kind==0x3b6;
  const int r501_3b2=(room==0x501||room==0x301)&&kind==0x3b2;
  const int r300_3b3=room==0x300&&kind==0x3b3;
+ const int card=room==7&&kind>=0x3e4&&kind<=0x3e8;
  const int r501_427=room==0x501&&kind==0x427;
  const int r204_book=(room==0x204||room==0x500)&&kind==0x3c7;
  const int parent35c=kind==0x35c&&room==0x201;
@@ -1718,7 +1737,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  if (id != 0xffff || (kind != 0x3eb && !paper && !room_weapon && !r202_dagger && !r704_dart && !native373 &&
                       !native36a && !ev7b_36e && !em0f_throw && !mount && !catapult && !r204_fire &&
                       !child_b6 && !chihuahua && !falling350 && !r201_arm && !em11_child && !projectile &&
-                      !item && !ticket && !parent35c && !r501_3b2 && !r501_427 && !r204_book && !r300_3b3))
+                      !item && !ticket && !parent35c && !r501_3b2 && !r501_427 && !r204_book && !r300_3b3 && !card))
    return fail(f, 0x30fe68, kind, GH_PLACE_UNSUPPORTED);
  const int weapon=paper||room_weapon||r202_dagger||r704_dart||native373||native36a||ev7b_36e||em11_child;
  const size_t bytes = r300_3b3 ? 0x970 : r501_3b2                             ? 0x770
@@ -1732,7 +1751,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
                       : (mount || projectile || parent35c) ? 0x630
                       : (item || ticket)                   ? 0x690
                                                            : 0x610;
- const uint32_t constructor = r300_3b3 ? 0x1b39d0 : r501_3b2           ? 0x1b36e0
+ const uint32_t constructor = card ? 0x1c8f80 : r300_3b3 ? 0x1b39d0 : r501_3b2           ? 0x1b36e0
                               : (r501_427 || r204_book) ? 0x1b6e90
                               : falling350       ? 0x1a5100
                               : chihuahua        ? 0x1b1b38
@@ -1747,7 +1766,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
                               : projectile       ? 0x1b8ff8
                               : (item || ticket) ? 0x1c0068
                                                  : 0x1bf478;
- const uint32_t creator = r300_3b3 ? 0x316380 : r501_3b2           ? 0x316310
+ const uint32_t creator = card ? 0x316700 : r300_3b3 ? 0x316380 : r501_3b2           ? 0x316310
                           : (r501_427 || r204_book) ? 0x314390
                           : falling350       ? 0x315a50
                           : chihuahua        ? 0x3161c0
@@ -1776,6 +1795,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
   if(!o->allocation.pointer){c->complete=1;return GH_PLACE_OK;}
   memset(o->allocation.pointer,0,bytes);
   gh_scene_placement_status e =
+      card ? gh_om_card_construct_001c8f80(o->allocation.pointer,bytes,&o->view) :
       r300_3b3 ? gh_om3b3_construct_001b39d0(o->allocation.pointer,bytes,&o->view) :
       r501_3b2           ? construct_r501_3b2(o->allocation.pointer, bytes, &o->view)
       : (r501_427 || r204_book) ? gh_om_base_construct_001b6e90(o->allocation.pointer, bytes, &o->view)
@@ -1797,6 +1817,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
   if(r204_book)o->r204_book_factory=f;
   if(r501_3b2)o->cannon3b2_factory=f;
   if(r300_3b3)o->r300_3b3_factory=f;
+  if(card)o->r007_card_factory=f;
   if(item||(ticket&&(room==0x204||room==0x500))){o->item_factory=f;o->item_creator=creator;o->item_constructor=constructor;o->item_kind=kind;}
   c->object=o;f->runtime_pending=c;
  }
@@ -2061,6 +2082,25 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_364(gh_om_factory *f,
  gh_om364_state *state=(gh_om364_state *)o->initialization;
  const gh_scene_placement_status status=gh_om364_initialize_001b0de8(state,o,f->bindings.initializer);
  return status?fail(f,state->common.frontier?state->common.frontier:0x1b0de8,0x364,status):GH_PLACE_OK;
+}
+
+gh_scene_placement_status gh_om_factory_initialize_runtime_card_001c8ff0(gh_om_factory *f, gh_om_object *o,
+                                                                         unsigned rank, int *out)
+{
+  if (!f || !o || !out || o->r007_card_factory != f || !gh_om_card_resource(o))
+    return GH_PLACE_ARGUMENT;
+  if (!f->bindings.initializer)
+    return fail(f, 0x1c8ff0, o->runtime_kind, GH_PLACE_UNSUPPORTED);
+  if (!o->initialization) {
+    o->initialization = calloc(1, sizeof *o->initialization);
+    if (!o->initialization)
+      return GH_PLACE_MEMORY;
+  }
+  gh_scene_placement_status e =
+      gh_om_card_initialize_001c8ff0(o->initialization, o, f->bindings.initializer, rank, out);
+  return e ? fail(f, o->initialization->frontier ? o->initialization->frontier : 0x1c8ff0, o->runtime_kind,
+                  e)
+           : GH_PLACE_OK;
 }
 
 gh_scene_placement_status gh_om_factory_initialize_runtime_3eb(gh_om_factory*f,gh_om_object*o,int*out){

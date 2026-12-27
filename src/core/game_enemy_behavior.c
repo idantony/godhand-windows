@@ -45,6 +45,11 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
     p[0x17bd]=dependency==0x206?2:1;
    }
   }
+  if (r200 && dependency == 0x218 && e->b.work->room == 1) {
+    /*20670C..206740: only room1 zeros these five selectors.
+    * The independent206648 default leaves17BD=1. No extra MT. */
+    p[0x17b8] = p[0x17b9] = p[0x17ba] = p[0x17bb] = p[0x17bc] = 0;
+  }
   if(gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)||
      gh_enemy278_is_r303_entry(&e->request,e->b.work->room)){
    /* Six independent original selectors use the runtime texture variant. */

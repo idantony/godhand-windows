@@ -12,13 +12,14 @@
 #include <cstdio>
 #include <algorithm>
 #include "model_renderer.h"
+#include "../core/game_r007_background.h"
 #include "../core/game_effects_trans.h"
 #include "model_raster_bounds.h"
 #include "d3d11_adapter.h"
 #include "model_readback_audit.h"
 #include "native_stage_timing.h"
 template<class T>struct Owned{T*p=nullptr;~Owned(){if(p)p->Release();}T**out(){return &p;}Owned()=default;Owned(const Owned&)=delete;};
-struct Material{uint64_t identity;unsigned width,height;Owned<ID3D11Texture2D> image;Owned<ID3D11ShaderResourceView> view;};
+struct Material{uint64_t identity;unsigned width,height;bool r007_background=false;Owned<ID3D11Texture2D> image;Owned<ID3D11ShaderResourceView> view;};
 struct StructuredUpload {
     Owned<ID3D11Buffer> buffer;
     Owned<ID3D11ShaderResourceView> view;
@@ -220,20 +221,64 @@ extern "C" gh_model_gpu_error gh_model_renderer_create(unsigned width,unsigned h
  td.Format=DXGI_FORMAT_R8G8B8A8_UINT;GPU(r->device.p->CreateTexture2D(&td,nullptr,r->color_readback.out()));*out=r.release();return GH_MODEL_GPU_OK;
 }
 extern "C" void gh_model_renderer_reset_resources(gh_model_renderer*r){if(r&&r->thread==GetCurrentThreadId())r->materials.clear();}
-extern "C" gh_model_gpu_error gh_model_renderer_upload(gh_model_renderer*r,const gh_stage_material*m,uint32_t*out){
+static gh_model_gpu_error upload_material(gh_model_renderer*r,const gh_stage_material*m,uint32_t*out,bool r007_background){
  if(!r||!m||!out||r->thread!=GetCurrentThreadId()||!m->source||!m->rgba_gs||!m->cache_id)return GH_MODEL_GPU_ARGUMENT;
  // TEX0 TW/TH describe the texture, independently of the 512x448 target.
  constexpr unsigned gs_texture_limit=1024;
  unsigned w=m->width,h=m->height;
  if(!w||!h||w>gs_texture_limit||h>gs_texture_limit||(w&(w-1))||(h&(h-1))||
-    m->rgba_bytes!=(size_t)w*h*4||m->draw_tcc!=1||(m->draw_tfx!=0&&m->draw_tfx!=3)||
+    m->rgba_bytes!=(size_t)w*h*4||m->draw_tcc!=(r007_background?0:1)||(m->draw_tfx!=0&&m->draw_tfx!=3)||
     (m->psm!=19&&m->psm!=20))return GH_MODEL_GPU_UNSUPPORTED;
- for(size_t i=0;i<r->materials.size();i++)if(r->materials[i]->identity==m->cache_id){*out=(uint32_t)i+1;return GH_MODEL_GPU_OK;}
+ for (size_t i = 0; i < r->materials.size(); i++)
+   if (r->materials[i]->identity == m->cache_id) {
+     if (r->materials[i]->r007_background != r007_background)
+       return GH_MODEL_GPU_UNSUPPORTED;
+     *out = (uint32_t)i + 1;
+     return GH_MODEL_GPU_OK;
+   }
  if(r->materials.size()>=UINT32_MAX)return GH_MODEL_GPU_MEMORY;
- auto material=std::unique_ptr<Material>(new(std::nothrow)Material);if(!material)return GH_MODEL_GPU_MEMORY;material->identity=m->cache_id;material->width=w;material->height=h;
+ auto material = std::unique_ptr<Material>(new(std::nothrow) Material);
+ if (!material)
+   return GH_MODEL_GPU_MEMORY;
+ material->identity = m->cache_id;
+ material->width = w;
+ material->height = h;
+ material->r007_background = r007_background;
  D3D11_TEXTURE2D_DESC td={};td.Width=w;td.Height=h;td.MipLevels=1;td.ArraySize=1;td.SampleDesc.Count=1;td.Format=DXGI_FORMAT_R8G8B8A8_UINT;td.Usage=D3D11_USAGE_IMMUTABLE;td.BindFlags=D3D11_BIND_SHADER_RESOURCE;
  D3D11_SUBRESOURCE_DATA initial={m->rgba_gs,w*4,0};GPU(r->device.p->CreateTexture2D(&td,&initial,material->image.out()));GPU(r->device.p->CreateShaderResourceView(material->image.p,nullptr,material->view.out()));
  try{r->materials.push_back(std::move(material));}catch(const std::bad_alloc&){return GH_MODEL_GPU_MEMORY;}*out=(uint32_t)r->materials.size();return GH_MODEL_GPU_OK;
+}
+extern "C" gh_model_gpu_error gh_model_renderer_upload(gh_model_renderer *r, const gh_stage_material *m,
+                                                       uint32_t *out)
+{
+  return upload_material(r, m, out, false);
+}
+extern "C" gh_model_gpu_error
+gh_model_renderer_upload_r007_background(gh_model_renderer *r, const gh_stage_material *m, uint32_t *out)
+{
+  if (!r || !m || !out || r->thread != GetCurrentThreadId())
+    return GH_MODEL_GPU_ARGUMENT;
+  if (!gh_r007_background_material(m))
+    return GH_MODEL_GPU_UNSUPPORTED;
+  // The stage cache owns immutable pixels. Verify the original IDD member on
+  // its first upload only; subsequent calls use the same nonrecycled cache ID.
+  bool cached = false;
+  for (const auto &entry : r->materials)
+    if (entry->identity == m->cache_id) {
+      if (!entry->r007_background)
+        return GH_MODEL_GPU_UNSUPPORTED;
+      cached = true;
+      break;
+    }
+  if (!cached) {
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (size_t i = 0; i < m->source_bytes; i++)
+      hash = (hash ^ m->source[i]) * UINT64_C(1099511628211);
+    if (hash != UINT64_C(0xceb92532958ed69d) && hash != UINT64_C(0xfa92a5348a346bce) &&
+        hash != UINT64_C(0x0b22467c0258a869))
+      return GH_MODEL_GPU_UNSUPPORTED;
+  }
+  return upload_material(r, m, out, true);
 }
 extern "C" gh_model_gpu_error gh_model_renderer_begin(gh_model_renderer*r,uint32_t rgb,uint32_t z){
  if(!r||r->thread!=GetCurrentThreadId())return GH_MODEL_GPU_ARGUMENT;if(z>65535)return GH_MODEL_GPU_UNSUPPORTED;
@@ -367,7 +412,37 @@ static gh_model_gpu_error draw_material(gh_model_renderer*r,const gh_model_draw_
 extern "C" gh_model_gpu_error gh_model_renderer_draw(gh_model_renderer*r,const gh_model_draw_state*s,uint32_t texture,
  const gh_static_gs_vertex*input,size_t count,const uint32_t*indices,size_t n){
  if(!r||r->thread!=GetCurrentThreadId()||!texture||texture>r->materials.size())return GH_MODEL_GPU_ARGUMENT;
+ if(r->materials[texture-1]->r007_background)return GH_MODEL_GPU_UNSUPPORTED;
  return draw_material(r,s,*r->materials[texture-1],input,count,indices,n,false);
+}
+extern "C" gh_model_gpu_error gh_model_renderer_draw_r007_background(gh_model_renderer *r,
+                                                                     const gh_model_draw_state *s,
+                                                                     uint32_t texture,
+                                                                     const gh_static_gs_vertex v[4])
+{
+  if (!r || !s || !v || r->thread != GetCurrentThreadId() || !texture || texture > r->materials.size())
+    return GH_MODEL_GPU_ARGUMENT;
+  if (!r->materials[texture - 1]->r007_background || s->primitive != 0x54 || s->test != 0x3001d ||
+      s->alpha != UINT64_C(0x8000000044) || s->tex1 != 0x60 || s->clamp || s->texture_function ||
+      s->frame_mask || s->z_write != 1)
+    return GH_MODEL_GPU_UNSUPPORTED;
+  for (unsigned i = 0; i < 4; i++) {
+    if (v[i].stq[0] != ((i & 1) ? 1.f : 0.f) || v[i].stq[1] != ((i & 2) ? .875f : 0.f) ||
+        v[i].stq[2] != 1 || v[i].xyz_fixed4[2])
+      return GH_MODEL_GPU_UNSUPPORTED;
+    for (unsigned c = 0; c < 4; c++)
+      if (v[i].rgba[c] != 128)
+        return GH_MODEL_GPU_UNSUPPORTED;
+  }
+  if ((int64_t)v[1].xyz_fixed4[0] - v[0].xyz_fixed4[0] != 514 * 16 ||
+      (int64_t)v[2].xyz_fixed4[1] - v[0].xyz_fixed4[1] != 449 * 16 ||
+      v[0].xyz_fixed4[0] != v[2].xyz_fixed4[0] || v[1].xyz_fixed4[0] != v[3].xyz_fixed4[0] ||
+      v[0].xyz_fixed4[1] != v[1].xyz_fixed4[1] || v[2].xyz_fixed4[1] != v[3].xyz_fixed4[1])
+    return GH_MODEL_GPU_UNSUPPORTED;
+  static const uint32_t indices[] = {0, 1, 2, 2, 1, 3};
+  // Original TEX0.TCC0 uses vertex alpha128, independently of the texture's
+  // alpha channel. Reuse the existing exact TCC0 shader path, not a TCC1 lie.
+  return draw_material(r, s, *r->materials[texture - 1], v, 4, indices, 6, false, true);
 }
 extern "C" gh_model_gpu_error gh_model_renderer_draw_xyz2_sprite(gh_model_renderer *r,const gh_model_draw_state *state,
  uint32_t texture,const gh_static_gs_vertex vertices[4],const uint32_t xyz2_z[4])

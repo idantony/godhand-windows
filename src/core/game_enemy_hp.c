@@ -88,13 +88,17 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
       p[0x17c1] = 1;
   }
   const int mixed = gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room);
-  const int mixed_status = mixed && (runtime_dependency == 0x213 || runtime_dependency == 0x217 ||
+  const int mixed_status = mixed && (runtime_dependency == 0x218 || runtime_dependency == 0x213 || runtime_dependency == 0x217 ||
                                      runtime_dependency == 0x20e || runtime_dependency == 0x211 ||
                                      (runtime_dependency >= 0x270 && runtime_dependency <= 0x274));
   const int mixed_244 = mixed && runtime_dependency == 0x244;
   if (mixed) {
     const unsigned rank = level >= 1 && level <= 8 ? level - 1 : 0;
-    if (runtime_dependency == 0x20d)
+    if (runtime_dependency == 0x218) {
+      /*42CEF0[218-200] ->202ED0: fixed2000, elite/status before difficulty.*/
+      value = 2000;
+      p[0x17c1] = 1;
+    } else if (runtime_dependency == 0x20d)
       value = hp20a[rank];
     else if (runtime_dependency == 0x207)
       value = hp205[rank];

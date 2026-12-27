@@ -54,7 +54,9 @@ static void check_restored_currency(void)
  C(!gh_om_roulette_orbs(0x3df)&&!gh_om_roulette_orbs(0x3e2)&&!gh_om_roulette_orbs(0x103e1));
  C(!gh_om_runtime_pickup_supported(0x101,0x3dd)&&!gh_om_runtime_pickup_supported(0x101,0x3e4));
  for(uint16_t kind=0x3d3;kind<=0x3d5;++kind){
-  uint8_t actor[0x690],save[GH_CORE_SAVE_BYTES]={0};
+  /*316540 clears the full allocation before1C0068. The constructor
+   * deliberately preserves untouched2F4/2F5; stack contents are not a factory. */
+  uint8_t actor[0x690]={0},save[GH_CORE_SAVE_BYTES]={0};
   gh_om_object item={0};
   C(!gh_om_r101_item_construct_001c0068(actor,sizeof(actor),&item.view));
   memcpy(actor+0x2fe,&kind,2);
@@ -91,7 +93,8 @@ static void check_restored_currency(void)
 static void check_currency_placement(void)
 {
  for(uint16_t kind=0x3d3;kind<=0x3d5;++kind){
-  uint8_t actor[0x690],record[64]={0},save[GH_CORE_SAVE_BYTES]={0},page[0x1650]={0};
+  /* Match the actual factory zero-fill, without changing the constructor. */
+  uint8_t actor[0x690]={0},record[64]={0},save[GH_CORE_SAVE_BYTES]={0},page[0x1650]={0};
   gh_om_object item={0};
   C(!gh_om_r101_item_construct_001c0068(actor,sizeof(actor),&item.view));
   memcpy(actor+0x2fe,&kind,2);
@@ -113,6 +116,13 @@ static void check_currency_placement(void)
   C((word(actor+0x5b8)&0x10)!=0&&!word(save+0x288));
   memcpy(actor+0x538,&item.source.key,8);
   init.stage=4;actor[0x2f6]=3;
+  /* Invalid live modes still reject before the RoomSave writer. */
+  actor[0x2f4] = 1;
+  C(gh_om_r101_item_collect_001c24e8(&init) == GH_PLACE_UNSUPPORTED && actor[0x2f6] == 3);
+  actor[0x2f4] = 0;
+  actor[0x2f5] = 1;
+  C(gh_om_r101_item_collect_001c24e8(&init) == GH_PLACE_UNSUPPORTED && actor[0x2f6] == 3);
+  actor[0x2f5] = 0;
   room.size=1;
   C(gh_om_r101_item_collect_001c24e8(&init)==GH_PLACE_BOUNDS&&actor[0x2f6]==3);
   room.size=sizeof(page);actor[0x538]^=1;

@@ -680,6 +680,8 @@ static gh_game_pl_camera *active_scene_camera(gh_startup_host *h,gh_game_pl_came
     return devil?&devil->camera:base;
 }
 
+#include "startup_r007_background.inc"
+
 static gh_game_actor_render_provider actor_render_provider(gh_startup_host *h)
 {
     const gh_game_pl_camera *camera=active_scene_camera(h,NULL);
@@ -1643,7 +1645,12 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
         const gh_scene_at_step_callbacks r800={.context=h->services,.spawn=gh_game_services_r800_action_offer};
         const gh_scene_at_step_callbacks r605={.context=h->services,.spawn=gh_game_services_r605_action_offer};
         const gh_scene_at_step_callbacks stage2_jump={.context=h->services,.spawn=gh_game_services_stage2_action_offer};
+        const gh_scene_at_step_callbacks r001 = {.context = h->services,
+                                                 .dispatch = gh_game_services_r001_area_dispatch,
+                                                 .spawn = gh_game_services_stage2_action_offer};
         const gh_scene_at_step_callbacks *callbacks =
+            h->work.room == 1 ? &r001 :
+            h->work.room == 0 ? &stage2_jump :
             h->work.room == 0x100                                                ? &r100
             : h->work.room == 0x105                                              ? &r105
             : h->work.room == 0x101                                              ? &r101
@@ -2239,6 +2246,7 @@ static int service_state(gh_startup_host *h,unsigned state)
         b.event=&h->event;b.event_reserve=&h->event_reserve;
         b.begin_indexed_jump=scene_request_indexed_jump;
         b.begin_event_room_jump=scene_request_room_jump;b.event_room_context=h;
+        b.r007_background=r007_background_0015bcf0;b.r007_background_context=h;
         b.display=&h->display;
         b.screen_state_5cae40=&h->screen_state_5cae40;
         b.title_callbacks=(gh_r020_move_callbacks){.context=h,.draw_entry=scene_title_draw,.logo_se=scene_logo_se,
@@ -2411,6 +2419,14 @@ static gh_action_step_status room_stage2_action(void *context,uint32_t entry,voi
     const gh_game_door_bindings bindings=scene_door_bindings(host,&scene);
     return gh_game_services_room_jump_action(host->services,&bindings,argument,frontier);
 }
+static gh_action_step_status room_r001_action(void *context, uint32_t entry, void *argument,
+                                              uint32_t *frontier)
+{
+  gh_startup_host *h = context;
+  if (entry == 0xa30 || entry == 0xaf8 || entry == 0x1beb28)
+    return gh_game_services_r001_table_action(h->services, entry, argument, frontier);
+  return room_stage2_action(context, entry, argument, frontier);
+}
 static gh_action_step_status room_r800_action(void *context,uint32_t entry,void *argument,uint32_t *frontier)
 {
     gh_startup_host *h=context;
@@ -2452,9 +2468,10 @@ static int update_state4(void *context,gh_game_loop *loop)
                       : h->work.room == 0x600                            ? room_r600_action
                       : h->work.room == 0x702                            ? room_r702_action
                       : h->work.room == 0x605                            ? room_r605_action
+                      : h->work.room == 1                                ? room_r001_action
                       : h->work.room == 0x800                            ? room_r800_action
                       : h->work.room == 0x700                            ? room_r700_action
-                      : (h->work.room == 0x200 || h->work.room == 0x201 || h->work.room == 0x203 ||
+                      : (h->work.room == 0 || h->work.room == 0x200 || h->work.room == 0x201 || h->work.room == 0x203 ||
                          h->work.room == 0x204 || h->work.room == 0x205 || h->work.room == 0x206 ||
                          h->work.room == 0x300 || h->work.room == 0x301 || h->work.room == 0x303 || h->work.room == 0x304 ||
                          h->work.room == 0x804 || h->work.room == 0x305 || h->work.room == 0x501 ||

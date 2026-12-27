@@ -28,6 +28,12 @@ void gh_model_renderer_destroy(gh_model_renderer *);
 /* Actual decoded TM3 material, raw GS alpha. A successful call creates a real
  * D3D texture/view; cache_id is the same stage owner's nonrecycled identity. */
 gh_model_gpu_error gh_model_renderer_upload(gh_model_renderer *,const gh_stage_material *,uint32_t *texture);
+/* Dedicated original R00715BCF0 TCC0 member; generic sprite admission stays TCC1. */
+gh_model_gpu_error gh_model_renderer_upload_r007_background(gh_model_renderer *, const gh_stage_material *,
+                                                            uint32_t *texture);
+gh_model_gpu_error gh_model_renderer_draw_r007_background(gh_model_renderer *, const gh_model_draw_state *,
+                                                          uint32_t texture,
+                                                          const gh_static_gs_vertex vertices[4]);
 void gh_model_renderer_reset_resources(gh_model_renderer *);
 gh_model_gpu_error gh_model_renderer_begin(gh_model_renderer *,uint32_t clear_rgb,uint32_t clear_z);
 /* Triangle-list indices are the original post-VU strip/fan equivalent, in

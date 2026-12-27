@@ -15,6 +15,7 @@
 #include "game_om382.h"
 #include "game_om3bb.h"
 #include "game_om3b3.h"
+#include "game_om_card.h"
 #include "game_object_sound.h"
 #include "game_om307.h"
 #include "game_om311.h"
@@ -29,6 +30,7 @@
 #include "game_om31f.h"
 #include "game_om354.h"
 #include "game_om371.h"
+#include "game_om3ea.h"
 #include "game_om350.h"
 #include "game_hitarea_internal.h"
 #include <string.h>
@@ -70,6 +72,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
 {
  const gh_om_fragment_profile *fragment=gh_om_fragment_profile_for(om_kind(actor));
  if(fragment)return fragment->vtable;
+ if(om_kind(actor)==0x3ea)return 0x429620;
  if(om_kind(actor)==0x3b0)return 0x428588;
  if(om_kind(actor)==0x425)return 0x422240;
  if(om_kind(actor)==0x41b)return 0x421a08;
@@ -161,6 +164,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(actor->runtime_created&&om_kind(actor)==0x3bd)return 0x428c20;
  if(actor->runtime_created&&om_kind(actor)==0x3be)return 0x4290c8;
  if(actor->runtime_created&&gh_om_runtime_field_item(om_kind(actor)))return 0x429b88;
+ if(gh_om_card_resource(actor))return 0x429ec8;
  if(actor->runtime_created&&om_kind(actor)==0x3eb)return 0x4296f0;
  return 0;
 }
@@ -176,6 +180,7 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
  if(actor->runtime_created&&gh_om_item_factory_class(om_kind(actor))&&!gh_om_runtime_item_class(actor))return NULL;
  const uint32_t vtable=class_vtable(actor);
  if(!vtable||actor->view.original_vtable214!=vtable)return NULL;
+ if(om_kind(actor)==0x3ea)return actor->view.size==0x610&&actor->stage==7&&actor->initialization->stage==3&&gh_om3ea_resource(actor)?actor:NULL;
  if(om_kind(actor)==0x40e)return gh_ol0e_registered_owner(&actor->initialization->model,NULL)==actor?actor:NULL;
  if(om_kind(actor)==0x3b0){const gh_om3b0_state *s=(const gh_om3b0_state*)actor->initialization;
   return !actor->runtime_created&&actor->view.size==0x640&&actor->stage==7&&s->stage==3&&s->common.stage==3?actor:NULL;
@@ -243,6 +248,7 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
    return actor->view.size>=0x690&&actor->initialization->stage==4&&(word(actor->view.bytes+0x560)==0x905||word(actor->view.bytes+0x560)==0xa5d||
     (factory->bindings.work&&factory->bindings.work->room==0x204&&word(actor->view.bytes+0x560)==0x904)||
     gh_om_r500_rescue_ticket(actor))?actor:NULL;
+  if(gh_om_card_resource(actor))return actor->r007_card_initialized&&actor->initialization->stage==3?actor:NULL;
   return om_kind(actor)==0x3eb&&actor->view.size>=0x610&&
          actor->initialization->stage==3?actor:NULL;
  }
@@ -380,6 +386,7 @@ gh_room_pool_status gh_om_retire_player_paper_borrow(gh_om_factory *factory,
 
 uint32_t gh_om_retire_entry(uint32_t kind)
 {
+ if(kind==0x3ea)return 0x1be8f0;
  if(kind==0x421)return 0x17d638;if(kind==0x422)return 0x17e1c0;
  if(gh_om_placed_weapon_kind(kind))return 0x1c91b0;
  const gh_om_fragment_profile *fragment=gh_om_fragment_profile_for(kind);
@@ -503,6 +510,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x3bd:return 0x1b87f0;
  case 0x3be:return 0x1b9030;
  case 0x3da:return 0x1c00c8;
+ case 0x3e4:case 0x3e5:case 0x3e6:case 0x3e7:case 0x3e8:return 0x1c8fc8;
  case 0x3eb:return 0x1bf4b8;
  default:return 0;
  }
@@ -948,7 +956,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
     /* 1C00C8 tests the original derived HitArea at +680. */
     if (word(actor + 0x680))
       return fail(&state->frontier, 0x1fe148);
-  } else if (om_kind(object) != 0x426 && om_kind(object) != 0x429 && om_kind(object) != 0x3eb &&
+  } else if (!gh_om_card_resource(object) && om_kind(object) != 0x3ea && om_kind(object) != 0x426 && om_kind(object) != 0x429 && om_kind(object) != 0x3eb &&
              om_kind(object) != 0x353 && om_kind(object) != 0x356 && om_kind(object) != 0x3b2 &&
              om_kind(object) != 0x427 && om_kind(object) != 0x3c7 && om_kind(object) != 0x358 &&
              om_kind(object) != 0x416 && om_kind(object) != 0x35b && om_kind(object) != 0x35c && om_kind(object) != 0x371 &&
@@ -1119,7 +1127,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
              om_kind(object) == 0x416 || om_kind(object) == 0x35b || om_kind(object) == 0x34e || om_kind(object) == 0x40b ||
              om_kind(object) == 0x40f || om_kind(object) == 0x41e || om_kind(object) == 0x35e ||
              om_kind(object) == 0x35f || om_kind(object) == 0x40a || om_kind(object) == 0x40d ||
-             om_kind(object) == 0x41d || om_kind(object) == 0x424 || om_kind(object) == 0x3eb ||
+             om_kind(object) == 0x41d || om_kind(object) == 0x424 || om_kind(object) == 0x3eb || gh_om_card_resource(object) ||
              om_kind(object) == 0x311 || om_kind(object) == 0x3bd ||
              gh_om_runtime_field_item(om_kind(object)) || om_kind(object) == 0x3da ||
              om_kind(object) == 0x308 || om_kind(object) == 0x351 || r101_currency_item(object)) {
@@ -1211,7 +1219,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
   } else if (gh_om_simple_box_kind(om_kind(object)) || om_kind(object) == 0x30e ||
              om_kind(object) == 0x324 || om_kind(object) == 0x326) {
     put(actor + 0x214, 0x4297d8); /* 1BFB00 */
-  } else if (om_kind(object) == 0x426 || om_kind(object) == 0x429) {
+  } else if (om_kind(object) == 0x3ea || om_kind(object) == 0x426 || om_kind(object) == 0x429) {
     /*17EE78 and 17F5A8 call 1B6F38 directly. Neither owns a HitArea. */
   } else if (om_kind(object) == 0x41b) {
     /*17AC30 directly enters1B6F38 after releasing its B60C. +604 is a timer. */
@@ -1356,6 +1364,7 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
 {
  if(!object||!object->source.bytes||object->runtime_created)return 0;
  const unsigned kind=om_kind(object);
+ if(kind==0x3ea)return factory&&factory->bindings.work&&factory->bindings.work->room==1&&gh_om3ea_resource(object);
  if(kind==0x3da&&gh_om_r301_key_casket(object))return 1;
  /* The victory script changes the placed mast to Move state 2. OL16
   * marks it for the ordinary mode-3 sweep, and 178848 calls 1B6F38. */
@@ -1468,7 +1477,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
        om_kind(object) != 0x35e && om_kind(object) != 0x35f && om_kind(object) != 0x40a &&
        om_kind(object) != 0x40d && om_kind(object) != 0x41d && om_kind(object) != 0x424 &&
        om_kind(object) != 0x35a && om_kind(object) != 0x40c && om_kind(object) != 0x359 &&
-       om_kind(object) != 0x35c && om_kind(object) != 0x371 && om_kind(object) != 0x34f &&
+       om_kind(object) != 0x3ea && om_kind(object) != 0x35c && om_kind(object) != 0x371 && om_kind(object) != 0x34f &&
        om_kind(object) != 0x373 && om_kind(object) != 0x36a && om_kind(object) != 0x36e &&
        om_kind(object) != 0x363 && om_kind(object) != 0x365 && om_kind(object) != 0x37e &&
        om_kind(object) != 0x3b8 && om_kind(object) != 0x3b0 && om_kind(object) != 0x3b1 &&

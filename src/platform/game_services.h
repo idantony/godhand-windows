@@ -117,6 +117,8 @@ typedef struct {
  gh_door_status (*begin_indexed_jump)(void *,const gh_bundle_entry *,uint8_t,uint8_t,uint32_t,uint32_t *);
  gh_game_scene_aux *save_cursor;
  gh_movie_platform room_movie; /* Scenario tasks sleep on their own thread pool. */
+ int (*r007_background)(void *,const gh_id_base *,const gh_bundle_entry *,uint32_t *);
+ void *r007_background_context;
 } gh_game_services_bindings;
 typedef struct {
  uint32_t frontier;int detail;uint8_t state;unsigned scenario_active;
@@ -369,6 +371,8 @@ gh_game_services_status gh_game_services_tutorial_owner(const gh_game_services *
  * Empty slots stay zero; validates independent live allocations and sizes. */
 gh_game_services_status gh_game_services_default_room_work_owners(const gh_game_services *,gh_r207_allocation out[GH_DEFAULT_ROOM_WORK_COUNT]);
 gh_game_services_status gh_game_services_r101_work_owner(const gh_game_services *,gh_r207_allocation *);
+gh_action_step_status gh_game_services_r001_table_action(gh_game_services *,uint32_t,void *,uint32_t *);
+gh_scene_at_status gh_game_services_r001_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 #ifdef __cplusplus
 }
 #endif

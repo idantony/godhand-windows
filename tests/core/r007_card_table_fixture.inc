@@ -1,5 +1,6 @@
 #include "game_card_table.h"
 #include "r007_blackjack_fixture.inc"
+#include "r007_poker_fixture.inc"
 #include <string.h>
 /* Resource-free original numeric branches, using the real core-save view
  * and gold routines. This does not manufacture a running card scene. */

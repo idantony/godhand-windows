@@ -516,6 +516,7 @@ int main(int argc,char **argv)
     gh_memory_card *card;
     int32_t suspend=0;
     C(id&&gh_disc_open(argv[2],&disc)==GH_DISC_OK);
+    C(r007_native_poker_regression(disc)==0);
     C(gh_heap_create(8*1024*1024,&heap)==GH_MEM_OK&&gh_heap_create(1024*1024,&module_heap)==GH_MEM_OK);
     C(gh_memory_card_open(profile,&card)==GH_MC_OK);
     gh_dvd_jobs_init(&dvd,disc);
