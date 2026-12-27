@@ -1,5 +1,7 @@
 """Summarize one existing CPU case; never run, compare, or repair the game."""
 import argparse
+import gzip
+import zlib
 import hashlib
 import json
 from pathlib import Path
@@ -57,7 +59,8 @@ def scan(path):
     if not path.is_file():
         return {'status': 'missing', 'path': str(path)}, observations, matched_lifecycle
     h = hashlib.sha256()
-    with path.open('rb') as stream:
+    compressed = path.suffix == '.gz'
+    with (gzip.open(path, 'rb') if compressed else path.open('rb')) as stream:
         for number, raw in enumerate(stream, 1):
             h.update(raw)
             line = raw.decode('utf-8', errors='replace').rstrip('\r\n')
@@ -111,7 +114,41 @@ def scan(path):
             elif tag == 'NATIVE_ATTACHED_SOUND_LIFECYCLE' and request_handle:
                 if (row['value'] or {}).get('original_handle') == request_handle:
                     matched_lifecycle = dict(row)
-    return {'status': 'present', 'path': str(path), 'sha256': h.hexdigest()}, observations, matched_lifecycle
+    log = {'status': 'present', 'path': str(path), 'sha256': h.hexdigest()}
+    if compressed:
+        # Keep sha256 tied to the named artifact. Replay receipts hash the
+        # original stream before compression, so preserve both identities.
+        log.update(plain_sha256=h.hexdigest(), sha256=digest(path))
+    return log, observations, matched_lifecycle
+
+
+def native_frontier_hex_fields(value):
+    """Format known integer fields for display while preserving raw evidence.
+
+    Deliberately exclude float bit patterns, positions, clocks and HP. Unknown
+    fields are not guessed to be masks or addresses. Invalid/missing values
+    have no hex representation, including bool and signed/out-of-range ints.
+    """
+    if not isinstance(value, dict):
+        return {}
+    groups = {
+        '': ('room', 'status'),
+        'receiver': ('kind', 'dependency', 'state', 'state_word'),
+        'source': ('kind', 'dependency', 'state', 'state_word'),
+        'player': ('kind', 'dependency', 'state', 'state_word'),
+        'receiver_guard_fields': ('sequence_flags', 'behavior', 'status'),
+        'contact': ('effect', 'flags'),
+    }
+    result = {}
+    for group, names in groups.items():
+        fields = value.get(group) if group else value
+        if not isinstance(fields, dict):
+            continue
+        for name in names:
+            item = fields.get(name)
+            if type(item) is int and 0 <= item <= 0xFFFFFFFF:
+                result[(group + '.' if group else '') + name] = f'0x{item:08X}'
+    return result
 
 
 def native_frontier_summary(observations):
@@ -119,6 +156,7 @@ def native_frontier_summary(observations):
     # alone can recur thousands of frames later and never proves attribution.
     row = observations['NATIVE_FRONTIER']
     result = dict(row, terminal_match=None, association=row['status'])
+    result['hex_fields'] = native_frontier_hex_fields(row.get('value'))
     if row['status'] != 'observed':
         return result
     state = observations['QA_NATIVE_STATE']
@@ -184,7 +222,10 @@ def source_identity(case, source=None, receipt=None):
 
 def summarize(case, *, source=None, receipt=None):
     case = Path(case).resolve()
-    log, observations, lifecycle = scan(case / 'stderr.log')
+    trace = case / 'stderr.log'
+    if not trace.is_file() and (case / 'stderr.full.log.gz').is_file():
+        trace = case / 'stderr.full.log.gz'
+    log, observations, lifecycle = scan(trace)
     comparison_fact, comparison = document(case / 'comparison.json')
     comparison = comparison or {}
     compared = {'file': comparison_fact, 'status': comparison.get('status'),
@@ -321,6 +362,9 @@ def summarize(case, *, source=None, receipt=None):
                      f"contact effect/power {contact.get('effect')}/{contact.get('power')} "
                      f"bank/program {contact.get('bank')}/{contact.get('program')} flags {contact.get('flags')}; "
                      f"work_clock {v.get('work_clock')} Heat {v.get('heat_active')}")
+        if frontier['hex_fields']:
+            lines.append('strict field hex: ' + ' '.join(
+                key + '=' + value for key, value in frontier['hex_fields'].items()))
     # The same 35FC stop can refer to a different actor, remapped bank
     # or sample. Preserve raw PCM tags even when no request was published.
     if fields:
@@ -360,7 +404,7 @@ def main():
         else:
             print(text, end='')
         return 0
-    except (OSError, ValueError, TypeError) as error:
+    except (OSError, EOFError, zlib.error, ValueError, TypeError) as error:
         print(str(error), file=sys.stderr)
         return 65
 

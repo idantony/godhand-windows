@@ -1,5 +1,7 @@
 import importlib.util
 import contextlib
+import gzip
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -25,6 +27,70 @@ class CpuFrontierSummaryTests(unittest.TestCase):
 
     def summary(self, **kwargs):
         return MODULE.summarize(self.case, **kwargs)
+
+    def test_compressed_full_log_keeps_both_hashes_and_original_line_numbers(self):
+        self.rows(('NATIVE_FRONTIER', {'pc': '0020A178', 'room': 0x301}),
+                  ('QA_NATIVE_STATE', {'tick': 17, 'room': 0x301, 'frontier': '0020A178'}))
+        raw = self.case / 'stderr.log'
+        data = raw.read_bytes()
+        plain = self.summary()
+        archive = self.case / 'stderr.full.log.gz'
+        archive.write_bytes(gzip.compress(data))
+        raw.unlink()
+        packed = self.summary()
+        self.assertEqual(packed['observations'], plain['observations'])
+        self.assertEqual(packed['last_native_frontier'], plain['last_native_frontier'])
+        self.assertEqual(packed['log']['sha256'], MODULE.digest(archive))
+        self.assertEqual(packed['log']['plain_sha256'], hashlib.sha256(data).hexdigest())
+        self.assertFalse(raw.exists())
+
+    def test_plain_trace_takes_precedence_over_stale_or_truncated_archive(self):
+        self.rows(('QA_NATIVE_STATE', {'tick': 18}))
+        raw = self.case / 'stderr.log'
+        (self.case / 'stderr.full.log.gz').write_bytes(gzip.compress(raw.read_bytes())[:-5])
+        self.assertEqual(self.summary()['log']['path'], str(raw.resolve()))
+        raw.unlink()
+        with self.assertRaises(EOFError):
+            self.summary()
+
+    def test_native_frontier_hex_view_preserves_raw_guard_values(self):
+        value = dict(pc='0020A178', status=4, room=0x301,
+                     receiver=dict(kind=0x270, dependency=0x271, state_word=0x11500,
+                                   position_bits=[1065353216, 0, 0]),
+                     receiver_guard_fields=dict(behavior=606076930, status=0x08001400,
+                                                sequence_flags=0xC0, timer_bits=1065353216),
+                     contact=dict(effect=7, flags=3), work_clock=83980)
+        self.rows(('NATIVE_FRONTIER', value))
+        result = self.summary()
+        frontier = result['last_native_frontier']
+        self.assertEqual(frontier['value'], value)
+        self.assertEqual(result['observations']['NATIVE_FRONTIER']['value'], value)
+        display = frontier['hex_fields']
+        self.assertEqual(display['receiver_guard_fields.behavior'], '0x24200002')
+        self.assertEqual(display['receiver_guard_fields.status'], '0x08001400')
+        self.assertEqual(display['receiver_guard_fields.sequence_flags'], '0x000000C0')
+        self.assertEqual(display['receiver.dependency'], '0x00000271')
+        self.assertEqual(display['receiver.state_word'], '0x00011500')
+        self.assertEqual(display['room'], '0x00000301')
+        self.assertNotIn('receiver_guard_fields.timer_bits', display)
+        self.assertNotIn('receiver.position_bits', display)
+        self.assertNotIn('work_clock', display)
+        self.assertEqual(frontier['association'], 'unassociated_missing_tick_or_terminal')
+
+    def test_native_frontier_hex_view_rejects_bad_values_and_handles_missing(self):
+        for bad in (None, True, False, -1, 0x100000000, 606076930.0, '606076930', [], {}):
+            with self.subTest(bad=bad):
+                self.assertEqual(MODULE.native_frontier_hex_fields(
+                    dict(receiver_guard_fields=dict(behavior=bad))), {})
+        self.assertEqual(MODULE.native_frontier_hex_fields(None), {})
+        self.assertEqual(MODULE.native_frontier_hex_fields({}), {})
+        self.assertEqual(MODULE.native_frontier_hex_fields(dict(receiver_guard_fields=[])), {})
+        self.assertEqual(MODULE.native_frontier_hex_fields(dict(
+            receiver_guard_fields=dict(behavior=0x04200000))),
+            {'receiver_guard_fields.behavior': '0x04200000'})
+        self.assertEqual(MODULE.native_frontier_hex_fields(dict(contact=dict(flags=0xFFFFFFFF))),
+                         {'contact.flags': '0xFFFFFFFF'})
+        self.assertEqual(self.summary()['last_native_frontier']['hex_fields'], {})
 
     def test_terminal_hp_and_old_gate_have_distinct_clocks_and_labels(self):
         self.rows(('QA_R100_GATE', dict(tick=21666, counter=22)),
