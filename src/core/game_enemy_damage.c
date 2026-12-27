@@ -7777,7 +7777,7 @@ static int late_square_contact(const gh_enemy_actor*enemy,const gh_title_player_
         return 1;
     }
   }
-  if (gh_em56_front_take_row(m) || gh_em56_attack_take_active(m))
+  if (gh_em56_short_rear_call(m) || gh_em56_front_take_row(m) || gh_em56_attack_take_active(m))
     return 1;
   /* The first stage keeps1000, optionally the ordinary08000000
    *reaction bit. Actual walking is interruptible without04000000. */

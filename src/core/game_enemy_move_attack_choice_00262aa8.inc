@@ -455,6 +455,9 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         r704_sidestep_choice_owner(s, p) || r704_turn_choice_owner(s, p) ||
         (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) || r602_turn_choice(s,p) || r806_turn_choice(s, p) ||
         r806_guard_choice(s, p) ||
+        (s->pending_ai_pc==0x24c3c8&&s->state1_phase==40&&!word(p+0x5f4)&&
+         em56_short_rear_reaction(s,p)&&gh_em56_short_rear_call(s->runtime.motion)&&
+         !s->runtime.motion->step_stage&&!s->runtime.motion->sequence_stage&&!s->runtime.motion->sequence_pending) ||
         (s->pending_ai_pc == 0x24da80 && (s->state1_phase == 22 || s->state1_phase == 26) &&
          word(p + 0x2f4) == 0x10101u && em56_front_reaction(s, p)) ||
         late_boss_sidestep_choice(s, p) || late_boss_choice_owner(s, p) ||

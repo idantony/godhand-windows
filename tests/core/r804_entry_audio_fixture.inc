@@ -179,6 +179,18 @@ static void verify_r804_audio_run(gh_disc *disc, gh_enemy_actor *a)
     C(i ? rig.pcm > before : rig.pcm == before);
   }
 
+  /* Both 214298 signs have two normalized footstep records. Test the
+   * alternate turn selector with its real five-frame blend as well. */
+  for (unsigned side = 0; side < 2; ++side) {
+    *a = *old;
+    memcpy(p, raw, a->entry.object.view.size);
+    a->entry.b.banks = rig.banks;
+    a->b.entry.banks = rig.banks;
+    const unsigned before = rig.pcm;
+    r804_audio_case(&rig, &b, 0x1fe4 + side * 8, 0x800 | (side << 24), 5, 1, 0, 29);
+    C(rig.pcm == before + 2);
+  }
+
   r804_four_seen = 0;
   r804_44_seen = 0;
   static const unsigned strikes[] = {0x2018, 0xcc8, 0x908};

@@ -1658,6 +1658,7 @@ static int registered_r302_em52_attack_pair(const gh_enemy202_move *,const uint8
 static int r400_strike_pair(const gh_enemy202_move *,const uint8_t *);
 static int r302_square_reaction(const gh_enemy202_move *,const uint8_t *);
 static int em56_front_reaction(const gh_enemy202_move *,const uint8_t *);
+static int em56_short_rear_reaction(const gh_enemy202_move *,const uint8_t *);
 static int registered_boss_stun_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_boss_reaction_owner(const gh_enemy202_move *,const uint8_t *);
 
@@ -9505,6 +9506,16 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
                 return stop(s, 0x214298, GH_ACTOR_MOTION_UNSUPPORTED);
               /* 435940[60] and 435B40[60] reach 21446C and 214618. */
               offset = positive ? 0x3070 : 0x3068;
+              break;
+            case 0x279:
+              /* 435940[79h] -> 2143E8, 435B40[79h] -> 214594.
+               * The facing sign has already been inverted for mirrored motion. */
+              if (!gh_r804_entry_binding(&motion->b) || s->runtime.entry != &enemy->entry ||
+                  s->runtime.motion != motion || !registered_own_motion_resource(s) ||
+                  enemy->entry.object.view.bytes != p || invalid_registered_motion_witness(s) ||
+                  p[0x17c3] > 1 || p[0x2f7] > 1)
+                return stop(s, 0x214298, GH_ACTOR_MOTION_UNSUPPORTED);
+              offset = positive ? 0x1fec : 0x1fe4;
               break;
             case 0x264:
               if(!r602_turn_owner(s,p))return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);

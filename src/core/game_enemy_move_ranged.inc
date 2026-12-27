@@ -34,7 +34,10 @@ static int r704_ranged_owner(const gh_enemy202_move *s, const uint8_t *p)
   }
   return !p[0x2f7] && completed_registered_motion_call(s, 0, 10, 0) &&
          (bound_recovery_row(s, 0x3724) || bound_recovery_row(s, 0x372c) || bound_recovery_row(s, 0x3734) ||
-          bound_recovery_row(s, 0x3768) || bound_recovery_row(s, 0x3770));
+          bound_recovery_row(s, 0x3768) || bound_recovery_row(s, 0x3770) ||
+          /*The same native9C floating idle is also the original
+           *226E28 predecessor. No fabricated ground-idle rebind. */
+          ((word(p + 0x16d4) & 0x20000000u) && bound_recovery_row(s, 0x38b8)));
 }
 static gh_actor_motion_status launch_r704_projectile_0026bef0(gh_enemy202_move *s, uint8_t *p)
 {

@@ -3299,6 +3299,7 @@ if(gh_em60_heavy22_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r806_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_walk_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_front_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_em56_short_rear_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_air_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_recover_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r103_md1_stun_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3425,6 +3426,9 @@ if(gh_em60_heavy22_parameters(b,motion,candidate,start,blend,flags))return 1;
   return gh_r804_lethal_recoil_parameters(b,motion,candidate,start,blend,flags);
  if (gh_r804_entry_binding(b)) {
    const uint8_t *p = b->model->root.bytes;
+   if (half(p + 0x2f4) == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1 && p[0x17c3] <= 1 &&
+       !start && blend == 5 && flags == 2u * p[0x17c3])
+     return gh_r804_turn_pair(b, motion, candidate);
    /*435D60 ->2149BC: EM79's actual1FF4/1FF8 and1FFC/2000.
     *2147D0 retains276468 mirror and binds start0/blend10/release1. */
    if (half(p + 0x2f4) == 0x900 && p[0x2f6] <= 1 && p[0x2f7] <= 2 && p[0x17c3] <= 1 && !start &&

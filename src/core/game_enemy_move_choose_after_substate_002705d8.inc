@@ -1844,6 +1844,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !r702_md2_attack_end && !em24_wide_end && !r702_md2_wide_end && !r701_melee_end &&
         !r701_em26_attack_end && !r805_em4f_attack_end && !r702_em24_attack_end &&
         !r702_md2_locomotion_return && !r702_plain_attack_end && !em56_attack_end &&
+        !(s->state1_phase==37&&em56_short_rear_reaction(s,p)&&gh_em56_short_rear_call(return_motion)&&
+          p[0x436]==1&&card_attack_ended(return_motion,p,51,half(p+0x3ac))&&
+          !return_motion->step_stage&&!return_motion->sequence_stage&&!return_motion->sequence_pending) &&
         !em56_front_reaction(s, p) && !r302_square_reaction(s, p) && !r400_square_reaction(s, p) &&
         !r203_far_end &&
         !(s->pending_ai_pc == 0x22b790 && mode == 0x3700 && p[0x2f6] == 1 && !p[0x2f7] &&

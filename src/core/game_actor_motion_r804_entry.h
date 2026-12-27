@@ -62,6 +62,15 @@ static inline int gh_em79_attack_pair(const gh_actor_motion_bindings *b, size_t 
   }
   return 0;
 }
+/* 214298 uses independent MOT/SEQ pairs for the two signed turns. */
+static inline int gh_r804_turn_pair(const gh_actor_motion_bindings *b, size_t mot, size_t seq)
+{
+  if (!gh_r804_entry_binding(b))
+    return 0;
+  const uint8_t *r = b->resource;
+  return (mot == gh_r804_entry_word(r + 0x1fe4) && seq == gh_r804_entry_word(r + 0x1fe8)) ||
+         (mot == gh_r804_entry_word(r + 0x1fec) && seq == gh_r804_entry_word(r + 0x1ff0));
+}
 /*221684: own2024, both heat SEQs, original221718 blend10/release1. */
 static inline int gh_r804_combo16_pair(const gh_actor_motion *m)
 {

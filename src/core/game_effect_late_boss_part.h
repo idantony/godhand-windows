@@ -20,6 +20,17 @@ static inline unsigned gh_late_boss_part_motion(const gh_actor_model*m)
    /* The two ground turns use the same BD:28 foot emitters as the
     * approach. The alternate airborne pair has no part events. */
    const uint8_t *p = m->root.bytes;
+   /*23CF00:3768's single contact;372C/3770 have no effect records.*/
+   if (c && gh_late_part_word(p + 0x2f4) == 0x00016c00u && !p[0x17c3] &&
+       !(gh_late_part_word(p + 0x16d4) & 0x20000000u) && c->b.model == m && c->b.work == m->work &&
+       c->b.resource == r && c->b.resource_bytes == e->resource.file_extent && c->bound && c->complete &&
+       c->sequence_valid && c->motion.bytes == r && c->motion.size == c->b.resource_bytes &&
+       c->motion.frames == 66 && !c->start_frame_bits && c->blend_frames == 10 && !c->flags &&
+       gh_actor_motion_matches_enemy_call(e, c, 0, 1, 0) &&
+       c->motion.offset == gh_late_part_word(r + 0x3768) &&
+       c->sequence_offset == gh_late_part_word(r + 0x376c) && c->sequence_effect_gate &&
+       (p[0x410] & 0x80u) && !memcmp(p + 0x41c, &c->sequence_time, 4))
+     return 9;
    if (c && gh_late_part_half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1 && !p[0x17c3] &&
        !(gh_late_part_word(p + 0x16d4) & 0x20000000u) && c->blend_frames == 5 &&
        gh_actor_motion_matches_enemy_call(e, c, 0, 1, 0)) {
@@ -109,18 +120,22 @@ static inline const uint8_t*gh_late_boss_part_record(const gh_actor_model*m)
                              1,   0,   255, 255, 255,
                              255, 30,  0,   0,   184,
                              29,  21,  1,   0};
+ static const uint8_t wait65[12]={255,255,255,255,6,0,0,189,40,14,1,0};
  const int turning60 = profile == 7 || profile == 8;
  if (turning60 && off != 0x4c)
    return NULL;
  const int tail65=profile==6&&gh_late_part_word(p+0x2f4)==0x93000u;
- const uint8_t *expected = turning60 ? turn60 : profile == 6                                          ? (tail65?em65_tail:em65)
+ const uint8_t *expected = profile==9 ? wait65 : turning60 ? turn60 : profile == 6                                          ? (tail65?em65_tail:em65)
                            : profile == 1                                        ? em64
                            : profile == 2                                        ? em60
                            : profile == 4                                        ? death60
                            : profile == 5                                        ? wait60
                            : c->sequence_offset == gh_late_part_word(r + 0x33ac) ? death64alt
                                                                                  : death64;
- const size_t bytes = turning60 ? sizeof(turn60) : profile == 6 ? (tail65?sizeof(em65_tail):sizeof(em65)) : profile == 1             ? sizeof(em64)
+ const size_t bytes = profile == 9             ? sizeof(wait65)
+                      : turning60              ? sizeof(turn60)
+                      : profile == 6           ? (tail65 ? sizeof(em65_tail) : sizeof(em65))
+                      : profile == 1           ? sizeof(em64)
                       : profile == 2           ? sizeof(em60)
                       : profile == 4           ? sizeof(death60)
                       : profile == 5           ? sizeof(wait60)

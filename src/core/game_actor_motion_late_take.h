@@ -469,8 +469,12 @@ static inline int gh_em56_attack_take_active(const gh_actor_motion *m)
     return state == 0x11500u && gh_r806_melee_parameters(&m->b, m->motion.offset, m->sequence_offset,
                                                          m->start_frame_bits, m->blend_frames, m->flags);
   if (m->blend_frames == 10)
+    /* 226A28 ORs400 only after208BE0 has consumed the new Take.
+     * That per-Move marker is not an authored receiver prerequisite.
+     * Keep the real ranged00400000 flag,1000 above, exact variant row,
+     * released own C1 and sampled literal interval from attack_take_row. */
     return (state & 0xffffffu) == 0x12300u && row == gh_r406_ranged_row(state >> 24) &&
-           (status & 0x400400u) == 0x400400u;
+           (status & 0x400000u) == 0x400000u;
   if (row == 0x2670 || row == 0x2a30 || row == 0x2a3c)
     return (state == 0x11700u || state == 0x1011700u) && m->blend_frames == 3;
   if ((state & 0xff00ffffu) != 0x1600u)
@@ -657,7 +661,7 @@ static inline unsigned gh_em56_guard_take_row(const gh_actor_motion *m)
 static inline int gh_late_square_call(const gh_actor_motion*m)
 {
  if(!m)return 0;const gh_late_boss*b=gh_late_take_profile(m->b.model);if(!b)return 0;
- if (b->dependency == 0x256 && (gh_em56_guard_take_row(m) || gh_em56_front_take_row(m) ||
+ if (b->dependency == 0x256 && (gh_em56_short_rear_call(m) || gh_em56_guard_take_row(m) || gh_em56_front_take_row(m) ||
                                 gh_em56_first_wait_square_call(m) || gh_em56_attack_take_row(m)))
    return 1;
  if (b->dependency == 0x26a &&
@@ -858,6 +862,11 @@ static inline int gh_late_square_post(const gh_actor_motion*m)
  }
 
  if(!gh_late_square_call(m))return 0;const uint8_t*p=m->b.model->root.bytes;
+ if (gh_em56_short_rear_call(m)) {
+   const unsigned state = gh_late_take_word(p + 0x2f4);
+   if ((state & 0xff00ffffu) == 1u && ((state >> 16) & 255u) <= 3)
+     return 1;
+ }
  const unsigned before=gh_late_take_word(p+0x17ac),hp=gh_late_take_half(p+0x54a);
  const unsigned power = gh_late_take_word(p + 0x17b4);
  if (gh_late_take_word(p + 0x2f4) == 2u && gh_em56_lethal_debit(p)) {

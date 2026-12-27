@@ -37,6 +37,36 @@ static inline int gh_em56_front_parameters(const gh_actor_motion_bindings *b, si
   }
   return 0;
 }
+/*43DD80[256-200] ->24D13C: the original weak rear2BEC.
+ * Keep the actual debit separate from the mutable reaction phase. */
+static inline int gh_em56_short_rear_pair(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                          uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r406_ranged_binding(b) || b->work->room != 0x806 || b->resource_bytes < 0x2bf4 || blend != 2 ||
+      (start && start != 0x41200000u))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned hp = p[0x54a] | (unsigned)p[0x54b] << 8;
+  const unsigned maximum = p[0x548] | (unsigned)p[0x549] << 8, power = gh_r406_word(p + 0x17b4);
+  return hp && (power == 3 || power == 4) && gh_r406_word(p + 0x17ac) == hp + power &&
+         hp + power <= maximum && p[0x17c3] <= 1 && flags == (0x40u | 2u * p[0x17c3]) &&
+         mot == gh_r406_word(b->resource + 0x2bec) && seq == gh_r406_word(b->resource + 0x2bf0);
+}
+static inline int gh_em56_short_rear_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                                uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_em56_short_rear_pair(b, mot, seq, start, blend, flags))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  return (gh_r406_word(p + 0x2f4) & 0xff00ffffu) == 1u && p[0x2f6] >= 2 && p[0x2f6] <= 3;
+}
+static inline int gh_em56_short_rear_call(const gh_actor_motion *m)
+{
+  return m && m->b.model && m->b.model->motion_owner == m && m->bound && m->complete && m->sequence_valid &&
+         gh_em56_short_rear_pair(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                 m->blend_frames, m->flags) &&
+         gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 0x42, 1, m->start_frame_bits);
+}
 static inline int gh_r806_sidestep_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                               uint32_t start, uint32_t blend, uint16_t flags)
 {

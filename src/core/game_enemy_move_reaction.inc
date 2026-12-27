@@ -471,6 +471,26 @@ static int registered_twin_square_rear(const gh_enemy202_move *s,const uint8_t *
         !word(p+0x6ec)&&p[0x17c3]<=1;
 }
 
+static int em56_short_rear_reaction(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || !s->runtime.motion || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || p != s->enemy->entry.object.view.bytes ||
+      s->pending_ai_pc != 0x24c3c8 || !gh_r406_ranged_binding(&s->runtime.motion->b) ||
+      s->runtime.entry->b.work->room != 0x806 || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s) || !positive_hp(p) || p[0x17c3] > 1 ||
+      (word(p + 0x17b4) != 3 && word(p + 0x17b4) != 4) ||
+      word(p + 0x17ac) != half(p + 0x54a) + word(p + 0x17b4) || word(p + 0x17ac) > half(p + 0x548))
+    return 0;
+  if (gh_em56_short_rear_call(s->runtime.motion))
+    return 1;
+  if (half(p + 0x2f4) != 1 || p[0x2f7] || p[0x2f6] > 2)
+    return 0;
+  if (s->state1_phase == 31 && s->substate67_motion.active)
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
+                                                      s->runtime.motion, 0x2bec, 0x2bf0, word(p + 0x608), 2,
+                                                      0x40u | 2u * p[0x17c3], 1);
+  return gh_late_square_call(s->runtime.motion);
+}
 static gh_actor_motion_status advance_short_rear_reaction(gh_enemy202_move *s,uint8_t *p,int gate_rear)
 {
     enum { PREPARE=30, BIND, VOICE, RECOVERY_CUE, DELAY, STEP_EFFECT, SAMPLE,
@@ -489,14 +509,15 @@ static gh_actor_motion_status advance_short_rear_reaction(gh_enemy202_move *s,ui
     const int twin_square=!triangle&&r103_arena_boss(owner);
     if(twin_square&&!registered_twin_square_rear(s,p))
         return stop(s,0x24d394,GH_ACTOR_MOTION_UNSUPPORTED);
-    const size_t row_offset=(r104||gate_rear)?0x9f0u:(triangle||twin_square)?0x1268u:0x540u;
+    const int em56_rear=em56_short_rear_reaction(s,p);
+    const size_t row_offset=em56_rear?0x2becu:(r104||gate_rear)?0x9f0u:(triangle||twin_square)?0x1268u:0x540u;
     if(s->state1_phase==PREPARE){
         const gh_object_view *resource=&owner->resource;
         const uint32_t dependency=word(p+0x564);
         const uint32_t selection=triangle?0x43e2f0+(dependency-0x200)*4u:r104?0x43dec0:0x43dd80+(dependency-0x200)*4u;
         /* The 0202 Square leaf 24D14C loads the same 540/544 pair as 24D12C. */
         const uint32_t entry=registered_devil_square_rear(s,p)?0x24d374:gate_rear?0x24e75c:triangle?(r104?0x24e76c:0x24e938):
-            twin_square?0x24d394:r104?0x24d16c:(dependency==0x202||dependency==0x203)?0x24d14c:0x24d12c;
+            twin_square?0x24d394:em56_rear?0x24d13c:r104?0x24d16c:(dependency==0x202||dependency==0x203)?0x24d14c:0x24d12c;
         const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,selection,4);
         if(!leaf||word(leaf)!=entry||word(p+0x6ec)||
             !resource->bytes||!resource->file_extent_known||resource->file_extent<row_offset+8||
@@ -1899,7 +1920,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     if(!triangle&&s->state1_phase>=32&&s->state1_phase<=40&&
        gh_enemy_entry_model_is_r105_em27(runtime->motion->b.model)&&!r105_square_rear)
         return stop(s,0x24d0f0,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int r102_square_rear=!triangle&&(registered_devil_square_rear(s,p)||
+    const int r102_square_rear=!triangle&&(em56_short_rear_reaction(s,p)||registered_devil_square_rear(s,p)||
         registered_default_square_reaction(s,p)||r102_em00_stamp3(work,p)||
         (registered_motion(runtime)&&(r102_em00_stamp11(work,p)||
         (s->enemy&&r102_area11_em02(work,p)&&owner->request.object_kind==0x202&&

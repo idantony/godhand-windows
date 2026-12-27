@@ -394,6 +394,8 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(rd(p+0x2f4)==0x10002u&&gh_r303_em78_square_death_bound(s))return admitted|8u;
  if(rd(p+0x2f4)==0x10002u&&gh_r204_unarmed_death_bound(s))return admitted|8u;
  if(rd(p+0x2f4)==0x10002u&&gh_r204_3b7_death_bound(s))return admitted|8u;
+ /*24D400 raises the same root bit for the registered paid2BEC call. */
+ if(gh_em56_short_rear_call(s))return admitted|8u;
  /* 24C3C8 and 24DA80 raise root bit 8 for a paid EM56 front hit. */
  if ((rd(p + 0x2f4) == 0x10001u || rd(p + 0x2f4) == 0x10101u) &&
      gh_em56_front_parameters(&s->b, s->motion.offset, s->sequence_offset, s->start_frame_bits,

@@ -6244,6 +6244,7 @@ static int r101_em0f64_sequence_voice(const struct voice *v)
 #include "se_voice_r701_em26_attack.inc"
 #include "se_voice_r605_attack.inc"
 #include "se_voice_r600_em01_full_attack.inc"
+#include "se_voice_r806_short_rear.inc"
 #include "se_voice_r805_entry.inc"
 #include "se_voice_r804_melee.inc"
 #include "se_voice_r804_attack17_core11c.inc"
@@ -7086,6 +7087,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r805_entry_voice(v, origin, sample->data);
   }
+  if(r806_short_rear_walk_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,0,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r806_short_rear_walk_voice(v,origin,sample->data);
   if(r600_em01_full_attack_voice(v,origin,NULL))
     return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
       sample->size==16&&tail->size>=16&&r600_em01_full_attack_voice(v,origin,sample->data);
@@ -14684,7 +14688,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       r506_entry_room_voice(v, origin, NULL) || r501_pl_long_voice(v, origin, NULL) ||
       r701_em26_entry_voice(v, origin, NULL) || r704_player_hold_voice(v, origin, NULL) ||
       r704_hold5e_voice(v, origin, NULL) || r805_entry_voice(v, origin, NULL) ||
-      r600_em01_full_attack_voice(v, origin, NULL) || r600_reinforcement_jump_voice(v, origin, NULL) ||
+      r806_short_rear_walk_voice(v, origin, NULL) || r600_em01_full_attack_voice(v, origin, NULL) || r600_reinforcement_jump_voice(v, origin, NULL) ||
       r605_em11_attack_voice(v, origin, NULL) || r701_em26_attack_voice(v, origin, NULL) ||
       r805_attack_voice(v, origin, NULL) || r804_hold54_voice(v, origin, NULL) ||
       r501_pl_long_voice(v, origin, NULL) || r804_player17_pcm_voice(v, origin, NULL) ||

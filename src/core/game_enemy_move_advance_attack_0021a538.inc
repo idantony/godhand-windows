@@ -330,7 +330,11 @@ static int original_em65_attack_owner(const gh_enemy202_move *s, const uint8_t *
     return bound_recovery_row(s, 0x3748) || bound_recovery_row(s, 0x3750) ||
            bound_recovery_row(s, 0x38d0) || bound_recovery_row(s, 0x38d8);
   return completed_registered_motion_call(s, 0, 10, 0) &&
-         (bound_recovery_row(s, 0x3724) || bound_recovery_row(s, 0x3734));
+         (bound_recovery_row(s, 0x3724) || bound_recovery_row(s, 0x3734) ||
+          /*248058 has already issued the real floating idle C1 before
+           *262AA8 publishes1500. Retain that call;21E3A0 still owns
+           *its original one-draw normal/alternate attack table. */
+          ((word(p + 0x16d4) & 0x20000000u) && bound_recovery_row(s, 0x38b8)));
 }
 #include "game_actor_motion_r303_em78_attack.h"
 static int r303_em78_attack_owner(const gh_enemy202_move *s, const uint8_t *p, int post)
