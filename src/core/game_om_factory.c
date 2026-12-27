@@ -578,7 +578,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  }
  const int em0f_throw=kind==0x364&&(room==0x101||room==0x700);
  const int mount=kind==0x353&&(room==0x102||room==0x304||room==0x600);
- const int ticket=kind==0x3da&&(room==0x102||room==0x104);
+ const int ticket=kind==0x3da&&(room==0x102||room==0x104||room==0x204);
  const int catapult=kind==0x3bd&&room==0x200;
  const int r204_fire=kind==0x3bb&&room==0x204;
  const int falling350=kind==0x350;

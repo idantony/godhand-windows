@@ -1,6 +1,7 @@
 #include "game_actor_motion_r200_em29_368.h"
 #include "game_actor_motion_r200_em28_death.h"
 #include "game_actor_motion_r200_em1a_square.h"
+#include "game_actor_motion_r200_em1a_stun.h"
 #include "game_actor_motion_r303_em78_approach.h"
 #include "game_enemy_placement_flags.h"
 #include "game_actor_motion_r303_em78_wait.h"
@@ -10,6 +11,9 @@
 #include "game_enemy_move.h"
 #include "game_actor_motion_r101_em0f_getup.h"
 #include "game_enemy_r204_3b7_movement.h"
+#include "game_actor_motion_r204_unarmed.h"
+#include "game_actor_motion_r204_md2_locomotion.h"
+#include "game_actor_motion_r204_unarmed_death.h"
 #include "game_actor_motion_r204_3b7_death.h"
 #include "game_actor_motion_em60_heavy22.h"
 #include "game_actor_motion_r506_grab.h"
@@ -3089,9 +3093,13 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r600_jump75_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r704_hold_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r506_entry_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r204_md2_locomotion_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r204_unarmed_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_approach_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_chase_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r204_3b7_locomotion_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r204_unarmed_md0_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_armed_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_jump75_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3794,6 +3802,7 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
 int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
+ if(gh_r200_em1a_stun_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_r200_at07_goto_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_r200_grab_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_r200_counter_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;

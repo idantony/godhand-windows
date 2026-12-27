@@ -28,7 +28,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int r101_gate=r101_gate_exchanged_enemy(enemy->b.entry.work,p);
     /* 2146F0 calls on the last sample. 2147AC also calls while
      * turning, or after 2705D8 has cleared the finished action. */
-    const int north_turn=s->pending_ai_pc==0x214298&&registered_north_exchange(s,p)&&
+    const int north_turn=s->pending_ai_pc==0x214298&&(registered_north_exchange(s,p)||r204_far_exchange(s,p))&&
         (ended_em27_turn(s,p)||
          ((word(p+0x2f4)==0x10800||
            (word(p+0x2f4)==0x1010800&&s->substate67_stage==56&&word(p+0x16c4)==6))&&
@@ -345,7 +345,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (s->substate67_stage == 79 && r303_em78_approach_owner(s, p, 1)) || r703_em1f_choice_owner(s, p) ||
         r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||
         r704_sidestep_choice_owner(s, p) || r704_turn_choice_owner(s, p) ||
-        (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) || r806_turn_choice(s, p) || r806_guard_choice(s, p) ||
+        (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) || r806_turn_choice(s, p) ||
+        r806_guard_choice(s, p) ||
         (s->pending_ai_pc == 0x24da80 && (s->state1_phase == 22 || s->state1_phase == 26) &&
          word(p + 0x2f4) == 0x10101u && em56_front_reaction(s, p)) ||
         late_boss_sidestep_choice(s, p) || late_boss_choice_owner(s, p) ||
@@ -356,7 +357,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (word(p + 0x564) != 0x21c &&
          ((s->substate67_stage == 79 && (r206_approach_sample(s, p) || r204_3b7_approach_owner(s, p, 1))) ||
           registered_creep_attack(s, p))) ||
-        r204_3b7_idle_choice(s,p) || r206_initial_idle(s, p) || (s->substate67_stage == 109 && r206_initial_step(s, p)) ||
+        r204_3b7_idle_choice(s, p) || (word(p + 0x564) == 0x200 && r204_rest_choice(s, p)) ||
+        r206_initial_idle(s, p) || (s->substate67_stage == 109 && r206_initial_step(s, p)) ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
          (registered_wide_002326a0(s, p) || mixed_attack_owner(s, p) || em42_attack_owner(s, p) ||
           r402_md0_attack_owner(s, p))) ||
@@ -427,10 +429,20 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         registered_em0a_recovery_tail(s,p)&&completed_interval_sample(s->runtime.motion,p,2)&&
         completed_registered_motion_call(s,0,10,s->runtime.motion->flags)&&
         (s->runtime.motion->flags&~2u)==0;
-    const int md2_owner=md2_rise||md2_after_rise||md2_square||md2_counter||
-        registered_md2_followup_sample(s,p)||registered_em0a_locomotion_choice(s,p)||
-        (s->pending_ai_pc==0x24da80&&p[0x2f6]==1&&registered_em0a_locomotion_owner(s,p)&&
-         registered_em0a_front_reaction(s,p)&&completed_registered_motion_call(s,0,2,2u*p[0x17c3]));
+    const int r204_rest =
+        room == 0x204 && dependency == 0x20a && s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 &&
+        word(p + 0x2f4) == 0x10000 && enemy->entry.request.entry_number == 5 &&
+        gh_enemy205_is_r204_entry(&enemy->entry.request, room) && !enemy->timers.held &&
+        !enemy->timers.loose && !word(p + 0x6ec) && !gh_enemy_timers_room_weapon(&enemy->timers) &&
+        registered_motion(&s->runtime) && s->runtime.entry == &enemy->entry &&
+        s->runtime.motion == &enemy->motion.motion && bound_recovery_row(s, 0x828) &&
+        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+        completed_interval_sample(s->runtime.motion, p, 0);
+    const int md2_owner =
+        r204_rest || md2_rise || md2_after_rise || md2_square || md2_counter ||
+        registered_md2_followup_sample(s, p) || registered_em0a_locomotion_choice(s, p) ||
+        (s->pending_ai_pc == 0x24da80 && p[0x2f6] == 1 && registered_em0a_locomotion_owner(s, p) &&
+         registered_em0a_front_reaction(s, p) && completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]));
     /* 262AA8 also runs after 213710 enters the near bands. Only a
      * completed 435500[6,26] walk can reach them from the balcony. */
     const int partner_walk=s->pending_ai_pc==0x213710&&s->substate67_stage==79&&

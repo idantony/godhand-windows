@@ -10,7 +10,7 @@ static int r204_md0_recovery_voice(const struct voice *v, const gh_sequence_soun
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   if (!e || !m || model != &e->initialize.model.model || !model->work ||
       !gh_enemy205_is_r204_entry(&e->request, model->work->room) || e->request.dependency_kind != 0x200 ||
-      e->request.dependency_flags || e->initialize.model.occurrence || e->resource.kind != 0x205 ||
+      (e->request.dependency_flags && e->request.entry_number != 12) || e->initialize.model.occurrence || e->resource.kind != 0x205 ||
       !e->resource.file_extent_known || e->resource.file_extent != 5064320u ||
       e->resource.file_extent > e->resource.size || !gh_enemy_entry_model_has_registered_resource(model) ||
       model->root.bytes != e->object.view.bytes || model->root.size < 0x1869 || !v->source_owner ||
@@ -19,29 +19,40 @@ static int r204_md0_recovery_voice(const struct voice *v, const gh_sequence_soun
     return 0;
   const uint8_t *p = model->root.bytes;
   int32_t normalized = 0, bank = -1;
-  if (w(p + 0x564) != 0x200 || h(p + 0x2fe) != 0x205 || h(p + 0x640) != e->request.entry_number ||
-      !e->b.banks || gh_enemy_se_normalize_002cb3a8(e->b.banks, 0x200, &normalized) ||
-      normalized != 0x200 || gh_enemy_se_resolve_002cb418(e->b.banks, 0x200, &bank) ||
-      bank != v->requested_bank)
+  /* The far post's flag-one MD0 resolves EM27.SES at runtime. */
+  const int exchange = e->request.entry_number == 12;
+  const int32_t dependency = exchange ? 0x227 : 0x200;
+  if ((exchange &&
+       (!gh_enemy_entry_has_exchange_item(e) || w(p + 0x1648) != 0x200 || w(p + 0x164c) != 1)) ||
+      w(p + 0x564) != (uint32_t)dependency || h(p + 0x2fe) != 0x205 ||
+      h(p + 0x640) != e->request.entry_number || !e->b.banks ||
+      gh_enemy_se_normalize_002cb3a8(e->b.banks, dependency, &normalized) || normalized != dependency ||
+      gh_enemy_se_resolve_002cb418(e->b.banks, dependency, &bank) || bank != v->requested_bank)
     return 0;
   const unsigned cue = (unsigned)v->requested_program;
   if (cue != 10 && cue != 11 && cue != 16)
     return 0;
   const uint32_t descriptor[] = {(cue << 16) | (uint16_t)v->info.bank,
-                                 0x022d0000u | (cue == 10   ? 9u
+                                 (exchange ? 0x022b0000u : 0x022d0000u) | (cue == 10   ? 9u
                                                 : cue == 11 ? 10u
                                                             : 12u),
                                  0x255,
                                  0x200000,
-                                 0x7d007d,
+                                 exchange && cue != 16 ? 0x780078 : 0x7d007d,
                                  0x5a0040,
-                                 cue == 10 ? 0x00640000u : 0x0064ff38u,
+                                 !exchange && cue == 10 ? 0x00640000u : 0x0064ff38u,
                                  0x30000,
                                  0x10085,
                                  0x400,
                                  0xffff,
                                  0};
-  const uint32_t pcm[] = {cue == 10 ? 0xff80u : cue == 11 ? 0x11bc0u : 0x131a0u, 11025, 0x5fcb80ff, 0};
+  const uint32_t pcm[] = {exchange    ? (cue == 10   ? 0x11e80u
+                                         : cue == 11 ? 0x14330u
+                                                     : 0x153a0u)
+                          : cue == 10 ? 0xff80u
+                          : cue == 11 ? 0x11bc0u
+                                      : 0x131a0u,
+                          11025, 0x5fcb80ff, 0};
   if (memcmp(v->descriptor, descriptor, 48) || (sample && memcmp(sample, pcm, 16)))
     return 0;
   if (v->registered_finite_voice)

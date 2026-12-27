@@ -243,6 +243,11 @@ int gh_event_actor_ev2c_prop(int32_t event,size_t row,uint16_t source,uint8_t co
 int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
     if(code)return 0;
+    /* The two-cut EV2D uses ordinary prop instances from the disc.
+     * Its OMDA is an event actor, separate from the subsequent prize. */
+    if (event == 0x2d)
+      return (row == 1 && source == 0x358) || (row == 2 && source == 0x35b) ||
+             (row == 3 && source == 0x3da);
     /*EV5B row2 is the original OM6F prop, Event.rel1A30 category0.
      * Reuse the same native prop factory/ExtraInitialize path as EV2A/B. */
     if (event == 0x5a)
@@ -291,6 +296,7 @@ int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t
     static const uint16_t kinds[] = {0x208, 0x20b, 0x21c};
     return source == kinds[row - 3] && !code;
   }
+    if (event==0x2d)return !row && source==0x2a2 && !code;
     if(event==0x2c&&row<4){
         static const uint16_t kinds[]={0x200,0x202,0x20a,0x2a2};
         return source==kinds[row]&&!code;

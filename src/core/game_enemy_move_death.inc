@@ -447,7 +447,7 @@ static int r204_3b7_corpse(const gh_enemy202_move *s, unsigned phase)
   const gh_actor_motion *m = s->runtime.motion;
   if (!a || s->runtime.entry != &a->entry || m != &a->motion.motion || s->runtime.timers != &a->timers ||
       s->stage != 8 || s->dispatch_pc != 0x25e600 || s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 ||
-      !gh_r204_3b7_death_resource(&m->b) || m->original_call.complete || a->timers.held ||
+      (!gh_r204_3b7_death_resource(&m->b)&&!gh_r204_unarmed_death_resource(&m->b)) || m->original_call.complete || a->timers.held ||
       a->timers.room_weapon_factory || a->timers.room_weapon_handle)
     return 0;
   /* Unlike a bare hand, 26B228 leaves this registered factory on the
@@ -460,10 +460,11 @@ static int r204_3b7_corpse(const gh_enemy202_move *s, unsigned phase)
       return 0;
   }
   const uint8_t *p = a->entry.object.view.bytes;
-  const size_t row = m->motion.frames == 41 ? 0x338 : 0x340;
+  const unsigned unarmed_row=gh_r204_unarmed_death_row(m);
+  const size_t row=unarmed_row?unarmed_row:m->motion.frames==41?0x338:0x340;
   return a->entry.object.view.alias_f0 && word(p + 0x2f4) == (0x202u | phase << 16) &&
          word(p + 0x560) == 0xffff && (word(p + 0x16d4) & 0x101002u) == 2u && p[0x436] &&
-         p[0x531] == 0xff && (half(p + 0x62c) & 4u) && (m->motion.frames == 41 || m->motion.frames == 39) &&
+         p[0x531] == 0xff && (half(p + 0x62c) & 4u) &&          (unarmed_row || m->motion.frames==41 || m->motion.frames==39) &&
          m->motion.offset == word(m->b.resource + row) &&
          m->sequence_offset == word(m->b.resource + row + 4);
 }
@@ -1442,10 +1443,47 @@ static int r204_3b7_square_death_owner(const gh_enemy202_move *s, const uint8_t 
           completed_registered_motion_call(s, 0, 2, mirror)) ||
          (s->runtime.entry->request.dependency_kind == 0x200 && bound_recovery_row(s, 0x98) &&
           s->runtime.motion->motion.frames == 101 && completed_registered_motion_call(s, 0, 0, 0)) ||
-         (bound_recovery_row(s, 0x4f4) && s->runtime.motion->motion.frames == 37 &&
-          completed_registered_motion_call(s, 0, 10, mirror)) ||
+         (( (bound_recovery_row(s,0x4f4)&&s->runtime.motion->motion.frames==37)||
+           (bound_recovery_row(s,0x3e4)&&s->runtime.motion->motion.frames==91))&&
+         completed_registered_motion_call(s,0,10,mirror))||
          ((bound_recovery_row(s, 0x474) || bound_recovery_row(s, 0x4a4)) &&
           completed_registered_motion_call(s, 0, 3, mirror));
+}
+
+static int r204_unarmed_square_death_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !registered_motion(&s->runtime) ||
+      invalid_registered_motion_witness(s) || !gh_r204_unarmed_death_resource(&s->runtime.motion->b))
+    return 0;
+  if (p[0x2f6] || p[0x2f5] == 2)
+    return gh_r204_unarmed_death_row(s->runtime.motion) != 0;
+  if (gh_r204_unarmed_death_bound(s->runtime.motion))
+    return 1;
+  if (half(p + 0x640) == 6 && bound_recovery_row(s, 0xb8))
+    return completed_registered_motion_call(s, 0, 10, 0) && s->runtime.motion->motion.frames == 70;
+  if (half(p + 0x640) == 6 && bound_recovery_row(s, 0x3d4))
+    return completed_registered_motion_call(s, 0, 10, 0) && s->runtime.motion->motion.frames == 51;
+  const unsigned row = half(p + 0x640) == 5 ? 0x828 : half(p + 0x640) == 7 ? 0x1eac : 0x98;
+  return bound_recovery_row(s, row) && completed_registered_motion_call(s, 0, 0, 0) &&
+         s->runtime.motion->motion.frames == (half(p + 0x640) == 7 ? 73u : 101u);
+}
+
+int gh_enemy_r204_unarmed_death_sound_request(const gh_actor_model *model, const gh_motion_sound_request *q)
+{
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  if (!s || !q || !s->enemy || s->runtime.entry != e ||
+      s->enemy != ((const gh_enemy_actor *)(const void *)e) || s->runtime.motion != model->motion_owner ||
+      s->stage != 8 || s->dispatch_pc != 0x25e600 || s->death_phase != 4 ||
+      !gh_r204_unarmed_death_bound(model->motion_owner) || q != &s->reaction_sound || q->model != model ||
+      q->actor != &e->object.view || q->bank != 1 ||
+      q->program != (int16_t)(half(model->root.bytes + 0x424) + 8u) || q->other_actor || q->part ||
+      q->argument7 || q->argument8 || q->sequence_owner || q->sequence_record_index ||
+      q->sequence_surface || memcmp(q->sequence_record, (uint8_t[12]){0}, 12))
+    return 0;
+  return 1;
 }
 
 static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_t *p)
@@ -1453,6 +1491,7 @@ static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_
     if(r700_native19_owner(s,p)&&half(p+0x2f4)==0x202)return 1;
     if(r101_md3_square_death_owner(s,p))return 1;
     if(r204_3b7_square_death_owner(s,p))return 1;
+    if(r204_unarmed_square_death_owner(s,p))return 1;
     if(r802_body_default_death_owner(s,p))return 1;
     if(!s->enemy||!registered_motion(&s->runtime)||!p||positive_hp(p)||p[0x2f7])return 0;
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -1480,6 +1519,7 @@ static int registered_default_death_owner(const gh_enemy202_move *s,const uint8_
  * registered MD2 and completed prior invocation supply the native owner. */
 static int registered_em0a_death_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+    if(s&&p&&r204_unarmed_square_death_owner(s,p)&&word(p+0x564)!=0x200)return 1;
     if(!s->enemy||!p||half(p+0x54a)||p[0x2f4]!=2||p[0x2f7]||
        !registered_motion(&s->runtime))return 0;
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -2355,9 +2395,10 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         uint32_t handle;
         const gh_enemy202_move *previous=entry->reaction_move;
         const int md3_square=r101_md3_square_death_owner(s,p)&&gh_r101_md3_square_death_row(motion);
-        if(md3_square){if(previous&&previous!=s)return stop(s,0x2cba48,GH_ACTOR_MOTION_BUSY);s->enemy->entry.reaction_move=s;}
+        const int r204_unarmed=r204_unarmed_square_death_owner(s,p)&&gh_r204_unarmed_death_bound(motion);
+        if(md3_square||r204_unarmed){if(previous&&previous!=s)return stop(s,0x2cba48,GH_ACTOR_MOTION_BUSY);s->enemy->entry.reaction_move=s;}
         gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&s->reaction_sound,&handle,&pc);
-        if(md3_square)s->enemy->entry.reaction_move=previous;
+        if(md3_square||r204_unarmed)s->enemy->entry.reaction_move=previous;
         if(status)return stop(s,pc?pc:0x2cba48,status);
         ++p[0x2f6];
         s->death_phase=5;

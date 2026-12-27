@@ -183,7 +183,9 @@ static int r101_item(const gh_om_object *o)
  if(o->runtime_created)return (o->initialization&&o->initialization->bindings&&
      o->initialization->bindings->work&&gh_om_currency_item(o,o->initialization->bindings->work->room))||
      gh_om_runtime_field_item(o->runtime_kind)||
-     (o->runtime_kind==0x3da&&o->view.bytes&&o->view.size>=0x690&&(word(o->view.bytes+0x560)==0x905||word(o->view.bytes+0x560)==0xa5d));
+     (o->runtime_kind==0x3da&&o->view.bytes&&o->view.size>=0x690&&(word(o->view.bytes+0x560)==0x905||word(o->view.bytes+0x560)==0xa5d||
+      (o->initialization&&o->initialization->bindings&&o->initialization->bindings->work&&
+       o->initialization->bindings->work->room==0x204&&word(o->view.bytes+0x560)==0x904)));
  return (o->source.type>=0x3d3&&o->source.type<=0x3d5)||(o->initialization&&o->initialization->bindings&&o->initialization->bindings->work&&
   gh_om_placed_item_class(o,o->initialization->bindings->work->room));
 }
@@ -3713,6 +3715,8 @@ static gh_object_step_status r101_item_save_position(gh_om_frame_state *s,uint32
  if(word(p+0x5b0)&0x20u)return GH_OBJSTEP_OK;
  if ((s->factory->bindings.work->room == 0x104 && s->object->runtime_kind == 0x3da &&
       word(p + 0x560) == 0xa5d) ||
+     (s->factory->bindings.work->room==0x204&&s->object->runtime_created&&
+      s->object->runtime_kind==0x3da&&word(p+0x560)==0x904)||
      gh_om_r700_reward_casket(s->object)) {
    /*1FB3F0 restores9C2 after Init cached67C. Original1C0450 then
    * commits the ID/flags/pose through1FB1C0 and refreshes67C/677. */

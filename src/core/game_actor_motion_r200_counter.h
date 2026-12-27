@@ -1,10 +1,12 @@
 #ifndef GH_R200_COUNTER_H
 #define GH_R200_COUNTER_H
 #include "game_actor_motion_r200_square.h"
+#include "game_actor_motion_r200_em1a_counter.h"
 /* 20D324 restores17AC before274238 publishes6900 variant1. The old
  * authenticated short/grab C1 survives until23AFD8 binds7C4. */
 static inline int gh_r200_counter_refund(const gh_actor_motion_bindings *b)
 {
+  if(gh_r200_em1a_square_resource(b))return gh_r200_em1a_counter_refund(b);
   if (!gh_r200_square_resource(b))
     return 0;
   const uint8_t *p = b->model->root.bytes;
@@ -18,6 +20,7 @@ static inline int gh_r200_counter_refund(const gh_actor_motion_bindings *b)
  *20A524 overwrites17AC and debits before20AF18 tests this same C1. */
 static inline unsigned gh_r200_counter_clip(const gh_actor_motion *m)
 {
+  if(m&&gh_r200_em1a_square_resource(&m->b))return gh_r200_em1a_counter_clip(m);
   if (!m || !gh_r200_square_resource(&m->b) ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
     return 0;
@@ -37,6 +40,7 @@ static inline unsigned gh_r200_counter_clip(const gh_actor_motion *m)
 }
 static inline int gh_r200_counter_source(const gh_actor_motion *m)
 {
+  if(m&&gh_r200_em1a_square_resource(&m->b))return gh_r200_em1a_counter_source(m);
   return m && gh_r200_counter_refund(&m->b) && !m->b.model->root.bytes[0x2f6] &&
          (gh_r200_square_row(m) || gh_r200_counter_clip(m));
 }
@@ -45,6 +49,7 @@ static inline int gh_r200_counter_source(const gh_actor_motion *m)
 static inline int gh_r200_counter_parameters(const gh_actor_motion_bindings *b, size_t mo, size_t se,
                                              uint32_t start, unsigned blend, uint16_t flags)
 {
+  if(gh_r200_em1a_square_resource(b))return gh_r200_em1a_counter_parameters(b,mo,se,start,blend,flags);
   if (!gh_r200_counter_refund(b) || start || flags != 2u * b->model->root.bytes[0x17c3])
     return 0;
   const unsigned phase = b->model->root.bytes[0x2f6];
@@ -54,6 +59,7 @@ static inline int gh_r200_counter_parameters(const gh_actor_motion_bindings *b, 
 }
 static inline int gh_r200_counter_bound(const gh_actor_motion *m)
 {
+  if(m&&gh_r200_em1a_square_resource(&m->b))return gh_r200_em1a_counter_bound(m);
   if (!m || !gh_r200_counter_refund(&m->b) ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
     return 0;

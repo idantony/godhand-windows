@@ -6,6 +6,8 @@
 int gh_enemy_r204_3b7_movement_model(const gh_actor_model *);
 int gh_enemy_r204_3b7_group_model(const gh_actor_model *);
 struct gh_enemy_actor;
+int gh_enemy_r204_rest_square_death_take(const struct gh_enemy_actor*,const gh_title_player_view*);
+struct gh_enemy_actor;
 int gh_enemy_r204_3b7_square_critical(const struct gh_enemy_actor*,const gh_title_player_view*);
 int gh_enemy_r204_3b7_approach_sound_request(const gh_actor_model *, const gh_motion_sound_request *);
 static inline int gh_r204_3b7_approach_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
@@ -142,6 +144,53 @@ static inline int gh_r204_3b7_wait_bound(const gh_actor_motion *m)
          c->candidate_offset == m->sequence_offset &&
          !gh_motion_open_mtb3(m->b.resource, m->b.resource_bytes, m->motion.offset, &clip) &&
          clip.frames == m->motion.frames && clip.count == m->motion.count && clip.flags == m->motion.flags;
+}
+/* Original right-hand3B7 navigation calls share44C/454/45C/464/46C.
+ * The approach override is4F4;0800 retains each logical dependency's pair. */
+static inline int gh_r204_3b7_locomotion_parameters(const gh_actor_motion_bindings *b, size_t mot,
+                                                    size_t seq, uint32_t start, uint32_t blend,
+                                                    uint16_t flags)
+{
+  if (!b || !gh_enemy_r204_3b7_group_model(b->model) || start || flags != 2u * b->model->root.bytes[0x17c3])
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const uint8_t *p = b->model->root.bytes;
+  if (b->resource != e->resource.bytes || b->resource_bytes != e->resource.file_extent ||
+      b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
+      b->borrowed_resource_handle || b->borrowed_resource_snapshot_known)
+    return 0;
+  uint16_t state;
+  memcpy(&state, p + 0x2f4, 2);
+  const unsigned phase = p[0x2f6], variant = p[0x2f7];
+  unsigned row = 0, other = 0, expected = 10;
+  if (!state && phase <= 3 && !variant)
+    row = phase >= 2 ? 0x454 : 0x44c;
+  else if (state == 0x500 && phase <= 1 && !variant)
+    row = 0x454;
+  else if (state == 0x600 && phase <= 1 && !variant)
+    row = 0x4f4;
+  else if (state == 0x700 && phase <= 1 && variant <= 1)
+    row = 0x45c;
+  else if (state == 0x800 && phase <= 1 && variant <= 1) {
+    row = e->request.dependency_kind == 0x200 ? 0xdc : 0x67c;
+    other = row + 8;
+    expected = 5;
+  } else if (state == 0x900 && phase <= 1 && variant <= 2) {
+    row = 0x464;
+    other = 0x46c;
+  }
+  if (!row || blend != expected)
+    return 0;
+  uint32_t a, c;
+  memcpy(&a, b->resource + row, 4);
+  memcpy(&c, b->resource + row + 4, 4);
+  if (mot == a && seq == c)
+    return 1;
+  if (!other)
+    return 0;
+  memcpy(&a, b->resource + other, 4);
+  memcpy(&c, b->resource + other + 4, 4);
+  return mot == a && seq == c;
 }
 static inline int gh_r204_3b7_jump75_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                                 uint32_t start, uint32_t blend, uint16_t flags)

@@ -5038,6 +5038,10 @@ static int r204_armed_last_square(const gh_enemy_actor *enemy, const uint8_t *p)
     return (mode == 0x10100u || (!hp && mode == 2)) &&
            ((flags & ~0x200000u) == 0x04009400u || (!hp && (flags & ~0x200000u) == 0x04009000u)) &&
            !status && m->motion.frames == 101 && arena_motion_sample_flags(m, p, 0x98, 0, 0, 0, 0);
+  if (m->blend_frames == 10 && m->motion.frames == 91)
+    return (mode == 0x16c00u || (!hp && mode == 2)) &&
+           (flags == 0x24200402u || (!hp && flags == 0x24200002u)) && status == 0x08000000u &&
+           arena_motion_sample_flags(m, p, 0x3e4, 10, mirror, 0, 0);
   if (m->blend_frames == 10)
     return (mode == 0x4700 || mode == 0x1600 || (!hp && mode == 2)) &&
            (flags == 0x24200402u || (!hp && flags == 0x24200002u)) && !(status & ~1u) &&
@@ -5085,22 +5089,34 @@ static int r204_rest_last_square(const gh_enemy_actor *enemy, const uint8_t *p)
   const unsigned flags = word(p + 0x16d0) & ~0x200000u;
   if ((hp ? hp > 3 || hp > half(p + 0x548)
           : !prior || prior > 3 || prior > half(p + 0x548) || word(p + 0x17b4) != 3) ||
-      (state != 0x10100u && (hp || state != 2)) || p[0x17bd] != 1)
-    return 0;
+      (state!=0x10100u && !(id==6 && (state==0x16b00u || state==0x10700u)) && (hp||state!=2)) || p[0x17bd]!=(id==7?2:1))return 0;
   const uint32_t status = word(p + 0x16d4), selectors = word(p + 0x17b9);
   const uint32_t expected = id == 7 ? 0x04009400u : 0x04008400u;
+  if (id==6 && m->motion.frames==70 && (state==0x10700u || (!hp && state==2)))
+    return (flags==0x04000402u || (!hp && flags==0x04000002u)) && status==0x08000000u &&
+           selectors==0x01010101u && arena_motion_sample(m,p,0xb8,10,0,0);
   if (flags != expected && (hp || flags != (expected & ~0x400u)))
     return 0;
   if (id == 5)
     return !status && selectors == 0x10000u && m->motion.frames == 101 &&
            arena_motion_sample(m, p, 0x828, 0, 0, 0);
   if (id == 6)
-    return !(status & ~0x08000000u) && selectors == 0x01010101u && m->motion.frames == 101 &&
-           arena_motion_sample(m, p, 0x98, 0, 0, 0);
+    return !(status & ~0x08000000u) && selectors == 0x01010101u &&
+           ((state!=0x16b00u && m->motion.frames==101 && arena_motion_sample(m,p,0x98,0,0,0)) ||
+            (state!=0x10100u && m->motion.frames==51 && arena_motion_sample(m,p,0x3d4,10,0,0)));
   if (id == 7)
     return !status && selectors == 0x10002u && m->motion.frames == 73 &&
            arena_motion_sample(m, p, 0x1eac, 0, 0, 0);
   return 0;
+}
+/* The audio callback borrows the same real paid3 R204 receipt. */
+int gh_enemy_r204_rest_square_death_take(const gh_enemy_actor *enemy, const gh_title_player_view *player)
+{
+  const gh_title_player_view *from = NULL;
+  return enemy && player && enemy->entry.object.view.bytes && enemy->hitareas.created[0] &&
+         !half(enemy->entry.object.view.bytes + 0x54a) &&
+         !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0], &from) && from == player &&
+         r204_rest_last_square(enemy, enemy->entry.object.view.bytes);
 }
 static int r200_em1a_square_take(const gh_enemy_actor *, const uint8_t *);
 static int r200_em1a_square_take_phase(const gh_enemy_actor *,const uint8_t *,int);
@@ -10760,7 +10776,10 @@ static int r200_em1a_square_take_phase(const gh_enemy_actor*enemy,const uint8_t*
                        arena_motion_sample_pair(m, p, 0x1240, 0x1244, 2, mirror, 0, 0) ||
                        arena_motion_sample_pair(m, p, 0x1248, 0x124c, 2, mirror, 1, 0) ||
                        arena_motion_sample_pair(m, p, 0x1250, 0x1254, 2, mirror, 1, 0)));
-  if (!initial && !wait && !turn && !attack && !recoil && !grab)
+  const unsigned guard_clip = gh_r200_em1a_counter_clip(m);
+  const int counter =
+      guard_clip && word(p + 0x16d0) == 0x04202402u && word(p + 0x16d4) == 0x08000000u && !flags;
+  if (!initial && !wait && !turn && !attack && !recoil && !grab && !counter)
     return 0;
   /* 20A524 has already replaced17AC with CURRENT HP before the
    * original20A5DC virtual debit. Keep the outgoing recoil C1 and, for
@@ -10781,6 +10800,12 @@ static int r200_em1a_square_take_phase(const gh_enemy_actor*enemy,const uint8_t*
   if (incoming)
     return hp && hp <= half(p + 0x548) && word(p + 0x560) == 0x3d9;
   const unsigned prior = word(p + 0x17ac);
+  /*20AF18/20B05C observes the actual2000 guard before the ordinary
+   * attack probes. Keep entry/currentHP and the new paid3 midpoint
+   * distinct from the following native restore-and-cue transaction. */
+  if (counter && half(p + 0x2f4) == 0x6900 && (p[0x2f6] == 1 || p[0x2f6] == 3) && p[0x2f7] == 1)
+    return hp && hp <= half(p + 0x548) && word(p + 0x560) == 0x3d9 && word(p + 0x17b4) == 3 &&
+           prior <= half(p + 0x548) && (prior == hp || prior == hp + 3u);
   const unsigned paid=(attack || grab) && (flags&0x100u) ? 6u : 3u;
   return (action == 1 || action == 2 || action == 0x101u) && word(p + 0x17b4) == paid && prior &&
          prior <= half(p + 0x548) && hp == (prior > paid ? prior - paid : 0);
@@ -15327,7 +15352,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              registered_square_lethal || flip_lethal || r400_square || selector3_square || r202_square ||
              partner_square || r104_short_lethal) &&
             !half(p + 0x54a) && rank && (triangle || rank < 3) &&
-            (p[0x17bd] == 1 || r200_em28 || lethal_wave4 || lethal_em27 || lethal_em0f ||
+            (p[0x17bd] == 1 || r204_rest || r200_em28 || lethal_wave4 || lethal_em27 || lethal_em0f ||
              selector3_square || r202_square || partner_square || r104_short_lethal) &&
             !(flags & 0x2cu) && !(behavior & excluded_behavior) && !(status & 0x180040u) &&
             !(p[0x2f4] == 1 && p[0x2f5] == 0x16)) {
@@ -15396,7 +15421,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             (md2_guard||(arena_em0a&&p[0x2f7]==1&&effect==0x12)||registered_em0a_recover_take(enemy,p,player,effect));
         const int side_recover=r101_side_arena_punch(enemy,p,effect)&&p[0x2f7]==1&&p[0x17bc]==1;
         const int expired_guard=effect==0x12&&md2_expired_guard_handoff(enemy,body,player,rank);
-        const int r200_recover = r200_square && gh_r200_counter_clip(&enemy->motion.motion) &&
+        const int r200_recover = (r200_square || r200_em1a_square_take(enemy,p)) &&
+                                 gh_r200_counter_clip(&enemy->motion.motion) &&
                                  half(p + 0x2f4) == 0x6900 && (p[0x2f6] == 1 || p[0x2f6] == 3) &&
                                  p[0x2f7] == 1 && word(p + 0x17ac) == half(p + 0x54a) + 3u &&
                                  word(p + 0x17ac) <= half(p + 0x548);
@@ -15664,7 +15690,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                     (card_triangle&&(attached_exchange_kick(enemy,p)||released_windup_counter(enemy,p,player,rank,0)))||
                     r105_square||recoil_kick||(interrupted_kick&&kick_power==12)||
                     balcony_counter||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101);
-                const int synchronous_counter=r200_square||r102_combo19||stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||
+                const int r200_em1a_counter=r200_em1a_square_take(enemy,p)&&!half(p+0x3ac)&&
+                    word(p+0x17b4)==3&&word(p+0x17ac)==half(p+0x54a)+3u;
+                const int synchronous_counter=r200_em1a_counter||r200_square||r102_combo19||stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||
                     r101_side_arena_punch(enemy,p,effect)||em27_counter||r104_counter;
                 const int registered_counter=registered_default_counter_owner(enemy,body,player);
                 const int faces=number(p+0x760)<=1.5707964f;

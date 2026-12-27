@@ -2162,9 +2162,14 @@ rear_reaction:
     const int arena_md1_front = arena_md1_paid && triangle && word(p + 0x2f4) == 0x10101u &&
                                 (bound_recovery_row(s, 0x784) || bound_recovery_row(s, 0x78c));
     const int arena_md0_square=!triangle&&r101_arena_md0_square_clip(s,p);
-    const int square_stun = r105_square_stun || ((arena_md1_square||arena_md0_square) && number(word(p + 0x17cc)) > 0);
-    const int common_square_recovery = arena_md0_square || arena_md1_square || front_square || em56_front_reaction(s, p) ||
-                                       escort_hit || boss_square || bound_em0a_square || bound_md4_square ||
+    const int em1a_square = !triangle && s->enemy && owner == &s->enemy->entry &&
+                            motion == &s->enemy->motion.motion && word(p + 0x2f4) == 0x10001u &&
+                            gh_r200_em1a_square_front_bound(motion);
+    const int square_stun = r105_square_stun || ((em1a_square || arena_md1_square || arena_md0_square) &&
+                                                 number(word(p + 0x17cc)) > 0);
+    const int common_square_recovery = em1a_square || arena_md0_square || arena_md1_square ||
+                                       front_square || em56_front_reaction(s, p) || escort_hit ||
+                                       boss_square || bound_em0a_square || bound_md4_square ||
                                        (!triangle && devil && registered_devil_front_motion(s));
     /* Matched24DA80 case1: a positive26F1D8 decrements600 before root
      * motion, including the frame270C78 selects010F. The extra positive-
