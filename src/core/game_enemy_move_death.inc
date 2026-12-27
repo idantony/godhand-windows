@@ -2472,6 +2472,13 @@ static int r103_short_square_death_entry(const gh_enemy202_move *s, const uint8_
       word(p + 0x17b4) != power * (1u + !!(half(p + 0x3ac) & 0x100u)))
     return 0;
   if (md1) {
+    /*234E24's own7CC/7D0 (Heat7D4) catch can be interrupted before
+     * its [25,27] catch window. 20BB9C has already paid the real
+     * Square and selected0200;25E790 must replace this61-frame C1
+     * with338/340, rather than requiring an attack or stun predecessor.
+     * The unchanged packet/ledger/registeredMD1 gates above still apply. */
+    if (m->b.resource_bytes == 5274560u && !m->motion.flags && arena_rank_grab_sample(s, p, 0x7cc, 61))
+      return 1;
     /* A finishing Square can land during 25887C recovery. The
      * nonlethal stun ledger has just been replaced by the lethal one. */
     if (bound_recovery_row(s, 0x648))

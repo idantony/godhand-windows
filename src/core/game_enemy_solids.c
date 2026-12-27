@@ -1,5 +1,6 @@
 #include "game_enemy_solids.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_late_boss.h"
 #include <string.h>
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
 static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
@@ -20,6 +21,14 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
    gh_enemy_entry_model_is_em1f_clone(&e->initialize.model.model));
  const int r303_boss=gh_enemy278_is_r303_entry(&e->request,e->b.work->room);
  const int r302_boss=gh_enemy252_is_r302_entry(&e->request,e->b.work->room);
+ /* Original42E2E0[279-208] ->20542C (531=6,273D28(0)),
+  * then42E4C0[279-208] ->2055B8. EM79 never calls2949E8
+  * here and must not receive a random16D0.bit200 transformation permit.
+  */
+ const int r804_boss = e->b.work->room == 0x804 && e->request.object_kind == 0x279 &&
+                       gh_late_boss_placement(&e->request, 0x804) && !e->initialize.model.occurrence &&
+                       e->initialize.model.model.root.bytes == p && e->object.view.size >= 0x186c &&
+                       word(p, 0x564) == 0x279 && word(p, 0x1648) == 0x279;
  const int em06_boss=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)&&
     e->request.object_kind==0x206;
  if(em06_boss)boss_slot=e->b.init->enemy_r203_boss+
@@ -73,7 +82,7 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
    s->stage = 4;
  }
  if (s->stage == 3 &&
-     (boss_slot || r303_boss || r302_boss ||
+     (boss_slot || r303_boss || r302_boss || r804_boss ||
       (e->b.work->room == 0x700 && e->request.object_kind == 0x276 && e->request.dependency_kind == 0x276 &&
        !e->request.entry_number && !e->request.appearance && !e->request.flags &&
        !e->request.dependency_flags && gh_enemy_is_cem00_placement(&e->request, 0x700)))) {

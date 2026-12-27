@@ -15458,6 +15458,23 @@ static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
 /* The original 2CEA00 mode-zero command keeps active mono voices live
  * while the save-map fade changes +64. Both the live update and model
  * detach must recognize the same voice before carrying its gain forward. */
+/* A door fade can reach 2CE588 before 37D760 chooses a pitch. In that
+ * window the public pitch is deliberately zero, but prepare_pcm already
+ * rendered the source at its nominal rate. Read that length without
+ * consuming a random draw or changing the later key-on transaction. */
+static uint16_t floor_render_pitch(const struct voice *v)
+{
+  if (v->submitted_pitch)
+    return v->submitted_pitch;
+  if (v->info.pitch_q12)
+    return v->info.pitch_q12;
+  if (!v->info.pending || v->info.native_voice || v->pitch_setup || v->selected_pitch || !v->pcm.samples ||
+      v->pcm.frames != v->info.frames || v->info.rate != 14000 ||
+      (!h(v->descriptor + 0x18) && !h(v->descriptor + 0x1a)))
+    return 0;
+  return (uint16_t)((uint64_t)v->info.rate * 4096u / 48000u);
+}
+
 static int save_map_live_mono_gain_cue(const struct voice *v)
 {
  if(v->part_index!=-1||!v->model||!v->model->work||
@@ -15738,7 +15755,7 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
       w(p+24)==0x00800080&&w(p+32)==v->flags18&&w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44);
   if(live_player&&street_walk&&(v->info.program==0x1e||v->info.program==0x1f)){
    const unsigned variant=v->info.program-0x1e;
-   const uint16_t pitch = v->submitted_pitch ? v->submitted_pitch : v->info.pitch_q12;
+   const uint16_t pitch = floor_render_pitch(v);
    if(!pitch || v->info.rate!=14000 || v->info.adsr1!=0x80ff || v->info.adsr2!=0x5fc0 ||
       v->info.frames!=((variant ? 1316u : 2856u)*4096u+pitch-1u)/pitch)return 0;
    return v->info.sample_slot==23u+variant&&v->flags1c==3&&w(p)==(0x1eu+variant)<<16&&
@@ -15757,7 +15774,7 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
   if (floor_pair) {
     if (variant > 1 || v->info.rate != 14000 || v->info.adsr1 != 0x80ff || v->info.adsr2 != 0x5fc0)
       return 0;
-    const uint16_t rendered_pitch = v->submitted_pitch ? v->submitted_pitch : v->info.pitch_q12;
+    const uint16_t rendered_pitch = floor_render_pitch(v);
     if (!rendered_pitch)
       return 0;
     /* CORE49 and 50 share the same 73-block sound in the SES sample directory. */

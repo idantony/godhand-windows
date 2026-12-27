@@ -586,6 +586,8 @@ static void check_em56_native_sidestep_mirrors(gh_enemy_actor *enemy, gh_game_ti
   fprintf(stderr,
           "PASS R806066C/0674 both mirrors/directions: realMove pendingretry and next-frame Take owner\n");
 }
+#include "r804_initial_solids_fixture.inc"
+
 static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned room_id,unsigned kind)
 {
  char path[40];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);size_t rn,en,ln;uint8_t *rd=load(disc,path,&rn);
@@ -624,6 +626,28 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
 
 
  gh_enemy_actor native_enemy={0};gh_game_title_player *actor=NULL;
+ if (room_id == 0x804) {
+   check_r804_initial_solids(&native_enemy, &bindings, &request);
+   C(!gh_enemy_actor_shutdown_native(&native_enemy) && gh_collision_solid_units_empty(&solids) &&
+     !gh_collision_pair_shapes_have_live(&pairs));
+   C(!gh_scene_actors_reset_0012e800(&actors) && !gh_collision_scroll_mutation_release(&scroll) &&
+     !gh_game_object_pool_release_001fdfa8(init, &pc) && !gh_collision_pairs_release(&pairs) &&
+     !gh_game_cockpit_destroy(cockpit));
+   gh_id_runtime_destroy(id_runtime);
+   free(ids);
+   gh_game_objects_destroy(objects);
+   gh_game_objects_destroy(global);
+   free(init);
+   C(!gh_game_room_pools_release(&pools) && !gh_heap_used(heap) && !gh_heap_destroy(heap));
+   free(language);
+   free(em);
+   free(rd);
+   free(core);
+   free(esp);
+   free(emit);
+   free(effects);
+   return;
+ }
  gh_actor_motion_status entered=gh_enemy_actor_enter_002905d0(&native_enemy,&bindings,&request,0,0,&actor);
  if(entered)fprintf(stderr,"Entry R%X e%d pc%X stage%u\n",room_id,entered,native_enemy.frontier,native_enemy.stage);
  C(!entered&&actor&&native_enemy.stage==13);uint8_t*p=actor->view.bytes;native_enemy.motion.motion.b.sound=quiet_seq;
@@ -1049,6 +1073,7 @@ int main(int argc, char **argv)
   size_t n = (size_t)gh_disc_boot_elf_size(d);
   uint8_t *elf = malloc(n);
   C(elf && !gh_disc_read_boot_elf(d, 0, elf, n));
+  check(d, elf, n, 0x804, 0x279);
   check(d, elf, n, 0x806, 0x256);
   for (r406_pair17_case = 1; r406_pair17_case <= 4; r406_pair17_case++)
     check(d, elf, n, 0x406, 0x256);

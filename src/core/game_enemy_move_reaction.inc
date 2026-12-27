@@ -2280,6 +2280,19 @@ rear_reaction:
                                  (bound_recovery_row(s, 0x774) || bound_recovery_row(s, 0x77c));
     const int arena_md1_front = arena_md1_paid && triangle && word(p + 0x2f4) == 0x10101u &&
                                 (bound_recovery_row(s, 0x784) || bound_recovery_row(s, 0x78c));
+    /* 24DA80 -> 24E2BC: the registered EM04 MD0 frontal pair shares
+     * the positive-17CC / 600 countdown. This is the paid Triangle6
+     * invocation, distinct from the short Square 2D0/2D8 pair. */
+    const int arena_md0_front =
+        triangle && s->enemy && owner == &s->enemy->entry && motion == &s->enemy->motion.motion &&
+        owner->object.view.bytes == p && gh_actor_motion_registered_arena_md0_counter(&motion->b) &&
+        registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) &&
+        motion->b.resource_bytes == 5274560 && word(p + 0x2f4) == 0x10101u && word(p + 0x17b4) == 6 &&
+        positive_hp(p) && word(p + 0x17ac) == half(p + 0x54a) + 6u && word(p + 0x17ac) <= half(p + 0x548) &&
+        !word(p + 0x708) && !s->enemy->timers.held && !s->enemy->timers.loose &&
+        !s->enemy->timers.room_weapon_factory && !s->enemy->timers.room_weapon_handle &&
+        !s->enemy->timers.room_weapon_stage && completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) &&
+        (bound_recovery_row(s, 0x2e0) || bound_recovery_row(s, 0x2e8));
     const int arena_md0_square=!triangle&&r101_arena_md0_square_clip(s,p);
     const int em1a_square = !triangle && s->enemy && owner == &s->enemy->entry &&
                             motion == &s->enemy->motion.motion && word(p + 0x2f4) == 0x10001u &&
@@ -2296,7 +2309,7 @@ rear_reaction:
      * resistance counter arm requires568; retain its unsupported boundary. */
     const int bound_front_stun=triangle&&positive_hp(p)&&
         number(word(p+0x17cc))>0&&!half(p+0x568)&&
-        (arena_md1_front||native_stun||boss_stun||arena_stun||card_stun||devil_stun||registered_md2_front_stun_motion(s,p));
+        (arena_md0_front||arena_md1_front||native_stun||boss_stun||arena_stun||card_stun||devil_stun||registered_md2_front_stun_motion(s,p));
     if(s->state1_phase==13){
         if(number(word(p+0x17cc))>0){
           if (!strike && !gate_guard && !(triangle && arena_em0a) && !side_em00 && !side_em27_stun &&
