@@ -28,6 +28,40 @@ class CpuFrontierSummaryTests(unittest.TestCase):
     def summary(self, **kwargs):
         return MODULE.summarize(self.case, **kwargs)
 
+    def test_same_room_retry_and_sound_delay_are_distinct_observations(self):
+        state = lambda tick, phase: ('QA_NATIVE_STATE', dict(tick=tick, state=phase, room=0x103))
+        wait = lambda tick, ready: ('QA_SOUND_EXIT_WAIT', dict(
+            tick=tick, epoch=7, room=0x103, next_room=0x103, raw_ready=ready,
+            exposed_ready=0, se_nodes=1-ready))
+        self.rows(state(1, 4), state(2, 4), state(3, 5), wait(3, 0),
+                  state(4, 5), wait(4, 1), state(5, 4))
+        raw = self.case / 'stderr.log'
+        packed = self.case / 'stderr.full.log.gz'
+        packed.write_bytes(gzip.compress(raw.read_bytes() +
+            b'QA_PERIPHERAL_INPUT 6 0 1 1 0 0 0 0 0 0 0 1\r\n'))
+        raw.unlink()
+        result = self.summary()['timeline']
+        self.assertEqual([r['tick'] for r in result['recent_rooms']], [1, 5])
+        self.assertEqual(result['recent_extra_inputs'], [{'tick': 6, 'ordinal': 0}])
+        self.assertEqual(result['recent_sound_waits'], [dict(
+            epoch=7, room=0x103, next_room=0x103, first_tick=3, last_tick=4,
+            peak_se_nodes=1, blocked_polls=1, first_raw_ready=4)])
+        self.assertEqual(result['invalid_records'], 0)
+
+    def test_room_timeline_is_bounded_and_does_not_bridge_gaps(self):
+        self.rows(*(('QA_NATIVE_STATE', dict(tick=t, room=t % 2, state=4)) for t in range(1, 140)),
+                  ('QA_NATIVE_STATE', dict(tick=150, room=1, state=4)),
+                  ('QA_SOUND_EXIT_WAIT', dict(tick=True)))
+        with (self.case / 'stderr.log').open('ab') as log:
+            log.write(b'QA_PERIPHERAL_INPUT 150 2\nQA_NATIVE_STATE malformed\n')
+        result = self.summary()['timeline']
+        self.assertEqual(result['room_entries'], 140)
+        self.assertEqual(len(result['recent_rooms']), 128)
+        self.assertEqual(result['recent_rooms'][-1], {'tick': 150, 'room': 1})
+        self.assertEqual(result['state_tick_gaps'], 1)
+        self.assertEqual(result['invalid_records'], 3)
+        self.assertEqual(result['extra_input_samples'], 0)
+
     def test_compressed_full_log_keeps_both_hashes_and_original_line_numbers(self):
         self.rows(('NATIVE_FRONTIER', {'pc': '0020A178', 'room': 0x301}),
                   ('QA_NATIVE_STATE', {'tick': 17, 'room': 0x301, 'frontier': '0020A178'}))

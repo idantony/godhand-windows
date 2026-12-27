@@ -1,5 +1,6 @@
 """Summarize one existing CPU case; never run, compare, or repair the game."""
 import argparse
+from collections import deque
 import gzip
 import zlib
 import hashlib
@@ -50,7 +51,75 @@ def number(value):
     return 'missing' if value is None else f'{value}(0x{value:04X})' if type(value) is int and value >= 0 else str(value)
 
 
-def scan(path):
+class ReplayTimeline:
+    """Keep recent room entries, sound waits and extra polls in the same log pass."""
+
+    def __init__(self):
+        self.rooms = deque(maxlen=128)
+        self.exits = deque(maxlen=128)
+        self.polls = deque(maxlen=16)
+        self.entries = self.epochs = self.samples = self.invalid = self.gaps = 0
+        self.last_tick = self.room = None
+
+    def state(self, value):
+        tick, room, state = (value.get(k) for k in ('tick', 'room', 'state'))
+        if (any(type(i) is not int for i in (tick, room, state)) or tick < 1
+                or not 0 <= room <= 0xffff):
+            self.invalid += 1
+            self.room = self.last_tick = None
+            return
+        if self.last_tick is not None and tick != self.last_tick + 1:
+            self.gaps += 1
+            self.room = None
+        self.last_tick = tick
+        if state == 4 and room != self.room:
+            self.entries += 1
+            self.rooms.append(dict(tick=tick, room=room))
+        self.room = room if state == 4 else None
+
+    def sound(self, payload):
+        try:
+            row = json.loads(payload, parse_constant=reject_constant)
+            if not isinstance(row, dict):
+                raise ValueError
+            tick, epoch, room, dest, nodes, ready = (
+                row.get(k) for k in ('tick', 'epoch', 'room', 'next_room', 'se_nodes', 'raw_ready'))
+            if (any(type(i) is not int or i < 0 for i in (tick, epoch, room, dest, nodes, ready))
+                    or ready > 1):
+                raise ValueError
+        except ValueError:
+            self.invalid += 1
+            return
+        prev = self.exits[-1] if self.exits else None
+        if (prev is None or (epoch, room, dest) != (prev['epoch'], prev['room'], prev['next_room'])
+                or tick < prev['last_tick']):
+            self.epochs += 1
+            self.exits.append(dict(epoch=epoch, room=room, next_room=dest, first_tick=tick,
+                                   blocked_polls=0, first_raw_ready=None, peak_se_nodes=0))
+        current = self.exits[-1]
+        current['last_tick'] = tick
+        current['peak_se_nodes'] = max(nodes, current['peak_se_nodes'])
+        if not ready:
+            current['blocked_polls'] += 1
+        elif current['first_raw_ready'] is None:
+            current['first_raw_ready'] = tick
+
+    def peripheral(self, payload):
+        if not re.fullmatch(r'[0-9]{1,20} [0-9]{1,20}(?: -?[0-9]{1,10}){10}', payload):
+            self.invalid += 1
+            return
+        tick, ordinal, _ = payload.split(' ', 2)
+        self.samples += 1
+        self.polls.append(dict(tick=int(tick), ordinal=int(ordinal)))
+
+    def report(self):
+        return dict(room_entries=self.entries, recent_rooms=list(self.rooms),
+                    sound_wait_groups=self.epochs, recent_sound_waits=list(self.exits),
+                    extra_input_samples=self.samples, recent_extra_inputs=list(self.polls),
+                    invalid_records=self.invalid, state_tick_gaps=self.gaps)
+
+
+def scan(path, timeline=None):
     observations = {tag: empty() for tag in TAGS + ('QA_SE_PCM',)}
     matched_lifecycle = empty()
     request_handle = None
@@ -70,6 +139,11 @@ def scan(path):
                 # CPU raw sample index N is applied by the step producing state N+1.
                 applied_tick = int(match[1]) + 1 if match else None
                 frame_frontiers = {}
+            if timeline is not None:
+                if tag == 'QA_SOUND_EXIT_WAIT':
+                    timeline.sound(payload)
+                elif tag == 'QA_PERIPHERAL_INPUT':
+                    timeline.peripheral(payload)
             if tag not in observations:
                 continue
             old = observations[tag]
@@ -108,6 +182,8 @@ def scan(path):
             except ValueError:
                 row['status'] = 'malformed'
             observations[tag] = row
+            if timeline is not None and tag == 'QA_NATIVE_STATE':
+                timeline.state(row['value'] or {})
             if tag == 'NATIVE_ATTACHED_SOUND_REQUEST':
                 request_handle = (row['value'] or {}).get('returned_handle')
                 matched_lifecycle = empty()  # A previous cue is never this request's submit.
@@ -225,7 +301,8 @@ def summarize(case, *, source=None, receipt=None):
     trace = case / 'stderr.log'
     if not trace.is_file() and (case / 'stderr.full.log.gz').is_file():
         trace = case / 'stderr.full.log.gz'
-    log, observations, lifecycle = scan(trace)
+    timeline = ReplayTimeline()
+    log, observations, lifecycle = scan(trace, timeline)
     comparison_fact, comparison = document(case / 'comparison.json')
     comparison = comparison or {}
     compared = {'file': comparison_fact, 'status': comparison.get('status'),
@@ -273,6 +350,15 @@ def summarize(case, *, source=None, receipt=None):
              f"last request stage: {stage}; CPU bank/program {number(voice.get('bank'))}/{number(voice.get('program'))}; recorded request {number(r.get('requested_bank'))}/{number(r.get('requested_program'))}",
              (f"last enemy stop: request/runtime dep {number(stop.get('dependency'))}/{number(stop.get('runtime_dependency'))}; default_counter {context.get('default_counter')}; call complete/same_owner/release {context.get('call_complete')}/{context.get('call_same_owner')}/{context.get('call_release')}"
               if stop else 'last enemy stop: ' + observations['QA_ENEMY_STOP']['status'])]
+    if timeline.rooms:
+        tail = list(timeline.rooms)[-8:]
+        lines.append('Recent rooms ' + ' -> '.join(f"R{v['room']:03X}@{v['tick']}" for v in tail))
+    if timeline.exits:
+        wait = timeline.exits[-1]
+        lines.append(f"Last sound wait in R{wait['room']:03X} at {wait['first_tick']} "
+                     f"had {wait['blocked_polls']} blocked polls and up to {wait['peak_se_nodes']} SE nodes")
+    if timeline.polls:
+        lines.append(f"Extra input samples {timeline.samples}, last at {timeline.polls[-1]['tick']}")
     if type(gate.get('tick')) is int and type(gate.get('counter')) is int:
         lines.append(f"last observed R100 gate: tick {gate['tick']} counter {gate['counter']}")
     effect = observations['QA_EFFECT_CREATE_STOP']['value'] or {}
@@ -378,6 +464,7 @@ def summarize(case, *, source=None, receipt=None):
               f"source: {identity['current_source']['status']} (compiled inputs only)"]
     return {'schema_version': 1, 'case': str(case), 'log': log,
             'comparison': compared, 'observations': observations,
+            'timeline': timeline.report(),
             'last_native_frontier': frontier,
             'voice_stage': {'status': stage, 'matching_lifecycle': lifecycle,
                             'applies_to': 'last_attached_request' if request['count'] else 'CPU_context_or_missing',
