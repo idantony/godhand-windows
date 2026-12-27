@@ -34,7 +34,7 @@ gh_scene_placement_status gh_ol0e_release_derived(gh_ol0e_state *);
 gh_scene_placement_status gh_ol0e_abort(gh_ol0e_state *);
 /* Actual3162A0/1B24E8 cOmb0. Its receiving sphere belongs to common.
  * Motion states remain explicit original frontiers until recovered. */
-typedef struct {gh_om_init_state common;uint8_t stage;} gh_om3b0_state;
+typedef struct {gh_om_init_state common;uint8_t stage;const struct gh_om_frame_state *pending_frame;} gh_om3b0_state;
 gh_scene_placement_status gh_om3b0_construct_001b24e8(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_om3b0_initialize_001b2548(gh_om3b0_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
 const gh_om_object *gh_om3b0_registered_owner(const gh_actor_model *,const gh_om_factory **);

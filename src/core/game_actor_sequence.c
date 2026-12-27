@@ -183,7 +183,8 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
        (entry->request.dependency_kind==0x203||entry->request.dependency_kind==0x216)&&
        gh_enemy_entry_model_is_long_grab_lender(owner);
    const int long_grab=twin_grab||(long_phase&&gh_enemy_entry_model_is_long_grab_lender(owner)&&
-      (entry->request.dependency_kind==0x203||canonical_md4||r702_long||stage7_long)&&
+      (entry->request.dependency_kind==0x203||canonical_md4||r702_long||stage7_long||
+       (owner->motion_owner&&gh_r501_em17_binding(&owner->motion_owner->b)))&&
       (!entry->request.dependency_flags||r702_long||stage7_long)&&!w(owner->root.bytes+0x6ec));
    /* Existing11D4B0 binds the registered EM15 lender's two original throw
     * rows before PL00 advances phase0 to1. The variant selects the row. */

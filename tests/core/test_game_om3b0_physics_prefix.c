@@ -12,6 +12,32 @@
 static uint32_t w(const uint8_t*p){uint32_t x;memcpy(&x,p,4);return x;}
 static void put(uint8_t*p,uint32_t x){memcpy(p,&x,4);}
 static uint8_t*load(gh_disc*d,const char*p,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,p,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*b=malloc(*n);C(b&&!gh_disc_read(d,i,0,b,*n));return b;}
+typedef struct {
+  unsigned calls, fades;
+} rolling_sound;
+static gh_actor_motion_status rolling_start(void *context, const gh_motion_sound_request *q,
+                                            uint32_t *handle, uint32_t *pc)
+{
+  rolling_sound *sound = context;
+  C(q->program == 0x71 && q->bank == 2 && gh_om3b0_sound_request(q->model, q));
+  gh_motion_sound_request copy = *q;
+  C(!gh_om3b0_sound_request(q->model, &copy));
+  if (!sound->calls++) {
+    *pc = 0x2cba48;
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+  *handle = 0x1234;
+  *pc = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+static gh_object_step_status rolling_stop(void *context, uint32_t handle, int16_t ticks, uint32_t *pc)
+{
+  rolling_sound *sound = context;
+  C(handle == 0x1234 && ticks == 30 && !sound->fades);
+  sound->fades++;
+  *pc = 0;
+  return GH_OBJSTEP_OK;
+}
 static void check(gh_disc*disc,const uint8_t*elf,size_t en)
 {
  size_t rn,fn;uint8_t*raw=load(disc,"st5/r505.dat",&rn),*file=load(disc,"om/omb0.dat",&fn);gh_bundle room;gh_bundle_entry oms;
@@ -53,7 +79,21 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t en)
  gh_game_pl_camera camera={0};C(!gh_game_camera_construct_pl_00139bc8(&camera,&hit->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));hit->active_camera=&hit->camera;
  uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view player;C(!gh_title_player_construct_00107e40(player_bytes,sizeof(player_bytes),&player));
  gh_object_opacity_environment env={hit,&camera,&player,1};gh_camera_envelope envelope={0};C(!gh_game_camera_envelope_from_elf(&envelope,elf,en,&pc));
- gh_om_frame_state frame={0};C(!gh_om_frame_bind_environment(&frame,&env));gh_om_frame_runtime runtime={.init=hit,.canonical_rate=&work.canonical_rate574,.solids=&solids,.scene_tables=&tables,.fragment_atan_coeff=envelope.atan_coeff};C(!gh_om_frame_bind_runtime(&frame,&runtime));
+ gh_om_frame_state frame = {0};
+ C(!gh_om_frame_bind_environment(&frame, &env));
+ rolling_sound sound = {0};
+ gh_om_frame_runtime runtime = {.context = &sound,
+                                .break_sound = rolling_start,
+                                .fade_sound = rolling_stop,
+                                .init = hit,
+                                .canonical_rate = &work.canonical_rate574,
+                                .solids = &solids,
+                                .scene_tables = &tables,
+                                .fragment_atan_coeff = envelope.atan_coeff};
+ C(!gh_om_frame_bind_runtime(&frame, &runtime));
+ gh_om_frame_runtime wrong = runtime;
+ wrong.fade_sound = NULL;
+ C(gh_om_frame_bind_runtime(&frame, &wrong) == GH_OBJSTEP_ARGUMENT);
  const uint32_t initial_y=w(o->view.alias_f0+4),initial_z=w(o->view.alias_f0+8);
  for(unsigned tick=0;tick<6;tick++){
   if(tick)C(!gh_om_frame_next_call(&frame));gh_object_step_status moved=gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&pc);
@@ -61,6 +101,21 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t en)
   if(moved)fprintf(stderr,"cold tick%u e%d pc%X\n",tick,moved,pc);C(!moved&&frame.complete&&frame.opacity_complete);
  }
  C(w(o->view.alias_f0+4)!=initial_y&&w(o->view.alias_f0+8)!=initial_z&&w(root->bytes+0x100)&&!memcmp(&mt,&hit->random,sizeof(mt)));
+ /* Resume at the sound call. A retry cannot integrate the velocity again. */
+ uint8_t retry_position[12];
+ memcpy(retry_position, o->view.alias_f0, 12);
+ C(sound.calls == 1 && !o->view.bytes[0x62d] && !s->pending_frame);
+ C(!gh_om_frame_move(&frame, &factory, &request, &work, GH_STATIC_BINARY32_REFERENCE, &pc));
+ C(frame.complete && !memcmp(retry_position, o->view.alias_f0, 12) && sound.calls == 2);
+ C(!s->pending_frame && o->view.bytes[0x62d] == 1 && w(o->view.bytes + 0x630) == 0x1234);
+ C(!gh_om_frame_next_call(&frame));
+ C(!gh_om_frame_move(&frame, &factory, &request, &work, GH_STATIC_BINARY32_REFERENCE, &pc));
+ C(frame.complete && sound.calls == 2 && !sound.fades);
+ memset(o->view.bytes + 0x610, 0, 12);
+ C(!gh_om_frame_next_call(&frame));
+ C(!gh_om_frame_move(&frame, &factory, &request, &work, GH_STATIC_BINARY32_REFERENCE, &pc));
+ C(frame.complete && sound.calls == 2 && sound.fades == 1 && !o->view.bytes[0x62d] &&
+   w(o->view.bytes + 0x630) == 0x1234);
  /* Real room-exit death marks preserve the original destructor1B2520:
   * its sole child is1B6F38, whose ordered receiver sweep owns this sphere. */
  gh_audio_registry*registry;gh_se_mix mix;gh_se_voice_engine*voice;max_align_t output;
@@ -72,6 +127,6 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t en)
  gh_se_voice_destroy(voice);gh_audio_registry_destroy(registry);C(!gh_collision_scroll_mutation_release(&scroll)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables));
  C(!gh_game_object_pool_release_001fdfa8(hit,&pc)&&!gh_collision_pairs_release(&pairs)&&!memcmp(&mt,&hit->random,sizeof(mt)));free(hit);gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(file);free(raw);
- puts("PASS actualR505 row0 OM3B0 ctor/Init/receiver2.25/2retry/4owner-negative/5truephysicsMoves/real2CBA48soundfrontier/base-mode3/heap0/noMT");
+ puts("PASS actualR505 row0 OM3B0 ctor/Init/receiver2.25/2retry/4owner-negative/rolling-retry/held-voice/30-tick-fade/base-mode3/heap0/noMT");
 }
 int main(int argc,char**argv){C(argc==3);gh_disc*disc;C(!gh_disc_open(argv[1],&disc));FILE*f=fopen(argv[2],"rb");C(f&&!fseek(f,0,SEEK_END));long n=ftell(f);C(n>0&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)n);C(elf&&fread(elf,1,(size_t)n,f)==(size_t)n);fclose(f);check(disc,elf,(size_t)n);free(elf);gh_disc_close(disc);return 0;}

@@ -1,4 +1,5 @@
 #include "../core/game_actor_motion_r301_em0c_grab.h"
+#include "../core/game_actor_motion_r506_grab.h"
 /* The opening R102 EM00 uses the paired selector 2 grab. */
 static int r102_em00_grab_attacker(const gh_game_services *s,const gh_enemy_actor *enemy)
 {
@@ -101,7 +102,8 @@ static int registered_default_long_grab_attacker(const gh_game_services *s,const
  const gh_actor_model *model=gh_enemy_ems_default_long_grab_model(s->enemies,&enemy->entry.object.view);
  if(!model||model!=&enemy->entry.initialize.model.model||!gh_enemy_entry_model_is_long_grab_lender(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
- if (gh_r200_grab_resource(&enemy->motion.motion.b) && s->player_grab_attacker != entry->handle) {
+ if ((gh_r200_grab_resource(&enemy->motion.motion.b) ||
+      gh_r501_em17_binding(&enemy->motion.motion.b)) && s->player_grab_attacker != entry->handle) {
    const gh_actor_motion *m = &enemy->motion.motion;
    const uint8_t *a = entry->object.view.bytes, *r = entry->resource.bytes;
    /*2358D4 may first lend this actor only after the real7CC catch. */
@@ -369,7 +371,8 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
      selector == 8 && live.model && live.model->motion_owner && live.enemy202->entry.b.work == s->b.work &&
      live.enemy202->entry.b.init == s->b.init &&
      (gh_r805_em4f_attack_binding(&live.model->motion_owner->b) ||
-      gh_r301_em0c_grab_resource(&live.model->motion_owner->b));
+      gh_r301_em0c_grab_resource(&live.model->motion_owner->b) ||
+      gh_r506_md2_grab_resource(&live.model->motion_owner->b));
  const int em0a_grab =
      selector == 8 &&
      (em4f_borrow || gh_enemy_entry_model_is_md2_grab_lender(live.model) ||

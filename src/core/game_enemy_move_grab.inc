@@ -179,9 +179,11 @@ static int r805_em4f_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
   /*439DC0 maps both20C and24F to234EF0; the binding below certifies
    * either registered EM4F occurrence and its own resource. */
   if (!s->enemy || s->pending_ai_pc != 0x234d30 ||
-      (!gh_r805_em4f_attack_binding(&s->runtime.motion->b)&&
-       !gh_r301_em0c_grab_resource(&s->runtime.motion->b)) ||
-      (!registered_stage6_owner(s,p)&&!gh_r301_em0c_grab_resource(&s->runtime.motion->b)) ||
+      (!gh_r805_em4f_attack_binding(&s->runtime.motion->b) &&
+       !gh_r301_em0c_grab_resource(&s->runtime.motion->b) &&
+       !gh_r506_md2_grab_resource(&s->runtime.motion->b)) ||
+      (!registered_stage6_owner(s, p) && !gh_r301_em0c_grab_resource(&s->runtime.motion->b) &&
+       !gh_r506_md2_grab_resource(&s->runtime.motion->b)) ||
       !registered_own_motion_resource(s) || !positive_hp(p) || p[0x17c3] > 1 || p[0x2f7] ||
       s->runtime.timers->held || s->runtime.timers->loose || word(p + 0x6ec) || word(p + 0x6f0))
     return 0;
@@ -194,6 +196,10 @@ static int r805_em4f_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 1;
   if (word(p + 0x2f4) != 0x4b00 || (s->substate67_stage && s->substate67_stage != 170))
     return 0;
+  if (gh_r506_md2_grab_resource(&s->runtime.motion->b))
+    return s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+           s->runtime.timers == &s->enemy->timers && s->runtime.entry->object.view.bytes == p &&
+           !invalid_registered_motion_witness(s) && gh_r506_combat_pair(s->runtime.motion, NULL);
   if (gh_r301_em0c_grab_resource(&s->runtime.motion->b)) {
     const gh_actor_motion *m = s->runtime.motion;
     if (s->runtime.entry != &s->enemy->entry || m != &s->enemy->motion.motion ||
@@ -605,6 +611,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
               enemy_decision(p, 0, 0x4d, 0);
               s->substate67_stage = GRAB_PLAYER;
             } else if (reached && (em13_grab || gh_r200_grab_resource(&motion->b) ||
+                                   gh_r501_em17_binding(&motion->b) ||
                                    gh_r301_cannon_grab_resource(&motion->b))) {
               /*2358D4 calls PL00 directly;2363E8 disables the solid.*/
               enemy_decision(p, 0, 0x4e, 0);

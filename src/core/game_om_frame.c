@@ -5976,6 +5976,21 @@ static const gh_om_factory *r101_cylinder_factory(const gh_actor_model *model,un
 /* Original1B27A8 cold vertical domain. Keep real131E10 and132DA0
  * queries and the original displacement/drag order. No horizontal roll,
  * slope impulse, damage or sound-producing velocity is acknowledged here. */
+/* 1B34E4 owns the request only during the actual 2CBA48 call. */
+int gh_om3b0_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  const gh_om_factory *owner = NULL;
+  const gh_om_object *o = gh_om3b0_registered_owner(m, &owner);
+  if (!o || !m->work || m->work->room != 0x505 || !q || !owner)
+    return 0;
+  const gh_om_frame_state *f = ((const gh_om3b0_state *)o->initialization)->pending_frame;
+  return f && f->bound && f->runtime_bound && f->object == o && f->factory == owner &&
+         f->handle == o->handle && f->phase == 1 && f->entry == 0x1b2648 && f->om35e.phase == 4 &&
+         !m->root.bytes[0x62d] && q == &f->break_sound && q->model == m && q->actor == &o->view &&
+         q->bank == 2 && q->program == 0x71 && !q->part && !q->other_actor && !q->argument7 &&
+         !q->argument8 && !q->sequence_owner;
+}
+
 static gh_object_step_status om3b0_cold_001b27a8(gh_om_frame_state *s,gh_static_transform_policy policy,uint32_t *f)
 {
  gh_om_init_state *c=common(s);uint8_t *p=s->object->view.bytes;uint8_t *world=s->object->view.alias_f0;
@@ -6055,8 +6070,40 @@ static gh_object_step_status om3b0_cold_001b27a8(gh_om_frame_state *s,gh_static_
  if(s->om35e.phase==4){
   float speed[3];memcpy(speed,p+0x610,12);const float square=add(add(mul(speed[0],speed[0]),mul(speed[1],speed[1])),mul(speed[2],speed[2]));
   const uint32_t threshold_bits=0x3c23d70b;float threshold;memcpy(&threshold,&threshold_bits,4);
-  if(p[0x62d])return fail(s,0x2cbc20,f,GH_OBJSTEP_UNSUPPORTED);
-  if(threshold<=square)return fail(s,0x2cba48,f,GH_OBJSTEP_UNSUPPORTED);
+  /* 1B3454 compares squared speed. The slow edge leaves the old
+   * handle in +630 and clears +62D even if no stop was accepted. */
+  if (p[0x62d]) {
+    if (square < threshold) {
+      const uint32_t handle = word(p + 0x630);
+      if (handle) {
+        if (!s->runtime.fade_sound)
+          return fail(s, 0x2cbc20, f, GH_OBJSTEP_UNSUPPORTED);
+        gh_object_step_status status = s->runtime.fade_sound(s->runtime.context, handle, 30, &pc);
+        if (status)
+          return fail(s, pc ? pc : 0x2cbc20, f, status);
+      }
+      p[0x62d] = 0;
+    }
+  } else if (threshold <= square) {
+    if (!s->runtime.break_sound || !c->model.work || c->model.work->room != 0x505)
+      return fail(s, 0x2cba48, f, GH_OBJSTEP_UNSUPPORTED);
+    gh_om3b0_state *roller = (gh_om3b0_state *)s->object->initialization;
+    if (roller->pending_frame)
+      return fail(s, 0x1b34e4, f, GH_OBJSTEP_ARGUMENT);
+    s->break_sound = (gh_motion_sound_request){
+        .model = &c->model, .actor = &s->object->view, .bank = 2, .program = 0x71};
+    uint32_t handle = 0;
+    roller->pending_frame = s;
+    gh_actor_motion_status status =
+        s->runtime.break_sound(s->runtime.context, &s->break_sound, &handle, &pc);
+    roller->pending_frame = NULL;
+    if (status)
+      return fail(s, pc ? pc : 0x2cba48, f,
+                  status == GH_ACTOR_MOTION_UNSUPPORTED ? GH_OBJSTEP_UNSUPPORTED : GH_OBJSTEP_CALLEE);
+    s->break_sound = (gh_motion_sound_request){0};
+    put(p + 0x630, handle);
+    p[0x62d] = 1;
+  }
   s->om35e.phase=5;
  }
  return GH_OBJSTEP_OK;
@@ -7675,6 +7722,7 @@ gh_object_step_status gh_om_frame_bind_runtime(gh_om_frame_state*s,const gh_om_f
                  old->break_effect == b->break_effect && old->create_effect == b->create_effect &&
                  old->break_sound == b->break_sound && old->break_collision == b->break_collision &&
                  old->remove_sound == b->remove_sound && old->ik_globals == b->ik_globals &&
+                 old->fade_sound == b->fade_sound &&
                  old->throw_fuse_effect == b->throw_fuse_effect &&
                  old->release_effect == b->release_effect &&
                  old->release_effect_timed == b->release_effect_timed &&

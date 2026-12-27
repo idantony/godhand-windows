@@ -60,7 +60,8 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  const int em4f_grab = argument == 0 && enemy && enemy->entry.b.work == s->b.work &&
                        enemy->entry.b.init == s->b.init && enemy->stage == 13 && enemy->entry.published &&
                        (gh_r805_em4f_attack_binding(&enemy->motion.motion.b) ||
-                        gh_r702_md2_binding(&enemy->motion.motion.b)) &&
+                        gh_r702_md2_binding(&enemy->motion.motion.b) ||
+                        gh_r506_md2_grab_resource(&enemy->motion.motion.b)) &&
                        u32(enemy->entry.object.view.bytes + 0x2f4) == 0x4c00u &&
                        gh_actor_motion_matches_enemy_call(&enemy->entry, &enemy->motion.motion, 0, 1, 0) &&
                        enemy->motion.motion.blend_frames == 10 &&

@@ -64,4 +64,45 @@ static inline unsigned gh_r500_em0e_turn_row(const gh_actor_motion *m)
                  base = (dep == 0x20a || dep == 0x245) ? 0x85c : 0x67c;
   return m->motion.offset == gh_r500_word(m->b.resource + base) ? base : base + 8;
 }
+/*436690[6] ->4366E0: MD1 660/664 (24B only uses668 in
+ * mode14), MD2 840/844;219EE0 returns through2112F0 home rows. */
+static inline int gh_r500_em0e_home_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                               uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r500_em0e_resource(b) || start || blend != 10)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned mode = gh_r500_half(p + 0x2f4), dep = gh_r500_word(p + 0x564);
+  if (gh_r500_word(p + 0x16c4) != 6 || p[0x17c3] > 1 || p[0x2f7] || flags != 2u * p[0x17c3] ||
+      (mode != 0x300 && mode != 0x1300) || p[0x2f6] > (mode == 0x300 ? 3u : 1u))
+    return 0;
+  const unsigned md2 = dep == 0x20a || dep == 0x245;
+  const unsigned row =
+      mode == 0x1300 ? (md2 ? 0x840 : 0x660) : (md2 ? 0x828 : 0x648) + (p[0x2f6] >= 2 ? 8u : 0u);
+  return mot == gh_r500_word(b->resource + row) && seq == gh_r500_word(b->resource + row + 4);
+}
+/*435500:203/216/24B ->2137A4 row660;20A/245 ->213810 row840. */
+static inline int gh_r500_em0e_approach_parameters(const gh_actor_motion_bindings *b, size_t mot,
+                                                   size_t seq, uint32_t start, unsigned blend,
+                                                   uint16_t flags)
+{
+  if (!gh_r500_em0e_resource(b) || start || blend != 10)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned dep = gh_r500_word(p + 0x564);
+  if (p[0x17c3] > 1 || flags != 2u * p[0x17c3])
+    return 0;
+  const unsigned row = dep == 0x20a || dep == 0x245 ? 0x840 : 0x660;
+  return mot == gh_r500_word(b->resource + row) && seq == gh_r500_word(b->resource + row + 4);
+}
+static inline unsigned gh_r500_em0e_approach_row(const gh_actor_motion *m)
+{
+  if (!m || !m->b.model || m->b.model->motion_owner != m ||
+      !gh_r500_em0e_approach_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                        m->blend_frames, m->flags) ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  const unsigned dep = gh_r500_word(m->b.model->root.bytes + 0x564);
+  return dep == 0x20a || dep == 0x245 ? 0x840 : 0x660;
+}
 #endif

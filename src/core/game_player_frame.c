@@ -1,8 +1,10 @@
 #include "sdk_rotation_trig.h"
 #include "game_actor_motion_r702_native.h"
+#include "game_actor_motion_r701_walk.h"
 #include "game_actor_motion_r700_em24_wide45.h"
 #include "game_player_frame.h"
 #include "game_actor_motion_r301_em0c_grab.h"
+#include "game_actor_motion_r506_grab.h"
 #include "game_actor_motion_r301_armed47.h"
 #include "game_actor_motion_r301_armed16.h"
 #include "game_actor_motion_r301_devil222_attack.h"
@@ -3299,11 +3301,12 @@ static int em0a_grab_impact_source(const gh_player_frame_bindings *b)
                       b->grab_resource.kind == 0x21e;
  if (dependency != 0x20a && !r702_md2) {
    gh_enemy_ems_live live = {0};
-   if (!registered || (b->work->room != 0x805 && b->work->room != 0x301) ||
+   if (!registered || (b->work->room != 0x805 && b->work->room != 0x301 && b->work->room != 0x506) ||
        gh_enemy_ems_live_at(b->enemies, b->grab_attacker_handle, &live) || !live.enemy202 || !live.model ||
        !live.model->motion_owner ||
        (!gh_r805_em4f_attack_binding(&live.model->motion_owner->b) &&
-        !gh_r301_em0c_grab_resource(&live.model->motion_owner->b)) ||
+        !gh_r301_em0c_grab_resource(&live.model->motion_owner->b) &&
+        !gh_r506_md2_grab_resource(&live.model->motion_owner->b)) ||
        dependency != live.enemy202->entry.request.dependency_kind ||
        b->grab_resource.kind != live.enemy202->entry.resource.kind)
      return 0;
@@ -3646,7 +3649,8 @@ static gh_player_frame_status hurt_paired_grab(gh_game_player_frame *s)
      em4f_live.enemy202 && em4f_live.model && em4f_live.model->motion_owner &&
      &em4f_live.enemy202->entry.object.view == attacker &&
      (gh_r805_em4f_attack_binding(&em4f_live.model->motion_owner->b) ||
-      gh_r301_em0c_grab_resource(&em4f_live.model->motion_owner->b)) && registered_md2_grab_attacker(b);
+      gh_r301_em0c_grab_resource(&em4f_live.model->motion_owner->b) ||
+      gh_r506_md2_grab_resource(&em4f_live.model->motion_owner->b)) && registered_md2_grab_attacker(b);
  if (!actor->alias_f0 || !attacker || !attacker->bytes || attacker->size <= 0x1650 ||
      attacker->original_vtable214 != 0x4479c8 ||
      w(attacker->bytes + 0x564) != (r104   ? (r202 ? 0x251u : 0x250u)
@@ -6782,9 +6786,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
        !lender.model || lender.actor != &lender.enemy202->entry.object || &lender.actor->view != attacker ||
        lender.enemy202->entry.b.init != b->init || lender.model->work != b->work ||
        (!gh_enemy_entry_model_is_registered(lender.model) &&
-        !(b->work->room == 0x501 && lender.enemy202->entry.request.object_kind == 0x217 &&
-          lender.enemy202->entry.request.dependency_kind == 0x203 &&
-          lender.enemy202->entry.request.entry_number == 2 &&
+        !(gh_r501_em17_binding(&lender.enemy202->motion.motion.b) &&
           gh_enemy_entry_model_is_long_grab_lender(lender.model))) ||
        ((lender.enemy202->entry.request.dependency_kind == 0x202 ||
          (lender.enemy202->entry.request.object_kind == 0x202 &&

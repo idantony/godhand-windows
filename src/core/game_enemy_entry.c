@@ -90,7 +90,7 @@ int gh_enemy_entry_model_is_md2_grab_lender(const gh_actor_model *model)
                                           .work = model->work,
                                           .resource = e->resource.bytes,
                                           .resource_bytes = e->resource.file_extent};
-    if (gh_r702_md2_binding(&own) || gh_r301_em0c_grab_resource(&own))
+    if (gh_r506_md2_grab_resource(&own) || gh_r702_md2_binding(&own) || gh_r301_em0c_grab_resource(&own))
       return 1;
   }
 
@@ -754,19 +754,18 @@ int gh_enemy_entry_model_is_long_grab_lender(const gh_actor_model *model)
  if(model&&model->motion_owner&&model->motion_owner->b.model==model&&
     gh_r506_em13_grab_resource(&model->motion_owner->b))return 1;
  if(r701_em16_long_lender(model))return 1;
- /*R501 EMS[1]#2 is logical EM03 in pack217 MD3. Original44D620
-  *dispatches217 to2DE2DC;44DC10[203-202]->2DE8CC returns index3.
-  *This exact registered placement lends7F8/800/808/810 to PL00. */
+ /* R501 EMS[1] four: physicalEM17 selects its original MD for
+  *217/202/203/216. All four439DC0/439FE0 entries select234E24/
+  *2358D4 (7CC catch,129718 arg3), then2363E8 lends7F8/800/808/810.
+  *The shared binding still rederives each exact original EMS/MD pair. */
  if (model && model->work && model->work->room == 0x501 && model->native_identity == model &&
      model->enemy_entry && model == &model->enemy_entry->initialize.model.model && model->motion_owner &&
-     model->motion_owner->b.model == model && gh_r501_em17_binding(&model->motion_owner->b) &&
-     model->enemy_entry->request.dependency_kind == 0x203 &&
-     model->enemy_entry->request.entry_number == 2) {
+     model->motion_owner->b.model == model && gh_r501_em17_binding(&model->motion_owner->b)) {
    gh_bundle_entry md;
    const gh_enemy_entry *e = model->enemy_entry;
    const gh_object_view *r = &e->resource;
    unsigned occurrence;
-   return !gh_enemy_model_occurrence_002ddea0(0x217, 0x203, &occurrence) && occurrence == 3 &&
+   return !gh_enemy_model_occurrence_002ddea0(0x217, e->request.dependency_kind, &occurrence) && occurrence < 4 &&
           e->initialize.model.occurrence == occurrence && !word(model->root.bytes, 0x6ec) &&
           !gh_enemy_bundle_find(r->bytes, r->file_extent, "MD", occurrence, &md) &&
           md.bytes == model->script.bytes && md.size == model->script.size;

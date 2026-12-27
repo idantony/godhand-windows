@@ -14,8 +14,8 @@ static int r403_em06_jump_voice(const struct voice *v, const gh_sequence_sound_p
   const int local = v->requested_bank > 0;
   if (local) {
     const unsigned base = (uint16_t)v->requested_program;
-    const unsigned variants = dep == 0x20b ? (base == 0 ? 2u : 0u) : dep == 0x208 ? 3u : 2u;
-    if ((dep == 0x20b ? (base != 0 && base != 6 && base != 0x11) : base != 4) || v->variants != variants ||
+    const unsigned variants = dep == 0x20b ? (base == 0 ? 2u : base==4?1u:0u) : dep == 0x208 ? 3u : 2u;
+    if ((dep == 0x20b ? (base != 0 && base != 4 && base != 6 && base != 0x11 && base != 0x1e) : base != 4) || v->variants != variants ||
         program < base || program > base + variants)
       return 0;
     int32_t bank = -1;
@@ -31,6 +31,9 @@ static int r403_em06_jump_voice(const struct voice *v, const gh_sequence_sound_p
       {0x20bu, 0x0u, UINT64_C(0x5c602e93122e7b39), {0xf080u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
       {0x20bu, 0x1u, UINT64_C(0xeb0e9c140f7500ea), {0xf8c0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
       {0x20bu, 0x2u, UINT64_C(0xafdfcb1e345ef8e5), {0x10080u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+      {0x20bu,0x4u,UINT64_C(0x8f31434a292cad7f),{0xb640u,0x2b11u,0x5fcb80ffu,0}},
+      {0x20bu,0x5u,UINT64_C(0x077e6a870c164e51),{0xc210u,0x2b11u,0x5fcb80ffu,0}},
+      {0x20bu,0x1eu,UINT64_C(0x082b32db52d2701a),{0x20e70u,0x3e80u,0x5fcb80ffu,0}},
       {0x20bu, 0x6u, UINT64_C(0x466d6242747c90b6), {0xcdb0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
       {0x20bu, 0x11u, UINT64_C(0x5f35425d985df8ee), {0x0u, 0x3e80u, 0x5fcb80ffu, 0x0u}},
       {0x208u, 0x4u, UINT64_C(0x6426ccd9a48faa73), {0x42b0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
@@ -85,6 +88,34 @@ static int r403_em06_jump_voice(const struct voice *v, const gh_sequence_sound_p
       return 0;
     return literal_pending_sound_row_at(
         m, m->sequence_offset == w(e->resource.bytes + 0x1dec) ? 0x28 : 0x20, 5, 4, literal);
+  }
+  /*The three native21A654 EM0B pairs retain their authored locals and
+   *COREAA->local11 in both normal/Heat tracks. Full literal birth only. */
+  if (dep == 0x20b && local && w(model->root.bytes + 0x2f4) == 0x11500u && m->bound && m->complete &&
+      m->sequence_valid && !m->start_frame_bits && m->blend_frames == 10 &&
+      m->flags == 2u * model->root.bytes[0x17c3] && gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0)) {
+    static const struct {
+      unsigned row, frames, count, record, frame, program;
+    } cues[] = {{0x1db4, 71, 3, 0, 5, 4},     {0x1db4, 71, 3, 2, 39, 0xaa}, {0x1dfc, 55, 3, 2, 6, 4},
+                {0x1e08, 69, 7, 1, 11, 0xaa}, {0x1e08, 69, 7, 2, 20, 0xaa}, {0x1e08, 69, 7, 3, 49, 0xaa},
+                {0x1e08, 69, 7, 4, 61, 0xaa}, {0x1e08, 69, 7, 5, 13, 4},    {0x1e08, 69, 7, 6, 23, 0x1e}};
+    for (unsigned i = 0; i < sizeof(cues) / sizeof(*cues); i++) {
+      const unsigned row = cues[i].row;
+      const int core = cues[i].program == 0xaa;
+      const int hot = m->sequence_offset == w(e->resource.bytes + row + 8);
+      if (m->motion.offset != w(e->resource.bytes + row) || m->motion.frames != cues[i].frames ||
+          (m->sequence_offset != w(e->resource.bytes + row + 4) && !hot) ||
+          v->requested_program != (core ? 0x11 : (int)cues[i].program) || !o ||
+          o->record_index != cues[i].record)
+        continue;
+      const uint32_t literal[3] = {cues[i].frame | (cues[i].program << 16), 0, core ? 0u : 1u};
+      return o && o->model == model && o->resource == e->resource.bytes && o->resource_bytes == 3746112u &&
+             o->sequence_offset == m->sequence_offset && o->source_bank == (core ? 0u : 1u) &&
+             o->bank == 1 && o->source_program == cues[i].program && o->program == v->requested_program &&
+             !o->source_flags && !o->variations && o->record_index == cues[i].record &&
+             v->request_key == &m->pending_sound &&
+             literal_pending_sound_row_at(m, hot ? 0x28 : 0x20, cues[i].count, cues[i].record, literal);
+    }
   }
   /*21C9FC's MD1 uses15DC/15E0 directly (not a Heat+8 SEQ).
    *The same EM08 local4 family and original CORE87 own its two cues. */

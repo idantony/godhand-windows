@@ -70,6 +70,7 @@ typedef struct gh_om_frame_runtime {
  gh_object_step_status (*stop_throw_voice)(void *,uint32_t,uint32_t *);
  gh_object_step_status (*lever_event)(void *,gh_om_object *,int begin,gh_game_pl_camera **,uint32_t *);
  gh_actor_motion_status (*release_effect_timed)(void *,const gh_title_player_view *,int32_t,uint32_t,uint8_t,uint32_t *);
+ gh_object_step_status (*fade_sound)(void *,uint32_t handle,int16_t ticks,uint32_t *frontier);
 } gh_om_frame_runtime;
 typedef struct gh_om_frame_state {const gh_om_factory *factory;gh_om_object *object;
  const gh_title_player_view *contact634;uint32_t handle,entry,frontier;
@@ -108,6 +109,7 @@ gh_object_step_status gh_om_frame_next_call(gh_om_frame_state *);
  * raw25C pointers or copy another actor/model. Output unchanged on failure. */
 gh_object_step_status gh_om_frame_model_at(const gh_om_frame_state *,gh_actor_model **out);
 /* Borrow without requiring or executing original Move. */
+int gh_om3b0_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_om35e_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_om35e_origin_request(const gh_actor_model *,int program);
 const gh_actor_model *gh_om35e_origin_source(const gh_om_factory *,int program);

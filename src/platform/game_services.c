@@ -6,6 +6,7 @@
 #include "../core/game_actor_motion_r805_attack.h"
 #include "../core/game_actor_motion_r701_long.h"
 #include "../core/game_actor_motion_r702_native.h"
+#include "../core/game_actor_motion_r701_walk.h"
 #include "../core/game_actor_motion_r701_em26_pair.h"
 #include "../core/game_enemy_r704.h"
 #include "../core/game_actor_motion_r406_ranged.h"
@@ -18281,6 +18282,27 @@ static gh_actor_motion_status om_break_sound(void *context,const gh_motion_sound
  return gh_actor_attached_sound_motion(&s->om_sound,request,handle,frontier);
 }
 
+static gh_object_step_status om_fade_sound(void *context, uint32_t handle, int16_t ticks,
+                                           uint32_t *frontier)
+{
+  gh_game_services *s = context;
+  if (!s || !frontier)
+    return GH_OBJSTEP_ARGUMENT;
+  *frontier = 0;
+  if (!handle)
+    return GH_OBJSTEP_OK;
+  if (!s->b.voices) {
+    *frontier = 0x2cbc20;
+    return GH_OBJSTEP_UNSUPPORTED;
+  }
+  int accepted = 0;
+  gh_voice_status status = gh_se_voice_request_stop_00375050(s->b.voices, handle, ticks, &accepted);
+  if (!status)
+    return GH_OBJSTEP_OK;
+  *frontier = gh_se_voice_frontier(s->b.voices);
+  return GH_OBJSTEP_CALLEE;
+}
+
 static gh_object_step_status om_stop_sound(void *context,uint32_t handle,uint32_t *frontier)
 {
  gh_game_services *s=context;
@@ -19647,14 +19669,35 @@ gh_action_step_status gh_game_services_om34f_action(void *context,uint32_t entry
  * the room scenario's direct calls to the same objects. */
 static gh_om_frame_runtime room_om_runtime(gh_game_services *s)
 {
- return (gh_om_frame_runtime){.init=s->b.init,.canonical_rate=s->b.rate,.frame_random=s->b.frame_random,
-   .solids=&s->collision_solids,.context=s,.break_effect=om_break_effect,.create_effect=om_create_effect,
-   .break_sound=om_break_sound,.origin_sound=om_origin_sound,.break_collision=om_break_collision,.remove_sound=om_remove_sound,.stop_sound=om_stop_sound,.catapult_impact_sound=om_catapult_impact_sound,.ik_globals=s->b.motion_ik_globals,.release_effect=om_motion_effect,
-  .throw_fuse_effect=om364_fuse_effect,.throw_blast_effect=om364_blast_effect,.stop_throw_voice=om364_stop_voice,.lever_event=om34f_soft_event,
-   .fragment_atan_coeff=s->b.camera_envelope?s->b.camera_envelope->atan_coeff:NULL,
-   .action_buttons=&s->action_buttons,.resolve_actor=om_canopy_actor,.scene_tables=&s->scene_tables,
-   .drop_item=om_box_drop_item_002923e8,.award_item=om_item_award_001c2408,
-   .mount_release=room_mount_release_001a7f58,.release_effect_timed=om_motion_effect_timed};
+  return (gh_om_frame_runtime){.init = s->b.init,
+                               .canonical_rate = s->b.rate,
+                               .frame_random = s->b.frame_random,
+                               .solids = &s->collision_solids,
+                               .context = s,
+                               .break_effect = om_break_effect,
+                               .create_effect = om_create_effect,
+                               .break_sound = om_break_sound,
+                               .origin_sound = om_origin_sound,
+                               .break_collision = om_break_collision,
+                               .remove_sound = om_remove_sound,
+                               .stop_sound = om_stop_sound,
+                               .fade_sound = om_fade_sound,
+                               .catapult_impact_sound = om_catapult_impact_sound,
+                               .ik_globals = s->b.motion_ik_globals,
+                               .release_effect = om_motion_effect,
+                               .throw_fuse_effect = om364_fuse_effect,
+                               .throw_blast_effect = om364_blast_effect,
+                               .stop_throw_voice = om364_stop_voice,
+                               .lever_event = om34f_soft_event,
+                               .fragment_atan_coeff =
+                                   s->b.camera_envelope ? s->b.camera_envelope->atan_coeff : NULL,
+                               .action_buttons = &s->action_buttons,
+                               .resolve_actor = om_canopy_actor,
+                               .scene_tables = &s->scene_tables,
+                               .drop_item = om_box_drop_item_002923e8,
+                               .award_item = om_item_award_001c2408,
+                               .mount_release = room_mount_release_001a7f58,
+                               .release_effect_timed = om_motion_effect_timed};
 }
 
 gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services*s,uint32_t handle,

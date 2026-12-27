@@ -381,8 +381,8 @@ const gh_actor_model *gh_enemy_ems_default_short_grab_model(
 const gh_actor_model *gh_enemy_ems_default_long_grab_model(
  const gh_enemy_ems *owner,const gh_title_player_view *view)
 {
-  /*Keep this pack217 lender out of the general Take-model registry.
-   *Only the original R501 EM03 placement and actual EMS row qualify. */
+  /*Keep pack217 out of the general Take-model registry. Only its
+   *four exact original R501 EMS/MD lenders enter this long-grab lookup. */
   if (owner && view)
     for (unsigned i = 0; i < EMS_ROWS; i++) {
       const ems_entry *row = &owner->entries[i];
@@ -392,8 +392,7 @@ const gh_actor_model *gh_enemy_ems_default_long_grab_model(
         continue;
       const gh_enemy_entry *e = &enemy->entry;
       const gh_actor_model *m = &e->initialize.model.model;
-      if (((e->b.work&&e->b.work->room==0x501&&e->request.object_kind==0x217&&
-             e->request.dependency_kind==0x203&&e->request.entry_number==2)||
+      if ((gh_r501_em17_binding(&enemy->motion.motion.b)||
             gh_r506_em13_grab_resource(&enemy->motion.motion.b)||gh_r200_grab_resource(&enemy->motion.motion.b))&&m->enemy_entry==e&&
           m->motion_owner == &enemy->motion.motion && !enemy->timers.held && !enemy->timers.loose &&
           !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&

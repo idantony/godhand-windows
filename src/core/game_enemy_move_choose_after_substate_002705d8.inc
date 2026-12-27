@@ -423,6 +423,54 @@ static int r501_deck_approach_owner(const gh_enemy202_move *s, const uint8_t *p)
 
 /*21262C calls262AA8 while the issued deck idle/turn still owns C1.
  * Native368 represents +6EC;366 stays in original +6F0. */
+/*21262C calls262AA8 throughout the original idle/turn phase cycle,
+ * including the far home-range arm. No proximity substitute is used. */
+/* Retain the real released approach C1 through the common near and door tails. */
+static int r500_em0e_approach_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
+  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  if (!e || !m || s->pending_ai_pc != 0x213710 || s->runtime.entry != e || m != &s->enemy->motion.motion ||
+      s->runtime.timers != &s->enemy->timers || e->object.view.bytes != p ||
+      !gh_r500_em0e_resource(&m->b) || !positive_hp(p) || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s) || p[0x17c3] > 1 || p[0x2f7] || word(p + 0x6ec) ||
+      word(p + 0x6f0) || word(p + 0x738) || s->runtime.timers->held || s->runtime.timers->loose ||
+      gh_enemy_timers_room_weapon(s->runtime.timers))
+    return 0;
+  const unsigned mode = half(p + 0x2f4), dep = word(p + 0x564),
+                 row = dep == 0x20a || dep == 0x245 ? 0x840 : 0x660;
+  if (mode == 0x600 && !p[0x2f6]) {
+    const gh_actor_motion_call *c = &s->substate67_motion;
+    if (c->active && !c->complete)
+      return s->substate67_stage == 72 &&
+             gh_actor_motion_matches_pending_enemy_call(e, c, m, row, row + 4, 0, 10, 2u * p[0x17c3], 1);
+    return 1;
+  }
+  return ((mode == 0x600 && p[0x2f6] == 1) ||
+          (!mode && s->substate67_stage >= 78 && s->substate67_stage <= 81)) &&
+         gh_r500_em0e_approach_row(m) != 0;
+}
+static int r500_em0e_idle_choice(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
+  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  if (!e || !m || s->runtime.entry != e || m != &s->enemy->motion.motion ||
+      s->runtime.timers != &s->enemy->timers || e->object.view.bytes != p ||
+      !gh_r500_em0e_resource(&m->b) || !positive_hp(p) || s->pending_ai_pc != 0x211c08 ||
+      s->substate67_stage != 46 || half(p + 0x2f4) || p[0x2f6] > 3 || p[0x2f7] || p[0x17c3] > 1 ||
+      word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x738) || s->runtime.timers->held ||
+      s->runtime.timers->loose || gh_enemy_timers_room_weapon(s->runtime.timers) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) ||
+      !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) || m->step_stage || m->sequence_stage ||
+      m->sequence_pending)
+    return 0;
+  const int turning = p[0x2f6] != 1 && p[0x2f6] != 2;
+  const unsigned row = gh_enemy_home_row(word(p + 0x564), turning, 1, 0);
+  const size_t seq = m->sequence_offset;
+  return row && bound_recovery_row(s, row) && seq <= e->resource.file_extent &&
+         e->resource.file_extent - seq >= 0x20 &&
+         completed_interval_sample(m, p, half(e->resource.bytes + seq + 0x12));
+}
 static int r501_deck_idle_choice(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->pending_ai_pc != 0x211c08 || s->substate67_stage != 46 || half(p + 0x2f4) ||
@@ -1650,6 +1698,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc == 0x2464e0 && s->substate67_stage == 240 && mode == 0x8f00 && p[0x2f6] == 3 &&
           !p[0x2f7] && (word(p + 0x16d0) & 0x20000000u) && gh_r302_signal8f_row(return_motion) == 0x24ec &&
           completed_interval_sample(return_motion, p, 0)) &&
+        !((s->substate67_stage == 78 || s->substate67_stage == 79) && r500_em0e_approach_owner(s, p)) &&
         !r500_appearance1a_return(s, p) && !em25_pickup_end && !em52_wait_end &&
         !(s->pending_ai_pc == 0x259a88 && s->substate67_stage == 233 && word(p + 0x2f4) == 0x11401u &&
           r804_hold_flip(s, p) && return_motion->motion.frames &&

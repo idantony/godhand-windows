@@ -72,8 +72,10 @@ static int r506_death_voice(const struct voice *v, const gh_sequence_sound_proof
                                        m->blend_frames, m->flags);
 }
 
+#include "se_voice_r506_md2_grab.inc"
 static int r506_family_voice(const struct voice *v, const gh_sequence_sound_proof *o, const uint8_t *sample)
 {
+  if(r506_md2_grab_voice(v,o,sample))return 1;
   const gh_actor_model *model = v->model;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   if (!e || !model->work || model->work->room != 0x506 || e->b.work != model->work ||

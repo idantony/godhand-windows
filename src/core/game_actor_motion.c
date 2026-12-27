@@ -3632,7 +3632,9 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
   }
  }
  if(r608_event_motion(b,motion,candidate,start,blend,flags))return 1;
- if(gh_r500_em0e_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r500_em0e_home_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r500_em0e_approach_parameters(b,motion,candidate,start,blend,flags))return 1;
+if(gh_r500_em0e_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(r500_appearance1a_motion(b,motion,candidate,start,blend,flags))return 1;
  if(gh_om_r506_37a_motion_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(b->model->root.original_vtable214==0x4272f8)return gh_om350_motion_parameters(b,motion,candidate,start,blend,flags);

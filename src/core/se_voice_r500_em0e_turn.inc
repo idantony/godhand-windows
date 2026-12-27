@@ -36,17 +36,18 @@ static int r500_em0e_turn_voice(const struct voice *v, const gh_sequence_sound_p
         !same_finite_source(&now, &v->finite_source))
       return 0;
   } else {
-    const unsigned row = gh_r500_em0e_turn_row(m);
+    const unsigned approach=gh_r500_em0e_approach_row(m);
+  const unsigned row=approach?approach:gh_r500_em0e_turn_row(m);
     if (!row || !o || o->model != model || o->resource != e->resource.bytes ||
         o->resource_bytes != 4921664u || o->sequence_offset != m->sequence_offset ||
         v->request_key != &m->pending_sound || o->source_bank || o->source_flags || o->variations ||
-        o->record_index >= 3 || o->program != v->requested_program ||
+        o->record_index>=(approach?4u:3u)||o->program!=v->requested_program ||
         o->bank != (v->requested_bank ? 1 : 0))
       return 0;
     if (req == 0x8d) {
-      if (o->source_program != 0x8d || o->record_index != 2)
+      if (approach || o->source_program != 0x8d || o->record_index != 2)
         return 0;
-    } else if (o->source_program != 0xaa || o->record_index >= 2)
+    } else if (o->source_program != 0xaa || o->record_index >= (approach ? 4u : 2u))
       return 0;
     else if (local) {
       if (req != (unsigned)((h(model->root.bytes + 0x424) + 17) & 65535u))
@@ -59,12 +60,20 @@ static int r500_em0e_turn_voice(const struct voice *v, const gh_sequence_sound_p
         {0x85cu, 0x28u, 0xaa0010u, 0x0u, 0x0u, 0xaa001au, 0x0u, 0x0u, 0x8d0008u, 0x0u, 0x0u},
         {0x864u, 0x28u, 0xaa000fu, 0x0u, 0x0u, 0xaa0018u, 0x0u, 0x0u, 0x8d0006u, 0x0u, 0x0u},
     };
-    unsigned index = 0;
-    while (index < 4 && records[index][0] != row)
-      index++;
-    if (index == 4 || !literal_pending_sound_row_at(m, records[index][1], 3, o->record_index,
-                                                    records[index] + 2 + 3 * o->record_index))
-      return 0;
+    if (approach) {
+      /* Original660 AA@7/15/24/33;840 AA@8/20/31/43, +20 table. */
+      static const uint32_t frames[2][4] = {{7, 15, 24, 33}, {8, 20, 31, 43}};
+      const uint32_t literal[3] = {0x00aa0000u | frames[approach == 0x840][o->record_index], 0, 0};
+      if (!literal_pending_sound_row_at(m, 0x20, 4, o->record_index, literal))
+        return 0;
+    } else {
+      unsigned index = 0;
+      while (index < 4 && records[index][0] != row)
+        index++;
+      if (index == 4 || !literal_pending_sound_row_at(m, records[index][1], 3, o->record_index,
+                                                      records[index] + 2 + 3 * o->record_index))
+        return 0;
+    }
   }
   static const uint32_t profiles[][18] = {
       {0x20au, 0x11u, 0x110000u, 0x223000cu, 0x23cu, 0x200000u, 0x500050u, 0x5a0040u, 0x80ff80u, 0x70000u,
