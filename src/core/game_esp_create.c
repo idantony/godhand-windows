@@ -330,6 +330,7 @@ static gh_effect_status initialize_12(gh_esp_create_call*c,uint8_t*p,const uint8
         !gh_effect_player_attachment_esp_is_bound(c->b.storage.effects,&child)&&
         !gh_effect_devil_esp_is_bound(c->b.storage.effects,&child)&&
         !gh_effect_event_attached_child_is_bound(c->b.storage.effects,&child)&&
+        !gh_effect_r703_ambient_esp12_is_bound(c->b.storage.effects,&child)&&
         !gh_effect_event_ev14_warp_bound(c->b.storage.effects,&child)))
        return fail(c,0x2f00e0,GH_EFFECT_UNSUPPORTED);
  }

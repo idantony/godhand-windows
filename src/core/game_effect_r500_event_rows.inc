@@ -6,6 +6,62 @@ static int r500_event_actor(const gh_title_player_view *actor, unsigned kind)
   return actor && actor->bytes && actor->size >= 0x300 && actor->original_vtable214 == 0x44b528u &&
          w(actor->bytes + 0x214) == 0x44b528u && (w(actor->bytes + 0x2fc) >> 16) == kind;
 }
+/* EV30 drives EL20's part matrices in five cuts. Cuts 2 and 7
+ * share one byte-identical row. Check the actual cut at birth and quit,
+ * using the bank's row pointer in addition to the record contents. */
+static int ev30_el20_part(gh_effect_view row, const gh_title_player_view *actor, unsigned cut)
+{
+  if (!row.bytes || row.size != 0x2f0 || w(row.bytes + 0x2a0) != 0x6200000u ||
+      !r500_event_actor(actor, 0x620))
+    return 0;
+  static const struct {
+    uint8_t cut, part, type;
+    uint64_t hash;
+  } rows[] = {
+      {1, 19, 26, UINT64_C(0x1ce26736f7dc07e8)}, {1, 19, 26, UINT64_C(0x7552be46f4b93f54)},
+      {1, 23, 26, UINT64_C(0xaa046ac4e3e9104b)}, {1, 23, 26, UINT64_C(0x40a4fa0c87668a9c)},
+      {2, 3, 26, UINT64_C(0x4b4b8b6c8e3ccb14)},  {2, 3, 26, UINT64_C(0x9315f09157ee1355)},
+      {2, 2, 26, UINT64_C(0xa1cbb596a8a26afc)},  {2, 2, 26, UINT64_C(0xcd223d9a24da18dc)},
+      {4, 2, 0, UINT64_C(0xea422df2be63553d)},   {4, 2, 0, UINT64_C(0xd324eb3b57f165e2)},
+      {4, 3, 0, UINT64_C(0x73846a5f37b27619)},   {4, 4, 0, UINT64_C(0x20ca3cab58dfe022)},
+      {7, 3, 26, UINT64_C(0x0550909b1e78f57e)},  {7, 3, 26, UINT64_C(0x9315f09157ee1355)},
+      {7, 0, 0, UINT64_C(0x3efb70e343945d2a)},   {7, 0, 7, UINT64_C(0x39f8425283ef7308)},
+      {7, 2, 0, UINT64_C(0x65adae6faebe6e8d)},   {7, 2, 0, UINT64_C(0xb6e3d4dc8916ca3f)},
+      {7, 2, 0, UINT64_C(0x9d1d3f31bd94a824)},   {7, 3, 0, UINT64_C(0x51aac8d2a6ee1d80)},
+      {7, 2, 0, UINT64_C(0xa60194a1b306f0a9)},   {7, 1, 0, UINT64_C(0x267b0fb3371f6acf)},
+      {7, 1, 0, UINT64_C(0xdef55af5aac91eb0)},   {7, 22, 0, UINT64_C(0xd3098f5bfb6094f2)},
+      {7, 23, 0, UINT64_C(0x3a44d5be6f32bc2a)},  {7, 24, 0, UINT64_C(0x30f2977f1881d967)},
+      {7, 24, 0, UINT64_C(0xec0a22e7ac45ec44)},  {7, 18, 0, UINT64_C(0x9b9f725426b818f4)},
+      {7, 19, 0, UINT64_C(0x74decab7f587fb97)},  {7, 20, 0, UINT64_C(0xb326397661a3bb13)},
+      {7, 13, 0, UINT64_C(0x23a6e33acc21117f)},  {7, 14, 0, UINT64_C(0x5b0aec82d4dcd52f)},
+      {7, 15, 0, UINT64_C(0x39d331156586b7b4)},  {7, 16, 0, UINT64_C(0x26bce927d51c6a06)},
+      {7, 7, 0, UINT64_C(0xbc795ee36b1bdcb7)},   {7, 8, 0, UINT64_C(0xa766a61318567862)},
+      {7, 9, 0, UINT64_C(0x02173c31a0d76e26)},   {7, 10, 0, UINT64_C(0x9ed944d26e487550)},
+      {7, 1, 0, UINT64_C(0xaad2959a3e04b120)},   {7, 1, 0, UINT64_C(0x1e08042bd91e04e3)},
+      {8, 0, 0, UINT64_C(0xfe70d25bc329acfc)},   {8, 0, 0, UINT64_C(0x02c9abc7f104dba5)},
+      {8, 1, 0, UINT64_C(0xa5abf6bc6fd2cb3a)},   {8, 2, 0, UINT64_C(0x4619094a03ca3e07)},
+      {8, 2, 0, UINT64_C(0xbb3af5fe67b5d3ec)},   {8, 2, 0, UINT64_C(0x79248e7b71bb898b)},
+      {8, 1, 0, UINT64_C(0x52fc7a742c043b35)},   {8, 1, 0, UINT64_C(0xad4bf9d66309f3c0)},
+      {8, 15, 0, UINT64_C(0xcce0a1b6e18dd77d)},  {8, 22, 0, UINT64_C(0x9aa443062ed85aa1)},
+      {8, 18, 0, UINT64_C(0x6039a7288778e87c)},  {8, 19, 0, UINT64_C(0x06a4ea44799d1d76)},
+      {8, 23, 0, UINT64_C(0x00372f4bfdba2cf9)},  {8, 20, 0, UINT64_C(0xac9652e7a4b04091)},
+      {8, 23, 0, UINT64_C(0xcd58c4b9d5a93b84)},  {8, 0, 7, UINT64_C(0x4cb0648349bd4cce)},
+      {8, 1, 0, UINT64_C(0x5e0ef409f66e41f3)},   {8, 1, 0, UINT64_C(0x151aca43759de14e)},
+      {8, 2, 0, UINT64_C(0xfd338d790afa4930)},   {8, 12, 0, UINT64_C(0x2bd92a291be2e045)},
+      {8, 16, 0, UINT64_C(0x02531418da4b2669)},  {8, 19, 0, UINT64_C(0x03411059c70b7885)},
+      {8, 20, 0, UINT64_C(0xd8e0dcb6c47bbdee)},  {8, 23, 0, UINT64_C(0xb8629b2365e44761)},
+      {8, 24, 0, UINT64_C(0x776e0833a4cc0a7a)},
+  };
+  uint64_t hash = UINT64_C(14695981039346656037);
+  for (unsigned i = 0; i < 0x2f0; i++)
+    hash = (hash ^ row.bytes[i]) * UINT64_C(1099511628211);
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
+    if ((!cut || cut == rows[i].cut) && row.bytes[0xbe] == rows[i].part &&
+        row.bytes[0x133] == rows[i].type && hash == rows[i].hash)
+      return 1;
+  return 0;
+}
+
 static unsigned r500_event_cut_row(gh_effect_view row, const gh_title_player_view *actor)
 {
   if (!row.bytes || row.size != 0x2f0 || !actor || actor->original_vtable214 != 0x44b528u)
@@ -145,7 +201,7 @@ static unsigned r500_event_birth(const gh_effect_create_call *c, const gh_effect
                                  const uint8_t *r, const emitter_metadata *m)
 {
   const gh_game_effects *e = c->owner;
-  if (!b->work || (b->work->room != 0x500 && b->work->room != 4) || !m->actor || !e->event_registered_41c || !e->event_data.bytes)
+  if (!b->work || (b->work->room != 0x500 && b->work->room != 4 && b->work->room != 0x704) || !m->actor || !e->event_registered_41c || !e->event_data.bytes)
     return 0;
   const gh_effect_view row = {r, 0x2f0};
   if (b->work->room == 4 && c->configuration_05288 && c->request.bank == 1 && c->request.index == 1 &&
@@ -159,6 +215,9 @@ static unsigned r500_event_birth(const gh_effect_create_call *c, const gh_effect
   if (!c->configuration_2fa158 || c->request.bank != 6 || m->selector || !c->request.index ||
       c->request.mode != 0x24ff + (int32_t)c->request.index)
     return 0;
+  if (b->work->room == 0x704)
+    return e->event_data.size == 0xd010 && ev30_el20_part(row, m->actor, c->request.index) &&
+           event_owns_row(e, ((uint32_t)c->request.index << 16) | 6u, row) ? 0x30 : 0;
   const unsigned pair = r500_event_cut_row(row, m->actor), event = pair >> 16;
   if (!pair || (event==0x24||event==0x28)!=(b->work->room==4) || (pair & 65535) != c->request.index ||
       e->event_data.size != (event == 0x28 ? 0xb8e0u : event == 0x24 ? 0x6c60u : event == 0x5d   ? 0x4ea0u

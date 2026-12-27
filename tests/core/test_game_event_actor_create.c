@@ -775,7 +775,7 @@ static void check_r204_ev2c(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,co
 
 static void check_late_boss_events(gh_disc *disc)
 {
-    const unsigned ids[]={0x17,0x18,0x21,0x22,0x23,0x24,0x25,0x26,0x27,0x28,0x29,0x33,0x40,0x5c,0x6b,0x6c,0x7a,0x8b};
+    const unsigned ids[]={0x17,0x18,0x21,0x22,0x23,0x24,0x25,0x26,0x27,0x28,0x29,0x30,0x31,0x33,0x40,0x5c,0x6b,0x6c,0x7a,0x8b};
     const unsigned lanes[]={5,6,7,10,14},fields[]={0x20,0x24,0x28,0x48,0x58};
     const unsigned strides[]={96,28,744,40,68};
     for(unsigned v=0;v<sizeof(ids)/sizeof(*ids);v++){
@@ -843,7 +843,8 @@ static void check_late_boss_events(gh_disc *disc)
                   CHECK(!gh_event_authored_track_domain(id, file[1], 14, &track));
                   first[16] = 1;
                 }
-                if (id == 0x23 || id == 0x24 || id == 0x27 || id == 0x28 || id == 0x29 || id == 0x40 || id == 0x5c || id == 0x7a) {
+                if (id == 0x23 || id == 0x24 || id == 0x27 || id == 0x28 || id == 0x29 || id == 0x30 ||
+                    id == 0x31 || id == 0x40 || id == 0x5c || id == 0x7a) {
                   uint8_t *last = first + (track.count - 1) * strides[j];
                   last[6] ^= 1;
                   CHECK(!gh_event_authored_track_domain(id, file[1], lanes[j], &track));

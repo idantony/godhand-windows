@@ -655,6 +655,7 @@ static gh_effect_status packet_type7(gh_game_effects_trans *s,const gh_effect_es
 
 static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_esp_view*v)
 {
+  const int r703_ambient=gh_effect_r703_ambient_esp12_is_bound(s->b.storage.effects,v);
   /* 290770/2908C0 can end the carrier before its original world-space
    *ESP12. The stored native display values replace that freed pointer;
    *the existing storage/serial/EST certificate still owns this particle. */
@@ -698,9 +699,9 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
  if(projected){
     const int event=gh_effect_event_attached_child_is_bound(s->b.storage.effects,v);
     const int world_warp=gh_effect_event_ev14_warp_bound(s->b.storage.effects,v);
-    if (p[0x2e2] != ((world_warp || event) ? v->record.bytes[0x18e] : 0) ||
-        (!v->actor && !world_warp && !retired_attack12) ||
-        (!event && !world_warp && !gh_effect_attack_esp_is_bound(s->b.storage.effects, v) &&
+    if (p[0x2e2] != ((world_warp || event || r703_ambient) ? v->record.bytes[0x18e] : 0) ||
+        (!v->actor && !world_warp && !retired_attack12 && !r703_ambient) ||
+        (!event && !world_warp && !r703_ambient && !gh_effect_attack_esp_is_bound(s->b.storage.effects, v) &&
          !gh_effect_player_attachment_esp_is_bound(s->b.storage.effects, v) &&
          !gh_effect_devil_esp_is_bound(s->b.storage.effects, v)))
       return fail(s, 0x2f02b8, GH_EFFECT_UNSUPPORTED);
@@ -714,7 +715,7 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
     if(status)return fail(s,frontier,status);
     /* 2F03E8 uses original projected depth and doubles the far limit. */
     if(!s->sprite.visible||(far&&s->sprite.original_depth>(int)(far*2u)))return GH_EFFECT_OK;
- }else if(v->parent_emitter!=-1||(p[0x2e2]!=1&&
+ }else if((v->parent_emitter!=-1&&!r703_ambient)||(p[0x2e2]!=1&&
     !(p[0x2e2]==0&&(ev6f_free||issued_world12||gh_effect_event_ev14_warp_bound(s->b.storage.effects,v))))){
     return fail(s,0x2f02b8,GH_EFFECT_UNSUPPORTED);
  }

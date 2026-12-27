@@ -14,8 +14,11 @@ static inline uint32_t gh_r602_bc21_word(const uint8_t *p)
 static inline int gh_effect_r602_bc21_esp_bound(const gh_game_effects *e, const gh_effect_esp_view *v)
 {
   if (!v || !v->payload || v->payload_size != 0x400 || !v->record.bytes || v->record.size != 0x2f0 ||
-      gh_r602_bc21_word(v->payload + 0x23a) != 0x002100bcu ||
-      gh_r602_bc21_word(v->payload + 0x10c) != UINT32_MAX || v->record.bytes[0xbe] != 32 ||
+      (gh_r602_bc21_word(v->payload + 0x23a) != 0x002100bcu &&
+       gh_r602_bc21_word(v->payload + 0x23a) != 0x002200bcu &&
+       gh_r602_bc21_word(v->payload + 0x23a) != 0x002300bcu) ||
+      gh_r602_bc21_word(v->payload + 0x10c) != UINT32_MAX ||
+      v->record.bytes[0xbe] != (gh_r602_bc21_word(v->payload + 0x23a) == 0x002100bcu ? 32 : 10) ||
       v->record.bytes[0xbf] || v->record.bytes[0x133] != v->type ||
       (v->type != 4 && v->type != 0x14 && v->type != 0x15 && v->type != 0x1a))
     return 0;

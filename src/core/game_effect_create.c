@@ -519,6 +519,7 @@ static int r101_md3_ebc_landing_source(const gh_actor_model *model, const gh_tit
   return h(r + se + 22) == 1 && off >= 32 && off <= n - se && n - se - off >= 12 &&
          !memcmp(r + se + off, literal, 12);
 }
+#include "game_effect_r603_chase.inc"
 #include "game_effect_r603_pair_getup.inc"
 static int native_jump_counter_landing_source(const gh_actor_model *model,
                                               const gh_title_player_view *actor, int issuing)
@@ -5641,6 +5642,8 @@ int gh_effect_ambient_radial_row_is_bound(gh_game_effects *e,uint32_t index,gh_e
   /* Original30433C..360/3046xx retains a signed radius; R607 uses -0.9/-1/-1.5. */
   !w(r+0x24c)&&!w(r+0x250)&&!w(r+0x254)&&!w(r+0x258)&&!r[0x27c]&&!w(r+0x2a0);
 }
+
+#include "game_effect_r703_ambient12.inc"
 
 static gh_effect_status storage(gh_effect_create_call*c,const gh_effect_create_bindings*b){
  const gh_effect_release_bindings*s=&b->storage;gh_game_effects*e=s->effects;if(!e||!e->ready||!s->esp||s->esp_bytes<0x100180||!s->emitters||s->emitter_bytes<0x26060)return GH_EFFECT_ARGUMENT;
@@ -12142,6 +12145,7 @@ int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view 
  unsigned kind=actor->bytes[0x2fe]|(unsigned)actor->bytes[0x2ff]<<8;
  const uint32_t row_actor=w(row.bytes+0x2a0);
  if(!selector&&kind==0x610&&ev15_el10_part_row(row))return 1;
+ if(!selector && ev30_el20_part(row,actor,0))return 1;
  if(!selector&&r500_event_cut_row(row,actor))return 1;
  if(!selector&&ev20_original_part_row(row,actor))return 1;
  if(!selector&&kind==0x610&&ev19_el10_part_row(row))return 1;
@@ -14055,7 +14059,8 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
    const uint32_t source = w(v->record.bytes + 0x2a0);
    const unsigned cut = event_tag >> 16;
    if (((source == 0x21f0000u && (cut == 5 || cut == 7)) ||
-        (source == 0x6200000u && (cut == 13 || cut == 14)) || (source == 0x62a0000u && cut == 15) ||
+        (source == 0x6200000u && ((cut == 13 || cut == 14) ||
+        (e->event_data.size == 0xd010 && ev30_el20_part(v->record,v->actor,cut)))) || (source == 0x62a0000u && cut == 15) ||
         event_ev03_actor_part_member(e,event_tag,v->record,7)) &&
        !v->selector && gh_effect_event_part_is_bound(v->record, v->actor, NULL))
      return 1;
@@ -14811,6 +14816,7 @@ gh_effect_status gh_effect_create_esp_commit_12(gh_game_effects*e,unsigned slot,
     w(view.payload+0xf0)!=esp_vtable(0x12)||!view.globals||!view.globals->initialized||
     ((view.actor||view.selector||view.parent_emitter!=-1)&&
      !gh_effect_attack_esp_is_bound(e,&view)&&!gh_effect_knockdown_esp_is_bound(e,&view)&&!gh_effect_player_attachment_esp_is_bound(e,&view)&&!gh_effect_devil_esp_is_bound(e,&view)&&
+     !gh_effect_r703_ambient_esp12_is_bound(e,&view)&&
      !gh_effect_event_attached_child_is_bound(e,&view)&&!gh_effect_event_ev14_warp_bound(e,&view)))return GH_EFFECT_ARGUMENT;
  e->native->esps[slot].initialized=1;
  return GH_EFFECT_OK;
@@ -16847,12 +16853,13 @@ gh_effect_status gh_effect_create_detach_stopped_event_effects(gh_game_effects *
  const int ev03=event==3&&(kind==0x605||kind==0x641||kind==0x646);
  const int ev2d=event==0x2d&&kind==0x2a2;
  const int rescue=((event==0x5d||event==0x5e)&&kind==0x2a2)||(event==0x5f&&kind==0x634);
+ const int ev30=event==0x30&&kind==0x620;
  const int ev28=event==0x28&&kind>=0x63a&&kind<=0x63c;
  const int ev24=event==0x24&&(kind==0x600||kind==0x60a||kind==0x659||kind==0x3c7);
  const int ev20=event==0x20&&(kind==0x600||kind==0x60a||kind==0x625);
  const int ev19=event==0x19&&kind==0x610;
  const int ev37=event==0x37&&(kind==0x275||kind==0x65e);
- if (!rescue && !ev28 && !ev24 && !ev20 && !ev19 && !ev37 && !ev03 && !ev2d && !ev40 && !ev6b && !ev6c &&
+ if (!rescue && !ev30 && !ev28 && !ev24 && !ev20 && !ev19 && !ev37 && !ev03 && !ev2d && !ev40 && !ev6b && !ev6c &&
      !ev4c && !ev34_intro && !part29 && !(kind == 0x610 && event == 7) && !(prop && event == 0x2c) &&
      !(kind == 0x321 && event == 0x2b) && !(kind == 0x615 && event == 0x26) &&
      !(kind == 0x610 && event == 0x22) && !((kind == 0x263 || kind == 0x264) && event == 0x25) &&
@@ -16865,7 +16872,7 @@ gh_effect_status gh_effect_create_detach_stopped_event_effects(gh_game_effects *
  if(ev03)return detach_event_particles(e,actor,3);
  if(ev37)return detach_ev37_stopped(e,actor);
  if(ev19)return detach_ev19_stopped(e,actor);
- if(ev20||ev24||ev28||rescue)return detach_stopped_cut_rows(e,actor,event);
+ if(ev20||ev24||ev28||ev30||rescue)return detach_stopped_cut_rows(e,actor,event);
  if(ev2d)return detach_event_particles(e,actor,0x2d);
  if(ev40)return detach_ev40_stopped(e,actor);
  if(ev6b)return detach_ev6b_room_em11(e,actor);

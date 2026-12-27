@@ -47,7 +47,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
     if (status || *chosen)
       return status;
   }
-  if ((em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) || r806_turn_choice(s, p) ||
+  if ((em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) || r602_turn_choice(s,p) || r806_turn_choice(s, p) ||
       late_boss_sidestep_choice(s, p) || late_boss_choice_owner(s, p) || late_boss_approach_choice(s, p)) {
     const gh_actor_motion_status late_status = late_boss_rear_choice(s, p, distance, turn, chosen);
     if (late_status || *chosen)
@@ -120,7 +120,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
     return r202_boss_attack(s, p, distance, turn, height, heat, random, chosen);
   if (gh_enemy203_is_r104_entry(&enemy->entry.request, enemy->b.entry.work->room))
     return r104_boss_attack(s, p, distance, turn, height, heat, random, chosen);
-  if ((em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) || r806_turn_choice(s, p) ||
+  if ((em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) || r602_turn_choice(s,p) || r806_turn_choice(s, p) ||
       late_boss_sidestep_choice(s, p) || late_boss_choice_owner(s, p) || late_boss_approach_choice(s, p))
     return late_boss_unarmed_choice(s, p, distance, height, heat, random, chosen);
   if (ordered_abs(turn) > player_limit[heat]) {

@@ -1046,7 +1046,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int r301_armed_wait_return = ((s->pending_ai_pc == 0x23b968 && mode == 0x6b00) ||
                                         (s->pending_ai_pc == 0x23c620 && mode == 0x6c00)) &&
                                        s->substate67_stage == 105 && p[0x2f6] == 1 && !p[0x2f7] &&
-                                       gh_r301_cannon_armed_resource(&return_motion->b) &&
+                                       (gh_r301_cannon_armed_resource(&return_motion->b)||
+                                        gh_r607_3b7_row(return_motion)==0x3e4) &&
                                        registered_stage6_owner(s, p) && bound_recovery_row(s, 0x3e4) &&
                                        completed_registered_motion_call(s, 0, 10, 0);
     const int registered_loop_wait_return =
@@ -1502,12 +1503,14 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     /*213C80 chooses while the issued OM361 walk is still live. */
     const int r702_armed_walk_return =
         s->pending_ai_pc == 0x213710 && (s->substate67_stage == 78 || s->substate67_stage == 79) &&
-        r702_armed_owner(s, p) && mode == 0x600 && p[0x2f6] == 1 && !p[0x2f7] &&
+        (r702_armed_owner(s, p) || gh_r607_3b7_row(return_motion) == 0x4f4) &&
+        mode == 0x600 && p[0x2f6] == 1 && !p[0x2f7] &&
         em02_locomotion_call(s, 1) && !return_motion->step_stage && !return_motion->sequence_stage &&
         !return_motion->sequence_pending;
     const int r702_armed_step_return =
         s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 106 && mode == 0x900 && p[0x2f6] == 1 &&
-        p[0x2f7] <= 2 && r702_armed_owner(s, p) && em02_locomotion_call(s, 1) && p[0x436] == 1 &&
+        p[0x2f7] <= 2 && (r702_armed_owner(s, p)||gh_r607_3b7_row(return_motion)==0x464||
+                         gh_r607_3b7_row(return_motion)==0x46c) && em02_locomotion_call(s, 1) && p[0x436] == 1 &&
         !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending;
     /*213C74 chooses inside the live840/844 walk, not after clip end.
      *24CD10/24CD5C choose after the actual paid frontal reaction. */
@@ -1778,7 +1781,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])) &&
         !(s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 245 &&
           gh_r406_ranged_binding(&s->runtime.motion->b)) &&
-        !r806_phase8d_return(s, p) && !r806_turn_choice(s, p) && !r806_guard_choice(s, p) &&
+        !r806_phase8d_return(s, p) && !r602_turn_choice(s,p) && !r806_turn_choice(s, p) && !r806_guard_choice(s, p) &&
         !late_boss_ranged_return(s, p) && !late_boss_sidestep_return(s, p) &&
         !late_boss_approach_return(s, p) &&
         !((s->substate67_stage == 203 || s->substate67_stage == 207) && r700_native_chase_sample(s, p)) &&
@@ -1990,6 +1993,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
            r501_em16_attack_owner(s, p, 1)) &&
           return_motion->motion.frames &&
           card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac))) &&
+        !(s->pending_ai_pc==0x231ac0&&s->substate67_stage==167&&r602_reverse44_owner(s,p,1)&&
+          s->state71_exit&&gh_r602_em64_reverse_row(return_motion)&&
+          card_attack_ended(return_motion,p,61,half(p+0x3ac))) &&
         !r803_reverse44_return && !r700_em0f_reverse44_return(s, p) && !r805_chase_return &&
         !r702_em25_rear_end(s, p) &&
         !(s->substate67_stage == 245 && s->pending_ai_pc == 0x214de0 &&

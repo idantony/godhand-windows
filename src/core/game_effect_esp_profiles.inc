@@ -1031,10 +1031,14 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  const int shield_player_hold=player_attachment&&attack_profile==0x00450000u&&!w(source.payload+0x110)&&r203_shield_row(e,source.record);
  const int r704_step_model =
      type == 4 && attack_profile == 0x002800bdu && late_part_emitter_bound(e, &source);
- /*BC21's two native model5 shards are allocated before the existing
-  *strict ESP04 init/Move checks. Retain the complete captured profile3.*/
- const int r602_attack_model = type == 4 && attack_profile == 0x002100bcu && r[0xbe] == 32 && !r[0xbf] &&
-                               late_part_emitter_bound(e, &source);
+ /*BC21 is a native attack: late_part_profile3 is BC26 death only.
+  *Its two ESP04 shards and two ESP15 copies retain the captured264
+  *handle/epoch and the complete original132670/23681296 EST.*/
+ const int r602_attack_model =
+     (type == 4 || type == 0x15) &&
+     ((attack_profile == 0x002100bcu && r[0xbe] == 32) ||
+      ((attack_profile == 0x002200bcu || attack_profile == 0x002300bcu) && r[0xbe] == 10)) &&
+     !r[0xbf] && em60_attack_emitter_bound(e, &source);
  const int event_model=type==4&&!source.actor&&!source.selector&&!source.model&&!source.part&&
      ev7a_world_model(e,attack_profile,w(source.payload+0x110),source.record);
  if (type == 4 && !r602_attack_model && !em65_player_effect && !event_model && !r704_step_model && !r704_fx_emitter(e, &source) &&
@@ -1082,7 +1086,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
    * validates the complete16-row EST, actual part and resource epoch. */
   const int r302_signal_copies =
       attack_profile == 0x000400aau && !mode && !r[0xbe] && r302_attack_emitter_bound(&source);
-  if (!r302_signal_copies && !r704_dart_copies && !event_copies && !nested_copies && !r501_cannon &&
+  if (!r602_attack_model && !r302_signal_copies && !r704_dart_copies && !event_copies && !nested_copies && !r501_cannon &&
       !r804_world && !late_death && !r704_fx_emitter(e, &source) &&
       !gh_effect_em6a_entry_emitter_is_bound(&source) && !r406_attack_emitter_bound(e, &source) &&
       !r203_hold && !shield_player_hold && !r203_evade && !em03_ground && !radial && !em79_hold17 &&

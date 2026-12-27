@@ -1,5 +1,6 @@
 #include "game_actor_motion_r603_pair3e.h"
 #include "game_actor_motion_r603_pair3d.h"
+#include "game_actor_motion_r603_chase.h"
 #include "se_voice_r603_pair_getup.inc"
 /*Finite certificates are born only from the original pair3E SEQ literals.
  *The source handle and DAT epoch survive later rows; no tail claims a new C1.*/
@@ -82,13 +83,22 @@ static int r603_pair3e_voice(const struct voice *v, const gh_sequence_sound_proo
   const unsigned state = model && model->root.bytes ? h(model->root.bytes + 0x2f4) : 0;
   const unsigned row = state == 0x3d00   ? gh_r603_pair3d_row(m)
                        : state == 0x3e00 ? gh_r603_pair3e_row(m)
-                                         : 0;
+                       : state == 0x700 ? gh_r603_chase_row(m) : 0;
   if (!o || !row || !model || !model->enemy_entry || !m->bound || !m->complete || !m->sequence_valid ||
-      !gh_r603_pair3e_resource(&m->b) || (state != 0x3d00 && state != 0x3e00) ||
+      !gh_r603_pair3e_resource(&m->b) || (state != 0x3d00 && state != 0x3e00 && state != 0x700) ||
       v->request_key != &m->pending_sound || o->model != model || o->resource != m->b.resource ||
       o->resource_bytes != m->b.resource_bytes || o->sequence_offset != m->sequence_offset ||
       o->source_flags || o->variations || o->program != (int)requested)
     return 0;
+  if (state == 0x700) {
+    static const uint32_t chase[2][3] = {{0x00ae0015, 0, 0}, {0x008e0007, 0, 0}};
+    const unsigned i = o->record_index;
+    if (row != 0xd08 || i >= 2 || o->source_bank || o->bank || v->requested_bank || v->info.bank ||
+        !literal_pending_sound_row_at(m, 0x20, 2, i, chase[i]) ||
+        o->source_program != (int)(chase[i][0] >> 16))
+      return 0;
+    return i ? requested == 0x8e : gh_actor_sequence_core_footstep_base(o) == (int)requested;
+  }
   static const uint32_t entry[6][3] = {{0x008e0006, 0, 0}, {0x008d000b, 0, 0}, {0x008d0010, 0, 0},
                                        {0x008d0015, 0, 0}, {0x008d001a, 0, 0}, {0x00ae001f, 0, 0x00008000}};
   static const uint32_t second[2][3] = {{0x008e000e, 0, 0}, {0x0004000e, 0, 1}};

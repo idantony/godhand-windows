@@ -715,6 +715,11 @@ static int stopped_cut_row(const gh_game_effects *e, unsigned event, uint32_t ta
                            gh_effect_view row, const gh_title_player_view *actor,
                            const gh_title_player_view *selector)
 {
+  if (event == 0x30)
+    return !selector && (tag & 65535) == 6 && (tag >> 16) && mode == 0x24ffu + (tag >> 16) &&
+           /* The event bank has already quit. Ownership was recorded at
+            * birth. Verify its saved cut and full row before detaching. */
+           ev30_el20_part(row, actor, tag >> 16);
   if (event==0x24 && tag==0x10001u)return !mode && ev24_el0a_room_bound(e,row,actor,selector);
   if (event == 0x5d && tag == 0x20001u)
     return !mode && r500_event_drink(e, row, actor, selector);
@@ -760,7 +765,7 @@ static gh_effect_status detach_stopped_cut_rows(gh_game_effects *e, const gh_tit
       continue;
     const uint32_t tag = w(p + 0x23a);
     if (!m->associated || !m->initialized || m->quiesced ||
-        (event == 0x24 ? (!m->record.bytes || m->record.size != 0x2f0 || m->type != m->record.bytes[0x133])
+        ((event == 0x24 || event == 0x30) ? (!m->record.bytes || m->record.size != 0x2f0 || m->type != m->record.bytes[0x133])
                        : m->type && m->type != (event == 0x20 ? 7 : 0x1a)) || m->particle_event != event ||
         m->actor != actor || !m->target120_known_null || !m->emitter_serial || m->emitter_slot >= 256 ||
         !stopped_cut_row(e, event, tag, w(p + 0x10c), m->record, actor, m->selector) ||

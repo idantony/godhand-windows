@@ -4656,6 +4656,20 @@ static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
    const char *archive = NULL;
    return !gh_audio_external_path(s->registry, 2, &archive) && archive && !strcmp(archive, v->model->work->room==0x700 ? "se/r700.afs" : "se/r701.afs");
  }
+ /*44C970[3B7] normalizes the actual CORE113 literal into room2:23.
+  *At birth the actor owns localbank10, so the generic local-bank equality
+  *is inapplicable. Keep the full nativeMD/resource checks above and prove
+  *the pending normalized record before capturing the finite certificate.*/
+ if (v->requested_bank == 2 && v->info.bank == 2 && v->requested_program == 0x23 &&
+     !v->registered_finite_voice && !v->direct_request && v->model->motion_owner &&
+     gh_r607_3b7_resource(&v->model->motion_owner->b) &&
+     v->request_key == &v->model->motion_owner->pending_sound) {
+   gh_sequence_sound_proof origin;
+   const char *archive = NULL;
+   return gh_actor_motion_sequence_sound_proof(&v->model->motion_owner->pending_sound, &origin) &&
+          r607_3b7_voice(v, &origin, NULL) && !gh_audio_external_path(s->registry, 2, &archive) &&
+          archive && !strcmp(archive, "se/r607.afs");
+ }
  if(!v->info.bank||v->registered_r801_a9)return gh_audio_startup_ready(s->registry,0,0,0);
  return gh_enemy_se_banks_uses_registry(entry->b.banks,s->registry)&&
     !gh_enemy_se_resolve_002cb418(entry->b.banks,w(v->model->root.bytes+0x564),&bank)&&bank==v->info.bank;
@@ -4858,6 +4872,7 @@ static int r202_motion_six_voice(const struct voice *v,const gh_sequence_sound_p
 /* 2C85BC replaces CORE AA with local program 11 for EM60 and EM64.
  * Bind at the SEQ request. The sound can outlive the approach animation. */
 #include "game_actor_motion_r700_warning.h"
+static int r704_literal_voice(const struct voice *,const gh_sequence_sound_proof *,const uint8_t *);
 static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof *origin)
 {
  const gh_actor_model *model=v->model;
@@ -5002,6 +5017,12 @@ static int boss_step_origin(const struct voice *v,const gh_sequence_sound_proof 
  if (gh_enemy_r704_model(model)) {
    const uint8_t *r = e->resource.bytes;
    const uint8_t *p = model->root.bytes;
+   /*21E3A0's original37D0@45 and37DC normal/Heat@90 CORE-AA
+    *normalize to the same EM65 local17 as navigation. Reuse the full
+    *existing own-C1/literal/48-byte SES proof, not a phase-only gate.*/
+   if (w(p + 0x2f4) == 0x11500u && !origin->source_bank && origin->bank == 1 && origin->program == 17 &&
+       v->requested_program == 17 && r704_literal_voice(v, origin, NULL))
+     return 1;
    if (h(p + 0x2f4) == 0x9f00 && p[0x2f6] == 3 && p[0x2f7] <= 1 && !p[0x17c3] && !origin->source_bank &&
        origin->bank == 1 && origin->program == 0x11 && !origin->source_flags && !origin->variations &&
        origin->resource == r && origin->resource_bytes == e->resource.file_extent &&
@@ -8429,7 +8450,10 @@ static int r102_player_weapon_impact_source(const struct voice *v)
  if(!v->model)return v->combat_profile;
  const gh_title_player_view *root=&v->model->root;
  if (v->registered_r204_3b7_player_hit)
-   return v->direct_request && v->model->work && v->model->work->room == 0x204 &&
+   /*The synchronous producer already proves the actual3B7 Give/Take,
+    *source C1 and paid scaled power; R607's inline EM42 shares this leaf.*/
+   return v->direct_request && v->model->work &&
+          (v->model->work->room == 0x204 || v->model->work->room == 0x607) &&
           v->model->native_identity == v->model && v->model->bound && v->model->ready &&
           v->model->parts_ready && root->bytes && root->size >= 0x300 &&
           root->original_vtable214 == 0x41d220 && w(root->bytes + 0x214) == 0x41d220 &&

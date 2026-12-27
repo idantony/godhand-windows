@@ -28,6 +28,20 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     const unsigned em64_row=r602_em64_attack_owner(s,p,1)?gh_r602_em64_attack_row(runtime->motion):0;
     const int em64_box=em64_row&&profile==(em64_row==0x328c?0x33u:0x36u)&&
       word(p+params+4)==80&&word(p+params+8)==0x3e&&word(p+params+12)==UINT32_MAX&&!cue;
+    const unsigned em64_reverse_row =
+        r602_reverse44_owner(s, p, 1) ? gh_r602_em64_reverse_row(runtime->motion) : 0;
+    const unsigned em64_reverse_count =
+        (em64_reverse_row == 0x32c4 || em64_reverse_row == 0x32d0)
+            ? 2u
+            : (em64_reverse_row == 0x32f4 &&
+                       runtime->motion->sequence_offset == word(runtime->motion->b.resource + 0x32fc)
+                   ? 0u
+                   : 1u);
+    const int em64_reverse_box =
+        em64_reverse_row &&
+        profile == ((em64_reverse_row == 0x32c4 || em64_reverse_row == 0x32d0) ? 0x35u : 0x34u) &&
+        word(p + params + 4) == 60 && word(p + params + 8) == 0x3e && word(p + params + 12) == UINT32_MAX &&
+        !cue && completed_interval_sample(runtime->motion, p, em64_reverse_count);
     const int native276_give=r700_native15_give(s,p,params)||r700_native16_give(s,p,params);
     const int native276_fist=native276_give&&(profile==0x26||profile==0x27||profile==0x28||profile==0x2a);
     const unsigned equipped=enemy&&registered_em02_equipped_owner(s,p)&&equipped_resource_matches(s)?
@@ -309,7 +323,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     const int em26_32_box = profile == 0x23 && s->pending_ai_pc == 0x22a3f8 && s->substate67_stage == 216 &&
                             gh_em26_32_bound(runtime->motion) && word(p + params + 4) == 5 &&
                             word(p + params + 8) == 0x3d && !word(p + params + 12) && cue == 0xf0;
-    if ((profile > 2 && !em64_box && !native276_give && !em26_32_box && !em60_heavy && !r704_box && !node_kick &&
+    if ((profile > 2 && !em64_reverse_box && !em64_box && !native276_give && !em26_32_box && !em60_heavy && !r704_box && !node_kick &&
          !em1f_give && !em60_box && !escort29 && !weapon_swing && !long_kick && !wide_kick &&
          !randomized_charge && !em14_special && !formation_capture && !devil_melee && !devil222_close && !em50_heavy &&
          !em08_guard && !r104_brace && !r104_wide && !alias_node_kick && !shield_box && !shield_wide) ||
@@ -476,6 +490,25 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
       if (gh_hitarea_object_set_active_001fd668(&give[3], 1, &pc))
         return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
       memcpy(give[3].bytes + 0x10, math->zero_vector, 12);
+      if (gh_collision_pair_box_size_002baaa8(&shapes[3], size, &pc))
+        return stop(s, pc ? pc : 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
+      return GH_ACTOR_MOTION_OK;
+    }
+    if (em64_reverse_box) {
+      /*443FF0[34/35] ->2623B0/262400: real part5 local X/Z. */
+      float offset[3];
+      gh_actor_motion_status z = r200_attack_node_local_00260a10(s, 5, offset);
+      if (z)
+        return z;
+      offset[1] = profile == 0x34 ? height : 0;
+      const float size[] = {2, 2, 2};
+      if (gh_collision_pair_shape_offset_002bb258(&shapes[3], offset, &pc))
+        return stop(s, pc ? pc : 0x1fd888, GH_ACTOR_MOTION_UNSUPPORTED);
+      put_half(give[3].bytes + 0x46, 0x3e);
+      put(give[3].bytes + 0x4c, (uint32_t)power);
+      if (gh_hitarea_object_set_active_001fd668(&give[3], 1, &pc))
+        return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
+      memcpy(give[3].bytes + 0x10, rotation + 8, 12);
       if (gh_collision_pair_box_size_002baaa8(&shapes[3], size, &pc))
         return stop(s, pc ? pc : 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
       return GH_ACTOR_MOTION_OK;

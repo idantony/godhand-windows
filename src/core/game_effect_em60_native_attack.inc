@@ -93,7 +93,8 @@ static unsigned boss_part_count(unsigned tag)
 {
   if ((uint16_t)tag == 0xbc) {
     const unsigned member = tag >> 16;
-    return member == 8 || member == 9 ? 2u : member == 10 || member == 11 ? 3u : member == 0x21 ? 6u : 0u;
+    return member == 8 || member == 9 ? 2u : member >= 10 && member <= 15 ? 3u :
+           member >= 0x12 && member <= 0x15 ? 5u : member >= 0x21 && member <= 0x23 ? 6u : 0u;
   }
   if ((uint16_t)tag == 0xb8)
     return em60_attack_count(tag >> 16);
@@ -139,12 +140,13 @@ static int boss_part_row(const gh_game_effects *e, unsigned tag, gh_effect_view 
         owner->resource.file_extent != 1579712u || owner->resource.file_extent > owner->resource.size ||
         !owner->resource.bytes || !row.bytes || row.size != 0x2f0)
       return 0;
-    static const uint32_t groups[][4] = {{8, 0x11afd0, 2, 0x85815d89},
-                                         {9, 0x11b5c0, 2, 0x07050e59},
-                                         {10, 0x11bbb0, 3, 0x31448839},
-                                         {11, 0x11c490, 3, 0x36de98cb},
-                                         {0x21, 0x132670, 6, 0x23681296}};
-    for (unsigned g = 0; g < 5; g++)
+    static const uint32_t groups[][4] = {
+        {8, 0x11afd0, 2, 0x85815d89},    {9, 0x11b5c0, 2, 0x07050e59},    {10, 0x11bbb0, 3, 0x31448839},
+        {11, 0x11c490, 3, 0x36de98cb},   {0x21, 0x132670, 6, 0x23681296}, {0xc, 0x11cd70, 3, 0x57467c6b},
+        {0xd, 0x11d650, 3, 0x29e4a219},  {0xe, 0x11df30, 3, 0x57467c6b},  {0xf, 0x11e810, 3, 0xc1f59483},
+        {0x12, 0x122bd0, 5, 0x7c4fe37b}, {0x13, 0x123a90, 5, 0x63c9fa63}, {0x14, 0x124950, 5, 0xef989022},
+        {0x15, 0x125810, 5, 0xe1ad5f2e}, {0x22, 0x133820, 6, 0x154a784e}, {0x23, 0x1349d0, 6, 0xad4c9ee6}};
+    for (unsigned g = 0; g < sizeof(groups) / sizeof(*groups); g++)
       if ((tag >> 16) == groups[g][0]) {
         const uint8_t *r = owner->resource.bytes;
         gh_effect_view est;

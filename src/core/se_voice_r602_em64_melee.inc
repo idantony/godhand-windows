@@ -4,11 +4,59 @@ static int r602_em64_melee_birth(const struct voice *v, const gh_sequence_sound_
 {
   const gh_actor_motion *m = v->model ? v->model->motion_owner : NULL;
   const unsigned row = gh_r602_em64_attack_row(m);
-  if (!o || !row || v->direct_request || v->part_index != -1 || v->request_key != &m->pending_sound ||
+ const unsigned turn=gh_r602_em64_turn_row(m);
+ const unsigned rear=gh_r602_em64_reverse_row(m);
+  if (!o || (!row && !turn && !rear) || v->direct_request || v->part_index != -1 || v->request_key != &m->pending_sound ||
       o->model != v->model || o->resource != m->b.resource || o->resource_bytes != m->b.resource_bytes ||
       o->sequence_offset != m->sequence_offset || o->source_flags || o->variations ||
       o->program != v->requested_program || o->record_index >= 5)
     return 0;
+  if (turn) {
+    const unsigned i = o->record_index;
+    if (i >= 2)
+      return 0;
+    const uint32_t literal[3] = {
+        0x00aa0000u | (i ? (turn == 0x327c ? 27u : 25u) : (turn == 0x327c ? 13u : 14u)), 0, 0};
+    return literal_pending_sound_row_at(m, 0x20, 2, i, literal) && !o->source_bank &&
+           o->source_program == 0xaa && !h(v->model->root.bytes + 0x424) && o->bank == 1 &&
+           v->requested_bank == 1 && v->requested_program == 17 && v->info.program == 17 && !v->variants;
+  }
+  if (rear) {
+    const unsigned i = o->record_index, count = rear == 0x32c4 ? 5u : 4u;
+    if (i >= count)
+      return 0;
+    const unsigned hot = m->sequence_offset == w(m->b.resource + rear + 8), off = hot ? 0x28u : 0x20u;
+    static const uint32_t c4[5][3] = {
+        {0x011c001a, 0, 0}, {0x0123001a, 0, 0}, {0x00aa001a, 0, 0}, {0x00040002, 0, 1}, {0x00270013, 0, 1}};
+    static const uint32_t d0[4][3] = {
+        {0x011c001a, 0, 0}, {0x0123001a, 0, 0}, {0x00040003, 0, 1}, {0x00270012, 0, 1}};
+    static const uint32_t e8[4][3] = {
+        {0x00aa0017, 0, 0}, {0x00aa0020, 0, 0}, {0x00060002, 0, 1}, {0x0027000e, 0, 1}};
+    static const uint32_t f4[4][3] = {
+        {0x00aa0015, 0, 0}, {0x00aa001d, 0, 0}, {0x00060004, 0, 1}, {0x0027000e, 0, 1}};
+    const uint32_t *source = rear == 0x32c4   ? c4[i]
+                             : rear == 0x32d0 ? d0[i]
+                             : rear == 0x32e8 ? e8[i]
+                                              : f4[i];
+    uint32_t literal[3];
+    memcpy(literal, source, 12);
+    if (rear == 0x32e8 && i == 2 && hot)
+      literal[0] = 0x00060003;
+    if (!literal_pending_sound_row_at(m, off, count, i, literal) || o->source_bank != (int)literal[2] ||
+        o->source_program != (int)(literal[0] >> 16))
+      return 0;
+    if (!literal[2] && (literal[0] >> 16) == 0xaa)
+      return !h(v->model->root.bytes + 0x424) && o->bank == 1 && v->requested_bank == 1 &&
+             v->requested_program == 17 && v->info.program == 17 && !v->variants;
+    if (literal[2])
+      return o->bank == 1 && v->requested_bank == 1 && v->requested_program == (int)(literal[0] >> 16) &&
+             ((v->requested_program == 4 && v->variants == 1 && v->info.program >= 4 &&
+               v->info.program <= 5) ||
+              (v->requested_program != 4 && !v->variants && v->info.program == v->requested_program));
+    return !o->bank && !v->requested_bank && !v->info.bank &&
+           v->requested_program == (int)(literal[0] >> 16) && v->info.program == v->requested_program &&
+           !v->variants;
+  }
   static const uint32_t a[5][3] = {
       {0x00aa0019, 0, 0}, {0x00aa0023, 0, 0}, {0x00040002, 0, 1}, {0x00230019, 0, 1}, {0x00270014, 0, 1}};
   static const uint32_t b[5][3] = {
@@ -43,6 +91,7 @@ static int r602_em64_melee_voice(const struct voice *v, const gh_sequence_sound_
     uint32_t offset, rate, adsr;
   } local[] = {{4, UINT64_C(0x096b10a8c3d336d9), 0, 22050, 0x5fcb80ff},
                {5, UINT64_C(0x2c69fad05052f387), 0x4ad0, 22050, 0x5fcb80ff},
+               {6, UINT64_C(0xa7f0285e341eaae4), 0xa400, 22050, 0x5fcb80ff},
                {17, UINT64_C(0xa6e2794439156cea), 0x2adb0, 20000, 0x5fcb80ff},
                {0x23, UINT64_C(0xf157e32acc8ffcb4), 0x12870, 22050, 0x5fcb80ff},
                {0x27, UINT64_C(0x1aa4460895efbd91), 0x27540, 22050, 0x5fcb80ff}};

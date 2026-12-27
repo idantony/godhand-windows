@@ -94,6 +94,10 @@ int gh_effect_final_radial_bound(const gh_game_effects *e,uint32_t tag,gh_effect
  if(!e||selector||!row.bytes||row.size!=0x2f0||(uint16_t)tag!=6||!event_owns_row(e,tag,row))return 0;
  const uint8_t*r=row.bytes;
  const unsigned group=tag>>16;
+ /* Four EV30 sprites use the original radial operation on EL20 part 1. */
+ if ((group == 7 || group == 8) && e->event_data.size == 0xd010 && !r[0x133] && r[0xbe] == 1 &&
+     w(r + 4) == 0xe00000u && ev30_el20_part(row, actor, group))
+   return 1;
  /* EV19 cut16/18 applies original301C20 to the six-sample EL10
   * spring trails and their positive-part sprites. The complete row
   * and mounted cut membership were authenticated above. */
@@ -172,8 +176,21 @@ static int ev6f_original_free_trail(const gh_game_effects *e, const gh_effect_es
       return 1;
   return 0;
 }
+/* Original BC12..15: captured part12/15 mode3 strips, 55/35 samples. */
+static int r602_reverse_strip(const gh_game_effects *e, const gh_effect_esp_view *v)
+{
+  if (!v || v->type != 0x20 || !v->payload || v->payload_size != 0x400 || !v->record.bytes ||
+      v->record.size != 0x2f0)
+    return 0;
+  const uint32_t tag = w(v->payload + 0x23a), index = tag >> 16;
+  return (tag & 65535u) == 0xbcu && index >= 0x12 && index <= 0x15 && !w(v->payload + 0x10c) &&
+         (v->record.bytes[0xbe] == 12 || v->record.bytes[0xbe] == 15) &&
+         w(v->record.bytes + 0x18c) == (index <= 0x13 ? 0x3703u : 0x2303u) && !w(v->record.bytes + 0x16c) &&
+         w(v->record.bytes + 0x170) == 4u && em60_attack_esp_bound(e, v);
+}
 int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
+ if(r602_reverse_strip(e,v))return 1;
   /* EV19's eight original EL10 spring rows: 15 samples on part29
   * in cuts2/3, and six samples on parts4/8/14 in cuts16/18. */
   if (e && v && v->type == 0x1f && v->payload && v->payload_size == 0x400 && v->actor && !v->selector &&
@@ -861,7 +878,8 @@ gh_effect_status gh_effect_create_esp_trail_edges_002f62f8(gh_game_effects *e,un
      (profile == 0x00a60058u || profile == 0x00a70058u) && r200_attack_esp_bound(e, &view);
  const int ev6f_trail=ev6f_original_free_trail(e,&view);
  const int final_last=final_event_last_trail(e,&view);
- const int em1f=r703_attack_esp_bound(e,&view); /* original77 mode3, authored15/20 history. */
+ const int em64_reverse=r602_reverse_strip(e,&view);
+ const int em1f=em64_reverse||r703_attack_esp_bound(e,&view); /* Native mode3 histories. */
  const int em1a=profile==0x00660058u&&gh_effect_em00_attack_esp_is_bound(e,&view);
  const int r704_strip=profile==0x001800bdu&&!w(p+0x10c)&&r704_fx_esp(e,&view);
  /* BD26/27 use original mode2, atlas1x2 and the default16 histories,
@@ -877,7 +895,8 @@ gh_effect_status gh_effect_create_esp_trail_edges_002f62f8(gh_game_effects *e,un
  if(w(r+0x16c)||(em1f?w(r+0x170)!=4u:w(r+0x170)!=0u)||w(r+0x148)||p[0x245]!=1||
     ((final_last||r704_pair_strip)?(p[0x246]!=2||trail_fields!=2):
      em1f?(p[0x246]!=2||
-       (e->native->esps[slot].r703_attack==10?(trail_fields!=0x1903 && trail_fields!=0x1403):
+       (em64_reverse?trail_fields!=((profile>>16)<=0x13?0x3703u:0x2303u):
+        e->native->esps[slot].r703_attack==10?(trail_fields!=0x1903 && trail_fields!=0x1403):
         (trail_fields!=0xf03&&trail_fields!=0x1403))):
      ev6f_trail?(p[0x246]!=1||(trail_fields!=0&&trail_fields!=0x1e00u)):
      ambient?(p[0x246]!=1||trail_fields):

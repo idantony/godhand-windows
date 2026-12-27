@@ -1284,9 +1284,14 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
         (v->type == 0 || (v->type == 0x1f && gh_effect_esp_trail_is_bound(effects, v))) &&
         (word(v->payload + 0x23a) == 0x100006u || word(v->payload + 0x23a) == 0x120006u) &&
         gh_effect_final_radial_bound(effects, word(v->payload + 0x23a), v->record, v->actor, v->selector);
-    const int ev33=(part_wave||v->type==0x20||v->type==1||v->type==0x1a)&&word(v->payload+0x104)==6&&
-        word(v->payload+0x10c)==0x24ffu+(word(v->payload+0x23a)>>16)&&
-        gh_effect_final_radial_bound(effects,word(v->payload+0x23a),v->record,v->actor,v->selector);
+    const int el20_wave = !v->type && flags == 0xe00000u && v->actor && !v->selector &&
+                          (word(v->payload + 0x23a) == 0x70006u || word(v->payload + 0x23a) == 0x80006u) &&
+                          word(r + 0x2a0) == 0x6200000u && r[0xbe] == 1;
+    const int ev33 =
+        (part_wave || el20_wave || v->type == 0x20 || v->type == 1 || v->type == 0x1a) &&
+        word(v->payload + 0x104) == 6 &&
+        word(v->payload + 0x10c) == 0x24ffu + (word(v->payload + 0x23a) >> 16) &&
+        gh_effect_final_radial_bound(effects, word(v->payload + 0x23a), v->record, v->actor, v->selector);
     /* The same captured AA04 record owns radial integration after its
      * emitter has stopped or the source has changed from2504 to24EC. */
     const int em52_signal = v->type == 0 && word(v->payload + 0x23a) == 0x000400aau && !r[0xbe] &&

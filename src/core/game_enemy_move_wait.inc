@@ -1,3 +1,23 @@
+/*23C6A4 still draws once for runtime201;23D104 then selects the real
+ *held3B7 row3E4. Resume only the same own-C1 or exact pending call.*/
+static int r607_3b7_wait_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !gh_r607_3b7_resource(&s->runtime.motion->b) ||
+      !positive_hp(p) || p[0x2f7] || !registered_motion(&s->runtime) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) ||
+      (s->pending_ai_pc != 0x23b968 && s->pending_ai_pc != 0x23c620))
+    return 0;
+  if (s->substate67_stage == 102 && s->substate67_motion.active && !s->substate67_motion.complete)
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
+                                                      s->runtime.motion, 0x3e4, 0x3e8, 0, 10, 0, 1);
+  if (s->substate67_stage >= 103)
+    return gh_r607_3b7_row(s->runtime.motion) == 0x3e4;
+  if (half(p + 0x2f4) != (s->pending_ai_pc == 0x23c620 ? 0x6c00 : 0x6b00) || p[0x2f6] > 1)
+    return 0;
+  return p[0x2f6] ? gh_r607_3b7_row(s->runtime.motion) == 0x3e4 : gh_r607_3b7_row(s->runtime.motion) != 0;
+}
 static int r500_em0e_wait_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
@@ -182,7 +202,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
           runtime->timers == &enemy->timers && !held && !room_weapon)) &&
         !p[0x2f7] && gh_enemy201_is_r200_entry(&runtime->entry->request, work->room));
     const int r303_em78_wait=r303_em78_wait_owner(s,p);
-    const int r204_md0_wait=registered_r204_md0_wait_owner(s,p);
+    const int r204_md0_wait=registered_r204_md0_wait_owner(s,p)||r607_3b7_wait_owner(s,p);
     const int r204_md0_armed=r204_md0_wait&&held;
     const int r204_carrier = !substate6c && dependency==0x202 && work->room==0x204 &&
         !p[0x2f7] && held && held->weapon && held->weapon->kind==0x3b7 &&

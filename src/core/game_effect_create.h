@@ -292,6 +292,8 @@ typedef struct {gh_effect_view record,texture,secondary_texture;const gh_title_p
  uint8_t *payload;size_t payload_size;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t initialized,type;struct gh_effects_frame_globals *globals;gh_game_scene_tables *scene_actors;int32_t parent_emitter,previous,next;uint32_t parent_serial;/* Snapshot of known300458-zeroed source218, not a removedtoken test. */uint8_t target120_known_null;gh_effect_retired_actor retired_actor;uint64_t creator_identity;} gh_effect_esp_view;
 /* Retained canonical creator provenance remains valid after emitter detach. */
 int gh_effect_registered_object_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
+/* R703 original actorless SSD ESP12; exact row, serial and live/unlinked membership. */
+int gh_effect_r703_ambient_esp12_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_r506_37a_bank_release_is_bound(const gh_game_effects *,gh_effect_view);
 int gh_effect_event_shake18_is_bound(const gh_game_effects *,const gh_effect_esp_view *);
 int gh_effect_r200_attack_esp_is_bound(const gh_game_effects *,const gh_effect_esp_view *);

@@ -417,6 +417,44 @@ static int r806_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
          m->sequence_time >= 0;
 }
 
+static int r602_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || s->pending_ai_pc != 0x214298 || !late_boss_choice_family(s, p) ||
+      !gh_r602_em64_attack_resource(&s->runtime.motion->b) || !gh_r602_em64_turn_row(s->runtime.motion) ||
+      (s->substate67_stage != 56 && s->substate67_stage != 59 && s->substate67_stage != 60 &&
+       s->substate67_stage != 61) ||
+      !completed_interval_sample(s->runtime.motion, p, 1))
+    return 0;
+  if (half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1)
+    return 1;
+  return !word(p + 0x2f4) && (s->substate67_stage == 59 || s->substate67_stage == 61) &&
+         card_attack_ended(s->runtime.motion, p, 36, 0x10);
+}
+static int r602_turn_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || s->pending_ai_pc != 0x214298 || !late_boss_choice_family(s, p) ||
+      !gh_r602_em64_attack_resource(&s->runtime.motion->b) || p[0x17c3] || p[0x2f7] > 1)
+    return 0;
+  if (half(p + 0x2f4) != 0x800)
+    return r602_turn_choice(s, p);
+  if (p[0x2f6] > 1)
+    return 0;
+  if (s->substate67_stage == 54 && s->substate67_motion.active) {
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
+                                                      s->runtime.motion, 0x327c, 0x3280, 0, 5, 0, 1) ||
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
+                                                      s->runtime.motion, 0x3284, 0x3288, 0, 5, 0, 1);
+  }
+  if (gh_r602_em64_turn_row(s->runtime.motion))
+    return 1;
+  if (p[0x2f6])
+    return 0;
+  if (gh_r602_em64_attack_row(s->runtime.motion))
+    return card_attack_ended(s->runtime.motion, p, s->runtime.motion->motion.frames, half(p + 0x3ac));
+  return completed_registered_motion_call(s, 0, 10, 0) &&
+         (bound_recovery_row(s, 0x326c) || bound_recovery_row(s, 0x3274) || bound_recovery_row(s, 0x33b8) ||
+          bound_recovery_row(s, 0x33c0));
+}
 /* 436120[275/276-205] -> 21508C leaves duration zero and speed one. */
 static int r700_em76_rear_owner(const gh_enemy202_move *s, const uint8_t *p)
 {

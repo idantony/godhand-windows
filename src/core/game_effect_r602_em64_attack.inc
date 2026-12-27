@@ -5,6 +5,11 @@ static const uint8_t *r602_em64_attack_fx_record(const gh_actor_model *model,
 {
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  if (m && e && actor == &e->object.view && m->b.model == model) {
+    const uint8_t *reverse = gh_r602_em64_reverse_effect_record(m);
+    if (reverse)
+      return reverse;
+  }
   const unsigned row = m ? gh_r602_em64_attack_row(m) : 0;
   if (!row || !e || actor != &e->object.view || m->b.model != model || !m->sequence_effect_gate)
     return NULL;

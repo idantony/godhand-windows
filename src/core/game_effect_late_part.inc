@@ -1,9 +1,29 @@
+#include "game_actor_motion_r602_em64_attack.h"
+/* 2146C0 publishes the two original BC:01 part contacts.  The row
+ * helper authenticates the current sampled queue even when the same
+ * tick has already selected the next packed state. */
+static int r602_em64_turn_foot_source(const gh_actor_model *m, const gh_effect_create_request *q,
+                                      unsigned part)
+{
+  if (!m || !q || !m->motion_owner || !m->enemy_entry || m->native_identity != m ||
+      q->actor != &m->enemy_entry->object.view || q->actor->bytes != m->root.bytes ||
+      m->motion_owner->b.model != m || q->bank != 0xbc || q->index != 1 || q->mode != -1 ||
+      q->selector != -1 || (part != 25 && part != 35))
+    return 0;
+  const uint8_t *r = gh_r602_em64_turn_effect_record(m->motion_owner);
+  return r && r[7] == q->bank && r[8] == q->index && r[9] == part && r[10] == 1 && (int32_t)w(r) == q->mode;
+}
 gh_effect_status gh_effect_create_late_boss_part_00306900(gh_effect_create_call*c,
  const gh_effect_create_request*q,const gh_actor_model*m,unsigned part)
 {
- if(part>=127||(!r700_wave_body_foot_source(m,q,part)&&!gh_enemy_late_boss_part_source(m,c,q,part)))return GH_EFFECT_UNSUPPORTED;
- gh_effect_status status=gh_effect_create_begin(c,q);
- if(!status){c->configuration_model=m;c->configuration_sequence_part_plus_one=(uint8_t)(part+1);}
+  if (part >= 127 || (!r602_em64_turn_foot_source(m, q, part) && !r700_wave_body_foot_source(m, q, part) &&
+                      !gh_enemy_late_boss_part_source(m, c, q, part)))
+    return GH_EFFECT_UNSUPPORTED;
+  gh_effect_status status = gh_effect_create_begin(c, q);
+  if (!status) {
+    c->configuration_model = m;
+    c->configuration_sequence_part_plus_one = (uint8_t)(part + 1);
+  }
  return status;
 }
 static int late_death_root_request(const gh_effect_create_call*c,const gh_effect_create_bindings*b)
@@ -28,15 +48,28 @@ static int r700_wave_body_foot_request(const gh_effect_create_call *c, const gh_
 }
 static int late_part_request(const gh_effect_create_call*c,const gh_effect_create_bindings*b)
 {
- if(r700_wave_body_foot_request(c,b))return 1;
- if(late_death_root_request(c,b))return 1;
- return c&&b&&c->configuration_sequence_part_plus_one&&c->configuration_model==b->model&&
-  b->model&&b->model->work==b->work&&!c->configuration_nested_scale&&!c->configuration_nested_flags&&
-  !c->configuration_nested_group&&!c->configuration_part4_stun&&!c->configuration_death_part_zero&&
-  !c->configuration_positioned&&!c->configuration_held_impact_part_zero&&!c->configuration_esp10&&
-  !c->configuration_scale_explicit&&!c->configuration_305e88&&!c->configuration_2fa158&&!c->configuration_05288&&
-  !c->attachment_selector&&
-  gh_enemy_late_boss_part_source(b->model,c,&c->request,c->configuration_sequence_part_plus_one-1u);
+  if (c && b && b->model && c->configuration_model == b->model && b->work == b->model->work &&
+      c->configuration_sequence_part_plus_one && !c->configuration_nested_scale &&
+      !c->configuration_nested_flags && !c->configuration_nested_group && !c->configuration_part4_stun &&
+      !c->configuration_death_part_zero && !c->configuration_positioned &&
+      !c->configuration_held_impact_part_zero && !c->configuration_esp10 &&
+      !c->configuration_scale_explicit && !c->configuration_305e88 && !c->configuration_2fa158 &&
+      !c->configuration_05288 && !c->attachment_selector &&
+      r602_em64_turn_foot_source(b->model, &c->request, c->configuration_sequence_part_plus_one - 1u))
+    return 1;
+  if (r700_wave_body_foot_request(c, b))
+    return 1;
+  if (late_death_root_request(c, b))
+    return 1;
+  return c && b && c->configuration_sequence_part_plus_one && c->configuration_model == b->model &&
+         b->model && b->model->work == b->work && !c->configuration_nested_scale &&
+         !c->configuration_nested_flags && !c->configuration_nested_group && !c->configuration_part4_stun &&
+         !c->configuration_death_part_zero && !c->configuration_positioned &&
+         !c->configuration_held_impact_part_zero && !c->configuration_esp10 &&
+         !c->configuration_scale_explicit && !c->configuration_305e88 && !c->configuration_2fa158 &&
+         !c->configuration_05288 && !c->attachment_selector &&
+         gh_enemy_late_boss_part_source(b->model, c, &c->request,
+                                        c->configuration_sequence_part_plus_one - 1u);
 }
 static unsigned late_part_profile(uint32_t program)
 {

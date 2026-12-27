@@ -131,6 +131,7 @@ static gh_game_event_status check_effect_borrows(const gh_event_actor_release *s
         (event == 0x25 && (actor->kind == 0x263 || actor->kind == 0x264)) ||
         (event == 0x8a && actor->kind == 0x625) ||
         (event == 0x40 && (actor->kind == 0x600 || actor->kind == 0x670)) ||
+        (event==0x30 && actor->actor_index==3 && actor->kind==0x620) ||
         (event==0x28 && actor->actor_index>=3 && actor->actor_index<=5 &&
          actor->kind==0x63a+actor->actor_index-3) ||
         /* EV24 creates EL09 with the EL0A resource. The factory

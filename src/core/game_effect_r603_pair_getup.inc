@@ -1,8 +1,8 @@
 #include "game_actor_motion_r603_pair_getup.h"
 /* Original257C8C own getup. Byte6=80 is the bank gate, part9=0. */
-static const uint8_t *r603_pair_getup_root_record(const gh_actor_model *model,
-                                                  const gh_title_player_view *actor)
+static const uint8_t *r603_pair_getup_root_record(const gh_actor_model *model,const gh_title_player_view *actor)
 {
+ const uint8_t *chase=r603_chase_root_record(model,actor);if(chase)return chase;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const unsigned row = m ? gh_r603_pair_getup_row(m) : 0;

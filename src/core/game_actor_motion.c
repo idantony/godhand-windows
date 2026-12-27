@@ -3126,6 +3126,8 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r605_em11_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r605_em11_air_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r602_em64_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r602_em64_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r602_em64_reverse_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r805_em4f_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_em0f_throw_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_counter70_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3258,6 +3260,7 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
  if(gh_r501_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r201_solo_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r600_initial_approach_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_initial_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_em01_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r301_cannon_wait_parameters(b, motion, candidate, start, blend, flags))

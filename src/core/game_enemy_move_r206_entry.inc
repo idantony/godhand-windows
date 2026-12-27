@@ -233,7 +233,28 @@ static int r206_initial_approach(const gh_enemy202_move *s, const uint8_t *p)
   const unsigned dep = word(p + 0x564), stage = s->substate67_stage;
   const unsigned em42 = em42_walk_row(s, p);
   const int r300 = r300_street_owner(s, p) && gh_r300_street_walk_resource(&s->runtime.motion->b);
-  if (r300) {
+  const unsigned r600_row = gh_r600_initial_approach_row(&s->runtime.motion->b);
+  if (r600_row) {
+    const gh_enemy_actor *a = s->enemy;
+    const gh_enemy_weapon_init *shield = gh_enemy_timers_held_weapon(s->runtime.timers);
+    if (!a || s->runtime.entry != &a->entry || s->runtime.motion != &a->motion.motion ||
+        s->runtime.timers != &a->timers || a->entry.object.view.bytes != p ||
+        !registered_stage6_owner(s, p) || !registered_own_motion_resource(s) || !positive_hp(p) ||
+        p[0x2f7] || word(p + 0x6ec) || a->timers.loose || a->timers.room_weapon_handle ||
+        a->timers.room_weapon_factory)
+      return 0;
+    /* The independent left366 is not the right-hand6EC override. */
+    if (shield) {
+      if (!shield->weapon || shield->weapon->kind != 0x366 ||
+          shield != gh_enemy_timers_held_weapon_runtime_at(&a->timers, shield->weapon->handle) ||
+          shield->parent != &a->entry.object.view || shield->parent_model != s->runtime.motion->b.model ||
+          shield->attach_stage != 5 || shield->weapon->bindings.work != s->runtime.motion->b.work ||
+          shield->weapon->bindings.pools != a->entry.b.pools ||
+          !gh_enemy_entry_model_requests_weapon(s->runtime.motion->b.model, 0x366))
+        return 0;
+    } else if (a->timers.held || word(p + 0x6f0))
+      return 0;
+  } else if (r300) {
     if (p[0x17c3] || p[0x2f7])
       return 0;
   } else if (em42) {
@@ -250,7 +271,7 @@ static int r206_initial_approach(const gh_enemy202_move *s, const uint8_t *p)
   } else if ((dep != 0x201 && dep != 0x20c) || !r206_initial_owner(s, p) || !positive_hp(p) ||
              word(p + 0x6f0) || s->runtime.timers->loose)
     return 0;
-  const unsigned row = r300           ? gh_r300_street_walk_row(&s->runtime.motion->b, 0x600)
+  const unsigned row = r600_row ? r600_row : r300           ? gh_r300_street_walk_row(&s->runtime.motion->b, 0x600)
                        : em42         ? (dep >= 0x270 && dep <= 0x274 ? 0x2154 : em42 + 16)
                        : dep == 0x201 ? 0xc0
                        : dep == 0x21a ? 0x10c0

@@ -89,16 +89,22 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int canonical_em00=registered_unarmed_em00_choice_owner(s,p);
     const int em00=word(p+0x564)==0x200&&(canonical_em00||room==0x100||room==0x102||r101_em00_stamp12(room,p)||
         r101_em00_stamp15(room,p)||r103_arena_em00(&enemy->entry)||side_arena);
-    /* REL13C8 MD0 reinforcements retain the real C0 approach C1
-     * while213710/79 calls the original common chooser. */
-    const int r600_initial_idle =
-        room == 0x600 && word(p + 0x564) == 0x201 && s->pending_ai_pc == 0x211c08 &&
-        s->substate67_stage == 46 && !half(p + 0x2f4) && p[0x2f6] == 1 && !p[0x2f7] && positive_hp(p) &&
-        !s->runtime.timers->held && !s->runtime.timers->loose &&
-        gh_r600_initial_resource_state(&s->runtime.motion->b, 0) &&
-        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x98) &&
-        !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
-        !s->runtime.motion->sequence_pending;
+    /* 211CBC and 211CFC issue different idle pairs. Keep the actual
+     * registered pair when the shared idle loop asks for an attack. */
+    const int r600_initial_idle = room == 0x600 && (word(p + 0x564) == 0x201 || word(p + 0x564) == 0x21a) &&
+                                  s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 &&
+                                  !half(p + 0x2f4) && !p[0x2f7] && positive_hp(p) &&
+                                  !s->runtime.timers->held && !s->runtime.timers->loose &&
+                                  gh_r600_initial_resource_state(&s->runtime.motion->b, 0) &&
+                                  completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+                                  /* The idle step may request turning before this call. Its turn
+         * counterpart may reset the state while still owning the turn C1. */
+                                  (((p[0x2f6] == 1 || p[0x2f6] == 2) &&
+                                    bound_recovery_row(s, word(p + 0x564) == 0x21a ? 0x10a8 : 0x98)) ||
+                                   ((!p[0x2f6] || p[0x2f6] == 3) &&
+                                    bound_recovery_row(s, word(p + 0x564) == 0x21a ? 0x10b0 : 0xb0))) &&
+                                  !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
+                                  !s->runtime.motion->sequence_pending;
     const int r607_approach_choice =
         room == 0x607 && word(p + 0x564) == 0x201 && s->pending_ai_pc == 0x213710 &&
         s->substate67_stage == 79 && gh_r607_lighter_resource(&s->runtime.motion->b) &&
@@ -447,7 +453,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          r301_em0c_creep_turn_owner(s, p, 0x800, 1)) ||
         r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||
         r704_sidestep_choice_owner(s, p) || r704_turn_choice_owner(s, p) ||
-        (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) || r806_turn_choice(s, p) ||
+        (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) || r602_turn_choice(s,p) || r806_turn_choice(s, p) ||
         r806_guard_choice(s, p) ||
         (s->pending_ai_pc == 0x24da80 && (s->state1_phase == 22 || s->state1_phase == 26) &&
          word(p + 0x2f4) == 0x10101u && em56_front_reaction(s, p)) ||

@@ -134,6 +134,7 @@ static gh_effect_status body(gh_game_effects*e,unsigned slot,uint32_t serial,con
  if(v.type==0x15&&!gh_effect_esp_type15_copies(e,&v))
     return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
  if(v.type==0x12&&!em00_attack&&!gh_effect_knockdown_esp_is_bound(e,&v)&&!player_attachment&&!devil&&
+    !gh_effect_r703_ambient_esp12_is_bound(e,&v)&&
     !gh_effect_event_attached_child_is_bound(e,&v)&&!gh_effect_event_ev14_warp_bound(e,&v))return fail(f,0x2fe0d8,GH_EFFECT_UNSUPPORTED);
  if((v.actor||v.selector)&&!gh_esp14_nested_sprite_is_bound(v.record,v.actor,v.selector)&&
     !(gh_effect_event_part_is_bound(v.record,v.actor,v.selector)||gh_effect_event_without_part_is_bound(v.record,v.actor,v.selector)||gh_effect_r101_door_break_part_is_bound(v.record,v.actor,v.selector)||

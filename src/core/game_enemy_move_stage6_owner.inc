@@ -20,7 +20,8 @@ static int registered_stage6_owner_mirror(const gh_enemy202_move *s,const uint8_
      half(p + 0x2fe) != e->request.object_kind || half(p + 0x640) != e->request.entry_number ||
      p[0x1650] != e->request.appearance ||
      (word(p + 0x1644) != e->request.flags &&
-      !((gh_r501_deck_native_binding(&m->b) || e->b.work->room == 0x607 ||
+      !((gh_r501_deck_native_binding(&m->b) || gh_r600_initial_resource_state(&m->b,0) ||
+         e->b.work->room == 0x607 ||
          gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) ||
          gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room) ||
          gh_enemy_mixed_is_cem00_entry(&e->request, e->b.work->room)) &&

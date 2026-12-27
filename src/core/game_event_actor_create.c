@@ -142,6 +142,12 @@ int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source
     static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x276};
     return row < 4 && source == kinds[row] && !code;
   }
+  /* EV30 retains the same two three-part actors as the EV29 intro.
+   * EV31 only has the player group. Both use the original cut data. */
+  if (event == 0x30 || event == 0x31) {
+    static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x620, 0x621, 0x622};
+    return row < (event == 0x30 ? 6u : 3u) && source == kinds[row] && !code;
+  }
   if (event == 0x29) {
     static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x620, 0x621, 0x622, 0x62a, 0x266};
     return row < sizeof(kinds) / sizeof(*kinds) && source == kinds[row] && !code;
