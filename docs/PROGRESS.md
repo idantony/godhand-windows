@@ -6,7 +6,7 @@ See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
 <a id="rematch-and-cards"></a>
-## R103 rematch and two R101 key cards / 双首领重试战与两张钥匙卡
+## R103 rematch, all three R101 cards and Stage 2 / 双首领重试战、三张钥匙卡和第二关
 
 **Windows.** After a defeat and retry, the test positioned the player,
 protected their HP and lowered enemy HP. Recorded attacks defeated six
@@ -26,32 +26,56 @@ comparison failed. This check covers gameplay timing only.
 Direct3D 测试只绘制选定帧。第 717–5,506 次更新共 4,790 条游戏状态与 CPU 回放一致。
 游戏逻辑观察到的 13 次声音等待结果相同。设备实际完成状态有 12 次不同，严格音频比对未通过。
 
-**Longer CPU replay.** A separate run from R102 used controller input for
-the first two defeats, then enabled assistance. It replayed the rematch,
-returned to R102 at 12,568 and entered R101 at 12,814. The game spawned
-and awarded both cards from enemy drops. The test moved the player into
-pickup range and used the normal door action. It stopped during a third-wave
-grab at 14,724. The third card and onward travel through the three-card gate
-remain unverified on this route.
+**Three cards and the Stage 1 exit.** A Windows replay starting at R101
+defeated 11 enemies across four waves. The room script spawned the third
+card. The player picked it up, deposited all three, opened the gate and
+hit the R104 boss for 6 damage at full starting HP (1,166 → 1,160).
+Direct3D drew six selected scenes. All 4,515 recorded game states matched
+the CPU replay across updates 738–5,252. The game saw the same 26 sound
+wait results. Physical readiness differed on 24 polls, so strict audio
+comparison failed. This run stopped before the second hit.
 
-**较长的 CPU 回放。** 另一次测试从 R102 开始，纯按键击败两名敌人后开启辅助。
-重试战结束后，第 12,568 次更新回到 R102，第 12,814 次更新进入 R101。
-游戏处理两名敌人掉卡和拾取入账，测试脚本把角色移入拾取范围并按键进门。
-第 14,724 次更新停在第三波敌人的抓取动作。该路线还没有验证第三张卡和三卡开门。
+**三张卡与第一关出口。** 从 R101 开始的 Windows 回放击败了四波共 11 名敌人。
+房间脚本生成了第三张卡。角色拾取后交出三张卡，打开大门，进入 R104 并把首领
+从满血 1,166 打到 1,160。Direct3D 绘制了六个选定画面。第 738 至 5,252 次更新的
+4,515 条游戏状态与 CPU 回放一致。游戏读到的 26 次声音等待结果一致，设备实际就绪
+状态有 24 次不同，严格音频比对未通过。这次测试在第二次命中前结束。
 
-| R101 event / R101 事件 | Long replay update / 长回放更新序号 |
+**Longer CPU replay.** The first two R102 defeats used controller input.
+Later assists included player protection, positioning and reduced enemy HP.
+Both runs used those assists for the cards and arena. The game handled hits,
+drops, pickups, inventory changes and door requests. The long run also
+lowered the R104 boss to 1 HP before the first hit. It continued through
+the results and interludes into R200. It stopped at the input limit after
+2,349 active Stage 2 updates. A full unassisted route remains open.
+
+**较长的 CPU 回放。** R102 的前两名敌人靠手柄输入击败，之后启用玩家保护、
+辅助走位和降低敌人血量。两次测试在取卡和侧门战斗中都使用了这些辅助。
+游戏负责判定命中、掉落、拾取、交卡和开门。长回放还在首次命中前把 R104 首领调到
+1 点血。第一关结算和过场结束后，游戏进入 R200，在第二关运行 2,349 次更新后到达
+预设输入终点。全程无辅助通关仍待验证。
+
+| Event / 事件 | Long replay update / 长回放更新序号 |
 | --- | ---: |
-| First pickup / 首张入账 | 12,968 |
-| Second pickup / 第二张入账 | 13,182 |
-| Side arena entered / 进入侧门 | 13,294 |
+| Return to R102, then R101 / 返回 R102，再进 R101 | 12,568 / 12,814 |
+| First and second cards / 前两张卡入账 | 12,968 / 13,182 |
+| Side arena entered / 进入侧门战斗区 | 13,294 |
+| Third card awarded / 第三张卡入账 | 14,789 |
+| Carried 3 → 0, deposited 0 → 3 / 交出三张卡 | 14,931 |
+| Gate unlocked / 大门解锁 | 15,100 |
+| R104 loaded, then boss HP reached zero / 进入 R104，随后首领血量归零 | 15,293 / 17,356 |
+| R021 → R002 → R021 → R003 / 结算与过场 | 19,135 / 19,336 / 22,927 / 23,300 |
+| R200 loading and active play / 第二关加载与进入场景 | 25,035 / 25,072 |
+| Scheduled stop / 预设终点 | 27,420 |
 
-A shorter CPU replay matched all 1,859 controller samples and 6,465 enemy
-records up to the grab. One random-number cursor differed by three on the
-first update after control resumed. It agreed on the next update. We use
-the long run to check progression.
+A shorter replay reproduced the room order. An early random cursor differed
+for one update and the incoming door target differed until the first jump.
+A persistent random cursor difference began 20 updates into active R200
+play. Player positions later diverged. Use the long replay for Stage 2.
 
-短回放与长回放在抓取前的 1,859 次输入、6,465 条敌人记录均一致。恢复操作后第一次
-更新的随机数游标相差 3，下一次更新恢复一致。流程进度以长回放为准。
+短回放经过相同的房间。初期随机数游标差异持续一次更新，进门前保留的目标房间
+到第一次跳转时才一致。进入 R200 可操作阶段 20 次更新后，随机数游标开始持续
+出现差异，随后玩家位置也出现偏差。第二关进度以长回放为准。
 
 <a id="extended-fights"></a>
 ## Longer boss fights and opening combat / 延长末战与首关实测

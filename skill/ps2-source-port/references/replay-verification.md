@@ -1951,6 +1951,21 @@ accepting the change. Record the two build modes separately.
 
 ## Verify a shorter room replay
 
+Keep a single compressed trace. Run `scripts/check-room-window.py` directly
+on `stderr.full.log.gz` alongside `stderr-archive.json` with the original
+byte count in `original_bytes` and digest in `sha256`. The checker verifies
+the entire uncompressed stream while reading room transitions. Include
+repeated visits in `--via` and mark rooms that start with state 2 using
+`--preload-room`. Use `--final-updates` to distinguish a successful load
+from a sustained visit.
+
+For a multi-key exit, record changes to carried and deposited counts,
+unlock flags and the destination. Check the original inventory debit
+and door request separately. A loaded destination alone can also result
+from a test shortcut. After the first transfer, continue comparing until
+the next room accepts input. Equal room visits can hide a later change in
+random state or player position.
+
 Capture an ordinary room entry and the original room records read on
 return. Keep the input clock, object handles and random state aligned.
 Restore the game through its normal initialization. Log any assist that

@@ -1,5 +1,39 @@
 {
   "schema_version": 1,
+  "three_card_gate_and_stage_two": {
+    "date": "2026-12-27",
+    "source": "5cdaf47a24885d7caf15ef73ebf28b05c5b17d03",
+    "scope": "Private instrumented builds with the gameplay changes under test. The long route also contained a pending transformed-enemy choice fix. The route used player protection, positioning and enemy HP adjustments.",
+    "focused_native_checks": 95,
+    "windows": {
+      "start": "R101",
+      "selected_draws": 6,
+      "matched_game_states": 4515,
+      "updates": [738, 5252],
+      "sound_waits_matched": 26,
+      "physical_audio_poll_differences": 24,
+      "strict_audio_match": false,
+      "r104_boss_hp": [1166, 1160]
+    },
+    "cpu_from_r102": {
+      "first_two_defeats_controller_only": true,
+      "arena_waves": [2, 3, 4, 2],
+      "card_awards": [12968, 13182, 14789],
+      "three_cards_deposited": 14931,
+      "gate_unlocked": 15100,
+      "r104_boss_assist_hp": 1,
+      "r104_boss_defeated": 17356,
+      "visits_after_r103": [
+        [12568, "R102"], [12814, "R101"], [15293, "R104"], [19135, "R021"],
+        [19336, "R002"], [22927, "R021"], [23300, "R003"], [25035, "R200"]
+      ],
+      "r200_first_active_update": 25072,
+      "r200_active_updates": 2349,
+      "scheduled_stop": 27420,
+      "short_replay_exact": false,
+      "unassisted_clear_verified": false
+    }
+  },
   "rematch_and_cards": {
     "date": "2026-12-27",
     "source": "369205b29cfe102005901d8944b36389a16aac0e",

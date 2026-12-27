@@ -1359,6 +1359,8 @@ For repeated combat stops, see [attack, exit and build checks](references/replay
 * To validate every handoff and a live destination together, use
   `scripts/check-room-window.py` with `--via`, `--room`, `--last`,
   `--minimum 1`, `--final-updates N` and any `--preload-room` entries.
+  Pass `stderr.full.log.gz` with its adjacent `stderr-archive.json` to check
+  transitions and verify the original byte count and SHA-256 in one pass.
   For a known loading failure, use `--loading-stop PC` instead.
 * Check object creators against the user's executable before grouping
   adjacent IDs. A changed constructor may consume a different number

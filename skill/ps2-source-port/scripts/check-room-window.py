@@ -1,12 +1,32 @@
 """Verify a contiguous terminal room run in a CPU replay with per-tick JSON records."""
 
 import argparse
+import gzip
+import hashlib
 import json
 from pathlib import Path
 
 
 def number(value):
     return int(value, 0)
+
+
+def replay_lines(path):
+    """Verify the original bytes of an archived log during the same scan."""
+    if path.suffix != ".gz":
+        with path.open("rb") as stream:
+            yield from stream
+        return
+    receipt = json.loads(path.with_name("stderr-archive.json").read_bytes())
+    digest = hashlib.sha256()
+    size = 0
+    with gzip.open(path, "rb") as stream:
+        for line in stream:
+            size += len(line)
+            digest.update(line)
+            yield line
+    if size != receipt["original_bytes"] or digest.hexdigest() != receipt["sha256"]:
+        raise ValueError("archived replay does not match stderr-archive.json")
 
 
 def records(lines, tag):
@@ -132,15 +152,15 @@ def main():
     if args.preload_room and not handoffs:
         parser.error("--preload-room requires --loading-stop or --final-updates")
     try:
-        with args.log.open("rb") as stream:
-            if handoffs:
-                if not args.via or args.via[-1] != args.room or args.state != 4:
-                    parser.error("use --via ending at --room and the default state")
-                result = check_handoffs(stream, args.via, args.last, args.loading_stop, args.tag, args.minimum,
-                                        args.preload_room, args.final_updates)
-            else:
-                result = inspect(stream, args.room, args.last, args.minimum, args.state, args.tag, args.via)
-    except (OSError, KeyError, TypeError, ValueError) as exc:
+        stream = replay_lines(args.log)
+        if handoffs:
+            if not args.via or args.via[-1] != args.room or args.state != 4:
+                parser.error("use --via ending at --room and the default state")
+            result = check_handoffs(stream, args.via, args.last, args.loading_stop, args.tag, args.minimum,
+                                    args.preload_room, args.final_updates)
+        else:
+            result = inspect(stream, args.room, args.last, args.minimum, args.state, args.tag, args.via)
+    except (OSError, EOFError, KeyError, TypeError, ValueError) as exc:
         parser.error(str(exc))
     print(json.dumps(result))
 
