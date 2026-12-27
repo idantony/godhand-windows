@@ -488,6 +488,7 @@ static int r700_em0f_blast_effect_source(const gh_actor_model *model, const gh_t
 }
 #include "game_actor_motion_r101_md3_square_air.h"
 #include "game_actor_motion_r301_em70_square_air.h"
+#include "game_actor_motion_r301_em71_square4.h"
 /* Both native20F EBC landings issue the same root58:2 literal.
  * Birth owns the paid3/50 C1; the issued emitter retains its captured
  * source epoch across later death C1 and physical retirement. */
@@ -507,11 +508,17 @@ static int r101_md3_ebc_landing_source(const gh_actor_model *model, const gh_tit
   const size_t se = m->sequence_offset, n = m->b.resource_bytes;
   const uint32_t state = w(p + 0x2f4), power = w(p + 0x17b4), saved = w(p + 0x17ac);
   static const uint8_t literal[12] = {255, 255, 255, 255, 1, 0, 0, 0x58, 2, 0, 1, 0};
-  if (h(p + 0x54a) || !saved || saved > power ||
-      !((model->work && model->work->room==0x301)
-          ? (state==0x01030801u && gh_r301_em70_square_air_row(m)==0xebc)
-          : ((power == 3 && state == 0x01030801u) || (power == 50 && state == 0x02030801u))) || !m->bound ||
-      !m->complete || !m->sequence_valid || m->b.model != model || model->motion_owner != m ||
+  /* Variant4 shares the exact own EBC/EC0 C1 and frame-one root58:2
+   * literal with variant1. Its real paid3 ledger remains live, not lethal.
+   * Later consumers use the issued emitter serial/source handle below. */
+  const int em71_landing = model->work && model->work->room == 0x301 && state == 0x04030801u &&
+                           power == 3 && h(p + 0x54a) && saved == (unsigned)h(p + 0x54a) + 3u &&
+                           gh_r301_em71_square4_row(m) == 0xebc;
+  if ((!em71_landing && (h(p + 0x54a) || !saved || saved > power)) ||
+      !((model->work && model->work->room == 0x301)
+            ? (em71_landing || (state == 0x01030801u && gh_r301_em70_square_air_row(m) == 0xebc))
+            : ((power == 3 && state == 0x01030801u) || (power == 50 && state == 0x02030801u))) ||
+      !m->bound || !m->complete || !m->sequence_valid || m->b.model != model || model->motion_owner != m ||
       m->motion.bytes != r || m->motion.size != n || m->motion.frames != 19 || m->blend_frames != 3 ||
       m->flags != 2u * p[0x17c3] || !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) ||
       m->motion.offset != w(r + 0xebc) || se != w(r + 0xec0) || m->sequence_stage ||

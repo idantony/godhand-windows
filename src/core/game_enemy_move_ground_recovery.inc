@@ -147,8 +147,10 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s, cons
       s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
       gh_em56_air_paid(&s->runtime.motion->b) && !invalid_registered_motion_witness(s) &&
       bound_recovery_row(s, 0x5c0) && completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]);
+  const int em71_floor_dust=s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x254450&&
+      word(p+0x2f4)==0x04030801u&&r301_em71_paid_landing_sample(s,p);
   const int blowaway = s->pending_ai_pc == 0x254450 &&
-                       (em56_floor_dust || gh_r301_em70_square_air_row(s->runtime.motion) == 0xebc ||
+                       (em71_floor_dust || em56_floor_dust || gh_r301_em70_square_air_row(s->runtime.motion) == 0xebc ||
                         gh_r101_md3_square_air_row(s->runtime.motion) == 0xebc || r102_gate_em0a(work, p) ||
                         r200_landing || grenade || em0f_blast_row || r100_om307_landing_sequence(s, p) ||
                         r200_em02_catapult_landing(s, p) || registered_twin_radial_landing(s, p) ||
@@ -619,6 +621,12 @@ static int ground_pitch_caller(const gh_enemy202_move *s, const uint8_t *p)
       s->substate67_stage == 11 && s->runtime.entry == &s->enemy->entry &&
       s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry->object.view.bytes == p &&
       gh_em56_recover_row(s->runtime.motion))
+    return 1;
+  /* Original EM71 EBC uses the same two-ray26EB20 tail at209B28.
+   * Its immutable paid C1 survives the native0801v4 ->0D01 choice. */
+  if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && s->substate67_stage == 11 &&
+      (word(p + 0x2f4) == 0x04030801u || word(p + 0x2f4) == 0xd01u) &&
+      r301_em71_paid_landing_sample(s, p) && (half(p + 0x3ac) & 8u))
     return 1;
   /* 254450 ->209B28 retains the issued floor C1 even when274FE8
      * has already committed0D01/1401. Its SEQ8 owns this tail. */

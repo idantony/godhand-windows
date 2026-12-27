@@ -1,5 +1,30 @@
 /*22DF78/22E658 ->274FE8 retains the actual completed pair landing.
  *No paid-Take ledger exists on this original cooperative attack exit. */
+/* The positive R301 EM71 Give07 retains its own EBC landing after
+ *274FE8 selects0D01. Do not reuse a per-update Take or a lethal receipt. */
+static int r301_em71_paid_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s) || !gh_r603_attack_owner(&s->runtime.motion->b))
+    return 0;
+  const gh_enemy_entry *e = s->runtime.entry;
+  return e->b.work->room == 0x301 && e->request.entry_number == 2 && e->request.object_kind == 0x270 &&
+         !e->request.flags && !e->request.appearance && word(p + 0x564) == 0x271 && half(p + 0x640) == 2 &&
+         p[0x1651] == 2 && p[0x17c3] <= 1 && positive_hp(p) && half(p + 0x54a) <= half(p + 0x548) &&
+         word(p + 0x17b4) == 3 && word(p + 0x17ac) == half(p + 0x54a) + 3u &&
+         word(p + 0x17ac) <= half(p + 0x548) && !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x700) &&
+         !word(p + 0x704) && !s->runtime.timers->held && !s->runtime.timers->loose &&
+         !gh_enemy_timers_room_weapon(s->runtime.timers);
+}
+static int r301_em71_paid_landing_sample(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return r301_em71_paid_recovery_owner(s, p) && completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
+         bound_recovery_row(s, 0xebc) && s->runtime.motion->motion.frames == 19 &&
+         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
+         !s->runtime.motion->sequence_pending && completed_interval_sample(s->runtime.motion, p, 2);
+}
 static int r603_pair_getup_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
@@ -18,6 +43,11 @@ static int r603_pair_getup_owner(const gh_enemy202_move *s, const uint8_t *p)
                                                       mode == 0xd01 ? 10 : 3, 2u * p[0x17c3], 1);
   }
   if (gh_r603_pair_getup_row(s->runtime.motion))
+    return 1;
+  /*442430[271-202]=257C8C selectsF34/F3C, the existing native
+   *get-up rows. Admit only the completed paid EBC predecessor to0D01. */
+  if (!p[0x2f6] && half(p + 0x2f4) == 0xd01 && r301_em71_paid_landing_sample(s, p) && p[0x436] &&
+      s->runtime.motion->sequence_time == 18.0f && word(p + 0x430) == bits(18.0f))
     return 1;
   return !p[0x2f6] &&
          (gh_r603_pair3d_row(s->runtime.motion) == 0x2184 ||

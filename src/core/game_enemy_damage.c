@@ -1,5 +1,7 @@
 #include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_r301_em0c_jump.h"
+#include "game_actor_motion_r603_attack.h"
+#include "game_actor_motion_r301_em71_square4.h"
 #include "game_actor_motion_r300_carrier_attack.h"
 #include "game_actor_motion_r301_em0c_reverse44.h"
 #include "game_actor_motion_r202_native_guard_square.h"
@@ -8023,6 +8025,35 @@ static int r300_md4_square_contact(const gh_enemy_actor *enemy, const gh_title_p
 
 /* 20A178 lethal Square against the registered EM70 team. Both
  * encounters use the same MD0/MD1 split and four TXE variants. */
+/* Original20A314 tests SEQ8 only for Give2B; C0 is not immunity.
+ *20A524 saves current HP,20A5DC uses4479C8+A8/AC => delta0/28FB88.
+ *Authenticate only the observed unboosted, positive-HP EM71 DB0 contact.
+ *stage0 precedes the timer write;1 precedes debit;2 is its exact paid receipt. */
+static int r301_em71_square_contact(const gh_enemy_actor *enemy, const gh_title_player_view *player,
+                                    unsigned stage)
+{
+  if (!enemy || !player || stage > 2)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = e->object.view.bytes;
+  const gh_hitarea_object *body = enemy->hitareas.units;
+  if (!p || !e->b.work || e->b.work->room != 0x301 || e->request.entry_number != 2 ||
+      e->request.object_kind != 0x270 || word(p + 0x564) != 0x271 ||
+      !registered_player_take(enemy, body, player, 0x270) || word(body->bytes + 0x44) != 0x00070064u ||
+      word(body->bytes + 0x4c) != 3 || word(player->bytes + 0x2f4) != 0x00010b00u ||
+      word(player->bytes + 0x5e8) || word(p + 0x2f4) != 0x00011500u || word(p + 0x16d0) != 0x24200002u ||
+      word(p + 0x16d4) != 0x08001400u || p[0x17c3] || e->object.view.original_vtable214 != 0x4479c8 ||
+      word(p + 0x214) != 0x4479c8 || !owned_reaction_invocation(enemy) || !gh_r603_attack_owner(&m->b) ||
+      !gh_r603_short_strike_record(&e->initialize.model.model, &e->object.view) || m->step_stage ||
+      m->sequence_stage || m->sequence_pending || !motion_sample_data(m, p, 0xdb0, 0xdb4, 10, 0, 6, 0xc0) ||
+      half(p + 0x17ca) != (stage ? 10 : 0) || !half(p + 0x54a) || half(p + 0x54a) > half(p + 0x548))
+    return 0;
+  if (stage == 2)
+    return word(p + 0x17ac) == half(p + 0x54a) + 3u && word(p + 0x17ac) <= half(p + 0x548) &&
+           word(p + 0x17b4) == 3;
+  return half(p + 0x54a) > 3 && (!stage || word(p + 0x17ac) == half(p + 0x54a));
+}
 static int em70_team_square(const gh_enemy_actor *enemy, const gh_title_player_view *player, int debit)
 {
   if (!enemy || !player || !enemy->entry.b.work)
@@ -8298,6 +8329,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
            word(view->bytes + 0x17ac) == half(view->bytes + 0x54a) &&
            power == (int32_t)(word(enemy->hitareas.units[0].bytes + 0x4c) *
                               ((half(view->bytes + 0x3ac) & 0x100u) ? 2u : 1u))) &&
+         !(power == 3 && r301_em71_square_contact(enemy, player, 1)) &&
          !r300_native_md0_square_debit(enemy, player, power) &&
          !(power == 3 && em0b_melee_take(enemy, player, 0)) &&
          !(power == ((half(view->bytes + 0x3ac) & 0x100u) ? 6 : 3) && word(view->bytes + 0x564) == 0x252 &&
@@ -14130,6 +14162,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int late_square =
         r703_initial_weak_fatal || em76_combo19 || (effect == 7 && (rank == 1 || rank == 2) && source == player &&
                          (late_square_take(enemy, player) || r501_four_square_take(enemy, player)));
+    const int r301_em71_square=effect==7&&rank==1&&source==player&&
+        r301_em71_square_contact(enemy,player,call->phase>=3?2:call->phase?1:0);
     const int r202_square=(r202_idle_punch(enemy,p,effect)||r202_attack_punch(enemy,p,effect))&&word(body->bytes+0x4c)==3&&
         rank==1&&!body->state->heat[0x10]&&source==player&&!word(player->bytes+0x5fc);
     const int r104_punch=r104_player_punch(enemy,p,effect)&&
@@ -14448,7 +14482,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              word(p+0x17ac)==hp+24u&&!p[0x17bc]&&p[0x17bd]==1&&block<=0&&armor<=0))
             return stop(frontier,0x20a394);
         if ((!hit_probe_selector && !r204_rest && !em0f_kick && !em27_punch && !expired_em27 && !boss_strike &&
-             !em56_wake && !late_square && !r202_square && !r104_combo19 && !r104_punch && !r104_wake2a &&
+             !em56_wake && !late_square && !r301_em71_square && !r202_square && !r104_combo19 && !r104_punch && !r104_wake2a &&
              !r104_triangle && !r104_back_circle && !r200_square && !r200_em1a && !selector3_square &&
              !partner_square && !r400_square && !r400_idle_combo19_take(enemy, player, effect) &&
              !r704_lethal && !r804_weak_fatal && !street_square && dependency != 0x20a) ||
@@ -14661,6 +14695,23 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if (call->phase == 3) {
         const uint16_t flags = half(p + 0x3ac);
         const uint32_t behavior = word(p + 0x16d0), status = word(p + 0x16d4);
+        /* 20A778 skips pressure for 270..274. This DB0/C0 hit passes
+         * 20B528 and 20B960 into the positive-HP arm at 20BCE8.
+         * D138 returns zero. CAC8 and D140 have zero selectors. The
+         * rear-facing sample declines D398 and CD00 without a draw.
+         * 431798 sends Give07 to 20BD6C. 43D870[271-208] selects
+         * 24C028 (no wall ray). Both stun arms select 0801 variant 4
+         * for 271, at 20BDF8 and 20BE48 respectively. */
+        if (r301_em71_square && !call->effect && r301_em71_square_contact(enemy, player, 2)) {
+          const float facing = number(p + 0x760);
+          if (p[0x17bd] != 1 || p[0x17bc] || p[0x17ba] || p[0x17b9] || p[0x17bb] || !isfinite(facing) ||
+              facing <= 2.35619449f || !isfinite(number(p + 0x17cc)))
+            return stop(frontier, 0x20bce8);
+          put(p + 0x2f4, 0x04000801u);
+          call->reacted = 1;
+          call->phase = 5;
+          return GH_ACTOR_MOTION_OK;
+        }
         /*20BB40 tests HP before the live counter probes;431620's
          *Give07 leaf20BB80/9C writes02 because8F0 has no SEQ8 bit. */
         if (arena_forward45_square && !half(p + 0x54a) &&
@@ -16366,6 +16417,17 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
                                r804_turn_weak_fatal(enemy, body, r804_source);
     const int street_post=effect==7&&!gh_hitarea_object_last_hit_actor(body,&em0b_source)&&
         r300_street_square_contact(enemy,em0b_source,2);
+    /* 430004 selects 208E08 for Give07. Entry 271 in the table
+     * at 4300C0 keeps the fixed increment of ten and consumes no MT. */
+    /* The standing-effect has_source whitelist intentionally excludes Give07.
+     * Resolve this Square's actual ledger actor independently, as the other
+     * Give07 consumers do; keep the original stun/timer/MT path unchanged. */
+    const gh_title_player_view *em71_stun_source = NULL;
+    const int em71_post = effect == 7 && body->bytes && body->size >= 0x64 &&
+                          !gh_hitarea_object_last_hit_actor(body, &em71_stun_source) && em71_stun_source &&
+                          registered_player_take(enemy, body, em71_stun_source, 0x270) &&
+                          word(body->bytes + 0x44) == 0x00070064u && word(body->bytes + 0x4c) == 3 &&
+                          half(p + 0x17ca) == 10 && gh_r301_em71_square4_predecessor(&enemy->motion.motion);
     const int r201_post=effect==7&&!gh_hitarea_object_last_hit_actor(body,&em0b_source)&&r201_wave_square_take(enemy,em0b_source,1);
     const int partner=r201_post||(effect==7&&!gh_hitarea_object_last_hit_actor(body,&em0b_source)&&
         ((word(p+0x564)==0x205||word(p+0x564)==0x206)?escort_square_take(enemy,em0b_source,1):
@@ -16374,7 +16436,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          (r400_wait_square_take(enemy,em0b_source,1)||
          ((word(p+0x564)==0x208||word(p+0x564)==0x21c)&&(partner_square_take(enemy,em0b_source,1)||r203_partner_air_square(enemy,em0b_source,1))))));
     if (!isfinite(timer) ||
-        (!street_post && !partner && !em0b && !catapult && !grenade && !shockwave && !r202_punch && !r104_punch &&
+        (!em71_post && !street_post && !partner && !em0b && !catapult && !grenade && !shockwave && !r202_punch && !r104_punch &&
          !r200_punch && !r804_weak_post &&
          !(effect == 7 && (r204_armed_last_square(enemy, p) || r204_rest_last_square(enemy, p))) &&
          !r105_square && !balcony_square && !body_collateral &&
@@ -16917,9 +16979,16 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const int balcony_square=take_effect==7&&!call->effect&&reaction==1&&
         gh_enemy_balcony_strike_post(enemy,player);
     const int em0b=take_effect==7&&!call->effect&&dependency==0x20b&&em0b_melee_take(enemy,player,1);
-    if ((!street_post && !partner && !em0b && !r105_square && !balcony_square && !charge_body && !amplified_scenery &&
-         !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r202_punch &&
-         !r104_punch && !r200_punch &&
+    /* 271810 consumes the same published packet and C1 after 20CA9C
+     * has cleared the attack phase. The reaction clip starts in Move. */
+    const int em71_impact = take_effect == 7 && take_power == 3 && !call->effect && call->reacted &&
+                            !amplified && !manager_active && word(p + 0x2f4) == 0x04000801u &&
+                            half(p + 0x17ca) == 10 && registered_player_take(enemy, body, player, 0x270) &&
+                            half(body->bytes + 0x44) == 100 &&
+                            gh_r301_em71_square4_predecessor(&enemy->motion.motion);
+    if ((!em71_impact && !street_post && !partner && !em0b && !r105_square && !balcony_square &&
+         !charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult &&
+         !exhausted_impact && !r202_punch && !r104_punch && !r200_punch &&
          !(take_effect == 7 && !call->effect &&
            (r204_armed_last_square(enemy, p) || r204_rest_last_square(enemy, p))) &&
          !stamp8_square &&

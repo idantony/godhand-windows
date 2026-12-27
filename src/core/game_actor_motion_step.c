@@ -11,6 +11,7 @@
 #include "game_actor_motion_r103_md2_jump_air.h"
 #include "game_actor_motion_r103_twin_death.h"
 #include "game_enemy_r700_body_air.h"
+#include "game_actor_motion_r301_em71_square4.h"
 #include "game_actor_motion_r203_partner_air.h"
 #include "game_actor_motion_r700_em0f_grenade_air.h"
 #include "game_actor_motion_r700_em0f_reverse44.h"
@@ -443,6 +444,9 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
     gh_actor_motion_matches_enemy_call(model->enemy_entry,s,2,1,0))return admitted|8u;
  if(gh_em56_recover_row(s))return admitted|8u;
  /* 254450 raises root bit 8 before both flight and landing samples. */
+ if (half(p + 0x2f4) == 0x801 && p[0x2f7] == 4 && p[0x2f6] >= 1 && p[0x2f6] <= 3 &&
+     gh_r301_em71_square4_row(s) == (p[0x2f6] == 3 ? 0xebc : 0xeb4))
+   return admitted | 8u;
  if (gh_r700_body_air_parameters(&s->b, s->motion.offset, s->sequence_offset, s->start_frame_bits,
                                  s->blend_frames, s->flags, 1) &&
      gh_actor_motion_matches_enemy_call(model->enemy_entry, s, 2, 1, 0))

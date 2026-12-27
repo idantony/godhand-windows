@@ -294,6 +294,29 @@ static int em56_air_owner(const gh_enemy202_move *s, const uint8_t *p)
   const unsigned row = p[0x2f6] == 5 ? 0x5c8 : p[0x2f6] == 3 ? 0x5c0 : 0x5b8;
   return bound_recovery_row(s, row) && completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]);
 }
+#include "game_actor_motion_r301_em71_square4.h"
+static int r301_em71_square4_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
+      !gh_r301_em71_square4_resource(&s->runtime.motion->b) || invalid_registered_motion_witness(s))
+    return 0;
+  /* Take runs on entry. Later updates still own the paid attack and the original
+  * EB4/EBC sequence but no longer own that update's damage call. */
+  /* The ordinary Give07 branch records zero in the move call.
+  * The body hit and DB0 predecessor carry the original contact. */
+  if (!p[0x2f6] && s->state1_phase < 10 &&
+      (s->damage.phase != 12 || !s->damage.reacted || s->damage.effect))
+    return 0;
+  if (s->substate67_motion.active && !s->substate67_motion.complete) {
+    const unsigned row = p[0x2f6] >= 2 ? 0xebc : 0xeb4;
+    return gh_actor_motion_matches_pending_enemy_call(
+        s->runtime.entry, &s->substate67_motion, s->runtime.motion, row, row + 4, 0, 3, 2u * p[0x17c3], 1);
+  }
+  return !p[0x2f6] ? (gh_r301_em71_square4_predecessor(s->runtime.motion) ||
+                      (s->state1_phase >= 10 && gh_r301_em71_square4_row(s->runtime.motion) == 0xeb4))
+                   : gh_r301_em71_square4_row(s->runtime.motion) == (p[0x2f6] == 3 ? 0xebc : 0xeb4);
+}
 static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s,uint8_t *p)
 {
     enum { START=6, SCREEN_EFFECT, IMPACT, OPEN_MOTION, VOICE, LAUNCH,
@@ -312,6 +335,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
     const int registered_landing=registered_em0a_landing(s,p);
     const int west_landing=(west_scope&&r100_om307_landing_owner(s,p))||
         (r100_stamp20_om307_reaction(s,p)&&half(p+0x2f4)==0x801);
+    const int em71_air=r301_em71_square4_owner(s,p);
     const int body_air=r700_body_air_owner(s,p);
     const int em24_air=r700_grenade_air_owner(s,p);
     const int partner_air=r203_partner_air_owner(s,p);
@@ -337,7 +361,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
         }else if(default_air){
             if(!(catapult_air||em56_air||(twin_air?registered_twin_radial_air(s,p):registered_em27_airborne(s,p))))
                 return stop(s,0x254450,GH_ACTOR_MOTION_UNSUPPORTED);
-        }else if(!body_air&&!md2_jump_air&&!partner_air&&(p[0x2f7]!=2||p[0x2f6]>5))return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
+        }else if(!em71_air&&!body_air&&!md2_jump_air&&!partner_air&&(p[0x2f7]!=2||p[0x2f6]>5))return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
         switch(p[0x2f6]){
         case 1: s->state1_phase=AIRBORNE; break;
         case 2: case 4: s->state1_phase=FLOOR_SELECT; break;
@@ -349,6 +373,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
         /* 254540 uses the active Heat byte, not the level. Only variants
          * 3 and 4 dispatch 292E80 / 2717D0. */
         put(p+0x5c4,(em27_air||body_air||em56_air||md2_jump_air||partner_air)?(init->heat[0x10]?0x3cd4fdf4u:0x3d1fbe77u):0x3e6f9db2u);
+        if(em71_air)put(p+0x5c4,0x3dba5e36u);
         s->state1_phase=(grenade||body_air||em24_air||default_air||md2_jump_air||partner_air)?IMPACT:SCREEN_EFFECT;
     }
     if(s->state1_phase==SCREEN_EFFECT){
@@ -361,8 +386,9 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
             const gh_actor_motion_status result=enemy_recoil_impact_002717d0(s);
             if(result)return result;
         }
-        if(p[0x1867]<4)p[0x1867]++;
-        if (!em24_air && !default_air && !partner_air && (grenade || body_air || !init->heat[0x10]))
+        if(!em71_air&&p[0x1867]<4)p[0x1867]++;
+        if(em71_air)put(p+0x5c4,bits(mul(number(word(p+0x5c4)),1.1f)));
+        if (!em71_air && !em24_air && !default_air && !partner_air && (grenade || body_air || !init->heat[0x10]))
           put(p + 0x5c4, bits(mul(number(word(p + 0x5c4)), (grenade || body_air) ? 1.1f : .7f)));
         if(!word(p+0x6ec)&&!word(p+0x6f0)&&!word(p+0x700)&&!word(p+0x704)){
             uint32_t random;
@@ -384,7 +410,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
         gh_actor_motion_call *call=&s->substate67_motion;
         const gh_object_view *resource=&enemy->entry.resource;
         const int r200=work->room==0x200&&word(p+0x564)==0x21a;
-        const unsigned offset=(em24_air||partner208)?0x1710:partner21c?0x12d8:default_air?0x5b8:body_air?0xeb4:grenade?0xeac:r200?0x12d8:0xa68;
+        const unsigned offset=(em24_air||partner208)?0x1710:partner21c?0x12d8:default_air?0x5b8:(body_air||em71_air)?0xeb4:grenade?0xeac:r200?0x12d8:0xa68;
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<offset+8||
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,r200?0x2548e4:0x25482c,GH_ACTOR_MOTION_BOUNDS);
@@ -465,8 +491,9 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
         if(ceiling)y=sub(point[1],1.5f);
         if(fesetenv(&env))return stop(s,0x254c70,GH_ACTOR_MOTION_CALLEE);
         unsigned next=landed?2u:1u;
-        /* 440AC0[20F/226-200] goes straight to 254C78. */
-        if(landed&&!body_air&&!em0f_blast&&positive_hp(p)&&number(word(p+0x17cc))<=0){
+        /* Dependencies 20F, 226 and 271 jump to 254C78 via 440AC0.
+         * Their landings skip the rank query and recovery draw. */
+        if(landed&&!body_air&&!em71_air&&!em0f_blast&&positive_hp(p)&&number(word(p+0x17cc))<=0){
             const unsigned rank=heat_category(s);
             if(rank>=2){
                 uint32_t random;
@@ -522,9 +549,9 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
                 : partner21c ? (p[0x2f6] == 2 ? 0x12e0 : 0x12e8)
                 : default_air ? 0x5c8
                 : r200        ? (p[0x2f6] == 2 ? 0x12e0 : 0x12e8)
-                              : (p[0x2f6] == 2 ? ((grenade || body_air) ? 0xebc : 0xa70) : 0xa78);
+                              : (p[0x2f6] == 2 ? ((grenade || body_air || em71_air) ? 0xebc : 0xa70) : 0xa78);
             if (p[0x2f6] == 2)
-              put(p + 0x600, (em24_air || r200 || grenade || body_air || partner_air) ? 0x3f800000u : 0x3fc00000u);
+              put(p + 0x600, (em24_air || r200 || grenade || body_air || em71_air || partner_air) ? 0x3f800000u : 0x3fc00000u);
             s->state1_phase=FLOOR_BIND;
         }
     }
@@ -3212,7 +3239,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
                bound_recovery_row(s, p[0x2f6] == 2 ? 0x630 : 0x5c0))) &&
              (p[0x2f6] == 2 || p[0x2f6] == 3) && !p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
-        if (!(registered_r702_take19_wall(s, p) || registered_r702_lethal19_recoil(s, p) ||
+        if (!(r301_em71_square4_owner(s,p) || registered_r702_take19_wall(s, p) || registered_r702_lethal19_recoil(s, p) ||
               registered_late19_wall(s, p) || registered_r804_lethal19_recoil(s, p) ||
               r602_front_hurt(s,p) ||
               (dependency == 0x256 &&

@@ -130,6 +130,7 @@
 #include "game_actor_motion_r103_md2_jump_air.h"
 #include "game_actor_motion_r103_twin_death.h"
 #include "game_enemy_r700_body_air.h"
+#include "game_actor_motion_r301_em71_square4.h"
 #include "game_actor_motion_r700_em0f_grenade_air.h"
 #include "game_actor_motion_r700_em0f_reverse44.h"
 #include "game_actor_motion_r303_em78_attack.h"
@@ -3159,6 +3160,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_em56_deflect_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_warning_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r203_partner_air_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r301_em71_square4_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_body_air_parameters(b,motion,candidate,start,blend,flags,0))return 1;
  if(gh_r700_em0f_grenade_air_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_em0f_reverse44_parameters(b,motion,candidate,start,blend,flags))return 1;
