@@ -1,5 +1,121 @@
 {
   "schema_version": 1,
+  "stage5_ship": {
+    "source": "d21edb65397d669b0f1532df44e114fa47c16c9a",
+    "date": "2026-12-27",
+    "scope": "Separate, overlapping development runs before formatting. The source names the last checkpoint in this series. Hidden muted Windows with selected frames drawn, assisted movement, boss HP edit, enemy holds, scripted removals and a forced hostage-loss flag. Ordinary combat and strict audio remain open.",
+    "windows": {
+      "entry": {
+        "ticks": [
+          706,
+          13200
+        ],
+        "active_rooms": [
+          "401",
+          "021",
+          "002",
+          "021",
+          "008",
+          "500"
+        ],
+        "matched_gameplay_samples": 12495,
+        "scenes_presented": 2406,
+        "world_composite_pairs": 6,
+        "strict_verification": false,
+        "exit_waits": 42,
+        "matched_exit_schedule": 42,
+        "sound_node_count_differences": 36,
+        "raw_ready_differences": 36
+      },
+      "loss": {
+        "ticks": [
+          723,
+          4600
+        ],
+        "active_rooms": [
+          "500"
+        ],
+        "matched_gameplay_samples": 3878,
+        "scenes_presented": 625,
+        "world_composite_pairs": 6,
+        "strict_verification": false,
+        "exit_waits": 13,
+        "matched_exit_schedule": 13,
+        "sound_node_count_differences": 12,
+        "raw_ready_differences": 12
+      },
+      "rescue": {
+        "ticks": [
+          723,
+          4600
+        ],
+        "active_rooms": [
+          "500"
+        ],
+        "matched_gameplay_samples": 3878,
+        "scenes_presented": 625,
+        "world_composite_pairs": 6,
+        "strict_verification": false,
+        "exit_waits": 13,
+        "matched_exit_schedule": 13,
+        "sound_node_count_differences": 12,
+        "raw_ready_differences": 12
+      },
+      "boarding": {
+        "ticks": [
+          723,
+          7190
+        ],
+        "active_rooms": [
+          "500",
+          "507",
+          "508",
+          "501"
+        ],
+        "matched_gameplay_samples": 6468,
+        "scenes_presented": 930,
+        "world_composite_pairs": 6,
+        "strict_verification": false,
+        "exit_waits": 52,
+        "matched_exit_schedule": 52,
+        "sound_node_count_differences": 48,
+        "raw_ready_differences": 48
+      },
+      "cannon": {
+        "ticks": [
+          725,
+          8500
+        ],
+        "active_rooms": [
+          "501",
+          "503"
+        ],
+        "matched_gameplay_samples": 7776,
+        "scenes_presented": 1425,
+        "world_composite_pairs": 6,
+        "strict_verification": false,
+        "exit_waits": 26,
+        "matched_exit_schedule": 26,
+        "sound_node_count_differences": 24,
+        "raw_ready_differences": 24
+      }
+    },
+    "cannon": {
+      "aim": "Predicted stick and fire inputs",
+      "fire_requests": 16,
+      "registered_hits": 15,
+      "gold": 2500,
+      "deck_enemies_removed": 4,
+      "r503_active_tick": 6958
+    },
+    "checks": {
+      "focused_native": 101,
+      "sound_transport": 3,
+      "windows_main_linked": true,
+      "tools_passed": 1443,
+      "tools_skipped": 1
+    }
+  },
   "stage4_factory": {
     "source": "2cf8485a5b4db513cd14b59771ebd248f3256bca",
     "date": "2026-12-27",

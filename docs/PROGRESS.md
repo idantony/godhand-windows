@@ -5,6 +5,62 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="stage5-ship"></a>
+## Stage 5 rescue and cannon battle / 第五关救援与炮战
+
+The first Windows replay ran from the R401 boss through the Stage 4 results,
+EV19, the map and EV20. R500 became active at update 9,884. Two shorter
+replays used enemy holds and scripted removals for the rescue or a forced
+hostage-loss flag for the failure scene. A separate CPU check opened the
+reward chest and verified roulette skill 17 in the save buffer and the end
+of its pickup message.
+
+第一段 Windows 回放从 R401 首领战经过第四关结算、EV19、地图和 EV20，
+第 9,884 次更新时进入 R500。两条短回放分别用暂停敌人行动和脚本清敌触发救援，
+或设置人质死亡标记触发失败过场。独立 CPU 检查还验证了开箱、存档缓冲区写入
+第 17 号轮盘技，以及领取提示关闭。
+
+The boarding replay used the original doors in R500 and R507 and the
+R508 area trigger. R501 became active at update 5,901. From that checkpoint
+the test moved the player to the lever, pressed the action button and
+supplied predicted stick and fire inputs. The native cannon simulation
+recorded 15 hits from 16 shots. The results screen showed 1,500 gold plus
+a 1,000 bonus. After EV5A the test released all four enemies. EV5B played
+and R503 became active at update 6,958. Ordinary deck combat remains open.
+
+登船回放经过 R500 和 R507 的原门以及 R508 的区域触发器，第 5,901 次更新时
+进入 R501。从该检查点开始，测试工具将玩家移到拉杆前，按下动作键，然后根据
+预测位置输入摇杆和开火操作。原炮战逻辑判定 16 发命中 15 发。结算画面显示
+1,500 金币加 1,000 奖励。EV5A 之后，测试工具移除了四名敌人。EV5B 播完后，
+第 6,958 次更新时进入 R503。常规甲板战斗仍待打通。
+
+| Replay / 回放 | Matching gameplay samples / 一致的游戏状态 | Scenes presented / 呈现场景 | Sound waits / 声音等待 | Queue mismatches / 队列差异 |
+|---|---:|---:|---:|---:|
+| R401 → map → R500 / 地图转场 | 12,495 | 2,406 | 42 | 36 |
+| EV5F / 救援失败 | 3,878 | 625 | 13 | 12 |
+| EV5E / 救援成功 | 3,878 | 625 | 13 | 12 |
+| R500 → R507 → R508 → R501 / 登船 | 6,468 | 930 | 52 | 48 |
+| R501 → R503 / 炮战和离船 | 7,776 | 1,425 | 26 | 24 |
+
+Each hidden, muted Windows run compared the recorded gameplay fields with
+its paired CPU run across the indicated range and checked six world and
+composited frame pairs. The tests skipped drawing between selected frames.
+The first run also reduced the boss to 1 HP. All sound exits followed the
+recorded schedule, but node counts and raw readiness differed at the listed
+waits. Strict audio verification failed. These runs overlap and do not
+establish continuous play or normal progression without assists.
+
+每段回放都在隐藏、静音的 Windows 程序上运行，按记录字段逐次对比 CPU 回放，
+并检查六组场景图和合成图。测试跳过部分绘制，首段还将首领血量降到 1。
+所有声音退出等待均遵循记录时序，但表中所列次数的节点数和底层就绪状态有差异，
+严格音频验证未通过。多段回放有重叠，连续渲染和无辅助通关仍待验证。
+
+For event analysis, repeat `--event` in `tools/inspect-effect-source.py` and
+add `--event-summary` to check actor occurrences, camera counts and sequence
+fingerprints in one ISO pass. EST row selection remains optional in this mode.
+检查多段过场时可重复传入 `--event`，并加上 `--event-summary`。一次读取光盘目录
+即可核查同名角色的序号、镜头数及序列指纹，也可以同时指定 EST 行。
+
 <a id="stage4-factory"></a>
 ## Factory entrance to Stage 4 results / 从工厂入口到第四关结算
 

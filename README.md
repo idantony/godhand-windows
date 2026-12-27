@@ -12,6 +12,13 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**Windows reached Stage 5 and completed the cannon battle with test assists.**
+Separate replays covered the map, both hostage outcomes and the route onto
+the ship. The test supplied aim and fire inputs. The game registered 15 hits
+from 16 shots and awarded 2,500 gold. The test then cleared the four deck
+enemies to reach R503. Sound queue timing still differs.
+[Stage 5 results, assists and limits](docs/PROGRESS.md#stage5-ship)
+
 **Windows reached the Stage 4 results from the factory entrance.**
 An assisted run triggered the factory escape and finished the R401 boss
 with a punch at 1 HP. All 9,306 sampled gameplay states matched the CPU
@@ -790,6 +797,12 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**Windows 版已进入第五关，并在辅助测试中完成炮战。**
+分段回放覆盖了地图转场、人质救援的两种结局和登船路线。测试工具控制瞄准和开火，
+游戏判定 16 发命中 15 发，奖励 2,500 金币。随后测试工具清掉甲板上的四名敌人，
+继续进入 R503。音效队列的时序仍有差异。
+[第五关验证结果、辅助操作与限制](docs/PROGRESS.md#stage5-ship)
 
 **Windows 版已从第四关工厂入口跑到关卡结算。**
 辅助回放触发工厂逃脱过场，再把 R401 首领降到 1 点血，用拳击完成最后一击。
