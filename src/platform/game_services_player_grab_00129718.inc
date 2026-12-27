@@ -20,9 +20,12 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  const int owned_short =
      argument == 2 && registered_short_grab_owner(s, enemy) &&
      u32(enemy->entry.object.view.bytes + 0x2f4) == 0x4d00 &&
-     ((s->b.work->room==0x200&&gh_r200_em00_short_catch_bound(&enemy->motion.motion)) ||
-      (s->b.work->room != 0x200 && s->b.work->room != 0x402 && s->b.work->room != 0x700 && s->b.work->room != 0x701 && s->b.work->room != 0x802) ||
-      (s->b.work->room!=0x200&&gh_actor_motion_matches_enemy_call(&enemy->entry, &enemy->motion.motion, 0, 1, 0) &&
+     (((s->b.work->room == 0x200 || s->b.work->room == 0x201) &&
+       gh_r200_em00_short_catch_bound(&enemy->motion.motion)) ||
+      (s->b.work->room != 0x200 && s->b.work->room != 0x201 && s->b.work->room != 0x402 &&
+       s->b.work->room != 0x700 && s->b.work->room != 0x701 && s->b.work->room != 0x802) ||
+      (s->b.work->room != 0x200 && s->b.work->room != 0x201 &&
+       gh_actor_motion_matches_enemy_call(&enemy->entry, &enemy->motion.motion, 0, 1, 0) &&
        enemy->motion.motion.blend_frames == 10 && !enemy->motion.motion.flags &&
        enemy->motion.motion.motion.offset == u32(enemy->entry.resource.bytes + 0x50c) &&
        (enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0x510) ||

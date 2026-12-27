@@ -530,7 +530,7 @@ int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
         ((room == 0x101 || room == 0x701) && kind == 0x3e3) ||
         /* R204 REL14D4/1724 creates the same real global key after the
          * original bomb result event; retain the ordinary item factory. */
-        ((room == 0x200 || room == 0x201 || room == 0x204 || room == 0x506 || room == 0x603) && kind == 0x3d9);
+        ((room == 0x200 || room == 0x201 || room == 0x204 || room == 0x205 || room == 0x506 || room == 0x603) && kind == 0x3d9);
 }
 
 int gh_om_factory_runtime_item_owner(const gh_om_factory *f,const gh_title_player_view *view,

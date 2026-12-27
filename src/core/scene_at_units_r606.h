@@ -13,6 +13,13 @@ gh_scene_at_status gh_scene_at_attached_shape_002c1d68(gh_scene_at_manager *, gh
 gh_scene_at_status gh_scene_at_add_r606_hm_message_002c2f90(gh_scene_at_manager *, gh_r207_allocation,
                                                             const gh_title_player_view *, uint32_t, void *,
                                                             gh_at_parent_matrix, gh_at_native_unit *);
+/* R205 REL0C58 borrows the whole original9C room work allocation. */
+gh_scene_at_status gh_scene_at_add_r205_escape_message_002c2f90(gh_scene_at_manager *, gh_r207_allocation,
+                                                                const gh_title_player_view *, uint32_t,
+                                                                void *, gh_at_parent_matrix,
+                                                                gh_at_native_unit *);
+gh_scene_at_status gh_scene_at_unlink_r205_escape_message_002c2fd8(gh_scene_at_manager *,
+                                                                   gh_at_native_unit);
 #ifdef __cplusplus
 }
 #endif

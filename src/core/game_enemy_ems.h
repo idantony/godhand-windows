@@ -175,6 +175,9 @@ const gh_enemy_weapon_init *gh_enemy_ems_held_weapon(const gh_enemy_ems *,
  * entry stamp. FF is always null. SetEscPos is the separate 2A2 XYZ writer. */
 gh_actor_motion_status gh_enemy_manager_get_00290868(const gh_game_init_state *,
     uint8_t entry_number, gh_game_title_player **);
+/* Original289028, after cEmWrap296180 confirms cEma2. */
+gh_actor_motion_status gh_enemy2a2_start_escape_00289028(gh_game_title_player *);
+
 gh_actor_motion_status gh_enemy2a2_set_escape_position_00289038(gh_game_title_player *,
     const float position[4]);
 /* cEmWrap::setSuspend resolves the stamp through the canonical EnemyM. */

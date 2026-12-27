@@ -466,6 +466,8 @@ gh_scene_at_add_r606_hm_message_002c2f90(gh_scene_at_manager *s, gh_r207_allocat
   return GH_AT_OK;
 }
 
+#include "scene_at_units_r205.inc"
+
 /* 2C1D68 copies the local shape, then applies the current root matrix
  * to its four XZ vertices. Y comes from the first transformed point. */
 gh_scene_at_status gh_scene_at_attached_shape_002c1d68(gh_scene_at_manager *s, gh_at_native_unit u,

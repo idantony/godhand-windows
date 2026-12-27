@@ -1,10 +1,13 @@
 #ifndef GH_R200_GRAB_H
 #define GH_R200_GRAB_H
 #include "game_actor_motion_r200_square.h"
+#include "game_actor_motion_r201_grab.h"
 /* The same registered201/202 EM01 lender owns original234E24/2363E8.
  * Do not require the old Square ledger after native AI selected4B. */
 static inline int gh_r200_grab_resource(const gh_actor_motion_bindings *b)
 {
+  if(gh_r201_wave_grab_resource(b)==2u)
+   return (int16_t)gh_r202_entry_word(b->model->root.bytes+0x54a)>0;
   if (!gh_r200_square_resource(b))
     return 0;
   const uint8_t *a = b->model->root.bytes;

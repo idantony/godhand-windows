@@ -140,12 +140,12 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   for(unsigned i=0;i<15;i++)if(!om425_effect_record((const gh_ol25_state*)o->initialization,
     (gh_effect_view){entry.bytes+16+i*0x2f0,0x2f0}))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
- if (c->request.bank == 1 && (c->request.index == 4 || c->request.index == 5 || c->request.index == 0xa) &&
+ if (c->request.bank == 1 && (om359_sequence_index(c->request.index) || c->request.index == 0xa) &&
      c->request.actor && c->request.actor->size == 0xa00 && h(c->request.actor->bytes + 0x2fe) == 0x359) {
    const int debris = c->request.index == 0xa;
    if (!(debris ? gh_om359_control_effect_request(b->model, c)
                 : gh_om359_sequence_effect_request(b->model, c)) ||
-       b->model->work != b->work || c->count != (debris ? 8u : 10u))
+       b->model->work != b->work || c->count != om359_est_count(c->request.index))
      return fail(c, 0x303a30, GH_EFFECT_UNSUPPORTED);
    for (unsigned i = 0; i < c->count; i++)
      if (!om359_effect_record(c->owner, c->request.index << 16 | 1u,

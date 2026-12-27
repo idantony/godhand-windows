@@ -11,6 +11,7 @@ extern "C" {
 int gh_enemy2a2_is_r101_entry(const gh_enemy_request *request);
 int gh_enemy2a2_is_r200_entry(const gh_enemy_request *request);
 int gh_enemy2a2_is_r102_entry(const gh_enemy_request *request);
+int gh_enemy2a2_is_r205_entry(const gh_enemy_request *, uint16_t room);
 int gh_enemy2a2_is_r204_entry(const gh_enemy_request *request,uint16_t room);
 int gh_enemy2a2_is_stage3_entry(const gh_enemy_request *request,uint16_t room);
 int gh_enemy2a2_is_r500_entry(const gh_enemy_request *,uint16_t room);

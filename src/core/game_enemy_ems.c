@@ -350,6 +350,8 @@ const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(
 const gh_actor_model *gh_enemy_ems_default_short_grab_model(
  const gh_enemy_ems *owner,const gh_title_player_view *view)
 {
+ const gh_enemy_actor *r201=registered_unarmed_take_actor(owner,view,0x208);
+ if(r201&&gh_r201_wave_grab_resource(&r201->motion.motion.b)==1u)return &r201->entry.initialize.model.model;
  const gh_actor_model *model=gh_enemy_ems_unarmed_em00_take_model(owner,view);
  if (!model) {
    const gh_enemy_actor *enemy = registered_take_actor(owner, view, 0x20a);
@@ -981,7 +983,7 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
         status=enter_202(entry,owner->bindings,request,frontier);
         if(!entry->enemy202)return GH_PLACE_MEMORY;
     } else if ((heavy || (room == 0x101 && gh_enemy2a2_is_r101_entry(request)) ||
-                (room == 0x200 && gh_enemy2a2_is_r200_entry(request)) ||
+                (room == 0x200 && gh_enemy2a2_is_r200_entry(request)) || gh_enemy2a2_is_r205_entry(request,room) ||
                 (gh_enemy2a2_is_r204_entry(request, room) || gh_enemy2a2_is_stage3_entry(request, room) ||
                  gh_enemy2a2_is_r500_entry(request, room) || gh_enemy2a2_is_later_entry(request, room))) &&
                owner->bindings->names_2a2) {
@@ -1463,6 +1465,8 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
  const int canonical=gh_enemy_ems_default_short_grab_model(owner,attacker)==live.model;
  const int stage7_short=canonical&&live.model->motion_owner&&
    gh_stage7_em24_short_binding(&live.model->motion_owner->b);
+ const int r201_short=canonical&&live.model->motion_owner&&
+   gh_r201_wave_grab_resource(&live.model->motion_owner->b)==1u;
  const int exchanged=owner->room->record->room==0x105&&gh_enemy_entry_model_is_r105_em27(live.model);
  /* TXE0 keeps the registered EM04 MD0 resource, including the shared
   * 518 hold and 538 player escape. Its RoomSave kind remains 204. */
@@ -1474,14 +1478,14 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
     owner->escape_source.row==live.physical_row;
  if(!a||attacker->size<=0x1650||attacker->original_vtable214!=0x4479c8||
     entry!=live.model->enemy_entry||entry->handle!=handle||entry->b.init!=owner->bindings->actor.entry.init||
-    r->object_kind!=(stage7_short?(entry->b.work->room==0x700?0x276u:entry->b.work->room==0x701?0x21du:0x21eu):balcony?0x204u:0x202u)||
-    r->dependency_kind!=(stage7_short?0x224u:0x200u)||
+    r->object_kind!=(r201_short?0x208u:stage7_short?(entry->b.work->room==0x700?0x276u:entry->b.work->room==0x701?0x21du:0x21eu):balcony?0x204u:0x202u)||
+    r->dependency_kind!=(r201_short?entry->request.dependency_kind:stage7_short?0x224u:0x200u)||
     (!canonical&&!exchanged&&!balcony&&(owner->room->record->room!=0x101||(!card&&(r->appearance!=6||(r->entry_number!=30&&r->entry_number!=38)))))||
-    object_word(a+0x564)!=(stage7_short?0x224u:canonical?0x200u:0x227u)||
+    object_word(a+0x564)!=(r201_short?entry->request.dependency_kind:stage7_short?0x224u:canonical?0x200u:0x227u)||
     (a[0x640]|(unsigned)a[0x641]<<8)!=r->entry_number||a[0x1650]!=r->appearance||
     a[0x2f4]!=1||a[0x2f5]!=0x1d||a[0x2f7]!=1||(row[0x14]&&!same_source)||
     row[0x13]!=r->entry_number||row[0x10]!=r->appearance||row[0x11]!=0||
-    row[0x12]!=(stage7_short?(r->object_kind&0xffu):balcony?4u:2u))
+    row[0x12]!=((stage7_short||r201_short)?(r->object_kind&0xffu):balcony?4u:2u))
   return 0;
  if((canonical||exchanged||balcony)&&(!motion||!motion->bound||!motion->complete||!motion->sequence_valid||
     !entry->resource.bytes||!entry->resource.file_extent_known||entry->resource.file_extent<0x540||
@@ -1542,9 +1546,13 @@ int gh_enemy_ems_em27_escape_motion(const gh_enemy_ems *owner,uint32_t handle,
  const gh_object_view *r=&owner->escape_motion.resource;
  /*The21D/21E witness is issued only by the authenticated EM24 begin
   *above; its captured resource generation remains checked independently. */
- if((r->kind!=0x202&&r->kind!=0x204&&r->kind!=0x21d&&r->kind!=0x21e)||!r->bytes||!r->file_extent_known||r->file_extent<0x540||
-    r->file_extent>r->size||!r->source.owner||
-    gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent))return -1;
+ if ((r->kind != 0x202 && r->kind != 0x204 && r->kind != 0x21d && r->kind != 0x21e &&
+      !(r->kind == 0x208 && owner->room && owner->room->record && owner->room->record->room == 0x201 &&
+        r->file_extent == 4093120u)) ||
+     !r->bytes || !r->file_extent_known || r->file_extent < 0x540 || r->file_extent > r->size ||
+     !r->source.owner ||
+     gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent))
+   return -1;
  if(resource)*resource=r;
  return 1;
 }
@@ -1563,7 +1571,8 @@ static int escape_lender_matches(const gh_enemy_ems *owner,uint32_t handle,
   const unsigned captured_kind = owner->escape_source.resource.kind;
   if (!escape_resource_current(owner, 0x202) &&
       !(((captured_kind == 0x21d && owner->room->record->room == 0x701) ||
-         (captured_kind == 0x21e && owner->room->record->room == 0x702)) &&
+         (captured_kind == 0x21e && owner->room->record->room == 0x702) ||
+         (captured_kind == 0x208 && owner->room->record->room == 0x201&&owner->escape_source.resource.file_extent==4093120u)) &&
         escape_resource_current(owner, captured_kind)))
     return 0;
   const gh_object_view *r = &owner->escape_source.resource;
@@ -1631,7 +1640,8 @@ int gh_enemy_ems_retired_em27_escape(const gh_enemy_ems *owner,uint32_t handle,
  const int stage7_short=(r->kind==0x21d&&owner->room->record->room==0x701)||
     (r->kind==0x21e&&owner->room->record->room==0x702)||
     (r->kind==0x276&&owner->room->record->room==0x700);
- if(!escape_resource_current(owner,stage7_short?r->kind:balcony?0x204:0x202))return 0;
+ const int r201_short=r->kind==0x208&&owner->room->record->room==0x201&&r->file_extent==4093120u;
+ if(!escape_resource_current(owner,(stage7_short||r201_short)?r->kind:balcony?0x204:0x202))return 0;
  if(balcony){
     const gh_object_view *clip=NULL;
     if(owner->room->record->room!=0x103||
@@ -1648,7 +1658,7 @@ int gh_enemy_ems_retired_em27_escape(const gh_enemy_ems *owner,uint32_t handle,
  return !entry->entered&&!entry->actor&&!entry->handle&&!entry->registry_owner&&
     !entry->enemy202&&!entry->enemy2a2&&!entry->enemy2ad&&row[0x14]==1&&
     row[0x13]==owner->escape_source.stamp&&row[0x10]==owner->escape_source.appearance&&!row[0x11]&&
-    row[0x12]==(stage7_short?(r->kind&0xffu):balcony?4u:2u);
+    row[0x12]==((stage7_short||r201_short)?(r->kind&0xffu):balcony?4u:2u);
 }
 void gh_enemy_ems_end_em27_escape(gh_enemy_ems *owner,const gh_title_player_view *player)
 {
@@ -1820,6 +1830,24 @@ gh_actor_motion_status gh_enemy_manager_get_00290868(const gh_game_init_state *m
         index=manager->enemy_next[index];
     }
     return GH_ACTOR_MOTION_OK;
+}
+
+gh_actor_motion_status gh_enemy2a2_start_escape_00289028(gh_game_title_player *actor)
+{
+  if (!actor || !actor->view.bytes)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  const gh_title_player_view *v = &actor->view;
+  uint32_t vt, kind, flags;
+  if (v->size < GH_EM2A2_BYTES || v->original_vtable214 != 0x448ca0 || v->original_kind4ac != 0x448a00)
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  memcpy(&vt, v->bytes + 0x214, 4);
+  memcpy(&kind, v->bytes + 0x4ac, 4);
+  if (vt != 0x448ca0 || kind != 0x448a00)
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  memcpy(&flags, v->bytes + 0x15b0, 4);
+  flags |= 8u;
+  memcpy(v->bytes + 0x15b0, &flags, 4);
+  return GH_ACTOR_MOTION_OK;
 }
 
 gh_actor_motion_status gh_enemy2a2_set_escape_position_00289038(gh_game_title_player *actor,
@@ -2797,6 +2825,8 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const int r400_dead=entry&&entry->enemy202&&gh_r400_dead_retirement_owner(entry->enemy202);
         const int r703_dead=entry&&entry->enemy202&&
             gh_enemy_r703_lethal19_retirement_owner(&entry->move202,entry->enemy202);
+        const int r205_dead=kind==0x201&&entry&&entry->enemy202&&
+            gh_enemy_r205_carrier_retirement_owner(&entry->move202,entry->enemy202);
         const int r201_wave_dead=kind==0x208&&entry&&entry->enemy202&&
             gh_enemy_r201_wave_retirement_owner(&entry->move202,entry->enemy202);
         const int r201_dead =
@@ -2837,7 +2867,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
         if (kind != 0x202 && kind != 0x2a2 && !scenery && !r103 && !r104 && !ema3 && !ema7 && !ema4 &&
             !ema8 && !em3031 && !r200_key && !r200_release_all && !r302 && !r303 && !late && !r400_dead &&
-            !r703_dead && !r702_dead && !r201_dead && !r204_dead && !retired_devil && !street_devil)
+            !r703_dead && !r702_dead && !r201_dead && !r204_dead && !r205_dead && !retired_devil && !street_devil)
           return retire_stop(frontier, 0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */

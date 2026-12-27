@@ -2,8 +2,36 @@
  * continuation. Do not route EM0F through EM0B's 265380 decisions. */
 /* Native shared callers retain their own complete C1 after their chooser
  * can publish idle. Each route below is an original262AA8 call site. */
+/* The R201 REL1248 solo EM08/MD3 units retain their actual C1.
+ * 444330[20F-208] selects263584, the same original leaf already
+ * recovered below for the registered R70020F family. */
+static int r201_solo_attack_source(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || !s->runtime.motion || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !gh_r201_solo_resource(&s->runtime.motion->b) ||
+      !registered_motion(&s->runtime) || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s) || !registered_stage6_owner_mirror(s, p, p[0x17c3]) ||
+      !positive_hp(p) || p[0x17c3] > 1 || word(p + 0x6e4) || word(p + 0x6e8) || word(p + 0x6ec) ||
+      word(p + 0x6f0) || word(p + 0x708) || s->enemy->timers.held || s->enemy->timers.loose ||
+      s->enemy->timers.room_weapon_handle || s->enemy->timers.room_weapon_factory ||
+      s->enemy->timers.room_weapon_stage || s->runtime.motion->step_stage ||
+      s->runtime.motion->sequence_stage || s->runtime.motion->sequence_pending)
+    return 0;
+  if (s->pending_ai_pc == 0x2130c8 && s->substate67_stage == 188)
+    return r201_solo_creep_owner(s, p);
+  if (s->pending_ai_pc != 0x211c08 || s->substate67_stage != 46 || word(p + 0x2f4) || p[0x2f6] > 3 ||
+      p[0x2f7] || !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) ||
+      !completed_interval_sample(s->runtime.motion, p, 0))
+    return 0;
+  /* 212634 may have reset phase0 after either issued turn. */
+  return ((!p[0x2f6] || p[0x2f6] == 1) && bound_recovery_row(s, 0xcf8)) ||
+         ((!p[0x2f6] || p[0x2f6] >= 2) && (bound_recovery_row(s, 0xd18) || bound_recovery_row(s, 0xd20)));
+}
+
 static int r700_wave_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if(r201_solo_attack_source(s,p))return 1;
   if (!s || !s->enemy || !s->runtime.motion || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
       !gh_r700_wave_walk_binding(&s->runtime.motion->b) || !positive_hp(p) || p[0x17c3] > 1 ||

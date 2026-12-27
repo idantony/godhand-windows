@@ -5,10 +5,10 @@
 static const gh_om_object *r201_machine_voice_owner(const struct voice *v, const gh_om_factory **f)
 {
   if (!v || !v->registered_r201_machine || !v->source_owner || !v->model ||
-      v->part_index != (v->registered_r201_machine == 1 ? 5 : -1) || !v->model->work ||
+      v->part_index != ((v->registered_r201_machine == 1 || v->registered_r201_machine == 3) ? 5 : -1) || !v->model->work ||
       v->model->work->room != 0x201)
     return NULL;
-  const gh_om_object *o = v->registered_r201_machine == 1   ? gh_om359_registered_owner(v->model, f)
+  const gh_om_object *o = (v->registered_r201_machine == 1 || v->registered_r201_machine == 3) ? gh_om359_registered_owner(v->model, f)
                           : v->registered_r201_machine == 2 ? gh_om35c_registered_owner(v->model, f)
                                                             : NULL;
   const gh_object_view *r = &v->r201_machine_resource;
@@ -20,6 +20,7 @@ static const gh_om_object *r201_machine_voice_owner(const struct voice *v, const
              ? o
              : NULL;
 }
+#include "se_voice_r201_machine_control.inc"
 static int r201_machine_attack_literal(const gh_actor_motion *m, const gh_sequence_sound_proof *o,
                                        int16_t bank, int16_t program)
 {
@@ -63,6 +64,12 @@ static unsigned r201_machine_voice_birth(const gh_actor_model *model, int32_t pa
   if(!model||!key||(part!=-1&&part!=5)||(bank!=0&&bank!=2)|| !model->work ||
       model->work->room != 0x201)
     return 0;
+  if (!o && part == 5 &&
+      ((bank == 0 && program == 0x5b) || (bank == 2 && (program == 0x87 || program == 0x8c))) &&
+      gh_om359_control_sound_request(model, (const gh_motion_sound_request *)key)) {
+    *object = gh_om359_registered_owner(model, f);
+    return *object ? 3u : 0;
+  }
   if(!o&&part==-1&&bank==2&&program==0x7d&&
       gh_om35c_sound_request(model, (const gh_motion_sound_request *)key)) {
     *object = gh_om35c_registered_owner(model, f);
@@ -94,6 +101,7 @@ static unsigned r201_machine_voice_birth(const gh_actor_model *model, int32_t pa
 static int r201_machine_voice_profile(const struct voice *v, int16_t bank, int16_t program,
                                       const uint8_t *p, const uint8_t *sample)
 {
+  if(v&&v->registered_r201_machine==3)return r201_machine_control_profile(v,bank,program,p,sample);
   const gh_om_factory *f = NULL;
   if(!r201_machine_voice_owner(v,&f)||(bank!=0&&bank!=2)||v->requested_bank!=bank||v->info.bank!=bank||
       v->requested_program != program || v->info.program != program || v->variants)
@@ -141,6 +149,7 @@ static int r201_machine_voice_profile(const struct voice *v, int16_t bank, int16
 }
 static int r201_machine_pcm_bank(const gh_audio_registry *registry,const struct voice *v)
 {
+  if(v&&v->registered_r201_machine==3)return r201_machine_control_pcm_bank(registry,v);
   gh_sound_span programs, sys, samples, afd;
   const char *path = NULL;
   uint8_t descriptor[48];

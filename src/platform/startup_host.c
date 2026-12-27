@@ -1623,6 +1623,8 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
             .spawn=gh_game_services_stage2_action_offer};
         const gh_scene_at_step_callbacks r201={.context=h->services,.dispatch=gh_game_services_r201_area_dispatch,
             .spawn=gh_game_services_stage2_action_offer};
+        const gh_scene_at_step_callbacks r205={.context=h->services,.dispatch=gh_game_services_r205_area_dispatch,
+            .spawn=gh_game_services_stage2_action_offer};
         const gh_scene_at_step_callbacks r204={.context=h->services,.dispatch=gh_game_services_r204_area_dispatch,
             .spawn=gh_game_services_stage2_action_offer};
         const gh_scene_at_step_callbacks r206={.context=h->services,.dispatch=gh_game_services_r206_area_dispatch,
@@ -1650,6 +1652,7 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
             : (h->work.room == 0x103 || gh_room_side_boss_message(h->work.room)) ? &r103
             : h->work.room == 0x200                                              ? &r200
             : h->work.room == 0x201                                              ? &r201
+            : h->work.room == 0x205                                              ? &r205
             : h->work.room == 0x204                                              ? &r204
             : h->work.room == 0x206                                              ? &r206
             : h->work.room == 0x608                                              ? &r608
@@ -2394,7 +2397,7 @@ static gh_action_step_status room_stage2_action(void *context,uint32_t entry,voi
         return gh_player_step_up_002dca58(&scene.title_player->view,&host->game_init)?
             GH_ACTION_STEP_ARGUMENT:GH_ACTION_STEP_OK;
     }
-    if((host->work.room==0x303||host->work.room==0x506||gh_room_boss_message(host->work.room))&&entry==0x2c2330)
+    if((host->work.room==0x303||host->work.room==0x506||host->work.room==0x205||gh_room_boss_message(host->work.room))&&entry==0x2c2330)
         return gh_game_services_r103_message_action(host->services,argument,frontier);
     if(entry==0x1c20c8&&host->work.room==0x204)
         return gh_game_services_r700_casket_action(host->services,argument,frontier);

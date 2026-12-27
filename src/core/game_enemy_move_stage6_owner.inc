@@ -7,7 +7,7 @@ static int registered_stage6_owner_mirror(const gh_enemy202_move *s,const uint8_
  const gh_enemy_actor *enemy=s?s->enemy:NULL;const gh_enemy_entry *e=enemy?&enemy->entry:NULL;
  const gh_actor_motion *m=enemy?&enemy->motion.motion:NULL;
  if (!e || !e->b.work || e->object.view.bytes != p || e->object.view.size < 0x1978 ||
-     !(gh_r201_wave456_resource(&m->b) || gh_r201_solo_resource(&m->b) ||
+     !(gh_r205_carrier_resource(&m->b) || gh_r205_em1a_resource(&m->b) || gh_r201_wave456_resource(&m->b) || gh_r201_solo_resource(&m->b) ||
        gh_r501_em17_binding(&m->b) || gh_r501_deck_native_binding(&m->b) || gh_enemy_stage6_is_cem00_entry(&e->request, e->b.work->room) ||
        gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) ||
        gh_enemy_entry_model_is_em1f_clone(&e->initialize.model.model) ||

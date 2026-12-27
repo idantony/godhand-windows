@@ -1,11 +1,14 @@
 #ifndef GH_GAME_ACTOR_MOTION_R200_EM00_GRAB_H
 #define GH_GAME_ACTOR_MOTION_R200_EM00_GRAB_H
 #include "game_actor_motion_r200_creep05.h"
+#include "game_actor_motion_r201_grab.h"
 #include "game_enemy_actor.h"
 /* Native200 underflows439DC0 to234DE0: its physical object201 uses
  *EM01's50C catch and518 short hold, independently of the EMS stamp. */
 static inline int gh_r200_em00_short_grab_resource(const gh_actor_motion_bindings *b)
 {
+  if(gh_r201_wave_grab_resource(b)==1u)
+   return (int16_t)gh_r202_entry_word(b->model->root.bytes+0x54a)>0;
   if (!gh_r200_creep05_resource(b) || gh_r200_1a_word(b->model->root.bytes + 0x564) != 0x200)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;

@@ -429,13 +429,23 @@ static gh_actor_motion_status heavy_poison_or_fire_wait(gh_enemy_other_move *s,
 }
 
 /* The A8 placements use the same448C68 reaction table, with their own MD0/1/2. */
-static int heavy_ema8_reaction_owner(const gh_enemy2a2_init *pfx)
+static int heavy_registered_reaction_owner(const gh_enemy2a2_init *pfx)
 {
   const gh_actor_motion_bindings *b = &pfx->motion.b;
-  return pfx->request.object_kind == 0x2a8 && pfx->bindings.work && pfx->root && pfx->root->bytes &&
-         pfx->root->size >= 0x1610 && half(pfx->root->bytes + 0x640) == pfx->request.entry_number &&
+  if (!pfx->bindings.work || !pfx->root || !pfx->root->bytes)
+    return 0;
+  const uint16_t room = pfx->bindings.work->room;
+  const int ema8 = pfx->request.object_kind == 0x2a8 && gh_enemy2a2_is_later_entry(&pfx->request, room);
+  const int ema3 = gh_enemy2a2_is_r205_entry(&pfx->request, room) && pfx->root->size >= 0x1610 &&
+                   half(pfx->root->bytes + 0x2fe) == 0x2a3 && pfx->root->bytes[0x1560] == 5 &&
+                   pfx->root->bytes[0x1561] == 10 && pfx->root->original_vtable214 == 0x448ca0 &&
+                   pfx->resource.kind == 0x2a3 && pfx->resource.file_extent_known &&
+                   pfx->resource.file_extent <= pfx->resource.size && b->model == &pfx->model.model &&
+                   b->resource == pfx->resource.bytes && b->resource_bytes == pfx->resource.file_extent &&
+                   b->work == pfx->bindings.work;
+  return (ema8 || ema3) && pfx->root->size >= 0x1610 &&
+         half(pfx->root->bytes + 0x640) == pfx->request.entry_number &&
          word(pfx->root->bytes + 0x564) == pfx->request.dependency_kind &&
-         gh_enemy2a2_is_later_entry(&pfx->request, pfx->bindings.work->room) &&
          gh_enemy_entry_model_is_registered_heavy(&pfx->model.model) && !b->borrowed_resource_owner &&
          !b->borrowed_resource_entry && !b->borrowed_resource_handle &&
          !gh_game_objects_validate_source(pfx->resource.source.owner, &pfx->resource.source,
@@ -469,7 +479,7 @@ static gh_actor_motion_status heavy_light_reaction_00288660(gh_enemy_other_move 
   gh_enemy2a2_init *pfx = &actor->prefix;
   uint8_t *p = pfx->root->bytes;
   uint32_t pc = 0;
-  if (!heavy_ema8_reaction_owner(pfx))
+  if (!heavy_registered_reaction_owner(pfx))
     return stop(s, 0x288570, GH_ACTOR_MOTION_UNSUPPORTED);
   if (s->stage == 5) {
     if (p[0x2f4] != 1 || p[0x2f5] || p[0x2f6] > 1)
@@ -593,9 +603,9 @@ static gh_actor_motion_status heavy_reaction_002887d0(gh_enemy_other_move *s,
             gh_enemy_entry_model_is_registered_heavy(&prefix->model.model) &&
             !gh_game_objects_validate_source(prefix->resource.source.owner, &prefix->resource.source,
                                              prefix->resource.bytes, prefix->resource.file_extent);
-        const int ema8=heavy_ema8_reaction_owner(prefix);
-        if ((!ema8&&word(p + 0x564) != 0x2a2) || p[0x2f5] != 1 ||
-            (!opening_reaction && !r102_reaction && !street_reaction && !later_reaction&&!ema8))
+        const int registered_reaction=heavy_registered_reaction_owner(prefix);
+        if ((!registered_reaction&&word(p + 0x564) != 0x2a2) || p[0x2f5] != 1 ||
+            (!opening_reaction && !r102_reaction && !street_reaction && !later_reaction&&!registered_reaction))
           return stop(s, 0x288570, GH_ACTOR_MOTION_UNSUPPORTED);
         s->stage=HEAVY_REACTION_SOLID;
     }
@@ -661,7 +671,7 @@ static gh_actor_motion_status heavy_reaction_002887d0(gh_enemy_other_move *s,
         if(status)return status;
         s->stage=12;
     }
-    if(s->stage==12&&heavy_ema8_reaction_owner(prefix))s->stage=HEAVY_REACTION_OPACITY;
+    if(s->stage==12&&heavy_registered_reaction_owner(prefix))s->stage=HEAVY_REACTION_OPACITY;
     if(s->stage==HEAVY_REACTION_OPACITY)return heavy_reaction_opacity(s,prefix);
     return GH_ACTOR_MOTION_OK;
 }
@@ -1769,9 +1779,10 @@ static gh_actor_motion_status heavy_move_tail(gh_enemy_other_move *s,gh_enemy2a2
     if(s->stage==16){
         if(gh_actor_finish_model_resume_0014a038(&s->finish,model,policy))
             return stop(s,model->frontier?model->frontier:0x14a038,GH_ACTOR_MOTION_UNSUPPORTED);
-        /* 2890CC selects the same joint for both EMA3 escape actors. */
+        /* 2890CC selects the same joint for the EMA3 escape actors. */
         if ((prefix->bindings.work->room == 0x101 && gh_enemy2a2_is_r101_entry(&prefix->request)) ||
-            (prefix->bindings.work->room == 0x200 && gh_enemy2a2_is_r200_entry(&prefix->request) &&
+            (((prefix->bindings.work->room == 0x200 && gh_enemy2a2_is_r200_entry(&prefix->request)) ||
+              gh_enemy2a2_is_r205_entry(&prefix->request,prefix->bindings.work->room)) &&
              word(p + 0x564) == 0x2a7)) {
           pc = heavy_part_spring_002890a0(prefix);
           if (pc)
@@ -2095,7 +2106,7 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
         gh_actor_motion_status status=heavy_death(s,actor);
         if(status)return status;
     } else if ((s->stage == 5 && p[0x2f4] == 1 && p[0x2f5] == 0 &&
-                heavy_ema8_reaction_owner(&actor->prefix)) ||
+                heavy_registered_reaction_owner(&actor->prefix)) ||
                (s->stage >= HEAVY_LIGHT_SELECT && s->stage <= HEAVY_LIGHT_OPACITY)) {
       gh_actor_motion_status status = heavy_light_reaction_00288660(s, actor);
       if (status)

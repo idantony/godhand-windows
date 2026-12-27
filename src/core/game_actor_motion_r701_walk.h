@@ -7,6 +7,7 @@
 #include "game_actor_motion_r805_arrival.h"
 #include "game_actor_motion_r802_take19.h"
 #include "game_enemy_recovery_rows.h"
+#include "game_actor_motion_r205_em1a.h"
 #include "game_enemy_r600_wave_identity.h"
 /* R501's original rewritten EMS[1] four, owning EM17 MD0..3.
  * This certificate authenticates the actual resource, registration and row;
@@ -105,7 +106,7 @@ static inline unsigned gh_r600_turn_row(unsigned dep, int positive)
 static inline int gh_r701_walk_binding(const gh_actor_motion_bindings *b)
 {
   /* 20C and 24F also select paired rows at 213218 and 213830. */
-  return gh_r700_em24_recovery_binding(b) || gh_r501_em17_binding(b) || gh_r605_em11_resource(b) ||
+  return gh_r205_em1a_resource(b) || gh_r700_em24_recovery_binding(b) || gh_r501_em17_binding(b) || gh_r605_em11_resource(b) ||
          gh_r600_reinforcement_binding(b) || gh_r802_take19_binding(b) ||          gh_r701_em1d_binding(b) || gh_r701_em26_resource(b) ||
          gh_r700_wave_walk_binding(b) || gh_r805_arrival_row(b);
 }

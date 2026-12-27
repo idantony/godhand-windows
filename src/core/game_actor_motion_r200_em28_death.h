@@ -1,10 +1,12 @@
 #ifndef GH_GAME_ACTOR_MOTION_R200_EM28_DEATH_H
 #define GH_GAME_ACTOR_MOTION_R200_EM28_DEATH_H
 #include "game_actor_motion_r200_em1a_square.h"
+#include "game_actor_motion_r205_carriers.h"
 /* REL0830 and REL0F00 retain EM01 for all three exchanged carriers.
  * 443AC0 selects 25E8A0 for 227/228/229, retaining EM01's 338/340 pairs. */
 static inline int gh_r200_em28_death_resource(const gh_actor_motion_bindings *b)
 {
+  if(gh_r205_carrier_resource(b))return 1;
   if (!b || !b->model || !b->work || b->work->room != 0x200 || !gh_enemy_entry_model_is_r200(b->model) ||
       !gh_enemy_entry_model_has_registered_resource(b->model))
     return 0;

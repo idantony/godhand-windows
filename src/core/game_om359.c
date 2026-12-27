@@ -144,16 +144,16 @@ const uint8_t *gh_om359_effect_record(const gh_actor_model *model, const gh_titl
   unsigned effect = 0;
   for (unsigned i = 0; i < 3; i++) {
     if (row == 0x10 + 12 * i)
-      effect = 4;
+      effect = 4 + i;
     else if (row == 0x14 + 12 * i)
-      effect = 5;
+      effect = 12 + i;
     else if (row == 0x18 + 12 * i && m->sequence_valid)
-      effect = 3;
+      effect = 7 + i;
   }
   if (!effect || !f || f->object != o || f->handle != o->handle || f->entry != 0x1aa188 || f->phase != 1 ||
       f->special_phase != 8 || f->r201_arm.fx_index || hh(o->view.bytes + 0x3ae) != 1 ||
       !m->sequence_valid || m->sequence_offset > o->resource.file_extent ||
-      24 > o->resource.file_extent - m->sequence_offset)
+      32 > o->resource.file_extent - m->sequence_offset)
     return NULL;
   const uint8_t *seq = o->resource.bytes + m->sequence_offset;
   const size_t offset = m->sequence_offset + hh(seq + 0x14);
@@ -161,11 +161,16 @@ const uint8_t *gh_om359_effect_record(const gh_actor_model *model, const gh_titl
       12 > o->resource.file_extent - offset)
     return NULL;
   const uint8_t *record = o->resource.bytes + offset, *queued = o->view.bytes + 0x3b0;
-  if (hh(record + 4) != 1 || record[7] != 1 || record[8] != effect || record[9] != 0xff ||
-      record[10] != 1 || record[11] || rd(record) != (effect == 4 ? UINT32_MAX : 1u) || queued[0] != 1 ||
-      queued[1] != effect || rd(queued + 4) != rd(record) || queued[8] != 0xff || queued[9] != 1)
+  /* OM59 SEQ rows 44/50/5C each have three different emitters.
+   * The hold and retract cues both fire at time zero. */
+  const unsigned flags = effect <= 6 ? 1 : effect <= 9 ? 3 : 5;
+  const float first = (float)hh(record + 4);
+  if (hh(record + 4) != (effect <= 6) || record[7] != 1 || record[8] != effect || record[9] != 0xff ||
+      record[10] != flags || record[11] || rd(record) != (effect <= 6 ? UINT32_MAX : 1u) ||
+      queued[0] != 1 || queued[1] != effect || rd(queued + 4) != rd(record) || queued[8] != 0xff ||
+      queued[9] != flags)
     return NULL;
-  if (!(1.0f <= m->sequence_time && m->sequence_time < 1.0f + m->sequence_window))
+  if (!(first <= m->sequence_time && m->sequence_time < first + m->sequence_window))
     return NULL;
   return record;
 }

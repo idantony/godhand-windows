@@ -322,6 +322,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          (gh_enemy_timers_weapon_kind(s->runtime.timers) == 0x368 || word(p + 0x564) == 0x202 ||
           word(p + 0x564) == 0x203 || word(p + 0x564) == 0x216 || word(p + 0x564) == 0x229 ||
           word(p + 0x564) == 0x22a || word(p + 0x564) == 0x24b)) ||
+        (s->pending_ai_pc==0x2130c8&&s->substate67_stage==188&&r201_solo_creep_owner(s,p)) ||
         r501_deck_approach_owner(s, p) || r704_em65_grab_owner(s, p) || r701_walk_return_owner(s, p) ||
         /*The original EM24 returns through262AA8 from all three
          *shared recovery callers. Keep each actual issued C1/SEQ sample;
@@ -341,6 +342,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (s->pending_ai_pc == 0x229268 && s->substate67_stage == 216 && r203_em08_guard_clip(s, p) &&
          (half(p + 0x3ac) & 0x10u) && completed_interval_sample(s->runtime.motion, p, 1)) ||
         r704_ranged_choice_owner(s, p) || r704_retreat9e_choice_owner(s, p) ||
+        r205_em1a_choice_owner(s,p) ||
         r201_guard_attack_followup(s,p) ||
         r303_em78_attack_owner(s, p, 1) || original_em65_attack_owner(s, p, 1) ||
         (s->substate67_stage == 79 && r303_em78_approach_owner(s, p, 1)) || r703_em1f_choice_owner(s, p) ||

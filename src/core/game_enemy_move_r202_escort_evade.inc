@@ -32,7 +32,8 @@ static int r603_d08_evade_owner(const gh_enemy202_move *s, const uint8_t *p)
 static int r700_em0f_d08_evade_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->pending_ai_pc != 0x214de0 || !s->runtime.motion ||
-      !gh_r700_wave_walk_binding(&s->runtime.motion->b)||
+      (!gh_r700_wave_walk_binding(&s->runtime.motion->b)&&
+       !gh_r201_solo_unarmed_resource(&s->runtime.motion->b))||
     (word(p+0x564)!=0x20f&&word(p+0x564)!=0x226)||
       !registered_stage6_owner_mirror(s, p, p[0x17c3]) || !registered_own_motion_resource(s) || p[0x17c3] > 1 ||
       s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||

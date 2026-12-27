@@ -13,13 +13,28 @@ static gh_player_target_status stop(uint32_t *f,uint32_t entry,gh_player_target_
     return status;
 }
 
-static gh_player_target_status height_vector(const gh_title_player_view *player,const gh_title_player_view *target,
-    const uint8_t **position,uint32_t *f)
+static gh_player_target_status height_vector(const gh_player_target_bindings *bindings,
+    const gh_title_player_view *player,const gh_title_player_view *target,uint32_t handle,
+    float scratch[3],const uint8_t **position,uint32_t *f)
 {
     if(!target->alias_f0||target->size<0x568||
        target->original_vtable214!=word(target->bytes+0x214))
         return stop(f,0x123c08,GH_PLAYER_TARGET_ARGUMENT);
     switch(target->original_vtable214){
+    case 0x427cf0: {
+      /* 123C08 invokes +68, not +80. The real OM359 search and this
+         * second virtual must use the same registered hitarea/shape point.
+         * Reuse the existing 1AA058 adapter with its factory/source proof;
+         * a bare lookalike view cannot authorize this virtual. */
+      if (!bindings || bindings->player != player || !handle)
+        return stop(f, 0x123c08, GH_PLAYER_TARGET_UNSUPPORTED);
+      const gh_player_target selected = {handle, *target};
+      const gh_player_target_status e = gh_player_throw_target_position(bindings, &selected, scratch, f);
+      if (e)
+        return e;
+      *position = (const uint8_t *)(const void *)scratch;
+      return GH_PLAYER_TARGET_OK;
+    }
     case 0x4479c8: {
         /* 275BAC replaces head/arm point Y with the player's Y. */
         if(word(target->bytes+0x564)==0x26a&&target->size>=0x16d4){
@@ -51,6 +66,11 @@ static gh_player_target_status height_vector(const gh_title_player_view *player,
     default:return stop(f,0x123c08,GH_PLAYER_TARGET_UNSUPPORTED);
     }
 }
+
+static gh_player_target_status idle_target_bound(const gh_player_target_bindings *,
+                                                 const gh_title_player_view *, const gh_player_target *,
+                                                 const gh_game_init_state *, gh_game_action_buttons *, int,
+                                                 int, gh_player_idle_target_result *, uint32_t *);
 
 /* 123D04 calls the attack target's position method, then 1F7EB0
  * measures only XZ when testing the airborne Triangle transition. */
@@ -94,10 +114,10 @@ gh_player_target_status gh_player_scan_close_action_00123ba8(
     gh_player_target_status status=gh_player_enemy_target_00291010(
         targets,init,2.5f,1.57079637f,&nearby,f);
     if(status)return status;
-    return gh_player_idle_target_00123bf0(targets->player,&nearby,init,buttons,0,0,result,f);
+    return idle_target_bound(targets,targets->player,&nearby,init,buttons,0,0,result,f);
 }
 
-gh_player_target_status gh_player_idle_target_00123bf0(
+static gh_player_target_status idle_target_bound(const gh_player_target_bindings *bindings,
     const gh_title_player_view *player,const gh_player_target *nearby,
     const gh_game_init_state *init,gh_game_action_buttons *buttons,
     int aux_6a0_present,int aux_698_present,
@@ -110,8 +130,8 @@ gh_player_target_status gh_player_idle_target_00123bf0(
     if(!player||!player->bytes||player->size<0x15f8||!player->alias_f0||
        !nearby->view.bytes)return GH_PLAYER_TARGET_ARGUMENT;
 
-    const uint8_t *height;
-    gh_player_target_status status=height_vector(player,&nearby->view,&height,f);
+    const uint8_t *height;float scratch[3];
+    gh_player_target_status status=height_vector(bindings,player,&nearby->view,nearby->handle,scratch,&height,f);
     if(status)return status;
     fenv_t env;
     if(feholdexcept(&env))return stop(f,0x123c20,GH_PLAYER_TARGET_NUMERIC);
@@ -158,4 +178,14 @@ gh_player_target_status gh_player_idle_target_00123bf0(
         return GH_PLAYER_TARGET_CALLEE;
     }
     return GH_PLAYER_TARGET_OK;
+}
+
+gh_player_target_status gh_player_idle_target_00123bf0(const gh_title_player_view *player,
+                                                       const gh_player_target *nearby,
+                                                       const gh_game_init_state *init,
+                                                       gh_game_action_buttons *buttons, int aux_6a0_present,
+                                                       int aux_698_present,
+                                                       gh_player_idle_target_result *out, uint32_t *f)
+{
+  return idle_target_bound(NULL, player, nearby, init, buttons, aux_6a0_present, aux_698_present, out, f);
 }

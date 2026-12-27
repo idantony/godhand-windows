@@ -406,6 +406,52 @@ int gh_enemy_r201_operator206_key_drop(const gh_enemy202_move *s, const gh_enemy
          !a->motion.motion.original_call.complete;
 }
 
+int gh_enemy_r205_carrier_death_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  if (!m || !q || !m->enemy_entry || !m->motion_owner || !gh_r205_carrier_resource(&m->motion_owner->b) ||
+      !gh_r200_em28_death_bound(m->motion_owner))
+    return 0;
+  const gh_enemy202_move *s = m->enemy_entry->reaction_move;
+  return s && s->enemy && s->runtime.entry == m->enemy_entry && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == m->motion_owner && s->runtime.motion == &s->enemy->motion.motion &&
+         s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25e790 && s->death_phase == 4 &&
+         q == &s->reaction_sound && q->model == m && q->actor == &m->enemy_entry->object.view &&
+         q->bank == 1 && q->program == 8 && !half(m->root.bytes + 0x424) && !q->other_actor && !q->part &&
+         !q->argument7 && !q->argument8 && !q->sequence_owner && !q->sequence_record_index &&
+         !q->sequence_surface && !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
+}
+int gh_enemy_r205_carrier_key_drop(const gh_enemy202_move *s, const gh_enemy_actor *a, uint16_t kind)
+{
+  if (!s || !a || s->enemy != a || s->runtime.entry != &a->entry ||
+      s->runtime.motion != &a->motion.motion || s->runtime.timers != &a->timers || kind != 0x3d9 ||
+      s->death_item != kind || s->stage != 8 || s->dispatch_pc != 0x25e600 ||
+      s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 || s->death_fade_phase != DEATH_DROP_AUTHORED ||
+      !gh_r205_carrier_resource(&a->motion.motion.b) || !gh_r200_em28_death_paid(&a->motion.motion.b) ||
+      !gh_r200_em28_death_row(&a->motion.motion) ||
+      (s->death_drop.selected_kind && s->death_drop.selected_kind != kind))
+    return 0;
+  const uint8_t *p = a->entry.object.view.bytes;
+  return word(p + 0x2f4) == 0x202u && word(p + 0x560) == kind && p[0x436] &&
+         (word(p + 0x16d4) & 0x101002u) == 2u && p[0x531] == 0xff && (half(p + 0x62c) & 4u) &&
+         !a->motion.motion.original_call.complete && !a->timers.held;
+}
+int gh_enemy_r205_carrier_retirement_owner(const gh_enemy202_move *s, const gh_enemy_actor *a)
+{
+  if (!s || !a || s->enemy != a || s->runtime.entry != &a->entry ||
+      s->runtime.motion != &a->motion.motion || s->runtime.timers != &a->timers || s->stage != 8 ||
+      s->dispatch_pc != 0x25e600 || s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 ||
+      s->death_fade_phase != DEATH_FADE_RELEASE_ACTOR || !gh_r205_carrier_resource(&a->motion.motion.b) ||
+      !gh_r200_em28_death_paid(&a->motion.motion.b) || !gh_r200_em28_death_row(&a->motion.motion))
+    return 0;
+  const uint8_t *p = a->entry.object.view.bytes;
+  return word(p + 0x2f4) == 0x30202u && word(p + 0x560) == 0x3d9 && p[0x436] &&
+         (word(p + 0x16d4) & 0x101002u) == 2u && p[0x531] == 0xff && (half(p + 0x62c) & 4u) &&
+         (word(p + 0x16d0) & 0x30000u) == 0x30000u && p[0x617] == 1 &&
+         !a->motion.motion.original_call.complete && isfinite(number(word(p + 0x600))) &&
+         number(word(p + 0x600)) <= 0 && isfinite(number(word(p + 0x24c))) &&
+         number(word(p + 0x24c)) == 0 && !a->timers.held;
+}
+
 static int registered_md2_drop_domain(const gh_enemy202_move *s)
 {
  return s->enemy&&s->runtime.entry==&s->enemy->entry&&
@@ -1015,8 +1061,13 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
           s->death_fade_phase = DEATH_DROP_AUTHORED;
         } else if (r506_retained_authored_drop(s, p, item) || r605_retained_reward(s, p, item) ||
                    r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key ||
-                   (item==0x3d9&&(gh_enemy201_is_pair_carrier(&entry->request,entry->b.work->room,stamp,p[0x1650],word(p+0x564))||
-                    (gh_r201_operator206_resource(&s->runtime.motion->b)&&gh_r202_escort_bound_death(s->runtime.motion))))||
+                   (item == 0x3d9 && gh_r205_carrier_resource(&s->runtime.motion->b) &&
+                    gh_r200_em28_death_paid(&s->runtime.motion->b) &&
+                    gh_r200_em28_death_row(s->runtime.motion)) ||
+                   (item == 0x3d9 && (gh_enemy201_is_pair_carrier(&entry->request, entry->b.work->room,
+                                                                  stamp, p[0x1650], word(p + 0x564)) ||
+                                      (gh_r201_operator206_resource(&s->runtime.motion->b) &&
+                                       gh_r202_escort_bound_death(s->runtime.motion)))) ||
                    r203_retained_drop(s, p, item) ||
                    (item == 0x3c3 &&
                     (r702_take19_authored_currency(s, p) || r802_exchanged_currency(s, p) ||
@@ -2003,7 +2054,8 @@ static int r200_em28_square_death_owner(const gh_enemy202_move *s, const uint8_t
       s->enemy->timers.room_weapon_handle || s->runtime.timers!=&s->enemy->timers)
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
-  const int armed = s->runtime.entry->request.entry_number == 0x11;
+  const int r205=gh_r205_carrier_resource(&s->runtime.motion->b);
+  const int armed = s->runtime.entry->request.entry_number == 0x11 || (r205&&!s->runtime.entry->request.entry_number);
   const gh_enemy_timers *timers = s->runtime.timers;
   if (!armed && (timers->held || timers->loose))
     return 0;
@@ -2022,6 +2074,23 @@ static int r200_em28_square_death_owner(const gh_enemy202_move *s, const uint8_t
     if (!p[0x2f6])
       return completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]);
     return !m->original_call.complete && (half(p + 0x62c) & 4u);
+  }
+  if (r205) {
+    if (p[0x2f5] || p[0x2f6] || s->death_phase > 2 || invalid_registered_motion_witness(s) ||
+        half(p + 0x3ac) || !completed_registered_motion_call(s, 0, m->blend_frames, 2u * p[0x17c3]) ||
+        !completed_interval_sample(m, p, 0))
+      return 0;
+    if (!m->blend_frames)
+      return bound_recovery_row(s, 0x98);
+    if (m->blend_frames != 10)
+      return 0;
+    if (armed)
+      return bound_recovery_row(s, 0x3e4) || bound_recovery_row(s, 0x648) || bound_recovery_row(s, 0x650);
+    static const unsigned rows[] = {0x98, 0xb0, 0x3c4, 0x3cc, 0x3d4, 0x3dc, 0x3e4, 0x3ec};
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
+      if (bound_recovery_row(s, rows[i]))
+        return 1;
+    return 0;
   }
   const int incoming = s->runtime.entry->request.entry_number == 0x15;
   if (p[0x2f5] || p[0x2f6] || s->death_phase > 2 || invalid_registered_motion_witness(s) ||
@@ -2428,9 +2497,10 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const gh_enemy202_move *previous=entry->reaction_move;
         const int md3_square=r101_md3_square_death_owner(s,p)&&gh_r101_md3_square_death_row(motion);
         const int r204_unarmed=r204_unarmed_square_death_owner(s,p)&&gh_r204_unarmed_death_bound(motion);
-        if(md3_square||r204_unarmed){if(previous&&previous!=s)return stop(s,0x2cba48,GH_ACTOR_MOTION_BUSY);s->enemy->entry.reaction_move=s;}
+        const int r205_square=gh_r205_carrier_resource(&motion->b)&&gh_r200_em28_death_bound(motion);
+        if(r205_square||md3_square||r204_unarmed){if(previous&&previous!=s)return stop(s,0x2cba48,GH_ACTOR_MOTION_BUSY);s->enemy->entry.reaction_move=s;}
         gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,&s->reaction_sound,&handle,&pc);
-        if(md3_square||r204_unarmed)s->enemy->entry.reaction_move=previous;
+        if(r205_square||md3_square||r204_unarmed)s->enemy->entry.reaction_move=previous;
         if(status)return stop(s,pc?pc:0x2cba48,status);
         ++p[0x2f6];
         s->death_phase=5;

@@ -417,8 +417,14 @@ static gh_effect_status initialize_18(gh_esp_create_call*c,uint8_t*p,const uint8
     int bound=0;
     const gh_game_effects *effects=c->b.storage.effects;
     gh_effect_esp_view event_shake;
-    if(!gh_effect_create_esp_at(effects,c->slot,&event_shake)&&event_shake.serial==c->serial&&
-       gh_effect_event_shake18_is_bound(effects,&event_shake))bound=1;
+    if (!gh_effect_create_esp_at(effects, c->slot, &event_shake) && event_shake.serial == c->serial &&
+        (gh_effect_event_shake18_is_bound(effects, &event_shake) ||
+         (event_shake.type == 0x18 && event_shake.record.bytes == r && horizontal == -1 && vertical == 0 &&
+          (((w(p + 0x23a) == 0x40001u || w(p + 0x23a) == 0x50001u || w(p + 0x23a) == 0x60001u) &&
+            r[0xbe] == 5) ||
+           (w(p + 0x23a) == 0xa0001u && r[0xbe] == 4)) &&
+          gh_effect_registered_object_esp_is_bound(effects, &event_shake))))
+      bound = 1;
     if(horizontal==-1&&vertical==0){
        /* The caller authenticates the exact R102 charge EST row; keep the
         * original -1/0 camera/range path and all later numeric checks. */

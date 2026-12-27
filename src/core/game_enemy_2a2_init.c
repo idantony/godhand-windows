@@ -52,7 +52,8 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
     const int lookout=entry_later&&kind==0x2a4&&request->appearance==14;
     const int scripted=entry_later&&kind==0x2a8&&request->appearance==12;
     const int pose_loop=entry_later&&kind==0x2a8&&request->appearance==15;
-    const int ema3=entry_r200 || (bindings->work->room==0x101 && gh_enemy2a2_is_r101_entry(request));
+    const int ema3 = gh_enemy2a2_is_r205_entry(request, bindings->work->room) || entry_r200 ||
+                     (bindings->work->room == 0x101 && gh_enemy2a2_is_r101_entry(request));
     if (root->original_vtable214!=0x448ca0 || request->object_kind!=kind ||
         (!ema3 && !entry_later && (kind!=0x2a2 || request->dependency_kind<0x2a2 ||
          request->dependency_kind>0x2a4))) {

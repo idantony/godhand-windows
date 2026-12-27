@@ -1,0 +1,73 @@
+/* Exact R20521A identity; shared behavior functions still own their state
+ * transition, MT order, current pair and native contact publication. */
+static int r205_em1a_move_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->enemy && s->runtime.motion == &s->enemy->motion.motion &&
+         s->runtime.entry == &s->enemy->entry && s->runtime.timers == &s->enemy->timers &&
+         s->runtime.entry->object.view.bytes == p && gh_r205_em1a_resource(&s->runtime.motion->b) &&
+         registered_motion(&s->runtime) && registered_own_motion_resource(s) &&
+         !invalid_registered_motion_witness(s) && positive_hp(p) &&
+         registered_stage6_owner_mirror(s, p, p[0x17c3]) &&
+         (!s->runtime.timers->held || r200_em1a_independent_shield(s, p));
+}
+/*20FF94->2109CC can return while the app4 initial loop remains bound;
+ * this is not an ended-MOT claim or a fabricated idle C1. */
+static int r205_em1a_arrival_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r205_em1a_move_owner(s, p) || s->pending_ai_pc != 0x20fbb8 || s->substate67_stage != 93 ||
+      half(p + 0x2f4) != 0x100 || p[0x2f6] != 2 || p[0x17c3] > 1 ||
+      !completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]))
+    return 0;
+  const gh_enemy_request *r = &s->runtime.entry->request;
+  const unsigned row = gh_r205_em1a_motion_row(s->runtime.motion);
+  /*4331E0[21A-202]->20FCE8: appearance0 uses the10A8 loop.
+   *433170[4]->21025C,433800[21A-202]->2102A8 uses1418.
+   *Both reach210A48's chooser with their actual phase2 variant. */
+  return (
+      (!r->appearance && (r->entry_number == 2 || r->entry_number == 3) && !p[0x2f7] && row == 0x10a8) ||
+      (r->appearance == 4 && r->entry_number == 4 && p[0x2f7] == 1 && row == 0x1418));
+}
+static int r205_em1a_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r205_em1a_move_owner(s, p) || s->runtime.motion->step_stage || s->runtime.motion->sequence_stage ||
+      s->runtime.motion->sequence_pending)
+    return 0;
+  const unsigned row = gh_r205_em1a_motion_row(s->runtime.motion);
+  if (!row)
+    return 0;
+  const unsigned stage = s->substate67_stage;
+  const uint32_t caller = s->pending_ai_pc;
+  if (caller == 0x211c08 && stage == 46 && !half(p + 0x2f4) && (row == 0x10a8 || row == 0x10b0))
+    return completed_interval_sample(s->runtime.motion, p, 0);
+  if (caller == 0x213710 && stage == 79 && row == 0x10c0)
+    return completed_interval_sample(s->runtime.motion, p, 0);
+  if (caller == 0x2130c8 && stage >= 187 && stage <= 191 && row == 0x10b0)
+    return completed_interval_sample(s->runtime.motion, p, 0);
+  if (caller == 0x2147d0 && stage == 109 && (row == 0x10e4 || row == 0x10ec))
+    return completed_interval_sample(s->runtime.motion, p, 0);
+  if (caller == 0x214298 && (stage == 59 || stage == 60 || stage == 61) && (row == 0x10cc || row == 0x10d4))
+    return completed_interval_sample(s->runtime.motion, p, 0);
+  return 0;
+}
+
+static int r205_em1a_motion_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (r205_em1a_arrival_return(s, p))
+    return 1;
+  if (!r205_em1a_move_owner(s, p))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const unsigned row = gh_r205_em1a_motion_row(m);
+  if ((s->pending_ai_pc == 0x23b968 || s->pending_ai_pc == 0x23c620) && s->substate67_stage == 105 &&
+      half(p + 0x2f4) == (s->pending_ai_pc == 0x23b968 ? 0x6b00 : 0x6c00) && p[0x2f6] == 1 && !p[0x2f7] &&
+      (row == 0x13e8 || row == 0x13f0) && p[0x436] == 1 && !(m->motion.flags & 1u) &&
+      m->sequence_time == (float)(m->motion.frames - 1))
+    return completed_interval_sample(m, p, row == 0x13e8 ? 1 : 0);
+  if (s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 106 && half(p + 0x2f4) == 0x900 &&
+      p[0x2f6] == 1 && p[0x2f7] < 2 && (row == 0x10e4 || row == 0x10ec))
+    return card_attack_ended(m, p, 26, 0) && completed_interval_sample(m, p, 0);
+  if (s->pending_ai_pc == 0x214298 && s->substate67_stage == 60 && half(p + 0x2f4) == 0x800 &&
+      p[0x2f7] <= 1 && (row == 0x10cc || row == 0x10d4))
+    return card_attack_ended(m, p, 16, 0) && completed_interval_sample(m, p, 0);
+  return 0;
+}

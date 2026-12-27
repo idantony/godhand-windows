@@ -3,6 +3,7 @@
 #include "game_enemy_em1f_clone.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_r600_wave_identity.h"
+#include "game_actor_motion_r205_carriers.h"
 #include "sdk_rotation_trig.h"
 #include "id_layout_rotation.h"
 #include <string.h>
@@ -154,6 +155,37 @@ static int em1f_camera_target(const gh_player_target_bindings *targets, const gh
   return 0;
 }
 
+/* Original2082C0 exchanges only native564 for these EM01 carriers.
+ * Camera13A73C still calls4479C8+68 ->275978 on the same live actor.
+ * Keep the resolved handle, canonical registry/model and resource generation. */
+static int r205_carrier_camera_target(const gh_player_target_bindings *targets,
+                                      const gh_title_player_view *target, const gh_actor_model *player,
+                                      uint32_t handle)
+{
+  const gh_room_pools *pools = targets ? targets->pools : NULL;
+  if (!player || !player->work || player->work->room != 0x205 || !pools || !pools->initialized ||
+      !pools->objects || pools->object_slots > pools->object_capacity || player->pools != pools ||
+      !handle || !target || !target->bytes || !enemy_camera_method(targets, target))
+    return 0;
+  for (size_t i = 0; i < pools->object_slots; i++) {
+    const gh_room_object_binding *row = pools->objects + i;
+    if (row->kind != GH_ROOM_OBJECT_ENEMY || row->handle != handle || !row->owner || !row->object)
+      continue;
+    const gh_enemy_entry *e = row->owner;
+    const gh_game_title_player *object = row->object;
+    const gh_actor_model *m = &e->initialize.model.model;
+    return object == &e->object && e->handle == handle && e->b.pools == pools &&
+           e->b.work == player->work && (!targets->init || e->b.init == targets->init) &&
+           object->view.bytes == target->bytes && object->view.size == target->size &&
+           object->view.alias_f0 == target->alias_f0 &&
+           object->view.original_vtable214 == target->original_vtable214 &&
+           m->root.bytes == target->bytes && m->root.alias_f0 == target->alias_f0 && m->enemy_entry == e &&
+           m->work == player->work && m->pools == pools && m->motion_owner &&
+           m->motion_owner->b.model == m && gh_r205_carrier_resource(&m->motion_owner->b);
+  }
+  return 0;
+}
+
 static int placed_enemy_target(const gh_player_target_bindings *targets,
  const gh_title_player_view *target,const gh_actor_model *player,unsigned kind)
 {
@@ -275,7 +307,8 @@ static gh_camera_status finish(gh_camera_envelope*s,gh_camera_follow*follow,
         (word(target.bytes+0x564)==0x21a&&!(word(target.bytes+0x640)&0xffffu))||
         (word(target.bytes+0x564)==0x201&&!target.bytes[0x1650]&&
          ((word(target.bytes+0x640)&0xffffu)==6||(word(target.bytes+0x640)&0xffffu)==7)));
-    if(target.original_vtable214==0x4479c8&&kind!=0x202&&!arena&&!devil&&!r104&&!r200&&
+    const int r205=kind==0x201&&r205_carrier_camera_target(targets,&target,s->player_model,target_handle);
+    if(target.original_vtable214==0x4479c8&&kind!=0x202&&!arena&&!devil&&!r104&&!r200&&!r205&&
        !placed_enemy_target(targets,&target,s->player_model,kind))
      return fail(f,0x13a73c,GH_CAMERA_UNSUPPORTED);
     float point[3];

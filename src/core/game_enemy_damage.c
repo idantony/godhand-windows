@@ -1,4 +1,5 @@
 #include "game_actor_motion_r200_em1a_square.h"
+#include "game_actor_motion_r205_carriers.h"
 #include "game_actor_motion_r200_em28_death.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_arena_md2.h"
@@ -26,6 +27,7 @@
 #include "game_enemy_row2.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r201_wave456.h"
+#include "game_actor_motion_r201_grab.h"
 #include "game_actor_motion_r204_unarmed.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_actor_motion_late_take.h"
@@ -4963,8 +4965,64 @@ static int r104_amplified_triangle_fall(const gh_enemy_actor *enemy,const uint8_
 
 /* 20BB40 handles exhausted HP before the live probes. Preserve the
  * placed EM01, its runtime selectors and any native right-hand weapon. */
+/* R205 retains native228/229 and EM01, including the original selector2
+ * Square contacts. Both exchanged models use the 17BD threshold of 2. */
+static int r205_carrier_square_take(const gh_enemy_actor *enemy, const gh_title_player_view *player,
+                                    int post)
+{
+  if (!enemy || !player || !player->bytes || player->size < 0x1684)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  if (!gh_r205_carrier_resource(&m->b) || !owned_reaction_invocation(enemy) ||
+      !registered_player_take(enemy, body, player, 0x201) || !square_combo_packet(body) ||
+      word(body->bytes + 0x4c) != 3 || half(body->bytes + 0x44) != 100 ||
+      word(player->bytes + 0x2f4) != 0x10b00u || word(player->bytes + 0x5e8) ||
+      word(player->bytes + 0x5fc) || body->state->heat[0x10] || p[0x17c3] > 1 || p[0x17b8] != 2 ||
+      p[0x17b9] != 2 || p[0x17ba] != 2 || p[0x17bb] != 1 || p[0x17bc] != 2 || p[0x17bd] != 2 ||
+      word(p + 0x560) != 0x3d9 || (word(p + 0x16d0) & ~0x400u) != 0x04008000u ||
+      word(p + 0x16d4) != 0x08000000u || half(p + 0x3ac) || !(number(p + 0x1740) <= 0) ||
+      !(number(p + 0x1734) <= 0) || !(number(p + 0x17cc) <= 0) || word(p + 0x6ec) || word(p + 0x6f0) ||
+      word(p + 0x708) || enemy->timers.loose || enemy->timers.room_weapon_handle ||
+      enemy->timers.room_weapon_factory || enemy->timers.room_weapon_stage ||
+      (!enemy->entry.request.entry_number ? !gh_r205_carrier_368(&m->b) : enemy->timers.held != NULL) ||
+      !registered_reaction_call(&enemy->entry, m, 2u, 1))
+    return 0;
+  const uint32_t mode = word(p + 0x2f4);
+  const unsigned hp = half(p + 0x54a), saved = word(p + 0x17ac);
+  if (post) {
+    if (!saved || saved > half(p + 0x548) || saved > 0x7fff || word(p + 0x17b4) != 3 ||
+        hp != (saved > 3 ? saved - 3 : 0) || mode != (saved > 3 ? 1u : 2u))
+      return 0;
+  } else if (!hp || hp >= 0x8000 || hp > half(p + 0x548))
+    return 0;
+  const unsigned mirror = 2u * p[0x17c3], stamp = enemy->entry.request.entry_number;
+  if (m->blend_frames == 0)
+    return (post || mode == 0x10100u) && arena_motion_sample_flags(m, p, 0x98, 0, 0, 0, 0);
+  if (m->blend_frames != 10)
+    return 0;
+  if (!stamp && arena_motion_sample_flags(m, p, 0x3e4, 10, mirror, 0, 0))
+    return post || mode == 0x16b00u || mode == 0x16c00u;
+  if (stamp && (post || mode == 0x16b00u || mode == 0x16c00u)) {
+    static const unsigned rows[] = {0x3c4, 0x3cc, 0x3d4, 0x3dc, 0x3e4, 0x3ec};
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
+      if (arena_motion_sample_flags(m, p, rows[i], 10, mirror, 0, 0))
+        return 1;
+  }
+  if (post || mode == 0x10000u || mode == 0x30000u) {
+    return arena_motion_sample_flags(m, p, stamp ? 0x98 : 0x648, 10, mirror, 0, 0) ||
+           arena_motion_sample_flags(m, p, stamp ? 0xb0 : 0x650, 10, mirror, 0, 0);
+  }
+  return 0;
+}
 static int r200_em28_last_square(const gh_enemy_actor *enemy, const uint8_t *p)
 {
+  if (enemy && p == enemy->entry.object.view.bytes && gh_r205_carrier_resource(&enemy->motion.motion.b)) {
+    const gh_title_player_view *giver = NULL;
+    return !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0], &giver) && giver &&
+           r205_carrier_square_take(enemy, giver, !half(p + 0x54a)) && half(p + 0x54a) <= 3;
+  }
   if (!enemy || !p || p != enemy->entry.object.view.bytes ||
       !gh_r200_em28_death_resource(&enemy->motion.motion.b))
     return 0;
@@ -7017,6 +7075,17 @@ static int r201_wave_square_take(const gh_enemy_actor *enemy, const gh_title_pla
   } else if (!half(p + 0x54a) || half(p + 0x54a) >= 0x8000)
     return 0;
   const unsigned dep = word(p + 0x564);
+  /* 439DC0: the same paid Square receipt can interrupt the real catch.
+   * 50C has four flag intervals; 7CC has two, in normal and Heat SEQ.
+   * Keep the original per-dependency selectors above and validate the
+   * sampled interval after the AI state is replaced by impact/death. */
+  if ((dep == 0x200 || dep == 0x202) && (post || state == 0x14b00u)) {
+    const unsigned row = gh_r201_wave_grab_row(m);
+    const unsigned intervals = row == 0x50c ? 4u : row == 0x7cc ? 2u : 0u;
+    if (intervals && (arena_motion_sample_pair(m, p, row, row + 4, 10, 0, intervals, half(p + 0x3ac)) ||
+                      arena_motion_sample_pair(m, p, row, row + 8, 10, 0, intervals, half(p + 0x3ac))))
+      return 1;
+  }
   if (dep == 0x202) {
     if ((post || state == 0x30000u || state == 0x10000u) &&
         arena_motion_sample_pair(m, p, 0x650, 0x654, 10, 0, 0, 0))
@@ -7791,7 +7860,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
          /*20A5DC must consume the same registered key-carrier Take
           * admitted at20A178, before28FB88's original HP saturation. */
          !(power == ((half(view->bytes+0x3ac)&0x100u)?6:3) && r200_em1a_square_take_phase(enemy,view->bytes,1)) &&
-         !(power==3 && (r200_em28_last_square(enemy,view->bytes)||r204_rest_last_square(enemy,view->bytes))) &&
+         !(power==3 && (r205_carrier_square_take(enemy,player,0)||r200_em28_last_square(enemy,view->bytes)||r204_rest_last_square(enemy,view->bytes))) &&
         !(power==((half(view->bytes+0x3ac)&0x100u)?6:3) && r204_armed_last_square(enemy,view->bytes)) &&
          !(power == 10 &&
            (r104_combo19_take(enemy, player, 2) || r402_wait_combo19_take(enemy, player, 0x19) ||
@@ -14053,6 +14122,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int selector3_square=em0b_square||(dependency==0x252&&rank==1&&effect==7&&em52_wait_square(enemy,player,0));
     const int r400_square=rank==1&&effect==7&&source==player&&r400_wait_square_take(enemy,player,0);
     const int r204_armed=effect==7&&rank==1&&source==player&&r204_armed_last_square(enemy,p);
+    const int r205_square=effect==7&&rank==1&&source==player&&r205_carrier_square_take(enemy,player,0);
     const int r200_em28=effect==7&&rank==1&&source==player&&r200_em28_last_square(enemy,p);
     const int r200_em1a_square=effect==7&&rank==1&&source==player&&r200_em1a_square_take(enemy,p);
     const int r200_triangle=triangle&&r200_em02_triangle(enemy,p)&&
@@ -14062,7 +14132,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      *201/202 retains selector1's initial MT draw before Give07 is declined. */
     const int r204_rest=effect==7 && rank==1 && source==player && r204_rest_last_square(enemy,p);
     const int r201_wave_square=effect==7&&rank==1&&source==player&&r201_wave_square_take(enemy,player,0);
-    const int hit_probe_selector = r201_wave_square || (r204_rest && p[0x17bc]) || r204_armed || r200_em28 || r200_square || (
+    const int hit_probe_selector = r205_square || r201_wave_square || (r204_rest && p[0x17bc]) || r204_armed || r200_em28 || r200_square || (
         !r400_idle_combo19_take(enemy, player, effect) &&
         (r102_combo19 || r402_wait_combo19_take(enemy, player, effect) || opening_pair ||
          (ordinary_punch && !boss_strike) || r102_at0b_em02_punch(enemy, p, effect) || r200_triangle || r200_em1a_square ||
@@ -14190,7 +14260,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           em03_combo||fast_melee||idle_move||grab_windup||angry_grab_windup||brace_windup||reverse_recovery)))&&
         word(player->bytes+0x5e8)==29&&
         word(body->bytes+0x4c)==12&&rank==1&&!body->state->heat[0x10];
-    const int boss_recovery=r104_combo19||r202_square||r104_recovery||r104_ordinary||r104_triangle||em27_punch;
+    const int boss_recovery=r205_square||r104_combo19||r202_square||r104_recovery||r104_ordinary||r104_triangle||em27_punch;
     const int r200_em1a=triangle&&r200_em1a_triangle(enemy,p)&&word(body->bytes+0x4c)==12&&
         half(body->bytes+0x44)==0xa&&rank==1&&word(player->bytes+0x2f4)==0x00010b00u&&
         (word(p+0x2f4)==0x00010900u||word(p+0x2f4)==0x00010101u);
@@ -16189,7 +16259,9 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
                              !p[0x2f6] && !p[0x2f7]) ||
                             ((half(p + 0x2f4) == 0x2100 || r104_square_brace_is_exposed(p)) &&
                              r104_player_punch(enemy, p, effect)));
-    const int r200_punch=effect==7&&(r200_em1a_square_take(enemy,p)||r200_em28_last_square(enemy,p));
+    const gh_title_player_view *r205_giver=NULL;
+    const int r205_post=!gh_hitarea_object_last_hit_actor(body,&r205_giver)&&r205_giver&&r205_carrier_square_take(enemy,r205_giver,1);
+    const int r200_punch=effect==7&&(r205_post||r200_em1a_square_take(enemy,p)||r200_em28_last_square(enemy,p));
     const int r200_amplified_square=r200_punch&&amplified&&effect==7&&
         gh_r200_em1a_square_resource(&enemy->motion.motion.b)&&word(p+0x17b4)==6&&
         word(body->bytes+0x4c)==3&&r200_em1a_square_take(enemy,p);
@@ -16894,7 +16966,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
           !p[0x2f6] && !p[0x2f7]) ||
          ((reaction == 0x2100 || r104_square_brace_is_exposed(p)) &&
           r104_player_punch(enemy, p, take_effect)));
-    const int r200_punch=take_effect==7&&!call->effect&&(r200_em1a_square_take(enemy,p)||r200_em28_last_square(enemy,p));
+    const int r200_punch = take_effect == 7 && !call->effect &&
+                           (r205_carrier_square_take(enemy, player, 1) || r200_em1a_square_take(enemy, p) ||
+                            r200_em28_last_square(enemy, p));
     const int stamp8_square=!call->effect&&r100_stamp8_square_post(enemy,p,body);
     const int r105_square=take_effect==7&&!call->effect&&(r105_combo_square(enemy,p,body,player,R105_DAMAGE)||
         r105_expired_counter_take(enemy,p,body,player,1));

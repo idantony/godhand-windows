@@ -77,7 +77,15 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
   const int em03_effect=kind==0&&(profile&0xffffu)==0xa8u;
   const int catapult=kind==0&&profile==0x00130000u;
   const int em11=kind==8&&profile==0x00040069u&&actor&&actor->size==0x790&&actor->bytes[0x2fe]==0xb8&&actor->bytes[0x2ff]==3;
-  const int om359=(kind==3&&profile==0x00030001u)||(kind==0xb&&profile==0x000b0001u);
+  /* 2C7F00 attaches OM59 hold and retract rows in mode 1. A motion
+   * change releases both families before rebinding the attack. */
+  const int arm_sequence =
+      kind == 1 && (profile & 0xffffu) == 1 &&
+      ((ambient_index >= 7 && ambient_index <= 9) || (ambient_index >= 12 && ambient_index <= 14)) &&
+      actor && actor->bytes && actor->size == 0xa00 && actor->original_vtable214 == 0x427cf0 &&
+      (rd(actor->bytes + 0x2fc) >> 16) == 0x359;
+  const int om359 =
+      (kind == 3 && profile == 0x00030001u) || (kind == 0xb && profile == 0x000b0001u) || arm_sequence;
   /* OM37E's BD:1F trail shares the mode 8 impact release with
    * OM365. Validate each linked emitter and particle against its owner. */
   const int pod = kind == 8 && (profile == 0x00010206u || profile == 0x00510058u ||

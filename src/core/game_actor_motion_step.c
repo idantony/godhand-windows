@@ -1,5 +1,6 @@
 #include "game_actor_motion_r200_em29_368.h"
 #include "game_actor_motion_r202_escort_death.h"
+#include "game_actor_motion_r201_small_hurt.h"
 #include "game_actor_motion_r201_wave_death.h"
 #include "game_actor_motion_r200_em28_death.h"
 #include "game_actor_motion_r200_em1a_square.h"
@@ -429,6 +430,8 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(gh_em56_deflect_clip(s))return admitted|8u;
  /*24C3C8 raises434:8 before its first157C18 sample. */
  if(gh_r200_em00_short_catch_bound(s))return admitted|8u;
+ if(gh_r201_wave_grab_parameters(&s->b,s->motion.offset,s->sequence_offset,s->start_frame_bits,s->blend_frames,s->flags)&&
+    gh_actor_motion_matches_enemy_call(model->enemy_entry,s,2,1,0))return admitted|8u;
  if(gh_r200_square_recoil_bound(s)||gh_r200_em1a_square_front_bound(s))return admitted|8u;
  if(gh_r200_em29_368_wait_bound(s))return admitted|8u;
  if(gh_r200_em28_death_bound(s))return admitted|8u;
@@ -625,6 +628,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
     model->root.original_vtable214==0x4479c8&&model->root.size>=0x17b8&&!half(p+0x640)&&
     half(p+0x2f4)==0x0801&&p[0x2f7]==2&&p[0x2f6]<=4&&rd(p+0x17b4)==20)
   return 0x48u;
+ if(gh_r201_small_hurt_bound(s)&&rd(p+0x2f4)==0x10001u)return admitted|8u;
  if(kind!=0x202)return 0x40u;
  /* 25FA18 sets the same sample bit for the R100 transform death clip. */
  if(model->root.size>=0x642&&dependency==0x200&&half(p+0x640)==8&&

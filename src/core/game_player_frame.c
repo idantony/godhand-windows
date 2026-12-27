@@ -24,6 +24,7 @@
 #include "game_actor_motion_r202_escort29.h"
 #include "game_actor_motion_r202_grab_receiver.h"
 #include "game_om307.h"
+#include "game_om359.h"
 #include "game_om_frame.h"
 #include "game_om_plank.h"
 #include "game_om_r202_dagger.h"
@@ -1293,6 +1294,39 @@ static int registered_arena_boss_source(const gh_player_frame_bindings *b,
 
 #include "game_player_r700_native_melee_take.inc"
 
+/* 1AB39C and the spin finish use the same Give52 packet. The timed
+ * sphere can already be inactive when 109928 consumes the contact. */
+static int r201_arm_take_source(const gh_player_frame_bindings *b, const gh_title_player_view *source,
+                                unsigned power)
+{
+  if (!b->model || !b->model->pools || !source || source->size != 0xa00 || b->work->room != 0x201 ||
+      source->original_vtable214 != 0x427cf0 || half(source->bytes + 0x2fe) != 0x359 ||
+      (power != 40 && power != 60))
+    return 0;
+  const gh_room_pools *pools = b->model->pools;
+  if (!pools->initialized || !pools->objects || pools->object_slots > pools->object_capacity)
+    return 0;
+  for (size_t i = 0; i < pools->object_slots; i++) {
+    const gh_room_object_binding *r = pools->objects + i;
+    if (r->kind != GH_ROOM_OBJECT_OM || !r->owner || !r->object)
+      continue;
+    const gh_om_object *object = r->object;
+    if (source != &object->view || !object->initialization)
+      continue;
+    const gh_om_factory *factory = NULL;
+    const gh_om359_state *arm = (const gh_om359_state *)object->initialization;
+    if (gh_om359_registered_owner(&arm->common.model, &factory) != object || factory != r->owner ||
+        object->handle != r->handle || arm->common.model.work != b->work || arm->stage != 17 ||
+        !arm->attack_created || arm->attack.fallback || arm->attack.state != b->init ||
+        !arm->attack.bytes || arm->attack.group != 1 || arm->attack.size != 0x60)
+      return 0;
+    gh_title_player_view *owner = NULL;
+    return !gh_hitarea_object_actor(&arm->attack, &owner) && owner == source &&
+           half(arm->attack.bytes + 0x46) == 0x52 && w(arm->attack.bytes + 0x4c) == power;
+  }
+  return 0;
+}
+
 static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_player_frame_bindings*b=&s->b;uint8_t*p=b->player->view.bytes;uint32_t pc=0;
  if(!s->damage_stage){if(w((const uint8_t*)b->work+0x58c)&8){s->damage_stage=7;return GH_PLAYER_FRAME_OK;}float timer=number(w(p+0x15d0)),cooldown=number(w(p+0x54c));if(!isfinite(timer)||!isfinite(cooldown))return fail(s,0x12cae0,GH_PLAYER_FRAME_NUMERIC);s->damage_stage=(uint8_t)(timer<=0&&cooldown<=0?1:3);}
  if(s->damage_stage==1){if(!b->scene_at)return fail(s,0x2c2490,GH_PLAYER_FRAME_UNSUPPORTED);if(!b->player->view.alias_f0)return fail(s,0x2db6b0,GH_PLAYER_FRAME_ARGUMENT);float point[3];memcpy(point,b->player->view.alias_f0,12);uint32_t values[3];int hit;gh_scene_at_status e=gh_scene_at_damage_region_002c2490(b->scene_at,point,values,&hit,&pc);if(e)return fail(s,pc?pc:0x2c2490,e==GH_AT_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);if(hit){memcpy(p+0x15e0,values,12);put(p+0x15d0,0x42b40000);s->damage_region_hit=1;s->pending_effect=(gh_player_frame_effect_request){&b->player->view,0x4b,0,0,UINT32_MAX,-1,0};s->damage_stage=2;}else s->damage_stage=3;}
@@ -1358,6 +1392,11 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     /* 1B1070 publishes Give48 50. 109928 applies 38 and queues the other 12. */
     if (s->pending_damage_kind != 0x48 || s->pending_damage != 38 || w(p + 0x160c) != 12 ||
         w(take + 0x4c) != 50 || w(take + 0x40) != UINT32_MAX || half(take + 0x44))
+      return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
+  } else if (s->pending_damage_kind == 0x52 && r201_arm_take_source(b, source, w(take + 0x4c))) {
+    const int power = (int)w(take + 0x4c);
+    if (s->pending_damage != power - power / 4 || w(p + 0x160c) != (uint32_t)(power / 4) ||
+        w(take + 0x40) != UINT32_MAX || half(take + 0x44) || w(take + 0x60) != 3u)
       return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
   } else if (catapult_impact) {
     /* Reuse109928's already committed quarter split and the common

@@ -269,7 +269,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
     const int r200_wave=dependency==0x201&&(stamp==6||stamp==7)&&!p[0x2f7]&&
         gh_enemy201_is_r200_entry(&runtime->entry->request,work->room);
     /*439DC0[224-202] ->234DE0: R701 EM24 uses the same50C grab. */
-    const int em00 = r600_em01_grab_source(s, p) || gh_r702_em24_binding(&motion->b) ||
+    const int em00 = gh_r201_wave_grab_resource(&motion->b)==1u || r600_em01_grab_source(s, p) || gh_r702_em24_binding(&motion->b) ||
                      gh_r701_melee_resource(&motion->b, 0x224) || r402_md0_default_grab_owner(s, p) ||
                      dependency == 0x200 || r105_exchanged_enemy(work, p) || r101_key_carrier ||
                      r200_wave || registered_exchanged_grab_owner(s, p);
@@ -579,7 +579,12 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             if (reached && em65_grab) {
               enemy_decision(p, 0, 0x5e, 0);
               s->substate67_stage = GRAB_PLAYER;
-            } else if (reached && (em13_grab||gh_r200_grab_resource(&motion->b))) {
+            } else if (reached && gh_r201_wave_grab_resource(&motion->b) == 1u) {
+              /*2358A8 publishes4D/arg2 directly; it does not run the
+               * unrelated shield/devil solid-disable prelude. */
+              enemy_decision(p, 0, 0x4d, 0);
+              s->substate67_stage = GRAB_PLAYER;
+            } else if (reached && (em13_grab || gh_r200_grab_resource(&motion->b))) {
               /*2358D4 calls PL00 directly;2363E8 disables the solid.*/
               enemy_decision(p, 0, 0x4e, 0);
               s->substate67_stage = GRAB_PLAYER;

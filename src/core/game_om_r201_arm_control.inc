@@ -352,6 +352,10 @@ static gh_object_step_status r201_arm_sequence_effect(gh_om_frame_state *f, uint
       arm->pending_frame = NULL;
       return fail(f, 0x14fb48, pc, GH_OBJSTEP_UNSUPPORTED);
     }
+    if ((record[10] & 4) && f->object->view.bytes[0x436]) {
+      arm->pending_frame = NULL;
+      continue;
+    }
     if (!f->activation_effect.active || f->activation_effect.complete) {
       const gh_effect_create_request request = {.bank = 1,
                                                 .index = record[8],

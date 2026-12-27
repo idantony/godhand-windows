@@ -1227,6 +1227,13 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
       word(object->view.bytes+0x2f4)==3&&(word(object->view.bytes+0x9d0)&0xc0000000u)==0xc0000000u;
  /* The placed R101 cylinder's 18DCE0 and the layered 19C610 release
   * the same +650 hit area before calling 1C7DE0. */
+ /* R205 EA8 marks dr_01 with 312708 after moving the collision key.
+  * Admit its 1B6F38 descriptor during the regular mode-3 sweep. */
+ if (kind == 0x40f)
+   return factory->bindings.work && factory->bindings.work->room == 0x205 && object->source.type == 0x40f &&
+          object->view.bytes && object->view.size >= 0x5a4 && object->view.original_vtable214 == 0x428a20 &&
+          (word(object->view.bytes + 0x5a0) & 1u) && object->initialization &&
+          object->initialization->model.root.bytes == object->view.bytes;
  if(kind==0x40e)return gh_ol0e_registered_owner(&object->initialization->model,NULL)==object;
  if(kind==0x31f)return gh_om31f_registered_owner(&object->initialization->model,NULL)==object;
  if(kind==0x30b||kind==0x30c)return factory->bindings.work&&factory->bindings.work->room==0x101;

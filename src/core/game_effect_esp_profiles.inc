@@ -999,7 +999,9 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
      ev7a_world_model(e,attack_profile,w(source.payload+0x110),source.record);
  if (type == 4 && !em65_player_effect && !event_model && !r704_step_model && !r704_fx_emitter(e, &source) &&
      !gh_effect_em6a_entry_emitter_is_bound(&source) && !radial && !paired_kick && !roulette_charge &&
-     !om307_child && !held_impact && !devil_player_hold && !shield_player_hold) {
+     !om307_child && !held_impact && !devil_player_hold && !shield_player_hold &&
+     !((attack_profile >> 16) >= 4 && (attack_profile >> 16) <= 9 &&
+       (r[0xbe] == 5 || ((attack_profile >> 16) >= 7 && !r[0xbe])) && om359_emitter_bound(e, &source, 0))) {
    const uint32_t tag = w(source.payload + 0x18c);
    const int paired_throw = tag == 0x003b006cu && (r103_boss_throw_effect_row(r, 0x3b, 10) ||
                                                    r103_boss_throw_effect_row(r, 0x3b, 11));

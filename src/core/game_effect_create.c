@@ -8,6 +8,7 @@
 #include "game_actor_motion_r204_far_exchange.h"
 #include "game_actor_motion_r204_unarmed_death.h"
 #include "game_actor_motion_r201_wave_death.h"
+#include "game_actor_motion_r200_em28_death.h"
 #include "game_actor_motion_r204_3b7_death.h"
 #include "game_enemy_em60_sequence_fx.h"
 #include "game_enemy_em1f_clone.h"
@@ -106,6 +107,16 @@ static int om3ae_effect_record(const gh_game_effects *,uint32_t,gh_effect_view);
 static int om3bb_effect_record(const gh_game_effects *,uint32_t,gh_effect_view);
 static int om365_effect_record(const gh_game_effects *,uint32_t,gh_effect_view);
 static int om350_effect_record(const gh_game_effects *,uint32_t,gh_effect_view);
+static int om359_sequence_index(unsigned index)
+{
+  return (index >= 4 && index <= 9) || (index >= 12 && index <= 14);
+}
+static unsigned om359_est_count(unsigned index)
+{
+  if (om359_sequence_index(index))
+    return index <= 6 ? 10 : index <= 9 ? 8 : 2;
+  return index == 3 ? 1 : index == 10 ? 8 : index == 11 ? 3 : 0;
+}
 static int om359_effect_record(const gh_game_effects *,uint32_t,gh_effect_view);
 static int om425_effect_record(const gh_ol25_state *,gh_effect_view);
 static int om31f_effect_record(const gh_game_effects *,uint32_t,gh_effect_view);
@@ -2834,13 +2845,13 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
     (scale&0x80000000u)||(scale&0x7f800000u)==0x7f800000u)return GH_EFFECT_UNSUPPORTED;
  const gh_title_player_view *actor=request->actor;
  const int held_impact=request->bank==0xa8&&request->index==0x19&&request->mode==-1;
- if (request->bank == 1 && (request->index == 3 || request->index == 4 || request->index == 5)) {
+ if (request->bank == 1 && om359_sequence_index(request->index)) {
    /*14FB48's OM59 SEQ carries mode in queue+4. The true synchronous
    * producer is authenticated again before creating any native emitter. */
    if (!work || work->room != 0x201 || !actor->bytes || actor->size != 0xa00 ||
        actor->alias_f0 != actor->bytes + 0xb0 || actor->original_vtable214 != 0x427cf0 ||
        w(actor->bytes + 0x214) != 0x427cf0 || h(actor->bytes + 0x2fe) != 0x359 ||
-       request->mode != (request->index == 4 ? -1 : 1) || scale != w(actor->bytes + 0x114))
+       request->mode != (request->index <= 6 ? -1 : 1) || scale != w(actor->bytes + 0x114))
      return GH_EFFECT_UNSUPPORTED;
  } else if (held_impact) {
    if (scale != 0x3f800000u || !actor->bytes || actor->size < 0x300 ||
@@ -7013,7 +7024,7 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
      ((!c->request.bank && c->request.index == 7) || (c->request.bank == 1 && c->request.index == 0xa)) &&
      !gh_om359_control_effect_request(b->model, c))
    return fail(c, 0x303a30, GH_EFFECT_UNSUPPORTED);
- if (c->request.bank == 1 && (c->request.index == 3 || c->request.index == 4 || c->request.index == 5) &&
+ if (c->request.bank == 1 && (c->request.index == 3 || om359_sequence_index(c->request.index)) &&
      c->request.actor && c->request.actor->size == 0xa00 && h(c->request.actor->bytes + 0x2fe) == 0x359 &&
      !(c->request.index == 3 && c->request.mode == 3) && !gh_om359_sequence_effect_request(b->model, c))
    return fail(c, 0x14fb48, GH_EFFECT_UNSUPPORTED);
@@ -8966,6 +8977,8 @@ static int standing_dust_source(const gh_actor_model *m, const gh_title_player_v
           gh_r204_3b7_death_resource(&m->motion_owner->b)||
           gh_r204_unarmed_death_resource(&m->motion_owner->b)||
           gh_r201_wave_death_resource(&m->motion_owner->b)||
+          (m->work->room==0x205 && gh_r200_em28_death_row(m->motion_owner) &&
+           gh_actor_motion_matches_enemy_call(e,m->motion_owner,2,1,0))||
           (m->work->room == 0x101 && gh_effect_registered_r101_em27_short_owner(m, a) &&
            h(a->bytes + 0x640) == 9 && w(a->bytes + 0x560) == 0x3e3) ||
           (m->work->room == 0x803 && (gh_r803_native_take19_binding(&m->motion_owner->b) ||
@@ -9454,37 +9467,47 @@ static int om359_explosion_particle(const gh_game_effects *e, const gh_effect_es
 static int om359_effect_record(const gh_game_effects *effects,uint32_t profile,gh_effect_view row)
 {
  const unsigned index=profile>>16;
- if((profile&0xffffu)!=1||(index!=3&&index!=4&&index!=5&&index!=0xa&&index!=0xb)||!row.bytes||row.size!=0x2f0)return 0;
- gh_effect_view est;const unsigned count=index==3?1:(index==4||index==5)?10:index==0xa?8:3;
+ const unsigned count=om359_est_count(index);
+ if((profile&0xffffu)!=1||!count||!row.bytes||row.size!=0x2f0)return 0;
+ gh_effect_view est;
  if(gh_effect_est_at_00306030(effects,1,index,&est)||!est.bytes||est.size<16+count*0x2f0||w(est.bytes+4)!=count)return 0;
  for(unsigned i=0;i<count;i++)if(row.bytes==est.bytes+16+i*0x2f0){
   const uint8_t *r=row.bytes;
-  if (index == 0xa) {
-    static const uint64_t hashes[8] = {UINT64_C(0x094bf0283133a508), UINT64_C(0xac83fac5b463a16a),
-                                       UINT64_C(0x2f8e6db4944b9ee8), UINT64_C(0x40519990a27ca842),
-                                       UINT64_C(0xb91957cc447f601b), UINT64_C(0x946ea0bc0b4333d2),
-                                       UINT64_C(0x7c121503315cba9e), UINT64_C(0xe54f3042e538daf6)};
+  if (om359_sequence_index(index) || index == 10) {
+    /* Disambiguate the three authored variants, including entries with
+     * identical particle types but different lifetime and part data. */
+    static const uint64_t hashes[15][10] = {
+        [4] = {UINT64_C(0x6cb8fd48f196d448), UINT64_C(0x330f85862c4c8357), UINT64_C(0xed696d20aee5a8b9),
+               UINT64_C(0x5bc17f7aafd76113), UINT64_C(0xc1cddb47017e2ffc), UINT64_C(0xe798bcc2499ab9f7),
+               UINT64_C(0x3c0a4178ed93bdbe), UINT64_C(0x67ef624ae783d8df), UINT64_C(0xb0ac664b5b257440),
+               UINT64_C(0x77406720e867512d)},
+        [5] = {UINT64_C(0xd11de239fbc54be2), UINT64_C(0x10a74bd65d4e0fe2), UINT64_C(0x0f9eebff4b168b2b),
+               UINT64_C(0x5bc17f7aafd76113), UINT64_C(0xc1cddb47017e2ffc), UINT64_C(0x8f03d75c71b655a6),
+               UINT64_C(0xacf41f0e90c958fe), UINT64_C(0x88d0ca24403d2bc8), UINT64_C(0xa7dbed7b80fa0480),
+               UINT64_C(0x941e06ec3252c594)},
+        [6] = {UINT64_C(0xf48d42a717f13ded), UINT64_C(0xe28d3bc623a5ff70), UINT64_C(0xdcbb2e3a192b5e98),
+               UINT64_C(0x5bc17f7aafd76113), UINT64_C(0xc1cddb47017e2ffc), UINT64_C(0x7b0d237cf35daf5b),
+               UINT64_C(0x9e985193a0eaff56), UINT64_C(0x7ad8587f0ac42efb), UINT64_C(0x046c857c0a1d05b7),
+               UINT64_C(0x9a3d66e5912c9011)},
+        [7] = {UINT64_C(0xb210400330f10ed1), UINT64_C(0xbc8ff28a59a45414), UINT64_C(0x7f54c07e0446f039),
+               UINT64_C(0xa1d9064b364ed9d8), UINT64_C(0x12b3103f3ed1b7cf), UINT64_C(0xa92f1766c3728f3e),
+               UINT64_C(0xe358affcdf9e8aba), UINT64_C(0x875b385ee2dd9884)},
+        [8] = {UINT64_C(0xc579cd0ac298ee20), UINT64_C(0x0596d4ba7c102461), UINT64_C(0x7f54c07e0446f039),
+               UINT64_C(0xa1d9064b364ed9d8), UINT64_C(0x718aecbd649bfae6), UINT64_C(0x0940633ba11cd07e),
+               UINT64_C(0x5e23a8e13523107a), UINT64_C(0x1f381545b27a9a44)},
+        [9] = {UINT64_C(0x5f6626190f92dd97), UINT64_C(0x998931fee7dfc4fe), UINT64_C(0x7f54c07e0446f039),
+               UINT64_C(0xa1d9064b364ed9d8), UINT64_C(0x213bf7f167f0db3f), UINT64_C(0x5b50d6e7ac02c766),
+               UINT64_C(0xd217b15458abb012), UINT64_C(0x8c30677ab47f8587)},
+        [10] = {UINT64_C(0x094bf0283133a508), UINT64_C(0xac83fac5b463a16a), UINT64_C(0x2f8e6db4944b9ee8),
+                UINT64_C(0x40519990a27ca842), UINT64_C(0xb91957cc447f601b), UINT64_C(0x946ea0bc0b4333d2),
+                UINT64_C(0x7c121503315cba9e), UINT64_C(0xe54f3042e538daf6)},
+        [12] = {UINT64_C(0x6f1a9df93f98532f), UINT64_C(0x62e5b8e3cb515932)},
+        [13] = {UINT64_C(0x6f812fbc7483ab6f), UINT64_C(0x2691ab1fcf5e5972)},
+        [14] = {UINT64_C(0x839778061870e41f), UINT64_C(0x268a53346793fba5)}};
     uint64_t hash = UINT64_C(14695981039346656037);
     for (unsigned j = 0; j < 0x2f0; j++)
       hash = (hash ^ r[j]) * UINT64_C(1099511628211);
-    return hash == hashes[i];
-  }
-  if (index == 4 || index == 5) {
-    /* Actual R201 room EFF: windup and hold retain distinct complete rows.
-    * Types00/04/07/18 borrow part5; 1A/14 borrow part0. */
-    static const uint64_t hashes[2][10] = {
-        {UINT64_C(0x6cb8fd48f196d448), UINT64_C(0x330f85862c4c8357), UINT64_C(0xed696d20aee5a8b9),
-         UINT64_C(0x5bc17f7aafd76113), UINT64_C(0xc1cddb47017e2ffc), UINT64_C(0xe798bcc2499ab9f7),
-         UINT64_C(0x3c0a4178ed93bdbe), UINT64_C(0x67ef624ae783d8df), UINT64_C(0xb0ac664b5b257440),
-         UINT64_C(0x77406720e867512d)},
-        {UINT64_C(0xd11de239fbc54be2), UINT64_C(0x10a74bd65d4e0fe2), UINT64_C(0x0f9eebff4b168b2b),
-         UINT64_C(0x5bc17f7aafd76113), UINT64_C(0xc1cddb47017e2ffc), UINT64_C(0x8f03d75c71b655a6),
-         UINT64_C(0xacf41f0e90c958fe), UINT64_C(0x88d0ca24403d2bc8), UINT64_C(0xa7dbed7b80fa0480),
-         UINT64_C(0x941e06ec3252c594)}};
-    uint64_t hash = UINT64_C(14695981039346656037);
-    for (unsigned j = 0; j < 0x2f0; j++)
-      hash = (hash ^ r[j]) * UINT64_C(1099511628211);
-    return hash == hashes[index - 4][i];
+    return hash == hashes[index][i];
   }
   if(r[0x128]||r[0x136]||w(r+4)!=0x00800000u)return 0;
   if(index==3)return w(r)==0x1e308010u&&r[0xbe]==0xff&&r[0x133]==0x26&&r[0x12e]==37&&
@@ -9495,10 +9518,9 @@ static int om359_effect_record(const gh_game_effects *effects,uint32_t profile,g
 }
 static int om359_issued_mode(unsigned index, uint32_t mode)
 {
-  return index == 3   ? (mode == 3u || mode == 1u)
-         : index == 4 ? mode == UINT32_MAX
-         : index == 5 ? mode == 1u
-                      : (index==0xa&&mode==0xau)||(index==0xb&&mode==0xbu);
+  if (om359_sequence_index(index))
+    return mode == (index <= 6 ? UINT32_MAX : 1u);
+  return (index == 3 || index == 10 || index == 11) && mode == index;
 }
 static int om359_captured_owner(const object_effect_owner *captured,const gh_title_player_view *actor)
 {
@@ -9513,7 +9535,7 @@ static int om359_emitter_bound(const gh_game_effects *effects,const gh_effect_em
     v->payload_size!=0x260||!v->actor||v->actor!=v->selector||
     !om359_effect_record(effects,w(v->payload+0x18c),v->record))return 0;
  const unsigned index=w(v->payload+0x18c)>>16;
- if(!om359_issued_mode(index,w(v->payload+0x110))||(root?index!=3:(index!=4&&index!=5&&index!=0xa&&index!=0xb))||
+ if(!om359_issued_mode(index,w(v->payload+0x110))||(root ? index != 3 : index == 3)||
     (root?(v->model||v->part):(!v->model||!v->part)))return 0;
  const uintptr_t base=(uintptr_t)effects->native->emitters,at=(uintptr_t)v->payload;
  if(at<base||at-base>=256u*0x260u||(at-base)%0x260u)return 0;
@@ -13250,6 +13272,11 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
  if(r505_electric_distortion_bound(e,v))return 1;
  if(v&&v->type==7&&r704_fx_esp(e,v))return 1;
  if(v&&v->type==7&&om350_particle_bound(e,v)&&w(v->payload+0x23a)==0x000b0001u)return 1;
+ if (v && v->type == 7 && om359_particle_bound(e, v)) {
+   const uint32_t tag = w(v->payload + 0x23a);
+   return (tag == 0x00040001u || tag == 0x00050001u || tag == 0x00060001u || tag == 0x000a0001u) &&
+          v->record.bytes[0xbe] == 5;
+ }
  /* Original EM60 B8:2 row0 is attached ESP07. Its issued receipt
   * already proves canonical native slot/serial, source epoch and EST row. */
  if(v&&v->type==7&&em60_attack_esp_bound(e,v))return 1;
@@ -13766,6 +13793,14 @@ int gh_effect_model_esp_actor_is_bound(const gh_game_effects *e,const gh_effect_
  /* OM3B8 original69:9 row2: retain the canonical actor/record certificate
   * for Init, Move, model child teardown and commit through the shared ESP14. */
  if(view&&view->type==0x14&&om3b8_particle_bound(e,view))return 1;
+ /* The two arm animations retain the room EST across the lifetime of the
+  * model children. The parent emitter slot may have been recycled. */
+ if (view && (view->type == 4 || view->type == 0x14) && om359_particle_bound(e, view)) {
+   const uint32_t profile = w(view->payload + 0x23a);
+   const unsigned index = profile >> 16, part = view->record.bytes[0xbe];
+   return index >= 4 && index <= 9 &&
+          (view->type == 4 ? part == 5 || (index >= 7 && part == 0) : index <= 6 && !part);
+ }
  if(view&&view->type==0x14&&view->payload&&w(view->payload+0x23a)==0x9a0058u&&mixed803_esp_bound(e,view))return 1;
  if(view&&(view->type==4||view->type==0x14)&&r704_fx_esp(e,view))return 1;
  if(view&&view->type==4&&view->payload&&w(view->payload+0x23a)==0x002800bdu&&

@@ -4,6 +4,7 @@
 #include "game_enemy_row2.h"
 #include "game_actor_motion_r802_take19.h"
 #include "game_actor_motion_r701_walk.h"
+#include "game_actor_motion_r201_grab.h"
 #include <string.h>
 static inline uint32_t gh_r402_short_word(const uint8_t *p)
 {
@@ -26,6 +27,7 @@ static inline int gh_r802_short_lender(const gh_actor_model *m)
 /* The two certified MD0 lenders share the original 50C/518/520/538 family. */
 static inline int gh_r402_short_lender(const gh_actor_model *m)
 {
+  if(m&&m->motion_owner&&m->motion_owner->b.model==m&&gh_r201_wave_grab_resource(&m->motion_owner->b)==1u)return 1;
   if(gh_r802_short_lender(m))return 1;
   /*439DC0[228-202]=234DE0, matching201's original MD0 underflow. */
   if (m && m->enemy_entry && m->motion_owner && m->motion_owner->b.model == m &&

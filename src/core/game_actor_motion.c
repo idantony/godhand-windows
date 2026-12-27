@@ -15,8 +15,12 @@
 #include "game_actor_motion_r204_far_exchange.h"
 #include "game_actor_motion_r204_md2_locomotion.h"
 #include "game_actor_motion_r204_unarmed_death.h"
+#include "game_actor_motion_r205_carriers.h"
+#include "game_actor_motion_r201_small_hurt.h"
 #include "game_actor_motion_r201_wave_death.h"
+#include "game_actor_motion_r205_em1a.h"
 #include "game_actor_motion_r201_guard_attack.h"
+#include "game_actor_motion_r201_solo_locomotion.h"
 #include "game_actor_motion_r204_3b7_death.h"
 #include "game_actor_motion_em60_heavy22.h"
 #include "game_actor_motion_r506_grab.h"
@@ -1835,6 +1839,7 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
  if(gh_r200_em29_368_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_em28_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_em1a_square_death_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r205_em1a_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_em1a_group_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(registered_r200_em1a_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r103_twin_dead_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -2268,9 +2273,22 @@ static int registered_state71_idle_seek(const gh_actor_motion_bindings *b,size_t
     e->request.dependency_kind==0x21a&&gh_enemy_stage6_is_cem00_entry(&e->request,b->work->room)&&
     e->request.entry_number==half(p+0x640)&&rd(p+0x1644)==e->request.flags&&
     rd(p+0x564)==(e->request.dependency_flags?0x22cu:0x21au);
- return (((exchanged||placed)&&e->request.dependency_kind==0x200)||stage6)&&
-    b->work==e->b.work&&b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent&&
-    motion==rd(b->resource+0x41c)&&candidate==rd(b->resource+0x420);
+ /* R205 A18 SetEm places two EM01/21A reinforcements. 23F118
+  * uses their serial modulo three, just like other appearance-2 actors. */
+ const int lever_pair =
+     b->work->room == 0x205 && half(p + 0x2fe) == 0x201 && e->request.object_kind == 0x201 &&
+     rd(p + 0x564) == 0x21a && e->request.dependency_kind == 0x21a && !e->request.dependency_flags &&
+     e->request.flags == 0x40000000u && rd(p + 0x1644) == e->request.flags && rd(p + 0x1648) == 0x21a &&
+     !rd(p + 0x164c) && e->request.appearance == 2 && p[0x1650] == 2 &&
+     (e->request.entry_number == 8 || e->request.entry_number == 9) &&
+     p[0x1651] == e->request.entry_number && half(p + 0x640) == e->request.entry_number && !p[0x17c3] &&
+     !p[0x2f7] && e->object.view.bytes == p && b->model == &e->initialize.model.model &&
+     e->resource.kind == 0x201 && e->resource.file_extent_known && e->resource.file_extent == 5101120 &&
+     e->resource.file_extent <= e->resource.size;
+ return (((exchanged || placed) && e->request.dependency_kind == 0x200) || stage6 || lever_pair) &&
+        b->work == e->b.work && b->resource == e->resource.bytes &&
+        b->resource_bytes == e->resource.file_extent && motion == rd(b->resource + 0x41c) &&
+        candidate == rd(b->resource + 0x420);
 }
 
 /* Original246698 entry: the authored1A group seeks its own dependency row
@@ -3100,7 +3118,11 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r704_hold_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r506_entry_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_md2_locomotion_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r201_solo_evade_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r201_solo_idle_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r201_guard_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r201_small_hurt_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r205_carrier_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r201_wave_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_unarmed_death_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_death_parameters(b,motion,candidate,start,blend,flags))return 1;
