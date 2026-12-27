@@ -4,10 +4,12 @@ static int r402_md0_recovery_voice(const struct voice *v, const gh_sequence_soun
 {
   const gh_actor_model *model = v->model;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
-  if (!e || !model->work || model->work->room != 0x402 || model != &e->initialize.model.model ||
-      !gh_enemy_stage4_is_cem00_entry(&e->request, 0x402) || e->request.object_kind != 0x20a ||
-      e->request.dependency_kind != 0x240 || e->request.entry_number || e->request.appearance ||
-      e->request.flags || e->request.dependency_flags || e->initialize.model.occurrence ||
+  const int bridge = gh_r408_bridge_short_lender(model);
+  if (!e || !model->work || model != &e->initialize.model.model ||
+      (!bridge && (model->work->room != 0x402 || !gh_enemy_stage4_is_cem00_entry(&e->request, 0x402) ||
+                   e->request.entry_number || e->request.flags)) ||
+      e->request.object_kind != 0x20a || e->request.dependency_kind != 0x240 || e->request.appearance ||
+      e->request.dependency_flags || e->initialize.model.occurrence ||
       !gh_enemy_entry_model_has_registered_resource(model) || !e->resource.file_extent_known ||
       e->resource.file_extent != 4351616u || e->resource.file_extent > e->resource.size ||
       model->root.bytes != e->object.view.bytes || model->root.size < 0x186c || v->direct_request ||
@@ -16,7 +18,8 @@ static int r402_md0_recovery_voice(const struct voice *v, const gh_sequence_soun
     return 0;
   const uint8_t *p = model->root.bytes;
   int32_t key = 0;
-  if (w(p + 0x564) != 0x240 || h(p + 0x640) || p[0x1650] || p[0x1651] || w(p + 0x1644) ||
+  if(w(p+0x564)!=0x240||h(p+0x640)!=e->request.entry_number||p[0x1650]||
+     p[0x1651]!=e->request.entry_number||w(p+0x1644)!=(bridge?0x44000000u:0u)||
       w(p + 0x1648) != 0x240 || w(p + 0x164c) || !e->b.banks ||
       gh_enemy_se_normalize_002cb3a8(e->b.banks, 0x240, &key) || key != 0x240)
     return 0;

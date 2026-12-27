@@ -3837,17 +3837,25 @@ static const uint8_t *r402_md0_attack_effect_record(const gh_actor_model *m, con
 {
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   const gh_actor_motion *t = m ? m->motion_owner : NULL;
-  if (!e || !t || !a || !m->work || m->work->room != 0x402 || !gh_r402_short_lender(m) ||
-      a != &e->object.view || m->root.bytes != a->bytes || t->b.model != m || !t->bound || !t->complete ||
-      !t->sequence_valid || !gh_actor_motion_matches_enemy_call(e, t, 2, 1, 0) || t->start_frame_bits ||
-      t->blend_frames != 10 || t->flags || t->b.resource != e->resource.bytes ||
-      t->b.resource_bytes != e->resource.file_extent || w(a->bytes + 0x2f4) != 0x11500u ||
-      a->bytes[0x17c3] || t->motion.offset != w(t->b.resource + 0x144) ||
-      (t->sequence_offset != w(t->b.resource + 0x148) && t->sequence_offset != w(t->b.resource + 0x14c)) ||
+  if (!e || !t || !a || !m->work || (m->work->room != 0x402 && !gh_r408_bridge_short_lender(m)) ||
+      !gh_r402_short_lender(m) || a != &e->object.view || m->root.bytes != a->bytes || t->b.model != m ||
+      !t->bound || !t->complete || !t->sequence_valid ||
+      !gh_actor_motion_matches_enemy_call(e, t, 2, 1, 0) || t->start_frame_bits || t->blend_frames != 10 ||
+      t->flags || t->b.resource != e->resource.bytes || t->b.resource_bytes != e->resource.file_extent ||
+      w(a->bytes + 0x2f4) != 0x11500u || a->bytes[0x17c3] ||
+      !((t->motion.offset == w(t->b.resource + 0x144) &&
+         (t->sequence_offset == w(t->b.resource + 0x148) ||
+          t->sequence_offset == w(t->b.resource + 0x14c))) ||
+        (t->motion.offset == w(t->b.resource + 0x19c) &&
+         (t->sequence_offset == w(t->b.resource + 0x1a0) ||
+          t->sequence_offset == w(t->b.resource + 0x1a4)))) ||
       t->sequence_offset > t->b.resource_bytes || t->b.resource_bytes - t->sequence_offset < 0x20)
     return NULL;
   const uint8_t *p = a->bytes, *seq = t->b.resource + t->sequence_offset;
-  const unsigned off = h(seq + 0x14), index = t->sequence_offset == w(t->b.resource + 0x148) ? 0x2c : 0x5a;
+  const unsigned off = h(seq + 0x14);
+  const unsigned index = t->motion.offset == w(t->b.resource + 0x19c)
+                             ? (t->sequence_offset == w(t->b.resource + 0x1a0) ? 0x2b : 0x46)
+                             : (t->sequence_offset == w(t->b.resource + 0x148) ? 0x2c : 0x5a);
   if (memcmp(seq, "SEQ\0", 4) || seq[0x1c] != 1 || h(seq + 0x16) != 1 || off < 0x20 ||
       off > t->b.resource_bytes - t->sequence_offset || t->b.resource_bytes - t->sequence_offset - off < 12)
     return NULL;
@@ -9002,8 +9010,9 @@ static int r203_evade_captured_owner(const burst_owner *b, const gh_object_sourc
           (w(a->bytes + 0x564) == 0x202 || w(a->bytes + 0x564) == 0x203 || w(a->bytes + 0x564) == 0x216) &&
           gh_r501_em17_resource(&m->motion_owner->b)) ||
          r701_sequence_captured_owner(m, a, member) ||
-         ((member == 0x2c || member == 0x5a) && m->work && m->work->room == 0x402 &&
-          a == &b->entry->object.view && gh_r402_short_lender(m)) ||
+         ((member==0x2c||member==0x5a||member==0x2b||member==0x46)&&m->work&&
+          (m->work->room==0x402||gh_r408_bridge_short_lender(m))&&
+          a==&b->entry->object.view&&gh_r402_short_lender(m)) ||
          (((member >= 0xfc && member <= 0xff) || (member >= 0x68 && member <= 0x6b)) &&
           r805_effect_owner(m, a)) ||
          (member>=0x68&&member<=0x6b&&r301_em0c_effect_owner(m,a)) ||
@@ -15202,7 +15211,7 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
                            (profile == 0x00040058u || profile == 0x00080058u) &&
                            gh_effect_knockdown_emitter_is_bound(&view);
   const int r402_attack = kind == 0x20a && view.actor == actor && view.selector == actor &&
-                          (profile == 0x002c0058u || profile == 0x005a0058u) &&
+                          (profile==0x002c0058u||profile==0x005a0058u||profile==0x002b0058u||profile==0x00460058u) &&
                           r203_evade_emitter_bound(&view);
   /* Original5C particles retain their DAT epoch and final world transform
    * after their source-emitter slot is reused. Authenticate the captured
@@ -15382,8 +15391,9 @@ static gh_effect_status quiesce_actor(gh_game_effects *effects, const gh_title_p
       ((profile == 0x00040058u && view.type == 0x1a) || (profile == 0x00080058u && view.type == 9)) &&
       gh_effect_knockdown_esp_is_bound(effects, &view);
   const int r402_attack = kind == 0x20a && view.actor == actor && view.selector == actor &&
-                          (profile == 0x002c0058u || profile == 0x005a0058u) &&
-                          (view.type == 9 || view.type == 0x12 || view.type == 0x1a) &&
+                          (profile==0x002c0058u||profile==0x005a0058u||profile==0x002b0058u||profile==0x00460058u) &&
+                          (view.type==9||view.type==0x12||view.type==0x1a||
+                           ((profile==0x002b0058u||profile==0x00460058u)&&view.type==0x20)) &&
                           r203_evade_esp_bound(effects, &view);
   const int short_strike =
       (kind == 0x208 || kind == 0x270 || kind == 0x276) && profile == 0x005c0058u && view.actor == actor &&

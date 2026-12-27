@@ -2455,7 +2455,7 @@ static int update_state4(void *context,gh_game_loop *loop)
                       : (h->work.room == 0x200 || h->work.room == 0x201 || h->work.room == 0x203 ||
                          h->work.room == 0x204 || h->work.room == 0x205 || h->work.room == 0x206 ||
                          h->work.room == 0x300 || h->work.room == 0x301 || h->work.room == 0x303 || h->work.room == 0x304 ||
-                         h->work.room == 0x804 || h->work.room == 0x305 ||
+                         h->work.room == 0x804 || h->work.room == 0x305 || h->work.room == 0x501 ||
                          gh_room_exit_jump_index(h->work.room) >= 0)
                           ? room_stage2_action
                           : NULL,

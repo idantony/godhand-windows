@@ -138,6 +138,7 @@
 #include "game_enemy_entry.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_row2.h"
+#include "game_actor_motion_r500_em0e.h"
 #include "game_effect_create.h"
 #include <fenv.h>
 #include <string.h>
@@ -2546,6 +2547,7 @@ static int r203_em0b_attack_parameters(const gh_actor_motion_bindings*b,size_t m
 
 #include "game_actor_motion_r406_ranged.h"
 #include "game_actor_motion_em42_hold.h"
+#include "game_actor_motion_r507_em42.h"
 #include "game_actor_motion_r806_melee.h"
 #include "game_actor_motion_r806_phase8d.h"
 #include "game_actor_motion_em08_em60_melee.h"
@@ -3119,6 +3121,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r703_sidestep_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r703_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(r501_deck_walk_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r507_em42_follow_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_corpse19_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r702_armed_body_death_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3554,6 +3557,7 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
  if(gh_r408_bridge_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r408_bridge_idle_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r408_bridge_step_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r408_bridge_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r302_reinforcement_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r403_em06_follow_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r302_reinforcement_jump_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3628,6 +3632,7 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
   }
  }
  if(r608_event_motion(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r500_em0e_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(r500_appearance1a_motion(b,motion,candidate,start,blend,flags))return 1;
  if(gh_om_r506_37a_motion_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(b->model->root.original_vtable214==0x4272f8)return gh_om350_motion_parameters(b,motion,candidate,start,blend,flags);
@@ -4044,6 +4049,7 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  if(gh_em1f_clone_initial_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_enemy3031_motion_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(r501_deck_walk_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
+ if(gh_r507_em42_follow_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(later_appearance24_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_r206_wall_evade_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  /* 2151E8 seeks four samples into 205's variant-zero rear evade. */

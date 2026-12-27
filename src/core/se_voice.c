@@ -6335,6 +6335,7 @@ static int em60_heavy22_pcm(const struct voice *v, const gh_sequence_sound_proof
 #include "se_voice_r204_3b7_death.inc"
 #include "se_voice_r204_3b7_armed.inc"
 #include "se_voice_r301_em0c_jump.inc"
+#include "se_voice_r500_em0e_turn.inc"
 #include "se_voice_r500_1a_throw.inc"
 #include "se_voice_r301_devil222_attack.inc"
 #include "se_voice_r302_signal8f.inc"
@@ -6799,6 +6800,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r500_1a_throw_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail) &&
       sample->size==16 && tail->size>=16 && r500_1a_throw_voice(v,origin,sample->data);
+  if(r500_em0e_turn_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r500_em0e_turn_voice(v,origin,sample->data);
   if (r301_em0c_jump_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor+4), sample, tail) &&
            sample->size==16 && tail->size>=16 && r301_em0c_jump_voice(v,origin,sample->data);
@@ -7586,7 +7590,8 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
        origin->model == v->model && !origin->source_bank && origin->bank == 1 &&
        (origin->source_program == 0xaa || origin->source_program == 0xae) && v->model && v->model->work &&
        v->model->root.bytes && v->model->root.size >= 0x568 &&
-       (r301_em0c_wait_voice(v, origin, NULL) || r301_em0c_grab_voice(v, origin, NULL) ||
+       (r500_em0e_turn_voice(v, origin, NULL) ||
+        r301_em0c_wait_voice(v, origin, NULL) || r301_em0c_grab_voice(v, origin, NULL) ||
         r301_em0c_reverse44_voice(v, origin, NULL) || r301_em0c_step_voice(v, origin, NULL) ||
         r301_em0c_attack_voice(v, origin, NULL) || r403_em06_jump_voice(v, origin, NULL) || r403_em06_follow_voice(v, origin, NULL) ||
         r301_em0c_jump_voice(v, origin, NULL) || r303_em78_attack_voice(v, origin, NULL) ||
@@ -9050,6 +9055,7 @@ static int item_drop_profile(const struct voice *v)
 }
 
 static int r300_door_voice_owner(const gh_actor_model *);
+static int r507_door_voice_owner(const gh_actor_model *);
 static int scene_door_open_profile(const struct voice *v);
 static int r103_roulette_windup_cue(const struct voice *voice);
 static unsigned room_prop_break_profile(const struct voice *v);
@@ -10057,6 +10063,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   if(r300_door_voice_owner(candidate->model))sample_offset=0;
   if(kind==0x313)sample_offset=0x1e00u;
   if(kind==0x331||kind==0x333)sample_offset=0x1b4e0u;
+  if(r507_door_voice_owner(candidate->model))sample_offset=0;
   if(kind==0x40a)sample_offset=program==0x83?0:0x102c0;
   if(w(descriptor.data)!=sample_offset||w(descriptor.data+4)!=(kind==0x40a?16000u:14000u)||
      w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12))return PCM_UNSUPPORTED();
@@ -11683,7 +11690,9 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
  /* R506 REL0690 requests2:14(-1,-1,0,0), the native unlock SE.
   * Its own SES sample0 is internal ADPCM even though the bank has AFS. */
  const int r506_unlock = bank == 2 && program == 0x14 && archive && !strcmp(archive, "se/r506.afs");
- const int stage2_unlock = r301_motor || r304_motor || r205_motor || r506_unlock || r206_lever || r201_unlock || r204_unlock || r205_unlock || r300_unlock ||
+ const int r501_motor = bank == 2 && program == 0x85 && archive && !strcmp(archive, "se/r501.afs");
+ const int lever_motor = r301_motor || r304_motor || r205_motor || r206_lever || r501_motor;
+ const int stage2_unlock = lever_motor || r506_unlock || r201_unlock || r204_unlock || r205_unlock || r300_unlock ||
                            r303_unlock || r304_unlock || r600_unlock ||
                            (bank == 2 && program == 0x14 && archive && !strcmp(archive, "se/r200.afs"));
  if ((!r806 && !rock_origin && !title && !sequence && !empty_load && !results_count && !gate_loop &&
@@ -11829,14 +11838,14 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
                                               : (s->origin_seh || s->origin_seh_size)))
      return unsupported(s, 0x2cae10);
    /* Gate program 14 and lever program 85 share an envelope and group. */
-   const unsigned slot = r301_motor ? 3 : r304_motor ? 5 : r205_motor ? 3 : r506_unlock   ? 0
+   const unsigned slot = r501_motor ? 2 : r301_motor ? 3 : r304_motor ? 5 : r205_motor ? 3 : r506_unlock   ? 0
                          : r206_lever    ? 10
                          : r303_unlock ? 1
                          : r304_unlock ? 4
                          : r300_unlock ? 5
                          : r205_unlock ? 1
                                        : 2;
-   const uint32_t offset = r301_motor ? 0x5670u : r304_motor ? 0x3da0u : r205_motor ? 0xfa50u : r506_unlock   ? 0x23a0u
+   const uint32_t offset = r501_motor ? 0u : r301_motor ? 0x5670u : r304_motor ? 0x3da0u : r205_motor ? 0xfa50u : r506_unlock   ? 0x23a0u
                            : r206_lever    ? 0x9a80u
                            : r303_unlock ? 0x17c0u
                            : r304_unlock ? 0x2b80u
@@ -11846,21 +11855,21 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
                            : r201_unlock ? 0xf870u
                            : r204_unlock ? 0x11330u
                                          : 0x109c0u;
-   if (w(p) != ((r301_motor||r304_motor||r206_lever||r205_motor) ? 0x00850002u : 0x00140002u) || w(p + 4) != (0x02280000u | slot) ||
+   if (w(p) != (lever_motor ? 0x00850002u : 0x00140002u) || w(p + 4) != (0x02280000u | slot) ||
        w(p + 8) != 0x5au || w(p + 12) != 0x00210000u || w(p + 16) != 0x00780078u ||
-       w(p + 20) != 0x005a0040u || w(p + 24) != ((r301_motor || r304_motor || r304_unlock || r206_lever || r205_motor) ? 0u : 0x0000ff00u) ||
+       w(p + 20) != 0x005a0040u || w(p + 24) != ((lever_motor || r304_unlock) ? 0u : 0x0000ff00u) ||
        w(p + 28) != 0x00ff0000u || w(p + 32) != ((r301_motor||r600_unlock) ? 0x00030005u : 0x00030004u) || w(p + 36) != 0x300u ||
        w(p + 40) != 0xffffu || w(p + 44))
      return unsupported(s, 0x2cdff0);
    gh_sound_span descriptor, tail;
    if (gh_audio_sample_at(s->registry, bank, slot, &descriptor, &tail) != GH_AUDIO_OK ||
        descriptor.size != 16 || w(descriptor.data) != offset ||
-       w(descriptor.data + 4) != ((r301_motor||r304_motor||r206_lever||r205_motor) ? 14000u : 16000u) || w(descriptor.data + 8) != 0x5fc080ffu ||
+       w(descriptor.data + 4) != (lever_motor ? 14000u : 16000u) || w(descriptor.data + 8) != 0x5fc080ffu ||
        w(descriptor.data + 12))
      return unsupported(s, 0x35fc);
-   if (r205_motor) {
-     /* OM34F native1A4910 requests85 before REL0EA8 can run.
-      * Original R205 mono14k slot3 must retain its own PCM generation. */
+   if (r205_motor || r501_motor) {
+     /* OM34F uses the same 285 ADPCM blocks before the R205 gate
+      * or R501 cannon task, in distinct slots of the current room bank. */
      if (tail.size < 4560u)
        return unsupported(s, 0x35fc);
      uint64_t hash = UINT64_C(14695981039346656037);
@@ -12435,6 +12444,7 @@ static gh_voice_status source_position(struct voice *v, int offset)
   return GH_VOICE_OK;
 }
 static int remap_bank_program(int16_t program){int p=program;return (p>=200&&p<=232)||(p>=0xee&&p<=0xef)||(p>=0xf2&&p<=0xf3)||(p>=0xf8&&p<=0xf9)||p==0xea||p==0x109||p==0x10b;}
+#include "se_voice_r507_door.inc"
 static int r300_door_voice_owner(const gh_actor_model *m)
 {
   if (!m || !m->work || m->work->room != 0x300 || m->native_identity != m || !m->ready || !m->parts_ready ||
@@ -12514,8 +12524,9 @@ static int scene_door_open_profile(const struct voice *v)
  if (v->model->work && v->model->work->room == 0x701 && !r701)
    return 0;
  const int r300=v->direct_request&&r300_door_voice_owner(v->model);
- const uint32_t gain=r102?0x00640064u:(r101||r300)?0x007f007fu:0x005a005au;
- return (kind==0x300||r101||r102||r300)&&v->part_index==-1&&
+ const int r507=v->direct_request&&r507_door_voice_owner(v->model);
+ const uint32_t gain=r102?0x00640064u:(r101||r300||r507)?0x007f007fu:0x005a005au;
+ return (kind==0x300||r101||r102||r300||r507)&&v->part_index==-1&&
     v->requested_bank==2&&v->requested_program==3&&v->info.bank==2&&v->info.program==3&&
     w(p)==0x00030002u&&w(p+4)==0x02170001u&&w(p+8)==(r701?0x150u:0x250u)&&
     w(p+12)==0x00200000u&&w(p+16)==gain&&w(p+20)==0x005a0040u&&
@@ -13527,6 +13538,21 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        gh_audio_external_path(s->registry, 2, &archive) || strcmp(archive, "se/r300.afs"))
      return unsupported(s, 0x2cbf78);
  }
+ /* Original1BC598/1BC670: native OM333 opening and closing root cue.
+  * The loaded R507 descriptor/PCM and canonical placed owner persist
+  * through duplicate suppression and the ordinary finite PCM tail. */
+ if (index == 64 && model->work && model->work->room == 0x507 && bank == 2 && program == 3) {
+   const gh_om_object *door = gh_om_registered_model_owner(model, NULL);
+   const gh_motion_sound_request *q = key;
+   const char *archive = NULL;
+   const uint8_t *root = model->root.bytes;
+   if (origin || part != -1 || !r507_door_voice_owner(model) || !door || !root || root[0x2f4] ||
+       (root[0x2f5] != 1 && root[0x2f5] != 2) || root[0x2f6] || !q || q->model != model ||
+       q->actor != &door->view || q->bank != 2 || q->program != 3 || q->part || q->other_actor ||
+       q->argument7 || q->argument8 || q->sequence_owner ||
+       gh_audio_external_path(s->registry, 2, &archive) || strcmp(archive, "se/r507.afs"))
+     return unsupported(s, 0x2cbf78);
+ }
  const int r300_ticket_site = model->work && model->work->room == 0x300 && model->root.size >= 0x614 &&
                               h(model->root.bytes + 0x2fe) == 0x3b3 &&
                               ((bank == 2 && (program == 0x89 || program == 0x8a || program == 0x8e ||
@@ -14476,6 +14502,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       v->registered_r201_pair_death || v->registered_r204_unarmed_death || v->registered_r204_far_attack ||
       v->registered_r204_md0_attack || v->registered_r204_3b7_armed ||
       r500_1a_throw_voice(v, origin, NULL) ||
+      r500_em0e_turn_voice(v, origin, NULL) ||
       r301_em0c_jump_voice(v, origin, NULL) || r204_3b7_jump75_voice(v, origin, NULL) ||
       r400_front_request || r400_death_request ||
       ((!origin || resolved_origin || !origin->source_bank || r801_a9_ground(v, origin) ||

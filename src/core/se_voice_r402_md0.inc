@@ -19,7 +19,8 @@ static int r402_md0_strike_voice(const struct voice *v, const gh_sequence_sound_
     return 0;
   const uint8_t *p = model->root.bytes;
   int32_t key = 0;
-  if (w(p + 0x564) != 0x240 || h(p + 0x640) != (bridge ? 1u : 0u) || p[0x1650] || p[0x1651] != (bridge ? 1u : 0u) ||
+  if (w(p + 0x564) != 0x240 || h(p + 0x640) != e->request.entry_number || p[0x1650] ||
+      p[0x1651] != e->request.entry_number ||
       w(p + 0x1644) != (bridge ? 0x44000000u : 0u) ||
       w(p + 0x1648) != 0x240 || w(p + 0x164c) || !e->b.banks ||
       gh_enemy_se_normalize_002cb3a8(e->b.banks, 0x240, &key) || key != 0x240)

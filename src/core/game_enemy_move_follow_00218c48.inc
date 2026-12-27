@@ -5,9 +5,10 @@ static gh_actor_motion_status r408_bridge_arrival_wait(gh_enemy202_move *s, uint
   gh_enemy_actor *e = s->enemy;
   gh_actor_motion *m = s->runtime.motion;
   uint32_t pc = 0;
-  if (!r408_bridge_follower_owner(s, p) || half(p + 0x2f4) != 0x1300 || p[0x2f7] ||
+  if ((!r408_bridge_follower_owner(s, p) && !r507_em42_owner(s,p)) || half(p + 0x2f4) != 0x1300 || p[0x2f7] ||
       (p[0x2f6] != 10 && p[0x2f6] != 11))
     return stop(s, 0x219b74, GH_ACTOR_MOTION_UNSUPPORTED);
+  const unsigned idle_row=r507_em42_owner(s,p)?0x35ccu:0x98u;
   if (!s->substate67_stage)
     s->substate67_stage = p[0x2f6] == 10 ? 110 : 111;
   if (s->substate67_stage == 110) {
@@ -15,7 +16,7 @@ static gh_actor_motion_status r408_bridge_arrival_wait(gh_enemy202_move *s, uint
     gh_actor_motion_call *call = &s->substate67_motion;
     if (!call->active) {
       gh_actor_motion_status z = gh_actor_motion_call_open_parameters_002a8578(
-          call, m, &m->b, word(m->b.resource + 0x98), word(m->b.resource + 0x9c), 0, 10, 0, 1);
+          call, m, &m->b, word(m->b.resource + idle_row), word(m->b.resource + idle_row+4), 0, 10, 0, 1);
       if (z)
         return stop(s, call->frontier ? call->frontier : 0x2a8578, z);
     }
@@ -27,7 +28,7 @@ static gh_actor_motion_status r408_bridge_arrival_wait(gh_enemy202_move *s, uint
     s->substate67_stage = 111;
   }
   if (s->substate67_stage == 111) {
-    if (!completed_registered_motion_call(s, 0, 10, 0) || !bound_recovery_row(s, 0x98))
+    if (!completed_registered_motion_call(s, 0, 10, 0) || !bound_recovery_row(s, idle_row))
       return stop(s, 0x219d9c, GH_ACTOR_MOTION_UNSUPPORTED);
     float from[3], to[3], turn;
     fenv_t env;
@@ -125,7 +126,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     const uint32_t dependency=word(p+0x564);
     /*436660 dispatches phase10/11 before436690 reads home mode.
      * Scripted0/4 handoff retains this real98 wait; no rebind or timer reset. */
-    if(r408_bridge_follower_owner(s,p)&&(p[0x2f6]==10||p[0x2f6]==11))
+    if((r408_bridge_follower_owner(s,p)||r507_em42_owner(s,p))&&(p[0x2f6]==10||p[0x2f6]==11))
       return r408_bridge_arrival_wait(s,p);
     const unsigned stamp=half(p+0x640);
     const uint32_t mode=word(p+0x16c4);
@@ -180,8 +181,9 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                           !invalid_registered_motion_witness(s) && positive_hp(p) && !enemy->timers.held &&
                           !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
                           !enemy->timers.room_weapon_factory && !word(p + 0x6ec) && !word(p + 0x6f0);
+    const int r507_walk=r507_em42_owner(s,p)&&(mode==0||mode==2||mode==4||mode==6);
     const int walk_owner =
-        r408_follower || r406_home || r402_home_walk || at07_goto_row || deck_row ||
+        r507_walk || r408_follower || r406_home || r402_home_walk || at07_goto_row || deck_row ||
         ((mode == 2 || mode == 6) && gh_r501_em17_binding(&motion->b) && registered_stage6_owner(s, p)) ||
         em05_walk || r206_walk || r604_walk || md2_walk ||
         (dependency != 0x227 && (mode == 6 || mode == 2) && registered_home_owner(s, p));
@@ -210,7 +212,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                                     r300_home_equipment(s) && !enemy->timers.loose && !word(p + 0x6ec)
                                 ? r300_destination_row(dependency)
                                 : 0;
-    const size_t destination_row = r403_pursuit ? gh_r403_em06_follow_directory(&motion->b)
+    const size_t destination_row = r507_walk ? 0x35e4u : r403_pursuit ? gh_r403_em06_follow_directory(&motion->b)
                                    : r408_follower                                       ? 0xc0u
                                    : r406_home                                         ? 0x25ecu
                                    : r402_home_walk                                    ? 0xc0u
@@ -509,7 +511,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
             if(pickup_route&&timer>0){
                 enemy_decision(p,0,0x73,0);
                 s->substate67_stage=5;
-            } else if (r408_follower && mode == 4) {
+            } else if ((r408_follower || r507_walk) && mode == 4) {
               p[0x2f4] = 0;
               p[0x2f5] = 0x13;
               p[0x2f6] = 10;
@@ -528,7 +530,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                 put(p + 0x16d4, word(p + 0x16d4) | 1u);
                 s->substate67_stage = 104;
               }
-            } else if ((r408_follower && mode == 0) || approach || camera_walk || explosive_escape ||
+            } else if (((r408_follower || r507_walk) && mode == 0) || approach || camera_walk || explosive_escape ||
                        pickup_route || (r102 && mode == 0)) {
               put(p + 0x16d4, word(p + 0x16d4) | 1u);
               s->substate67_stage = 104;

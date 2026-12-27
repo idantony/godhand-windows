@@ -55,4 +55,25 @@ static inline int gh_r408_bridge_step_parameters(const gh_actor_motion_bindings 
   }
   return 0;
 }
+/*43AC50/43AEE0[240-202] use the unchanged default MD0 tables:
+ *23B9EC one MT modulo5;23C6A4 one MT modulo6, raw t1=0. */
+static inline int gh_r408_bridge_wait_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                                 uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r408_bridge_em0a_resource(b) || start || blend != 10 || flags)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned state = (p[0x2f4] | (unsigned)p[0x2f5] << 8);
+  if ((state != 0x6b00 && state != 0x6c00) || p[0x2f6] > 1 || p[0x2f7] || gh_r408_home_word(p + 0x16c4) ||
+      gh_r408_home_word(p + 0x6ec))
+    return 0;
+  for (unsigned row = 0x3c4; row <= 0x3ec; row += 8) {
+    if (state == 0x6b00 && row == 0x3e4)
+      continue;
+    if (mot == gh_r408_home_word(b->resource + row) && seq == gh_r408_home_word(b->resource + row + 4))
+      return 1;
+  }
+  return 0;
+}
+
 #endif
