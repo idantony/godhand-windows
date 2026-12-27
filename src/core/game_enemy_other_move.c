@@ -2260,19 +2260,27 @@ static gh_actor_motion_status shield_sweep_001cb338(gh_enemy_other_move*s,gh_ene
       word(parent->root.bytes + 0x564) == 0x21c &&
       ((p[0x2f6] & 1u) || (parent->motion_owner && gh_r803_shield_binding(&parent->motion_owner->b) &&
                            gh_r203_shield48_pair(parent->motion_owner)));
-  const int r203 = work && (work->room == 0x203 || app35);
   const unsigned phase = p[0x2f6] & ~1u;
+  const unsigned r302_row = parent && parent->motion_owner ? gh_r302_shield48_row(parent->motion_owner) : 0;
+  const int r302 =
+      work && work->room == 0x302 && carrier && carrier->b.work == work && parent->motion_owner &&
+      gh_r302_shield48_resource(&parent->motion_owner->b) &&
+      ((p[0x2f6] & 1u) || (phase == 2 && r302_row == 0x1170) || (phase == 6 && r302_row == 0x1188));
+  const int r203 = work && (work->room == 0x203 || app35 || r302);
   if (p[0x2f7] > 1 || !owner->parent_model || !owner->parent_model->enemy_entry ||
       !gh_enemy_entry_model_requests_weapon(owner->parent_model, 0x366) ||
       !gh_registered_equipment_owner(owner->parent_model->enemy_entry, owner, 0x366) ||
       !gh_registered_equipment_resource(w, &r) || r.file_extent < 0x48 || !work ||
-      (r203 ? (phase != 6 && phase != 12 && phase != 14)
-            : (work->room != 0x601 || phase != 14 || p[0x2f7])))
+      (r302 ? (phase!=2&&phase!=6)
+       : r203 ? (phase != 6 && phase != 12 && phase != 14)
+              : (work->room != 0x601 || phase != 14 || p[0x2f7])))
     return stop(s, 0x1cb338, GH_ACTOR_MOTION_UNSUPPORTED);
-  const unsigned row = phase == 6    ? 0x24
+  const unsigned row = phase == 2    ? 0x14
+                       : phase == 6    ? 0x24
                        : phase == 12 ? 0x2c
                                      : 0x40,
-                 index = phase == 6    ? (p[0x2f7] ? 0x78 : 0x77)
+                 index = phase == 2    ? (p[0x2f7] ? 0x65 : 0x64)
+                         : phase == 6    ? (p[0x2f7] ? 0x78 : 0x77)
                          : phase == 14 ? (p[0x2f7] ? 0x94 : 0x93)
                                        : 0;
   const size_t seq = p[0x2f7] ? word(r.bytes + row + 4) : SIZE_MAX;
@@ -2349,7 +2357,8 @@ static gh_actor_motion_status shield_idle_001cb030(gh_enemy_other_move *s,
     put_float(p+0x5a8,rate);
     put_float(p+0x444,half(p+0x434)&4?-rate:rate);
     gh_actor_motion *motion=&owner->shield_motion;
-    if(p[0x2f6]==6||p[0x2f6]==7||p[0x2f6]==12||p[0x2f6]==13||p[0x2f6]==14||p[0x2f6]==15)return shield_sweep_001cb338(s,owner,p);
+    /*42A2C0[2/3]:1CB0E4/1CB3DC, own14/18 and58:64/65. */
+    if(p[0x2f6]==2||p[0x2f6]==3||p[0x2f6]==6||p[0x2f6]==7||p[0x2f6]==12||p[0x2f6]==13||p[0x2f6]==14||p[0x2f6]==15)return shield_sweep_001cb338(s,owner,p);
     if(p[0x2f6]==0||p[0x2f6]==4||p[0x2f6]==8||p[0x2f6]==10){
         const int strike=p[0x2f6]==4,captured=p[0x2f6]==10,grab=p[0x2f6]==8||captured||strike;
         if(grab){

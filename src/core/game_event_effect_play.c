@@ -106,20 +106,33 @@ static gh_game_event_status effect_sequence(const gh_event_data_prefix *data,
         } else if(data->resource->data_number==0x4c&&action==2&&
                   ((i==0&&kind==0x641)||(i==1&&kind==0x646)||(i==2&&kind==0x64a))){
             if(track.count!=3||entry[3]!=9||half(entry+6)!=30||flags!=0x06010001u)return GH_EVENT_UNSUPPORTED;
-        } else if (kind==0x211 && action==1) {
-            if (data->resource->data_number!=0x6b || track.count!=1 || entry[3]!=5 ||
-                half(entry+6) || flags!=0x02000001u) return GH_EVENT_UNSUPPORTED;
-        } else if (kind==0x264 && action==1) {
-            if (data->resource->data_number!=0x25 || (flags!=0x02000101u && flags!=0x02010101u)) return GH_EVENT_UNSUPPORTED;
-        } else if (kind==0x615 && action==3) {
-            if (data->resource->data_number!=0x25 || (flags!=0x02000201u && flags!=0x02010201u)) return GH_EVENT_UNSUPPORTED;
-        } else if (kind==0x3b7) {
-            if (flags!=0x101 || action!=4) return GH_EVENT_UNSUPPORTED;
-        } else if (kind==0x610 && action==2) {
-            if (flags!=0x02000001u && flags!=0x02000201u && flags!=0x02010201u)
-                return GH_EVENT_UNSUPPORTED;
-        } else if ((kind!=0x610 && kind!=0x60a && kind!=0x670) ||
-                   action!=1 || flags!=0x02000001u) return GH_EVENT_UNSUPPORTED;
+        } else if (kind == 0x2a2 && action == 2) {
+          /* R500 EV5D. The second key erases the existing 01:02
+             * attachment. The third restarts it on the same actor. */
+          if (data->resource->data_number != 0x5d || track.count != 3 || entry[3] != (i ? 5 : 0) ||
+              half(entry + 6) != (i == 2   ? 64
+                                  : i == 1 ? 30
+                                           : 0) ||
+              flags != (i == 1 ? 0x02020001u : 0x02000001u))
+            return GH_EVENT_UNSUPPORTED;
+        } else if (kind == 0x211 && action == 1) {
+          if (data->resource->data_number != 0x6b || track.count != 1 || entry[3] != 5 || half(entry + 6) ||
+              flags != 0x02000001u)
+            return GH_EVENT_UNSUPPORTED;
+        } else if (kind == 0x264 && action == 1) {
+          if (data->resource->data_number != 0x25 || (flags != 0x02000101u && flags != 0x02010101u))
+            return GH_EVENT_UNSUPPORTED;
+        } else if (kind == 0x615 && action == 3) {
+          if (data->resource->data_number != 0x25 || (flags != 0x02000201u && flags != 0x02010201u))
+            return GH_EVENT_UNSUPPORTED;
+        } else if (kind == 0x3b7) {
+          if (flags != 0x101 || action != 4)
+            return GH_EVENT_UNSUPPORTED;
+        } else if (kind == 0x610 && action == 2) {
+          if (flags != 0x02000001u && flags != 0x02000201u && flags != 0x02010201u)
+            return GH_EVENT_UNSUPPORTED;
+        } else if ((kind != 0x610 && kind != 0x60a && kind != 0x670) || action != 1 || flags != 0x02000001u)
+          return GH_EVENT_UNSUPPORTED;
         gh_event_camera_cut camera;
         uint16_t duration;
         status=gh_event_camera_cut_at(data,entry[3],&camera);

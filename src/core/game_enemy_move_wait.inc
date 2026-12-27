@@ -152,11 +152,12 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int r203_partner=enemy&&dependency==0x208&&!held&&!room_weapon&&!p[0x2f7]&&
         gh_actor_motion_r203_em08_owner(&motion->b)&&registered_motion(runtime)&&
         registered_own_motion_resource(s)&&(!p[0x2f6]||bound_recovery_row(s,0x1ea0));
-    const int r203_em0b=enemy&&dependency==0x20b&&work->room==0x203&&!stamp&&
-        !p[0x1650]&&!p[0x2f7]&&!held&&!room_weapon&&
-        gh_enemy_stage2_is_cem00_entry(&runtime->entry->request,work->room)&&
-        runtime->entry->request.dependency_kind==dependency&&registered_motion(runtime)&&
-        registered_own_motion_resource(s);
+    const int r203_em0b = enemy && dependency == 0x20b && !p[0x2f7] && !held && !room_weapon &&
+                          registered_motion(runtime) && registered_own_motion_resource(s) &&
+                          ((work->room == 0x203 && !stamp && !p[0x1650] &&
+                            gh_enemy_stage2_is_cem00_entry(&runtime->entry->request, work->room) &&
+                            runtime->entry->request.dependency_kind == dependency) ||
+                           gh_r403_em06_resource(&motion->b, 0x20b));
     const int r704_wait =
         gh_enemy_r704_model(motion->b.model) && !held && !room_weapon && !word(p + 0x6ec) && !p[0x2f7] &&
         !p[0x17c3] && registered_motion(runtime) && registered_own_motion_resource(s) &&
@@ -170,12 +171,12 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int r400_wait=registered_r400_wait(s,p);
     /* 43AC50/43AEE0 map the street guard's runtime 245 to
      * 23BC30/23C9F8 (nine/six rows), and 22F to 23BBF4/23C998. */
-    const int street_wait =
+    const int street_wait = r302_recovery_owner(s,p) || (
         (work->room == 0x300 || work->room == 0x304) && !p[0x2f7] && p[0x2f6] <= 1 &&
         (half(p + 0x2f4) == (substate6c ? 0x6c00 : 0x6b00) || s->substate67_stage >= 105) &&
         ((work->room == 0x300 && r300_street_owner(s, p) && r300_home_equipment(s)) ||
          (work->room == 0x304 && ((dependency == 0x200 && registered_unarmed_em00_choice_owner(s,p)) ||
-                                  r304_em05_owner(s,p))));
+                                  r304_em05_owner(s,p)))));
     const int shield_wait =
         registered_r203_shield_wait(s, p) || (street_wait && (dependency == 0x22f || dependency == 0x21e));
     const int late_wait=late_boss_wait_owner(s,p);
@@ -474,7 +475,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
          *admitted recovery owner. Publish this exact Move while sound
          *captures its native resource epoch; a room list must not omit
          *R701 and turn an authenticated finite cue into a legacy voice. */
-        const int recovery_sound_context = street_wait ||
+        const int recovery_sound_context = gh_r403_em06_resource(&motion->b,0x20b) || street_wait ||
             gh_actor_motion_r203_em08_binding(&motion->b) ||
             (md2_wait&&gh_r700_em0d25_owner(&motion->b)) ||
             gh_r205_carrier_resource(&motion->b) || r301_368 || r205_recovery || gh_r200_em1a_group_resource(&motion->b) ||

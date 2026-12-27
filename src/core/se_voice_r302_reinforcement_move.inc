@@ -1,5 +1,7 @@
 #include "game_actor_motion_r302_reinforcement_attack.h"
 #include "game_actor_motion_r302_shield48.h"
+#include "game_actor_motion_r302_recovery.h"
+#include "game_enemy_move.h"
 /* The authored DF1 MD1/MD2 models retain EM2B/EM1E logical banks.
  * Four slow/approach tracks plus every original15 normal/Heat pair. */
 static int r302_reinforcement_move_voice(const struct voice *v, const gh_sequence_sound_proof *o,
@@ -8,7 +10,7 @@ static int r302_reinforcement_move_voice(const struct voice *v, const gh_sequenc
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (!e || !m || !v->source_owner || v->direct_request || v->part_index != -1 ||
+  if (!e || !m || !v->source_owner || v->part_index != -1 ||
       !gh_r302_reinforcement_resource(&m->b) || v->info.bank != v->requested_bank)
     return 0;
   const unsigned stamp = e->request.entry_number, requested = (uint16_t)v->requested_program,
@@ -18,8 +20,9 @@ static int r302_reinforcement_move_voice(const struct voice *v, const gh_sequenc
                       core_walk_sample_family(v->requested_program, v->info.program, v->descriptor, sample);
   if (local) {
     int32_t bank = -1;
-    const unsigned variants = (stamp == 2 && (requested == 6 || requested == 0x25)) ? 0u : 1u;
-    if ((requested != 4 && (stamp != 1 || requested != 6) &&
+    const int recovery = requested==10 || requested==11 || requested==16;
+    const unsigned variants = recovery || (stamp == 2 && (requested == 6 || requested == 0x25)) ? 0u : 1u;
+    if ((!recovery && requested != 4 && (stamp != 1 || requested != 6) &&
          (stamp != 2 || (requested != 6 && requested != 0x25))) ||
         v->variants != variants || selected < requested || selected > requested + variants ||
         gh_enemy_se_resolve_002cb418(e->b.banks, stamp == 1 ? 0x22b : 0x22f, &bank) || bank != v->info.bank)
@@ -33,6 +36,13 @@ static int r302_reinforcement_move_voice(const struct voice *v, const gh_sequenc
     uint64_t hash;
     uint32_t pcm[4];
   } profiles[] = {
+      {1u, 0xau, UINT64_C(0xde9bc749f0722d24), {0x15420u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+      {1u, 0xbu, UINT64_C(0x7e16d55cf71a8d17), {0x16f40u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+      {1u, 0x10u, UINT64_C(0x884a61642439e8c1), {0x18d30u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+      {2u, 0xau, UINT64_C(0x06107586e27bfc0d), {0xa190u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+      {2u, 0xbu, UINT64_C(0xde9bc749f0722d24), {0xc7b0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+      {2u, 0x10u, UINT64_C(0xd652f18452f2c48c), {0x14280u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
+      {0u, 0x8du, UINT64_C(0x9145ef4a3542c459), {0x95340u, 0x3e80u, 0x5fc080ffu, 0x0u}},
       {0u, 0x29u, UINT64_C(0x65176afab8f87389), {0x95340u, 0x3e80u, 0x5fc080ffu, 0x0u}},
       {1u, 0x4u, UINT64_C(0xed401101fc7fd458), {0x95f0u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
       {1u, 0x5u, UINT64_C(0x6e80306633116438), {0xa050u, 0x2b11u, 0x5fcb80ffu, 0x0u}},
@@ -69,7 +79,13 @@ static int r302_reinforcement_move_voice(const struct voice *v, const gh_sequenc
            finite_resource_source(model, v->finite_resource, 3859904u, &now) &&
            same_finite_source(&now, &v->finite_source);
   }
-  const unsigned row = gh_r302_shield48_row(m)                 ? gh_r302_shield48_row(m)
+  /* The real23C5F4/23D3E4 callback is synchronously published by
+   *the Move. A finite tail only needs the already captured epoch above. */
+  if (v->direct_request)
+    return local && (requested == 10 || requested == 11) && !o && v->request_key &&
+           gh_enemy_r302_recovery_sound_request(model, (const gh_motion_sound_request *)v->request_key);
+  const unsigned row = gh_r302_recovery_row(m)                 ? gh_r302_recovery_row(m)
+                       : gh_r302_shield48_row(m)               ? gh_r302_shield48_row(m)
                        : gh_r302_reinforcement_attack_row(m)   ? gh_r302_reinforcement_attack_row(m)
                        : gh_r302_reinforcement_creep_row(m)    ? gh_r302_reinforcement_creep_row(m)
                        : gh_r302_reinforcement_approach_row(m) ? gh_r302_reinforcement_approach_row(m)
@@ -91,6 +107,10 @@ static int r302_reinforcement_move_voice(const struct voice *v, const gh_sequenc
     uint8_t delta, count;
     uint64_t hash;
   } tracks[] = {
+      {0x3c4u, 4u, 1u, UINT64_C(0xa880c1ef5b55c28c)},  {0x3ccu, 4u, 1u, UINT64_C(0xee0bf922b1ed896e)},
+      {0x3d4u, 4u, 2u, UINT64_C(0x93e848844265dced)},  {0x3dcu, 4u, 3u, UINT64_C(0x1f818d4bff9af53c)},
+      {0x3e4u, 4u, 1u, UINT64_C(0x8a45c1c92dd95283)},  {0x3ecu, 4u, 3u, UINT64_C(0x7111c6d5776341fa)},
+      {0x13e8u, 4u, 3u, UINT64_C(0x96243d497841bdb4)}, {0x13f0u, 4u, 1u, UINT64_C(0x338d067d23ebd28d)},
       {0x1170u, 4u, 7u, UINT64_C(0x4ad32414139e3f30)}, {0x1170u, 8u, 7u, UINT64_C(0x4ad32414139e3f30)},
       {0x1188u, 4u, 4u, UINT64_C(0xc5324922bf0f208e)}, {0x1188u, 8u, 4u, UINT64_C(0xc5324922bf0f208e)},
       {0xccu, 4u, 4u, UINT64_C(0xa6494a5b6725395b)},   {0xd4u, 4u, 4u, UINT64_C(0x3d7222f499c3024f)},

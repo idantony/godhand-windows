@@ -43,6 +43,7 @@ static int r403_em06_jump_voice(const struct voice *v, const gh_sequence_sound_p
       {0x0u, 0xb4u, UINT64_C(0x660157c4c8f01ac2), {0xe6d0u, 0x3e80u, 0x5fc080ffu, 0x0u}},
       {0x0u, 0x8du, UINT64_C(0x9145ef4a3542c459), {0x95340u, 0x3e80u, 0x5fc080ffu, 0x0u}},
       {0x0u, 0x8eu, UINT64_C(0x7cec6230372c7280), {0x57420u, 0x3e80u, 0x5fc080ffu, 0x0u}},
+      {0x0u, 0x87u, UINT64_C(0x0c35c7af4193d21a), {0xa1ed0u, 0x3e80u, 0x5fc080ffu, 0x0u}},
       {0x0u, 0xaeu, UINT64_C(0xf3ace97749d8b408), {0x9a790u, 0x36b0u, 0x5fc080ffu, 0x0u}},
       {0x0u, 0xafu, UINT64_C(0x9a2c52240882a51f), {0x9ff70u, 0x36b0u, 0x5fc080ffu, 0x0u}},
       {0x0u, 0xb2u, UINT64_C(0x9df7c12dd1c7545c), {0x99ee0u, 0x36b0u, 0x5fc080ffu, 0x0u}},
@@ -66,6 +67,22 @@ static int r403_em06_jump_voice(const struct voice *v, const gh_sequence_sound_p
            v->finite_resource_bytes == 3746112u &&
            finite_resource_source(model, v->finite_resource, v->finite_resource_bytes, &now) &&
            same_finite_source(&now, &v->finite_source);
+  }
+  /*21C9FC's MD1 uses15DC/15E0 directly (not a Heat+8 SEQ).
+   *The same EM08 local4 family and original CORE87 own its two cues. */
+  if (dep == 0x208 && w(model->root.bytes + 0x2f4) == 0x11500u && m->bound && m->complete &&
+      m->sequence_valid && !m->start_frame_bits && m->blend_frames == 10 &&
+      m->flags == 2u * model->root.bytes[0x17c3] && gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) &&
+      m->motion.offset == w(e->resource.bytes + 0x15dc) &&
+      m->sequence_offset == w(e->resource.bytes + 0x15e0)) {
+    if (!o || o->model != model || o->resource != e->resource.bytes || o->resource_bytes != 3746112u ||
+        o->sequence_offset != m->sequence_offset || v->request_key != &m->pending_sound ||
+        o->source_flags || o->variations || o->program != v->requested_program ||
+        o->source_bank != (local ? 1 : 0) || o->bank != (local ? 1 : 0))
+      return 0;
+    const uint32_t literal[3] = {local ? 0x0004000au : 0x0087000eu, 0, local ? 1u : 0u};
+    return o->source_program == (local ? 4u : 0x87u) && o->record_index == (local ? 0u : 1u) &&
+           literal_pending_sound_row_at(m, 0x20, 2, o->record_index, literal);
   }
   if (!o || o->model != model || o->resource != e->resource.bytes || o->resource_bytes != 3746112u ||
       o->sequence_offset != m->sequence_offset || v->request_key != &m->pending_sound || o->source_flags ||

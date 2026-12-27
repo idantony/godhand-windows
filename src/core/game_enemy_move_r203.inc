@@ -169,6 +169,26 @@ int gh_enemy_r203_em08_recovery_sound_request(const gh_actor_model *m, const gh_
          !q->argument8 && !q->sequence_owner && !q->sequence_record_index && !q->sequence_surface &&
          !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
 }
+/*27455C: original20B recovery chooses10/11/14/15 by one low-two-bit
+ *draw. This synchronous witness expires when the real callback returns. */
+int gh_enemy_r403_em0b_recovery_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  if (!m || !q || m->native_identity != m || !m->enemy_entry || !m->enemy_entry->reaction_move ||
+      !m->motion_owner || !gh_r403_em06_resource(&m->motion_owner->b, 0x20b))
+    return 0;
+  const gh_enemy202_move *s = m->enemy_entry->reaction_move;
+  const uint8_t *p = m->root.bytes;
+  return s->enemy && s->runtime.entry == m->enemy_entry && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == m->motion_owner && s->runtime.timers == &s->enemy->timers &&
+         (s->pending_ai_pc == 0x23b968 || s->pending_ai_pc == 0x23c620) && s->substate67_stage == 109 &&
+         (bound_recovery_row(s, 0x1e4c) || bound_recovery_row(s, 0x1e54)) &&
+         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && q == &s->reaction_sound &&
+         q->model == m && q->actor == &m->enemy_entry->object.view && q->bank == 1 && !word(p + 0x424) &&
+         (q->program == 10 || q->program == 11 || q->program == 14 || q->program == 15) && !q->part &&
+         !q->other_actor && !q->argument7 && !q->argument8 && !q->sequence_owner &&
+         !q->sequence_record_index && !q->sequence_surface &&
+         !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
+}
 int gh_enemy_r203_shield_recovery_sound_request(const gh_actor_model*m,const gh_motion_sound_request*q)
 {
  if(!m||!q||m->native_identity!=m||!m->enemy_entry||!m->enemy_entry->reaction_move)return 0;

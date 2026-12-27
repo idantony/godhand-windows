@@ -79,28 +79,7 @@ static int em02_capture_sprite(const gh_game_effects *owner,const gh_effect_esp_
  *row survives independently of the actor DAT and a reused source-emitter slot. */
 static int short_strike_retired_esp(const gh_game_effects *owner, const gh_effect_esp_view *v)
 {
-  if (!owner || !owner->native || owner->native->owner != owner || !v || !v->payload ||
-      v->payload_size != 0x400 || v->creator_identity != owner->native->identity)
-    return 0;
-  const uintptr_t base = (uintptr_t)owner->native->esp, at = (uintptr_t)v->payload;
-  if (at < base || at - base >= 1024u * 0x400u || (at - base) % 0x400u)
-    return 0;
-  const unsigned slot = (unsigned)((at - base) / 0x400u);
-  const esp_metadata *m = owner->native->esps + slot;
-  const uint8_t *p = v->payload;
-  if (!m->short_strike_retired || !m->associated || m->quiesced || !m->initialized ||
-      m->serial != v->serial || m->type != 0x1a || v->type != 0x1a || !m->retired_actor.valid ||
-      !v->retired_actor.valid || m->actor || m->selector || v->actor || v->selector || m->heat_model ||
-      m->light_part || v->light_part || m->source.owner || m->source.bytes ||
-      m->record.bytes != v->record.bytes || m->record.size != 0x2f0 || v->record.size != 0x2f0 ||
-      m->parent_emitter != -1 || m->parent_serial || m->previous != -1 || m->next != -1 ||
-      v->parent_emitter != -1 || v->parent_serial || v->previous != -1 || v->next != -1 ||
-      !m->target120_known_null || !v->target120_known_null || !m->emitter_serial ||
-      m->emitter_slot >= 256 || m->emitter_serial != v->emitter_serial ||
-      m->emitter_slot != v->emitter_slot || w(p + 0xf0) != 0x44f270u || w(p + 0x23a) != 0x005c0058u ||
-      w(p + 0x10c) || w(p + 4) || w(p + 8) || w(p + 12) || w(p + 16) || w(p + 0x114) || w(p + 0x120) ||
-      !(w(owner->native->esp + 0x100000 + (slot >> 5) * 4) & (0x80000000u >> (slot & 31))))
-    return 0;
+  if(!retired_world_sprite_bound(owner,v,0x005c0058u))return 0;
   gh_effect_view est;
   if (gh_effect_est_at_00306030(owner, 0x58, 0x5c, &est) || !est.bytes || est.size < 16 + 6 * 0x2f0 ||
       w(est.bytes + 4) != 6)

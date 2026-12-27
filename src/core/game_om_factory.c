@@ -1110,6 +1110,9 @@ gh_scene_placement_status gh_om_factory_create_record(gh_om_factory*f,const gh_o
   if(o!=f->objects+f->count)return GH_PLACE_BUSY;f->placement_pending=o;f->count++;
  }
  if(!o->initialization){o->initialization=calloc(1,state_bytes(r->type));if(!o->initialization)return GH_PLACE_MEMORY;}
+ /* Capture the actual placed factory before Init; it remains a placed OMS,
+  * never a runtime drop. The registered owner validates this witness later. */
+ if(r->type==0x3e1&&f->bindings.work->room==0x302)o->item_factory=f;
  /* Original 1C3DA4..1C3DC0: item OMS identity precedes virtual Init9C. */
  if(!o->initialization->stage&&gh_om_placed_item_class(o,f->bindings.work->room)){
   put(p,0x5b0,word(p+0x5b0)|0x20u);
@@ -1281,6 +1284,39 @@ int gh_om_r704_37e_resource(const gh_om_object *o)
  * restores saved560. The actual item/resource exists independently of9C2. */
 /*REL12D8's native red reward keeps its own factory/model/OMDA epoch.
  *It is a casket action0; this identity never grants a normal item award. */
+/* R500 REL08B4 publishes911 only after real3DA Init/SetPos. */
+int gh_om_red_book_ticket(const gh_om_object *o)
+{
+  return gh_om_r204_reward_ticket(o) || gh_om_r500_rescue_ticket(o);
+}
+int gh_om_r500_rescue_ticket(const gh_om_object *o)
+{
+  const gh_om_factory *f = o ? o->item_factory : NULL;
+  void *same = NULL;
+  if (!f || !f->bound || !f->bindings.work || f->bindings.work->room != 0x500 || !o->runtime_created ||
+      o->runtime_kind != 0x3da || o->runtime_resource_id != 0xffff || o->source.bytes || !o->registered ||
+      !o->handle || o->stage != 4 || o->item_creator != 0x316540 || o->item_constructor != 0x1c0068 ||
+      o->item_kind != 0x3da || !o->view.bytes || o->view.size != 0x690 ||
+      o->view.original_vtable214 != 0x429b88 || word(o->view.bytes + 0x214) != 0x429b88 ||
+      (word(o->view.bytes + 0x2fc) >> 16) != 0x3da || word(o->view.bytes + 0x560) != 0x911 ||
+      word(o->view.bytes + 0x670) ||
+      gh_room_object_lookup(f->bindings.pools, o->handle, GH_ROOM_OBJECT_OM, f, &same) || same != o ||
+      !o->initialization || o->initialization->stage != 4 || o->initialization->object != o ||
+      o->initialization->bindings != f->bindings.initializer || !o->resource_manager ||
+      o->resource.kind != 0x3da || !o->resource.file_extent_known || o->resource.file_extent != 18368u ||
+      o->resource.size < 18368u ||
+      gh_game_objects_validate_source(o->resource_manager, &o->resource.source, o->resource.bytes,
+                                      o->resource.file_extent))
+    return 0;
+  const gh_actor_model *m = &o->initialization->model;
+  if (m->native_identity != m || !m->bound || !m->ready || !m->parts_ready ||
+      m->root.bytes != o->view.bytes || m->work != f->bindings.work || m->pools != f->bindings.pools)
+    return 0;
+  uint64_t hash = UINT64_C(14695981039346656037);
+  for (size_t i = 0; i < 18368u; i++)
+    hash = (hash ^ o->resource.bytes[i]) * UINT64_C(1099511628211);
+  return hash == UINT64_C(0x9e6c63a2357bdcba);
+}
 int gh_om_r204_reward_ticket(const gh_om_object *o)
 {
   const gh_om_factory *f = o ? o->item_factory : NULL;
@@ -1453,6 +1489,36 @@ int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
          kind == 0x3d9);
 }
 
+/* Original R302 placed3E1: action31 dispatch4299F0 selects2DB8B8,
+ * then the real Circle callback1C24E8. Keep its fixed OMS key/generation. */
+int gh_om_r302_placed_roulette(const gh_om_object *o)
+{
+  const gh_om_factory *f = o ? o->item_factory : NULL;
+  void *live = NULL;
+  if (!f || !f->bound || !f->bindings.work || f->bindings.work->room != 0x302 || !f->objects ||
+      f->count > f->capacity || o->runtime_created || o->stage != 7 || !o->registered || !o->acquired ||
+      !o->handle || o->source.type != 0x3e1 || !gh_om_placed_item_class(o, 0x302) || !o->source.key ||
+      gh_room_object_lookup(f->bindings.pools, o->handle, GH_ROOM_OBJECT_OM, f, &live) || live != o ||
+      !o->initialization || o->initialization->stage != 4 || o->initialization->object != o ||
+      o->initialization->bindings != f->bindings.initializer || !o->resource_manager ||
+      !o->resource.bytes || o->resource.kind != 0x3e1 || !o->resource.file_extent_known ||
+      !o->resource.file_extent || o->resource.file_extent > o->resource.size ||
+      gh_game_objects_validate_source(o->resource_manager, &o->resource.source, o->resource.bytes,
+                                      o->resource.file_extent))
+    return 0;
+  int member = 0;
+  for (size_t i = 0; i < f->count; i++)
+    if (f->objects + i == o) {
+      member = 1;
+      break;
+    }
+  const gh_actor_model *m = &o->initialization->model;
+  uint64_t key;
+  memcpy(&key, o->view.bytes + 0x538, 8);
+  return member && key == o->source.key && m->native_identity == m && m->ready && m->parts_ready &&
+         m->root.bytes == o->view.bytes && m->root.alias_f0 == o->view.alias_f0 &&
+         m->work == f->bindings.work && m->pools == f->bindings.pools;
+}
 int gh_om_factory_runtime_item_owner(const gh_om_factory *f,const gh_title_player_view *view,
  uint16_t kind,const gh_om_object **out)
 {
@@ -1529,7 +1595,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  }
  const int em0f_throw=kind==0x364&&(room==0x101||room==0x700);
  const int mount=kind==0x353&&(room==0x102||room==0x304||room==0x600);
- const int ticket=kind==0x3da&&(room==0x102||room==0x104||room==0x204);
+ const int ticket=kind==0x3da&&(room==0x102||room==0x104||room==0x204||room==0x500);
  const int catapult=kind==0x3bd&&room==0x200;
  const int r204_fire=kind==0x3bb&&room==0x204;
  const int falling350=kind==0x350;
@@ -1538,7 +1604,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int r501_3b2=(room==0x501||room==0x301)&&kind==0x3b2;
  const int r300_3b3=room==0x300&&kind==0x3b3;
  const int r501_427=room==0x501&&kind==0x427;
- const int r204_book=room==0x204&&kind==0x3c7;
+ const int r204_book=(room==0x204||room==0x500)&&kind==0x3c7;
  const int parent35c=kind==0x35c&&room==0x201;
  const int r201_arm=kind==0x359&&room==0x201;
  const int projectile=kind==0x3be&&(transform_shot||room==0x100||room==0x103||room==0x104||room==0x200);
@@ -1625,7 +1691,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
   if(r204_book)o->r204_book_factory=f;
   if(r501_3b2)o->cannon3b2_factory=f;
   if(r300_3b3)o->r300_3b3_factory=f;
-  if(item||(ticket&&room==0x204)){o->item_factory=f;o->item_creator=creator;o->item_constructor=constructor;o->item_kind=kind;}
+  if(item||(ticket&&(room==0x204||room==0x500))){o->item_factory=f;o->item_creator=creator;o->item_constructor=constructor;o->item_kind=kind;}
   c->object=o;f->runtime_pending=c;
  }
  gh_om_object*o=c->object;uint8_t*p=o->view.bytes;
@@ -2012,7 +2078,7 @@ static const gh_om_factory *r204_book_factory(const gh_om_object *o, int initial
     return NULL;
   const gh_om_factory *f = o->r204_book_factory;
   void *same = NULL;
-  if (!f->bound || !f->bindings.work || f->bindings.work->room != 0x204 || !o->runtime_created ||
+  if (!f->bound || !f->bindings.work || (f->bindings.work->room != 0x204 && f->bindings.work->room != 0x500) || !o->runtime_created ||
       o->runtime_kind != 0x3c7 || o->runtime_resource_id != 0xffff || o->source.bytes || o->stage != 4 ||
       !o->registered || !o->acquired || !o->view.bytes || o->view.size != 0x600 ||
       o->view.original_vtable214 != 0x428a20 || word(o->view.bytes + 0x214) != 0x428a20 ||
@@ -2066,7 +2132,7 @@ static int r204_book_parent(const gh_om_object *book, const gh_om_object *parent
   const gh_om_factory *f = gh_om_r204_book_owner(book);
   /* After publication the captured generation is sufficient; the box can be marked first. */
   return f && parent && book != parent && book->r204_book_parent == parent->handle &&
-         parent->item_factory == f && gh_om_r204_reward_ticket(parent);
+         parent->item_factory == f && gh_om_red_book_ticket(parent);
 }
 gh_scene_placement_status gh_om_r204_book_configure(gh_om_object *book, const gh_om_object *parent,
                                                     uint32_t *pc)
@@ -2074,7 +2140,7 @@ gh_scene_placement_status gh_om_r204_book_configure(gh_om_object *book, const gh
   if (pc)
     *pc = 0;
   const gh_om_factory *f = gh_om_r204_book_owner(book);
-  if (!f || !parent || book == parent || parent->item_factory != f || !gh_om_r204_reward_ticket(parent) ||
+  if (!f || !parent || book == parent || parent->item_factory != f || !gh_om_red_book_ticket(parent) ||
       !parent->view.alias_f0 || !book->view.alias_f0)
     return GH_PLACE_ARGUMENT;
   if (book->r204_book_parent)

@@ -103,8 +103,22 @@ static void check_r302_items(gh_disc*disc,const uint8_t*elf,size_t elf_size)
    const uint32_t assigned=0xa2a;memcpy(bytes+0x560,&assigned,4);
    C(!gh_om_frame_next_call(&frame)&&!gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&pc)&&frame.complete);
   }
-  /* New placed class grants neither a currency payout nor the old close pickup. */
+  /* Only the verified 3E1 row reaches 1C24E8 from the Circle action.
+   * The collector marks the fixed key, never pays currency, and cannot
+   * claim the same object a second time after moving to phase four. */
+  if (i == 0) {
+    uint8_t *marker = room_state.active + 0x610;
+    C(!w(marker) && !w(marker + 4) && o->source.key);
+    bytes[0x538] ^= 1;
+    C(gh_om_r101_item_collect_001c24e8(o->initialization) == GH_PLACE_UNSUPPORTED);
+    bytes[0x538] ^= 1;
+    C(!w(marker) && !w(marker + 4) && bytes[0x2f6] == 3);
+    C(gh_om_r101_item_collect_001c24e8(o->initialization) == GH_PLACE_OK);
+    C(!memcmp(marker, &o->source.key, 8) && marker[8] == 1 && bytes[0x2f6] == 4 && bytes[0x660] == 1 &&
+      !w(bytes + 0x630));
+  }
   C(gh_om_r101_item_collect_001c24e8(o->initialization)==GH_PLACE_UNSUPPORTED);
+  C(!memcmp(save,saved,sizeof(save))&&!w(room_state.active+0x620)&&!w(room_state.active+0x624));
  }
  /* The class extension never grants R302 currency. Keep the actual R101
   * currency rows and constructor qualified only for their existing payouts. */
@@ -136,5 +150,6 @@ static void check_r302_items(gh_disc*disc,const uint8_t*elf,size_t elf_size)
  C(!gh_hitarea_shapes_abort_object(&foreign,&pc)&&!gh_hitarea_object_release_empty_001fe278(&foreign,&pc)&&!gh_game_object_pool_release_001fdfa8(hitstate,&pc)&&!gh_collision_pairs_release(&pairs));free(hitstate);
  gh_game_objects_destroy(local);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  for(unsigned i=0;i<4;i++)free(files[i]);free(raw);
- puts("PASS actual R302 OMS2/3/12/13 placed3E1/3D0/3E2/3DA Init,320 alivefarMoves/fixedpose/4roundmodes,36owner negatives,8realCORE1Brequests/24emitters/noGlobalMT/pause-retry,unchanged currency/pickup gate,borrow-pausednative4mode3/foreignowner/zeroheap");
+ puts(
+     "PASS actual R302 OMS2/3/12/13 placed3E1/3D0/3E2/3DA Init,320 alivefarMoves/fixedpose/4roundmodes,36owner negatives,8realCORE1Brequests/24emitters/noGlobalMT/pause-retry,3E1 fixed key once/no currency/other pickups rejected,borrow-pausednative4mode3/foreignowner/zeroheap");
 }

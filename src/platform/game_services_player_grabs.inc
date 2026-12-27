@@ -178,7 +178,7 @@ static int registered_short_grab_owner(const gh_game_services *s,const gh_enemy_
  if(!enemy||enemy->entry.b.init!=s->b.init||enemy->entry.b.work!=s->b.work)return 0;
  return gh_enemy_ems_unarmed_em00_take_model(s->enemies, &enemy->entry.object.view) ==
             &enemy->entry.initialize.model.model ||
-        ((s->b.work->room == 0x402 || s->b.work->room == 0x802 ||
+        ((s->b.work->room == 0x402 || s->b.work->room == 0x408 || s->b.work->room == 0x802 ||
           (s->b.work->room == 0x201 && gh_r201_wave_grab_resource(&enemy->motion.motion.b) == 1u)) &&
          gh_enemy_ems_default_short_grab_model(s->enemies, &enemy->entry.object.view) ==
              &enemy->entry.initialize.model.model);

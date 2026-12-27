@@ -1406,11 +1406,15 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
   const gh_actor_model *em26_32_source=gh_enemy_ems_cem00_take_model(b->enemies,source);
   const unsigned shot_row = b->model ? gh_om_r700_projectile_row(b->model->pools, b->work, source) : 0;
   if (shot_row) {
-    /* EM76's 36A and 373 publish Give3E for 120 with distinct sound rows.
-     * 109928 retains 30 and commits 90 here. */
+    /*1CDEFC dispatches on the real launcher:275 publishes60,
+     *276 publishes120.109928 already retained one quarter;12C0F8
+     *must accept45/15 and90/30 without changing either ledger. The
+     *registered native projectile/issued hitarea proof above is unchanged. */
+    const unsigned shot_power = b->work->room == 0x401 ? 60u : b->work->room == 0x700 ? 120u : 0u;
     gh_title_player_view *receiver = NULL;
-    if (s->pending_damage_kind != 0x3e || s->pending_damage != 90 || w(p + 0x160c) != 30 ||
-        w(take + 0x4c) != 120 || w(take + 0x40) || half(take + 0x44) != shot_row || w(take + 0x60) != 3 ||
+    if (!shot_power || s->pending_damage_kind != 0x3e ||
+        s->pending_damage != (int32_t)(shot_power-shot_power/4u) || w(p + 0x160c) != shot_power/4u ||
+        w(take + 0x4c) != shot_power || w(take + 0x40) || half(take + 0x44) != shot_row || w(take + 0x60) != 3 ||
         b->take_object->state != b->init || b->take_object->group != 2 ||
         gh_hitarea_object_actor(b->take_object, &receiver) || receiver != &b->player->view)
       return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);

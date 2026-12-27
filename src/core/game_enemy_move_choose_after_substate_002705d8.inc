@@ -1164,6 +1164,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         (s->substate67_stage == 106 && r302_reinforcement_step_owner(s, p, 1) &&
          !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending &&
          completed_interval_sample(return_motion, p, 0)) ||
+        (s->pending_ai_pc==0x213710&&(s->substate67_stage==78||s->substate67_stage==79)&&
+         r408_bridge_approach_owner(s,p,1)&&!return_motion->step_stage&&
+         !return_motion->sequence_stage&&!return_motion->sequence_pending&&completed_interval_sample(return_motion,p,0))||
         r408_bridge_follower_return(s, p) || r408_em1d_movement_return(s, p) ||
         r304_em05_entry_return(s, p) || r300_em45_appearance1_return(s, p) || street_goto_return ||
         r300_default_turn_call(s, p) || r205_paid_square_return || r205_carrier_step_end(s, p) ||
@@ -1345,7 +1348,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int r202_wait_end=dependency==0x251&&s->substate67_stage==105&&
         ((s->pending_ai_pc==0x23b968&&mode==0x6b00)||(s->pending_ai_pc==0x23c620&&mode==0x6c00))&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&gh_actor_motion_bound_r202_recovery(return_motion);
-    const int r203_wait_end=(work->room==0x203||(work->room==0x803&&dependency==0x21c&&
+    const int r203_wait_end=(gh_r403_em06_resource(&return_motion->b,0)||work->room==0x203||(work->room==0x803&&dependency==0x21c&&
         gh_enemy_mixed_matches_runtime(&enemy->entry.request,0x803,dependency)))&&
         ((s->pending_ai_pc==0x23b968&&mode==0x6b00)||(s->pending_ai_pc==0x23c620&&mode==0x6c00))&&
         p[0x2f6]==1&&!p[0x2f7]&&s->substate67_stage==105&&
@@ -1544,7 +1547,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !late_boss_ranged_return(s, p) && !late_boss_sidestep_return(s, p) &&
         !late_boss_approach_return(s, p) &&
         !((s->substate67_stage == 203 || s->substate67_stage == 207) && r700_native_chase_sample(s, p)) &&
-        !r303_em78_idle_choice(s, p) && !r303_em78_wait_return(s, p) && !late_boss_wait_return(s, p) &&
+        !r302_recovery_return(s,p) && !r303_em78_idle_choice(s, p) && !r303_em78_wait_return(s, p) && !late_boss_wait_return(s, p) &&
         !r202_ai_return(s, p) && !r202_square_reaction(s, p) && !r202_melee_return(s, p) && !r203_run_end &&
         !r203_miss_end && !r203_walk_end && !r203_square_end && !r403_landed && !stage2_landed &&
         !(s->substate67_stage == 166 && registered_wide_002326a0(s, p) && p[0x436] &&

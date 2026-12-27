@@ -130,6 +130,14 @@ int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source
     const unsigned expected = row >= 14 && row <= 22 ? (unsigned)(row - 14) % 3u : 0;
     return row < 24 && source == kinds[row] && code == expected;
   }
+  /* R500's first scene has two independent EL71 instances. The
+   * four EM rows are resolved from room packs by REL0470 below. */
+  if (event == 0x5d)
+    return row < 2 && source == 0x671 && code == row;
+  if (event == 0x5f) {
+    static const uint16_t kinds[] = {0x634, 0x66e, 0x671};
+    return row < 3 && !code && source == kinds[row];
+  }
   if (event == 0x7b) {
     static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x276};
     return row < 4 && source == kinds[row] && !code;
@@ -300,6 +308,9 @@ int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t co
     if(code)return 0;
     /* The two-cut EV2D uses ordinary prop instances from the disc.
      * Its OMDA is an event actor, separate from the subsequent prize. */
+    /* EV5E's B1 and DA are scene props. REL084C creates the real
+     * reward only after the event has released both of them. */
+    if(event==0x5e)return (row==4&&source==0x3b1)||(row==5&&source==0x3da);
     if (event == 0x2d)
       return (row == 1 && source == 0x358) || (row == 2 && source == 0x35b) ||
              (row == 3 && source == 0x3da);
@@ -319,6 +330,9 @@ int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t co
 
 uint16_t gh_event_actor_pack_dependency(int32_t event, size_t row, uint16_t source, uint8_t code)
 {
+  /* Event.rel07B8: CBD0[24B-227] -> 0834 sets the pack lookup
+   * dependency to 216. The event row retains its EM4B identity. */
+  if(event==0x5d && row==4 && source==0x24b && !code)return 0x216;
   if ((event == 0x6c || event == 0x3b || event == 0x3c) && row >= 3 && row <= 7 && source == 0x270 + row - 3 && !code)
     return source >= 0x271 && source <= 0x273 ? 0x270 : source;
   return source;
@@ -327,6 +341,12 @@ int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t
 {
   /* REL470 includes70..74 in the room EmdManager pack branch.
    * REL7B8 has already normalized71/72/73 before GetEm00CharIndex. */
+  if (event == 0x5d) {
+    static const uint16_t kinds[] = {0x203, 0x20a, 0x24b, 0x2a2};
+    return row >= 2 && row < 6 && !code && source == kinds[row - 2];
+  }
+  if (event == 0x5e)
+    return row == 3 && !code && source == 0x2a2;
   if (event == 0x5c)
     return !code && ((row == 3 && source == 0x20e) || (row == 4 && source == 0x217));
   if (event == 0x7a)

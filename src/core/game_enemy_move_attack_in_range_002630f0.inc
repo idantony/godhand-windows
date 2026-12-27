@@ -508,7 +508,8 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
    *4449B0[240-204] reaches263EC8 without an extra draw. */
   if (r408_bridge_combat_idle(s, p) ||
       (r408_bridge_follower_owner(s, p) && gh_r408_bridge_home_resource(&s->runtime.motion->b) &&
-       !word(p + 0x16c4) && r402_md0_attack_owner(s, p))) {
+       !word(p+0x16c4) && (r402_md0_attack_owner(s,p)||r402_md0_chase_choice(s,p)||
+                           stage4_md0_step(s,p)))) {
     if (distance < (heat < 2 ? 4.0f : 6.25f)) {
       if (gh_game_mt_next_0030f348(&random, &draw))
         return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);

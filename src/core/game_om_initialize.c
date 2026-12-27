@@ -192,7 +192,7 @@ gh_scene_placement_status gh_om_r101_item_initialize_001c0128(gh_om_init_state *
  const uint16_t kind=o->runtime_created?o->runtime_kind:(uint16_t)o->source.type;
  const int ticket=kind==0x3da&&((!o->runtime_created&&gh_om_placed_item_class(o,b->work->room))||(o->runtime_created&&
     ((b->work->room==0x102&&w(o->view.bytes+0x560)==0x905)||
-     ((b->work->room==0x104||b->work->room==0x204)&&w(o->view.bytes+0x560)==0xffff))));
+     ((b->work->room==0x104||b->work->room==0x204||b->work->room==0x500)&&w(o->view.bytes+0x560)==0xffff))));
  const int placed=gh_om_placed_item_class(o,b->work->room);
  /* Original shared Init chooses fixed1.5/action0 by the physical3DC
   * resource. Retry restores the saved9C2 at1FB3F0 only AFTER Init. */
@@ -272,7 +272,7 @@ gh_scene_placement_status gh_om_r101_item_collect_001c24e8(gh_om_init_state *s)
  const int16_t room=s->bindings->work->room;
  uint8_t *actor=item->view.bytes;
  uint8_t *save=s->bindings->save.bytes;
- const int placed=!item->runtime_created&&gh_om_placed_currency_value(room,item->source.type)&&
+ const int placed=!item->runtime_created&&(gh_om_placed_currency_value(room,item->source.type)||gh_om_r302_placed_roulette(item))&&
      actor&&item->view.size>=0x690&&item_half(actor+0x2fe)==item->source.type&&
      item->view.original_vtable214==0x429b88;
  const int restored=item->runtime_created&&gh_om_currency_item(item,room);

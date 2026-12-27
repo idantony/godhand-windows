@@ -235,6 +235,7 @@ struct gh_game_services {
  uint8_t r202_init_stage;
  gh_r207_allocation r405_work;uint32_t r405_frontier;uint8_t r405_stage;
  gh_r207_allocation r500_work;uint32_t r500_frontier;uint8_t r500_stage;
+ gh_om_runtime_create r500_reward;
  gh_object_resource_load r500_load;
  gh_r207_allocation r507_work;uint32_t r507_frontier;uint8_t r507_stage;gh_r507_wind r507_wind;
  gh_r207_allocation r700_work;uint32_t r700_frontier,r700_fake_mask;uint8_t r700_stage;
@@ -594,6 +595,7 @@ static gh_game_services_status release_stage2_room_init(gh_game_services *s)
   return fail(s,GH_SERVICES_ASSET,0x30ee08,0);
  s->r500_work=(gh_r207_allocation){0};s->r500_frontier=0;s->r500_stage=0;
  s->r500_load=(gh_object_resource_load){0};
+ s->r500_reward=(gh_om_runtime_create){0};
  if(s->r507_work.pointer&&gh_heap_release(s->b.assets->heap,s->r507_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_ASSET,0x30ee08,0);
  s->r507_work=(gh_r207_allocation){0};s->r507_frontier=0;s->r507_stage=0;s->r507_wind=(gh_r507_wind){0};
@@ -8604,9 +8606,9 @@ static int room_script_area_hit(gh_game_services *s,uint8_t id,int *hit,uint32_t
 static int room_r500_event(gh_game_services *s,int number,uint32_t *pc)
 {
  if(room_wait_event_start_ok_002c3e88(s,pc)||room_play_event_wait(s,number,pc))return 1;
- const int won=number==0x5e;
- if(gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,11,won,pc)||
-    gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,10,!won,pc)){
+ /* Original REL0388/082C/0980 all hide11 and show10 after EV5D/E/F. */
+ if(gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,11,0,pc)||
+    gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,10,1,pc)){
   if(!*pc)*pc=0x2db2b0;
   return 1;
  }
@@ -8644,13 +8646,7 @@ static void room_r500_loss(void *context,int32_t arg)
  (void)room_r500_event(s,0x5f,&s->r500_frontier);
 }
 
-static void room_r500_rescue(void *context,int32_t arg)
-{
- gh_game_services *s=context;
- if(arg!=-1||!s->r500_work.pointer){s->r500_frontier=0x7f8;return;}
- if(room_r500_event(s,0x5e,&s->r500_frontier))return;
- s->r500_frontier=0x84c; /* release stamp A, then CreateObj(3DA). */
-}
+#include "game_services_r500_rescue_native.inc"
 
 /* 03F8 checks the hostage first even if the attackers just died. */
 static void room_r500_hostage(void *context,int32_t arg)
@@ -17420,7 +17416,7 @@ gh_action_step_status gh_game_services_r700_casket_action(gh_game_services *s, v
     gh_om_object *o = s->om_factory.objects + i;
     if (o != argument)
       continue;
-    if ((!gh_om_r700_reward_casket(o)&&!gh_om_r204_reward_ticket(o)&&!gh_om_r301_key_casket(o)) || !o->initialization || o->initialization->stage != 4 ||
+    if ((!gh_om_r700_reward_casket(o)&&!gh_om_red_book_ticket(o)&&!gh_om_r301_key_casket(o)) || !o->initialization || o->initialization->stage != 4 ||
         !o->initialization->model.ready || u32(o->view.bytes + 0x2f4) != 0x00030000u ||
         o->view.bytes[0x674] > 1)
       return GH_ACTION_STEP_UNSUPPORTED;
@@ -17434,7 +17430,7 @@ gh_action_step_status gh_game_services_r700_casket_action(gh_game_services *s, v
 gh_action_step_status gh_game_services_r101_placed_item_action(gh_game_services *s,
  void *argument,uint32_t *frontier)
 {
- if(!s||!argument||!frontier||!s->b.init||!s->b.work||s->b.work->room!=0x101)
+ if(!s||!argument||!frontier||!s->b.init||!s->b.work||(s->b.work->room!=0x101&&s->b.work->room!=0x302))
   return GH_ACTION_STEP_ARGUMENT;
  *frontier=0;
  const uint8_t *player=s->title_player.view.bytes;
@@ -17445,7 +17441,7 @@ gh_action_step_status gh_game_services_r101_placed_item_action(gh_game_services 
   gh_om_object *item=s->om_factory.objects+i;
   if(item!=argument)continue;
   const unsigned ready_stage=item->runtime_created?4u:7u;
-  if(item->stage!=ready_stage||!gh_om_currency_item(item,s->b.work->room)||
+  if(item->stage!=ready_stage||(!gh_om_currency_item(item,s->b.work->room)&&!gh_om_r302_placed_roulette(item))||
      !item->registered||u32(item->view.bytes+0x214)!=0x429b88)return GH_ACTION_STEP_OK;
   const uint8_t *actor=item->view.bytes;
   if((int32_t)u32(actor+0x250)<0||actor[0x2f4]||actor[0x2f5]||actor[0x2f6]!=3)
@@ -18976,13 +18972,13 @@ static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_i
  const int west_prop=room==0x102&&
      (source->original_vtable214==0x425c78||source->original_vtable214==0x4237e8);
  const uint16_t source_kind=source->bytes&&source->size>=0x300?(uint16_t)(u32(source->bytes+0x2fc)>>16):0;
- if ((room == 0x700 && source_kind == 0x3dc)||(room==0x204&&source_kind==0x3da)||(room==0x301&&source_kind==0x3da)) {
+ if ((room == 0x700 && source_kind == 0x3dc)||(room==0x204&&source_kind==0x3da)||(room==0x301&&source_kind==0x3da)||(room==0x500&&source_kind==0x3da)) {
    for (size_t i = 0; i < s->om_factory.count && i < s->om_frames_capacity; i++) {
      gh_om_object *parent = s->om_factory.objects + i;
      const gh_om_frame_state *frame = s->om_frames + i;
      if (source != &parent->view)
        continue;
-     const int ticket=gh_om_r204_reward_ticket(parent);
+     const int ticket=gh_om_red_book_ticket(parent);
      const int key_casket=gh_om_r301_key_casket(parent);
      const uint16_t reward=key_casket?0x3d9:ticket?0x3d7:0x3d2;
      if ((!gh_om_r700_reward_casket(parent)&&!ticket&&!key_casket) || !frame->bound || frame->object != parent ||
@@ -19082,7 +19078,7 @@ static gh_object_step_status r204_ticket_book_award(gh_game_services *s, gh_om_i
       break;
     }
   }
-  if (!parent || !frame || !gh_om_r204_reward_ticket(parent) || !frame->bound || frame->object != parent ||
+  if (!parent || !frame || !gh_om_red_book_ticket(parent) || !frame->bound || frame->object != parent ||
       frame->factory != &s->om_factory || frame->handle != parent->handle || frame->phase != 1 ||
       frame->entry != 0x1c0378 || !frame->box_item_drop.create.bound ||
       !frame->box_item_drop.create.complete || frame->box_item_drop.create.factory != &s->om_factory ||
@@ -19091,6 +19087,7 @@ static gh_object_step_status r204_ticket_book_award(gh_game_services *s, gh_om_i
       !(u32(item->bytes + 0x568) & 0x8000u))
     return GH_OBJSTEP_ARGUMENT;
   const unsigned phase = item->bytes[0x2f6];
+  const unsigned roulette=gh_om_r500_rescue_ticket(parent)?17u:4u;
   if (phase == 21 && frame->r204_book_stage == 6) {
     const gh_core_save_view save = s->om_factory.bindings.initializer->save;
     if (!save.bytes || save.size < GH_CORE_SAVE_BYTES || !s->cockpit) {
@@ -19098,16 +19095,16 @@ static gh_object_step_status r204_ticket_book_award(gh_game_services *s, gh_om_i
       return GH_OBJSTEP_UNSUPPORTED;
     }
     if (!pickup->stage) {
-      w32(save.bytes + 0x130, u32(save.bytes + 0x130) | (1u << 4));
+      w32(save.bytes + 0x130, u32(save.bytes + 0x130) | (1u << roulette));
       for (unsigned i = 0; i < 10; i++)
         if (save.bytes[0x98 + i] == 0x1f) {
-          save.bytes[0x98 + i] = 4;
+          save.bytes[0x98 + i] = (uint8_t)roulette;
           break;
         }
       pickup->stage = 1;
     }
     if (pickup->stage == 1) {
-      if (gh_game_cockpit_on_scroll_00146978(s->cockpit, 4, 0)) {
+      if (gh_game_cockpit_on_scroll_00146978(s->cockpit, roulette, 0)) {
         *pc = 0x146978;
         return GH_OBJSTEP_CALLEE;
       }
@@ -19143,7 +19140,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   return GH_OBJSTEP_ARGUMENT;
  const int16_t room=s->b.work->room;
  const uint32_t kind=u32(item->bytes+0x2fc)>>16;
- if(room==0x204&&kind==0x3da)return r204_ticket_book_award(s,pickup,item,frontier);
+ if((room==0x204||room==0x500)&&kind==0x3da)return r204_ticket_book_award(s,pickup,item,frontier);
  if(kind==0x3e2||gh_om_roulette_orbs(kind)){
   gh_om_item_heat_benefit *call=&pickup->heat_benefit;
   const gh_om_item_heat_benefit_bindings b={.factory=&s->om_factory,.init=s->b.init,.work=s->b.work,

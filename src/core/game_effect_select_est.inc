@@ -182,10 +182,11 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  if (c->request.bank == 0xcd &&
      (c->request.index == 0x19 || c->request.index == 0x1a || c->request.index == 0x13)) {
    const unsigned count = c->request.index == 0x19 ? 3u : c->request.index == 0x1a ? 4u : 7u;
-   const int issued = b->model && (gh_om_r700_36a_effect_request(b->model, c) ||
-                                   gh_om_r700_373_effect_request(b->model, c));
-   if (!issued || b->model->work != b->work || b->work->room != 0x700 || c->count != count ||
-       entry.size != 16 + count * 0x2f0)
+   const int issued = b->model && (c->request.index == 0x1a ? gh_om_r700_373_effect_request(b->model, c)
+                                                            : gh_om_r700_36a_effect_request(b->model, c));
+   if (!issued || b->model->work != b->work ||
+       (b->work->room != 0x700 && (b->work->room != 0x401 || c->request.index == 0x1a)) ||
+       c->count != count || entry.size != 16 + count * 0x2f0)
      return fail(c, 0x306528, GH_EFFECT_UNSUPPORTED);
    for (unsigned i = 0; i < count; i++) {
      const gh_effect_view row={entry.bytes+16+i*0x2f0,0x2f0};
@@ -1114,17 +1115,18 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   const int final_world10=cut&&b->work->room==0x801&&c->request.index==14&&(c->count==47||c->count==29);
   const int ev6c=cut&&b->work->room==0x603&&c->request.index==12&&ev6c_last_est(entry);
   const int ev6b=cut&&b->work->room==0x605&&ev6b_world10_burst_est(c->request.index,entry);
+  const int ev5d=cut&&b->work->room==0x500&&ev5d_world10_burst_est(c->request.index,entry);
   const int ev21b=cut&&b->work->room==0x504&&c->request.index==11&&c->count==24;
   const int group=(((b->work->room==2||b->work->room==0x202)&&c->request.index==2)||(b->work->room==0x504&&c->request.index==1))&&c->request.bank==1&&c->count==4;
   const int ev07=cut&&b->work->room==2&&c->request.index==13&&c->count==7;
   const int ev09=cut&&b->work->room==0x202&&c->request.index==7&&c->count==8;
   const int ev22=cut&&b->work->room==0x504&&c->request.index==7&&c->count==5;
-  if(!(group||ev07||ev09||ev22||ev21b||final_world10||ev6c||ev6b)||!c->owner->event_registered_41c||!c->configuration_positioned||
+  if(!(group||ev07||ev09||ev22||ev21b||final_world10||ev6c||ev6b||ev5d)||!c->owner->event_registered_41c||!c->configuration_positioned||
      c->request.actor||c->request.mode!=-1||c->request.selector!=-1||
      c->configuration_nested_group!=1||c->configuration_nested_flags!=(cut?6u:2u))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
-  if (ev6b) {
-    /* Full mounted EST identity above certifies its six original group1
+  if (ev6b||ev5d) {
+    /* Full mounted EST identity above certifies the original group1
     * children. Native traversal preserves their EST order and timers. */
   } else if (ev6c) {
     /*2EFFF0 EFF_PARAM group1 selects only the actual world trail row3. */

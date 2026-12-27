@@ -32,9 +32,22 @@ static int benefit_owner(const gh_om_factory *factory,const gh_title_player_view
 {
  if(out)*out=NULL;
  const gh_om_object *o=NULL;
- if(!out||!gh_om_factory_runtime_item_owner(factory,view,kind,&o)||
-    !gh_om_runtime_item_resource(o)||!o->initialization||!o->initialization->model.ready||
-    view->bytes[0x2f4]||view->bytes[0x2f5]||view->bytes[0x2f6]!=4||view->bytes[0x2f7])return 0;
+ if (!out || !factory || !view)
+   return 0;
+ if (!gh_om_factory_runtime_item_owner(factory, view, kind, &o) && kind == 0x3e1) {
+   for (size_t i = 0; i < factory->count && i < factory->capacity; i++) {
+     const gh_om_object *placed = factory->objects + i;
+     if (placed->view.bytes == view->bytes && placed->view.alias_f0 == view->alias_f0 &&
+         gh_om_r302_placed_roulette(placed)) {
+       o = placed;
+       break;
+     }
+   }
+ }
+ if (!o || (!gh_om_runtime_item_resource(o) && !gh_om_r302_placed_roulette(o)) || !o->initialization ||
+     !o->initialization->model.ready || view->bytes[0x2f4] || view->bytes[0x2f5] ||
+     view->bytes[0x2f6] != 4 || view->bytes[0x2f7])
+   return 0;
  gh_bundle bundle;gh_bundle_entry md;
  if(gh_bundle_open(o->resource.bytes,o->resource.file_extent,&bundle)||
     gh_bundle_find(&bundle,"MD",0,&md)||o->initialization->geometry.bytes!=md.bytes||

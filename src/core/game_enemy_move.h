@@ -3,6 +3,7 @@
 #include "game_enemy_damage.h"
 #include "game_enemy_em1f_clone.h"
 #include "game_camera_follow.h"
+int gh_enemy_r302_recovery_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 /* Caller must resolve the live EMS model before passing the raw action argument. */
 int gh_enemy_r804_hold56_prompt_002376c0(const gh_actor_model *,const void *argument);
 #include "game_enemy_counter_timer.h"

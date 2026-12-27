@@ -238,10 +238,14 @@ static float ordered_abs(float f){return f<0?-f:f;}
 static int r600_reinforcement_owner(const gh_enemy202_move *s,const uint8_t *p);
 static int r302_reinforcement_jump_equipment(const gh_enemy202_move *, const uint8_t *);
 static int r302_reinforcement_home_choice(const gh_enemy202_move *, const uint8_t *);
+static int r403_em06_home_owner(const gh_enemy202_move *,const uint8_t *);
+static int r403_em06_home_choice(const gh_enemy202_move *,const uint8_t *);
 static int r403_em06_follow_owner(const gh_enemy202_move *, const uint8_t *);
 static unsigned r302_reinforcement_attack_owner(const gh_enemy202_move *, const uint8_t *);
 static int r302_reinforcement_approach_owner(const gh_enemy202_move *, const uint8_t *, int);
 static int r302_reinforcement_approach_choice(const gh_enemy202_move *, const uint8_t *);
+static int r408_bridge_approach_owner(const gh_enemy202_move *,const uint8_t *,int);
+static int r408_bridge_approach_choice(const gh_enemy202_move *,const uint8_t *);
 static int r302_reinforcement_creep_owner(const gh_enemy202_move *, const uint8_t *, int);
 static int r302_reinforcement_creep_choice(const gh_enemy202_move *,const uint8_t *);
 static int r302_reinforcement_step_owner(const gh_enemy202_move *,const uint8_t *,int);
@@ -1613,6 +1617,8 @@ static int r301_em0c_creep_turn_owner(const gh_enemy202_move *,const uint8_t *,u
 static int r301_em0c_attack_owner(const gh_enemy202_move *,const uint8_t *,int);
 static int r301_em0c_step_owner(const gh_enemy202_move *,const uint8_t *,int);
 static int r303_em78_attack_owner(const gh_enemy202_move *, const uint8_t *, int);
+static int r302_recovery_owner(const gh_enemy202_move *,const uint8_t *);
+static int r302_recovery_return(const gh_enemy202_move *,const uint8_t *);
 static int r303_em78_wait_owner(const gh_enemy202_move *, const uint8_t *);
 static int r303_em78_wait_return(const gh_enemy202_move *, const uint8_t *);
 static int r303_em78_idle_choice(const gh_enemy202_move *, const uint8_t *);
@@ -5470,6 +5476,7 @@ static int registered_wide_002326a0(const gh_enemy202_move *,const uint8_t *);
 static int r700_em24_wide_owner(const gh_enemy202_move *,const uint8_t *);
 static int r702_md2_wide_owner(const gh_enemy202_move *,const uint8_t *);
 static int r402_md0_attack_owner(const gh_enemy202_move *,const uint8_t *);
+static int r402_md0_chase_choice(const gh_enemy202_move *,const uint8_t *);
 static int r703_em1f_give_is_bound(const gh_enemy202_move *,const uint8_t *,unsigned);
 static int stage7_sidestep_choice_owner(const gh_enemy202_move *,const uint8_t *);
 static int r703_em1f_choice_owner(const gh_enemy202_move *,const uint8_t *);
@@ -6343,6 +6350,7 @@ static int r700_em24_native_range_c1(const gh_enemy202_move *, const uint8_t *);
 static gh_actor_motion_status em05_attack_choice_00265808(gh_enemy202_move *, uint8_t *, float, float,
                                                           unsigned, int *);
 static int r700_native_handoff_call(const gh_enemy202_move *,const uint8_t *);
+static int em75_76_walk_handoff(const gh_enemy202_move *, const uint8_t *);
 static gh_actor_motion_status arena_explosive_escape_0026e258(gh_enemy202_move *,uint8_t *,int *);
 
 /* Registered R200201/MD1 uses213794 independently of its EMS stamp.
@@ -7272,9 +7280,10 @@ static int r200_em29_368_idle_choice(const gh_enemy202_move *s, const uint8_t *p
 static int r408_bridge_combat_idle(const gh_enemy202_move *s, const uint8_t *p)
 {
   return s && s->runtime.motion && r408_bridge_follower_owner(s, p) &&
-         s->runtime.entry->request.entry_number == 1 && !word(p + 0x16c4) && !half(p + 0x2f4) &&
+         !word(p + 0x16c4) && !half(p + 0x2f4) &&
          !p[0x2f7] && p[0x2f6] <= 3 && s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 &&
-         gh_r408_bridge_home_bound(s->runtime.motion) &&
+         completed_registered_motion_call(s,0,10,0) &&
+         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending &&
          bound_recovery_row(s, p[0x2f6] == 1 || p[0x2f6] == 2 ? 0x98 : 0xb0) &&
          completed_interval_sample(s->runtime.motion, p, 0);
 }
@@ -7365,7 +7374,7 @@ static gh_actor_motion_status arena_explosive_escape_0026e258(gh_enemy202_move *
                    (r206_initial_idle(s, p) || (s->substate67_stage == 109 && r206_initial_step(s, p)) ||
                     (s->substate67_stage == 79 && r206_approach_sample(s, p))) &&
                    (word(p + 0x564) == 0x201 || word(p + 0x564) == 0x20c);
-  if (!em0c && !em65 && !r700_native_handoff_call(s,p) && !r700_warning_owner(s,p) && !r101_arena_em0f(s->enemy) && !wave4_explosive_owner(s, p) &&
+  if (!em0c && !em65 && !em75_76_walk_handoff(s,p) && !r700_warning_owner(s,p) && !r101_arena_em0f(s->enemy) && !wave4_explosive_owner(s, p) &&
       !r202_escort_choice_owner(s, p)) {
     if (fesetenv(&env))
       return stop(s, 0x26e258, GH_ACTOR_MOTION_CALLEE);
@@ -8806,6 +8815,12 @@ static int r702_idle_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
  * selector. Admit only the observed native idle/turn source C1 here. */
 static int stage4_md0_registered(const gh_enemy202_move *s, const uint8_t *p)
 {
+  /* Same original240 MD0 action tables after REL388 releases leader1.
+   *Preserve its original54000000 request and consumed44000000 live word;
+   *never remove the zero-flag requirement for other stage4 placements. */
+  if (s && s->runtime.motion && r408_bridge_follower_owner(s, p) &&
+      gh_r408_bridge_home_resource(&s->runtime.motion->b) && !word(p + 0x16c4))
+    return 1;
   if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
       !registered_motion(&s->runtime) || invalid_registered_motion_witness(s) ||
       !registered_own_motion_resource(s))
@@ -8873,9 +8888,16 @@ static int r402_md0_chase_return(const gh_enemy202_move *s, const uint8_t *p)
 
 static int r402_md0_chase_choice(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!s || !stage4_md0_registered(s, p) || s->runtime.entry->b.work->room != 0x402 ||
-      s->runtime.entry->request.dependency_kind != 0x240 || s->runtime.entry->request.entry_number ||
-      s->runtime.entry->resource.file_extent != 4351616u || word(p + 0x564) != 0x240 || half(p + 0x640) ||
+  if (!s)
+    return 0;
+  const int r408 = s->runtime.motion && r408_bridge_follower_owner(s, p) &&
+                   gh_r408_bridge_home_resource(&s->runtime.motion->b) && !word(p + 0x16c4) &&
+                   r402_md0_default_grab_owner(s, p);
+  if ((!r408 &&
+       (!stage4_md0_registered(s, p) || s->runtime.entry->b.work->room != 0x402 ||
+        s->runtime.entry->request.dependency_kind != 0x240 || s->runtime.entry->request.entry_number ||
+        s->runtime.entry->resource.file_extent != 4351616u || word(p + 0x564) != 0x240 ||
+        half(p + 0x640))) ||
       p[0x17c3] || s->pending_ai_pc != 0x213ea8 || s->substate67_stage != 209 || half(p + 0x2f4) != 0x700 ||
       p[0x2f6] != 1 || p[0x2f7] > 1 || !completed_registered_motion_call(s, 0, 10, 0) ||
       !bound_recovery_row(s, 0xb8))
@@ -9161,6 +9183,31 @@ static int r302_reinforcement_approach_choice(const gh_enemy202_move *s, const u
   const gh_actor_motion *m = s->runtime.motion;
   return !m->step_stage && !m->sequence_stage && !m->sequence_pending && completed_interval_sample(m, p, 0);
 }
+static int r403_em06_home_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !gh_r403_em06_resource(&s->runtime.motion->b, 0) ||
+      !registered_motion(&s->runtime) || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s) || !positive_hp(p) || word(p + 0x6ec) ||
+      s->runtime.timers->loose || s->runtime.timers->room_weapon_factory ||
+      s->runtime.timers->room_weapon_handle)
+    return 0;
+  return word(p + 0x564) == 0x21c ? r203_held_shield(s, p)
+                                  : (!s->runtime.timers->held &&
+                                     !gh_enemy_timers_weapon_kind(s->runtime.timers) && !word(p + 0x6f0));
+}
+static int r403_em06_home_choice(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r403_em06_home_owner(s, p) || s->pending_ai_pc != 0x211c08 || s->substate67_stage != 46 ||
+      half(p + 0x2f4) || p[0x2f6] > 3 || p[0x2f7] ||
+      !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const unsigned base = gh_r403_em06_home_base(&m->b);
+  return (bound_recovery_row(s, base) || bound_recovery_row(s, base + 8)) && !m->step_stage &&
+         !m->sequence_stage && !m->sequence_pending;
+}
 static int r302_reinforcement_home_choice(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_actor_motion *m = s ? s->runtime.motion : NULL;
@@ -9259,8 +9306,9 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
         (room_work->room == 0x300 || r304_em05_owner(s,p)) && r300_street_owner(s, p) &&
         r300_home_equipment(s) && !word(p + 0x6ec);
     const int r302_home = r302_reinforcement_jump_equipment(s,p);
+    const int r403_home = r403_em06_home_owner(s,p);
     /* Left-hand shields use +6F0, independent of the +6EC attack pair. */
-    unsigned held = (street_idle || r302_home || r200 || r400_idle || gh_r501_deck_native_binding(&motion->b) ||
+    unsigned held = (r403_home || street_idle || r302_home || r200 || r400_idle || gh_r501_deck_native_binding(&motion->b) ||
                      (gh_r205_em1a_resource(&motion->b) && r200_em1a_independent_shield(s, p))) &&
                             weapon == 0x366
                         ? 0
@@ -9282,7 +9330,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
     if(s->substate67_stage==40||s->substate67_stage==47){
         const int turning=s->substate67_stage==47;
         size_t offset;
-        if(street_idle||r702_idle||r302_home)offset=gh_enemy_home_row(dependency,0,1,0);
+        if(r403_home||street_idle||r702_idle||r302_home)offset=gh_enemy_home_row(dependency,0,1,0);
         else switch(dependency){
         case 0x227:
             if(!r105_exchanged_enemy(room_work,p)&&
@@ -9433,7 +9481,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             }
             /*434E70 is negative;435070 is nonnegative for this native wave. */
             offset = (em78_idle || em79_idle) ? 0x1fb8
-                     : (r702_idle || street_idle || r302_home)
+                     : (r403_home || r702_idle || street_idle || r302_home)
                          ? gh_enemy_home_row(
                                dependency, 1,
                                (r700_idle || gh_r201_solo_resource(&motion->b)) ? idle_negative : 1, 0)
@@ -9613,7 +9661,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                     r202_escort_choice_owner(s, p) || r604_idle_owner(s, p) ||
                     registered_r203_attack_choice(s, p) || registered_unarmed_em00_choice_owner(s, p) ||
                     registered_em02_destination_idle(s, p) || registered_em0a_locomotion_choice(s, p) ||
-                    r205_em1a_choice_owner(s, p) || em50_idle || r302_reinforcement_home_choice(s, p) ||
+                    r205_em1a_choice_owner(s, p) || em50_idle || r302_reinforcement_home_choice(s, p) || r403_em06_home_choice(s,p) ||
                     r300_wave_choice(s, p) || r300_area2_choice(s, p) || r303_em78_idle_choice(s, p) ||
                     registered_r302_em52_owner(actor_state) || r101_em00_stamp12(room_work->room, p) ||
                     r101_em00_stamp15(room_work->room, p) || r101_em02_stamp5(room_work->room, p) ||
@@ -10713,6 +10761,7 @@ static gh_actor_motion_status enemy_door_ray_0024bb68(gh_enemy202_move *s,uint8_
        !r607_lighter_walk_wall_jump(s,p)&&
        !(s->substate67_stage==80&&r303_em78_approach_owner(s,p,1))&&
        !(s->substate67_stage==80&&r301_em0c_approach_owner(s,p,1))&&
+       !(s->substate67_stage==80&&r408_bridge_approach_owner(s,p,1))&&
        !(s->substate67_stage==191&&r301_em0c_creep_turn_owner(s,p,0x500,1))&&
        !(s->substate67_stage==189&&r302_reinforcement_creep_owner(s,p,1))&&
        !(s->pending_ai_pc==0x218c48&&s->substate67_stage==100&&word(p+0x2f4)==0x11300u&&
@@ -11412,6 +11461,35 @@ static int r303_em78_approach_owner(const gh_enemy202_move *s, const uint8_t *p,
   return 0;
 }
 
+static int r408_bridge_approach_owner(const gh_enemy202_move *s, const uint8_t *p, int post)
+{
+  if (!s || !r408_bridge_follower_owner(s, p) || s->pending_ai_pc != 0x213710 || p[0x2f7])
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  const int bound = completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0xc0) &&
+                    m->motion.frames == 36;
+  if (bound && ((half(p + 0x2f4) == 0x600 && p[0x2f6] == 1) ||
+                (s->substate67_stage >= 78 && s->substate67_stage <= 81)))
+    return 1;
+  if (post || half(p + 0x2f4) != 0x600 || p[0x2f6])
+    return 0;
+  if (c->active && !c->complete)
+    return s->substate67_stage == 72 &&
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, m, 0xc0, 0xc4, 0, 10, 0, 1);
+  return (!s->substate67_stage || s->substate67_stage == 72) &&
+         ((completed_registered_motion_call(s, 0, 10, 0) &&
+           (bound_recovery_row(s, 0x98) || bound_recovery_row(s, 0xb0) ||
+            bound_attack_pair(s, (const uint16_t[]){0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac}, 6))) ||
+          (completed_registered_motion_call(s, 0, 5, 0) &&
+           (bound_recovery_row(s, 0xdc) || bound_recovery_row(s, 0xe4))));
+}
+static int r408_bridge_approach_choice(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  return s && s->substate67_stage == 79 && r408_bridge_approach_owner(s, p, 1) && !m->step_stage &&
+         !m->sequence_stage && !m->sequence_pending && completed_interval_sample(m, p, 0);
+}
 static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uint8_t *p)
 {
     if(invalid_registered_motion_witness(s))return stop(s,0x213710,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -11432,14 +11510,16 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
     /* 205C08 attaches 366 on the left (+6F0). 213A58 tests only
      * the right hand (+6EC), so the shield keeps 435500[26]'s 10C0. */
     const int r203_shield=r203_held_shield(s,p);
-    const int r203_partner=work->room==0x203&&r203_arrival_owner(s,p)&&!p[0x2f7]&&
+    const int r203_partner=(work->room==0x203||gh_r403_em06_resource(&motion->b,0))&&r203_arrival_owner(s,p)&&!p[0x2f7]&&
         (!enemy->timers.held||r203_shield)&&!enemy->timers.room_weapon_handle&&p[0x2f6]<=1&&
         (!p[0x2f6]||(bound_recovery_row(s,dependency==0x208?0x1578:0x10c0)&&
           completed_registered_motion_call(s,0,10,p[0x17c3]?2:0)));
-    const int r203_entry=dependency==0x20b&&work->room==0x203&&!stamp&&!p[0x1650]&&!p[0x2f7]&&
-        gh_enemy_stage2_is_cem00_entry(&enemy->entry.request,work->room)&&
-        enemy->entry.request.dependency_kind==dependency&&registered_motion(&s->runtime)&&
-        !enemy->timers.held&&!enemy->timers.room_weapon_handle;
+    const int r203_entry = dependency == 0x20b && !p[0x2f7] && registered_motion(&s->runtime) &&
+                           !enemy->timers.held && !enemy->timers.room_weapon_handle &&
+                           ((work->room == 0x203 && !stamp && !p[0x1650] &&
+                             gh_enemy_stage2_is_cem00_entry(&enemy->entry.request, work->room) &&
+                             enemy->entry.request.dependency_kind == dependency) ||
+                            gh_r403_em06_resource(&motion->b, 0x20b));
     const int em0a=r203_entry||md2_approach||arena_em0a||(dependency==0x20a&&!stamp&&p[0x1650]==3)||gate_em0a;
     const int r105=r105_opening_enemy(work,p)||r105_battle_enemy(work,p);
     const int r101=work->room==0x101&&dependency==0x203&&half(p+0x640)==13&&!p[0x1650];
@@ -11486,8 +11566,9 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
       (s->pending_ai_pc==0x213710&&r701_walk_return_owner(s,p));
     const int r303_em78_approach=r303_em78_approach_owner(s,p,0)||r303_em78_approach_owner(s,p,1);
     const int r301_em0c_approach=r301_em0c_approach_owner(s,p,0)||r301_em0c_approach_owner(s,p,1);
+    const int r408_approach=r408_bridge_approach_owner(s,p,0)||r408_bridge_approach_owner(s,p,1);
     const int canonical_approach =
-        r301_em0c_approach || r303_em78_approach || r701_approach || r704_approach ||
+        r408_approach || r301_em0c_approach || r303_em78_approach || r701_approach || r704_approach ||
         registered_r400_approach(s, p) || r206_approach || late_walk || r202_escort || r200_em01 ||
         md2_approach || registered_unarmed_em00_approach(s, p) || equipped_em02 ||
         (dependency == 0x227 && registered_em27_default_approach(s, p)) || registered_md4_approach(s, p) ||
@@ -11607,7 +11688,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
             /* The original table selects 10C0/10C4 for both middle bosses. */
             const unsigned em42 = em42_walk_row(s, p);
             const size_t row =
-                r302_reinforcement_approach ? (enemy->entry.request.entry_number==2?0x10c0:0xc0)
+                r408_approach ? 0xc0 : r302_reinforcement_approach ? (enemy->entry.request.entry_number==2?0x10c0:0xc0)
                 : gh_r300_street_walk_resource(&motion->b) ? gh_r300_street_walk_row(&motion->b, 0x600)
                 : r301_em0c_approach                     ? 0x1ec4
                 : r303_em78_approach                     ? 0x1fc8
@@ -13864,6 +13945,8 @@ int gh_enemy_r700_em0d_wait_sound_request(const gh_actor_model *model, const gh_
   return cue == 10 || cue == 11;
 }
 
+#include "game_actor_motion_r302_recovery.h"
+#include "game_enemy_move_r302_recovery.inc"
 #include "game_enemy_move_wait.inc"
 #include "game_enemy_move_r801_wait.inc"
 #include "game_enemy_move_r801_a1.inc"
@@ -15600,7 +15683,7 @@ static int r402_md0_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
     return (s->substate67_stage == 0 || s->substate67_stage == 160 || s->substate67_stage == 161) &&
            completed_registered_motion_call(s, 0, 10, 0) &&
            (bound_recovery_row(s, 0x98) || bound_recovery_row(s, 0xb0) || bound_recovery_row(s, 0xcc) ||
-            bound_recovery_row(s, 0xd4));
+            bound_recovery_row(s, 0xd4) || (r408&&bound_recovery_row(s,0xb8)));
   }
   return pair && ((s->substate67_stage >= 164 && s->substate67_stage <= 166) ||
                   s->substate67_stage == MELEE_FOLLOWUP_STAGE ||

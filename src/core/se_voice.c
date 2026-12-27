@@ -15,6 +15,8 @@
 #include "../assets/adx.h"
 #include "game_actor_model.h"
 #include "game_actor_motion.h"
+#include "game_actor_motion_r403_em06.h"
+#include "game_enemy_r203_em08_wait.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_player_r204_3b7_take.h"
 #include "game_actor_motion_em60_heavy22.h"
@@ -521,12 +523,15 @@ static int r203_em0b_recovery_voice(const struct voice *v,int16_t bank,int16_t p
 {
  const gh_actor_model *m=v->model;
  if(!v->source_owner||!v->direct_request||bank<1||v->requested_bank!=bank||
-    v->requested_program!=program||v->part_index!=-1||!m||!m->work||m->work->room!=0x203||
+    v->requested_program!=program||v->part_index!=-1||!m||!m->work||(m->work->room!=0x203&&m->work->room!=0x403)||
     !gh_enemy_entry_model_has_registered_resource(m)||m->root.size<0x1652)return 0;
  const uint8_t *p=m->root.bytes;
+ const int r403=m->motion_owner&&gh_r403_em06_resource(&m->motion_owner->b,0x20b);
+ if((m->work->room==0x403&&!r403)||
+    (r403&&!v->registered_finite_voice&&!gh_enemy_r403_em0b_recovery_sound_request(m,v->request_key)))return 0;
  int32_t active=-1;
  if(h(p+0x2fe)!=0x206||w(p+0x564)!=0x20b||h(p+0x640)||w(p+0x424)||
-    p[0x1650]||p[0x1651]||w(p+0x1644)!=0x80000||
+    (!r403&&(p[0x1650]||p[0x1651]||w(p+0x1644)!=0x80000))||
     !m->enemy_entry->b.banks||gh_enemy_se_resolve_002cb418(m->enemy_entry->b.banks,0x20b,&active)||
     active!=bank||h(row)!=(uint16_t)bank||h(row+2)!=(uint16_t)program)return 0;
  static const uint8_t cues[]={10,11,14,15};
@@ -2951,7 +2956,8 @@ static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t 
                              actor->bytes[0x2f6] <= 3 && !actor->bytes[0x2f7]) ||
                             w(actor->bytes + 0x2f4) == 0x00010b00u));
   const int r700_projectile = gene && program==0x111 && v->registered_r700_player_111 && v->direct_request &&
-      v->model->work->room==0x700 && v->model->native_identity==v->model && v->model->bound &&
+      (v->model->work->room==0x700||v->model->work->room==0x401) &&
+      v->model->native_identity==v->model && v->model->bound &&
       v->model->ready && v->model->parts_ready && w(actor->bytes+0x214)==0x41d220;
   if (v->model->work->room != 0x101 && !(gene && v->model->work->room == 0x203 && program == 0x111) &&
       !r702_player && !r700_projectile &&
@@ -8976,7 +8982,7 @@ static const gh_om_object *registered_item_spawn_owner(const gh_actor_model *mod
   const gh_om_factory *f=binding->owner;const gh_om_object *o=NULL;
   if (kind == 0x3da) {
     o = binding->object;
-    if ((!gh_om_r204_reward_ticket(o)&&!gh_om_r301_key_casket(o)) ||
+    if ((!gh_om_red_book_ticket(o)&&!gh_om_r301_key_casket(o)) ||
         (!gh_om_r301_key_casket(o)&&o->item_factory != f) || o->handle != binding->handle ||
         &o->initialization->model != model)
       continue;
@@ -9021,13 +9027,13 @@ static int item_drop_profile(const struct voice *v)
  if (v->registered_item_spawn &&
      (!registered_item_spawn_live(v) ||
       (program != 0xfa &&
-       !(program == 0xfb && ((kind == 0x3dc && room == 0x700) || (kind == 0x3da && (room == 0x204 || room == 0x301)))))))
+       !(program == 0xfb && ((kind == 0x3dc && room == 0x700) || (kind == 0x3da && (room == 0x204 || room == 0x301 || room == 0x500)))))))
    return 0;
  const int open = program == 0xfb &&
-                  ((kind == 0x3dc && room == 0x700) || (kind == 0x3da && (room == 0x204 || room == 0x301))) &&
+                  ((kind == 0x3dc && room == 0x700) || (kind == 0x3da && (room == 0x204 || room == 0x301 || room == 0x500))) &&
                   v->registered_item_spawn;
  const int drop =
-     program == 0xfa && ((kind == 0x3e2 || (kind == 0x3da && (room == 0x204 || room == 0x301)) || gh_om_roulette_orbs(kind))
+     program == 0xfa && ((kind == 0x3e2 || (kind == 0x3da && (room == 0x204 || room == 0x301 || room == 0x500)) || gh_om_roulette_orbs(kind))
                              ? v->registered_item_spawn
                              : gh_om_runtime_pickup_supported(room, (uint16_t)kind));
  const int collect=program==0xfc&&kind==0x3df&&gh_om_runtime_pickup_supported(room,0x3df)&&model->root.bytes[0x2f6]==4;
@@ -13395,7 +13401,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   * combo receipt grants this additional source. The other producers
   * retain their own validation in the ordinary request path. */
  const int r700_player111_site = !origin && !bank && program == 0x111 && model->work &&
-                                 model->work->room == 0x700 && model->root.original_vtable214 == 0x41d220 &&
+                                 (model->work->room == 0x700 || model->work->room == 0x401) &&
+                                 model->root.original_vtable214 == 0x41d220 &&
                                  h(model->root.bytes + 0x2fe) == 0x100;
  const int r700_player111 =
      r700_player111_site && part == -1 &&
@@ -13404,7 +13411,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    return unsupported(s, 0x2cbf78);
  const gh_om_object *r700_36a_hit = NULL;
  const gh_om_factory *r700_36a_factory = NULL;
- if (index == 64 && model->work && model->work->room == 0x700 &&
+ /*1CDFFC: EM75's realR40136A issues the same original CORE2 after
+  *CD13 completes. Keep its synchronous landing_sound/stage2 request,
+  *registry/DAT epoch capture and detached finite tail identical toR700. */
+ if (index == 64 && model->work && (model->work->room == 0x700 || model->work->room == 0x401) &&
      (h(model->root.bytes + 0x2fe) == 0x36a || h(model->root.bytes + 0x2fe) == 0x373)) {
    const int native373=h(model->root.bytes+0x2fe)==0x373;
    if (origin || part != -1 || bank || program != 2 ||

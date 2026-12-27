@@ -37,9 +37,11 @@ static int r601_shield_effect_birth(const gh_actor_model *m, r601_shield_effect_
     return 0;
   const gh_enemy_entry *e = m->external_parent->enemy_entry;
   const gh_enemy_weapon_init *a = m->external_owner;
+  const int r302=e&&e->b.work&&e->b.work->room==0x302&&m->external_parent->motion_owner&&
+      gh_r302_shield48_resource(&m->external_parent->motion_owner->b);
   const int r203=e&&e->b.work&&m->external_parent->motion_owner&&
       (gh_actor_motion_r203_em1c_binding(&m->external_parent->motion_owner->b)||
-       gh_r803_shield_binding(&m->external_parent->motion_owner->b));
+       gh_r803_shield_binding(&m->external_parent->motion_owner->b)||r302);
   if (!e || !e->b.work || (!r203&&(e->b.work->room != 0x601 || e->request.object_kind != 0x20d ||
       e->request.dependency_kind != 0x21a || e->request.appearance != 29 || e->request.entry_number != 1 ||
       !gh_enemy_stage6_is_cem00_entry(&e->request, e->b.work->room))) ||
@@ -57,15 +59,17 @@ static int r601_shield_effect_birth(const gh_actor_model *m, r601_shield_effect_
                                      : w(ep + 0x2f4) == 0x14800u ? gh_r203_shield48_pair(parent)
                                                                  : 0)
                                   : 0;
-  const unsigned birth_row = parent_row == 0x117c   ? 0x1c
+  const unsigned birth_row = parent_row == 0x1170 && r302 ? 0x14
+                             : parent_row == 0x117c   ? 0x1c
                              : parent_row == 0x1188 ? 0x24
                              : parent_row == 0x11a8 ? 0x40
                                                     : 0;
-  const unsigned child_phase = parent_row == 0x117c   ? 4
+  const unsigned child_phase = parent_row == 0x1170 && r302 ? 2
+                               : parent_row == 0x117c   ? 4
                                : parent_row == 0x1188 ? 6
                                : parent_row == 0x11a8 ? 14
                                                       : 0;
-  if (!parent ||
+  if (!parent || (r302&&parent_row!=0x1170&&parent_row!=0x1188) ||
       (r203 ? (!birth_row || !child_phase)
             : (w(ep + 0x2f4) != 0x39300 || !gh_actor_motion_matches_enemy_call(e, parent, 0, 1, 0) ||
                parent->blend_frames != 10 || parent->flags || e->resource.file_extent < 0x11b8 ||
@@ -103,14 +107,37 @@ static int r601_shield_effect_birth(const gh_actor_model *m, r601_shield_effect_
   return r601_shield_effect_live(out);
 }
 static unsigned r203_shield_effect_count(unsigned index)
-{return index==0x62||index==0x63?16:index==0x77||index==0x78?7:index==0x93||index==0x94?5:0;}
+{return index==0x64||index==0x65?6:index==0x62||index==0x63?16:index==0x77||index==0x78?7:index==0x93||index==0x94?5:0;}
 static unsigned r203_shield_effect_index(const gh_actor_model*m)
 {
  if(!m||!m->root.bytes)return 0;const unsigned phase=m->root.bytes[0x2f6]&~1u;
- return (phase==4?0x62u:phase==6?0x77u:phase==14?0x93u:0u)+(m->root.bytes[0x2f7]?1u:0u);
+ return (phase==2?0x64u:phase==4?0x62u:phase==6?0x77u:phase==14?0x93u:0u)+(m->root.bytes[0x2f7]?1u:0u);
 }
 static unsigned r203_shield_effect_row_index(const gh_game_effects*effects,gh_effect_view row)
 {
+  /* Original CORE EFF1/TBL1 bank58: every byte of six rows per
+   *normal/Heat table. Captured handles/epochs own the later trail. */
+  if (effects && row.bytes && row.size == 0x2f0) {
+    static const uint64_t hashes[2][6] = {
+        {UINT64_C(0x1ff69d26735ad12c), UINT64_C(0x5497e6022bcb1cc2), UINT64_C(0xfae842003eab0636),
+         UINT64_C(0x5f47f454cd9b2695), UINT64_C(0x58dbd2375074e9e8), UINT64_C(0xb5c0ba1f8fd8353f)},
+        {UINT64_C(0xd2affde601e8d0de), UINT64_C(0xa19de5047f23a795), UINT64_C(0x534a988fbf3f7bce),
+         UINT64_C(0x8a287c0ab471674e), UINT64_C(0x6bff70ef24133ae3), UINT64_C(0xb266c4846f5ced57)}};
+    for (unsigned hot = 0; hot < 2; hot++) {
+      gh_effect_view est;
+      if (gh_effect_est_at_00306030(effects, 0x58, 0x64 + hot, &est) || !est.bytes ||
+          est.size != 16 + 6 * 0x2f0 || w(est.bytes + 4) != 6)
+        continue;
+      for (unsigned i = 0; i < 6; i++)
+        if (row.bytes == est.bytes + 16 + i * 0x2f0) {
+          uint64_t hash = UINT64_C(0xcbf29ce484222325);
+          for (unsigned j = 0; j < 0x2f0; j++)
+            hash = (hash ^ row.bytes[j]) * UINT64_C(0x100000001b3);
+          return hash == hashes[hot][i] ? 0x64 + hot : 0;
+        }
+    }
+  }
+
   static const struct {
     unsigned index, count;
     uint32_t head[16], flags[16];

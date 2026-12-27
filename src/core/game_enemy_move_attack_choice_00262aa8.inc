@@ -74,6 +74,16 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
       return attack_choice_common(s, p, distance, chosen);
     }
+    if (r408_bridge_approach_choice(s, p)) {
+      if (!isfinite(distance) || distance < 0 || !isfinite(face))
+        return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
+      return attack_choice_common(s, p, distance, chosen);
+    }
+    if (r403_em06_home_choice(s, p)) {
+      if (!isfinite(distance) || distance < 0 || !isfinite(face))
+        return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
+      return attack_choice_common(s, p, distance, chosen);
+    }
     const unsigned room=enemy->b.entry.work->room;
     const int side_arena=r101_arena_airborne(enemy);
     const int canonical_em00=registered_unarmed_em00_choice_owner(s,p);

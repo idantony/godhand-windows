@@ -1472,7 +1472,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
        om_kind(object) != 0x3b8 && om_kind(object) != 0x3b0 && om_kind(object) != 0x3b1 &&
        om_kind(object) != 0x376 && om_kind(object) != 0x382 && om_kind(object) != 0x3b4 &&
        om_kind(object) != 0x3b5 && om_kind(object) != 0x3b2 && om_kind(object) != 0x3b3 && om_kind(object) != 0x427 &&
-       !gh_om_r204_book_owner(object) && !gh_om_r204_reward_ticket(object) && !gh_om_r301_key_casket(object) &&
+       !gh_om_r204_book_owner(object) && !gh_om_red_book_ticket(object) && !gh_om_r301_key_casket(object) &&
        om_kind(object) != 0x3b6 && om_kind(object) != 0x3bb && om_kind(object) != 0x3bd &&
        om_kind(object) != 0x364 && om_kind(object) != 0x3be &&
        !gh_om_runtime_field_item(om_kind(object))) ||

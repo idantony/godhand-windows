@@ -23,7 +23,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
      u32(enemy->entry.object.view.bytes + 0x2f4) == 0x4d00 &&
      (((s->b.work->room == 0x200 || s->b.work->room == 0x201) &&
        gh_r200_em00_short_catch_bound(&enemy->motion.motion)) ||
-      (s->b.work->room != 0x200 && s->b.work->room != 0x201 && s->b.work->room != 0x402 &&
+      (s->b.work->room != 0x200 && s->b.work->room != 0x201 && s->b.work->room != 0x402 && s->b.work->room != 0x408 &&
        s->b.work->room != 0x700 && s->b.work->room != 0x701 && s->b.work->room != 0x802) ||
       (s->b.work->room != 0x200 && s->b.work->room != 0x201 &&
        gh_actor_motion_matches_enemy_call(&enemy->entry, &enemy->motion.motion, 0, 1, 0) &&

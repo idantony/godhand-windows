@@ -62,6 +62,7 @@
 #include "game_actor_motion_r302_signal8f.h"
 #include "game_actor_motion_r302_reinforcement.h"
 #include "game_actor_motion_r302_reinforcement_attack.h"
+#include "game_actor_motion_r302_recovery.h"
 #include "game_actor_motion_r403_em06.h"
 #include "game_actor_motion_r401_wait.h"
 #include "game_actor_motion_r804_entry.h"
@@ -3530,6 +3531,7 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
      half(b->model->root.bytes + 0x2f4) == 0x4b00)
    return gh_r302_grab_parameters(b, motion, candidate, start, blend, flags);
  if(gh_r302_signal8f_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r408_bridge_approach_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r408_bridge_home_parameters(b,motion,candidate,start,blend,flags))return 1;
  /*234DE0/2361E0: own50C catch and518 hold, both原release1. */
  if (b && b->model && gh_r408_bridge_short_lender(b->model) && !start && !flags) {
@@ -3543,11 +3545,13 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
        return motion == rd(b->resource + 0x518) && candidate == rd(b->resource + 0x51c);
    }
  }
- if (gh_r408_bridge_attack_parameters(b, motion, candidate, start, blend, flags))
-   return 1;
+ if(gh_r408_bridge_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r408_bridge_idle_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r408_bridge_step_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r302_reinforcement_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r403_em06_follow_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r302_reinforcement_jump_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r302_recovery_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r302_reinforcement_attack_parameters(b, motion, candidate, start, blend, flags))
    return 1;
  if (gh_r302_reinforcement_approach_parameters(b, motion, candidate, start, blend, flags))
@@ -3556,6 +3560,7 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
  if(gh_r302_reinforcement_step_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r403_em06_entry_parameters(b, motion, candidate, start, blend, flags))
    return 1;
+ if (gh_r403_em06_home_parameters(b, motion, candidate, start, blend, flags)) return 1;
  if(gh_r302_reinforcement_home_parameters(b,motion,candidate,start,blend,flags))return 1;
  /* Original24C62C's two MD0 front rows have an independent receipt. */
  if(b->work&&b->model->enemy_entry&&b->model->root.bytes&&b->model->root.size>0x2f7&&

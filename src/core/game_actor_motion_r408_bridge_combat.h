@@ -22,4 +22,37 @@ static inline int gh_r408_bridge_attack_parameters(const gh_actor_motion_binding
       return 1;
   return 0;
 }
+/*434670/434870/434A70 retain the same98/B0 own pairs after
+ *2141EC/214184 returns the actualB8 chase to native idle. */
+static inline int gh_r408_bridge_idle_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                                 uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r408_bridge_home_resource(b) || start || blend != 10 || flags)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if ((gh_r408_home_word(p + 0x2f4) & 0xff00ffffu) || (p[0x2f6] != 0 && p[0x2f6] != 2) ||
+      gh_r408_home_word(p + 0x16c4))
+    return 0;
+  const unsigned row = p[0x2f6] >= 2 ? 0xb0 : 0x98;
+  return mot == gh_r408_home_word(b->resource + row) && seq == gh_r408_home_word(b->resource + row + 4);
+}
+/*435D60[240-202]=21487C: ownCC/D4;435F60 reaches214C94.
+ *The existing typed controller owns variant2's single draw, original
+ *turn/sample/root calls and106/109 return/near-choice receipts. */
+static inline int gh_r408_bridge_step_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                                 uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r408_bridge_home_resource(b) || start || blend != 10 || flags)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if ((gh_r408_home_word(p + 0x2f4) & 0x00ffffffu) != 0x900u || p[0x2f7] > 2 ||
+      gh_r408_home_word(p + 0x16c4))
+    return 0;
+  for (unsigned i = 0; i < 2; i++) {
+    const unsigned row = i ? 0xd4 : 0xcc;
+    if (mot == gh_r408_home_word(b->resource + row) && seq == gh_r408_home_word(b->resource + row + 4))
+      return 1;
+  }
+  return 0;
+}
 #endif

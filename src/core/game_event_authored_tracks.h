@@ -43,6 +43,9 @@ static inline unsigned gh_event_authored_camera_count(unsigned event)
  if(event==0x15)return 18;
  if(event==0x16)return 8;
  if(event==0x19||event==0x20)return 18;
+ if(event==0x5d)return 8;
+ if(event==0x5e)return 7;
+ if(event==0x5f)return 2;
  if(event==0x2d)return 2;
  if(event==0x5a)return 9;
  if(event==0x5b)return 5;
@@ -600,7 +603,8 @@ static inline int gh_event_authored_track_domain(unsigned event,unsigned cameras
  if(!track||!gh_event_authored_camera_count(event)||cameras!=gh_event_authored_camera_count(event))return 0;
  /* Exact fingerprints of the supplied original event records. Native
   * consumers still evaluate mounted light/filter payloads in order. */
- if (event == 0x19 || event == 0x20 || event == 0x16 || event == 0x15 || event == 0x2d || event == 0x4c || event == 0x6f || event == 0x36 ||
+ if (event == 0x5d || event == 0x5e || event == 0x5f ||
+     event == 0x19 || event == 0x20 || event == 0x16 || event == 0x15 || event == 0x2d || event == 0x4c || event == 0x6f || event == 0x36 ||
      event == 0x37 || event == 0x4a || event == 0x4b || event == 0x5a || event == 0x5b) {
    static const struct {
      unsigned event, component, count, stride;
@@ -616,6 +620,21 @@ static inline int gh_event_authored_track_domain(unsigned event,unsigned cameras
                {0x20, 7, 20, 744, 0x2478b818u},
                {0x20, 10, 5, 40, 0xe916d1dcu},
                {0x20, 14, 54, 68, 0x826ac40eu},
+               {0x5d, 5, 0, 0, 0x811c9dc5u},
+               {0x5d, 6, 1, 28, 0x9de90db5u},
+               {0x5d, 7, 0, 0, 0x811c9dc5u},
+               {0x5d, 10, 1, 40, 0x0d032c2bu},
+               {0x5d, 14, 20, 68, 0xb416c0b7u},
+               {0x5e, 5, 1, 96, 0x418bdb73u},
+               {0x5e, 6, 1, 28, 0xb9ec1730u},
+               {0x5e, 7, 6, 744, 0x84000e8au},
+               {0x5e, 10, 1, 40, 0x0d032c2bu},
+               {0x5e, 14, 21, 68, 0xb7c1bd02u},
+               {0x5f, 5, 0, 0, 0x811c9dc5u},
+               {0x5f, 6, 1, 28, 0x3801e435u},
+               {0x5f, 7, 2, 744, 0xfec257efu},
+               {0x5f, 10, 1, 40, 0x0d032c2bu},
+               {0x5f, 14, 6, 68, 0x3e2537b6u},
                {0x36, 5, 10, 96, 0x36e712edu},
                {0x36, 6, 6, 28, 0xbda68402u},
                {0x36, 7, 9, 744, 0x26497da6u},

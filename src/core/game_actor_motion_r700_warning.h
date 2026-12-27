@@ -5,9 +5,10 @@
 /*4457B0 and436AE0 keep each real R700 MD occurrence separate.*/
 static inline unsigned gh_r700_warning_row(const gh_actor_motion_bindings *b)
 {
-  /* 436AE0[276-202] -> 21934C selects 228C/2290 for escape. */
+  /* 436AE0 dispatches native 275 and 276 to 21934C for 228C/2290. */
   const gh_late_boss *actor = gh_late_take_profile(b ? b->model : NULL);
-  if (actor && actor->dependency == 0x276 && b->model->enemy_entry->resource.bytes == b->resource &&
+  if (actor && (actor->dependency == 0x276 || actor->dependency == 0x275) &&
+      b->model->enemy_entry->resource.bytes == b->resource &&
       b->model->enemy_entry->resource.file_extent == b->resource_bytes && b->work == b->model->work)
     return 0x228c;
   if (gh_r700_em0f_throw_binding(b))

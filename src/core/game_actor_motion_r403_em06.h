@@ -89,6 +89,26 @@ static inline const uint8_t *gh_r403_em06_landing_record(const gh_actor_motion *
     return NULL;
   return r + se + off;
 }
+/*434C70/434E70/435070 use the same idle/slow-walk pairs. */
+static inline unsigned gh_r403_em06_home_base(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r403_em06_resource(b, 0))
+    return 0;
+  const unsigned d = b->model->enemy_entry->request.dependency_kind;
+  return d == 0x20b ? 0x828 : d == 0x208 ? 0x1560 : 0x10a8;
+}
+static inline int gh_r403_em06_home_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                               uint32_t start, unsigned blend, uint16_t flags)
+{
+  const unsigned row = gh_r403_em06_home_base(b);
+  if (!row || start || blend != 10)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if (gh_r403_em06_half(p + 0x2f4) || p[0x2f6] > 3 || p[0x2f7] || flags != 2u * p[0x17c3] ||
+      gh_r702_word(p + 0x6ec))
+    return 0;
+  return gh_r702_pair(b, mot, seq, row + (p[0x2f6] >= 2 ? 8u : 0u));
+}
 /*436690[3]->218FC4;4368E0[20B/208/21C-202] supplies830/1568/10B0.*/
 static inline unsigned gh_r403_em06_follow_directory(const gh_actor_motion_bindings *b)
 {
