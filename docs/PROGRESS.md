@@ -6,7 +6,59 @@ The chosen route is readable recovery with native platform adaptation.
 from the broader test run recorded under `current_milestone`.
 
 <a id="casino"></a>
-## Casino table games / 赌场牌局
+## Casino / 赌场
+
+### Slots and Chihuahua Race / 老虎机与吉娃娃赛跑
+
+The Windows slot run spent 200 gold and paid 700. It returned control beside
+the machine with 356,650 gold. The normal and VIP halls use different prices
+per credit, 100 and 300. CPU tests checked losses, a ticket award, payouts of
+700, 5,000 and 10,000 in the normal hall and 2,100 in the VIP hall. Both
+machines accepted a new wager after the player got up and sat down again.
+
+A 500-gold bet on dog 3 lost to dog 5 on Windows. A second Windows run backed
+dog 4 at 6.8 odds and received
+3,400 in 340 increments of 10. The wallet went from 356,150 to 355,650 at
+the counter and finished at 359,050. Button timing and the chosen lane varied
+across runs. The game selected the winners.
+
+Windows 版普通老虎机押了 200，派奖 700，离开机器后余额为 356650。
+普通厅和 VIP 厅每注分别为 100 和 300。CPU 测试覆盖输局、奖券发放、
+普通厅的 700、5000、10000 三档奖金，以及 VIP 厅的 2100 奖金。
+两台机器都能离开后再坐下，重新下注和退款。
+
+Windows 赛狗测试押了 3 号狗 500 金币，实际夺冠的是 5 号。另一次
+Windows 测试押中 4 号狗，按 6.8 倍赔率分 340 次、每次 10 金币派奖。
+余额从 356150 扣到 355650，最终为 359050。测试调整按键时机和
+押注对象，赛果由游戏计算。
+
+After collecting the 3,400 on Windows, the player could interact with the
+counter again. In a separate two-race CPU test, the player collected the last
+2,780 early, bet 500 on dog 2 and lost to dog 5. The second race started
+with 359,050 and ended with 358,550. The prompt returned after both races.
+
+Windows 版领完 3,400 金币后，柜台再次出现互动提示。另一次 CPU 连赛
+测试提前领走最后 2,780 金币，随后押 2 号狗 500，结果 5 号夺冠。
+第二场从 359,050 开始，结算后剩下 358,550。两场结束后都能再次操作柜台。
+
+| Windows test / Windows 测试 | Matching updates / 状态一致次数 | Matching sound decisions / 音频判断一致次数 |
+| --- | ---: | ---: |
+| Slot payout and exit / 老虎机派奖与离席 | 7,248 | 67/67 |
+| Wager cancellation / 赛狗退注 | 6,408 | 27/27 |
+| Race loss / 赛狗输局 | 7,818 | 27/27 |
+| Race win and exit / 赛狗赢局与返回 | 7,868 | 27/27 |
+
+These separate tests started from an R704 checkpoint and used a boss
+finish assist, scripted controls and player placement. They drew selected
+frames. Audio readiness and active sound counts differed between runs, so
+the full comparisons did not pass. The standalone startup check ran for
+850 updates. It did not exercise casino play.
+
+以上分段测试使用 R704 检查点、首领战收尾辅助、脚本输入和角色定位，
+只绘制选定帧。底层音频就绪时机和活动音效数量仍有差异，完整比对未通过。
+独立程序另做了 850 次更新的启动检查，该检查未进入赌场。
+
+### Table games / 牌局
 
 Assisted development runs opened the casino from the Stage 7 results menu.
 They used an assisted boss finish, scripted inputs and position changes
@@ -27,8 +79,8 @@ captured six world and composite pairs. The separate world images show
 card faces before the interface is drawn. Both runs agreed on all 80
 sound exit decisions. Raw audio readiness differed on 36 polls in each
 run and sound node counts also differed. The full comparison failed.
-The standalone executable passed an 850-update startup check. Continuous
-play from a new save, full slot play and a complete dog race remain unverified.
+The standalone executable passed an 850-update startup check. These
+checks used a prepared checkpoint. Continuous play from a new save remains unverified.
 
 开发版从第七关结算菜单进入赌场。测试辅助结束首领战，用脚本输入按键，
 在大厅门口和牌桌旁调整过站位，再由原版交互进入 R007。Windows 两次测试
@@ -40,7 +92,7 @@ play from a new save, full slot play and a complete dog race remain unverified.
 场景和界面合成画面。单独的场景画面确认了牌面在绘制界面前已经可见。
 两次测试的 80 次声音退出判断都一致，但各有 36 次底层音频就绪状态不同，
 音效节点数也有差异，完整对照未通过。独立版通过了 850 次更新的启动检查。
-从新存档连续游玩、老虎机完整流程和整场赛狗仍待验证。
+以上牌局使用预备存档，从新存档连续游玩仍待验证。
 
 <a id="late-route"></a>
 ## Stage 4 to the ending and real finishing hits / 第四关至结局与最后一击

@@ -1,5 +1,263 @@
 {
   "schema_version": 1,
+  "casino_slots_and_racing": {
+    "date": "2026-12-28",
+    "focused_test_source": "5b6e1a40a023bf5c7e5d8b45f359223897487276",
+    "focused_native_checks": 54,
+    "voice_transport_checks": 3,
+    "standalone_startup_ticks": 850,
+    "scope": "Separate development runs across this milestone. All updates simulated, selected frames drawn. The standalone test covers startup only.",
+    "assists": [
+      "R704 checkpoint",
+      "assisted boss finish",
+      "scripted pad inputs",
+      "proximity poses"
+    ],
+    "slots": [
+      {
+        "room": "0005",
+        "opening_gold": 356150,
+        "gold_after_stake": 355950,
+        "award": 0,
+        "closing_gold": 355950
+      },
+      {
+        "room": "0006",
+        "opening_gold": 356150,
+        "gold_after_stake": 355550,
+        "award": 0,
+        "closing_gold": 355550
+      },
+      {
+        "room": "0005",
+        "opening_gold": 356150,
+        "gold_after_stake": 355950,
+        "award": 700,
+        "closing_gold": 356650
+      },
+      {
+        "room": "0006",
+        "opening_gold": 356150,
+        "gold_after_stake": 355550,
+        "award": 2100,
+        "closing_gold": 357650
+      },
+      {
+        "room": "0005",
+        "opening_gold": 356150,
+        "gold_after_stake": 355950,
+        "award": 10000,
+        "closing_gold": 365950
+      },
+      {
+        "room": "0005",
+        "opening_gold": 356150,
+        "gold_after_stake": 355950,
+        "award": 5000,
+        "closing_gold": 360950
+      }
+    ],
+    "ticket_count": [
+      0,
+      1
+    ],
+    "slot_reentry_rooms": [
+      "0005",
+      "0006"
+    ],
+    "races": [
+      {
+        "selected": 2,
+        "arrival_order": [
+          1,
+          5,
+          3,
+          2,
+          4
+        ],
+        "wager": 500,
+        "award": 0,
+        "opening_gold": 356150,
+        "closing_gold": 355650,
+        "ten_gold_steps": 0,
+        "remaining_collected": 0,
+        "finish_seen": true,
+        "returned_to_counter": false
+      },
+      {
+        "selected": 4,
+        "arrival_order": [
+          4,
+          2,
+          5,
+          1,
+          3
+        ],
+        "wager": 500,
+        "award": 3400,
+        "opening_gold": 356150,
+        "closing_gold": 359050,
+        "ten_gold_steps": 340,
+        "remaining_collected": 0,
+        "finish_seen": true,
+        "returned_to_counter": false
+      }
+    ],
+    "race_returns": {
+      "natural": [
+        {
+          "selected": 4,
+          "arrival_order": [
+            4,
+            2,
+            5,
+            1,
+            3
+          ],
+          "wager": 500,
+          "opening_gold": 356150,
+          "finish_seen": true,
+          "returned_to_counter": true,
+          "final_phase": 5,
+          "ten_gold_steps": 340,
+          "remaining_collected": 0,
+          "award": 3400,
+          "closing_gold": 359050
+        }
+      ],
+      "loser": [
+        {
+          "selected": 3,
+          "arrival_order": [
+            5,
+            2,
+            3,
+            1,
+            4
+          ],
+          "wager": 500,
+          "opening_gold": 356150,
+          "finish_seen": true,
+          "returned_to_counter": true,
+          "final_phase": 4,
+          "ten_gold_steps": 0,
+          "remaining_collected": 0,
+          "award": 0,
+          "closing_gold": 355650
+        }
+      ],
+      "twice": [
+        {
+          "selected": 4,
+          "arrival_order": [
+            4,
+            2,
+            5,
+            1,
+            3
+          ],
+          "wager": 500,
+          "opening_gold": 356150,
+          "finish_seen": true,
+          "returned_to_counter": true,
+          "final_phase": 4,
+          "ten_gold_steps": 62,
+          "remaining_collected": 2780,
+          "award": 3400,
+          "closing_gold": 359050
+        },
+        {
+          "selected": 2,
+          "arrival_order": [
+            5,
+            1,
+            2,
+            4,
+            3
+          ],
+          "wager": 500,
+          "opening_gold": 359050,
+          "finish_seen": true,
+          "returned_to_counter": true,
+          "final_phase": 5,
+          "ten_gold_steps": 0,
+          "remaining_collected": 0,
+          "award": 0,
+          "closing_gold": 358550
+        }
+      ]
+    },
+    "windows": {
+      "slot_round": {
+        "matching_states": 7248,
+        "start_tick": 703,
+        "end_tick": 7950,
+        "room": "0005",
+        "full_comparison_passed": false,
+        "sound_exit_polls": 67,
+        "sound_matches": 67,
+        "audio_differences": {
+          "raw_ready": 24,
+          "exposed_ready": 0,
+          "accepted": 0,
+          "se_nodes": 48
+        },
+        "captures": 6,
+        "draw_all": false
+      },
+      "race_selection": {
+        "matching_states": 6408,
+        "start_tick": 703,
+        "end_tick": 7110,
+        "room": "0000",
+        "full_comparison_passed": false,
+        "sound_exit_polls": 27,
+        "sound_matches": 27,
+        "audio_differences": {
+          "raw_ready": 24,
+          "exposed_ready": 0,
+          "accepted": 0,
+          "se_nodes": 24
+        },
+        "captures": 6,
+        "draw_all": false
+      },
+      "race_loss": {
+        "matching_states": 7818,
+        "start_tick": 703,
+        "end_tick": 8520,
+        "room": "0000",
+        "full_comparison_passed": false,
+        "sound_exit_polls": 27,
+        "sound_matches": 27,
+        "audio_differences": {
+          "raw_ready": 24,
+          "exposed_ready": 0,
+          "accepted": 0,
+          "se_nodes": 24
+        },
+        "captures": 6,
+        "draw_all": false
+      },
+      "race_win_and_exit": {
+        "matching_states": 7868,
+        "start_tick": 703,
+        "end_tick": 8570,
+        "room": "0000",
+        "full_comparison_passed": false,
+        "sound_exit_polls": 27,
+        "sound_matches": 27,
+        "audio_differences": {
+          "raw_ready": 24,
+          "exposed_ready": 0,
+          "accepted": 0,
+          "se_nodes": 24
+        },
+        "captures": 6,
+        "draw_all": false
+      }
+    }
+  },
   "casino_tables": {
     "date": "2026-12-28",
     "focused_test_source": "3a97ed0d0a4472be1dd0cb38162d61cbc8e94305",

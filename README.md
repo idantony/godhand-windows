@@ -12,10 +12,10 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
-**Blackjack and Video Poker now run through a round on Windows.**
-Assisted runs placed bets, drew cards, settled losing hands and returned
-to the casino floor. Separate CPU tests also collected winnings in both
-games. Slot play and dog racing are still incomplete.
+**The Windows build now runs slot machines and Chihuahua Race alongside
+Blackjack and Video Poker.** Assisted runs paid out slot and race winnings and
+returned control to the player. CPU tests also covered both slot halls,
+a ticket award and two consecutive races.
 [Casino checks and known limits](docs/PROGRESS.md#casino)
 
 **An assisted run now connects Stage 4 to the ending.** A native CPU run
@@ -833,9 +833,9 @@ substantial verified milestones.
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
 
-**Windows 版的二十一点和视频扑克已经能玩完一局。**
-辅助测试走过下注、发牌、输局结算和返回赌场内厅。另有两次 CPU 测试
-分别验证了两款游戏的赢局兑奖。老虎机和赛狗还没做完。
+**Windows 版现在能运行老虎机、吉娃娃赛跑、二十一点和视频扑克。**
+辅助测试领到了老虎机和赛狗奖金，结算后可以继续操作。CPU 测试还验证了
+普通厅和 VIP 厅的下注与退款、奖券发放和连续两场赛狗。
 [赌场测试与已知限制](docs/PROGRESS.md#casino)
 
 **辅助测试已从第四关连续走到结局。** 原生 CPU 测试从 R400 开始，经过
