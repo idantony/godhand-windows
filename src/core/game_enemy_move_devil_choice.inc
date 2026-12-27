@@ -258,7 +258,14 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
         /* 293750 latches the R103 pair's turn request at 5A5. 29050C
          * publishes 5A2 only while both bosses live. 262BD4 checks 5B5
          * independently, even after the pair leaves the room. */
-        manager[0x53b] || manager[0x53d] || manager[0x5b5] ||
+        /* Native R101 transformed220 reaches this chooser with the
+         * unrelated manager53B attack-delay byte still60.274150 only
+         * applies in200/204;274F50 returns0 for dep!=21C;26E458/6B0
+         * apply only in204/501;445970[220-208] is26E698's zero.
+         * None consumes or tests53B on this original invocation. */
+        (manager[0x53b] && !(registered && work->room == 0x101 && entry->transform_owner &&
+                             entry->request.dependency_kind == 0x220)) ||
+        manager[0x53d] || manager[0x5b5] ||
         /*262B44 calls26E258 for the live explosive warning at530.
          *4457B0[220..222-20A] all select26E310's literal zero return:
          *these registered devils do not enter the generic escape arm.

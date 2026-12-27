@@ -1,3 +1,4 @@
+#include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_r303_em78_wait.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_enemy_placement_flags.h"
@@ -33,6 +34,7 @@
 #include "game_actor_motion_r702_lethal19.h"
 #include "game_actor_motion_r702_take19_wall.h"
 #include "game_actor_motion_r104_wall.h"
+#include "game_actor_motion_r200_square.h"
 #include "game_actor_motion_r202_entry.h"
 #include "game_actor_motion_r202_charge.h"
 #include "game_actor_motion_r202_escort.h"
@@ -2982,6 +2984,23 @@ static int r100_om307_knockdown_death_owner(const gh_enemy202_move *s,const uint
 
 /* The original 254450 motion may still own its last part-zero effect
  * after 274FE8 has selected a new mode. Check that invocation directly. */
+/* 254EC8 changes MD before the terminal 5C0 sample reaches 26EB20. */
+static int r200_em02_catapult_landing(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  if (s->dispatch_pc != 0x24c0f0 || s->pending_ai_pc != 0x254450 || !s->enemy ||
+      m != &s->enemy->motion.motion || s->runtime.entry != &s->enemy->entry ||
+      !gh_r200_square_resource(&m->b) || word(p + 0x17b4) != 20 ||
+      word(p + 0x17ac) != (uint32_t)half(p + 0x54a) + 20u ||
+      !completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]))
+    return 0;
+  const uint32_t mode = word(p + 0x2f4);
+  if (mode == 0x02050801u)
+    return bound_recovery_row(s, 0x5c8);
+  return (mode == 0x02030801u || (p[0x436] && positive_hp(p) && (mode == 0xd01u || mode == 0x1401u))) &&
+         bound_recovery_row(s, 0x5c0);
+}
+
 static int registered_twin_radial_landing(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(s->dispatch_pc!=0x24c0f0||s->pending_ai_pc!=0x254450||!registered_arena_boss_owner(s,p))return 0;
@@ -3968,7 +3987,7 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const
   const int blowaway = s->pending_ai_pc == 0x254450 &&
                        (em56_floor_dust || gh_r101_md3_square_air_row(s->runtime.motion)==0xebc ||
                         r102_gate_em0a(work, p) || r200_landing || grenade || em0f_blast_row ||
-                        r100_om307_landing_sequence(s, p) || registered_twin_radial_landing(s, p) ||
+                        r100_om307_landing_sequence(s, p) || r200_em02_catapult_landing(s,p) || registered_twin_radial_landing(s, p) ||
                         registered_em27_landing_sequence(s, p) || registered_em0a_recovery_tail(s, p));
   const int wall_tail = s->pending_ai_pc == 0x2508d8 && gh_late19_bound_wall_tail(s->runtime.motion) &&
                         gh_enemy_late_boss_19_retained(s->enemy, s->player);
@@ -4579,11 +4598,16 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
        p[0x2f6]==1 && r702_corpse19_landed(s,p))return 1;
     const int landed_wave=s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x259548&&
         half(p+0x3ac)==0x208&&gh_actor_motion_bound_landed_wave(s->runtime.motion);
-    return (s->pending_ai_pc==0x2282b8&&gh_r202_escort29_clip(s->runtime.motion->b.model,&s->runtime.entry->object.view))||registered_twin_radial_landing(s,p)||landed_wave||north_wall||recoil_ground_sample(s)||r100_om307_landing_sequence(s,p)||registered_em27_landing_sequence(s,p)||catapult_landing||counter||twin||em0a_formation||
-        bound_em0a_charge_followup(s,p)||bound_r104_substate66(s,p)||em0a_fall||blast_fall||em0f_grab_pitch||arena_slide||bound_slide||
-        (s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00||
-                                   s->pending_ai_pc==0x25f1f0))||
-        (s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x253de8);
+    return (s->pending_ai_pc == 0x2282b8 &&
+            gh_r202_escort29_clip(s->runtime.motion->b.model, &s->runtime.entry->object.view)) ||
+           r200_em02_catapult_landing(s, p) || registered_twin_radial_landing(s, p) || landed_wave ||
+           north_wall || recoil_ground_sample(s) || r100_om307_landing_sequence(s, p) ||
+           registered_em27_landing_sequence(s, p) || catapult_landing || counter || twin ||
+           em0a_formation || bound_em0a_charge_followup(s, p) || bound_r104_substate66(s, p) || em0a_fall ||
+           blast_fall || em0f_grab_pitch || arena_slide || bound_slide ||
+           (s->dispatch_pc == 0x25e600 && (s->pending_ai_pc == 0x25e790 || s->pending_ai_pc == 0x25ed00 ||
+                                           s->pending_ai_pc == 0x25f1f0)) ||
+           (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x253de8);
 }
 
 static gh_actor_motion_status death_ground_pitch_0026eb20(gh_enemy202_move *s,uint8_t *p)
@@ -8890,6 +8914,14 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
     if(dependency==0x204&&!r604_idle)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
     const int player_alive=(int16_t)half(s->player->bytes+0x54a)>0;
     const int r200=gh_enemy_stage2_is_cem00_entry(&actor_state->entry->request,room_work->room);
+    /* 2082C0 exchanges the EM01 texture. 434C70/434E70/435070
+     * still select the same idle and both turns for runtime EM28. */
+    const int carrier28 =
+        r200 && dependency == 0x228 && room_work->room == 0x200 &&
+        actor_state->entry->request.dependency_kind == 0x201 &&
+        actor_state->entry->request.dependency_flags == 1 && half(p + 0x640) == 0xb &&
+        actor_state->entry->request.entry_number == 0xb &&
+        gh_enemy_entry_model_has_registered_resource(&actor_state->entry->initialize.model.model);
     const unsigned weapon=gh_enemy_timers_weapon_kind(actor_state->timers);
     const int r400_idle=registered_r400_wake_owner(s,p);
     const int stage4_md3 =
@@ -8946,6 +8978,9 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             /* EM27 uses the default original clip pair. */
             offset=0x98;
             break;
+        case 0x228:
+            if(!carrier28)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
+            /* fall through */
         case 0x201:
             if(!r200)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 211CBC is the underflow path for the ordinary stage-two cEm01. */
@@ -9045,7 +9080,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             if (!r702_idle && dependency != 0x205 && dependency != 0x208 && dependency != 0x20a &&
                 dependency != 0x20b && dependency != 0x200 && !em02_turn && !devil && dependency != 0x227 &&
                 !boss_turn && !em50_idle && !em79_idle && !em78_idle && !late_idle && !r604_idle && !em0f_turn &&
-                !(r200 && (dependency == 0x201 || dependency == 0x20c || dependency == 0x21a)))
+                !carrier28 && !(r200 && (dependency == 0x201 || dependency == 0x20c || dependency == 0x21a)))
               return stop(s, 0x2120e8, GH_ACTOR_MOTION_UNSUPPORTED);
             if(!s->substate67_motion.active){
                 float actor[3],target[3],turn;
@@ -9072,7 +9107,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                      : dependency == 0x260    ? 0x3040
                      : dependency == 0x264    ? 0x3274
                      : dependency == 0x276    ? 0x227c /*434E70/435070 ->212504*/
-                     : dependency == 0x200 || dependency == 0x201 || dependency == 0x227 || r604_idle ? 0xb0
+                     : dependency == 0x200 || dependency == 0x201 || dependency == 0x227 || carrier28 || r604_idle ? 0xb0
                      : em02_turn                                    ? 0x650
                      : devil                                        ? 0x1bc8
                      : (dependency == 0x205 || dependency == 0x208) ? 0x1568
@@ -9250,7 +9285,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                     r100_far_em03 || (distance > 144.0f && r100_at2_released_em02(actor_state->entry, p)) ||
                     (r200 && (distance > 144.0f || (dependency == 0x200 && stamp == 2 && !p[0x1650]) ||
                               dependency == 0x202 || dependency == 0x21a ||
-                              (dependency == 0x201 && (stamp == 6 || stamp == 7)) ||
+                              carrier28 || (dependency == 0x201 && (stamp == 6 || stamp == 7)) ||
                               (dependency == 0x20c && stamp == 12))) ||
                     ordinary_approach_range(s, p, distance) ||
                     (r101_arena_airborne(s->enemy) && (dependency == 0x200 || dependency == 0x203 ||

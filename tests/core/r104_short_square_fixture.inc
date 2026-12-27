@@ -134,6 +134,102 @@ static void check_r104_short_square(gh_enemy_actor *enemy, const gh_title_player
     C(!gh_enemy202_hit_0020a178(&hit, enemy, player, 1, &pc) && !memcmp(base, p, n) &&
       !memcmp(after_heat, init->heat, 24) && !memcmp(&random, &init->random, sizeof(random)));
   }
+  /* Real R1049D0/9D8 C1 after a paid3/6 front hit. The witnessed
+   * seven/nine-HP routes are prior6 plus remaining1/3. Keep that old
+   * ledger on entry:20A524, not this fixture, snapshots remaining HP
+   * before28FB88 consumes the second Square3. */
+  for (unsigned side = 0; side < 2; side++)
+    for (unsigned mirror = 0; mirror < 2; mirror++)
+      for (unsigned prior = 3; prior <= 6; prior += 3)
+        for (unsigned remain = 1; remain <= 3; remain += 2) {
+          memcpy(p, saved, n);
+          *m = old;
+          e->resource = resource;
+          init->random = random;
+          memcpy(init->heat, heat, 24);
+          init->heat[0x10] = 0;
+          wr(player->bytes + 0x2f4, 0x10b00);
+          wr(player->bytes + 0x5e8, 0);
+          r104_wall_put_half(player->bytes + 0x2fe, 0x100);
+          wr(p + 0x2f4, 0x101);
+          r104_wall_put_half(p + 0x548, 1166);
+          r104_wall_put_half(p + 0x54a, remain);
+          wr(p + 0x16d0, 0x24200002);
+          wr(p + 0x16d4, 0x08001000);
+          wr(p + 0x770, 0);
+          wr(p + 0x54c, 0);
+          wr(p + 0x1740, 0);
+          wr(p + 0x1734, 0);
+          wr(p + 0x17cc, 0);
+          wr(p + 0x17ac, remain + prior);
+          wr(p + 0x17b4, prior);
+          r104_wall_put_half(p + 0x17ca, 0);
+          p[0x17c3] = (uint8_t)mirror;
+          p[0x17b9] = p[0x17ba] = p[0x17bc] = p[0x17bd] = 2;
+          p[0x17bb] = 1;
+          wr(body->bytes + 0x40, 0);
+          wr(body->bytes + 0x44, 0x00070064);
+          wr(body->bytes + 0x4c, 3);
+          wr(body->bytes + 0x60, 3);
+          *source = (gh_title_player_view *)player;
+          const unsigned row = side ? 0x9d8 : 0x9d0;
+          gh_actor_motion_call bind = {0};
+          uint32_t pc = 0;
+          int ended = 0;
+          C(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, rd(resource.bytes + row),
+                                                           rd(resource.bytes + row + 4), 0, 2, 2 * mirror,
+                                                           1) &&
+            !gh_actor_motion_call_step_002a8578(&bind) && bind.complete);
+          p[0x2f6] = 1;
+          wr(p + 0x430, 0x40800000);
+          wr(p + 0x3a8, 0x3f800000);
+          wr(p + 0x444, 0x3f800000);
+          C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !ended &&
+            !r104_wall_short(p + 0x3ac) && m->motion.frames == (side ? 91u : 101u));
+          C(rd(p + 0x17ac) == remain + prior && rd(p + 0x17b4) == prior);
+          const gh_actor_motion issued = *m;
+          memcpy(base, p, n);
+          /* Each refusal starts before the new17AC snapshot. Preserve both
+     * old paid fields and HP/Heat/MT instead of testing a forged post-debit. */
+          for (unsigned bad = 1; bad <= 5; bad++) {
+            memcpy(p, base, n);
+            *m = issued;
+            init->random = random;
+            if (bad == 1)
+              wr(p + 0x17ac, remain + prior + 1);
+            if (bad == 2)
+              wr(p + 0x17b4, 5);
+            if (bad == 3)
+              m->original_call.release_previous = 0;
+            if (bad == 4)
+              m->original_call.candidate_offset += 4;
+            if (bad == 5)
+              r104_wall_put_half(p + 0x3ac, 4);
+            uint8_t *unchanged = malloc(n);
+            C(unchanged);
+            memcpy(unchanged, p, n);
+            uint8_t before_heat[24];
+            memcpy(before_heat, init->heat, 24);
+            gh_enemy202_hit_call wrong = {0};
+            C(gh_enemy202_hit_0020a178(&wrong, enemy, player, 1, &pc) && pc == 0x20a178 && !wrong.phase &&
+              !memcmp(unchanged, p, n) && !memcmp(before_heat, init->heat, 24) &&
+              !memcmp(&random, &init->random, sizeof(random)));
+            free(unchanged);
+          }
+          memcpy(p, base, n);
+          *m = issued;
+          init->random = random;
+          gh_enemy202_hit_call second = {0};
+          C(!gh_enemy202_hit_0020a178(&second, enemy, player, 1, &pc) && !pc && second.phase == 5 &&
+            second.reacted && rd(p + 0x2f4) == 2 && !r104_wall_short(p + 0x54a) &&
+            rd(p + 0x17ac) == remain && rd(p + 0x17b4) == 3 &&
+            !memcmp(&random, &init->random, sizeof(random)));
+          memcpy(base, p, n);
+          uint8_t after_heat[24];
+          memcpy(after_heat, init->heat, 24);
+          C(!gh_enemy202_hit_0020a178(&second, enemy, player, 1, &pc) && !memcmp(base, p, n) &&
+            !memcmp(after_heat, init->heat, 24) && !memcmp(&random, &init->random, sizeof(random)));
+        }
   memcpy(p, saved, n);
   *m = old;
   e->resource = resource;

@@ -1,4 +1,6 @@
+#include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_md1_recoil.h"
+#include "game_actor_motion_r200_square.h"
 #include "game_actor_motion_r103_md2_jump_air.h"
 #include "game_actor_motion_r103_twin_death.h"
 #include "game_enemy_r700_body_air.h"
@@ -413,6 +415,9 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
      gh_actor_motion_matches_enemy_call(model->enemy_entry, s, 2, 1, 0))
    return admitted | 8u;
  if(gh_em56_deflect_clip(s))return admitted|8u;
+ /*24C3C8 raises434:8 before its first157C18 sample. */
+ if(gh_r200_square_recoil_bound(s))return admitted|8u;
+ if(gh_r200_em1a_square_death_bound(s))return admitted|8u;
  if(gh_late19_bound_death(s))return admitted|8u;
  if(gh_r702_corpse19_bound(s))return admitted|8u;
  if(gh_r702_armed_body_bound_death(s))return admitted|8u;

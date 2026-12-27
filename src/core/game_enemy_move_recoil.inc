@@ -263,14 +263,18 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
     const int blast_air=word(p+0x564)==0x227&&p[0x2f7]==2&&wave4_explosive_owner(s,p);
     const int em56_air=em56_air_owner(s,p);
     const int md2_jump_air=gh_enemy_r103_md2_jump_square(enemy,s->player,1);
-    const int default_air=em27_air||blast_air||twin_air||em56_air;
+    /* 254668 and 25478C select the default air and floor rows for EM02. */
+    const int catapult_air = gh_r200_square_resource(&motion->b) && half(p + 0x2f4) == 0x801 &&
+                             p[0x2f7] == 2 && p[0x2f6] <= 5 && word(p + 0x17b4) == 20 &&
+                             word(p + 0x17ac) == (uint32_t)half(p + 0x54a) + 20u;
+    const int default_air = em27_air || blast_air || twin_air || em56_air || catapult_air;
     if(west_scope&&!west_landing)return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==START){
         if(west_landing||registered_landing){
             if(half(p+0x2f4)!=0x0801||p[0x2f7]||(p[0x2f6]!=2&&p[0x2f6]!=3))
                 return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
         }else if(default_air){
-            if(!(em56_air||(twin_air?registered_twin_radial_air(s,p):registered_em27_airborne(s,p))))
+            if(!(catapult_air||em56_air||(twin_air?registered_twin_radial_air(s,p):registered_em27_airborne(s,p))))
                 return stop(s,0x254450,GH_ACTOR_MOTION_UNSUPPORTED);
         }else if(!body_air&&!md2_jump_air&&(p[0x2f7]!=2||p[0x2f6]>5))return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
         switch(p[0x2f6]){
@@ -478,7 +482,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,0x254e34,GH_ACTOR_MOTION_BOUNDS);
         if(!call->active){
-            const int release_previous=work->room!=0x200;
+            const int release_previous=catapult_air||work->room!=0x200;
             gh_actor_motion_status result=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),0,3,p[0x17c3]?2:0,release_previous);
 #ifdef GH_NATIVE_STARTUP_QA
@@ -3033,7 +3037,9 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             !p[0x2f7]&&(p[0x2f6]<=1||r102_gate_rear_reaction(s,p));
         const int gate_em0a_blowaway=r102_gate_em0a(work,p)&&p[0x2f5]==8&&p[0x2f7]==2;
         const int r200_catapult=gh_enemy201_is_r200_entry(&entry->request,work->room)&&
-            dependency==0x21a&&!half(p+0x640)&&word(p+0x17b4)==20&&
+            entry->request.entry_number==half(p+0x640)&&entry->request.dependency_kind==dependency&&
+       ((dependency==0x21a&&!half(p+0x640))||(dependency==0x202&&half(p+0x640)==1))&&
+       word(p+0x17b4)==20&&
             ((p[0x2f5]==8&&p[0x2f7]==2)||(p[0x2f5]==0xd&&p[0x2f6]<=1&&!p[0x2f7]));
         const int r101_box=r101_scenery_enemy(work,p)&&p[0x2f5]<=1;
         const int r101_wave=r101_arena_airborne(s->enemy)&&p[0x2f5]<=1&&
@@ -3142,10 +3148,12 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int stamp8_square=r100_stamp8_square_front(s,p);
         if (!(registered_r702_take19_wall(s, p) || registered_r702_lethal19_recoil(s, p) ||
               registered_late19_wall(s, p) || registered_r804_lethal19_recoil(s, p) ||
-              (dependency==0x256&&(em56_front_reaction(s,p)||em56_air_owner(s,p)||em56_recovery_owner(s,p)))||
-              (dependency == 0x26a && (r801_lethal_reaction(s, p)||r801_arm_recoil_owner(s,p))) || r302_square_reaction(s, p) ||
-              r400_square_reaction(s, p) || r202_square_reaction(s, p) || r203_em0b_square_response(s, p) ||
-              registered_air_recovery(s, p) || registered_em00_getup_owner(s, p) ||
+              (dependency == 0x256 &&
+               (em56_front_reaction(s, p) || em56_air_owner(s, p) || em56_recovery_owner(s, p))) ||
+              (dependency == 0x26a && (r801_lethal_reaction(s, p) || r801_arm_recoil_owner(s, p))) ||
+              r302_square_reaction(s, p) || r400_square_reaction(s, p) || r202_square_reaction(s, p) ||
+              r203_em0b_square_response(s, p) || registered_air_recovery(s, p) ||
+              registered_em00_getup_owner(s, p) ||
               (half(p + 0x2f4) == 0x0d01 && p[0x2f6] <= 1 && r700_wave_getup_owner(s, p)) ||
               registered_em00_escape_counter_owner(s, p) ||
               ((registered_r102_em03_context_owner(s, p) || registered_r102_area11_stun_owner(s, p)) &&
@@ -3160,8 +3168,9 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
               stamp8_square || om307_fall || om307_landing || west_recoil ||
               registered_arena_wall_motion(s, p) || registered_r104_wall_motion(s, p) || devil || r104 ||
               r200_shockwave || r101_box || r101_wave || scenery || gate_guard_stun || gate_em0a_reaction ||
-              gate_em0a_blowaway || r200_triangle || em27_combo_front(s, p) ||
-              r105_rear_square_call(s, p) || registered_rise_flip_owner(s, p) ||
+              gate_em0a_blowaway || r200_triangle ||
+              (gh_r200_square_paid(&s->runtime.motion->b, 0) && gh_r200_square_row(s->runtime.motion)) ||
+              em27_combo_front(s, p) || r105_rear_square_call(s, p) || registered_rise_flip_owner(s, p) ||
               registered_charge_recoil_entry(s, p) || north_exhaustion_recoil(s, p) || swing_recoil ||
               combo_fall || registered_r100_em0a_wall_motion(s, p) || street_md2_wall(s, p) ||
               registered_em00_wall_motion(s, p) || r200_catapult || arena_boss || boss_getup ||

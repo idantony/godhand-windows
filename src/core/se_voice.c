@@ -1,3 +1,4 @@
+#include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_r303_em78_wait.h"
 #include "game_actor_motion_r101_md3_square_death.h"
 #include "game_enemy_r101_md3_square_death.h"
@@ -18,6 +19,7 @@
 #include "game_actor_motion_r203_shield_hold.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
+#include "game_actor_motion_r200_square.h"
 #include "game_actor_motion_r102_take19_wall.h"
 #include "game_actor_motion_r501_combat.h"
 #include "game_actor_motion_r406_ranged.h"
@@ -732,7 +734,23 @@ static int enemy_reaction_profile(const struct voice *v,int16_t bank,int16_t pro
      h(actor+0x640)==2&&w(actor+0x564)==0x200&&!actor[0x1650]&&
      state==0x1101&&phase<=1&&!actor[0x2f7]&&w(actor+0x17b4)==10&&
      h(actor+0x54a)>0&&h(actor+0x54a)<0x8000u;
-  if(!catapult&&!r200_triangle&&!r200_recoil&&h(actor+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!arena_em03&&!arena_em0a&&!arena_boss&&!v->registered_reinforcement_rear)return 0;
+  /*24CB70 issues SoundNo after C1 binds but before the first Step.
+   * Authenticate that completed11-frame own invocation, not a sample
+   * which the original caller has not taken yet. */
+  const gh_actor_motion *r200_motion = v->model->motion_owner;
+  const int r200_square_c1 =
+      r200_motion && r200_motion->motion.frames == 11 &&
+      gh_r200_square_parameters(&r200_motion->b, r200_motion->motion.offset, r200_motion->sequence_offset,
+                                r200_motion->start_frame_bits, r200_motion->blend_frames,
+                                r200_motion->flags) &&
+      gh_actor_motion_matches_enemy_call(v->model->enemy_entry, r200_motion, 2, 1, 0);
+  const int r200_square = bank == 7 && v->requested_bank == 7 && v->part_index == -1 && v->direct_request &&
+                          r200_motion &&
+                          (v->combat_profile ? gh_r200_square_resource(&r200_motion->b) : r200_square_c1);
+  if (!catapult && !r200_triangle && !r200_recoil && !r200_square && h(actor + 0x2fe) != 0x202 &&
+      !r103_em00_voice_actor(v) && !arena_em03 && !arena_em0a && !arena_boss &&
+      !v->registered_reinforcement_rear)
+    return 0;
   dependency=arena_boss?0x214:w(root->bytes+0x564);
   if(!dependency)return 0;
   const int east_reaction=r102_east_em27_voice(v,1,0)||r102_east_em27_voice(v,0x1101,0)||
@@ -6947,6 +6965,34 @@ static int transform_sequence_live(const struct voice *v)
 /* Original25EABC chooses F0C/F14, one literal COREB4 at28/22.
  * Birth uses the synchronous own-MD3 C1; the ordinary finite resource
  * receipt below keeps the submitted PCM alive after C1/reaction changes. */
+static int r200_em1a_square_death_b4_birth(const struct voice *v)
+{
+  const gh_actor_model *m = v->model;
+  const gh_actor_motion *t = m ? m->motion_owner : NULL;
+  gh_sequence_sound_proof o = {0};
+  if (!t || v->direct_request || !v->source_owner || v->part_index != -1 || v->requested_bank ||
+      v->requested_program != 0xb4 || v->request_key != &t->pending_sound ||
+      !gh_r200_em1a_square_death_bound(t) ||
+      !gh_actor_motion_sequence_sound_proof((const gh_motion_sound_request *)v->request_key, &o) ||
+      o.model != m || o.resource != t->b.resource || o.resource_bytes != t->b.resource_bytes ||
+      o.sequence_offset != t->sequence_offset || o.source_bank || o.source_program != 0xb4 ||
+      o.source_flags || o.variations || o.bank || o.program != 0xb4)
+    return 0;
+  const int first = t->motion.offset == w(t->b.resource + 0x1338);
+  const unsigned count = first ? 2u : 1u;
+  static const uint8_t a[24] = {29, 0, 0xb4, 0, 0, 0, 0, 0, 0, 0,   0, 0,
+                                44, 0, 0xb4, 0, 0, 0, 0, 0, 0, 128, 0, 0};
+  static const uint8_t b[12] = {19, 0, 0xb4, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+  const uint8_t *literal = first ? a : b;
+  const size_t at = t->sequence_offset, n = t->b.resource_bytes;
+  if (o.record_index >= count || at > n || n - at < 0x20)
+    return 0;
+  const uint8_t *seq = t->b.resource + at;
+  const unsigned off = h(seq + 12);
+  return !memcmp(seq, "SEQ\0", 4) && seq[0x1a] == 1 && h(seq + 14) == count && off >= 0x20 &&
+         off <= n - at && n - at - off >= 12u * count && !memcmp(seq + off, literal, 12u * count) &&
+         !memcmp(t->pending_sound.sequence_record, literal + 12u * o.record_index, 12);
+}
 static int r101_md3_square_death_b4_birth(const struct voice *v)
 {
   const gh_actor_model *m = v->model;
@@ -6976,7 +7022,7 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
 {
  if(!v->source_owner||bank||program!=180||v->requested_bank||v->requested_program!=180||
     v->part_index!=-1||w(p)!=0x00b40000u)return 0;
- if(r101_md3_square_death_b4_birth(v)){
+ if(r200_em1a_square_death_b4_birth(v)||r101_md3_square_death_b4_birth(v)){
   /* The exact registered F0C/F14 literal above owns this same COREB4. */
  }else if(v->sequence_r102_wall){
   if(!v->sequence_landing_impact||!r102_wall_sequence_live(v))return 0;

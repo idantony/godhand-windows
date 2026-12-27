@@ -1,3 +1,4 @@
+#include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_r303_em78_approach.h"
 #include "game_enemy_placement_flags.h"
 #include "game_actor_motion_r303_em78_wait.h"
@@ -13,6 +14,7 @@
 #include "game_om350.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
+#include "game_actor_motion_r200_square.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_escort29.h"
 #include "game_actor_motion_r202_escort11.h"
@@ -943,6 +945,7 @@ unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
      (half(p+0x2f4)==0x0102&&!p[0x2f7]&&!half(p+0x54a)));
  return (((gh_actor_motion_registered_em0a_recoil(b)||gh_actor_motion_registered_em0a_fall(b)||
       gh_actor_motion_registered_em0a_recover(b)||gh_actor_motion_registered_arena_recoil(b))&&p[0x17c3])||r101_grenade||side_em27||blowaway||east_rear||boss_mirror||r200_blowaway||r200_recoil||
+    (gh_r200_square_resource(b)&&p[0x17c3]&&rd(p+0x17b4)==20&&((half(p+0x2f4)==0x801&&p[0x2f7]==2)||(half(p+0x2f4)==0xd01&&!p[0x2f7])))||
       (gh_r804_lethal_recoil_binding(b)&&p[0x17c3])||
       /* Short actors also enter here. Authenticate a full enemy before reading
        * its mirror byte, including during 284AF8 scenery setup. */
@@ -1756,9 +1759,47 @@ static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion
 /* 157568 and158328 consume the selected skeleton and mirror bit, not AI mode.
  * Keep this capability on registered own-resource MD0/MD1/MD2 skeletons;
  * original callers retain row/start/blend selection and SEQ consumers. */
+/* Native21A uses23BBF4/23C998.
+ * Both choose one own13E8/13F0 pair, then retain276468's mirror
+ * through23C348/23D134's zero-start, ten-frame released C1. */
+static int registered_r200_em1a_wait_parameters(const gh_actor_motion_bindings *b, size_t motion,
+                                                size_t candidate, uint32_t start, uint32_t blend,
+                                                uint16_t flags)
+{
+  if (!b || !b->model || !b->work || !b->resource || start || (blend != 10 && blend != 5) || flags != 2 ||
+      b->work->room != 0x200 || !gh_enemy_entry_model_is_r200(b->model) ||
+      !gh_enemy_entry_model_has_registered_resource(b->model))
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const uint8_t *p = b->model->root.bytes;
+  if (!p || b->model->root.size <= 0x17c3 || b->model->native_identity != b->model ||
+      b->model != &e->initialize.model.model || b->work != e->b.work || e->request.object_kind != 0x201 ||
+      e->request.dependency_kind != 0x21a || e->request.dependency_flags || half(p + 0x2fe) != 0x201 ||
+      rd(p + 0x564) != 0x21a || half(p + 0x640) != e->request.entry_number || p[0x17c3] != 1 ||
+      p[0x2f6] > 1 || p[0x2f7] > 1 || !e->resource.file_extent_known ||
+      e->resource.file_extent > e->resource.size || b->resource != e->resource.bytes ||
+      b->resource_bytes != e->resource.file_extent || b->resource_bytes < 0x13f8 ||
+      b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
+      b->borrowed_resource_handle || b->borrowed_resource_snapshot_known)
+    return 0;
+  const unsigned state = half(p + 0x2f4);
+  if ((state == 0x6b00 || state == 0x6c00) && blend == 10 && !p[0x2f7])
+    return (motion == rd(b->resource + 0x13e8) && candidate == rd(b->resource + 0x13ec)) ||
+           (motion == rd(b->resource + 0x13f0) && candidate == rd(b->resource + 0x13f4));
+  /*435940/435B40[21A-200] select2143B8/214564.2146C4
+  * passes276468's mirror, start0, blend5 and raw t1=0.
+  * Keep both16-frame10CC/10D4 turns through the original
+  * 262AA8 and2705D8 tail; no wait clip may stand in for them. */
+  if (state == 0x0800 && blend == 5)
+    return (motion == rd(b->resource + 0x10cc) && candidate == rd(b->resource + 0x10d0)) ||
+           (motion == rd(b->resource + 0x10d4) && candidate == rd(b->resource + 0x10d8));
+  return 0;
+}
 static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
+ if(gh_r200_em1a_square_death_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(registered_r200_em1a_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r103_twin_dead_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r103_jump_air_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(!b||!b->model||!b->resource||(flags!=2u&&flags!=0x42u)||
@@ -2715,6 +2756,24 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
   }
   if (gh_r103_twin_dead_parameters(b, motion, candidate, start, blend, flags))
     return 1;
+  if (!start && blend == 10 && gh_r200_square_resource(b)) {
+    const uint8_t *p = b->model->root.bytes;
+    if (half(p + 0x2f4) == 0xd01 && !p[0x2f7] && p[0x2f6] <= 1 && rd(p + 0x17b4) == 20 &&
+        rd(p + 0x17ac) == (uint32_t)half(p + 0x54a) + 20u) {
+      const size_t row = !(half(p + 0x3ac) & 0x200u) ? 0x360 : scalar(p + 0x17cc) > 0 ? 0x358 : 0x368;
+      return flags == 2u * p[0x17c3] && rd(b->resource + row) == motion &&
+             rd(b->resource + row + 4) == candidate;
+    }
+  }
+  if (!start && blend == 3 && gh_r200_square_resource(b)) {
+    const uint8_t *p = b->model->root.bytes;
+    if (half(p + 0x2f4) == 0x801 && p[0x2f7] == 2 && p[0x2f6] <= 4 && !(p[0x2f6] & 1) &&
+        rd(p + 0x17b4) == 20 && rd(p + 0x17ac) == (uint32_t)half(p + 0x54a) + 20u) {
+      const size_t row = 0x5b8u + 4u * p[0x2f6];
+      return flags == 2u * p[0x17c3] && rd(b->resource + row) == motion &&
+             rd(b->resource + row + 4) == candidate;
+    }
+  }
   if (gh_r103_jump_air_parameters(b, motion, candidate, start, blend, flags))
     return 1;
   if (b && b->model && b->work && b->work->room == 0x402 && gh_r402_short_lender(b->model) &&
@@ -3682,6 +3741,7 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
 int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
+ if(gh_r200_square_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_em56_counter70_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_em56_guard_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_em1f_clone_initial_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;

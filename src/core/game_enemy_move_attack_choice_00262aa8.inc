@@ -116,13 +116,18 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     /* AT06 EMS 6 and 7 use the generic near checks before the
      * dependency switch at 2631E8, including the height test. */
     const unsigned stamp=half(p+0x640);
+    const int r200_carrier =
+        room == 0x200 && stamp == 0xb && dependency == 0x228 &&
+        enemy->entry.request.entry_number == stamp && enemy->entry.request.dependency_kind == 0x201 &&
+        enemy->entry.request.dependency_flags == 1 && s->runtime.entry == &enemy->entry &&
+        gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
     const int r200_at06=dependency==0x201&&((stamp==6||stamp==7)||registered_r200_em01_approach(s,p));
     /* 44414C -> 263214 tests the near rear-reaction before the shared
      * 268068/ordinary selector. Both outcomes belong to this same call. */
     const int r200_em0c=dependency==0x20c&&stamp==12;
     const int r200_em00=dependency==0x200&&stamp==2&&!p[0x1650];
     if(stage2&&(distance>144.0f||r200_em00||dependency==0x202||dependency==0x21a||
-       r200_at06||r200_em0c)){
+       r200_at06||r200_em0c||r200_carrier)){
         if(number(word(p+0x16c0))<=0){
             float duration=number(word(p+0x1734));
             if(!isfinite(duration))return stop(s,0x262b20,GH_ACTOR_MOTION_UNSUPPORTED);

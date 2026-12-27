@@ -2009,8 +2009,19 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             !p[0x2f7]&&(p[0x2f5]==1||p[0x2f5]==2);
         const int wave4=r101_arena_em27(work,p)&&!positive_hp(p)&&!p[0x2f7]&&
             (p[0x2f5]==0||p[0x2f5]==2);
-        const int r200=r200_shockwave_recoil_actor(entry,p)&&!stamp&&
-            !positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&!p[0x2f7];
+        const int r200 =
+            !stamp && !positive_hp(p) && !p[0x2f7] &&
+            ((r200_shockwave_recoil_actor(entry, p) && (p[0x2f5] == 1 || p[0x2f5] == 2)) ||
+             (gh_r200_em1a_square_dead(&motion->b) &&
+              (!p[0x2f5] ||
+               (p[0x2f5] == 2 &&
+                /* 25F488 has retired C1 and tallied the drop. The per-move
+               * collision flags are rebuilt each frame; 62C bit4 persists. */
+                (p[0x2f6] ? (p[0x2f6] <= 4 && (half(p + 0x62c) & 4u) && p[0x436] &&
+                             !motion->original_call.complete &&
+                             (bound_recovery_row(s, 0x1338) || bound_recovery_row(s, 0x1340)))
+                          : (p[0x436] && completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
+                             (bound_recovery_row(s, 0x1338) || bound_recovery_row(s, 0x1340))))))));
         if (!opening && !r102 && !arena && !west && !r104 && !side && !md3 && !wave4 && !r200 &&
             !r203_em0b_square_response(s, p) && !r203_partner_death(s, p) && !r203_retained_boss(s, p) &&
             !r202_death_owner(s, p) && !r202_escort_death_owner(s, p) && !r302_death_owner(s, p) &&
@@ -2134,7 +2145,10 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
              * its original C1 is eventually released by25F1F0. */
             if (r702_body_death_owner(s, p))
               s->wait_resource = entry->resource.source;
-            const size_t partner = r702_body_death_owner(s, p) ? gh_r702_body_death_base(&motion->b)
+            /*443AC0[21A-205]=25EAF0: one original low-bit draw,
+             * 0 ->1338, 1 ->1340. Do not use the MD0 338/340 pair. */
+            const size_t partner = gh_r200_em1a_square_dead(&motion->b) ? 0x1338u
+                                   : r702_body_death_owner(s, p) ? gh_r702_body_death_base(&motion->b)
                                    : (late19_death_owner(s, p) && word(p + 0x564) == 0x21f) ? 0x1760
                                    : (r400_death_owner(s, p) || r302_death_owner(s, p))     ? 0x1338
                                    : r202_escort_death_owner(s, p)                          ? 0x1760

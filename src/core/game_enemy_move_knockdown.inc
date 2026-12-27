@@ -1613,6 +1613,9 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     const int card_flip=s->pending_ai_pc==0x259a88&&half(p+0x2f4)==0x1401&&
         p[0x2f6]<=1&&!p[0x2f7]&&gh_effect_registered_r101_em27_short_owner(
             &entry->initialize.model.model,actor);
+    const int r200_getup=!devil&&s->pending_ai_pc==0x257948&&gh_r200_square_resource(&motion->b)&&
+        half(p+0x2f4)==0xd01&&p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==20&&
+        word(p+0x17ac)==(uint32_t)half(p+0x54a)+20u;
     const int wave4=!devil&&((r101_arena_em27(work,p)||card_flip||registered_rise_flip_owner(s,p))&&p[0x2f6]<=1&&!p[0x2f7]);
     const int md2_retry=s->substate67_stage==BIND&&s->substate67_motion.active&&
         ((entry->request.appearance==6&&gh_enemy_entry_model_is_r101_slide_owner(motion->b.model))||
@@ -1622,7 +1625,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     const int flip=(devil||wave4||arena_flip||twin||em56_getup)&&s->pending_ai_pc==0x259a88;
     if(s->pending_ai_pc==0x259a88&&!flip)return stop(s,0x259a88,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!devil&&!canonical_getup&&!opening&&!r103_arena_em00(entry)&&!r102_em00_stamp11(work,p)&&!r102_em00_stamp7_grab(work,p)&&
-       !em0a&&!arena_flip&&!boss_getup&&!r200&&!wave4&&!registered_em00_wall_getup(s,p))
+       !em0a&&!arena_flip&&!boss_getup&&!r200&&!r200_getup&&!wave4&&!registered_em00_wall_getup(s,p))
         return stop(s,0x257948,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         if(p[0x2f6]>1)s->substate67_stage=ATTACK;

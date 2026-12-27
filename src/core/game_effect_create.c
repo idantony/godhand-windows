@@ -10310,12 +10310,33 @@ static int r101_md3_ground_source(const gh_actor_model *m, const gh_title_player
          w(a->bytes + 0x564) == 0x20f && !w(a->bytes + 0x1644) && w(a->bytes + 0x1648) == 0x20f &&
          !w(a->bytes + 0x164c);
 }
+/* R200's EM01 MD variants use the same part-zero CORE58:02 for
+ * landing and death. Verify the original placement while it is live.
+ * Unlinked death particles keep the captured model and DAT at retirement. */
+static int r200_ground_source(const gh_actor_model *m, const gh_title_player_view *a)
+{
+  if (!m || !m->work || m->work->room != 0x200 || !a || !a->bytes || a->size < 0x1978 ||
+      !gh_enemy_entry_model_is_r200(m) || !gh_enemy_entry_model_has_registered_resource(m))
+    return 0;
+  const gh_enemy_entry *e = m->enemy_entry;
+  const uint8_t *p = a->bytes;
+  if (a != &e->object.view || m->root.bytes != p || h(p + 0x2fe) != 0x201 ||
+      e->request.entry_number != h(p + 0x640) || e->request.dependency_kind != w(p + 0x564) ||
+      e->resource.file_extent != 5101120u || e->resource.kind != 0x201)
+    return 0;
+  if (!h(p + 0x54a) && (h(p + 0x2f4) == 2 || h(p + 0x2f4) == 0x202))
+    return 1;
+  return h(p + 0x640) == 1 && w(p + 0x564) == 0x202 && w(p + 0x17b4) == 20 &&
+         w(p + 0x17ac) == (uint32_t)h(p + 0x54a) + 20u &&
+         (w(p + 0x2f4) == 0x02030801u || w(p + 0x2f4) == 0x02050801u);
+}
+
 static int standing_dust_source(const gh_actor_model *m, const gh_title_player_view *a)
 {
   const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
   return e && a == &e->object.view && a->bytes && a->size >= 0x1978 && m == &e->initialize.model.model &&
          m->root.bytes == a->bytes && m->motion_owner && m->work && m->motion_owner->b.model == m &&
-         (r101_md3_ground_source(m,a)||
+         (r200_ground_source(m,a)||r101_md3_ground_source(m,a)||
           (m->work->room == 0x101 && gh_effect_registered_r101_em27_short_owner(m, a) &&
            h(a->bytes + 0x640) == 9 && w(a->bytes + 0x560) == 0x3e3) ||
           (m->work->room == 0x803 && (gh_r803_native_take19_binding(&m->motion_owner->b) ||
@@ -10341,7 +10362,7 @@ static int enemy_landing_emitter(const gh_effect_emitter_view *v)
     gh_enemy225_is_r604_entry(&landing->request,work->room);
  const int boss_jump=work->room==0x202&&object==0x203&&kind==0x251&&!stamp&&appearance==11&&
     landing&&gh_enemy203_is_r202_entry(&landing->request,work->room);
- if (standing_dust_source(v->model, actor)) {
+ if (standing_dust_source(v->model, actor)||r200_ground_source(v->model,actor)) {
    gh_effect_view est;
    return v->initialized && landing && landing->b.effects &&
           !gh_effect_est_at_00306030(v->creator, 0x58, 2, &est) && est.bytes && est.size == 16 + 0x2f0 &&
@@ -11521,7 +11542,7 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
   * depend on a later frame consumer already recognizing that receipt. */
  const int native_ground_owner = m->model && m->actor == m->selector && !m->part_index &&
                                  w(payload + 0x18c) == 0x00020058u &&
-                                 standing_dust_source(m->model, m->actor);
+                                 (standing_dust_source(m->model, m->actor)||r200_ground_source(m->model,m->actor));
  /* PL37's original room1:D/E/F part-zero emitters retain their birth
  * provider. Publish that slot receipt before the consumer checks it;
  * requiring the consumer first would hide creator_identity forever. */
@@ -16573,7 +16594,8 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
  const int standing_dust =
      actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 && !h(actor->bytes + 0x54a) &&
      (h(actor->bytes + 0x2f4) == 2 || h(actor->bytes + 0x2f4) == 0x202) &&
-     ((h(actor->bytes + 0x2fe) == 0x202 && w(actor->bytes + 0x564) == 0x20f && actor->bytes[0x1650] == 6 &&
+     ((h(actor->bytes+0x2fe)==0x201&&!actor->bytes[0x1650]&&actor->bytes[0x1651]==h(actor->bytes+0x640))||
+      (h(actor->bytes + 0x2fe) == 0x202 && w(actor->bytes + 0x564) == 0x20f && actor->bytes[0x1650] == 6 &&
        gh_enemy202_is_r101_em0f_stamp(h(actor->bytes + 0x640)) &&
        actor->bytes[0x1651] == h(actor->bytes + 0x640) && !w(actor->bytes + 0x1644) &&
        w(actor->bytes + 0x1648) == 0x20f && !w(actor->bytes + 0x164c)) ||
@@ -16726,9 +16748,15 @@ if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) 
     if (!m->standing_dust || !m->ground_dependency || m->ground_dependency != w(actor->bytes + 0x564) ||
         !model || model->root.bytes != actor->bytes || !model->work ||
         (model->work->room != 0x101 && model->work->room != 0x803 && model->work->room != 0x501 &&
-         model->work->room != 0x506 && model->work->room != 0x600) ||
+         model->work->room != 0x506 && model->work->room != 0x600 && model->work->room != 0x200) ||
+        (model->work->room == 0x200 &&
+         (saved->kind != 0x201 || !model->enemy_entry ||
+          !gh_enemy201_is_r200_entry(&model->enemy_entry->request, 0x200) ||
+          model->enemy_entry->request.entry_number != h(actor->bytes + 0x640) ||
+          model->enemy_entry->request.dependency_kind != m->ground_dependency)) ||
         !saved->source.owner || !saved->file_extent_known || saved->kind != h(actor->bytes + 0x2fe) ||
-        saved->file_extent != (model->work->room == 0x101   ? 4681920u
+        saved->file_extent != (model->work->room == 0x200   ? 5101120u
+                               : model->work->room == 0x101 ? 4681920u
                                : model->work->room == 0x803 ? 5387008u
                                : model->work->room == 0x600 ? 5121344u
                                : model->work->room == 0x506 ? 4078464u
