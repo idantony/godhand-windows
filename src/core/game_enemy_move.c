@@ -1603,6 +1603,7 @@ static int r303_em78_wait_owner(const gh_enemy202_move *, const uint8_t *);
 static int r303_em78_wait_return(const gh_enemy202_move *, const uint8_t *);
 static int r303_em78_idle_choice(const gh_enemy202_move *, const uint8_t *);
 static int registered_r303_partner_owner(const gh_enemy_move_actor *);
+static int registered_motion(const gh_enemy_move_actor *);
 static int registered_r302_em52_owner(const gh_enemy_move_actor *);
 static int registered_r400_wake_owner(const gh_enemy202_move *,const uint8_t *);
 static int r400_death_owner(const gh_enemy202_move *,const uint8_t *);
@@ -1699,6 +1700,9 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             (dependency==0x203||dependency==0x216||dependency==0x245||dependency==0x20a||dependency==0x22a||dependency==0x24b)&&
             gh_enemy_entry_model_has_registered_resource(&actor->entry->initialize.model.model);
         const int em78_no_spring=dependency==0x278&&registered_r303_em78_owner(actor);
+        /*4461FC[22B/22F-202] ->2714A0; factory-zero1860 remains checked below. */
+        const int r302_no_spring=registered_motion(actor)&&
+            gh_r302_reinforcement_resource(&actor->motion->b);
         const int street_child=!s->enemy&&(dependency==0x221||dependency==0x222)&&
             actor->entry->request.dependency_kind==dependency&&
             gh_enemy_entry_has_registered_transform_resource(actor->entry);
@@ -1722,7 +1726,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
         } else if (actor->entry->object.view.initial_memory != GH_TITLE_MEMORY_ORIGINAL_FACTORY_ZERO ||
                    (dependency >= 0x214 && dependency != 0x220 && dependency != 0x227 && !stage2_021a &&
                     !stage2_elite && !street_child && !em0b_no_spring && !em0a_no_spring &&
-                    !em0e_no_spring && !em78_no_spring && !r205_carrier_marked_no_spring(s,p) &&
+                    !em0e_no_spring && !em78_no_spring && !r302_no_spring && !r205_carrier_marked_no_spring(s,p) &&
                     !r300_marked_no_spring(s,p) &&
                     !r703_lethal19_marked_no_spring(s, p) &&
                     !r702_take19_marked_no_spring(s,p)&&!r700_marked_no_spring(s,p)) ||
@@ -4974,7 +4978,7 @@ static int r101_arena_em27(const gh_boot_work *work,const uint8_t *actor)
 static int registered_scenery_6b_recovery(const gh_enemy202_move *,const uint8_t *,
     const gh_enemy_weapon_init *,const gh_om_object *);
 
-static int registered_motion(const gh_enemy_move_actor *);
+
 static int registered_exchanged_pickup_owner(const gh_enemy202_move *,const uint8_t *);
 static int r102_armed_em27(const gh_enemy_actor *,const uint8_t *);
 static int registered_em27_strong_front(const gh_enemy202_move *,const uint8_t *);
@@ -5523,6 +5527,29 @@ static int r408_em1d_movement_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 0;
   return 1;
 }
+/* R408 REL0388/0AA8 uses the four actual EM0A/MD0 wrappers, not
+ * the MD3 bridge guards or a generic stage-four destination capability. */
+static int r408_bridge_follower_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
+  if (!e || !p || !s->runtime.motion || !e->b.work || e->b.work->room != 0x408 || s->runtime.entry != e ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      e->object.view.bytes != p || !gh_enemy_stage4_is_cem00_entry(&e->request, 0x408) ||
+      e->request.object_kind != 0x20a || e->request.dependency_kind != 0x240 ||
+      e->request.dependency_flags || e->request.appearance || e->request.flags != 0x54000000u ||
+      e->request.entry_number < 1 || e->request.entry_number > 4 || e->initialize.model.occurrence ||
+      e->initialize.model.model.part_count != 30 || !e->resource.file_extent_known ||
+      e->resource.file_extent != 4351616u || !registered_motion(&s->runtime) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) ||
+      !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model) || !positive_hp(p))
+    return 0;
+  return half(p + 0x2fe) == 0x20a && word(p + 0x564) == 0x240 && word(p + 0x1648) == 0x240 &&
+         !word(p + 0x164c) && (word(p + 0x1644) == 0x54000000u || word(p + 0x1644) == 0x44000000u) &&
+         !p[0x1650] && p[0x1651] == e->request.entry_number && half(p + 0x640) == e->request.entry_number &&
+         !p[0x17c3] && !word(p + 0x6e4) && !word(p + 0x6e8) && !word(p + 0x6ec) && !word(p + 0x6f0) &&
+         !s->enemy->timers.held && !s->enemy->timers.loose && !s->enemy->timers.room_weapon_factory &&
+         !s->enemy->timers.room_weapon_handle && !s->enemy->timers.room_weapon_stage;
+}
 static unsigned stage_turn_row(const gh_enemy202_move *s, const uint8_t *p, int positive)
 {
   /*The same dependency turn selector authenticates the issued C1
@@ -5539,6 +5566,9 @@ static unsigned stage_turn_row(const gh_enemy202_move *s, const uint8_t *p, int 
       ((half(p + 0x2f4) == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1) ||
        (!word(p + 0x2f4) && (s->substate67_stage == 59 || s->substate67_stage == 61))))
     return positive ? 0xe4u : 0xdcu;
+  /* 435A40/435C40 dispatch240 to the original DC/E4 pair. */
+  if(r408_bridge_follower_owner(s,p)&&p[0x2f7]<=1)
+    return positive?0xe4u:0xdcu;
   /*435940/435B40[21D-200] select the actual MD3 10CC/10D4 pair. */
   if (r408_em1d_movement_owner(s, p) && p[0x2f7] <= 1)
     return positive ? 0x10d4 : 0x10cc;
@@ -11627,6 +11657,29 @@ static gh_actor_motion_status body_give_00262750(gh_enemy202_move *,uint8_t *,un
 
 /* The three appearance-6 EM0A rows above the R402 floor keep the
  * same MD0 wait clips across the 240 -> 24A texture exchange. */
+/* The native held chain contains the left shield too. 210EE8's
+ * 44C override tests the actual right-hand6EC, not chain presence. */
+static int r302_reinforcement_jump_equipment(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *a = s ? s->enemy : NULL;
+  if (!a || !registered_motion(&s->runtime) || s->runtime.entry != &a->entry ||
+      s->runtime.motion != &a->motion.motion || p != a->entry.object.view.bytes ||
+      !gh_r302_reinforcement_resource(&a->motion.motion.b) || word(p + 0x6ec) || a->timers.loose ||
+      a->timers.room_weapon_factory || a->timers.room_weapon_handle)
+    return 0;
+  const gh_enemy_weapon_init *shield = gh_enemy_timers_held_weapon(&a->timers);
+  if (a->entry.request.entry_number == 1)
+    return !shield && !a->timers.held && !word(p + 0x6f0);
+  if (!shield || !shield->weapon || shield->weapon->kind != 0x366 ||
+      shield != gh_enemy_timers_held_weapon_runtime_at(&a->timers, shield->weapon->handle) ||
+      shield->parent != &a->entry.object.view || shield->parent_model != &a->entry.initialize.model.model ||
+      shield->weapon->bindings.work != a->entry.b.work ||
+      shield->weapon->bindings.pools != a->entry.b.pools ||
+      !gh_enemy_entry_model_requests_weapon(&a->entry.initialize.model.model, 0x366))
+    return 0;
+  return 1;
+}
+
 static size_t airborne_wait_row(const gh_enemy202_move *s, const uint8_t *p)
 {
     const gh_enemy_actor *enemy=s->enemy;
@@ -11636,10 +11689,7 @@ static size_t airborne_wait_row(const gh_enemy202_move *s, const uint8_t *p)
     if (!entry->b.work || r->appearance != 6)
       return 0;
     const uint32_t room = entry->b.work->room;
-    if (registered_motion(&s->runtime) && gh_r302_reinforcement_resource(&enemy->motion.motion.b) &&
-        s->runtime.entry == entry && s->runtime.motion == &enemy->motion.motion &&
-        p == entry->object.view.bytes && !p[0x2f7] && !word(p + 0x6ec) && !enemy->timers.held &&
-        !enemy->timers.loose)
+    if (r302_reinforcement_jump_equipment(s,p) && !p[0x2f7])
       return r->entry_number == 2 ? 0x10a8 : 0x98;
     /* R301 REL11C8 deposits the two real appearance6 EM0C/MD2
      * guards.434470[20C-202]->211088 uses their own1EAC/1EB0. */
@@ -11714,7 +11764,8 @@ static gh_actor_motion_status advance_airborne_wait_00210ee8(gh_enemy202_move *s
         s->substate67_stage=!p[0x2f6]?BIND:p[0x2f6]==1?SAMPLE:FINISH;
     }
     if(s->substate67_stage==BIND){
-        const int held=word(p+0x6ec)||gh_enemy_timers_held_weapon(&enemy->timers);
+        const int held=word(p+0x6ec)||
+            (!gh_r302_reinforcement_resource(&motion->b)&&gh_enemy_timers_held_weapon(&enemy->timers));
         size_t motion_row=0x648,sequence_row=0x9c;
         if(held){motion_row=0x44c;sequence_row=0x450;
         } else if (gh_r302_reinforcement_resource(&motion->b)) {
@@ -15106,7 +15157,7 @@ static int arena_melee_followup(const gh_enemy202_move *s,const uint8_t *p)
 static int r400_strike_pair(const gh_enemy202_move *s, const uint8_t *p)
 {
   static const uint16_t rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
-  return registered_r400_wake_owner(s, p) && !gh_enemy_timers_weapon_kind(s->runtime.timers) &&
+  return (registered_r400_wake_owner(s, p) || r408_em1d_movement_owner(s,p)) && !gh_enemy_timers_weapon_kind(s->runtime.timers) &&
          completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && s->runtime.motion->sequence_valid &&
          bound_attack_pair(s, rows, sizeof(rows) / sizeof(rows[0]));
 }

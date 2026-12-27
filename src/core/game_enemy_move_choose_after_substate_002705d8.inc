@@ -96,6 +96,28 @@ static int r300_destination_bound(const gh_enemy202_move *s, unsigned dependency
  * street/AT2 family and must preserve its original variant2. */
 /* R304's original unarmed 205 entrants retain 20FBB8's1560
  * invocation when210A48 calls2705D8. Phase2 need not await clip end. */
+static int r408_bridge_follower_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!r408_bridge_follower_owner(s, p))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (m->step_stage || m->sequence_stage || m->sequence_pending)
+    return 0;
+  const size_t off = m->sequence_offset, n = m->b.resource_bytes;
+  if (off > n || n - off < 32 || !completed_interval_sample(m, p, half(m->b.resource + off + 18)))
+    return 0;
+  if (s->pending_ai_pc == 0x218c48 && s->substate67_stage == 104 && !word(p + 0x16c0) &&
+      (word(p + 0x16d4) & 1u) && (word(p + 0x2f4) == 0x11300u || word(p + 0x2f4) == 0x01000800u))
+    return completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0xc0);
+  if (s->pending_ai_pc == 0x218c48 && s->substate67_stage == 114 && word(p + 0x2f4) == 0xb1300u &&
+      !word(p + 0x16c0) && (int16_t)half(p + 0x568) < 0)
+    return completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x98);
+  return s->pending_ai_pc == 0x214298 && p[0x2f7] <= 1 &&
+         (s->substate67_stage == 56 || s->substate67_stage == 59 || s->substate67_stage == 60 ||
+          s->substate67_stage == 61) &&
+         (half(p + 0x2f4) == 0x800 || !word(p + 0x2f4)) && completed_registered_motion_call(s, 0, 5, 0) &&
+         (bound_recovery_row(s, 0xdc) || bound_recovery_row(s, 0xe4));
+}
 static int r408_em1d_movement_return(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!r408_em1d_movement_owner(s, p))
@@ -1102,7 +1124,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         completed_interval_sample(return_motion, p, 0);
     const int exchanged_entry =
         (s->substate67_stage == 70 && r300_carrier_jump(s, p)) || r300_md4_step_end || street_wait_end || street_home_end ||
-        r408_em1d_movement_return(s,p) ||
+        r408_bridge_follower_return(s,p) || r408_em1d_movement_return(s,p) ||
         r304_em05_entry_return(s,p) || r300_em45_appearance1_return(s, p) || street_goto_return || r300_default_turn_call(s, p) ||
         r205_paid_square_return || r205_carrier_step_end(s, p) || r205_em1a_motion_return(s, p) ||
         r205_carrier_combo_return(s, p) || r205_carrier_attack_return(s, p) ||
@@ -1420,7 +1442,11 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
                                  return_motion->blend_frames, return_motion->flags);
     const int stage2_landed =
         s->substate67_stage == 70 && word(p + 0x2f4) == 0x37500u &&
-        ((s->pending_ai_pc == 0x240548 && gh_r301_em0c_jump_row(return_motion) == 0xd68 &&
+        ((s->pending_ai_pc == 0x240548 &&
+          gh_r302_reinforcement_jump_row(return_motion) ==
+              (enemy->entry.request.entry_number == 2 ? 0x1114u : 0x10cu) &&
+          completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3])) ||
+         (s->pending_ai_pc == 0x240548 && gh_r301_em0c_jump_row(return_motion) == 0xd68 &&
           registered_stage6_owner(s, p)) ||
          (r301_em0c_step_owner(s, p, 1) && s->substate67_stage == 106 &&
           r702_issued_attack_ended_sample(return_motion, p)) ||
@@ -1452,7 +1478,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           gh_r406_ranged_binding(&s->runtime.motion->b) && bound_recovery_row(s, 0x2bd8) &&
           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])) &&
         !(s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 245 &&
-          gh_r406_ranged_binding(&s->runtime.motion->b) && s->runtime.motion->b.work->room == 0x806) &&
+          gh_r406_ranged_binding(&s->runtime.motion->b)) &&
         !r806_phase8d_return(s, p) && !r806_turn_choice(s, p) && !r806_guard_choice(s, p) &&
         !late_boss_ranged_return(s, p) && !late_boss_sidestep_return(s, p) &&
         !late_boss_approach_return(s, p) &&

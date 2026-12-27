@@ -1,7 +1,7 @@
 /* Original R301 cannon/story handshake, separate from the cannon Move FSM.
  * Native fields flags/mode are the exact counterparts of +9C/+94. */
 static gh_door_status room_release_enemies_002908c0(gh_game_services *, int, uint32_t *);
-static int room_r301_mark_stamp_dead_2befe8(gh_game_services *s, unsigned stamp, uint32_t *pc)
+static int room_mark_stamp_dead_002befe8(gh_game_services *s, unsigned stamp, uint32_t *pc)
 {
   if (!s->room_state.active || s->room_state.size < 12) {
     *pc = 0x2bef08;
@@ -121,7 +121,7 @@ static void room_r301_battle_story(gh_game_services *s, int32_t entry)
   w32(s->room_state.active + 4, u32(s->room_state.active + 4) | 0x10000000u);
   /* REL F50 explicitly marks stamp9, then ReleaseEmAll; this authored
   * story transition is not a synthetic attack or an inferred death. */
-  if (room_r301_mark_stamp_dead_2befe8(s, 9, pc) || room_release_enemies_002908c0(s, 1, pc))
+  if (room_mark_stamp_dead_002befe8(s, 9, pc) || room_release_enemies_002908c0(s, 1, pc))
     return;
   const uint32_t pos[] = {0xc0d66666, 0x40a00000, 0x4200cccd}, rot[] = {0, 0x40490fdb, 0};
   if (room_checkpoint_pose(s, pos, rot, pc) || room_r206_schedule(s, room_r301_story, 0xc70, pc))

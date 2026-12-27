@@ -1,16 +1,12 @@
-/* Original2873B8 switch walk. The unported mode4/291010 query is
- * left at its exact call until its distinct target-selection API is ready. */
+/* Original2873B8 switch walk. Phase16..21 rejoins the same
+ * authored route only after the mode4 target has really cleared. */
 enum {
   R408_SW_BIND = 232,
   R408_SW_CUE,
   R408_SW_RANDOM,
   R408_SW_ROUTE,
-  R408_SW_TURN,
-  R408_SW_STEP,
-  R408_SW_WORLD,
-  R408_SW_QUERY,
-  R408_SW_TIMER
-};
+  R408_SW_TURN,R408_SW_STEP,R408_SW_WORLD,R408_SW_QUERY,R408_SW_TIMER,
+ R408_SW_ESCAPE_QUERY,R408_SW_PERIODIC_RANDOM,R408_SW_PERIODIC_CUE };
 static gh_actor_motion_status heavy_r408_switch_002873b8(gh_enemy_other_move *s,
                                                          gh_enemy2a2_virtual_init *actor)
 {
@@ -39,16 +35,8 @@ static gh_actor_motion_status heavy_r408_switch_002873b8(gh_enemy_other_move *s,
     memcpy(p + 0x1590, current, 12);
     p[0x1604] = 0;
     switch (p[0x2f6]) {
-    case 0:
-    case 2:
-    case 4:
-    case 6:
-      s->stage = R408_SW_BIND;
-      break;
-    case 1:
-    case 7:
-      s->stage = R408_SW_STEP;
-      break;
+    case 0:case 2:case 4:case 6:case 16:case 18:case 20:s->stage=R408_SW_BIND;break;
+    case 1:case 7:case 17:case 19:case 21:s->stage=R408_SW_STEP;break;
     case 3:
       s->stage = R408_SW_ROUTE;
       break;
@@ -67,7 +55,8 @@ static gh_actor_motion_status heavy_r408_switch_002873b8(gh_enemy_other_move *s,
   if (s->stage == R408_SW_BIND) {
     const unsigned phase = p[0x2f6];
     if (!s->motion.active) {
-      unsigned row = phase == 0 || phase == 6 ? 0x140 : phase == 4 ? 0x138 : 0;
+      unsigned row=phase==0||phase==6?0x140:phase==4?0x138:
+       phase==16?0x48:phase==18?0x28:phase==20?0x30:0;
       /*2874F0/287568: dependency2A7 always selects38, even at
     * full HP. Only the ordinary classes consume the 1-bit draw here. */
       if (phase == 2)
@@ -81,8 +70,7 @@ static gh_actor_motion_status heavy_r408_switch_002873b8(gh_enemy_other_move *s,
       b.sound = s->sound;
       b.sound_context = s->sound_context;
       gh_actor_motion_status z = gh_actor_motion_call_open_parameters_002a8578(
-          &s->motion, &a->motion, &b, word(a->resource.bytes + row), word(a->resource.bytes + row + 4), 0,
-          phase == 4 ? 3 : 10, 0, 0);
+          &s->motion, &a->motion, &b, word(a->resource.bytes + row), word(a->resource.bytes + row + 4), 0,phase==4?3:10,0,phase>=16?1:0);
       if (z)
         return stop(s, s->motion.frontier ? s->motion.frontier : 0x2a8578, z);
     }
@@ -93,12 +81,9 @@ static gh_actor_motion_status heavy_r408_switch_002873b8(gh_enemy_other_move *s,
       s->sound_request =
           (gh_motion_sound_request){.model = &a->model.model, .actor = a->root, .bank = 1, .program = 0x5a};
       s->stage = R408_SW_CUE;
-    } else {
-      ++p[0x2f6];
-      if (phase == 6)
-        put_float(p + 0x600, 90.0f);
-      s->stage = phase == 4 ? R408_SW_TURN : R408_SW_STEP;
-    }
+    } else{++p[0x2f6];if(phase==6)put_float(p+0x600,90.0f);
+   if(phase==18)put_half(p+0x568,15);
+   s->stage=phase==4?R408_SW_TURN:R408_SW_STEP;}
   }
   if (s->stage == R408_SW_CUE) {
     uint32_t handle;
@@ -161,6 +146,11 @@ static gh_actor_motion_status heavy_r408_switch_002873b8(gh_enemy_other_move *s,
     s->stage = R408_SW_STEP;
   }
   if (s->stage == R408_SW_STEP) {
+    if (p[0x2f6] == 17) {
+      put(p + 0x15b0, word(p + 0x15b0) | 1u);
+      put_float(p + 0x54c, 3.0f);
+    } else if (p[0x2f6] == 19)
+      put_float(p + 0x54c, 3.0f);
     if (!actor->pose.bindings.rate)
       return stop(s, 0x157c18, GH_ACTOR_MOTION_UNSUPPORTED);
     int ended = 0;
@@ -169,6 +159,10 @@ static gh_actor_motion_status heavy_r408_switch_002873b8(gh_enemy_other_move *s,
     if (z)
       return stop(s, pc ? pc : 0x157c18, z);
     s->nearby = p[0x2f6];
+    if (p[0x2f6] == 17 && ended)
+      ++p[0x2f6];
+    else if (p[0x2f6] == 21 && ended)
+      p[0x2f6] = 2;
     if (p[0x2f6] == 5 && ended) {
       put(p + 0x15b0, word(p + 0x15b0) & ~0x80u);
       ++p[0x2f6];
@@ -185,8 +179,9 @@ static gh_actor_motion_status heavy_r408_switch_002873b8(gh_enemy_other_move *s,
       s->stage = 12;
     } else if (s->nearby == 3)
       s->stage = R408_SW_QUERY;
-    else if (s->nearby == 7)
-      s->stage = R408_SW_TIMER;
+    else if(s->nearby==7)s->stage=R408_SW_TIMER;
+  else if(s->nearby==19)s->stage=R408_SW_ESCAPE_QUERY;
+  else if(s->nearby==17)s->stage=scalar(p+0x15bc)<=0?R408_SW_PERIODIC_RANDOM:12;
     else
       s->stage = 12;
   }
@@ -220,6 +215,64 @@ static gh_actor_motion_status heavy_r408_switch_002873b8(gh_enemy_other_move *s,
       if (target[0] <= 0)
         p[0x2f6] = 16;
     }
+    s->stage = 12;
+  }
+  /*287CD4 uses this frame's post-root position, not the earlier
+  * route origin; mode4 remains a distinct registered-world query. */
+  if (s->stage == R408_SW_ESCAPE_QUERY) {
+    const gh_player_target_bindings *bindings = s->target_bindings;
+    float origin[3];
+    gh_player_target selected = {0};
+    if (!bindings || bindings->pools != a->bindings.pools || !point(a->root, origin))
+      return stop(s, 0x291010, GH_ACTOR_MOTION_UNSUPPORTED);
+    gh_player_target_status z =
+        gh_enemy_switch_target_00291010(bindings, actor->pose.bindings.init, origin, scalar(p + 0x104),
+                                        100.0f, 0x1.921fb6p+1f, &selected, &pc);
+    if (z)
+      return stop(s, pc ? pc : 0x291010,
+                  z == GH_PLAYER_TARGET_UNSUPPORTED ? GH_ACTOR_MOTION_UNSUPPORTED : GH_ACTOR_MOTION_CALLEE);
+    int blocked = 0;
+    if (selected.view.bytes) {
+      float target[3];
+      if (!point(&selected.view, target))
+        return stop(s, 0x287d20, GH_ACTOR_MOTION_BOUNDS);
+      blocked = target[0] <= 0.0f;
+    }
+    if (blocked)
+      put_half(p + 0x568, 15);
+    else {
+      const int16_t timer = (int16_t)(uint16_t)(half(p + 0x568) - 1u);
+      put_half(p + 0x568, (uint16_t)timer);
+      if (timer <= 0)
+        ++p[0x2f6];
+    }
+    s->stage = scalar(p + 0x15bc) <= 0 ? R408_SW_PERIODIC_RANDOM : 12;
+  }
+  if (s->stage == R408_SW_PERIODIC_RANDOM) {
+    uint32_t draw;
+    fenv_t env;
+    if (!a->bindings.random || !begin(&env))
+      return stop(s, 0x31d000, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (gh_game_mt_next_0030f348(a->bindings.random, &draw)) {
+      (void)fesetenv(&env);
+      return stop(s, 0x31d000, GH_ACTOR_MOTION_ARGUMENT);
+    }
+    const uint32_t unit = gh_frame_unit_bits_0030f518_word(draw);
+    const float timer = add(mul(scalar(&unit), 90.0f), 90.0f);
+    if (fesetenv(&env))
+      return stop(s, 0x31d000, GH_ACTOR_MOTION_CALLEE);
+    put_float(p + 0x15bc, timer);
+    s->sound_request =
+        (gh_motion_sound_request){.model = &a->model.model, .actor = a->root, .bank = 1, .program = 0x5a};
+    s->stage = R408_SW_PERIODIC_CUE;
+  }
+  if (s->stage == R408_SW_PERIODIC_CUE) {
+    uint32_t handle;
+    if (!s->sound)
+      return stop(s, 0x2cba48, GH_ACTOR_MOTION_UNSUPPORTED);
+    const gh_actor_motion_status z = s->sound(s->sound_context, &s->sound_request, &handle, &pc);
+    if (z)
+      return stop(s, pc ? pc : 0x2cba48, z);
     s->stage = 12;
   }
   if (s->stage == R408_SW_TIMER) {

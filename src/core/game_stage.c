@@ -82,6 +82,24 @@ gh_stage_status gh_stage_tm3_resolve(gh_stage_textures*s,const void*raw,size_t n
  p->view=(gh_stage_material){picture.source,p->pixels,picture.source_bytes,bytes,++s->next_material_id,picture.tex0,picture.width,picture.height,(uint8_t)mode,(uint8_t)pool,(uint8_t)((picture.tex0>>20)&63),1,(uint8_t)((picture.tex0>>35)&3)};
  p->next=s->materials;s->materials=p;s->material_count++;*out=&p->view;return GH_STAGE_OK;
 }
+gh_stage_status gh_stage_tim2_sprite_cached(const gh_stage_textures *s, const void *raw, size_t n,
+                                            unsigned mode, const gh_stage_material **out)
+{
+  if (!s || !raw || !out)
+    return GH_STAGE_ARGUMENT;
+  *out = NULL;
+  if (mode != 1 && mode != 2)
+    return GH_STAGE_UNSUPPORTED;
+  for (const stage_material_node *p = s->materials; p; p = p->next) {
+    if (p->view.source == raw && p->view.cache_pool == mode) {
+      if (p->view.source_bytes != n)
+        return GH_STAGE_BOUNDS;
+      *out = &p->view;
+      return GH_STAGE_OK;
+    }
+  }
+  return GH_STAGE_UNAVAILABLE;
+}
 gh_stage_status gh_stage_tim2_sprite_resolve(gh_stage_textures*s,const void*raw,size_t n,
  unsigned mode,const gh_stage_material**out){
  if(!s||!raw||!out)return GH_STAGE_ARGUMENT;
@@ -105,8 +123,8 @@ gh_stage_status gh_stage_tim2_sprite_resolve(gh_stage_textures*s,const void*raw,
  const int indexed8=picture.width==64&&picture.height==64&&picture.image_type==5&&
     picture.clut_type==3&&picture.colors==256&&psm==19&&tw==6&&th==6;
  if(!indexed4&&!indexed8)return GH_STAGE_UNSUPPORTED;
- for(stage_material_node*p=s->materials;p;p=p->next)
-    if(p->view.source==raw&&p->view.cache_pool==mode){*out=&p->view;return GH_STAGE_OK;}
+ gh_stage_status cached=gh_stage_tim2_sprite_cached(s,raw,n,mode,out);
+ if(cached!=GH_STAGE_UNAVAILABLE)return cached;
  if(s->material_count==SIZE_MAX||s->next_material_id==UINT64_MAX)return GH_STAGE_MEMORY;
  stage_material_node*p=calloc(1,sizeof(*p));
  if(!p)return GH_STAGE_MEMORY;

@@ -1838,7 +1838,12 @@ static int ema2_timer_cue_profile(const struct voice *v,int16_t bank,int16_t pro
      root->size > 0x1561 && v->model->work && kind == 0x2a3 && dependency == 0x2a7 &&
      ((v->model->work->room == 0x101 && (root->bytes[0x1561] == 16 || root->bytes[0x1561] == 17)) ||
       (v->model->work->room == 0x205 && v->requested_bank == bank &&
-       registered_heavy_core_impact_source(v)));
+       registered_heavy_core_impact_source(v)) ||
+      /* 2873B8's switch runner uses the same EMA7 pair when the dash begins. */
+      (v->model->work->room == 0x408 && v->requested_bank == bank && v->direct_request &&
+       gh_enemy_entry_model_is_registered_heavy(v->model) &&
+       gh_enemy2a2_is_r408_entry(&v->model->enemy_entry->request, v->model->work->room) &&
+       root->bytes[0x1561] == 0 && root->bytes[0x2f5] == 7));
  /* 28696C requests logical bank 1. 2CB418 follows group 3C3080,
   * so the registered EMA2 model with dependency 2A3 uses the same
   * descriptor and samples as 2A2, not the separate 2A7 bank. */
@@ -6298,6 +6303,7 @@ static int em60_heavy22_pcm(const struct voice *v, const gh_sequence_sound_proof
 #include "se_voice_r301_em0c_jump.inc"
 #include "se_voice_r301_devil222_attack.inc"
 #include "se_voice_r302_signal8f.inc"
+#include "se_voice_r302_reinforcement_jump.inc"
 #include "se_voice_r204_unarmed_md0_attack.inc"
 #include "se_voice_r204_far_exchange_attack.inc"
 static int r204_3b7_room_voice(const struct voice *v, const gh_sequence_sound_proof *o,
@@ -6643,6 +6649,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r301_em0c_wait_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r301_em0c_wait_voice(v, origin, sample->data);
+  if(r302_reinforcement_jump_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r302_reinforcement_jump_voice(v,origin,sample->data);
   if (r302_signal8f_pcm(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r302_signal8f_pcm(v, origin, sample->data);
@@ -14375,7 +14384,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       r301_cannon_wait_voice(v, origin, NULL) || r301_cannon_attack_voice(v, origin, NULL) ||
       r301_cannon_turn_voice(v, origin, NULL) || r301_cannon_step_voice(v, origin, NULL) ||
       r301_cannon_grab_voice(v, origin, NULL) || r301_armed_move_voice(v, origin, NULL) ||
-      r302_signal8f_pcm(v,origin,NULL) ||
+      r302_signal8f_pcm(v,origin,NULL) || r302_reinforcement_jump_voice(v,origin,NULL) ||
       r301_devil222_attack_voice(v,origin,NULL) ||
       r301_em0c_reverse44_voice(v,origin,NULL) || r301_em0c_grab_voice(v,origin,NULL) || r301_em0c_attack_voice(v,origin,NULL) ||
       r301_em0c_step_voice(v, origin, NULL) || r303_em78_wait_voice(v, origin, NULL) ||
@@ -15163,16 +15172,23 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
           w(p + 24) == 0x00800080u && w(p + 28) == (cue29 ? 0x00010000u : 0x00ff0000u) &&
           w(p + 32) == flags && w(p + 36) == 0x300u && w(p + 40) == 0xffffu && !w(p + 44);
  }
- /* Already-submitted CORE29 from the canonical EM10 recovery family
+ /* Already-submitted CORE29 from EM10 or the factory gate EM1D pair
   * remains a mono command while door fade changes64. No new SEQ/C1 is
   * issued here; validate the original CORE descriptor and decoded PCM. */
- if (room == 0x400 && v->attached_room == 0x400 && kind == 0x210 && !v->info.pending &&
-     v->info.native_voice && v->source_owner && !v->requested_bank && !v->info.bank &&
-     v->requested_program == 0x29 && v->info.program == 0x29 && v->part_index == -1 &&
-     !v->external_channels && !v->info.position_mode && v->flags18 == 5 && v->flags1c == 3 &&
-     v->model->native_identity == v->model && v->model->bound && v->model->parts_ready &&
-     gh_enemy_entry_model_has_registered_resource(v->model) &&
-     gh_enemy_r400_em10_model(&v->model->enemy_entry->request, w(actor + 0x564), NULL)) {
+ if (((room == 0x400 && kind == 0x210) || (room == 0x408 && kind == 0x20a)) &&
+     v->attached_room == (int)room && !v->info.pending && v->info.native_voice && v->source_owner &&
+     !v->requested_bank && !v->info.bank && v->requested_program == 0x29 && v->info.program == 0x29 &&
+     v->part_index == -1 && !v->external_channels && !v->info.position_mode && v->flags18 == 5 &&
+     v->flags1c == 3 && v->model->native_identity == v->model && v->model->bound && v->model->parts_ready &&
+     gh_enemy_entry_model_has_registered_resource(v->model) && v->model->enemy_entry &&
+     v->model->root.size >= 0x186c &&
+     (room == 0x400
+          ? gh_enemy_r400_em10_model(&v->model->enemy_entry->request, w(actor + 0x564), NULL)
+          : (w(actor + 0x564) == 0x21d && v->model->enemy_entry->request.dependency_kind == 0x21d &&
+             v->model->enemy_entry->initialize.model.occurrence == 3 &&
+             (h(actor + 0x640) == 5 || h(actor + 0x640) == 6) &&
+             h(actor + 0x640) == v->model->enemy_entry->request.entry_number &&
+             gh_enemy_stage4_is_cem00_entry(&v->model->enemy_entry->request, 0x408)))) {
    const uint8_t *p = v->descriptor;
    return v->info.sample_slot == 30 && v->info.frames == 30060 && v->info.rate == 16000 &&
           v->info.adsr1 == 0x80ff && v->info.adsr2 == 0x5fc0 && w(p) == 0x00290000u &&

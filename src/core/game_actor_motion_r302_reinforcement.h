@@ -41,4 +41,35 @@ static inline int gh_r302_reinforcement_wait_parameters(const gh_actor_motion_bi
          !gh_r302_square_word(p + 0x6ec) && mot == gh_r302_square_word(b->resource + row) &&
          seq == gh_r302_square_word(b->resource + row + 4);
 }
+/*43C240/43C420 are indexed by runtime-205, independently of the
+ * airborne-wait table:22B uses104/10C;22F uses110C/1114. */
+static inline unsigned gh_r302_reinforcement_jump_row(const gh_actor_motion *m)
+{
+  if (!m || !gh_r302_reinforcement_resource(&m->b) || m->blend_frames != 3 ||
+      m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
+      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
+    return 0;
+  const unsigned base = m->b.model->enemy_entry->request.entry_number == 2 ? 0x110c : 0x104;
+  for (unsigned i = 0; i < 2; i++) {
+    const unsigned row = base + 8 * i;
+    if (m->motion.offset == gh_r302_square_word(m->b.resource + row) &&
+        m->sequence_offset == gh_r302_square_word(m->b.resource + row + 4) &&
+        m->motion.frames == (i ? (base == 0x104 ? 16u : 34u) : 66u))
+      return row;
+  }
+  return 0;
+}
+static inline int gh_r302_reinforcement_jump_parameters(const gh_actor_motion_bindings *b, size_t mot,
+                                                        size_t seq, uint32_t start, unsigned blend,
+                                                        uint16_t flags)
+{
+  if (!gh_r302_reinforcement_resource(b) || start || blend != 3)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned row =
+      (b->model->enemy_entry->request.entry_number == 2 ? 0x110c : 0x104) + (p[0x2f6] >= 2 ? 8 : 0);
+  return gh_r302_square_half(p + 0x2f4) == 0x7500 && p[0x2f6] <= 3 && !p[0x2f7] &&
+         flags == 2u * p[0x17c3] && !gh_r302_square_word(p + 0x6ec) &&
+         mot == gh_r302_square_word(b->resource + row) && seq == gh_r302_square_word(b->resource + row + 4);
+}
 #endif

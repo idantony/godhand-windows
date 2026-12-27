@@ -40,7 +40,8 @@ static inline int gh_em56_front_parameters(const gh_actor_motion_bindings *b, si
 static inline int gh_r806_sidestep_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                               uint32_t start, uint32_t blend, uint16_t flags)
 {
-  if (!gh_r406_ranged_binding(b) || b->work->room != 0x806 || start || blend != 10 ||
+  /* Both registered EM56 placements use original2148A4's same pair. */
+  if (!gh_r406_ranged_binding(b) || start || blend != 10 ||
       b->resource_bytes < 0x67c)
     return 0;
   const uint8_t *p = b->model->root.bytes;

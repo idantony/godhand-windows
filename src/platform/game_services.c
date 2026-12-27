@@ -7930,6 +7930,9 @@ static int room_r404_lamp(gh_game_services *s,const char name[8],int visible,uin
  return 0;
 }
 
+#include "game_services_r401_arena.inc"
+#include "game_services_r403_arena.inc"
+
 /* R401 and R403 share the same REL01A0 Init and REL0228 Move.
  * Their tasks differ in the layer operation, stamp timer and event. */
 static void room_factory_boss_start(void *context,int32_t argument)
@@ -7944,9 +7947,7 @@ static void room_factory_boss_start(void *context,int32_t argument)
   if(!*pc)*pc=0x2db2b0;
   return;
  }
- if(u32(s->room_state.active+4)&0x80000000u){
-  *pc=screen?0x3bc:0x3fc;return;
- }
+ if(u32(s->room_state.active+4)&0x80000000u)goto arena;
  for(;;){
   gh_at_native_unit unit;
   if(gh_scene_at_find_id_002c3118(&s->scene_at,0,&unit)||(unit.bytes&&unit.size<0x54)){
@@ -7958,7 +7959,23 @@ static void room_factory_boss_start(void *context,int32_t argument)
  }
  if(room_wait_event_start_ok_002c3e88(s,pc)||room_play_event_wait(s,screen?0x4a:0x36,pc))return;
  if(screen)w32(s->room_state.active+4,u32(s->room_state.active+4)|0x80000000u);
- *pc=screen?0x334:0x328; /* post-event player placement */
+ const uint32_t pos401[3] = {0xbe800000, 0, 0xc150cccd}, rot401[3] = {0, 0xc043d70a, 0};
+ const uint32_t pos403[3] = {0xbf6b851f, 0, 0x3ffeb852}, rot403[3] = {0, 0x40466666, 0};
+ if (room_r100_successor_player(s, screen ? pos403 : pos401, screen ? rot403 : rot401, pc))
+   return;
+ if (!screen) {
+   w32(s->room_state.active + 4, u32(s->room_state.active + 4) | 0x80000000u);
+   if (room_r401_begin_fight(s, pc))
+     return;
+ }
+ if (room_r100_checkpoint(s, pc))
+   return;
+arena:
+  if (screen) {
+    room_r403_arena(s, pc);
+    return;
+  }
+  room_r401_arena(s, pc);
 }
 /* R406 REL 0250. A missing cEmWrap returns zero from both vital
  * accessors and enters the same half-health branch as a depleted boss. */
@@ -9516,7 +9533,8 @@ static int room_script_release_stamp(gh_game_services *s,uint8_t stamp,uint32_t 
  if(gh_enemy_ems_handle_for_actor(s->enemies,actor,&handle)||!handle){*pc=0x295b38;return 1;}
  /* The R604 boss entry and R606 reentry release earlier placements. The manager
   * still checks the live owner against the authored placement. */
- if ((s->b.work->room == 0x604 && s->r604_stage == 12 && stamp >= 1 && stamp <= 3) ||
+ if ((s->b.work->room == 0x401 && stamp == 2 && (u32(s->room_state.active+4)&0x80000000u)) ||
+     (s->b.work->room == 0x604 && s->r604_stage == 12 && stamp >= 1 && stamp <= 3) ||
      (s->b.work->room == 0x606 && s->r606_stage == 1 && stamp < 14) ||
      (s->b.work->room == 0x700 && stamp == 0 && s->r700_stage == 53))
    s->enemy_removal.r200_release_all = 1;

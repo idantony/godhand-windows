@@ -66,7 +66,7 @@ static gh_actor_model_status prepare(gh_actor_model *model,unsigned index,gh_sta
    /* Actual R407 ENV is a single linear64x64 PSMT8/CSM1 TIM2. Preserve
    * its precise source span through the existing cTexture cache owner. */
    gh_tim2_picture picture;
-   if (existing || work608 != GH_SCENE_ENVIRONMENT_NATIVE_HANDLE || !environment || !environment->bytes ||
+   if (work608 != GH_SCENE_ENVIRONMENT_NATIVE_HANDLE || !environment || !environment->bytes ||
        environment->size != 0x1440 || node[0x387] ||
        gh_tim2_first(environment->bytes, environment->size, &picture) || picture.width != 64 ||
        picture.height != 64 || picture.image_type != 5 || picture.clut_type != 3 || picture.colors != 256 ||
@@ -74,8 +74,9 @@ static gh_actor_model_status prepare(gh_actor_model *model,unsigned index,gh_sta
        picture.image_size != 0x1000 || picture.clut != environment->bytes + 0x1040 ||
        picture.clut_size != 0x400)
      return fail(frontier, 0x148bd8, GH_ACTOR_MODEL_UNSUPPORTED);
-   gh_stage_status loaded = gh_stage_tim2_sprite_resolve(textures, environment->bytes, environment->size,
-                                                         word(root + 0x2c4), &environment_material);
+   gh_stage_status loaded = existing
+      ? gh_stage_tim2_sprite_cached(textures,environment->bytes,environment->size,word(root+0x2c4),&environment_material)
+      : gh_stage_tim2_sprite_resolve(textures,environment->bytes,environment->size,word(root+0x2c4),&environment_material);
    if (loaded)
      return fail(frontier, 0x151398,
                  loaded == GH_STAGE_MEMORY ? GH_ACTOR_MODEL_MEMORY : GH_ACTOR_MODEL_UNSUPPORTED);
@@ -94,7 +95,9 @@ static gh_actor_model_status prepare(gh_actor_model *model,unsigned index,gh_sta
  if(!isfinite(alpha))return fail(frontier,0x14b4d0,GH_ACTOR_MODEL_UNSUPPORTED);
  if((flags&0x20000000)&&alpha==1)tfx=3;
  gh_actor_materials next={.model=model,.textures=textures,.node_index=index,.count=packet->stream_count,.parity=word((uint8_t*)model->work+0x210)&1u};
- if(environment_active)next.environment=*environment;
+ /* Opacity (14B9A0) consumes the same stream packet with program 2.
+  * Only the first pass supplies the program 32 environment constants. */
+ if(environment_active&&!existing)next.environment=*environment;
  for(size_t i=0;i<packet->stream_count;i++) {
   const gh_actor_packet_stream *stream=packet->streams+i;unsigned source=stream->input.material,member=source;
   if (environment_active) {
@@ -114,6 +117,12 @@ static gh_actor_model_status prepare(gh_actor_model *model,unsigned index,gh_sta
     } else {
       const uint64_t tex0 =
           (environment_material->source_tex0 & ~(UINT64_C(3) << 35)) | ((uint64_t)tfx << 35);
+      if (existing) {
+        uint64_t stored;
+        memcpy(&stored, (const uint8_t *)packet->allocation.pointer + offset + 0x20, 8);
+        if (stored != tex0)
+          return fail(frontier, 0x14b9a0, GH_ACTOR_MODEL_UNSUPPORTED);
+      }
       next.streams[i] =
           (gh_actor_stream_material){environment_material, tex0, (uint8_t)source, (uint8_t)source, 1, 0};
     }
@@ -193,6 +202,6 @@ gh_actor_model_status gh_actor_materials_environment_00148bd8(gh_actor_model *mo
 }
 
 gh_actor_model_status gh_actor_materials_existing_0014b9a0(gh_actor_model *model,unsigned index,
- gh_stage_textures *textures,gh_actor_materials *out,uint32_t *frontier){
- return materials(model,index,textures,NULL,1,out,frontier);
+ gh_stage_textures *textures,const gh_scene_table_view *environment,gh_actor_materials *out,uint32_t *frontier){
+ return materials(model,index,textures,environment,1,out,frontier);
 }

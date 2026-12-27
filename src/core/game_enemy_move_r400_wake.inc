@@ -104,7 +104,11 @@ static int r400_chase_sample(const gh_enemy202_move *s, const uint8_t *p)
  * random draw. 435F60[dep - 214] then returns at 214DC0 for these EM10 entries. */
 static int r400_sidestep(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (s->pending_ai_pc != 0x2147d0 || !registered_r400_wake_owner(s, p))
+  /* 435DCC selects the same 10E4/10EC side pair for the exact R408 MD3
+   * registration. 435F84 returns before the rank/attack tail, as for the
+   * existing EM10 capability; the end-of-Step 2705D8 remains unchanged. */
+  if (s->pending_ai_pc != 0x2147d0 ||
+      (!registered_r400_wake_owner(s, p) && !r408_em1d_movement_owner(s, p)))
     return 0;
   const unsigned dep = word(p + 0x564), variant = p[0x2f7];
   if ((dep != 0x248 && dep != 0x24c && dep != 0x21d && dep != 0x22c) || half(p + 0x2f4) != 0x900 ||
@@ -119,6 +123,24 @@ static int r400_sidestep(const gh_enemy202_move *s, const uint8_t *p)
 }
 static int registered_r400_choice(const gh_enemy202_move*s,const uint8_t*p)
 {
+  /* ActualR40821D/MD3 shares2653CC and267818, while retaining
+  * an independent exact registered actor/resource capability. */
+  if (r408_em1d_movement_owner(s, p)) {
+    if ((s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46) ||
+        (s->pending_ai_pc == 0x214298 &&
+         (s->substate67_stage == 56 || s->substate67_stage == 59 || s->substate67_stage == 61)))
+      return r408_em1d_movement_return(s, p);
+    if (s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 && word(p + 0x2f4) == 0x11500u &&
+        r400_strike_pair(s, p)) {
+      const gh_actor_motion *m = s->runtime.motion;
+      const size_t off = m->sequence_offset, n = m->b.resource_bytes;
+      if (off > n || n - off < 32)
+        return 0;
+      return !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+             completed_interval_sample(m, p, half(m->b.resource + off + 18));
+    }
+    return 0;
+  }
  if(!registered_r400_wake_owner(s,p))return 0;
  if(s->pending_ai_pc==0x24c3c8&&word(p+0x2f4)==0x10001&&
     s->state1_phase==26&&r400_square_reaction(s,p))return 1;
@@ -132,7 +154,7 @@ static int registered_r400_choice(const gh_enemy202_move*s,const uint8_t*p)
 }
 static int registered_r400_return(const gh_enemy202_move*s,const uint8_t*p)
 {
- if(!registered_r400_wake_owner(s,p)&&
+ if(!registered_r400_wake_owner(s,p)&&!r408_em1d_movement_owner(s,p)&&
     !((s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620)&&
       s->substate67_stage==105&&r408_em1d_movement_owner(s,p)))return 0;
  if (s->pending_ai_pc == 0x21a538 && s->substate67_stage == 166 && s->state71_exit &&

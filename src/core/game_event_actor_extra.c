@@ -369,11 +369,12 @@ static gh_game_event_status extra_standalone(gh_event_actor_extra *s,
     }
     /* REL2820/2830. EV2B inserts OM21 before the shield. */
     if(request->data&&request->data->components&&request->info&&
-       (request->data->components->event_no==0x2a||request->data->components->event_no==0x2b)&&!request->info[4]){
+       (request->data->components->event_no==0x2a||request->data->components->event_no==0x2b||
+        request->data->components->event_no==0x4a)&&!request->info[4]){
         if(request->actor_index==5&&request->source_kind==0x21c){
             put(request->work+0x34,0x21c);p[0x2fa0]=1;request->work[0x24]|=8;
         }
-        if(request->actor_index==(request->data->components->event_no==0x2a?6u:7u)&&request->source_kind==0x366)
+        if(request->actor_index==(request->data->components->event_no==0x2b?7u:6u)&&request->source_kind==0x366)
             put(p+0x250,word(p+0x250)|0x40000u);
     }
     /* Verified Event.rel2514 EL4A and2830 OM66. These are the
@@ -843,6 +844,12 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
          request->data->components->event_no == 0x3c) &&
         request->actor_index >= 3 && request->actor_index <= 7 &&
         request->source_kind == 0x270 + request->actor_index - 3)
+      return extra_standalone(s, request, handle, original_success, frontier);
+    /* Original ExtraInitialize REL1E0C/1E44: EL35 and EL5E use the
+     * ordinary no-accessory leaf. Admit only their authored EV36/37 row. */
+    if (authored && request->actor_index == 3 &&
+        ((request->data->components->event_no == 0x36 && request->source_kind == 0x635) ||
+         (request->data->components->event_no == 0x37 && request->source_kind == 0x65e)))
       return extra_standalone(s, request, handle, original_success, frontier);
     /* Original ExtraInitialize REL1E28..1E48: EL65 takes the
      * ordinary no-accessory leaf, not EL6E/EL50's special branches. */

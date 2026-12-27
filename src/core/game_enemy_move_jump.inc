@@ -37,11 +37,13 @@ static gh_actor_motion_status advance_jump_00240548_00240fa0(gh_enemy202_move *s
     const int r301 = gh_r301_em0c_jump_resource(&motion->b) &&
         registered_stage6_owner(s,p) && half(p+0x2f4)==0x7500 &&
         p[0x2f6]<=3 && !p[0x2f7] && !p[0x17c3];
+    const int r302=r302_reinforcement_jump_equipment(s,p)&&half(p+0x2f4)==0x7500&&
+        p[0x2f6]<=3&&!p[0x2f7];
     if(balcony){
         const gh_enemy_entry *entry=&enemy->entry;
         if(!r103_balcony_actor(entry,p)||half(p+0x2f4)!=0x7600||p[0x2f7])
             return stop(s,0x240fa0,GH_ACTOR_MOTION_UNSUPPORTED);
-    }else if(!r301&&!r300_carrier_jump(s,p)&&!wall_jump75_owner(s,p)&&!r203_jump75_owner(s,p)&&!r202_jump75_owner(s,p)&&
+    }else if(!r302&&!r301&&!r300_carrier_jump(s,p)&&!wall_jump75_owner(s,p)&&!r203_jump75_owner(s,p)&&!r202_jump75_owner(s,p)&&
         !r102_area11_obstacle(work,p)&&!r600_mount_passenger(enemy)&&!r102_mount_passenger(enemy)&&!r101_arena_airborne(enemy)&&
         !r103_arena_jumper(&enemy->entry)&&!arena_em0a&&!r103_arena_boss(&enemy->entry)&&!r604_jump75_owner(s,p))
         return stop(s,0x240548,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -59,10 +61,17 @@ static gh_actor_motion_status advance_jump_00240548_00240fa0(gh_enemy202_move *s
         /* 43C240 and 43C420 dispatch the two app12 entrants separately. */
         const unsigned em42=(work->room==0x607||gh_r600_reinforcement_binding(&motion->b))?em42_jump75_row(s,p):0;
         const unsigned deck=work->room==0x501?gh_r501_deck_jump_row(&motion->b):0;
-        const size_t base=r301?0xd60u:deck?deck:em42?em42:work->room==0x202&&dependency==0x251?0x1964u:
-            ((work->room==0x203&&dependency==0x208)||dependency==0x205)?0x15bcu:
-            (dependency==0x21a||dependency==0x21c||dependency==0x24a)?0x110cu:
-            dependency==0x20a?0x884u:dependency==0x20f?0xd60u:0x104u;
+        const size_t base = r302   ? (enemy->entry.request.entry_number == 2 ? 0x110cu : 0x104u)
+                            : r301 ? 0xd60u
+                            : deck ? deck
+                            : em42 ? em42
+                            : work->room == 0x202 && dependency == 0x251 ? 0x1964u
+                            : ((work->room == 0x203 && dependency == 0x208) || dependency == 0x205)
+                                ? 0x15bcu
+                            : (dependency == 0x21a || dependency == 0x21c || dependency == 0x24a) ? 0x110cu
+                            : dependency == 0x20a                                                 ? 0x884u
+                            : dependency == 0x20f                                                 ? 0xd60u
+                                                                                                  : 0x104u;
         /* 241000 starts the authored drop directly. 241174 joins
          * the ordinary MD0 landing, without the 75 speed multiplier. */
         const size_t row=balcony&&!landed?0x434u:base+(landed?8u:0u);

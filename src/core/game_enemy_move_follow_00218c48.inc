@@ -1,3 +1,85 @@
+/* 436660[10/11],436DF8->219BC4: after mode4 arrival, restore the
+ * real idle98 C1, turn toward PL, and spend the original signed568 counter. */
+static gh_actor_motion_status r408_bridge_arrival_wait(gh_enemy202_move *s, uint8_t *p)
+{
+  gh_enemy_actor *e = s->enemy;
+  gh_actor_motion *m = s->runtime.motion;
+  uint32_t pc = 0;
+  if (!r408_bridge_follower_owner(s, p) || word(p + 0x16c4) != 4 || half(p + 0x2f4) != 0x1300 || p[0x2f7] ||
+      (p[0x2f6] != 10 && p[0x2f6] != 11))
+    return stop(s, 0x219b74, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (!s->substate67_stage)
+    s->substate67_stage = p[0x2f6] == 10 ? 110 : 111;
+  if (s->substate67_stage == 110) {
+    put(p + 0x16d0, (word(p + 0x16d0) | 2u) & ~0x8000u);
+    gh_actor_motion_call *call = &s->substate67_motion;
+    if (!call->active) {
+      gh_actor_motion_status z = gh_actor_motion_call_open_parameters_002a8578(
+          call, m, &m->b, word(m->b.resource + 0x98), word(m->b.resource + 0x9c), 0, 10, 0, 1);
+      if (z)
+        return stop(s, call->frontier ? call->frontier : 0x2a8578, z);
+    }
+    gh_actor_motion_status z = gh_actor_motion_call_step_002a8578(call);
+    if (z)
+      return stop(s, call->frontier ? call->frontier : 0x2a8578, z);
+    put_half(p + 0x568, 150);
+    p[0x2f6] = 11;
+    s->substate67_stage = 111;
+  }
+  if (s->substate67_stage == 111) {
+    if (!completed_registered_motion_call(s, 0, 10, 0) || !bound_recovery_row(s, 0x98))
+      return stop(s, 0x219d9c, GH_ACTOR_MOTION_UNSUPPORTED);
+    float from[3], to[3], turn;
+    fenv_t env;
+    const float rate = number(word(p + 0x5a8)), wr = number(word((const uint8_t *)e->b.entry.work + 0x55c));
+    if (!position(&e->entry.object.view, from) || !position(s->player, to) || !isfinite(rate) ||
+        !isfinite(wr) || !set_round(&env, FE_TOWARDZERO))
+      return stop(s, 0x2a7498, GH_ACTOR_MOTION_UNSUPPORTED);
+    gh_player_target_status z =
+        gh_player_target_angle_002da038(s->elf, s->elf_bytes, from, to, number(word(p + 0x104)),
+                                        mul(mul(rate, number(0x3dc90fdb)), wr), &turn, &pc);
+    float yaw = z ? 0 : add(number(word(p + 0x104)), turn);
+    if (fesetenv(&env) || z || gh_id_angle_reference_001f7d48(yaw, &yaw))
+      return stop(s, pc ? pc : 0x1f7d48, GH_ACTOR_MOTION_UNSUPPORTED);
+    put(p + 0x104, bits(yaw));
+    put(p + 0x16d0, word(p + 0x16d0) | 0x400u);
+    if (!e->b.canonical_rate)
+      return stop(s, 0x157c18, GH_ACTOR_MOTION_UNSUPPORTED);
+    int ended;
+    gh_actor_motion_status st =
+        gh_actor_motion_step_00157c18(m, *e->b.canonical_rate, GH_STATIC_BINARY32_REFERENCE, &ended, &pc);
+    if (st)
+      return stop(s, pc ? pc : 0x157c18, st);
+    s->substate67_stage = 112;
+  }
+  if (s->substate67_stage == 112) {
+    if (gh_player_root_rotation_0014f9f0(&e->entry.object.view, e->b.entry.work,
+                                         GH_STATIC_BINARY32_REFERENCE, &pc))
+      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
+    s->substate67_stage = 113;
+  }
+  if (s->substate67_stage == 113) {
+    if (gh_player_root_translation_0014f928(&e->entry.object.view, e->b.entry.work,
+                                            GH_STATIC_BINARY32_REFERENCE, &pc))
+      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
+    const uint16_t tick = (uint16_t)(half(p + 0x568) - 1u);
+    put_half(p + 0x568, tick);
+    if ((int16_t)tick < 0)
+      s->substate67_stage = 114;
+    else {
+      if (number(word(p + 0x16c0)) > 0)
+        p[0x2f6] = 0;
+      s->substate67_stage = 5;
+    }
+  }
+  if (s->substate67_stage == 114) {
+    gh_actor_motion_status z = choose_after_substate_002705d8(s, p);
+    if (z)
+      return z;
+    s->substate67_stage = 5;
+  }
+  return advance_state0_tail(s, p);
+}
 static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -6,6 +88,8 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     const gh_title_player_view *actor=&enemy->entry.object.view;
     uint32_t pc=0;
     const uint32_t dependency=word(p+0x564);
+    if(r408_bridge_follower_owner(s,p)&&word(p+0x16c4)==4&&p[0x2f6]>=10)
+      return r408_bridge_arrival_wait(s,p);
     const unsigned stamp=half(p+0x640);
     const uint32_t mode=word(p+0x16c4);
     /* A damaged exchanged identity must not fall back to the legacy200 gate. */
@@ -51,8 +135,16 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     const int r402_home_walk = mode == 6 && r402_md0_default_grab_owner(s, p) &&
                                !enemy->timers.room_weapon_factory && !enemy->timers.room_weapon_stage &&
                                !enemy->timers.room_weapon_drop_stage;
+    const int r408_follower = r408_bridge_follower_owner(s, p) && (mode == 0 || mode == 4 || mode == 15);
+    const int r406_home = mode == 6 && work->room == 0x406 && gh_r406_ranged_binding(&motion->b) &&
+                          s->runtime.entry == &enemy->entry && s->runtime.motion == motion &&
+                          s->runtime.timers == &enemy->timers && actor->bytes == p &&
+                          registered_motion(&s->runtime) && registered_own_motion_resource(s) &&
+                          !invalid_registered_motion_witness(s) && positive_hp(p) && !enemy->timers.held &&
+                          !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
+                          !enemy->timers.room_weapon_factory && !word(p + 0x6ec) && !word(p + 0x6f0);
     const int walk_owner =
-        r402_home_walk || at07_goto_row || deck_row ||
+        r408_follower || r406_home || r402_home_walk || at07_goto_row || deck_row ||
         ((mode == 2 || mode == 6) && gh_r501_em17_binding(&motion->b) && registered_stage6_owner(s, p)) ||
         em05_walk || r206_walk || r604_walk || md2_walk ||
         (dependency != 0x227 && (mode == 6 || mode == 2) && registered_home_owner(s, p));
@@ -80,7 +172,10 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                                     r300_home_equipment(s) && !enemy->timers.loose && !word(p + 0x6ec)
                                 ? r300_destination_row(dependency)
                                 : 0;
-    const size_t destination_row = r402_home_walk ? 0xc0u : street                                              ? street
+    const size_t destination_row = r408_follower                                       ? 0xc0u
+                                   : r406_home                                         ? 0x25ecu
+                                   : r402_home_walk                                    ? 0xc0u
+                                   : street                                            ? street
                                    : at07_goto_row                                     ? at07_goto_row
                                    : (walk_owner && gh_r201_solo_resource(&motion->b)) ? 0xd10
                                    : md4_goto                                          ? md4_goto
@@ -356,27 +451,49 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
             if(pickup_route&&timer>0){
                 enemy_decision(p,0,0x73,0);
                 s->substate67_stage=5;
-            }else if(approach||camera_walk||explosive_escape||pickup_route||(r102&&mode==0)){
-                put(p+0x16d4,word(p+0x16d4)|1u);
-                s->substate67_stage=104;
-            }else if(r102){
-                if(mode==12){
-                    p[0x2f4]=0;
-                    p[0x2f5]=0x13;
-                    p[0x2f6]=10;
-                }else{
-                    put(p+0x16d0,word(p+0x16d0)&~0x20000000u);
-                    if(mode==10)p[0x1650]=4;
-                    enemy_decision(p,0,mode==10?1:0x14,0);
-                }
-                s->substate67_stage=5;
-            }else{
-                if(em0a_formation)enemy_decision(p,0,0x66,2);
-                else{
-                    enemy_decision(p,0,3,0);
-                    put(p+0x16d0,word(p+0x16d0)&~2u);
-                }
-                s->substate67_stage=5;
+            } else if (r408_follower && mode == 4) {
+              p[0x2f4] = 0;
+              p[0x2f5] = 0x13;
+              p[0x2f6] = 10;
+              s->substate67_stage = 5;
+            } else if (r408_follower && mode == 15) {
+              put(p + 0x16d0, word(p + 0x16d0) & ~0x20000000u);
+              const gh_game_title_player *near = NULL;
+              gh_actor_motion_status z = gh_enemy_find_ema2_near_00292dc8(enemy->b.entry.init, actor, 3,
+                                                                          s->elf, s->elf_bytes, &near, &pc);
+              if (z)
+                return stop(s, pc ? pc : 0x292dc8, z);
+              if (near) {
+                enemy_decision(p, 0, 0x71, 1);
+                s->substate67_stage = 5;
+              } else {
+                put(p + 0x16d4, word(p + 0x16d4) | 1u);
+                s->substate67_stage = 104;
+              }
+            } else if ((r408_follower && mode == 0) || approach || camera_walk || explosive_escape ||
+                       pickup_route || (r102 && mode == 0)) {
+              put(p + 0x16d4, word(p + 0x16d4) | 1u);
+              s->substate67_stage = 104;
+            } else if (r102) {
+              if (mode == 12) {
+                p[0x2f4] = 0;
+                p[0x2f5] = 0x13;
+                p[0x2f6] = 10;
+              } else {
+                put(p + 0x16d0, word(p + 0x16d0) & ~0x20000000u);
+                if (mode == 10)
+                  p[0x1650] = 4;
+                enemy_decision(p, 0, mode == 10 ? 1 : 0x14, 0);
+              }
+              s->substate67_stage = 5;
+            } else {
+              if (em0a_formation)
+                enemy_decision(p, 0, 0x66, 2);
+              else {
+                enemy_decision(p, 0, 3, 0);
+                put(p + 0x16d0, word(p + 0x16d0) & ~2u);
+              }
+              s->substate67_stage = 5;
             }
         }else s->substate67_stage=approach?101:100;
     }

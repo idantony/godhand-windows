@@ -124,6 +124,17 @@ int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source
     static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x620, 0x621, 0x622, 0x62a, 0x266};
     return row < sizeof(kinds) / sizeof(*kinds) && source == kinds[row] && !code;
   }
+  /* User ISO EV36/37/4A actor-info rows, code byte zero throughout.
+   * EM75 remains a packed enemy through original REL0470, unlike EM76. */
+  if (event == 0x36 || event == 0x37) {
+    static const uint16_t ev36[] = {0x600, 0x601, 0x602, 0x635, 0x275};
+    static const uint16_t ev37[] = {0x600, 0x601, 0x602, 0x65e, 0x275};
+    return row < 5 && !code && source == (event == 0x36 ? ev36[row] : ev37[row]);
+  }
+  if (event == 0x4a) {
+    static const uint16_t kinds[] = {0x600, 0x601, 0x602, 0x208, 0x20b, 0x21c, 0x366, 0x367};
+    return row < 8 && !code && source == kinds[row];
+  }
   if ((event == 0x40 || event == 0x5c || event == 0x7a) && row < 3)
     return !code && source == 0x600u + row;
   if (event == 0x40)
@@ -277,7 +288,7 @@ int gh_event_actor_r203_prop(int32_t event,size_t row,uint16_t source,uint8_t co
         if(row==6)return source==0x321;
         return (row==7&&source==0x366)||(row==8&&source==0x367);
     }
-    return event==0x2a&&((row==6&&source==0x366)||(row==7&&source==0x367));
+    return (event==0x2a||event==0x4a)&&((row==6&&source==0x366)||(row==7&&source==0x367));
 }
 
 uint16_t gh_event_actor_pack_dependency(int32_t event, size_t row, uint16_t source, uint8_t code)
@@ -311,7 +322,9 @@ int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t
     return row == 7 && source == 0x260 && !code;
   if (event == 0x3a)
     return row == 5 && source == 0x278 && !code;
-  if ((event == 0x2a || event == 0x2b) && row >= 3 && row <= 5) {
+  if ((event == 0x36 || event == 0x37) && row == 4)
+    return source == 0x275 && !code;
+  if ((event == 0x2a || event == 0x2b || event == 0x4a) && row >= 3 && row <= 5) {
     static const uint16_t kinds[] = {0x208, 0x20b, 0x21c};
     return source == kinds[row - 3] && !code;
   }

@@ -275,7 +275,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     gh_actor_motion *motion=&enemy->motion.motion;
     gh_title_player_view *actor=&enemy->entry.object.view;
     const gh_boot_work *work=enemy->entry.b.work;
-    if(gh_r406_ranged_binding(&motion->b)&&work->room==0x806)return advance_r806_combo16_0021fd50(s,p);
+    if(gh_r406_ranged_binding(&motion->b))return advance_r806_combo16_0021fd50(s,p);
     if(gh_em08_em60_melee_family(&motion->b)==0x260)return advance_r504_em60_combo16(s,p);
     const uint32_t dependency=word(p+0x564);
     const int r205_combo=r205_carrier_combo_owner(s,p);

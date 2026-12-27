@@ -24,7 +24,7 @@ gh_actor_model_status gh_actor_materials_environment_00148bd8(gh_actor_model *,u
 /* 14B9A0 reuses the parity node's existing stream TEX0 and decoded owner.
  * Never allocates a missing cache entry or republishes material registers. */
 gh_actor_model_status gh_actor_materials_existing_0014b9a0(gh_actor_model *,unsigned,
- gh_stage_textures *,gh_actor_materials *,uint32_t *frontier);
+ gh_stage_textures *,const gh_scene_table_view *,gh_actor_materials *,uint32_t *frontier);
 #ifdef __cplusplus
 }
 #endif

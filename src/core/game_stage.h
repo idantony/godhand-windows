@@ -39,6 +39,8 @@ gh_stage_status gh_stage_tm3_cached(const gh_stage_textures *,const void *tm3,si
  * GS alpha is retained. TEX0 must identify an existing channel; a TBW change
  * is admitted only when every sampled address is unchanged. No texture
  * fallback or GPU upload is implied. Views share the existing material cache. */
+gh_stage_status gh_stage_tim2_sprite_cached(const gh_stage_textures *,const void *,size_t,unsigned,
+ const gh_stage_material **);
 gh_stage_status gh_stage_tim2_sprite_resolve(gh_stage_textures *,const void *,size_t,unsigned,
  const gh_stage_material **);
 /* Original 15E0A0 direct linear PSMT8 and CSM1 palette upload for the

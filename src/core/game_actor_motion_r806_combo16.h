@@ -6,7 +6,8 @@
  * independently of the current action number. */
 static inline unsigned gh_r806_combo16_row(const gh_actor_motion_bindings *b, size_t motion, size_t seq)
 {
-  if (!gh_r406_ranged_binding(b) || b->work->room != 0x806 || b->resource_bytes < 0x2c6c)
+  /* The authored combo directory is shared by real R406/R806 EM56. */
+  if (!gh_r406_ranged_binding(b) || b->resource_bytes < 0x2c6c)
     return 0;
   if (motion == gh_r406_word(b->resource + 0x2c60) && seq == gh_r406_word(b->resource + 0x2c68))
     return 0x2c60;

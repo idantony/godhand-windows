@@ -5,7 +5,11 @@ static gh_actor_motion_status advance_r806_combo16_0021fd50(gh_enemy202_move*s,u
 {
  enum{BIND=240,TURN,SAMPLE,ROTATE,TRANSLATE,CHOOSE,GIVE,FOLLOWUP};
  gh_actor_motion*m=s->runtime.motion;uint32_t pc=0;
- if(!gh_r406_ranged_binding(&m->b)||m->b.work->room!=0x806||!registered_own_motion_resource(s)||invalid_registered_motion_witness(s)||!positive_hp(p)||p[0x2f7]||p[0x17c3]>1||word(p+0x6ec))return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
+ /* Both original EM56 placements share21FDF0 and phases8..13. */
+ if (!gh_r406_ranged_binding(&m->b) || !registered_own_motion_resource(s) ||
+     invalid_registered_motion_witness(s) || !positive_hp(p) || p[0x2f7] || p[0x17c3] > 1 ||
+     word(p + 0x6ec))
+   return stop(s, 0x21fd50, GH_ACTOR_MOTION_UNSUPPORTED);
  if(!s->substate67_stage){
   if(half(p+0x2f4)!=0x1600)return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
   p[0x186a]=2;put(p+0x16d4,word(p+0x16d4)|0x400u);

@@ -237,7 +237,7 @@ static gh_actor_model_status opacity_pass(gh_actor_draw_call *call,uint32_t *fro
     .test=test,.alpha=alpha,.tex1=tex1,.frame=masked_frame,.packet_group=1};
    opacity_destination(call,node,&command);
    gh_actor_model_status status=gh_actor_materials_existing_0014b9a0(model,
-    (unsigned)call->node_index,call->bindings.textures,&command.materials,frontier);
+    (unsigned)call->node_index,call->bindings.textures,call->bindings.environment,&command.materials,frontier);
    if(status)return status;
    status=gh_actor_model_program2_inputs(model,(unsigned)call->node_index,&command.inputs,frontier);
    if(status)return status;

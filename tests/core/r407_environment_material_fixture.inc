@@ -46,11 +46,31 @@ static void check_r407_environment_material(gh_disc *disc)
   memset(bytes + 0x2d4, 255, 256);
   bytes[0x2d4] = 1;
   gh_actor_materials result = {0};
+  /* 14B9A0 cannot create the first pass's TIM2 cache entry. */
+  const gh_stage_material *missing = NULL;
+  C(gh_actor_materials_existing_0014b9a0(&model, 0, textures, &scene.environment, &result, &pc) ==
+        GH_ACTOR_MODEL_UNSUPPORTED &&
+    !result.ready);
+  C(gh_stage_tim2_sprite_cached(textures, env.bytes, env.size, 1, &missing) == GH_STAGE_UNAVAILABLE &&
+    !missing);
   C(gh_actor_materials_0014b4d0(&model, 0, textures, &result, &pc) == GH_ACTOR_MODEL_UNSUPPORTED &&
     pc == 0x148bd8 && !result.ready);
   C(!gh_actor_materials_environment_00148bd8(&model, 0, textures, &scene.environment, &result, &pc) &&
     result.ready && result.environment.bytes == env.bytes && result.environment.size == env.size &&
     result.count == packet->stream_count);
+  gh_actor_materials opacity = {0};
+  C(!gh_actor_materials_existing_0014b9a0(&model, 0, textures, &scene.environment, &opacity, &pc) &&
+    opacity.ready && !opacity.environment.bytes && !opacity.environment.size &&
+    opacity.streams[0].material == result.streams[0].material &&
+    opacity.streams[0].tex0 == result.streams[0].tex0);
+  /* The cached source alone cannot authorize a stale parity packet. */
+  uint8_t *reg = (uint8_t *)packet->allocation.pointer + packet->streams[0].frame_offset[0] + 0x20;
+  reg[0] ^= 1;
+  opacity = (gh_actor_materials){0};
+  C(gh_actor_materials_existing_0014b9a0(&model, 0, textures, &scene.environment, &opacity, &pc) ==
+        GH_ACTOR_MODEL_UNSUPPORTED &&
+    pc == 0x14b9a0 && !opacity.ready && reg[0] == ((uint8_t)result.streams[0].tex0 ^ 1u));
+  reg[0] ^= 1;
   /* Exercise a complete R407 ENV draw packet on the PL00 numeric fixture. */
   gh_actor_world_queue *queue = NULL;
   C(!gh_actor_world_queue_create(&queue));

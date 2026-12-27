@@ -78,7 +78,9 @@ static int r700_native09_entry(const gh_enemy202_move *s, const uint8_t *p)
 static int late_boss_sidestep_profile(const gh_enemy202_move *s, const gh_late_boss *b)
 {
   return b && (b->dependency == 0x260 || b->dependency == 0x264 ||
-               (b->dependency == 0x256 && s->runtime.entry->b.work->room == 0x806 &&
+               /* R406 uses the same435D60[256-202] ->2148A4,
+                * own66C/674 released C1 and downstream choice receipts. */
+               (b->dependency == 0x256 &&
                 gh_r406_ranged_binding(&s->runtime.motion->b)));
 }
 static int late_boss_sidestep_call(const gh_enemy202_move*s,const uint8_t*p)

@@ -343,9 +343,9 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     /* 437150[(emNo-202)] selects the same 21BA1C group for
      * EM1A and the exchanged EM10 placements without a held item. */
     const int r400_melee =
-        work->room == 0x400 && s->pending_ai_pc == 0x21a538 &&
+        (work->room == 0x400 || r408_em1d_movement_owner(s,p)) && s->pending_ai_pc == 0x21a538 &&
         !gh_enemy_timers_weapon_kind(runtime->timers) &&
-        ((word(p + 0x2f4) == 0x1500 && registered_r400_wake_owner(s, p)) ||
+        ((word(p + 0x2f4) == 0x1500 && (registered_r400_wake_owner(s, p) || r408_em1d_movement_owner(s,p))) ||
          ((word(p + 0x2f4) == 0x11500 || (s->substate67_stage >= 5 && s->substate67_stage <= 38)) &&
           r400_strike_pair(s, p)));
     const int r203_shield15 =

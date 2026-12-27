@@ -3448,6 +3448,7 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
    return gh_r302_grab_parameters(b, motion, candidate, start, blend, flags);
  if(gh_r302_signal8f_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r302_reinforcement_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r302_reinforcement_jump_parameters(b,motion,candidate,start,blend,flags))return 1;
  /* Original24C62C's two MD0 front rows have an independent receipt. */
  if(b->work&&b->model->enemy_entry&&b->model->root.bytes&&b->model->root.size>0x2f7&&
     (gh_enemy252_is_r302_entry(&b->model->enemy_entry->request,b->work->room)||
