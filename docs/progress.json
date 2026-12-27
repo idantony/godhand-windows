@@ -1,5 +1,58 @@
 {
   "schema_version": 1,
+  "stage6_entry": {
+    "source": "a009479d1dea3f2ef399b787ef47e44b27b48089",
+    "date": "2026-12-27",
+    "scope": "Separate development runs before formatting with selected frames drawn. Test positioning, enemy holds and scripted deaths. Only wait fields were compared at window cadence with a fixed exit schedule. No waveform or unassisted boss clear claim.",
+    "windows": {
+      "key_route": {
+        "ticks": [
+          705,
+          4580
+        ],
+        "active_rooms": [
+          "506",
+          "505"
+        ],
+        "matched_gameplay_samples": 3876,
+        "scenes_presented": 692,
+        "world_composite_pairs": 6,
+        "strict_verification": false,
+        "exit_waits": 26,
+        "matched_exit_schedule": 26,
+        "sound_node_count_differences": 24,
+        "raw_ready_differences": 24,
+        "window_cadence_matched_wait_rows": 26
+      },
+      "stage6_entry": {
+        "ticks": [
+          703,
+          11500
+        ],
+        "active_rooms": [
+          "504",
+          "021",
+          "002",
+          "021",
+          "004",
+          "600"
+        ],
+        "matched_gameplay_samples": 10798,
+        "scenes_presented": 1943,
+        "world_composite_pairs": 6,
+        "strict_verification": false,
+        "exit_waits": 42,
+        "matched_exit_schedule": 42,
+        "sound_node_count_differences": 36,
+        "raw_ready_differences": 36,
+        "window_cadence_matched_wait_rows": 42
+      }
+    },
+    "r600_first_active_tick": 8879,
+    "r600_cpu_checkpoint_matching_samples": 3100,
+    "focused_native_checks": 101,
+    "tool_tests": 3
+  },
   "stage5_ship": {
     "source": "d21edb65397d669b0f1532df44e114fa47c16c9a",
     "date": "2026-12-27",

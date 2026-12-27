@@ -5,6 +5,41 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="stage6-entry"></a>
+## From the ship to Stage 6 / 从船上进入第六关
+
+Two separate Windows runs used the native renderer with selected frames
+drawn. The R506 test held two enemies and marked them dead after the game
+sampled their positions. The test used assisted positioning and controller
+inputs for the key route into R505. In R504 a test moved the player to
+the encounter trigger. Two updates after the boss spawned, the test marked
+him dead and released him. The game then ran EV22, results, EV23, the map
+selection and EV24. R600 became active at update 8,879. A separate CPU
+replay from the R600 checkpoint matched 3,100 updates of the longer route.
+
+两段 Windows 测试分别运行，原生渲染器只绘制选定的帧。R506 测试暂停了两名
+敌人的行动，等游戏采集位置后标记两人死亡，再用辅助定位和手柄输入沿钥匙路线
+进入 R505。R504 测试把玩家移到触发区域，首领生成两次更新后将其标记为死亡并
+移除。随后游戏运行 EV22、结算、EV23、地图选择和 EV24。第 8,879 次更新时
+R600 进入活动状态。单独从 R600 检查点启动的 CPU 回放与长路线连续匹配 3,100 次更新。
+
+| Route / 路线 | Matching gameplay samples / 状态匹配 | Frames presented / 显示帧 | Sound waits / 声音等待 | Differences vs fast CPU / 快速回放差异 |
+| --- | ---: | ---: | ---: | ---: |
+| R506 → R505 | 3,876 / 3,876 | 692 | 26 | 24 |
+| R504 → R021 → R002 → R021 → R004 → R600 | 10,798 / 10,798 | 1,943 | 42 | 36 |
+
+Each run produced six nonblack world/composite pairs with no reported
+renderer errors. The fast CPU comparisons failed strict sound checks on
+node counts and raw readiness. At window cadence with the same exit
+schedule, the CPU matched all recorded wait fields in both runs. This
+checks timing only. Audio samples, continuous rendering and unassisted
+combat remain unverified.
+
+每段回放各检查六组场景图和合成图，均有画面，渲染器未报错。快速 CPU 回放的
+声音节点数和原始就绪状态有差异，严格声音检查未通过。让 CPU 按窗口节奏使用
+同一退出时间表后，两段回放的声音等待字段全部一致。这只验证了时序。音频采样、
+连续绘制和无辅助战斗仍待验证。
+
 <a id="stage5-ship"></a>
 ## Stage 5 rescue and cannon battle / 第五关救援与炮战
 

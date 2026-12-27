@@ -12,6 +12,12 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**Windows reached Stage 6 in an assisted run.** From the Stage 5 boss room,
+the game played the victory scene, results, interludes and map transition.
+The test removed the boss after he spawned. Winning this fight through
+ordinary play is still unverified.
+[Route, checkpoints and audio timing](docs/PROGRESS.md#stage6-entry)
+
 **Windows reached Stage 5 and completed the cannon battle with test assists.**
 Separate replays covered the map, both hostage outcomes and the route onto
 the ship. The test supplied aim and fire inputs. The game registered 15 hits
@@ -797,6 +803,11 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**Windows 版已在辅助测试中进入第六关。** 从第五关首领房出发，游戏依次播放
+胜利过场、结算和两段剧情，中间经过地图选择。测试在首领出场后移除了他，
+普通操作能否打赢这场战斗仍待验证。
+[路线、检查点与声音时序](docs/PROGRESS.md#stage6-entry)
 
 **Windows 版已进入第五关，并在辅助测试中完成炮战。**
 分段回放覆盖了地图转场、人质救援的两种结局和登船路线。测试工具控制瞄准和开火，
