@@ -2412,6 +2412,7 @@ int gh_actor_motion_r203_partner_lethal(const uint8_t *p)
 }
 
 #include "game_actor_motion_r203_shield_combo.h"
+#include "game_actor_motion_r203_partner_air.h"
 static int r203_partner_windup_parameters(const gh_actor_motion_bindings*b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
@@ -3060,6 +3061,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_em56_guard_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_em56_deflect_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_warning_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r203_partner_air_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_body_air_parameters(b,motion,candidate,start,blend,flags,0))return 1;
  if(gh_r700_em0f_grenade_air_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r700_em0f_reverse44_parameters(b,motion,candidate,start,blend,flags))return 1;

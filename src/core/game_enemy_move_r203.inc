@@ -145,6 +145,23 @@ static int registered_r203_shield_wait(const gh_enemy202_move*s,const uint8_t*p)
  return r203_shield_wait_pair(s,0x10a8)||r203_shield_wait_pair(s,0x10b0)||r203_shield_wait_pair(s,0x10c0)||
     r203_shield_wait_pair(s,0x13e8)||r203_shield_wait_pair(s,0x13f0);
 }
+int gh_enemy_r203_em08_recovery_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
+{
+  if (!m || !q || m->native_identity != m || !m->enemy_entry || !m->enemy_entry->reaction_move ||
+      !m->motion_owner)
+    return 0;
+  const gh_enemy202_move *s = m->enemy_entry->reaction_move;
+  const uint8_t *p = m->root.bytes;
+  return s->enemy && s->runtime.entry == m->enemy_entry && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == m->motion_owner && gh_actor_motion_r203_em08_owner(&m->motion_owner->b) &&
+         (s->pending_ai_pc == 0x23b968 || s->pending_ai_pc == 0x23c620) && s->substate67_stage == 109 &&
+         bound_recovery_row(s, 0x1ea0) && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+         p[0x17c3] <= 1 && q == &s->reaction_sound && q->model == m &&
+         q->actor == &m->enemy_entry->object.view && q->bank == 1 && !word(p + 0x424) &&
+         (q->program == 10 || q->program == 11) && !q->other_actor && !q->part && !q->argument7 &&
+         !q->argument8 && !q->sequence_owner && !q->sequence_record_index && !q->sequence_surface &&
+         !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
+}
 int gh_enemy_r203_shield_recovery_sound_request(const gh_actor_model*m,const gh_motion_sound_request*q)
 {
  if(!m||!q||m->native_identity!=m||!m->enemy_entry||!m->enemy_entry->reaction_move)return 0;

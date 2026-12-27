@@ -457,6 +457,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
          *captures its native resource epoch; a room list must not omit
          *R701 and turn an authenticated finite cue into a legacy voice. */
         const int recovery_sound_context =
+            gh_actor_motion_r203_em08_binding(&motion->b) ||
             (md2_wait&&gh_r700_em0d25_owner(&motion->b)) ||
             gh_r205_carrier_resource(&motion->b) ||             r205_recovery || gh_r200_em1a_group_resource(&motion->b) ||
             r303_em78_wait || r204_md0_wait || r704_wait || r400_wait || shield_wait || r202_wait || late_wait || later_recovery;

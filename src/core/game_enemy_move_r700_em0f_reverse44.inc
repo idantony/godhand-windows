@@ -8,8 +8,9 @@ static int r700_em0f_reverse44_identity(const gh_enemy202_move *s, const uint8_t
          s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
          s->runtime.entry->object.view.bytes == p &&
          gh_r700_em0f_reverse44_resource(&s->runtime.motion->b) && registered_own_motion_resource(s) &&
-         registered_stage6_owner_mirror(s, p, p[0x17c3]) && !invalid_registered_motion_witness(s) &&
-         positive_hp(p);
+         (gh_actor_motion_r203_em08_binding(&s->runtime.motion->b) ||
+          registered_stage6_owner_mirror(s, p, p[0x17c3])) &&
+         !invalid_registered_motion_witness(s) && positive_hp(p);
 }
 static int r700_em0f_reverse44_handoff(const gh_enemy202_move *s, const uint8_t *p)
 {
@@ -37,6 +38,9 @@ static int r700_em0f_reverse44_owner(const gh_enemy202_move *s, const uint8_t *p
   }
   if (p[0x2f6] || (s->substate67_stage && s->substate67_stage != 160))
     return 0;
+  if(gh_actor_motion_r203_em08_binding(&m->b))
+    return completed_registered_motion_call(s,0,5,0)&&
+      (bound_recovery_row(s,0x1594)||bound_recovery_row(s,0x159c))&&completed_interval_sample(m,p,0);
   if (!completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]))
     return 0;
   const unsigned rows[6] = {0xcf8, 0xd00, 0xd08, 0xd10, 0xd18, 0xd20};

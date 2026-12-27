@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_R205_EM1A_MELEE_H
 #define GH_GAME_ACTOR_MOTION_R205_EM1A_MELEE_H
 #include "game_actor_motion_r205_em1a.h"
+#include "game_actor_motion_r205_em1a_shield_square.h"
 #include "game_enemy_actor.h"
 /* R205 stamp4 has no left shield. Do not alias the two real item8 owners. */
 static inline __attribute__((unused)) int gh_r205_em1a_melee_resource(const gh_actor_motion_bindings *b)
@@ -16,8 +17,8 @@ static inline __attribute__((unused)) int gh_r205_em1a_melee_resource(const gh_a
 }
 static inline __attribute__((unused)) unsigned gh_r205_em1a_melee_row(const gh_actor_motion *m)
 {
-  if (!m || !gh_r205_em1a_melee_resource(&m->b) || !m->bound || !m->complete || !m->sequence_valid ||
-      m->motion.bytes != m->b.resource || m->motion.size != m->b.resource_bytes || m->start_frame_bits ||
+ if(!m||(!gh_r205_em1a_melee_resource(&m->b) && !gh_r205_em1a_shield_square_resource(&m->b))||!m->bound||!m->complete||!m->sequence_valid||
+ m->motion.bytes!=m->b.resource||m->motion.size!=m->b.resource_bytes||m->start_frame_bits||
       m->blend_frames != 10 || m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
     return 0;

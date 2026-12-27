@@ -1,8 +1,19 @@
 #ifndef GH_GAME_ACTOR_MOTION_R700_EM0F_REVERSE44_H
 #define GH_GAME_ACTOR_MOTION_R700_EM0F_REVERSE44_H
 #include "game_actor_motion_r701_em26.h"
+#include "game_enemy_actor.h"
 static inline int gh_r700_em0f_reverse44_resource(const gh_actor_motion_bindings *b)
 {
+  if (gh_actor_motion_r203_em08_binding(b)) {
+    const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)b->model->enemy_entry;
+    const uint8_t *p = b->model->root.bytes;
+    return b->resource_bytes == 3746112u && b->model->part_count == 29 &&
+           b->model->enemy_entry->request.flags == 0x10000000u && !p[0x17c3] && !a->timers.held &&
+           !a->timers.loose && !a->timers.room_weapon_handle && !a->timers.room_weapon_factory &&
+           !a->timers.room_weapon_stage && !a->timers.room_weapon_drop_stage && !gh_r702_word(p + 0x6e4) &&
+           !gh_r702_word(p + 0x6e8) && !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0) &&
+           !gh_r702_word(p + 0x708);
+  }
   return gh_r700_wave_walk_binding(b) && b->model->enemy_entry->request.dependency_kind == 0x20f &&
          !b->model->enemy_entry->request.dependency_flags;
 }

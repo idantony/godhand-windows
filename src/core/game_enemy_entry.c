@@ -470,6 +470,26 @@ int gh_enemy_entry_model_has_r600_death_tail_resource(const gh_actor_model *mode
           word(p, 0x2f4) == 0x1040202u) &&
          entry_model_resource_matches(model, 2);
 }
+/* R205 original TXE228 remains registered while authored trail borrowers
+ * retain its real object after290770. This grants no live-actor admission. */
+int gh_enemy_entry_model_has_r205_carrier_death_tail_resource(const gh_actor_model *model)
+{
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  if (!e || !model->work || model->work->room != 0x205 || e->b.work != model->work || !model->root.bytes ||
+      model->root.size < 0x1978 || model->part_count != 30 || e->request.object_kind != 0x201 ||
+      e->request.dependency_kind != 0x201 || e->request.dependency_flags != 1 ||
+      e->request.entry_number != 1 || e->request.appearance || e->request.flags != 0x40000000u ||
+      e->initialize.model.occurrence != 1 || !gh_enemy_stage2_is_cem00_entry(&e->request, 0x205) ||
+      e->resource.kind != 0x201 || !e->resource.file_extent_known || e->resource.file_extent != 5101120u)
+    return 0;
+  const uint8_t *p = model->root.bytes;
+  const unsigned before = word(p, 0x17ac), power = word(p, 0x17b4);
+  return word(p, 0x2f4) == 0x40202u && !(word(p, 0x548) >> 16) && before && before <= 3 &&
+         before <= (word(p, 0x548) & 0xffffu) && power == 3 && word(p, 0x564) == 0x228 &&
+         word(p, 0x1644) == 0x40000000u && word(p, 0x1648) == 0x201 && word(p, 0x164c) == 1 && !p[0x1650] &&
+         p[0x1651] == 1 &&
+         (entry_model_resource_matches(model, 1) || entry_model_resource_matches(model, 2));
+}
 int gh_enemy_entry_model_has_marked_resource(const gh_actor_model *model)
 {
  return entry_model_resource_matches(model,1);

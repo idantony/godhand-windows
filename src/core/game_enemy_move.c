@@ -1641,6 +1641,7 @@ static int r703_lethal19_marked_no_spring(const gh_enemy202_move *s, const uint8
           m->sequence_offset == word(e->resource.bytes + 0x17bc));
 }
 #include "game_enemy_move_r702_marked_tail.inc"
+#include "game_enemy_move_r205_carrier_marked_tail.inc"
 static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *actor=&s->runtime;
@@ -1701,7 +1702,8 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
         } else if (actor->entry->object.view.initial_memory != GH_TITLE_MEMORY_ORIGINAL_FACTORY_ZERO ||
                    (dependency >= 0x214 && dependency != 0x220 && dependency != 0x227 && !stage2_021a &&
                     !stage2_elite && !street_child && !em0b_no_spring && !em0a_no_spring &&
-                    !em0e_no_spring && !em78_no_spring && !r703_lethal19_marked_no_spring(s, p) &&
+                    !em0e_no_spring && !em78_no_spring && !r205_carrier_marked_no_spring(s,p) &&
+                    !r703_lethal19_marked_no_spring(s, p) &&
                     !r702_take19_marked_no_spring(s,p)&&!r700_marked_no_spring(s,p)) ||
                    word(p + 0x1860))
           return stop(s, 0x2714e8, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -18046,6 +18048,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
 #include "game_enemy_move_r302_square.inc"
 #include "game_enemy_move_reaction.inc"
 
+#include "game_actor_motion_r203_partner_air.h"
 #include "game_enemy_move_knockdown.inc"
 
 static int r700_native19_owner(const gh_enemy202_move *,const uint8_t *);
@@ -18182,7 +18185,7 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
                               ((request->program == 1 && s->damage.phase == 17) ||
                                (request->program == 0x121 && s->damage.phase == 62)) &&
                               request->model == motion->b.model && request->actor == &entry->object.view &&
-                              gh_r200_em1a_amplified_square_receipt(&motion->b);
+                              (gh_r200_em1a_amplified_square_receipt(&motion->b)||gh_r205_carrier_amplified_receipt(&motion->b));
     const int r204_critical = request && !request->bank && entry && s->enemy && s->stage == 2 &&
                               s->runtime.entry == &s->enemy->entry &&
                               s->runtime.motion == &s->enemy->motion.motion && s->damage.reacted &&

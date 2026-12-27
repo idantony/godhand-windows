@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_R205_CARRIER_SMALL_HURT_H
 #define GH_GAME_ACTOR_MOTION_R205_CARRIER_SMALL_HURT_H
 #include "game_actor_motion_r205_carriers.h"
+#include "game_actor_motion_r205_carrier_amplified.h"
 /* Original43DB40[228/229-200] ->24C574/24C600, one native pair draw. */
 static inline int gh_r205_carrier_small_paid(const gh_actor_motion_bindings *b)
 {
@@ -10,8 +11,10 @@ static inline int gh_r205_carrier_small_paid(const gh_actor_motion_bindings *b)
   const uint8_t *p = b->model->root.bytes;
   const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
   const unsigned hp = gh_r202_entry_word(p + 0x548) >> 16, saved = gh_r202_entry_word(p + 0x17ac);
-  return hp && hp < 0x8000 && saved == hp + 3u && saved < 0x8000 &&
-         saved <= (uint16_t)gh_r202_entry_word(p + 0x548) && gh_r202_entry_word(p + 0x17b4) == 3 &&
+  const unsigned paid = gh_r202_entry_word(p + 0x17b4);
+  return hp && hp < 0x8000 && saved == hp + paid && saved < 0x8000 &&
+         saved <= (uint16_t)gh_r202_entry_word(p + 0x548) &&
+         (paid == 3 || (paid == 6 && gh_r205_carrier_amplified_receipt(b))) &&
          (gh_r202_entry_word(p + 0x2f4) & 65535u) == 1 && p[0x2f6] <= 3 && !p[0x2f7] && !p[0x17c3] &&
          !memcmp(p + 0x17b8, (const uint8_t[]){2, 2, 2, 1, 2, 2}, 6) && !a->timers.loose &&
          !a->timers.room_weapon_handle && !a->timers.room_weapon_factory && !a->timers.room_weapon_stage &&

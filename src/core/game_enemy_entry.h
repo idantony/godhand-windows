@@ -32,6 +32,7 @@ gh_actor_model_status gh_enemy_set_no_lost_00274140(const gh_actor_model *,uint3
 int gh_enemy_entry_model_is_registered(const gh_actor_model *);
 /* Existing borrows only. The manager no longer publishes this model. */
 int gh_enemy_entry_model_has_marked_resource(const gh_actor_model *);
+int gh_enemy_entry_model_has_r205_carrier_death_tail_resource(const gh_actor_model *);
 int gh_enemy_entry_model_has_r600_death_tail_resource(const gh_actor_model *);
 int gh_enemy_entry_model_has_r501_death_tail_resource(const gh_actor_model *);
 /* Same-Move final R400 death tail after original object mark-bit consumption. */

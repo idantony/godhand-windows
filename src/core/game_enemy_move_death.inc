@@ -840,6 +840,8 @@ static int r203_partner_death(const gh_enemy202_move *s,const uint8_t *p)
     half(p+0x2f4)!=2||p[0x2f7]||p[0x2f6]>1||half(p+0x54a)||p[0x17c3]>1||
     !gh_actor_motion_r203_partner_lethal(p))return 0;
  if (!p[0x2f6] && word(p + 0x17b4) == 3 && completed_registered_motion_call(s, 0, 3, 2 * p[0x17c3])) {
+   const unsigned floor=gh_r203_partner_air_row(m);
+   if(floor==(word(p+0x564)==0x21c?0x12e0u:0x1718u))return 1;
    const unsigned jump = word(p + 0x564) == 0x21c ? 0x110c : 0x15bc;
    if (bound_recovery_row(s, jump) || bound_recovery_row(s, jump + 8))
      return 1;
@@ -2079,8 +2081,7 @@ static int r200_em28_square_death_owner(const gh_enemy202_move *s, const uint8_t
     /* A real paid lethal strike may interrupt15/16 at a nonzero SEQ mask.
      * Validate the same full sampled C1 before the original338/340 draw. */
     if (!p[0x2f5] && !p[0x2f6] && s->death_phase <= 2 && !invalid_registered_motion_witness(s) &&
-        gh_r205_carrier_combat_sample(m))
-      return 1;
+        (gh_r205_carrier_combat_sample(m)||gh_r205_carrier_amplified_receipt(&m->b)))return 1;
     if (p[0x2f5] || p[0x2f6] || s->death_phase > 2 || invalid_registered_motion_witness(s) ||
         half(p + 0x3ac) || !completed_registered_motion_call(s, 0, m->blend_frames, 2u * p[0x17c3]) ||
         !completed_interval_sample(m, p, 0))

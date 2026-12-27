@@ -6,7 +6,7 @@
 static inline __attribute__((unused)) int gh_r200_em1a_pair_lender(const gh_actor_model *m)
 {
   return m && m->motion_owner && m->motion_owner->b.model == m &&
-         gh_r200_em1a_group_resource(&m->motion_owner->b);
+         (gh_r200_em1a_group_resource(&m->motion_owner->b)||gh_r205_em1a_resource(&m->motion_owner->b));
 }
 /*237F98 passes start0/blend0/flags0/rawt1=0, even for a mirrored lender. */
 static inline __attribute__((unused)) int gh_r200_em1a_hold58_parameters(const gh_actor_motion_bindings *b,

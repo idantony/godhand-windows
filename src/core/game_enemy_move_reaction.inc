@@ -974,6 +974,7 @@ static int r205_registered_small_hurt(const gh_enemy202_move *s, const uint8_t *
   const gh_actor_motion *m = s->runtime.motion;
   if (gh_r205_carrier_small_bound(m))
     return 1;
+ if(!p[0x2f6]&&s->state1_phase<=7&&gh_r205_carrier_amplified_receipt(&m->b)&&gh_r205_carrier_combat_sample(m))return 1;
   const unsigned base = s->runtime.entry->request.entry_number ? 0x2d0u : 0x774u,
                  row = (unsigned)s->reaction_resource_offset;
   if (s->state1_phase == 7 && s->substate67_motion.active && !s->substate67_motion.complete &&

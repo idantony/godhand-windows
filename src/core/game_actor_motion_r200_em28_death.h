@@ -2,6 +2,7 @@
 #define GH_GAME_ACTOR_MOTION_R200_EM28_DEATH_H
 #include "game_actor_motion_r200_em1a_square.h"
 #include "game_actor_motion_r205_carriers.h"
+#include "game_actor_motion_r205_carrier_amplified.h"
 /* REL0830 and REL0F00 retain EM01 for all three exchanged carriers.
  * 443AC0 selects 25E8A0 for 227/228/229, retaining EM01's 338/340 pairs. */
 static inline int gh_r200_em28_death_resource(const gh_actor_motion_bindings *b)
@@ -37,6 +38,8 @@ static inline int gh_r200_em28_death_paid(const gh_actor_motion_bindings *b)
     return 0;
   const uint8_t *p = b->model->root.bytes;
   unsigned before = gh_r200_sq_word(p + 0x17ac);
+  if(gh_r205_carrier_amplified_receipt(b))return !gh_r200_sq_half(p+0x54a)&&before<=6&&
+    (gh_r200_sq_half(p+0x2f4)==2||gh_r200_sq_half(p+0x2f4)==0x202)&&!p[0x2f7];
   return !gh_r200_sq_half(p + 0x54a) && before && before <= 3 && before <= gh_r200_sq_half(p + 0x548) &&
          gh_r200_sq_word(p + 0x17b4) == 3 && p[0x17c3] <= 1 &&
          (gh_r200_sq_half(p + 0x2f4) == 2 || gh_r200_sq_half(p + 0x2f4) == 0x202) && !p[0x2f7];

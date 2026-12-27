@@ -19932,7 +19932,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   *above, then authenticate its actual registered EM1A lender before publishing. */
  gh_enemy_ems_live r200_near_live = {0};
  const int r200_near_pair =
-     grab_attacker && !grab_attacker_retired && s->b.work->room == 0x200 && v->bytes[0x2f4] == 1 &&
+     grab_attacker && !grab_attacker_retired && (s->b.work->room == 0x200 || s->b.work->room == 0x205) && v->bytes[0x2f4] == 1 &&
      v->bytes[0x2f5] == 0x15 && s->player_grab_attacker &&
      !gh_enemy_ems_live_at(s->enemies, s->player_grab_attacker, &r200_near_live) &&
      r200_near_live.enemy202 && !r200_near_live.devil &&

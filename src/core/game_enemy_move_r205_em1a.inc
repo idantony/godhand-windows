@@ -74,6 +74,10 @@ static int r205_em1a_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
     return completed_interval_sample(s->runtime.motion, p, 0);
   if (caller == 0x213710 && stage == 79 && row == 0x10c0)
     return completed_interval_sample(s->runtime.motion, p, 0);
+  if (caller == 0x213ea8 && stage == 209 && row == 0x10b8 &&
+      ((half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1) ||
+       (!word(p + 0x2f4) && card_attack_ended(s->runtime.motion, p, 65, 0))))
+    return completed_interval_sample(s->runtime.motion, p, 0);
   if (caller == 0x2130c8 && stage >= 187 && stage <= 191 && row == 0x10b0)
     return completed_interval_sample(s->runtime.motion, p, 0);
   if (caller == 0x2147d0 && stage == 109 && (row == 0x10e4 || row == 0x10ec))
@@ -100,6 +104,19 @@ static int r205_em1a_motion_return(const gh_enemy202_move *s, const uint8_t *p)
      r200_em1a_combat_owner(s,p)&&gh_r200_em1a_combat_row(m,0))
     return r702_issued_attack_ended_sample(m,p);
   const unsigned row = gh_r205_em1a_motion_row(m);
+  /*214184 chooses on an actual ended65-frame10B8;2141EC also
+   *chooses from a live variant0 sample at distance squared>9. */
+  if (s->pending_ai_pc == 0x213ea8 && row == 0x10b8 && completed_interval_sample(m, p, 0) &&
+      !m->step_stage && !m->sequence_stage && !m->sequence_pending) {
+    const int current = half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1;
+    const int ended = card_attack_ended(m, p, 65, 0);
+    if (s->substate67_stage == 203 && current && ended)
+      return 1;
+    if (s->substate67_stage == 207 && !p[0x2f7] && isfinite(number(word(p + 0x618))) &&
+        number(word(p + 0x618)) > 9.0f && !(half(p + 0x3ac) & 0x20u) &&
+        (current || (!word(p + 0x2f4) && ended)))
+      return 1;
+  }
   if ((s->pending_ai_pc == 0x23b968 || s->pending_ai_pc == 0x23c620) && s->substate67_stage == 105 &&
       half(p + 0x2f4) == (s->pending_ai_pc == 0x23b968 ? 0x6b00 : 0x6c00) && p[0x2f6] == 1 && !p[0x2f7] &&
       (row == 0x13e8 || row == 0x13f0) && p[0x436] == 1 && !(m->motion.flags & 1u) &&

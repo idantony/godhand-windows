@@ -11,6 +11,7 @@
 #include "game_actor_motion_r103_md2_jump_air.h"
 #include "game_actor_motion_r103_twin_death.h"
 #include "game_enemy_r700_body_air.h"
+#include "game_actor_motion_r203_partner_air.h"
 #include "game_actor_motion_r700_em0f_grenade_air.h"
 #include "game_actor_motion_r700_em0f_reverse44.h"
 #include "game_actor_motion_r104_wall.h"
@@ -419,6 +420,9 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
    return admitted | 8u;
  if(gh_r103_twin_dead_bound(s))return admitted|8u;
  if(gh_r103_jump_air_bound(s))return admitted|8u;
+ /* 254450 raises434:8 on the issued native208/21C flight and floor C1. */
+ if(half(p+0x2f4)==0x801&&p[0x2f7]==1&&p[0x2f6]<=5&&
+    gh_r203_partner_air_row(s))return admitted|8u;
  if(gh_r700_em0f_reverse44_clip(s))return admitted|8u;
  if(gh_em56_air_parameters(&s->b,s->motion.offset,s->sequence_offset,s->start_frame_bits,s->blend_frames,s->flags)&&
     gh_actor_motion_matches_enemy_call(model->enemy_entry,s,2,1,0))return admitted|8u;

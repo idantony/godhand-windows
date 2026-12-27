@@ -7,8 +7,9 @@ static int r205_em1a_melee_voice(const struct voice *v, const gh_sequence_sound_
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   if (!e || !m || !v->source_owner || v->part_index != -1 || v->direct_request || !e->b.work ||
       e->b.work->room != 0x205 || e->request.object_kind != 0x201 || e->request.dependency_kind != 0x21a ||
-      e->request.entry_number != 4 || e->request.appearance != 4 || e->request.flags ||
-      e->request.dependency_flags || e->initialize.model.occurrence != 3 ||
+      !((e->request.entry_number==4 && e->request.appearance==4 && !e->request.flags) ||
+ ((e->request.entry_number==2 || e->request.entry_number==3) && !e->request.appearance && e->request.flags==8)) ||
+ e->request.dependency_flags || e->initialize.model.occurrence != 3 ||
       !gh_enemy_stage2_is_cem00_entry(&e->request, 0x205) || e->resource.kind != 0x201 ||
       !e->resource.file_extent_known || e->resource.file_extent != 5101120u ||
       e->resource.file_extent > e->resource.size)

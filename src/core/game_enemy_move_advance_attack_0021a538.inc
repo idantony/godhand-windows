@@ -1470,7 +1470,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 return stop(s,0x2db6b0,GH_ACTOR_MOTION_UNSUPPORTED);
             const float previous=number(word(p+0x600)),yaw=number(word(p+0x104));
             if(gh_player_target_angle_002da038(s->elf,s->elf_bytes,origin,player,previous,
-                mul(rate,r700_reverse44?0.3926991f:0.19634955f),&delta,&pc))
+                mul(rate,(r700_reverse44&&!gh_actor_motion_r203_em08_binding(&motion->b))?0.3926991f:0.19634955f),&delta,&pc))
                 return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
             float track_angle,actor_angle;
             if(gh_id_angle_reference_001f7d48(add(previous,delta),&track_angle)||
