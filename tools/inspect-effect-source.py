@@ -166,71 +166,133 @@ def event_est_row(raw, index, row):
     return event_est_reports(raw, [index], row)[0]
 
 
+def event_summary(raw):
+    """Report roster occurrences and typed SEQ fingerprints from the same DAT as the EST rows."""
+    span(raw, 0, 0x5C)
+    offsets = [word(raw, pos) for pos in range(4, 0x5C, 4)]
+
+    def section(start):
+        if not 0x5C <= start < len(raw):
+            raise ValueError("event section outside source")
+        return memoryview(raw)[start:min([len(raw)] + [x for x in offsets if x > start])]
+
+    actors = []
+    if raw[2]:
+        info = span(section(word(raw, 8)), 0, raw[2] * 8)
+        for i in range(raw[2]):
+            tag = bytes(info[8*i:8*i+4]).decode("ascii")
+            actors.append(dict(row=i, source=tag, occurrence=info[8*i+4]))
+
+    # Fixed-size SEQ records only. Effect data at +1C is a separate TBL.
+    tracks = []
+    for component, field, stride in ((3, 0x50, 12), (4, 0x18, 44), (5, 0x20, 96),
+                                     (6, 0x24, 28), (7, 0x28, 744), (10, 0x48, 40),
+                                     (13, 0x4C, 16), (14, 0x58, 68)):
+        start = word(raw, field)
+        records = b""
+        count = 0
+        if start:
+            data = section(start)
+            if span(data, 0, 16)[:4] != b"SEQ\0":
+                raise ValueError(f"bad event sequence header for component {component}")
+            count = word(data, 4)
+            records = span(data, 16, count * stride)
+        fingerprint = 2166136261
+        for byte in records:
+            fingerprint = (fingerprint ^ byte) * 16777619 & 0xFFFFFFFF
+        tracks.append(dict(component=component, present=bool(start), count=count,
+                           stride=stride if start else 0, fnv1a32=f"{fingerprint:08X}"))
+    return dict(camera_count=raw[1], actors=actors, sequences=tracks)
+
+
+
+
+def read_entry(iso, afs, header, entry):
+    base = afs["lba"] * SECTOR
+    count = word(header, 4)
+    if header[:4] != b"AFS\0" or 8 + count * 8 > afs["size"] or not 0 <= entry["afs_index"] < count:
+        raise ValueError("invalid AFS slot")
+    offset, size = struct.unpack("<II", iso.read(base + 8 + entry["afs_index"] * 8, 8))
+    if offset < 8 + count * 8 or offset + size > afs["size"]:
+        raise ValueError("AFS slot outside archive")
+    return iso.read(base + offset, size)
+
+
+def source_report(raw, path, args, indices, event):
+    if args.core_bank is None and event is None:
+        report = est_row(bundle_entry(raw, "SSD"), indices[0], args.row)
+        report.update(room=path, room_sha256=hashlib.sha256(raw).hexdigest())
+    else:
+        inspect = partial(core_est_reports, bank=args.core_bank) if event is None else event_est_reports
+        if not indices:
+            report = {}
+        elif args.all_rows or len(indices) > 1:
+            missing = []
+            report = {"rows": inspect(raw, indices, None if args.all_rows else args.row, missing),
+                      "missing_indices": missing}
+        else:
+            report = inspect(raw, indices, args.row)[0]
+        if event is None:
+            report.update(core_path=path, core_sha256=hashlib.sha256(raw).hexdigest())
+        else:
+            report.update(event=event, event_path=path, event_sha256=hashlib.sha256(raw).hexdigest())
+            if args.event_summary:
+                report["summary"] = event_summary(raw)
+    if args.fnv1a64:
+        add_row_fnv1a64(raw, report)
+    return report
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--iso",type=Path,required=True)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--room", default="/ST1/R100.DAT")
-    source.add_argument("--event", type=int, help="Event number for the original bank 6 table")
+    source.add_argument("--event", type=int, action="append", help="Repeat event numbers for one ISO pass")
+    parser.add_argument("--event-summary", action="store_true",
+                        help="Read actors, camera count and SEQ fingerprints with or without EST rows")
     source.add_argument("--core", action="store_const", dest="core_bank", const=0,
                         help="Read bank 0 from part 5 of etc/core.dat")
     source.add_argument("--core58", action="store_const", dest="core_bank", const=0x58,
                         help="Read bank 0x58 from part 7 of etc/core.dat")
     parser.add_argument("--index", type=int, action="append", help="Repeat to inspect several event groups in one ISO read")
     rows = parser.add_mutually_exclusive_group()
-    rows.add_argument("--row", type=int, default=0)
+    rows.add_argument("--row", type=int)
     rows.add_argument("--all-rows", action="store_true", help="Report every row for the selected event groups")
     parser.add_argument("--fnv1a64", action="store_true",
                         help="Add complete 0x2F0-byte FNV-1a-64 for the selected row(s)")
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
-    indices = list(dict.fromkeys(args.index or [0]))
+    events = list(dict.fromkeys(args.event or []))
     core = args.core_bank is not None
-    table_mode = core or args.event is not None
-    if not table_mode and (len(indices) != 1 or args.all_rows):
+    if args.event_summary and not events:
+        parser.error("--event-summary requires --event")
+    if not args.index and (core or (events and not args.event_summary)):
+        parser.error("Specify --index or request an event summary")
+    if args.event_summary and not args.index and (args.fnv1a64 or args.all_rows or args.row is not None):
+        parser.error("Row options require --index with --event-summary")
+    if args.row is None:
+        args.row = 0
+    indices = list(dict.fromkeys(args.index or ([] if events else [0])))
+    if not core and not events and (len(indices) != 1 or args.all_rows):
         parser.error("Multiple indices and --all-rows require --core, --core58 or --event")
-    if table_mode and not args.index:
-        parser.error("--event, --core and --core58 require at least one --index")
-    output=args.output.resolve()
+    output = args.output.resolve()
     if work_root(Path(__file__).resolve().parents[1]) not in output.parents or output.suffix.lower() != ".json" or output.exists():
         raise ValueError("output must be fresh workspace JSON")
-    iso=Iso9660(args.iso)
+    iso = Iso9660(args.iso)
     try:
-        files={item["path"].upper():item for item in iso.inventory() if not item["directory"]}
-        fst=files["/GODHAND.FST"]
-        _,named=parse_fst(iso.read(fst["lba"]*SECTOR,fst["size"]))
-        path = args.room
-        if core:
-            path = "etc/core.dat"
-        elif args.event is not None:
-            path = f"event/ev{args.event:02x}.dat"
-        entry=next(item for item in named if item["path"].upper()==path.strip("/").upper())
-        afs=files["/_DATA.AFS"];base=afs["lba"]*SECTOR
-        header=iso.read(base,8)
-        if header[:4]!=b"AFS\0" or entry["afs_index"]>=word(header,4):
-            raise ValueError("invalid AFS slot")
-        slot=iso.read(base+8+entry["afs_index"]*8,8)
-        offset,size=struct.unpack("<II",slot)
-        if offset<8+word(header,4)*8 or offset+size>afs["size"]:
-            raise ValueError("AFS slot outside archive")
-        raw=iso.read(base+offset,size)
-        if not table_mode:
-            report=est_row(bundle_entry(raw,"SSD"),indices[0],args.row)
-            report.update(room=entry["path"],room_sha256=hashlib.sha256(raw).hexdigest())
-        else:
-            inspect = partial(core_est_reports, bank=args.core_bank) if core else event_est_reports
-            if args.all_rows or len(indices) > 1:
-                missing = []
-                report = {"rows": inspect(raw, indices, None if args.all_rows else args.row, missing),
-                          "missing_indices": missing}
-            else:
-                report = inspect(raw, indices, args.row)[0]
-            if core:
-                report.update(core_path=entry["path"],core_sha256=hashlib.sha256(raw).hexdigest())
-            else:
-                report.update(event=args.event,event_path=entry["path"],event_sha256=hashlib.sha256(raw).hexdigest())
-        if args.fnv1a64:
-            add_row_fnv1a64(raw, report)
+        files = {item["path"].upper(): item for item in iso.inventory() if not item["directory"]}
+        fst = files["/GODHAND.FST"]
+        _, named = parse_fst(iso.read(fst["lba"] * SECTOR, fst["size"]))
+        entries = {item["path"].strip("/").upper(): item for item in named}
+        afs = files["/_DATA.AFS"]
+        header = iso.read(afs["lba"] * SECTOR, 8)
+        reports = []
+        for event in events or [None]:
+            path = f"event/ev{event:02x}.dat" if event is not None else ("etc/core.dat" if core else args.room)
+            entry = entries[path.strip("/").upper()]
+            reports.append(source_report(read_entry(iso, afs, header, entry), entry["path"], args, indices, event))
+        report = reports[0] if len(reports) == 1 else {"events": reports}
         report.update(schema=1,iso=str(args.iso.resolve()),limitation="read-only typed source metadata")
         with output.open("x",encoding="utf-8") as stream:json.dump(report,stream,indent=2,allow_nan=False);stream.write("\n")
         print(output)

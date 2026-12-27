@@ -38,6 +38,51 @@ def event_source():
 
 
 class SourceBounds(unittest.TestCase):
+    def test_event_summary_tracks_occurrences_and_the_exact_record_span(self):
+        raw = bytearray(0xC0)
+        raw[1:3] = bytes((3, 2))
+        struct.pack_into("<I", raw, 8, 0x60)
+        raw[0x60:0x70] = struct.pack("<4sB3x4sB3x", b"em00", 0, b"em00", 1)
+        struct.pack_into("<I", raw, 0x50, 0x70)
+        struct.pack_into("<4sI", raw, 0x70, b"SEQ\0", 1)
+        raw[0x80:0x8C] = bytes(range(12))
+        summary = module.event_summary(raw)
+        self.assertEqual(summary["camera_count"], 3)
+        self.assertEqual(summary["actors"], [
+            dict(row=0, source="em00", occurrence=0), dict(row=1, source="em00", occurrence=1)])
+        self.assertEqual(summary["sequences"][0],
+                         dict(component=3, present=True, count=1, stride=12, fnv1a32="4A509959"))
+        self.assertFalse(summary["sequences"][1]["present"])
+        raw[0x8C] = 1
+        self.assertEqual(module.event_summary(raw), summary)
+        raw[0x8B] ^= 1
+        self.assertNotEqual(module.event_summary(raw), summary)
+
+    def test_event_summary_checks_next_section_even_when_file_has_space(self):
+        raw = bytearray(0x200)
+        struct.pack_into("<II", raw, 0x18, 0x60, 0x90)
+        struct.pack_into("<4sI", raw, 0x60, b"SEQ\0", 1)
+        with self.assertRaises(ValueError):
+            module.event_summary(raw)
+        struct.pack_into("<I", raw, 0x1C, 0x9C)
+        self.assertEqual(module.event_summary(raw)["sequences"][1]["count"], 1)
+        raw[0x60] = 0
+        with self.assertRaises(ValueError):
+            module.event_summary(raw)
+
+    def test_event_summary_rejects_incomplete_directory_or_actor_table(self):
+        with self.assertRaises(ValueError):
+            module.event_summary(bytes(0x5B))
+        raw = bytearray(0xA0)
+        raw[2] = 2
+        struct.pack_into("<II", raw, 8, 0x60, 0x68)
+        with self.assertRaises(ValueError):
+            module.event_summary(raw)
+        for offset in (0, 0x58, len(raw)):
+            struct.pack_into("<I", raw, 8, offset)
+            with self.assertRaises(ValueError):
+                module.event_summary(raw)
+
     def test_fnv1a64_standard_vectors(self):
         self.assertEqual(module.fnv1a64(b""), "CBF29CE484222325")
         self.assertEqual(module.fnv1a64(b"hello"), "A430D84680AABD0B")
