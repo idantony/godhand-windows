@@ -3405,8 +3405,23 @@ gh_actor_motion_status gh_enemy_ems_mark_held_weapon_00312708(gh_enemy_ems *owne
         parent->request.flags == 0x50110010u && gh_enemy_stage5_is_cem00_entry(&parent->request, 0x501) &&
         object_word(parent->object.view.bytes + 0x564) == 0x229 &&
         gh_registered_equipment_owner(parent, held, 0x368);
+    /* R301's real EMS8 owns the same OM368/42AA98, even after its
+     * raw parent is unlinked. Capture that immutable authorized holder
+     * before208858 ends the native hierarchy borrow. */
+    const gh_actor_model *parent_model = &parent->initialize.model.model;
+    const int r301_guard_368 =
+        parent_room == 0x301 && held->weapon->kind == 0x368 && parent->request.object_kind == 0x270 &&
+        parent->request.dependency_kind == 0x202 && parent->request.dependency_flags == 1 &&
+        parent->request.entry_number == 8 && !parent->request.appearance &&
+        parent->request.flags == 0x14000010u &&
+        gh_enemy_mixed_matches_runtime(&parent->request, 0x301, 0x229) &&
+        parent->initialize.model.occurrence == 3 && parent_model->part_count == 30 &&
+        parent->resource.kind == 0x270 && parent->resource.file_extent_known &&
+        parent->resource.file_extent == 5085312u && parent->resource.file_extent <= parent->resource.size &&
+        object_word(parent->object.view.bytes + 0x564) == 0x229 &&
+        gh_registered_equipment_owner(parent, held, 0x368);
     const uint16_t mixed_shield =
-        (r501_deck_368 || (held->weapon->kind == 0x366 && (parent_room == 0x407 || parent_room == 0x803) &&
+        (r301_guard_368 || r501_deck_368 || (held->weapon->kind == 0x366 && (parent_room == 0x407 || parent_room == 0x803) &&
          gh_enemy_mixed_matches_runtime(&parent->request, (uint16_t)parent_room,
                                         object_word(parent->object.view.bytes + 0x564))))
             ? (uint16_t)parent_room
@@ -3469,7 +3484,9 @@ static gh_actor_motion_status retire_weapon_mode3(gh_enemy_ems *owner,
       (room==0x407||room==0x803)&&retiring_entry->mixed_shield_retire_room==room;
     const int r501_deck_368=retiring_entry && room==0x501 && kind==0x368 &&
       retiring_entry->mixed_shield_retire_room==0x501;
-    const int room_weapon=r501_deck_368||mixed_shield||(kind==0x366&&(room==0x200||room==0x203||room==0x204||room==0x205||
+    const int r301_guard_368=retiring_entry && room==0x301 && kind==0x368 &&
+      retiring_entry->mixed_shield_retire_room==0x301;
+    const int room_weapon=r301_guard_368||r501_deck_368||mixed_shield||(kind==0x366&&(room==0x200||room==0x203||room==0x204||room==0x205||
         room==0x206||room==0x300||room==0x304||room==0x400||room==0x405||room==0x503||room==0x508||room==0x600||room==0x601||room==0x604||room==0x606))||
         (kind==0x368&&(room==0x200||room==0x205||room==0x601||room==0x606))||(kind==0x3b7&&(room==0x204||room==0x607))||(kind==0x379&&room==0x402);
     if((kind<0x361||kind>0x363)&&!room_weapon)

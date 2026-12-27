@@ -1,3 +1,4 @@
+#include "../core/game_actor_motion_r301_em0c_grab.h"
 static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_actor *enemy,unsigned argument,uint32_t *frontier)
 {
  gh_game_services*s=context;
@@ -66,7 +67,12 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
                        enemy->motion.motion.motion.offset == u32(enemy->entry.resource.bytes + 0xc5c) &&
                        (enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0xc60) ||
                         enemy->motion.motion.sequence_offset == u32(enemy->entry.resource.bytes + 0xc64));
- const int em0a_grab = em4f_grab || r102_gate_em0a_grab_attacker(s, enemy) ||
+ const int r301_md2_grab = argument == 0 && enemy && enemy->entry.b.work == s->b.work &&
+                           enemy->entry.b.init == s->b.init && enemy->stage == 13 &&
+                           enemy->entry.published &&
+                           u32(enemy->entry.object.view.bytes + 0x2f4) == 0x4c00u &&
+                           gh_r301_em0c_grab_bound(&enemy->motion.motion);
+ const int em0a_grab = r301_md2_grab || em4f_grab || r102_gate_em0a_grab_attacker(s, enemy) ||
                        r103_grab_attacker(s, enemy, 0x20a) ||
                        (argument == 0 && enemy && enemy->entry.b.work == s->b.work &&
                         gh_enemy_entry_model_is_md2_grab_lender(&enemy->entry.initialize.model.model) &&
@@ -150,7 +156,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  }
  unsigned selector;
  const uint32_t dependency=u32(attacker+0x564);
- if(argument==0&&(dependency==0x20a||em4f_grab)&&enemy->entry.object.view.size>0x1650&&
+ if(argument==0&&(dependency==0x20a||em4f_grab||r301_md2_grab)&&enemy->entry.object.view.size>0x1650&&
     (em0a_grab||(!attacker[0x640]&&attacker[0x1650]==3))&&
     !attacker[0x2f4]&&attacker[0x2f5]==0x4c)selector=8;
  /* 41CE10[15] ->1297E8 writes PL00 class1/14, then uses the same

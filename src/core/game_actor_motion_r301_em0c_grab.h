@@ -37,4 +37,16 @@ static inline int gh_r301_em0c_grab_parameters(const gh_actor_motion_bindings *b
          flags == 2u * p[0x17c3] && mot == gh_r702_word(b->resource + 0xc5c) &&
          (seq == gh_r702_word(b->resource + 0xc60) || seq == gh_r702_word(b->resource + 0xc64));
 }
+/* 235E18/236014/23606C: the attacker owns C68/C70/C78;
+ * PL00 separately borrows C80/C88/C90 from this registered archive. */
+static inline int gh_r301_em0c_hold_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                               uint32_t start, unsigned blend, uint16_t flags)
+{
+  if (!gh_r301_em0c_grab_resource(b) || start || flags)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned phase = p[0x2f6];
+  return (gh_r702_word(p + 0x2f4) & 65535u) == 0x4c00 && phase <= 5 && !p[0x2f7] && !p[0x17c3] &&
+         blend == (phase < 2 ? 0u : 3u) && gh_r702_pair(b, mot, seq, 0xc68u + 8u * (phase / 2u));
+}
 #endif

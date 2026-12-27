@@ -2,7 +2,9 @@
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r700_em24_wide45.h"
 #include "game_player_frame.h"
+#include "game_actor_motion_r301_em0c_grab.h"
 #include "game_actor_motion_r301_armed47.h"
+#include "game_actor_motion_r301_armed16.h"
 #include "game_actor_motion_r204_unarmed.h"
 #include "game_actor_motion_r204_far_exchange.h"
 #include "game_actor_motion_r205_carrier_combo.h"
@@ -410,6 +412,7 @@ static gh_player_frame_status damage_score_001fa280(gh_game_player_frame *s,int 
 
 #include "game_player_r700_projectile_sound.inc"
 #include "game_player_r204_3b7_take.inc"
+#include "game_player_r301_368_combo_sound.inc"
 static gh_player_frame_status hurt_sound_with_bank(gh_game_player_frame *s,int16_t program,
  int16_t bank,const gh_title_player_view *bank_actor)
 {
@@ -2194,8 +2197,26 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
         r301_sweep_receiver == &b->player->view && w(take + 0x60) == 3 && !override_bank &&
         half(take + 0x44) == 0x111 && s->pending_damage_kind == 0x3b && half(take + 0x46) == 0x3b &&
         take_power > 0 && take_power <= INT32_MAX && !residual && s->pending_damage == (int32_t)take_power;
-    int stage78_melee_take =
-        r301_368_take || r301_cannon_take || r700_em24_wide_take || r204_md0_take || r204_far_take;
+    const int r301_368_combo_take =
+        r301_sweeper && source == &take_model->enemy_entry->object.view &&
+        gh_r301_armed16_row(take_model->motion_owner) && w(source->bytes + 0x1870) == 0x13 &&
+        w(source->bytes + 0x1874) == 20 && w(source->bytes + 0x1878) == 0x3a &&
+        !w(source->bytes + 0x187c) && half(source->bytes + 0x1880) == 0x111 &&
+        w(source->bytes + 0x1884) == 0x12 && w(source->bytes + 0x1888) == 40 &&
+        w(source->bytes + 0x188c) == 0x3b && !w(source->bytes + 0x1890) &&
+        half(source->bytes + 0x1894) == 0x111 && r301_sweeper->hitareas.created[4] &&
+        !r301_give->fallback && r301_give->bytes && r301_give->size >= 0x50 &&
+        !gh_hitarea_object_actor(r301_give, &r301_give_owner) && r301_give_owner == source &&
+        half(r301_give->bytes + 0x46) == s->pending_damage_kind && half(r301_give->bytes + 0x44) == 0x111 &&
+        !w(r301_give->bytes + 0x40) && w(r301_give->bytes + 0x4c) == take_power &&
+        b->take_object->state == b->init && b->take_object->group == 2 &&
+        !gh_hitarea_object_actor(b->take_object, &r301_sweep_receiver) &&
+        r301_sweep_receiver == &b->player->view && w(take + 0x60) == 3 && !override_bank &&
+        half(take + 0x44) == 0x111 && (s->pending_damage_kind == 0x3a || s->pending_damage_kind == 0x3b) &&
+        half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
+        !residual && s->pending_damage == (int32_t)take_power;
+    int stage78_melee_take = r301_368_combo_take || r301_368_take || r301_cannon_take ||
+                             r700_em24_wide_take || r204_md0_take || r204_far_take;
     if (!r700_em24_wide_take && registered_r200 && take_model->motion_owner &&
         (em11 || em4f || em26 || gh_r702_em24_binding(&take_model->motion_owner->b) ||
          /*Original437150[224-202] ->21C2A4 is shared by R700's real
@@ -3215,9 +3236,11 @@ static int em0a_grab_impact_source(const gh_player_frame_bindings *b)
                       b->grab_resource.kind == 0x21e;
  if (dependency != 0x20a && !r702_md2) {
    gh_enemy_ems_live live = {0};
-   if (!registered || b->work->room != 0x805 ||
+   if (!registered || (b->work->room != 0x805 && b->work->room != 0x301) ||
        gh_enemy_ems_live_at(b->enemies, b->grab_attacker_handle, &live) || !live.enemy202 || !live.model ||
-       !live.model->motion_owner || !gh_r805_em4f_attack_binding(&live.model->motion_owner->b) ||
+       !live.model->motion_owner ||
+       (!gh_r805_em4f_attack_binding(&live.model->motion_owner->b) &&
+        !gh_r301_em0c_grab_resource(&live.model->motion_owner->b)) ||
        dependency != live.enemy202->entry.request.dependency_kind ||
        b->grab_resource.kind != live.enemy202->entry.resource.kind)
      return 0;
@@ -3227,7 +3250,7 @@ static int em0a_grab_impact_source(const gh_player_frame_bindings *b)
  const gh_object_view *resource=&b->grab_resource;
  const gh_actor_motion *motion=b->model?b->model->motion_owner:NULL;
  /* EM4F holds the same pair in its own registered archive. */
- return resource->kind==(r702_md2?0x21e:dependency==0x20a?0x202:0x24f)&&
+ return resource->kind==(r702_md2?0x21e:dependency==0x20a?0x202:b->work->room==0x301?0x270:0x24f)&&
     resource->bytes&&resource->file_extent_known&&resource->file_extent>=0xc90&&
     resource->file_extent<=resource->size&&motion&&motion->b.model==b->model&&
     motion->b.work==b->work&&motion->bound&&motion->complete&&motion->sequence_valid&&
@@ -3555,11 +3578,12 @@ static gh_player_frame_status hurt_paired_grab(gh_game_player_frame *s)
                       gh_r702_md2_binding(&r702_live.model->motion_owner->b);
  gh_enemy_ems_live em4f_live = {0};
  const int em4f =
-     !r104 && b->work->room == 0x805 && b->enemies && b->grab_attacker_handle &&
+     !r104 && (b->work->room == 0x805 || b->work->room == 0x301) && b->enemies && b->grab_attacker_handle &&
      !b->grab_attacker_retired && !gh_enemy_ems_live_at(b->enemies, b->grab_attacker_handle, &em4f_live) &&
      em4f_live.enemy202 && em4f_live.model && em4f_live.model->motion_owner &&
      &em4f_live.enemy202->entry.object.view == attacker &&
-     gh_r805_em4f_attack_binding(&em4f_live.model->motion_owner->b) && registered_md2_grab_attacker(b);
+     (gh_r805_em4f_attack_binding(&em4f_live.model->motion_owner->b) ||
+      gh_r301_em0c_grab_resource(&em4f_live.model->motion_owner->b)) && registered_md2_grab_attacker(b);
  if (!actor->alias_f0 || !attacker || !attacker->bytes || attacker->size <= 0x1650 ||
      attacker->original_vtable214 != 0x4479c8 ||
      w(attacker->bytes + 0x564) != (r104   ? (r202 ? 0x251u : 0x250u)

@@ -1,3 +1,4 @@
+#include "game_actor_motion_r301_armed16.h"
 static int r300_md3_combo_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!r300_street_owner(s, p) || !gh_r300_md3_attack_resource(&s->runtime.motion->b) ||
@@ -1002,7 +1003,8 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
                 heat==5?(sweep?0x80:0x7f):(sweep?0x7b:0x7a);
             put(p+0x574,2);
             put_half(p+0x570,0);
-            if (s->reaction_resource_offset == 0x498 && gh_r301_armed47_bound(motion)) {
+            if ((s->reaction_resource_offset == 0x498 && gh_r301_armed47_bound(motion)) ||
+                gh_r301_armed16_row(motion)) {
               const gh_effect_create_request request = {
                   .bank = 0x58, .index = index, .actor = weapon, .mode = 0, .selector = -1};
               if (gh_effect_create_begin(effect, &request))

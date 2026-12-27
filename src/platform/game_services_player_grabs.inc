@@ -1,3 +1,4 @@
+#include "../core/game_actor_motion_r301_em0c_grab.h"
 /* The opening R102 EM00 uses the paired selector 2 grab. */
 static int r102_em00_grab_attacker(const gh_game_services *s,const gh_enemy_actor *enemy)
 {
@@ -366,7 +367,9 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
      gh_r702_md2_binding(&live.model->motion_owner->b);
  const int em4f_borrow =
      selector == 8 && live.model && live.model->motion_owner && live.enemy202->entry.b.work == s->b.work &&
-     live.enemy202->entry.b.init == s->b.init && gh_r805_em4f_attack_binding(&live.model->motion_owner->b);
+     live.enemy202->entry.b.init == s->b.init &&
+     (gh_r805_em4f_attack_binding(&live.model->motion_owner->b) ||
+      gh_r301_em0c_grab_resource(&live.model->motion_owner->b));
  const int em0a_grab =
      selector == 8 &&
      (em4f_borrow || gh_enemy_entry_model_is_md2_grab_lender(live.model) ||

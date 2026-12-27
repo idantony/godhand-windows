@@ -1,4 +1,4 @@
-/* The four real 262AA8 callers share the same native20C tables.
+/* The five real 262AA8 callers share the same native20C tables.
  * Keep the issued own C1 when2705D8 has already replaced raw AI bytes. */
 static int r301_em0c_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
@@ -8,13 +8,24 @@ static int r301_em0c_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
       invalid_registered_motion_witness(s) || !positive_hp(p))
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
-  if (m->step_stage || m->sequence_stage || m->sequence_pending || !completed_interval_sample(m, p, 0))
+  if (m->step_stage || m->sequence_stage || m->sequence_pending ||
+      !completed_interval_sample(m, p, s->pending_ai_pc == 0x213ea8 ? 1u : 0u))
     return 0;
   switch (s->pending_ai_pc) {
   case 0x2130c8:
     return s->substate67_stage == 188 && gh_r301_em0c_creep_turn_row(m) == 0x1eb4;
   case 0x213710:
     return s->substate67_stage == 79 && gh_r301_em0c_walk_row(m) == 0x1ec4;
+  /* 214200..214270 reaches262AA8 after sampling 1EBC's single interval;
+   * 214184 may have returned the same wrapped C1 to idle first. */
+  case 0x213ea8:
+    return s->substate67_stage == 209 && !s->runtime.timers->held && !s->runtime.timers->loose &&
+           !word(p + 0x6ec) && !word(p + 0x6f0) &&
+           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x1ebc) &&
+           m->motion.frames == 31 &&
+           ((half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1) ||
+            (!word(p + 0x2f4) && stride_wrapped(m, p, 31)));
+
   case 0x214298:
     return (s->substate67_stage == 56 || s->substate67_stage == 59 || s->substate67_stage == 61) &&
            (gh_r301_em0c_creep_turn_row(m) == 0x85c || gh_r301_em0c_creep_turn_row(m) == 0x864);

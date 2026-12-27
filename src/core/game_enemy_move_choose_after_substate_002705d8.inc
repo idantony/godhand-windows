@@ -80,6 +80,31 @@ static int r300_destination_bound(const gh_enemy202_move *s, unsigned dependency
  * ->2103BC: BD8/BDC, zero blend. 210A48 can call the chooser while
  * this 51-frame entry is still sampled; it is not the appearance-zero
  * street/AT2 family and must preserve its original variant2. */
+/* R304's original unarmed 205 entrants retain 20FBB8's1560
+ * invocation when210A48 calls2705D8. Phase2 need not await clip end. */
+static int r304_em05_entry_return(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
+  if (!e || !e->b.work || e->b.work->room != 0x304 || s->pending_ai_pc != 0x20fbb8 ||
+      s->substate67_stage != 93 || s->runtime.entry != e || s->runtime.motion != &s->enemy->motion.motion ||
+      s->runtime.timers != &s->enemy->timers || e->object.view.bytes != p ||
+      !gh_enemy_stage3_is_cem00_entry(&e->request, 0x304) || e->request.object_kind != 0x20b ||
+      e->request.dependency_kind != 0x205 || e->request.dependency_flags || e->request.appearance ||
+      e->request.flags || e->initialize.model.occurrence != 1 ||
+      e->initialize.model.model.part_count != 30 || !e->resource.file_extent_known ||
+      e->resource.file_extent != 5366464u || !registered_motion(&s->runtime) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) || !positive_hp(p) ||
+      word(p + 0x564) != 0x205 || word(p + 0x1648) != 0x205 || word(p + 0x164c) || word(p + 0x1644) ||
+      p[0x1650] || p[0x17c3] || half(p + 0x640) != e->request.entry_number || word(p + 0x2f4) != 0x20100u ||
+      s->enemy->timers.held || s->enemy->timers.loose || gh_enemy_timers_room_weapon(&s->enemy->timers) ||
+      word(p + 0x6ec) || word(p + 0x6f0))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  return m->motion.frames == 120 && bound_recovery_row(s, 0x1560) &&
+         completed_registered_motion_call(s, 0, 0, 0) && !m->step_stage && !m->sequence_stage &&
+         !m->sequence_pending && completed_interval_sample(m, p, 0);
+}
+
 static int r300_em45_appearance1_return(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
@@ -799,7 +824,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
                                         r702_issued_attack_ended_sample(return_motion, p);
     const int r702_armed_combo_return =
         s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 186 && s->state71_exit && mode == 0x1600 &&
-        p[0x2f6] == 7 && !p[0x2f7] && r702_armed_owner(s, p) &&
+        p[0x2f6] == 7 && !p[0x2f7] && (r702_armed_owner(s, p)||gh_r301_armed16_row(return_motion)==0x4e0) &&
         completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) && bound_recovery_row(s, 0x4e0) &&
         r702_issued_attack_ended_sample(return_motion, p);
     const int r702_plain_long_return =
@@ -855,7 +880,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int r702_chase_return =
         s->pending_ai_pc == 0x213ea8 &&
         (gh_r702_native_binding(&return_motion->b) || gh_r702_em09_binding(&return_motion->b) ||
-         gh_r701_walk_binding(&return_motion->b) ||
+         gh_r701_walk_binding(&return_motion->b) || gh_r301_em0c_jump_resource(&return_motion->b) ||
          (gh_enemy_mixed_is_cem00_entry(&enemy->entry.request, work->room) &&
           gh_enemy_mixed_matches_runtime(&enemy->entry.request, work->room, dependency) &&
           gh_enemy_entry_model_has_registered_resource(return_motion->b.model))) &&
@@ -1035,7 +1060,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         completed_interval_sample(return_motion, p, 0);
     const int exchanged_entry =
         (s->substate67_stage == 70 && r300_carrier_jump(s, p)) || r300_md4_step_end || street_wait_end || street_home_end ||
-        r300_em45_appearance1_return(s, p) || street_goto_return || r300_default_turn_call(s, p) ||
+        r304_em05_entry_return(s,p) || r300_em45_appearance1_return(s, p) || street_goto_return || r300_default_turn_call(s, p) ||
         r205_paid_square_return || r205_carrier_step_end(s, p) || r205_em1a_motion_return(s, p) ||
         r205_carrier_combo_return(s, p) || r205_carrier_attack_return(s, p) ||
         r201_guard_attack_return(s, p) || r501_deck_combo16_owner(s, p) || r501_deck_approach_owner(s, p) ||

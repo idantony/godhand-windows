@@ -21,6 +21,7 @@ static int r400_ambient_effect_owner(const gh_actor_model *model, const gh_title
 }
 
 static int r200_ground_runtime(const gh_enemy_request *,uint32_t);
+#include "game_actor_motion_r301_em0c_jump.h"
 unsigned gh_effect_enemy_ambient_member(const gh_actor_model *model,const gh_title_player_view *actor)
 {
   /*290770 unlinks the manager before208BE0's final2685D0. The
@@ -34,6 +35,11 @@ unsigned gh_effect_enemy_ambient_member(const gh_actor_model *model,const gh_tit
   if (!registered_enemy_resource_owner(model, actor) && !retained_r702_tail)
     return 0;
   const gh_enemy_entry *entry = model->enemy_entry;
+  /*445000[20C-200] ->26870C: a successful native transform changes
+   *manager518 while the original AT6 parent still owns its real MD2.
+   *The issued light retains the existing provider/handle/resource epoch. */
+  if (model->motion_owner && gh_r301_em0c_jump_resource(&model->motion_owner->b))
+    return 0xc;
   /* 26869C looks up the post-exchange dependency in 445000 when
    * the new devil changes the original manager's ambient flag. */
   if (gh_enemy_entry_model_is_r200(model) && actor->bytes && actor->size > 0x1651 &&

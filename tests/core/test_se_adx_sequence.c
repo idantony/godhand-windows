@@ -1239,6 +1239,108 @@ static void check_r200_stamp2_reaction_group(gh_audio_registry *registry,gh_disc
 
 #include "r702_origin_adx_fixture.inc"
 
+typedef struct {
+  float position[4];
+  unsigned allow, authorize_calls, probe_calls;
+  uint32_t gain64;
+} r301_mast_probe;
+static int r301_mast_authorize(const void *owner, int16_t program, const float position[4])
+{
+  r301_mast_probe *state = (r301_mast_probe *)(void *)owner;
+  ++state->authorize_calls;
+  return state->allow && program == 0x32 && !memcmp(position, state->position, 16);
+}
+static gh_voice_status r301_mast_environment(void *context, const float position[4], int check_seh,
+                                             gh_se_attached_environment *environment, uint32_t *frontier)
+{
+  r301_mast_probe *state = context;
+  ++state->probe_calls;
+  CHECK(check_seh == 1 && isfinite(position[0]) && isfinite(position[1]) && isfinite(position[2]));
+  const gh_voice_status status = attached_sequence_probe(NULL, position, check_seh, environment, frontier);
+  environment->gain64_bits = state->gain64;
+  return status;
+}
+static void check_r301_positioned_mast_adx_stop(gh_audio_registry *registry, gh_disc *disc,
+                                                gh_sound_control *control, const void *elf,
+                                                size_t elf_bytes)
+{
+  size_t bytes;
+  uint8_t *ses = read_asset(disc, "se/r301.ses", &bytes);
+  gh_audio_token token;
+  CHECK(!gh_audio_commit_se_with_external_index(registry, 2, ses, bytes, disc, &token) &&
+        gh_audio_token_complete(registry, token));
+  free(ses);
+  gh_se_voice_engine *voices = new_engine(registry, disc, control, elf, elf_bytes);
+  r301_mast_probe probe = {.position = {2, 3, 4, 1}, .gain64 = 0x3f800000u};
+  uint32_t handle = 99;
+  const unsigned starts = transport.count;
+  CHECK(gh_se_voice_request_r301_cannon_002cb968(voices, &probe, r301_mast_authorize, 0x32, probe.position,
+                                                 r301_mast_environment, &probe,
+                                                 &handle) == GH_VOICE_UNSUPPORTED &&
+        !handle);
+  probe.allow = 1;
+  CHECK(gh_se_voice_request_r301_cannon_002cb968(voices, &probe, r301_mast_authorize, 0x33, probe.position,
+                                                 r301_mast_environment, &probe,
+                                                 &handle) == GH_VOICE_UNSUPPORTED &&
+        !handle);
+  const float wrong_position[4] = {3, 3, 4, 1};
+  CHECK(gh_se_voice_request_r301_cannon_002cb968(voices, &probe, r301_mast_authorize, 0x32, wrong_position,
+                                                 r301_mast_environment, &probe,
+                                                 &handle) == GH_VOICE_UNSUPPORTED &&
+        !handle);
+  CHECK(!gh_se_voice_active_nodes(voices) && transport.count == starts);
+  CHECK(!gh_se_voice_request_r301_cannon_002cb968(voices, &probe, r301_mast_authorize, 0x32, probe.position,
+                                                  r301_mast_environment, &probe, &handle) &&
+        handle);
+  gh_se_voice_info info = voice_info(voices, handle);
+  CHECK(info.pending && !info.native_voice && info.bank == 2 && info.program == 0x32 &&
+        info.position_mode == 2 && info.stop_current == 0x7f00 &&
+        gh_se_voice_external_adx_nodes(voices) == 1);
+  /* A failed native submit retains the real pending request and full ramp. */
+  transport.fail_next = 1;
+  CHECK(gh_se_voice_update(voices) == GH_VOICE_PLATFORM && gh_se_voice_frontier(voices) == 0x374df8);
+  CHECK(voice_info(voices, handle).pending && voice_info(voices, handle).stop_current == 0x7f00 &&
+        transport.count == starts);
+  CHECK(!gh_se_voice_update(voices));
+  info = voice_info(voices, handle);
+  const uint32_t native = info.native_voice;
+  CHECK(!info.pending && native && info.channel == 48 && info.frames == 283098 && info.rate == 48000 &&
+        info.stop_current == 0x7f00 && !info.attached);
+  const gate_clip_case mast = {0x32, 2, 2, 2, 48, 0x23000, 318550, 283098};
+  CHECK(transport.voices[native - 1].channels == 2 && transport.voices[native - 1].frames == 283098 &&
+        !transport.voices[native - 1].loop_frames && transport.voices[native - 1].nonzero > 10000 &&
+        transport.voices[native - 1].hash ==
+            reference_clip_hash(registry, disc, elf, elf_bytes, "se/r301.afs", 2, &mast, 0, 0));
+  const float start_gain = transport.voices[native - 1].gain;
+  CHECK(start_gain > 0.001f && transport.voices[native - 1].right_gain == start_gain);
+  /* The live positioned path must preserve its category and spatial weight
+     * in the transactional mixed voice, even though source_owner is NULL. */
+  probe.gain64 = 0x3f000000u;
+  CHECK(!gh_se_voice_update(voices) && voice_info(voices, handle).stop_current == 0x7f00);
+  CHECK(transport.voices[native - 1].gain > 0.001f && transport.voices[native - 1].gain < start_gain);
+  CHECK(transport.voices[native - 1].right_gain == transport.voices[native - 1].gain);
+  /* Real room exit uses a ten-tick bank stop, not forced EOS. */
+  CHECK(!gh_se_voice_scene_exit_begin(voices));
+  for (unsigned frame = 0; frame < 14 && gh_se_voice_active_nodes(voices); frame++)
+    CHECK(!gh_se_voice_update(voices));
+  CHECK(gh_se_voice_query(voices, handle, &info) == GH_VOICE_BOUNDS && !gh_se_voice_bank_nodes(voices, 2) &&
+        !gh_se_voice_active_nodes(voices) && !gh_se_voice_external_adx_nodes(voices) &&
+        !transport.voices[native - 1].active && transport.voices[native - 1].stops == 1);
+  /* A fresh actual32 also follows the ordinary native EOS path. */
+  probe.gain64 = 0x3f800000u;
+  handle = 0;
+  CHECK(!gh_se_voice_request_r301_cannon_002cb968(voices, &probe, r301_mast_authorize, 0x32, probe.position,
+                                                  r301_mast_environment, &probe, &handle) &&
+        handle && !gh_se_voice_update(voices));
+  const uint32_t eos = voice_info(voices, handle).native_voice;
+  CHECK(eos);
+  transport.voices[eos - 1].active = 0;
+  CHECK(!gh_se_voice_update(voices) && gh_se_voice_query(voices, handle, &info) == GH_VOICE_BOUNDS &&
+        !gh_se_voice_active_nodes(voices) && !gh_se_voice_external_adx_nodes(voices));
+  CHECK(probe.authorize_calls == 5 && probe.probe_calls >= 4);
+  gh_se_voice_destroy(voices);
+}
+
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -1293,6 +1395,7 @@ int main(int argc,char **argv)
     check_r200_stamp2_attack(registry,disc,&control,elf,elf_bytes);
     check_r200_stamp2_reaction_group(registry,disc,&control,elf,elf_bytes);
     check_ema2_poison_death(registry,disc,&control,elf,elf_bytes);
+    check_r301_positioned_mast_adx_stop(registry,disc,&control,elf,elf_bytes);
     ses=read_asset(disc,"se/r206.ses",&ses_bytes);
     CHECK(!gh_audio_commit_se_with_external_index(registry,2,ses,ses_bytes,disc,&token)&&
         gh_audio_token_complete(registry,token));

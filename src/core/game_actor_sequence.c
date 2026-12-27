@@ -1,5 +1,6 @@
 #include "game_actor_sequence.h"
 #include "game_actor_motion_r301_armed47.h"
+#include "game_actor_motion_r301_armed16.h"
 #include "game_enemy_actor.h"
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_late_take.h"
@@ -335,6 +336,13 @@ static int normalize_weapon_swing_program(gh_actor_motion *s,unsigned program)
  const gh_title_player_view *weapon=s->sequence_held_weapon;
  const gh_title_player_view *actor=&s->b.model->root;
  const uint8_t *p=actor->bytes;
+ if (!s->pending_sound.bank && weapon && gh_r301_armed16_row(s) && (w(p + 0x2f4) & 65535u) == 0x1600) {
+   const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)s->b.model->enemy_entry;
+   const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(&a->timers);
+   if (held && held->weapon && held->weapon->kind == 0x368 && weapon == &held->weapon->object.view &&
+       (program == 0x113 || program == 0x111))
+     return 1;
+ }
  /*44C970[368-361] ->2C8604 writes CORE113. The authored498
   * record says114; preserve that literal while normalizing the actual
   * request from this same published typed OM368 hand only. */

@@ -1478,18 +1478,49 @@ gh_effect_status gh_effect_create_event_cut_begin_002fa158(gh_effect_create_call
 
 /*CORE58:79 and7E have the same two original rows (368 swipe).
  *Keep complete row bytes, rather than borrowing3B7's adjacent7A shape.*/
+#include "game_actor_motion_r301_armed16.h"
+/*Use the shared one-based effect inspector's complete original rows.
+ *7C/81 differ in their fourth row; 7D/82 share all five rows.*/
 static int r301_368_est_row(unsigned index, const uint8_t *row, unsigned ordinal)
 {
-  /*306030 uses TBL[index], with count at TBL[0]; no extra header word.
-  *Normal79 and Heat7E share class/part but have distinct full rows.*/
-  static const uint64_t hashes[2][2] = {{UINT64_C(0x5a349fcf81473495), UINT64_C(0xcf894a913d01638c)},
-                                        {UINT64_C(0x5f113c3fb3ed3bf4), UINT64_C(0x2b4a1ed3522245da)}};
-  if (!row || ordinal >= 2 || (index != 0x79 && index != 0x7e))
+  static const unsigned members[6] = {0x79, 0x7e, 0x7c, 0x81, 0x7d, 0x82};
+  static const unsigned counts[6] = {2, 2, 4, 4, 5, 5};
+  static const uint64_t hashes[6][5] = {
+      {UINT64_C(0x5A349FCF81473495), UINT64_C(0xCF894A913D01638C)},
+      {UINT64_C(0x5F113C3FB3ED3BF4), UINT64_C(0x2B4A1ED3522245DA)},
+      {UINT64_C(0xB16D5CACE979EF86), UINT64_C(0x992AF44C39D3709E), UINT64_C(0x7A39A5BF0368361C),
+       UINT64_C(0xAC4AE759F1D898FE)},
+      {UINT64_C(0xB16D5CACE979EF86), UINT64_C(0x992AF44C39D3709E), UINT64_C(0x7A39A5BF0368361C),
+       UINT64_C(0x61C5DACF290B7AC6)},
+      {UINT64_C(0x2394BF693E3A5280), UINT64_C(0x8F733F459B88060E), UINT64_C(0x805F938383D6478A),
+       UINT64_C(0xFFE6DE245B3759B1), UINT64_C(0xE0517B79E68A6336)},
+      {UINT64_C(0x2394BF693E3A5280), UINT64_C(0x8F733F459B88060E), UINT64_C(0x805F938383D6478A),
+       UINT64_C(0xFFE6DE245B3759B1), UINT64_C(0xE0517B79E68A6336)},
+  };
+  unsigned member = 0;
+  while (member < 6 && members[member] != index)
+    ++member;
+  if (!row || member == 6 || ordinal >= counts[member])
     return 0;
   uint64_t h = UINT64_C(0xcbf29ce484222325);
   for (unsigned i = 0; i < 0x2f0; i++)
     h = (h ^ row[i]) * UINT64_C(0x100000001b3);
-  return h == hashes[index == 0x7e][ordinal];
+  return h == hashes[member][ordinal];
+}
+static int r301_368_swing_birth(const gh_actor_model *parent, unsigned index)
+{
+  const gh_actor_motion *m = parent ? parent->motion_owner : NULL;
+  if (!m || !parent->root.bytes)
+    return 0;
+  const uint8_t *p = parent->root.bytes;
+  const unsigned state = h(p + 0x2f4), phase = p[0x2f6];
+  if (state == 0x4700 && !phase && gh_r301_armed47_bound(m))
+    return index == 0x79 || index == 0x7e;
+  if (state != 0x1600)
+    return 0;
+  const unsigned row = gh_r301_armed16_row(m);
+  return (phase == 4 && row == 0x4cc && (index == 0x7c || index == 0x81)) ||
+         (phase == 6 && row == 0x4e0 && (index == 0x7d || index == 0x82));
 }
 static unsigned r101_weapon_est_count(unsigned index)
 {
@@ -6900,9 +6931,8 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
   *26B228 may drop it before this emitter's next ESP allocation. */
  if (c->attachment_selector && b->model &&
      (weapon_swing_room(c->request.actor, c->attachment_selector) == 0x204 ||
-      (weapon_swing_room(c->request.actor, c->attachment_selector) == 0x301 && c->request.bank == 0x58 &&
-       (c->request.index == 0x79 || c->request.index == 0x7e) && b->model->external_parent &&
-       gh_r301_armed47_bound(b->model->external_parent->motion_owner))) &&
+      (weapon_swing_room(c->request.actor,c->attachment_selector)==0x301&&c->request.bank==0x58&&
+       r301_368_swing_birth(b->model->external_parent,c->request.index))) &&
      weapon_effect_model(b->model, c->request.actor, c->attachment_selector)) {
    const gh_enemy_weapon_init *held = b->model->external_owner;
    const gh_enemy_weapon *weapon = held ? held->weapon : NULL;
@@ -8196,10 +8226,11 @@ static int r204_issued_3b7_swing_emitter(const gh_effect_emitter_view *v)
       a->size != now->size)
     return 0;
   const unsigned index = w(v->payload + 0x18c) >> 16;
-  if(v->model->work->room==0x301&&(index!=0x79&&index!=0x7e))return 0;
+  if(v->model->work->room==0x301&&index!=0x79&&index!=0x7e&&index!=0x7c&&index!=0x81&&index!=0x7d&&index!=0x82)return 0;
   if(v->model->work->room==0x204&&(index==0x79||index==0x7e))return 0;
   for (unsigned i = 0; i < r101_weapon_est_count(index); i++)
-    if (r101_weapon_est_row(index, v->record.bytes, i))
+    if(v->model->work->room==0x301?r301_368_est_row(index,v->record.bytes,i):
+       r101_weapon_est_row(index,v->record.bytes,i))
       return 1;
   return 0;
 }

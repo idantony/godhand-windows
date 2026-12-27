@@ -43,8 +43,13 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const float distance=number(word(p+0x618)),face=number(word(p+0x760));
     const uint32_t route=word(p+0x16d4);
     *chosen=0;
+    if (s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 187 &&
+        gh_r301_armed16_row(s->runtime.motion) && half(p + 0x2f4) == 0x1600 &&
+        (p[0x2f6] == 3 || p[0x2f6] == 5 || p[0x2f6] == 7) && !p[0x2f7] && !s->runtime.motion->step_stage &&
+        !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending)
+      return attack_choice_common(s, p, distance, chosen);
     /*2146F0's ended turn uses stage56, not only the lower-rank61 tail.
-     * All four native20C callers retain their own sampled C1 here. */
+     * All five native20C callers retain their own sampled C1 here. */
     if (r301_em0c_choice_owner(s, p)) {
       if (!isfinite(distance) || distance < 0 || !isfinite(face))
         return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);

@@ -146,6 +146,7 @@ struct voice {
  uint8_t registered_em0b_projectile,em0b_projectile_detached;gh_object_view em0b_projectile_resource;
  uint8_t registered_r801_projectile_hit,r801_projectile_hit_detached;gh_object_view r801_projectile_hit_resource;
  uint8_t registered_r700_36a_hit,r700_36a_hit_detached;uint8_t registered_r700_player_111;gh_object_view r700_36a_hit_resource;
+ uint8_t registered_r301_368_player111;gh_object_view r301_368_player111_resource;
  uint8_t registered_r204_fire;gh_object_view r204_fire_resource;
  uint8_t registered_r202_dagger;gh_object_view r202_dagger_resource;
  uint8_t registered_r404_press;gh_object_view r404_press_resource;
@@ -2876,6 +2877,7 @@ static uint32_t enemy_scene_motion_sample(const struct voice *v,int16_t bank,int
 /* Both R101 and R203 use the same CORE 111 impact sample on PL00.
  * The R101 weapon sequence and CORE 140 remain separate sources. */
 #include "game_player_r700_projectile_sound.h"
+#include "game_player_r301_368_combo_sound.h"
 #include "game_player_r301_cannon.h"
 /* A queued PL06 cue may outlive the synchronous frame and its C1.
  * Keep only the authenticated birth bit and the actual registered PL00 binding. */
@@ -2884,6 +2886,13 @@ static int r301_player_cannon_voice_live(const struct voice *v)
   return v->registered_r301_player_cannon && v->source_owner && v->direct_request && v->part_index == -1 &&
          v->model && v->model->motion_owner && gh_r301_cannon_binding(&v->model->motion_owner->b) &&
          !v->requested_bank && (v->requested_program == 0xce || v->requested_program == 0x111);
+}
+static int r301_368_player111_live(const struct voice *v)
+{
+  const gh_object_view *r = &v->r301_368_player111_resource;
+  return v->registered_r301_368_player111 && r->source.owner && r->file_extent_known && r->kind == 0x270 &&
+         r->file_extent == 5085312u && r->size >= r->file_extent &&
+         !gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent);
 }
 static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t bank,
  int16_t program,const uint8_t *p,const uint8_t *sample)
@@ -2913,7 +2922,10 @@ static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t 
       v->model->work->room==0x700 && v->model->native_identity==v->model && v->model->bound &&
       v->model->ready && v->model->parts_ready && w(actor->bytes+0x214)==0x41d220;
   if (v->model->work->room != 0x101 && !(gene && v->model->work->room == 0x203 && program == 0x111) &&
-      !r702_player && !r700_projectile)
+      !r702_player && !r700_projectile &&
+      !(gene && program == 0x111 && v->direct_request && v->model->work->room == 0x301 &&
+        v->model->native_identity == v->model && v->model->bound && v->model->ready &&
+        v->model->parts_ready && r301_368_player111_live(v)))
     return 0;
   const int armed_sequence=program==0x111&&actor->original_vtable214==0x4479c8&&
      actor->size>0x1650&&h(actor->bytes+0x2fe)==0x202&&w(actor->bytes+0x564)==0x203&&
@@ -6213,6 +6225,7 @@ static int literal_pending_sound_row(const gh_actor_motion *m, unsigned count, u
 #include "se_voice_r301_em0c_step.inc"
 #include "se_voice_r301_em0c_attack.inc"
 #include "se_voice_r301_em0c_grab.inc"
+#include "se_voice_r301_em0c_wait.inc"
 #include "se_voice_r301_em0c_reverse44.inc"
 #include "se_voice_r300_md3_attack.inc"
 #include "se_voice_r300_245_melee.inc"
@@ -6615,6 +6628,9 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r301_em0c_reverse44_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r301_em0c_reverse44_voice(v, origin, sample->data);
+  if (r301_em0c_wait_voice(v, origin, NULL))
+    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
+           sample->size == 16 && tail->size >= 16 && r301_em0c_wait_voice(v, origin, sample->data);
   if (r301_em0c_grab_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r301_em0c_grab_voice(v, origin, sample->data);
@@ -7492,7 +7508,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
        origin->model == v->model && !origin->source_bank && origin->bank == 1 &&
        (origin->source_program == 0xaa || origin->source_program == 0xae) && v->model && v->model->work &&
        v->model->root.bytes && v->model->root.size >= 0x568 &&
-       (r301_em0c_grab_voice(v,origin,NULL) || r301_em0c_reverse44_voice(v,origin,NULL) ||
+       (r301_em0c_wait_voice(v,origin,NULL) || r301_em0c_grab_voice(v,origin,NULL) || r301_em0c_reverse44_voice(v,origin,NULL) ||
         r301_em0c_step_voice(v, origin, NULL) || r301_em0c_attack_voice(v, origin, NULL) ||
         r301_em0c_jump_voice(v, origin, NULL) || r303_em78_attack_voice(v, origin, NULL) || r504_em60_melee15_voice(v, origin, NULL) || r202_step ||
         r202_run_step || boss_step || r204_far_attack_voice(v,origin,NULL) || r204_md0_attack_voice(v,origin,NULL) || r204_3b7_armed_voice(v,origin,NULL) ||
@@ -11406,7 +11422,7 @@ static gh_voice_status sequence_gain(gh_se_voice_engine *s,const struct voice *v
  if(!isfinite(master)||!isfinite(category)||master<0||master>127||category<0||category>127)
   return unsupported(s,0x373ff0);
  unsigned base=v->base_gain;
- if(v->source_owner&&v->external_channels&&v->info.position_mode==2){
+ if((v->source_owner || v->registered_r301_positioned) && v->external_channels && v->info.position_mode==2){
   const char *path=NULL;
   if(gh_audio_external_path(s->registry,v->info.bank,&path))return unsupported(s,0x373d90);
   const sequence_clip *clip=find_sequence_clip(path,v->info.bank,v->info.program);
@@ -12114,6 +12130,9 @@ gh_voice_status gh_se_voice_request_r301_cannon_002cb968(gh_se_voice_engine *s, 
     v.info.sample_slot = clip->row;
     v.info.rate = 48000;
     v.info.pitch_q12 = 4096;
+    /* 37C160 starts the link at unity, including a positioned ADX with
+     * no actor. The stop ramp must remain independent of spatial gain. */
+    v.info.stop_current = 0x7f00;
     v.info.pending = 1;
   }
   memcpy(v.info.source_position, position, 16);
@@ -13261,6 +13280,16 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  }
  /*109A80's373 CORE111 must come from the real committed120 Take,
   *not merely another PL00 callback in this room. Capture once for PCM. */
+ const int r301_player111_site = !origin && !bank && program == 0x111 && model->work &&
+                                 model->work->room == 0x301 && model->root.original_vtable214 == 0x41d220 &&
+                                 h(model->root.bytes + 0x2fe) == 0x100;
+ gh_object_view r301_player111_resource = {0};
+ const int r301_player111 = r301_player111_site && part == -1 &&
+                            gh_player_r301_368_combo_sound_request(
+                                model, (const gh_motion_sound_request *)key, &r301_player111_resource);
+ /* PL00's cannon controller also issues CORE111. Only the live
+  * combo receipt grants this additional source. The other producers
+  * retain their own validation in the ordinary request path. */
  const int r700_player111_site = !origin && !bank && program == 0x111 && model->work &&
                                  model->work->room == 0x700 && model->root.original_vtable214 == 0x41d220 &&
                                  h(model->root.bytes + 0x2fe) == 0x100;
@@ -13554,6 +13583,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   if(late_death_birth){v->registered_late_death=1;v->late_death_resource=model->enemy_entry->resource;}
   if(dagger_impact){v->registered_r202_dagger=1;v->object_factory=dagger_factory;v->object_handle=dagger_impact->handle;v->r202_dagger_resource=dagger_impact->resource;}
   if(r700_player111)v->registered_r700_player_111=1;
+  if(r301_player111){v->registered_r301_368_player111=1;v->r301_368_player111_resource=r301_player111_resource;}
   if(r700_36a_hit){v->info.bank=bank;v->info.program=program;v->registered_r700_36a_hit=1;
    v->object_factory=r700_36a_factory;v->object_handle=r700_36a_hit->handle;
    v->r700_36a_hit_resource=r700_36a_hit->resource;}
@@ -14964,7 +14994,8 @@ static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
  }
  /* Keep all visible parameters transactional if the native endpoint fails. */
  struct voice mixed={.info=v->info,.spatial_gain=(uint16_t)gain,.emad_occluded=(uint8_t)occluded,
-   .source_owner=v->source_owner,.external_channels=v->external_channels};
+   .source_owner=v->source_owner,.external_channels=v->external_channels,
+   .registered_r301_positioned=v->registered_r301_positioned};
  mixed.info.pan=(uint16_t)pan;
  apply_spatial_mix(s,&mixed);
  if(!v->info.pending&&v->info.native_voice){

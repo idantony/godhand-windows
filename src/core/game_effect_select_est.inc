@@ -1365,11 +1365,12 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   if (room == 0x301) {
     const gh_actor_model *parent = b->model->external_parent;
     const uint8_t *p = parent ? parent->root.bytes : NULL;
-    if (!parent || !p || !gh_r301_armed47_bound(parent->motion_owner) || w(p + 0x2f4) != 0x4700 ||
-        c->request.bank != 0x58 || c->request.mode || c->request.selector != -1 ||
-        c->configuration_nested_scale != w(p + 0x114) ||
-        (c->request.index != 0x79 && c->request.index != 0x7e))
+    if (!parent || !p || !r301_368_swing_birth(parent, c->request.index) || c->request.bank != 0x58 ||
+        c->request.mode || c->request.selector != -1 || c->configuration_nested_scale != w(p + 0x114))
       return fail(c, 0x2a8608, GH_EFFECT_UNSUPPORTED);
+    for (unsigned i = 0; i < c->count; i++)
+      if (!r301_368_est_row(c->request.index, entry.bytes + 16 + i * 0x2f0, i))
+        return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
   }
   if (room == 0x204) {
     const gh_actor_model *parent = b->model->external_parent;

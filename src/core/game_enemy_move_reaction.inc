@@ -2564,6 +2564,7 @@ static int registered_take19_landing(const gh_enemy202_move *,const uint8_t *);
 static int late_death_owner(const gh_enemy202_move *, const uint8_t *);
 /*25E790 calls25FE30 after its own death C1, before the death voice.
  *Late authored owners and EM0D's native25E8D4 ACC/AD4 share that call. */
+#include "game_actor_motion_r300_md2_square_death.h"
 static int registered_native_death_transform(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
@@ -2593,6 +2594,14 @@ static int registered_native_death_transform(const gh_enemy202_move *s, const ui
       gh_r101_md3_square_death_row(s->runtime.motion)) {
     const uint8_t *leaf = elf_span(s->elf, s->elf_bytes, 0x443ac0u + 4u * (exchanged - 0x205u), 4);
     return leaf && word(leaf) == 0x25eabc;
+  }
+  /*443ADC[20C-205] ->25E8D4 reaches25FE30 immediately after
+   *the genuine ACC/AD4 bind. Do not require its later landing marker
+   *or consume another Take; the paid Square and original C1 persist. */
+  if (gh_r301_em0c_square_death_paid(&s->runtime.motion->b) &&
+      gh_r300_md2_square_death_bound(s->runtime.motion)) {
+    const uint8_t *leaf = elf_span(s->elf, s->elf_bytes, 0x443ac0u + 4u * (0x20cu - 0x205u), 4);
+    return leaf && word(leaf) == 0x25e8d4;
   }
   const gh_enemy_entry *e = s->runtime.entry;
   /* 443AD4 ->25E8D4 also reaches25FE30 after the R101 key

@@ -31,6 +31,7 @@
 #include "game_actor_motion_r201_solo_locomotion.h"
 #include "game_actor_motion_r300_at2.h"
 #include "game_player_r301_cannon.h"
+#include "game_actor_motion_r301_armed16.h"
 #include "game_actor_motion_r301_em0c_jump.h"
 #include "game_actor_motion_r301_em0c_grab.h"
 #include "game_actor_motion_r301_em0c_attack.h"
@@ -3145,6 +3146,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r301_em0c_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r301_em0c_creep_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r301_em0c_step_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r301_em0c_hold_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r301_em0c_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r704_hold_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r506_entry_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3209,6 +3211,7 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
    return 1;
  if (gh_r301_armed47_parameters(b, motion, candidate, start, blend, flags))
    return 1;
+ if(gh_r301_armed16_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_walk_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_mixed_803_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(em10_strike_parameters(b,motion,candidate,start,blend,flags))return 1;

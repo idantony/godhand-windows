@@ -79,6 +79,7 @@ int gh_enemy_entry_model_is_registered(const gh_actor_model *model)
 
 /* 23566C and 11BAF8 share EM02 MD2. Match the published lender,
  * including the room's actual MD bytes, across C80, C88 and C90. */
+#include "game_actor_motion_r301_em0c_grab.h"
 int gh_enemy_entry_model_is_md2_grab_lender(const gh_actor_model *model)
 {
   /* R702 EMS2 owns original EM1E MD2, the same23566C/11BAF8
@@ -89,7 +90,7 @@ int gh_enemy_entry_model_is_md2_grab_lender(const gh_actor_model *model)
                                           .work = model->work,
                                           .resource = e->resource.bytes,
                                           .resource_bytes = e->resource.file_extent};
-    if (gh_r702_md2_binding(&own))
+    if (gh_r702_md2_binding(&own) || gh_r301_em0c_grab_resource(&own))
       return 1;
   }
 

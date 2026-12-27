@@ -5008,6 +5008,15 @@ static int r205_carrier_square_take(const gh_enemy_actor *enemy, const gh_title_
       return 0;
   } else if (!hp || hp >= 0x8000 || hp > half(p + 0x548))
     return 0;
+  /* Unlike a phase1 unarmed combo, the held 368 sequences
+   * enter their sampled phases only after the 4C0/4CC/4E0 C1. */
+  if (deck && combat == 0x16) {
+    const unsigned row = gh_r301_armed16_row(m);
+    if (row) {
+      const unsigned phase = row == 0x4c0 ? 3 : row == 0x4cc ? 5 : 7;
+      return post || mode == ((phase << 16) | 0x1600u);
+    }
+  }
   if(combat)return post||mode==(0x10000u|(combat<<8));
   if(deck)return 0;
   const unsigned mirror = 2u * p[0x17c3], stamp = enemy->entry.request.entry_number;

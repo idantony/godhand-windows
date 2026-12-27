@@ -54,6 +54,7 @@
 #include "game_actor_motion_r702_em09.h"
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r301_em0c_jump.h"
+#include "game_actor_motion_r301_armed16.h"
 #include "game_actor_motion_r301_em0c_attack.h"
 #include "game_actor_motion_r702_md0_transition.h"
 #include "game_actor_motion_r701_em26.h"
@@ -16315,7 +16316,8 @@ static gh_actor_motion_status advance_grab_substate4c_00235db8(gh_enemy202_move 
     /*235E18/236014/23606C keep the same ownC68/C70/C78
      *controller for both original EM4F models. Borrowed PL00 C80/C88/C90
      *is authenticated independently by the player/resource adapters. */
-    const int em4f = gh_r805_em4f_attack_binding(&motion->b) && registered_stage6_owner(s, p) &&
+    const int em4f = (gh_r805_em4f_attack_binding(&motion->b) || gh_r301_em0c_grab_resource(&motion->b)) &&
+                     registered_stage6_owner(s, p) &&
                      registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) &&
                      s->runtime.motion == motion && s->runtime.entry == &enemy->entry &&
                      s->runtime.timers == &enemy->timers && !p[0x2f7] && !p[0x17c3] &&
@@ -17250,6 +17252,8 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x21fd50){
       /* 21FE5C reads the right-hand attachment even on native MD0.
          * Native 26AB20 ownership lives in timers, not a raw EE pointer. */
+      if (gh_r301_cannon_armed_resource(&s->runtime.motion->b))
+        return advance_armed_attack(s,p);
       if (gh_enemy_r204_3b7_group_model(s->runtime.motion->b.model))
         return advance_armed_attack(s, p);
       if (r702_armed_owner(s, p))
