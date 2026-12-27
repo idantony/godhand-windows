@@ -1,35 +1,6 @@
 /* Original Poker12..20 (1DA4E8..1DBCF0), numeric UI calls from the
  * same slot12 IDD. Ace=13 for comparison; suit never breaks a tie. */
-static int room_r007_poker_double_panel(gh_r007_poker_native *p, unsigned which, unsigned mode,
-                                        uint32_t *pc)
-{
-  if (which > 2) {
-    *pc = 0x1df528;
-    return 1;
-  }
-  for (unsigned i = 11; i < 14; ++i)
-    gh_custom_id_display_002d6490(&p->help_custom[i], 0);
-  gh_custom_id_work *w = &p->help_custom[11 + which];
-  int ok = 0;
-  if (mode == 0)
-    ok = gh_custom_id_offset_x_002d66d0(w, -450);
-  else if (mode == 1)
-    ok = gh_custom_id_offset_x_002d66d0(w, 0);
-  else if (mode == 2)
-    ok = gh_custom_id_lerp_x_002d6768(w, -450, 0, 10);
-  else if (mode == 3)
-    ok = gh_custom_id_lerp_x_002d6768(w, 0, 450, 10);
-  else if (mode == 4)
-    ok = gh_custom_id_color_lerp_002d68d8(w, 0x00808080, 0x80808080, 8) &&
-         gh_custom_id_offset_x_002d66d0(w, 0);
-  if (!ok) {
-    *pc = 0x1df528;
-    return 1;
-  }
-  if (mode)
-    gh_custom_id_display_002d6490(w, 1);
-  return 0;
-}
+#include "game_services_r007_poker_payout_native.inc"
 static int room_r007_poker_double_layout(gh_r007_poker_native *p, unsigned mode, uint32_t *pc)
 {
   /* 1DE088/170/258/340/428/4F8/7C8 and 1DF198/278/358/428.
@@ -80,10 +51,6 @@ static int room_r007_poker_double_layout(gh_r007_poker_native *p, unsigned mode,
     }
   }
   return 0;
-}
-static void room_r007_poker_double_amount(gh_game_services *s)
-{
-  gh_custom_id_integer_002d6548(&s->r007.poker.help_custom[15], (uint32_t)s->r007.wager.amount);
 }
 static void room_r007_poker_guess_ui(gh_r007_poker_native *p, int active)
 {
@@ -322,33 +289,6 @@ static int room_r007_poker_double_choice(gh_game_services *s, uint64_t press, ui
   }
   room_r007_poker_choice_show(p, 0);
   return room_r007_poker_queue(p, 0x15e, pc);
-}
-static int room_r007_poker_double_pay(gh_game_services *s, uint64_t press, unsigned panel, unsigned next,
-                                      uint32_t *pc)
-{
-  gh_r007_native_state *r = &s->r007;
-  gh_r007_poker_native *p = &r->poker;
-  uint32_t amount = 10;
-  int complete = (press & UINT64_C(0x30000000)) || !p->payout_ticks;
-  if (complete)
-    amount = (uint32_t)p->payout_ticks * 10u;
-  if (!gh_core_save_add_gold_001fa750(s->b.save, s->b.work, amount, 0)) {
-    *pc = 0x1fa750;
-    return 1;
-  }
-  if (complete) {
-    r->wager.amount = 0;
-    room_r007_poker_double_amount(s);
-    if (room_r007_poker_double_panel(p, panel, 3, pc))
-      return 1;
-    p->timer = 30;
-    p->substate = (uint8_t)next;
-  } else {
-    --p->payout_ticks;
-    r->wager.amount -= 10;
-    room_r007_poker_double_amount(s);
-  }
-  return 0;
 }
 static int room_r007_poker_double_outcome(gh_game_services *s, uint64_t press, uint64_t repeat,
                                           uint32_t *pc)
