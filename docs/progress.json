@@ -1,5 +1,85 @@
 {
   "schema_version": 1,
+  "assisted_campaign": {
+    "date": "2026-12-28",
+    "tested_source": "36c607360876e7ed81766825298f4f2e1cd6aee2",
+    "scope": "Native CPU simulation with developer assistance. Separate Windows startup and rendering checks.",
+    "checkpoint": {
+      "start": "R102",
+      "reads": 1,
+      "updates": 142144,
+      "first_updates": {
+        "102": 744,
+        "200": 25072,
+        "300": 45106,
+        "400": 61868,
+        "500": 77875,
+        "600": 100131,
+        "700": 112578,
+        "802": 123312,
+        "806": 127676,
+        "801": 130521,
+        "023": 136645,
+        "022": 141923,
+        "020": 142144
+      },
+      "deck_cannon_hits": 15,
+      "returned_to_stage_1": false,
+      "stop": "extra input unavailable at title reset"
+    },
+    "fresh_profile": {
+      "checkpoint_reads": 0,
+      "updates": 105521,
+      "first_updates": {
+        "102": 36468,
+        "200": 60796,
+        "300": 80830,
+        "301": 82935,
+        "400": 97592,
+        "405": 99689
+      },
+      "deck_cannon_hits": 15,
+      "stop": "missed R405 interaction before the test deadline"
+    },
+    "assists": [
+      "scripted controls and positioning",
+      "reduced enemy HP and protected player",
+      "enemy holds and defeat marks",
+      "supplied gate items",
+      "accelerated movie polling"
+    ],
+    "optional_final_lobby_arenas": false,
+    "unassisted_clear_verified": false,
+    "continuous_rendering_verified": false,
+    "native_focused_tests": 57,
+    "voice_transport_tests": 3,
+    "d3d11_samples": 1082,
+    "standalone_startup_updates": 850,
+    "second_checkpoint_run": {
+      "credits": 136647,
+      "title_poll": 142272,
+      "stop": "missing extra input"
+    },
+    "later_fresh_profile": {
+      "checkpoint_reads": 0,
+      "r409": 100716,
+      "r406": 100959,
+      "stop_tick": 104033,
+      "frontier": "002CE588"
+    },
+    "separate_recovery_test": {
+      "source": "029729961f045557779f5534a3ca55fba59045c1",
+      "room": "R301",
+      "hp_before": 600,
+      "hp_after": 597,
+      "observed": [
+        "launch",
+        "landing",
+        "get-up"
+      ],
+      "later_turn_verified": false
+    }
+  },
   "casino_slots_and_racing": {
     "date": "2026-12-28",
     "focused_test_source": "5b6e1a40a023bf5c7e5d8b45f359223897487276",

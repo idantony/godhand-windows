@@ -5,6 +5,78 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="campaign"></a>
+## Stage 1 to the credits / 第一关至片尾
+
+One native CPU run loaded a single R102 checkpoint. It followed the original
+R103 death and Continue sequence, returned to collect the cards in R101
+and crossed all eight stages. The R301 cannon sequence registered all 15 hits.
+At R405, facing the interaction from one unit back brought the point ahead
+of the player into the trigger. The game activated the event and entered R409.
+
+一次原生 CPU 测试仅在开始时加载了第一关的 R102 检查点。角色在 R103
+死亡并使用原版续关流程，随后回到 R101 收集门卡，连续走过八个关卡。
+R301 炮战命中 15 次。R405 的机关检测角色身前的位置。测试让角色后退
+一个单位，面朝机关按圆圈，触发剧情并进入 R409。
+
+| Stage / 关卡 | Room / 房间 | First observed update / 首次到达 |
+| --- | --- | ---: |
+| 1 | R102 | 744 |
+| 2 | R200 | 25,072 |
+| 3 | R300 | 45,106 |
+| 4 | R400 | 61,868 |
+| 5 | R500 | 77,875 |
+| 6 | R600 | 100,131 |
+| 7 | R700 | 112,578 |
+| 8 | R802 | 123,312 |
+
+The test reached the credits at 136,645. On returning to R020 at 142,144,
+the script lacked the extra controller sample requested by the title reset.
+
+测试第 136,645 次更新进入片尾。第 142,144 次更新返回 R020 时，测试脚本
+缺少标题重置请求的额外手柄输入，测试在此停止。
+
+A second run reached the credits at 136,647 and requested the extra poll at
+142,272. The two timings differ by 128 updates. Neither test validated
+the return to the opening fight from this checkpoint.
+
+复测在第 136,647 次更新进入片尾，在第 142,272 次更新请求额外输入。
+两次请求相差 128 次更新。这两次测试均未验证从该检查点回到开场战斗。
+
+A separate run started with an absent save profile. It reached R102 at
+36,468, passed the R300 interrupted strike and the R301 leader's attack
+effect, and entered R400 at 97,592. At update 105,521 the test stopped in
+R405 after missing the interaction. The revised approach also worked from a fresh profile. This later
+run entered R409 at 100,716 and R406 at 100,959, then stopped on an attached
+sound update at 104,033.
+
+另一条测试从空存档开始，第 36,468 次更新进入 R102，经过 R300 攻击被打断
+和 R301 首领攻击特效的处理，第 97,592 次更新进入 R400。测试未按时触发
+R405 机关，在第 105,521 次更新停止。调整站位后，另一次空存档测试
+在第 100,716 次更新进入 R409，第 100,959 次进入 R406，在第 104,033 次
+更新遇到附着音效的处理问题。以上测试独立计数。
+
+Both runs used scripted movement, controller input and combat assists.
+The longer route also used enemy holds, reduced enemy HP, player protection,
+defeat marks, supplied gate items and faster movie polling. Optional final
+lobby arenas were skipped. These tests cover native simulation. The standalone
+Windows check covered 850 startup updates. Continuous drawing, audio timing
+and unassisted combat across the full route remain open.
+
+两次测试均使用脚本移动、按键和战斗辅助。长路线还用了暂停敌人行动、降低
+敌人血量、保护玩家、标记击败、补给门卡及加速影片轮询，跳过了终章大厅的
+可选竞技场。全程数据来自原生逻辑测试，独立 Windows 程序另做了 850 次更新的
+启动检查。全程连续绘制、音效时序和无辅助战斗仍待验证。
+
+A separate deck fight tested a nonlethal punch. A mixed guard went from
+600 to 597 HP, flew back, hit the floor and got up. The next turn and a
+second hit during recovery remain separate cases. The route to the credits
+used reduced HP and a different attack timing.
+
+另一次甲板战测试中，一名敌人挨拳后血量从 600 降至 597，随后被击飞、落地、
+起身。起身后的转向和恢复时再次受击需分别验证。通往片尾的那次测试降低了
+敌人的血量，出拳时机也不同。
+
 <a id="casino"></a>
 ## Casino / 赌场
 
