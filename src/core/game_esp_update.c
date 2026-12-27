@@ -489,7 +489,12 @@ static gh_effect_status body(gh_esp_update_call*c,const gh_esp_update_bindings*b
            gh_effect_registered_object_esp_is_bound(b->storage.effects, &v)))) ||
        w(p + 0x114))
      return stop(c, 0x2fbed0, GH_EFFECT_UNSUPPORTED);
-   if (v.parent_emitter >= 0 && v.actor && (w(v.actor->bytes + 0x250) & 0x80000000u)) {
+   if (v.parent_emitter >= 0 &&
+       ((v.actor && (w(v.actor->bytes + 0x250) & 0x80000000u)) ||
+        (!v.actor && v.retired_actor.valid && (v.retired_actor.flags & 0x80000000u) &&
+         ((w(p + 0x23a) == 0x30058 && gh_effect_devil_esp_is_bound(b->storage.effects, &v)) ||
+          ((w(p + 0x23a) == 0xb0058 || w(p + 0x23a) == 0xc0058 || w(p + 0x23a) == 0x6d0058) &&
+           gh_effect_enemy_light_esp_is_bound(b->storage.effects, &v)))))) {
      uint32_t f = 0;
      gh_effect_status status = gh_effect_create_esp_pause_002fbe50(b->storage.effects, slot, serial, &f);
      if (status)

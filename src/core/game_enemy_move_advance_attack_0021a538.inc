@@ -226,7 +226,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         gh_enemy201_is_r200_entry(&runtime->entry->request,work->room)&&
         s->pending_ai_pc==0x21a538&&p[0x2f5]==0x15&&!p[0x2f7];
     /* 21A628 underflows dep0200 into the existing 21A654 default attack. */
-    const int r200_em00=dependency==0x200&&stamp==2&&!p[0x1650]&&
+    const int r200_em00=dependency==0x200&&gh_r200_creep05_resource(&motion->b)&&
         gh_enemy201_is_r200_entry(&runtime->entry->request,work->room)&&
         s->pending_ai_pc==0x21a538&&half(p+0x2f4)==0x1500&&p[0x2f6]<=1&&!p[0x2f7];
     const int r200_em0c=dependency==0x20c&&stamp==12&&
@@ -235,7 +235,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int r200_alias=(dependency==0x227||dependency==0x228)&&
         gh_enemy_entry_model_is_r200(&runtime->entry->initialize.model.model)&&
         s->pending_ai_pc==0x21a538&&half(p+0x2f4)==0x1500&&p[0x2f6]<=1;
-    const int r200=r200_em0c||r200_alias||r200_em1a||r200_wave||r200_em00||(work->room==0x200&&dependency==0x202&&stamp==1&&
+    const int r200=r200_em0c||r200_alias||r200_em1a||r200_wave||r200_em00||(gh_r200_square_resource(&motion->b)&&
         s->pending_ai_pc==0x21a538&&p[0x2f5]==0x15&&!p[0x2f7]);
     const int r105=r105_opening_enemy(work,p);
     const int arena=r103_arena_jumper(runtime->entry);

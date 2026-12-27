@@ -210,9 +210,14 @@ static int r200_em201(const gh_enemy_ems_live *entry,uint32_t kind)
  * room registry still own this same EMS actor through physical mode3. */
 static int r200_exchanged_destructor_owner(const gh_enemy_ems_live *live,uint32_t dependency)
 {
-  if ((dependency != 0x228 && dependency != 0x229) || !live->enemy202 || !live->model)
+  if ((dependency < 0x227 || dependency > 0x229) || !live->enemy202 || !live->model)
     return 0;
   const gh_enemy_entry *candidate = &live->enemy202->entry;
+  if (dependency == 0x227 &&
+      (!candidate->b.work || candidate->b.work->room != 0x200 || candidate->request.entry_number != 0x15 ||
+       !r200_em201(live, 0x201) || candidate->request.flags != 0x40000000u ||
+       candidate->request.dependency_flags != 1 || candidate->request.appearance))
+    return 0;
   const int alias_family =
       candidate->b.work &&
       (((candidate->request.object_kind == 0x20d || candidate->request.object_kind == 0x225 || candidate->request.object_kind == 0x242) &&

@@ -2,6 +2,7 @@
 #define GH_GAME_ACTOR_MOTION_R200_EM1A_SQUARE_H
 #include "game_actor_motion.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_actor.h"
 #include "game_actor_motion_r200_em1a_group.h"
 #include <string.h>
 static inline uint32_t gh_r200_sq_word(const uint8_t *p)
@@ -37,6 +38,26 @@ static inline int gh_r200_em1a_square_resource(const gh_actor_motion_bindings *b
          !b->borrowed_resource_pools && !b->borrowed_resource_handle &&
          !b->borrowed_resource_snapshot_known && !gh_r200_sq_word(p + 0x6ec) && !gh_r200_sq_word(p + 0x6f0);
 }
+/* Six is not sufficient evidence: only the real amplified Give07 captured
+ * after20A178 can authorize its surviving1248/1250 recoil on later frames. */
+static inline int gh_r200_em1a_amplified_square_receipt(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r200_em1a_square_resource(b))
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const uint8_t *p = b->model->root.bytes;
+  const gh_object_source_witness *r = &a->r200_square.resource, *now = &e->resource.source;
+  const gh_title_player_view *from = a->r200_square.source;
+  return a->stage == 13 && b->model->motion_owner == &a->motion.motion && a->r200_square.valid &&
+         a->r200_square.handle == e->handle && a->r200_square.paid == 6 &&
+         a->r200_square.before == gh_r200_sq_word(p + 0x17ac) &&
+         a->r200_square.after == gh_r200_sq_half(p + 0x54a) && from && from->bytes &&
+         from->bytes == a->r200_square.source_bytes && from->size >= 0x1684 &&
+         from->original_vtable214 == 0x41d220 && gh_r200_sq_half(from->bytes + 0x2fe) == 0x100 &&
+         r->owner == now->owner && r->owner_identity == now->owner_identity && r->kind == now->kind &&
+         r->generation == now->generation;
+}
 /* The actual paid3 receipt owns native24C3C8/24DA80 after idle/wait/turn. */
 static inline int gh_r200_em1a_square_live(const gh_actor_motion_bindings *b)
 {
@@ -45,8 +66,10 @@ static inline int gh_r200_em1a_square_live(const gh_actor_motion_bindings *b)
   const uint8_t *p = b->model->root.bytes;
   const unsigned hp = gh_r200_sq_half(p + 0x54a), before = gh_r200_sq_word(p + 0x17ac);
   return hp && hp < 0x8000u && (gh_r200_sq_half(p + 0x2f4) == 1 || gh_r200_sq_half(p + 0x2f4) == 0x101) &&
-         p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 && gh_r200_sq_word(p + 0x17b4) == 3 &&
-         before == hp + 3u && before <= gh_r200_sq_half(p + 0x548);
+         p[0x2f6] <= 1 && !p[0x2f7] && p[0x17c3] <= 1 &&
+         (gh_r200_sq_word(p + 0x17b4) == 3 ||
+          (gh_r200_sq_word(p + 0x17b4) == 6 && gh_r200_em1a_amplified_square_receipt(b))) &&
+         before == hp + gh_r200_sq_word(p + 0x17b4) && before <= gh_r200_sq_half(p + 0x548);
 }
 static inline int gh_r200_em1a_square_front_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                                        size_t sequence, uint32_t start, uint32_t blend,

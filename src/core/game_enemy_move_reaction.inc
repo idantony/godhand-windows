@@ -2480,10 +2480,12 @@ static int registered_native_death_transform(const gh_enemy202_move *s, const ui
     return 0;
   if (late_death_owner(s, p))
     return 1;
-  if (word(p + 0x564) == 0x229 && gh_r200_em28_death_bound(s->runtime.motion) && !s->enemy->timers.held &&
-      !s->enemy->timers.room_weapon_handle &&
-      gh_enemy_timers_loose_chain_is_registered(&s->enemy->timers)) {
-    const uint8_t *leaf = elf_span(s->elf, s->elf_bytes, 0x443ac0u + 4u * (0x229u - 0x205u), 4);
+  const uint32_t exchanged = word(p + 0x564);
+  if ((exchanged == 0x229 || exchanged == 0x227) && gh_r200_em28_death_bound(s->runtime.motion) &&
+      !s->enemy->timers.held && !s->enemy->timers.room_weapon_handle &&
+      (exchanged == 0x229 ? gh_enemy_timers_loose_chain_is_registered(&s->enemy->timers)
+                          : !s->enemy->timers.loose && word(p + 0x16c4) == 2)) {
+    const uint8_t *leaf = elf_span(s->elf, s->elf_bytes, 0x443ac0u + 4u * (exchanged - 0x205u), 4);
     return leaf && word(leaf) == 0x25e8a0;
   }
   if (gh_r101_md3_square_death_resource(&s->runtime.motion->b) &&

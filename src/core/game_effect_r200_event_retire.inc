@@ -8,7 +8,9 @@ static int r200_marked_attack_owner(const gh_actor_model *model, const gh_title_
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   if (!e || !model->work || model->work->room != 0x200 || e->published ||
       !gh_enemy_entry_model_has_marked_resource(model) || !gh_enemy201_is_r200_entry(&e->request, 0x200) ||
-      (e->request.dependency_kind != 0x200 && e->request.dependency_kind != 0x201) ||
+      (e->request.dependency_kind != 0x200 && e->request.dependency_kind != 0x201 &&
+       (member || (e->request.dependency_kind != 0x202 && e->request.dependency_kind != 0x21a &&
+                   e->request.dependency_kind != 0x20c))) ||
       model != &e->initialize.model.model || model->native_identity != model || !model->ready ||
       !model->parts_ready || actor != &e->object.view || !actor->bytes || actor->size < 0x1978 ||
       model->root.bytes != actor->bytes || model->root.size != actor->size ||

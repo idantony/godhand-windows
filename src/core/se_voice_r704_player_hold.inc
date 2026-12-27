@@ -3,6 +3,7 @@
  *The issuer and every later voice hold a separate immutable lender epoch. */
 static int r704_player_hold_parameters(const struct voice *v, const uint8_t *sample)
 {
+  if(r200_player15_voice_parameters(v,sample))return 1;
   if (!v || !v->model || !v->source_owner || v->direct_request || v->part_index != -1 || v->requested_bank)
     return 0;
   static const struct {
@@ -201,7 +202,7 @@ static int r704_player_hold_sound_live(const struct voice *v, const uint8_t *dat
       registered != &e->object)
     return 0;
   return e->handle == v->r704_player_hold_handle && e->b.pools == v->r704_player_hold_pools &&
-         gh_em65_lender(e, model->work) && model->native_identity == model && model->ready &&
+         (gh_em65_lender(e, model->work)||gh_r200_em1a_pair_lender(&e->initialize.model.model)) && model->native_identity == model && model->ready &&
          model->parts_ready && model->root.bytes == v->r704_player_hold_root &&
          model->root.size >= GH_TITLE_PLAYER_BYTES && model->root.original_vtable214 == 0x41d220 &&
          w(model->root.bytes + 0x214) == 0x41d220 && (w(model->root.bytes + 0x2fc) >> 16) == 0x100 &&
@@ -212,6 +213,7 @@ static int r704_player_hold_sound_live(const struct voice *v, const uint8_t *dat
 static const gh_enemy_entry *r704_player_hold_sound_birth(const struct voice *v,
                                                           const gh_sequence_sound_proof *o)
 {
+  const gh_enemy_entry*r200=r200_player15_voice_birth(v,o);if(r200)return r200;
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = m ? m->b.borrowed_resource_entry : NULL;

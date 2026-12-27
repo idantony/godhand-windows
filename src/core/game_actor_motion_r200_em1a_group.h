@@ -61,6 +61,8 @@ static inline int gh_r200_em1a_group_parameters(const gh_actor_motion_bindings *
   }
   if (state == 0x600 && !p[0x2f7] && blend == 10)
     lo = hi = 0x10c0;
+  else if (state == 0x700 && p[0x2f7] <= 1 && blend == 10)
+    lo = hi = 0x10b8;
   else if (state == 0x800 && p[0x2f7] <= 1 && blend == 5) {
     lo = 0x10cc;
     hi = 0x10d4;

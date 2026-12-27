@@ -1,3 +1,4 @@
+#include "game_actor_motion_r200_creep05.h"
 #include "game_actor_motion_r200_em1a_group.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_enemy_placement_flags.h"
@@ -1791,9 +1792,24 @@ static int r200_short_attack_trail_actor(const gh_title_player_view *actor)
     (w(actor->bytes+0x2fc)>>16)!=0x201||actor->bytes[0x1650])return 0;
  const uint32_t dependency=w(actor->bytes+0x564);
  const unsigned stamp=w(actor->bytes+0x640)&0xffffu;
- return (dependency==0x201&&(stamp==6||stamp==7))||(dependency==0x200&&stamp==2);
+ return (dependency==0x201&&(stamp==6||stamp==7))||(dependency==0x200&&stamp==2)||
+   (dependency==0x200&&stamp==14&&actor->size>0x1651&&actor->bytes[0x1651]==14&&
+    !w(actor->bytes+0x1644)&&w(actor->bytes+0x1648)==0x200&&!w(actor->bytes+0x164c));
 }
 
+/* The late native200 keeps the same EM01 source after its 144 C1 ends.
+ * A fresh immutable binding avoids recertifying the effect from a later clip. */
+static int r200_em00_retained_trail_owner(const gh_actor_model *m, const gh_title_player_view *a)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!e || a != &e->object.view || !r200_short_attack_trail_actor(a) || h(a->bytes + 0x640) != 14)
+    return 0;
+  const gh_actor_motion_bindings b = {.model = (gh_actor_model *)m,
+                                      .work = m->work,
+                                      .resource = e->resource.bytes,
+                                      .resource_bytes = e->resource.file_extent};
+  return gh_r200_creep05_resource(&b) && e->request.dependency_kind == 0x200;
+}
 /* R105 EM27 selects the original EM00-family SEQ 58:2C or 58:5A.
  * The episode's TXE exchange leaves the shared MOT/SEQ resource in EM02.DAT. */
 static int em00_family_attack_actor(const gh_title_player_view *actor)
@@ -5658,7 +5674,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  if(c->request.bank==0x58&&c->request.index==0x2c&&c->configuration_nested_scale&&
     r200_short_attack_trail_actor(c->request.actor)&&
     (b->work->room!=0x200||!b->model||b->model->work!=b->work||
-     !b->model->parts_ready||b->model->root.bytes!=c->request.actor->bytes))
+     !b->model->parts_ready||b->model->root.bytes!=c->request.actor->bytes||
+     (h(c->request.actor->bytes+0x640)==14&&!r200_em00_retained_trail_owner(b->model,c->request.actor))))
   return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
  gh_effect_view entry;gh_effect_status status=lookup_est(c->owner,c->request.bank,c->request.index,&entry);
  if(status)return fail(c,0x306030,status);
@@ -8827,7 +8844,8 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  }
  if (player_hold_count(profile & 65535u, profile >> 16) && !w(payload + 0x110) &&
      paired_hold_owner(view->model, actor) &&
-     view->model->work->room == ((profile & 65535u) == 0xbd ? 0x704
+     view->model->work->room == ((profile==0x00470000u||profile==0x00480000u)?0x200:
+                               (profile & 65535u) == 0xbd ? 0x704
                                                             : ((profile & 65535u) == 0xcd ? 0x700
                                                             : ((profile & 65535u) == 0x72 ? 0x702
                                                                : (profile & 65535u)       ? 0x804
@@ -9730,7 +9748,8 @@ int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *v)
  const int wave4_short=profile==0x002c0058u&&r101_wave4_em27_actor(v->actor)&&
     v->model->work&&v->model->work->room==0x101;
  const int r200_wave=profile==0x002c0058u&&r200_short_attack_trail_actor(v->actor)&&
-     v->model->work&&v->model->work->room==0x200;
+     v->model->work&&v->model->work->room==0x200&&
+     (h(v->actor->bytes+0x640)!=14||r200_em00_retained_trail_owner(v->model,v->actor));
  if(!wave4_short&&!r200_wave&&(!em00_family_attack_actor(v->actor)||(profile!=0x002c0058u&&profile!=0x005a0058u)))return 0;
  const unsigned part=v->record.bytes[0xbe];
  const unsigned type=v->record.bytes[0x133];
@@ -11203,6 +11222,7 @@ static int street_aura_marked(const burst_owner *owner,const gh_object_source_wi
     (int16_t)h(p+0x54a)>0&&(w(p+0x250)&0x80000002u)==0x80000002u;
 }
 
+static int devil_effect_row(const gh_game_effects *,gh_effect_view,uint32_t);
 static int retiring_projectile_row(const struct gh_effect_native *n, const uint8_t *row,
                                    const uint8_t *payload)
 {
@@ -11265,19 +11285,41 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
     !(m->initialized&&m->actor==m->selector&&
       street_aura_marked(&m->burst,&m->source,m->actor,w(n->emitters+(size_t)slot*0x260+0x18c))))
   return GH_EFFECT_UNSUPPORTED;
- if(m->cleanup_stage){
-  /* 300628 consumes pause before destroy. Only a slot detached in
+ if (m->cleanup_stage == 4) {
+   const uint8_t *p = n->emitters + (size_t)slot * 0x260;
+   const unsigned member = h(p + 0x18e);
+   if (m->actor || m->selector || m->model || !m->initialized || !m->serial || m->first_esp_child < -1 ||
+       m->first_esp_child >= 1024 || h(p + 0x18c) != 0x58 || w(p + 0xf0) != 0x44fd58 || w(p + 4) ||
+       w(p + 8) || w(p + 0x10) ||
+       (member == 3
+            ? (w(p + 0x110) != 1 || !devil_effect_row(s, (gh_effect_view){m->record, 0x2f0}, 0x30058))
+            : ((member != 0xb && member != 0xc && member != 0x6d) || w(p + 0x110) != 4 ||
+               !(w(p + 0x114) & 0x40000000u) ||
+               !enemy_ambient_row(s, member, (gh_effect_view){m->record, 0x2f0}))))
+     return GH_EFFECT_UNSUPPORTED;
+   if (m->first_esp_child >= 0) {
+     const esp_metadata *child = n->esps + m->first_esp_child;
+     if (child->parent_emitter != (int32_t)slot || child->parent_serial != m->serial ||
+         child->emitter_serial != m->serial || child->emitter_slot != slot || child->actor ||
+         child->selector || !child->retired_actor.valid || !(child->retired_actor.flags & 0x80000000u) ||
+         child->record.bytes != m->record ||
+         (member == 3 ? !!child->burst.handle : child->enemy_ambient_member != member))
+       return GH_EFFECT_UNSUPPORTED;
+   }
+ } else if (m->cleanup_stage) {
+   /* 300628 consumes pause before destroy. Only a slot detached in
    * the pause pass can be waiting for its destroy bit. */
-  const uint8_t *payload=n->emitters+(size_t)slot*0x260;
-  if (m->actor || m->selector || m->model || m->first_esp_child != -1 ||
-      (m->cleanup_stage == 3
-           ? !retiring_projectile_row(n, m->record, payload)
-           : (!(w(n->emitters + 0x26040 + (slot >> 5) * 4) & mask) &&
-              !(m->cleanup_stage == 2 && (w(n->emitters + 0x26020 + (slot >> 5) * 4) & mask)))) ||
-      w(payload + 0xf0) != 0x44fd58u || !(w(payload + 0x114) & 0x40000000u) || w(payload + 4) ||
-      w(payload + 8) || w(payload + 0x10))
-    return GH_EFFECT_UNSUPPORTED;
- }else if(m->ambient_member&&m->initialized&&!ambient_emitter_actor_live(m))return GH_EFFECT_UNSUPPORTED;
+   const uint8_t *payload = n->emitters + (size_t)slot * 0x260;
+   if (m->actor || m->selector || m->model || m->first_esp_child != -1 ||
+       (m->cleanup_stage == 3
+            ? !retiring_projectile_row(n, m->record, payload)
+            : (!(w(n->emitters + 0x26040 + (slot >> 5) * 4) & mask) &&
+               !(m->cleanup_stage == 2 && (w(n->emitters + 0x26020 + (slot >> 5) * 4) & mask)))) ||
+       w(payload + 0xf0) != 0x44fd58u || !(w(payload + 0x114) & 0x40000000u) || w(payload + 4) ||
+       w(payload + 8) || w(payload + 0x10))
+     return GH_EFFECT_UNSUPPORTED;
+ } else if (m->ambient_member && m->initialized && !ambient_emitter_actor_live(m))
+   return GH_EFFECT_UNSUPPORTED;
  const gh_actor_part*part=NULL;if(m->model){if(gh_actor_model_part_at(m->model,m->part_index,&part)||part->handle!=m->part_handle)return GH_EFFECT_UNSUPPORTED;}
  uint8_t *payload=n->emitters+(size_t)slot*0x260;
  const int em6a_owner = m->provider_model && m->r203_owner.handle &&
@@ -13144,9 +13186,14 @@ int gh_effect_devil_esp_is_bound(const gh_game_effects *owner,const gh_effect_es
   return m->associated && !m->quiesced && m->serial == v->serial && m->record.bytes == v->record.bytes &&
          m->actor == v->actor && m->selector == v->selector && m->actor == m->selector &&
          (w(owner->native->esp + 0x100000 + 4 * (slot >> 5)) & (0x80000000u >> (slot & 31))) &&
-         (retained ? (m->retired_actor.valid && !m->burst.handle && m->initialized && m->type == v->type &&
-                      m->emitter_serial && m->parent_emitter == -1 && !m->parent_serial &&
-                      m->previous == -1 && m->next == -1)
+         (retained
+              ? (m->retired_actor.valid && !m->burst.handle && m->initialized && m->type == v->type &&
+                 m->emitter_serial &&
+                 ((m->parent_emitter == -1 && !m->parent_serial && m->previous == -1 && m->next == -1) ||
+                  (m->parent_emitter >= 0 && m->parent_emitter < 256 &&
+                   m->parent_emitter == (int32_t)m->emitter_slot && m->parent_serial == m->emitter_serial &&
+                   owner->native->slots[m->parent_emitter].cleanup_stage == 4 &&
+                   owner->native->slots[m->parent_emitter].serial == m->parent_serial)))
           : street ? ((burst_actor_live(&m->burst, &m->source, v->actor) ||
                        street_aura_marked(&m->burst, &m->source, v->actor, tag)) &&
                       w(v->actor->bytes + 0x564) == m->burst.entry->request.dependency_kind &&
@@ -15978,6 +16025,8 @@ static int retain_actor_display(esp_metadata *m,const uint8_t *p)
  return 1;
 }
 
+#include "game_effect_r200_linked_lights.inc"
+
 /* REL1150 releases the broken tower after EV7B. Its unlinked room
  * bank sprites still own their world transforms. The emitter slot may
  * already have been reused by a different cut, so use the stored owner. */
@@ -16038,9 +16087,20 @@ gh_effect_status gh_effect_create_detach_event_enemy(gh_game_effects *e,const gh
  const uint8_t *p=actor->bytes;
  if(actor->size<0x1978||actor->original_vtable214!=0x4479c8||
     (w(p+0x250)&0xe0000002u)!=0xe0000002u||(int16_t)h(p+0x54a)<=0)return GH_EFFECT_OK;
- const int r200_event=r200_marked_attack_owner(model,actor,0);
- if(model->work->room==0x200&&!r200_event)return GH_EFFECT_OK;
+ if (model->work->room == 0x200 && gh_enemy_entry_r101_devil_matches(model->enemy_entry, p))
+   return r200_retain_aura(e, model, actor);
+ const int r200_event =
+     r200_marked_attack_owner(model, actor, 0) && (model->enemy_entry->request.dependency_kind == 0x200 ||
+                                                   model->enemy_entry->request.dependency_kind == 0x201);
+ if (model->work->room == 0x200 && !r200_event) {
+   if (r200_marked_attack_owner(model, actor, 0) &&
+       r200_ground_runtime(&model->enemy_entry->request, w(p + 0x564)))
+     for (unsigned i = 0; i < 256; i++)
+       r200_retain_linked_light(e, model, actor, i);
+   return GH_EFFECT_OK;
+ }
  for(unsigned i=0;i<256;i++){
+  if(r200_event&&r200_retain_linked_light(e,model,actor,i))continue;
   emitter_metadata *m=n->slots+i;
   if(m->actor!=actor||m->selector!=actor||!m->initialized||m->first_esp_child!=-1)continue;
   const uint32_t bit=UINT32_C(0x80000000)>>(i&31);

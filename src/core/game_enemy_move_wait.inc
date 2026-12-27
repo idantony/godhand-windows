@@ -120,7 +120,9 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int r200_em29=gh_r200_em29_368_resource(&motion->b);
     const int r200_recovery =
         (!substate6c || dependency == 0x21a || r200_wave || em0c_6c || r200_em29 ||
-         (dependency == 0x200 && enemy && gh_r200_creep05_resource(&motion->b) &&
+         (((dependency==0x200&&gh_r200_creep05_resource(&motion->b))||
+           (dependency==0x202 && !word(p+0x6ec) && !word(p+0x6f0) &&
+            gh_r200_square_resource(&motion->b))) && enemy &&
           runtime->entry == &enemy->entry && runtime->motion == &enemy->motion.motion &&
           runtime->timers == &enemy->timers && !held && !room_weapon)) &&
         !p[0x2f7] && gh_enemy201_is_r200_entry(&runtime->entry->request, work->room);
@@ -342,7 +344,8 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                 /*23D134's native21A call passes raw t1=0 as well. */
                 r200_em29 ||
                 (r200_recovery && (dependency == 0x21a ||
-                 (dependency==0x200&&gh_r200_creep05_resource(&motion->b)))) ||
+                 ((dependency==0x200&&gh_r200_creep05_resource(&motion->b))||
+                  (dependency==0x202&&gh_r200_square_resource(&motion->b))))) ||
                 (work->room == 0x101 && r101_arena_em0f(enemy)) ||
                     (later_recovery && gh_r506_native_resource(&motion->b)) ||
                     (later_recovery && dependency == 0x211 && gh_r605_em11_resource(&motion->b)) ||

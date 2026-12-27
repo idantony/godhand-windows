@@ -542,8 +542,15 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(model->root.size<0x568)return 0x40u;
  const unsigned kind=half(p+0x2fe);
  const uint32_t dependency=rd(p+0x564);
- if(kind==0x220&&dependency==0x220&&rd(p+0x2f4)==0x10001u&&
-    gh_actor_motion_bound_transform_front(s,0))return admitted|8u;
+ /* 24C3C8 samples the same weak frontal rows on a native 220
+  * resource after 260054 selected the transformed dependency. */
+ if (kind == 0x220 &&
+     (dependency == 0x220 ||
+      ((dependency == 0x221 || dependency == 0x222) && model->work && model->work->room == 0x200 &&
+       model->enemy_entry && model->enemy_entry->request.dependency_kind == dependency &&
+       gh_enemy_entry_has_registered_transform_resource(model->enemy_entry))) &&
+     rd(p + 0x2f4) == 0x10001u && gh_actor_motion_bound_transform_front(s, 0))
+   return admitted | 8u;
  /* 259928 holds bit 8 for the grounded wave through the last sample. */
  if(rd(p+0x2f4)==0x11301u&&gh_actor_motion_bound_landed_wave(s))return admitted|8u;
  if(model->work&&model->work->room==0x103){

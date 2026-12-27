@@ -63,6 +63,15 @@ typedef struct gh_enemy_actor {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_
   * lethal producer remains immutable when17AC is correctly overwritten0. */
  struct {uint32_t ledger_a,ledger_b,counter_draw;uint8_t stage;} r702_corpse19;
 
+ /* Actual R200 Give07/power3 at SEQ100 commits six HP. Retain that
+  * producer proof for the original strong recoil after HitArea resets. */
+ struct {
+   gh_object_source_witness resource;
+   const gh_title_player_view *source;
+   const uint8_t *source_bytes;
+   uint32_t handle, before, after, paid;
+   uint8_t valid;
+ } r200_square;
  /* Committed non-player Give2E receipt. It never impersonates late19. */
  struct {gh_object_source_witness resource;uint32_t sender_handle,before,power,ledger_a,ledger_b;uint8_t valid;} r702_body_hit;
  int32_t manager_kind;uint32_t argument,stage,frontier;uint8_t bound,null_request,original_null;} gh_enemy_actor;

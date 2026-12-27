@@ -1809,12 +1809,15 @@ static int registered_r200_em1a_wait_parameters(const gh_actor_motion_bindings *
   return 0;
 }
 #include "game_actor_motion_r200_em1a_group.h"
+#include "game_actor_motion_r200_at07_goto.h"
 #include "game_actor_motion_r200_creep05.h"
 #include "game_actor_motion_r200_em1a_combat.h"
 #include "game_actor_motion_r200_em1a_pair.h"
+#include "game_actor_motion_r200_md4_idle.h"
 static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
+ if(gh_r200_md4_idle_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_em1a_combat_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_creep05_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r200_em1a_square_front_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3784,6 +3787,7 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
 int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
+ if(gh_r200_at07_goto_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_r200_grab_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_r200_counter_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(gh_r200_square_parameters(b,motion,candidate,start_bits,blend_frames,flags))return 1;

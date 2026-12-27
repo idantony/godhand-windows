@@ -26,6 +26,7 @@ static unsigned surface(unsigned,const unsigned [4],unsigned);
 static const unsigned player_walk_surface[4]={0x48,0x55,0x52,0x4c};
 
 /* Host ownership/extent verification only; never executes a game instruction. */
+#include "game_actor_motion_r200_em1a_pair.h"
 int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_sequence_sound_proof *out)
 {
  if(out)memset(out,0,sizeof(*out));
@@ -151,7 +152,8 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
      gh_r700_hold53_lender(entry,m->work);
    const int em65_hold=(state==0x00011f01u||state==0x00031f01u)&&
        !s->b.borrowed_resource_snapshot_known&&gh_em65_lender(entry,m->work);
-   if(em76_hold||em65_hold||em26_pair||md2_pair||twin_grab||exchanged_escape||r104_pair_phase||em56_hold||em79_hold||em25_hold){
+   const int r200_near=(state==0x00011501u||state==0x00031501u)&&gh_r200_em1a_player15_bound(s);
+   if(r200_near||em76_hold||em65_hold||em26_pair||md2_pair||twin_grab||exchanged_escape||r104_pair_phase||em56_hold||em79_hold||em25_hold){
     const gh_actor_motion_invocation *call=&s->original_call;
     if (!call->complete || !call->release_previous || call->model != m || call->work != m->work ||
         call->resource != data || call->resource_bytes != n || call->motion_offset != s->motion.offset ||
@@ -193,7 +195,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       ((!owner->root.bytes[0x2f4]&&
         (owner->root.bytes[0x2f5]==0x50||owner->root.bytes[0x2f5]==0x6c)&&
         owner->root.bytes[0x2f6]<=1&&!owner->root.bytes[0x2f7])||gh_actor_motion_bound_devil_hold(s));
-   const size_t row = em0f_hold ? (h(m->root.bytes + 0x54a) ? 0x1064u : 0x106cu)
+   const size_t row = r200_near ? (m->root.bytes[0x2f6]==1?0x1474u:0x147cu) : em0f_hold ? (h(m->root.bytes + 0x54a) ? 0x1064u : 0x106cu)
                       : em76_hold ? (m->root.bytes[0x2f6]==1?0x2428u:0x2430u) : em65_hold ? (m->root.bytes[0x2f6]==1?0x39ec:0x39f4)
                       : em26_pair ? gh_r701_em26_pair_row(m->root.bytes[0x2f6]) : r104_pair_phase       ? 0x1a7cu + 4u * (r104_pair_phase - 1u)
                       : borrowed            ? 0xc88
@@ -210,7 +212,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
                       : state == 0x00070b01 ? 0x800
                       : state == 0x00030b01 ? 0x7f8
                                             : 0x808;
-   if ((!borrowed && !short_grab && !long_grab && !escape && !paired_release && !boss_throw &&
+   if ((!r200_near && !borrowed && !short_grab && !long_grab && !escape && !paired_release && !boss_throw &&
         !devil_hold && !shield_hold && !r104_pair_phase && !em56_hold && !em79_hold && !em25_hold && !em26_pair && !em65_hold && !em76_hold && !em0f_hold) ||
        !span(resource->file_extent, row, 8) || s->motion.offset != w(data + row) ||
        s->sequence_offset != w(data + row + 4) ||
@@ -224,8 +226,8 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    /* Allocation padding is not authored SEQ data. */
    n=resource->file_extent;
    /* The last two PL13 cues in EM79 213C are surface-dependent CORE46 steps. */
-   release_steps=em0f_hold||em65_hold||em26_pair||paired_release||r104_pair_phase==5||(em79_hold&&state==0x11301u);
-   literal_core_origin = em0f_hold || em76_hold || em65_hold || em26_pair || escape || paired_release || boss_throw ||
+   release_steps=r200_near||em0f_hold||em65_hold||em26_pair||paired_release||r104_pair_phase==5||(em79_hold&&state==0x11301u);
+   literal_core_origin = r200_near || em0f_hold || em76_hold || em65_hold || em26_pair || escape || paired_release || boss_throw ||
                          devil_hold || shield_hold || twin_grab || r104_pair_phase || em56_hold ||
                          em79_hold;
   }else if(s->b.borrowed_resource_handle||s->b.borrowed_resource_entry||s->b.borrowed_resource_pools||gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||

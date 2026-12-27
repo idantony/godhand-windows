@@ -1885,12 +1885,14 @@ static int r200_em28_square_death_owner(const gh_enemy202_move *s, const uint8_t
       return completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]);
     return !m->original_call.complete && (half(p + 0x62c) & 4u);
   }
+  const int incoming = s->runtime.entry->request.entry_number == 0x15;
   if (p[0x2f5] || p[0x2f6] || s->death_phase > 2 || invalid_registered_motion_witness(s) ||
-      (armed ? !((bound_recovery_row(s, 0x98) && m->motion.frames == 101) ||
+      (incoming ? !(bound_recovery_row(s, 0xb8) && m->motion.frames == 70 && word(p + 0x16c4) == 2)
+             : armed ? !((bound_recovery_row(s, 0x98) && m->motion.frames == 101) ||
                  (bound_recovery_row(s, 0x3e4) && m->motion.frames == 91))
              : !((bound_recovery_row(s, 0x3d4) && m->motion.frames == 51) ||
                  (bound_recovery_row(s, 0x3ec) && m->motion.frames == 73))) ||
-      half(p + 0x3ac) || !gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, armed, 0) ||
+      half(p + 0x3ac) || !gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, armed || incoming, 0) ||
       m->blend_frames != (armed && bound_recovery_row(s, 0x98) ? 0u : 10u) || m->flags != 2u * p[0x17c3] ||
       !completed_interval_sample(m, p, 0))
     return 0;

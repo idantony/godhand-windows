@@ -14217,6 +14217,69 @@ static void room_r200_intermediate_00000830(void *context,int32_t argument)
  *frontier=0;
 }
 
+/* REL0E88/0F00 use Getplayer->VT+80 afresh for each setGoto.
+ *The original cEmWrap call is295F80(mode2,arg0,497423FE), not a
+ *teleport, HP/Take edit, or a synthetic key/room-progress award. */
+static int room_r200_goto_player_stamp(gh_game_services *s, uint8_t stamp, uint32_t *pc)
+{
+  if (!s->title_player.view.bytes || !s->title_player.view.alias_f0) {
+    *pc = 0x2db6b0;
+    return 1;
+  }
+  return gh_enemy_ems_set_stamp_goto_timed_00295f80(s->enemies, s->b.init, stamp,
+                                                    (const float *)s->title_player.view.alias_f0, 2, 0,
+                                                    0x497423feu, pc) != GH_ACTOR_MOTION_OK;
+}
+
+static void room_r200_at07_00000f00(void *context, int32_t argument)
+{
+  gh_game_services *s = context;
+  uint32_t *pc = &s->r200_task_frontier;
+  if (argument || !s->b.work || s->b.work->room != 0x200 || !s->room_state.active ||
+      s->room_state.size < 8) {
+    *pc = 0xf00;
+    return;
+  }
+  const uint8_t first = 0x15, second = 0x16;
+  if (room_r200_set_intermediate_stamps(s, &first, 1, pc))
+    return;
+  gh_game_title_player *carrier = NULL;
+  if (gh_enemy_manager_get_00290868(s->b.init, first, &carrier)) {
+    *pc = 0x295e38;
+    return;
+  }
+  if (carrier) {
+    if (!carrier->view.bytes || carrier->view.size < 0x564) {
+      *pc = 0x295e38;
+      return;
+    }
+    w32(carrier->view.bytes + 0x560, 0x3d9); /* F44:cEmWrap::setDropItem */
+  }
+  if (room_r200_set_intermediate_stamps(s, &second, 1, pc) || room_r200_goto_player_stamp(s, first, pc) ||
+      room_r200_goto_player_stamp(s, second, pc) || room_set_area_enabled(s, 7, 0, pc) ||
+      room_set_area_enabled(s, 8, 0, pc))
+    return;
+  w32(s->room_state.active + 4, u32(s->room_state.active + 4) | 0x20000000u);
+  /* Import24 atREL1000 is cTaskWork::exit; normal task return ends it.
+  *No soft event was started and no keys were consumed by this trigger. */
+  *pc = 0;
+}
+
+/* The adjacent original AT08 only orders stamp12, then disables itself.
+ *It can be encountered before AT07, which disables both areas. */
+static void room_r200_at08_00000e88(void *context, int32_t argument)
+{
+  gh_game_services *s = context;
+  uint32_t *pc = &s->r200_task_frontier;
+  if (argument || !s->b.work || s->b.work->room != 0x200) {
+    *pc = 0xe88;
+    return;
+  }
+  if (room_r200_goto_player_stamp(s, 0x12, pc) || room_set_area_enabled(s, 8, 0, pc))
+    return;
+  *pc = 0;
+}
+
 /* REL 0CF8 checks the cEmWrap stamps on each original sleep boundary. */
 static int room_r200_start_stamp(gh_game_services *s,uint8_t stamp,int if_inactive)
 {
@@ -14576,18 +14639,26 @@ gh_scene_at_status gh_game_services_r200_area_dispatch(void *context,uint32_t en
   if(area.bytes[0x35]!=3||area.bytes[0x3b]!=1||trigger!=0x11||rel!=0x830||
      !s->room_state.active||s->room_state.size<8||
      !(u32(s->room_state.active+4)&0x04000000u))return GH_AT_UNSUPPORTED;
- }else if(area.bytes[0x35]!=2||(id!=0&&id!=6)||rel!=(id==6?0xc90u:0x510u))
-  return GH_AT_UNSUPPORTED;
+ } else if (id == 7 || id == 8) {
+   /* Original SCA type2/group4/trigger1 automatic contact areas. The
+   *existing Init02D8/02F8 registrations retain their native trigger. */
+   if (area.bytes[0x35] != 2 || area.bytes[0x39] != 4 || area.bytes[0x3a] || area.bytes[0x3b] != 1 ||
+       !(area.bytes[0x34] & 1u) || !(trigger & 1u) || rel != (id == 7 ? 0xf00u : 0xe88u))
+     return GH_AT_UNSUPPORTED;
+ } else if (area.bytes[0x35] != 2 || (id != 0 && id != 6) || rel != (id == 6 ? 0xc90u : 0x510u))
+   return GH_AT_UNSUPPORTED;
  gh_at_native_unit canonical;
  if(gh_scene_at_find_id_002c3118(&s->scene_at,id,&canonical)||
     canonical.handle!=area.handle||canonical.bytes!=area.bytes)
   return GH_AT_UNSUPPORTED;
  *original_return=1;
- if(id==1||id==6){
+ if(id==1||id==6||id==7||id==8){
   gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};
   int32_t slot;
+  gh_native_task_entry task=id==1?room_r200_intermediate_00000830:
+      id==6?room_r200_at06_00000c90:id==7?room_r200_at07_00000f00:room_r200_at08_00000e88;
   if(gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,
-      id==1?room_r200_intermediate_00000830:room_r200_at06_00000c90,s,0,&slot,frontier))
+      task,s,0,&slot,frontier))
    return GH_AT_UNSUPPORTED;
   if(slot>=0)w32(scene.bytes+0x58+(size_t)slot*8,trigger);
   *frontier=0;
@@ -17578,7 +17649,7 @@ static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_
       gh_r700_em0f64_player_bound(model->motion_owner));
  const int r202_hold=request.bank==0xa8&&request.index==0x19&&request.mode==-1&&
     r->actor==&s->title_player.view&&gh_actor_motion_bound_r202_pair(model->motion_owner);
- const int paired_hold = ((!request.bank&&(request.index==0x49||request.index==0x59||request.index==0x5a))||
+ const int paired_hold = ((!request.bank&&(request.index==0x47||request.index==0x48||request.index==0x49||request.index==0x59||request.index==0x5a))||
     (request.bank==0xd0&&(request.index==0x46||request.index==6||request.index==0x78||request.index==0x79))||
     (request.bank==0xbd&&(request.index==0x29||request.index==0x2a))||
     (request.bank==0xcd&&(request.index==0x71||request.index==0x1d))||

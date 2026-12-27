@@ -46,4 +46,19 @@ gh_r200_em1a_player15_parameters(const gh_actor_motion_bindings *b, size_t mo, s
   const unsigned row = p[0x2f6] < 2 ? 0x1474 : 0x147c;
   return mo == gh_r200_1a_word(b->resource + row) && seq == gh_r200_1a_word(b->resource + row + 4);
 }
+static inline __attribute__((unused)) int gh_r200_em1a_player15_bound(const gh_actor_motion *m)
+{
+  if (!m ||
+      !gh_r200_em1a_player15_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                        m->blend_frames, m->flags) ||
+      !m->bound || !m->complete || !m->sequence_valid)
+    return 0;
+  return m->original_call.complete && m->original_call.release_previous &&
+         m->original_call.model == m->b.model && m->original_call.work == m->b.work &&
+         m->original_call.resource == m->b.resource &&
+         m->original_call.resource_bytes == m->b.resource_bytes && !m->original_call.start_frame_bits &&
+         !m->original_call.blend_frames && !m->original_call.flags &&
+         m->original_call.motion_offset == m->motion.offset &&
+         m->original_call.candidate_offset == m->sequence_offset;
+}
 #endif

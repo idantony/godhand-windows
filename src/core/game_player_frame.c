@@ -6889,6 +6889,9 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      const int em0f_hold=s->state_entry==0x11c988&&b->model&&!entry[0]&&entry[1]==0x49&&
        !mode&&entry[8]==0xff&&flags==7&&
        gh_effect_em0f_player_hold_record(b->model,&b->player->view)!=NULL;
+     const int r200_near_hold=s->state_entry==0x11f0d0&&r200_em1a_player15_owner(b)&&
+       b->model&&gh_r200_em1a_player15_bound(b->model->motion_owner)&&!entry[0]&&!mode&&
+       entry[8]==0xff&&flags==7&&((p[0x2f6]==1&&entry[1]==0x47)||(p[0x2f6]==3&&entry[1]==0x48));
      const int em42_hold=em42_record&&!entry[0]&&entry[1]==em42_record[8]&&!mode&&entry[8]==0xff&&flags==7;
      const int em0a_grab=s->state_entry==0x11baf8&&p[0x2f6]==3&&
        entry[1]==0x35&&mode==UINT32_MAX&&flags==1&&em0a_grab_impact_source(b);
@@ -6934,7 +6937,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
            (!(r700_sink || native10_hold || em65_hold || boss_throw || r203_hold || em79_hold || em25_far) &&
             (entry[0] != 0 ||
              (!(flags == 7 && (rise || takeoff || grab || heat_finish || roulette_launch ||
-                               roulette_radial || forward_evade || shield_hold || em42_hold || em0f_hold)) &&
+                               roulette_radial || forward_evade || shield_hold || em42_hold || em0f_hold || r200_near_hold)) &&
               !em0a_grab && !heat && !devil_grab))) ||
            (half(p + 0x434) & 2u))))
        return fail(s,

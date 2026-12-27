@@ -1,8 +1,8 @@
 #ifndef GH_GAME_ACTOR_MOTION_R200_EM28_DEATH_H
 #define GH_GAME_ACTOR_MOTION_R200_EM28_DEATH_H
 #include "game_actor_motion_r200_em1a_square.h"
-/* REL0830 places EM01 for both exchanged carriers. 443AC0 selects
- * 25E8A0 for both runtime kinds, retaining EM01's 338/340 pairs. */
+/* REL0830 and REL0F00 retain EM01 for all three exchanged carriers.
+ * 443AC0 selects 25E8A0 for 227/228/229, retaining EM01's 338/340 pairs. */
 static inline int gh_r200_em28_death_resource(const gh_actor_motion_bindings *b)
 {
   if (!b || !b->model || !b->work || b->work->room != 0x200 || !gh_enemy_entry_model_is_r200(b->model) ||
@@ -12,12 +12,14 @@ static inline int gh_r200_em28_death_resource(const gh_actor_motion_bindings *b)
   const uint8_t *p = b->model->root.bytes;
   const unsigned stamp = e->request.entry_number;
   const int armed = stamp == 0x11 && e->request.dependency_kind == 0x202 && e->request.flags == 0x10;
-  if (!armed && !(stamp == 0x0b && e->request.dependency_kind == 0x201 && e->request.flags == 0x40000000u))
+  const int reinforcement = stamp == 0x15 && e->request.dependency_kind == 0x200 &&
+                            e->request.flags == 0x40000000u;
+  if (!armed && !reinforcement && !(stamp == 0x0b && e->request.dependency_kind == 0x201 && e->request.flags == 0x40000000u))
     return 0;
   return p && b->model->root.size >= 0x1944 && b->model == &e->initialize.model.model &&
          b->model->native_identity == b->model && b->work == e->b.work && e->request.object_kind == 0x201 &&
          e->request.dependency_flags == 1 && !e->request.appearance &&
-         gh_r200_sq_half(p + 0x2fe) == 0x201 && gh_r200_sq_word(p + 0x564) == (armed ? 0x229u : 0x228u) &&
+         gh_r200_sq_half(p + 0x2fe) == 0x201 && gh_r200_sq_word(p + 0x564) == (0x27u + e->request.dependency_kind) &&
          gh_r200_sq_half(p + 0x640) == stamp && gh_r200_sq_word(p + 0x1644) == e->request.flags &&
          gh_r200_sq_word(p + 0x1648) == e->request.dependency_kind && gh_r200_sq_word(p + 0x164c) == 1 &&
          !p[0x1650] && p[0x1651] == stamp && e->resource.file_extent_known &&

@@ -467,6 +467,12 @@ static gh_effect_status emitter_update(gh_game_effects_frame*s,unsigned i){
  if(s->emitter_stage==1){s->emitter=current;s->emitter_serial=current.serial;if(w(p+0xf0)!=0x44fd58)return fail(s,0x3029c0,GH_EFFECT_UNSUPPORTED);if(w(p+0x114)&0x04000000u)return GH_EFFECT_OK;
   uint32_t flags=w(p+0x114);put(p+0x114,(w(p+0x118)&0x40)?flags&~0x01000000u:flags|0x01000000u);if(w(r+4)&0x2000)put(p+0x114,w(p+0x114)&~0x01000000u);
   if(w(p+0x100)||w(p+0x104)||w(p+0x108)||w(p+0x10c))return fail(s,0x3029c0,GH_EFFECT_UNSUPPORTED);
+  if (current.cleanup_only && w(p + 0x18c) == 0x30058u && w(p + 0x110) == 1) {
+    /* Same 3029C0 destroy-bit branch after the actor's physical release. */
+    uint16_t z = 0;
+    memcpy(p + 0x18a, &z, 2);
+    put(p + 0x114, w(p + 0x114) | 0x40000000u);
+  }
   if(current.actor){if(!current.actor->bytes||current.actor->size<0x254)return fail(s,0x3029c0,GH_EFFECT_BOUNDS);if(((w(r+4)&0x48000)&&current.actor->size>0x2f4&&current.actor->bytes[0x2f4]==2)||(w(current.actor->bytes+0x250)&0x80000000u)){if(w(current.actor->bytes+0x250)&0x80000000u){uint16_t z=0;memcpy(p+0x18a,&z,2);}put(p+0x114,w(p+0x114)|0x40000000u);}}
   s->emitter_stage=2;
  }
@@ -478,7 +484,9 @@ static gh_effect_status emitter_update(gh_game_effects_frame*s,unsigned i){
    * consumer. Its original Move must still set pause before destruction. */
    if (current.cleanup_only) {
      if (!(w(p + 0x114) & 0x40000000u) || current.actor || current.selector || current.model ||
-         current.part || current.first_esp_child != -1)
+         current.part ||
+         (current.first_esp_child != -1 && w(p + 0x18c) != 0x30058u && w(p + 0x18c) != 0xb0058u &&
+          w(p + 0x18c) != 0xc0058u && w(p + 0x18c) != 0x6d0058u))
        return fail(s, 0x3029c0, GH_EFFECT_UNSUPPORTED);
    } else if ((float)(int16_t)h(p + 0x186) <= time) {
      e = emitter_transform(s, p, r);
