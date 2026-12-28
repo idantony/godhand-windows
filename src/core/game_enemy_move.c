@@ -15956,7 +15956,7 @@ static gh_actor_motion_status advance_em50_20_22(gh_enemy202_move *s,uint8_t *p)
             else stamp19_attack_parameters(p,0,0x10,0x4b);
             put(p+0x5f0,track);
             const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
-                motion,&motion->b,word(resource->bytes+row),word(resource->bytes+sequence),0,10,p[0x17c3]?2:0,counter||r202||em60);
+                motion,&motion->b,word(resource->bytes+row),word(resource->bytes+sequence),0,10,p[0x17c3]?2:0,counter||!heavy||r202||em60);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

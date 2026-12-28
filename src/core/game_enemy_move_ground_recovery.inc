@@ -22,10 +22,11 @@ static int r104_spent_fall_death(const gh_enemy202_move *s, const uint8_t *p)
   if (!m || !s->enemy || m != &s->enemy->motion.motion || s->runtime.entry != &s->enemy->entry ||
       !gh_actor_motion_r104_wall_resource(&m->b) || m->b.model->root.bytes != p || half(p + 0x54a) ||
       word(p + 0x17ac) || word(p + 0x17b4) != 12 ||
-      (half(p + 0x2f4) != 0x102 && half(p + 0x2f4) != 0x202) || p[0x2f7] || p[0x17c3] ||
-      !gh_actor_motion_matches_enemy_call(&s->enemy->entry, m, 0, 0, 0) || m->blend_frames != 5)
+      (half(p + 0x2f4) != 0x102 && half(p + 0x2f4) != 0x202) || p[0x2f7] || p[0x17c3] > 1 ||
+      !gh_actor_motion_matches_enemy_call(&s->enemy->entry, m, 2, 0, 0) ||
+      m->flags != 2u * p[0x17c3] || m->blend_frames != 5)
     return 0;
-  return (bound_recovery_row(s, 0xabc) && m->motion.frames == 55 && half(p + 0x3ac) == 0x218) ||
+  return (bound_recovery_row(s, p[0x17c3] ? 0xac4 : 0xabc) && m->motion.frames == 55 && half(p + 0x3ac) == 0x218) ||
          (bound_recovery_row(s, 0xb44) && m->motion.frames == 61);
 }
 
@@ -39,10 +40,11 @@ static int r104_lethal_kick_fall_entry(const gh_enemy202_move *s, const uint8_t 
           (word(p + 0x2f4) == 0x701u && half(p + 0x54a) && word(p + 0x17ac) == half(p + 0x54a) + 12u &&
            word(p + 0x17ac) <= half(p + 0x548) && word(p + 0x17b4) == 12 && half(p + 0x17ca) == 9 &&
            word(p + 0x16d0) == 0x24200002u && word(p + 0x16d4) == 0x08001000u &&
-           gh_actor_motion_r104_wall_resource(&s->runtime.motion->b) && !p[0x17c3] &&
-           gh_actor_motion_matches_enemy_call(&s->enemy->entry, s->runtime.motion, 0, 0, 0) &&
+           gh_actor_motion_r104_wall_resource(&s->runtime.motion->b) && p[0x17c3] <= 1 &&
+           gh_actor_motion_matches_enemy_call(&s->enemy->entry, s->runtime.motion, 2, 0, 0) &&
+           s->runtime.motion->flags == 2u * p[0x17c3] &&
            s->runtime.motion->blend_frames == 5 && s->runtime.motion->motion.frames == 55 &&
-           bound_recovery_row(s, 0xabc) && half(p + 0x3ac) == 0x218));
+           bound_recovery_row(s, p[0x17c3] ? 0xac4 : 0xabc) && half(p + 0x3ac) == 0x218));
 }
 
 static int r104_knockdown_motion(const uint8_t *p)

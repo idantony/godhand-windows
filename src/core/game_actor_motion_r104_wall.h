@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_R104_WALL_H
 #define GH_GAME_ACTOR_MOTION_R104_WALL_H
 #include "game_actor_motion.h"
+#include "game_actor_motion_arena_boss.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_model.h"
 #include "game_enemy_row2.h"
@@ -47,14 +48,56 @@ static inline int gh_actor_motion_r104_wall_call(const gh_actor_motion *m,unsign
     !c->start_frame_bits&&c->blend_frames==blend&&c->flags==m->flags;
 }
 static inline int gh_actor_motion_r104_wall_row(const gh_actor_motion *m,size_t row)
-{return m->motion.offset==gh_r104_wall_word(m->b.resource+row)&&
-    m->sequence_offset==gh_r104_wall_word(m->b.resource+row+4);}
+{
+  return m && m->b.resource && row <= m->b.resource_bytes && m->b.resource_bytes - row >= 8 &&
+         m->motion.offset == gh_r104_wall_word(m->b.resource + row) &&
+         m->sequence_offset == gh_r104_wall_word(m->b.resource + row + 4);
+}
 /*259C30 selects the same original EM03 B2C/B34 after a paid fall.
  *This is separate from the 80-point heavy-recoil/get-up certificate. */
+/*20B630's successful grounded recovery refunds the just-paid12,
+ * clears1866, sets54C=5 and selects1401 before the oldABC C1 ends.
+ * Keep this refund distinct from the existing paid-flip ledger. */
+static inline int gh_r104_refunded_ground_flip(const gh_actor_motion_bindings *b)
+{
+  if (!gh_actor_motion_r104_wall_resource(b) || b->resource_bytes < 0xb3c ||
+      b->model->root.size <= 0x1866 || b->model->enemy_entry->object.view.size <= 0x1866)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const gh_actor_motion *m = b->model->motion_owner;
+  const unsigned hp = gh_r104_wall_half(p + 0x54a);
+  if (!m || m->b.model != b->model || m->b.resource != b->resource ||
+      gh_r104_wall_half(p + 0x2f4) != 0x1401 || p[0x2f6] > 1 || p[0x2f7] || !hp || hp >= 0x8000 ||
+      hp > gh_r104_wall_half(p + 0x548) || gh_r104_wall_word(p + 0x17ac) != hp ||
+      gh_r104_wall_word(p + 0x17b4) != 12 || p[0x1866] || gh_r104_wall_word(p + 0x17c4) != UINT32_MAX ||
+      gh_r104_wall_half(p + 0x17c8) || gh_r104_wall_word(p + 0x16d0) != 0x24200002u ||
+      gh_r104_wall_word(p + 0x16d4) != 0x08001000u)
+    return 0;
+  /* Once259E70 has committed its own C1, it replaces the old Take
+  * lifetime. Keep that real call through later samples and cue retries. */
+  if (gh_actor_motion_r104_wall_call(m, 3) &&
+      ((m->motion.frames == 71 && gh_actor_motion_r104_wall_row(m, 0xb2c)) ||
+       (m->motion.frames == 77 && gh_actor_motion_r104_wall_row(m, 0xb34))))
+    return 1;
+  if (p[0x2f6] || !m->bound || !m->complete || !m->sequence_valid || m->motion.frames != 55 ||
+      m->start_frame_bits || m->blend_frames != 5 || (m->flags & ~2u) ||
+      !gh_actor_motion_matches_enemy_call(b->model->enemy_entry, m, m->flags, 0, 0) ||
+      (!gh_actor_motion_r104_wall_row(m, 0xabc) && !gh_actor_motion_r104_wall_row(m, 0xac4)) ||
+      !gh_r104_wall_word(p + 0x54c) || gh_r104_wall_word(p + 0x54c) > 0x40a00000u)
+    return 0;
+  uint16_t count, flags;
+  float next;
+  const uint8_t *interval = gh_twin_sample_intervals(m, p, 1, &count, &flags);
+  return interval && count == 3 && flags == 0x218 &&
+         gh_actor_sequence_interval_mask(interval, count, m->sequence_time, m->sequence_window) == 0x218 &&
+         gh_twin_next_cursor(m, &next) && !memcmp(p + 0x430, &next, 4);
+}
+
 static inline int gh_r104_triangle_flip_resource(const gh_actor_motion_bindings *b)
 {
   if (!gh_actor_motion_r104_wall_resource(b) || b->resource_bytes < 0xb3c)
     return 0;
+  if(gh_r104_refunded_ground_flip(b))return 1;
   const uint8_t *p = b->model->root.bytes;
   const unsigned hp = gh_r104_wall_half(p + 0x54a), power = gh_r104_wall_word(p + 0x17b4);
   return gh_r104_wall_half(p + 0x2f4) == 0x1401 && p[0x2f6] <= 1 && !p[0x2f7] && hp && hp < 0x8000 &&

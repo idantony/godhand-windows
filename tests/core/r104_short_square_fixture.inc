@@ -505,6 +505,108 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
       C(!gh_enemy202_hit_0020a178(&hit, enemy, player, 1, &pc) && !pc && !memcmp(before, p, n) &&
         !memcmp(afterheat, init->heat, 24) && !memcmp(&mt, &init->random, sizeof(mt)));
     }
+  /* The B04/B08 getup uses the first two samples of the original clip.
+   *Live24A brace precedes SEQ8, so Give12 keeps C1 without counter MT. */
+  {
+    memcpy(p, saved, n);
+    *m = old;
+    e->resource = resource;
+    init->random = random;
+    memcpy(init->heat, heat, 24);
+    init->heat[0x10] = 0;
+    wr(init->heat, 0x42c80000);
+    wr(init->heat + 4, 0);
+    wr(init->heat + 8, 0);
+    wr(player->bytes + 0x2f4, 0x10b00);
+    wr(player->bytes + 0x5e8, 29);
+    wr(player->bytes + 0x5fc, 0);
+    wr(player->bytes + 0x15f4, 0x520);
+    r104_wall_put_half(player->bytes + 0x2fe, 0x100);
+    wr(p + 0x2f4, 0xd01);
+    r104_wall_put_half(p + 0x548, 1000);
+    r104_wall_put_half(p + 0x54a, 592);
+    wr(p + 0x16d0, 0x24a00002);
+    wr(p + 0x16d4, 0x08001000);
+    wr(p + 0x770, 0);
+    wr(p + 0x54c, 0);
+    wr(p + 0x1734, 0);
+    wr(p + 0x1740, 0);
+    wr(p + 0x17cc, 0);
+    wr(p + 0x17ac, 604);
+    wr(p + 0x17b4, 12);
+    wr(p + 0x17a4, 12);
+    wr(p + 0x17a8, 12);
+    r104_wall_put_half(p + 0x17ca, 0);
+    p[0x17c3] = 0;
+    p[0x1700] = 0;
+    p[0x17bf] = 5;
+    p[0x17b9] = p[0x17ba] = p[0x17bc] = p[0x17bd] = 2;
+    p[0x17bb] = 1;
+    wr(p + 0x760, 0x3f800000);
+    wr(p + 0x5a8, 0x3f800000);
+    wr(body->bytes + 0x40, 0);
+    wr(body->bytes + 0x44, 0x0012000a);
+    wr(body->bytes + 0x4c, 12);
+    wr(body->bytes + 0x60, 3);
+    *source = (gh_title_player_view *)player;
+    C(rd(resource.bytes + 0xb04) == 0x19b980 && rd(resource.bytes + 0xb08) == 0x19df40);
+    const uint8_t *seq = resource.bytes + 0x19df40;
+    C(r104_wall_short(seq + 0x12) == 2 && rd(seq + 0x50) == 0x00250000 && rd(seq + 0x54) == 0x208 &&
+      rd(seq + 0x58) == 0x00590041 && rd(seq + 0x5c) == 0x10);
+    gh_actor_motion_call bind = {0};
+    uint32_t pc = 0;
+    int ended = 0;
+    C(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, 0x19b980, 0x19df40, 0, 10, 0, 0) &&
+      !gh_actor_motion_call_step_002a8578(&bind) && bind.complete);
+    p[0x2f6] = 1;
+    wr(p + 0x430, 0);
+    wr(p + 0x3a8, 0x3f800000);
+    wr(p + 0x444, 0x3f800000);
+    C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !ended &&
+      m->motion.frames == 89 && rd(p + 0x41c) == 0 && rd(p + 0x430) == 0x3f800000 &&
+      r104_wall_short(p + 0x3ac) == 0x208 && !m->original_call.release_previous);
+    /* Both offsets must fit in the registered DAT span, even if its
+     * underlying allocation happens to hold more bytes. */
+    C(gh_actor_motion_r104_wall_row(m, 0xb04));
+    const size_t extent = m->b.resource_bytes;
+    m->b.resource_bytes = 0xb0b;
+    C(!gh_actor_motion_r104_wall_row(m, 0xb04));
+    m->b.resource_bytes = 0xb0c;
+    C(gh_actor_motion_r104_wall_row(m, 0xb04) && !gh_actor_motion_r104_wall_row(m, SIZE_MAX));
+    m->b.resource_bytes = extent;
+    const gh_actor_motion issued = *m;
+    const gh_game_mt mt = init->random;
+    uint8_t preheat[24];
+    memcpy(preheat, init->heat, 24);
+    memcpy(before, p, n);
+    for (unsigned bad = 0; bad < 4; bad++) {
+      if (bad == 0)
+        wr(body->bytes + 0x4c, 13);
+      else if (bad == 1)
+        r104_wall_put_half(body->bytes + 0x44, 11);
+      else if (bad == 2)
+        m->original_call.release_previous = 1;
+      else
+        ++m->original_call.candidate_offset;
+      gh_enemy202_hit_call denied = {0};
+      C(gh_enemy202_hit_0020a178(&denied, enemy, player, 1, &pc) && pc == 0x20a178 && !denied.phase &&
+        !memcmp(before, p, n) && !memcmp(preheat, init->heat, 24) &&
+        !memcmp(&mt, &init->random, sizeof(mt)));
+      *m = issued;
+      wr(body->bytes + 0x4c, 12);
+      r104_wall_put_half(body->bytes + 0x44, 10);
+    }
+    gh_enemy202_hit_call hit = {0};
+    C(!gh_enemy202_hit_0020a178(&hit, enemy, player, 1, &pc) && !pc && hit.reacted && hit.phase == 5 &&
+      r104_wall_short(p + 0x54a) == 580 && rd(p + 0x17ac) == 592 && rd(p + 0x17b4) == 12 &&
+      rd(p + 0x17a4) == 24 && rd(p + 0x17a8) == 24 && rd(p + 0x2f4) == 0x10d01 &&
+      rd(p + 0x16fc) == 0xbe860a92 && p[0x1700] == 1 && p[0x17bf] == 5 &&
+      r104_wall_short(p + 0x17ca) == 10 && !memcmp(&mt, &init->random, sizeof(mt)) &&
+      m->motion.offset == issued.motion.offset && m->sequence_offset == issued.sequence_offset &&
+      !m->original_call.release_previous && rd(p + 0x41c) == 0 && rd(p + 0x430) == 0x3f800000);
+    puts(
+        "PASS R104 B04 real getup sample0->1 Give12 brace: paid12, unchanged C1, zero counter MT, four preflight rejects");
+  }
   puts("PASS R104 real critical skill10/4 -> paid8, slow/chain samples, saturation, retry and wrong C1");
   memcpy(p, saved, n);
   *m = old;

@@ -28,6 +28,7 @@
 #include "game_actor_motion_arena_md2.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_actor_motion_r104_wall.h"
+#include "game_actor_motion_arena_boss.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_escort29.h"
 #include "game_actor_motion_r202_grab_receiver.h"
@@ -1349,6 +1350,68 @@ static const gh_actor_model *registered_r104_attack20_source(const gh_player_fra
   return NULL;
 }
 
+/* 21FD50 publishes each hit from the same group 1 box. 260B30
+ * applies anger to the individual 30 and 40 point hits before Take.
+ * The second hit can be consumed after its short SEQ902 window. */
+static const gh_actor_model *registered_r104_scaled_combo_source(const gh_player_frame_bindings *b,
+                                                                 const gh_title_player_view *source,
+                                                                 unsigned kind, unsigned power)
+{
+  if (!((kind == 0x3d && power == 45) || (kind == 0x3e && power == 60)) || !b || !b->init || !b->enemies ||
+      !b->work || b->work->room != 0x104 || !source || !source->bytes || source->size < 0x1898)
+    return NULL;
+  for (unsigned i = 0; i < 64; i++) {
+    const gh_game_title_player *actor = b->init->enemy_actors[i];
+    if (!actor || &actor->view != source || b->init->enemies[i * 20 + 16] != 1)
+      continue;
+    uint32_t handle = 0;
+    gh_enemy_ems_live live = {0};
+    if (gh_enemy_ems_handle_for_actor(b->enemies, actor, &handle) || !handle ||
+        gh_enemy_ems_live_at(b->enemies, handle, &live) || live.actor != actor || !live.enemy202 ||
+        live.model != &live.enemy202->entry.initialize.model.model ||
+        live.model->enemy_entry != &live.enemy202->entry || live.enemy202->entry.b.init != b->init ||
+        live.enemy202->entry.b.work != b->work || source != &live.enemy202->entry.object.view)
+      return NULL;
+    const gh_actor_motion *m = live.model->motion_owner;
+    const uint8_t *p = source->bytes;
+    const unsigned mask = half(p + 0x3ac);
+    if (!m || m != &live.enemy202->motion.motion || !gh_actor_motion_r104_wall_call(m, 10) ||
+        w(p + 0x2f4) != 0x11600u || !half(p + 0x54a) || m->motion.frames != 126 ||
+        /* 268788 can tint the attacker (800) after publication. The
+      * committed Give still carries the applied anger multiplier. */
+        (w(p + 0x16d0) & ~0x800u) != 0x24300002u ||
+        (kind == 0x3d ? mask != 0x901 : (mask != 2 && mask != 0x902)) || m->b.resource_bytes < 0x19c8 ||
+        m->motion.offset != w(m->b.resource + 0x19bc) ||
+        (m->sequence_offset != w(m->b.resource + 0x19c0) &&
+         m->sequence_offset != w(m->b.resource + 0x19c4)) ||
+        w(p + 0x1870) || w(p + 0x1874) != 30 || w(p + 0x1878) != 0x3d || w(p + 0x187c) != 1 ||
+        half(p + 0x1880) != 0x28 || w(p + 0x1884) || w(p + 0x1888) != 40 || w(p + 0x188c) != 0x3e ||
+        w(p + 0x1890) != 1 || half(p + 0x1894) != 0x28)
+      return NULL;
+    uint16_t count, flags;
+    float next;
+    const uint8_t *interval = gh_twin_sample_intervals(m, p, 1, &count, &flags);
+    if (!interval || count != 8 || flags != mask || !isfinite(m->sequence_time) || m->sequence_time < 0 ||
+        m->sequence_time >= 126 || !isfinite(m->sequence_window) || m->sequence_window < 0 ||
+        m->sequence_window > 126 ||
+        gh_actor_sequence_interval_mask(interval, count, m->sequence_time, m->sequence_window) != mask ||
+        !gh_twin_next_cursor(m, &next) || memcmp(p + 0x430, &next, 4))
+      return NULL;
+    /* Profile0 publishes the original688 box (units[4]). Its packet
+   * must still agree with the committed Take, including the real source. */
+    const gh_hitarea_object *give = &live.enemy202->hitareas.units[4];
+    gh_title_player_view *owner = NULL;
+    /* Original group 1 Give slots have a 0x60 stride. */
+    if (!live.enemy202->hitareas.created[4] || give->fallback || !give->bytes || give->size != 0x60 ||
+        give->state != b->init || give->group != 1 || gh_hitarea_object_actor(give, &owner) ||
+        owner != source || w(give->bytes + 0x40) != 1 || half(give->bytes + 0x44) != 0x28 ||
+        half(give->bytes + 0x46) != kind || w(give->bytes + 0x4c) != power)
+      return NULL;
+    return live.model;
+  }
+  return NULL;
+}
+
 static gh_enemy_actor *registered_arena_boss(const gh_player_frame_bindings *b,
     const gh_title_player_view *source, unsigned stamp,uint32_t *id)
 {
@@ -1702,11 +1765,22 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
                                     registered_deflect_md2 || (arena_deflect && dependency == 0x20a) || em56_deflect);
     /* 21FD50 pairs the light hit with the later fall. 21A538 can emit the
     * stronger fall directly from the low-rank 19D0 sequence. */
-    const int em50_combo =
-        (r104_close || r202_close) && source_move == 0x1600 &&
-        ((s->pending_damage_kind == 0x3d && w(take + 0x4c) == 30 && s->pending_damage == 30 && !residual) ||
-         (s->pending_damage_kind == 0x3e && w(take + 0x4c) == 40 && s->pending_damage == 30 &&
-          residual == 10));
+    gh_title_player_view *r104_combo_receiver = NULL;
+    /* 109928 splits the second hit into 45 immediately and 15 on landing. */
+    const int r104_scaled_combo =
+        r104_close && source_move == 0x1600 && s->pending_damage == 45 &&
+        ((s->pending_damage_kind == 0x3d && take_power == 45 && !residual) ||
+         (s->pending_damage_kind == 0x3e && take_power == 60 && residual == 15)) &&
+        !b->take_object->fallback && w(take + 0x60) == 3 && half(take + 0x46) == s->pending_damage_kind &&
+        b->take_object->state == b->init && b->take_object->group == 2 &&
+        !gh_hitarea_object_actor(b->take_object, &r104_combo_receiver) &&
+        r104_combo_receiver == &b->player->view &&
+        registered_r104_scaled_combo_source(b, source, s->pending_damage_kind, take_power);
+    const int em50_combo = r104_scaled_combo || ((r104_close || r202_close) && source_move == 0x1600 &&
+                                                 ((s->pending_damage_kind == 0x3d && w(take + 0x4c) == 30 &&
+                                                   s->pending_damage == 30 && !residual) ||
+                                                  (s->pending_damage_kind == 0x3e && w(take + 0x4c) == 40 &&
+                                                   s->pending_damage == 30 && residual == 10)));
     /* The published Give keeps its effective power after the anger timer changes. */
     const int r104_amplified_melee = source->size >= 0x1882 && !w(source->bytes + 0x1870) &&
                                      w(source->bytes + 0x1874) == 60 && w(source->bytes + 0x1878) == 0x3e &&

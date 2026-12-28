@@ -5002,6 +5002,16 @@ int gh_enemy_r104_corpse_rekick(const gh_enemy_actor *enemy, const gh_title_play
          r104_corpse_kick_sample(enemy, p, player);
 }
 
+/* 253DE8 selects one fall row together with the side flag. The
+ * sequence advances from the airborne interval to ground contact. */
+static int r104_kick_fall_sample(const gh_enemy_actor *enemy, const uint8_t *p, unsigned sequence)
+{
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const size_t row = p[0x17c3] ? 0xac4 : 0xabc;
+  return p[0x17c3] <= 1 && registered_reaction_call(&enemy->entry, m, 2, 0) && m->motion.frames == 55 &&
+         arena_motion_sample_pair(m, p, row, row + 4, 5, 2u * p[0x17c3], 3, sequence);
+}
+
 /* The exact original airborne Give12 sample enters20B9B0/20DA18.
  * Saved HP zero declines recovery without MT.431504 selects20BA0C,
  * whose already0701+SEQ4 arm returns1 without restarting the clip. */
@@ -5012,15 +5022,13 @@ static int r104_airborne_retap(const gh_enemy_actor *enemy, const uint8_t *p,
       enemy->entry.object.view.size < 0x1944 || !r104_em03_damage_receiver(enemy, p) ||
       !gh_actor_motion_r104_wall_resource(&enemy->motion.motion.b) || word(p + 0x2f4) != 0x10701u ||
       half(p + 0x54a) || word(p + 0x17ac) || word(p + 0x17b4) != 12 || word(p + 0x16d0) != 0x24201002u ||
-      word(p + 0x16d4) != 0x08001000u || half(p + 0x3ac) != 4 || p[0x17c3] ||
+      word(p + 0x16d4) != 0x08001000u || half(p + 0x3ac) != 4 ||
       !registered_player_take(enemy, &enemy->hitareas.units[0], player, 0x203) ||
       word(enemy->hitareas.units[0].bytes + 0x44) != 0x0012000au ||
       word(enemy->hitareas.units[0].bytes + 0x4c) != 12 || word(player->bytes + 0x2f4) != 0x10b00u ||
       word(player->bytes + 0x5e8) != 29)
     return 0;
-  const gh_actor_motion *motion = &enemy->motion.motion;
-  return registered_reaction_call(&enemy->entry, motion, 0, 0) && motion->motion.frames == 55 &&
-         arena_motion_sample_pair(motion, p, 0xabc, 0xac0, 5, 0, 3, 4);
+  return r104_kick_fall_sample(enemy, p, 4);
 }
 
 /* The original amplified Give12 chooses the EM03 fall and doubles its power. */
@@ -13858,8 +13866,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int r104_ordinary =
         r104_punch &&
         ((half(p + 0x2f4) == 0x1500 && p[0x2f6] == 1 && r104_ordinary_punch_probes(enemy, p)) ||
-         (p[0x2f5] == 0x23 && !r104_attack_braced(p)) || p[0x2f5] == 0x6c ||
+         ((p[0x2f5] == 0x23 || word(p+0x2f4) == 0x12100u) && !r104_attack_braced(p)) ||
+         p[0x2f5] == 0x6c ||
          r104_light_square_action(word(p + 0x2f4)) || r104_rear_evade_square_sample(enemy, p) ||
+         r104_idle_square_sample(enemy,p,0) ||
          /* The live1A58 grab loses superarmor before its SEQ800 window ends. */
          (word(p + 0x2f4) == 0x14b00u && half(p + 0x3ac) == 0x800u && word(p + 0x16d0) == 0x24200002u));
     const int r104_recovery =
@@ -13871,7 +13881,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * lifetimes.20B390 tests the real800000 behavior bit; the certified
      * unbraced9D0/9D8 predecessor must keep the ordinary probes. */
     const int r104_braced =
-        r104_punch && ((p[0x2f5] == 0x21 && !r104_front_take_call(enemy, p)) || r104_square_brace);
+        r104_punch && (word(p+0x16d0)&0x800000u) &&
+        ((p[0x2f5] == 0x21 && !r104_front_take_call(enemy, p)) || r104_square_brace);
     /* Give12 from default set1 ID29 uses the same original dep0250 probes
      * at the rear of the charge and during the melee ending contact. */
     const int em03_combo=half(p+0x2f4)==0x1600&&p[0x2f6]<=1;
@@ -13977,8 +13988,22 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int brace_windup=r104_brace_is_exposed(p);
     /* 20A178's phase-zero contact gate has no exclusion for the original
      * dep0250 recovery at 00/6C/01. The unbraced Give12 uses its standing probes. */
-    const int reverse_recovery=half(p+0x2f4)==0x6c00&&p[0x2f6]==1&&!half(p+0x3ac)&&
-        (word(p+0x16d0)&0x80e420u)==0x400u&&!(word(p+0x16d4)&0x4180440u);
+    /*23CDB0/2705D8 publishes action0 after the completed6C sample.
+     *Receive still owns that same terminal C1 before the next idle bind;
+     *20A178 has no new action0 immunity or counter-selection rule. */
+    const gh_actor_motion *wait_end = &enemy->motion.motion;
+    const int r104_ended_wait =
+        word(p + 0x2f4) == 0 && !half(p + 0x3ac) && word(p + 0x16d0) == 0x24200402u &&
+        word(p + 0x16d4) == 0x08001000u &&
+        (call->phase ? half(p + 0x54a) > 0 && word(p + 0x17ac) > 12 : half(p + 0x54a) > 12) &&
+        word(p + 0x17b4) == 12 && word(p + 0x17ac) == half(p + 0x54a) + 12u &&
+        word(p + 0x17ac) <= half(p + 0x548) && p[0x436] && wait_end->motion.frames == 57 &&
+        gh_actor_motion_r104_wall_call(wait_end, 10) && gh_actor_motion_r104_wall_row(wait_end, 0x1a30) &&
+        wait_end->sequence_time == 56.0f && word(p + 0x41c) == 0x42600000u &&
+        word(p + 0x430) == 0x42600000u && r104_square_track(wait_end, p, R104_WAIT);
+    const int reverse_recovery =
+        r104_ended_wait || (half(p + 0x2f4) == 0x6c00 && p[0x2f6] == 1 && !half(p + 0x3ac) &&
+                            (word(p + 0x16d0) & 0x80e420u) == 0x400u && !(word(p + 0x16d4) & 0x4180440u));
     const int r104_back_circle=back_circle&&grab_windup&&!p[0x2f7]&&
         r104_em03_damage_receiver(enemy,p)&&word(body->bytes+0x4c)==25&&
         rank==1&&!body->state->heat[0x10];
@@ -14025,7 +14050,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int r104_getup_kick = triangle && source == player && word(player->bytes + 0x2f4) == 0x10b00u &&
                                 word(body->bytes + 0x44) == 0x0012000au && r104_getup_kick_sample(enemy, p);
     /* 20B528 tests bit 8 before the airborne selector. The same
-     * ABC fall which exposed SEQ4 now reports 218 on the ground. */
+     * ABC/AC4 fall which exposed SEQ4 now reports 218 on the ground. */
     const int r104_landing =
         triangle && rank == 1 && source == player && word(p + 0x2f4) == 0x10701u &&
         half(p + 0x3ac) == 0x218 && word(p + 0x16d0) == 0x24201002u && word(p + 0x16d4) == 0x08001000u &&
@@ -14034,9 +14059,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         gh_actor_motion_r104_wall_resource(&enemy->motion.motion.b) &&
         registered_player_take(enemy, body, player, 0x203) &&
         (call->phase ? word(p + 0x17ac) > 12 : half(p + 0x54a) > 12) &&
-        registered_reaction_call(&enemy->entry, &enemy->motion.motion, 0, 0) &&
-        enemy->motion.motion.motion.frames == 55 &&
-        arena_motion_sample_pair(&enemy->motion.motion, p, 0xabc, 0xac0, 5, 0, 3, 0x218);
+        r104_kick_fall_sample(enemy, p, 0x218);
     const int r104_corpse =
         triangle && rank == 1 && source == player && r104_corpse_kick_sample(enemy, p, player);
     const int r104_retap =
@@ -14340,7 +14363,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 20A4CC..20A574 tests SEQ100 and the published Take kind, not
          * EM00 versus EM03 or the current attack row.  Keep the same live
          * default owner, unarmed selectors and retained Give contract. */
-        const int canonical_square=effect==7&&registered_default_contact_profile(enemy,p,effect,1);
+        const int canonical_square=effect==7&&(registered_default_contact_profile(enemy,p,effect,1)||
+            /* Same original20A4CC Heat/power path for the certified own20 sample. */
+            r104_braced20_critical_sample(enemy,p));
         const int armed_square=em27_punch&&swing_square;
         const int balcony_combo=balcony_strike&&(amplified_triangle||balcony_square_grab)&&owned_reaction_invocation(enemy)&&
             ((word(p+0x2f4)==0x11600&&md0_attack_sample(&enemy->motion.motion,p,0x11600,0,half(p+0x3ac)))||
@@ -14711,7 +14736,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           call->phase = 5;
           return GH_ACTOR_MOTION_OK;
         }
-        if(r104_braced||r104_braced_triangle||r104_braced_kick){
+        /* 20A584 may have cleared800000 since r104_braced was computed.
+         * Original20B394 reads the current behavior, after the critical debit. */
+        if((r104_braced&&(behavior&0x800000u))||r104_braced_triangle||r104_braced_kick){
             /* Original 20B394/20B8A8 calls 26A338 and preserves the live Move. */
             if(((flags&0x12cu)&&!r104_getup_kick)||(status&0x04080040u)||!half(p+0x54a))
                 return stop(frontier,0x20af20);
@@ -15841,7 +15868,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                  * dep250 through447260 ->274310 (short timer), then7C,
                  * and only afterward20D358 resets17BF with its MT draw. */
                 const int r104_chain_kick_counter =
-                    r104_triangle && source == player && r104_unamplified_chain(enemy, p) &&
+                    r104_triangle && source == player && (r104_unamplified_chain(enemy, p) || r104_ended_wait) &&
                     half(p + 0x54a) && word(p + 0x17b4) == 12 && word(body->bytes + 0x4c) == 12 &&
                     word(p + 0x17ac) == half(p + 0x54a) + 12u && word(p + 0x17ac) <= half(p + 0x548);
                 const int r104_counter = r104_chain_kick_counter || r104_chain_counter || r104_combo19 ||
@@ -16060,6 +16087,14 @@ static int r104_punch_result(const gh_enemy_actor *enemy, const uint8_t *p, unsi
       word(p + 0x17ac) == half(p + 0x54a) &&
       word(p + 0x17b4) == word(enemy->hitareas.units[0].bytes + 0x4c))
     return power == word(enemy->hitareas.units[0].bytes + 0x4c);
+  /* 20BDDC selected0101 after20A584 cleared superarmor; the old20
+   * C1 still owns stun and impact, with the exact doubled paid ledger. */
+  if (r104_braced20_critical_sample(enemy, p)) {
+    const unsigned raw = word(enemy->hitareas.units[0].bytes + 0x4c), paid = 2u * raw;
+    const unsigned hp = half(p + 0x54a), saved = word(p + 0x17ac);
+    return power == raw && word(p + 0x2f4) == 0x101u && word(p + 0x16d0) == 0x24200002u && hp &&
+           saved <= half(p + 0x548) && saved == hp + paid && word(p + 0x17b4) == paid;
+  }
   /*20BDDC selects0101 for a live critical hit;20BB9C selects02 at
    * zeroHP. Consume this same C1 and exact doubled ledger at208DC0
    * and271CF8, without replaying the counter RNG or reconstructing HP. */

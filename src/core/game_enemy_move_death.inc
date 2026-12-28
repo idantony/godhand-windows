@@ -594,19 +594,26 @@ static int arena_pair_drop_domain(const gh_enemy202_move *s)
 /* 273D30's ordinary mode-one call uses the dying actor's F0 alias. Its
  * released clip is no longer a source of either the position or the item. */
 /* Like 25F1F0's currency branch, a successful pity roll keeps the R104
- * boss in phase 5. Authenticate the final ACC/AD4 call through item spawn. */
+ * boss in phase 5. Keep the final call through item spawn. 25EBA4 uses
+ * ACC/AD4 for standing death, while 25EE9C binds B44 on a SEQ200 fall. */
 static int r104_retained_fallback_drop(const gh_enemy202_move *s)
 {
   if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion)
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
-  if (!gh_actor_motion_r104_wall_call(m, 5) || m->b.resource_bytes < 0xadc ||
+  if (!gh_actor_motion_r104_wall_resource(&m->b) || m->b.resource_bytes < 0xadc ||
       m->b.model != &s->enemy->entry.initialize.model.model)
     return 0;
   const uint8_t *p = m->b.model->root.bytes;
-  return word(p + 0x2f4) == 0x50202u && !half(p + 0x54a) && p[0x436] &&
-         (word(p + 0x16d4) & 0x101002u) == 0x1002u && word(p + 0x560) == 0xffff &&
-         (gh_actor_motion_r104_wall_row(m, 0xacc) || gh_actor_motion_r104_wall_row(m, 0xad4));
+  if (word(p + 0x2f4) != 0x50202u || half(p + 0x54a) || !p[0x436] ||
+      (word(p + 0x16d4) & 0x101002u) != 0x1002u || word(p + 0x560) != 0xffff)
+    return 0;
+  if (gh_actor_motion_r104_wall_call(m, 5))
+    return gh_actor_motion_r104_wall_row(m, 0xacc) || gh_actor_motion_r104_wall_row(m, 0xad4);
+  return half(p + 0x3ac) == 0x208 && m->motion.frames == 61 && bound_recovery_row(s, 0xb44) &&
+         (gh_r104_fatal_contact(p) || (!word(p + 0x17ac) && word(p + 0x17b4) == 12)) &&
+         m->blend_frames == 5 && m->flags == 2u * p[0x17c3] &&
+         gh_actor_motion_matches_enemy_call(&s->enemy->entry, m, 2, 0, 0);
 }
 
 /* EM05 uses the same ordinary25F1F0 ->2923E8 lottery. 2A8718 has

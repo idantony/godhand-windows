@@ -239,6 +239,34 @@ static int r104_rear_evade_square_sample(const gh_enemy_actor *enemy, const uint
          arena_motion_sample_pair(m, p, 0x194c, 0x1950, 3, 0x40u | 2u * p[0x17c3], 1, 0);
 }
 
+/* 211DE4 selects original18F0/18F4 idle,91 frames with no flags.
+ * A normal Give07 uses the same selector-two Take as an ordinary attack;
+ * retain the published idle C1 until Move binds the selected reaction. */
+static int r104_idle_square_sample(const gh_enemy_actor *enemy, const uint8_t *p, int debit_ready)
+{
+  if (!enemy || !p || !r104_combo_give(enemy) ||
+      !gh_actor_motion_r104_wall_resource(&enemy->motion.motion.b) || half(p + 0x3ac) ||
+      word(p + 0x16d4) != 0x08001000u || p[0x17c3] > 1 || p[0x17b9] != 2 || p[0x17ba] != 2 ||
+      p[0x17bb] != 1 || p[0x17bc] != 2 || p[0x17bd] != 2 || !isfinite(number(p + 0x1740)) ||
+      number(p + 0x1740) > 0 || !isfinite(number(p + 0x1734)) || number(p + 0x1734) > 0)
+    return 0;
+  const unsigned state = word(p + 0x2f4), hp = half(p + 0x54a),
+                 raw = word(enemy->hitareas.units[0].bytes + 0x4c);
+  if (!hp || hp > half(p + 0x548))
+    return 0;
+  if (state == 0x10000u) {
+    if (word(p + 0x16d0) != 0x24200402u || hp <= raw)
+      return 0;
+  } else if ((state != 1u && state != 0x101u) || word(p + 0x16d0) != 0x24200002u ||
+             word(p + 0x17ac) > half(p + 0x548) || word(p + 0x17ac) != hp + raw || word(p + 0x17b4) != raw)
+    return 0;
+  if (debit_ready && word(p + 0x17ac) != hp)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  return m->motion.frames == 91 && gh_actor_motion_r104_wall_call(m, 10) &&
+         arena_motion_sample_pair(m, p, 0x18f0, 0x18f4, 10, 2u * p[0x17c3], 0, 0);
+}
+
 static int r104_light_square_action(uint32_t state)
 {
   /* 24CEC8 recovery can already have selected evade, short attack
@@ -269,6 +297,36 @@ static int r104_light_square_sample(const gh_actor_motion *m, const uint8_t *p, 
  * publishes SEQ100. 19BC's15..91 interval and19D0's own authored
  * critical windows share the original debit/result path. The outgoing
  * Give can clear status400 or set behavior100000 without replacing C1. */
+/* Original20A574 doubles Give, then20A578..588 clears800000.
+ * That same issued20 C1 survives the debit and20BDDC's0101 selection.
+ * The pre-clear24A receipt must not become a cached superarmor return. */
+static int r104_braced20_critical_sample(const gh_enemy_actor *enemy, const uint8_t *p)
+{
+  if (!enemy || !p || !r104_combo_give(enemy) ||
+      (word(p + 0x16d0) != 0x24a00002u && word(p + 0x16d0) != 0x24200002u) ||
+      (word(p + 0x16d4) & ~0x400u) != 0x08001000u || half(p + 0x3ac) != 0x900 || p[0x17b9] != 2 ||
+      p[0x17ba] != 2 || p[0x17bb] != 1 || p[0x17bc] != 2 || p[0x17bd] != 2 ||
+      !isfinite(number(p + 0x1740)) || number(p + 0x1740) > 0 || !isfinite(number(p + 0x1734)) ||
+      number(p + 0x1734) > 0)
+    return 0;
+  const unsigned state = word(p + 0x2f4), hp = half(p + 0x54a),
+                 paid = 2u * word(enemy->hitareas.units[0].bytes + 0x4c);
+  if (!hp || hp > half(p + 0x548))
+    return 0;
+  if (state == 0x101u) {
+    if (word(p + 0x16d0) != 0x24200002u || word(p + 0x17ac) > half(p + 0x548) ||
+        word(p + 0x17ac) != hp + paid || word(p + 0x17b4) != paid)
+      return 0;
+  } else if (state != 0x01012000u || hp <= paid)
+    return 0;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  if (!gh_actor_motion_r104_wall_call(m, 10) || m->b.resource_bytes < 0x19a0 || m->motion.frames != 79)
+    return 0;
+  return arena_motion_sample_pair(m, p, 0x1990, 0x1994, 10, 2u * p[0x17c3], 5, 0x900) ||
+         arena_motion_sample_pair(m, p, 0x1990, 0x1998, 10, 2u * p[0x17c3], 5, 0x900) ||
+         arena_motion_sample_pair(m, p, 0x1990, 0x199c, 10, 2u * p[0x17c3], 5, 0x900);
+}
+
 static int r104_critical_melee_combo_sample(const gh_enemy_actor *enemy, const uint8_t *p)
 {
   if (!enemy || !p || enemy->entry.object.view.size < 0x1944 ||
@@ -276,7 +334,7 @@ static int r104_critical_melee_combo_sample(const gh_enemy_actor *enemy, const u
     return 0;
   const gh_actor_motion *m = &enemy->motion.motion;
   const unsigned state = word(p + 0x2f4), seq = half(p + 0x3ac);
-  if ((state != 0x11500u && state != 0x11600u && state != 0x101u && state != 2u) || (seq & ~3u) != 0x900u ||
+  if ((state != 0x11500u && state != 0x11600u && state != 0x14b00u && state != 0x101u && state != 2u) || (seq & ~3u) != 0x900u ||
       (word(p + 0x16d0) & ~0x100000u) != 0x24200002u || (word(p + 0x16d4) & ~0x400u) != 0x08001000u ||
       !gh_actor_motion_r104_wall_call(m, 10) || p[0x17b9] != 2 || p[0x17ba] != 2 || p[0x17bb] != 1 ||
       p[0x17bc] != 2 || p[0x17bd] != 2 || !isfinite(number(p + 0x1740)) || number(p + 0x1740) > 0 ||
@@ -285,9 +343,13 @@ static int r104_critical_melee_combo_sample(const gh_enemy_actor *enemy, const u
   if (m->motion.frames == 126 && state != 0x11500u)
     return arena_motion_sample_pair(m, p, 0x19bc, 0x19c0, 10, 2u * p[0x17c3], 8, seq) ||
            arena_motion_sample_pair(m, p, 0x19bc, 0x19c4, 10, 2u * p[0x17c3], 8, seq);
- /* The critical mask comes from the sampled interval of the issued
+  /* 1A58/1A5C's35..41 mask100 overlaps21..41 mask800. The same
+   * original20A574 debit and20BDDC/20BB9C result use this own73-frame C1. */
+  if (m->motion.frames == 73 && state != 0x11500u && state != 0x11600u)
+    return m->b.resource_bytes >= 0x1a60 && r104_square_track(m, p, R104_GRAB);
+  /* The critical mask comes from the sampled interval of the issued
   * short-attack pair. 0924 also contains a critical interval. */
- return state!=0x11600u && r104_square_track(m,p,R104_MELEE);
+  return state != 0x11600u && state != 0x14b00u && r104_square_track(m, p, R104_MELEE);
 }
 
 /* Rank-one PL00 Give07. Damage, stun and impact use the same issued EM03 clip. */
@@ -312,7 +374,7 @@ static int r104_suppressed_critical_sample(const gh_enemy_actor *enemy, const ui
   const int cleared =
       s->damage.phase && s->damage.cleared_amplification && half(p + 0x17ca) == 10 && seq == 0x800;
   if ((!before && !cleared) ||
-      (state != 0x11600u && state != 0x11500u && state != 1u && state != 2u && state != 0x01006900u))
+      (state != 0x11600u && state != 0x11500u && state != 0x14b00u && state != 1u && state != 2u && state != 0x01006900u))
     return 0;
   const uint8_t *r = m->b.resource;
   unsigned expected;
@@ -322,6 +384,9 @@ static int r104_suppressed_critical_sample(const gh_enemy_actor *enemy, const ui
   else if (m->motion.frames == 62 && state != 0x11600u && m->motion.offset == word(r + 0x19d0) &&
            (m->sequence_offset == word(r + 0x19d4) || m->sequence_offset == word(r + 0x19dc)))
     expected = 5;
+  else if(m->motion.frames==73&&state!=0x11600u&&state!=0x11500u&&m->b.resource_bytes>=0x1a60&&
+          m->motion.offset==word(r+0x1a58)&&m->sequence_offset==word(r+0x1a5c))
+    expected=4;
   else
     return 0;
   uint16_t count, flags;
@@ -340,6 +405,13 @@ static int r104_attack_square_take(const gh_enemy_actor *enemy, const uint8_t *p
       !gh_actor_motion_r104_wall_resource(&enemy->motion.motion.b) || !r104_combo_give(enemy))
     return 0;
   const gh_actor_motion *m = &enemy->motion.motion;
+  if (r104_idle_square_sample(enemy, p, debit_ready))
+    return 1;
+  if (r104_braced20_critical_sample(enemy, p)) {
+    const unsigned hp = half(p + 0x54a), paid = 2u * word(enemy->hitareas.units[0].bytes + 0x4c);
+    /* Keep only the positive-HP branch; depleted20 remains unsupported. */
+    return hp > paid && hp <= half(p + 0x548) && (!debit_ready || word(p + 0x17ac) == hp);
+  }
   if (r104_suppressed_critical_sample(enemy, p)) {
     const unsigned hp = half(p + 0x54a), saved = word(p + 0x17ac),
                    raw = word(enemy->hitareas.units[0].bytes + 0x4c);
@@ -348,7 +420,7 @@ static int r104_attack_square_take(const gh_enemy_actor *enemy, const uint8_t *p
     if (debit_ready)
       return hp && saved == hp;
     if (hp)
-      return word(p + 0x2f4) == 0x11600u || word(p + 0x2f4) == 0x11500u;
+      return word(p + 0x2f4) == 0x11600u || word(p + 0x2f4) == 0x11500u || word(p+0x2f4)==0x14b00u;
     return word(p + 0x2f4) == 2u && saved && saved <= raw && saved <= half(p + 0x548) &&
            word(p + 0x17b4) == raw;
   }
@@ -363,7 +435,7 @@ static int r104_attack_square_take(const gh_enemy_actor *enemy, const uint8_t *p
     if (debit_ready)
       return hp && saved == hp;
     if (hp)
-      return word(p + 0x2f4) == 0x11500u || word(p + 0x2f4) == 0x11600u;
+      return word(p + 0x2f4) == 0x11500u || word(p + 0x2f4) == 0x11600u || word(p+0x2f4)==0x14b00u;
     return saved && saved <= paid && saved <= half(p + 0x548) && word(p + 0x17b4) == paid;
   }
   /* The issued rear evade shares ordinary selector-two Take probes.
@@ -411,12 +483,21 @@ static int r104_attack_square_take(const gh_enemy_actor *enemy, const uint8_t *p
     return behavior == 0x24a00002u && status == 0x08001400u && m->motion.frames == 79 &&
            gh_actor_motion_r104_wall_call(m, 10) && (seq == 0 || seq == 0x800) &&
            arena_motion_sample_pair(m, p, 0x1990, 0x1994, 10, 2u * p[0x17c3], 5, seq);
-  /* 232500 selects 19E8 for the wide sweep and retains the previous
-   * sequence (t1=1). It does not issue the release used by 2269F0. */
-  if (state == 0x12100u || (state == 2 && !m->original_call.release_previous && m->motion.frames == 61))
-    return behavior == 0x24a00002u && status == 0x08001400u && m->motion.frames == 61 &&
-           registered_reaction_call(&enemy->entry, m, 2u, 0) &&
-           arena_motion_sample_pair(m, p, 0x19b4, 0x19b8, 10, 2u * p[0x17c3], 2, 0);
+  /* 226450 selects19B4/19B8.2264F0/4F4 calls2A8578 with rawt1=0,
+   * releasing the prior C1. Its25..26 Give can remove superarmor and
+   *2266A8..D4 clears status400, while the same61-frame clip remains.
+   *232500/19E8 below is a separate no-release wide-sweep invocation. */
+  if (state == 0x12100u || (state == 2 && m->original_call.release_previous && m->motion.frames == 61))
+    /* The original25..26 Give1 interval can hit PL00 first.260B30
+     * leaves behavior100000 alongside the live800000 brace, while
+     *2266A8..D4 clears status400 as soon as that actual interval is sampled.
+     * The incoming published Take remains independently authenticated. */
+    return ((((behavior == 0x24a00002u && status == 0x08001400u) ||
+              (behavior == 0x24200002u && status == 0x08001000u)) &&
+             (seq == 0 || seq == 0x10)) ||
+            (behavior == 0x24b00002u && status == 0x08001000u && seq == 1)) &&
+           m->motion.frames == 61 && gh_actor_motion_r104_wall_call(m, 10) &&
+           arena_motion_sample_pair(m, p, 0x19b4, 0x19b8, 10, 2u * p[0x17c3], 2, seq);
   if (state == 0x14500u || (state == 2 && !m->original_call.release_previous))
     return ((behavior == 0x24a00002u && !seq) || (behavior == 0x24b00002u && seq == 1)) &&
            status == 0x08001400u && m->motion.frames == 43 &&
@@ -527,9 +608,14 @@ static int r104_getup_kick_sample(const gh_enemy_actor *enemy, const uint8_t *p)
   if (!((seq == 0x208 && behavior == 0x24a00002u) || (!seq && behavior == 0x24200002u)))
     return 0;
   const gh_actor_motion *m = &enemy->motion.motion;
-  return gh_actor_motion_r104_wall_resource(&m->b) && m->motion.frames == 79 &&
-         registered_reaction_call(&enemy->entry, m, 2u, 0) &&
-         arena_motion_sample_pair(m, p, 0xb14, 0xb18, 10, 2u * p[0x17c3], 2, seq);
+  /*257948 also selects the original B04/B08 getup. Its89-frame
+   *SEQ keeps208 on0..37, then10 on65..89. Both calls retain C1;
+   *the existing live brace branch still precedes the grounded test. */
+  return gh_actor_motion_r104_wall_resource(&m->b) && registered_reaction_call(&enemy->entry, m, 2u, 0) &&
+         ((m->motion.frames == 79 &&
+           arena_motion_sample_pair(m, p, 0xb14, 0xb18, 10, 2u * p[0x17c3], 2, seq)) ||
+          (m->motion.frames == 89 &&
+           arena_motion_sample_pair(m, p, 0xb04, 0xb08, 10, 2u * p[0x17c3], 2, seq)));
 }
 
 static int r104_attack_braced(const uint8_t *p)

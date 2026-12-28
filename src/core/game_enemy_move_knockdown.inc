@@ -1598,6 +1598,10 @@ static int r104_triangle_flip_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (s->substate67_stage == 230 && s->substate67_motion.active)
     return gh_actor_motion_matches_pending_enemy_call(e, &s->substate67_motion, m, row, row + 4, 0, 3,
                                                       2u * p[0x17c3], 1);
+  /* The successful20B630 ground recovery need not wait for ABC's
+   * end byte. Its exact refunded218 sample owns this immediate flip. */
+  if (!p[0x2f6] && !m->original_call.release_previous && gh_r104_refunded_ground_flip(&m->b))
+    return 1;
   /* B2C's SEQ200 expires mid-clip. The selected row remains bound. */
   if (gh_actor_motion_r104_wall_call(m, 3) && ((m->motion.frames == 71 && bound_recovery_row(s, 0xb2c)) ||
                                                (m->motion.frames == 77 && bound_recovery_row(s, 0xb34))))
