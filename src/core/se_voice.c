@@ -15168,6 +15168,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
            (v->registered_r603_pair3e && registered_finite_voice_profile(s,v,NULL) &&
             r603_pair3e_voice(v,NULL,NULL)),
        (r301_hatch_voice(v) || (v->registered_r801_a8 && registered_finite_voice_profile(s,v,NULL)) ||
+        (v->registered_finite_voice && !v->info.bank && v->info.program == 7 &&
+         h(v->descriptor+0x28)==20 && em0f_hold4f_voice(v,NULL,NULL) &&
+         registered_finite_voice_profile(s,v,NULL)) ||
         registered_object_core_cue(v, v->info.bank, v->info.program, v->descriptor, NULL) ||
         (v->registered_r700_player37 && registered_finite_voice_profile(s,v,NULL) &&
          r700_player37_voice(v,NULL)))

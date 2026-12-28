@@ -33,7 +33,7 @@ static int paired_hold_owner(const gh_actor_model *m, const gh_title_player_view
 {
   return m && a && a->bytes && a->size >= GH_TITLE_PLAYER_BYTES && m->root.bytes == a->bytes &&
          m->native_identity == m && m->ready && m->parts_ready && m->part_count && m->work &&
-         (m->work->room == 0x101 || m->work->room == 0x700 || m->work->room == 0x704 ||
+         (m->work->room == 0x101 || m->work->room == 0x301 || m->work->room == 0x700 || m->work->room == 0x704 ||
           m->work->room == 0x607 || m->work->room == 0x804 || m->work->room == 0x702 ||
           m->work->room == 0x701 || m->work->room == 0x200 || m->work->room == 0x602) &&
          a->original_vtable214 == 0x41d220 && w(a->bytes + 0x214) == 0x41d220 &&
@@ -81,7 +81,7 @@ static const uint8_t *paired_hold_record(const gh_actor_model *m, const gh_title
   const uint8_t *em0f=gh_effect_em0f_player_hold_record(m,a);
   if(em0f)return em0f;
   /* Only the borrowed 1014/1018 call above belongs to R101. */
-  if (!paired_hold_owner(m, a) || m->work->room == 0x101 || !m->motion_owner)
+  if (!paired_hold_owner(m, a) || m->work->room == 0x101 || m->work->room == 0x301 || !m->motion_owner)
     return NULL;
   const gh_actor_motion *x = m->motion_owner;
   const uint8_t *p = a->bytes;

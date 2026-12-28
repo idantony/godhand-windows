@@ -169,7 +169,8 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
     if (!call->complete || !call->release_previous || call->model != m || call->work != m->work ||
         call->resource != data || call->resource_bytes != n || call->motion_offset != s->motion.offset ||
         call->candidate_offset != o ||
-        call->start_frame_bits != (em26_pair && m->root.bytes[0x2f6] >= 4 ? 0x3f800000u : 0u) ||
+        /* Pair parameters above already validate the lender-specific first frame. */
+        call->start_frame_bits != (em26_pair ? s->start_frame_bits : 0u) ||
         call->flags || call->blend_frames != s->blend_frames)
       return 0;
     borrowed=state==0x00030801u;
@@ -230,7 +231,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
         !em26_pair && !em64_hold && !em65_hold && !em76_hold && !em0f_hold) ||
        !span(resource->file_extent, row, 8) || s->motion.offset != w(data + row) ||
        s->sequence_offset != w(data + row + 4) ||
-       s->start_frame_bits != (em26_pair && m->root.bytes[0x2f6] >= 4 ? 0x3f800000u : 0u) || s->flags ||
+       (!em26_pair && s->start_frame_bits) || s->flags ||
        s->blend_frames != ((r104_pair_phase && r104_pair_phase != 1) ||
                                    (long_grab && (state == 0x00070b01 || dead_long)) || paired_release ||
                                    borrowed || (em26_pair && m->root.bytes[0x2f6] >= 4)

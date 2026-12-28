@@ -2,6 +2,7 @@
 #define GH_GAME_ACTOR_MOTION_R701_EM26_PAIR_H
 #include "game_actor_motion_r701_em26.h"
 #include "game_actor_motion_r605_em11.h"
+#include "game_actor_motion_r301_em71_pair.h"
 static inline unsigned gh_r701_em26_pair_row(unsigned phase)
 {
   return phase < 2 ? 0x102c : phase < 4 ? 0x1014 : phase < 6 ? 0x1024 : phase < 8 ? 0x101c : 0;
@@ -9,6 +10,7 @@ static inline unsigned gh_r701_em26_pair_row(unsigned phase)
 static inline int gh_r701_em26_pair_lender(const gh_enemy_entry *e, const gh_boot_work *work)
 {
   const gh_actor_model *m = e ? &e->initialize.model.model : NULL;
+  if(gh_r301_em71_pair_source(e,work))return 1;
   return e && work && e->b.work == work && e->published && m->motion_owner &&
          m->motion_owner->b.model == m &&
          ((work->room == 0x101 && gh_r101_em0f_pair_resource(&m->motion_owner->b)) ||
@@ -37,7 +39,21 @@ static inline int gh_r701_em26_pair_parameters(const gh_actor_motion_bindings *b
       b->resource != e->resource.bytes || b->resource_bytes != e->resource.size)
     return 0;
   const unsigned phase = b->model->root.bytes[0x2f6], row = gh_r701_em26_pair_row(phase);
-  return row && !flags && start == (phase >= 4 ? 0x3f800000u : 0u) && blend == (phase >= 4 ? 3u : 0u) &&
-         mot == gh_r702_word(b->resource + row) && seq == gh_r702_word(b->resource + row + 4);
+  /*11CA78 indexB uses102C/1030;11CBC4 indexC uses1014/1018.
+   *Both original23A300 calls use start0/blend0/flags0/release1.
+   *11CD88 indexD uses1024/1028 at start0/blend3 for the real EM71 pair.
+   *11CE60 index E selects 101C/1020 with the same blend on escape. */
+  if (gh_r301_em71_pair_source(e, b->work)) {
+    const uint8_t *owner = e->object.view.bytes;
+    if ((gh_r702_word(owner + 0x2f4) & 0xffffu) == 0x6c00u) {
+      if (phase != 5 && phase != 7)
+        return 0;
+    } else if ((phase >= 6) != (owner[0x2f6] >= 6))
+      return 0;
+  }
+  return row && !flags &&
+         start == (phase >= 4 && !gh_r301_em71_pair_source(e, b->work) ? 0x3f800000u : 0u) &&
+         blend == (phase >= 4 ? 3u : 0u) && mot == gh_r702_word(b->resource + row) &&
+         seq == gh_r702_word(b->resource + row + 4);
 }
 #endif

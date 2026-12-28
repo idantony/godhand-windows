@@ -1,10 +1,27 @@
 #include "../core/game_actor_motion_r301_em0c_grab.h"
 #include "../core/game_actor_motion_r602_em64_grab.h"
+#include "../core/game_actor_motion_r301_em71_grab.h"
 static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_actor *enemy,unsigned argument,uint32_t *frontier)
 {
  gh_game_services*s=context;
  uint8_t*p=s->title_player.view.bytes;
  const int em27=original_em27_grab_attacker(s,enemy);
+ /* Original2359EC writes4F00 then invokes129718 with arg4. Keep the
+  * actual caught EMS/model and retained FEC/FF0 C1, not the old4B action. */
+ const gh_actor_model *em71_model = enemy ? &enemy->entry.initialize.model.model : NULL;
+ gh_enemy_ems_live em71_live = {0};
+ const int em71_grab =
+     argument == 4 && enemy && enemy->stage == 13 && enemy->entry.published && enemy->entry.handle &&
+     enemy->entry.object.view.bytes && enemy->entry.object.view.size >= 0x1978 && s->b.work &&
+     enemy->entry.b.work == s->b.work && enemy->entry.b.init == s->b.init && s->b.work->room == 0x301 &&
+     enemy->motion.motion.b.model == em71_model &&
+     em71_model->root.bytes == enemy->entry.object.view.bytes &&
+     u32(enemy->entry.object.view.bytes + 0x2f4) == 0x4f00u &&
+     (u32(enemy->entry.object.view.bytes + 0x3ac) & 1u) && gh_r301_em71_grab_row(&enemy->motion.motion) &&
+     !gh_enemy_ems_live_at(s->enemies, enemy->entry.handle, &em71_live) && em71_live.enemy202 == enemy &&
+     !em71_live.devil && em71_live.model == em71_model && em71_live.actor == &enemy->entry.object &&
+     em71_live.move202 && em71_live.move202->runtime.entry == &enemy->entry &&
+     em71_live.move202->runtime.motion == &enemy->motion.motion;
  const int balcony=enemy&&enemy->entry.b.init==s->b.init&&enemy->entry.b.work==s->b.work&&
      gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model);
  const int em27_escape=argument==0x1d&&(em27||balcony)&&(s->b.work->room==0x101||
@@ -156,7 +173,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
      (s->b.work->room != 0x100 && !em27 && !r102_em00 && !east_em00 && !west_em00 && !owned_short &&
       !owned_escape && !long_grab && !arena && !arena_em03 && !em0a_grab && !boss_em14 && !boss_em15 &&
       !r104 && !r202 && !em42_grab && !em56_grab && !em79_grab && !em25_far && !charge && !shield &&
-      !em26_grab && !em65_grab && !em64_grab && !native276_grab && !em0f64_grab && !r200_pair) ||
+      !em71_grab && !em26_grab && !em65_grab && !em64_grab && !native276_grab && !em0f64_grab && !r200_pair) ||
      !enemy || enemy->entry.b.init != s->b.init || !enemy->entry.published ||
      (s->b.work->room == 0x100 && enemy->entry.request.entry_number == 31 && !west_stamp31)) {
    *frontier = 0x129718;
@@ -176,7 +193,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
   *126770 abort/cooldown/manager minimum and native attacker handle. */
  else if(shield)selector=0x14;
  /*Original41CE10[4] is129788: class1/0C, not the EM0A9 receiver. */
- else if(em26_grab)selector=0xc;
+ else if(em71_grab||em26_grab)selector=0xc;
  /* 41CE10[12,14] ->1297C4,1297DC. */
  else if(em79_grab)selector=argument==14?0x13:0x11;
  /*41CE10[16/17] ->1297F4/129800: native PL00 class1/15 or16. */

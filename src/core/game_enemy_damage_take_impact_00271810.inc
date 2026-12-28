@@ -107,7 +107,8 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call, c
                             (call->effect == 0x2e || transform_critical_kick(entry, call, body, player));
   const int native_wake2a =
       enemy && call->effect == 0x2a && call->reacted &&
-      (gh_r702_wake2a_post(enemy, player) || em56_wake2a_post(enemy, player) ||
+      (r103_em03_wake_fatal(enemy,player,0x2a,(int32_t)word(body->bytes+0x4c)) ||
+       gh_r702_wake2a_post(enemy, player) || em56_wake2a_post(enemy, player) ||
        r104_wake2a_short_contact(enemy, player, 0x2a, (int32_t)word(body->bytes + 0x4c)));
   if (amplified && !armored_devil && !transform_punch && !native_wake2a &&
       !(!call->effect && r200_amplified_square_impact(enemy, body, player, p)) &&

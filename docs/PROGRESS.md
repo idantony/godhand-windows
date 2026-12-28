@@ -191,6 +191,30 @@ the full comparisons did not pass. The standalone startup check ran for
 只绘制选定帧。底层音频就绪时机和活动音效数量仍有差异，完整比对未通过。
 独立程序另做了 850 次更新的启动检查，该检查未进入赌场。
 
+### Continuous race rendering / 赛狗连续渲染
+
+A second Windows replay used the same earlier casino test build and
+turned off draw skipping. From update 5,557 through 8,570, the renderer
+presented 3,014 consecutive game frames. The run covered the race, the
+3,400-gold award and the return to the counter. Six screenshots sampled
+that interval. The native game state matched the CPU reference across
+7,868 updates. No renderer or window error was recorded.
+
+另一次 Windows 测试沿用先前的赌场测试版本，关闭了跳帧。从第 5,557 到
+第 8,570 次更新，连续呈现 3,014 帧游戏画面，覆盖比赛、领取 3,400 金币
+和返回柜台。其间保存了 6 张截图。共比对 7,868 次更新，游戏状态与 CPU
+参考一致，没有报告渲染或窗口错误。
+
+The full comparison still failed. During two earlier room changes the
+Windows run reported zero active sound effects for 12 updates each,
+while the CPU run reported seven and five. All 27 decisions to wait or
+continue matched. The test ran muted, so it cannot establish audible
+timing or playback quality.
+
+完整比对仍未通过。此前两次换场，Windows 版各有 12 次更新的活动音效
+数量为零，CPU 参考分别为 7 和 5。27 次等待或放行的判断全部一致。
+测试静音运行，尚未验证实际播放时机和听感。
+
 ### Video Poker double-up payouts / 视频扑克翻倍结算
 
 A focused test deliberately interrupted the result panel after a payout.

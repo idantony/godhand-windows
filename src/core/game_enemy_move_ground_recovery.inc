@@ -761,6 +761,14 @@ static int ground_pitch_caller(const gh_enemy202_move *s, const uint8_t *p)
                              p[0x1650] == 3 && work->room == 0x100;
   /* The FEC grab also requests 26EB20 from its ordinary stage 11
      * tail when the active sequence interval carries the pitch bit. */
+  /* The escape's own FFC sequence requests this stage-11 ground
+   * alignment from its pitch interval before the rank debit. */
+  if (s->pending_ai_pc == 0x2367c0 && s->substate67_stage == 11 && s->enemy &&
+      s->runtime.entry == &s->enemy->entry && s->runtime.entry->object.view.bytes == p &&
+      s->runtime.motion == &s->enemy->motion.motion && word(p + 0x2f4) == 0x74f00u &&
+      half(p + 0x3ac) == 0x208 && gh_r301_em71_pair_lender(s->runtime.entry, work) &&
+      bound_recovery_row(s, 0xffc))
+    return 1;
   const int em0f_grab_pitch =
       s->pending_ai_pc == 0x234d30 && s->enemy &&
       (r101_arena_em0f(s->enemy) || (s->substate67_stage == 11 && r700_wave_fec_sample(s, p)));

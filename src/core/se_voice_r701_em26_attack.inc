@@ -95,7 +95,15 @@ static int em0f_hold4f_voice(const struct voice *v, const gh_sequence_sound_proo
 {
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (!m || !gh_em0f_hold4f_binding(&m->b) || !v->source_owner || v->direct_request ||
+  /* EM71's own 1000 emits the same CORE7 at frame 29. The cue can
+   * survive the escape debit and therefore retains its source epoch. */
+  const int deck =
+      m && m->b.model == model && !v->info.bank && v->requested_program == 7 &&
+      gh_r603_attack_owner(&m->b) && m->b.work->room == 0x301 &&
+      model->enemy_entry->request.entry_number == 2 && w(model->root.bytes + 0x564) == 0x271 &&
+      (v->registered_finite_voice ||
+       (model->root.bytes[0x2f6] == 7 && gh_r301_em71_pair_lender(model->enemy_entry, m->b.work)));
+  if (!m || (!deck && !gh_em0f_hold4f_binding(&m->b)) || !v->source_owner || v->direct_request ||
       v->part_index != -1 || v->requested_bank != v->info.bank)
     return 0;
   const unsigned base = (uint16_t)v->requested_program, selected = (uint16_t)v->info.program;
@@ -148,7 +156,7 @@ static int em0f_hold4f_voice(const struct voice *v, const gh_sequence_sound_proo
                                          : phase == 3 ? 0xff4
                                          : phase == 5 ? 0x1004
                                                       : 0xffc;
-  if ((w(p + 0x2f4) & 65535u) != 0x4f00u || p[0x2f7] || p[0x17c3] ||
+  if ((w(p + 0x2f4) & 65535u) != 0x4f00u || p[0x2f7] || (!deck && p[0x17c3]) ||
       (phase != 1 && phase != 3 && phase != 5 && phase != 7) || !m->bound || !m->complete ||
       !m->sequence_valid || m->start_frame_bits || m->flags || m->blend_frames != (phase >= 4 ? 3u : 0u) ||
       !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->motion.offset != w(r + row) ||
@@ -233,7 +241,7 @@ static int em0f_player0c_sequence_voice(const struct voice *v, const gh_sequence
   if (!lender || !lender->resource.file_extent_known || lender->resource.file_extent > m->b.resource_bytes)
     return 0;
   const size_t proof_bytes = lender->resource.file_extent;
-  if (!model->work || (model->work->room != 0x101 && model->work->room != 0x700 && model->work->room != 0x701) || !m->bound ||
+  if (!model->work || (model->work->room != 0x101 && model->work->room != 0x301 && model->work->room != 0x700 && model->work->room != 0x701) || !m->bound ||
       !m->complete || !m->sequence_valid || !m->original_call.complete ||
       !m->original_call.release_previous || m->original_call.model != model ||
       m->original_call.work != m->b.work || m->original_call.resource != m->b.resource ||
@@ -280,7 +288,7 @@ static int em0f_player0c_sound_live(const struct voice *v, const uint8_t *data, 
   const gh_actor_model *m = v ? v->model : NULL;
   void *registered = NULL;
   if (!e || !m || !v->source_owner || v->direct_request || v->part_index != -1 || !m->work ||
-      (m->work->room != 0x101 && m->work->room != 0x700 && m->work->room != 0x701) || m->native_identity != m || !m->ready ||
+      (m->work->room != 0x101 && m->work->room != 0x301 && m->work->room != 0x700 && m->work->room != 0x701) || m->native_identity != m || !m->ready ||
       !m->parts_ready || m->enemy_entry || !m->root.bytes || m->root.bytes != v->em0f_player0c_root ||
       m->root.size < GH_TITLE_PLAYER_BYTES || m->root.original_vtable214 != 0x41d220 ||
       w(m->root.bytes + 0x214) != 0x41d220 || (w(m->root.bytes + 0x2fc) >> 16) != 0x100 ||

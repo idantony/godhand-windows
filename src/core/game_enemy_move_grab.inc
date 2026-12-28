@@ -287,11 +287,18 @@ static int r301_em71_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
       s->runtime.entry->object.view.bytes != p || !gh_r301_em71_turn_resource(&s->runtime.motion->b) ||
       !registered_motion(&s->runtime) || !registered_own_motion_resource(s) ||
-      invalid_registered_motion_witness(s) || word(p + 0x2f4) != (p[0x2f6] ? 0x14b00u : 0x4b00u) ||
+      invalid_registered_motion_witness(s) ||
+      (word(p + 0x2f4) != (p[0x2f6] ? 0x14b00u : 0x4b00u) &&
+       !(s->substate67_stage == 179 && word(p + 0x2f4) == 0x4f00u)) ||
       p[0x2f6] > 1 || p[0x2f7] || !heat_category(s) || heat_category(s) > 5 || s->runtime.timers->held ||
       s->runtime.timers->loose || gh_enemy_timers_room_weapon(s->runtime.timers))
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
+  /*129718 may suspend after the original4F00 write. Only its exact
+   *179 continuation retains this already published five-interval catch. */
+  if (s->substate67_stage == 179)
+    return word(p + 0x2f4) == 0x4f00u && gh_r301_em71_grab_row(m) && (half(p + 0x3ac) & 3u) &&
+           completed_interval_sample(m, p, 5);
   if (s->substate67_stage == 170 && s->substate67_motion.active && !s->substate67_motion.complete)
     return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, 0xfec,
                                                       0xff0, 0, 10, 2u * p[0x17c3], 1);
@@ -653,10 +660,13 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             if(status)return status;
             /* 235900..23592C: exactly one byte-stream draw before arg19.
              * The private stage commits it across a suspended player abort. */
-            /* 43A19C selects 2359EC, which sets mode 4F before PL00 Grab(arg4).
-             *Keep the real reach/ray result; never fabricate a captured player. */
-            if(reached&&em71_grab)return stop(s,0x2359ec,GH_ACTOR_MOTION_UNSUPPORTED);
-            if (reached && em65_grab) {
+            /*43A19C->2359EC: native bytes02F4/6/7 become zero,
+             *02F5 becomes4F, then129718 receives this enemy and arg4.
+             *There is no solid-disable prelude, variant draw or forced player pose. */
+            if (reached && em71_grab) {
+              enemy_decision(p, 0, 0x4f, 0);
+              s->substate67_stage = GRAB_PLAYER;
+            } else if (reached && em65_grab) {
               enemy_decision(p, 0, 0x5e, 0);
               s->substate67_stage = GRAB_PLAYER;
             } else if (reached && gh_r201_wave_grab_resource(&motion->b) == 1u) {
@@ -664,9 +674,9 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
                * unrelated shield/devil solid-disable prelude. */
               enemy_decision(p, 0, 0x4d, 0);
               s->substate67_stage = GRAB_PLAYER;
-            } else if (reached && (em13_grab || gh_r200_grab_resource(&motion->b) ||
-                                   gh_r501_em17_binding(&motion->b) ||
-                                   gh_r301_cannon_grab_resource(&motion->b))) {
+            } else if (reached &&
+                       (em13_grab || gh_r200_grab_resource(&motion->b) ||
+                        gh_r501_em17_binding(&motion->b) || gh_r301_cannon_grab_resource(&motion->b))) {
               /*2358D4 calls PL00 directly;2363E8 disables the solid.*/
               enemy_decision(p, 0, 0x4e, 0);
               s->substate67_stage = GRAB_PLAYER;
@@ -742,7 +752,7 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
         gh_actor_motion_status status =
             devil ? s->devil_player_grab(s->devil_grab_context, runtime->entry, 5, &pc)
                   : s->player_grab(s->player_grab_context, enemy,
-                                   em64_grab ? 21u : native276_grab ? 8u
+                                   em71_grab ? 4u : em64_grab ? 21u : native276_grab ? 8u
                                    : paired_grab     ? (p[0x2f5] == 0x59 ? 17u : em2c_grab?26u:16u)
                                    : em65_grab   ? 0x17u
                                    : em79_grab   ? (word(p+0x5f8)?14u:12u)

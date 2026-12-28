@@ -442,7 +442,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                  * R101's older special-case boolean must not suppress the
                  * same native old-SEQ release proved by the fixedF94 row. */
                 /*23D134's native21A call passes raw t1=0 as well. */
-                r500_wait || gh_r301_em0c_jump_resource(&motion->b) || r205_plain_wait || r200_em29 ||
+                r500_wait || gh_r301_em0c_jump_resource(&motion->b) || gh_r301_em71_wait_resource(&motion->b) || r205_plain_wait || r200_em29 ||
                     (r200_recovery && (dependency == 0x21a ||
                                        ((dependency == 0x200 && gh_r200_creep05_resource(&motion->b)) ||
                                         (dependency == 0x202 && gh_r200_square_resource(&motion->b))))) ||

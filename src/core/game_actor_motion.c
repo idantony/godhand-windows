@@ -355,6 +355,9 @@ static int registered_arena_projectile_resource(const gh_actor_motion_bindings *
  if(!b||!b->model||!b->work||b->work->room!=0x103||b->model->work!=b->work||
     !b->model->root.bytes||b->model->root.size<0x17c4)return 0;
  const uint8_t *p=b->model->root.bytes;
+ /* 271EB0 changes the action while retaining the outgoing MD1
+  * flight. The same R103 wall tables apply to this spent body. */
+ if(half(p+0x2f4)==0x0401 && gh_actor_motion_r103_wake_recoil_resource(b))return 1;
  if(half(p+0x54a)||
     rd(p+0x17b4)!=80||p[0x17c3]>1||p[0x1650]!=24||
     (rd(p+0x564)!=0x200&&rd(p+0x564)!=0x203)||
@@ -2048,6 +2051,31 @@ static int bound_zero_start_call(const gh_actor_motion *m,uint32_t blend)
 /* 24F958 and 250210 use the same default 548..568 rows as EM00.
  * Only a registered release can remove the attachment and let 2740D8
  * select a new mirror. Move also checks the actual typed timer slot. */
+/* In R103, EMS 6 had one HP left when the wake-up kick dealt ten.
+ * Its original MD1 resource stays bound through flight and wall impact. */
+int gh_actor_motion_r103_wake_recoil_resource(const gh_actor_motion_bindings *b)
+{
+  if (!registered_arena_md1_resource(b) || !b->work || b->work->room != 0x103 || !b->model->root.bytes ||
+      b->model->root.size < 0x17c4 || !gh_enemy_entry_model_has_registered_resource(b->model) ||
+      b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
+      b->borrowed_resource_handle || b->borrowed_resource_snapshot_known || b->borrowed_sequence_resource)
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const uint8_t *p = b->model->root.bytes;
+  return e->request.entry_number == 6 && e->request.appearance == 24 &&
+         gh_enemy204_is_r103_entry(&e->request, 0x103) && e->initialize.model.occurrence == 1 &&
+         e->resource.kind == 0x204 && e->resource.file_extent_known &&
+         e->resource.file_extent <= e->resource.size && e->resource.file_extent == 5274560u &&
+         e->object.view.original_vtable214 == 0x4479c8u && rd(p + 0x214) == 0x4479c8u &&
+         half(p + 0x2fe) == 0x204 && half(p + 0x640) == 6 && p[0x1650] == 24 &&
+         ((half(p + 0x2f4) == 0x301 && p[0x2f6] <= 3 && !p[0x2f7]) ||
+          (half(p + 0x2f4) == 0x401 && p[0x2f6] >= 2 && p[0x2f6] <= 5 && p[0x2f7] <= 1)) &&
+         p[0x17c3] <= 1 && !half(p + 0x54a) && rd(p + 0x17ac) == 1 && rd(p + 0x17b4) == 10 &&
+         (rd(p + 0x16d0) & ~0x1000u) == 0x04200002u && rd(p + 0x16d4) == 0x08000000u && !rd(p + 0x6e4) &&
+         !rd(p + 0x6e8) && !rd(p + 0x6ec) && !rd(p + 0x6f0) && !rd(p + 0x700) && !rd(p + 0x704) &&
+         !rd(p + 0x708) && !rd(p + 0x70c) && !rd(p + 0x730) && !rd(p + 0x738);
+}
+
 static int registered_md1_recoil_owner(const gh_actor_motion_bindings *b,size_t extent)
 {
  if(!registered_unarmed_resource(b,0x203,1,extent)||
@@ -2107,7 +2135,7 @@ int gh_actor_motion_bound_md2_exhaustion(const gh_actor_motion *m)
 
 int gh_actor_motion_bound_md1_recoil(const gh_actor_motion *m)
 {
- if(!m||!registered_md1_recoil_resource(&m->b))return 0;
+ if(!m||(!registered_md1_recoil_resource(&m->b)&&!gh_actor_motion_r103_wake_recoil_resource(&m->b)))return 0;
  const int landed=m->b.model->root.bytes[0x2f6]==3;
  return bound_zero_start_call(m,landed?5:2)&&m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u)&&
     bound_resource_rows(m,landed?0x560:0x548,landed?0x568:0x558);
@@ -2845,6 +2873,7 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 #include "game_actor_motion_r607_3b7.h"
 #include "game_actor_motion_r603_attack.h"
 #include "game_actor_motion_r301_em70_home.h"
+#include "game_actor_motion_r301_em71_pair.h"
 #include "game_actor_motion_r301_em71_grab.h"
 #include "game_actor_motion_r301_em71_turn.h"
 #include "game_actor_motion_r301_em70_dash3f.h"
@@ -2998,6 +3027,9 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r603_pair_getup_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r301_em70_after_shot_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r301_em70_home_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r301_em71_idle_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r301_em71_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r301_em71_pair_enemy_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r301_em71_grab_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r301_em71_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r301_em70_dash3f_parameters(b,motion,candidate,start,blend,flags)||gh_r603_attack_parameters(b, motion, candidate, start, blend, flags))
@@ -3074,7 +3106,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 
  /* R701 PL00 selector0C owns one exclusive borrowed-resource route.
   * Failed lender identity/handle checks must never reach legacy defaults. */
- if (b->work && (b->work->room == 0x701 || b->work->room == 0x605) && b->model->root.bytes &&
+ if (b->work && (b->work->room == 0x701 || b->work->room == 0x605 || b->work->room == 0x301) && b->model->root.bytes &&
      b->model->root.size >= GH_TITLE_PLAYER_BYTES && !b->model->enemy_entry &&
      (rd(b->model->root.bytes + 0x2f4) & 65535u) == 0xc01u)
    return gh_r701_em26_pair_parameters(b, motion, candidate, start, blend, flags);
@@ -3803,22 +3835,23 @@ if(gh_r500_em0e_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
     const size_t row=(root[0x2f7]?0xa50u:0xa30u)+(root[0x2f6]==4?8u:0u);
     return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
  }
- if(root&&b->model->root.size>=0x17c4&&half(root+0x2fe)==0x202&&
+ if(root&&b->model->root.size>=0x17c4&&(half(root+0x2fe)==0x202||gh_actor_motion_r103_wake_recoil_resource(b))&&
     (half(root+0x2f4)==0x0301||half(root+0x2f4)==0x0401)&&
-    ((rd(root+0x564)==0x203&&rd(root+0x17b4)==20)||
+    ((rd(root+0x564)==0x203&&(rd(root+0x17b4)==20||gh_actor_motion_r103_wake_recoil_resource(b)))||
      (rd(root+0x564)==0x227&&rd(root+0x17b4)==5&&b->work&&b->work->room==0x101))){
     const int north=rd(root+0x564)==0x227;
     if(half(root+0x2f4)==0x0401){
        if((root[0x2f6]!=2&&root[0x2f6]!=4)||start||blend!=3||
           flags!=(root[0x17c3]?2u:0u)||
-          !(north?gh_actor_motion_em27_wall_resource(b):gh_actor_motion_md1_wall_resource(b)))return 0;
+          !(north?gh_actor_motion_em27_wall_resource(b):
+              (gh_actor_motion_md1_wall_resource(b)||gh_actor_motion_r103_wake_recoil_resource(b))))return 0;
        const size_t row=(root[0x2f7]?0x59c:0x578)+(root[0x2f6]==4?12u:0u);
        return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
     }
     const int landing=root[0x2f6]==2;
     if((root[0x2f6]&&!landing)||start||blend!=(landing?5u:2u)||
        flags!=(root[0x17c3]?2u:0u)||
-       !(north?em27_recoil_resource(b):registered_md1_recoil_resource(b)))return 0;
+       !(north?em27_recoil_resource(b):(registered_md1_recoil_resource(b)||gh_actor_motion_r103_wake_recoil_resource(b))))return 0;
     for(size_t row=landing?0x560:0x548;row<=(landing?0x568:0x558);row+=8)
        if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
     return 0;

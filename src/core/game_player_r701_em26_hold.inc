@@ -114,7 +114,8 @@ static gh_player_frame_status hurt_r701_em26_0011c988(gh_game_player_frame *s)
                                           .rate = b->rate,
                                           .motion_offset = w(b->grab_resource.bytes + row),
                                           .sequence_candidate_offset = w(b->grab_resource.bytes + row + 4),
-                                          .start_frame_bits = phase >= 4 ? 0x3f800000u : 0,
+                                          .start_frame_bits = phase >= 4 && !gh_r301_em71_pair_source(e,b->work) ? 0x3f800000u : 0,
+                                          /* On EM71 both 11CD84 and 11CE5C pass f13=F20=0 to 23A300. */
                                           .blend_frames = phase >= 4 ? 3u : 0,
                                           .release_previous_sequence = 1};
     const gh_player_init_status st = b->initialize_motion(b->motion_context, &req, &pc);
@@ -217,7 +218,17 @@ static gh_player_frame_status hurt_r701_em26_0011c988(gh_game_player_frame *s)
     volatile float power = number(w(a->bytes + 0x76c)) * 2.0f;
     if (!isfinite(power) || power < 0 || power >= 2147483648.0f)
       return fail(s, 0x12c0f8, GH_PLAYER_FRAME_NUMERIC);
-    const gh_player_frame_status st = damage_hp_0012c0f8(s, (int32_t)power);
+    int32_t damage = (int32_t)power;
+    /*11CCEC uses CVT.W.S under the enclosing player frame's native
+     *FE_TONEAREST scope. Keep its nearest-even conversion for this newly
+     *admitted EM71 path; a plain C cast would truncate fractional scales. */
+    if (gh_r301_em71_pair_source(e, b->work)) {
+      const float rounded = nearbyintf(power);
+      if (!isfinite(rounded) || rounded < 0 || rounded >= 2147483648.0f)
+        return fail(s, 0x11ccec, GH_PLAYER_FRAME_NUMERIC);
+      damage = (int32_t)rounded;
+    }
+    const gh_player_frame_status st = damage_hp_0012c0f8(s, damage);
     if (st)
       return st;
     if ((int16_t)half(p + 0x54a) < 1)

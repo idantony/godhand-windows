@@ -40,6 +40,7 @@ static gh_actor_motion_status em0f_hold_region_00274e98(gh_enemy202_move *s, uin
   }
   return GH_ACTOR_MOTION_OK;
 }
+#include "game_actor_motion_r301_em71_pair.h"
 static gh_actor_motion_status advance_em0f_hold_002367c0(gh_enemy202_move *s, uint8_t *p)
 {
   enum {
@@ -61,10 +62,28 @@ static gh_actor_motion_status advance_em0f_hold_002367c0(gh_enemy202_move *s, ui
   gh_title_player_view *actor = enemy ? &enemy->entry.object.view : NULL;
   const gh_boot_work *work = s->runtime.entry->b.work;
   uint32_t pc = 0;
+  /*2367C0 does not read276468: its hold calls have flags0 even
+   *when the real EM71 kept mirror1 from its preceding turn/FEC. */
+  const int em71_hold = enemy && gh_r301_em71_pair_source(&enemy->entry, work);
+  if (em71_hold) {
+    /*236968 selectsFF4/FF8 with the same zero start/blend/flags.
+     *The normal100C predecessor may already be released during this bind. */
+    /*236AA8/AD0: phase4 owns1004/1008, start0,blend3,flags0. */
+    const unsigned em71_row = p[0x2f6] >= 6   ? 0xffcu
+                              : p[0x2f6] >= 4 ? 0x1004u
+                              : p[0x2f6] >= 2 ? 0xff4u
+                                              : 0x100cu;
+    const int pending =
+        s->substate67_stage == HOLD_BIND && s->substate67_motion.active && !s->substate67_motion.complete &&
+        gh_actor_motion_matches_pending_enemy_call(&enemy->entry, &s->substate67_motion, motion, em71_row,
+                                                   em71_row + 4, 0, p[0x2f6] >= 4 ? 3u : 0u, 0, 1);
+    if (!pending && !gh_r301_em71_pair_lender(&enemy->entry, work))
+      return stop(s, 0x236820, GH_ACTOR_MOTION_UNSUPPORTED);
+  }
   if (!enemy || s->pending_ai_pc != 0x2367c0 || s->runtime.entry != &enemy->entry ||
       motion != &enemy->motion.motion || s->runtime.timers != &enemy->timers || actor->bytes != p ||
-      !gh_em0f_hold4f_binding(&motion->b) ||
-      (!registered_stage6_owner(s, p) &&
+      (!gh_em0f_hold4f_binding(&motion->b)&&!em71_hold) ||
+      (!em71_hold&&!registered_stage6_owner(s, p) &&
        /* R101 D68's actual MD3 already passed hold4f_binding above.
         * Its native2367C0 eight-phase table is identical; stage6's
         * room-domain helper must not reject this registered own lender.
@@ -85,10 +104,12 @@ static gh_actor_motion_status advance_em0f_hold_002367c0(gh_enemy202_move *s, ui
     return stop(s, 0x2367c0, GH_ACTOR_MOTION_UNSUPPORTED);
   uint8_t *player = s->player->bytes;
   if (!s->substate67_stage) {
-    if (half(p + 0x2f4) != 0x4f00 || p[0x2f6] > 7 || p[0x2f7] || p[0x17c3] || !positive_hp(p) ||
+    if (half(p + 0x2f4) != 0x4f00 || p[0x2f6] > 7 || p[0x2f7] ||
+        (!em71_hold&&p[0x17c3]) || !positive_hp(p) ||
         (positive_hp(player) && half(player + 0x2f4) != 0xc01 && !(p[0x2f6] >= 4 && !half(player + 0x2f4))))
       return stop(s, 0x2367c0, GH_ACTOR_MOTION_UNSUPPORTED);
-    if (!p[0x2f6] && !(bound_recovery_row(s, 0xfec) && completed_registered_motion_call(s, 0, 10, 0)))
+    if (!p[0x2f6] && !(bound_recovery_row(s, 0xfec) &&
+        completed_registered_motion_call(s, 0, 10, em71_hold?2u*p[0x17c3]:0)))
       return stop(s, 0x236820, GH_ACTOR_MOTION_UNSUPPORTED);
     s->substate67_phase = p[0x2f6];
     s->substate67_stage = !(p[0x2f6] & 1) ? HOLD_BIND : p[0x2f6] < 4 ? HOLD_FOLLOW : HOLD_SAMPLE;
@@ -206,6 +227,11 @@ static gh_actor_motion_status advance_em0f_hold_002367c0(gh_enemy202_move *s, ui
       s->substate67_stage = HOLD_ROTATE;
   }
   if (s->substate67_stage == HOLD_RECOVER) {
+    /*236C18 really enters274FE8 after the rank-dependent escape loss.
+     *The old paid3 certificate is intentionally not reused after this debit;
+     *274150/26F1D8 and its selected successor need their own provenance. */
+    if (em71_hold)
+      return stop(s, 0x274fe8, GH_ACTOR_MOTION_UNSUPPORTED);
     int chosen;
     gh_actor_motion_status status = em0f_hold_region_00274e98(s, p, &chosen);
     if (status)
@@ -228,8 +254,10 @@ static gh_actor_motion_status advance_em0f_hold_002367c0(gh_enemy202_move *s, ui
     s->substate67_stage = phase == 1 ? HOLD_PROMPT : phase == 3 ? HOLD_ESCAPE : HOLD_DONE;
   }
   if (s->substate67_stage == HOLD_ESCAPE) {
-    if (positive_hp(player) && (int16_t)half(p + 0x568) <= 0)
+    if (positive_hp(player) && (int16_t)half(p + 0x568) <= 0){
       p[0x2f6] = player[0x2f6] = 6;
+      /*236B38 next binds ownFFC/1000 with start0/blend3/flags0. */
+    }
     s->substate67_stage = HOLD_DONE;
   }
   /* Phase1's prompt/input are after root movement, unlike phase3. */

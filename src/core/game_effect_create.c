@@ -533,6 +533,7 @@ static int r101_md3_ebc_landing_source(const gh_actor_model *model, const gh_tit
          !memcmp(r + se + off, literal, 12);
 }
 #include "game_effect_r603_chase.inc"
+#include "game_actor_motion_r301_em71_pair.h"
 #include "game_effect_r603_pair_getup.inc"
 static int native_jump_counter_landing_source(const gh_actor_model *model,
                                               const gh_title_player_view *actor, int issuing)
@@ -550,6 +551,8 @@ static int native_jump_counter_landing_source(const gh_actor_model *model,
    * getup dust. A nonmatching evade birthday must fall through to this
    * independent exact C1/queued-literal proof, not suppress its receipt. */
   if(r603_pair_getup_ground_source(model,actor,issuing))return 1;
+  if(issuing&&e&&actor==&e->object.view&&gh_r301_em71_pair_lender(e,model->work)&&
+     actor->bytes[0x2f6]==5&&gh_effect_r701_native_sequence_record(model,actor,0))return 1;
   if(r101_md3_ebc_landing_source(model,actor,issuing))return 1;
   if(r700_em0f_blast_effect_source(model,actor,issuing,2))return 1;
   if(!issuing&&gh_r700_em24_issued_effect_owner(model,actor))return 1;
@@ -1497,7 +1500,9 @@ static gh_effect_status enemy_knockdown(gh_effect_create_call *c,
        north_recoil_owner(model,actor,1)||
        r804_recoil_effect_birth(model,actor)||
        (registered_em00_owner(model,actor)&&gh_actor_motion_registered_em00_recoil(&motion->b))||
-       (registered_md1_recoil_owner(model,actor)&&gh_actor_motion_bound_md1_recoil(motion))||
+       ((registered_md1_recoil_owner(model,actor)||
+         (gh_actor_motion_r103_wake_recoil_resource(&motion->b)&&model->enemy_entry&&
+          actor==&model->enemy_entry->object.view))&&gh_actor_motion_bound_md1_recoil(motion))||
        (model->root.bytes==actor->bytes&&gh_actor_motion_bound_arena_recoil(motion))||
        transform_recoil_effect_owner(model,actor,1));
   if((!registered&&!arena&&!em03&&!r200_shockwave_actor(actor)&&!r100_stamp10_recoil_owner(actor))||(w(actor->bytes+0x2f4)&0xffffu)!=0x0301)return GH_EFFECT_UNSUPPORTED;
@@ -4203,6 +4208,8 @@ static int r701_sequence_captured_owner(const gh_actor_model *m, const gh_title_
    * exact factory handle, source epoch, native serial, EST row and part. */
   if (member == 0xfb && gh_r201_solo_resource(&m->motion_owner->b))
     return 1;
+  if(member==0x5b&&m->motion_owner->b.model==m&&m->root.bytes==a->bytes&&
+     gh_r301_em71_turn_resource(&m->motion_owner->b))return 1;
   if((member==0x5b||member==0xfb)&&em0f_hold_captured_owner(m,a))return 1;
   if (member == 0x2d) {
     const unsigned dep = w(a->bytes + 0x564);
@@ -4551,13 +4558,15 @@ const uint8_t *gh_effect_r701_native_sequence_record(const gh_actor_model *m, co
   }
   /*2367C0's own1004 and FFC literal effects; the queue and source
    * window remain independently authenticated before any factory call. */
-  if (!queued && gh_em0f_hold4f_binding(&t->b) && a == &e->object.view && m->root.bytes == p &&
-      (w(p + 0x2f4) & 65535u) == 0x4f00u && (p[0x2f6] == 5 || p[0x2f6] == 7) && !p[0x2f7] && !p[0x17c3] &&
-      t->b.model == m && t->bound && t->complete && t->sequence_valid && !t->start_frame_bits &&
-      t->blend_frames == 3 && !t->flags && gh_actor_motion_matches_enemy_call(e, t, 2, 1, 0) &&
-      h(p + 0x3ae) == 1 && !t->sequence_stage && t->sequence_effect_gate && (p[0x410] & 0x80) &&
-      !memcmp(p + 0x41c, &t->sequence_time, 4) && isfinite(t->sequence_time) &&
-      isfinite(t->sequence_window) && t->sequence_window > 0) {
+  const int deck_release = !queued && a == &e->object.view && m->root.bytes == p &&
+                           gh_r301_em71_pair_lender(e, m->work) && (p[0x2f6] == 5 || p[0x2f6] == 7);
+  if (!queued && (deck_release || gh_em0f_hold4f_binding(&t->b)) && a == &e->object.view &&
+      m->root.bytes == p && (w(p + 0x2f4) & 65535u) == 0x4f00u && (p[0x2f6] == 5 || p[0x2f6] == 7) &&
+      !p[0x2f7] && (deck_release || !p[0x17c3]) && t->b.model == m && t->bound && t->complete &&
+      t->sequence_valid && !t->start_frame_bits && t->blend_frames == 3 && !t->flags &&
+      gh_actor_motion_matches_enemy_call(e, t, 2, 1, 0) && h(p + 0x3ae) == 1 && !t->sequence_stage &&
+      t->sequence_effect_gate && (p[0x410] & 0x80) && !memcmp(p + 0x41c, &t->sequence_time, 4) &&
+      isfinite(t->sequence_time) && isfinite(t->sequence_window) && t->sequence_window > 0) {
     const int escape = p[0x2f6] == 7;
     const unsigned row = escape ? 0xffc : 0x1004;
     const unsigned frame = escape ? 0 : 27, member = escape ? 0x5b : 2, part = escape ? 255 : 0,
@@ -8401,7 +8410,8 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  /* PL00 0C's original borrowed 1014/1018 issues CORE0:49 on part 4.
   * Its lifetime retains the issued row; it is not the R607 CORE0 hold. */
  if (profile == 0x00490000u && !w(payload + 0x110) && paired_hold_owner(view->model, actor) &&
-     (view->model->work->room == 0x101 || view->model->work->room == 0x700 || view->model->work->room == 0x701) && record[0xbe] == 4 &&
+     (view->model->work->room == 0x101 || view->model->work->room == 0x301 ||
+      view->model->work->room == 0x700 || view->model->work->room == 0x701) && record[0xbe] == 4 &&
      view->model->part_count > 4 && view->part == view->model->parts + 4) {
    /* The frame's emitter view retains the original row/model/part, but
    * has no creator handle. Authenticate all 0x2F0 bytes as the other
@@ -9683,9 +9693,15 @@ int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
  const int west_recoil=recoil&&v->model->work&&v->model->work->room==0x100&&r100_stamp10_recoil_owner(v->actor);
  /* A retained emitter follows its original row after Move/phase advances. */
  const int registered_fall=!recoil&&registered_knockdown_row(v,program>>16);
- const int arena_recoil=arena&&recoil&&v->actor->size>=0x17b8&&
-       (dependency==0x200||dependency==0x203)&&w(v->actor->bytes+0x17b4)==80&&
-       gh_enemy_entry_model_has_registered_resource(v->model);
+ const int arena_recoil =
+     arena && recoil && v->actor->size >= 0x17b8 && (dependency == 0x200 || dependency == 0x203) &&
+     (w(v->actor->bytes + 0x17b4) == 80 ||
+      (dependency == 0x203 && stamp == 6 && v->model->enemy_entry &&
+       v->actor == &v->model->enemy_entry->object.view &&
+       v->model->enemy_entry->initialize.model.occurrence == 1 &&
+       v->model->enemy_entry->resource.file_extent == 5274560u && w(v->actor->bytes + 0x17ac) == 1 &&
+       w(v->actor->bytes + 0x17b4) == 10 && !h(v->actor->bytes + 0x54a))) &&
+     gh_enemy_entry_model_has_registered_resource(v->model);
  const int registered=registered_fall||arena_recoil||(recoil&&(registered_em0a_owner(v->model,v->actor)||
                               registered_em00_owner(v->model,v->actor)||registered_md1_recoil_owner(v->model,v->actor)||
                               north_recoil_owner(v->model,v->actor,0)||

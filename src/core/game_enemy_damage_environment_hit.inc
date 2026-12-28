@@ -1,3 +1,52 @@
+/* The native24F638/2501C0 wake recoil publishes262750(mode0)
+ *Give2E10 even after its sender reached zero HP.20A3D8 tests only
+ *the receiving actor's life. Authenticate the two real MD1 EMS owners. */
+static int r103_wake_md1_body_contact(const gh_enemy202_hit_call *call, const gh_enemy_actor *enemy,
+                                      const gh_hitarea_object *body, const gh_title_player_view *source,
+                                      unsigned rank)
+{
+  if (!call || !enemy || !source || rank != 1 || !enemy->hitareas.created[0])
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = e->object.view.bytes;
+  if (!p || !e->b.init || !e->b.work || e->b.work->room != 0x103 || !e->published ||
+      e->request.entry_number != 7 || e->request.appearance != 24 || e->request.object_kind != 0x204 ||
+      e->request.dependency_kind != 0x203 || !gh_enemy204_is_r103_entry(&e->request, 0x103) ||
+      e->initialize.model.occurrence != 1 || e->resource.kind != 0x204 || !e->resource.file_extent_known ||
+      e->resource.file_extent != 5274560u || e->resource.file_extent > e->resource.size ||
+      !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) ||
+      !owned_reaction_invocation(enemy) || body != &enemy->hitareas.units[0] || !body->bytes ||
+      body->size < 0x64 || body->fallback || body->group != 2 || body->state != e->b.init ||
+      e->b.init->heat[0x10] || word(body->bytes + 0x40) != UINT32_MAX ||
+      word(body->bytes + 0x44) != 0x002e0000u || word(body->bytes + 0x4c) != 10 ||
+      word(body->bytes + 0x60) != 3 || e->object.view.original_vtable214 != 0x4479c8u ||
+      word(p + 0x214) != 0x4479c8u || half(p + 0x2fe) != 0x204 || word(p + 0x564) != 0x203 ||
+      half(p + 0x640) != 7 || p[0x1650] != 24 || word(p + 0x16d0) != 0x04200402u ||
+      word(p + 0x16d4) != 0x08000000u || half(p + 0x3ac) || p[0x17bc] != 1 || p[0x17bd] != 1 || p[0x17c3] ||
+      word(p + 0x6ec) || word(p + 0x6f0) || enemy->timers.held || enemy->timers.loose ||
+      gh_enemy_timers_room_weapon(&enemy->timers) ||
+      !arena_motion_sample_pair(m, p, 0x658, 0x65c, 10, 0, 0, 0))
+    return 0;
+  gh_title_player_view *owner = NULL;
+  const gh_title_player_view *last = NULL;
+  if (gh_hitarea_object_actor(body, &owner) || owner != &e->object.view ||
+      gh_hitarea_object_last_hit_actor(body, &last) || last != source || source == owner)
+    return 0;
+  const gh_enemy_entry *sender = registered_body_sender(e, source);
+  const gh_actor_motion *flight = sender ? sender->initialize.model.model.motion_owner : NULL;
+  if (!sender || sender == e || !sender->published || !flight ||
+      !gh_actor_motion_r103_wake_recoil_resource(&flight->b) || !gh_actor_motion_bound_md1_recoil(flight))
+    return 0;
+  const unsigned hp = half(p + 0x54a);
+  if (!call->phase)
+    return word(p + 0x2f4) == 0x10700u && hp > 10 && hp < 0x8000 && hp <= half(p + 0x548) &&
+           !half(p + 0x17ca) && word(p + 0x17ac) == hp + 3u && word(p + 0x17b4) == 3;
+  return call->phase >= 5 && call->phase <= 12 && call->reacted && call->effect == 0x2e &&
+         word(p + 0x2f4) == 0x1101u && hp && word(p + 0x17ac) == hp + 10u &&
+         word(p + 0x17ac) <= half(p + 0x548) && word(p + 0x17b4) == 10 && half(p + 0x17ca) == 10;
+}
+
 static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const gh_enemy_entry *entry, const gh_hitarea_object *body, gh_enemy_actor *enemy,
     const gh_title_player_view *source, const gh_title_player_view *player,
@@ -166,7 +215,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
       r701_em25_body_take(enemy,body,source);
     const int r803_body=r600_native_falling_body_take(enemy,body,source)||
         r802_falling_body_take(enemy,body,source)||r803_shield_collateral_take(enemy,body,source);
-    const int recoil = r803_body || r702_dead_fall || r702_body || r206_body || body_recoil || landed_counter ||
+    const int wake_md1_body=r103_wake_md1_body_contact(call,enemy,body,source,rank);
+    const int recoil = wake_md1_body || r803_body || r702_dead_fall || r702_body || r206_body || body_recoil || landed_counter ||
                        (enemy && (r103_heavy_recoil_collateral(enemy, source, power) ||
                                   r200_heavy_recoil_collateral(call, enemy, source, power)));
     const int arena_counter = recoil || arena_charge || (enemy && r103_counter_collateral(enemy,source,power));
