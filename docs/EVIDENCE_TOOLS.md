@@ -1,5 +1,23 @@
 # Evidence tools / 证据工具
 
+## Check the starting techniques / 核对初始招式
+
+```powershell
+python -B tools/check-ordinary-save-reload.py check-record $SlotFile --room 0x104 --require-default-combos
+```
+
+The optional flag also works with the two-process save and reload check.
+It requires the selected slot to contain one of the two New Game layouts.
+The check compares six technique IDs and levels per set plus its limit,
+ignoring the two padding bytes. Without the flag, the report labels the
+sets `default`, `empty` or `custom`. A legitimate customized save can
+still be used for a route test. This check never edits the card.
+
+双进程存读档检查也支持此选项。启用后，实际选中的存档必须符合两种新游戏配置
+之一。检查覆盖每组的六个技能编号、等级和连段上限，忽略两个填充字节。
+默认只报告初始、空白或自定义三种状态，自定义存档仍可用于流程测试。
+工具只读，不会更改存档。
+
 <a id="clear-card-reload"></a>
 ## Check a clean launch from a clear save / 核对通关存档冷启动
 

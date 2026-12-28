@@ -23,17 +23,87 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def save_record(room=0x104, *, clock=bytes(8)):
-    data = bytearray(0xB400)
-    struct.pack_into("<I", data, 0, 0x3DCCCCCD)
-    struct.pack_into("<H", data, 0xC, room)
-    struct.pack_into("<HH", data, 0x2C, room, 0x101)
-    data[0x12:0x1A] = clock
+def seal_record(data):
     checksum = 0x9BE6FA3B72AFDA1D
     for offset in range(0, 0xB108, 8):
         checksum ^= struct.unpack_from("<Q", data, offset)[0]
     struct.pack_into("<Q", data, 0xB110, checksum)
     return bytes(data)
+
+
+def save_record(room=0x104, *, clock=bytes(8), combo_layout=None):
+    data = bytearray(0xB400)
+    struct.pack_into("<I", data, 0, 0x3DCCCCCD)
+    struct.pack_into("<H", data, 0xC, room)
+    struct.pack_into("<HH", data, 0x2C, room, 0x101)
+    data[0x12:0x1A] = clock
+    if combo_layout is not None:
+        if combo_layout not in ("normal", "alternate"):
+            raise ValueError("unknown test combo layout")
+        for index, skill in enumerate((0, 29, 37, 84, 85, 52)):
+            struct.pack_into("<I", data, 0x20 + 0x1B0 + index * 0x24, skill)
+            struct.pack_into("<i", data, 0x20 + 0x1D0 + index * 0x24, 1 if index else 4)
+        struct.pack_into(
+            "<4I", data, 0x20 + 0x1B0, *((0, 4, 10, 13) if combo_layout == "normal" else (0, 4, 13, 39))
+        )
+    return seal_record(data)
+
+
+class DefaultComboTests(unittest.TestCase):
+    def test_untouched_padding_is_not_a_skill_level(self):
+        data = bytearray(save_record(combo_layout="normal"))
+        data[0x20 + 0x1B0 + 30 : 0x20 + 0x1B0 + 32] = b"ab"
+        self.assertEqual(CHECK.record_info(seal_record(data))["combos"]["kind"], "default")
+
+    def test_layouts_empty_custom_and_checksum_are_read_only(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "record"
+            for layout in ("normal", "alternate"):
+                data = save_record(combo_layout=layout)
+                path.write_bytes(data)
+                info = CHECK.check_input_record(path, 0x104, require_default_combos=True)
+                self.assertEqual(info["combos"], dict(limits=[4, 1, 1, 1, 1, 1], kind="default"))
+                self.assertEqual(path.read_bytes(), data)
+            path.write_bytes(save_record())
+            self.assertEqual(CHECK.check_input_record(path, 0x104)["combos"]["kind"], "empty")
+            with self.assertRaisesRegex(ValueError, "default combos"):
+                CHECK.check_input_record(path, 0x104, require_default_combos=True)
+            for offset in (0x20 + 0x1B4, 0x20 + 0x1B0 + 5 * 0x24 + 20, 0x20 + 0x1B0 + 24, 0x20 + 0x1D0):
+                data = bytearray(save_record(combo_layout="normal"))
+                struct.pack_into("<I", data, offset, 999)
+                payload = seal_record(data)
+                path.write_bytes(payload)
+                self.assertEqual(CHECK.check_input_record(path, 0x104)["combos"]["kind"], "custom")
+                with self.assertRaisesRegex(ValueError, "default combos"):
+                    CHECK.check_input_record(path, 0x104, require_default_combos=True)
+                self.assertEqual(path.read_bytes(), payload)
+            data = bytearray(save_record(combo_layout="normal"))
+            data[0x20 + 0x1B4] ^= 1
+            path.write_bytes(data)
+            with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                CHECK.check_input_record(path, 0x104, require_default_combos=True)
+
+    def test_cli_flag_checks_defaults_and_keeps_summary_compact(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "record"
+            path.write_bytes(save_record(combo_layout="alternate"))
+            command = [
+                sys.executable,
+                "-B",
+                str(TOOLS / "check-ordinary-save-reload.py"),
+                "check-record",
+                str(path),
+                "--room",
+                "0x104",
+                "--require-default-combos",
+            ]
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                json.loads(result.stdout)["combos"], dict(limits=[4, 1, 1, 1, 1, 1], kind="default")
+            )
+            path.write_bytes(save_record())
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 1)
 
 
 class InputSaveRecordTests(unittest.TestCase):
@@ -131,9 +201,18 @@ class OrdinarySaveReloadTests(unittest.TestCase):
         process.update({"stdout.log_sha256": digest(stdout), "stderr.log_sha256": digest(stderr)})
         (folder / "process.json").write_text(json.dumps(process), encoding="utf-8")
 
-    def validate(self):
+    def validate(self, **kwargs):
         return CHECK.validate(self.root / "write/process.json", self.root / "read/process.json",
-                              self.profile, RECORD, 0x104)
+                              self.profile, RECORD, 0x104, **kwargs)
+
+    def test_default_requirement_checks_actual_selected_record(self):
+        self.add_alternate_slot(0x102, combo_layout="normal")
+        self.assertEqual(self.validate()["record"]["combos"]["kind"],"empty")
+        with self.assertRaisesRegex(ValueError,"default combos"):
+            self.validate(require_default_combos=True)
+        for layout in ("normal","alternate"):
+            self.replace_record(save_record(combo_layout=layout))
+            self.assertEqual(self.validate(require_default_combos=True)["record"]["combos"]["kind"],"default")
 
     def replace_record(self, data):
         self.record.write_bytes(data)
@@ -266,12 +345,12 @@ class OrdinarySaveReloadTests(unittest.TestCase):
                 self.rows[role] = rows
                 self.sync(role)
 
-    def add_alternate_slot(self, room):
+    def add_alternate_slot(self, room, *, combo_layout=None):
         name = "BASLUS-21503GODHD001"
         key = f"{name}/{name}"
         folder = self.profile / name
         folder.mkdir()
-        data = save_record(room)
+        data = save_record(room, combo_layout=combo_layout)
         (folder / name).write_bytes(data)
         for role in ("write", "read"):
             for manifest in ("profile_before", "profile_after"):

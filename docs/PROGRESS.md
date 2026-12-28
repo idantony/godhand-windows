@@ -5,6 +5,50 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="r104-equipped"></a>
+## R104 with the starting techniques / R104 初始招式与技能宝箱
+
+An earlier three-card test save had empty technique sets. It could exercise
+the first punch and Retry, but repeated Square did not exercise the normal
+four-hit chain. For this test a private copy of the R101 setup received
+the six starting sets from a native save before launch. The port leaves
+existing player saves alone.
+
+The ordinary Windows executable opened the three-card gate, wrote a new
+R104 slot and closed. A second process selected that slot at the title,
+played the introduction and accepted movement and repeated Square.
+Both actors started at full HP. The window presented 3,104 scene frames
+and closed normally after 3,428 updates. The card stayed unchanged on load.
+A CPU replay matched all 3,428 input and state records. Its boss observations
+showed damage of **3, 4, 4 and 6** on updates 2,628, 2,646, 2,664 and 2,684.
+After seven HP drops the boss had 976 HP and the player had 23.
+
+A different Windows run stopped near the skill chest on update 2,805.
+Replaying those inputs reproduced the stop precisely. After the fix, CPU
+replay agreed through update 2,804 and continued past the chest. A scripted
+Circle input opened it during the fight. A diagnostic run observed the
+skill book and the change from unowned to level 1 for technique 93.
+With that technique already owned in a separate test copy, the same chest
+paid 1,000 gold. The chest checks cover the CPU path. A continuous Windows
+victory at normal health remains open.
+
+旧三卡测试档的六组招式都是空的，之前的连续方块输入只能检验起手拳和重试。
+这次在启动前，先把原生存档中的六组初始招式复制进一份独立的 R101 测试档。
+程序不会自动改写玩家的旧存档。
+
+独立 Windows 程序打开三卡门，新建 R104 存档并退出。另一个进程从标题菜单
+读回该档，播完入场剧情后接受移动和连续方块输入。双方满血开战，窗口呈现
+3,104 帧场景，在第 3,428 次更新后正常关闭。读档期间存档未变。
+CPU 回放逐项匹配全部 3,428 次输入和状态。根据回放中的首领血量记录，
+第 2,628、2,646、2,664、2,684 次更新分别造成 **3、4、4、6** 点伤害。
+首领共七次掉血，最后剩 976，玩家剩 23。
+
+另一次 Windows 测试在第 2,805 次更新靠近技能宝箱时停止。CPU 回放精确复现后，
+修正版仍逐项匹配前 2,804 次更新，并能接着运行。战斗中用脚本按圆圈开箱，
+诊断记录显示技能书出现，技能 93 从未拥有变为 1 级。换用已拥有该技能的
+独立测试档，同一宝箱发放 1,000 金币。开箱验证覆盖原生 CPU 路径。
+独立 Windows 版满血完整击败首领仍待验证。
+
 <a id="r104-retry"></a>
 ## R104 combat and retry / R104 实战与重试
 

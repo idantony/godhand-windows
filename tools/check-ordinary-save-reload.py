@@ -66,6 +66,28 @@ def disk_manifest(root, inputs):
     return result
 
 
+def combo_info(data):
+    """Match the six starting technique sets written by 1FB980."""
+    # Each set stores six IDs, six level bytes, two padding bytes and a limit.
+    rows = [struct.unpack_from("<6I6B2xi", data, 0x20 + 0x1B0 + i * 0x24) for i in range(6)]
+    skills = [row[:6] for row in rows]
+    limits = [row[-1] for row in rows]
+    leveled = any(any(row[6:12]) for row in rows)
+    openings = ((0, 4, 10, 13, 0, 0), (0, 4, 13, 39, 0, 0))
+    singles = [(skill, 0, 0, 0, 0, 0) for skill in (29, 37, 84, 85, 52)]
+    kind = "custom"
+    if not leveled:
+        if limits == [4, 1, 1, 1, 1, 1] and skills[0] in openings and skills[1:] == singles:
+            kind = "default"
+        elif not any(limits) and not any(any(row) for row in skills):
+            kind = "empty"
+    return dict(limits=limits, kind=kind)
+
+
+def require_combo_defaults(info):
+    require(info["combos"]["kind"] == "default", "selected record does not have original default combos")
+
+
 def record_info(data):
     # Reused from the tested private check-save-profile.py byte audit.
     require(len(data) == 0xB400, "record size must be 0xB400")
@@ -79,14 +101,16 @@ def record_info(data):
     return dict(bytes=len(data), version_bits=f"{version:08x}", mode=mode,
                 checksum=f"{stored:016x}", header_room=struct.unpack_from("<H", data, 0xC)[0],
                 target_room=struct.unpack_from("<H", data, 0x2C)[0],
-                source_room=struct.unpack_from("<H", data, 0x2E)[0])
+                source_room=struct.unpack_from("<H", data, 0x2E)[0], combos=combo_info(data))
 
 
-def check_input_record(path, room, expected_sha256=None):
+def check_input_record(path, room, expected_sha256=None, *, require_default_combos=False):
     """Check a selected slot before spending time launching a recorded route."""
     with path.open("rb") as stream:
         data = stream.read(0xB401)
     info = record_info(data)
+    if require_default_combos:
+        require_combo_defaults(info)
     target = info["target_room"]
     require(target == room, f"save target is 0x{target:03X}, expected 0x{room:03X}")
     digest = hashlib.sha256(data).hexdigest()
@@ -258,7 +282,7 @@ def check_slot_registered(rows, requested, verified, bit):
     raise proof.ProofError("new-slot write lacks a verification transition setting the specified slot bit")
 
 
-def validate(write_path, read_path, profile, record, room, *, new_slot=False):
+def validate(write_path, read_path, profile, record, room, *, new_slot=False, require_default_combos=False):
     inputs = proof.Inputs()
     record = record.replace("\\", "/")
     match = re.fullmatch(r"(BASLUS-21503GODHD([0-9]{3}))/\1", record)
@@ -288,6 +312,8 @@ def validate(write_path, read_path, profile, record, room, *, new_slot=False):
     require(read["before"] == read["after"], "read modified the card")
     require(disk_manifest(profile, inputs) == read["after"], "final disk profile SHA256 mismatch")
     saved = record_info((profile / record).read_bytes())
+    if require_default_combos:
+        require_combo_defaults(saved)
     require(saved["header_room"] == saved["target_room"] == room,
             "record header/target room differs from required room")
     alternate_records = []
@@ -724,9 +750,10 @@ def main():
         parser.add_argument("slot_file", type=Path)
         parser.add_argument("--room", type=lambda value: int(value, 0), required=True)
         parser.add_argument("--sha256", help="require the exact previously verified slot record")
+        parser.add_argument("--require-default-combos", action="store_true", help="require either original New Game combo layout")
         args = parser.parse_args(sys.argv[2:])
         try:
-            print(json.dumps(check_input_record(args.slot_file, args.room, args.sha256)))
+            print(json.dumps(check_input_record(args.slot_file, args.room, args.sha256, require_default_combos=args.require_default_combos)))
         except (ValueError, OSError) as error:
             print(json.dumps(dict(status="failed", error=str(error))), file=sys.stderr)
             return 1
@@ -738,11 +765,12 @@ def main():
     parser.add_argument("--profile", type=Path, required=True, help="actual final saves/slot0 directory")
     parser.add_argument("--record", required=True, help="relative original slot record path")
     parser.add_argument("--new-slot", action="store_true", help="verify creation in an empty slot")
+    parser.add_argument("--require-default-combos", action="store_true", help="require original default combos in the selected actual saved record")
     parser.add_argument("--room", type=lambda value: int(value, 0), required=True)
     parser.add_argument("--output", type=Path, help="write a fresh JSON proof; never overwrite")
     args = parser.parse_args()
     try:
-        result = validate(args.write, args.read, args.profile, args.record, args.room, new_slot=args.new_slot)
+        result = validate(args.write, args.read, args.profile, args.record, args.room, new_slot=args.new_slot, require_default_combos=args.require_default_combos)
         text = json.dumps(result, indent=2) + "\n"
         if args.output:
             with args.output.open("x", encoding="utf-8") as stream:
