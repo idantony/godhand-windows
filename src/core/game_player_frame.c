@@ -27,6 +27,7 @@
 #include "game_player_heat.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_actor_motion_r202_melee.h"
+#include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_r202_escort.h"
 #include "game_actor_motion_r202_escort29.h"
 #include "game_actor_motion_r202_grab_receiver.h"
@@ -1315,6 +1316,39 @@ static gh_player_frame_status hurt_rise_0011b280(gh_game_player_frame *s)
 
 /* The Take ledger already owns the scaled power. The boss manager and EMS
  * must still identify the same attacker used by the collision producer. */
+/* Registry-first lookup for the actual R104 boss. The generic cEm00
+ * Take lookup deliberately does not admit R104, so do not broaden it or
+ * recover a container from a collision view pointer. */
+static const gh_actor_model *registered_r104_attack20_source(const gh_player_frame_bindings *b,
+                                                             const gh_title_player_view *source)
+{
+  if (!b || !b->init || !b->enemies || !b->work || b->work->room != 0x104 || !source || !source->bytes ||
+      source->size < 0x1898)
+    return NULL;
+  for (unsigned i = 0; i < 64; i++) {
+    const gh_game_title_player *actor = b->init->enemy_actors[i];
+    if (!actor || &actor->view != source || b->init->enemies[i * 20 + 16] != 1)
+      continue;
+    uint32_t handle = 0;
+    gh_enemy_ems_live live = {0};
+    if (gh_enemy_ems_handle_for_actor(b->enemies, actor, &handle) || !handle ||
+        gh_enemy_ems_live_at(b->enemies, handle, &live) || live.actor != actor || !live.enemy202 ||
+        live.model != &live.enemy202->entry.initialize.model.model ||
+        live.model->enemy_entry != &live.enemy202->entry || live.enemy202->entry.b.init != b->init ||
+        live.enemy202->entry.b.work != b->work || source != &live.enemy202->entry.object.view ||
+        !gh_r104_attack20_bound(live.model->motion_owner))
+      return NULL;
+    /*22624C authored both Give rows. Scaled Take power below is already
+   * committed by260B30; never re-derive it from mutable anger/Heat. */
+    const uint8_t *p = source->bytes;
+    if (memcmp(p + 0x1870, p + 0x1884, 18) || w(p + 0x1870) != 10 || w(p + 0x1874) != 40 ||
+        w(p + 0x1878) != 0x3e || w(p + 0x187c) || half(p + 0x1880) != 0xf5)
+      return NULL;
+    return live.model;
+  }
+  return NULL;
+}
+
 static gh_enemy_actor *registered_arena_boss(const gh_player_frame_bindings *b,
     const gh_title_player_view *source, unsigned stamp,uint32_t *id)
 {
@@ -1721,8 +1755,22 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
         s->pending_damage_kind == 0x3e && override_bank == UINT32_MAX && !half(take + 0x44) &&
         (take_power == 80 || take_power == 120 || take_power == 180) && residual == take_power / 4 &&
         (uint32_t)s->pending_damage == take_power - residual;
+    /*2261C8 variant1 publishes CORE F5/Give3E from its own1990
+     * C1. Keep this separate from the older variant-zero R104 cases. */
+    const gh_actor_model *r104_20_model = source_kind == 0x203 && dependency == 0x250 && !stamp &&
+                                                  s->pending_damage_kind == 0x3e && !override_bank &&
+                                                  half(take + 0x44) == 0xf5
+                                              ? registered_r104_attack20_source(b, source)
+                                              : NULL;
+    gh_title_player_view *r104_20_receiver = NULL;
+    const int r104_20_take =
+        r104_20_model && b->take_object->state == b->init && b->take_object->group == 2 &&
+        !gh_hitarea_object_actor(b->take_object, &r104_20_receiver) &&
+        r104_20_receiver == &b->player->view && w(take + 0x60) == 3 && half(take + 0x46) == 0x3e &&
+        take_power > 0 && take_power <= INT32_MAX && residual == take_power / 4u &&
+        s->pending_damage == (int32_t)(take_power - residual);
     const int em50_strike = escort_knockdown || escort_combo || escort_strike || em50_combo || em50_melee ||
-                            r104_charge || em50_punch || r104_sweep || em50_brace || r202_heavy;
+                            r104_20_take || r104_charge || em50_punch || r104_sweep || em50_brace || r202_heavy;
     /* 260B30 adds power/2 before publication when +16EC is active.
     * 1099E0 retains power/4 for the fall. Check the issued split.
     * The attacker's timer may already have expired. */

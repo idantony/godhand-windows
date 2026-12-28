@@ -67,7 +67,7 @@ static int r104_front_take_sample(const gh_enemy_actor *enemy, const uint8_t *p,
 static int r104_front_take_ledger(const uint8_t *p, int debit_ready)
 {
   const unsigned hp = half(p + 0x54a), prior = word(p + 0x17ac), power = word(p + 0x17b4);
-  return hp && prior && prior <= half(p + 0x548) && (power == 3 || power == 6 || power == 10) &&
+  return hp && prior && prior <= half(p + 0x548) && (power == 3 || power == 4 || power == 6 || power == 10) &&
          prior == (debit_ready ? hp : hp + power);
 }
 static int r104_recoil_square_take(const gh_enemy_actor *enemy, const uint8_t *p, int debit_ready)
@@ -216,11 +216,22 @@ static int r104_attack_square_take(const gh_enemy_actor *enemy, const uint8_t *p
     return 0;
   if (!(m->sequence_time >= 0 && m->sequence_time < m->motion.frames))
     return 0;
-  if (m->blend_frames == 2)
+  if (m->blend_frames == 2) {
+    /* 24DD3C front recoil can take the next equipped Give07 before
+     * returning to neutral. Keep the outgoing sample through 20BB9C. */
+    if (r104_front_take_sample(enemy, p, !hp))
+      return !hp || r104_front_take_ledger(p, debit_ready);
     return r104_light_square_sample(m, p, debit_ready);
+  }
   /* Keep the 19BC chain sample until a new move replaces it. */
   if (state == 0x11600u || (state == 2 && m->motion.frames == 126))
     return r104_early_chain(enemy, p);
+  /* The 2261C8 windup keeps its own sequence during a braced Take.
+   * 20BB9C can replace the action with death before the final debit check. */
+  if (state == 0x01012000u || (state == 2 && m->motion.frames == 79))
+    return behavior == 0x24a00002u && status == 0x08001400u && m->motion.frames == 79 &&
+           gh_actor_motion_r104_wall_call(m, 10) && (seq == 0 || seq == 0x800) &&
+           arena_motion_sample_pair(m, p, 0x1990, 0x1994, 10, 2u * p[0x17c3], 5, seq);
   /* 232500 selects 19E8 for the wide sweep and retains the previous
    * sequence (t1=1). It does not issue the release used by 2269F0. */
   if (state == 0x12100u || (state == 2 && !m->original_call.release_previous && m->motion.frames == 61))
@@ -321,7 +332,7 @@ static int r104_guard_contact(const gh_enemy_actor *enemy, const uint8_t *p, uin
 static int r104_attack_braced(const uint8_t *p)
 {
   const uint32_t state = word(p + 0x2f4);
-  return (state == 0x12300u || state == 0x14b00u) && (word(p + 0x16d0) & 0x800000u);
+  return (state == 0x01012000u || state == 0x12300u || state == 0x14b00u) && (word(p + 0x16d0) & 0x800000u);
 }
 
 static int r104_player_punch(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect)

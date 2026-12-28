@@ -13800,7 +13800,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         ((half(p+0x2f4)==0x1500&&p[0x2f6]==1&&r104_ordinary_punch_probes(enemy,p))||
          (p[0x2f5]==0x23&&!r104_attack_braced(p))||p[0x2f5]==0x6c||
          r104_light_square_action(word(p+0x2f4)));
-    const int r104_recovery=r104_punch&&(r104_recoil_square_take(enemy,p,0)||r104_early_chain(enemy,p)||
+    const int r104_recovery=r104_punch&&(r104_front_take_call(enemy,p)||r104_early_chain(enemy,p)||
         p[0x2f6]==5||p[0x2f5]==8||(p[0x2f5]==0x15&&half(p+0x3ac)==0x800));
     const int r104_square_brace=r104_punch&&(r104_square_brace_is_exposed(p)||r104_attack_braced(p));
     const int r104_braced=r104_punch&&(p[0x2f5]==0x21||r104_square_brace);
@@ -13916,6 +13916,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                                    word(p + 0x16d0) == 0x24200002u && word(p + 0x16d4) == 0x08001400u &&
                                    gh_actor_motion_r104_wall_call(&enemy->motion.motion, 10) &&
                                    r104_square_track(&enemy->motion.motion, p, R104_GRAB);
+    /* An already published kick survives PL00 entering its own hit
+     * reaction. Let the live 15 sequence determine 20A4CC's multiplier. */
+    const int r104_melee_kick = triangle && source == player && word(p + 0x2f4) == 0x11500u &&
+                                !half(p + 0x17ca) && word(p + 0x16d4) == 0x08001400u &&
+                                word(body->bytes + 0x44) == 0x0012000au &&
+                                ((half(p + 0x3ac) == 0x10 && word(p + 0x16d0) == 0x24200002u &&
+                                  word(player->bytes + 0x2f4) == 0x10b00u) ||
+                                 (half(p + 0x3ac) == 0x901 && word(p + 0x16d0) == 0x24300002u &&
+                                  word(player->bytes + 0x2f4) == 0x10101u)) &&
+                                gh_actor_motion_r104_wall_call(&enemy->motion.motion, 10) &&
+                                r104_square_track(&enemy->motion.motion, p, R104_MELEE);
     const int r104_advance_release =
         triangle && word(p + 0x2f4) == 0x1500u && !half(p + 0x3ac) && word(p + 0x16d0) == 0x24200402u &&
         word(p + 0x16d4) == 0x08001000u && gh_actor_motion_r104_wall_call(&enemy->motion.motion, 10) &&
@@ -13924,8 +13935,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                                     word(p + 0x16d0) == 0x24200002u && word(p + 0x16d4) == 0x08001000u &&
                                     gh_actor_motion_r104_wall_call(&enemy->motion.motion, 10) &&
                                     r104_square_track(&enemy->motion.motion, p, R104_RANGED);
+    /* A simultaneous sweep can already have pushed PL00 into 0301.
+     * Use the published skill and the active 19E8 interval. */
+    const int r104_sweep_kick =
+        triangle && source == player && word(p + 0x2f4) == 0x14500u && word(p + 0x16d0) == 0x24b00002u &&
+        word(p + 0x16d4) == 0x08001400u && word(player->bytes + 0x2f4) == 0x05010301u &&
+        word(body->bytes + 0x44) == 0x0012000au && enemy->motion.motion.motion.frames == 43 &&
+        registered_reaction_call(&enemy->entry, &enemy->motion.motion, 2, 0) &&
+        arena_motion_sample_pair(&enemy->motion.motion, p, 0x19e8, 0x19ec, 10, 2u * p[0x17c3], 1, 1);
     const int r104_triangle=triangle&&r104_em03_damage_receiver(enemy,p)&&
-        (r104_advance_release||r104_ranged_release||r104_grab_critical||r104_turn_is_exposed(p)||(!p[0x2f7]&&
+        (r104_sweep_kick||r104_melee_kick||r104_advance_release||r104_ranged_release||r104_grab_critical||r104_turn_is_exposed(p)||(!p[0x2f7]&&
          ((half(p+0x2f4)==0x1a00&&p[0x2f6]==5)||r104_triangle_recoil||falling||
           em03_combo||fast_melee||idle_move||grab_windup||angry_grab_windup||brace_windup||reverse_recovery)))&&
         word(player->bytes+0x5e8)==29&&
@@ -14235,7 +14254,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup ||
             md2_amplified || ((r200_triangle || (r200_em1a_square && (half(p+0x3ac)==0x900 ||
               (gh_r205_em1a_melee_resource(&enemy->motion.motion.b) && (half(p+0x3ac)&~3u)==0x900u)))) && p[0x2f5] == 0x15 && p[0x2f6] == 1) ||
-            (r104_triangle && (em03_combo || r104_grab_critical)) || boss_heat ||
+            (r104_triangle && (em03_combo || r104_grab_critical || r104_melee_kick)) || boss_heat ||
             ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle ||
               r102_em00 || r101_square || (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) &&
              p[0x2f5] == 0x15) ||
@@ -14383,7 +14402,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           call->phase = 5;
           return GH_ACTOR_MOTION_OK;
         }
-        const int r104_braced_triangle=r104_triangle&&(grab_windup||angry_grab_windup||brace_windup)&&
+        const int r104_braced_triangle=r104_triangle&&(r104_sweep_kick||grab_windup||angry_grab_windup||brace_windup)&&
             (behavior&0x800000u)&&!body->state->heat[0x10];
         const int r104_braced_kick=r104_back_circle&&(behavior&0x800000u);
         if (late_square && (dependency == 0x276 || dependency == 0x275)) {

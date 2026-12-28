@@ -101,4 +101,18 @@ static inline int gh_actor_motion_bound_r104_wall(const gh_actor_motion *m)
     gh_actor_motion_r104_wall_row(m,0xa08);
  return gh_actor_motion_r104_wall_row(m,(p[0x2f7]?0xa50u:0xa30u)+(step==5?8u:0u));
 }
+/* 226260 keeps MOT1990; rank5 changes only SEQ1998/199C. */
+static inline int gh_r104_attack20_bound(const gh_actor_motion *m)
+{
+  if (!gh_actor_motion_r104_wall_call(m, 10) || m->b.resource_bytes < 0x19a0)
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes, *r = m->b.resource;
+  if (gh_r104_wall_half(p + 0x2f4) != 0x2000 || p[0x2f6] != 1 || p[0x2f7] != 1 ||
+      !gh_r104_wall_half(p + 0x54a) || m->motion.frames != 79 ||
+      m->motion.offset != gh_r104_wall_word(r + 0x1990))
+    return 0;
+  return m->sequence_offset == gh_r104_wall_word(r + 0x1994) ||
+         m->sequence_offset == gh_r104_wall_word(r + 0x1998) ||
+         m->sequence_offset == gh_r104_wall_word(r + 0x199c);
+}
 #endif

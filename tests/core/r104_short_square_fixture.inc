@@ -28,7 +28,13 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     float sample, next;
     unsigned flags, flag_offset, flag_count, cue_offset, cue_count, sound_count;
     unsigned hp, parity, prior, brace;
-  } cases[] = {{"23 brace58", 0x12300, 0x24a00002, 0x08001000, 0x19c8, 0x2df180, 0x2e2340, 114, 58, 59, 0,
+  } cases[] = {{"20 brace12", 0x01012000, 0x24a00002, 0x08001400, 0x1990, 0x2cef40, 0x2d1480, 79, 12, 13, 0,
+                0x70,         5,          0x98,       1,          6,      982,      0,        1,  1},
+               {"20 brace30", 0x01012000, 0x24a00002, 0x08001400, 0x1990, 0x2cef40, 0x2d1480, 79, 30, 31,
+                0x800,        0x70,       5,          0x98,       1,      6,        979,      1,  1,  1},
+               {"9D0 front17", 0x10101, 0x24200002, 0x08001000, 0x9d0, 0x1678c0, 0x16a180, 101, 17, 18, 0,
+                0x68,          0,       0x68,       0,          6,     969,      0,        1,   0},
+               {"23 brace58", 0x12300, 0x24a00002, 0x08001000, 0x19c8, 0x2df180, 0x2e2340, 114, 58, 59, 0,
                 0x5c,         1,       0x64,       1,          5,      1000,     0,        0,   1},
                {"23 brace50", 0x12300, 0x24a00002, 0x08001400, 0x19c8, 0x2df180, 0x2e2340, 114, 50, 51, 0,
                 0x5c,         1,       0x64,       1,          5,      777,      1,        1,   1},
@@ -153,6 +159,42 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
    * one HP, one below the debit, and exactly the debit. */
   const unsigned punch_count = sizeof(punches) / sizeof(*punches);
   const unsigned num_cases = sizeof(cases) / sizeof(*cases);
+  /* 2261C8 keeps one 79-frame MOT and selects one of three SEQs.
+   * The first native sample publishes the opening effect for either mirror. */
+  const uint32_t candidates[] = {0x2d1480, 0x2d1540, 0x2d1600};
+  for (unsigned i = 0; i < 6; i++) {
+    const unsigned mirror = i & 1u, seq = candidates[i / 2];
+    memcpy(p, saved, n);
+    *m = old;
+    wr(p + 0x2f4, 0x01002000u);
+    r104_wall_put_half(p + 0x548, 1000);
+    r104_wall_put_half(p + 0x54a, 982);
+    r104_wall_put_half(p + 0x3ae, 0);
+    p[0x17c3] = (uint8_t)mirror;
+    C(rd(resource.bytes + 0x1990) == 0x2cef40 && rd(resource.bytes + 0x1994 + 4 * (i / 2)) == seq);
+    gh_actor_motion_call attack = {0};
+    C(!gh_actor_motion_call_open_parameters_002a8578(&attack, m, &m->b, 0x2cef40, seq, 0, 10, mirror * 2,
+                                                     1) &&
+      !gh_actor_motion_call_step_002a8578(&attack) && attack.complete);
+    p[0x2f6] = 1;
+    int ended = 0;
+    uint32_t pc = 0;
+    C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !ended);
+    const unsigned effect[] = {0x11a8, 0x17a8, 0x18a8};
+    C(gh_r104_attack20_bound(m) && r104_wall_short(p + 0x3ae) == 1 && rd(p + 0x3b0) == effect[i / 2] &&
+      !rd(p + 0x3b4) && rd(p + 0x3b8) == 0x7ff);
+    m->original_call.release_previous = 0;
+    C(!gh_r104_attack20_bound(m));
+    m->original_call.release_previous = 1;
+    ++m->original_call.candidate_offset;
+    C(!gh_r104_attack20_bound(m));
+    --m->original_call.candidate_offset;
+    p[0x17c3] ^= 1;
+    C(!gh_r104_attack20_bound(m));
+  }
+  memcpy(p, saved, n);
+  *m = old;
+  puts("PASS R104 deflection counter, three sequences, two mirrors and rejected stale calls");
   for (unsigned test = 0; test < num_cases * punch_count * 4; ++test) {
     const unsigned trial = test / (punch_count * 4), punch = (test / 4) % punch_count;
     const unsigned power = punches[punch].power, program = punches[punch].program;
@@ -177,8 +219,9 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     C(rd(resource.bytes + row) == cases[trial].motion &&
       rd(resource.bytes + candidate) == cases[trial].sequence);
     const uint8_t *header = resource.bytes + cases[trial].sequence;
-    C(!memcmp(header, "SEQ\0", 4) && rd(header + 8) == (row==0x19bc ? 0x10020u : 0x20u) &&
-      r104_wall_short(header + 0xc) == (row==0x19bc ? 0x28u : 0x20u) &&
+    const int has_pair = row==0x19bc || row==0x1990;
+    C(!memcmp(header, "SEQ\0", 4) && rd(header + 8) == (has_pair ? 0x10020u : 0x20u) &&
+      r104_wall_short(header + 0xc) == (has_pair ? 0x28u : 0x20u) &&
       r104_wall_short(header + 0xe) == cases[trial].sound_count &&
       r104_wall_short(header + 0x10) == cases[trial].flag_offset &&
       r104_wall_short(header + 0x12) == cases[trial].flag_count &&
@@ -214,7 +257,9 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     wr(body->bytes + 0x60, 3);
     *source = (gh_title_player_view *)player;
     const int light = row == 0x9b0 || row == 0x9b8 || row == 0x9c0;
-    const unsigned blend = light ? 2u : 10u;
+    const int front = row==0x9d0;
+    const unsigned blend = (light || front) ? 2u : 10u;
+    if(front) wr(p + 0x2f4,0x101);
     /* The preceding Take issues this C1 while state is0001. Sample it
      * before publishing the next action, still without rebinding. */
     if (light) {
@@ -230,6 +275,7 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     C(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, cases[trial].motion,
                                                      cases[trial].sequence, 0, blend, 0, 1) &&
       !gh_actor_motion_call_step_002a8578(&bind) && bind.complete);
+    if(front) p[0x2f6]=1;
     unsigned cues = 0;
     if (row == 0x1a58) {
       m->b.sound = r104_grab_sample_sound;

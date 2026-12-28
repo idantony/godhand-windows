@@ -3020,6 +3020,7 @@ static unsigned em03_sequence_effect_count(unsigned member)
  switch(member){
  case 2: case 8: return 10;
  case 0xb: return 3;
+ case 0x11: case 0x17: case 0x18: return 9;
  case 0x14: return 13;
  default: return 0;
  }
@@ -3027,6 +3028,25 @@ static unsigned em03_sequence_effect_count(unsigned member)
 
 static int em03_sequence_effect_row(unsigned member,const uint8_t *row,unsigned index)
 {
+  if (member == 0x11 || member == 0x17 || member == 0x18) {
+    /*User EM03 EFF0/TBL1: three authored palettes, nine immutable rows each. */
+    static const uint64_t hashes[3][9] = {
+        {UINT64_C(0x40de873714a1e4e3), UINT64_C(0xfa5d17852a791d36), UINT64_C(0x02213c342c5205a8),
+         UINT64_C(0xc6fe6972b381f86d), UINT64_C(0xd17713da4f426c6c), UINT64_C(0xbd202e37f400198b),
+         UINT64_C(0xc3a96de008bcea22), UINT64_C(0xaa915b5aba1d0457), UINT64_C(0x5ae27e1e8117a420)},
+        {UINT64_C(0xbff649b7a8930b33), UINT64_C(0xb16d700bc94bad5c), UINT64_C(0x5845eca59087a2c3),
+         UINT64_C(0xae44bcc37291fb52), UINT64_C(0x1f75b1c483bdd2e8), UINT64_C(0x671a351ce5a4d842),
+         UINT64_C(0x0d44825d2558c5fd), UINT64_C(0xad05962c68b42c77), UINT64_C(0xb0ce43430b257080)},
+        {UINT64_C(0xfa223d2f86fc7477), UINT64_C(0x97a9c8bd57b2aa90), UINT64_C(0xf1c9053f67a43b5a),
+         UINT64_C(0x36f1c1ba8af03e17), UINT64_C(0x03028f386b5bdf3c), UINT64_C(0xd57c97c3a8228c3c),
+         UINT64_C(0xa6db7028654ea621), UINT64_C(0xfa917fa06e16f311), UINT64_C(0x32a4ed51651d3506)}};
+    if (index >= 9)
+      return 0;
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (unsigned i = 0; i < 0x2f0; i++)
+      hash = (hash ^ row[i]) * UINT64_C(1099511628211);
+    return hash == hashes[member == 0x11 ? 0 : member == 0x17 ? 1 : 2][index];
+  }
  if(member==2||member==8){
   static const uint8_t parts[]={15,15,10,10,15,15,15,15,10,10};
   const int trail=!(index&1);
@@ -3332,9 +3352,10 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
      return GH_EFFECT_UNSUPPORTED;
  } else if (request->bank == 0xa8 && em03_sequence_effect_count(request->index) && !request->mode) {
    const int approach = request->index == 0xb;
-   const unsigned move = approach ? 0xb : request->index == 0x14 ? 0x23 : 0x16;
+   const unsigned move = approach ? 0xb : (request->index==0x11||request->index==0x17||request->index==0x18) ? 0x20 : request->index == 0x14 ? 0x23 : 0x16;
    if (!r104_charge_actor(actor) || actor->bytes[0x2f4] || actor->bytes[0x2f5] != move ||
-       actor->bytes[0x2f6] != (approach ? 3 : 1) || actor->bytes[0x2f7] > (approach ? 1 : 0))
+       actor->bytes[0x2f6] != (approach ? 3 : 1) ||
+       ((request->index==0x11||request->index==0x17||request->index==0x18)?actor->bytes[0x2f7]!=1:actor->bytes[0x2f7] > (approach ? 1 : 0)))
      return GH_EFFECT_UNSUPPORTED;
  } else if (request->bank == 0x58 && request->index == 0x1c && request->mode == -1) {
    if ((!r104_charge_actor(actor) && (!work || work->room != 0x102 || !r102_charge_actor(actor))) ||
@@ -7729,6 +7750,35 @@ static gh_effect_status initialize_record(gh_effect_create_call*c,const gh_effec
 }
 #include "game_effect_r603_c8_attack.inc"
 
+/*2261C8 variant1 chooses one of1994/1998/199C on the same1990.
+ *Share the native issued-call certificate; the literal sequence record
+ *still determines which of the three A8 palettes this call may create. */
+static int r104_action20_effect_request(const gh_effect_create_call *c, const gh_effect_create_bindings *b)
+{
+  const gh_actor_model *model = b ? b->model : NULL;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  const uint8_t *p = model ? model->root.bytes : NULL;
+  if (!e || !m || !p || !gh_r104_attack20_bound(m) || m->b.model != model || m->b.resource_bytes < 0x19a0 ||
+      b->work != model->work || c->request.actor != &e->object.view || c->request.mode ||
+      c->request.selector != -1 || w(p + 0x2f4) != 0x01012000u)
+    return 0;
+  const uint8_t *r = m->b.resource;
+  const unsigned member = m->sequence_offset == w(r + 0x1994)   ? 0x11u
+                          : m->sequence_offset == w(r + 0x1998) ? 0x17u
+                          : m->sequence_offset == w(r + 0x199c) ? 0x18u
+                                                                : 0;
+  if (!member || c->request.index != member || h(p + 0x3ae) != 1 ||
+      w(p + 0x3b0) != ((member << 8) | 0xa8u) || w(p + 0x3b4) || w(p + 0x3b8) != 0x7ffu)
+    return 0;
+  const size_t n = m->b.resource_bytes, o = m->sequence_offset;
+  if (o > n || n - o < 0x20)
+    return 0;
+  const uint8_t *s = r + o;
+  const size_t off = h(s + 0x14);
+  return !memcmp(s, "SEQ", 4) && h(s + 0x16) == 1 && off <= n - o && n - o - off >= 12 && !w(s + off) &&
+         w(s + off + 4) == 0xa8000000u && w(s + off + 8) == (0x0007ff00u | member);
+}
 gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh_effect_create_bindings*b){
  if(!c||!b||!b->work||!c->active||c->identity!=c)return GH_EFFECT_ARGUMENT;
  if (c->configuration_r501_ship || c->configuration_r704_projectile) {
@@ -7746,6 +7796,8 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
     (b->storage.effects&&b->storage.effects->native_shutdown))
   return fail(c,0x306528,GH_EFFECT_ARGUMENT);
  c->frontier=0;if(c->complete)return GH_EFFECT_OK;
+ if(c->request.bank==0xa8&&(c->request.index==0x11||c->request.index==0x17||c->request.index==0x18)&&!r104_action20_effect_request(c,b))
+  return fail(c,0x306528,GH_EFFECT_UNSUPPORTED);
  if(c->configuration_sequence_part_plus_one&&!late_part_request(c,b)&&!r501_ship_request(c,b))
   return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
  if(b->work->room==0x202&&c->request.bank==0xa8&&c->request.index==1&&
@@ -14272,8 +14324,11 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
       w(r+0x13c)==0x41c80000u&&!w(r+0x140)&&w(r+0x144)==0x40200000u&&!w(r+0x150)&&
       w(r+0x16c)==30&&w(r+0x170)==2;
  }
- if(tag==0x000b00a8u||tag==0x001400a8u)
-  return !w(v->payload+0x10c)&&em03_sequence_effect_bound(e,v->record,v->actor,v->selector,tag);
+ /* Action20's three original palettes each own a first-row ESP07.
+  *The shared owner verifies actualEST membership and its full source row. */
+ if (tag == 0x000b00a8u || tag == 0x001400a8u || tag == 0x001100a8u || tag == 0x001700a8u ||
+     tag == 0x001800a8u)
+   return !w(v->payload + 0x10c) && em03_sequence_effect_bound(e, v->record, v->actor, v->selector, tag);
  if(tag==0x001900a8u){
   gh_effect_view est;
   return w(v->payload+0x10c)==UINT32_MAX&&gh_effect_player_attachment_esp_is_bound(e,v)&&

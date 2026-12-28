@@ -136,8 +136,37 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
                             gh_em60_charge1a_bound(runtime->motion) && half(p + 0x2f4) == 0x1a00 &&
                             !p[0x2f7] && word(p + params + 4) == 60 && word(p + params + 8) == 0x43 &&
                             !word(p + params + 12) && cue == 0xf5;
+    /*2261C8's40/0A/3E/0/F5 is the original26125C box. The
+     * issued candidate survives changes in the player's Heat category. */
+    int r104_20 = 0;
+    if (enemy && profile == 10 && s->pending_ai_pc == 0x2261c8 && runtime->entry == &enemy->entry &&
+        runtime->motion == &enemy->motion.motion && runtime->hitareas == &enemy->hitareas &&
+        runtime->timers == &enemy->timers && word(p + 0x2f4) == 0x01012000u && positive_hp(p) &&
+        p[0x17c3] <= 1 && gh_actor_motion_r104_wall_resource(&runtime->motion->b) &&
+        registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) &&
+        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+        runtime->motion->motion.frames == 79 && completed_interval_sample(runtime->motion, p, 5) &&
+        !word(p + 0x6ec) && !gh_enemy_timers_weapon_kind(&enemy->timers) &&
+        !memcmp(p + 0x1870, p + 0x1884, 18) && word(p + 0x1870) == 10 && word(p + 0x1874) == 40 &&
+        word(p + 0x1878) == 0x3e && !word(p + 0x187c) && half(p + 0x1880) == 0xf5) {
+      const gh_actor_motion *m = runtime->motion;
+      const gh_object_view *r = &runtime->entry->resource;
+      if (r->file_extent >= 0x19a0 && m->motion.offset == word(r->bytes + 0x1990) &&
+          m->motion.offset == 0x2cef40 && m->sequence_offset <= m->b.resource_bytes &&
+          m->b.resource_bytes - m->sequence_offset >= 0x20) {
+        const unsigned last = m->sequence_offset == word(r->bytes + 0x199c);
+        const uint8_t *h = m->b.resource + m->sequence_offset;
+        r104_20 = (m->sequence_offset == word(r->bytes + 0x1994) ||
+                   m->sequence_offset == word(r->bytes + 0x1998) || last) &&
+                  !memcmp(h, "SEQ\0", 4) && word(h + 8) == (last ? 0x30020u : 0x10020u) &&
+                  half(h + 0xc) == (last ? 0x38u : 0x28u) && half(h + 0xe) == 6 &&
+                  half(h + 0x10) == (last ? 0x80u : 0x70u) && half(h + 0x12) == 5 &&
+                  half(h + 0x14) == (last ? 0xa8u : 0x98u) && half(h + 0x16) == 1 &&
+                  word(h + 0x18) == 0x01010101u && word(h + 0x1c) == 0xefefef01u;
+      }
+    }
     const int randomized_charge =
-        ((native276_pair||native276_give) && profile == 10) || em60_charge || arena_slide || charge || em56_paired_charge || em79_charge;
+        r104_20 || ((native276_pair||native276_give) && profile == 10) || em60_charge || arena_slide || charge || em56_paired_charge || em79_charge;
     if(randomized_charge&&!enemy)return GH_ACTOR_MOTION_ARGUMENT;
     const int em60_melee = em08_em60_attack_owner(s, p, 0) == 0x260 && p[0x2f6] == 1 &&
                            gh_em08_em60_melee_row(&runtime->motion->b, runtime->motion->motion.offset,
@@ -360,7 +389,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     }
     float euler[3],rotation[16];
     uint32_t pc=0;
-    if(profile!=1&&!long_kick&&!wide_kick&&!native276_fist){
+    if(profile!=1&&!long_kick&&!wide_kick&&!native276_fist&&!r104_20){
         memcpy(euler,p+0x100,sizeof(euler));
         if(randomized_charge){
             uint32_t draw;
@@ -379,7 +408,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     if((profile!=1&&!alias_node_kick&&!native276_fist&&(!isfinite(scale)||scale==0))||!isfinite(power_rate)||!set_round(&env,FE_TOWARDZERO))
         return stop(s,0x260b30,GH_ACTOR_MOTION_UNSUPPORTED);
     int32_t power=(int32_t)word(p+params+4);
-    if((em50_heavy||(charge&&(word(p+0x564)==0x250||word(p+0x564)==0x251)))&&(word(p+0x16d4)&0x10u))power+=power/2;
+    if((r104_20||em50_heavy||(charge&&(word(p+0x564)==0x250||word(p+0x564)==0x251)))&&(word(p+0x16d4)&0x10u))power+=power/2;
     if(word(p+0x16ec))power+=power/2;
     const float scaled_power=mul((float)power,power_rate);
     volatile float reciprocal=profile==1||alias_node_kick||native276_fist?1.0f:1.0f/scale;
@@ -418,7 +447,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     /* 444068 -> 2615D0 supplies a forward box at local (0,0,1.5). */
     const float box[] = {0,
                          ((em1f_give && profile == 0x1a) || (em60_box && profile == 0x31) || escort29 ||
-                          em50_heavy || randomized_charge || shield_box)
+                          em50_heavy || randomized_charge || r104_20 || shield_box)
                              ? 0.0f
                              : height,
                          (em1f_give && profile == 0x18)                              ? 2.0f
@@ -436,6 +465,29 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     for(unsigned i=0;i<4;i++){
         put(give[i].bytes+0x40,word(p+params+12));
         put_half(give[i].bytes+0x44,half(p+params+16));
+    }
+    if (r104_20) {
+      /*26125C..261350: the common prelude has set(0,0,.75) and
+       * bank/program. Give publication precedes this leaf's MT draw. */
+      put_half(give[3].bytes + 0x46, (uint16_t)word(p + params + 8));
+      put(give[3].bytes + 0x4c, (uint32_t)power);
+      if (gh_hitarea_object_set_active_001fd668(&give[3], 1, &pc))
+        return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
+      memcpy(euler, p + 0x100, sizeof(euler));
+      uint32_t draw;
+      if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+      const float angle = number(0x3e860a92);
+      const float yaw = draw & 1u ? add(euler[1], angle) : sub(euler[1], angle);
+      if (gh_id_angle_reference_001f7d48(yaw, euler + 1))
+        return stop(s, 0x1f7d48, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (gh_actor_matrix_rotation_00147728(euler, 0, rotation, GH_STATIC_BINARY32_REFERENCE, &pc))
+        return stop(s, pc ? pc : 0x1fd338, GH_ACTOR_MOTION_UNSUPPORTED);
+      memcpy(give[3].bytes + 0x10, rotation + 8, 12);
+      const float size[] = {0.7f, 2.0f, 1.0f};
+      if (gh_collision_pair_box_size_002baaa8(&shapes[3], size, &pc))
+        return stop(s, pc ? pc : 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
+      return GH_ACTOR_MOTION_OK;
     }
     if (node_kick) {
       /*443FF0[8/9] ->260F10/260F80: node18 local X/Z, Y=1/scale. */
