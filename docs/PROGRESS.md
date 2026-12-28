@@ -5,6 +5,33 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="r104-retry"></a>
+## R104 combat and retry / R104 实战与重试
+
+The standalone Windows program loaded the second save slot from the title
+menu. After the introduction, scripted keyboard input moved the player
+forward and pressed Square repeatedly. Both actors started at full health.
+The player fell at update 2,983, confirmed Retry at 3,410 and regained
+control at 3,465 with 100 HP. The window presented 3,240 scene frames and
+closed normally after 100 more player updates. Both slots were unchanged.
+
+The [CPU replay](ordinary-input-cpu-parity.md) matched all 3,565 input and
+state records. The replay's enemy observations showed six HP drops from
+1,000 to 976 and a new 1,000 HP boss after Retry. The first punch left the
+braced ranged attack running. The next punch interrupted it after the brace
+expired. A separate CPU input sequence reached the recovery and grab windup
+contacts. A full boss victory with normal damage remains unverified.
+
+独立 Windows 程序从标题菜单读取第二个存档。入场剧情结束后，脚本通过键盘
+控制角色前进并连续按方块键。双方满血开战。玩家在第 2,983 次更新时倒下，
+第 3,410 次确认重试，第 3,465 次恢复操作，血量回到 100。随后又运行了
+100 次玩家更新。窗口共呈现 3,240 帧场景并正常关闭，两个存档均未改变。
+
+CPU 回放逐项匹配了全部 3,565 次输入和状态。回放记录显示首领六次掉血，
+从 1,000 降到 976。重试后重新登场的首领有 1,000 血。第一拳命中时首领
+仍有霸体，远程攻击继续。第二拳命中时霸体已结束，攻击被打断。另一组
+CPU 输入还覆盖了收招和抓取起手时挨拳的情况。正常伤害下完整击败首领仍待验证。
+
 <a id="fresh-start"></a>
 ## Fresh start through credits / 空存档开局至片尾
 

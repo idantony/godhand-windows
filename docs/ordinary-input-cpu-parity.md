@@ -14,6 +14,22 @@ python -B tools/replay-ordinary-input-cpu.py `
   --destination E:/case/cpu-parity --window-cadence
 ```
 
+For combat checks, add `--observe-enemies FIRST_TICK LAST_TICK` to the same
+command. The range is inclusive and starts at 1. Choose a short window
+around the fight to keep logs small. For example, the R104 retry recording
+used `--finite-title-audio-from-window --observe-enemies 2561 3565` in
+place of `--window-cadence`. The title option waits for real audio to finish
+at the recorded transition.
+
+The replay writes the range to `launch.json` and checks the CPU roster after
+each requested update. See `enemy_observation` in `verification.json` for the
+observed range, completeness and counts. Read `NATIVE_ENEMY_STATE` in
+`stderr.log` for HP, pose and position. Track actors by room epoch and handle
+so a reload cannot be mistaken for a heal. The ordinary window supplies
+the input and state comparison. Enemy samples come from the CPU run only.
+Missing or inconsistent rosters invalidate the run even when the compared
+inputs and states agree. Without this option the CPU skips roster logging.
+
 The reference directory must contain `source.json`, `input.txt`,
 `window-port.txt`, and `comparison-reference.log`. Its original process receipt,
 ordinary EXE, stdout and stderr must still exist and match their recorded hashes.

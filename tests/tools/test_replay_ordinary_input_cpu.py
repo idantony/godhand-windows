@@ -149,12 +149,47 @@ class OrdinaryReplay(unittest.TestCase):
         with patch.object(tool.subprocess, 'Popen', side_effect=start):
             return tool.run(self.args)
 
+    def test_enemy_window_verified_in_same_replay(self):
+        self.args.observe_enemies = [2, 3]
+        rows = ['QA_WINDOW_PORT_TAPE {"ticks":3,"changes":0}']
+        for tick in (2, 3):
+            common = dict(tick=tick, room=256, room_epoch=1)
+            actor = dict(common, handle=4, kind=515, dependency=592, stamp=0,
+                         hp=100 if tick == 2 else 97, yaw_bits=0, actor_flags=0,
+                         cooldown_bits=0, state=[0, 35, 1], position_bits=[0, 0, 0])
+            rows.append('NATIVE_ENEMY_STATE ' + json.dumps(actor))
+            rows.append('NATIVE_ENEMY_ROSTER ' + json.dumps(
+                dict(common, status=0, count=1, player_yaw_bits=0)))
+        result = self.launch(port_report='\n'.join(rows) + '\n')
+        self.assertEqual(result['status'], 'matched', result)
+        self.assertEqual(result['comparison']['matched'], {'raw': 3, 'state': 3})
+        observation = result['enemy_observation']
+        self.assertTrue(observation['complete'])
+        self.assertEqual((observation['observed_ticks'], observation['enemy_rows']), (2, 2))
+        launch = json.loads((self.args.destination/'launch.json').read_text())
+        self.assertEqual(launch['argv'][-3:], ['--observe-enemies', '2', '3'])
+        self.assertEqual(launch['enemy_observation_requested']['first_tick'], 2)
+
+    def test_missing_roster_fails_even_when_raw_and_state_match(self):
+        self.args.observe_enemies = [1, 2]
+        result = self.launch(port_report='QA_WINDOW_PORT_TAPE {"ticks":3,"changes":0}\n')
+        self.assertEqual(result['comparison']['matched'], {'raw': 3, 'state': 3})
+        self.assertEqual(result['status'], 'validation-failed')
+        self.assertIn('missing enemy roster rows', result['errors'])
+
+    def test_out_of_range_roster_fails_before_copying_profile(self):
+        self.args.observe_enemies = [1, 4]
+        with self.assertRaisesRegex(ValueError, 'outside replay tick limit'):
+            self.launch()
+        self.assertFalse(self.args.destination.exists())
+
     def test_real_child_strict_match_frontier_and_empty_card(self):
         with isolated_environment( {'GODHAND_QA_SOUND_EXIT_TAPE': 'another-case',
                                      'GODHAND_TEST_VOLUME_PERCENT': '99'}):
             result = self.launch(port_report='QA_WINDOW_PORT_TAPE {"ticks":3,"changes":0}\n')
         self.assertEqual(result['status'], 'matched')
         self.assertEqual(result['errors'], [])
+        self.assertNotIn('enemy_observation', result)
         self.assertTrue(result['empty_card_directory_unchanged'])
         self.assertTrue(result['card_profile_unchanged'])
         self.assertEqual(result['card_files_after'], {})

@@ -319,6 +319,9 @@ def run(args):
     tape = reference / 'input.txt'
     samples = cpu.tape_samples(tape)
     require(len(samples) == baseline.end == source['ticks'], 'export tape/reference length differs')
+    observation_args = []
+    enemies = cpu.enemy_observation.prepare(getattr(args, 'observe_enemies', None),
+                                             len(samples), observation_args)
     checkpoint_args = getattr(args, 'finite_title_audio', None)
     from_window = getattr(args, 'finite_title_audio_from_window', False)
     if from_window:
@@ -359,6 +362,7 @@ def run(args):
            str(len(samples)), '--raw-window-tape' if copy_card else '--raw-new-game-tape', str(tape)]
     if checkpoint:
         cmd += ['--qa-wait-title-finite-audio', str(checkpoint[0]), str(checkpoint[1])]
+    cmd.extend(observation_args)
     environment = os.environ.copy()
     # Do not inherit another case's replay schedules or input injection.
     for name in list(environment):
@@ -383,6 +387,8 @@ def run(args):
                   comparison_policy='all raw/state fields from tick1; no ignored fields', **waits)
     if port_path:
         launch['window_port_tape'] = str(port_path)
+    if enemies:
+        launch['enemy_observation_requested'] = enemies
     pins = archive.InputPins()
     with closing(pins):
         paths = [reference / 'source.json', reference / 'comparison-reference.log', tape,
@@ -431,9 +437,9 @@ def run(args):
             except (ValueError, KeyError, OSError, TypeError) as error:
                 result['errors'].append(str(error))
         rows, raw, cadence, port_reports = [], [], [], []
-        def validate_trace():
+        def validate_trace(trace):
             order = watch.PairOrder()
-            for line in stderr.read_text().splitlines(keepends=True):
+            for line in trace:
                 require(line.endswith('\n'), 'truncated CPU stderr')
                 if line.startswith('QA_R200_APPLIED '):
                     tick, sample = watch.raw_record(line)
@@ -450,7 +456,13 @@ def run(args):
             require(order.pending is None and len(raw) == len(rows) and raw == samples[:len(raw)],
                     'CPU consumed input differs from exported tape')
             require(all(row['tick'] == i for i, row in enumerate(rows, 1)), 'CPU state ticks not continuous')
-        check(validate_trace)
+        with stderr.open(encoding='utf-8') as trace:
+            check(lambda: validate_trace(trace))
+        if enemies and rows:
+            # The ordinary window supplies the reference inputs and states.
+            # Roster samples belong to the replay and must validate independently.
+            result.update(check(lambda: cpu.enemy_observation.verify(
+                stderr, enemies, rows[-1]['tick'])) or {})
         result.update(applied_samples=len(raw), terminal=rows[-1] if rows else None)
         result['cpu_output'] = check(lambda: read(destination / 'stdout.log'))
         def validate_output():
@@ -524,6 +536,8 @@ def main():
                         help='drain actual finite title sources once (max3s), only at an observed checkpoint')
     parser.add_argument('--finite-title-audio-from-window', action='store_true',
                         help='derive the finite-source checkpoint from the ordinary title selection and release')
+    parser.add_argument('--observe-enemies', type=int, nargs=2, metavar=('FIRST_TICK', 'LAST_TICK'),
+                        help='verify CPU enemy rosters in this inclusive range during the same replay')
     parser.add_argument('--idle-timeout', type=float, default=90)
     args = parser.parse_args()
     try:

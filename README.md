@@ -12,6 +12,11 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**Loading a save, fighting the first boss and retrying after defeat now work
+in a tested Windows run.** The test used keyboard input and normal health.
+The boss fight continued for 100 player updates after the retry.
+[R104 combat check and limits](docs/PROGRESS.md#r104-retry)
+
 **A fresh start reached the credits and returned to the opening fight.**
 A native CPU test crossed all eight stages without loading a checkpoint.
 It used scripted controls and combat assists. Continuous Windows rendering
@@ -838,6 +843,10 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**Windows 版已实测从标题读档、挑战第一关首领，并在战败后重试。**
+测试用键盘操作，双方保留正常血量。重试后又运行了 100 次玩家更新。
+[R104 战斗测试与限制](docs/PROGRESS.md#r104-retry)
 
 **从空存档开局，已连续跑到片尾并回到开场战斗。**
 原生 CPU 测试用脚本操作和战斗辅助走过八关，中途未读检查点。
