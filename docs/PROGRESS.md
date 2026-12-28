@@ -8,7 +8,28 @@ from the broader test run recorded under `current_milestone`.
 <a id="r104-finishes"></a>
 ## R104 finishing hits / R104 最后一击
 
-Six native CPU tests used a private save with the starting techniques.
+Two native CPU kick tests loaded a private save with the starting techniques
+and left the boss at the original 1,000 HP. Repeated kicks reduced HP
+76 times. The last two hits took it from 16 to 4 to 0 at update 13,910.
+Releasing the button after the last hit reached results at update 15,730.
+Continuing to kick hit the falling boss again, then reached results at
+15,839. Both runs replenished the player's HP 91 times for a total of
+1,524 HP per run. The same attacks without healing ended in player defeat.
+
+两次原生 CPU 测试均读取带初始招式的私有存档，首领保留原始 1,000 点血量。
+连续踢击使首领血量下降 76 次，最后两击从 16 降到 4，再于第 13,910 次更新归零。
+最后一击后松开按键，第 15,730 次更新进入结算。继续踢击时又打中了倒下的首领，
+第 15,839 次更新进入结算。每趟都给玩家补血 91 次，合计 1,524 点。
+关闭补血后，同样的攻击会让玩家战败。
+
+A third run used punches. The boss lost HP 210 times, ending with
+6 → 3 → 0 at update 23,270. Results followed at update 25,054.
+This run replenished player HP 124 times for a total of 2,153 HP.
+
+第三次用拳击，首领扣血 210 次，最后从 6 降到 3，于第 23,270 次更新归零，
+第 25,054 次更新进入结算。玩家共补血 124 次，合计 2,153 点。
+
+Six earlier native CPU tests used a private save with the starting techniques.
 Each test changed the boss's HP once, then let the game resolve contact,
 damage, knockdown and the move to the results screen. The player received
 no healing. All six runs reached R021.
@@ -351,7 +372,20 @@ used reduced HP and a different attack timing.
 
 ### Walking to a table after Stage 1 / 第一关结算后步行到牌桌
 
-A native CPU run loaded a private R104 save, set the boss's HP to 7 once
+The run that stopped attacking at zero HP continued through results and
+the cutscene. Controller inputs took the player up the casino steps and
+across the lobby to Video Poker. A 100 gold bet reduced the balance
+from 50,300 to 50,200. The player lost the hand and left the table.
+The 22,125 updates include the full boss fight. Only the player received
+healing. Movement and dealing used the game's own rules. The check covers
+CPU game state. Graphics for this entire route remain unverified.
+
+首领血量归零后松开按键的那趟测试继续通过了结算与过场。脚本用手柄输入走上赌场
+台阶，穿过大厅，坐到视频扑克桌前。押注 100 金币，余额从 50,300 降到 50,200，
+输掉一局后离桌返回大厅。含首领战共 22,125 次更新。测试只给玩家补血，行走和
+发牌都由游戏处理。这条完整路线已核对 CPU 游戏状态，画面仍待验证。
+
+An earlier native CPU run loaded a private R104 save, set the boss's HP to 7 once
 and finished the fight with two punches. After the results and cutscene,
 controller inputs selected the casino, walked up the steps, opened the
 door, crossed the lobby and opened Video Poker. The run used no position

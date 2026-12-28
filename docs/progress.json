@@ -1,5 +1,58 @@
 {
   "schema_version": 1,
+  "r104_full_health": {
+    "date": "2026-12-28",
+    "source_changes": "9d3aa850cbabba6b81f4837098c3d637859a6f25",
+    "scope": "Native CPU replays from private save. Player HP replenished during R104. No boss HP adjustment. No graphics comparison for the full fight or casino walk.",
+    "continued_kicks": {
+      "ticks": 19628,
+      "boss_hp_at_start": 1000,
+      "boss_hp_decreases": 76,
+      "boss_hp_zero": 13910,
+      "results_tick": 15839,
+      "heals": 91,
+      "hp_replenished": 1524,
+      "gold": []
+    },
+    "punches": {
+      "ticks": 26628,
+      "boss_hp_at_start": 1000,
+      "boss_hp_decreases": 210,
+      "boss_hp_zero": 23270,
+      "results_tick": 25054,
+      "heals": 124,
+      "hp_replenished": 2153,
+      "gold": []
+    },
+    "kicks_then_video_poker": {
+      "ticks": 22125,
+      "boss_hp_at_start": 1000,
+      "boss_hp_decreases": 76,
+      "boss_hp_zero": 13910,
+      "results_tick": 15730,
+      "heals": 91,
+      "hp_replenished": 1524,
+      "gold": [
+        [
+          50300,
+          0
+        ],
+        [
+          50200,
+          100
+        ],
+        [
+          50200,
+          0
+        ]
+      ],
+      "gold_fields": [
+        "balance",
+        "wager"
+      ],
+      "returned_to_lobby": true
+    }
+  },
   "assisted_fresh_start": {
     "date": "2026-12-28",
     "source_changes": "bec4292d2161d34d7bc6dea115dd8e005498966f",
