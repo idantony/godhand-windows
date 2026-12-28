@@ -743,8 +743,10 @@ native frontier can be reproduced in this workflow. Present counts come from the
 `--finite-title-audio-from-window` finds the checkpoint in an ordinary
 recording with a single measured title-audio release. It follows the title's
 exit states back to the final frame before teardown. On a saved-card load the
-destination can be known for several frames. The runner verifies the load
-completed and the card menu closed before accepting that frame.
+destination can be known for several frames. The runner checks that the load
+completed. If the title menu remains live until the audio release poll, it
+also checks the selected destination, the occupied slot mask, load phases
+3 through 5 and the menu closing on that poll.
 Two keyboard captures selected R100 at ticks 445 and 446 respectively.
 The CPU must then confirm the real device drain and match every recorded input
 and state. Use explicit timing or full pacing for other recordings.

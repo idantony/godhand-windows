@@ -514,6 +514,34 @@ class OrdinaryReplay(unittest.TestCase):
         log=self.root/'completed-load.log';log.write_text(self.completed_load_trace())
         self.assertEqual(tool.recorded_finite_checkpoint(log),(521,0x101))
 
+    def test_card_load_can_close_the_title_at_the_release_poll(self):
+        log = self.root/'late-close.log'
+        trace = self.completed_load_trace().splitlines()
+        frames = [json.loads(line.split(' ', 1)[1]) for line in trace[:-1]]
+        for row in frames:
+            tick = row['tick']
+            phase = 3 if tick < 518 else 4 if tick == 518 else 5
+            row['card'].update(load_phase=phase, present_mask=8)
+            row['title'] = (dict(live=1, mode=3, phase=2) if tick < 524
+                            else dict(live=0, mode=0, phase=0))
+
+        def write(rows):
+            log.write_text(''.join('NATIVE_INPUT ' + json.dumps(r) + '\n' for r in rows)
+                           + trace[-1] + '\n')
+
+        write(frames)
+        self.assertEqual(tool.recorded_finite_checkpoint(log), (521, 0x101))
+        for tick, field, change in [
+                (518, 'card', dict(load_phase=3)), (519, 'card', dict(load_mode=0)),
+                (521, 'card', dict(present_mask=0)), (522, 'card', dict(present_mask=1)),
+                (523, 'title', dict(phase=1)), (524, 'title', dict(live=1))]:
+            with self.subTest(tick=tick, change=change):
+                bad = json.loads(json.dumps(frames))
+                next(row for row in bad if row['tick'] == tick)[field].update(change)
+                write(bad)
+                with self.assertRaisesRegex(ValueError, 'unique pre-exit'):
+                    tool.recorded_finite_checkpoint(log)
+
     def test_incomplete_multiframe_card_load_does_not_relax_newgame_uniqueness(self):
         log=self.root/'incomplete-load.log'
         for card,title in [(dict(load_mode=0),None),(dict(load_phase=4),None),

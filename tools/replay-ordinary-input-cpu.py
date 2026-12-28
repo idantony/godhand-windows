@@ -269,6 +269,25 @@ def finite_title_readback(log, checkpoint):
     return dict(gate=gate[0],wait=wait)
 
 
+def load_closed_during_exit(cards, tick, last):
+    """A title Load can keep its menu live until the final exit poll."""
+    # Require the same selected card through load, handoff and teardown.
+    # A live title on its own is also consistent with a New Game selection.
+    menu = (1, 3, 2)
+    mask = cards.get(tick, (None, None))[1]
+    if type(mask) is not int or mask <= 0 or cards.get(last) != (5, mask, (0, 0, 0)):
+        return False
+    if any(cards.get(i) != (5, mask, menu) for i in range(tick, last)):
+        return False
+    while cards.get(tick - 1) == (5, mask, menu):
+        tick -= 1
+    if cards.get(tick - 1) != (4, mask, menu):
+        return False
+    while cards.get(tick - 1) == (4, mask, menu):
+        tick -= 1
+    return cards.get(tick - 1) == (3, mask, menu)
+
+
 def recorded_finite_checkpoint(log):
     """Find a unique selected-room tick immediately preceding measured title teardown."""
     waits = [dict(zip(cpu.sound_exit_schedule.FIELDS, row))
@@ -280,6 +299,7 @@ def recorded_finite_checkpoint(log):
             wait['exposed_ready'] == 1, 'recorded title audio poll is not a release')
     title = {}
     completed_load = set()
+    cards = {}
     with Path(log).open('rb') as stream:
         for line in stream:
             if not line.startswith(b'NATIVE_INPUT '):
@@ -291,6 +311,10 @@ def recorded_finite_checkpoint(log):
             if frame['room'] == 0x20:
                 title[tick] = (frame['game_state'], frame['next_room'])
                 card = frame.get('card', {})
+                if card.get('load_mode') == 1 and frame['next_room'] == room:
+                    menu = frame.get('title', {})
+                    cards[tick] = (card.get('load_phase'), card.get('present_mask'),
+                                   (menu.get('live'), menu.get('mode'), menu.get('phase')))
                 if (card.get('load_mode') == 1 and card.get('load_phase') == 5 and
                         card.get('present_mask') and frame.get('title', {}).get('live') == 0):
                     completed_load.add(tick)
@@ -298,10 +322,11 @@ def recorded_finite_checkpoint(log):
     tick = last
     while title.get(tick) == (5, room):
         tick -= 1
-    # Loading a slot selects its room before the card UI finishes. The last
-    # state-4 frame after that UI closes is adjacent to the observed teardown.
+    # The last state-4 frame must precede the observed teardown. A slot
+    # can publish its destination well before the title UI closes.
     require(tick > 0 and title.get(tick) == (4, room) and
-            (title.get(tick-1) != (4, room) or tick in completed_load),
+            (title.get(tick-1) != (4, room) or tick in completed_load or
+             load_closed_during_exit(cards, tick, last)),
             'recorded title selection has no unique pre-exit tick')
     return tick, room
 

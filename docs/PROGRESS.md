@@ -32,6 +32,30 @@ CPU 回放逐项匹配了全部 3,565 次输入和状态。回放记录显示首
 仍有霸体，远程攻击继续。第二拳命中时霸体已结束，攻击被打断。另一组
 CPU 输入还覆盖了收招和抓取起手时挨拳的情况。正常伤害下完整击败首领仍待验证。
 
+### Clear save and independent Windows load / 通关存档与独立读回
+
+An assisted CPU test started from R801, reached the R022 save list and used
+directional input and confirmation to write a free slot. The two existing
+slots stayed unchanged. The 46,080-byte clear record passed its checksum.
+The first run stopped at the extra controller poll **after** the write.
+A second run supplied that poll and native display timing, wrote a new
+record and returned to the title.
+
+The ordinary Windows executable started separately with only the first
+run's new slot and its two icon files. Title Load led to R100. After the
+introduction, Square started a punch and the player returned to idle.
+The CPU replay matched all 1,840 inputs and states. This checks the save
+and load path independently of the assisted eight-stage route below.
+
+辅助 CPU 测试从 R801 检查点进入结局，在 R022 存档列表用方向键和确认键
+写入空槽。原有两槽保持不变，新通关记录为 46,080 字节，校验通过。第一次
+测试写完后停在标题重置时的额外手柄轮询。第二次提供该输入及原生显示时序，
+重新写档后回到标题。
+
+独立 Windows 程序另行启动，只带第一次新写的存档和两个图标文件。在标题
+选择读档后进入 R100，入场结束按方块键出拳，角色随后回到待机。CPU 回放
+匹配了全部 1,840 次输入和状态。此项读写测试与下方的八关辅助流程分开进行。
+
 <a id="fresh-start"></a>
 ## Fresh start through credits / 空存档开局至片尾
 
