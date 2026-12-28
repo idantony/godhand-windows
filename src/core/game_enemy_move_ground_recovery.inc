@@ -623,6 +623,16 @@ static int ground_pitch_caller(const gh_enemy202_move *s, const uint8_t *p)
       s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry->object.view.bytes == p &&
       gh_em56_recover_row(s->runtime.motion))
     return 1;
+  /* 259A88's B2C/B34 get-up calls 26EB20 only while grounded.
+   * The mirror is fixed at bind, the current SEQ interval is sampled. */
+  if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x259a88 && s->substate67_stage == 11 &&
+      s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+      s->runtime.entry->object.view.bytes == p && p[0x2f6] == 1 && (half(p + 0x3ac) & 8u) &&
+      gh_r104_triangle_flip_resource(&s->runtime.motion->b) &&
+      gh_actor_motion_r104_wall_call(s->runtime.motion, 3) &&
+      (bound_recovery_row(s, 0xb2c) || bound_recovery_row(s, 0xb34)) &&
+      completed_interval_sample(s->runtime.motion, p, 2))
+    return 1;
   /* Original EM71 EBC uses the same two-ray26EB20 tail at209B28.
    * Its immutable paid C1 survives the native0801v4 ->0D01 choice. */
   if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && s->substate67_stage == 11 &&

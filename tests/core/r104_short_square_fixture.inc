@@ -24,8 +24,9 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
   static const struct {
     const char *name;
     uint32_t state, behavior, status;
-    unsigned row, motion, sequence, frames, sample, next, flags, flag_offset, flag_count, cue_offset,
-        cue_count, sound_count;
+    unsigned row, motion, sequence, frames;
+    float sample, next;
+    unsigned flags, flag_offset, flag_count, cue_offset, cue_count, sound_count;
     unsigned hp, parity, prior, brace;
   } cases[] = {{"23 brace58", 0x12300, 0x24a00002, 0x08001000, 0x19c8, 0x2df180, 0x2e2340, 114, 58, 59, 0,
                 0x5c,         1,       0x64,       1,          5,      1000,     0,        0,   1},
@@ -98,6 +99,26 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
                 997,
                 1,
                 1,
+                0},
+               {"19BC chain early",
+                0x11600,
+                0x24200002,
+                0x08001400,
+                0x19bc,
+                0x2dbc40,
+                0x2df040,
+                126,
+                0x1.7fffecp+0f,
+                0x1.7fffecp+1f,
+                0x800,
+                0xe8,
+                8,
+                0x128,
+                1,
+                16,
+                982,
+                0,
+                1,
                 0}};
   gh_enemy_entry *e = &enemy->entry;
   gh_actor_motion *m = &enemy->motion.motion;
@@ -125,10 +146,22 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
   wr(player->bytes + 0x5fc, 0);
   wr(player->bytes + 0x15f4, 0x520);
   r104_wall_put_half(player->bytes + 0x2fe, 0x100);
-  for (unsigned trial = 0; trial < sizeof(cases) / sizeof(*cases); trial++) {
-   for (unsigned lethal_hp = 0; lethal_hp <= 3; lethal_hp++) {
-    const unsigned row = cases[trial].row, hp = lethal_hp ? lethal_hp : cases[trial].hp, prior = cases[trial].prior,
-                   parity = cases[trial].parity;
+  static const struct {
+    unsigned skill, power, program;
+  } punches[] = {{0, 3, 100}, {4, 4, 100}, {10, 4, 100}, {13, 6, 10}};
+  /* Each action receives all four equipped punches at normal HP,
+   * one HP, one below the debit, and exactly the debit. */
+  const unsigned punch_count = sizeof(punches) / sizeof(*punches);
+  const unsigned num_cases = sizeof(cases) / sizeof(*cases);
+  for (unsigned test = 0; test < num_cases * punch_count * 4; ++test) {
+    const unsigned trial = test / (punch_count * 4), punch = (test / 4) % punch_count;
+    const unsigned power = punches[punch].power, program = punches[punch].program;
+    const unsigned row = cases[trial].row, prior = cases[trial].prior, parity = cases[trial].parity;
+    const unsigned prior_power = prior ? ((punch == 3 && row == 0x9c0) ? 4u : 3u) : 0u;
+    const unsigned health[] = {cases[trial].hp - (prior_power == 4), 1, power - 1, power};
+    const unsigned hp = health[test % 4];
+    const int lethal_hp = hp <= power;
+    wr(player->bytes + 0x5e8, 0); /* No skill leaks into the next predecessor bind. */
     memcpy(p, saved, n);
     *m = old;
     e->resource = resource;
@@ -138,10 +171,14 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     wr(init->heat, 0x42c80000); /* 100, a nonzero cap for the real Heat gain. */
     wr(init->heat + 4, 0);
     wr(init->heat + 8, 0);
+    /* 19BC has two candidates:19C0=2DEF00 and19C4=2DF040.
+     * win264sq issued the latter; other table pairs are adjacent. */
+    const unsigned candidate = row==0x19bc ? 0x19c4u : row+4;
     C(rd(resource.bytes + row) == cases[trial].motion &&
-      rd(resource.bytes + row + 4) == cases[trial].sequence);
+      rd(resource.bytes + candidate) == cases[trial].sequence);
     const uint8_t *header = resource.bytes + cases[trial].sequence;
-    C(!memcmp(header, "SEQ\0", 4) && rd(header + 8) == 0x20 && r104_wall_short(header + 0xc) == 0x20 &&
+    C(!memcmp(header, "SEQ\0", 4) && rd(header + 8) == (row==0x19bc ? 0x10020u : 0x20u) &&
+      r104_wall_short(header + 0xc) == (row==0x19bc ? 0x28u : 0x20u) &&
       r104_wall_short(header + 0xe) == cases[trial].sound_count &&
       r104_wall_short(header + 0x10) == cases[trial].flag_offset &&
       r104_wall_short(header + 0x12) == cases[trial].flag_count &&
@@ -159,10 +196,10 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     wr(p + 0x1740, 0);
     wr(p + 0x1734, 0);
     wr(p + 0x17cc, 0);
-    wr(p + 0x17ac, prior ? hp + 3 : 0);
-    wr(p + 0x17a4, prior * 3);
-    wr(p + 0x17a8, prior * 3);
-    wr(p + 0x17b4, prior * 3);
+    wr(p + 0x17ac, prior ? hp + prior_power : 0);
+    wr(p + 0x17a4, prior_power);
+    wr(p + 0x17a8, prior_power);
+    wr(p + 0x17b4, prior_power);
     r104_wall_put_half(p + 0x17ca, 0);
     p[0x17c3] = 0;
     p[0x1700] = (uint8_t)parity;
@@ -181,7 +218,10 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     /* The preceding Take issues this C1 while state is0001. Sample it
      * before publishing the next action, still without rebinding. */
     if (light) {
-      C(prior && rd(p + 0x17ac) == hp + 3 && rd(p + 0x17b4) == 3);
+      C(prior && rd(p + 0x17ac) == hp + prior_power && rd(p + 0x17b4) == prior_power);
+      /* The predecessor can be a paid four-point default punch too. */
+      wr(player->bytes + 0x5e8, prior_power == 4 ? 4 : 0);
+      wr(body->bytes + 0x4c, prior_power);
       wr(p + 0x2f4, 1);
     }
     gh_actor_motion_call bind = {0};
@@ -195,7 +235,8 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
       m->b.sound = r104_grab_sample_sound;
       m->b.sound_context = &cues;
     }
-    float sample = (float)cases[trial].sample;
+    /* The 19BC motion advances by 0x1.7fffecp+0 per native tick. */
+    float sample = cases[trial].sample;
     memcpy(p + 0x430, &sample, 4);
     wr(p + 0x3a8, 0x3f800000);
     wr(p + 0x444, 0x3f800000);
@@ -211,6 +252,10 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     C(presented == (float)cases[trial].sample && next == (float)cases[trial].next &&
       m->sequence_time == presented && m->motion.frames == cases[trial].frames &&
       r104_wall_short(p + 0x3ac) == cases[trial].flags);
+    /* Publish this incoming Give only after sampling the preceding C1. */
+    wr(player->bytes + 0x5e8, punches[punch].skill);
+    wr(body->bytes + 0x44, (7u << 16) | program);
+    wr(body->bytes + 0x4c, power);
     const gh_actor_motion issued = *m;
     gh_game_mt expected = init->random;
     if (!lethal_hp && !cases[trial].brace) {
@@ -230,33 +275,40 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     memcpy(before, p, n);
     uint8_t preheat[24];
     memcpy(preheat, init->heat, 24);
-    for (unsigned bad = 0; bad < 3; bad++) {
+    for (unsigned bad = 0; bad < 5; bad++) {
       if (!bad)
         m->original_call.candidate_offset++;
       else if (bad == 1)
         *source = NULL;
+      else if (bad == 2)
+        wr(body->bytes + 0x4c, power + 1);
+      else if (bad == 3)
+        wr(player->bytes + 0x5e8, 0xffff);
       else
-        wr(body->bytes + 0x4c, 4);
+        r104_wall_put_half(body->bytes + 0x44, program^1u);
       gh_enemy202_hit_call denied = {0};
       C(gh_enemy202_hit_0020a178(&denied, enemy, player, 1, &pc) && pc == 0x20a178 && !denied.phase &&
         !memcmp(before, p, n) && !memcmp(preheat, init->heat, 24) &&
         !memcmp(&mt, &init->random, sizeof(mt)));
       *m = issued;
       *source = (gh_title_player_view *)player;
-      wr(body->bytes + 0x4c, 3);
+      wr(body->bytes + 0x4c, power);
+      wr(player->bytes + 0x5e8, punches[punch].skill);
+      r104_wall_put_half(body->bytes + 0x44, program);
     }
-    /* HP1/2/3 now enter the real phase-zero Take. Original20B3A8
-     * declines the brace after the clamp, and20BB80 sees no SEQ8 for
-     * every row here (including800): death precedes all live MT probes. */
+    /* 20B3A8 skips brace after the clamp. No sample here contains
+     * SEQ bit 8, so death precedes all live counter rolls. */
     gh_enemy202_hit_call hit = {0};
     gh_actor_motion_status result = gh_enemy202_hit_0020a178(&hit, enemy, player, 1, &pc);
     const int easy = !(rd(e->b.save.bytes + 0x14) & 0x4000000u) && !e->b.save.bytes[0x1f];
     const unsigned gain = easy ? 0x3f800000 : 0x3f4ccccd;
     if (result)
-      fprintf(stderr, "R104 %s hp%u status%u phase%u pc%X\n", cases[trial].name, hp, result, hit.phase, pc);
+      fprintf(stderr, "R104 %s skill%u power%u program%u hp%u status%u phase%u pc%X\n",
+              cases[trial].name,punches[punch].skill,power,program,hp,result,hit.phase,pc);
     C(!result && !pc && hit.reacted && hit.phase == 5 &&
-      r104_wall_short(p + 0x54a) == (hp > 3 ? hp - 3 : 0) && rd(p + 0x17ac) == hp && rd(p + 0x17b4) == 3 &&
-      rd(p + 0x17a4) == (prior + 1) * 3 && rd(p + 0x17a8) == (prior + 1) * 3 &&
+      r104_wall_short(p + 0x54a) == (hp > power ? hp-power : 0) && rd(p + 0x17ac) == hp &&
+      rd(p + 0x17b4) == power && rd(p + 0x17a4) == prior_power+power &&
+      rd(p + 0x17a8) == prior_power+power &&
       r104_wall_short(p + 0x17ca) == 10 && rd(p + 0x54c) == 0x40400000 && rd(init->heat + 4) == gain &&
       rd(init->heat + 8) == gain && !memcmp(&expected, &init->random, sizeof(expected)));
     if (lethal_hp)
@@ -277,7 +329,6 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     memcpy(afterheat, init->heat, 24);
     C(!gh_enemy202_hit_0020a178(&hit, enemy, player, 1, &pc) && !memcmp(before, p, n) &&
       !memcmp(afterheat, init->heat, 24) && !memcmp(&expected, &init->random, sizeof(expected)));
-   }
   }
   memcpy(p, saved, n);
   *m = old;
@@ -294,7 +345,7 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
   free(saved);
   free(before);
   puts(
-      "PASS R104 table23/6C/4B real C1: normal and HP1/2/3 full Take, death before live probes, invalid-source/power/producer refusal and retry");
+      "PASS R104 default Give07 chain, light recovery, native MT, death, retry and invalid contacts");
 }
 
 static void check_r104_short_square(gh_enemy_actor *enemy, const gh_title_player_view *player)

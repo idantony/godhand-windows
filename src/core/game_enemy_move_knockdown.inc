@@ -1581,6 +1581,34 @@ static int r804_hold_flip(const gh_enemy202_move *s, const uint8_t *p)
   return word(p + 0x2f4) == 0x11401u && completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
          (bound_recovery_row(s, 0xb2c) || bound_recovery_row(s, 0xb34));
 }
+/*253DE8's real ABC/AC4 remains issued when274FE8 selects1401.
+ *Retain its t1=1/no-release receipt until259E70 binds the own flip. */
+static int r104_triangle_flip_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !gh_r104_triangle_flip_resource(&s->runtime.motion->b) ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) ||
+      (s->pending_ai_pc && s->pending_ai_pc != 0x259a88) || s->runtime.timers->held ||
+      s->runtime.timers->loose || gh_enemy_timers_room_weapon(s->runtime.timers))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const unsigned row = (half(p + 0x3ac) & 0x200u) ? 0xb2cu : 0xb34u;
+  if (s->substate67_stage == 230 && s->substate67_motion.active)
+    return gh_actor_motion_matches_pending_enemy_call(e, &s->substate67_motion, m, row, row + 4, 0, 3,
+                                                      2u * p[0x17c3], 1);
+  /* B2C's SEQ200 expires mid-clip. The selected row remains bound. */
+  if (gh_actor_motion_r104_wall_call(m, 3) && ((m->motion.frames == 71 && bound_recovery_row(s, 0xb2c)) ||
+                                               (m->motion.frames == 77 && bound_recovery_row(s, 0xb34))))
+    return 1;
+  return !p[0x2f6] && p[0x436] && m->bound && m->complete && m->sequence_valid && !m->step_stage &&
+         !m->sequence_stage && !m->sequence_pending && !m->start_frame_bits && m->blend_frames == 5 &&
+         m->flags == 2u * p[0x17c3] && m->motion.frames == 55 &&
+         gh_actor_motion_matches_enemy_call(e, m, m->flags, 0, 0) &&
+         (bound_recovery_row(s, 0xabc) || bound_recovery_row(s, 0xac4)) &&
+         completed_interval_sample(m, p, 3);
+}
 static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,uint8_t *p)
 {
     enum { BIND=230, WAKE, SAMPLE, CHOOSE, ROTATE, TRANSLATE, ATTACK, SELECT, VOICE, FLIP_SELECT, EM0D_SELECT };
@@ -1600,11 +1628,12 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     const int r603_getup=!devil&&r603_pair_getup_owner(s,p);
     const int em0f_getup=!devil&&!em0d_getup&&r700_wave_getup_owner(s,p);
     const int om307_getup=!devil&&r100_om307_getup_owner(s,p,0);
-    const int canonical_getup=!devil&&(r603_getup||em56_getup||em0d_getup||em0f_getup||registered_em00_getup_owner(s,p)||
+    const int em03_flip = !devil && r104_triangle_flip_owner(s, p);
+    const int canonical_getup=!devil&&(em03_flip||r603_getup||em56_getup||em0d_getup||em0f_getup||registered_em00_getup_owner(s,p)||
         (s->pending_ai_pc==0x257948&&registered_em00_getup_motion(s)));
     const int em0a=registered_getup||(r102_gate_em0a(work,p)&&p[0x2f6]<=1&&!p[0x2f7])||
         r103_arena_em0a(entry);
-    const int em03_getup=!devil&&r104_heavy_recoil_getup(enemy,p);
+    const int em03_getup=!devil&&s->pending_ai_pc==0x257948&&r104_heavy_recoil_getup(enemy,p);
     const int twin=!devil&&registered_twin_recovery(s,p);
     if(s->wait_resource.owner&&r103_arena_boss(entry)&&!twin)
         return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1624,7 +1653,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
          r102_gate_em0a(work,p)||r103_arena_em0a(entry));
     const int arena_flip=!devil&&s->pending_ai_pc==0x259a88&&
         (r804_hold_flip(s,p)||(md2_retry?registered_md2_flip_retry(s,p):arena_md2_flip(s,p,0)));
-    const int flip=(devil||wave4||arena_flip||twin||em56_getup||r603_getup)&&s->pending_ai_pc==0x259a88;
+    const int flip=(devil||wave4||arena_flip||twin||em56_getup||r603_getup||em03_flip)&&s->pending_ai_pc==0x259a88;
     if(s->pending_ai_pc==0x259a88&&!flip)return stop(s,0x259a88,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!devil&&!canonical_getup&&!opening&&!r103_arena_em00(entry)&&!r102_em00_stamp11(work,p)&&!r102_em00_stamp7_grab(work,p)&&
        !em0a&&!arena_flip&&!boss_getup&&!r200&&!r200_getup&&!wave4&&!registered_em00_wall_getup(s,p))
@@ -1709,6 +1738,8 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
                row = half(p + 0x3ac) & 0x200u ? 0x1360 : 0x1368;
              else if (em03_getup)
                row = s->reaction_resource_offset;
+             else if(em03_flip)
+               row=(half(p+0x3ac)&0x200u)?0xb2c:0xb34;
              /* 443170[220-205] -> 259DB8 chooses 618 on both faces. */
              else if (devil)
                row = 0x618;

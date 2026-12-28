@@ -12776,6 +12776,32 @@ static gh_actor_motion_status deflect_attack_0023dc58(gh_enemy202_move *s,
     /* 43B358 sends 20A directly to 23E5E4 on every rank. The
      * 23DC58 rank tests also serve default 200..204 and twins 214/215. */
     int ranked=rank>1&&s->runtime.entry->request.dependency_kind!=0x20a;
+    /* 43B470 selects 23E2D8 for dependency 250. The first draw is
+     * rank-dependent. Only a failed choice consumes the next draw,
+     * followed by the common 23E5E8 grab branch if all three fail. */
+    if (s->runtime.entry->request.dependency_kind == 0x250) {
+      if (gh_game_mt_next_0030f348(random, &draw))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (rank >= 3 && rank <= 5 ? draw % 3u == 0 : !(draw & 7u)) {
+        *selector = 0x16;
+        return GH_ACTOR_MOTION_OK;
+      }
+      if (gh_game_mt_next_0030f348(random, &draw))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (draw % 3u == 0) {
+        *selector = 0x20;
+        *variant = 1;
+        return GH_ACTOR_MOTION_OK;
+      }
+      if (gh_game_mt_next_0030f348(random, &draw))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (draw % 6u == 0) {
+        *selector = 0x0a;
+        *variant = 1;
+        return GH_ACTOR_MOTION_OK;
+      }
+      ranked = 0;
+    }
     if(ranked){
         if(gh_game_mt_next_0030f348(random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(draw%6u==0){
@@ -12842,6 +12868,34 @@ static int r806_native_deflect_owner(const gh_enemy202_move *s, const uint8_t *p
                                                       0x2bb4, 0, 1, 2u * p[0x17c3], 1);
   return gh_em56_guard_take_row(s->runtime.motion) != 0;
 }
+/* 43B26C ->23D8F4: EM50 uses own1A28/1A2C, retaining the
+ * 4E2 Give sentinel. This is not the default MD0 3BC counterattack. */
+static int registered_r104_deflect(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!registered_r104_substate66(s, p) || !positive_hp(p) || !same_wait_resource(s, s->runtime.entry) ||
+      word(p + 0x6f0) || word(p + 0x708) || word(p + 0x6f8) || word(p + 0x6fc) || s->runtime.timers->held ||
+      s->runtime.timers->room_weapon_handle || s->runtime.timers->room_weapon_stage)
+    return 0;
+  if (half(p + 0x2f4) != 0x6f00 || p[0x2f6] > 1 || p[0x2f7]) {
+    const uint32_t state = word(p + 0x2f4);
+    return s->substate67_phase == 0x6f && bound_recovery_row(s, 0x1a28) &&
+           completed_registered_motion_call(s, 0, 1, 2u * p[0x17c3]) &&
+           (state == 0x1500u || state == 0x1600u || state == 0x01002000u || state == 0x01000a00u ||
+            state == 0x01000800u || state == 0x4b00u || state == 0x4500u);
+  }
+  const gh_actor_motion_call *c = &s->substate67_motion;
+  if (c->active && !c->complete)
+    return s->substate67_stage == 101 &&
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, s->runtime.motion, 0x1a28,
+                                                      0x1a2c, 0, 1, 2u * p[0x17c3], 1);
+  if (bound_recovery_row(s, 0x1a28))
+    return completed_registered_motion_call(s, 0, 1, 2u * p[0x17c3]);
+  return !p[0x2f6] && (!s->substate67_stage || s->substate67_stage == 101) &&
+         bound_recovery_row(s, 0x1a18) && completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
+         half(p + 0x3ac) == 0 && word(p + 0x17ac) == half(p + 0x54a) &&
+         word(p + 0x17ac) <= half(p + 0x548) && number(word(p + 0x173c)) <= 0;
+}
+
 static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,uint8_t *p)
 {
     enum { OPEN=101, IMPACT, SOUND, GIVE, TURN, SAMPLE, DECIDE, ROTATE, TRANSLATE };
@@ -12860,6 +12914,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         gh_actor_motion_registered_arena_md0_counter(&motion->b);
     const int normal_default=enemy&&registered_default_deflect(s,p);
     const int em56=enemy&&r806_native_deflect_owner(s,p);
+    const int r104=enemy&&registered_r104_deflect(s,p);
     const uint32_t retained_state=word(p+0x2f4);
     const int md2_owner=registered_em0a_deflect_owner(s,p);
     /* 23D9C4 selects own220 1D60/1D64. The actor is a runtime view,
@@ -12867,9 +12922,17 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     const int transform=!enemy&&registered_devil_resource(s)&&positive_hp(p)&&
         !word(p+0x6ec)&&!word(p+0x6f0)&&!word(p+0x708)&&heat_category(s)&&
         entry->resource.file_extent>=0x1d68;
-    const size_t row=em56?0x2bb0:transform?0x1d60:md2_owner?0xb64:(normal_default||arena_default)?0x3bc:0x1b90;
-    const int issued=em56||arena_default||md2_owner||transform;
-    const int issued_bound=issued&&gh_actor_motion_bound_deflect(motion,row);
+    const size_t row = r104                                ? 0x1a28
+                       : em56                              ? 0x2bb0
+                       : transform                         ? 0x1d60
+                       : md2_owner                         ? 0xb64
+                       : (normal_default || arena_default) ? 0x3bc
+                                                           : 0x1b90;
+    const int issued = r104 || em56 || arena_default || md2_owner || transform;
+    const int issued_bound =
+        issued &&
+        (r104 ? (bound_recovery_row(s, 0x1a28) && completed_registered_motion_call(s, 0, 1, 2u * p[0x17c3]))
+              : gh_actor_motion_bound_deflect(motion, row));
     const int body_tail=(tail>=5&&tail<=32)||tail==37||tail==38;
     const int arena_md2=md2_owner&&half(p+0x2fe)==0x204;
     const int arena_stage_ok=(!arena_default&&!arena_md2)||!tail||(!p[0x2f6]?(tail>=OPEN&&tail<=GIVE):
@@ -12890,14 +12953,15 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
          (enemy&&!issued&&heat_category(s)==2&&(retained_state==0x01000a00u||retained_state==0x1600u))||
          (retained_issued&&(!arena_default||balcony||arena_md0)&&(retained_state==0x01000800u||retained_state==0x01000a00u||
             (transform&&(retained_state==0x01001200u||retained_state==0x1600u))||
-            ((balcony||arena_md0||em56)&&retained_state==0x1600u))));
+            ((balcony||arena_md0||em56||r104)&&retained_state==0x1600u)||
+            (r104&&retained_state==0x01002000u))));
     const int resumed_default_root=retained_default&&(tail==ROTATE||tail==TRANSLATE)&&retained_state==0x1500u;
     if(resumed_default||(retained_boss&&body_tail&&retained_state==0x1600u))
         return advance_state0_tail(s,p);
     if((!(enemy&&r103_arena_boss(entry))&&!normal_default&&!issued_deflect&&!resumed_default_root)||
        p[0x2f7]||!s->runtime.bindings->canonical_rate)
         return stop(s,0x23d7d0,GH_ACTOR_MOTION_UNSUPPORTED);
-    if((arena_default||arena_md2||transform)&&!s->wait_resource.owner)s->wait_resource=entry->resource.source;
+    if((r104||arena_default||arena_md2||transform)&&!s->wait_resource.owner)s->wait_resource=entry->resource.source;
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         if(p[0x2f6]>1)s->substate67_stage=5;
@@ -12927,7 +12991,9 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
             return stop(s,0x23da08,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
-        if(issued&&!gh_actor_motion_bound_deflect(motion,row))return stop(s,0x23da08,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(issued&&!(r104?(bound_recovery_row(s,0x1a28)&&
+            completed_registered_motion_call(s,0,1,2u*p[0x17c3])):
+            gh_actor_motion_bound_deflect(motion,row)))return stop(s,0x23da08,GH_ACTOR_MOTION_UNSUPPORTED);
         s->substate67_stage=IMPACT;
     }
     if(s->substate67_stage==IMPACT){
@@ -12962,6 +13028,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     if(s->substate67_stage==GIVE){
         gh_hitarea_object *give=&areas->units[3];
         const gh_game_math_globals *math=areas->b.math;
+        if(!r104){
         if(!areas->created[3]||give->fallback||!math||!math->initialized)
             return stop(s,0x262980,GH_ACTOR_MOTION_UNSUPPORTED);
         put_half(give->bytes+0x46,0x49);
@@ -12973,6 +13040,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         memcpy(give->bytes+0x10,math->zero_vector,12);
         put(give->bytes+0x40,UINT32_MAX);
         put_half(give->bytes+0x44,0);
+        } /* 23DB70: EM50 retains 4E2 and does not publish a Give. */
         const gh_title_player_view *source=NULL;
         float next[3];
         const gh_hitarea_object *body=&areas->units[0];
@@ -13018,6 +13086,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         s->substate67_stage=ended||(half(p+0x3ac)&0x10u)?DECIDE:ROTATE;
     }
     if(s->substate67_stage==DECIDE){
+        if(r104&&(!issued_bound||word(p+0x6ec)))return stop(s,0x26ee40,GH_ACTOR_MOTION_UNSUPPORTED);
         /* Matched23D7D0 always commits the original timer/26EE40 prefix,
          * then irand&3. For normal200..204, frontal selector0/1 makes
          * forced268068 return0 without an internal draw or45 selection. */
@@ -13027,7 +13096,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
             return default_deflect_frontier(s,0x26ee40);
         const unsigned rank=heat_category(s);
         const int boss=enemy&&r103_arena_boss(entry);
-        if(!rank||word(p+0x6ec)||(rank>1&&!transform&&!((normal_default||arena_md0)&&(rank==2||rank==3))&&(word(p+0x2f4)!=0x00016f00u||
+        if(!rank||word(p+0x6ec)||(rank>1&&!transform&&!r104&&!((normal_default||arena_md0)&&(rank==2||rank==3))&&(word(p+0x2f4)!=0x00016f00u||
            !(half(p+0x3ac)&0x10u)||!((arena_md2||balcony||em56)?issued_bound:boss&&registered_boss_deflect(s,p)))))
             return stop(s,0x23e5e8,GH_ACTOR_MOTION_UNSUPPORTED);
         put_half(p+0x17ca,30);
@@ -13072,7 +13141,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         const gh_actor_motion_status status=deflect_attack_0023dc58(s,rank,held,&random,&selector,&variant);
         if(status)return status;
         entry->b.init->random=random;
-        if(normal_default||arena_default||md2_owner||boss||em56)s->substate67_phase=0x6f;
+        if(normal_default||arena_default||md2_owner||boss||em56||r104)s->substate67_phase=0x6f;
         enemy_decision(p,0,selector,variant);
         s->substate67_stage=selector==0x15?ROTATE:5;
     }

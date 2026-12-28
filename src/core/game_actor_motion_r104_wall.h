@@ -49,6 +49,29 @@ static inline int gh_actor_motion_r104_wall_call(const gh_actor_motion *m,unsign
 static inline int gh_actor_motion_r104_wall_row(const gh_actor_motion *m,size_t row)
 {return m->motion.offset==gh_r104_wall_word(m->b.resource+row)&&
     m->sequence_offset==gh_r104_wall_word(m->b.resource+row+4);}
+/*259C30 selects the same original EM03 B2C/B34 after a paid fall.
+ *This is separate from the 80-point heavy-recoil/get-up certificate. */
+static inline int gh_r104_triangle_flip_resource(const gh_actor_motion_bindings *b)
+{
+  if (!gh_actor_motion_r104_wall_resource(b) || b->resource_bytes < 0xb3c)
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned hp = gh_r104_wall_half(p + 0x54a), power = gh_r104_wall_word(p + 0x17b4);
+  return gh_r104_wall_half(p + 0x2f4) == 0x1401 && p[0x2f6] <= 1 && !p[0x2f7] && hp && hp < 0x8000 &&
+         (power == 12 || power == 24) && gh_r104_wall_word(p + 0x17ac) == hp + power &&
+         gh_r104_wall_word(p + 0x17ac) <= gh_r104_wall_half(p + 0x548) &&
+         gh_r104_wall_word(p + 0x16d0) == 0x24200002u && gh_r104_wall_word(p + 0x16d4) == 0x08001000u;
+}
+static inline int gh_r104_triangle_flip_parameters(const gh_actor_motion_bindings *b, size_t mot,
+                                                   size_t seq, uint32_t start, unsigned blend,
+                                                   uint16_t flags)
+{
+  if (!gh_r104_triangle_flip_resource(b) || start || blend != 3 ||
+      flags != 2u * b->model->root.bytes[0x17c3])
+    return 0;
+  const unsigned row = (gh_r104_wall_half(b->model->root.bytes + 0x3ac) & 0x200u) ? 0xb2cu : 0xb34u;
+  return mot == gh_r104_wall_word(b->resource + row) && seq == gh_r104_wall_word(b->resource + row + 4);
+}
 /* 25E908/25EBA4 standing death keeps ACC/AD4 under original bit8. */
 static inline int gh_actor_motion_bound_r104_square_death(const gh_actor_motion *m)
 {

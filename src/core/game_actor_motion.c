@@ -1172,6 +1172,7 @@ static int registered_em27_motion_parameters(const gh_actor_motion_bindings *b,s
 static int registered_default_flip_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
+ if(gh_r104_triangle_flip_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(flags!=2||start||blend!=3||!b||!b->model||!b->work||!b->resource||
     !gh_enemy_entry_model_is_registered(b->model))return 0;
  const gh_enemy_entry *entry=b->model->enemy_entry;

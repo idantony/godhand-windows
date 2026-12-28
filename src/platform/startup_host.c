@@ -2405,7 +2405,7 @@ static gh_action_step_status room_stage2_action(void *context,uint32_t entry,voi
          host->work.room == 0x600 || host->work.room == 0x604 || gh_room_boss_message(host->work.room)) &&
         entry == 0x2c2330)
       return gh_game_services_r103_message_action(host->services, argument, frontier);
-    if(entry==0x1c20c8&&(host->work.room==0x204||host->work.room==0x301||host->work.room==0x500))
+    if(entry==0x1c20c8&&(host->work.room==0x104||host->work.room==0x204||host->work.room==0x301||host->work.room==0x500))
         return gh_game_services_r700_casket_action(host->services,argument,frontier);
     if(entry==0x1e9f18&&host->work.room==0)
         return gh_game_services_r000_dograce_action(host->services,entry,argument,frontier);
@@ -2475,7 +2475,7 @@ static int update_state4(void *context,gh_game_loop *loop)
                       : h->work.room == 1                                ? room_r001_action
                       : h->work.room == 0x800                            ? room_r800_action
                       : h->work.room == 0x700                            ? room_r700_action
-                      : (h->work.room == 0 || h->work.room == 0x200 || h->work.room == 0x201 || h->work.room == 0x203 ||
+                      : (h->work.room == 0 || h->work.room == 0x104 || h->work.room == 0x200 || h->work.room == 0x201 || h->work.room == 0x203 ||
                          h->work.room == 0x204 || h->work.room == 0x205 || h->work.room == 0x206 ||
                          h->work.room == 0x300 || h->work.room == 0x301 || h->work.room == 0x303 || h->work.room == 0x304 ||
                          h->work.room == 0x804 || h->work.room == 0x305 || h->work.room == 0x501 ||

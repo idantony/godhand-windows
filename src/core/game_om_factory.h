@@ -122,6 +122,8 @@ int gh_om_r700_reward_casket(const gh_om_object *);
 int gh_om_r204_reward_ticket(const gh_om_object *);
 int gh_om_r500_rescue_ticket(const gh_om_object *);
 int gh_om_red_book_ticket(const gh_om_object *);
+int gh_om_r104_skill_ticket(const gh_om_object *);
+int gh_om_book_ticket(const gh_om_object *);
 int gh_om_r302_placed_roulette(const gh_om_object *);
 int gh_om_r301_key_casket(const gh_om_object *);
 const gh_om_object *gh_om_r301_ball_sound_owner(const gh_actor_model *,const gh_om_factory **);

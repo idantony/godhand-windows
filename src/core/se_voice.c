@@ -192,6 +192,7 @@ struct voice {
  uint8_t registered_r300_245_melee;uint32_t r300_245_melee_handle;
  uint8_t registered_r300_md1_wait;uint32_t r300_md1_wait_handle;
  uint8_t registered_em56_deflect;uint32_t em56_deflect_handle;
+ uint8_t registered_r104_deflect;uint32_t r104_deflect_handle;
  uint8_t registered_r700_em0f_44;uint32_t r700_em0f_44_handle;
  uint8_t registered_r700_em0f_grenade;uint32_t r700_em0f_grenade_handle;
  uint8_t registered_em24_0d;uint32_t r700_em24_0d_handle;
@@ -8789,6 +8790,48 @@ static int registered_em56_deflect_voice(const struct voice *v)
          same_finite_source(&r->source, &birth->source) && r->source.owner &&
          !gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent);
 }
+/* 23D8F4 binds EM50 own1A28/1A2C before the original CORE F6.
+ * Pending PCM retains the finite actor/resource receipt, not its later state. */
+static int r104_deflect_birth(const gh_actor_model *m)
+{
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  const gh_actor_motion *t = m ? m->motion_owner : NULL;
+  if (!e || !t || !m->work || m->root.size < 0x17c4 ||
+      !gh_enemy203_is_r104_entry(&e->request, m->work->room) ||
+      !gh_enemy_entry_model_has_registered_resource(m) || m != &e->initialize.model.model ||
+      m->native_identity != m || t->b.model != m || t->b.work != m->work ||
+      w(m->root.bytes + 0x2f4) != 0x6f00 || h(m->root.bytes + 0x2fe) != 0x203 ||
+      w(m->root.bytes + 0x564) != 0x250 || !h(m->root.bytes + 0x54a) || m->root.bytes[0x17c3] > 1)
+    return 0;
+  const gh_object_view *r = &e->resource;
+  const gh_actor_motion_invocation *c = &t->original_call;
+  return r->kind == 0x203 && r->bytes && r->file_extent_known && r->file_extent >= 0x1a30 &&
+         r->file_extent <= r->size && t->bound && t->complete && t->sequence_valid &&
+         t->b.resource == r->bytes && t->b.resource_bytes == r->file_extent &&
+         !t->b.borrowed_resource_owner && !t->b.borrowed_resource_entry && !t->b.borrowed_resource_pools &&
+         !t->b.borrowed_resource_handle && !t->b.borrowed_resource_snapshot_known &&
+         t->motion.offset == w(r->bytes + 0x1a28) && t->sequence_offset == w(r->bytes + 0x1a2c) &&
+         c->complete && c->release_previous && c->model == m && c->work == m->work &&
+         c->resource == r->bytes && c->resource_bytes == r->file_extent &&
+         c->motion_offset == t->motion.offset && c->candidate_offset == t->sequence_offset &&
+         !c->start_frame_bits && !t->start_frame_bits && c->blend_frames == 1 && t->blend_frames == 1 &&
+         c->flags == t->flags && t->flags == 2u * m->root.bytes[0x17c3];
+}
+static int registered_r104_deflect_voice(const struct voice *v)
+{
+  const gh_actor_model *m = v ? v->model : NULL;
+  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
+  if (!v || !v->registered_r104_deflect || !v->direct_request || v->part_index != -1 || !e || !m->work ||
+      m != &e->initialize.model.model || m->native_identity != m ||
+      !gh_enemy203_is_r104_entry(&e->request, m->work->room) || e->handle != v->r104_deflect_handle ||
+      !gh_enemy_entry_model_has_registered_resource(m))
+    return 0;
+  const gh_object_view *r = &e->resource, *birth = &v->parry_resource;
+  return r->kind == 0x203 && r->bytes == birth->bytes && r->file_extent_known &&
+         r->file_extent == birth->file_extent && same_finite_source(&r->source, &birth->source) &&
+         r->source.owner &&
+         !gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent);
+}
 static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
 {
  if(r200_em1a_hold58_f6_profile(v,p))return 1;
@@ -8819,9 +8862,10 @@ static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
     model->enemy_entry->resource.kind==0x202&&model->enemy_entry->request.object_kind==0x202&&
     model->enemy_entry->request.dependency_kind>=0x200&&model->enemy_entry->request.dependency_kind<=0x204&&
     h(actor+0x2f4)==0x6f00&&!actor[0x2f6]&&!actor[0x2f7];
- const int registered_deflect=registered_em56_deflect_voice(v)||registered_md2_deflect_voice(v)||registered_transform_deflect_voice(v)||
-    transform_air_voice(v)||
-    registered_em00_parry_voice(v)||registered_r103_parry_voice(v);
+ const int registered_deflect = registered_r104_deflect_voice(v) || registered_em56_deflect_voice(v) ||
+                                registered_md2_deflect_voice(v) || registered_transform_deflect_voice(v) ||
+                                transform_air_voice(v) || registered_em00_parry_voice(v) ||
+                                registered_r103_parry_voice(v);
  if(!player&&!boss_deflect&&!normal_deflect&&!registered_deflect)return 0;
  /*109AA0's published CORE F5 is carried by canonical PL00, as F0/F6.
   *A different room does not select another descriptor or PCM sample. */
@@ -9234,7 +9278,7 @@ static const gh_om_object *registered_item_spawn_owner(const gh_actor_model *mod
   const gh_om_factory *f=binding->owner;const gh_om_object *o=NULL;
   if (kind == 0x3da) {
     o = binding->object;
-    if ((!gh_om_red_book_ticket(o)&&!gh_om_r301_key_casket(o)) ||
+    if ((!gh_om_book_ticket(o)&&!gh_om_r301_key_casket(o)) ||
         (!gh_om_r301_key_casket(o)&&o->item_factory != f) || o->handle != binding->handle ||
         &o->initialization->model != model)
       continue;
@@ -9276,16 +9320,20 @@ static int item_drop_profile(const struct voice *v)
  const unsigned kind=h(model->root.bytes+0x2fe);
  const int16_t room=model->work->room;
  const unsigned program=(unsigned)v->requested_program;
+ /* R104 REL0540's registered3DA/A5D shares the original CORE FB/FA.
+  * Owner lookup and its captured resource generation remain authoritative;
+  * a room/kind match alone never grants this sound profile. */
+ const int ticket = kind == 0x3da && (room == 0x104 || room == 0x204 || room == 0x301 || room == 0x500);
  if (v->registered_item_spawn &&
      (!registered_item_spawn_live(v) ||
       (program != 0xfa &&
-       !(program == 0xfb && ((kind == 0x3dc && room == 0x700) || (kind == 0x3da && (room == 0x204 || room == 0x301 || room == 0x500)))))))
+       !(program == 0xfb && ((kind == 0x3dc && room == 0x700) || ticket)))))
    return 0;
  const int open = program == 0xfb &&
-                  ((kind == 0x3dc && room == 0x700) || (kind == 0x3da && (room == 0x204 || room == 0x301 || room == 0x500))) &&
+                  ((kind == 0x3dc && room == 0x700) || ticket) &&
                   v->registered_item_spawn;
  const int drop =
-     program == 0xfa && ((kind == 0x3e2 || (kind == 0x3da && (room == 0x204 || room == 0x301 || room == 0x500)) || gh_om_roulette_orbs(kind))
+     program == 0xfa && ((kind == 0x3e2 || ticket || gh_om_roulette_orbs(kind))
                              ? v->registered_item_spawn
                              : gh_om_runtime_pickup_supported(room, (uint16_t)kind));
  const int collect=program==0xfc&&kind==0x3df&&gh_om_runtime_pickup_supported(room,0x3df)&&model->root.bytes[0x2f6]==4;
@@ -13703,7 +13751,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  const gh_om_factory *item_factory=NULL;const gh_om_object *item_spawn=NULL;
  if (!bank &&
      (((program == 0xfa || program == 0xfb) && model->work &&
-       (model->work->room == 0x204 || model->work->room == 0x301 || model->work->room == 0x500) &&
+       (model->work->room == 0x104 || model->work->room == 0x204 || model->work->room == 0x301 || model->work->room == 0x500) &&
        h(model->root.bytes + 0x2fe) == 0x3da) ||
       (program == 0xfa && (h(model->root.bytes + 0x2fe) == 0x3e2 || h(model->root.bytes + 0x2fe) == 0x3dc ||
                            gh_om_roulette_orbs(h(model->root.bytes + 0x2fe)))) ||
@@ -13956,6 +14004,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      * borrow must reach the strict guard below, never escape its scope. */
     air_kind==0x200||(air_kind==0x20a&&!arena_air));
  const int md2_deflect=arena_deflect&&air_kind==0x20a;
+ const int r104_deflect=index==64&&!bank&&program==0xf6&&model->work&&
+    model->work->room==0x104&&air_kind==0x250;
+ if(r104_deflect&&(origin||part!=-1||!r104_deflect_birth(model)))return unsupported(s,0x2cbf78);
  const int em56_deflect = index == 64 && !bank && program == 0xf6 && model->work &&
                           model->work->room == 0x806 && model->enemy_entry &&
                           model->enemy_entry->request.dependency_kind == 0x256;
@@ -14428,6 +14479,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->registered_r103_boss_air=(uint8_t)boss_air;
    v->parry_resource=model->enemy_entry->resource;
   }
+  if(r104_deflect){v->registered_r104_deflect=1;v->r104_deflect_handle=model->enemy_entry->handle;
+   v->parry_resource=model->enemy_entry->resource;}
   if(em56_deflect){v->registered_em56_deflect=1;v->em56_deflect_handle=model->enemy_entry->handle;
    v->parry_resource=model->enemy_entry->resource;}
   if(arena_deflect){
@@ -14863,9 +14916,35 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   /* 2CE588 can prime a last-frame cue after the actor has selected its next motion. */
   if(bank==1&&program==17&&part==-1){
    const uint8_t *actor=r104_em03_voice_actor(v);
+   const gh_actor_motion *flip = actor && model ? model->motion_owner : NULL;
+   int r104_flip = 0;
+   if (actor && resolved_origin && origin && flip && key == &flip->pending_sound &&
+       origin->model == model && !origin->source_bank && origin->source_program == 0xaa &&
+       !origin->source_flags && !origin->variations && origin->bank == 1 && origin->program == 17 &&
+       origin->resource == flip->b.resource && origin->resource_bytes == flip->b.resource_bytes &&
+       origin->sequence_offset == flip->sequence_offset && flip->b.model == model &&
+       gh_r104_triangle_flip_resource(&flip->b) && flip->bound && flip->complete && flip->sequence_valid &&
+       !flip->start_frame_bits && flip->blend_frames == 3 && flip->flags == 2u * actor[0x17c3] &&
+       gh_actor_motion_matches_enemy_call(model->enemy_entry, flip, flip->flags, 1, 0)) {
+     const uint8_t *r = origin->resource;
+     const size_t n = origin->resource_bytes, o = origin->sequence_offset;
+     const int first = gh_actor_motion_r104_wall_row(flip, 0xb2c);
+     const unsigned count = first ? 4u : 3u, index = origin->record_index;
+     const unsigned frame = first ? (index == 1 ? 43u : index == 2 ? 56u : 65u) : (index ? 66u : 51u);
+     if ((first || gh_actor_motion_r104_wall_row(flip, 0xb34)) &&
+         flip->motion.frames == (first ? 71u : 77u) && o <= n && n - o >= 0x28 + 12u * count &&
+         h(r + o + 0xc) == 0x28 && h(r + o + 0xe) == count &&
+         ((first && index >= 1 && index <= 3) || (!first && index <= 1)) &&
+         w(r + o + 0x28 + 12u * index) == (0x00aa0000u | frame) && !w(r + o + 0x2c + 12u * index) &&
+         !w(r + o + 0x30 + 12u * index) &&
+         !memcmp(flip->pending_sound.sequence_record, r + o + 0x28 + 12u * index, 12))
+       r104_flip = 1;
+   }
    if(actor&&!actor[0x2f7])
-    v->r104_footstep_queued=(uint8_t)((h(actor+0x2f4)==0x0101&&actor[0x2f6]==3)||
-       (h(actor+0x2f4)==0x0600&&actor[0x2f6]==1));
+     /* Keep this issued cue through pitch/gain retries or the next AI choice.
+     *Existing EM50 descriptor/PCM and2CBF78 suppression remain unchanged. */
+     v->r104_footstep_queued = (uint8_t)(r104_flip || (h(actor + 0x2f4) == 0x0101 && actor[0x2f6] == 3) ||
+                                         (h(actor + 0x2f4) == 0x0600 && actor[0x2f6] == 1));
   }
   gh_voice_status positioned=source_position(v,1);if(positioned){drop(s,(int)index,0);s->frontier=0x2cdd18;return positioned;}
  }else if((s->voices[index].sequence_long_grab_death||s->voices[index].sequence_long_grab_b4)&&
@@ -16290,6 +16369,7 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
   return unsupported(s,0x2cbf78);
  if(v->registered_transform_step&&v->info.pending&&!registered_transform_step_live(v))
   return unsupported(s,0x2cbf78);
+ if(v->registered_r104_deflect&&v->info.pending&&!registered_r104_deflect_voice(v))return unsupported(s,0x2cbf78);
  if(v->registered_em56_deflect&&v->info.pending&&!registered_em56_deflect_voice(v))return unsupported(s,0x2cbf78);
  if(v->registered_transform_deflect&&v->info.pending&&!registered_transform_deflect_voice(v))
   return unsupported(s,0x2cbf78);

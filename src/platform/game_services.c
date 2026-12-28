@@ -17408,7 +17408,7 @@ gh_action_step_status gh_game_services_r700_casket_action(gh_game_services *s, v
     gh_om_object *o = s->om_factory.objects + i;
     if (o != argument)
       continue;
-    if ((!gh_om_r700_reward_casket(o)&&!gh_om_red_book_ticket(o)&&!gh_om_r301_key_casket(o)) || !o->initialization || o->initialization->stage != 4 ||
+    if ((!gh_om_r700_reward_casket(o)&&!gh_om_book_ticket(o)&&!gh_om_r301_key_casket(o)) || !o->initialization || o->initialization->stage != 4 ||
         !o->initialization->model.ready || u32(o->view.bytes + 0x2f4) != 0x00030000u ||
         o->view.bytes[0x674] > 1)
       return GH_ACTION_STEP_UNSUPPORTED;
@@ -19016,13 +19016,13 @@ static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_i
  const int west_prop=room==0x102&&
      (source->original_vtable214==0x425c78||source->original_vtable214==0x4237e8);
  const uint16_t source_kind=source->bytes&&source->size>=0x300?(uint16_t)(u32(source->bytes+0x2fc)>>16):0;
- if ((room == 0x700 && source_kind == 0x3dc)||(room==0x204&&source_kind==0x3da)||(room==0x301&&source_kind==0x3da)||(room==0x500&&source_kind==0x3da)) {
+ if ((room == 0x700 && source_kind == 0x3dc)||((room==0x104||room==0x204||room==0x301||room==0x500)&&source_kind==0x3da)) {
    for (size_t i = 0; i < s->om_factory.count && i < s->om_frames_capacity; i++) {
      gh_om_object *parent = s->om_factory.objects + i;
      const gh_om_frame_state *frame = s->om_frames + i;
      if (source != &parent->view)
        continue;
-     const int ticket=gh_om_red_book_ticket(parent);
+     const int ticket=gh_om_book_ticket(parent);
      const int key_casket=gh_om_r301_key_casket(parent);
      const uint16_t reward=key_casket?0x3d9:ticket?0x3d7:0x3d2;
      if ((!gh_om_r700_reward_casket(parent)&&!ticket&&!key_casket) || !frame->bound || frame->object != parent ||
@@ -19122,33 +19122,41 @@ static gh_object_step_status r204_ticket_book_award(gh_game_services *s, gh_om_i
       break;
     }
   }
-  if (!parent || !frame || !gh_om_red_book_ticket(parent) || !frame->bound || frame->object != parent ||
+  const int skill_ticket=parent&&gh_om_r104_skill_ticket(parent);
+  if (!parent || !frame || !gh_om_book_ticket(parent) || !frame->bound || frame->object != parent ||
       frame->factory != &s->om_factory || frame->handle != parent->handle || frame->phase != 1 ||
       frame->entry != 0x1c0378 || !frame->box_item_drop.create.bound ||
       !frame->box_item_drop.create.complete || frame->box_item_drop.create.factory != &s->om_factory ||
-      frame->box_item_drop.create.kind != 0x3c7 || frame->box_item_drop.create.resource_id != 0xffff ||
+      frame->box_item_drop.create.kind != (skill_ticket?0x3c6u:0x3c7u) || frame->box_item_drop.create.resource_id != 0xffff ||
       pickup->stage > 4 || item->bytes[0x2f4] || item->bytes[0x2f5] || item->bytes[0x2f7] ||
       !(u32(item->bytes + 0x568) & 0x8000u))
     return GH_OBJSTEP_ARGUMENT;
   const unsigned phase = item->bytes[0x2f6];
   const unsigned roulette=gh_om_r500_rescue_ticket(parent)?17u:4u;
+  const unsigned reward=skill_ticket?93u:roulette;
   if (phase == 21 && frame->r204_book_stage == 6) {
     const gh_core_save_view save = s->om_factory.bindings.initializer->save;
     if (!save.bytes || save.size < GH_CORE_SAVE_BYTES || !s->cockpit) {
-      *pc = 0x1fb8b8;
+      *pc = skill_ticket?0x2c9b78:0x1fb8b8;
       return GH_OBJSTEP_UNSUPPORTED;
     }
     if (!pickup->stage) {
-      w32(save.bytes + 0x130, u32(save.bytes + 0x130) | (1u << roulette));
-      for (unsigned i = 0; i < 10; i++)
-        if (save.bytes[0x98 + i] == 0x1f) {
-          save.bytes[0x98 + i] = (uint8_t)roulette;
-          break;
-        }
+      if (skill_ticket) {
+        /*1C1F48->2C9B78(93,1)->1FAF20: acquire the ordinary skill.
+         *This does not equip it or alter any combo count/roulette slot. */
+        save.bytes[0xb0 + reward] = 1;
+      } else {
+        w32(save.bytes + 0x130, u32(save.bytes + 0x130) | (1u << roulette));
+        for (unsigned i = 0; i < 10; i++)
+          if (save.bytes[0x98 + i] == 0x1f) {
+            save.bytes[0x98 + i] = (uint8_t)roulette;
+            break;
+          }
+      }
       pickup->stage = 1;
     }
     if (pickup->stage == 1) {
-      if (gh_game_cockpit_on_scroll_00146978(s->cockpit, roulette, 0)) {
+      if (gh_game_cockpit_on_scroll_00146978(s->cockpit, reward, skill_ticket?1:0)) {
         *pc = 0x146978;
         return GH_OBJSTEP_CALLEE;
       }
@@ -19184,7 +19192,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   return GH_OBJSTEP_ARGUMENT;
  const int16_t room=s->b.work->room;
  const uint32_t kind=u32(item->bytes+0x2fc)>>16;
- if((room==0x204||room==0x500)&&kind==0x3da)return r204_ticket_book_award(s,pickup,item,frontier);
+ if((room==0x104||room==0x204||room==0x500)&&kind==0x3da)return r204_ticket_book_award(s,pickup,item,frontier);
  if(kind==0x3e2||gh_om_roulette_orbs(kind)){
   gh_om_item_heat_benefit *call=&pickup->heat_benefit;
   const gh_om_item_heat_benefit_bindings b={.factory=&s->om_factory,.init=s->b.init,.work=s->b.work,
