@@ -10,7 +10,7 @@ static inline unsigned gh_r701_em26_pair_row(unsigned phase)
 static inline int gh_r701_em26_pair_lender(const gh_enemy_entry *e, const gh_boot_work *work)
 {
   const gh_actor_model *m = e ? &e->initialize.model.model : NULL;
-  if(gh_r301_em71_pair_source(e,work))return 1;
+  if(gh_r301_em71_pair_source(e,work)||gh_r301_em71_escape_tail_lender(e,work))return 1;
   return e && work && e->b.work == work && e->published && m->motion_owner &&
          m->motion_owner->b.model == m &&
          ((work->room == 0x101 && gh_r101_em0f_pair_resource(&m->motion_owner->b)) ||
@@ -43,6 +43,7 @@ static inline int gh_r701_em26_pair_parameters(const gh_actor_motion_bindings *b
    *Both original23A300 calls use start0/blend0/flags0/release1.
    *11CD88 indexD uses1024/1028 at start0/blend3 for the real EM71 pair.
    *11CE60 index E selects 101C/1020 with the same blend on escape. */
+  if(gh_r301_em71_escape_tail_lender(e,b->work)&&phase!=7)return 0;
   if (gh_r301_em71_pair_source(e, b->work)) {
     const uint8_t *owner = e->object.view.bytes;
     if ((gh_r702_word(owner + 0x2f4) & 0xffffu) == 0x6c00u) {
@@ -52,7 +53,7 @@ static inline int gh_r701_em26_pair_parameters(const gh_actor_motion_bindings *b
       return 0;
   }
   return row && !flags &&
-         start == (phase >= 4 && !gh_r301_em71_pair_source(e, b->work) ? 0x3f800000u : 0u) &&
+         start == (phase >= 4 && !(gh_r301_em71_pair_source(e, b->work)||gh_r301_em71_escape_tail_lender(e,b->work)) ? 0x3f800000u : 0u) &&
          blend == (phase >= 4 ? 3u : 0u) && mot == gh_r702_word(b->resource + row) &&
          seq == gh_r702_word(b->resource + row + 4);
 }

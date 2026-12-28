@@ -1286,10 +1286,20 @@ static int registered_arena_wall_owner(const gh_actor_model *model,const gh_titl
     !gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const uint32_t kind=w(actor->bytes+0x564);
- return actor==&entry->object.view&&actor->bytes[0x1650]==24&&
-    (kind==0x200||kind==0x203)&&entry->request.dependency_kind==kind&&
-    gh_enemy204_is_r103_entry(&entry->request,model->work->room)&&
-    !actor->bytes[0x54a]&&!actor->bytes[0x54b]&&w(actor->bytes+0x17b4)==80;
+ return actor == &entry->object.view && actor->bytes[0x1650] == 24 && (kind == 0x200 || kind == 0x203) &&
+        entry->request.dependency_kind == kind &&
+        gh_enemy204_is_r103_entry(&entry->request, model->work->room) && !h(actor->bytes + 0x54a) &&
+        (w(actor->bytes + 0x17b4) == 80 ||
+         /* R103's rising Give2A can also send this MD1 into 2508D8.
+      * Birth checks the wall C1 in transform_root_source. The four
+      * part-zero emitters can outlive that C1 on the same actor. */
+         (kind == 0x203 && entry->request.entry_number == 6 && h(actor->bytes + 0x640) == 6 &&
+          entry->initialize.model.occurrence == 1 && entry->resource.kind == 0x204 &&
+          entry->resource.file_extent_known && entry->resource.file_extent == 5274560u &&
+          entry->resource.file_extent <= entry->resource.size && model == &entry->initialize.model.model &&
+          h(actor->bytes + 0x2fe) == 0x204 && actor->original_vtable214 == 0x4479c8u &&
+          w(actor->bytes + 0x214) == 0x4479c8u && w(actor->bytes + 0x17ac) == 1 &&
+          w(actor->bytes + 0x17b4) == 10));
 }
 
 static int registered_r104_wall_owner(const gh_actor_model *m,const gh_title_player_view *actor)
@@ -4209,7 +4219,7 @@ static int r701_sequence_captured_owner(const gh_actor_model *m, const gh_title_
   if (member == 0xfb && gh_r201_solo_resource(&m->motion_owner->b))
     return 1;
   if(member==0x5b&&m->motion_owner->b.model==m&&m->root.bytes==a->bytes&&
-     gh_r301_em71_turn_resource(&m->motion_owner->b))return 1;
+     gh_r301_em71_body_resource(&m->motion_owner->b))return 1;
   if((member==0x5b||member==0xfb)&&em0f_hold_captured_owner(m,a))return 1;
   if (member == 0x2d) {
     const unsigned dep = w(a->bytes + 0x564);

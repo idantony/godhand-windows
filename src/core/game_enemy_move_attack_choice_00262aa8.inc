@@ -491,6 +491,9 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
                                     gh_r300_carrier_attack_row(s->runtime.motion) == 0x1ac)
                                        ? 4
                                        : 5)) ||
+        /* R301 stamp2: original common262AA8, then4444D4->26368C.
+         * This is not EM0B's265380 near selector. */
+        r301_em71_idle_choice(s, p) ||
         r300_wave_choice(s, p) || r300_area2_choice(s, p) || r300_default_turn_call(s, p) ||
         r303_em78_idle_choice(s, p) || registered_r302_em52_owner(&s->runtime) ||
         r103_arena_boss(&enemy->entry) ||

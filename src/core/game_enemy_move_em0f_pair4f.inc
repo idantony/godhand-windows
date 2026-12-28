@@ -41,6 +41,25 @@ static gh_actor_motion_status em0f_hold_region_00274e98(gh_enemy202_move *s, uin
   return GH_ACTOR_MOTION_OK;
 }
 #include "game_actor_motion_r301_em71_pair.h"
+static int em71_escape_follow_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *enemy = s ? s->enemy : NULL;
+  const gh_enemy_entry *e = enemy ? &enemy->entry : NULL;
+  const gh_actor_motion *m = e ? &enemy->motion.motion : NULL;
+  if (!e || !p || e->object.view.size < 0x1978 || m->b.model != &e->initialize.model.model ||
+      !e->published || !e->handle || s->runtime.entry != e || s->runtime.motion != m ||
+      e->object.view.bytes != p || s->pending_ai_pc != 0x2367c0 || s->substate67_phase != 7 ||
+      !s->state71_exit || !p[0x436] || !gh_r301_em71_body_resource(&m->b) ||
+      (word(p + 0x2f4) != 0x00074f00u && !(s->substate67_stage == 11 && word(p + 0x2f4) == 0x0d01u)) ||
+      p[0x17c3] > 1 || word(p + 0x17b4) != 3 || word(p + 0x17ac) > half(p + 0x548) || word(p + 0x6ec) ||
+      word(p + 0x6f0) || word(p + 0x700) || word(p + 0x704) || !bound_recovery_row(s, 0xffc) ||
+      !completed_registered_motion_call(s, 0, 3, 0))
+    return 0;
+  const unsigned rank = heat_category(s), hp = half(p + 0x54a);
+  const unsigned debit = hold_escape_damage(rank);
+  return rank >= 1 && rank <= 5 && hp && hp < 0x8000 && hp <= half(p + 0x548) &&
+         word(p + 0x17ac) == hp + 3u + debit;
+}
 static gh_actor_motion_status advance_em0f_hold_002367c0(gh_enemy202_move *s, uint8_t *p)
 {
   enum {
@@ -64,8 +83,9 @@ static gh_actor_motion_status advance_em0f_hold_002367c0(gh_enemy202_move *s, ui
   uint32_t pc = 0;
   /*2367C0 does not read276468: its hold calls have flags0 even
    *when the real EM71 kept mirror1 from its preceding turn/FEC. */
-  const int em71_hold = enemy && gh_r301_em71_pair_source(&enemy->entry, work);
-  if (em71_hold) {
+  const int em71_escape_follow=s->substate67_stage==HOLD_RECOVER&&em71_escape_follow_owner(s,p);
+  const int em71_hold = enemy && (gh_r301_em71_pair_source(&enemy->entry, work)||em71_escape_follow);
+  if (em71_hold&&!em71_escape_follow) {
     /*236968 selectsFF4/FF8 with the same zero start/blend/flags.
      *The normal100C predecessor may already be released during this bind. */
     /*236AA8/AD0: phase4 owns1004/1008, start0,blend3,flags0. */
@@ -212,7 +232,7 @@ static gh_actor_motion_status advance_em0f_hold_002367c0(gh_enemy202_move *s, ui
         const unsigned rank = heat_category(s);
         if (!rank || rank > 5)
           return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
-        int hp = (int16_t)half(p + 0x54a) - (rank == 5 ? 15 : rank == 4 ? 18 : 20);
+        int hp = (int16_t)half(p + 0x54a) - (int)hold_escape_damage(rank);
         if (hp < 0)
           hp = 0;
         const int maximum = (int16_t)half(p + 0x548);
@@ -227,10 +247,11 @@ static gh_actor_motion_status advance_em0f_hold_002367c0(gh_enemy202_move *s, ui
       s->substate67_stage = HOLD_ROTATE;
   }
   if (s->substate67_stage == HOLD_RECOVER) {
-    /*236C18 really enters274FE8 after the rank-dependent escape loss.
-     *The old paid3 certificate is intentionally not reused after this debit;
-     *274150/26F1D8 and its selected successor need their own provenance. */
-    if (em71_hold)
+    /*274E98: room301 returns0 at274EB8;274150 likewise returns0
+     *at274174. Dependency271 follows275100's ordinary17C1/timer/
+     *distance branch, already implemented by choose_after_knockdown.
+     *Keep the real RNG and selected0D/14, never force a successor. */
+    if (em71_hold && !em71_escape_follow_owner(s, p))
       return stop(s, 0x274fe8, GH_ACTOR_MOTION_UNSUPPORTED);
     int chosen;
     gh_actor_motion_status status = em0f_hold_region_00274e98(s, p, &chosen);

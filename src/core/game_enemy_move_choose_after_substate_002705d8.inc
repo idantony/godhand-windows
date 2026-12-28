@@ -1192,6 +1192,19 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         ((s->substate67_stage == 203 && return_motion->motion.frames &&
           card_attack_ended(return_motion, p, return_motion->motion.frames, half(p + 0x3ac))) ||
          (s->substate67_stage == 207 && !p[0x2f7] && number(word(p + 0x618)) > 9.0f));
+    /* The variant-one D08 chase loops. 214184 calls 2705D8 before
+     * translating the root. 41C retains the final sample while 430
+     * already names the next stride. */
+    const int deck_chase_end =
+        s->pending_ai_pc == 0x213ea8 &&
+        ((s->substate67_stage == 203 && word(p + 0x2f4) == 0x01010700u && p[0x1864] <= 1) ||
+         /* A first call can clear the mode. The distance test then
+          * calls 2705D8 again on that same issued stride. */
+         (s->substate67_stage == 207 && !word(p + 0x2f4) && !p[0x1864] && !(half(p + 0x3ac) & 0x20u) &&
+          number(word(p + 0x618)) > 9.0f)) &&
+        gh_r301_em71_escape_paid(&return_motion->b) && registered_stage6_owner_mirror(s, p, p[0x17c3]) &&
+        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0xd08) &&
+        stride_wrapped(return_motion, p, 40);
     const int registered_chase_return=s->pending_ai_pc==0x213ea8&&
         ((mode==0x0700&&p[0x2f6]==1&&p[0x1864]<=1&&
           (p[0x2f7]==1||(!p[0x2f7]&&
@@ -1994,7 +2007,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !r600_walk_return && !r700_body_return &&
         !(s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && r700_wave_idle_call(s, p)) &&
         !r603_getup_end && !registered_flip_return && !registered_getup_return &&
-        !registered_chase_return && !r402_md0_chase_return(s, p) && !r803_shield_chase_return &&
+        !deck_chase_end && !registered_chase_return && !r402_md0_chase_return(s, p) && !r803_shield_chase_return &&
         !r804_chase_return && !r702_chase_return && !r702_armed_chase_return &&
         !registered_reaction_return && !paired_grab_attempt_return && !registered_counter_return &&
         !(s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 && s->state71_exit &&

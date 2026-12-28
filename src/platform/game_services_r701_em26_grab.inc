@@ -42,5 +42,8 @@ static int r701_em26_player_pair(gh_game_services *s, const gh_title_player_view
   gh_enemy_ems_live live = {0};
   return s && attacker && s->player_grab_attacker &&
          !gh_enemy_ems_live_at(s->enemies, s->player_grab_attacker, &live) && live.enemy202 &&
-         &live.enemy202->entry.object.view == attacker && r701_em26_pair_owner(s, live.enemy202);
+         &live.enemy202->entry.object.view == attacker &&
+         (r701_em26_pair_owner(s, live.enemy202) ||
+          (live.model == &live.enemy202->entry.initialize.model.model &&
+           gh_r301_em71_escape_tail_lender(&live.enemy202->entry, s->b.work)));
 }

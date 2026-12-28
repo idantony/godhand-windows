@@ -350,6 +350,7 @@ static int bound_resource_rows(const gh_actor_motion *motion,size_t first,size_t
 /* 24F92C subtracts 205 from the dependency. Both ordinary R103
  * fighters fall below this table, selecting the 548..568 rows of
  * their own MD0/MD1 bundle. Require the same live EMS generation. */
+static int r103_wake_md1_owner(const gh_actor_motion_bindings *b);
 static int registered_arena_projectile_resource(const gh_actor_motion_bindings *b)
 {
  if(!b||!b->model||!b->work||b->work->room!=0x103||b->model->work!=b->work||
@@ -358,6 +359,11 @@ static int registered_arena_projectile_resource(const gh_actor_motion_bindings *
  /* 271EB0 changes the action while retaining the outgoing MD1
   * flight. The same R103 wall tables apply to this spent body. */
  if(half(p+0x2f4)==0x0401 && gh_actor_motion_r103_wake_recoil_resource(b))return 1;
+ /* 25ED00 keeps the preceding MD1 wall recovery until 25F07C.
+  * The impact ledger remains the original lethal Give2A. */
+ if (((half(p + 0x2f4) == 0x0102 && p[0x2f6] <= 1) || (half(p + 0x2f4) == 0x0202 && p[0x2f6] <= 4)) &&
+     !p[0x2f7] && r103_wake_md1_owner(b))
+   return 1;
  if(half(p+0x54a)||
     rd(p+0x17b4)!=80||p[0x17c3]>1||p[0x1650]!=24||
     (rd(p+0x564)!=0x200&&rd(p+0x564)!=0x203)||
@@ -2055,6 +2061,14 @@ static int bound_zero_start_call(const gh_actor_motion *m,uint32_t blend)
  * Its original MD1 resource stays bound through flight and wall impact. */
 int gh_actor_motion_r103_wake_recoil_resource(const gh_actor_motion_bindings *b)
 {
+  if (!r103_wake_md1_owner(b))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  return (half(p + 0x2f4) == 0x301 && p[0x2f6] <= 3 && !p[0x2f7]) ||
+         (half(p + 0x2f4) == 0x401 && p[0x2f6] >= 2 && p[0x2f6] <= 5 && p[0x2f7] <= 1);
+}
+static int r103_wake_md1_owner(const gh_actor_motion_bindings *b)
+{
   if (!registered_arena_md1_resource(b) || !b->work || b->work->room != 0x103 || !b->model->root.bytes ||
       b->model->root.size < 0x17c4 || !gh_enemy_entry_model_has_registered_resource(b->model) ||
       b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
@@ -2068,8 +2082,6 @@ int gh_actor_motion_r103_wake_recoil_resource(const gh_actor_motion_bindings *b)
          e->resource.file_extent <= e->resource.size && e->resource.file_extent == 5274560u &&
          e->object.view.original_vtable214 == 0x4479c8u && rd(p + 0x214) == 0x4479c8u &&
          half(p + 0x2fe) == 0x204 && half(p + 0x640) == 6 && p[0x1650] == 24 &&
-         ((half(p + 0x2f4) == 0x301 && p[0x2f6] <= 3 && !p[0x2f7]) ||
-          (half(p + 0x2f4) == 0x401 && p[0x2f6] >= 2 && p[0x2f6] <= 5 && p[0x2f7] <= 1)) &&
          p[0x17c3] <= 1 && !half(p + 0x54a) && rd(p + 0x17ac) == 1 && rd(p + 0x17b4) == 10 &&
          (rd(p + 0x16d0) & ~0x1000u) == 0x04200002u && rd(p + 0x16d4) == 0x08000000u && !rd(p + 0x6e4) &&
          !rd(p + 0x6e8) && !rd(p + 0x6ec) && !rd(p + 0x6f0) && !rd(p + 0x700) && !rd(p + 0x704) &&
@@ -2876,6 +2888,7 @@ static int later_appearance24_motion(const gh_actor_motion_bindings *b, size_t m
 #include "game_actor_motion_r301_em71_pair.h"
 #include "game_actor_motion_r301_em71_grab.h"
 #include "game_actor_motion_r301_em71_turn.h"
+#include "game_actor_motion_r603_chase.h"
 #include "game_actor_motion_r301_em70_dash3f.h"
 #include "game_actor_motion_r603_pair3e.h"
 #include "game_actor_motion_r603_pair3d.h"
@@ -3027,7 +3040,8 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_r603_pair_getup_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r301_em70_after_shot_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r301_em70_home_parameters(b,motion,candidate,start,blend,flags))return 1;
- if(gh_r301_em71_idle_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_r301_em71_idle_parameters(b,motion,candidate,start,blend,flags)||
+    gh_r301_em71_mirrored_chase(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r301_em71_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r301_em71_pair_enemy_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r301_em71_grab_parameters(b,motion,candidate,start,blend,flags))return 1;

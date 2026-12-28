@@ -1,3 +1,10 @@
+/*236BD4 keeps the original Take ledger while its independent escape loss
+ *changes HP. Authenticate that completed ownFFC, without widening the
+ *earlier turn/grab paid3 certificate to unrelated post-damage actors. */
+static unsigned hold_escape_damage(unsigned rank)
+{
+  return rank == 5 ? 15u : rank == 4 ? 18u : 20u;
+}
 /*22DF78/22E658 ->274FE8 retains the actual completed pair landing.
  *No paid-Take ledger exists on this original cooperative attack exit. */
 /* The positive R301 EM71 Give07 retains its own EBC landing after
@@ -44,6 +51,20 @@ static int r603_pair_getup_owner(const gh_enemy202_move *s, const uint8_t *p)
   }
   if (gh_r603_pair_getup_row(s->runtime.motion))
     return 1;
+  /*236C18/274FE8 may select the same0D after the real escape.
+   *The original600/3 Take ledger survives the independent20/18/15
+   *loss; only this own completedFFC may precede257C8C'sF34/F3C. */
+  if (!p[0x2f6] && half(p + 0x2f4) == 0xd01 && s->runtime.entry->b.work->room == 0x301) {
+    const gh_enemy_entry *e = s->runtime.entry;
+    const gh_actor_motion *m = s->runtime.motion;
+    const unsigned rank = heat_category(s);
+    if (e->published && e->handle && gh_r301_em71_escape_paid(&m->b) && rank >= 1 && rank <= 5 &&
+        word(p + 0x17ac) == (unsigned)half(p + 0x54a) + 3u + hold_escape_damage(rank) && p[0x436] &&
+        bound_recovery_row(s, 0xffc) && completed_registered_motion_call(s, 0, 3, 0) &&
+        m->motion.frames == 59 && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+        half(p + 0x3ac) == 0x208 && completed_interval_sample(m, p, 1))
+      return 1;
+  }
   /*442430[271-202]=257C8C selectsF34/F3C, the existing native
    *get-up rows. Admit only the completed paid EBC predecessor to0D01. */
   if (!p[0x2f6] && half(p + 0x2f4) == 0xd01 && r301_em71_paid_landing_sample(s, p) && p[0x436] &&

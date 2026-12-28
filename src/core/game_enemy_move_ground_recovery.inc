@@ -603,6 +603,7 @@ static int em56_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
   return mode == 0xd01 ? (row == 0x360 || row == 0x2b98 || row == 0x2ba0 || row == 0x262c)
                        : (row == 0x618 || row == 0x620);
 }
+static int em71_escape_follow_owner(const gh_enemy202_move *,const uint8_t *);
 static int ground_pitch_caller(const gh_enemy202_move *s, const uint8_t *p)
 {
   /* Extra actors have their own published entry and scene bindings. Only
@@ -768,6 +769,11 @@ static int ground_pitch_caller(const gh_enemy202_move *s, const uint8_t *p)
       s->runtime.motion == &s->enemy->motion.motion && word(p + 0x2f4) == 0x74f00u &&
       half(p + 0x3ac) == 0x208 && gh_r301_em71_pair_lender(s->runtime.entry, work) &&
       bound_recovery_row(s, 0xffc))
+    return 1;
+  /* 236C18 has selected 0D01 but the final FFC interval still
+   * owns the pitch bit until the next motion call. */
+  if (s->substate67_stage == 11 && word(p + 0x2f4) == 0x0d01u && half(p + 0x3ac) == 0x208 &&
+      em71_escape_follow_owner(s, p))
     return 1;
   const int em0f_grab_pitch =
       s->pending_ai_pc == 0x234d30 && s->enemy &&

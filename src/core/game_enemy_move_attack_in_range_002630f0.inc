@@ -163,7 +163,9 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
   if ((enemy->entry.b.work->room == 0x603 || enemy->entry.b.work->room == 0x301) && dependency >= 0x270 &&
       dependency <= 0x274 &&
       gh_enemy_mixed_matches_runtime(&enemy->entry.request, enemy->entry.b.work->room, dependency) &&
-      registered_stage6_owner(s, p))
+      /*276468 may have retained mirror1 through the actual grab/release.
+       * Keep the exact idle caller's certificate instead of default mirror0. */
+      (registered_stage6_owner(s, p) || r301_em71_idle_choice(s, p)))
     return r603_original_team_choice_00265c90(s, p, distance, heat, random, chosen);
   /*444770[21F-200] ->265A48. Action-bit arm has no draw;
      * normal near arm draws exactly one low bit.16 returns through267F30

@@ -29,7 +29,7 @@ issuing player, the room, the selected sample and its decoded length.
 | 7 | R700 | 148,302 |
 | 8 | R802 | 159,036 |
 | Credits / 片尾 | R023 | 172,371 |
-| Clear save / 通关存档 | R022 | 177,649 |
+| Clear-save prompt / 通关存档界面 | R022 | 177,649 |
 | Title / 标题 | R020 | 177,939 |
 | Opening fight / 开场战斗 | R100 | 178,223 |
 
@@ -65,6 +65,59 @@ startup check and 1,082 D3D11 sample checks are separate.
 补给门卡、自动开炮和加速影片轮询，跳过了终章大厅的可选竞技场。
 全程连续渲染、实际听感、正常难度和存档兼容性尚待验证。独立 Windows 程序
 的 850 次启动更新和 1,082 个 D3D11 采样点属于单独检查。
+
+<a id="save-and-grab"></a>
+## Ordinary save and combat variants / 普通存读档与战斗分支
+
+Two Windows builds independently loaded a prepared R101 save with the
+three gate cards, wrote a new slot from the map, quit normally and loaded
+that slot through the title menu in a new process. Each run used the
+ordinary executable with no arguments and automated window input.
+The original slot was unchanged. Both new 46,080-byte records passed the
+checksum check and led to R104. Each reader presented 24 frames there.
+This check ends before player movement and does not cover obtaining the
+cards or writing a clear save.
+
+两个 Windows 构建分别读入备好三张门卡的 R101 存档，在地图界面写入
+空槽，正常退出，再由新进程从标题菜单选择新槽。测试用窗口按键操控
+无启动参数的普通程序。旧槽保持不变，两份新档均为 46,080 字节，
+校验通过，读回后分别在 R104 呈现了 24 帧。测试在角色移动前结束，
+未覆盖收集门卡或写入通关存档。
+
+Two assisted CPU tests triggered the same R301 deck grab. Without the
+stick sequence, the hold took one HP four times before the player returned
+to idle. Alternating the stick triggered an escape. The guard lost 20 HP
+and started moving before the player's escape animation ended. The player
+returned to idle at update 2,295 and took damage from later attacks.
+Both tests used checkpoint loading, positioning and combat assistance.
+They reached their limits of 2,570 and 2,500 updates.
+
+两次辅助 CPU 测试触发了同一次 R301 甲板抓取。未摇杆挣脱时，玩家在
+抓取中四次各掉 1 点血，随后恢复待机。交替推动摇杆后，敌人掉了 20 点血，
+先于玩家结束动作并开始移动。玩家在第 2,295 次更新恢复待机，后来又
+受到攻击。两次均使用检查点、定位和战斗辅助，分别运行至 2,570 和
+2,500 次更新上限。
+
+A 12-update difference in the audio wait during Continue changed the
+R103 battle. After a wake-up kick, one enemy hit another in flight and
+again during the wall reaction. The second enemy's HP went from 71 to 61
+to 60. The delayed route still occupied R103 at update 13,300. It missed
+the earlier route's scheduled R102 return. This remains a timing-sensitive
+scripted test.
+
+续关时音频多等待了 12 次更新，改变了 R103 战斗。玩家起身踢飞一名
+敌人，该敌人在飞行和撞墙反应中两次撞到同伴，同伴血量从 71 降到 61，
+再降到 60。较晚的路线在第 13,300 次更新仍处于 R103，错过了原路线
+预计返回 R102 的时间。脚本测试仍受音频时机影响。
+
+A separate check slowed the trace reader for 123 updates around Continue.
+It replayed 53 previously recorded sound decisions, requiring the real
+audio device to be ready before each release. All 13,300 native states
+matched the earlier route, including the returns to R102 and R101.
+
+独立复测在续关前后放慢了 123 次更新的日志读取速度，重放先前记录的
+53 次音频等待判断，每次放行都要求实际音频设备已经就绪。13,300 次
+游戏状态比对全部吻合，按原路线回到了 R102 和 R101。
 
 <a id="campaign"></a>
 ## Earlier runs from Stage 1 / 早期第一关起跑记录

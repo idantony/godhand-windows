@@ -5,28 +5,29 @@ static int r103_wake_md1_body_contact(const gh_enemy202_hit_call *call, const gh
                                       const gh_hitarea_object *body, const gh_title_player_view *source,
                                       unsigned rank)
 {
-  if (!call || !enemy || !source || rank != 1 || !enemy->hitareas.created[0])
+  if (!call || !enemy || !source || rank != 1 || !enemy->hitareas.created[0] ||
+      !body || !body->bytes || body->size < 0x64)
     return 0;
   const gh_enemy_entry *e = &enemy->entry;
   const gh_actor_motion *m = &enemy->motion.motion;
   const uint8_t *p = e->object.view.bytes;
-  if (!p || !e->b.init || !e->b.work || e->b.work->room != 0x103 || !e->published ||
+  const int wall = word(body->bytes + 0x4c) == 1;
+  if (!p || e->object.view.size < 0x17c4 || !e->b.init || !e->b.work || e->b.work->room != 0x103 || !e->published ||
       e->request.entry_number != 7 || e->request.appearance != 24 || e->request.object_kind != 0x204 ||
       e->request.dependency_kind != 0x203 || !gh_enemy204_is_r103_entry(&e->request, 0x103) ||
       e->initialize.model.occurrence != 1 || e->resource.kind != 0x204 || !e->resource.file_extent_known ||
       e->resource.file_extent != 5274560u || e->resource.file_extent > e->resource.size ||
       !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) ||
-      !owned_reaction_invocation(enemy) || body != &enemy->hitareas.units[0] || !body->bytes ||
-      body->size < 0x64 || body->fallback || body->group != 2 || body->state != e->b.init ||
+      !owned_reaction_invocation(enemy) || body != &enemy->hitareas.units[0] ||
+      body->fallback || body->group != 2 || body->state != e->b.init ||
       e->b.init->heat[0x10] || word(body->bytes + 0x40) != UINT32_MAX ||
-      word(body->bytes + 0x44) != 0x002e0000u || word(body->bytes + 0x4c) != 10 ||
+      word(body->bytes + 0x44) != 0x002e0000u || (!wall && word(body->bytes + 0x4c) != 10) ||
       word(body->bytes + 0x60) != 3 || e->object.view.original_vtable214 != 0x4479c8u ||
       word(p + 0x214) != 0x4479c8u || half(p + 0x2fe) != 0x204 || word(p + 0x564) != 0x203 ||
-      half(p + 0x640) != 7 || p[0x1650] != 24 || word(p + 0x16d0) != 0x04200402u ||
+      half(p + 0x640) != 7 || p[0x1650] != 24 || word(p + 0x16d0) != (wall?0x04200002u:0x04200402u) ||
       word(p + 0x16d4) != 0x08000000u || half(p + 0x3ac) || p[0x17bc] != 1 || p[0x17bd] != 1 || p[0x17c3] ||
       word(p + 0x6ec) || word(p + 0x6f0) || enemy->timers.held || enemy->timers.loose ||
-      gh_enemy_timers_room_weapon(&enemy->timers) ||
-      !arena_motion_sample_pair(m, p, 0x658, 0x65c, 10, 0, 0, 0))
+      gh_enemy_timers_room_weapon(&enemy->timers))
     return 0;
   gh_title_player_view *owner = NULL;
   const gh_title_player_view *last = NULL;
@@ -36,9 +37,28 @@ static int r103_wake_md1_body_contact(const gh_enemy202_hit_call *call, const gh
   const gh_enemy_entry *sender = registered_body_sender(e, source);
   const gh_actor_motion *flight = sender ? sender->initialize.model.model.motion_owner : NULL;
   if (!sender || sender == e || !sender->published || !flight ||
-      !gh_actor_motion_r103_wake_recoil_resource(&flight->b) || !gh_actor_motion_bound_md1_recoil(flight))
+      flight->b.model!=&sender->initialize.model.model ||
+      !gh_actor_motion_r103_wake_recoil_resource(&flight->b))
     return 0;
   const unsigned hp = half(p + 0x54a);
+  if (wall) {
+    /* 2508D8's mode 4 can make contact again while the other MD1
+     * plays its 258D80 response. Use the actual Give power and the
+     * normal 20A178 cooldown test, without synthesizing a hit. */
+    if (!gh_actor_motion_bound_arena_wall(flight) || word(source->bytes + 0x2f4) != 0x30401u ||
+        (!arena_motion_sample_pair(m, p, 0x5f8, 0x5fc, 3, 0, 0, 0) &&
+         !arena_motion_sample_pair(m, p, 0x600, 0x604, 3, 0, 0, 0)) ||
+        !hp || hp >= 0x8000 || word(p + 0x17ac) > half(p + 0x548))
+      return 0;
+    if (!call->phase)
+      return word(p + 0x2f4) == 0x11101u && word(p + 0x17b4) == 10 && word(p + 0x17ac) == hp + 10u;
+    return call->phase >= 5 && call->phase <= 12 && call->reacted && call->effect == 0x2e &&
+           word(p + 0x2f4) == 0x1101u && word(p + 0x17ac) == hp + 1u && word(p + 0x17b4) == 1 &&
+           half(p + 0x17ca) == 10;
+  }
+  if (!gh_actor_motion_bound_md1_recoil(flight) ||
+      !arena_motion_sample_pair(m, p, 0x658, 0x65c, 10, 0, 0, 0))
+    return 0;
   if (!call->phase)
     return word(p + 0x2f4) == 0x10700u && hp > 10 && hp < 0x8000 && hp <= half(p + 0x548) &&
            !half(p + 0x17ca) && word(p + 0x17ac) == hp + 3u && word(p + 0x17b4) == 3;

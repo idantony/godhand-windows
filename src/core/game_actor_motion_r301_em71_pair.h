@@ -3,6 +3,31 @@
 #include "game_actor_motion_r301_em71_grab.h"
 /* The enemy in slot 2 owns both sides of the grab. It can still lend
  * the animation resource while its next motion is being bound. */
+/* 236BD4 subtracts a rank-dependent amount separately from Take.
+ * The pre-hit ledger still identifies the original three-point hit. */
+static inline int gh_r301_em71_escape_paid(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r301_em71_body_resource(b))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned hp = p[0x54a] + 256u * p[0x54b], saved = gh_r607_light_word(p + 0x17ac);
+  const unsigned gap = saved > hp ? saved - hp : 0;
+  return hp && hp < 0x8000 && saved <= (p[0x548] + 256u * p[0x549]) &&
+         (gap == 23 || gap == 21 || gap == 18) && gh_r607_light_word(p + 0x17b4) == 3 &&
+         !gh_r607_light_word(p + 0x6ec) && !gh_r607_light_word(p + 0x6f0) &&
+         !gh_r607_light_word(p + 0x700) && !gh_r607_light_word(p + 0x704);
+}
+/* 11CE7C continues PL00's borrowed 101C after 236C18. The captor
+ * can finish F34, idle and choose its next move before PL00 releases
+ * the resource. Check its registered owner here. The player must
+ * still hold the original phase-seven invocation, not a new binding. */
+static inline int gh_r301_em71_escape_tail_lender(const gh_enemy_entry *e, const gh_boot_work *work)
+{
+  const gh_actor_model *model = e ? &e->initialize.model.model : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  return e && work && e->b.work == work && e->published && e->handle && m && m->b.model == model &&
+         model->ready && model->parts_ready && gh_r301_em71_escape_paid(&m->b);
+}
 static inline int gh_r301_em71_pair_source(const gh_enemy_entry *e, const gh_boot_work *work)
 {
   const gh_actor_model *m = e ? &e->initialize.model.model : NULL;
@@ -100,7 +125,7 @@ static inline int gh_r301_em71_wait_parameters(const gh_actor_motion_bindings *b
 static inline int gh_r301_em71_idle_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                                uint32_t start, unsigned blend, uint16_t flags)
 {
-  if (!gh_r301_em71_turn_resource(b) || start || blend != 10)
+  if ((!gh_r301_em71_turn_resource(b)&&!gh_r301_em71_escape_paid(b)) || start || blend != 10)
     return 0;
   const uint8_t *p = b->model->root.bytes;
   if ((gh_r607_light_word(p + 0x2f4) & 0xffffu) || p[0x2f6] > 3 || p[0x2f7] || flags != 2u * p[0x17c3])

@@ -2258,6 +2258,7 @@ static int r203_held_shield(const gh_enemy202_move *,const uint8_t *);
 #include "game_actor_motion_r700_em0d25.h"
 #include "game_actor_motion_r100_om307_getup.h"
 static int registered_stage6_owner(const gh_enemy202_move *, const uint8_t *);
+static int r301_em71_idle_choice(const gh_enemy202_move *, const uint8_t *);
 #include "game_actor_motion_r600_md0_attack_effect.h"
 #include "game_actor_motion_r703_square_death.h"
 static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **effect_record)
@@ -8742,7 +8743,8 @@ static int r301_em71_idle_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->pending_ai_pc != 0x211c08 || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
-      s->runtime.entry->object.view.bytes != p || !gh_r301_em71_turn_resource(&s->runtime.motion->b) ||
+      s->runtime.entry->object.view.bytes != p ||
+      (!gh_r301_em71_turn_resource(&s->runtime.motion->b)&&!gh_r301_em71_escape_paid(&s->runtime.motion->b)) ||
       half(p + 0x2f4) || p[0x2f6] > 3 || p[0x2f7] || !registered_motion(&s->runtime) ||
       !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) ||
       s->runtime.timers->held || s->runtime.timers->loose || gh_enemy_timers_room_weapon(s->runtime.timers))
@@ -8760,7 +8762,21 @@ static int r301_em71_idle_owner(const gh_enemy202_move *s, const uint8_t *p)
   return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
          (bound_recovery_row(s, 0xcf8) || bound_recovery_row(s, 0xd18) || bound_recovery_row(s, 0xd20) ||
           (!p[0x2f6] && (!s->substate67_stage || s->substate67_stage == 40) &&
-           bound_recovery_row(s, 0x2248) && p[0x436]));
+           (bound_recovery_row(s, 0x2248) ||
+            (gh_r301_em71_escape_paid(&m->b) &&
+             (bound_recovery_row(s, 0xf34) || bound_recovery_row(s, 0xf3c) ||
+              (bound_recovery_row(s, 0xd08) && stride_wrapped(m, p, 40))))) &&
+           p[0x436]));
+}
+/*212670 reaches262AA8 after the real211C08 sample, not merely
+ *after issuing CF8. Preserve the exact current mirror and own interval. */
+static int r301_em71_idle_choice(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->substate67_stage == 46 && r301_em71_idle_owner(s, p) && !s->runtime.motion->step_stage &&
+         !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending &&
+         completed_interval_sample(s->runtime.motion, p, 0) &&
+         registered_stage6_owner_mirror(s, p, p[0x17c3]) &&
+         (bound_recovery_row(s, 0xcf8) || bound_recovery_row(s, 0xd18) || bound_recovery_row(s, 0xd20));
 }
 static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uint8_t *p)
 {

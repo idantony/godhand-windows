@@ -6,6 +6,20 @@ static const gh_enemy_entry *r701_em26_player_lender(const gh_player_frame_bindi
       gh_enemy_ems_live_at(b->enemies, b->grab_attacker_handle, &live) || !live.enemy202)
     return NULL;
   const gh_enemy_entry *e = &live.enemy202->entry;
+  if (gh_r301_em71_escape_tail_lender(e, b->work)) {
+    const uint8_t *p = b->player->view.bytes;
+    const gh_actor_motion *m = b->model ? b->model->motion_owner : NULL;
+    if (half(p + 0x2f4) != 0xc01 || p[0x2f6] != 7 || p[0x2f7] || !m || !m->bound || !m->complete ||
+        !m->sequence_valid || m->start_frame_bits || m->blend_frames != 3 || m->flags ||
+        !m->original_call.complete || !m->original_call.release_previous ||
+        m->original_call.model != b->model || m->original_call.work != b->work ||
+        m->original_call.resource != e->resource.bytes || m->original_call.start_frame_bits ||
+        m->original_call.blend_frames != 3 || m->original_call.flags ||
+        m->original_call.motion_offset != w(e->resource.bytes + 0x101c) ||
+        m->original_call.candidate_offset != w(e->resource.bytes + 0x1020) ||
+        !gh_r701_em26_pair_parameters(&m->b, m->motion.offset, m->sequence_offset, 0, 3, 0))
+      return NULL;
+  }
   return live.model == &e->initialize.model.model && &e->object.view == b->grab_attacker &&
                  e->b.init == b->init && gh_r701_em26_pair_lender(e, b->work) &&
                  b->grab_resource.bytes == e->resource.bytes && b->grab_resource.size == e->resource.size &&
@@ -114,7 +128,11 @@ static gh_player_frame_status hurt_r701_em26_0011c988(gh_game_player_frame *s)
                                           .rate = b->rate,
                                           .motion_offset = w(b->grab_resource.bytes + row),
                                           .sequence_candidate_offset = w(b->grab_resource.bytes + row + 4),
-                                          .start_frame_bits = phase >= 4 && !gh_r301_em71_pair_source(e,b->work) ? 0x3f800000u : 0,
+                                          .start_frame_bits =
+                                              phase >= 4 && !(gh_r301_em71_pair_source(e, b->work) ||
+                                                              gh_r301_em71_escape_tail_lender(e, b->work))
+                                                  ? 0x3f800000u
+                                                  : 0,
                                           /* On EM71 both 11CD84 and 11CE5C pass f13=F20=0 to 23A300. */
                                           .blend_frames = phase >= 4 ? 3u : 0,
                                           .release_previous_sequence = 1};
