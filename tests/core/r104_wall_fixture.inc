@@ -216,6 +216,7 @@ static void check_r104_wall(gh_disc *disc,gh_enemy_actor *old,const gh_title_pla
  }
  check_r104_square_dead(enemy,player,elf,en);
  check_r104_short_square(enemy,player);
+ check_r104_live_square_table(enemy,player);
  free(saved);init->camera=saved_identity;init->active_camera=saved_camera;
  gh_actor_motion_call retire={0};
  C(!gh_actor_motion_call_open_release_002a84a8(&retire,m,release_effect,&release)&&

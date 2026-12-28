@@ -1,4 +1,223 @@
 /* Reuse check_r104_wall's genuine EntryEm and DAT; no second factory. */
+/* The grab windup also issues its own bank-one cue at this sample.
+ * Check the real SEQ entry independently of the wall-impact consumer. */
+static gh_actor_motion_status r104_grab_sample_sound(void *context, const gh_motion_sound_request *request,
+                                                     uint32_t *handle, uint32_t *frontier)
+{
+  unsigned *count = context;
+  const gh_actor_motion *m = request->sequence_owner;
+  C(m && m->b.model == request->model && m == m->b.model->motion_owner &&
+    request->actor == &m->b.model->root && m->sequence_offset == 0x2f9740 && request->bank == 1 &&
+    request->program == 17 && request->sequence_record_index == 2 &&
+    !memcmp(request->sequence_record, m->b.resource + m->sequence_offset + 0x20 + 2 * 12, 12));
+  ++*count;
+  *handle = 0;
+  *frontier = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
+/* Published contacts on a registered actor with the original motion data.
+ * The samples cover the ranged attack before and after the brace, recovery
+ * and the grab windup. Each row also checks a resumed Take. */
+static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_player_view *player)
+{
+  static const struct {
+    const char *name;
+    uint32_t state, behavior, status;
+    unsigned row, motion, sequence, frames, sample, next, flags, flag_offset, flag_count, cue_offset,
+        cue_count, sound_count;
+    unsigned hp, parity, prior, brace, protect_low;
+  } cases[] = {{"23 brace58", 0x12300, 0x24a00002, 0x08001000, 0x19c8, 0x2df180, 0x2e2340, 114, 58, 59, 0,
+                0x5c,         1,       0x64,       1,          5,      1000,     0,        0,   1,  0},
+               {"23 brace50", 0x12300, 0x24a00002, 0x08001400, 0x19c8, 0x2df180, 0x2e2340, 114, 50, 51, 0,
+                0x5c,         1,       0x64,       1,          5,      777,      1,        1,   1,  0},
+               {"23 plain91", 0x12300, 0x24200002, 0x08001000, 0x19c8, 0x2df180, 0x2e2340, 114, 91, 92, 0,
+                0x5c,         1,       0x64,       1,          5,      997,      0,        1,   0,  1},
+               {"23 alt91", 0x12300, 0x24200002, 0x08001000, 0x19c8, 0x2df180, 0x2e2340, 114, 91, 92, 0,
+                0x5c,       1,       0x64,       1,          5,      777,      1,        1,   0,  1},
+               {"6C wait50", 0x16c00, 0x24200402, 0x08001000, 0x1a38, 0x2f1bc0, 0x2f3f40, 76, 50, 51, 0,
+                0x44,        0,       0x44,       0,          3,      997,      0,        1,  0,  0},
+               {"4B grab29", 0x14b00, 0x24a00002, 0x08001400, 0x1a58, 0x2f7540, 0x2f9740, 73, 29, 30, 0x800,
+                0x80,        4,       0xa0,       0,          8,      982,      1,        1,  1,  0}};
+  gh_enemy_entry *e = &enemy->entry;
+  gh_actor_motion *m = &enemy->motion.motion;
+  gh_game_init_state *init = e->b.init;
+  uint8_t *p = e->object.view.bytes;
+  gh_hitarea_object *body = &enemy->hitareas.units[0];
+  const size_t n = e->object.view.size;
+  C(player && player->bytes && player->size > 0x1684 && body->bytes && body->size >= 0x64);
+  uint8_t *saved = malloc(n), *before = malloc(n), packet[0x64], heat[24];
+  C(saved && before);
+  memcpy(saved, p, n);
+  memcpy(packet, body->bytes, 0x64);
+  memcpy(heat, init->heat, 24);
+  const gh_actor_motion old = *m;
+  const gh_object_view resource = e->resource;
+  const gh_game_mt random = init->random;
+  gh_title_player_view **source = &init->hitarea_native->last_hit_actors[body->index],
+                       *old_source = *source;
+  const uint32_t player_mode = rd(player->bytes + 0x2f4), skill = rd(player->bytes + 0x5e8),
+                 boost = rd(player->bytes + 0x5fc), action = rd(player->bytes + 0x15f4);
+  const unsigned player_kind = r104_wall_short(player->bytes + 0x2fe);
+  C(resource.file_extent == 3368832);
+  wr(player->bytes + 0x2f4, 0x10b00);
+  wr(player->bytes + 0x5e8, 0);
+  wr(player->bytes + 0x5fc, 0);
+  wr(player->bytes + 0x15f4, 0x520);
+  r104_wall_put_half(player->bytes + 0x2fe, 0x100);
+  for (unsigned trial = 0; trial < sizeof(cases) / sizeof(*cases); trial++) {
+    const unsigned row = cases[trial].row, hp = cases[trial].hp, prior = cases[trial].prior,
+                   parity = cases[trial].parity;
+    memcpy(p, saved, n);
+    *m = old;
+    e->resource = resource;
+    init->random = random;
+    memcpy(init->heat, heat, 24);
+    init->heat[0x10] = 0;
+    wr(init->heat + 4, 0);
+    wr(init->heat + 8, 0);
+    C(rd(resource.bytes + row) == cases[trial].motion &&
+      rd(resource.bytes + row + 4) == cases[trial].sequence);
+    const uint8_t *header = resource.bytes + cases[trial].sequence;
+    C(!memcmp(header, "SEQ\0", 4) && rd(header + 8) == 0x20 && r104_wall_short(header + 0xc) == 0x20 &&
+      r104_wall_short(header + 0xe) == cases[trial].sound_count &&
+      r104_wall_short(header + 0x10) == cases[trial].flag_offset &&
+      r104_wall_short(header + 0x12) == cases[trial].flag_count &&
+      r104_wall_short(header + 0x14) == cases[trial].cue_offset &&
+      r104_wall_short(header + 0x16) == cases[trial].cue_count && rd(header + 0x18) == 0x01010101u &&
+      rd(header + 0x1c) == 0xefefef01u);
+    wr(p + 0x2f4, cases[trial].state);
+    r104_wall_put_half(p + 0x548, 1000);
+    r104_wall_put_half(p + 0x54a, hp);
+    wr(p + 0x16d0, cases[trial].behavior);
+    wr(p + 0x16d4, cases[trial].status);
+    wr(p + 0x770, 0);
+    wr(p + 0x54c, 0);
+    wr(p + 0x1740, 0);
+    wr(p + 0x1734, 0);
+    wr(p + 0x17cc, 0);
+    wr(p + 0x17ac, prior ? hp + 3 : 0);
+    wr(p + 0x17a4, prior * 3);
+    wr(p + 0x17a8, prior * 3);
+    wr(p + 0x17b4, prior * 3);
+    r104_wall_put_half(p + 0x17ca, 0);
+    p[0x17c3] = 0;
+    p[0x1700] = (uint8_t)parity;
+    p[0x17bf] = 0;
+    wr(p + 0x760, 1073979688u);
+    wr(p + 0x5a8, 0x3f800000);
+    p[0x17b9] = p[0x17ba] = p[0x17bc] = p[0x17bd] = 2;
+    p[0x17bb] = 1;
+    wr(body->bytes + 0x40, 0);
+    wr(body->bytes + 0x44, 0x00070064);
+    wr(body->bytes + 0x4c, 3);
+    wr(body->bytes + 0x60, 3);
+    *source = (gh_title_player_view *)player;
+    gh_actor_motion_call bind = {0};
+    uint32_t pc = 0;
+    int ended = 0;
+    C(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, cases[trial].motion,
+                                                     cases[trial].sequence, 0, 10, 0, 1) &&
+      !gh_actor_motion_call_step_002a8578(&bind) && bind.complete);
+    unsigned cues = 0;
+    if (row == 0x1a58) {
+      m->b.sound = r104_grab_sample_sound;
+      m->b.sound_context = &cues;
+    }
+    float sample = (float)cases[trial].sample;
+    memcpy(p + 0x430, &sample, 4);
+    wr(p + 0x3a8, 0x3f800000);
+    wr(p + 0x444, 0x3f800000);
+    C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !ended);
+    C(cues == (unsigned)(row == 0x1a58));
+    float presented, next;
+    memcpy(&presented, p + 0x41c, 4);
+    memcpy(&next, p + 0x430, 4);
+    C(presented == (float)cases[trial].sample && next == (float)cases[trial].next &&
+      m->sequence_time == presented && m->motion.frames == cases[trial].frames &&
+      r104_wall_short(p + 0x3ac) == cases[trial].flags);
+    const gh_actor_motion issued = *m;
+    gh_game_mt expected = init->random;
+    if (!cases[trial].brace) {
+      /* Original CD00 rank1 draw; chosen low5!=3 declines, then D140 draws
+    * threshold. At fixed face<=2.3561945,17BF0->1 cannot reach it. */
+      uint32_t first, threshold;
+      for (unsigned seed = 1;; seed++) {
+        C(seed < 1000);
+        gh_game_mt_seed_0030f2b0(&init->random, seed);
+        expected = init->random;
+        C(!gh_game_mt_next_0030f348(&expected, &first) && !gh_game_mt_next_0030f348(&expected, &threshold));
+        if ((first & 31u) != 3)
+          break;
+      }
+    }
+    const gh_game_mt mt = init->random;
+    memcpy(before, p, n);
+    uint8_t preheat[24];
+    memcpy(preheat, init->heat, 24);
+    for (unsigned bad = 0; bad < 2; bad++) {
+      if (!bad)
+        m->original_call.candidate_offset++;
+      else
+        *source = NULL;
+      gh_enemy202_hit_call denied = {0};
+      C(gh_enemy202_hit_0020a178(&denied, enemy, player, 1, &pc) && pc == 0x20a178 && !denied.phase &&
+        !memcmp(before, p, n) && !memcmp(preheat, init->heat, 24) &&
+        !memcmp(&mt, &init->random, sizeof(mt)));
+      *m = issued;
+      *source = (gh_title_player_view *)player;
+    }
+    if (cases[trial].protect_low)
+      for (unsigned lowhp = 1; lowhp <= 3; lowhp++) {
+        r104_wall_put_half(p + 0x54a, lowhp);
+        uint8_t *lowbefore = malloc(n);
+        C(lowbefore);
+        memcpy(lowbefore, p, n);
+        gh_enemy202_hit_call denied = {0};
+        C(gh_enemy202_hit_0020a178(&denied, enemy, player, 1, &pc) && pc == 0x20a178 && !denied.phase &&
+          !memcmp(lowbefore, p, n) && !memcmp(preheat, init->heat, 24) &&
+          !memcmp(&mt, &init->random, sizeof(mt)));
+        free(lowbefore);
+        memcpy(p, before, n);
+        *m = issued;
+      }
+    gh_enemy202_hit_call hit = {0};
+    gh_actor_motion_status result = gh_enemy202_hit_0020a178(&hit, enemy, player, 1, &pc);
+    if (result)
+      fprintf(stderr, "R104 %s status%u phase%u pc%X\n", cases[trial].name, result, hit.phase, pc);
+    C(!result && !pc && hit.reacted && hit.phase == 5 && r104_wall_short(p + 0x54a) == hp - 3 &&
+      rd(p + 0x17ac) == hp && rd(p + 0x17b4) == 3 && rd(p + 0x17a4) == (prior + 1) * 3 &&
+      rd(p + 0x17a8) == (prior + 1) * 3 && r104_wall_short(p + 0x17ca) == 10 &&
+      rd(p + 0x54c) == 0x40400000 && !memcmp(&expected, &init->random, sizeof(expected)));
+    if (cases[trial].brace)
+      C(rd(p + 0x2f4) == cases[trial].state && rd(p + 0x16fc) == (parity ? 0x3e860a92u : 0xbe860a92u) &&
+        p[0x1700] == parity + 1 && !p[0x17bf]);
+    else
+      C(rd(p + 0x2f4) == 1 && p[0x17bf] == 1);
+    memcpy(before, p, n);
+    uint8_t afterheat[24];
+    memcpy(afterheat, init->heat, 24);
+    C(!gh_enemy202_hit_0020a178(&hit, enemy, player, 1, &pc) && !memcmp(before, p, n) &&
+      !memcmp(afterheat, init->heat, 24) && !memcmp(&expected, &init->random, sizeof(expected)));
+  }
+  memcpy(p, saved, n);
+  *m = old;
+  e->resource = resource;
+  init->random = random;
+  memcpy(init->heat, heat, 24);
+  memcpy(body->bytes, packet, 0x64);
+  *source = old_source;
+  wr(player->bytes + 0x2f4, player_mode);
+  wr(player->bytes + 0x5e8, skill);
+  wr(player->bytes + 0x5fc, boost);
+  wr(player->bytes + 0x15f4, action);
+  r104_wall_put_half(player->bytes + 0x2fe, player_kind);
+  free(saved);
+  free(before);
+  puts(
+      "PASS R104 table23/6C/4B real C1 sample/next, native brace versus ordinary probes, pre-debit refusal and retry");
+}
+
 static void check_r104_short_square(gh_enemy_actor *enemy, const gh_title_player_view *player)
 {
   gh_enemy_entry *e = &enemy->entry;
