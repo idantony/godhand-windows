@@ -2,6 +2,7 @@
 
 #include <fenv.h>
 #include <string.h>
+#include "game_scene_message_r001_talk.h"
 
 static uint16_t half(const uint8_t *p)
 {
@@ -384,6 +385,12 @@ gh_scene_ui_status gh_scene_message_render_002af028(gh_game_scene_ui *ui,
        source->primary.bytes && source->primary.size>=2 && half(source->primary.bytes)==0xe705)
         return message_page(block,source,font,display,palette,emit,context,MESSAGE_TIMED_CAPTION,frontier);
     const uint16_t id=half(p+0x64-0xc);
+    if (block->next == -1 && !p[0xa4 - 0xc] && half(p + 0xa6 - 0xc) == 0x100 &&
+        half(p + 0xa8 - 0xc) == 0x182 && half(p + 0xaa - 0xc) == 0x1e0 && half(p + 0xac - 0xc) == 0x88 &&
+        half(p + 0xae - 0xc) == 0x100 && half(p + 0xb0 - 0xc) == 0x182 &&
+        gh_r001_talk_message_row(ui, source, work, id))
+      return message_page(block, source, font, display, palette, emit, context, MESSAGE_ROOM_TEXT,
+                          frontier);
     if (work->language == 1 && work->room == 0x506 && block->next == -1 && !p[0xa4 - 0xc] &&
         half(p + 0xa6 - 0xc) == 0x100 && half(p + 0xa8 - 0xc) == 0x182 && half(p + 0xaa - 0xc) == 0x1e0 &&
         half(p + 0xac - 0xc) == 0x88 && half(p + 0xae - 0xc) == 0x100 && half(p + 0xb0 - 0xc) == 0x182 &&

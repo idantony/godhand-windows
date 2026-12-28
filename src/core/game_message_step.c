@@ -3,6 +3,7 @@
 
 #include <math.h>
 #include <string.h>
+#include "game_scene_message_r001_talk.h"
 
 static uint16_t half(const uint8_t *p)
 {
@@ -351,7 +352,9 @@ static gh_scene_ui_status advance_english(uint8_t *p, gh_scene_message_sources *
         const int r506_notice = work->language == 1 && work->room == 0x506 && !p[0xa4 - 0xc] &&
                                 message_id == 0x300c && source->cursor_8c == 44 &&
                                 r506_original_message_row(ui, source, message_id);
-        if ((r104_caption || key_notice || r600_notice || r506_notice) && code == 0xa001) {
+        const int r001_talk = !p[0xa4-0xc] &&
+            gh_r001_talk_message_row(ui,source,work,message_id);
+        if ((r104_caption || key_notice || r600_notice || r506_notice || r001_talk) && code == 0xa001) {
           source->cursor_8c += 2;
           continue;
         }

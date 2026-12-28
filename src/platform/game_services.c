@@ -5086,8 +5086,11 @@ gh_action_step_status gh_game_services_room_jump_action(gh_game_services *servic
 static gh_scene_at_status room_r205_message_root(void *,uint32_t,float[16]);
 static gh_at_native_unit room_r600_civilian_unit(gh_game_services *,const void *);
 #include "game_services_r604_boss_tail_native.inc"
+#include "game_services_r001_talk.inc"
+
 static gh_at_native_unit room_r103_message_area(gh_game_services *s,const void *argument)
 {
+  if(s->b.work->room==1)return room_r001_talk_unit(s,argument);
   if(s->b.work->room==0x600)return room_r600_civilian_unit(s,argument);
   if(s->b.work->room==0x604)return room_r604_message_unit(s,argument);
   if (s->b.work->room == 0x205) {
@@ -5134,7 +5137,7 @@ gh_scene_at_status gh_game_services_r103_action_offer(void *context,
  if(!s||!request||!frontier)return GH_AT_ARGUMENT;
  *frontier=0x1f7858;
  if ((s->b.work->room==0x205&&request->entry_address!=0x2c2330)||
-     (s->b.work->room != 0x103 && s->b.work->room != 0x303 && s->b.work->room != 0x506 &&
+     (s->b.work->room != 1 && s->b.work->room != 0x103 && s->b.work->room != 0x303 && s->b.work->room != 0x506 &&
       s->b.work->room!=0x205&&s->b.work->room!=0x600&&s->b.work->room!=0x604&&!gh_room_boss_message(s->b.work->room)) ||
      request->argument_mode != 2 || request->raw_argument)
    return GH_AT_UNSUPPORTED;
@@ -5142,12 +5145,14 @@ gh_scene_at_status gh_game_services_r103_action_offer(void *context,
  if(request->entry_address==0x2c2078&&request->group==4&&request->mode==0x20){
   const gh_scene_at_status status=room_action_jump_unit(s,request->unit.bytes,&unit,frontier);
   if(status)return status;
- }else if(request->entry_address==0x2c2330&&request->group==1&&
-    request->mode==((s->b.work->room==0x205||s->b.work->room==0x600)?14:2)){
+ }else if(request->entry_address==0x2c2330&&
+    (request->group==1||(s->b.work->room==1&&request->group==5))&&
+    request->mode==((s->b.work->room==1||s->b.work->room==0x205||s->b.work->room==0x600)?14:2)){
   unit=room_r103_message_area(s,request->unit.bytes);
  }else return GH_AT_UNSUPPORTED;
  if(!unit.bytes||unit.bytes!=request->unit.bytes||unit.size!=request->unit.size||
-    unit.handle!=request->unit.handle){
+    unit.handle!=request->unit.handle||(s->b.work->room==1&&
+    (request->group!=unit.bytes[0x39]||request->mode!=unit.bytes[0x3a]))){
   *frontier=0x1f7858;return GH_AT_UNSUPPORTED;
  }
  const gh_action_set_request action={.priority=request->group,.life=request->mode,
@@ -5168,6 +5173,7 @@ static void room_r103_message_task_002c2368(void *context,int32_t message)
  (void)room_message_inline_002c41c8(s, (uint16_t)message,
                                     s->b.work->room == 0x604                ? &s->r604_frontier
                                     : s->b.work->room == 0x600                ? &s->r600_frontier
+                                    : s->b.work->room == 1                  ? &s->r001_task_frontier
                                     : s->b.work->room == 0x205              ? &s->r205_task_frontier
                                     : s->b.work->room == 0x506              ? &s->r506_frontier
                                     : s->b.work->room == 0x303              ? &s->r303_task_frontier
@@ -5181,7 +5187,7 @@ gh_action_step_status gh_game_services_r103_message_action(void *context,void *a
  gh_game_services *s=context;
  if(!s||!frontier)return GH_ACTION_STEP_ARGUMENT;
  *frontier=0x2c2330;
- if (s->b.work->room != 0x103 && s->b.work->room != 0x303 && s->b.work->room != 0x506 &&
+ if (s->b.work->room != 1 && s->b.work->room != 0x103 && s->b.work->room != 0x303 && s->b.work->room != 0x506 &&
      s->b.work->room != 0x205 && s->b.work->room != 0x600 && s->b.work->room != 0x604 && !gh_room_boss_message(s->b.work->room))
    return GH_ACTION_STEP_UNSUPPORTED;
  const gh_at_native_unit unit=room_r103_message_area(s,argument);
@@ -14858,7 +14864,7 @@ gh_scene_at_status gh_game_services_stage2_action_offer(void *context,
  gh_game_services *s=context;
  if(!s||!request||!frontier)return GH_AT_ARGUMENT;
  *frontier=0x1f7858;
- if ((s->b.work->room == 0x303 || s->b.work->room == 0x506 || s->b.work->room == 0x205 ||
+ if ((s->b.work->room == 1 || s->b.work->room == 0x303 || s->b.work->room == 0x506 || s->b.work->room == 0x205 ||
       s->b.work->room == 0x604 || gh_room_boss_message(s->b.work->room)) &&
      request->entry_address == 0x2c2330)
    return gh_game_services_r103_action_offer(s, request, frontier);

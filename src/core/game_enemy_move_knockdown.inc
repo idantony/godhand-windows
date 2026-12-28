@@ -842,7 +842,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t pc=0;
     const int em03=gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room)&&
-        r104_knockdown_motion(p);
+        (r104_knockdown_motion(p)||r104_lethal_kick_fall_entry(s,p));
     const int registered=registered_md2_knockdown(s,p);
     if(r103_arena_em0a(entry)&&p[0x17c3]&&!registered)
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);

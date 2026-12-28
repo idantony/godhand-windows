@@ -652,9 +652,44 @@ static int registered_attached_air(const gh_actor_motion_bindings *b)
     !b->borrowed_resource_pools&&!b->borrowed_resource_snapshot_known;
 }
 
+/*2557F8 sets434 bit8 for the last airborne sample even after the
+ * floor query publishes phase2. Phase3 alone samples the landing A8C. */
+static int bound_r104_air_recovery(const gh_actor_motion *motion)
+{
+  if (!motion || !gh_actor_motion_r104_wall_resource(&motion->b))
+    return 0;
+  const uint8_t *p = motion->b.model->root.bytes;
+  const unsigned phase = p[0x2f6];
+  if (half(p + 0x2f4) != 0x901 || phase < 1 || phase > 3 || p[0x2f7] || !half(p + 0x54a) ||
+      half(p + 0x54a) >= 0x8000 || rd(p + 0x17ac) != half(p + 0x54a) || rd(p + 0x17b4) != 12 ||
+      rd(p + 0x16d4) != 0x08001000u || rd(p + 0x6e4) || rd(p + 0x6e8) || rd(p + 0x700) || rd(p + 0x704) ||
+      rd(p + 0x70c))
+    return 0;
+  /* 268788 publishes the pressure tint after the first air sample.
+  * The next dispatch sees it before 2557F8 sets 1000 for sampling. */
+  const unsigned behavior = rd(p + 0x16d0);
+  if ((behavior & ~0x11800u) != 0x24200002u || (!(behavior & 0x1000u) && !(behavior & 0x800u)) ||
+      ((behavior & 0x800u) && (!rd(p + 0x16ec) || rd(p + 0x16ec) > 300u)))
+    return 0;
+  const int landing = phase == 3;
+  if (!gh_actor_motion_r104_wall_call(motion, landing ? 0 : 3) ||
+      !gh_actor_motion_r104_wall_row(motion, landing ? 0xa8c : 0xa84) ||
+      motion->motion.frames != (landing ? 24u : 20u))
+    return 0;
+  const size_t o = motion->sequence_offset, n = motion->b.resource_bytes;
+  if (o > n || n - o < 0x20)
+    return 0;
+  const uint8_t *seq = motion->b.resource + o;
+  return !memcmp(seq, "SEQ\0", 4) && rd(seq + 8) == 0x20 && half(seq + 0xc) == 0x20 &&
+         half(seq + 0xe) == (landing ? 2u : 1u) && half(seq + 0x10) == (landing ? 0x38u : 0x2cu) &&
+         half(seq + 0x12) == (landing ? 0u : 1u) && half(seq + 0x14) == (landing ? 0x38u : 0x34u) &&
+         !half(seq + 0x16);
+}
+
 int gh_actor_motion_bound_em00_air_recovery(const gh_actor_motion *motion)
 {
  if(!motion)return 0;
+ if(bound_r104_air_recovery(motion))return 1;
  if(gh_r605_em11_bound_air(motion))return 1;
  if(gh_actor_motion_bound_boss_air(motion)||gh_actor_motion_bound_card_air(motion))
     return motion->b.model->root.bytes[0x2f6]!=0;

@@ -4,6 +4,7 @@
 #include "game_scene_message_create.h"
 #include "game_message_step.h"
 #include "game_scene_message_draw.h"
+#include "game_scene_message_r001_talk.h"
 #include "font_texture.h"
 
 #include <stdio.h>
@@ -351,6 +352,71 @@ int main(int argc, char **argv) {
     CHECK(!gh_scene_message_initialize_002aea18(&ui, &menu, &room, work.language));
     for (unsigned i = 0; i < 16; ++i) CHECK(!ui.sources[i].bound && !ui.sources[i].primary.bytes);
 
+    /* Read every English line used by a native R001 talk volume. Walk the
+     * original page breaks and check that the final confirmation closes it. */
+    {
+      size_t length;
+      uint8_t *data = load(disc, "st0/r001.dat", &length);
+      gh_bundle lobby;
+      CHECK(!gh_bundle_open(data, length, &lobby));
+      gh_boot_work lobby_work = {.room = 1, .language = 1};
+      gh_game_scene_ui messages = {0};
+      gh_menu_state lobby_menu = menu;
+      lobby_menu.timer = 30;
+      CHECK(!gh_scene_font_bind_002a4c38(&fonts, &lobby, 1));
+      CHECK(!gh_scene_message_initialize_002aea18(&messages, &lobby_menu, &lobby, 1));
+      unsigned tested = 0;
+      for (uint16_t line = 0x1002; line <= 0x101a; line++) {
+        if (line == 0x1003 || line == 0x1004)
+          continue;
+        uint16_t window;
+        CHECK(!gh_scene_message_create_002aeb68(&messages, &lobby_work, line, &window, &frontier));
+        CHECK(!frontier && window != UINT16_MAX && messages.active_head >= 0);
+        const unsigned slot = (unsigned)messages.active_head;
+        const gh_scene_message_sources *src = messages.sources + slot;
+        CHECK(gh_r001_talk_message_row(&messages, src, &lobby_work, line));
+        gh_scene_message_sources shifted = *src;
+        ++shifted.primary.bytes;
+        --shifted.primary.size;
+        CHECK(!gh_r001_talk_message_row(&messages, &shifted, &lobby_work, line));
+        CHECK(!gh_r001_talk_message_row(&messages, src, &lobby_work, 0x1003));
+        size_t pages = 0, confirms = 0, origin = 0, visible = 0;
+        for (size_t off = 0; off + 1 < src->primary.size; off += 2) {
+          const unsigned code = src->primary.bytes[off] | (unsigned)src->primary.bytes[off + 1] << 8;
+          if (code == 0xa301)
+            ++pages;
+          if (code == 0x8001)
+            break;
+        }
+        CHECK(pages > 0);
+        for (unsigned tick = 0; tick < 960 && messages.active_head >= 0; ++tick) {
+          CHECK((unsigned)messages.active_head == slot);
+          int wait = messages.blocks[slot].payload[0] == 3;
+          if (wait)
+            ++confirms;
+          put_word((uint8_t *)&lobby_work + 0x178, wait ? 0x10 : 0);
+          CHECK(!gh_scene_message_update_002aefa8(&messages, &lobby_work, &frontier) && !frontier);
+          if (messages.active_head < 0)
+            break;
+          if (origin != src->cursor_7c) {
+            CHECK(visible && src->cursor_7c > origin);
+            origin = src->cursor_7c;
+            visible = 0;
+          }
+          draw.last_batch = 0;
+          CHECK(!gh_scene_message_render_002af028(&messages, &lobby_work, &fonts, &display, palette,
+                                                  capture_glyph, &draw, &frontier) &&
+                !frontier);
+          if (draw.last_batch > visible)
+            visible = draw.last_batch;
+        }
+        CHECK(visible && messages.active_head < 0 && confirms == pages);
+        put_word((uint8_t *)&lobby_work + 0x178, 0);
+        ++tested;
+      }
+      CHECK(tested == 23);
+      free(data);
+    }
     size_t arena_size;
     uint8_t *arena_data = load(disc, "st1/r103.dat", &arena_size);
     gh_bundle arena;

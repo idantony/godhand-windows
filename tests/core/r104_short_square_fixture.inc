@@ -485,6 +485,20 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
         r104_wall_short(p + 0x54a) == (hp > 8 ? hp - 8 : 0) && rd(p + 0x17ac) == hp &&
         rd(p + 0x17b4) == 8 && rd(p + 0x17a4) == 12 && rd(p + 0x17a8) == 12 &&
         rd(p + 0x2f4) == (hp > 8 ? 0x101u : 2u) && !memcmp(&mt, &init->random, sizeof(mt)));
+      C(gh_enemy_r104_fatal_critical(enemy, player) == (hp <= 8));
+      if (hp <= 8) {
+        C(gh_r104_fatal_contact(p));
+        wr(p + 0x17b4, 7);
+        C(!gh_r104_fatal_contact(p) && !gh_enemy_r104_fatal_critical(enemy, player));
+        wr(p + 0x17b4, 8);
+        wr(body->bytes + 0x4c, 3);
+        C(!gh_enemy_r104_fatal_critical(enemy, player));
+        wr(body->bytes + 0x4c, 4);
+        ++m->original_call.candidate_offset;
+        C(!gh_enemy_r104_fatal_critical(enemy, player));
+        --m->original_call.candidate_offset;
+        C(gh_enemy_r104_fatal_critical(enemy, player));
+      }
       memcpy(before, p, n);
       uint8_t afterheat[24];
       memcpy(afterheat, init->heat, 24);

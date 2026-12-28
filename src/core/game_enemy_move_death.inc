@@ -2577,10 +2577,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int r104 = gh_enemy203_is_r104_entry(&entry->request, work->room) && !positive_hp(p) &&
                          !p[0x2f7] &&
                          ((word(p + 0x17b4) == 80 && (p[0x2f5] == 1 || p[0x2f5] == 2)) ||
-                          /* Give07 reaches 25E600 with its actual power. The short
-              * attack takes three, the amplified window takes six. */
-                          ((word(p + 0x17b4) == 3 || word(p + 0x17b4) == 6) && word(p + 0x17ac) > 0 &&
-                           word(p + 0x17ac) <= word(p + 0x17b4) && p[0x2f5] <= 2));
+                          (p[0x2f5]<=2 && gh_actor_motion_r104_wall_resource(&motion->b) &&
+                           (gh_r104_fatal_contact(p)||r104_spent_fall_death(s,p))));
         const int side=r101_arena_airborne(enemy)&&
             ((dependency==0x200&&(stamp==0x16||stamp==0x18))||(dependency==0x202&&stamp==0x27)||
              (dependency==0x203&&(stamp==0x20||stamp==0x28)))&&

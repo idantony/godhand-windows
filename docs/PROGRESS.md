@@ -5,6 +5,66 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="r104-finishes"></a>
+## R104 finishing hits / R104 最后一击
+
+Six native CPU tests used a private save with the starting techniques.
+Each test changed the boss's HP once, then let the game resolve contact,
+damage, knockdown and the move to the results screen. The player received
+no healing. All six runs reached R021.
+
+| Attack / 招式 | Boss HP after the adjustment and each hit / 调整后及每次命中后的首领血量 |
+| --- | --- |
+| Two punches / 两拳 | 7 → 4 → 0 |
+| Four punches / 四连拳 | 20 → 17 → 13 → 9 → 0 |
+| Critical punch / 双倍伤害拳 | 7 → 0 |
+| Critical punch / 双倍伤害拳 | 8 → 0 |
+| Kicks / 踢击 | 13 → 1 → 0 |
+| Punches and kicks / 拳脚组合 | 100 → 97 → 85 → 73 → 61 → 49 → 37 → 25 → 13 → 1 → 0 |
+
+The punches against 7 and 8 HP both dealt 8 damage. The fourth punch in
+the four-hit chain dealt 12. The HP display stops at
+zero, while the hit record keeps the full damage. In both kick finishes,
+continued attacks hit the downed boss again before the game moved to
+results. A normal win against all 1,000 HP remains unverified.
+
+六次原生 CPU 测试都从带初始招式的私有测试档开始。每次只调整一次首领血量，
+随后由游戏处理命中、扣血、倒地和切场。玩家没有补血，六次都进入了 R021 结算画面。
+首领剩 7 点和 8 点血时的两记重拳各造成 8 点伤害，四连拳的最后一拳造成 12 点伤害。
+血量最低归零，命中记录保留完整伤害。
+两次以踢击收尾时，玩家继续按攻击，再次踢中了已倒地的首领，之后仍正常进入结算。
+从首领 1,000 点满血开战并按正常规则获胜仍待验证。
+
+<a id="r104-trades"></a>
+## R104 simultaneous hits / R104 同时命中
+
+The standalone Windows build loaded slot 1 from a private copy of the equipped
+save described below. Keyboard input moved forward and then tapped Square
+every ten updates. Both fighters began at full health. On update 2,920 the
+boss lost 3 HP while the player lost 17. The original collision pass had
+already copied the punch before the player entered recoil. The port now
+keeps that contact's skill with the damage record, so a new technique or
+an interruption does not change the previous hit.
+
+The player fell on update 3,738. The window presented 3,414 scene frames,
+closed normally and left the save unchanged. CPU replay matched all 3,738
+input and state records. The replay tracked the same boss for 1,175 updates
+and recorded 17 HP drops from 1,000 to 917. Two critical punches each
+dealt 8 damage. The test used no health adjustments. A win from this
+starting position at normal health remains unverified.
+
+独立 Windows 程序读取下文所述初始招式存档的副本。测试从第 1 号存档位
+进入战斗，键盘控制前进后每 10 次更新按一次方块。双方满血开战。
+第 2,920 次更新时，首领掉了 3 点血，玩家同时掉了 17 点。碰撞处理已经
+记录出拳，随后玩家进入受击动作。移植版现在保留命中时使用的招式，
+确保切换招式或被打断时，上一击仍按原来的威力结算。
+
+玩家在第 3,738 次更新时阵亡。窗口呈现 3,414 帧场景后正常关闭，
+存档未变。CPU 回放逐项匹配全部 3,738 次输入和状态记录，连续跟踪同一
+首领 1,175 次更新，记录到 17 次掉血，血量从 1,000 降到 917。
+其中两拳各造成 8 点双倍伤害。本次测试没有调整血量。
+仍需验证从该存档以正常血量完整击败首领。
+
 <a id="r104-equipped"></a>
 ## R104 with the starting techniques / R104 初始招式与技能宝箱
 
@@ -288,6 +348,33 @@ used reduced HP and a different attack timing.
 
 <a id="casino"></a>
 ## Casino / 赌场
+
+### Walking to a table after Stage 1 / 第一关结算后步行到牌桌
+
+A native CPU run loaded a private R104 save, set the boss's HP to 7 once
+and finished the fight with two punches. After the results and cutscene,
+controller inputs selected the casino, walked up the steps, opened the
+door, crossed the lobby and opened Video Poker. The run used no position
+adjustments or card overrides. A losing hand cost 100 gold. The balance
+fell from 50,100 to 50,000 and the player returned to the lobby.
+The run ended after 10,820 updates. This route has no graphics comparison.
+
+原生 CPU 测试读取 R104 私有测试档，一次性将首领血量调到 7，用两拳结束战斗。
+结算和过场结束后，脚本通过手柄输入选择赌场，走上台阶，开门进入大厅，
+步行到牌桌并开始视频扑克。测试未调整角色位置或发牌。押 100 金币后输掉一局，
+余额从 50,100 降到 50,000，离桌后回到大厅。共运行 10,820 次更新。
+这条路线还没做图形对照。
+
+A slightly different walk brought the player close to a dealer. The game
+now offers the conversation there. Pressing Circle opened two pages of
+English dialogue. Two confirmations advanced the text and closed it.
+Movement then worked again. A separate test loaded all 23 English messages
+used by the ten lobby characters from the player's disc, checked glyph output
+on each page and confirmed that each conversation closed.
+
+稍微改变行走方向就会触发大厅人物的对话提示。按圆圈后，游戏显示两页英文对话。
+两次确认分别完成翻页和关闭，之后角色可以继续行走。另一次专项测试从玩家的
+光盘数据读取大厅 10 个角色使用的 23 条英文消息，逐页检查文字绘制和对话关闭。
 
 ### Slots and Chihuahua Race / 老虎机与吉娃娃赛跑
 

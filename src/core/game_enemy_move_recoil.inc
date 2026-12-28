@@ -2069,10 +2069,52 @@ static int r605_em11_air_owner(const gh_enemy202_move *s, const uint8_t *p)
          !s->runtime.timers->held && !s->runtime.timers->loose && !s->runtime.timers->room_weapon_handle &&
          !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x700) && !word(p + 0x704);
 }
+/* 20DA18 retains the interrupted253DE8 ABC C1 after refunding
+ * the real Give12.2557F8's dep250 table uses ownA84/A8C, not5D0. */
+static int registered_r104_air_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
+         s->runtime.entry->object.view.bytes == p && positive_hp(p) &&
+         gh_actor_motion_r104_wall_resource(&s->runtime.motion->b) &&
+         s->runtime.motion->b.resource_bytes >= 0xac8 && !invalid_registered_motion_witness(s) &&
+         same_wait_resource(s, s->runtime.entry) && registered_own_motion_resource(s) &&
+         !s->runtime.timers->held && !s->runtime.timers->loose && !s->runtime.timers->room_weapon_handle &&
+         !s->runtime.timers->room_weapon_stage && !word(p + 0x6e4) && !word(p + 0x6e8) &&
+         !word(p + 0x700) && !word(p + 0x704);
+}
+static int registered_r104_air_entry(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (half(p + 0x2f4) != 0x0901 || p[0x2f6] > 3 || p[0x2f7] || !registered_r104_air_owner(s, p))
+    return 0;
+  /* Phase 2 still owns the last airborne sample. The new landing
+  * call is issued during this phase and is sampled at phase 3. */
+  if (p[0x2f6])
+    return gh_actor_motion_bound_em00_air_recovery(s->runtime.motion);
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_hitarea_object *body = &s->runtime.hitareas->units[0];
+  const gh_title_player_view *source = NULL;
+  gh_title_player_view *receiver = NULL;
+  if (!s->runtime.hitareas->created[0] || body->fallback || !body->bytes || body->size < 0x64 ||
+      gh_hitarea_object_actor(body, &receiver) || receiver != &s->runtime.entry->object.view ||
+      gh_hitarea_object_last_hit_actor(body, &source) || source != s->player ||
+      half(body->bytes + 0x46) != 0x12 || word(body->bytes + 0x4c) != 12 || word(body->bytes + 0x40) ||
+      half(body->bytes + 0x44) != 10 || word(body->bytes + 0x60) != 3 || word(p + 0x17b4) != 12 ||
+      word(p + 0x17ac) != half(p + 0x54a) || p[0x1867] || p[0x436] || half(p + 0x3ac) != 4 ||
+      !bound_recovery_row(s, 0xabc) || !runtime_motion_invocation(s, 0, 5, 2u * p[0x17c3], 1, 0))
+    return 0;
+  uint16_t count, flags;
+  float next;
+  const uint8_t *interval = gh_twin_sample_intervals(m, p, 1, &count, &flags);
+  return interval && count == 3 && flags == 4 &&
+         gh_actor_sequence_interval_mask(interval, count, m->sequence_time, m->sequence_window) == 4 &&
+         gh_twin_next_cursor(m, &next) && !memcmp(p + 0x430, &next, 4);
+}
 static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(half(p+0x2f4)!=0x0901||p[0x2f6]>3||p[0x2f7]||!positive_hp(p))return 0;
     if(!s->enemy)return transform_air_entry(s,p);
+    if(word(p+0x564)==0x250)return registered_r104_air_entry(s,p);
     if (gh_r605_em11_resource(&s->runtime.motion->b)) {
       if (!r605_em11_air_owner(s, p))
         return 0;
@@ -2148,9 +2190,12 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     const int attached=!devil&&word(p+0x564)==0x203;
     const int wave_md1=attached&&r103_wave_md1_air_owner(s,p);
     const int em11 = r605_em11_air_owner(s, p);
-    const int checked = em11 || arena || twin || card || devil || attached;
-    const unsigned lift_row = em11 ? 0xec4u : devil ? 0x1d10u : arena ? 0xa84u : 0x5d0u;
-    const unsigned land_row = em11 ? 0xeccu : arena ? 0xa8cu : 0x5d8u;
+    const int r104 = registered_r104_air_owner(s, p);
+    if (gh_enemy203_is_r104_entry(&entry->request, work->room) && !r104)
+      return stop(s, 0x2557f8, GH_ACTOR_MOTION_UNSUPPORTED);
+    const int checked = r104 || em11 || arena || twin || card || devil || attached;
+    const unsigned lift_row = em11 ? 0xec4u : devil ? 0x1d10u : (r104 || arena) ? 0xa84u : 0x5d0u;
+    const unsigned land_row = em11 ? 0xeccu : (r104 || arena) ? 0xa8cu : 0x5d8u;
     if(devil&&(!transform_air_owner(s,p)||(s->state1_phase>CHOOSE_AI&&
        (!bound_recovery_row(s,0x5d8)||!runtime_motion_invocation(s,0,0,2u*p[0x17c3],1,1)))))
         return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -2168,7 +2213,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     if(checked&&s->state1_phase>START&&s->state1_phase<=CHOOSE_AI){
         const int landing=s->state1_phase>=DUST;
         const unsigned phase=p[0x2f6];
-        if((!devil&&!(em11?r605_em11_air_owner(s,p):attached?attached_air_owner(s,p):card?card_air_owner(s,p):
+        if((!devil&&!(r104?registered_r104_air_owner(s,p):em11?r605_em11_air_owner(s,p):attached?attached_air_owner(s,p):card?card_air_owner(s,p):
              twin?arena_twin_air_owner(s,p):arena_md2_air_owner(s,p)))||
            half(p+0x2f4)!=0x0901||p[0x2f7]||
            (s->state1_phase==OPEN?(phase!=0&&phase!=2):
@@ -2183,7 +2228,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
         float xyz[3];
         if(!registered_air_recovery(s,p)||!position(actor,xyz)||!entry->b.init)
             return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(em11||twin||card||devil||attached)s->wait_resource=entry->resource.source;
+        if(r104||em11||twin||card||devil||attached)s->wait_resource=entry->resource.source;
         memcpy(s->reaction_ray_from,actor->alias_f0,sizeof(s->reaction_ray_from));
         memcpy(s->reaction_ray_to,actor->alias_f0,sizeof(s->reaction_ray_to));
         put(p+0x16d0,word(p+0x16d0)|0x1000u);
@@ -3270,7 +3315,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             (p[0x2f5]==0x0d&&(r103_heavy_recoil_getup(s->enemy,p)||r104_heavy_recoil_getup(s->enemy,p)||registered_em0a_getup(s,p)));
         const int r104=gh_enemy203_is_r104_entry(&entry->request,work->room)&&
             ((p[0x2f5]<=1&&positive_hp(p))||(p[0x2f5]==3&&word(p+0x17b4)==80)||
-             (p[0x2f5]==7&&r104_knockdown_motion(p)))&&
+             (p[0x2f5]==7&&(r104_knockdown_motion(p)||r104_lethal_kick_fall_entry(s,p))))&&
             p[0x2f6]<=3&&!p[0x2f7];
         const int r200_square_front=gh_r200_em1a_square_live(&s->runtime.motion->b);
         const int r200_triangle=work->room==0x200&&
@@ -3310,7 +3355,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
               r302_square_reaction(s, p) || r400_square_reaction(s, p) || r202_square_reaction(s, p) ||
               r203_em0b_square_response(s, p) || registered_air_recovery(s, p) ||
               r603_pair_getup_owner(s,p) ||
-              registered_em00_getup_owner(s, p) || r104_triangle_flip_owner(s,p) ||
+              registered_em00_getup_owner(s, p) || registered_r104_air_entry(s,p) || r104_triangle_flip_owner(s,p) ||
               (half(p + 0x2f4) == 0x0d01 && p[0x2f6] <= 1 && r700_wave_getup_owner(s, p)) ||
               registered_em00_escape_counter_owner(s, p) ||
               ((registered_r102_em03_context_owner(s, p) || registered_r102_area11_stun_owner(s, p)) &&

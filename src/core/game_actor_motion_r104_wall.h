@@ -72,14 +72,23 @@ static inline int gh_r104_triangle_flip_parameters(const gh_actor_motion_binding
   const unsigned row = (gh_r104_wall_half(b->model->root.bytes + 0x3ac) & 0x200u) ? 0xb2cu : 0xb34u;
   return mot == gh_r104_wall_word(b->resource + row) && seq == gh_r104_wall_word(b->resource + row + 4);
 }
+/* The body Take is cleared on the next frame. The paid amount survives
+ * into 25E600, the death motion and its two sound requests. 28FB88
+ * clamps HP, while 17B4 keeps the full normal or doubled attack power. */
+static inline int gh_r104_fatal_contact(const uint8_t *p)
+{
+  const uint32_t power = gh_r104_wall_word(p + 0x17b4);
+  const uint32_t before = gh_r104_wall_word(p + 0x17ac);
+  return !gh_r104_wall_half(p + 0x54a) && before && before <= gh_r104_wall_half(p + 0x548) &&
+         before <= power && (power == 3 || power == 4 || power == 6 || power == 8 || power == 12);
+}
 /* 25E908/25EBA4 standing death keeps ACC/AD4 under original bit8. */
 static inline int gh_actor_motion_bound_r104_square_death(const gh_actor_motion *m)
 {
  if(!gh_actor_motion_r104_wall_call(m,5))return 0;
  const uint8_t *p=m->b.model->root.bytes;
- return gh_r104_wall_word(p+0x2f4)==0x10002&&!gh_r104_wall_half(p+0x54a)&&
-  (gh_r104_wall_word(p+0x17b4)==3||gh_r104_wall_word(p+0x17b4)==6)&&gh_r104_wall_word(p+0x17ac)>0&&
-  gh_r104_wall_word(p+0x17ac)<=gh_r104_wall_word(p+0x17b4)&&p[0x17c3]<=1&&
+ return gh_r104_wall_word(p+0x2f4)==0x10002&&gh_r104_fatal_contact(p)&&
+  m->b.resource_bytes>=0xadc && p[0x17c3]<=1&&
   (gh_actor_motion_r104_wall_row(m,0xacc)||gh_actor_motion_r104_wall_row(m,0xad4));
 }
 

@@ -17776,14 +17776,16 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
                                (request->program == 0x121 && s->damage.phase == 62)) &&
                               request->model == motion->b.model && request->actor == &entry->object.view &&
                               (gh_r200_em1a_amplified_square_receipt(&motion->b)||gh_r205_carrier_amplified_receipt(&motion->b));
-    const int r204_critical = request && !request->bank && entry && s->enemy && s->stage == 2 &&
+    const int lethal_square_critical = request && !request->bank && entry && s->enemy && s->stage == 2 &&
                               s->runtime.entry == &s->enemy->entry &&
                               s->runtime.motion == &s->enemy->motion.motion && s->damage.reacted &&
                               !s->damage.effect &&
                               ((request->program == 1 && s->damage.phase == 17) ||
                                (request->program == 0x121 && s->damage.phase == 62)) &&
                               request->model == motion->b.model && request->actor == &entry->object.view &&
-                              gh_enemy_r204_3b7_square_critical(s->enemy, s->player);
+                              (gh_enemy_r204_3b7_square_critical(s->enemy, s->player) ||
+                               (entry->b.work && entry->b.work->room==0x104 &&
+                                gh_enemy_r104_fatal_critical(s->enemy, s->player)));
     const int r204_rest_sound =
         request && entry && s->enemy && s->stage == 2 && request == &s->hit_sound &&
         s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
@@ -17797,7 +17799,7 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
                            entry == &s->enemy->entry && request->bank == 1 && request->program == 0x2a &&
                            entry->request.entry_number == 1 && entry->request.dependency_kind == 0x245;
     const int critical = street_hit || later_critical || r102_critical || r103_forward45_critical ||
-                         r200_critical || r204_critical || r204_rest_sound;
+                         r200_critical || lethal_square_critical || r204_rest_sound;
     const gh_enemy202_move *previous = entry ? entry->reaction_move : NULL;
     if (critical && previous && previous != s)
       return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
@@ -17890,15 +17892,23 @@ static gh_actor_motion_status enemy_move(gh_enemy202_move *s,gh_enemy_actor *ene
              * Publish this invocation for the callbacks, including a retry. */
             const int boss = enemy && enemy->entry.request.dependency_kind == 0x276 &&
                              enemy->entry.b.work && enemy->entry.b.work->room == 0x700;
-            const gh_enemy202_move *previous = boss ? enemy->entry.reaction_move : NULL;
+            /* The registered EM50 Take also borrows its current Receive:
+             * the debit can consume17CA's cleared-amplification receipt
+             * before any voice callback publishes a reaction owner. This
+             * is host ownership only, with the same busy/save/restore rule. */
+            const int take_owner =
+                boss || (enemy && rt->entry == &enemy->entry && rt->motion == &enemy->motion.motion &&
+                         rt->hitareas == &enemy->hitareas && rt->entry->object.view.bytes == p &&
+                         gh_actor_motion_r104_wall_resource(&rt->motion->b));
+            const gh_enemy202_move *previous = take_owner ? enemy->entry.reaction_move : NULL;
             if (previous && previous != s)
               return stop(s, 0x20a178, GH_ACTOR_MOTION_BUSY);
-            if (boss)
+            if (take_owner)
               enemy->entry.reaction_move = s;
             gh_actor_motion_status status=enemy?
                 gh_enemy202_hit_0020a178(&s->damage,enemy,player,rank,&pc):
                 gh_enemy_devil_hit_0020a178(&s->damage,rt->entry,rt->hitareas,rt->bindings->actors,player,rank,&pc);
-            if (boss)
+            if (take_owner)
               enemy->entry.reaction_move = previous;
             if(status){
                 emit_take_frontier(s,player,rank,pc,status,__LINE__);

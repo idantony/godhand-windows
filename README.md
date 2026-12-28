@@ -12,6 +12,13 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**Finishing the first boss now leads to a tested casino visit.**
+An assisted CPU run walked from the Stage 1 results menu to a Video Poker
+table, played a hand and returned to the lobby. A second route checked
+a two-page conversation. [Finishing hits](docs/PROGRESS.md#r104-finishes) ·
+[Lobby and cards](docs/PROGRESS.md#casino) ·
+[Simultaneous hits on Windows](docs/PROGRESS.md#r104-trades)
+
 **Loading a save, fighting the first boss and retrying after defeat now work
 in a tested Windows run.** The test used keyboard input and normal health.
 The boss fight continued for 100 player updates after the retry.
@@ -847,6 +854,11 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**已从第一关首领战连续走到赌场牌桌。** 原生 CPU 辅助测试从结算菜单进入赌场，
+步行到视频扑克桌，玩完一局后返回大厅。另一路线验证了两页对话和关闭后的移动。
+[最后一击](docs/PROGRESS.md#r104-finishes) · [大厅与牌局](docs/PROGRESS.md#casino) ·
+[Windows 实战同时命中](docs/PROGRESS.md#r104-trades)
 
 **Windows 版已实测从标题读档、挑战第一关首领，并在战败后重试。**
 测试用键盘操作，双方保留正常血量。重试后又运行了 100 次玩家更新。

@@ -180,8 +180,10 @@ struct voice {
  uint8_t registered_r101_em0f64;
  uint8_t registered_r200_em1a_wait;
  uint8_t registered_r200_em1a_combat;
+ uint8_t registered_r104_air;
  uint8_t registered_r103_md2_pressure,registered_r103_em27_pressure,registered_reinforcement_rear,registered_em00_parry,registered_md1_air,registered_r103_default_deflect,registered_r103_md2_deflect,registered_r103_md2_air,registered_gate_md2_air,registered_r103_boss_air,registered_card_air;gh_object_view parry_resource;
  uint8_t registered_critical;gh_object_view critical_resource;
+ uint8_t registered_r104_critical;uint32_t r104_critical_handle;
  uint8_t registered_r103_md1_critical;uint32_t r103_md1_critical_handle;
  uint8_t registered_r200_critical;uint32_t r200_critical_handle;
  gh_object_view item_spawn_resource;
@@ -6749,9 +6751,14 @@ static int r700_native15_voice(const struct voice *v, const gh_sequence_sound_pr
 #include "se_voice_r806_death.inc"
 #include "se_voice_r703_square_death.inc"
 
+#include "se_voice_r104_air.inc"
+
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
+  if(r104_air_voice(v,origin,NULL))
+    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
+      sample->size==16&&tail->size>=16&&r104_air_voice(v,origin,sample->data);
   if (v->registered_r602_hurt || r602_hurt_profile(v, v->info.bank, v->info.program, v->descriptor, NULL))
     return !origin && r602_hurt_profile(v, v->info.bank, v->info.program, v->descriptor, NULL) &&
            !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
@@ -7916,6 +7923,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
  FINITE_STAGE(5);
  if(!finite_voice_parameters(s,v,&sample,&tail,origin))return;
  FINITE_STAGE(6);
+ if(r104_air_voice(v,origin,NULL))v->registered_r104_air=1;
  /* Direct finite calls arrive here without a SEQ birth witness. Capture
   * once; a later valid registration at the same address cannot renew it. */
  if(!v->finite_source_known&&!v->registered_r700_player37){v->finite_source=v->model->enemy_entry->resource.source;v->finite_source_known=1;}
@@ -10942,20 +10950,30 @@ static int registered_opening_lethal_critical(const gh_actor_model *m)
     e->initialize.model.occurrence==(dep==0x203?1u:0u)&&w(a+0x2f4)==0x0701&&
     (h(a+0x3ac)&0x100u)&&w(a+0x17b4)==24&&!h(a+0x54a)&&old&&old<=24u&&old<=h(a+0x548);
 }
-/* Direct271D5C after20BB9C: the zeroHP R104 recipient still owns
- * the actual19BC/19C4 attack sample, before25E908 replaces C1. */
+/* 271D5C/271DF4 consume the same published Give07 after20BB9C.
+ * Critical SEQ100 doubles the actual equipped punch before saturation;
+ * preserve its old attack C1 until the ordinary death Move replaces it. */
 static int registered_r104_lethal_critical(const struct voice *v)
 {
- const gh_actor_model *model=v->model;
+ const gh_actor_model *model=v?v->model:NULL;
+ const gh_enemy_entry *e=model?model->enemy_entry:NULL;
  const gh_actor_motion *m=model?model->motion_owner:NULL;
- if(!m||m->b.model!=model||!gh_actor_motion_r104_wall_call(m,10))return 0;
- const uint8_t *p=model->root.bytes;const gh_object_view *r=&model->enemy_entry->resource;
- uint16_t count,flags;float next;
- return w(p+0x2f4)==2&&!h(p+0x54a)&&w(p+0x17ac)>0&&w(p+0x17ac)<=6&&
-  w(p+0x17b4)==6&&p[0x17c3]<=1&&r->file_extent>=0x19c8&&
-  m->motion.offset==w(r->bytes+0x19bc)&&m->sequence_offset==w(r->bytes+0x19c4)&&
-  gh_twin_sample_intervals(m,p,1,&count,&flags)&&count==8&&flags==0x900&&
-  gh_twin_next_cursor(m,&next)&&!memcmp(p+0x430,&next,4);
+ const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+ const gh_motion_sound_request *r = v ? v->request_key : NULL;
+ if (!e || !m || !s || !r || !v->direct_request || !v->source_owner || v->part_index != -1 ||
+     v->requested_bank || (v->requested_program != 1 && v->requested_program != 0x121) || !s->enemy ||
+     e != &s->enemy->entry || s->runtime.entry != e || s->runtime.motion != m ||
+     m != &s->enemy->motion.motion || s->runtime.hitareas != &s->enemy->hitareas || m->b.model != model ||
+     model != &e->initialize.model.model || model->native_identity != model ||
+     !gh_actor_motion_r104_wall_call(m, 10) || m->step_stage || m->sequence_stage || m->sequence_pending ||
+     s->stage != 2 || !s->damage.reacted || s->damage.effect ||
+     s->damage.phase != (v->requested_program == 1 ? 17u : 62u) || !s->player || !s->player->bytes ||
+     s->player->size <= 0x15f8 || r->model != model || r->actor != &e->object.view || r->bank ||
+     r->program != v->requested_program || r->part || r->other_actor || r->argument7 || r->argument8 ||
+     r->sequence_owner || r->sequence_record_index || r->sequence_surface ||
+     memcmp(r->sequence_record, (const uint8_t[12]){0}, 12))
+   return 0;
+ return gh_enemy_r104_fatal_critical(s->enemy, s->player);
 }
 
 /* 271D5C's CORE01 follows the original amplified R702 Take19 debit.
@@ -11273,6 +11291,7 @@ static int registered_critical_live(const struct voice *v)
  if(!v->registered_critical||!gh_enemy_entry_model_has_registered_resource(m))return 0;
  if(v->registered_r103_md1_critical&&m->enemy_entry->handle!=v->r103_md1_critical_handle)return 0;
  if(v->registered_r200_critical&&m->enemy_entry->handle!=v->r200_critical_handle)return 0;
+ if(v->registered_r104_critical&&m->enemy_entry->handle!=v->r104_critical_handle)return 0;
  const gh_object_view *r=&m->enemy_entry->resource,*saved=&v->critical_resource;
  return r->bytes==saved->bytes&&r->file_extent==saved->file_extent&&
     same_finite_source(&r->source,&saved->source);
@@ -13636,6 +13655,11 @@ static gh_voice_status attached_duplicate(gh_se_voice_engine *s,struct voice *ca
     em56_combo16_finite(candidate,NULL,NULL)&&registered_finite_voice_profile(s,candidate,NULL)){
   *suppressed=1;return GH_VOICE_OK;
  }
+ if (old->info.native_voice && candidate->registered_r104_air &&
+     registered_finite_voice_profile(s, candidate, NULL)) {
+   *suppressed = 1;
+   return GH_VOICE_OK;
+ }
  if(!old->info.pending||
     (old->info.source_position[0]==candidate->info.source_position[0]&&
      old->info.source_position[1]==candidate->info.source_position[1]&&
@@ -13853,6 +13877,23 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     .requested_bank=bank,.requested_program=program};
   if(!registered_critical_birth(&gate))return unsupported(s,0x2cbf78);
  }
+ /* A dead EM50 critical owns both CORE01 and121. A stale C1 or
+  * changed published Give must fail birth, including121's PCM fallback. */
+ if (index == 64 && !origin && !bank && (program == 1 || program == 0x121) && model->work &&
+     model->work->room == 0x104 && model->root.bytes && model->root.size >= 0x17d0 &&
+     h(model->root.bytes + 0x2fe) == 0x203 && w(model->root.bytes + 0x564) == 0x250 &&
+     w(model->root.bytes + 0x2f4) == 2 && !h(model->root.bytes + 0x54a) &&
+     (h(model->root.bytes + 0x3ac) & 0x100u)) {
+   const struct voice gate = {.model = model,
+                              .part_index = part,
+                              .direct_request = 1,
+                              .source_owner = owner,
+                              .request_key = key,
+                              .requested_bank = bank,
+                              .requested_program = program};
+   if (!registered_r104_lethal_critical(&gate))
+     return unsupported(s, 0x2cbf78);
+ }
  /* The dead R101 fourth-wave receiver cannot borrow CORE121's
   * generic PCM fallback when the paid Square or old C1 is stale. */
  if (index == 64 && !origin && !bank && (program == 1 || program == 0x121) && model->work &&
@@ -14021,7 +14062,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     air_kind==0x200||(air_kind==0x20a&&!arena_air));
  const int md2_deflect=arena_deflect&&air_kind==0x20a;
  const int r104_deflect=index==64&&!bank&&program==0xf6&&model->work&&
-    model->work->room==0x104&&air_kind==0x250;
+    model->work->room==0x104&&air_kind==0x250&&!r104_air_birth(model);
  if(r104_deflect&&(origin||part!=-1||!r104_deflect_birth(model)))return unsupported(s,0x2cbf78);
  const int em56_deflect = index == 64 && !bank && program == 0xf6 && model->work &&
                           model->work->room == 0x806 && model->enemy_entry &&
@@ -14446,6 +14487,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }
   if(!origin&&registered_critical_birth(v)){
    v->registered_critical=1;v->critical_resource=model->enemy_entry->resource;
+   if(registered_r104_lethal_critical(v)){v->registered_r104_critical=1;v->r104_critical_handle=model->enemy_entry->handle;}
    if(r200_real_square_critical_birth(v)){v->registered_r200_critical=1;v->r200_critical_handle=model->enemy_entry->handle;}
    if(r103_md1_paid_square_critical_birth(v)){v->registered_r103_md1_critical=1;v->r103_md1_critical_handle=model->enemy_entry->handle;}
 
@@ -14965,6 +15007,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
          !memcmp(flip->pending_sound.sequence_record, r + o + 0x28 + 12u * index, 12))
        r104_flip = 1;
    }
+   if(actor&&resolved_origin&&r104_air_landing_origin(model,origin,key))r104_flip=1;
    const int retreat = actor && resolved_origin && r104_retreat_origin(model, origin, key);
    if (retreat) {
      v->sequence_r104_retreat = 1;
@@ -15179,7 +15222,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   /*A literal room-bank record is already independently authenticated;
    *capture its epoch even when the generic PCM descriptor is familiar.
    *It must not fall through as an unregistered mode2 legacy voice. */
-  if (r301_em71_grab_voice(v,origin,NULL) || r504_em60_ranged23_voice(v, origin, NULL) || r501_em17_attack_voice(v, origin, NULL) ||
+  if (r104_air_voice(v, origin, NULL) || r301_em71_grab_voice(v, origin, NULL) ||
+      r504_em60_ranged23_voice(v, origin, NULL) || r501_em17_attack_voice(v, origin, NULL) ||
       r602_em64_melee_voice(v, origin, NULL) || em60_charge1a_pcm(v, origin, NULL) ||
       v->registered_r801_a8 || r603_pair3e_voice(v, origin, NULL) || r607_3b7_voice(v, origin, NULL) ||
       r506_entry_room_voice(v, origin, NULL) || r501_pl_long_voice(v, origin, NULL) ||
@@ -15273,6 +15317,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        core_enemy_footstep_profile(v, v->info.bank, v->info.program, v->descriptor, NULL) ||
            r204_3bb_voice_profile(v, v->info.bank, v->info.program, v->descriptor, NULL) ||
            core_close_impact_profile(v, v->descriptor) ||
+           /* The flip's CORE F6 and local 6 use separate left/right gains. */
+           (v->registered_r104_air && registered_finite_voice_profile(s,v,NULL) &&
+            r104_air_voice(v,NULL,NULL)) ||
            (v->registered_r607_3b7 && registered_finite_voice_profile(s,v,NULL) && r607_3b7_voice(v,NULL,NULL)) ||
            (v->registered_finite_voice && r605_em11_attack_voice(v, NULL, NULL)) ||
            (v->registered_r603_pair3e && registered_finite_voice_profile(s,v,NULL) &&
