@@ -16,6 +16,14 @@ typedef struct {gh_game_scene_tables *tables;const uint8_t *boot_elf;size_t boot
  * the resulting words for the game lifetime, including any later writers. */
 gh_hitarea_status gh_hitarea_pause_words_from_elf(const void *,size_t,uint32_t out[2]);
 gh_hitarea_status gh_hitarea_object_last_hit_actor(const gh_hitarea_object *,const gh_title_player_view **);
+/* Resolve the player action and skill observed at contact. A synthetic Take
+ * with no published source has recorded=0. A changed packet is an error. */
+typedef struct {
+  uint32_t action, skill;
+  int recorded;
+} gh_hitarea_player_contact;
+gh_hitarea_status gh_hitarea_contact_player(const gh_hitarea_object *, const gh_title_player_view *,
+                                            gh_hitarea_player_contact *);
 gh_hitarea_status gh_hitarea_frame_resume_bound_001fdfd8(gh_game_init_state *,const gh_boot_work *,float,
  gh_static_transform_policy,gh_hitarea_frame *,const gh_hitarea_frame_bindings *,uint32_t *frontier);
 gh_hitarea_status gh_hitarea_frame_resume_001fdfd8(gh_game_init_state *,const gh_boot_work *,float,

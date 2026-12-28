@@ -19,7 +19,26 @@ static gh_hitarea_status create(gh_game_init_state*s,gh_title_player_view*actor,
   /* Validate unknownlive-chain before touching pointer/occupancy; nativeerror
    * does not falselycomplete original1FD988's requiredupdates. */
   gh_game_damage_link*head=s->object_links[slot];if(w(b+0x3c)&&!head)return fail(f,0x1fd988,GH_HITAREA_UNSUPPORTED);size_t guard=0;for(gh_game_damage_link*n=head;n;n=n->next)if(!n->target_mask||++guard>4096)return fail(f,0x1fd988,GH_HITAREA_UNSUPPORTED);
-  if(s->hitarea_native->serials[slot]==UINT32_MAX)return fail(f,0x1fd530,GH_HITAREA_UNSUPPORTED);out->serial=++s->hitarea_native->serials[slot];s->hitarea_native->actors[slot]=actor;s->hitarea_native->last_hit_actors[slot]=NULL;s->hitarea_native->excluded_actors[slot]=NULL;ww(b+0x30,0);if(group==2)b[0x4a]=1;else ww(b+0x34,0);gh_hitarea_status e=gh_hitarea_object_set_mode_001fd988(out,mode,f);if(e)return e;if(group==2)ww(b+0x34,0);else b[0x4a]=1;
+  if (s->hitarea_native->serials[slot] == UINT32_MAX)
+    return fail(f, 0x1fd530, GH_HITAREA_UNSUPPORTED);
+  out->serial = ++s->hitarea_native->serials[slot];
+  s->hitarea_native->actors[slot] = actor;
+  s->hitarea_native->last_hit_actors[slot] = NULL;
+  if (slot >= 160)
+    s->hitarea_native->player_give[slot - 160] = (gh_player_give_record){0};
+  s->hitarea_native->excluded_actors[slot] = NULL;
+  ww(b + 0x30, 0);
+  if (group == 2)
+    b[0x4a] = 1;
+  else
+    ww(b + 0x34, 0);
+  gh_hitarea_status e = gh_hitarea_object_set_mode_001fd988(out, mode, f);
+  if (e)
+    return e;
+  if (group == 2)
+    ww(b + 0x34, 0);
+  else
+    b[0x4a] = 1;
  }
  *original=1;return GH_HITAREA_OK;
 }
@@ -53,7 +72,11 @@ gh_hitarea_status gh_hitarea_forget_actor_native(gh_game_init_state *state,const
  if(native->owner!=state)return GH_HITAREA_ARGUMENT;
  for(unsigned i=0;i<416;++i){
   if(native->actors[i]==actor)native->actors[i]=NULL;
-  if(native->last_hit_actors[i]==actor)native->last_hit_actors[i]=NULL;
+  if (native->last_hit_actors[i] == actor) {
+    native->last_hit_actors[i] = NULL;
+    if (i >= 160)
+      native->player_give[i - 160] = (gh_player_give_record){0};
+  }
   if(native->excluded_actors[i]==actor)native->excluded_actors[i]=NULL;
  }
  return GH_HITAREA_OK;

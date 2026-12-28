@@ -7921,7 +7921,8 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
            (uint32_t)power == word(enemy->hitareas.units[0].bytes + 0x4c)) &&
          !(power == 3 && r104_recoil_square_take(enemy, view->bytes, 1)) &&
          !(r104_attack_square_take(enemy, view->bytes, 1) &&
-           (uint32_t)power == word(enemy->hitareas.units[0].bytes + 0x4c)) &&
+           (uint32_t)power == word(enemy->hitareas.units[0].bytes + 0x4c) *
+             ((half(view->bytes+0x3ac)&0x100u)?2u:1u)) &&
          !(power == 3 &&
            (r202_idle_punch(enemy, view->bytes, 7) || r202_attack_punch(enemy, view->bytes, 7))) &&
          !(power == 25 && back_circle_contact(enemy, player, 0x0f)) &&
@@ -15446,7 +15447,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                                  p[0x2f7] == 1 && word(p + 0x17ac) == half(p + 0x54a) + 3u &&
                                  word(p + 0x17ac) <= half(p + 0x548);
         const int recover =
-            (expired_guard ||
+            (expired_guard || (r104_guard && word(p+0x2f4)==0x1500u) ||
              ((boss_recover || em0a_recover || side_recover || r200_recover || r104_guard) && half(p + 0x2f4) == 0x6900 &&
               (p[0x2f6] == 1 || boss_guard_exit || r200_recover))) &&
             /* 20AF18 tests bit2000, including the guard-to-grab handoff.
@@ -15707,8 +15708,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                                                word(p + 0x17ac) == half(p + 0x54a) + 12u;
                 /* The same frontal D324 refund applies during the startup
                  * of the 19BC combo. Keep 274238's original timer draw. */
-                const int r104_chain_counter = r104_recovery && word(p + 0x2f4) == 0x11600u &&
-                                               r104_early_chain(enemy, p) && r104_combo_give(enemy) &&
+                const int r104_chain_counter = r104_recovery && r104_punch &&
+                                               (r104_early_chain(enemy,p)||r104_front_take_call(enemy,p)) &&
+                                               r104_combo_give(enemy) &&
                                                half(p + 0x54a) &&
                                                word(p + 0x17b4) == word(body->bytes + 0x4c) &&
                                                word(p + 0x17ac) == half(p + 0x54a) + word(p + 0x17b4);
@@ -15922,8 +15924,20 @@ static int r104_punch_result(const gh_enemy_actor *enemy, const uint8_t *p, unsi
 {
   if (!r104_em03_damage_receiver(enemy, p))
     return 0;
+  /*20BDDC selects0101 for a live critical hit;20BB9C selects02 at
+   * zeroHP. Consume this same C1 and exact doubled ledger at208DC0
+   * and271CF8, without replaying the counter RNG or reconstructing HP. */
+  if ((half(p + 0x3ac) & 0x100u) && r104_critical_melee_combo_sample(enemy, p)) {
+    const unsigned raw = word(enemy->hitareas.units[0].bytes + 0x4c), paid = 2u * raw;
+    const unsigned saved = word(p + 0x17ac), hp = half(p + 0x54a);
+    return power == raw && saved && saved <= half(p + 0x548) && word(p + 0x17b4) == paid &&
+           hp == (saved > paid ? saved - paid : 0) && word(p + 0x2f4) == (hp ? 0x101u : 2u);
+  }
   /* 20B1E8 restored the debit before switching to 6F. The 1A18
    * guard sample is still live for both the stun and impact passes. */
+  if (word(p+0x2f4)==0x01006900u && r104_front_take_sample(enemy,p,0x01006900u) &&
+      half(p+0x54a) && word(p+0x17ac)==half(p+0x54a) && r104_combo_give(enemy))
+    return power==word(enemy->hitareas.units[0].bytes+0x4c) && word(p+0x17b4)==power;
   if (r104_guard_contact(enemy, p, 7, 1))
     return power == word(enemy->hitareas.units[0].bytes + 0x4c) && word(p + 0x17b4) == power;
   if (power != 3) {

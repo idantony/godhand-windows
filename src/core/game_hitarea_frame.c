@@ -25,7 +25,19 @@ static gh_hitarea_status reset_b(gh_game_init_state*s,gh_hitarea_frame*c,const g
  uint8_t*b=raw(s,c->slot);gh_title_player_view*a=s->hitarea_native?s->hitarea_native->actors[c->slot]:NULL;uint32_t flags=w((const uint8_t*)work+0x5d8);float next=0;int update=0;
  if(!(flags&0x80000000u)&&!a&&w(b+0x30))return fail(f,0x1fd448,GH_HITAREA_UNSUPPORTED);
  if(!(flags&0x80000000u)&&a){if(!a->bytes||a->size<0x5ac)return fail(f,0x1fd448,GH_HITAREA_BOUNDS);float old=fl(a->bytes+0x54c),speed=fl(a->bytes+0x5a8);if(!isfinite(old)||!isfinite(speed))return fail(f,0x1fd448,GH_HITAREA_UNSUPPORTED);if(old!=0){volatile float product=speed*rate;volatile float sub=old-product;next=sub;if(!isfinite(next))return fail(f,0x1fd448,GH_HITAREA_UNSUPPORTED);if(next<0)next=0;update=1;}}
- if(s->hitarea_native)s->hitarea_native->last_hit_actors[c->slot]=NULL;ww(b+0x34,0);ww(b+0x40,UINT32_MAX);b[0x44]=b[0x45]=0;ww(b+0x60,w(b+0x60)&0xfffffc40u);memset(b+0x10,0,12);if(update)memcpy(a->bytes+0x54c,&next,4);return GH_HITAREA_OK;
+ if (s->hitarea_native) {
+   s->hitarea_native->last_hit_actors[c->slot] = NULL;
+   if (c->slot >= 160)
+     s->hitarea_native->player_give[c->slot - 160] = (gh_player_give_record){0};
+ }
+ ww(b + 0x34, 0);
+ ww(b + 0x40, UINT32_MAX);
+ b[0x44] = b[0x45] = 0;
+ ww(b + 0x60, w(b + 0x60) & 0xfffffc40u);
+ memset(b + 0x10, 0, 12);
+ if (update)
+   memcpy(a->bytes + 0x54c, &next, 4);
+ return GH_HITAREA_OK;
 }
 static int elf_read(const gh_hitarea_frame_bindings*b,uint32_t va,size_t n,uint8_t*out){
  if(!b||!b->boot_elf||b->boot_elf_size<52)return 0;const uint8_t*p=b->boot_elf;size_t z=b->boot_elf_size;if(memcmp(p,"\177ELF\1\1",6))return 0;uint32_t off=w(p+28);unsigned count=p[44]|(unsigned)p[45]<<8,stride=p[42]|(unsigned)p[43]<<8;if(stride<32||off>z||count>(z-off)/stride)return 0;int found=0;
@@ -75,6 +87,16 @@ static gh_hitarea_status publish(gh_game_init_state*s,gh_hitarea_frame*c,gh_nati
  else return fail(f,method?method:0x1fd100,GH_HITAREA_UNSUPPORTED);
  ww(dest+0x60,w(dest+0x60)|3u);memcpy(dest+0x46,source+0x46,2);memcpy(dest+0x40,source+0x40,4);memcpy(dest+0x44,source+0x44,2);memcpy(dest+0x10,direction,12);memmove(dest+0x20,vector,12);memcpy(dest+0x4c,source+0x4c,4);
  s->hitarea_native->last_hit_actors[owner->index]=a;s->hitarea_native->last_hit_actors[c->slot]=t;
+ /* 1FD100 has already copied this packet. Keep the player fields used
+  * by native source checks with it, without changing the original pool. */
+ if (owner->group == 2 && owner->index >= 160) {
+   gh_player_give_record *r = &s->hitarea_native->player_give[owner->index - 160];
+   if (source_player && a->size >= 0x5ec)
+     *r = (gh_player_give_record){owner->serial,  w(a->bytes + 0x2f4), w(a->bytes + 0x5e8),
+                                  w(dest + 0x40), w(dest + 0x44),      w(dest + 0x4c)};
+   else
+     *r = (gh_player_give_record){0};
+ }
  if(source_player)ww(s->object_pool+0xacd0,b->player_pause_words[0]);if(target_player)ww(s->object_pool+0xacd0,b->player_pause_words[1]);return GH_HITAREA_OK;
 }
 static gh_hitarea_status query(gh_game_init_state*s,gh_hitarea_frame*c,gh_native_hitarea_node*n,const gh_hitarea_frame_bindings*b,uint32_t*f){
@@ -130,5 +152,24 @@ gh_hitarea_status gh_hitarea_frame_resume_bound_001fdfd8(gh_game_init_state*s,co
 }
 
 gh_hitarea_status gh_hitarea_frame_resume_001fdfd8(gh_game_init_state*s,const gh_boot_work*w,float rate,gh_static_transform_policy p,gh_hitarea_frame*c,uint32_t*f){return gh_hitarea_frame_resume_bound_001fdfd8(s,w,rate,p,c,NULL,f);}
+
+gh_hitarea_status gh_hitarea_contact_player(const gh_hitarea_object *take,
+                                            const gh_title_player_view *player,
+                                            gh_hitarea_player_contact *out)
+{
+  const gh_title_player_view *source = NULL;
+  if (!out || !player || !take || take->group != 2 || take->index < 160 ||
+      gh_hitarea_object_last_hit_actor(take, &source) || source != player)
+    return GH_HITAREA_ARGUMENT;
+  const gh_player_give_record *r = &take->state->hitarea_native->player_give[take->index - 160];
+  *out = (gh_hitarea_player_contact){0};
+  if (!r->serial)
+    return GH_HITAREA_OK;
+  if (r->serial != take->serial || r->bank != w(take->bytes + 0x40) ||
+      r->program_effect != w(take->bytes + 0x44) || r->power != w(take->bytes + 0x4c))
+    return GH_HITAREA_ARGUMENT;
+  *out = (gh_hitarea_player_contact){r->action, r->skill, 1};
+  return GH_HITAREA_OK;
+}
 
 gh_hitarea_status gh_hitarea_object_last_hit_actor(const gh_hitarea_object*o,const gh_title_player_view**out){gh_title_player_view*a;if(!o||!out||gh_hitarea_object_actor(o,&a))return GH_HITAREA_ARGUMENT;if(o->fallback||!o->state->hitarea_native)return GH_HITAREA_ARGUMENT;*out=o->state->hitarea_native->last_hit_actors[o->index];return GH_HITAREA_OK;}

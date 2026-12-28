@@ -16,6 +16,22 @@ static gh_actor_motion_status r104_grab_sample_sound(void *context, const gh_mot
   return GH_ACTOR_MOTION_OK;
 }
 
+/* def260slow's real frame20 cue, independent of incoming Take. */
+static gh_actor_motion_status r104_critical_sample_sound(void *context,
+                                                         const gh_motion_sound_request *request,
+                                                         uint32_t *handle, uint32_t *frontier)
+{
+  const gh_actor_motion *m = request->sequence_owner;
+  C(m && m->b.model == request->model && m == m->b.model->motion_owner &&
+    request->actor == &m->b.model->root && m->sequence_offset == 0x2e4440 && request->bank == 1 &&
+    request->program == 35 && request->sequence_record_index == 5 &&
+    !memcmp(request->sequence_record, m->b.resource + 0x2e4440 + 0x38 + 5 * 12, 12));
+  ++*(unsigned *)context;
+  *handle = 0;
+  *frontier = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
 /* Published contacts on a registered actor with the original motion data.
  * The samples cover the ranged attack before and after the brace, recovery
  * and the grab windup. Each row also checks a resumed Take. */
@@ -376,6 +392,106 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     C(!gh_enemy202_hit_0020a178(&hit, enemy, player, 1, &pc) && !memcmp(before, p, n) &&
       !memcmp(afterheat, init->heat, 24) && !memcmp(&expected, &init->random, sizeof(expected)));
   }
+  /* def260slow and delay284: a real sampled SEQ100 doubles skill10's
+   * raw Give07/4 to a paid8. Keep the preceding paid4 ledger on entry;
+   * only the native Take may snapshot HP and compute the new debit. */
+  for (unsigned critical = 0; critical < 2; critical++)
+    for (unsigned health = 0; health < 4; health++) {
+      const unsigned hp = health == 0 ? (critical ? 970u : 963u) : health == 1 ? 8u : health == 2 ? 1u : 7u;
+      memcpy(p, saved, n);
+      *m = old;
+      e->resource = resource;
+      init->random = random;
+      memcpy(init->heat, heat, 24);
+      init->heat[0x10] = 0;
+      wr(init->heat, 0x42c80000);
+      wr(init->heat + 4, 0);
+      wr(init->heat + 8, 0);
+      wr(player->bytes + 0x2f4, 0x10b00);
+      wr(player->bytes + 0x5e8, 10);
+      wr(player->bytes + 0x5fc, 0);
+      wr(player->bytes + 0x15f4, 0x520);
+      r104_wall_put_half(player->bytes + 0x2fe, 0x100);
+      wr(p + 0x2f4, critical ? 0x11600u : 0x11500u);
+      r104_wall_put_half(p + 0x548, 1000);
+      r104_wall_put_half(p + 0x54a, hp);
+      wr(p + 0x16d0, critical ? 0x24200002u : 0x24300002u);
+      wr(p + 0x16d4, critical ? 0x08001000u : 0x08001400u);
+      wr(p + 0x770, 0);
+      wr(p + 0x54c, 0);
+      wr(p + 0x1740, 0);
+      wr(p + 0x1734, 0);
+      wr(p + 0x17cc, 0);
+      wr(p + 0x17ac, hp + 4);
+      wr(p + 0x17a4, 4);
+      wr(p + 0x17a8, 4);
+      wr(p + 0x17b4, 4);
+      r104_wall_put_half(p + 0x17ca, 0);
+      p[0x17c3] = 0;
+      p[0x17bf] = 0;
+      p[0x17b9] = p[0x17ba] = p[0x17bc] = p[0x17bd] = 2;
+      p[0x17bb] = 1;
+      wr(p + 0x760, 1073979688u);
+      wr(p + 0x5a8, 0x3f800000);
+      wr(body->bytes + 0x40, 0);
+      wr(body->bytes + 0x44, 0x00070064);
+      wr(body->bytes + 0x4c, 4);
+      wr(body->bytes + 0x60, 3);
+      *source = (gh_title_player_view *)player;
+      const unsigned row = critical ? 0x19bc : 0x19d0, candidate = critical ? 0x19c4 : 0x19dc;
+      const unsigned mot = critical ? 0x2dbc40 : 0x2e23c0, seq = critical ? 0x2df040 : 0x2e4440;
+      C(rd(resource.bytes + row) == mot && rd(resource.bytes + candidate) == seq);
+      gh_actor_motion_call bind = {0};
+      uint32_t pc = 0;
+      int ended = 0;
+      unsigned cues = 0;
+      C(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, mot, seq, 0, 10, 0, 1) &&
+        !gh_actor_motion_call_step_002a8578(&bind) && bind.complete);
+      if (!critical) {
+        m->b.sound = r104_critical_sample_sound;
+        m->b.sound_context = &cues;
+      }
+      /* Use the recorded binary32 cursor, including chain's accumulated
+     * sub-ulp drift, and the original slow punch's .15 animation speed. */
+      wr(p + 0x430, critical ? 0x4209fff8u : 0x41a00000u);
+      wr(p + 0x3a8, 0x3f800000u);
+      wr(p + 0x444, 0x3f800000u);
+      C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !ended);
+      C(cues == (critical ? 0u : 1u) && rd(p + 0x41c) == (critical ? 0x4209fff8u : 0x41a00000u) &&
+        rd(p + 0x430) == (critical ? 0x420ffff8u : 0x41a13333u) &&
+        r104_wall_short(p + 0x3ac) == (critical ? 0x900u : 0x902u) &&
+        m->motion.frames == (critical ? 126u : 62u) && m->sequence_valid &&
+        m->original_call.release_previous);
+      const gh_actor_motion issued = *m;
+      const gh_game_mt mt = init->random;
+      uint8_t preheat[24];
+      memcpy(preheat, init->heat, 24);
+      memcpy(before, p, n);
+      /* A real contact with a stale candidate or release receipt must fail
+     * before debit; the valid sample itself remains entirely unchanged. */
+      for (unsigned bad = 0; bad < 2; bad++) {
+        if (!bad)
+          ++m->original_call.candidate_offset;
+        else
+          m->original_call.release_previous = 0;
+        gh_enemy202_hit_call denied = {0};
+        C(gh_enemy202_hit_0020a178(&denied, enemy, player, 1, &pc) && pc == 0x20a178 && !denied.phase &&
+          !memcmp(before, p, n) && !memcmp(preheat, init->heat, 24) &&
+          !memcmp(&mt, &init->random, sizeof(mt)));
+        *m = issued;
+      }
+      gh_enemy202_hit_call hit = {0};
+      C(!gh_enemy202_hit_0020a178(&hit, enemy, player, 1, &pc) && !pc && hit.reacted && hit.phase == 5 &&
+        r104_wall_short(p + 0x54a) == (hp > 8 ? hp - 8 : 0) && rd(p + 0x17ac) == hp &&
+        rd(p + 0x17b4) == 8 && rd(p + 0x17a4) == 12 && rd(p + 0x17a8) == 12 &&
+        rd(p + 0x2f4) == (hp > 8 ? 0x101u : 2u) && !memcmp(&mt, &init->random, sizeof(mt)));
+      memcpy(before, p, n);
+      uint8_t afterheat[24];
+      memcpy(afterheat, init->heat, 24);
+      C(!gh_enemy202_hit_0020a178(&hit, enemy, player, 1, &pc) && !pc && !memcmp(before, p, n) &&
+        !memcmp(afterheat, init->heat, 24) && !memcmp(&mt, &init->random, sizeof(mt)));
+    }
+  puts("PASS R104 real critical skill10/4 -> paid8, slow/chain samples, saturation, retry and wrong C1");
   memcpy(p, saved, n);
   *m = old;
   e->resource = resource;

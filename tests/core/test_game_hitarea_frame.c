@@ -82,16 +82,42 @@ int main(int argc,char**argv){C(argc==3);context c={0};FILE*f=fopen(argv[2],"rb"
  uint32_t actual_pause_words[2]={UINT32_MAX,UINT32_MAX};
  C(gh_hitarea_pause_words_from_elf(c.elf,52,actual_pause_words)==GH_HITAREA_BOUNDS&&actual_pause_words[0]==UINT32_MAX);
  C(!gh_hitarea_pause_words_from_elf(c.elf,c.elf_size,actual_pause_words)&&!actual_pause_words[0]&&!actual_pause_words[1]);
+ /* Commit one real PL00 collision through the resumed native frame. */
+ const uint32_t saved_action = w(player.view.bytes + 0x2f4), saved_skill = w(player.view.bytes + 0x5e8);
+ put(player.view.bytes + 0x2f4, 0xb00);
+ put(player.view.bytes + 0x5e8, 0);
+ put(source.bytes + 0x40, 0);
+ put(source.bytes + 0x44, 0x70064);
+ put(source.bytes + 0x4c, 3);
  bound.player_pause_words=actual_pause_words;
  C(!gh_hitarea_frame_resume_bound_001fdfd8(init,&work,1,GH_STATIC_BINARY32_REFERENCE,&frame,&bound,&frontier)&&!frame.active);
  const gh_title_player_view*last_actor;C(!gh_hitarea_object_last_hit_actor(&box1,&last_actor)&&last_actor&&last_actor->bytes==player.view.bytes&&(w(box1.bytes+0x60)&3)==3);
 
-
+ gh_hitarea_player_contact contact = {0};
+ put(player.view.bytes + 0x2f4, 0x10b00);
+ put(player.view.bytes + 0x5e8, 4);
+ C(!gh_hitarea_contact_player(&box1, last_actor, &contact) && contact.recorded && contact.action == 0xb00 &&
+   !contact.skill && w(box1.bytes + 0x4c) == 3);
+ C(gh_hitarea_contact_player(&box1, &other_actor, &contact) == GH_HITAREA_ARGUMENT);
+ gh_hitarea_object stale = box1;
+ ++stale.serial;
+ C(gh_hitarea_contact_player(&stale, last_actor, &contact) == GH_HITAREA_ARGUMENT);
+ for (unsigned offset = 0x40; offset <= 0x4c; offset += 4) {
+   if (offset == 0x48)
+     continue;
+   const unsigned record = w(box1.bytes + offset);
+   put(box1.bytes + offset, record ^ 1u);
+   C(gh_hitarea_contact_player(&box1, last_actor, &contact) == GH_HITAREA_ARGUMENT);
+   put(box1.bytes + offset, record);
+ }
+ put(player.view.bytes + 0x2f4, saved_action);
+ put(player.view.bytes + 0x5e8, saved_skill);
  init->hitarea_native->actors[box1.index]=&player.view;
  C(!gh_hitarea_frame_resume_001fdfd8(init,&work,1,GH_STATIC_BINARY32_REFERENCE,&frame,&frontier)&&!frame.active);
  put((uint8_t*)&work+0x5d8,0x80000000);put(player.view.bytes+0x54c,0x40000000);C(!gh_hitarea_frame_resume_001fdfd8(init,&work,1,GH_STATIC_BINARY32_REFERENCE,&frame,&frontier)&&w(player.view.bytes+0x54c)==0x40000000);
 
  int released;C(!gh_hitarea_object_clear_shapes_001fd580(&box1,&released,&frontier)&&released&&!gh_hitarea_object_release_empty_001fe278(&box1,&frontier));
  C(!gh_hitarea_object_last_hit_actor(&box1,&last_actor)&&!last_actor);
+ C(gh_hitarea_contact_player(&box1,&player.view,&contact)==GH_HITAREA_ARGUMENT);
  C(!gh_hitarea_object_create_001fe218(init,&player.view,1,&box1,&nonnull,&frontier)&&nonnull&&!gh_hitarea_object_last_hit_actor(&box1,&last_actor)&&!last_actor);
  C(!gh_hitarea_shapes_abort(init,&frontier)&&!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!gh_collision_solid_units_shutdown(&solids,&frontier));gh_game_player_child_attachment_clear(&attachment);c.publication=NULL;C(!gh_game_player_child_release_prefix(&child)&&!gh_actor_model_release(&c.model)&&!gh_game_player_factory_release_prefix(&factory)&&!gh_collision_pairs_release(&pairs)&&!gh_game_world_light_release_presets(light));free(light);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(c.heap)&&!gh_heap_destroy(c.heap));free(hair);free(pl);free(room);free(init);free(c.elf);gh_disc_close(d);puts("PASS actualISO PL00/PL01 5Give+1Take: four-pass HitArea positions/reset/cooldown/countdown/FEnv/pause/strict positive query/late retry/foreign links/cleanup");return 0;}
