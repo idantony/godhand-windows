@@ -4416,6 +4416,73 @@ static int roulette_unlocked(gh_core_save_view save,unsigned id)
  return id == 0xb || gh_reel_equipped(save, id);
 }
 
+/* 1259F8..125ED4. The menu availability tables and the later cast
+ * dispatch are different. A disabled row remains visible in the wheel. */
+static gh_player_frame_status roulette_disabled(gh_game_player_frame *s, unsigned id,
+                                                const gh_player_target *target, float distance_sq,
+                                                unsigned stock, uint8_t *disabled)
+{
+  const gh_player_frame_bindings *b = &s->b;
+  const uint8_t *p = b->player->view.bytes;
+  const uint8_t *enemy = target->handle ? target->view.bytes : NULL;
+  const unsigned kind = enemy ? w(enemy + 0x564) : 0;
+  const int alive = enemy && (int16_t)half(enemy + 0x54a) > 0;
+  uint32_t range, cost;
+  if (id >= GH_REEL_EMPTY || !elf_word(b, 0x41c910 + 4 * id, &range) ||
+      !elf_word(b, 0x41c990 + 4 * id, &cost))
+    return fail(s, 0x1259f8, GH_PLAYER_FRAME_UNSUPPORTED);
+  int deny = 0;
+  switch (range) {
+  case 0x125b0c:
+    break;
+  case 0x125a1c:
+    deny = !alive || distance_sq > gh_reel_range_squared(kind, 0);
+    break;
+  case 0x125ad8:
+    deny = !alive;
+    break;
+  default:
+    return fail(s, 0x125a14, GH_PLAYER_FRAME_UNSUPPORTED);
+  }
+  switch (cost) {
+  case 0x125b84:
+    break;
+  case 0x125b40:
+    deny |= stock < 2;
+    break;
+  case 0x125b54:
+    deny |= stock < 3;
+    break;
+  default:
+    return fail(s, 0x125b38, GH_PLAYER_FRAME_UNSUPPORTED);
+  }
+  if (id == 25 && enemy) {
+    int blocked = 0;
+    uint32_t pc = 0;
+    const gh_player_target_bindings *targets = &b->idle_input_bindings->targets;
+    if (gh_player_roulette_obstructed_00125b84(targets, target, &blocked, &pc))
+      return fail(s, pc ? pc : 0x131e10, GH_PLAYER_FRAME_UNSUPPORTED);
+    deny |= blocked;
+  }
+  if (id == 8 || id == 9)
+    deny |= (int16_t)half(p + 0x54a) >= (int16_t)half(p + 0x548);
+  if (id == 0 || id == 30)
+    deny |= number(w(b->init->heat + 4)) >= number(w(b->init->heat));
+  if (enemy) {
+    if (kind == 0x260 || kind == 0x264 || kind == 0x265 || kind == 0x26a)
+      deny |= id == 2 || id == 7 || id == 27 || (kind == 0x26a && id == 25);
+    const unsigned type = half(enemy + 0x2fe);
+    if ((type < 0x200 || type >= 0x300) && id >= 2 && id <= 27) {
+      uint32_t branch;
+      if (!elf_word(b, 0x41ca10 + 4 * (id - 2), &branch) || (branch != 0x125eb8 && branch != 0x125ed4))
+        return fail(s, 0x125eb0, GH_PLAYER_FRAME_UNSUPPORTED);
+      deny |= branch == 0x125eb8;
+    }
+  }
+  *disabled = (uint8_t)deny;
+  return GH_PLAYER_FRAME_OK;
+}
+
 static gh_player_frame_status roulette_open_00125048(gh_game_player_frame *s)
 {
  static const uint32_t source_address[]={0x3bd4a8,0x3bd4f8,0x3bd518};
@@ -4445,7 +4512,6 @@ static gh_player_frame_status roulette_open_00125048(gh_game_player_frame *s)
  gh_player_target target={.handle=w(p+0x640)};
  uint32_t pc=0;
  float squared=999800.06f;
- int target_alive=0;
  if(target.handle){
   if(!targets->resolve||targets->resolve(targets->context,target.handle,&target.view,&pc)||
      !target.view.bytes||target.view.size<0x568)
@@ -4458,7 +4524,6 @@ static gh_player_frame_status roulette_open_00125048(gh_game_player_frame *s)
   const volatile float xx=x*x,zz=z*z;
   squared=add(xx,zz);
   if(!isfinite(squared))return fail(s,0x1f7eb0,GH_PLAYER_FRAME_NUMERIC);
-  target_alive=(int16_t)half(target.view.bytes+0x54a)>0;
  }
  unsigned stock=0;
  const unsigned slots=b->save.bytes[0x156]<6?b->save.bytes[0x156]:6;
@@ -4496,19 +4561,12 @@ static gh_player_frame_status roulette_open_00125048(gh_game_player_frame *s)
   }
   for(unsigned i=0;i<count;i++){
    const unsigned id=commands[i];
-   const uint32_t free_range=(1u<<0)|(1u<<6)|(1u<<8)|(1u<<9)|(1u<<11)|
-       (1u<<13)|(1u<<14)|(1u<<23)|(1u<<24)|(1u<<29)|(1u<<30);
-   const uint32_t cost2=(1u<<5)|(1u<<8)|(1u<<10)|(1u<<12)|(1u<<17)|(1u<<23)|(1u<<28)|(1u<<30);
-   const uint32_t cost3=(1u<<6)|(1u<<9)|(1u<<24);
-   if(id==25)return fail(s,0x125b84,GH_PLAYER_FRAME_UNSUPPORTED); /* Original two-way line checks. */
-   const uint32_t bit=1u<<id;
-   const int needs_target=!(free_range&bit);
-   const int no_target=needs_target&&(!target_alive||squared>25.0f);
-   const int no_stock=((cost2&bit)&&stock<2)||((cost3&bit)&&stock<3);
-   const int full_hp=(id==8||id==9)&&half(p+0x54a)>=half(p+0x548);
-   const int full_heat=(id==0||id==30)&&number(w(b->init->heat+4))>=number(w(b->init->heat));
    if(used>=GH_ACTION_ROULETTE_LIMIT)return fail(s,0x125048,GH_PLAYER_FRAME_ARGUMENT);
-   rows[used++]=(gh_roulette_option){icon[id],(uint16_t)id,(uint8_t)(no_target||no_stock||full_hp||full_heat)};
+   uint8_t disabled;
+   gh_player_frame_status status = roulette_disabled(s, id, &target, squared, stock, &disabled);
+   if (status)
+     return status;
+   rows[used++] = (gh_roulette_option){icon[id], (uint16_t)id, disabled};
   }
  }
  uint32_t handle;
@@ -4544,7 +4602,7 @@ static gh_player_frame_status roulette_00114608(gh_game_player_frame *s)
  uint8_t *p=actor->bytes;
  const gh_player_idle_input_bindings *input=b->idle_input_bindings;
  uint32_t pc=0;
- if((b->work->room!=0x100&&b->work->room!=0x103&&b->work->room!=0x104&&b->work->room!=0x200)||p[0x2f7]||p[0x2f6]>1)
+ if(!gh_reel_scene_bound(b->work->room)||p[0x2f7]||p[0x2f6]>1)
   return fail(s,0x114608,GH_PLAYER_FRAME_UNSUPPORTED);
  if(!input||input->targets.player!=actor||!actor->alias_f0)
   return fail(s,0x124540,GH_PLAYER_FRAME_ARGUMENT);
@@ -4752,7 +4810,7 @@ static gh_player_frame_status roulette_shot_00112a48(gh_game_player_frame *s)
  gh_title_player_view *actor=&b->player->view;
  uint8_t *p=actor->bytes;
  uint32_t pc=0;
- if((b->work->room!=0x100&&b->work->room!=0x103&&b->work->room!=0x104&&b->work->room!=0x200)||
+ if(!gh_reel_scene_bound(b->work->room)||
     actor->size<0x1685)
   return fail(s,0x112a48,GH_PLAYER_FRAME_UNSUPPORTED);
  /* 112C50 may replace all four action bytes. On the 112C60 exit
@@ -7296,7 +7354,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
        mode==UINT32_MAX&&flags==1;
      const int roulette_radial=b->work->room==0x103&&s->state_entry==0x10f1f0&&
        half(p+0x2f4)==0x1900&&p[0x2f6]==1&&!p[0x2f7]&&entry[1]==0x24&&mode==0;
-     const int roulette_launch=(b->work->room==0x100||b->work->room==0x103||b->work->room==0x104||b->work->room==0x200)&&s->state_entry==0x112a48&&
+     const int roulette_launch=gh_reel_scene_bound(b->work->room)&&s->state_entry==0x112a48&&
        p[0x2f6]==1&&!p[0x2f7]&&entry[1]==0x39&&mode==0;
      const int heat=entry[1]==0x22&&mode==UINT32_MAX&&s->state_entry==0x114120&&flags==1&&
        gh_player_heat_room(b->work->room);

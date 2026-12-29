@@ -1583,8 +1583,7 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
             &h->work,s.title_player,0,0,0,&started,frontier);
         return status?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
     }
-    if(address==0x125f38&&gh_scene_roulette_choice(h->work.room,argument)&&
-       (h->work.room==0x100||h->work.room==0x103||h->work.room==0x104||h->work.room==0x200))
+    if(address==0x125f38)
         return gh_game_services_roulette_command_00125f38(h->services,argument,frontier);
     if((address==0x306528&&(argument==9||argument==10))||(address==0x306200&&argument==1)){
         const gh_effect_release_bindings storage={.effects=s.effects,.esp=s.scene_buffer_a,

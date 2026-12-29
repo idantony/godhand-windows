@@ -6,6 +6,23 @@
  * An acquired reel need not be one of the ten currently equipped reels. */
 enum { GH_REEL_SLOTS = 10, GH_REEL_EMPTY = 31 };
 
+/* 125A1C previews at 5/7/10 units. 125FF0 allows two more units
+ * when the selection is confirmed. Both compare squared XZ distances. */
+static inline float gh_reel_range_squared(unsigned kind, int confirming)
+{
+  unsigned limit = kind == 0x26a ? 10 : (kind == 0x260 || kind == 0x264 || kind == 0x265) ? 7 : 5;
+  if (confirming)
+    limit += 2;
+  return (float)(limit * limit);
+}
+
+/* Scope of the currently bound wheel, projectile, and scene services.
+ * Target-dependent commands also require a registered EMS owner. */
+static inline int gh_reel_scene_bound(unsigned room)
+{
+  return room == 0x100 || room == 0x103 || room == 0x104 || room == 0x200;
+}
+
 static inline unsigned gh_reel_at_001fc198(gh_core_save_view save, uint8_t slot)
 {
   if (!save.bytes || save.size < 0xa2 || slot >= GH_REEL_SLOTS)

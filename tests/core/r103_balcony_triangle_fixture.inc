@@ -724,9 +724,11 @@ static int balcony_contact_case(gh_disc *disc,gh_enemy_ems *owner,gh_game_init_s
             CHECK(!gh_enemy_r105_kick_fall(enemy));
         }
     }else if(low_rank==4){
-        CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x101&&
-            word(p+0x17ac)==322&&word(p+0x17b4)==24&&(word(p+0x548)>>16)==298&&
-            word(p+0x16e8)==20);
+      /* 20BF08 sees bit 100 in 9C1. Give12 -> 20BFCC -> 20BFFC
+         * starts 0701 because this hit interrupted 1600. */
+      CHECK((word(p + 0x3ac) & 0xffffu) == 0x9c1 && !status && !pc && hit.phase == 5 && hit.reacted &&
+            word(p + 0x2f4) == 0x701 && word(p + 0x17ac) == 322 && word(p + 0x17b4) == 24 &&
+            (word(p + 0x548) >> 16) == 298 && word(p + 0x16e8) == 20);
     }else if(low_rank&&!guard){
         const uint32_t action=low_rank==1?0x7000u:low_rank==2?0xa00u:0x101u;
         if(status||word(p+0x2f4)!=action||memcmp(&expected,&init->random,sizeof(expected)))
@@ -801,11 +803,13 @@ static int balcony_contact_case(gh_disc *disc,gh_enemy_ems *owner,gh_game_init_s
         CHECK(!check_reinforcement_triangle_rear(disc,enemy,&player,107));
         CHECK(!check_reinforcement_triangle_rear(disc,enemy,&player,120));
         CHECK(!check_reinforcement_triangle_rear(disc,enemy,&player,151));
-        CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x101&&
+        CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x701&&
             word(p+0x17ac)==56&&word(p+0x17b4)==24&&(word(p+0x548)>>16)==32&&
             gh_enemy_em27_critical_post(live.model)&&!memcmp(&expected,&init->random,sizeof(expected)));
-        /* This fixture enters the bind directly. Apply the Move prefix
-         * mask which expires the interrupted attack's 400 bit. */
+        /* Independent 24E980 rear-bind component. The critical Give12
+         * selected 0701 above and does not itself enter this recoil. */
+        memcpy(p + 0x2f4, &(uint32_t){0x101}, 4);
+        CHECK(!gh_enemy_em27_critical_post(live.model));
         memcpy(p+0x16d4,&(uint32_t){word(p+0x16d4)&0xffb1dbbbu},4);
         CHECK(word(p+0x16d4)==0x08000000u&&word(p+0x16d0)==0x04200002u&&!p[0x622]&&p[0x17b8]==2);
         /* 24E980 binds the same 540 C1 on the following ordinary kick. */
@@ -841,7 +845,7 @@ static int balcony_contact_case(gh_disc *disc,gh_enemy_ems *owner,gh_game_init_s
         CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+0x358),word(r+0x35c),0,10,2*mirror));
     }else if(grab&&hp>24){
         /* Selector two bypasses CB18. SEQ100 precludes both later rolls. */
-        CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x101&&
+        CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x701&&
             word(p+0x17ac)==hp&&word(p+0x17b4)==24&&(word(p+0x548)>>16)==hp-24&&
             gh_enemy_em27_critical_post(live.model));
         m->original_call.candidate_offset++;
@@ -1186,9 +1190,12 @@ static int check_r103_rear_retaken(gh_disc *disc,gh_enemy_ems *owner,gh_game_ini
   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&(word(p+0x3ac)&0xffffu)==0x940);
   gh_enemy202_hit_call critical={0};const gh_game_mt before_take=init->random;
   CHECK(!gh_enemy202_hit_0020a178(&critical,enemy,&player,5,&pc)&&critical.reacted&&critical.phase==5&&
-   word(p+0x2f4)==0x101&&(word(p+0x548)>>16)==32&&word(p+0x17ac)==56&&word(p+0x17b4)==24&&
+   word(p+0x2f4)==0x701&&(word(p+0x548)>>16)==32&&word(p+0x17ac)==56&&word(p+0x17b4)==24&&
    !memcmp(&before_take,&init->random,sizeof(before_take)));
-  memcpy(p+0x16d4,&(uint32_t){word(p+0x16d4)&0xffb1dbbbu},4);p[0x2f6]=2;
+  /* Separate component input for a 540 rear bind, not a transition
+   * from the 20BFFC knockdown just observed. */
+  memcpy(p + 0x2f4, &(uint32_t){0x20101}, 4);
+  memcpy(p + 0x16d4, &(uint32_t){word(p + 0x16d4) & 0xffb1dbbbu}, 4);
   gh_actor_motion_call rear={0};
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&rear,m,&m->b,word(resource.bytes+0x540),word(resource.bytes+0x544),
    0,2,0x40u|2u*mirror,1)&&!gh_actor_motion_call_step_002a8578(&rear)&&rear.complete);

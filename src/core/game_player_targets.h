@@ -17,6 +17,8 @@ typedef struct {gh_room_pools *pools;gh_game_scene_tables *actors;const gh_title
  gh_player_target_status (*enemy_joint)(void *,const gh_title_player_view *,unsigned,float [3]);
 } gh_player_target_bindings;
 typedef struct {uint32_t handle;gh_title_player_view view;} gh_player_target;
+gh_player_target_status gh_player_roulette_obstructed_00125b84(
+ const gh_player_target_bindings *,const gh_player_target *,int *blocked,uint32_t *frontier);
 /* Same754C58 registry, source flags/ID filters BEFORE class-specific fields.
  * Pure target selection; no pickup, prompt, animation or gameplay success. */
 gh_player_target_status gh_player_pickup_target_0012a610(const gh_player_target_bindings *,gh_player_target *,uint32_t *frontier);

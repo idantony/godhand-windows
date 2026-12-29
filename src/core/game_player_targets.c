@@ -370,6 +370,60 @@ int gh_player_target_object_eligible_001b79e0(const gh_title_player_view *view)
   !(kind>=0x3da&&kind<=0x3dd)&&kind!=0x3ea);
 }
 
+/* 291010 and 125B84 both cast at Y+1. The latter must also test the
+ * other winding, including after a hit. The second pass owns ray scratch. */
+static gh_player_target_status target_visibility(gh_game_scene_tables *actors, const float from[3],
+                                                 const float to[3], uint32_t flags, int reverse,
+                                                 int *blocked, uint32_t *f)
+{
+  if (!actors)
+    return fail(f, 0x131e10, GH_PLAYER_TARGET_ARGUMENT);
+  gh_scene_ray_request ray = {.mask = 7, .flags = flags, .segmented = 1};
+  memcpy(ray.from, from, 12);
+  memcpy(ray.to, to, 12);
+  ray.from[1] = add(from[1], 1);
+  ray.to[1] = add(to[1], 1);
+  ray.from[3] = ray.to[3] = 1;
+  int found = 0;
+  for (unsigned pass = 0; pass <= (unsigned)reverse; ++pass) {
+    if (pass) {
+      float tmp[4];
+      memcpy(tmp, ray.from, sizeof tmp);
+      memcpy(ray.from, ray.to, sizeof tmp);
+      memcpy(ray.to, tmp, sizeof tmp);
+    }
+    int hit = 0;
+    gh_scene_ray_status result = gh_scene_ray_query_00131e10(actors, &ray, &hit, f);
+    if (result)
+      return result == GH_RAY_UNSUPPORTED ? GH_PLAYER_TARGET_UNSUPPORTED : GH_PLAYER_TARGET_CALLEE;
+    found |= !!hit;
+  }
+  *blocked = found;
+  return GH_PLAYER_TARGET_OK;
+}
+
+gh_player_target_status gh_player_roulette_obstructed_00125b84(const gh_player_target_bindings *b,
+                                                               const gh_player_target *target, int *blocked,
+                                                               uint32_t *f)
+{
+  if (f)
+    *f = 0;
+  if (!b || !target || !blocked)
+    return fail(f, 0x125b84, GH_PLAYER_TARGET_ARGUMENT);
+  if (!target->handle) {
+    *blocked = 0;
+    return GH_PLAYER_TARGET_OK;
+  }
+  float from[3], to[3];
+  if (!b->player || !point(b->player, from))
+    return fail(f, 0x125bb4, GH_PLAYER_TARGET_ARGUMENT);
+  /* 125BF0 calls GetPosition again, including the original scratch stores. */
+  gh_player_target_status status = gh_player_throw_target_position(b, target, to, f);
+  if (status)
+    return status;
+  return target_visibility(b->actors, from, to, 0x24, 1, blocked, f);
+}
+
 static gh_player_target_status consider_focus(const gh_player_target_bindings *b,
  const float origin[3],const float candidate[3],float heading,float range,float max_height,
  float cone_scale,int check_visibility,float *cone,int *accepted,uint32_t *f)
@@ -389,16 +443,9 @@ static gh_player_target_status consider_focus(const gh_player_target_bindings *b
  if(turn>mul(*cone,cone_scale))return GH_PLAYER_TARGET_OK;
 
  if(check_visibility){
-  if(!b->actors)return fail(f,0x131e10,GH_PLAYER_TARGET_ARGUMENT);
-  gh_scene_ray_request ray={.mask=7,.flags=0x13c,.segmented=1};
-  memcpy(ray.from,origin,12);
-  memcpy(ray.to,candidate,12);
-  ray.from[1]=add(ray.from[1],1);
-  ray.to[1]=add(ray.to[1],1);
-  ray.from[3]=ray.to[3]=1;
   int hit;
-  gh_scene_ray_status result=gh_scene_ray_query_00131e10(b->actors,&ray,&hit,f);
-  if(result)return result==GH_RAY_UNSUPPORTED?GH_PLAYER_TARGET_UNSUPPORTED:GH_PLAYER_TARGET_CALLEE;
+  status=target_visibility(b->actors,origin,candidate,0x13c,0,&hit,f);
+  if(status)return status;
   if(hit)return GH_PLAYER_TARGET_OK;
  }
  *cone=turn;

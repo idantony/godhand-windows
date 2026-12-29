@@ -17383,8 +17383,7 @@ gh_scene_step_status gh_game_services_roulette_command_00125f38(gh_game_services
  }
  uint8_t *p=player->bytes;
  /* 126250 and 1262C8 do not check distance or rotate a target. */
- if((s->b.work->room!=0x100&&s->b.work->room!=0x103&&s->b.work->room!=0x104&&s->b.work->room!=0x200)||
-    !p||player->size<0x1660||
+ if(!p||player->size<0x1660||
     p[0x2f4]||p[0x2f5]!=0x2b||p[0x2f6]!=1||p[0x2f7]||!s->b.sound_control)
   return GH_SCENE_STEP_UNSUPPORTED;
  if(u32(p+0x698)||u32(p+0x6a0)){
@@ -17811,7 +17810,7 @@ static const gh_title_player_view *player_roulette_target_owner(void *context,ui
  gh_game_services *s=context;
  gh_enemy_ems_live live;
  const unsigned room=s->b.work->room;
- if((room!=0x100&&room!=0x103&&room!=0x104&&room!=0x200)||gh_enemy_ems_live_at(s->enemies,handle,&live)||
+ if(!gh_reel_scene_bound(room)||gh_enemy_ems_live_at(s->enemies,handle,&live)||
     !live.actor)return NULL;
  if(room==0x103)return gh_roulette_r103_owner(&live,s->b.work,s->b.init,handle);
  if(room==0x100)return live.model&&(live.enemy202||live.devil)?&live.actor->view:NULL;

@@ -112,7 +112,10 @@ static int check_r103_wave_em03_fall_retake(gh_enemy_ems *owner, gh_game_init_st
         if (status)
           fprintf(stderr, "R103 MD1 fall rank2 stamp%u outcome%u pc%08X phase%u\n", stamp, outcome, pc,
                   call.phase);
-        CHECK(!status && !pc && call.phase == 5 && word(e + 0x2f4) == (outcome ? 0x901u : 0x701u) &&
+        /* 431504 -> 20BA0C compares only the low half of +2F4.
+         * SEQ4 jumps to 20CAA0, past the four stores at 20CA90.
+         * A failed recovery therefore retains phase 1 of the live fall. */
+        CHECK(!status && !pc && call.phase == 5 && word(e + 0x2f4) == (outcome ? 0x901u : 0x10701u) &&
               (word(e + 0x54a) & 0xffffu) == (outcome ? 62u : 50u) && word(e + 0x17ac) == 62 &&
               word(e + 0x17b4) == 12 && call.reacted == !outcome &&
               !memcmp(&expected, &init->random, sizeof(expected)));

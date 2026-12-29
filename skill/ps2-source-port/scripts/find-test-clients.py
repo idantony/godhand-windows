@@ -30,20 +30,46 @@ def registry(build_file):
     return result
 
 
+def changed_symbols(diff):
+    """Collect declarations and Git's enclosing function for edits inside a body.
+
+    An implementation-only change can invalidate a distant test even if no
+    header changes. Treat hunk headings as hints, not a complete call graph.
+    """
+    names = set()
+    for line in diff.splitlines():
+        if line.startswith("@@ "):
+            context = line.partition(" @@")[2]
+            match = re.search(r"\b(gh_\w+)\s*\(", context)
+            if match:
+                names.add(match[1])
+        elif line.startswith(("+", "-")) and not line.startswith(("+++", "---")):
+            code = line[1:]
+            # Avoid every client of a common helper newly *called* by an
+            # inline body. Match the changed signature, including prototypes.
+            decl = re.match(r"(?!return\b)(?:\w+\s+)+\**(gh_\w+)\s*\(", code)
+            if decl:
+                names.add(decl[1])
+    return names
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", help="Git revision to compare with working tree, including staged changes")
+    parser.add_argument("--tip", help="Compare two committed revisions, using current test clients")
     parser.add_argument("--symbol", action="append", default=[], help="Changed C function")
     parser.add_argument("--pc", action="append", default=[], help="Old hexadecimal stop address")
     parser.add_argument("--registry", type=Path, default=Path("tools/build-native.py"))
     args = parser.parse_args()
     symbols = set(args.symbol)
+    if args.tip and not args.base:
+        parser.error("--tip requires --base")
     if args.base:
-        base = git("rev-parse", "--verify", "--end-of-options", args.base + "^{commit}").strip()
-        diff = git("diff", "--no-ext-diff", "--no-textconv", "-U0", base, "--", "src/*.h")
-        for line in diff.splitlines():
-            if line.startswith(("+", "-")):
-                symbols.update(re.findall(r"\b(gh_\w+)\s*\(", line))
+        commits = [git("rev-parse", "--verify", "--end-of-options", rev + "^{commit}").strip()
+                   for rev in (args.base, args.tip) if rev]
+        diff = git("diff", "--no-ext-diff", "--no-textconv", "-U0", *commits, "--",
+                   "src/*.h", "src/*.hpp", "src/*.c", "src/*.cpp", "src/*.inc")
+        symbols.update(changed_symbols(diff))
     if any(not re.fullmatch(r"[A-Za-z_]\w*", k) for k in symbols):
         parser.error("invalid function name")
     terms = [r"\b" + re.escape(k) + r"\b" for k in sorted(symbols)]
@@ -52,7 +78,7 @@ def main():
             parser.error("invalid stop address")
         terms.append(r"(?i:\b0x0*" + format(int(item, 16), "x") + r"[ul]*\b)")
     if not terms:
-        parser.error("supply --symbol or --pc, or a --base with changed declarations")
+        parser.error("supply --symbol or --pc, or a --base with identifiable API changes")
     match = re.compile("|".join(terms))
     targets = registry(args.registry)
     root = Path("tests").resolve()

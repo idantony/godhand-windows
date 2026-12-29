@@ -1,6 +1,7 @@
 #ifndef GH_GAME_SCENE_STEP_H
 #define GH_GAME_SCENE_STEP_H
 #include "game_prepare.h"
+#include "game_roulette.h"
 #include "game_scene_setup.h"
 #include "game_scene_tables.h"
 #include "game_collision_pairs.h"
@@ -28,7 +29,7 @@ static inline int gh_roulette_r103_target_choice(unsigned command)
 }
 static inline int gh_scene_roulette_choice(unsigned room,unsigned command)
 {
- return command==14||(room==0x103&&(command==11||gh_roulette_r103_target_choice(command)));
+ return (command==14 && gh_reel_scene_bound(room))||(room==0x103&&(command==11||gh_roulette_r103_target_choice(command)));
 }
 /* Separate actual Main+18C NearCheck, NOT Main+0C's32 registrationrecords.
  * Serializedrelativeindices remain immutable/bounded, never hostpointers. */

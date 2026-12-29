@@ -1,6 +1,7 @@
 #ifndef GH_ROULETTE_R103_COMMAND7_H
 #define GH_ROULETTE_R103_COMMAND7_H
 #include "roulette_r103_owner.h"
+#include "../core/game_roulette.h"
 #include "../core/game_player_frame_tail.h"
 #include "../core/game_player_targets.h"
 #include "../core/game_scene_step.h"
@@ -34,7 +35,7 @@ static gh_scene_step_status gh_roulette_r103_geometry(const gh_roulette_placemen
  float x=gh_rc7_add(from[0],-to[0]),z=gh_rc7_add(from[2],-to[2]);
  float distance=gh_rc7_add(gh_rc7_mul(x,x),gh_rc7_mul(z,z));
  if(!isfinite(distance)){*pc=0x1f7eb0;return GH_SCENE_STEP_UNSUPPORTED;}
- if(distance>49){*accepted=0;*pc=0;return GH_SCENE_STEP_OK;}
+ if(distance>gh_reel_range_squared(gh_rc7_word(target->bytes+0x564),1)){*accepted=0;*pc=0;return GH_SCENE_STEP_OK;}
  if(gh_rc7_word(player->bytes+0x698)||gh_rc7_word(player->bytes+0x6a0)){
   *pc=gh_rc7_word(player->bytes+0x698)?0x12ac28:0x12b928;return GH_SCENE_STEP_UNSUPPORTED;
  }

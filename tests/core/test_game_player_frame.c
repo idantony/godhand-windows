@@ -1,4 +1,6 @@
 #include "game_player_frame.h"
+#include "game_roulette.h"
+#include "../../src/assets/elf_file_span.h"
 #include "game_player_idle_input.h"
 #include "game_enemy_factory.h"
 #include "game_actor_motion_call.h"
@@ -524,6 +526,77 @@ static void test_roulette_rows(const uint8_t *elf,size_t elf_size)
      shot.frontier==0x2a8578&&save_bytes[0xa8]==1&&!save_bytes[0xa9]);
   }
  }
+ /* One live target at the large-enemy boundary, then an object with
+  * the same position. Mutate only a private copy of the dispatch tables. */
+ uint8_t *image = malloc(elf_size);
+ C(image);
+ memcpy(image, elf, elf_size);
+ uint8_t *range = (uint8_t *)gh_elf_file_span(image, elf_size, 0x41c910, 31 * 4);
+ uint8_t *cost = (uint8_t *)gh_elf_file_span(image, elf_size, 0x41c990, 31 * 4);
+ C(range && cost);
+ uint8_t enemy[GH_TITLE_PLAYER_BYTES] = {0};
+ roulette_owner_fixture fixture = {
+     .view = {
+         .bytes = enemy, .size = sizeof enemy, .alias_f0 = enemy + 0xb0, .original_vtable214 = 0x4479c8}};
+ input.targets.resolve = roulette_resolve;
+ input.targets.context = &fixture;
+ b.elf = image;
+ C(gh_reel_range_squared(0x26a, 0) == 100 && gh_reel_range_squared(0x26a, 1) == 144 &&
+   gh_reel_range_squared(0x264, 1) == 81 && gh_reel_range_squared(0x265, 0) == 49);
+ for (unsigned sample = 0; sample < 7; ++sample) {
+   memset(raw, 0, sizeof raw);
+   C(!gh_title_player_construct_00107e40(raw, sizeof raw, &player.view));
+   work = (gh_boot_work){.room = 0x100};
+   C(!gh_core_save_system_init(save) && !gh_core_save_game_init(save, &work));
+   memcpy(save_bytes + 0x1c, &(uint16_t){500}, 2);
+   put(raw + 0x2f4, 0x00012b00);
+   put(raw + 0x3ac, 0x100);
+   put(raw + 0x15b4, 1);
+   put(raw + 0x15b0, 102);
+   memcpy(raw + 0x548, &(uint32_t){0x000c0064}, 4);
+   memcpy(enemy + 0x54a, &(uint16_t){20}, 2);
+   memcpy(enemy + 0x2fe, &(uint16_t){sample == 2 ? 0x301 : 0x202}, 2);
+   put(enemy + 0x564, sample < 2 ? 0x260 : 0x202);
+   memcpy(enemy + 0xb0, (float[]){0, 0, sample == 1 ? 7.01f : sample == 2 ? 4.0f : 7.0f}, 12);
+   if (sample != 3)
+     put(raw + 0x640, 123);
+   if (sample == 3)
+     gh_reel_set_001fc170(save, 0, 25);
+   if (sample == 4)
+     put(range + 4, 0x125b0c);
+   if (sample == 5)
+     put(cost + 4, 0x125b54);
+   if (sample == 6)
+     put(cost + 4, 0xffffffff);
+   gh_game_mt_seed_0030f2b0(&init->random, 4);
+   gh_game_mt before = init->random;
+   gh_game_action_buttons_reset_001f72c0(&actions);
+   gh_game_player_frame frame = {.b = b, .bound = 1, .stage = 15, .state_entry = 0x114608, .hurt_phase = 6};
+   C(gh_game_player_frame_00108ab0(&frame, &b) == GH_PLAYER_FRAME_UNSUPPORTED);
+   if (sample == 6) {
+     C(frame.frontier == 0x125b38 && !w(raw + 0x165c) && !memcmp(&before, &init->random, sizeof before));
+     continue;
+   }
+   C(frame.frontier == 0x2cba48 && w(raw + 0x165c) == 1);
+   gh_action_prompt *wheel = &actions.entries[0];
+   int found = 0;
+   for (unsigned i = 0; i < wheel->command_count; ++i) {
+     unsigned id = wheel->id_table[i];
+     if (id == (sample == 3 ? 25u : 1u)) {
+       C(wheel->argument_table[i] == (sample == 1 || sample == 3 || sample == 5));
+       ++found;
+     }
+     if (sample == 0 || sample == 2) {
+       if (id == 2 || id == 7)
+         C(wheel->argument_table[i]);
+       if (id == 3)
+         C(!wheel->argument_table[i]);
+     }
+   }
+   C(found == 1);
+ }
+ b.elf = elf;
+ free(image);
  free(init);
  puts("PASS original R100/R103/R104/R200 NewGame reels/stock -> native Roulette ordered options, rank bonus, 10-pass MT, disabled cost, command14 stock-once, scoped guards and retry");
 }

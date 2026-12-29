@@ -2736,11 +2736,13 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
     if(e->b.init&&e->b.init->heat[0x10])return (half(a+0x3ac)&0x100u)&&em27_activation_post(model);
     if(balcony_grab_square_critical(model)||gh_enemy_r103_leap_critical_post(model))return 1;
     /* 271CF8 still submits CORE01 when 20A4CC clamps the last HP. */
-    if(word(a+0x2f4)==0x701)
+    if(word(a+0x2f4)==0x701 && !half(a+0x54a))
         return e->b.init&&!e->b.init->heat[0x10]&&word(a+0x17b4)==24&&
             a[0x17b0]==15&&half(a+0x17ca)==10&&balcony_lethal_attack(e,motion,a);
     return e->b.init&&!e->b.init->heat[0x10]&&a==e->object.view.bytes&&
-        word(a+0x2f4)==0x101&&(int16_t)half(a+0x54a)>0&&word(a+0x17b4)==24&&
+        /* 20BF08 forces the same 0701 for a living critical Give12 as
+         * for a lethal one. Only the lethal voice requires the 15/10 timers. */
+        word(a+0x2f4)==0x701&&(int16_t)half(a+0x54a)>0&&word(a+0x17b4)==24&&
         word(a+0x17ac)==half(a+0x54a)+24u&&word(a+0x17ac)<=half(a+0x548)&&
         !word(a+0x6ec)&&(half(a+0x3ac)&0x100u)&&
         registered_reaction_invocation(e,motion,2u)&&

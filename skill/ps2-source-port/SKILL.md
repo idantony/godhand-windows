@@ -1355,7 +1355,16 @@ actor handle again after an intro and bind controls to the live actor.
 
 Before the full build, run
 `python -B skill/ps2-source-port/scripts/find-test-clients.py --base HEAD --pc 301c20`
-from the repository. Replace the old stop address or pass repeated
+from the repository. The tool reads signatures and the enclosing functions
+in Git diff headings, including implementation and inline changes. Use
+`--base REV1 --tip REV2` to check a previous change against today's tests.
+It can miss indirect callers and changes whose hunks have no function name.
+Pair the direct clients with the production caller and the consumer of
+the result. Test the whole action word, including phase and variant, when
+a shared selection skips the original stores. Keep independent component
+inputs distinct from verified transitions.
+
+Replace the old stop address or pass repeated
 `--symbol` options. Include direct clients and tests that expected the
 previous stop. When adding wet audio, check both music and wet PCM in
 the same frame. Repeat the full suite at the milestone.

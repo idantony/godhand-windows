@@ -342,6 +342,34 @@ static void test_enemy_focus(const gh_player_target_bindings *b,item *om)
   queries=b->actors->ray.native_queries;
   C(!gh_player_enemy_target_00291010(b,init,2.5f,cone,&target,&pc)&&!target.handle&&
     b->actors->ray.native_queries==queries+1);
+  /* Roulette must still cast the return ray after crossing a polygon.
+   * Compare both orientations independently using its own flags. */
+  ray.flags = 0x24;
+  int forward = 0, reverse = 0;
+  C(!gh_scene_ray_query_00131e10(b->actors, &ray, &forward, &pc));
+  float swap[4];
+  memcpy(swap, ray.from, 16);
+  memcpy(ray.from, ray.to, 16);
+  memcpy(ray.to, swap, 16);
+  C(!gh_scene_ray_query_00131e10(b->actors, &ray, &reverse, &pc));
+  if (!forward && !reverse)
+    continue;
+  gh_player_target live = {.handle = handles[0], .view = enemies[0].view};
+  queries = b->actors->ray.native_queries;
+  int obstruction = -1;
+  C(!gh_player_roulette_obstructed_00125b84(b, &live, &obstruction, &pc) && obstruction == 1 &&
+    b->actors->ray.native_queries == queries + 2);
+  memcpy(b->player->alias_f0, enemy_position, 12);
+  memcpy(enemies[0].view.alias_f0, player_position, 12);
+  C(!gh_player_roulette_obstructed_00125b84(b, &live, &obstruction, &pc) && obstruction == 1 &&
+    b->actors->ray.native_queries == queries + 4);
+  memcpy(b->player->alias_f0, origin, 12);
+  memcpy(enemies[0].view.alias_f0, straight, 12);
+  C(!gh_player_roulette_obstructed_00125b84(b, &live, &obstruction, &pc) && !obstruction &&
+    b->actors->ray.native_queries == queries + 6);
+  live.handle = 0;
+  C(!gh_player_roulette_obstructed_00125b84(b, &live, &obstruction, &pc) && !obstruction &&
+    b->actors->ray.native_queries == queries + 6);
   blocked=1;
  }
  C(blocked);
