@@ -1977,20 +1977,22 @@ static int registered_square_rear_motion(const gh_actor_motion_bindings *b,size_
 /* 437170 dispatches dependency 20A to 21CD78. The selector has already
  * drawn the row, including the angle and timed overrides. Validate the
  * matching pair without consuming another draw or mixing rank-five SEQs. */
-static int arena_md2_attack_pair(const uint8_t *p,const uint8_t *resource,
+static int arena_md2_attack_pair(const uint8_t *p,const uint8_t *resource,size_t size,
  size_t motion,size_t candidate,unsigned rank)
 {
  const float distance=scalar(p+0x618),face=scalar(p+0x760);
  const uint32_t timed=rd(p+0x5f4);
  if(!isfinite(distance)||!isfinite(face)||timed>1||(timed&&rank<2))return 0;
- const unsigned delta=rank==5?8:4;
- if(timed)return motion==rd(resource+0x8e4)&&candidate==rd(resource+0x8e4+delta);
- if(face>0.52359879f&&motion==rd(resource+0x8f0)&&candidate==rd(resource+0x8f0+delta))return 1;
- static const uint16_t rows[2][4]={{0x93c,0x8d8,0x918,0x8cc},{0x8cc,0x8cc,0x924,0x930}};
- for(unsigned i=0;i<4;i++){
-  const size_t row=rows[distance>=2.89f][i];
-  if(motion==rd(resource+row)&&candidate==rd(resource+row+delta))return 1;
- }
+ const gh_md2_attack_track *track = gh_md2_attack_pair(resource, size, motion, candidate);
+ if (!track || candidate != rd(resource + track->row + (rank == 5 ? 8 : 4)))
+   return 0;
+ if (timed)
+   return track == &gh_md2_attacks[GH_MD2_TIMED];
+ if (track == &gh_md2_attacks[GH_MD2_ANGLE])
+   return face > 0.52359879f;
+ for (unsigned i = 0; i < 4; ++i)
+   if (track == gh_md2_distance_choice(distance, i))
+     return 1;
  return 0;
 }
 
@@ -2064,7 +2066,7 @@ static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion
   const gh_enemy_entry_bindings *entry=&model->enemy_entry->b;
   if(gh_core_save_game_level_001fa010(entry->save,entry->boot_elf,entry->boot_elf_bytes,&rank)||!rank)return 0;
  }
- if(state==0x1500)return arena_md2_attack_pair(p,b->resource,motion,candidate,rank);
+ if(state==0x1500)return arena_md2_attack_pair(p,b->resource,b->resource_bytes,motion,candidate,rank);
  return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+(rank==5?8:4));
 }
 

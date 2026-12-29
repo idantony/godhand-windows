@@ -690,7 +690,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
                          c->request.index == 0x23);
      const int slide = r100_slide_owner(c->configuration_model, c->request.actor, c->request.index);
      const int melee =
-         gh_effect_registered_em0a_melee_owner(c->configuration_model, c->request.actor, c->request.index);
+         registered_em0a_trail_owner(c->configuration_model, c->request.actor, c->request.index);
      if (c->count != (charge  ? 1
                       : melee ? em0a_melee_rows(c->request.index)
                       : slide ? r103_em0a_slide_rows(c->request.index)

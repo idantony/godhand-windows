@@ -2109,20 +2109,61 @@ static void test_em0a_attack_effects(gh_disc *disc,context *c,const void *core,s
    {0x15,1,5,0x31ef00,0x320500,0x98c},{0x1f,1,5,0x31ef00,0x320580,0x98c},
    {0x16,3,2,0x320600,0x321040,0x998},{0x17,5,3,0x321080,0x322300,0x9a0},
    {0x18,7,2,0x322380,0x323600,0x9a8},
-   {0x1d,1,6,0x304180,0x306580,0x8d8},{0x1e,1,2,0x302540,0x304000,0x8cc}};
+   {0x1d,1,6,0x304180,0x306580,0x8d8},{0x1e,1,2,0x302540,0x304000,0x8cc},
+   {0x22,1,2,0x302540,w(em+0x8d4),0x8cc},{0x26,1,6,0x304180,w(em+0x8e0),0x8d8},
+   {0x20,1,4,w(em+0x8e4),w(em+0x8e8),0x8e4},{0x24,1,4,w(em+0x8e4),w(em+0x8ec),0x8e4}};
  unsigned rejects=0;
  for(unsigned g=0;g<sizeof(groups)/sizeof(groups[0]);++g){
-  if(approach!=(groups[g].group==0x1e))continue;
-  const int melee=groups[g].group==0x1d||approach;
-  C(w(em+groups[g].row)==groups[g].mtb&&
-    w(em+groups[g].row+(g==1?8:4))==groups[g].seq);
-  const uint8_t record[12]={0,0,0,0,(uint8_t)!approach,0,0,0x58,(uint8_t)groups[g].group,0xff,
-    (uint8_t)(approach?7:melee?3:5),0};
-  const uint8_t *seq=em+groups[g].seq;const unsigned effect_count=(unsigned)seq[0x16]|((unsigned)seq[0x17]<<8);
-  const unsigned effect_offset=(unsigned)seq[0x14]|((unsigned)seq[0x15]<<8);
-  C(effect_count==1&&!memcmp(seq+effect_offset,record,12));
-  const uint32_t action=(melee?0x1500:0x1900)|(groups[g].phase<<16);
-  put(actor->bytes+0x2f4,action);
+   const unsigned member = groups[g].group;
+   const int melee = groups[g].row < 0x98c;
+   if (!melee && approach)
+     continue;
+   const int sweep = groups[g].row == 0x8d8;
+   const int alternate = g == 1 || member == 0x22 || member == 0x24 || member == 0x26;
+   C(w(em + groups[g].row) == groups[g].mtb &&
+     w(em + groups[g].row + (alternate ? 8 : 4)) == groups[g].seq);
+   const uint8_t record[12] = {0,
+                               0,
+                               0,
+                               0,
+                               (uint8_t)(!melee || sweep),
+                               0,
+                               0,
+                               0x58,
+                               (uint8_t)member,
+                               0xff,
+                               (uint8_t)(!melee  ? 5
+                                         : sweep ? 3
+                                                 : 7),
+                               0};
+   const uint8_t *seq = em + groups[g].seq;
+   const unsigned effect_count = (unsigned)seq[0x16] | ((unsigned)seq[0x17] << 8);
+   const unsigned effect_offset = (unsigned)seq[0x14] | ((unsigned)seq[0x15] << 8);
+   C(effect_count == 1 && !memcmp(seq + effect_offset, record, 12));
+   const uint32_t action = (melee ? 0x1500 : 0x1900) | (groups[g].phase << 16);
+   put(actor->bytes + 0x2f4, action);
+   gh_actor_motion *motion = NULL;
+   gh_motion_ik_globals ik = {0};
+   if (melee) {
+     motion = calloc(1, sizeof(*motion));
+     C(motion && !gh_motion_ik_globals_from_elf(&ik, c->elf, c->elf_size));
+     gh_actor_motion_bindings mb = {
+         .model = model, .resource = em, .resource_bytes = en, .work = &work, .ik_globals = &ik};
+     *motion = (gh_actor_motion){.b = mb, .bound = 1, .complete = 1};
+     model->motion_owner = motion;
+     actor->bytes[0x17c3] = (uint8_t)approach;
+     actor->bytes[0x570] = actor->bytes[0x571] = 0xff;
+     gh_actor_motion_call bind = {0};
+     gh_actor_motion_status bound = gh_actor_motion_call_open_parameters_002a8578(
+         &bind, motion, &mb, groups[g].mtb, groups[g].seq, 0, 10, 2 * approach, 1);
+     if (!bound)
+       bound = gh_actor_motion_call_step_002a8578(&bind);
+     if (bound)
+       fprintf(stderr, "MD2 bind %x/%x status%u pc%08X detail%08X\n", work.room, member, bound,
+               bind.frontier, motion->detail);
+     C(!bound && bind.complete);
+     C(gh_effect_registered_md2_attack_record(model, actor, groups[g].row) == seq + effect_offset);
+   }
   uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);gh_game_effects *effects=calloc(1,sizeof(*effects));
   C(esp&&emit&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,core_size,&room));
   const gh_effect_release_bindings storage={.effects=effects,.esp=esp,.emitters=emit,
@@ -2148,7 +2189,20 @@ static void test_em0a_attack_effects(gh_disc *disc,context *c,const void *core,s
   const gh_model_view script=model->script;model->script.bytes++;
   C(gh_effect_create_actor_sequence_model_0014fb48(&bad,&request,0x3f800000,model)==GH_EFFECT_UNSUPPORTED);model->script=script;
   work.room=0x103;C(gh_effect_create_actor_sequence_model_0014fb48(&bad,&request,0x3f800000,model)==(melee?GH_EFFECT_OK:GH_EFFECT_UNSUPPORTED));work.room=approach?0x105:0x100;
-  if(melee){bad=(gh_effect_create_call){0};C(gh_effect_create_actor_sequence_in_room_0014fb48(&bad,&request,0x3f800000,&work)==GH_EFFECT_UNSUPPORTED);}
+  if (melee) {
+    ++entry.resource.source.generation;
+    bad = (gh_effect_create_call){0};
+    C(gh_effect_create_actor_sequence_model_0014fb48(&bad, &request, 0x3f800000, model) ==
+      GH_EFFECT_UNSUPPORTED);
+    --entry.resource.source.generation;
+    motion->original_call.release_previous = 0;
+    C(gh_effect_create_actor_sequence_model_0014fb48(&bad, &request, 0x3f800000, model) ==
+      GH_EFFECT_UNSUPPORTED);
+    motion->original_call.release_previous = 1;
+    if (approach || (member != 0x1e && member != 0x24))
+      C(gh_effect_create_actor_sequence_in_room_0014fb48(&bad, &request, 0x3f800000, &work) ==
+        GH_EFFECT_UNSUPPORTED);
+  }
   C(!memcmp(&oracle,&init->random,sizeof(oracle))&&!w(emit+0x26000));rejects+=4;
   gh_effect_create_call create={0};
   C(!gh_effect_create_actor_sequence_model_0014fb48(&create,&request,0x3f800000,model)&&
@@ -2168,7 +2222,11 @@ static void test_em0a_attack_effects(gh_disc *disc,context *c,const void *core,s
     !memcmp(&oracle,&init->random,sizeof(oracle))&&w(emit+0x26000)==occupancy);
   model->parts_allocated=parts;
   C(!gh_game_effect_create_00306528(&create,&producer)&&create.complete&&create.count==groups[g].count);
-  if(melee)C(!gh_effect_create_bind_trail_pools(effects,&pools));
+  if (melee) {
+    C(!gh_effect_create_bind_trail_pools(effects, &pools));
+    /* Once spawned, emitters and ESPs survive the next C1. */
+    model->motion_owner = NULL;
+  }
   for(unsigned i=reserved;i<groups[g].count;++i)if(!create.est.bytes[16+i*0x2f0+0x28e])
    C(!gh_game_mt_next_0030f348(&oracle,&draw));
   C(!memcmp(&oracle,&init->random,sizeof(oracle)));
@@ -2231,7 +2289,7 @@ static void test_em0a_attack_effects(gh_disc *disc,context *c,const void *core,s
   C(age<256&&children&&pending&&hidden&&packets.packets&&packets.retries==1&&
     (types&(1u<<0x1a))==(g>=2&&!melee?1u<<0x1a:0));
   if(g!=2&&!melee)C(shake>0);else C(!shake);
-  if(g==5){
+  if(g==5&&!approach){
    /* Interrupted own-MD2 attack C1 releases the original 58:1E children,
     * including after their source emitters have received a mode0 stop. */
    const gh_effect_create_request strike_request={.bank=0x58,.index=0x1e,
@@ -2378,13 +2436,8 @@ static void test_em0a_attack_effects(gh_disc *disc,context *c,const void *core,s
    puts("PASS registered own-MD2 CORE58:2F six original part/type rows, owner/resource negatives, live ESP release without MT and original Update/Trans recycling");
   }
   if(melee){
-   gh_actor_motion *motion=calloc(1,sizeof(*motion));C(motion);
-   gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,c->elf,c->elf_size));
-   gh_actor_motion_bindings mb={.model=model,.resource=em,.resource_bytes=en,.work=&work,.ik_globals=&ik};
-   gh_actor_motion_status bound=gh_actor_motion_begin_initial_00157568(motion,&mb,groups[g].mtb,groups[g].seq);
-   if(bound)fprintf(stderr,"SWEEP_SOURCE_BIND status%u pc%08X stage%u detail%u\n",bound,motion->frontier,motion->stage,motion->detail);
-   C(!bound);
-   uint32_t source_pc=0;put(actor->bytes+0x430,approach?0:0x3f800000);
+   model->motion_owner=motion;
+   uint32_t source_pc=0;put(actor->bytes+0x430,sweep?0x3f800000:0);
    put(actor->bytes+0x444,0x3f800000);put(actor->bytes+0x3a8,0x3f800000);
    C(!gh_actor_motion_sequence_002c7fd0(motion,1,GH_STATIC_BINARY32_REFERENCE,&source_pc));
    C(actor->bytes[0x3ae]==1&&actor->bytes[0x3b0]==0x58&&actor->bytes[0x3b1]==record[8]&&
@@ -2399,7 +2452,7 @@ static void test_em0a_attack_effects(gh_disc *disc,context *c,const void *core,s
    motion->sequence_offset=authored_seq;actor->bytes[0x3b9]=record[10]^4;
    C(gh_enemy_sequence_effects_0014fb48(&queued)&&queued.frontier==0x14fb48&&
       !memcmp(&prior,&init->random,sizeof(prior)));
-   actor->bytes[0x3b9]=record[10];actor->bytes[0x3b1]=approach?0x1d:0x1e;
+   actor->bytes[0x3b9]=record[10];actor->bytes[0x3b1]=sweep?0x1e:0x1d;
    C(gh_enemy_sequence_effects_0014fb48(&queued)&&queued.frontier==0x14fb48&&
       !memcmp(&prior,&init->random,sizeof(prior)));
    actor->bytes[0x3b1]=record[8];
@@ -2410,7 +2463,7 @@ static void test_em0a_attack_effects(gh_disc *disc,context *c,const void *core,s
    for(unsigned i=0;i<groups[g].count;i++){gh_effect_emitter_view view;
     C(!gh_effect_create_emitter_at(effects,i,&view)&&view.actor==actor&&
       gh_effect_em00_attack_emitter_is_bound(&view));}
-   model->motion_owner=NULL;free(motion);
+   model->motion_owner=NULL;model->blend_globals=NULL;free(motion);
    printf("PASS registered EM0A row%X publishes 58:%02X, source/packet rejects and queue retries\n",groups[g].row,record[8]);
   }
   printf("PASS registered MD2 58:%02X: %u rows, types%08X, %u children, %u rendered packets, camera%u, natural expiry age%u\n",
@@ -2419,8 +2472,12 @@ static void test_em0a_attack_effects(gh_disc *disc,context *c,const void *core,s
  }
  C(!gh_enemy_entry_abort_prefix(&entry));gh_game_objects_destroy(objects);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools));free(init);free(em);free(rd);
- if(approach)puts("PASS R105 stamp3 original 8CC strike, registered MD2 creation and recycling");
- else printf("PASS R100 actor0 five original EM02/MD2 slide ESTs and registered sweep: %u identity/phase/owner/MD negatives, real factory prefix at28EBF0, original payload/Update/Trans/camera, reserve/seed retry and natural recycling\n",rejects);
+ if (approach)
+   puts("PASS R105 stamp3 both columns of 8CC, 8D8 and 8E4, registered MD2 creation and recycling");
+ else
+   printf(
+       "PASS R100 actor0 five original EM02/MD2 slide ESTs and all six registered trails: %u identity/phase/owner/MD negatives, real factory prefix at28EBF0, original payload/Update/Trans/camera, reserve/seed retry and natural recycling\n",
+       rejects);
 }
 
 static void test_r100_stamp10_recoil(gh_disc *disc,gh_heap *heap,const void *core,size_t core_size)

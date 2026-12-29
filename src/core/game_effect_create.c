@@ -3527,24 +3527,20 @@ static uint64_t next_effect_owner_identity(void)
       memory_order_relaxed,memory_order_relaxed))return (uint64_t)old+1;
  return 0;
 }
-static int timed_em0a_request(const gh_actor_model *model,const gh_title_player_view *actor,unsigned index)
+static int issued_md2_request(const gh_actor_model *model,const gh_title_player_view *actor,unsigned index)
 {
- if(!em0a_timed_index(index))return 0;
- const uint8_t *record=gh_effect_registered_em0a_timed_record(model,actor);
+ if(!em0a_attack_index(index))return 0;
+ const uint8_t *record=gh_effect_registered_md2_attack_record(model,actor,0);
  return record&&record[8]==index;
 }
 
 /* Each attack issues one bank 58 record. Check the actual
  * completed call, including the previous SEQ release, before reading the owner's SEQ. */
-static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
- unsigned blend,unsigned index)
+static const uint8_t *issued_attack_record(const gh_actor_model *model, size_t row,
+                                           size_t candidate, unsigned blend, int directional,
+                                           unsigned index, unsigned frame, unsigned flags)
 {
  const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
- const int long_em27=row==0x6b8,attack=long_em27||row==0x19c||row==0x144;
- const int sweep=row==0x8d8&&index==0x26;
- const int md2_alt=sweep||(row==0x8cc&&index==0x22)||(row==0x8e4&&index==0x24);
- const size_t candidate=row+((long_em27||md2_alt||index==0x46||index==0x5a)?8u:4u);
- const int directional=attack||md2_alt||(row==0x8e4&&index==0x20);
  if(directional&&(entry->object.view.size<=0x17c3||entry->object.view.bytes[0x17c3]>1))return NULL;
  /* MD2 retains the selected side without changing SEQ flags 7 to 3. */
  const unsigned mirror=directional?2u*entry->object.view.bytes[0x17c3]:0u;
@@ -3566,8 +3562,18 @@ static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
  if(memcmp(seq,"SEQ\0",4)||seq[0x1c]!=1||h(seq+0x16)!=1||
     offset<0x20||offset>r->file_extent-m->sequence_offset||r->file_extent-m->sequence_offset-offset<12)return NULL;
  const uint8_t *record=seq+offset;
- return !w(record)&&h(record+4)==(long_em27||sweep?1:0)&&record[7]==0x58&&record[8]==index&&
-    record[9]==0xff&&record[10]==(attack||sweep?3:7)?record:NULL;
+ return !w(record) && h(record + 4) == frame && record[7] == 0x58 && record[8] == index &&
+                record[9] == 0xff && record[10] == flags
+            ? record
+            : NULL;
+}
+
+static const uint8_t *own_attack_record(const gh_actor_model *model, size_t row, unsigned blend,
+                                        unsigned index)
+{
+  const int long_em27 = row == 0x6b8, attack = long_em27 || row == 0x19c || row == 0x144;
+  const size_t column = long_em27 || index == 0x46 || index == 0x5a ? 8 : 4;
+  return issued_attack_record(model, row, row + column, blend, attack, index, long_em27, attack ? 3 : 7);
 }
 
 /* 21F658 calls 2A8578 with a3=10 and t1=0. 2C7F00 emits 58:31
@@ -5302,9 +5308,7 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
  const int direct=(request->index==0xae||request->index==0xaf)&&street_attack_request(model,request);
  if((!charge&&request->mode)||
     (!charge&&!card&&!street_attack_request(model,request)&&!registered_attack_request(model,request->actor,request->index)&&
-     !timed_em0a_request(model,request->actor,request->index)&&
-     !(gh_effect_registered_em0a_melee_owner(model,request->actor,request->index)&&
-       w(request->actor->bytes+0x2f4)==0x00011500u)&&
+     !issued_md2_request(model,request->actor,request->index)&&
      !(r100_slide_owner(model,request->actor,request->index)&&
        !request->actor->bytes[0x2f4]&&request->actor->bytes[0x2f5]==0x19&&
        request->actor->bytes[0x2f6]==em0a_slide_phase(request->index)&&
@@ -7007,7 +7011,7 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
      .first_esp_child = -1,
      .provider_model =
          (r100_slide_owner(c->configuration_model, actor, c->request.index) ||
-          gh_effect_registered_em0a_melee_owner(c->configuration_model, actor, c->request.index) ||
+          registered_em0a_trail_owner(c->configuration_model, actor, c->request.index) ||
           shared_charge_owner(c->configuration_model, actor, c->request.index))
              ? c->configuration_model
              : NULL};
@@ -7918,10 +7922,9 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
        !em56_counter70_request(c, b) &&
        !registered_short_counter_effect(b->model, c->request.actor, c->request.index) &&
        !r100_slide_owner(b->model, c->request.actor, c->request.index) &&
-       !gh_effect_registered_em0a_melee_owner(b->model, c->request.actor, c->request.index) &&
        !(c->request.bank == 0x58 && !c->request.mode && c->request.selector == -1 &&
          c->configuration_nested_scale &&
-         timed_em0a_request(b->model, c->request.actor, c->request.index)) &&
+         issued_md2_request(b->model, c->request.actor, c->request.index)) &&
        !registered_em0a_charge_request(b->model, &c->request) &&
        !street_attack_request(b->model, &c->request) && !r203_evade_request(c, b) &&
        !paired_hold_request(c, b) && !r203_hold_request(c, b) && !r203_shield_request(c, b) &&
@@ -9032,45 +9035,25 @@ static int registered_md1_recoil_owner(const gh_actor_model *model,const gh_titl
  return registered_enemy_effect_owner(model,actor,0x203,1,0x570);
 }
 
-int gh_effect_registered_em0a_melee_owner(const gh_actor_model *model,
- const gh_title_player_view *actor,unsigned member)
+/* A published trail may outlive the C1 or the enemy's current action.
+ * Its resource, actor and original EST remain authoritative. */
+static int registered_em0a_trail_owner(const gh_actor_model *model, const gh_title_player_view *actor,
+                                       unsigned member)
 {
-  /* EM78's21D420 issues the same original CORE58:1E/22 and20/24
-  * MD2 groups. Capture the registered source without tying survivors to C1. */
-  return (member == 0x1d || member == 0x1e) &&
-         ((model&&model->motion_owner&&gh_r300_245_resource(&model->motion_owner->b)&&
-           actor==&model->enemy_entry->object.view) || registered_em0a_owner(model, actor) || (member == 0x1e && gh_enemy_r303_em78_wait_model(model) &&
-                                                  actor == &model->enemy_entry->object.view));
-}
-
-/* A live child may outlast the sequence that emitted it. Validate the
- * published MD2 resource here. At dispatch also require the issued 8CC or 8E4 call. */
-static int registered_em0a_trail_owner(const gh_actor_model *model,
- const gh_title_player_view *actor,unsigned member)
-{
-  /* Published CORE rows keep the registered physical EM0B/MD2 owner
-   * through subsequent AI and HP changes. Birth still matches the exact
-   * issued 8D8/8CC/8E4 SEQ and original flags in the Move record path. */
-  if ((member == 0x20 || member == 0x22 || member == 0x24 || member == 0x26) && model &&
-      model->motion_owner && gh_r300_245_resource(&model->motion_owner->b) &&
-      actor == &model->enemy_entry->object.view)
+  if (!em0a_attack_index(member) || !model || !model->enemy_entry ||
+      actor != &model->enemy_entry->object.view)
+    return 0;
+  if (model->motion_owner &&
+      (gh_r300_245_resource(&model->motion_owner->b) || gh_r702_md2_binding(&model->motion_owner->b)))
     return 1;
-  if((member==0x20||member==0x22||member==0x24)&&gh_enemy_r303_em78_wait_model(model)&&
-     actor==&model->enemy_entry->object.view)return 1;
-  /*EM1E MD4 executes the same21CD78 track and real58 EST members. */
-  if ((member == 0x20 || member == 0x22 || member == 0x24 || member == 0x26) && model &&
-      model->motion_owner && gh_r702_md2_binding(&model->motion_owner->b) &&
-      actor == &model->enemy_entry->object.view)
-    return 1;
-  if (member == 0x26)
-    return registered_enemy_effect_owner(model, actor, 0x20a, 2, 0x8e4) &&
-           gh_enemy_entry_model_is_r101_slide_owner(model);
-  if (member == 0x22 || member == 0x24)
-    return registered_enemy_effect_owner(model, actor, 0x20a, 2, 0x8f0) &&
-           gh_enemy_entry_model_is_r101_slide_owner(model);
-  if (member == 0x20)
-    return registered_enemy_effect_owner(model, actor, 0x20a, 2, 0x8ec);
-  return gh_effect_registered_em0a_melee_owner(model, actor, member);
+  if (gh_enemy_r303_em78_wait_model(model))
+    return member != 0x1d && member != 0x26;
+  const gh_enemy_entry *entry = model->enemy_entry;
+  /* EM02 and EM04 publish the same MD2 directory under different resource IDs. */
+  return (entry->request.object_kind == 0x202 || entry->request.object_kind == 0x204) &&
+         entry->request.dependency_kind == 0x20a && !entry->request.dependency_flags &&
+         entry->initialize.model.occurrence == 2 && entry->resource.file_extent >= 0x8f0 &&
+         gh_enemy_entry_model_has_registered_resource(model);
 }
 
 static int registered_arena_em0a(const gh_actor_model *model,const gh_title_player_view *actor)
@@ -9083,22 +9066,27 @@ static int registered_arena_em0a(const gh_actor_model *model,const gh_title_play
     entry->initialize.model.occurrence==2&&entry->resource.file_extent>=0x974;
 }
 
-const uint8_t *gh_effect_registered_em0a_timed_record(const gh_actor_model *model,
- const gh_title_player_view *actor)
+const uint8_t *gh_effect_registered_md2_attack_record(const gh_actor_model *model,
+                                                       const gh_title_player_view *actor, unsigned row)
 {
- if((!registered_arena_em0a(model,actor)&&!registered_em0a_trail_owner(model,actor,0x20))||
-    w(actor->bytes+0x2f4)!=0x00011500u||actor->bytes[0x17c3]>1)return NULL;
- /* Row 8E4+4 emits 20. Rank five uses a distinct SEQ and EST at +8. */
- const uint8_t *record=own_attack_record(model,0x8e4,10,0x20);
- if(!record&&registered_em0a_trail_owner(model,actor,0x24))
-    record=own_attack_record(model,0x8e4,10,0x24);
- /* 8CC/8D4 issues 58:22 at frame zero. Only part 16 is attached. */
- if(!record&&registered_em0a_trail_owner(model,actor,0x22))
-    record=own_attack_record(model,0x8cc,10,0x22);
- /* 8D8/8E0 publishes 58:26 on frame one with flags 3. */
- if(!record&&registered_em0a_trail_owner(model,actor,0x26))
-    record=own_attack_record(model,0x8d8,10,0x26);
- return record&&!record[6]&&!record[11]?record:NULL;
+  if (!model || !model->enemy_entry || actor != &model->enemy_entry->object.view || !actor->bytes ||
+      actor->size < 0x1898 || w(actor->bytes + 0x2f4) != 0x11500u)
+    return NULL;
+  const gh_actor_motion *m = model->motion_owner;
+  const gh_object_view *r = &model->enemy_entry->resource;
+  if (!m || m->b.model != model || m->b.resource != r->bytes || !r->file_extent_known ||
+      r->file_extent > r->size || m->b.resource_bytes != r->file_extent)
+    return NULL;
+  const gh_md2_attack_track *track = gh_md2_issued_strike(m, 0x11500u);
+  if (!track || (row && row != track->row))
+    return NULL;
+  const unsigned alternate = m->sequence_offset == w(r->bytes + track->row + 8);
+  const unsigned member = track->member[alternate];
+  if (!member || !registered_em0a_trail_owner(model, actor, member))
+    return NULL;
+  const uint8_t *record = issued_attack_record(model, track->row, track->row + (alternate ? 8 : 4), 10, 1,
+                                               member, track->frame, track->flags);
+  return record && !record[6] && !record[11] ? record : NULL;
 }
 
 int gh_effect_registered_em0a_charge_owner(const gh_actor_model *model,const gh_title_player_view *actor)

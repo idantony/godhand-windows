@@ -127,10 +127,10 @@ gh_effect_status gh_effect_create_r202_run_0014fb48(gh_effect_create_call *,cons
 gh_effect_status gh_effect_create_r203_evade_0014fb48(gh_effect_create_call *,const gh_effect_create_request *,uint32_t,const gh_actor_model *);
 /* Same original14FB48 configuration with the retained canonical R200 model.
  * Captures the original scale and model identity once, before factory retry. */
-/* Match the registered MD2 owner for the 1D sweep or 1E strike. */
-int gh_effect_registered_em0a_melee_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
-/* Original 21A538 timed strike, normal SEQ. Only valid at dispatch. */
-const uint8_t *gh_effect_registered_em0a_timed_record(const gh_actor_model *,const gh_title_player_view *);
+/* Original 21A538 attack, valid at dispatch. A cleared selector row is
+ * allowed on resume. A retained row must match the original C1. */
+const uint8_t *gh_effect_registered_md2_attack_record(const gh_actor_model *, const gh_title_player_view *,
+                                                      unsigned row);
 /* Real R607 EM42 frame-zero A4..A7 SEQ producer, including its queue receipt. */
 const uint8_t *gh_effect_r607_attack_record(const gh_actor_model *,const gh_title_player_view *);
 /* Published MD2 owner for original 224090 CORE58 charge effects. */

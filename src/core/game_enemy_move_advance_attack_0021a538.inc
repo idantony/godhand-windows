@@ -37,12 +37,12 @@ static int r300_245_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (half(p + 0x2f4) != 0x1500 || p[0x2f6] || p[0x2f7])
     return 0;
   if (s->substate67_stage == 161 && s->substate67_motion.active) {
-    static const uint16_t rows[] = {0x93c, 0x8d8, 0x918, 0x8cc, 0x924, 0x930, 0x8f0, 0x8e4};
-    for (unsigned i = 0; i < 8; i++)
-      if (s->reaction_resource_offset == rows[i])
+    for (unsigned i = 0; i < GH_MD2_ATTACK_COUNT; i++)
+      if (s->reaction_resource_offset == gh_md2_attacks[i].row)
         for (unsigned delta = 4; delta <= 8; delta += 4)
           if (gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
-                                                         s->runtime.motion, rows[i], rows[i] + delta, 0, 10,
+                                                         s->runtime.motion, gh_md2_attacks[i].row,
+                                                         gh_md2_attacks[i].row + delta, 0, 10,
                                                          0, 1))
             return 1;
     return 0;
@@ -1443,55 +1443,27 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
           const float face = number(word(p + 0x760));
           if (!isfinite(face))
             return stop(s, 0x21d0a0, GH_ACTOR_MOTION_UNSUPPORTED);
-          if (distance < 2.89f) {
-            static const uint16_t rows[] = {0x93c, 0x8d8, 0x918, 0x8cc};
-            const unsigned variant = random & 3u;
-            row = rows[variant];
-            power = (variant == 0 || variant == 2) ? 15 : 20;
-            shape = (variant == 0 || variant == 2) ? 2 : 0;
-            kind = variant == 0 ? 0x3e : variant == 1 ? 0x3c : 0x37;
-            if (variant & 1u) {
-              target = 0;
-              cue = 0xf6;
-            }
-          } else {
-            static const uint16_t rows[] = {0x8cc, 0x8cc, 0x924, 0x930};
-            const unsigned variant = random & 3u;
-            row = rows[variant];
-            if (variant < 2) {
-              target = 0;
-              cue = 0xf6;
-            }
-            if (variant == 3) {
-              power = 15;
-              shape = 12;
-            }
-          }
+          const gh_md2_attack_track *track = gh_md2_distance_choice(distance, random);
           if (face > number(0x3f060a92)) {
             if (gh_game_mt_next_0030f348(&init->random, &random))
               return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-            if (!(random % 3u)) { /* 21D194 DIVU */
-              row = 0x8f0;
-              power = 20;
-              shape = 0;
-              kind = 0x3e;
-              target = 0;
-              cue = 0xf6;
-            }
+            if (!(random % 3u)) /* 21D194 DIVU */
+              track = &gh_md2_attacks[GH_MD2_ANGLE];
           }
           if (heat > 1) {
             if (gh_game_mt_next_0030f348(&init->random, &random))
               return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
             if (random & 1u) {
-              row = 0x8e4;
-              power = 20;
-              shape = 0;
-              kind = 0x37;
-              target = 0;
-              cue = 0xf6;
+              track = &gh_md2_attacks[GH_MD2_TIMED];
               timed = 1;
             }
           }
+          row = track->row;
+          power = track->power;
+          shape = track->shape;
+          kind = track->hit_kind;
+          cue = track->cue;
+          target = cue ? 0 : UINT32_MAX;
         } else if (group_21ba1c) {
           /* 4371B0 selects 21BA1C. A second draw is used for its normal group. */
           /* 21BA30 tests the real left-hand shield. R205's native

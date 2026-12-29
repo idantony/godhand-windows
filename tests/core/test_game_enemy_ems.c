@@ -1109,7 +1109,7 @@ int main(int argc,char **argv)
                   word(model_data+0x8e4),word(model_data+0x8e8),0,10,0,1));
             CHECK(!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
             const gh_actor_model *model=motion->b.model;
-            const uint8_t *record=gh_effect_registered_em0a_timed_record(model,&stamp13->view);
+            const uint8_t *record=gh_effect_registered_md2_attack_record(model,&stamp13->view,0);
             CHECK(record&&word(record+4)==0x58000000u&&word(record+8)==0x0007ff20u);
             const gh_effect_create_request request={.bank=0x58,.index=0x20,.actor=&stamp13->view,.mode=0,.selector=-1};
             gh_effect_create_call call={0};
@@ -1118,7 +1118,7 @@ int main(int argc,char **argv)
             CHECK(gh_effect_create_actor_sequence_model_0014fb48(&call,&request,scale,model)==GH_EFFECT_UNSUPPORTED);
             motion->original_call.candidate_offset-=4;
             p[0x17c3]=1;
-            CHECK(!gh_effect_registered_em0a_timed_record(model,&stamp13->view));
+            CHECK(!gh_effect_registered_md2_attack_record(model,&stamp13->view,0));
             p[0x17c3]=0;
             CHECK(!gh_effect_create_actor_sequence_model_0014fb48(&call,&request,scale,model)&&
                   call.configuration_model==model&&call.active&&!memcmp(&init->random,&random,sizeof(random)));

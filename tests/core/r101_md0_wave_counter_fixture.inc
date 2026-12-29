@@ -1803,33 +1803,57 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
    C(!memcmp(&expected,&init->random,sizeof(expected)));
   }
  }
- for(unsigned variant=0;variant<4;variant++)for(unsigned side=0;side<=(variant!=0);side++){
-  memcpy(p,saved,actor->view.size);
-  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
-  put(p+0x2f4,0x11500);p[0x17c3]=(uint8_t)side;put(p+0x114,0x3f800000);
-  gh_actor_motion_call bind={0};
-  const unsigned row_id=variant==3?0x8d8:variant==2?0x8cc:0x8e4;
-  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row_id),
-    word(r.bytes+row_id+(variant?8:4)),0,10,2*side,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-  const unsigned member=variant==3?0x26:variant==2?0x22:variant?0x24:0x20;
-  const uint8_t *seq=r.bytes+m->sequence_offset,*record=seq+(word(seq+0x14)&0xffffu);
-  C(m->motion.frames==(variant==3?91:variant==2?61:77)&&word(seq+0x14)>>16==1&&
-    word(record+4)==(variant==3?0x58000001u:0x58000000u)&&
-    word(record+8)==((variant==3?0x3ff00u:0x7ff00u)|member)&&
-    gh_effect_registered_em0a_timed_record(live.model,&actor->view)==record);
-  gh_effect_create_call call={0};
-  gh_effect_create_request req={.actor=&actor->view,.bank=0x58,.selector=-1,.index=variant==2?0x24:(member^4u)};
-  C(gh_effect_create_actor_sequence_model_0014fb48(&call,&req,word(p+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
-  req.index=member;p[0x17c3]^=1;
-  C(!gh_effect_registered_em0a_timed_record(live.model,&actor->view)&&
-    gh_effect_create_actor_sequence_model_0014fb48(&call,&req,word(p+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
-  p[0x17c3]^=1;m->original_call.release_previous=0;
-  C(!gh_effect_registered_em0a_timed_record(live.model,&actor->view)&&
-    gh_effect_create_actor_sequence_model_0014fb48(&call,&req,word(p+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
-  m->original_call.release_previous=1;
-  C(!gh_effect_create_actor_sequence_model_0014fb48(&call,&req,word(p+0x114),live.model)&&call.active&&
-    call.configuration_model==live.model&&call.request.index==member&&!memcmp(&init->random,&expected,sizeof(expected)));
- }
+ /* Independent evidence for both issued columns, including frame-one sweeps. */
+ const struct {
+   unsigned row, member[2], frames, frame, flags;
+ } trails[] = {
+     {0x8e4, {0x20, 0x24}, 77, 0, 7}, {0x8cc, {0x1e, 0x22}, 61, 0, 7}, {0x8d8, {0x1d, 0x26}, 91, 1, 3}};
+ for (unsigned i = 0; i < 3; i++)
+   for (unsigned alt = 0; alt < 2; alt++)
+     for (unsigned side = 0; side < 2; side++) {
+       memcpy(p, saved, actor->view.size);
+       *m = (gh_actor_motion){.b = mb, .bound = 1, .complete = 1};
+       live.model->motion_owner = m;
+       put(p + 0x2f4, 0x11500);
+       p[0x17c3] = (uint8_t)side;
+       put(p + 0x114, 0x3f800000);
+       gh_actor_motion_call bind = {0};
+       const unsigned row_id = trails[i].row;
+       C(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &mb, word(r.bytes + row_id),
+                                                        word(r.bytes + row_id + (alt ? 8 : 4)), 0, 10,
+                                                        2 * side, 1) &&
+         !gh_actor_motion_call_step_002a8578(&bind) && bind.complete);
+       const unsigned member = trails[i].member[alt];
+       const uint8_t *seq = r.bytes + m->sequence_offset, *record = seq + (word(seq + 0x14) & 0xffffu);
+       C(m->motion.frames == trails[i].frames && word(seq + 0x14) >> 16 == 1 &&
+         word(record + 4) == (0x58000000u | trails[i].frame) &&
+         word(record + 8) == ((trails[i].flags << 16) | 0xff00u | member) &&
+         gh_effect_registered_md2_attack_record(live.model, &actor->view, 0) == record &&
+         gh_effect_registered_md2_attack_record(live.model, &actor->view, row_id) == record &&
+         !gh_effect_registered_md2_attack_record(live.model, &actor->view, trails[(i + 1) % 3].row));
+       ++enemy->entry.resource.source.generation;
+       C(!gh_effect_registered_md2_attack_record(live.model, &actor->view, 0));
+       --enemy->entry.resource.source.generation;
+       gh_effect_create_call call = {0};
+       gh_effect_create_request req = {
+           .actor = &actor->view, .bank = 0x58, .selector = -1, .index = trails[i].member[!alt]};
+       C(gh_effect_create_actor_sequence_model_0014fb48(&call, &req, word(p + 0x114), live.model) ==
+         GH_EFFECT_UNSUPPORTED);
+       req.index = member;
+       p[0x17c3] ^= 1;
+       C(!gh_effect_registered_md2_attack_record(live.model, &actor->view, 0) &&
+         gh_effect_create_actor_sequence_model_0014fb48(&call, &req, word(p + 0x114), live.model) ==
+             GH_EFFECT_UNSUPPORTED);
+       p[0x17c3] ^= 1;
+       m->original_call.release_previous = 0;
+       C(!gh_effect_registered_md2_attack_record(live.model, &actor->view, 0) &&
+         gh_effect_create_actor_sequence_model_0014fb48(&call, &req, word(p + 0x114), live.model) ==
+             GH_EFFECT_UNSUPPORTED);
+       m->original_call.release_previous = 1;
+       C(!gh_effect_create_actor_sequence_model_0014fb48(&call, &req, word(p + 0x114), live.model) &&
+         call.active && call.configuration_model == live.model && call.request.index == member &&
+         !memcmp(&init->random, &expected, sizeof(expected)));
+     }
  if(stamp==33){
   memcpy(p,saved,actor->view.size);*m=original_motion;live.model->motion_owner=old_owner;
   live.model->blend_globals=old_blend;

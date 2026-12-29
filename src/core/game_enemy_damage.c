@@ -6061,10 +6061,13 @@ static int registered_default_heat_activation(const gh_enemy_actor *enemy,
            (t>22&&t<=36&&arena_motion_sample(m,p,0x19c,10,5,t<31?0:0x10));
 }
 
-const gh_md2_attack_track gh_md2_attacks[8]={
-    {0x93c,58,4},{0x8d8,91,6},{0x918,54,4},{0x8cc,61,5},
-    {0x924,71,4},{0x930,105,4},{0x8f0,51,4},{0x8e4,77,7}
-};
+/* 21CD78 selector order. Keep the clip, interrupt sample and 14FB48
+ * cue together. The issued sequence column survives later Heat changes. */
+const gh_md2_attack_track gh_md2_attacks[GH_MD2_ATTACK_COUNT] = {
+    {0x93c, 58, 4, 15, 2, 0x3e, 0, {0}, 0, 0},    {0x8d8, 91, 6, 20, 0, 0x3c, 0xf6, {0x1d, 0x26}, 1, 3},
+    {0x918, 54, 4, 15, 2, 0x37, 0, {0}, 0, 0},    {0x8cc, 61, 5, 20, 0, 0x37, 0xf6, {0x1e, 0x22}, 0, 7},
+    {0x924, 71, 4, 20, 0, 0x37, 0, {0}, 0, 0},    {0x930, 105, 4, 15, 12, 0x37, 0, {0}, 0, 0},
+    {0x8f0, 51, 4, 20, 0, 0x3e, 0xf6, {0}, 0, 0}, {0x8e4, 77, 7, 20, 0, 0x37, 0xf6, {0x20, 0x24}, 0, 7}};
 
 /* 21A538 has already selected the attack. A later change in Heat or
  * rank must not reselect a column or pair a MOT with a different row. */
@@ -6087,7 +6090,7 @@ const gh_md2_attack_track *gh_md2_attack_pair(const uint8_t *resource, size_t si
  * Keep the reverse strike outside 21A538's selectable short attacks. */
 const gh_md2_attack_track *gh_md2_issued_strike(const gh_actor_motion *m, uint32_t prior)
 {
-  static const gh_md2_attack_track reverse = {0x8fc, 61, 4};
+  static const gh_md2_attack_track reverse = {.row=0x8fc, .frames=61, .intervals=4};
   if (!m || !m->sequence_valid || !m->b.resource)
     return NULL;
   const uint8_t *data = m->b.resource;

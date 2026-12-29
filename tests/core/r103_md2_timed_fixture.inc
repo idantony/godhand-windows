@@ -303,8 +303,8 @@ static int check_r103_md2_timed(gh_enemy_ems *owner,gh_game_init_state *init,
  const uint8_t *seq=resource.bytes+m->sequence_offset,*record=seq+0xac;
  gh_title_player_view clone=actor->view;
  CHECK(word(seq+0x14)==0x000100ac&&seq[0x1c]==1&&!word(record)&&word(record+4)==0x58000000&&
-  word(record+8)==0x0007ff20&&gh_effect_registered_em0a_timed_record(model,&actor->view)==record&&
-  !gh_effect_registered_em0a_timed_record(model,&clone));
+  word(record+8)==0x0007ff20&&gh_effect_registered_md2_attack_record(model,&actor->view,0)==record&&
+  !gh_effect_registered_md2_attack_record(model,&clone,0));
  CHECK((word(p+0x3ac)>>16)==1&&word(p+0x3b0)==0x2058&&!word(p+0x3b4)&&word(p+0x3b8)==0x7ff);
  gh_actor_motion bound=*m;
  uint8_t packet[14],mask[32];const uint8_t *slots=effects->storage.emitters+0x26000;

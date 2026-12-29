@@ -309,9 +309,9 @@ static int check_em0a_turn_choice(const gh_enemy_actor_bindings *bindings,
     CHECK(rc&&timed.frontier==0x26ea50&&timed.reaction_resource_offset==0x8e4&&
         motion->original_call.complete&&motion->original_call.release_previous&&
         motion->original_call.blend_frames==10&&motion->sequence_offset==word(res->bytes+0x8e8)&&
-        gh_effect_registered_em0a_timed_record(&enemy->entry.initialize.model.model,&actor->view));
+        gh_effect_registered_md2_attack_record(&enemy->entry.initialize.model.model,&actor->view,0));
     motion->original_call.release_previous=0;
-    CHECK(!gh_effect_registered_em0a_timed_record(&enemy->entry.initialize.model.model,&actor->view));
+    CHECK(!gh_effect_registered_md2_attack_record(&enemy->entry.initialize.model.model,&actor->view,0));
     motion->original_call.release_previous=1;
     memcpy(b.entry.save.bytes+0x1c,saved_heat,2);
     enemy->entry.request=previous;

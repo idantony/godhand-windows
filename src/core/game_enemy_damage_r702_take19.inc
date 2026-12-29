@@ -21,13 +21,7 @@ static int r702_md2_take19_melee_pair(const gh_actor_motion *m)
       m->start_frame_bits || m->blend_frames != 10 || m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, m->flags, 1, 0))
     return 0;
-  static const unsigned rows[] = {0x93c, 0x8d8, 0x918, 0x8cc, 0x924, 0x930, 0x8f0, 0x8e4};
-  const uint8_t *r = m->b.resource;
-  for (unsigned i = 0; i < sizeof rows / sizeof *rows; i++)
-    if (m->motion.offset == word(r + rows[i]) &&
-        (m->sequence_offset == word(r + rows[i] + 4) || m->sequence_offset == word(r + rows[i] + 8)))
-      return 1;
-  return 0;
+  return gh_md2_issued_strike(m, 0x11500u) != NULL;
 }
 /*43AC7C/43AF0C map20D to23BC30/23C9F8. The original MD2
  *6B selects nine rowsB84..BC4;6C selects sixB84..BAC. The issued
@@ -36,11 +30,8 @@ static int r702_md2_take19_wait_pair(const gh_actor_motion *m, unsigned state)
 {
   if (!gh_r702_md2_binding(&m->b) || m->blend_frames != 10 || (state != 0x6b00 && state != 0x6c00))
     return 0;
-  const unsigned end = state == 0x6c00 ? 0xbb4u : 0xbccu;
-  for (unsigned row = 0xb84; row < end; row += 8)
-    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, row))
-      return 1;
-  return 0;
+  return gh_md2_wait_pair(m->b.resource, m->b.resource_bytes, m->motion.offset,
+                          m->sequence_offset, state == 0x6c00) != 0;
 }
 /* The unarmed201 placements retain their own rest, turn or6B/6C C1.
  * State eligibility is checked independently before the real Take debit. */

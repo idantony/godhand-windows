@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_R300_WAVE245_H
 #define GH_GAME_ACTOR_MOTION_R300_WAVE245_H
 #include "game_actor_motion_r300_at2.h"
+#include "game_enemy_md2_attacks.h"
 /* The actual REL0EC8 stamp1 retains physical EM0B's MD2 resource.
  * Logical245 dispatches437150 to21CD78, not the default MD0 selector. */
 static inline int gh_r300_245_resource(const gh_actor_motion_bindings *b)
@@ -36,13 +37,7 @@ static inline int gh_r300_245_attack_pair(const gh_actor_motion_bindings *b, siz
 {
   if (!gh_r300_245_resource(b))
     return 0;
-  static const uint16_t rows[] = {0x93c, 0x8d8, 0x918, 0x8cc, 0x924, 0x930, 0x8f0, 0x8e4};
-  for (unsigned i = 0; i < 8; i++)
-    if (mot == gh_r202_entry_word(b->resource + rows[i]) &&
-        (seq == gh_r202_entry_word(b->resource + rows[i] + 4) ||
-         seq == gh_r202_entry_word(b->resource + rows[i] + 8)))
-      return 1;
-  return 0;
+  return gh_md2_attack_pair(b->resource, b->resource_bytes, mot, seq) != NULL;
 }
 static inline int gh_r300_245_attack_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                                 uint32_t start, unsigned blend, uint16_t flags)

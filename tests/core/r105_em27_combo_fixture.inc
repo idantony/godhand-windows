@@ -1423,11 +1423,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   put(a+0x2f4,0x11500);
   C(!gh_actor_motion_call_open_parameters_002a8578(&strike,m,&m->b,word(resource->bytes+0x8e4),
     word(resource->bytes+0x8e8),0,10,2,1)&&!gh_actor_motion_call_step_002a8578(&strike)&&strike.complete);
-  const uint8_t *record=gh_effect_registered_em0a_timed_record(live.model,&actor->view);
+  const uint8_t *record=gh_effect_registered_md2_attack_record(live.model,&actor->view,0);
   C(record&&!word(record)&&word(record+4)==0x58000000&&word(record+8)==0x0007ff20);
-  a[0x17c3]=0;C(!gh_effect_registered_em0a_timed_record(live.model,&actor->view));a[0x17c3]=1;
-  m->original_call.flags=0;C(!gh_effect_registered_em0a_timed_record(live.model,&actor->view));
-  m->original_call.flags=2;C(gh_effect_registered_em0a_timed_record(live.model,&actor->view)==record);
+  a[0x17c3]=0;C(!gh_effect_registered_md2_attack_record(live.model,&actor->view,0));a[0x17c3]=1;
+  m->original_call.flags=0;C(!gh_effect_registered_md2_attack_record(live.model,&actor->view,0));
+  m->original_call.flags=2;C(gh_effect_registered_md2_attack_record(live.model,&actor->view,0)==record);
   /* On either side of frame 61 the same 8E4 can be interrupted.
    * A mask from the other interval must not authenticate the hit. */
   const unsigned recovery=md2_fifth?61:59;

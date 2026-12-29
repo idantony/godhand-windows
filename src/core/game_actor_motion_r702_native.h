@@ -2,6 +2,7 @@
 #define GH_GAME_ACTOR_MOTION_R702_NATIVE_H
 #include "game_actor_motion.h"
 #include "game_enemy_recovery_rows.h"
+#include "game_enemy_md2_attacks.h"
 #include "game_enemy_placement_flags.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
@@ -240,12 +241,8 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
            (sequence == gh_r702_word(b->resource + 0x8f4) || sequence == gh_r702_word(b->resource + 0x8f8));
   if (gh_r702_md2_binding(b) && state == 0x1500 && phase <= 1 && !variant && blend == 10) {
     /*437150[20D-202] ==437150[20A-202] ==21CD78. EM1E has the same eight tracks. */
-    static const unsigned rows[] = {0x93c, 0x8d8, 0x918, 0x8cc, 0x924, 0x930, 0x8f0, 0x8e4};
-    for (unsigned i = 0; i < 8; i++)
-      if (motion == gh_r702_word(b->resource + rows[i]) &&
-          (sequence == gh_r702_word(b->resource + rows[i] + 4) ||
-           sequence == gh_r702_word(b->resource + rows[i] + 8)))
-        return 1;
+    if (gh_md2_attack_pair(b->resource, b->resource_bytes, motion, sequence))
+      return 1;
   }
   if (gh_r702_md2_binding(b)) {
     /*43AC7C/43AF0C map20D to23BC30/23C9F8, the real MD2 tables. */

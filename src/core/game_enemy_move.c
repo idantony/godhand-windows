@@ -2124,38 +2124,6 @@ static int em0a_slide_sequence(const gh_enemy202_move *s,const uint8_t *p,
 /* The queued 58:1D packet is authored by EM02's shared EM0A attack row.
  * Bind it to its actual registered model and immutable SEQ producer, rather
  * than the room or the actor's current personal skill. */
-static const uint8_t *registered_em0a_melee_record(const gh_enemy202_move *s,const uint8_t *p)
-{
- if(s->pending_ai_pc!=0x21a538||word(p+0x2f4)!=0x00011500u||!s->runtime.motion||
-    (word(p+0x564)!=0x20a&&!gh_r300_245_attack_bound(s->runtime.motion)&&!gh_r702_md2_binding(&s->runtime.motion->b)&&
-     !gh_enemy_r303_em78_wait_model(s->runtime.motion->b.model)))return NULL;
- const gh_actor_motion *motion=s->runtime.motion;
- const gh_object_view *resource=&s->runtime.entry->resource;
- if(motion->b.model!=&s->runtime.entry->initialize.model.model||
-    motion->b.model->motion_owner!=motion||motion->b.work!=s->runtime.entry->b.work||
-    motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
-    !motion->bound||!motion->complete||!motion->sequence_valid||
-    motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent||
-    !resource->bytes||!resource->file_extent_known||resource->file_extent>resource->size||
-    resource->file_extent<0x8e0)return NULL;
- /* The same MD2 selector can publish 1E on sample zero or 1D on
-  * sample one. Match the SEQ issued with this exact motion. */
- const int strike=motion->motion.offset==word(resource->bytes+0x8cc);
- const size_t row=strike?0x8cc:0x8d8;
- const unsigned member=strike?0x1e:0x1d;
- if(motion->motion.offset!=word(resource->bytes+row)||
-    motion->sequence_offset!=word(resource->bytes+row+4)||
-    !gh_effect_registered_em0a_melee_owner(motion->b.model,&s->runtime.entry->object.view,member))return NULL;
- const size_t seq=motion->sequence_offset;
- if(seq>resource->file_extent||resource->file_extent-seq<0x20)return NULL;
- const uint8_t *source=resource->bytes+seq;const size_t offset=half(source+0x14);
- if(memcmp(source,"SEQ\0",4)||source[0x1c]!=1||half(source+0x16)!=1||offset<0x20||
-    offset>resource->file_extent-seq||resource->file_extent-seq-offset<12)return NULL;
- const uint8_t *record=source+offset;
- return !word(record)&&half(record+4)==(strike?0:1)&&!record[6]&&record[7]==0x58&&
-    record[8]==member&&record[9]==0xff&&record[10]==(strike?7:3)&&!record[11]?record:NULL;
-}
-
 static int r103_arena_boss(const gh_enemy_entry *enemy)
 {
  return enemy->request.entry_number<2&&
@@ -3708,32 +3676,15 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const int west_escape=s->pending_ai_pc==0x25bcc0&&r100_west_short_grab(work,p)&&p[0x2f7]==1;
     const int escape=arena_escape||story_escape||wave4_escape||west_escape||
         (s->pending_ai_pc==0x25bcc0&&dependency==0x200&&half(p+0x640)==20);
-    const int r102_em0a=s->pending_ai_pc==0x21a538&&r102_gate_em0a(work,p);
-    const int arena_em0a=s->pending_ai_pc==0x21a538&&r103_arena_em0a(s->runtime.entry);
-    const int west_em0a=s->pending_ai_pc==0x21a538&&work->room==0x100&&dependency==0x20a&&
-        !half(p+0x640)&&p[0x1650]==3;
-    const uint8_t *md2_record=registered_em0a_melee_record(s,p);
-    /* 21A538 can resume the 8D8 sweep on the next tick after its
-     * selector scratch was reset. The published MOT and SEQ still own it. */
-    const int upper=s->pending_ai_pc==0x21a538&&dependency==0x20a&&work->room==0x101&&
-        !md2_record&&gh_enemy_entry_model_is_r101_slide_owner(&s->runtime.entry->initialize.model.model);
-    /*EM1E MD4/EM76 MD1 retain the original20D MD2 directory.
-     *Reuse its registered owner plus exact issued MOT/SEQ record, not
-     *20A's species tag or a per-Move selector scratch which can reset.
-     *The same model-aware path owns normal20 and Heat22/24/26 below. */
-    const int native_md2_timed =
-        s->pending_ai_pc == 0x21a538 && (gh_r702_md2_binding(&s->runtime.motion->b)||
-          gh_r300_245_attack_bound(s->runtime.motion)) &&
-        gh_effect_registered_em0a_timed_record(&s->runtime.entry->initialize.model.model,
-                                               &s->runtime.entry->object.view);
-    const int timed_strike =
-        native_md2_timed ||
-        (s->pending_ai_pc == 0x21a538 && dependency == 0x20a &&
-         (s->reaction_resource_offset == 0x8e4 ||
-          (upper && (s->reaction_resource_offset == 0x8cc ||
-                     gh_effect_registered_em0a_timed_record(&s->runtime.entry->initialize.model.model,
-                                                            &s->runtime.entry->object.view)))));
-    const int em0a=west_em0a||r102_em0a||arena_em0a||md2_record||timed_strike;
+    /* 21F658 has already selected the MOT and one of its two SEQs.
+     * 14FB48 consumes that selection even after the selector was cleared. */
+    const gh_actor_model *md2_model = &s->runtime.entry->initialize.model.model;
+    const uint8_t *md2_record =
+        s->pending_ai_pc == 0x21a538 && s->runtime.motion == md2_model->motion_owner && half(p + 0x3ae) &&
+                p[0x3b0] == 0x58
+            ? gh_effect_registered_md2_attack_record(md2_model, &s->runtime.entry->object.view,
+                                                     s->reaction_resource_offset)
+            : NULL;
     /* EM76/20F's D10 approach SEQ starts with the same 58:5D record
      * as the early EM0F route. Its exact owner and D10 pair are distinct. */
     const int r700_trail =
@@ -4073,15 +4024,15 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     }
     if (!r302_signal_fx && !melee_fx && !em60_fx && !em4f_fx && !arrival_row && !r202_melee_record && !r203_evade_record && !ranged_index &&
         !registered_devil_grab && !registered_devil_hold && !registered_devil_melee && !canonical_escape &&
-        !md2_record && !timed_strike && !charge && !charge_records && !em03_ranged && !em03_approach &&
+        !md2_record && !charge && !charge_records && !em03_ranged && !em03_approach &&
         !em50_strike &&
         !em03_combo && !r104_melee && !explicit_root && !pincer_charge && !flank_lunge && !route &&
         !lunge && !em0f_strike && !wave4_short && !wave4_escape && !r101 && !r102 && !r102_em02 &&
-        !west_em02 && !r200_em02 && !registered_sequence && !r102_em0a && !story_escape && !em1a_trail &&
+        !west_em02 && !r200_em02 && !registered_sequence && !story_escape && !em1a_trail &&
         !r200_trail && !r105 && !arena && !arena_boss_attack && !paired_boss && !arena_escape &&
-        !formation && !arena_slide && !bound_slide && !arena_em0a &&
+        !formation && !arena_slide && !bound_slide &&
         ((!devil && !devil_grab && !devil_hold && !devil_ranged && !devil_melee && !devil_combo &&
-          !escape && !em0a &&
+          !escape &&
           (s->pending_ai_pc != 0x21a538 ||
            (dependency != 0x200 && (dependency != 0x203 || half(p + 0x640) != 19)))) ||
          work->room != 0x100))
@@ -4120,12 +4071,6 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     gh_effect_create_call *call=&s->death_effect_create;
     gh_effect_create_bindings bindings=s->impact_bindings;
     bindings.model=&s->runtime.entry->initialize.model.model;
-    const uint8_t *timed_record=NULL;
-    if(count&&timed_strike){
-        timed_record=gh_effect_registered_em0a_timed_record(bindings.model,actor);
-        if(count!=1||!timed_record||s->runtime.motion!=bindings.model->motion_owner)
-            return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
-    }
     for(;s->death_effect_cursor<count;s->death_effect_cursor++){
         const uint8_t *entry=p+0x3b0+s->death_effect_cursor*12;
         const uint8_t flags=entry[9];
@@ -4136,7 +4081,6 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
                                 : transform_root      ? transform_root
                                 : r300_md3_fx          ? r300_md3_fx
                                 : md2_record          ? md2_record
-                                : timed_record        ? timed_record
                                 : registered_sequence ? registered_sequence_record
                                 : linked_effect       ? linked_record
                                                       : slide_record;
@@ -4202,12 +4146,6 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
            mode||flags!=5u))return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
         if(flank_lunge&&(entry[0]!=0x58||mode||
            !((entry[1]==0x34&&flags==7u)||(entry[1]==0x4f&&flags==5u))))
-            return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
-        const int em0a_strike=entry[1]==0x1e&&flags==7u;
-        const int em0a_sweep=(r102_em0a||arena_em0a||md2_record)&&entry[1]==0x1d&&flags==3u;
-        const int em0a_west_pair=west_em0a&&!p[0x2f4]&&p[0x2f5]==0x15&&p[0x2f6]==1&&
-            !p[0x2f7]&&entry[1]==0x24&&flags==7u;
-        if(em0a&&(entry[0]!=0x58||mode||(!em0a_strike&&!em0a_sweep&&!em0a_west_pair&&!timed_record)))
             return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
         if(charge&&(entry[0]!=0x58||entry[1]!=0x1a||mode||flags!=7u))
             return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -4302,7 +4240,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
                     ? gh_effect_create_enemy_death_part0_00306900(call, actor, mode)
                 : (r302_signal_fx || r300_md3_fx || melee_fx || em60_fx || em4f_fx || arrival_row ||
                    street_ranged || street_combo || street_melee || devil222_far || registered_sequence ||
-                   r200_em02 || bound_slide || md2_record || timed_record ||
+                   r200_em02 || bound_slide || md2_record ||
                    ((charge || charge_records) &&
                     (gh_effect_registered_em0a_charge_owner(bindings.model, actor) ||
                      gh_r202_charge_model(bindings.model, actor))))

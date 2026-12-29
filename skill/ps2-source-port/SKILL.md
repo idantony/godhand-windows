@@ -434,6 +434,17 @@ unchanged while a transition owns input. Check the actual fade counter
 and any intermediate menu before trying another route. A stopped frame
 can expose an unrelated sound or actor update after the action succeeded.
 
+When multiple callers keep copies of a motion or selector table, run
+`scripts/review-repeated-tables.py src/core` on the authored source tree.
+It groups flat literal integer arrays in order and retains duplicate choices.
+Check the original probability and override order before sharing one descriptor
+between selection, motion validation, effects and hit interruption. Verify
+both sequence columns independently. A cleared selector can be recovered
+from the issued motion and sequence. Reject contradictory retained input.
+After dispatch, validate surviving effects by resource, serial and authored
+record even after the actor starts another motion. Cross-test different
+resource IDs, both mirrors, interrupted creation and natural expiry.
+
 For a switch with many selectors, recover the range check, index bias,
 default branch and any recovery or guard calls that run before the jump.
 Use `scripts/group-dispatch-targets.py BOOT.ELF ADDRESS COUNT --first 1`
