@@ -1,6 +1,7 @@
 #ifndef GH_R702_TAKE19_WALL_H
 #define GH_R702_TAKE19_WALL_H
 #include "game_actor_motion_r702_lethal19.h"
+#include "game_enemy_hit_reaction.h"
 #include "game_actor_motion_r701_melee.h"
 #include "game_actor_motion_r700_wave_take19.h"
 /* R701 EM1D, EMS 203 with TXE 22A. 2511FC/2513F4 select 578/59C
@@ -35,16 +36,8 @@ static inline unsigned gh_r702_19_wall_row(const gh_actor_motion_bindings *b, in
   const uint8_t *p = b->model->root.bytes;
   if ((gh_r702_word(p + 0x2f4) & 0xffffu) != 0x401 || p[0x2f6] < 2 || p[0x2f6] > 5 || p[0x2f7] > 1)
     return 0;
-  /*43F110/310/510/710[20D-205] select2512C8/25144C/25176C/2518C8.
-   * Native MD2 keeps A30/A50 primary and A38/A58 recovery rows. */
-  /*43F110/310/510/710[dep-202]:20F and226 share EM11 wall rows. */
-  if(gh_r700_em26_take19_resource(b))return (p[0x2f7]?0xe94u:0xe74u)+(recovery?8u:0u);
-  if(gh_r702_md2_binding(b))return (p[0x2f7]?0xa50u:0xa30u)+(recovery?8u:0u);
-  if (gh_stage7_take19_em24(b))
-    return (p[0x2f7] ? 0x16f8u : 0x16d8u) + (recovery ? 8u : 0u);
-  if (gh_stage7_take19_em25(b))
-    return (p[0x2f7] ? 0x12c0u : 0x12a0u) + (recovery ? 8u : 0u);
-  return (p[0x2f7] ? 0x59cu : 0x578u) + (recovery ? 12u : 0u);
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  return e && b->work ? gh_enemy_wall_row(e->b.boot_elf, e->b.boot_elf_bytes, p, b->work->room, recovery) : 0;
 }
 static inline int gh_r702_19_wall_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                              size_t sequence, uint32_t start, unsigned blend,

@@ -170,7 +170,7 @@ static inline int gh_r700_em0f_getup_paid(const gh_actor_motion_bindings *b)
     return 0;
   if (before == hp + power)
     return 1;
-  const unsigned wall = gh_r700_wall_debit(((const uint8_t *)b->work)[0x5b1]);
+  const unsigned wall = gh_enemy_wall_debit(((const uint8_t *)b->work)[0x5b1]);
   return wall && before == hp + power + wall && before <= (gh_r702_word(p + 0x548) & 0xffffu) &&
          gh_r702_word(p + 0x17a4) >= power && gh_r702_word(p + 0x17a8) >= power;
 }

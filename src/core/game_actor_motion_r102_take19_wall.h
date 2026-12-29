@@ -55,7 +55,7 @@ static inline int gh_r102_take19_receipt_resource(const gh_actor_motion_bindings
       b->resource != e->resource.bytes || b->resource_bytes != e->resource.file_extent ||
       !enemy->r102_wall19.source || enemy->r102_wall19.source->bytes != enemy->r102_wall19.source_bytes ||
       enemy->r102_wall19.stage > 8 ||
-      enemy->r102_wall19.debit != (paid ? 0 : gh_r700_wall_debit(enemy->r102_wall19.stage)) ||
+      enemy->r102_wall19.debit != (paid ? 0 : gh_enemy_wall_debit(enemy->r102_wall19.stage)) ||
       !enemy->r102_wall19.saved || enemy->r102_wall19.saved > gh_r102_wall_half(p + 0x548) ||
       (enemy->r102_wall19.power != 10 && enemy->r102_wall19.power != 20) ||
       enemy->r102_wall19.before != (enemy->r102_wall19.saved > enemy->r102_wall19.power

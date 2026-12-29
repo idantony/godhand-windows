@@ -328,7 +328,8 @@ static int recoil_ground_sample(const gh_enemy202_move *s)
     return 1;
   if (s->pending_ai_pc == 0x2508d8)
     return completed_registered_motion_call(s, 0, 3, m->flags) &&
-           (gh_late19_bound_wall(m) ||
+           (gh_actor_motion_bound_md2_wall(m) || gh_actor_motion_md2_wall_landing(m) ||
+            gh_late19_bound_wall(m) ||
             (gh_late19_bound_wall_tail(m) && gh_enemy_late_boss_19_retained(s->enemy, s->player)) ||
             bound_recovery_row(s, 0x584) || bound_recovery_row(s, 0x5a8) || bound_recovery_row(s, 0x578) ||
             bound_recovery_row(s, 0x59c) ||

@@ -86,6 +86,47 @@ static uint32_t word(const uint8_t *bytes)
 
 static int check_enemy_hit_dispatch(const uint8_t *elf, size_t elf_size)
 {
+  /* Exercise resource selection independently from identity and payment.
+   * 20A and 250 share the MD2 labels. 222 used to be read for 20A. */
+  uint8_t body[0x17b8] = {0};
+  static const struct {
+    uint32_t dependency;
+    unsigned front, rear, stride;
+  } wall_pairs[] = {{0x20a, 0xa30, 0xa50, 8},   {0x250, 0xa30, 0xa50, 8}, {0x222, 0x578, 0x59c, 12},
+                    {0x203, 0x578, 0x59c, 12},  {0x226, 0xe74, 0xe94, 8}, {0x224, 0x16d8, 0x16f8, 8},
+                    {0x225, 0x12a0, 0x12c0, 8}, {0x200, 0x578, 0x59c, 12}};
+  for (size_t i = 0; i < sizeof(wall_pairs) / sizeof(*wall_pairs); ++i) {
+    memcpy(body + 0x564, &wall_pairs[i].dependency, 4);
+    for (unsigned face = 0; face < 2; ++face) {
+      body[0x2f7] = (uint8_t)face;
+      const unsigned first = face ? wall_pairs[i].rear : wall_pairs[i].front;
+      CHECK(gh_enemy_wall_row(elf, elf_size, body, 0, 0) == first);
+      CHECK(gh_enemy_wall_row(elf, elf_size, body, 0, 1) == first + wall_pairs[i].stride);
+    }
+  }
+  CHECK(!gh_enemy_wall_row(elf, elf_size, body, 0x801, 0));
+  memcpy(body + 0x564, &(uint32_t){0x279}, 4);
+  body[0x2f7] = 0;
+  CHECK(gh_enemy_wall_row(elf, elf_size, body, 0, 1) == 0x20bc);
+  body[0x54a] = 1;
+  CHECK(gh_enemy_wall_row(elf, elf_size, body, 0, 1) == 0x20b4);
+  CHECK(!gh_enemy_wall_row(elf, 0, body, 0, 0) && !gh_enemy_wall_row(elf, elf_size, body, 0, 2));
+  body[0x2f7] = 2;
+  CHECK(!gh_enemy_wall_row(elf, elf_size, body, 0, 0));
+
+  body[0x548] = 100;
+  memcpy(body + 0x17b4, &(uint32_t){25}, 4);
+  memcpy(body + 0x17ac, &(uint32_t){36}, 4);
+  CHECK(gh_enemy_paid_hit_with_extra(body, 25, 10) && !gh_enemy_paid_hit(body, 25));
+  CHECK(!gh_enemy_paid_hit_with_extra(body, 25, 9) && !gh_enemy_paid_hit_with_extra(body, 20, 15));
+  body[0x54a] = 0;
+  CHECK(!gh_enemy_paid_hit_with_extra(body, 25, 10));
+  body[0x17ac] = 32;
+  CHECK(gh_enemy_paid_hit_with_extra(body, 25, 10) && !gh_enemy_paid_hit(body, 25));
+  body[0x17ac] = 24;
+  CHECK(gh_enemy_paid_hit(body, 25) && gh_enemy_paid_hit_with_extra(body, 25, UINT32_MAX));
+  body[0x17ac] = 101;
+  CHECK(!gh_enemy_paid_hit_with_extra(body, 25, UINT32_MAX));
   /* Representative targets from the supplied boot image's 0x4314c0 table. */
   static const struct {
     unsigned effect;

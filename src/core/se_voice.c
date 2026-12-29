@@ -14760,9 +14760,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     if(arena&&(h(wall->pending_sound.sequence_record)!=1||!birth_source_known)){
      drop(s,(int)index,0);return unsupported(s,0x2cbf78);
     }
-    const int north=!bank&&origin->model==model&&birth_source_known&&
-        h(wall->pending_sound.sequence_record)==1&&
-        (gh_actor_motion_bound_md1_wall(wall)||gh_actor_motion_bound_em27_wall(wall));
+    const int issued_wall =
+        !bank && origin->model == model && birth_source_known &&
+        h(wall->pending_sound.sequence_record) == 1 &&
+        (gh_actor_motion_bound_md1_wall(wall) || gh_actor_motion_bound_em27_wall(wall) ||
+         (origin->program == program && key == &wall->pending_sound &&
+          gh_actor_motion_bound_md2_wall(wall)));
     const int r104=!bank&&origin->model==model&&birth_source_known&&
         h(wall->pending_sound.sequence_record)==1&&gh_actor_motion_bound_r104_wall(wall);
     const int late = !bank && origin->model == model && birth_source_known &&
@@ -14772,7 +14775,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
         !bank && origin->model == model && birth_source_known && key == &wall->pending_sound &&
         origin->program == program && gh_r102_wall_bound(wall) &&
         !memcmp(wall->pending_sound.sequence_record, (const uint8_t[12]){1, 0, (uint8_t)program}, 12);
-    if (transform || arena || north || r104 || late || r102 || gh_actor_motion_bound_em00_wall(wall)) {
+    if (transform || arena || issued_wall || r104 || late || r102 || gh_actor_motion_bound_em00_wall(wall)) {
       v->sequence_r102_wall = (uint8_t)r102;
       if (r102)
         v->r102_wall_handle = model->enemy_entry->handle;

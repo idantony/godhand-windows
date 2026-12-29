@@ -2,13 +2,20 @@
 #define GH_GAME_ENEMY_HIT_REACTION_H
 #include "../assets/elf_file_span.h"
 
-/* The raw amount survives saturation at zero. A retried Take and its
- * following Move must agree on the same pre-hit balance and debit. */
-static inline int gh_enemy_paid_hit(const uint8_t *p, unsigned power)
+/* 28FB88 saturates each debit at zero. A later wall hit keeps the
+ * first hit's saved HP and raw power. Subtract in order so the sum
+ * of two untrusted amounts cannot wrap. */
+static inline int gh_enemy_paid_hit_with_extra(const uint8_t *p, unsigned power, unsigned extra)
 {
   const unsigned before = gh_elf_le32(p + 0x17ac);
+  const unsigned after = before > power ? before - power : 0u;
   return before && before <= gh_elf_le16(p + 0x548) && power && gh_elf_le32(p + 0x17b4) == power &&
-         gh_elf_le16(p + 0x54a) == (before > power ? before - power : 0u);
+         gh_elf_le16(p + 0x54a) == (after > extra ? after - extra : 0u);
+}
+
+static inline int gh_enemy_paid_hit(const uint8_t *p, unsigned power)
+{
+  return gh_enemy_paid_hit_with_extra(p, power, 0);
 }
 
 /* Original switch tables contain labels, not callable functions. A missing
@@ -25,6 +32,71 @@ static inline uint32_t gh_enemy_switch_target(const void *elf, size_t size, uint
 static inline uint32_t gh_enemy_live_target(const void *elf, size_t size, unsigned effect)
 {
   return gh_enemy_switch_target(elf, size, 0x431780, 0x55, effect - 1u, 0x20bd6c);
+}
+
+/* 2508D8. Each face and recovery stage has a separate switch at
+ * 43F110 + 200*face + 400*recovery. Index the current dependency, not
+ * the placement or the model originally requested. The result identifies
+ * a contiguous motion/sequence pair. Special candidates fail closed. */
+static inline unsigned gh_enemy_wall_row(const void *elf, size_t bytes, const uint8_t *p, unsigned room,
+                                         unsigned recovery)
+{
+  static const uint32_t fallback[2][2] = {{0x2511fc, 0x2513f4}, {0x251718, 0x251898}};
+  const unsigned face = p[0x2f7];
+  if (face > 1 || recovery > 1)
+    return 0;
+  const unsigned table = 0x43f110 + 0x200 * face + 0x400 * recovery;
+  const unsigned index = gh_elf_le32(p + 0x564) - 0x202u;
+  const unsigned target = gh_enemy_switch_target(elf, bytes, table, 0x7d, index, fallback[recovery][face]);
+  switch (target) {
+  case 0x2511fc:
+  case 0x2513f4:
+  case 0x251370:
+  case 0x251510:
+    /* 801 and 806 use the alternate sequence at +8. */
+    if (room == 0x801 || room == 0x806)
+      return 0;
+    return face ? 0x59c : 0x578;
+  case 0x2512a8:
+  case 0x25142c:
+  case 0x25174c:
+  case 0x2518a8:
+  case 0x251718:
+  case 0x251898:
+  case 0x25183c:
+  case 0x251990:
+    return (face ? 0x59c : 0x578) + 12 * recovery;
+  case 0x2512c8:
+  case 0x25144c:
+  case 0x25176c:
+  case 0x2518c8:
+    return (face ? 0xa50 : 0xa30) + 8 * recovery;
+  case 0x2512b8:
+  case 0x25143c:
+  case 0x25175c:
+  case 0x2518b8:
+    return (face ? 0xe94 : 0xe74) + 8 * recovery;
+  case 0x2513b8:
+  case 0x251558:
+  case 0x25185c:
+  case 0x2519b0:
+    return (face ? 0x12c0 : 0x12a0) + 8 * recovery;
+  case 0x251350:
+  case 0x2514f0:
+  case 0x25181c:
+  case 0x251970:
+  case 0x251360:
+  case 0x251500:
+  case 0x25182c:
+  case 0x251980:
+    return (face ? 0x16f8 : 0x16d8) + 8 * recovery;
+  case 0x2512d8:
+    return 0x20ac;
+  case 0x25177c:
+    return (int16_t)gh_elf_le16(p + 0x54a) > 0 ? 0x20b4 : 0x20bc;
+  default:
+    return 0;
+  }
 }
 
 /* 24BF40 dispatches by dependency before accessing any scene geometry. */

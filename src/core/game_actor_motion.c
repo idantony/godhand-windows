@@ -150,6 +150,7 @@
 #include "game_enemy_entry.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_hit_reaction.h"
+#include "game_enemy_r700_wall_debit.h"
 #include "game_enemy_row2.h"
 #include "game_actor_motion_r500_em0e.h"
 #include "game_actor_motion_r500_em0e_wait.h"
@@ -696,7 +697,7 @@ int gh_opening_recoil_resource(const gh_actor_motion_bindings *b)
            (action == 0x401 && p[0x2f7] <= 1 && p[0x2f6] >= 2 && p[0x2f6] <= 5 && !rd(p + 0x6f4) &&
             ((const uint8_t *)b->work)[0x5b1] <= 8);
   }
-  return ((action == 0x401 && power == 25 && rd(p + 0x17ac) == hp + 35u && p[0x2f7] <= 1 &&
+  return ((action == 0x401 && gh_enemy_paid_hit_with_extra(p, 25, 10) && p[0x2f7] <= 1 &&
            !rd(p + 0x6f4) && p[0x2f6] >= 2 && p[0x2f6] <= 5 && ((const uint8_t *)b->work)[0x5b1] <= 1) ||
           (!p[0x2f7] && gh_enemy_paid_hit(p, power) &&
            ((action == 0x801 && power == 6 && p[0x2f6] <= 5) ||
@@ -923,18 +924,61 @@ int gh_actor_motion_registered_em0a_resource(const gh_actor_motion_bindings *b)
  return !rd(p+0x6f0)&&!rd(p+0x700)&&!rd(p+0x704);
 }
 
-int gh_actor_motion_registered_em0a_wall_clip(const gh_actor_motion_bindings *b,size_t motion,size_t sequence)
+static int registered_md2_wall_paid(const gh_actor_motion_bindings *b)
 {
- if(!b||!b->work||!b->model||!b->model->root.bytes||b->model->root.size<0x17c4)return 0;
- const uint8_t *p=b->model->root.bytes;
- const int live=b->work->room==0x100&&half(p+0x54a)&&rd(p+0x17b4)==80;
- const int lethal=b->work->room==0x101&&!half(p+0x54a)&&rd(p+0x17b4)==5&&
-    rd(p+0x17ac)&&rd(p+0x17ac)<=5&&p[0x17c3]<=1&&!rd(p+0x6ec);
- if((!live&&!lethal)||half(p+0x2f4)!=0x0401||p[0x2f6]<2||p[0x2f6]>5||
-    p[0x2f7]>1||!gh_actor_motion_registered_em0a_resource(b))return 0;
- static const size_t rows[2][2]={{0x578,0x59c},{0x584,0x5a8}};
- const size_t row=rows[p[0x2f6]>=4][p[0x2f7]];
- return motion==rd(b->resource+row)&&sequence==rd(b->resource+row+4);
+  if (!b || !b->work || !b->model || !b->model->root.bytes || b->model->root.size < 0x17c4 ||
+      !gh_actor_motion_registered_em0a_resource(b) ||
+      !gh_enemy_entry_model_has_registered_resource(b->model))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  if (p[0x17c3] > 1)
+    return 0;
+  const unsigned power = rd(p + 0x17b4), hp = half(p + 0x54a);
+  if (power == 5)
+    return b->work->room == 0x101 && !hp && !rd(p + 0x6ec) && gh_enemy_paid_hit(p, power);
+  const unsigned extra = gh_enemy_wall_debit(((const uint8_t *)b->work)[0x5b1]);
+  return hp && hp < 0x8000 && (power == 25 || power == 80) && extra &&
+         gh_enemy_paid_hit_with_extra(p, power, extra);
+}
+
+int gh_actor_motion_registered_em0a_wall_resource(const gh_actor_motion_bindings *b)
+{
+  if (!registered_md2_wall_paid(b))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  return half(p + 0x2f4) == 0x401 && p[0x2f6] >= 2 && p[0x2f6] <= 5 && p[0x2f7] <= 1;
+}
+
+int gh_actor_motion_registered_em0a_wall_clip(const gh_actor_motion_bindings *b, size_t motion,
+                                              size_t sequence)
+{
+  if (!gh_actor_motion_registered_em0a_wall_resource(b))
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const uint8_t *p = b->model->root.bytes;
+  const unsigned row =
+      gh_enemy_wall_row(e->b.boot_elf, e->b.boot_elf_bytes, p, b->work->room, p[0x2f6] >= 4);
+  return row && span(b->resource_bytes, row, 8) && motion == rd(b->resource + row) &&
+         sequence == rd(b->resource + row + 4);
+}
+
+int gh_actor_motion_bound_md2_wall(const gh_actor_motion *m)
+{
+  if (!m || !gh_actor_motion_registered_em0a_wall_clip(&m->b, m->motion.offset, m->sequence_offset))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  return (p[0x2f6] == 3 || p[0x2f6] == 5) && m->flags == 2u * p[0x17c3] && m->blend_frames == 3 &&
+         gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0);
+}
+
+/* 274FE8 clears the collision side before entering the get-up.
+ * The original call still identifies the issued recovery. */
+int gh_actor_motion_md2_wall_landing(const gh_actor_motion *m)
+{
+  return m && registered_md2_wall_paid(&m->b) && half(m->b.model->root.bytes + 0x2f4) != 0x401 &&
+         m->blend_frames == 3 && m->flags == 2u * m->b.model->root.bytes[0x17c3] &&
+         gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0) &&
+         (bound_resource_rows(m, 0xa38, 0xa38) || bound_resource_rows(m, 0xa58, 0xa58));
 }
 
 /* 443170[20A-205] -> 259C08 chooses B2C/B34 using the *prior* SEQ200.
@@ -995,6 +1039,10 @@ int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *b)
     ((power==10&&state==0x0801&&(p[0x2f6]==2||p[0x2f6]==3))||
      ((power==10||power==80)&&state==0x0d01&&p[0x2f6]<=1));
  if(legacy)return 1;
+ if (state == 0xd01 && !p[0x2f6] && !p[0x2f7] && hp && b->model->motion_owner &&
+     b->model->motion_owner->b.model == b->model &&
+     gh_actor_motion_md2_wall_landing(b->model->motion_owner))
+   return 1;
  /* 2566C8 enters selector08 with HP0 as well: 254D58 binds A70 before
   * 254F04 first tests HP for death. Retain the genuine B54/A70 owner
   * across C1 release; no other zero-HP recovery or get-up is admitted. */

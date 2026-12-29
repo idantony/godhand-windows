@@ -36,7 +36,7 @@ static inline int gh_actor_motion_r104_wall_ledger(const gh_actor_motion_binding
   * saved HP and power of the shockwave or the doubled Give19. */
  const uint8_t *p = b->model->root.bytes;
  const unsigned prior = gh_r104_wall_word(p + 0x17ac), power = gh_r104_wall_word(p + 0x17b4);
- if ((extra && extra != 10) || !prior || prior > gh_r104_wall_half(p + 0x548))
+ if (extra && extra != 10)
    return 0;
  const unsigned action = gh_r104_wall_half(p + 0x2f4);
  const int stunned = power == 10 &&
@@ -44,8 +44,7 @@ static inline int gh_actor_motion_r104_wall_ledger(const gh_actor_motion_binding
                      (gh_r104_wall_word(p + 0x16d0) & 0x80u);
  if (power != 80 && !((power == 20 || stunned) && prior > power + extra))
    return 0;
- const unsigned loss = power + extra;
- return gh_r104_wall_half(p + 0x54a) == (prior > loss ? prior - loss : 0);
+ return gh_enemy_paid_hit_with_extra(p, power, extra);
 }
 /* 257948 and the EM50 footstep may follow a direct landing or a
  * wall hit. Both consume the same positive-HP heavy recoil ledger. */
@@ -216,7 +215,9 @@ static inline int gh_actor_motion_bound_r104_wall(const gh_actor_motion *m)
  if(!gh_actor_motion_r104_wall_call(m,step==2?2:3))return 0;
  if(step==2)return gh_actor_motion_r104_wall_row(m,0x9f8)||gh_actor_motion_r104_wall_row(m,0xa00)||
     gh_actor_motion_r104_wall_row(m,0xa08);
- return gh_actor_motion_r104_wall_row(m,(p[0x2f7]?0xa50u:0xa30u)+(step==5?8u:0u));
+ const gh_enemy_entry *e = m->b.model->enemy_entry;
+ const unsigned row = gh_enemy_wall_row(e->b.boot_elf, e->b.boot_elf_bytes, p, m->b.work->room, step == 5);
+ return row && gh_actor_motion_r104_wall_row(m, row);
 }
 /* 226260 keeps MOT1990; rank5 changes only SEQ1998/199C. */
 static inline int gh_r104_attack20_bound(const gh_actor_motion *m)

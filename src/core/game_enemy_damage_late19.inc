@@ -140,7 +140,7 @@ int gh_enemy_late_boss_19_retained(const gh_enemy_actor *enemy, const gh_title_p
             (enemy->r700_wall19.valid && enemy->r700_wall19.stage <= 8 &&
              enemy->r700_wall19.before == (before > power ? before - power : 0) &&
              enemy->r700_wall19.debit ==
-                 gh_r700_wall_debit(enemy->r700_wall19.stage) &&
+                 gh_enemy_wall_debit(enemy->r700_wall19.stage) &&
              enemy->r700_wall19.after == (enemy->r700_wall19.before > enemy->r700_wall19.debit
                                               ? enemy->r700_wall19.before - enemy->r700_wall19.debit
                                               : 0) &&

@@ -2,6 +2,7 @@
 #define GH_GAME_ACTOR_MOTION_ARENA_BOSS_H
 #include "game_actor_motion.h"
 #include "game_enemy_recovery_rows.h"
+#include "game_enemy_hit_reaction.h"
 #include <string.h>
 #include <fenv.h>
 
@@ -23,10 +24,8 @@ static inline int gh_twin_radial_damage(const uint8_t *p)
  * adds ten to the loss before the first 578 sample. */
 static inline int gh_twin_wall_damage(const uint8_t *p)
 {
- uint16_t hp,max;uint32_t prior,power;
- memcpy(&max,p+0x548,2);memcpy(&hp,p+0x54a,2);
- memcpy(&prior,p+0x17ac,4);memcpy(&power,p+0x17b4,4);
- return hp&&hp<0x8000&&prior<=max&&power==80&&prior==hp+90u;
+  const unsigned hp = gh_elf_le16(p + 0x54a);
+  return hp && hp < 0x8000 && gh_enemy_paid_hit_with_extra(p, 80, 10);
 }
 
 /* 258D80 and its local voice retain the incoming body damage after

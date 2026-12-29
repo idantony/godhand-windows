@@ -439,6 +439,14 @@ motion and sequence pair, HP and the next RNG state. Check the following
 update too. A validator for a fresh bind should reject a retained clip.
 Use the existing continuation path for that clip.
 
+When the same switch appears in movement and animation playback,
+derive its index from the original subtraction and unsigned range check.
+Verify the table base independently for each stage and direction. A
+mistaken index can still return a valid pair from another actor. Keep
+that pair as a negative test. Make the producer and consumers share the
+selector. Retain the issued pair when the original clears the selector.
+Check the actual effect and sound events on the corrected animation.
+
 For an attack that interrupts another action, separate the AI's selection
 rules from the animation already issued. Share the resource-pair decoder
 across damage, movement and playback. Apply a facing or timer condition

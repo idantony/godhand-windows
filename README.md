@@ -18,8 +18,15 @@ rules. An interrupted get-up can keep playing after a failed counter roll.
 An expired guard restores the lost HP without drawing for a counter.
 The damage and movement code use the same motion and sequence pairs.
 Tests interrupt the transition, resume it and check both HP and the next
-random draw. Longer opening replays still stop on a wall impact and a
-rear hit.
+random draw.
+
+**Wall impacts and landings use the original four animation tables.**
+The current enemy type, impact side and recovery phase select the motion
+and sequence. This fixes a lookup that used another enemy's animation.
+A muted Windows test matched all 3,440 recorded CPU states and presented
+all 110 selected ticks around the impact. The test skipped drawing 2,427
+other ticks. Longer opening replays still stop at a rear hit and at
+subsequent player attacks.
 
 **Enemy setup reads the original behavior and attack power tables.**
 The six behavior choices use the active enemy type after a model exchange.
@@ -918,7 +925,12 @@ Windows 图形版也已显示 R605、R704 的登场过场。
 玩家攻击、变身攻击和场景物件碰撞共用起身反击规则。反击判定失败时，
 敌人可以接着播放原来的起身动作。防御计时结束后，格挡会恢复刚扣的血量，
 不再抽取反击随机数。受击与移动共用动作和序列表，测试会在动作切换中途暂停，
-恢复后检查血量和下一次随机数。延长的开场回放仍会在撞墙和背后受击时中断。
+恢复后检查血量和下一次随机数。
+
+**撞墙和落地动作现在共用原版四张动画表。**
+游戏按敌人当前类型、撞墙方向和恢复阶段选择动作与序列，修复了误用另一种敌人动画的问题。
+静音 Windows 测试与 CPU 回放的 3,440 次状态采样全部一致，撞墙前后选定的 110 帧全部呈现。
+这次测试跳过了其他区间的 2,427 帧绘制。更长的开场回放仍会在背后受击和后续玩家攻击时中断。
 
 **敌人初始化现在读取原版行为表和攻击威力表。**
 模型置换后，游戏按当前敌人类型选择六项行为，受击时沿用这套规则。

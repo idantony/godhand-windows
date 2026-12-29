@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_LATE19_RECOIL_H
 #define GH_GAME_ACTOR_MOTION_LATE19_RECOIL_H
 #include "game_actor_motion_r703_recoil.h"
+#include "game_enemy_hit_reaction.h"
 #include "game_actor_motion_r804_recoil.h"
 /*25002C explicitly sets434 bit8 on the nonloop native recoil. This
  * flag is independent of the mirror bit and remains set for landing. */
@@ -51,9 +52,7 @@ static inline unsigned gh_late19_wall_row(const gh_actor_motion_bindings *b, int
   if ((power != 10 && power != 20) || !before || before > power ||
       gh_em1f_recoil_word(p + 0x17a4) < power || gh_em1f_recoil_word(p + 0x17a8) < power)
     return 0;
-  if (gh_em1f_recoil_word(p + 0x564) == 0x21f)
-    return (p[0x2f7] ? 0x16f8 : 0x16d8) + (recovery ? 8 : 0);
-  return p[0x2f7] ? (recovery ? 0xa58 : 0xa50) : (recovery ? 0x20bc : 0x20ac);
+  return b->work ? gh_enemy_wall_row(e->b.boot_elf, e->b.boot_elf_bytes, p, b->work->room, recovery) : 0;
 }
 static inline int gh_late19_bound_wall(const gh_actor_motion *m)
 {

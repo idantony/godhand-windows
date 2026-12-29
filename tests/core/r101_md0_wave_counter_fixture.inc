@@ -2256,14 +2256,17 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   C(!memcmp(&init->random,&expected,sizeof(expected)));
  }
  memcpy(init->heat,heat_save,sizeof(heat_save));
- /* Both wall faces retain the clamped lethal Give2A. Rebind 578/59C
-  * on impact and 584/5A8 on landing without crossing the two rows. */
+ /* The clamped Give2A still uses dependency 20A. The four switch
+  * labels select A30/A50 and A38/A58. The former 222 slot selects
+  * unrelated default clips, even when its power and phase agree. */
  for(unsigned face=0;face<2;face++)for(unsigned land=0;land<2;land++){
   memcpy(p,saved,actor->view.size);
   put(p+0x548,148);put(p+0x17ac,4);put(p+0x17b4,5);
   put(p+0x2f4,0x401u|((land?4u:2u)<<16)|(face<<24));p[0x17c3]=0;
-  const unsigned row_id=(face?0x59c:0x578)+12*land;
-  const unsigned other=(face?0x578:0x59c)+12*land;
+  const unsigned row_id = (face ? 0xa50 : 0xa30) + 8 * land;
+  const unsigned other = (face ? 0xa30 : 0xa50) + 8 * land;
+  const unsigned wrong = (face ? 0x59c : 0x578) + 12 * land;
+  C(!gh_actor_motion_registered_em0a_wall_clip(&mb, word(r.bytes + wrong), word(r.bytes + wrong + 4)));
   const unsigned motion=word(r.bytes+row_id),seq=word(r.bytes+row_id+4);
   C(gh_actor_motion_registered_em0a_wall_clip(&mb,motion,seq));
   C(!gh_actor_motion_registered_em0a_wall_clip(&mb,word(r.bytes+other),word(r.bytes+other+4)));

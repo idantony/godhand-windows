@@ -10,16 +10,16 @@ static inline uint32_t gh_em0d_hurt_word(const uint8_t *p)
   return v;
 }
 #include "game_enemy_r700_wall_debit.h"
+#include "game_enemy_hit_reaction.h"
 static inline int gh_r700_em0d_paid_hit(const gh_actor_motion_bindings *b,int wall)
 {
   if (!gh_r700_em0d25_owner(b) && !gh_r700_em24_recovery_binding(b))
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned hp = p[0x54a] | (unsigned)p[0x54b] << 8;
-  const unsigned before = gh_em0d_hurt_word(p + 0x17ac), power = gh_em0d_hurt_word(p + 0x17b4);
-  const unsigned extra=wall?gh_r700_wall_debit(((const uint8_t*)b->model->work)[0x5b1]):0;
-  return (!wall||extra) && hp && hp < 0x8000u && (power == 10 || power == 20) && before == hp + power+extra &&
-         before <= (unsigned)(p[0x548] | (unsigned)p[0x549] << 8) &&
+  const unsigned power = gh_em0d_hurt_word(p + 0x17b4);
+  const unsigned extra=wall?gh_enemy_wall_debit(((const uint8_t*)b->model->work)[0x5b1]):0;
+  return (!wall||extra) && hp && hp < 0x8000u && (power == 10 || power == 20) && gh_enemy_paid_hit_with_extra(p, power, extra) &&
          gh_em0d_hurt_word(p + 0x17a4) >= power && gh_em0d_hurt_word(p + 0x17a8) >= power &&
          p[0x17c3] <= 1 && !gh_em0d_hurt_word(p + 0x6e4) && !gh_em0d_hurt_word(p + 0x6e8) &&
          !gh_em0d_hurt_word(p + 0x6ec) && !gh_em0d_hurt_word(p + 0x6f0) && !gh_em0d_hurt_word(p + 0x708);

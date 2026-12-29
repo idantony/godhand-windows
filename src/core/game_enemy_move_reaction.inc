@@ -2754,7 +2754,7 @@ static int registered_md1_combo_fall(const gh_enemy202_move *,const uint8_t *);
 static int md2_exhaustion_landed(const gh_enemy202_move *s,const uint8_t *p)
 {
     /* 251A90 reaches the same decision after the wall landing. */
-    if(s->pending_ai_pc==0x2508d8&&p[0x2f6]==5&&street_md2_wall(s,p))
+    if(s->pending_ai_pc==0x2508d8&&p[0x2f6]==5&&word(p+0x17b4)==5&&registered_md2_wall_motion(s,p))
         return (half(p+0x3ac)&0x10u)&&completed_interval_sample(s->runtime.motion,p,2);
     return (!s->pending_ai_pc||s->pending_ai_pc==0x24f638)&&s->enemy&&p[0x2f6]==3&&word(p+0x17b4)==5&&
         s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&

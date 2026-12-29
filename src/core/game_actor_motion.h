@@ -122,6 +122,9 @@ int gh_actor_motion_registered_arena_md2_lethal_fall(const gh_actor_motion_bindi
 int gh_actor_motion_registered_arena_md2_front(const gh_actor_motion_bindings *);
 int gh_actor_motion_bound_arena_md2_front(const gh_actor_motion *);
 int gh_actor_motion_bound_landed_wave(const gh_actor_motion *);
+int gh_actor_motion_bound_md2_wall(const gh_actor_motion *);
+int gh_actor_motion_md2_wall_landing(const gh_actor_motion *);
+int gh_actor_motion_registered_em0a_wall_resource(const gh_actor_motion_bindings *);
 int gh_actor_motion_registered_em0a_wall_clip(const gh_actor_motion_bindings *,size_t motion,size_t sequence);
 int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *);
 /* 217980 selects adjacent launch/landing pairs and a separate hold. */

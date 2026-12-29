@@ -1428,8 +1428,8 @@ static int transform_root_source(const gh_actor_model *model,const gh_effect_cre
     (motion&&motion->b.model==model&&gh_r702_19_bound_wall(motion)&&
      request->actor==&model->enemy_entry->object.view)||
     (late19_wall_effect_owner(model,request->actor)&&motion&&motion->b.model==model&&gh_late19_bound_wall(motion))||
-    (street_md2_root_owner(model,request->actor)&&motion&&motion->b.model==model&&
-     gh_actor_motion_registered_em0a_wall_clip(&motion->b,motion->motion.offset,motion->sequence_offset))||
+    (motion && motion->b.model == model && gh_actor_motion_bound_md2_wall(motion) &&
+     request->actor == &model->enemy_entry->object.view)||
     (registered_md1_recoil_owner(model,request->actor)&&gh_actor_motion_bound_md1_wall(motion))||
     (north_recoil_owner(model,request->actor,0)&&motion&&motion->b.model==model&&
      gh_actor_motion_bound_em27_wall(motion))||
@@ -7295,8 +7295,9 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
  if (c->configuration_death_part_zero == 3 && c->request.bank == 0x58 &&
      (c->request.index == 1 || c->request.index == 2) && c->request.mode == -1 &&
      c->request.selector == -1 && b->model && b->model->motion_owner &&
-     gh_opening_recoil_resource(&b->model->motion_owner->b) &&
-     gh_actor_motion_bound_md1_wall(b->model->motion_owner) &&
+     ((gh_opening_recoil_resource(&b->model->motion_owner->b) &&
+       gh_actor_motion_bound_md1_wall(b->model->motion_owner)) ||
+      gh_actor_motion_bound_md2_wall(b->model->motion_owner)) &&
      actor == &b->model->enemy_entry->object.view) {
    emitter_metadata *issued = e->native->slots + slot;
    issued->arena_md2_recoil = 6;
@@ -9666,17 +9667,23 @@ static int r702_wall_root_issued(const gh_effect_emitter_view *v)
 
 /* Birth certified the real wall clip and damage debit. Keep the registered
  * model, creator serial, handle and DAT generation after the actor changes C1. */
+/* The particle can outlive the issuing animation. Its saved owner,
+ * handle and resource generation must still match the registered body. */
 static int opening_wall_root_issued(const gh_effect_emitter_view *v)
 {
   if (!v || !v->model || !v->actor || !v->actor->bytes || v->actor->size < 0x1898 || !v->model->work ||
-      v->model->work->room != 0x100 || !gh_enemy_entry_model_is_default_counter(v->model) ||
-      !registered_md1_recoil_owner(v->model, v->actor))
+      !gh_enemy_entry_model_has_registered_resource(v->model))
     return 0;
   const gh_enemy_entry *e = v->model->enemy_entry;
   const emitter_metadata *m = emitter_creator_record(v);
   if (!m || m->arena_md2_recoil != 6 || m->model != v->model || m->actor != v->actor ||
       m->selector != v->selector || !m->r102_wall_handle || m->r102_wall_handle != e->handle ||
-      e->request.entry_number != 19 || h(v->actor->bytes + 0x640) != 19 || v->actor->bytes[0x1650])
+      v->actor != &e->object.view)
+    return 0;
+  if (w(v->actor->bytes + 0x564) != 0x20a &&
+      (v->model->work->room != 0x100 || !gh_enemy_entry_model_is_default_counter(v->model) ||
+       !registered_md1_recoil_owner(v->model, v->actor) || e->request.entry_number != 19 ||
+       h(v->actor->bytes + 0x640) != 19 || v->actor->bytes[0x1650]))
     return 0;
   const gh_object_source_witness *a = &m->recoil_source, *b = &e->resource.source;
   return a->owner && a->owner == b->owner && a->owner_identity == b->owner_identity &&

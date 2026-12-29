@@ -2859,7 +2859,8 @@ static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_
   * mutable damage value. The get-up rows also own their post-choice tail. */
  const int entering=half(p+0x2f4)==0x0d01&&!p[0x2f7]&&p[0x2f6]<=1;
  const int returning=s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257948;
- return (entering&&!p[0x2f6]&&(registered_md2_fall_row(s,p)||registered_slide_getup(s,p)))||
+ return (entering&&!p[0x2f6]&&(registered_md2_fall_row(s,p)||registered_slide_getup(s,p)||
+    gh_actor_motion_md2_wall_landing(motion)))||
     ((entering||returning)&&(bound_recovery_row(s,0xb04)||
       bound_recovery_row(s,0xb0c)||bound_recovery_row(s,0xb14)));
 }
@@ -3233,12 +3234,11 @@ static int registered_em0a_getup(const gh_enemy202_move *s,const uint8_t *p)
  if(s->substate67_motion.active&&!s->substate67_motion.complete&&
     s->pending_ai_pc==0x257948)return registered_md2_getup_pending(s);
  if(!gh_actor_motion_registered_em0a_recover(&s->runtime.motion->b))return 0;
- /* 2508D8's original wall recovery finishes584/5A8, then274FE8 selects
-  * this same257948 get-up without replacing retained Take.power80. */
- if(!p[0x2f6]&&s->runtime.motion->complete&&
-    (registered_md2_fall_row(s,p)||registered_slide_getup(s,p)||(word(p+0x17b4)==10&&bound_recovery_row(s,0xa70))||
-     (word(p+0x17b4)==80&&(bound_recovery_row(s,0x584)||
-                              bound_recovery_row(s,0x5a8)))))return 1;
+ if (!p[0x2f6] && s->runtime.motion->complete &&
+     (registered_md2_fall_row(s, p) || registered_slide_getup(s, p) ||
+      (word(p + 0x17b4) == 10 && bound_recovery_row(s, 0xa70)) ||
+      gh_actor_motion_md2_wall_landing(s->runtime.motion)))
+   return 1;
  for(size_t row=0xb04;row<=0xb14;row+=8)
   if(bound_recovery_row(s,row)||recovery_call_has_row(s,row))return 1;
  return 0;
@@ -3496,7 +3496,7 @@ static int registered_devil_recoil_motion(const gh_enemy202_move *);
 static int registered_transform_flip(const gh_enemy202_move *,const uint8_t *);
 static int registered_north_wall_motion(const gh_enemy202_move *,const uint8_t *);
 static int registered_arena_wall_motion(const gh_enemy202_move *,const uint8_t *);
-static int street_md2_wall(const gh_enemy202_move *,const uint8_t *);
+static int registered_md2_wall_motion(const gh_enemy202_move *,const uint8_t *);
 static int registered_late19_wall(const gh_enemy202_move *,const uint8_t *);
 static int registered_r102_wall_motion(const gh_enemy202_move *,const uint8_t *);
 static int registered_r702_take19_wall(const gh_enemy202_move *,const uint8_t *);
@@ -3516,7 +3516,7 @@ static const uint8_t *transform_root_record(const gh_enemy202_move *s,const uint
         /* 2508D8 releases its wait in the arena. Authenticate the live
          * wall clip and completed 2A8578 call on that path. */
         if (registered_r102_wall_motion(s, p) || registered_r702_take19_wall(s, p) ||
-            registered_late19_wall(s, p) || registered_arena_wall_motion(s, p) || street_md2_wall(s, p) ||
+            registered_late19_wall(s, p) || registered_arena_wall_motion(s, p) || registered_md2_wall_motion(s, p) ||
             registered_r104_wall_motion(s, p) ||
             (gh_opening_recoil_resource(&m->b)&&gh_actor_motion_bound_md1_wall(m))||
             (registered_arena_boss_owner(s, p) && gh_actor_motion_bound_twin_wall(m))) {
