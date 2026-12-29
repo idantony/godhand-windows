@@ -299,6 +299,36 @@ static void verify_r500_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
    }init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
   }
  }
+ /* 4352E0/435500 choose the registered MD1 and MD2 stride pairs
+  * after texture exchange. Test the own resource, both mirrors and
+  * the other skeleton's well-formed but incorrect sequence. */
+ for (unsigned slot = 1; slot < 6; ++slot) {
+   gh_enemy_actor *a = live[slot].enemy202;
+   gh_actor_motion *m = &a->motion.motion;
+   uint8_t *p = a->entry.object.view.bytes;
+   const unsigned dep = word(p + 0x564), old = word(p + 0x2f4);
+   const uint8_t prior_side = p[0x17c3];
+   const uint8_t *r = a->entry.resource.bytes;
+   const int wide = dep == 0x20a || dep == 0x245;
+   for (unsigned step = 0; step < 2; ++step)
+     for (unsigned side = 0; side < 2; ++side) {
+       const unsigned state = step ? 0x600 : 0x500;
+       const size_t row = (wide ? 0x830 : 0x650) + 16 * step, other = (wide ? 0x650 : 0x830) + 16 * step;
+       C(gh_enemy_stride_row(dep, state) == row);
+       put(p + 0x2f4, state);
+       p[0x17c3] = (uint8_t)side;
+       const unsigned mot = word(r + row), seq = word(r + row + 4);
+       C(gh_r701_walk_parameters(&m->b, mot, seq, 0, 10, 2 * side));
+       C(!gh_r701_walk_parameters(&m->b, mot, word(r + other + 4), 0, 10, 2 * side));
+       C(!gh_r701_walk_parameters(&m->b, mot, seq, 0, 10, 2 * !side));
+       C(!gh_r701_walk_parameters(&m->b, mot, seq, 0, 5, 2 * side));
+       ++a->entry.resource.source.generation;
+       C(!gh_r701_walk_parameters(&m->b, mot, seq, 0, 10, 2 * side));
+       --a->entry.resource.source.generation;
+     }
+   put(p + 0x2f4, old);
+   p[0x17c3] = prior_side;
+ }
  /* A real EM0E slot running 216 uses its own EM16 attack, even though
   * the same dispatcher also appears on the deck and in the tower. */
  {

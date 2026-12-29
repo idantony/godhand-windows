@@ -422,7 +422,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
           word(p + 0x564) == 0x203 || word(p + 0x564) == 0x216 || word(p + 0x564) == 0x229 ||
           word(p + 0x564) == 0x22a || word(p + 0x564) == 0x24b)) ||
         (s->pending_ai_pc == 0x2130c8 && s->substate67_stage == 188 && r201_solo_creep_owner(s, p)) ||
-        r501_deck_approach_owner(s, p) || r704_em65_grab_owner(s, p) || r701_walk_return_owner(s, p) ||
+        r501_deck_approach_owner(s, p) || r704_em65_grab_owner(s, p) || registered_walk_return_owner(s, p) ||
         /*The original EM24 returns through262AA8 from all three
          *shared recovery callers. Keep each actual issued C1/SEQ sample;
          *runtime224 must never fall into EM0B's265380 selector. */

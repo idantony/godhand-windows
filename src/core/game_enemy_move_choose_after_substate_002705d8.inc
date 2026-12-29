@@ -459,7 +459,7 @@ static int r500_em0e_approach_owner(const gh_enemy202_move *s, const uint8_t *p)
       gh_enemy_timers_room_weapon(s->runtime.timers))
     return 0;
   const unsigned mode = half(p + 0x2f4), dep = word(p + 0x564),
-                 row = dep == 0x20a || dep == 0x245 ? 0x840 : 0x660;
+                 row = gh_enemy_stride_row(dep,0x600);
   if (mode == 0x600 && !p[0x2f6]) {
     const gh_actor_motion_call *c = &s->substate67_motion;
     if (c->active && !c->complete)
@@ -2165,7 +2165,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc == 0x214298 && s->substate67_stage == 60 && mode == 0x800 && p[0x2f6] == 1 &&
           p[0x2f7] <= 1 && r301_em0c_creep_turn_owner(s, p, 0x800, 1) &&
           card_attack_ended(return_motion, p, 31, 0) && completed_interval_sample(return_motion, p, 0)) &&
-        !r701_walk_return_owner(s, p) && !stage7_sidestep_choice_owner(s, p) &&
+        !registered_walk_return_owner(s, p) && !stage7_sidestep_choice_owner(s, p) &&
         !((original_em65_attack_owner(s, p, 1) ||
            (word(p + 0x2f4) == 0x11500u && r700_native15_owner(s, p, 1))) &&
           s->substate67_stage == 166 && s->state71_exit && return_motion->motion.frames &&

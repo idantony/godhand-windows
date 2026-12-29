@@ -130,12 +130,18 @@ MD0 motion, hits and sound also use a shared attack lookup. An unarmed MD4
 enemy hit again while down can resume its reaction without regaining health
 or counting twice, even outside R101.
 
-A hidden, muted Windows replay using scripted controller inputs reached the
-fifth defeat and the next reinforcements in the opening fight. All 5,798
-updates matched the CPU replay on 12 fields. The Windows run presented 1,124
-frames and skipped 4,507 draws. A longer CPU run recorded a sixth defeat
-before the player died. These checks cover part of the fight. A complete
-playthrough and all six trails in live combat still need verification.
+**Enemy movement and unarmed attacks follow the active enemy type.**
+Five types share a strike selector. A separate stride selector follows
+the current model even after an exchange. Each actor still uses its own
+animation and sound data. Three assisted checkpoint replays in R500, R501
+and R701 matched the preceding test build across 66,198 state records.
+
+A hidden, muted Windows replay using scripted controller inputs matched
+the CPU replay on 12 fields for 6,070 updates. Windows presented 1,206
+frames and skipped 4,697 draws. The CPU trace recorded a sixth defeat
+at tick 5,837 and zero player HP at tick 5,978. These checks cover part
+of the opening fight. A complete playthrough and all six trails in live
+combat still need verification.
 
 **Enemy deaths and scenery use a shared item lottery.** Each caller keeps
 its original final choice rules. Retrying item creation after four continues
@@ -1076,10 +1082,14 @@ Windows 版与原生 CPU 测试版在 2,100 个更新周期中的 12 项状态�
 共用一套攻击查询。徒手 MD4 敌人倒地后再次受击，能继续播放受击动作，血量保持为零，
 击杀只结算一次。这条逻辑已可在 R101 以外使用。
 
-Windows 后台静音回放通过脚本输入手柄操作，在开场战斗中击败了 5 名敌人，下一批增援进场。
-5,798 次更新的 12 项状态均与 CPU 回放一致。Windows 实际呈现 1,124 帧，跳过 4,507 次绘制。
-延长的 CPU 回放记录到第 6 次击杀，随后玩家阵亡。这些测试只覆盖了部分开场战斗，
-完整通关和全部拖尾在实战中的表现仍需验证。
+**敌人移动和徒手出招会跟随当前敌人类型。**
+五类敌人共用出招逻辑。步行动作按换模后的类型选择，每个角色仍使用自己的动画和声音数据。
+R500、R501 和 R701 三段辅助检查点回放共 66,198 条状态记录，与上一轮测试版本一致。
+
+开场战斗使用脚本输入手柄操作，Windows 后台静音回放的 6,070 次更新中，
+12 项状态均与 CPU 回放一致。Windows 实际呈现 1,206 帧，跳过 4,697 次绘制。
+CPU 记录显示第 5,837 次更新结算了第 6 次击杀，第 5,978 次更新玩家血量归零。
+这些测试只覆盖了部分开场战斗，完整通关和全部拖尾在实战中的表现仍需验证。
 
 **敌人死亡和场景物件共用一套掉落抽取逻辑。** 各入口保留原版最后一步的选择规则。
 续关达到四次后，物品创建中断再试会保留已选物品和随机数状态。站立死亡动作由

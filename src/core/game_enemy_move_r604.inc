@@ -220,8 +220,8 @@ static int wall_jump75_owner(const gh_enemy202_move *s, const uint8_t *p)
    * locomotion call; no other old C1 is an entrance capability. */
   if (em42 && !p[0x2f6] && gh_r600_reinforcement_binding(&s->runtime.motion->b))
     return completed_registered_motion_call(s, 0, 10, 0) &&
-           (bound_recovery_row(s, gh_r701_walk_row(dep, 0x500)) ||
-            bound_recovery_row(s, gh_r701_walk_row(dep, 0x600)) ||
+           (bound_recovery_row(s, gh_enemy_stride_row(dep, 0x500)) ||
+            bound_recovery_row(s, gh_enemy_stride_row(dep, 0x600)) ||
             /* The same real wall ray also interrupts211C08's home C1. */
             r600_idle_wall_motion(s,p));
   if(em42&&!p[0x2f6])

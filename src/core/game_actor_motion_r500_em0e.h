@@ -2,6 +2,7 @@
 #define GH_GAME_ACTOR_MOTION_R500_EM0E_H
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_stride.h"
 #include "game_actor_motion.h"
 #include <string.h>
 static inline uint32_t gh_r500_word(const uint8_t *p)
@@ -75,15 +76,14 @@ static inline int gh_r500_em0e_home_parameters(const gh_actor_motion_bindings *b
   const unsigned mode = gh_r500_half(p + 0x2f4), dep = gh_r500_word(p + 0x564);
   if (!mode && !p[0x2f7] && p[0x2f6] <= 3 && p[0x17c3] <= 1 && flags == 2u * p[0x17c3] &&
       !gh_r500_word(p + 0x6ec) && !gh_r500_word(p + 0x6f0)) {
-    const unsigned row = (dep == 0x20a || dep == 0x245 ? 0x828 : 0x648) + (p[0x2f6] >= 2 ? 8u : 0u);
+    const unsigned row = gh_enemy_home_row(dep,p[0x2f6]>=2,0,0);
     return mot == gh_r500_word(b->resource + row) && seq == gh_r500_word(b->resource + row + 4);
   }
   if (gh_r500_word(p + 0x16c4) != 6 || p[0x17c3] > 1 || p[0x2f7] || flags != 2u * p[0x17c3] ||
       (mode != 0x300 && mode != 0x1300) || p[0x2f6] > (mode == 0x300 ? 3u : 1u))
     return 0;
-  const unsigned md2 = dep == 0x20a || dep == 0x245;
-  const unsigned row =
-      mode == 0x1300 ? (md2 ? 0x840 : 0x660) : (md2 ? 0x828 : 0x648) + (p[0x2f6] >= 2 ? 8u : 0u);
+  const unsigned row = mode == 0x1300 ? gh_enemy_stride_row(dep,0x600) :
+                                        gh_enemy_home_row(dep,p[0x2f6]>=2,0,0);
   return mot == gh_r500_word(b->resource + row) && seq == gh_r500_word(b->resource + row + 4);
 }
 /*435500:203/216/24B ->2137A4 row660;20A/245 ->213810 row840. */
@@ -97,7 +97,7 @@ static inline int gh_r500_em0e_approach_parameters(const gh_actor_motion_binding
   const unsigned dep = gh_r500_word(p + 0x564);
   if (p[0x17c3] > 1 || flags != 2u * p[0x17c3])
     return 0;
-  const unsigned row = dep == 0x20a || dep == 0x245 ? 0x840 : 0x660;
+  const unsigned row = gh_enemy_stride_row(dep,0x600);
   return mot == gh_r500_word(b->resource + row) && seq == gh_r500_word(b->resource + row + 4);
 }
 static inline unsigned gh_r500_em0e_approach_row(const gh_actor_motion *m)
@@ -108,6 +108,6 @@ static inline unsigned gh_r500_em0e_approach_row(const gh_actor_motion *m)
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
     return 0;
   const unsigned dep = gh_r500_word(m->b.model->root.bytes + 0x564);
-  return dep == 0x20a || dep == 0x245 ? 0x840 : 0x660;
+  return gh_enemy_stride_row(dep,0x600);
 }
 #endif
