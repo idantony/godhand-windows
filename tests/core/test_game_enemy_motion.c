@@ -1,4 +1,5 @@
 #include "game_enemy_turn.h"
+#include "game_enemy_destination.h"
 #include "game_enemy_motion.h"
 #include "elf_file_span.h"
 #include "game_actor_motion_ik.h"
@@ -1682,6 +1683,64 @@ static void check_pending_choice(uint8_t *elf, size_t n)
   C(pc == 0x2709d4 && !memcmp(&stream, &expected, sizeof stream));
 }
 
+static void check_destination_switch(uint8_t *elf, size_t size)
+{
+  const uint8_t *table = gh_elf_file_span(elf, size, 0x4366e0, 125 * 4);
+  const uint8_t *modes = gh_elf_file_span(elf, size, 0x436690, 9 * 4);
+  C(table && modes);
+  gh_enemy_walk_pair pair = {0};
+  unsigned special = 0;
+  for (unsigned i = 0; i < 125; i++) {
+    const unsigned target = read_word(table + 4 * i);
+    /* The sound and linked-object handlers must not be collapsed into
+     * simple directory reads. Reject them before publishing a pair. */
+    if (target == 0x2192e8 || target == 0x219248) {
+      pair = (gh_enemy_walk_pair){0xfeed, 0xbeef};
+      C(gh_enemy_walk_00218d04(elf, size, i + 0x202, 0, 8, &pair) == GH_ACTOR_MOTION_UNSUPPORTED);
+      C(pair.motion == 0xfeed && pair.sequence == 0xbeef);
+      special++;
+      continue;
+    }
+    const uint8_t *leaf = gh_elf_file_span(elf, size, target, 40);
+    C(leaf);
+    /* Cross-check both loads, including delay slots and variant 1. */
+    for (unsigned v = 0; v < 2; v++) {
+      unsigned mot = 1, seq = 3;
+      if (target == 0x218da4) {
+        mot = v ? 3 : 7;
+        seq = v ? 6 : 9;
+      } else if (target == 0x21934c)
+        seq = 2;
+      else if ((read_word(leaf + 4) >> 26) != 35) {
+        mot = 3;
+        seq = 4;
+      }
+      const unsigned a = read_word(leaf + 4 * mot), b = read_word(leaf + 4 * seq);
+      C((a >> 26) == 35 && (b >> 26) == 35);
+      for (unsigned mode = 0; mode <= 8; mode += 2) {
+        C(!gh_enemy_walk_00218d04(elf, size, i + 0x202, v, mode, &pair));
+        C(pair.motion == (a & 0xffff) && pair.sequence == (b & 0xffff));
+      }
+    }
+  }
+  C(special == 4);
+  C(!gh_enemy_walk_00218d04(elf, size, 0x200, 0, 8, &pair) && pair.motion == 0xc0 && pair.sequence == 0xc4);
+  C(gh_enemy_walk_00218d04(elf, size, 0x202, 0, 7, &pair) == GH_ACTOR_MOTION_UNSUPPORTED);
+  C(gh_enemy_walk_00218d04(elf, (size_t)(table - elf) + 125 * 4 - 1, 0x202, 0, 8, &pair) ==
+    GH_ACTOR_MOTION_BOUNDS);
+  uint8_t *p = elf + (table - elf), *m = elf + (modes - elf) + 8 * 4;
+  const unsigned old = read_word(p), dispatch = read_word(m);
+  word_at(p, read_word(table + (0x227 - 0x202) * 4));
+  C(!gh_enemy_walk_00218d04(elf, size, 0x202, 0, 8, &pair) && pair.motion == 0xc0 && pair.sequence == 0xc8);
+  word_at(p, 0);
+  C(gh_enemy_walk_00218d04(elf, size, 0x202, 0, 8, &pair) == GH_ACTOR_MOTION_UNSUPPORTED);
+  word_at(p, old);
+  word_at(m, 0);
+  C(gh_enemy_walk_00218d04(elf, size, 0x202, 0, 8, &pair) == GH_ACTOR_MOTION_UNSUPPORTED);
+  C(pair.motion == 0xc0 && pair.sequence == 0xc8);
+  word_at(m, dispatch);
+}
+
 static void check_turn_switches(uint8_t *elf, size_t size)
 {
   const uint8_t *pos = gh_elf_file_span(elf, size, 0x435940, 127 * 4);
@@ -1856,6 +1915,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  C(en);
  uint8_t *elf = malloc(en);
  C(elf && !gh_disc_read_boot_elf(d, 0, elf, en));
+ check_destination_switch(elf, en);
  check_turn_switches(elf, en);
  check_attack_tracking(elf, en);
  check_death_choice(elf,en);

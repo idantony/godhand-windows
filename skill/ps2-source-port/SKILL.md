@@ -547,6 +547,10 @@ and pause the transition during release of the old animation. Verify the
 retry accepts the same owner and arguments, rejects a replacement and
 does not repeat a debit, refund, sound or random draw.
 
+When a second encounter stops in the same operation, use
+[the behavior recovery checklist](references/behavior-families.md) to isolate
+the common decision and verify each caller that resumes it.
+
 Before adding a room or placement check, find the original read that
 controls the branch. Keep scenario conditions in the script that owns
 them. In a shared service prefer the registered owner, issued resource

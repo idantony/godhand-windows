@@ -272,9 +272,17 @@ static int is_r102_mount_stamp(const gh_enemy_request *request)
         !request->flags&&!request->dependency_flags;
 }
 
-static int is_r102_appearance6_profile(const gh_enemy_request *request)
+/* 203C78 selects ordinary unarmed pairs from dependency564 alone.
+ * 203DAC binds {0,2,0,0}; RoomSave stamps do not change the constructor.
+ * R100 REL1318 retains placement bit04000000 on this same family.
+ * Equipment, MD3 and all other feature bits keep their existing domains. */
+static int is_default_appearance6_profile(const gh_enemy_request *request)
 {
-    return is_r102_mount_stamp(request)&&request->appearance==6;
+  return request && request->object_kind == 0x202 && request->appearance == 6 &&
+         request->entry_number < 64 && !request->dependency_flags &&
+         (request->flags == 0 || request->flags == 0x04000000u) &&
+         (request->dependency_kind == 0x200 || request->dependency_kind == 0x202 ||
+          request->dependency_kind == 0x203 || request->dependency_kind == 0x20a);
 }
 
 static int is_r102_appearance0_profile(const gh_enemy_request *request)
@@ -339,14 +347,15 @@ static int is_r102_appearance9_profile(const gh_enemy_request *request)
 
 int gh_enemy202_is_room_supported_profile(const gh_enemy_request *request,uint16_t room)
 {
-    return is_default_appearance0_profile(request)||gh_enemy202_is_r100_supported_profile(request)||
+    return is_default_appearance0_profile(request)||is_default_appearance6_profile(request)||
+        gh_enemy202_is_r100_supported_profile(request)||
         (room==0x105&&(is_r105_first_appearance0_profile(request)||is_r105_appearance1_profile(request)||
                        is_r105_battle_profile(request)))||
         (room==0x101&&(is_r101_appearance1_profile(request)||is_r101_appearance4_profile(request)||
                        is_r101_appearance0_profile(request)||is_r101_arena_appearance6_profile(request)))||
         (room==0x102&&(is_r102_appearance0_profile(request)||is_r102_appearance1_profile(request)||
                        is_r102_appearance2_profile(request)||is_r102_appearance5_profile(request)||
-                       is_r102_appearance6_profile(request)||is_r102_appearance9_profile(request)));
+                       is_r102_appearance9_profile(request)));
 }
 
 /* Original R104 EMS stamp zero, activated by EV05 release. */
@@ -1051,7 +1060,7 @@ gh_actor_model_status gh_enemy202_appearance6_select_00203c78(
 {
     if(!request||!resource||!out||!resource->bytes||resource->kind!=0x202)
         return GH_ACTOR_MODEL_ARGUMENT;
-    if(!is_r102_appearance6_profile(request)&&!is_r101_arena_appearance6_profile(request))
+    if(!is_default_appearance6_profile(request)&&!is_r101_arena_appearance6_profile(request))
         return GH_ACTOR_MODEL_UNSUPPORTED;
     /* 42DD50 maps 202/203 to 203CB0, 20A to 203CF8 and 20F to 203D7C.
      * The latter forwards the MTB3 as both candidates and keeps no SEQ. */

@@ -1420,6 +1420,72 @@ int main(int argc,char **argv)
             memcpy(q,backup,sizeof(backup));*clip=old;walker->b.canonical_rate=speed;
         }
         puts("PASS EMS 218C48 home return: MD0 C0, MD4 attached 4B8, MD1 660, registration, retry and full MT");
+        /* ELF436690[8]->218D04;4366E0[202-202]->218DA4;
+         * variant0 reads660/664 at218DC0/218DC8. This proves the
+         * walking binding only; the attached MD4 above is not a substitute. */
+        for (unsigned i = 0; i < 3; i++) {
+          gh_enemy_actor *walker = i == 0 ? live17.enemy202 : i == 1 ? actor : live24.enemy202;
+          const unsigned row = i == 0 ? 0xc0 : 0x660;
+          gh_actor_motion *clip = &walker->motion.motion;
+          const gh_actor_motion old_clip = *clip;
+          const float *old_rate = walker->b.canonical_rate;
+          const gh_game_mt old_random = init->random;
+          uint8_t *q = walker->entry.object.view.bytes;
+          uint8_t backup[GH_EM202_BYTES], paused[GH_EM202_BYTES];
+          memcpy(backup, q, sizeof(backup));
+          CHECK(word(q + 0x564) == (i == 0   ? 0x200u
+                                    : i == 1 ? 0x203u
+                                             : 0x202u) &&
+                !walker->timers.held && !walker->timers.loose && !walker->timers.room_weapon_handle &&
+                !walker->timers.room_weapon_factory && !word(q + 0x6ec) && !word(q + 0x6f0));
+          memcpy(q + 0x2f4, &(uint32_t){0x1300}, 4);
+          memcpy(q + 0x16c4, &(uint32_t){8}, 4);
+          memcpy(q + 0x16c0, &(float){5}, 4);
+          float destination[3];
+          memcpy(destination, walker->entry.object.view.alias_f0, 12);
+          destination[2] += 10.0f;
+          memcpy(q + 0x16a0, destination, 12);
+          float heading, angle, origin[3];
+          uint32_t angle_pc = 0;
+          memcpy(&heading, q + 0x104, 4);
+          memcpy(origin, walker->entry.object.view.alias_f0, 12);
+          CHECK(!gh_player_target_angle_002da038(elf, elf_size, origin, destination, heading, 3.1415927f,
+                                                 &angle, &angle_pc));
+          /* 219434 may choose a turn before the very first walk sample. */
+          const unsigned next_state = fabsf(angle) > 1.5707964f ? 0x01000800u : 0x00011300u;
+          walker->b.canonical_rate = NULL;
+          gh_enemy202_move pickup_walk = {.stage = 10, .pending_ai_pc = 0x218c48};
+          memcpy(paused, q, sizeof(paused));
+          walker->entry.request.entry_number++;
+          CHECK(gh_enemy202_move_00208be0(&pickup_walk, walker, target, elf, elf_size) !=
+                    GH_ACTOR_MOTION_OK &&
+                pickup_walk.frontier == 0x218c48 && !pickup_walk.substate67_motion.active &&
+                !memcmp(paused, q, sizeof(paused)) &&
+                !memcmp(&old_random, &init->random, sizeof(old_random)));
+          walker->entry.request.entry_number--;
+          for (unsigned retry = 0; retry < 2; retry++) {
+            CHECK(gh_enemy202_move_00208be0(&pickup_walk, walker, target, elf, elf_size) !=
+                  GH_ACTOR_MOTION_OK);
+            const gh_actor_motion_call *call = &pickup_walk.substate67_motion;
+            CHECK(pickup_walk.frontier == 0x157c18 && call->complete && call->release_previous &&
+                  call->current == clip &&
+                  call->motion_offset == word(walker->entry.resource.bytes + row) &&
+                  call->candidate_offset == word(walker->entry.resource.bytes + row + 4) &&
+                  !call->start_frame_bits && call->blend_frames == 10 && call->flags == 2u * q[0x17c3] &&
+                  clip->complete && clip->sequence_valid && clip->motion.offset == call->motion_offset &&
+                  clip->sequence_offset == call->candidate_offset && word(q + 0x2f4) == next_state &&
+                  word(q + 0x5f0) == 90 && word(q + 0x16c4) == 8 &&
+                  !memcmp(&old_random, &init->random, sizeof(old_random)));
+            if (retry)
+              CHECK(!memcmp(paused, q, sizeof(paused)));
+            memcpy(paused, q, sizeof(paused));
+          }
+          memcpy(q, backup, sizeof(backup));
+          *clip = old_clip;
+          walker->b.canonical_rate = old_rate;
+        }
+        puts(
+            "PASS EMS mode8 218C48 pickup walk: unarmed MD0 C0/C4, MD1 and MD4 660/664, real binding, owner rejection, retry and full MT");
         for(unsigned trial=0;trial<5;++trial){
             memcpy(p+0x2f4,&(uint32_t){0x6500},4);
             motion->b.sound=NULL;
@@ -1600,9 +1666,46 @@ int main(int argc,char **argv)
     fprintf(stderr,"REL11B0 stage%u status%u pc%08x camera%u\n",tasks.tasks[8].post_devil_stage,
         tasks.tasks[8].status,tasks.tasks[8].frontier,devil_events.camera_calls);
     CHECK(devil_events.calls==3&&devil_events.camera_calls==1&&
-          tasks.tasks[8].post_devil_stage==3&&tasks.tasks[8].frontier==0x2905d0&&
-          tasks.tasks[8].set_enemy.request.entry_number==33&&
+          tasks.tasks[8].post_devil_stage==5&&tasks.tasks[8].frontier==0x1318&&
+          tasks.tasks[8].frontier_relative&&!tasks.tasks[8].finished&&
           (word(room.active+4)&0x00800000u));
+    /* REL11B0 has completed both real2952D0 factories. The next
+     * REL1318 action remains unsupported; do not claim the event finished. */
+    uint32_t app6_handles[2] = {0};
+    for (unsigned i = 0; i < 2; i++) {
+      gh_game_title_player *spawned = NULL;
+      gh_enemy_ems_live registered = {0};
+      CHECK(!gh_enemy_manager_get_00290868(init, (uint8_t)(33 + i), &spawned) && spawned &&
+            !gh_enemy_ems_handle_for_actor(owner, spawned, &app6_handles[i]) && app6_handles[i] &&
+            !gh_enemy_ems_live_at(owner, app6_handles[i], &registered) && registered.enemy202 &&
+            registered.actor == spawned && gh_enemy_ems_lookup(owner, app6_handles[i]) == spawned);
+      const gh_enemy_entry *entry = &registered.enemy202->entry;
+      const uint8_t *p = spawned->view.bytes;
+      const gh_actor_motion *m = &registered.enemy202->motion.motion;
+      const unsigned dep = word(p + 0x564);
+      CHECK(entry->handle == app6_handles[i] && entry->published && entry->b.work == &work &&
+            entry->b.init == init && entry->request.object_kind == 0x202 &&
+            entry->request.entry_number == 33 + i && entry->request.appearance == 6 &&
+            !entry->request.dependency_flags && entry->request.dependency_kind == dep &&
+            (dep == 0x200 || dep == 0x202 || dep == 0x203 || dep == 0x20a) && p[0x1650] == 6 &&
+            p[0x1651] == 33 + i && (word(p + 0x640) & 0xffffu) == 33 + i &&
+            word(p + 0x1644) == entry->request.flags && word(p + 0x2f4) == 0x200);
+      const unsigned row = dep == 0x200 ? 0x98 : dep == 0x20a ? 0x828 : 0x648;
+      CHECK(registered.model == &entry->initialize.model.model && registered.model->ready &&
+            gh_enemy_entry_model_has_registered_resource(registered.model) &&
+            m->b.model == registered.model && m->b.work == &work &&
+            m->b.resource == entry->resource.bytes && m->b.resource_bytes == entry->resource.file_extent &&
+            m->bound && m->complete && m->motion.offset == word(entry->resource.bytes + row) &&
+            m->sequence_offset == word(entry->resource.bytes + row + 4));
+      const uint32_t next_handle = pools.next_object_handle;
+      const size_t slots = pools.object_slots;
+      gh_enemy_ems_set_call duplicate = {0};
+      gh_game_title_player *again = spawned;
+      CHECK(!gh_enemy_ems_set_002952d0(owner, &duplicate, (uint8_t)(33 + i), &again, &frontier) && !again &&
+            pools.next_object_handle == next_handle && pools.object_slots == slots &&
+            !gh_enemy_ems_live_at(owner, app6_handles[i], &registered) && registered.actor == spawned);
+    }
+    CHECK(app6_handles[0] != app6_handles[1]);
     row10[0x14]=row11[0x14]=0;
     CHECK(!gh_task_threads_cancel(scenario_threads,tasks.tasks[8].slot));
     memcpy(devil_bytes+0x2f4,prior_state,3);

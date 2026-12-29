@@ -107,7 +107,9 @@
 #include "game_player_root_delta.h"
 #include "game_enemy_route_graph.h"
 #include "game_player_targets.h"
+#include "registered_exchanged_pickup.h"
 #include "game_enemy_turn.h"
+#include "game_enemy_destination.h"
 #include "game_enemy_move.h"
 #include "game_actor_motion_r101_md3_square_air.h"
 #include "game_actor_motion_r301_em70_square_air.h"
@@ -7394,6 +7396,7 @@ static int registered_md1_approach_call(const gh_enemy202_move *s,const uint8_t 
 }
 
 static int registered_em02_after_drop(const gh_enemy202_move *s,const uint8_t *p);
+static int registered_pursuit_owner(const gh_enemy202_move *,const uint8_t *,uint32_t);
 /* A new invocation owns no row until 2A8578 finishes. On later updates
  * and on a paused return, retain the original 276468 choice and both C1
  * offsets even if the selector has changed the current action. */
@@ -11827,7 +11830,6 @@ static gh_actor_motion_status advance_r102_route_wait(gh_enemy202_move *s,uint8_
 
 /* TXE0 changes runtime emNo to227, retaining the original MD0 resource.
  * 218C48 mode8 and23F970 dispatch by that runtime identity, not room/stamp. */
-#include "registered_exchanged_pickup.h"
 static int registered_exchanged_pickup_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_actor *enemy=s->enemy;
@@ -11859,7 +11861,13 @@ static gh_actor_motion_status advance_ground_pickup_0023f970(gh_enemy202_move *s
     const int em25 = gh_r702_em25_binding(&motion->b) && registered_stage6_owner(s, p) &&
                      registered_own_motion_resource(s) && positive_hp(p) && word(p + 0x16c4) == 8 &&
                      s->runtime.entry == &enemy->entry && s->runtime.motion == motion && actor->bytes == p;
-    const int owner = em25 || ordinary || registered_exchanged_pickup_owner(s, p);
+    const int plain = s->runtime.entry == &enemy->entry && s->runtime.motion == motion &&
+                      s->runtime.timers == &enemy->timers && actor->bytes == p &&
+                      registered_motion(&s->runtime) && registered_own_motion_resource(s) &&
+                      !invalid_registered_motion_witness(s) &&
+                      gh_registered_plain_pickup_owner(&enemy->entry, motion) &&
+                      (s->substate67_stage >= DECIDE || word(p + 0x16c4) == 8);
+    const int owner = plain || em25 || ordinary || registered_exchanged_pickup_owner(s, p);
     const int clip=owner&&completed_registered_motion_call(s,0,3,p[0x17c3]?2u:0u)&&bound_recovery_row(s,0x488);
     const int pickup=owner&&
         ((half(p+0x2f4)==0x7300&&!p[0x2f7]&&
@@ -11923,13 +11931,19 @@ static gh_actor_motion_status advance_ground_pickup_0023f970(gh_enemy202_move *s
         s->substate67_stage=s->pickup_weapon_handle?ATTACH:5;
     }
     if(s->substate67_stage==ATTACH){
-        gh_actor_motion_status status=work->room==0x101&&ordinary&&s->enemies?
-            gh_enemy_ems_pickup_0026ab20(s->enemies,enemy,s->pickup_weapon_handle):
-            gh_enemy_timers_pickup_room_weapon_0026ab20(&enemy->timers,
-            &enemy->entry,s->projectile_factory,s->pickup_weapon_handle,enemy->b.actors,enemy->b.weapon_scroll);
-        if(status)return stop(s,enemy->timers.frontier?enemy->timers.frontier:0x26ab20,status);
-        s->pickup_weapon_handle=0;
-        s->substate67_stage=5;
+      /* Use the original registered handle to select the lifetime.
+         * A dropped EMS model is still owned by the EMS registry. */
+      gh_enemy_ems_live item = {0};
+      const int ems = s->enemies && !gh_enemy_ems_live_at(s->enemies, s->pickup_weapon_handle, &item);
+      gh_actor_motion_status status =
+          ems ? gh_enemy_ems_pickup_0026ab20(s->enemies, enemy, s->pickup_weapon_handle)
+              : gh_enemy_timers_pickup_room_weapon_0026ab20(&enemy->timers, &enemy->entry,
+                                                            s->projectile_factory, s->pickup_weapon_handle,
+                                                            enemy->b.actors, enemy->b.weapon_scroll);
+      if (status)
+        return stop(s, enemy->timers.frontier ? enemy->timers.frontier : 0x26ab20, status);
+      s->pickup_weapon_handle = 0;
+      s->substate67_stage = 5;
     }
     return advance_state0_tail(s,p);
 }

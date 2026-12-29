@@ -1456,16 +1456,17 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           !r600_walk_call->current && !r600_walk_call->next.resource && !r600_walk_call->motion_offset &&
           !r600_walk_call->candidate_offset && !r600_walk_call->start_frame_bits &&
           !r600_walk_call->blend_frames && !r600_walk_call->flags && !r600_walk_call->release_previous));
-    const int registered_pickup_return=registered_exchanged_pickup_owner(s,p)&&
-        p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&return_resource->file_extent>=0x490&&
-        ((s->pending_ai_pc==0x218c48&&mode==0x1300&&
-          completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)&&
-          return_motion->motion.offset==word(return_resource->bytes+0xc0)&&
-          return_motion->sequence_offset==word(return_resource->bytes+0xc8))||
-         (s->pending_ai_pc==0x23f970&&mode==0x7300&&
-          completed_registered_motion_call(s,0,3,p[0x17c3]?2u:0u)&&
-          return_motion->motion.offset==word(return_resource->bytes+0x488)&&
-          return_motion->sequence_offset==word(return_resource->bytes+0x48c)));
+    /* Both exchanged and ordinary walkers can finish the same 488
+     * pickup. The call, not the room, identifies a valid continuation. */
+    const int registered_pickup_return =
+        p[0x2f6] == 1 && !p[0x2f7] && p[0x1864] <= 1 && return_resource->file_extent >= 0x490 &&
+        ((s->pending_ai_pc == 0x218c48 && mode == 0x1300 && registered_exchanged_pickup_owner(s, p) &&
+          completed_registered_motion_call(s, 0, 10, p[0x17c3] ? 2u : 0u) &&
+          return_motion->motion.offset == word(return_resource->bytes + 0xc0) &&
+          return_motion->sequence_offset == word(return_resource->bytes + 0xc8)) ||
+         (s->pending_ai_pc == 0x23f970 && mode == 0x7300 &&
+          gh_registered_pickup_clip(s->runtime.entry, return_motion) &&
+          completed_registered_motion_call(s, 0, 3, p[0x17c3] ? 2u : 0u)));
     /* 2141EC may choose again after 214184 already returned the actor to idle. */
     const int r101_em27_run_tail=r101_arena_em27(work,p)&&s->pending_ai_pc==0x213ea8&&
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;

@@ -44,8 +44,8 @@ gh_actor_motion_status gh_enemy_timers_queue_held_retirement(gh_enemy_timers *, 
 gh_actor_motion_status gh_enemy_timers_finish_weapon_retirement(gh_enemy_timers *, gh_enemy_weapon_init *);
 gh_actor_motion_status gh_enemy_timers_drop_equipped_0026b1e8(gh_enemy_timers *,
     gh_enemy_entry *,gh_game_scene_tables *,uint32_t *frontier);
-/* Pick up the existing EMS allocation, including after its first owner retires. */
-gh_actor_motion_status gh_enemy_timers_pickup_loose361(gh_enemy_timers *,gh_enemy_entry *,
+/* Transfer an existing EMS weapon or reclaim it from the same actor. */
+gh_actor_motion_status gh_enemy_timers_pickup_loose(gh_enemy_timers *,gh_enemy_entry *,
  gh_enemy_timers *source,uint32_t handle,gh_game_scene_tables *,gh_collision_scroll_mutation *);
 /* A ground pickup borrows the existing registered OM for original +6EC. */
 const gh_om_object *gh_enemy_timers_room_weapon(const gh_enemy_timers *);

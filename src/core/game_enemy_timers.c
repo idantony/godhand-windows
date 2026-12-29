@@ -267,29 +267,46 @@ unsigned gh_enemy_timers_weapon_kind(const gh_enemy_timers *s)
  return room_weapon?room_weapon->runtime_kind:0;
 }
 
-/* 23F970 selected the existing 42AA98 in the ground registry. Move the
- * allocation once. 26AB20 starts with the still-live weapon, so do not
- * run the spawn placement or recreate its model and collision entries. */
-gh_actor_motion_status gh_enemy_timers_pickup_loose361(gh_enemy_timers *s,gh_enemy_entry *entry,
- gh_enemy_timers *source,uint32_t handle,gh_game_scene_tables *actors,gh_collision_scroll_mutation *scroll)
+/* A dropped EMS weapon stays in its factory registry. Move the same
+ * allocation once from the loose list to the receiver's held list.
+ * 26AB20 resumes at attach_stage without replaying spawn placement. */
+gh_actor_motion_status gh_enemy_timers_pickup_loose(gh_enemy_timers *s, gh_enemy_entry *entry,
+                                                    gh_enemy_timers *source, uint32_t handle,
+                                                    gh_game_scene_tables *actors,
+                                                    gh_collision_scroll_mutation *scroll)
 {
  if(!s||!entry||!actors||!scroll||!handle)return GH_ACTOR_MOTION_ARGUMENT;
  s->frontier=0x26ab20;
- if(!entry->b.work||entry->b.work->room!=0x101||entry->request.dependency_kind!=0x200||
-    entry->request.dependency_flags||entry->initialize.model.occurrence||!entry->object.view.bytes||
-    entry->object.view.size<=0x17c3||entry->object.view.bytes[0x17c3]>1||
-    word(entry->object.view.bytes,0x564)!=0x200||word(entry->object.view.bytes,0x6ec)||
-    !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
-    s->loose||s->room_weapon_stage||s->room_weapon_handle||s->room_weapon_factory||s->room_weapon_drop_stage)
-    return GH_ACTOR_MOTION_UNSUPPORTED;
- gh_actor_model *parent=&entry->initialize.model.model;
+ gh_actor_model *parent = &entry->initialize.model.model;
+ const uint8_t *p = entry->object.view.bytes;
+ if (!entry->b.work || !p || entry->object.view.size <= 0x17c3 || entry->request.dependency_flags ||
+     p[0x17c3] > 1 || !gh_enemy_entry_model_has_registered_resource(parent) || s->room_weapon_stage ||
+     s->room_weapon_handle || s->room_weapon_factory || s->room_weapon_drop_stage)
+   return GH_ACTOR_MOTION_UNSUPPORTED;
+ const int reclaim = source == s && entry->request.dependency_kind == 0x202 &&
+                     entry->initialize.model.occurrence == 4 && !p[0x17c3] &&
+                     gh_registered_pickup_clip(entry, parent->motion_owner);
+ const int transfer = entry->request.dependency_kind == 0x200 && !entry->initialize.model.occurrence &&
+                      entry->b.work->room == 0x101 && word(p, 0x564) == 0x200 && !word(p, 0x6ec) &&
+                      !s->loose;
+ if (!reclaim && !transfer)
+   return GH_ACTOR_MOTION_UNSUPPORTED;
+ const unsigned kind = reclaim ? 0x363 : 0x361;
  if(!s->held){
     gh_enemy_weapon_init *item=gh_enemy_timers_loose_weapon_runtime_at(source,handle);
-    if(!item||source->held||source->room_weapon_drop_stage||item->attach_stage!=5||
-       !gh_ems_dropped_live(entry->b.pools,item->weapon,handle,&item->model,0x361)||
+    if(!item||source->held||source->room_weapon_drop_stage||word(p,0x6ec)||item->attach_stage!=5||
+       !gh_ems_dropped_live(entry->b.pools,item->weapon,handle,&item->model,kind)||
        item->weapon->bindings.work!=entry->b.work||!item->model.root.bytes[0x664]||
        (word(item->model.root.bytes,0x250)&0x80008000u)||
        (word(item->model.root.bytes,0x2f4)&0xffffu))return GH_ACTOR_MOTION_UNSUPPORTED;
+    if (reclaim) {
+      gh_object_view resource;
+      if (!entry->handle || word(p, 0x6f0) || !s->loose || s->loose->next_factory ||
+          item != &s->loose->init || !gh_registered_em02_loose363(entry, item) ||
+          item->weapon->loose_source_handle != entry->handle || item->weapon->loose_model != &item->model ||
+          !gh_registered_equipment_resource(item->weapon, &resource) || resource.kind != kind)
+        return GH_ACTOR_MOTION_UNSUPPORTED;
+    }
     gh_actor_motion_status moved=gh_enemy_timers_transfer_loose_factory(source,s,handle);
     if(moved)return moved;
     s->held->actors=actors;s->held->scroll=scroll;
@@ -298,10 +315,12 @@ gh_actor_motion_status gh_enemy_timers_pickup_loose361(gh_enemy_timers *s,gh_ene
     item->actors=actors;item->scroll=scroll;item->attach_stage=1;
  }
  gh_enemy_weapon_init *item=registered_weapon(s);
- if(!item||item->weapon!=&s->held->factory||item->weapon->handle!=handle||item->weapon->kind!=0x361||
+ if(!item||item->weapon!=&s->held->factory||item->weapon->handle!=handle||item->weapon->kind!=kind||
     item->parent_model!=parent||item->parent!=&entry->object.view||item->weapon->loose_model||
     item->weapon->loose_source_handle||!item->attach_stage||item->attach_stage>5||
-    item->actors!=actors||item->scroll!=scroll)return GH_ACTOR_MOTION_BUSY;
+    item->actors!=actors||item->scroll!=scroll||s->held->actors!=actors||s->held->scroll!=scroll||
+    (reclaim&&(s->held->next_factory||s->loose||item->weapon->bindings.pools!=entry->b.pools||
+               item->weapon->bindings.work!=entry->b.work)))return GH_ACTOR_MOTION_BUSY;
  const gh_actor_model_status status=gh_enemy_weapon_attach_0026ab20(item,&entry->object.view,parent,actors,scroll);
  if(status)return weapon_error(s,item->frontier?item->frontier:0x26ab20,status);
  s->frontier=0;
@@ -317,11 +336,11 @@ gh_actor_motion_status gh_enemy_timers_pickup_room_weapon_0026ab20(gh_enemy_time
   return GH_ACTOR_MOTION_ARGUMENT;
  s->frontier=0x26ab20;
  gh_om_object *object=room_weapon_at(factory,handle);
- const int exchanged=gh_registered_exchanged_pickup_clip(enemy,enemy->initialize.model.model.motion_owner);
+ const int issued=gh_registered_pickup_clip(enemy,enemy->initialize.model.model.motion_owner);
  const int legacy=enemy->b.work->room==0x102&&word(enemy->object.view.bytes,0x564)==0x200&&
     !(enemy->request.dependency_kind==0x200&&(enemy->request.dependency_flags&1u));
  if(!object||s->held||factory->bindings.pools!=enemy->b.pools||
-    (!exchanged&&!legacy))
+    (!issued&&!legacy))
   return GH_ACTOR_MOTION_UNSUPPORTED;
  if(s->room_weapon_handle&&(s->room_weapon_factory!=factory||s->room_weapon_handle!=handle))
   return GH_ACTOR_MOTION_BUSY;

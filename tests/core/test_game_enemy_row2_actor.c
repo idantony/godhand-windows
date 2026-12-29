@@ -186,6 +186,100 @@ int main(int argc,char **argv)
     CHECK(r101_req.entry_number==0&&r101_req.appearance==1&&r101_req.dependency_kind==0x203);
     CHECK(gh_enemy202_is_room_supported_profile(&r101_req,0x101)&&!gh_enemy202_is_room_supported_profile(&r101_req,0x100));
     const gh_object_view r101_model={.bytes=model_data,.size=model_size,.file_extent=model_size,.file_extent_known=1,.kind=0x202};
+    /* Decode the actual R100 final pair, retaining SetEm's placement bit. */
+    {
+      gh_bundle bundle;
+      gh_bundle_entry ems;
+      CHECK(!gh_bundle_open(room_data, room_size, &bundle) && !gh_bundle_find(&bundle, "EMS", 0, &ems));
+      const unsigned count = word(ems.bytes + 4);
+      CHECK(count <= 64 && ems.size >= 12 + count * 64);
+      ems.bytes += 12;
+      ems.size -= 12;
+      uint8_t saved[0x60c] = {0};
+      gh_room_state page = {.active = saved, .size = sizeof(saved)};
+      uint32_t frontier = 0;
+      CHECK(!gh_em_room_table_write_002bede8(&page, count, &ems, GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,
+                                             &frontier));
+      unsigned found = 0;
+      for (unsigned row = 0; row < count; row++) {
+        const uint8_t *record = page.active + 12 + row * 24;
+        if (record[0x13] != 0x21 && record[0x13] != 0x22)
+          continue;
+        const unsigned second = record[0x13] == 0x22;
+        CHECK(word(record + 8) == 0x84000000u);
+        CHECK(!gh_enemy_set_data_flags_00295498(&page, record[0x13], 0x04000000u));
+        gh_enemy_request request;
+        int spawn;
+        int16_t hp;
+        CHECK(!gh_enemy_request_from_room_00294ca0(&page, row, GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,
+                                                   &request, &spawn, &hp, &frontier) &&
+              spawn);
+        CHECK(request.object_kind == 0x202 && request.appearance == 6 &&
+              request.dependency_kind == (second ? 0x20a : 0x203) && !request.dependency_flags &&
+              request.flags == 0x04000000u);
+        gh_enemy_initial_motion_selection selected;
+        CHECK(gh_enemy202_is_room_supported_profile(&request, 0x100) &&
+              gh_enemy202_is_room_supported_profile(&request, 0x105));
+        CHECK(!gh_enemy202_appearance6_select_00203c78(&request, &r101_model, &selected));
+        const size_t directory = second ? 0x828 : 0x648;
+        CHECK(selected.motion_offset == word(model_data + directory) &&
+              selected.sequence_offset == word(model_data + directory + 4) && !selected.main_state &&
+              selected.substate == 2 && !selected.phase && !selected.phase_detail);
+        unsigned occurrence = 99;
+        CHECK(!gh_enemy_model_occurrence_002ddea0(0x202, request.dependency_kind, &occurrence) &&
+              occurrence == (second ? 2u : 1u));
+        gh_bundle_entry md, tm3;
+        CHECK(!gh_enemy_bundle_find(model_data, model_size, "MD", occurrence, &md) &&
+              !gh_enemy_bundle_find(model_data, model_size, "TM3", occurrence, &tm3));
+        ++found;
+      }
+      CHECK(found == 2);
+      const uint16_t dependencies[] = {0x200, 0x202, 0x203, 0x20a};
+      for (unsigned i = 0; i < 4; i++)
+        for (unsigned flags = 0; flags < 2; flags++) {
+          gh_enemy_request request = {.object_kind = 0x202,
+                                      .dependency_kind = dependencies[i],
+                                      .appearance = 6,
+                                      .entry_number = 63,
+                                      .flags = flags ? 0x04000000u : 0};
+          gh_enemy_initial_motion_selection selected;
+          CHECK(gh_enemy202_is_room_supported_profile(&request, 0x105) &&
+                !gh_enemy202_appearance6_select_00203c78(&request, &r101_model, &selected));
+          const size_t directory = i == 0 ? 0x98 : i == 3 ? 0x828 : 0x648;
+          CHECK(selected.motion_offset == word(model_data + directory) &&
+                selected.sequence_offset == word(model_data + directory + 4) && selected.substate == 2);
+          gh_object_view short_resource = r101_model;
+          short_resource.file_extent = directory + 7;
+          CHECK(gh_enemy202_appearance6_select_00203c78(&request, &short_resource, &selected) ==
+                GH_ACTOR_MODEL_BOUNDS);
+          gh_enemy_request bad = request;
+          bad.entry_number = 64;
+          CHECK(!gh_enemy202_is_room_supported_profile(&bad, 0x105));
+          CHECK(gh_enemy202_appearance6_select_00203c78(&bad, &r101_model, &selected) ==
+                GH_ACTOR_MODEL_UNSUPPORTED);
+          bad = request;
+          bad.dependency_flags = 1;
+          CHECK(!gh_enemy202_is_room_supported_profile(&bad, 0x105));
+          CHECK(gh_enemy202_appearance6_select_00203c78(&bad, &r101_model, &selected) ==
+                GH_ACTOR_MODEL_UNSUPPORTED);
+          bad = request;
+          bad.object_kind = 0x203;
+          CHECK(gh_enemy202_appearance6_select_00203c78(&bad, &r101_model, &selected) ==
+                GH_ACTOR_MODEL_UNSUPPORTED);
+          bad = request;
+          bad.dependency_kind = 0x20b;
+          CHECK(gh_enemy202_appearance6_select_00203c78(&bad, &r101_model, &selected) ==
+                GH_ACTOR_MODEL_UNSUPPORTED);
+          for (unsigned bit = 0; bit < 32; bit++)
+            if (bit != 26) {
+              bad = request;
+              bad.flags |= UINT32_C(1) << bit;
+              CHECK(!gh_enemy202_is_room_supported_profile(&bad, 0x105));
+              CHECK(gh_enemy202_appearance6_select_00203c78(&bad, &r101_model, &selected) ==
+                    GH_ACTOR_MODEL_UNSUPPORTED);
+            }
+        }
+    }
     gh_enemy_initial_motion_selection r101_motion;
     CHECK(!gh_enemy202_appearance1_select_00203a9c(&r101_req,&r101_model,&r101_motion));
     CHECK(r101_motion.motion_offset==word(model_data+0x3fc)&&r101_motion.sequence_offset==word(model_data+0x400)&&
@@ -230,7 +324,8 @@ int main(int argc,char **argv)
             CHECK(request.entry_number==stamp&&request.appearance==6&&request.dependency_kind==0x200&&
                   request.dependency_flags==1&&gh_enemy202_is_room_supported_profile(&request,0x101));
             request.dependency_flags=0;
-            CHECK(!gh_enemy202_is_room_supported_profile(&request,0x101));
+            /* Plain EM00 uses the ordinary appearance6 constructor too. */
+            CHECK(gh_enemy202_is_room_supported_profile(&request,0x101));
             request.dependency_flags=1;request.dependency_kind=0x227;
             CHECK(!gh_enemy202_is_room_supported_profile(&request,0x101));
             CHECK(!gh_enemy_set_data_flags_00295498(&r101_page,stamp,flags)&&word(record+8)==flags);
@@ -340,7 +435,7 @@ int main(int argc,char **argv)
         int16_t hp;
         CHECK(!gh_enemy_request_from_room_00294ca0(&r102_page,row,numeric,req,&spawn,&hp,&r101_frontier)&&spawn);
         CHECK(req->entry_number==stamp&&req->dependency_kind==dependency[i]&&req->appearance==6&&
-            gh_enemy202_is_room_supported_profile(req,0x102)&&!gh_enemy202_is_room_supported_profile(req,0x105));
+            gh_enemy202_is_room_supported_profile(req,0x102)&&gh_enemy202_is_room_supported_profile(req,0x105));
         gh_enemy_initial_motion_selection selected;
         CHECK(!gh_enemy202_appearance6_select_00203c78(req,&r101_model,&selected));
         const size_t offset=i==1?0x98:0x648;

@@ -197,61 +197,55 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                               registered_stage6_owner(s, p);
     const int em1f_clone_home =
         mode == 6 && walk_owner && gh_enemy_entry_model_is_em1f_clone(motion->b.model);
-    /*436690[6]->218D04,4366E0[21F-202]->218F48.
-     * The original home walk is3430/3434, never default660/664. */
-    /*436690[2/6]->218D04; initial201 is below4366E0's202 lower
-     * bound and takes218D30 C0/C4.219434 may already write0800v1
-     * before436F00[2]->219F20 invokes the same arrival chooser. */
-    const unsigned r600_walk_row =
-        ((mode == 2 || mode == 6) && gh_r600_initial_resource_state(&motion->b, 0) &&
-         registered_stage6_owner(s, p))
-            ? 0xc0
-        : ((mode == 2 || mode == 6) && gh_r501_em17_binding(&motion->b) && registered_stage6_owner(s, p))
-            ? 0x660
-            : r600_reinforcement_walk_row(s, p);
+    /* 436690 routes camera, approach and return walks through the
+     * same switch as mode 8. The eligibility checks above belong to
+     * the actors. Only the live dependency chooses a directory pair.
+     * 219434 can already have replaced 1300 with 0800 variant 1 on a
+     * retry. Reuse the issuing variant (zero), not the new turn. */
+    const int ordinary_goto =
+        (mode == 2 || mode == 6) &&
+        (gh_r700_em24_recovery_binding(&motion->b) ||
+         (dependency == 0x206 && gh_r201_wave456_resource(&motion->b)) ||
+         (gh_r600_initial_resource_state(&motion->b, 0) && registered_stage6_owner(s, p)) ||
+         (gh_r501_em17_binding(&motion->b) && registered_stage6_owner(s, p)));
+    const int street = (mode == 0 || mode == 2 || mode == 6) && r300_street_owner(s, p) &&
+                       r300_home_equipment(s) && !enemy->timers.loose && !word(p + 0x6ec) &&
+                       r300_destination_row(dependency);
+    gh_enemy_walk_pair walk = {0};
+    if (ordinary_goto || street || r301_em70_walk || r507_walk || r406_home || r402_home_walk ||
+        em1f_clone_home || em05_walk || r206_walk || r604_walk || md2_walk ||
+        (r408_follower && mode != 15)) {
+      const gh_actor_motion_status status =
+          gh_enemy_walk_00218d04(s->elf, s->elf_bytes, dependency, 0, mode, &walk);
+      if (status)
+        return stop(s, 0x218d04, status);
+    }
+    const unsigned r600_walk_row = r600_reinforcement_walk_row(s, p);
     const unsigned r607_goto_row=(mode==2||mode==6)?r607_lighter_goto_row(s,p):0;
-    /*4366E0[224-202] ->218F0C: mode2/6 uses1578/157C,
-     * rather than the generic MD4 660 fallback. */
-    const unsigned md4_goto =
-        (mode == 2 || mode == 6) && (gh_r700_em24_recovery_binding(&motion->b) ||
-                                     (dependency == 0x206 && gh_r201_wave456_resource(&motion->b)))
-            ? 0x1578u
-            : 0;
-    /* REL0E44/0E68 use mode 0. 4366E0 sends the exchanged EM1E
-     * to 218E00 and the MD0 recipient to 218D30. */
-    const unsigned street = (mode == 0 || mode == 2 || mode == 6) && r300_street_owner(s, p) &&
-                                    r300_home_equipment(s) && !enemy->timers.loose && !word(p + 0x6ec)
-                                ? r300_destination_row(dependency)
-                                : 0;
-    const size_t destination_row = r301_em70_walk ? 0x2154u : r507_walk ? 0x35e4u : r403_pursuit ? gh_r403_em06_follow_directory(&motion->b)
-                                   : r408_follower                                       ? 0xc0u
-                                   : r406_home                                         ? 0x25ecu
-                                   : r402_home_walk                                    ? 0xc0u
-                                   : street                                            ? street
-                                   : at07_goto_row                                     ? at07_goto_row
-                                   : (walk_owner && gh_r201_solo_resource(&motion->b)) ? 0xd10
-                                   : md4_goto                                          ? md4_goto
+    const size_t destination_row = walk.motion     ? walk.motion
+                                   : r403_pursuit  ? gh_r403_em06_follow_directory(&motion->b)
+                                   : r408_follower ? 0xc0u
+                                   : at07_goto_row ? at07_goto_row
+                                   : (walk_owner && gh_r201_solo_resource(&motion->b)) ? 0xd10u
                                    : deck_row                                          ? deck_row
                                    : r607_goto_row                                     ? r607_goto_row
                                    : r600_walk_row                                     ? r600_walk_row
-                                   : em1f_clone_home                                   ? 0x3430
-                                   : mixed_pursuit                                     ? 0x35d4
-                                   : em05_walk                                         ? 0x1578
-                                   : r206_walk                                         ? 0x10c0
-                                   : r604_walk                                         ? 0xc0
-                                   : md2_walk                                          ? 0x840
-                                   : walk_owner && enemy->timers.held                  ? 0x4b8
-                                   : (mode == 0 || walk_owner) ? (dependency == 0x200 ? 0xc0 : 0x660)
-                                                               : (dependency == 0x200 ? 0xb0 : 0x650);
-    const size_t destination_seq=street && dependency==0x22b ? 0xc8 : at07_goto_row?
-        destination_row+gh_r200_at07_goto_sequence_word(&motion->b):deck_row?deck_seq:destination_row+4;
+                                   : mixed_pursuit                                     ? 0x35d4u
+                                   : walk_owner && enemy->timers.held                  ? 0x4b8u
+                                   : (mode == 0 || walk_owner) ? (dependency == 0x200 ? 0xc0u : 0x660u)
+                                                               : (dependency == 0x200 ? 0xb0u : 0x650u);
+    const size_t destination_seq = walk.motion ? walk.sequence
+                                   : at07_goto_row
+                                       ? destination_row + gh_r200_at07_goto_sequence_word(&motion->b)
+                                   : deck_row ? deck_seq
+                                              : destination_row + 4;
     const gh_actor_motion_call *destination_call=&s->substate67_motion;
     const int destination_resume=s->substate67_stage>=95&&s->substate67_stage<=104&&
         destination_call->active&&destination_call->complete&&destination_call->current==motion&&
         destination_call->next.resource==enemy->entry.resource.bytes&&
         enemy->entry.resource.bytes&&enemy->entry.resource.file_extent_known&&
         enemy->entry.resource.file_extent<=enemy->entry.resource.size&&
-        enemy->entry.resource.file_extent>=destination_row+8&&
+        enemy->entry.resource.file_extent>=destination_seq+4&&
         destination_call->motion_offset==word(enemy->entry.resource.bytes+destination_row)&&
         destination_call->candidate_offset==word(enemy->entry.resource.bytes+destination_seq);
     /* Original mode1 (the deferred 295F80 destination) shares this handler
@@ -343,43 +337,54 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     /* The placed MD0 retains its assigned drop while turning back.
      * 218C48 uses C0/C8 here, even when C0/C4 was active in pursuit. */
     const int placed_home=exchanged_route&&(street_return||r105_return);
-    /* 436690[8] -> 218D04 -> 218D30. The ordinary MD0 walk
-     * reads C0/C4. Its exchanged counterpart above takes C0/C8. */
-    const int pickup_owner=mode==8&&registered_unarmed_em00_choice_owner(s,p)&&
-        registered_own_motion_resource(s)&&!enemy->timers.held&&!enemy->timers.room_weapon_factory;
-    const int pickup_walk=pickup_owner&&completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)&&
-        bound_recovery_row(s,0xc0);
-    const int ordinary_pickup=pickup_owner&&
-        ((half(p+0x2f4)==0x1300&&!p[0x2f7]&&(!p[0x2f6]||(p[0x2f6]==1&&pickup_walk)))||
-         (s->substate67_stage>=95&&s->substate67_stage<=104&&s->substate67_motion.complete&&
-          s->substate67_motion.current==motion&&pickup_walk));
-    /* Actual ELF436690[8]=218D04,4366E0[243-202]=218DF0:
-     * lw v1,35E4(v0); lw a0,35E8(v0). The genuine mode8 pickup
-     * destination and 436F00 tail remain in the shared implementation. */
-    const int r802_pickup = mode == 8 && s->runtime.entry == &enemy->entry && s->runtime.motion == motion &&
-                            actor->bytes == p && gh_r802_take19_binding(&motion->b) &&
-                            (dependency == 0x242 || dependency == 0x243) &&
-                            registered_motion(&s->runtime) && registered_own_motion_resource(s) &&
-                            positive_hp(p) && p[0x17c3] <= 1 && !p[0x2f7] && !word(p + 0x6ec) &&
-                            !word(p + 0x6f0) && !enemy->timers.held && !enemy->timers.loose &&
-                            ((!s->substate67_stage && half(p + 0x2f4) == 0x1300 && p[0x2f6] <= 1 &&
-                              (!p[0x2f6] || (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-                                             bound_recovery_row(s, 0x35e4)))) ||
-                             (s->substate67_stage >= 94 && s->substate67_stage <= 104));
-    /*4366E0[225-202]->218E2C supplies the native EM25 walk3CA0.
-     * Mode8 keeps the original destination/arrival/pickup tail. */
-    const int em25_pickup = mode == 8 && gh_r702_em25_binding(&motion->b) &&
-                            registered_own_motion_resource(s) && registered_stage6_owner(s, p) &&
-                            positive_hp(p) && s->runtime.entry == &enemy->entry &&
-                            s->runtime.motion == motion && actor->bytes == p && !enemy->timers.held &&
-                            !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
-                            !enemy->timers.room_weapon_factory && p[0x17c3] <= 1 && !p[0x2f7] &&
-                            ((!s->substate67_stage && half(p + 0x2f4) == 0x1300 && p[0x2f6] <= 1 &&
-                              (!p[0x2f6] || (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-                                             bound_recovery_row(s, 0x3ca0)))) ||
-                             (s->substate67_stage >= 94 && s->substate67_stage <= 104));
-    const int pickup_route =
-        em25_pickup || r802_pickup || ordinary_pickup || ((r102_em00 || exchanged_route) && mode == 8);
+    /* A pickup walk is a mode of the regular destination dispatcher.
+     * Authenticate the owner separately from the pair selected at 218D04.
+     * Keep a detached weapon only when the live owner still proves it. */
+    gh_enemy_walk_pair pickup = {0};
+    int pickup_route = 0;
+    if (mode == 8) {
+      const gh_enemy_timers *t = &enemy->timers;
+      const gh_enemy_entry *entry = &enemy->entry;
+      const int plain =
+          registered_unarmed_destination_kind(s, p, 8) && half(p + 0x640) == entry->request.entry_number &&
+          ((dependency == 0x200 && registered_unarmed_em00_choice_owner(s, p)) ||
+           registered_pursuit_owner(s, p, 8) || (dependency == 0x202 && registered_em02_after_drop(s, p)) ||
+           (dependency == 0x203 && registered_md1_destination(s, p, 8) && t->loose &&
+            gh_registered_em03_loose361(entry, gh_enemy_timers_loose_weapon_runtime(t))));
+      const int other =
+          !t->loose &&
+          (((dependency == 0x242 || dependency == 0x243) && gh_r802_take19_binding(&motion->b)) ||
+           (dependency == 0x225 && gh_r702_em25_binding(&motion->b) && registered_stage6_owner(s, p)));
+      if (s->runtime.entry != entry || s->runtime.motion != motion || s->runtime.timers != t ||
+          actor->bytes != p || !registered_motion(&s->runtime) ||
+          (!registered_own_motion_resource(s) &&
+           !(exchanged_route && !motion->b.model->motion_owner && !p[0x2f6] && s->substate67_stage <= 94 &&
+             !motion->b.borrowed_resource_owner && !motion->b.borrowed_resource_entry &&
+             !motion->b.borrowed_resource_pools && !motion->b.borrowed_resource_handle &&
+             !motion->b.borrowed_resource_snapshot_known)) ||
+          !positive_hp(p) || word(p + 0x6ec) || word(p + 0x6f0) || p[0x17c3] > 1 || t->held ||
+          t->room_weapon_handle || t->room_weapon_factory || t->room_weapon_stage ||
+          t->room_weapon_drop_stage || (!plain && !other && !exchanged_route))
+        return stop(s, 0x218c48, GH_ACTOR_MOTION_UNSUPPORTED);
+      const gh_actor_motion_status selection =
+          gh_enemy_walk_00218d04(s->elf, s->elf_bytes, dependency, 0, mode, &pickup);
+      if (selection)
+        return stop(s, 0x218d04, selection);
+      const gh_object_view *r = &entry->resource;
+      if (!r->bytes || !r->file_extent_known || r->file_extent > r->size ||
+          pickup.sequence + 4 > r->file_extent)
+        return stop(s, 0x219358, GH_ACTOR_MOTION_BOUNDS);
+      const int walking = completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+                          motion->motion.offset == word(r->bytes + pickup.motion) &&
+                          motion->sequence_offset == word(r->bytes + pickup.sequence);
+      pickup_route = (s->substate67_stage <= 94 && half(p + 0x2f4) == 0x1300 && !p[0x2f7] &&
+                      (!p[0x2f6] || (p[0x2f6] == 1 && walking))) ||
+                     (s->substate67_stage >= 95 && s->substate67_stage <= 104 && walking &&
+                      (!s->substate67_motion.active ||
+                       (s->substate67_motion.complete && s->substate67_motion.current == motion)));
+      if (!pickup_route)
+        return stop(s, 0x218c48, GH_ACTOR_MOTION_UNSUPPORTED);
+    }
     /* The R200 opening actors use mode 6 and their original home-walk clip pairs. */
     const int r200_em1a_home=dependency==0x21a&&!stamp&&!p[0x1650];
     const int r200_home=work->room==0x200&&mode==6&&
@@ -411,10 +416,6 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
                                                                               : 0x660;
         if (registered_destination || registered_pursuit || registered_walk)
           row = destination_row;
-        if (r802_pickup)
-          row = 0x35e4;
-        if (em25_pickup)
-          row = 0x3ca0;
         if (r200_home)
           row = dependency == 0x20c ? 0x1ec4 : r200_em1a_home ? 0x10c0 : dependency == 0x202 ? 0x660 : 0xc0;
         /* Mode 7 uses 436AE0, not the pursuit table at 4366E0. */
@@ -436,8 +437,9 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
              * attached OM363 follows 21936C..219384, selecting 4B8/4BC. */
         if (returning_attached)
           row = 0x4b8;
+        if(pickup_route)row=pickup.motion;
         const size_t candidate =
-            (street || at07_goto_row) ? destination_seq
+            pickup_route ? pickup.sequence : (walk.motion || at07_goto_row) ? destination_seq
             : deck_row ? deck_seq
                        : row + (((east_em27_home && !returning_attached) || exchanged_route) ? 8 : 4);
         if (!resource->bytes || !resource->file_extent_known || resource->file_extent < candidate + 4 ||
