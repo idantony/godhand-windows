@@ -43,8 +43,16 @@ presented 916 scene frames, including all 180 ticks selected around the
 charge and later hits. It skipped 4,967 draws outside those intervals.
 The mirrored guard now works on the other input sequence. Motion,
 damage and three sound banks share the ordinary wait rows. Each sound
-request is checked against its original sequence record. A later hit
-from broken scenery still interrupts that replay.
+request is checked against its original sequence record. Nine damage paths now share the
+same HP and damage counters. A hit from broken scenery can follow a wall
+impact even if the enemy was already at zero HP.
+
+Five opening input sequences completed 6,050 CPU ticks each. A muted
+Windows QA run of the sequence with a death and retry matched all 6,050
+CPU state records and 14 scene-exit audio polls. It presented 1,061 scene
+frames, including all 230 selected ticks around the guard and scenery
+impacts. It skipped 4,821 draws. These checks cover part of the opening
+fight and compare the two native builds.
 
 **Enemy setup reads the original behavior and attack power tables.**
 The six behavior choices use the active enemy type after a model exchange.
@@ -959,7 +967,13 @@ Windows 图形版也已显示 R605、R704 的登场过场。
 挨打时，继续按原版倒地分支处理。另一轮 Windows 测试的 6,050 条状态记录均与 CPU 回放一致，
 实际呈现了 916 帧场景，其中包含冲撞和后续命中附近选定的全部 180 帧。测试跳过了其他
 区间的 4,967 次绘制。另一组开场输入已通过镜像防御。动作、受击和三个音效库共用待机动作表，
-音效请求会核对原版动作序列中记录的触发时间。后续场景物件破碎造成的命中仍会中断这组回放。
+音效请求会核对原版动作序列中记录的触发时间。九条受击路径现在共用一套血量和伤害
+累计逻辑。即使敌人撞墙后血量已经归零，破碎物件的后续命中也能继续处理。
+
+五组开场输入分别完成了 6,050 帧 CPU 测试。包含死亡重试的那组输入又在静音
+Windows 测试中跑了一遍，6,050 条状态记录和 14 次切场音频等待结果都与 CPU
+版本一致。实际呈现了 1,061 帧场景，包含防御和物件碰撞附近选取的全部 230 帧，
+另跳过了 4,821 次绘制。这次对比只覆盖开场战斗的一部分，比较的是两个原生版本。
 
 **敌人初始化现在读取原版行为表和攻击威力表。**
 模型置换后，游戏按当前敌人类型选择六项行为，受击时沿用这套规则。

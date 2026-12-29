@@ -8,6 +8,9 @@ static int check_registered_md2_om307_zero_retake(gh_enemy_actor *enemy,gh_om_ob
  uint8_t *saved=malloc(bytes),*post=malloc(bytes),*before=malloc(bytes),*parts=malloc(0x220u*model->parts_allocated);CHECK(saved&&post&&before&&parts);
  memcpy(saved,p,bytes);for(unsigned i=0;i<model->parts_allocated;i++)memcpy(parts+i*0x220u,model->parts[i].bytes,0x220);
  const gh_actor_motion initial=*motion;const gh_actor_model initial_model=*model;const gh_object_view resource=entry->resource;
+ uint8_t saved_wall[sizeof enemy->wall_hit], saved_debit[sizeof enemy->take_debit];
+ memcpy(saved_wall, &enemy->wall_hit, sizeof saved_wall);
+ memcpy(saved_debit, &enemy->take_debit, sizeof saved_debit);
  uint8_t score[4];memcpy(score,entry->b.save.bytes+0x1c,4);
  const gh_game_mt random=init->random;const uint32_t om_pose=word(om->view.bytes+0x2f4);
  uint8_t *matrix=state->common.model.parts[2].bytes+0x80;uint8_t matrix_before[64],position[12],packet[0x64];
@@ -38,15 +41,28 @@ static int check_registered_md2_om307_zero_retake(gh_enemy_actor *enemy,gh_om_ob
    memcpy(p + 0x54a, &(uint16_t){(uint16_t)(maximum - 10)}, 2);
    memcpy(p + 0x17ac, &(uint32_t){maximum}, 4);
    memcpy(p + 0x16d0, &(uint32_t){0x04210002u}, 4);
+   /* A failed producer check must not discard the last wall debit.
+    * An accepted Take supersedes it once, even if the caller retries. */
+   enemy->wall_hit.valid = 1;
+   const unsigned blend = motion->original_call.blend_frames;
+   motion->original_call.blend_frames = blend + 1;
+   gh_enemy202_hit_call rejected = {0};
+   CHECK(gh_enemy202_hit_0020a178(&rejected, enemy, &player->view, 1, &pc) && pc == 0x20a178 &&
+         enemy->wall_hit.valid && !memcmp(saved_debit, &enemy->take_debit, sizeof saved_debit));
+   motion->original_call.blend_frames = blend;
    gh_enemy202_hit_call live = {0};
    CHECK(!gh_enemy202_hit_0020a178(&live, enemy, &player->view, 1, &pc) && !pc && live.phase == 5 &&
          live.reacted && word(p + 0x2f4) == 0x0a01 && death_half(p + 0x54a) == maximum - 20 &&
          word(p + 0x17ac) == maximum - 10 && word(p + 0x17b4) == 10 &&
          !memcmp(&before_mt, &init->random, sizeof(before_mt)));
+   CHECK(!enemy->wall_hit.valid && enemy->take_debit.valid && enemy->take_debit.power == 10 &&
+         enemy->take_debit.before == maximum - 10 && enemy->take_debit.after == maximum - 20);
    memcpy(before, p, bytes);
    CHECK(!gh_enemy202_hit_0020a178(&live, enemy, &player->view, 1, &pc) && !pc &&
          !memcmp(before, p, bytes) && !memcmp(&before_mt, &init->random, sizeof(before_mt)));
  }
+ memcpy(&enemy->wall_hit, saved_wall, sizeof saved_wall);
+ memcpy(&enemy->take_debit, saved_debit, sizeof saved_debit);
  for(unsigned trial=0;trial<16;trial++){
   memcpy(p,post,bytes);*motion=bound;model->motion_owner=motion;entry->resource=resource;
   if(trial==1)motion->original_call.release_previous=0;if(trial==2)motion->original_call.blend_frames=1;
@@ -64,6 +80,36 @@ static int check_registered_md2_om307_zero_retake(gh_enemy_actor *enemy,gh_om_ob
    word(p+0x17b4)==10&&word(p+0x17a4)==word(post+0x17a4)+10&&word(p+0x17a8)==word(post+0x17a8)+10&&
    word(p+0x54c)==0x40400000&&death_half(p+0x3ac)==4&&!memcmp(&before_mt,&init->random,sizeof(before_mt)));
   memcpy(before,p,bytes);CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc)&&!memcmp(before,p,bytes)&&!memcmp(&before_mt,&init->random,sizeof(before_mt)));
+  /* A second real zero-to-zero debit is identifiable even though the
+   * guest HP pair is unchanged. Old generations and totals are not. */
+  CHECK(enemy->take_debit.valid && !enemy->take_debit.before && !enemy->take_debit.after &&
+        enemy->take_debit.power == 10 && enemy->take_debit.handle == entry->handle);
+  uint8_t debit[sizeof enemy->take_debit];
+  memcpy(debit, &enemy->take_debit, sizeof debit);
+  for (unsigned bad = 0; bad < 5; ++bad) {
+    memcpy(&enemy->take_debit, debit, sizeof debit);
+    switch (bad) {
+    case 0:
+      enemy->take_debit.valid = 0;
+      break;
+    case 1:
+      ++enemy->take_debit.generation;
+      break;
+    case 2:
+      ++enemy->take_debit.handle;
+      break;
+    case 3:
+      ++enemy->take_debit.total;
+      break;
+    case 4:
+      ++enemy->take_debit.chain;
+      break;
+    }
+    gh_enemy202_hit_call retry = hit;
+    CHECK(gh_enemy202_hit_0020a178(&retry, enemy, &player->view, 1, &pc) && pc == 0x20a178 &&
+          !memcmp(before, p, bytes) && !memcmp(&before_mt, &init->random, sizeof before_mt));
+  }
+  memcpy(&enemy->take_debit, debit, sizeof debit);
   gh_game_mt expected=before_mt;uint32_t draw;for(unsigned i=0;i<4;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   gh_enemy202_move move={.stage=2,.damage=hit};CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,entry->b.boot_elf,entry->b.boot_elf_bytes)&&
    move.frontier==0x306838&&move.damage.phase==10&&move.damage.impact.bank==0x58&&move.damage.impact.index==0x10&&
@@ -79,6 +125,8 @@ static int check_registered_md2_om307_zero_retake(gh_enemy_actor *enemy,gh_om_ob
   init->random=before_mt;
 
  }
+ memcpy(&enemy->wall_hit, saved_wall, sizeof saved_wall);
+ memcpy(&enemy->take_debit, saved_debit, sizeof saved_debit);
  memcpy(p,saved,bytes);for(unsigned i=0;i<model->parts_allocated;i++)memcpy(model->parts[i].bytes,parts+i*0x220u,0x220);
  *motion=initial;*model=initial_model;entry->resource=resource;init->random=random;memcpy((uint8_t *)entry->b.save.bytes+0x1c,score,4);memcpy(matrix,matrix_before,64);memcpy(om->view.alias_f0,position,12);
  memcpy(om->view.bytes+0x2f4,&om_pose,4);memcpy(body->bytes,packet,sizeof(packet));free(parts);free(before);free(post);free(saved);

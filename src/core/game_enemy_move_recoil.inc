@@ -834,27 +834,26 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
                 const unsigned hp=half(p+0x54a);
                 put_half(p+0x54a,(uint16_t)(hp>10?hp-10:0));
             }
-            if (r102_wall) {
+            if (r102_wall || wave || em0a || opening_md1 || live_default) {
               const unsigned st = ((const uint8_t *)enemy->entry.b.work)[0x5b1];
               const unsigned debit = gh_enemy_wall_debit(st);
-              if (st > 8 || !debit || half(p + 0x54a) != (wall_before > debit ? wall_before - debit : 0))
+              const unsigned after = half(p + 0x54a);
+              if (!debit || after != (wall_before > debit ? wall_before - debit : 0))
                 return stop(s, 0x28fb88, GH_ACTOR_MOTION_UNSUPPORTED);
-              /* Birth validated the Take before the wall debit. Preserve
-               * its original issuer and balance through the second hit. */
-              enemy->r102_wall19.after = half(p + 0x54a);
-              enemy->r102_wall19.debit = debit;
-              enemy->r102_wall19.stage = (uint8_t)st;
-              enemy->r102_wall19.valid = 1;
-            }
-            if (wave || em0a || opening_md1 || live_default) {
-              const unsigned st = ((const uint8_t *)enemy->entry.b.work)[0x5b1];
-              if (st > 8)
-                return stop(s, 0x28fb88, GH_ACTOR_MOTION_UNSUPPORTED);
-              enemy->wall_hit.before = wall_before;
-              enemy->wall_hit.after = half(p + 0x54a);
-              enemy->wall_hit.debit = gh_enemy_wall_debit(st);
-              enemy->wall_hit.stage = (uint8_t)st;
-              enemy->wall_hit.valid = 1;
+              if (r102_wall) {
+                /* Preserve the original Take19 issuer through the second hit. */
+                enemy->r102_wall19.after = after;
+                enemy->r102_wall19.debit = debit;
+                enemy->r102_wall19.stage = (uint8_t)st;
+                enemy->r102_wall19.valid = 1;
+              }
+              if (wave || em0a || opening_md1 || live_default) {
+                enemy->wall_hit.before = wall_before;
+                enemy->wall_hit.after = after;
+                enemy->wall_hit.debit = debit;
+                enemy->wall_hit.stage = (uint8_t)st;
+                enemy->wall_hit.valid = 1;
+              }
             }
             p[0x2f4]=1;
             p[0x2f5]=4;
@@ -1931,7 +1930,6 @@ static int md0_breakup_owner(const gh_enemy202_move *s, const uint8_t *p)
   const gh_actor_motion *m = s->runtime.motion;
   const gh_actor_model *model = &e->initialize.model.model;
   const gh_object_view *r = &e->resource;
-  const unsigned hp = half(p + 0x54a), before = word(p + 0x17ac);
   if (!e->b.work || e->request.object_kind != 0x202 || e->request.dependency_kind != 0x200 ||
       e->request.dependency_flags || e->initialize.model.occurrence || e->object.view.bytes != p ||
       e->object.view.size < 0x1944 ||
@@ -1939,8 +1937,7 @@ static int md0_breakup_owner(const gh_enemy202_move *s, const uint8_t *p)
       !gh_enemy_entry_model_has_registered_resource(model) || !e->published || m->b.model != model ||
       m->b.resource != r->bytes || m->b.resource_bytes != r->file_extent ||
       invalid_registered_motion_witness(s) || !r->file_extent_known || r->file_extent > r->size ||
-      word(p + 0x17b4) != 10 || !before || before > half(p + 0x548) ||
-      hp != (before > 10 ? before - 10 : 0) || word(p + 0x17a4) < 10 || word(p + 0x17a8) < 10 ||
+      !gh_enemy_paid_hit(p, 10) || word(p + 0x17a4) < 10 || word(p + 0x17a8) < 10 ||
       p[0x17c3] > 1 || p[0x2f7] || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x700) || word(p + 0x704))
     return 0;
   return 1;

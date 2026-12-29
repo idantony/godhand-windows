@@ -1429,16 +1429,14 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
   }
   if (call->phase == 3) {
     const unsigned power = !wake2a&&(half(p + 0x3ac) & 0x100u) ? 20u : 10u;
-    put(p + 0x17ac, half(p + 0x54a));
+    begin_damage_debit(enemy, p);
     gh_actor_motion_status st =
         take_player_power_0028fb88(p, player, enemy->entry.b.init, (int32_t)power, 0, frontier);
     if (st)
       return st;
     if (half(p + 0x3ac) & 0x100u)
       put(p + 0x16d0, word(p + 0x16d0) & ~0x800000u);
-    put(p + 0x17a4, word(p + 0x17a4) + power);
-    put(p + 0x17a8, word(p + 0x17a8) + power);
-    put(p + 0x17b4, power);
+    finish_damage_debit(enemy, p, power);
     put(p + 0x1940, 0xbd4ccccdu);
     /*20A6D8..20A6F8 cue override excludes this real runtime228. */
     put(p + 0x54c, 0x40400000u);
@@ -1602,7 +1600,6 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
         enemy->late19.before = word(p + 0x17ac);
         enemy->late19.power = word(p + 0x17b4);
         enemy->late19.valid = 1;
-        enemy->wall_hit.valid = 0;
       }
       put(p + 0x2f4, launched ? 0x301u : 0x101u);
       call->reacted = 1;

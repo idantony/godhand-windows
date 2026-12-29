@@ -10456,15 +10456,13 @@ static gh_actor_motion_status prop_hit(gh_enemy202_hit_call *call,
  put_half(p+0x3ac,flags);
  put_half(p+0x17ca,10);
  /* This effect's Heat value is zero, even with armor active. */
- put(p+0x17ac,(uint32_t)previous);
+ begin_damage_debit(enemy, p);
  if(flags&0x100u){
   power<<=1;
   put(p+0x16d0,word(p+0x16d0)&~0x800000u);
  }
  put_half(p+0x54a,power>=(uint32_t)previous?0:(uint16_t)((uint32_t)previous-power));
- put(p+0x17a4,word(p+0x17a4)+power);
- put(p+0x17a8,word(p+0x17a8)+power);
- put(p+0x17b4,power);
+ finish_damage_debit(enemy, p, power);
  put(p+0x1940,0xbd4ccccdu);
  if(effect==0x32){ /* EM0A's 20A6F0 attached sound request. */
   put(p+0x17c4,1);
@@ -11001,7 +10999,7 @@ int gh_enemy_transform_shockwave_take(const gh_enemy_entry *entry,const gh_hitar
 }
 
 static gh_actor_motion_status apply_roulette_shockwave(gh_enemy202_hit_call *,
-    const gh_enemy_entry *,uint32_t,unsigned,uint32_t *);
+    const gh_enemy_entry *,gh_enemy_actor *,uint32_t,unsigned,uint32_t *);
 
 static gh_actor_motion_status roulette_shockwave_hit(gh_enemy202_hit_call *call,
     gh_enemy_actor *enemy, const gh_title_player_view *source, unsigned rank,
@@ -11031,13 +11029,13 @@ static gh_actor_motion_status roulette_shockwave_hit(gh_enemy202_hit_call *call,
         (move==0x0700&&p[0x2f6]==1&&p[0x2f7]==1&&rank==5));
     if(!arena&&!em03&&!r200&&!west_stamp10&&!gh_enemy_registered_roulette_shockwave_take(enemy))
         return stop(frontier,0x20a178);
-    return apply_roulette_shockwave(call,&enemy->entry,power,rank,frontier);
+    return apply_roulette_shockwave(call,&enemy->entry,enemy,power,rank,frontier);
 }
 
 /* 20A5DC passes the OM3BE itself to 28FB88. It is not the shooter, so
  * PL00 scaling is inapplicable. Give27 selects 0301 before counter probes. */
 static gh_actor_motion_status apply_roulette_shockwave(gh_enemy202_hit_call *call,
-    const gh_enemy_entry *entry,uint32_t power,unsigned rank,uint32_t *frontier)
+    const gh_enemy_entry *entry,gh_enemy_actor *enemy,uint32_t power,unsigned rank,uint32_t *frontier)
 {
     uint8_t *p=entry->object.view.bytes;
     if (call->phase==0) {
@@ -11072,11 +11070,9 @@ static gh_actor_motion_status apply_roulette_shockwave(gh_enemy202_hit_call *cal
             if (status) return status;
         }
         if (half(p+0x3ac)&0x100u) put(p+0x16d0,word(p+0x16d0)&~0x800000u);
-        put(p+0x17ac,hp);
+        begin_damage_debit(enemy, p);
         put_half(p+0x54a,hp>power?(uint16_t)(hp-power):0);
-        put(p+0x17a4,word(p+0x17a4)+power);
-        put(p+0x17a8,word(p+0x17a8)+power);
-        put(p+0x17b4,power);
+        finish_damage_debit(enemy, p, power);
         put(p+0x1940,0xbd4ccccd);
         put(p+0x54c,0x41700000);
         put(p+0x16dc,0);
@@ -12455,16 +12451,14 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         call->phase=DEVIL_CRITICAL_POWER;
     }
     if(call->phase==2||call->phase==DEVIL_CRITICAL_POWER){
-        put(p+0x17ac,half(p+0x54a));
+        begin_damage_debit(normal_enemy, p);
         const uint32_t raw=word(body->bytes+0x4c)*(call->phase==DEVIL_CRITICAL_POWER?2u:1u);
         int32_t power;
         memcpy(&power,&raw,4);
         gh_actor_motion_status status=take_player_power_0028fb88(p,player,entry->b.init,power,
             call->effect==0x2a,frontier);
         if(status)return status;
-        put(p+0x17a4,word(p+0x17a4)+raw);
-        put(p+0x17a8,word(p+0x17a8)+raw);
-        put(p+0x17b4,raw);
+        finish_damage_debit(normal_enemy, p, raw);
         put(p+0x1940,0xbd4ccccdu);
         put(p+0x54c,0x40400000u);
         put(p+0x16dc,0);
@@ -12765,10 +12759,10 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
     }
     if(call->phase==3){
         const uint32_t power=word(body->bytes+0x4c)*((half(p+0x3ac)&0x100u)?2u:1u);
-        put(p+0x17ac,half(p+0x54a));
+        begin_damage_debit(NULL, p);
         gh_actor_motion_status status=take_player_power_0028fb88(p,player,entry->b.init,(int32_t)power,0,frontier);
         if(status)return status;
-        put(p+0x17a4,word(p+0x17a4)+power);put(p+0x17a8,word(p+0x17a8)+power);put(p+0x17b4,power);
+        finish_damage_debit(NULL, p, power);
         put(p+0x1940,0xbd4ccccdu);put(p+0x54c,0x40400000u);put(p+0x16dc,0);call->phase=4;
     }
     if(call->phase==4){
@@ -12860,7 +12854,7 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
                (flags&0x100u)||(word(p+0x16d0)&0x40000u)||number(p+0x1740)>0||number(p+0x1734)>0)
                 return stop(frontier,0x20a394);
         }
-        return apply_roulette_shockwave(call,entry,word(body->bytes+0x4c),rank,frontier);
+        return apply_roulette_shockwave(call,entry,NULL,word(body->bytes+0x4c),rank,frontier);
     }
     if(registered_transform_punch(entry,body,player))
         return transform_punch_take(call,entry,body,actors,player,rank,frontier);
@@ -14628,8 +14622,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         call->phase = amplified_power_ready;
     }
     if (call->phase == 2 || call->phase == amplified_power_ready) {
-        enemy->wall_hit.valid = 0;
-        put(p + 0x17ac, half(p + 0x54a));
+        begin_damage_debit(enemy, p);
         uint32_t power_bits = word(body->bytes + 0x4c);
         if (call->phase == amplified_power_ready) {
             /* Give2A jumps to 20A578 and skips the default power doubling. */
@@ -14640,9 +14633,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         memcpy(&power, &power_bits, sizeof(power));
         gh_actor_motion_status status = gh_enemy202_damage_0028fb88(enemy, player, power, frontier);
         if (status) return status;
-        put(p + 0x17a4, word(p + 0x17a4) + (uint32_t)power);
-        put(p + 0x17a8, word(p + 0x17a8) + (uint32_t)power);
-        put(p + 0x17b4, (uint32_t)power);
+        finish_damage_debit(enemy, p, (uint32_t)power);
         put(p + 0x1940, 0xbd4ccccd);
         /* Commit the actual doubled Give07 once, before the original live/dead split.
          * This is the same receipt storage used by the existing native amplified path. */

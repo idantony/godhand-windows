@@ -1,3 +1,48 @@
+/* 20A524 and the common tail after 28FB88. Start a new balance only
+ * after the cooldown and immunity checks. The damage callee may scale
+ * the HP loss, but both original running totals use the issued power. */
+static void begin_damage_debit(gh_enemy_actor *enemy, uint8_t *p)
+{
+  if (enemy) {
+    enemy->take_debit.valid = 0;
+    enemy->wall_hit.valid = 0;
+  }
+  put(p + 0x17ac, half(p + 0x54a));
+}
+
+static void finish_damage_debit(gh_enemy_actor *enemy, uint8_t *p, uint32_t power)
+{
+  put(p + 0x17a4, word(p + 0x17a4) + power);
+  put(p + 0x17a8, word(p + 0x17a8) + power);
+  put(p + 0x17b4, power);
+  if (!enemy)
+    return;
+  enemy->take_debit.owner_identity = enemy->entry.resource.source.owner_identity;
+  enemy->take_debit.generation = enemy->entry.resource.source.generation;
+  enemy->take_debit.handle = enemy->entry.handle;
+  enemy->take_debit.before = word(p + 0x17ac);
+  enemy->take_debit.after = half(p + 0x54a);
+  enemy->take_debit.power = power;
+  enemy->take_debit.total = word(p + 0x17a4);
+  enemy->take_debit.chain = word(p + 0x17a8);
+  enemy->take_debit.valid = 1;
+}
+
+/* At zero HP subtraction alone cannot distinguish a fresh Take from
+ * empty memory. Require the last completed debit on this live actor. */
+static int paid_scenery_hit(const gh_enemy_actor *enemy, const uint8_t *p, unsigned power)
+{
+  if (word(p + 0x17ac))
+    return gh_enemy_paid_hit(p, power);
+  return enemy && enemy->take_debit.valid && enemy->entry.object.view.bytes == p &&
+         enemy->take_debit.handle == enemy->entry.handle &&
+         enemy->take_debit.owner_identity == enemy->entry.resource.source.owner_identity &&
+         enemy->take_debit.generation == enemy->entry.resource.source.generation &&
+         !enemy->take_debit.before && !enemy->take_debit.after && !half(p + 0x54a) && power &&
+         enemy->take_debit.power == power && word(p + 0x17b4) == power &&
+         enemy->take_debit.total == word(p + 0x17a4) && enemy->take_debit.chain == word(p + 0x17a8);
+}
+
 /* The native24F638/2501C0 wake recoil publishes262750(mode0)
  *Give2E10 even after its sender reached zero HP.20A3D8 tests only
  *the receiving actor's life. Authenticate the two real MD1 EMS owners. */
@@ -75,18 +120,21 @@ static int registered_breakup_wall(const gh_enemy_actor *enemy, const gh_enemy20
   const unsigned hp = half(p + 0x54a), saved = word(p + 0x17ac), power = word(p + 0x17b4);
   if (word(p + 0x16d0) != 0x04201002u || word(p + 0x16d4) != 0x08000000u || p[0x17bc] != 1 ||
       p[0x17bd] != 1 || p[0x17c3] > 1 || enemy->timers.held || enemy->timers.room_weapon_handle ||
-      word(p + 0x6ec) || word(p + 0x16c4) || !owned_reaction_invocation(enemy) || !saved ||
+      word(p + 0x6ec) || word(p + 0x16c4) || !owned_reaction_invocation(enemy) ||
       saved > half(p + 0x548) || !arena_motion_sample_flags(motion, p, 0x578, 3, 2u * p[0x17c3], 1, 4))
     return 0;
   if (!call->phase) {
-    if (word(p + 0x2f4) != 0x30401u || word(p + 0x54c) || hp <= 10)
+    if (word(p + 0x2f4) != 0x30401u || word(p + 0x54c))
       return 0;
     if (e->request.dependency_kind == 0x200)
-      return gh_r102_wall_bound(motion);
-    return e->request.dependency_kind == 0x203 && power == 25 && saved == hp + power + 10;
+      return hp > 10 && gh_r102_wall_bound(motion);
+    /* 272134 can break the prop after either debit has exhausted HP.
+     * Require both the issued call and the original wall debit. */
+    return e->request.dependency_kind == 0x203 && gh_actor_motion_bound_md1_wall(motion) &&
+           gh_enemy_committed_wall_hit(enemy, p, power);
   }
   return call->phase <= 12 && call->effect == 0x53 && word(p + 0x54c) == 0x40400000u && power == 10 &&
-         saved == hp + power &&
+         paid_scenery_hit(enemy, p, power) &&
          (call->phase < 5 ? word(p + 0x2f4) == 0x30401u : call->reacted && word(p + 0x2f4) == 0xa01u);
 }
 
@@ -120,22 +168,22 @@ static int registered_om307_fall_retake(const gh_enemy_actor *enemy, const gh_en
       return 0;
   } else {
     const unsigned row = md2 ? 0xb54 : 0x630;
-    if (word(p + 0x16d0) != (exhausted ? 0x04210082u : 0x04210002u) ||
+    if (word(p + 0x16d0) != (md2 && exhausted ? 0x04210082u : 0x04210002u) ||
         (seq != 4 && (md2 || seq || m->sequence_time != 0)) ||
         !arena_motion_sample_flags(m, p, row, 0, 2u * p[0x17c3], 1, seq) || word(p + 0x17b4) != 10)
       return 0;
   }
   const unsigned initial = landing ? 0x30301u : 0x30a01u;
   if (!call->phase)
-    return word(p + 0x2f4) == initial && !word(p + 0x54c) && (!exhausted || md2) &&
-           gh_enemy_paid_hit(p, word(p + 0x17b4));
+    return word(p + 0x2f4) == initial && !word(p + 0x54c) &&
+           paid_scenery_hit(enemy, p, word(p + 0x17b4));
   if (call->effect != 0x53 || call->phase > 12 || word(p + 0x17b4) != 10)
     return 0;
   if (landing && call->phase >= 5 && !call->reacted)
     return word(p + 0x2f4) == 0x1401 && prior && prior == hp && prior <= half(p + 0x548) &&
            word(p + 0x54c) == 0x40a00000u && word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8) &&
            !p[0x1866];
-  return word(p + 0x54c) == 0x40400000u && (exhausted ? md2 && !hp : gh_enemy_paid_hit(p, 10)) &&
+  return word(p + 0x54c) == 0x40400000u && paid_scenery_hit(enemy, p, 10) &&
          (call->phase <= 4 ? word(p + 0x2f4) == initial : call->reacted && word(p + 0x2f4) == 0xa01u);
 }
 
@@ -217,7 +265,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
      * cooldown can expire while the box is still published. Verify the
      * previous loss before admitting that second hit. */
     const int om_registered_repeat=word(p+0x2f4)==0x00030a01u&&om_behavior==0x04210002u&&
-        word(p+0x17b4)==10&&word(p+0x17ac)==half(p+0x54a)+10u&&!word(p+0x54c);
+        gh_enemy_paid_hit(p, 10) && !word(p + 0x54c);
     const int om_registered_lethal =
         registered_om307 && !call->phase && (int16_t)half(p + 0x54a) > 0 && half(p + 0x54a) <= power &&
         ((word(p + 0x2f4) == 0x00010101u && om_behavior == 0x04200082u) || om_registered_repeat ||
@@ -381,7 +429,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
           (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult && !r206_body && !r702_dead_fall &&
            !r700_wave_body && !grenade && !r403_contact) ||
           (!explosive && !catapult && !recoil && !arena_charge && !crossfire && !west_em0a &&
-           !registered_om307 && !protected_body && !slide_body && !carrier_scenery && !r700_wave_body && !r403_contact &&
+           !registered_om307 && !om_fall_retake && !protected_body && !slide_body && !carrier_scenery && !r700_wave_body && !r403_contact &&
            !scenery_reaction_enemy(enemy, p)))) ||
         word(body->bytes + 0x40) != UINT32_MAX)
       return guarded_damage_stop(frontier, 0x20a178, "environment_hit.source_or_receiver", __func__,
@@ -421,12 +469,10 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             behavior &= ~0x800000u;
             put(p + 0x16d0, behavior);
         }
-        put(p + 0x17ac, (uint32_t)hp);
+        begin_damage_debit(enemy, p);
         /* The non-player branch of 28FB88 subtracts the original Give power. */
         put_half(p + 0x54a, (uint16_t)((uint32_t)hp>power?(uint32_t)hp-power:0));
-        put(p + 0x17a4, word(p + 0x17a4)+power);
-        put(p + 0x17a8, word(p + 0x17a8)+power);
-        put(p + 0x17b4, power);
+        finish_damage_debit(enemy, p, power);
         if((r702_body||r803_body)&&!half(p+0x54a))r702_body_capture(enemy,source);
         if(r700_wave_body)r702_body_capture(enemy,source);
         if (grenade && entry->b.work->room == 0x700) {

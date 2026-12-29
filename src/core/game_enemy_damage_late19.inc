@@ -223,16 +223,14 @@ static gh_actor_motion_status gh_late_boss_hit19(gh_enemy202_hit_call *call, gh_
   }
   if (call->phase == 3) {
     const unsigned power = (half(p + 0x3ac) & 0x100u) ? 20u : 10u;
-    put(p + 0x17ac, half(p + 0x54a));
+    begin_damage_debit(enemy, p);
     gh_actor_motion_status st =
         take_player_power_0028fb88(p, player, enemy->entry.b.init, (int32_t)power, 0, frontier);
     if (st)
       return st;
     if (half(p + 0x3ac) & 0x100u)
       put(p + 0x16d0, word(p + 0x16d0) & ~0x800000u);
-    put(p + 0x17a4, word(p + 0x17a4) + power);
-    put(p + 0x17a8, word(p + 0x17a8) + power);
-    put(p + 0x17b4, power);
+    finish_damage_debit(enemy, p, power);
     put(p + 0x1940, 0xbd4ccccdu);
     /*20A6D8..20A6F8 includes278/279, but not21F. */
     if (word(p + 0x564) == 0x279) {
@@ -251,7 +249,6 @@ static gh_actor_motion_status gh_late_boss_hit19(gh_enemy202_hit_call *call, gh_
     enemy->late19.before = word(p + 0x17ac);
     enemy->late19.power = power;
     enemy->late19.valid = 1;
-    enemy->wall_hit.valid = 0;
     put(p + 0x2f4, 0x0301u);
     call->reacted = 1;
     call->phase = 5;

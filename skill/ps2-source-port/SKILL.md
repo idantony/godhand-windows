@@ -473,6 +473,23 @@ a new debit from a retry or refund, and test both mixed-power hits and
 a final hit that clamps HP to zero. Verify the original branch on HP before
 adding an actor-specific death or get-up rule.
 
+Run `python -B skill/ps2-source-port/scripts/review-shared-writes.py HEAD --path src/core`
+to find repeated sequences of writes to the same offsets. Select the
+project's store helpers with repeated `--helper` options. Use `--match`
+to narrow the file names and `--size` to change the sequence length.
+Check the original control flow, failure boundaries and values. Keep
+actor-specific selection outside the common operation. At a saturated
+balance, before and after values alone may be identical. Retain the
+actual producer's resource generation and running totals and invalidate
+them when the next debit starts. Test rejection before commit, exactly
+one commit, a retry and stale ownership.
+
+For replays that include a retry or another room exit, derive the audio
+wait schedule from the complete measured reference through the final
+tick. A startup-only schedule can run out at the next exit. Require every
+poll to match the original context and never force an unready device to
+report success. Keep the failed run separate from the corrected replay.
+
 For an interrupted attack, group clips by the code and side effects they
 reach. Test each distinct outcome, including the default arm. Use a small
 data test to check the table and one or more real contacts per behavior.

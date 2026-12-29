@@ -39,6 +39,13 @@ typedef struct gh_enemy_actor {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_
    uint32_t before, power;
    uint8_t valid;
  } late19;
+ /* 20A524 saves HP even for a hit on an already depleted target.
+  * Record the committed Take separately from the following wall hit. */
+ struct {
+   uint64_t owner_identity, generation;
+   uint32_t handle, before, after, power, total, chain;
+   uint8_t valid;
+ } take_debit;
  /* 272134 makes a second debit without replacing the original hit.
   * Both amounts belong to this actor until the next Take. */
  struct {uint32_t before,after,debit;uint8_t stage,valid;} wall_hit;

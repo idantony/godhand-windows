@@ -88,13 +88,11 @@ static gh_actor_motion_status r702_corpse19_take(gh_enemy202_hit_call *c, gh_ene
     a->r702_corpse19.ledger_a = word(p + 0x17a4);
     a->r702_corpse19.ledger_b = word(p + 0x17a8);
     put_half(p + 0x17ca, 10);
-    put(p + 0x17ac, 0);
+    begin_damage_debit(a, p);
     status = take_player_power_0028fb88(p, player, a->entry.b.init, 10, 0, frontier);
     if (status)
       return status;
-    put(p + 0x17a4, a->r702_corpse19.ledger_a + 10u);
-    put(p + 0x17a8, a->r702_corpse19.ledger_b + 10u);
-    put(p + 0x17b4, 10);
+    finish_damage_debit(a, p, 10);
     put(p + 0x1940, 0xbd4ccccdu);
     put(p + 0x54c, 0x40400000u);
     put(p + 0x16dc, 0);
