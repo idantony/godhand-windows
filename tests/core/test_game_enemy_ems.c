@@ -1480,12 +1480,37 @@ int main(int argc,char **argv)
               CHECK(!memcmp(paused, q, sizeof(paused)));
             memcpy(paused, q, sizeof(paused));
           }
+          /* 219F04 selects 73 on arrival. The next dispatch does
+             * not reselect the walk from the old mode or home row. */
+          memcpy(q + 0x2f4, &(uint32_t){0x7300}, 4);
+          memcpy(q + 0x16c0, &(uint32_t){0}, 4);
+          gh_enemy202_move take = {.stage = 10, .pending_ai_pc = 0x23f970};
+          for (unsigned attempt = 0; attempt < 2; attempt++) {
+            CHECK(gh_enemy202_move_00208be0(&take, walker, target, elf, elf_size) != GH_ACTOR_MOTION_OK);
+            const gh_actor_motion_call *issued = &take.substate67_motion;
+            CHECK(take.frontier == 0x157c18 && issued->complete && issued->release_previous &&
+                  issued->current == clip &&
+                  issued->motion_offset == word(walker->entry.resource.bytes + 0x488) &&
+                  issued->candidate_offset == word(walker->entry.resource.bytes + 0x48c) &&
+                  !issued->start_frame_bits && issued->blend_frames == 3 &&
+                  issued->flags == 2u * q[0x17c3] && clip->motion.offset == issued->motion_offset &&
+                  clip->sequence_offset == issued->candidate_offset && word(q + 0x2f4) == 0x00017300u &&
+                  !memcmp(&old_random, &init->random, sizeof(old_random)));
+            if (attempt)
+              CHECK(!memcmp(paused, q, sizeof(paused)));
+            memcpy(paused, q, sizeof(paused));
+          }
+          clip->original_call.candidate_offset++;
+          CHECK(gh_enemy202_move_00208be0(&take, walker, target, elf, elf_size) != GH_ACTOR_MOTION_OK &&
+                take.frontier == 0x23f970 && !memcmp(paused, q, sizeof(paused)) &&
+                !memcmp(&old_random, &init->random, sizeof(old_random)));
+          clip->original_call.candidate_offset--;
           memcpy(q, backup, sizeof(backup));
           *clip = old_clip;
           walker->b.canonical_rate = old_rate;
         }
         puts(
-            "PASS EMS mode8 218C48 pickup walk: unarmed MD0 C0/C4, MD1 and MD4 660/664, real binding, owner rejection, retry and full MT");
+            "PASS EMS mode8 218C48 pickup walk and 23F970: unarmed MD0 C0/C4, MD1 and MD4 660/664, real binding, owner rejection, retry and full MT");
         for(unsigned trial=0;trial<5;++trial){
             memcpy(p+0x2f4,&(uint32_t){0x6500},4);
             motion->b.sound=NULL;
@@ -1661,16 +1686,18 @@ int main(int argc,char **argv)
     CHECK(row10[0x13]==10&&row11[0x13]==11&&!row10[0x14]&&!row11[0x14]);
     row10[0x14]=1;
     CHECK(gh_tasks_run_matching_002d52a0(&task_manager).status==GH_TASK_OK&&devil_events.calls==2);
+    const uint32_t roof_total_before=word(live_b.room_init->work.pointer);
     row11[0x14]=1;
     CHECK(gh_tasks_run_matching_002d52a0(&task_manager).status==GH_TASK_OK);
     fprintf(stderr,"REL11B0 stage%u status%u pc%08x camera%u\n",tasks.tasks[8].post_devil_stage,
         tasks.tasks[8].status,tasks.tasks[8].frontier,devil_events.camera_calls);
     CHECK(devil_events.calls==3&&devil_events.camera_calls==1&&
-          tasks.tasks[8].post_devil_stage==5&&tasks.tasks[8].frontier==0x1318&&
-          tasks.tasks[8].frontier_relative&&!tasks.tasks[8].finished&&
+          tasks.tasks[8].post_devil_stage==9&&!tasks.tasks[8].frontier&&
+          !tasks.tasks[8].status&&!tasks.tasks[8].finished&&
+          word(live_b.room_init->work.pointer)==roof_total_before+2u&&
           (word(room.active+4)&0x00800000u));
-    /* REL11B0 has completed both real2952D0 factories. The next
-     * REL1318 action remains unsupported; do not claim the event finished. */
+    /* REL11B0 completed both real factories, both StartActions and both
+     * unsuspends; the original25-update sleep is now genuinely pending. */
     uint32_t app6_handles[2] = {0};
     for (unsigned i = 0; i < 2; i++) {
       gh_game_title_player *spawned = NULL;
@@ -1689,7 +1716,9 @@ int main(int argc,char **argv)
             !entry->request.dependency_flags && entry->request.dependency_kind == dep &&
             (dep == 0x200 || dep == 0x202 || dep == 0x203 || dep == 0x20a) && p[0x1650] == 6 &&
             p[0x1651] == 33 + i && (word(p + 0x640) & 0xffffu) == 33 + i &&
-            word(p + 0x1644) == entry->request.flags && word(p + 0x2f4) == 0x200);
+            word(p + 0x1644) == entry->request.flags && word(p + 0x2f4) == 0x200 &&
+            (word(p + 0x16d0) & 0x20000000u) && !(word(p + 0x250) & 0x8000u) &&
+            !(word(p + 0x5a0) & 8u));
       const unsigned row = dep == 0x200 ? 0x98 : dep == 0x20a ? 0x828 : 0x648;
       CHECK(registered.model == &entry->initialize.model.model && registered.model->ready &&
             gh_enemy_entry_model_has_registered_resource(registered.model) &&
@@ -1706,6 +1735,27 @@ int main(int argc,char **argv)
             !gh_enemy_ems_live_at(owner, app6_handles[i], &registered) && registered.actor == spawned);
     }
     CHECK(app6_handles[0] != app6_handles[1]);
+    const gh_game_mt roof_random = init->random;
+    const uint32_t roof_next_handle = pools.next_object_handle;
+    const size_t roof_slots = pools.object_slots;
+    for (unsigned elapsed = 1; elapsed <= 25; elapsed++) {
+      CHECK(gh_tasks_run_matching_002d52a0(&task_manager).status == GH_TASK_OK);
+      CHECK(tasks.tasks[8].post_devil_stage == (elapsed < 25 ? 9 : 10) && !tasks.tasks[8].finished);
+      if (elapsed < 25)
+        CHECK(!tasks.tasks[8].status && !tasks.tasks[8].frontier);
+      else
+        CHECK(tasks.tasks[8].status == GH_R100_SCRIPT_UNSUPPORTED && tasks.tasks[8].frontier == 0x13a0 &&
+              tasks.tasks[8].frontier_relative);
+      CHECK(devil_events.calls == 3 && devil_events.camera_calls == 1 &&
+            word(live_b.room_init->work.pointer) == roof_total_before + 2u &&
+            pools.next_object_handle == roof_next_handle && pools.object_slots == roof_slots &&
+            !memcmp(&roof_random, &init->random, sizeof(roof_random)));
+    }
+    for (unsigned i = 0; i < 2; i++) {
+      gh_enemy_ems_live still_live = {0};
+      CHECK(!gh_enemy_ems_live_at(owner, app6_handles[i], &still_live) && still_live.enemy202 &&
+            (word(still_live.actor->view.bytes + 0x16d0) & 0x20000000u));
+    }
     row10[0x14]=row11[0x14]=0;
     CHECK(!gh_task_threads_cancel(scenario_threads,tasks.tasks[8].slot));
     memcpy(devil_bytes+0x2f4,prior_state,3);

@@ -48,10 +48,44 @@ static int check_attached_front_finish(gh_enemy_actor *enemy,gh_game_title_playe
   call.phase=9;for(unsigned j=0;j<3;j++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&
     call.impact.bank==0x58&&call.impact.index==0x10&&!memcmp(&expected,&init->random,sizeof(expected)));
-  CHECK(!gh_enemy_em03_combo_knockdown(enemy,&player->view));
+  CHECK(!gh_enemy_attached_combo_knockdown(enemy,&player->view));
   e[0x17b0]=14;memcpy(e+0x17ca,&(uint16_t){9},2);
-  CHECK(gh_enemy_em03_combo_knockdown(enemy,&player->view)&&
-    !gh_enemy_em03_combo_knockdown(enemy,&enemy->entry.object.view));
+  CHECK(gh_enemy_attached_combo_knockdown(enemy, &player->view) &&
+        !gh_enemy_attached_combo_knockdown(enemy, &enemy->entry.object.view));
+  /* This is the real clamped 24DA80 Take, after impact and timer
+   * decrement. Rejection must leave the paid hit and its owner intact. */
+  {
+    gh_enemy_weapon_init *equipped = gh_enemy_timers_held_weapon_runtime(&enemy->timers);
+    CHECK(equipped && equipped->parent == &enemy->entry.object.view);
+    const gh_title_player_view *parent = equipped->parent;
+    const gh_actor_motion motion_before = enemy->motion.motion;
+    const gh_enemy_timers timers_before = enemy->timers;
+    uint8_t valid[sizeof(saved)], mutated[sizeof(saved)];
+    memcpy(valid, e, sizeof(valid));
+    for (unsigned bad = 0; bad < 6; bad++) {
+      const gh_title_player_view *claim = &player->view;
+      if (bad == 0)
+        memcpy(e + 0x17ac, &(uint32_t){0}, 4);
+      if (bad == 1)
+        memcpy(e + 0x17ac, &(uint32_t){13}, 4);
+      if (bad == 2)
+        memcpy(e + 0x17b4, &(uint32_t){11}, 4);
+      if (bad == 3)
+        claim = &enemy->entry.object.view;
+      if (bad == 4)
+        equipped->parent = &player->view;
+      if (bad == 5)
+        memcpy(e + 0x17ca, &(uint16_t){10}, 2);
+      memcpy(mutated, e, sizeof(mutated));
+      CHECK(!gh_enemy_attached_combo_knockdown(enemy, claim) && !memcmp(mutated, e, sizeof(mutated)) &&
+            !memcmp(&expected, &init->random, sizeof(expected)) &&
+            !memcmp(&motion_before, &enemy->motion.motion, sizeof(motion_before)) &&
+            !memcmp(&timers_before, &enemy->timers, sizeof(timers_before)));
+      equipped->parent = parent;
+      memcpy(e, valid, sizeof(valid));
+      CHECK(gh_enemy_attached_combo_knockdown(enemy, &player->view));
+    }
+  }
   if(rank==1&&hp==2&&enemy->motion.motion.sequence_time==50&&
      enemy->motion.motion.motion.offset==word(enemy->entry.resource.bytes+0x78c)){
    drop->motion=enemy->motion.motion;drop->call=call;drop->mt=expected;

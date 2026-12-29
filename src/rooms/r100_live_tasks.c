@@ -835,8 +835,36 @@ static gh_r100_script_status watch(gh_r100_live_task *s)
             if(status)return status;
             ++s->post_devil_stage;
         }
+        /* REL1318/1320 starts both real EmWrap owners before either
+         * 132C/1338 unsuspend. Preserve progress across a callee retry. */
+        const gh_enemy_ems *owner = *s->b.enemies;
+        uint32_t pc = 0;
+        while (s->post_devil_stage < 7) {
+          gh_actor_motion_status result = gh_enemy_ems_start_stamp_action_00295ce8(
+              owner, s->b.init, (uint8_t)(33 + s->post_devil_stage - 5), &pc);
+          if (result)
+            return fail(s, pc ? pc : 0x295ce8,
+                        result == GH_ACTOR_MOTION_UNSUPPORTED ? GH_R100_SCRIPT_UNSUPPORTED
+                                                              : GH_R100_SCRIPT_CALLEE);
+          ++s->post_devil_stage;
+        }
+        while (s->post_devil_stage < 9) {
+          gh_actor_motion_status result = gh_enemy_ems_set_stamp_suspend_00295bc0(
+              owner, s->b.init, (uint8_t)(33 + s->post_devil_stage - 7), 0, &pc);
+          if (result)
+            return fail(s, pc ? pc : 0x295bc0,
+                        result == GH_ACTOR_MOTION_UNSUPPORTED ? GH_R100_SCRIPT_UNSUPPORTED
+                                                              : GH_R100_SCRIPT_CALLEE);
+          ++s->post_devil_stage;
+        }
+        if (s->post_devil_stage == 9) {
+          /* REL1348 waits exactly25 scenario updates before SearchOM. */
+          if (gh_task_threads_sleep(s->b.threads, 25))
+            return fail(s, 0x2d5aa0, GH_R100_SCRIPT_THREAD);
+          ++s->post_devil_stage;
+        }
         s->frontier_relative=1;
-        return fail(s,0x1318,GH_R100_SCRIPT_UNSUPPORTED); /* next original EmWrap action */
+        return fail(s,0x13a0,GH_R100_SCRIPT_UNSUPPORTED); /* next original SearchOM call */
     }
     case 0x1780:return battle_successor_00001780(s);
     case 0x1bd0:{

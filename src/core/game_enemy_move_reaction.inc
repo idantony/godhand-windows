@@ -2904,7 +2904,7 @@ static gh_actor_motion_status disable_transform_take(gh_enemy202_move *s)
 }
 
 static int registered_md2_knockdown(const gh_enemy202_move *,const uint8_t *);
-static int registered_md1_combo_fall(const gh_enemy202_move *,const uint8_t *);
+static int registered_combo_fall(const gh_enemy202_move *,const uint8_t *);
 
 /* Only the fixed dependency path is bound here. The resource and prepared
  * request belong to the running parent across a suspended factory call. */
@@ -2992,7 +2992,7 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
         const unsigned rank=heat_category(s);
         const int md1=word(p+0x564)==0x203&&caller_flags==0x01000000&&
             s->pending_ai_pc==0x253de8&&p[0x2f6]==1&&!half(p+0x54a)&&
-            (half(p+0x3ac)&0x10u)&&registered_md1_combo_fall(s,p)&&completed_fall_sample(s->runtime.motion,p);
+            (half(p+0x3ac)&0x10u)&&registered_combo_fall(s,p)&&completed_fall_sample(s->runtime.motion,p);
         const int md2=word(p+0x564)==0x20a&&caller_flags==0x01000000&&
             entry->b.work&&!half(p+0x54a)&&
             (((entry->b.work->room==0x105||entry->b.work->room==0x101)&&md2_exhaustion_landed(s,p))||

@@ -3692,7 +3692,9 @@ static int attached_front_sample(const gh_enemy_actor *enemy,const uint8_t *p,in
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  const uint32_t behavior=word(p+0x16d0);
- return ((behavior&~0x200u)==0x04200002u||(from_walk&&behavior==0x04000002u))&&word(p+0x16d4)==0x08000000u&&
+ const int front=enemy->entry.request.dependency_kind==0x202?behavior==0x04200102u:
+    (behavior&~0x200u)==0x04200002u||(from_walk&&behavior==0x04000002u);
+ return front&&word(p+0x16d4)==0x08000000u&&
     m->sequence_time>=0&&m->sequence_time<m->motion.frames&&owned_reaction_invocation(enemy)&&
     gh_enemy_entry_model_has_registered_resource(m->b.model)&&front_recoil_pair(m,p,0x784,half(p+0x3ac));
 }
@@ -3960,23 +3962,33 @@ int gh_enemy_em03_attached_rise_flip(const gh_enemy_actor *enemy,const gh_title_
 
 /* 2090C4 ticks both timers after the hit and before the first
  * 24C0F0 call. The retained Take must still name the actual player. */
-int gh_enemy_em03_combo_knockdown(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+int gh_enemy_attached_combo_knockdown(const gh_enemy_actor *enemy,const gh_title_player_view *player)
 {
- if(!enemy||!player||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<=0x17cb||
-    enemy->entry.request.dependency_kind!=0x203||enemy->entry.initialize.model.occurrence!=1)return 0;
+ if(!enemy||!player||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<=0x17cb)return 0;
+ const unsigned dep=enemy->entry.request.dependency_kind;
+ if((dep!=0x202&&dep!=0x203)||enemy->entry.initialize.model.occurrence!=(dep==0x202?4u:1u))return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_title_player_view *source=NULL;
  if(word(p+0x2f4)!=0x701||half(p+0x17ca)!=9||p[0x17b0]!=14||
     gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)||source!=player)return 0;
  if(half(p+0x54a)){
     const unsigned power=word(p+0x17b4);
-    return (power==24||(power==12&&default_held_ground_sample(enemy,p)))&&
+    return dep==0x203&&(power==24||(power==12&&default_held_ground_sample(enemy,p)))&&
        registered_em03_attached_triangle(enemy,p);
+ }
+ /* 25E630 has already dropped the attachment when 20DA18
+  * interrupts a landing. Authenticate the issued 25EDF4 row and
+  * the actual zero-to-zero packet. Do not roll for a second drop. */
+ if (dep == 0x202 && !word(p + 0x17ac)) {
+   const gh_enemy_timers *t = &enemy->timers;
+   return !t->held && t->loose && word(p + 0x17b4) == 12 &&
+          registered_default_contact_profile(enemy, p, 0x12, 0) && word(p + 0x16d0) == 0x04200102u &&
+          word(p + 0x16d4) == 0x08000000u && owned_reaction_invocation(enemy) &&
+          default_landed_sample_flags(&enemy->motion.motion, p, 2u * p[0x17c3]);
  }
  /* 20BBB0 also reaches this Move on a lethal 24DA80 retake. Keep
   * attached_clamped_hit's pre-timer (10) witness exclusive to Take. */
- const unsigned prior=word(p+0x17ac);
- return prior&&prior<=12&&prior<=half(p+0x548)&&word(p+0x17b4)==12&&
+ return gh_enemy_paid_hit(p,12)&&
     gh_enemy_timers_held_weapon(&enemy->timers)&&registered_default_contact_profile(enemy,p,0x12,1)&&
     attached_front_sample(enemy,p,0);
 }

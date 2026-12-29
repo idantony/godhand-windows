@@ -286,8 +286,13 @@ gh_actor_motion_status gh_enemy_timers_pickup_loose(gh_enemy_timers *s, gh_enemy
  const int reclaim = source == s && entry->request.dependency_kind == 0x202 &&
                      entry->initialize.model.occurrence == 4 && !p[0x17c3] &&
                      gh_registered_pickup_clip(entry, parent->motion_owner);
- const int transfer = entry->request.dependency_kind == 0x200 && !entry->initialize.model.occurrence &&
-                      entry->b.work->room == 0x101 && word(p, 0x564) == 0x200 && !word(p, 0x6ec) &&
+ /* 26AB20 takes a registered actor and weapon. The receiving MD0
+  * can outlive the source row. Check its live resource and work, even
+  * on a retry after the original allocation has changed hands. */
+ const int transfer = entry->request.object_kind == 0x202 && entry->request.dependency_kind == 0x200 &&
+                      !entry->initialize.model.occurrence && parent->root.bytes == p &&
+                      parent->work == entry->b.work && parent->pools == entry->b.pools &&
+                      parent->enemy_entry == entry && word(p, 0x564) == 0x200 && !word(p, 0x6ec) &&
                       !s->loose;
  if (!reclaim && !transfer)
    return GH_ACTOR_MOTION_UNSUPPORTED;

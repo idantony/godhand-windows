@@ -3303,7 +3303,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     const int swing_recoil=regular&&(registered_md1_swing_recoil(s,p)||registered_north_wall_motion(s,p));
     const int card_fall=regular&&p[0x2f5]==7&&registered_card_knockdown(s,p);
     const int combo_fall=regular&&p[0x2f5]==7&&
-        (registered_md1_combo_fall(s,p)||registered_unarmed_fall(s,p)||registered_r704_zero_hp_fall(s,p));
+        (registered_combo_fall(s,p)||registered_unarmed_fall(s,p)||registered_r704_zero_hp_fall(s,p));
     /* A lethal MD0 retake still needs the issued 5E0/5E8. The older
      * zero-HP placement cases below do not authenticate that call. */
     if(regular&&!combo_fall&&entry->request.object_kind==0x202&&

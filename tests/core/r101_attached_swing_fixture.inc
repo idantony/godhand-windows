@@ -212,12 +212,12 @@ static int check_r101_attached_swings(gh_disc *disc,const gh_bundle *room_bundle
           !memcmp(&expected,&init->random,sizeof(expected)));
    }
    if(amplified&&!combo){
-    CHECK(!gh_enemy_em03_combo_knockdown(enemy,&player->view));
+    CHECK(!gh_enemy_attached_combo_knockdown(enemy,&player->view));
     e[0x17b0]=14;memcpy(e+0x17ca,&(uint16_t){9},2);
     memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
-    CHECK(gh_enemy_em03_combo_knockdown(enemy,&player->view)&&
-          !gh_enemy_em03_combo_knockdown(enemy,&enemy->entry.object.view));
-    --e[0x17b4];CHECK(!gh_enemy_em03_combo_knockdown(enemy,&player->view));
+    CHECK(gh_enemy_attached_combo_knockdown(enemy,&player->view)&&
+          !gh_enemy_attached_combo_knockdown(enemy,&enemy->entry.object.view));
+    --e[0x17b4];CHECK(!gh_enemy_attached_combo_knockdown(enemy,&player->view));
    }
    if(amplified&&combo)CHECK(!check_r101_attached_recoil(disc,room_bundle,effects,enemy,player,held,call,receiver));
    break;

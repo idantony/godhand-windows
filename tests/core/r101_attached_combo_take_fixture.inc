@@ -179,14 +179,14 @@ static int check_r101_combo_take(gh_disc *disc,const gh_bundle *room_bundle,
     CHECK(!status&&call.phase==10&&call.impact.bank==0x58&&call.impact.index==(amplified?0x12:0x10)&&
        !memcmp(&init->random,&expected,sizeof(expected)));
     if(!second&&!side&&((!mode&&t==17)||(pending&&t==1)))CHECK(!arena_critical_voice(enemy,disc,enemy->entry.b.boot_elf,enemy->entry.b.boot_elf_bytes));
-    CHECK(!gh_enemy_em03_combo_knockdown(enemy,&player->view));
+    CHECK(!gh_enemy_attached_combo_knockdown(enemy,&player->view));
     p[0x17b0]=14;memcpy(p+0x17ca,&(uint16_t){9},2);
     if(pending){
-     CHECK(!gh_enemy_em03_combo_knockdown(enemy,&player->view));
+     CHECK(!gh_enemy_attached_combo_knockdown(enemy,&player->view));
      memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
     }
-    CHECK(gh_enemy_em03_combo_knockdown(enemy,&player->view)==amplified&&
-       !gh_enemy_em03_combo_knockdown(enemy,&enemy->entry.object.view));
+    CHECK(gh_enemy_attached_combo_knockdown(enemy,&player->view)==amplified&&
+       !gh_enemy_attached_combo_knockdown(enemy,&enemy->entry.object.view));
     if(!second&&!mode&&t==17){
      md1_combo_fall_snapshot post={.motion=*m,.mt=expected,.call=call};
      memcpy(post.actor,p,sizeof(post.actor));

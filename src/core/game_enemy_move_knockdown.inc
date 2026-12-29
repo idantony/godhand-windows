@@ -109,7 +109,7 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
        !half(p+0x54a)&&p[0x2f6]==1&&
        /* 25FE98 has no dependency test. The issued 5E0/5E8 owns
         * a lethal MD0/MD1 landing after its Give packet has expired. */
-       (registered_em0f_fall(s,p)||registered_md2_knockdown(s,p)||registered_md1_combo_fall(s,p)||registered_room363_fall(s,p)||
+       (registered_em0f_fall(s,p)||registered_md2_knockdown(s,p)||registered_combo_fall(s,p)||registered_room363_fall(s,p)||
         (s->wait_resource.owner&&(registered_unarmed_fall(s,p)||north_lethal_fall(s,p)))||
         (registered_default_zero_hp_fall(s,p)&&registered_default_fall_call(s,p)))&&
        gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init)){
@@ -485,36 +485,74 @@ static int registered_unarmed_fall(const gh_enemy202_move *s,const uint8_t *p)
         gh_enemy_em03_unarmed_knockdown(s->enemy,s->player);
 }
 
-/* 203 is below the first entries of both 253E40 and 253ED8.
- * Equipped +6EC takes the one-in-four drop probe, then the original
- * variant-zero call selects 5E0/5E8. Only the opening tick owns
- * the interrupted 21FD50 or 24DA80 Take. */
-static int registered_md1_combo_fall(const gh_enemy202_move *s,const uint8_t *p)
+/* 253DE8 and 25E630 retain the same owner across release, rebind
+ * and detach. A suspended detach is validated by the drop operation. */
+static int registered_combo_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_entry *entry=s->runtime.entry;
-    if(!registered_md1_recovery(s,p)||entry->resource.file_extent<0x5f0)return 0;
-    const unsigned hp=half(p+0x54a),prior=word(p+0x17ac),power=word(p+0x17b4);
-    /* 20B988 -> 20DA18 can publish another Give12 after lethal
-     * contact. Only reuse a zero saved HP on the bound fall, or on
-     * its already selected exit. A new Take still needs its prior HP. */
-    if((!prior&&!p[0x2f6]&&s->state1_phase<=6)||prior>half(p+0x548)||
-       (hp?(!positive_hp(p)||(power!=24&&power!=12)||prior!=hp+power):(power!=12||prior>12||p[0x17c3])))return 0;
-    const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
-        (hp?(half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401):half(p+0x2f4)==0x0102);
-    if(half(p+0x2f4)!=0x0701&&!selected)return 0;
-    const gh_enemy_timers *t=&enemy->timers;
-    if(t->room_weapon_handle||t->room_weapon_factory||t->room_weapon_stage||
-       (t->room_weapon_drop_stage&&s->state1_phase!=18))return 0;
-    const int attached=registered_md1_attached(entry,t);
-    if(s->state1_phase==18)return attached||(t->room_weapon_drop_stage==3&&
-        t->room_weapon_drop_enemy==entry&&t->held&&!t->loose);
-    if(!p[0x2f6]&&s->state1_phase<=6)return attached&&s->damage.phase==12&&
-        s->damage.reacted&&s->damage.effect==0x12&&gh_enemy_em03_combo_knockdown(enemy,s->player);
-    if(!attached&&(t->held||!gh_registered_em03_loose361(entry,gh_enemy_timers_loose_weapon_runtime(t))))
-        return 0;
-    if(s->state1_phase==19)return !p[0x2f6];
-    return registered_default_fall_call(s,p);
+    if (!enemy || entry != &enemy->entry)
+      return 0;
+    /* Revalidate the actual model generation. The binding for an
+     * issued 361 can be older than the current placement flags. */
+    const unsigned dep = entry->request.dependency_kind;
+    const int owner = dep == 0x203 ? gh_registered_em03_owner361(entry)
+                                   : dep == 0x202 && !half(p + 0x54a) && !p[0x17c3] &&
+                                         gh_registered_plain_pickup_owner(entry, s->runtime.motion);
+    return owner && s->runtime.motion == &enemy->motion.motion && s->runtime.timers == &enemy->timers &&
+           entry->object.view.bytes == p && p[0x17c3] <= 1 && !invalid_registered_motion_witness(s) &&
+           same_wait_resource(s, entry) && p[0x2f6] <= 1 && !p[0x2f7] && !word(p + 0x6ec) &&
+           !word(p + 0x6f0) && !word(p + 0x708);
+}
+
+/* Both 202 and 203 are below the switch bounds at 253E40 and 253ED8.
+ * A live attachment takes the same one-in-four drop probe, then the
+ * same 5E0/5E8 selection regardless of whether the weapon dropped. */
+static int registered_combo_fall(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *enemy = s->enemy;
+  const gh_enemy_entry *entry = s->runtime.entry;
+  if (!enemy || entry != &enemy->entry || entry->resource.file_extent < 0x5f0)
+    return 0;
+  const int md4 = entry->request.dependency_kind == 0x202;
+  if (!registered_combo_recovery(s, p))
+    return 0;
+  const unsigned hp = half(p + 0x54a), prior = word(p + 0x17ac), power = word(p + 0x17b4);
+  /* 20A524 snapshots the current HP, including zero during a
+     * subsequent hit on the death clip. The live Take and the issued
+     * 25EDF4 sample below must both identify that second contact. */
+  if (prior > half(p + 0x548) ||
+      (hp ? (!positive_hp(p) || (power != 24 && power != 12) || prior != hp + power)
+          : (power != 12 || prior > 12 || p[0x17c3])))
+    return 0;
+  const int selected =
+      s->pending_ai_pc == 0x253de8 && s->state1_phase >= 11 && !p[0x2f6] &&
+      (hp ? (half(p + 0x2f4) == 0x0d01 || half(p + 0x2f4) == 0x1401) : half(p + 0x2f4) == 0x0102);
+  if (half(p + 0x2f4) != 0x0701 && !selected)
+    return 0;
+  const gh_enemy_timers *t = &enemy->timers;
+  if (t->room_weapon_handle || t->room_weapon_factory || t->room_weapon_stage ||
+      (t->room_weapon_drop_stage && s->state1_phase != 18))
+    return 0;
+  const int attached =
+      md4 ? t->held && !t->loose && gh_registered_em02_held363(entry, gh_enemy_timers_held_weapon(t))
+          : registered_md1_attached(entry, t);
+  if (s->state1_phase == 18)
+    return attached ||
+           (t->room_weapon_drop_stage == 3 && t->room_weapon_drop_enemy == entry && t->held && !t->loose);
+  if (!attached) {
+    const gh_enemy_weapon_init *loose = gh_enemy_timers_loose_weapon_runtime(t);
+    if (t->held ||
+        !(md4 ? gh_registered_em02_loose363(entry, loose) : gh_registered_em03_loose361(entry, loose)))
+      return 0;
+  }
+  if (!p[0x2f6] && s->state1_phase <= 6)
+    return (attached ? prior != 0 : md4 && !prior) && s->damage.phase == 12 && s->damage.reacted &&
+           s->damage.effect == 0x12 && s->runtime.hitareas == &enemy->hitareas &&
+           gh_enemy_attached_combo_knockdown(enemy, s->player);
+  if (s->state1_phase == 19)
+    return !p[0x2f6];
+  return registered_default_fall_call(s, p);
 }
 
 /* The interrupted C1 belongs to the hit and initial fall. After the
@@ -877,9 +915,12 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     const int own_md1=s->wait_resource.owner&&entry->request.dependency_kind==0x203&&
         entry->request.object_kind==0x202;
     const int unarmed=md0||(own_md1&&registered_unarmed_fall(s,p));
-    const int md1=own_md1&&(unarmed||positive_hp(p)||entry->b.work->room==0x101);
-    if(md1&&!unarmed&&!registered_md1_combo_fall(s,p))
-        return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int has_equipment = rt->timers && (rt->timers->held || rt->timers->loose);
+    const int equipped_md4 = s->wait_resource.owner && entry->request.dependency_kind == 0x202 &&
+                             has_equipment && !half(p + 0x54a);
+    const int paired = equipped_md4 || (own_md1 && (unarmed || positive_hp(p) || has_equipment));
+    if (paired && !unarmed && !registered_combo_fall(s, p))
+      return stop(s, 0x253de8, GH_ACTOR_MOTION_UNSUPPORTED);
     const int em65=registered_r704_zero_hp_fall(s,p);
     const int boss=r103_arena_boss(entry);
     /* 253EB8..253ED0 XORs the selected side before the 440300
@@ -889,7 +930,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
        (p[0x2f6]||!registered_em0f_fall(s,p)))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int md3=r101_arena_em0f(enemy);
-    const int mirror=(em03||boss||card||md1||md0||md3||registered)&&p[0x17c3];
+    const int mirror=(em03||boss||card||paired||md0||md3||registered)&&p[0x17c3];
     const unsigned side=p[0x2f7]^mirror;
     if(boss&&!registered_em14_knockdown(s,p))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -905,14 +946,14 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     if(s->state1_phase==6){
         const int arena_em0a=r103_arena_em0a(entry);
         const int arena=r103_arena_em00(entry)||r103_arena_em03(entry)||arena_em0a;
-        if((positive_hp(p)&&!devil&&!arena&&!em03&&!registered&&!pickup&&!boss&&!card&&!md1&&!md0&&
+        if((positive_hp(p)&&!devil&&!arena&&!em03&&!registered&&!pickup&&!boss&&!card&&!paired&&!md0&&
             !(md3&&registered_em0f_fall(s,p)))||
            p[0x2f6]>1||p[0x2f7]>1||(p[0x17c3]&&!mirror)||
-           word(p+0x6ec)||(!pickup&&!md1&&gh_enemy_timers_weapon_kind(rt->timers)))
+           word(p+0x6ec)||(!pickup&&!paired&&gh_enemy_timers_weapon_kind(rt->timers)))
             return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x1000u);
         if(p[0x2f6])s->state1_phase=10;
-        else if(pickup||(md1&&!unarmed)){
+        else if(pickup||(paired&&!unarmed&&rt->timers->held)){
             /* 253E6C draws exactly once, before changing attachment or yaw. */
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
@@ -922,8 +963,8 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     }
     if(s->state1_phase==18){
         if(devil)return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(unarmed||(!pickup&&!md1))return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
-        const gh_actor_motion_status drop=md1?gh_enemy_timers_drop_equipped_0026b1e8(
+        if(unarmed||(!pickup&&!paired))return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_actor_motion_status drop=paired?gh_enemy_timers_drop_equipped_0026b1e8(
             rt->timers,entry,rt->bindings->actors,&pc):gh_enemy_timers_drop_room_weapon_0026b1e8(
             rt->timers,entry,rt->bindings->actors,rt->bindings->weapon_scroll,&pc);
         if(drop)return stop(s,pc?pc:0x26b1e8,drop);
@@ -990,7 +1031,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     }
     if(s->state1_phase==8){
         gh_effect_create_bindings b=s->impact_bindings;
-        if(!b.storage.effects||((devil||card||md1||md0)&&b.storage.effects!=entry->b.effects)||
+        if(!b.storage.effects||((devil||card||paired||md0)&&b.storage.effects!=entry->b.effects)||
            b.work!=entry->b.work||b.random!=&entry->b.init->random)
             return stop(s,0x2a8608,GH_ACTOR_MOTION_UNSUPPORTED);
         b.model=motion->b.model;

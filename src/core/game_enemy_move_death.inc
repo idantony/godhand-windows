@@ -2191,14 +2191,14 @@ static int registered_equipped_death(const gh_enemy202_move *s,const uint8_t *p)
     if(!registered_default_death_owner(s,p)||s->runtime.timers!=&s->enemy->timers||
        half(p+0x54a)||p[0x17c3]>1)return 0;
     const gh_enemy_entry *entry=s->runtime.entry;
-    if(entry->request.dependency_kind==0x203)
-        /* 25FE30 returns state 0202 after the child spawn and Take
-         * disable. 25E630 drops the attachment before either death leaf. */
-        return registered_md1_recovery(s,p)&&(word(p+0x2f4)==0x102||
-            (word(p+0x2f4)==0x202&&!(word(p+0x16d0)&0x200u)&&
-             completed_fall_sample(s->runtime.motion,p)))&&(half(p+0x3ac)&0x10u)&&
-            bound_recovery_row(s,p[0x17c3]?0x5e8:0x5e0)&&
-            completed_registered_motion_call(s,0,5,2*p[0x17c3]);
+    /* 25E630 calls 26B1E8 for either equipped actor after the same
+     * 5E0/5E8 landing. 25FE30 may already have disabled Take and
+     * selected 0202. The grounded 0474/04A4 route is separate. */
+    if (word(p + 0x2f4) == 0x102 || (word(p + 0x2f4) == 0x202 && !(word(p + 0x16d0) & 0x200u) &&
+                                     completed_fall_sample(s->runtime.motion, p)))
+      return registered_combo_recovery(s, p) && (half(p + 0x3ac) & 0x10u) &&
+             bound_recovery_row(s, p[0x17c3] ? 0x5e8 : 0x5e0) &&
+             completed_registered_motion_call(s, 0, 5, 2 * p[0x17c3]);
     return entry->request.dependency_kind==0x202&&!entry->request.dependency_flags&&
         word(p+0x564)==0x202&&word(p+0x2f4)==2&&!word(p+0x6f0)&&!word(p+0x708)&&
         !invalid_registered_motion_witness(s)&&own_motion_resource(&s->runtime.motion->b)&&

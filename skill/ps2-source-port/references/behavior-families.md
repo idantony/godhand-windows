@@ -43,3 +43,9 @@ Check whether the original function reads either value before using it in code.
 - Review the resulting diff with `review-scenario-checks.py`. Count the former
   copies removed and the callers covered. Keep original room events in their
   scripts. Record the remaining behavior gap separately from test coverage.
+- Before changing a widely included interface, run
+  `python skill/ps2-source-port/scripts/include-impact.py src/core/example.h src/core/example.c`
+  with the actual tracked paths. The unique column counts translation units
+  reached only through that changed file. If a new operation has just a few
+  callers, put its declaration next to those callers in a small shared header.
+  Keep one implementation. Use compiler receipts to measure real cache misses.

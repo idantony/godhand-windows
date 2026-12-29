@@ -86,7 +86,7 @@ static int check_md1_ground_take(gh_enemy_actor *enemy,gh_title_player_view *pla
     if (miss == 0x10701u) {
       /* The entry-only knockdown must refuse a continuing fall. Move
       * advances the issued C1 without a second bind or random draw. */
-      CHECK(!gh_enemy_em03_combo_knockdown(enemy, player));
+      CHECK(!gh_enemy_attached_combo_knockdown(enemy, player));
       for (unsigned valid = 0; valid < 2; valid++) {
         m->original_call.release_previous = valid;
         gh_enemy202_move move = {.stage = 8};
@@ -99,9 +99,9 @@ static int check_md1_ground_take(gh_enemy_actor *enemy,gh_title_player_view *pla
                 m->motion.offset == word(entry->resource.bytes + row));
       }
     } else {
-      CHECK(gh_enemy_em03_combo_knockdown(enemy, player));
+      CHECK(gh_enemy_attached_combo_knockdown(enemy, player));
       m->original_call.release_previous = 0;
-      CHECK(!gh_enemy_em03_combo_knockdown(enemy, player));
+      CHECK(!gh_enemy_attached_combo_knockdown(enemy, player));
     }
    }
    count++;
