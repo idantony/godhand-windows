@@ -76,6 +76,59 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
   * Never mutate the room to borrow another profile's rejection behavior. */
  const int r100_profile=entry->request.entry_number==0&&entry->request.appearance==3;
  CHECK(!r100_profile||saved_work.room==0x100);
+ /* The air counter restores HP before 2557F8 replaces ABC. A valid
+  * owner alone cannot authenticate a lift or landing clip. */
+ if (r100_profile) {
+   for (unsigned phase = 0; phase <= 3; ++phase) {
+     RESTORE_REGISTERED_MD2_GETUP();
+     memcpy(actor + 0x2f4, &(uint32_t){0x901u | (phase << 16)}, 4);
+     memcpy(actor + 0x17ac, &(uint32_t){word(actor + 0x548) >> 16}, 4);
+     memcpy(actor + 0x17b4, &(uint32_t){12}, 4);
+     CHECK(gh_actor_motion_opening_md2_air(&motion->b));
+     CHECK(!gh_actor_motion_bound_em00_air_recovery(motion));
+     memcpy(expected_actor, actor, actor_bytes);
+     const gh_actor_motion expected_motion = *motion;
+     for (unsigned invalid = 0; invalid < 10; ++invalid) {
+       memcpy(actor, expected_actor, actor_bytes);
+       *motion = expected_motion;
+       switch (invalid) {
+       case 0:
+         actor[0x2f6] = 4;
+         break;
+       case 1:
+         actor[0x2f7] = 1;
+         break;
+       case 2:
+         actor[0x17c3] = 2;
+         break;
+       case 3:
+         actor[0x17ac] ^= 1;
+         break;
+       case 4:
+         actor[0x17b4] = 24;
+         break;
+       case 5:
+         actor[0x640] = 1;
+         break;
+       case 6:
+         actor[0x1650] = 5;
+         break;
+       case 7:
+         actor[0x6ec] = 1;
+         break;
+       case 8:
+         memset(actor + 0x54a, 0, 2);
+         break;
+       case 9:
+         --motion->b.resource_bytes;
+         break;
+       }
+       CHECK(!gh_actor_motion_opening_md2_air(&motion->b));
+     }
+   }
+   RESTORE_REGISTERED_MD2_GETUP();
+   puts("PASS R100 MD2 air counter owner and stale ABC rejection across all four phases");
+ }
  for(unsigned bad=0;bad<10;++bad){
   RESTORE_REGISTERED_MD2_GETUP();
   memcpy(actor+0x2f4,&(uint32_t){0x0d01},4);

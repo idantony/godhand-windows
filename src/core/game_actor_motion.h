@@ -115,6 +115,7 @@ int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *);
 int gh_actor_motion_registered_em0a_fall(const gh_actor_motion_bindings *);
 /* Canonical resource ownership only; callers still authenticate the action. */
 int gh_actor_motion_registered_em0a_resource(const gh_actor_motion_bindings *);
+int gh_actor_motion_opening_md2_air(const gh_actor_motion_bindings *);
 /* Registered own-MD2 mirrored 253DE8 fall after an ordinary lethal Give12.
  * Context only: the caller still authenticates its incoming or pending C1. */
 int gh_actor_motion_registered_arena_md2_lethal_fall(const gh_actor_motion_bindings *);

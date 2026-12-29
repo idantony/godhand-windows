@@ -65,9 +65,12 @@ static int registered_em0a_charge_followup(const gh_enemy202_move *s, const uint
     return 0;
   const gh_enemy_entry *entry = s->runtime.entry;
   const gh_actor_motion *m = s->runtime.motion;
-  if (entry->b.work->room == 0x103) {
-    /* 23AA20 uses EM04's C20/C24 pair for the same variant-1
-         * follow-up after either ordinary MD2 charge speed. */
+  /* 224090 can also select variant 1 for the R100 formation when
+   * the charge loop ends. 23AA20 reads C20/C24 without a new draw.
+   * Keep variant 2 on its independent C20/C28 path. */
+  const int opening = entry->b.work->room == 0x100 && word(p + 0x564) == 0x20a && !half(p + 0x640) &&
+                      p[0x1650] == 3 && !entry->request.entry_number && entry->request.appearance == 3;
+  if (opening || entry->b.work->room == 0x103) {
     const gh_object_view *r = &entry->resource;
     if (!gh_effect_registered_em0a_charge_owner(m->b.model, &entry->object.view) ||
         m->b.model->motion_owner != m || m->b.work != entry->b.work || m->b.resource != r->bytes ||

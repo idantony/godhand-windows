@@ -1173,7 +1173,7 @@ static int registered_r103_md2_take_owner(const gh_enemy_actor *enemy,
 /* A retained Give12 can find SEQ8 during the living fall, get-up or
  * landed death. Only positive saved HP allows a successful recovery. */
 enum { MD2_AIRBORNE=1, MD2_LANDED, MD2_GETUP, MD2_GROUNDED_FALL,
-       R103_MD2_SLIDE_GROUND, R103_MD2_FALL, R103_MD2_BRACED, R103_MD2_FLIP };
+       MD2_CHARGE_GROUND, R103_MD2_SLIDE_GROUND, R103_MD2_FALL, R103_MD2_BRACED, R103_MD2_FLIP };
 /* 257AC4 chooses B0C or draws between B04/B14, then 257D80 binds
  * the selected pair. A later contact must not repeat that draw. */
 static size_t md2_getup_row(const gh_enemy_actor *enemy)
@@ -1194,19 +1194,24 @@ static int arena_motion_sample_flags(const gh_actor_motion *,const uint8_t *,siz
  * selects 0701 and before the fall replaces the get-up. */
 int gh_enemy_md2_grounded_getup(const gh_enemy_actor *enemy,unsigned rank)
 {
- if(!enemy||!enemy->entry.b.work||
-    !((rank==2&&enemy->entry.b.work->room==0x105)||
-      (rank==5&&gh_enemy_entry_model_is_r101_md2_carrier(&enemy->entry.initialize.model.model)))||
-    !enemy->entry.b.init||enemy->entry.b.init->heat[0x10]||
-    !owned_reaction_invocation(enemy))return 0;
- const uint8_t *p=enemy->entry.object.view.bytes;
- const gh_actor_motion *m=&enemy->motion.motion;
- const size_t row=md2_getup_row(enemy);
- if(!row||!p||enemy->entry.object.view.size<0x17c4||
-    (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
-    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
- const unsigned mirror=rank==2?2u*p[0x17c3]:0u;
- return mirror<=2&&arena_motion_sample_flags(m,p,row,10,mirror,2,row==0xb0c?8:0x208);
+  if (!enemy || !enemy->entry.b.work ||
+      !((rank == 1 && enemy->entry.b.work->room == 0x100 && !enemy->entry.request.entry_number &&
+         enemy->entry.request.appearance == 3 && enemy->entry.request.dependency_kind == 0x20a &&
+         gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b)) ||
+        (rank == 2 && enemy->entry.b.work->room == 0x105) ||
+        (rank == 5 && gh_enemy_entry_model_is_r101_md2_carrier(&enemy->entry.initialize.model.model))) ||
+      !enemy->entry.b.init || enemy->entry.b.init->heat[0x10] || !owned_reaction_invocation(enemy))
+    return 0;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const size_t row = md2_getup_row(enemy);
+  if (!row || !p || enemy->entry.object.view.size < 0x17c4 || (word(p + 0x16d0) & 0x80e020u) ||
+      (word(p + 0x16d4) & 0x180040u) || !(m->sequence_time >= 0 && m->sequence_time < m->motion.frames))
+    return 0;
+  /* 257D80 retains the issued mirror on both EM02 placements.
+  * The rank-five carrier remains limited to its unmirrored rise. */
+  const unsigned mirror = rank == 5 ? 0u : 2u * p[0x17c3];
+  return mirror <= 2 && arena_motion_sample_flags(m, p, row, 10, mirror, 2, row == 0xb0c ? 8 : 0x208);
 }
 
 
@@ -1217,6 +1222,15 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_object_view *r=&enemy->entry.resource;const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned state=half(p+0x2f4),flags=half(p+0x3ac);
+ /* 23AA20 binds C20/C24. The follow-up lands before it returns to
+  * idle. Bit 8 of the sampled sequence selects 20B630 even while
+  * action 66 is retained. Use the same grounded Give12 transaction. */
+ if (rank == 1 && enemy->entry.b.work && enemy->entry.b.work->room == 0x100 &&
+     !enemy->entry.request.entry_number && enemy->entry.request.appearance == 3 && !half(p + 0x640) &&
+     p[0x1650] == 3 && word(p + 0x2f4) == 0x01016600u && flags == 8 && word(p + 0x16d0) == 0x04200402u &&
+     word(p + 0x16d4) == 0x08000000u && !body->state->heat[0x10] && !word(p + 0x6ec) && !p[0x436] &&
+     owned_reaction_invocation(enemy) && arena_motion_sample_flags(m, p, 0xc20, 3, 0, 2, flags))
+   return MD2_CHARGE_GROUND;
  /* 253DE8 has selected 0D01 but 257948 has not opened a rise yet.
   * 20B528 still sees bit 8 of the last ABC sample. Keep the original
   * ground counter and the HP transaction of this new Give12. */
@@ -1269,6 +1283,11 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  if(state==0x0701&&word(p+0x2f4)==0x10701&&flags==0x218&&
     arena_motion_sample_flags(m,p,street_mirror?0xac4:0xabc,5,street_mirror?2:0,3,flags))
     return MD2_GROUNDED_FALL;
+ /* The opening formation can take the same kick during any of the
+  * three authored get-ups. Keep the issued pair through 24C0F0. */
+ if (rank == 1 && state == 0x0d01 && enemy->entry.b.work && enemy->entry.b.work->room == 0x100 &&
+     !enemy->entry.request.entry_number && enemy->entry.request.appearance == 3)
+   return gh_enemy_md2_grounded_getup(enemy, rank) ? MD2_GETUP : 0;
  if(rank==2&&state==0x0d01&&gh_enemy_md2_grounded_getup(enemy,rank))return MD2_GETUP;
  /* 20A524 replaces the last lethal HP with zero before 20B630.
   * The rank-two roll still belongs to this second grounded Take. */
@@ -15162,7 +15181,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int grounded_kick =
             (r104_landing || exchange_rise || unarmed_rise || balcony_rise || heated_fall ||
              street_stun_landing || md2_contact == MD2_GETUP || md2_contact == MD2_GROUNDED_FALL ||
-             pickup_ground || attached_ground || slide_ground || twin_ground ||
+             pickup_ground || attached_ground || slide_ground || md2_contact == MD2_CHARGE_GROUND || twin_ground ||
              (interrupted_kick && rise_kick)) &&
             saved_hp > 0 && saved_hp < 0x8000u && word(p + 0x17b4) == 12 &&
             ((heat_landing || heated_fall)

@@ -1988,11 +1988,15 @@ static int arena_md2_air_owner(const gh_enemy202_move *s,const uint8_t *p)
     const gh_actor_motion *m=s->runtime.motion;
     const uint8_t *lift=elf_span(s->elf,s->elf_bytes,0x4413a4,4);
     const uint8_t *land=elf_span(s->elf,s->elf_bytes,0x441594,4);
-    return word(p+0x564)==0x20a&&lift&&word(lift)==0x255914&&land&&word(land)==0x255d10&&
-        (arena_md2_recovery_actor(s,p,0xac4)||gate_md2_recovery(s,p))&&
-        !m->b.borrowed_resource_owner&&!m->b.borrowed_resource_entry&&!m->b.borrowed_resource_handle&&
-        !m->b.borrowed_resource_pools&&!m->b.borrowed_resource_snapshot_known&&
-        !word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x70c)&&!word(p+0x730)&&!word(p+0x738);
+    return word(p + 0x564) == 0x20a && lift && word(lift) == 0x255914 && land && word(land) == 0x255d10 &&
+           (arena_md2_recovery_actor(s, p, 0xac4) || gate_md2_recovery(s, p) ||
+            (s->enemy && s->runtime.entry == &s->enemy->entry && m == &s->enemy->motion.motion &&
+             m->b.model == &s->enemy->entry.initialize.model.model && m->b.model->motion_owner == m &&
+             m->b.model->root.bytes == p && gh_actor_motion_opening_md2_air(&m->b))) &&
+           !m->b.borrowed_resource_owner && !m->b.borrowed_resource_entry &&
+           !m->b.borrowed_resource_handle && !m->b.borrowed_resource_pools &&
+           !m->b.borrowed_resource_snapshot_known && !word(p + 0x6e4) && !word(p + 0x6e8) &&
+           !word(p + 0x70c) && !word(p + 0x730) && !word(p + 0x738);
 }
 
 /* Both twins take the ordinary 5D0/5D8 pair. 2740D8 permits its mirror
@@ -2201,6 +2205,9 @@ static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
     if(word(p+0x564)==0x20a){
         if(!arena_md2_air_owner(s,p))return 0;
         if(p[0x2f6])return gh_actor_motion_bound_em00_air_recovery(s->runtime.motion);
+        if (s->runtime.entry->b.work->room == 0x100 &&
+            (!completed_fall_sample(s->runtime.motion,p) || !gh_enemy_em0a_triangle_take(s->enemy,p)))
+          return 0;
         if(s->runtime.entry->b.work->room==0x102)return p[0x17b8]==1&&gate_md2_retake(s,p,4,0);
         return !p[0x17c3]&&p[0x17b8]==1&&word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)&&
             half(p+0x3ac)==4&&bound_recovery_row(s,0xabc)&&completed_registered_motion_call(s,0,5,0);

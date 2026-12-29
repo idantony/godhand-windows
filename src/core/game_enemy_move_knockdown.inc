@@ -418,9 +418,25 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             half(p+0x54a)==(saved>12?saved-12:0)&&word(p+0x16d0)==0x24200002u&&
             word(p+0x16d4)==0x08000000u&&bound_recovery_row(s,mirrored?0xac4:0xabc)&&
             completed_registered_motion_call(s,0,5,2u*mirrored)&&completed_fall_sample(s->runtime.motion,p);
-        return (amplified||lethal||rise||retake||gate_md2_retake(s,p,0x218,12)||
-            registered_md2_stunned_fall(s,p))&&gh_enemy_em0a_triangle_take(s->enemy,p)&&
-            !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
+        /* After 20B630 declines the recovery, 208BE0 clears the attack
+         * latch. Until 253DE8 starts ABC, the previous grounded sample
+         * can belong to either the charge landing or the last fall. */
+        const gh_enemy_entry *e = s->runtime.entry;
+        const int opening =
+            !mirrored && e->b.work && e->b.work->room == 0x100 && !e->request.entry_number &&
+            e->request.appearance == 3 && heat_category(s) == 1 && !half(p + 0x640) && p[0x1650] == 3 &&
+            positive_hp(p) && power == 12 && saved == half(p + 0x54a) + 12u && saved <= half(p + 0x548) &&
+            word(p + 0x16d0) == 0x04200002u && word(p + 0x16d4) == 0x08000000u &&
+            ((half(p + 0x3ac) == 8 && bound_recovery_row(s, 0xc20) &&
+              completed_registered_motion_call(s, 0, 3, 0) &&
+              completed_interval_sample(s->runtime.motion, p, 2)) ||
+             (half(p + 0x3ac) == 0x218 && bound_recovery_row(s, 0xabc) &&
+              completed_registered_motion_call(s, 0, 5, 0) && completed_fall_sample(s->runtime.motion, p)));
+        return (amplified || lethal || rise || retake || opening || gate_md2_retake(s, p, 0x218, 12) ||
+                registered_md2_stunned_fall(s, p)) &&
+               gh_enemy_em0a_triangle_take(s->enemy, p) &&
+               !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0], &source) &&
+               source == s->player;
     }
     const gh_actor_motion *motion=s->runtime.motion;
     const gh_object_view *resource=&s->runtime.entry->resource;

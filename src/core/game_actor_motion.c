@@ -686,6 +686,23 @@ static int bound_r104_air_recovery(const gh_actor_motion *motion)
          !half(seq + 0x16);
 }
 
+/* 20DB14 restored the saved HP. 2557F8 shares the two MD2 pairs
+ * with the arena. Validate this formation's own EM02 and hit ledger. */
+int gh_actor_motion_opening_md2_air(const gh_actor_motion_bindings *b)
+{
+  if (!b || !b->work || b->work->room != 0x100 || !gh_actor_motion_registered_em0a_resource(b) ||
+      !gh_enemy_entry_model_has_registered_resource(b->model) || b->model->root.size <= 0x17c3)
+    return 0;
+  const gh_enemy_entry *e = b->model->enemy_entry;
+  const uint8_t *p = b->model->root.bytes;
+  return e && !e->request.entry_number && e->request.appearance == 3 && !half(p + 0x640) &&
+         p[0x1650] == 3 && rd(p + 0x564) == 0x20a && half(p + 0x2f4) == 0x901 && p[0x2f6] <= 3 &&
+         !p[0x2f7] && p[0x17c3] <= 1 && (int16_t)half(p + 0x54a) > 0 &&
+         half(p + 0x54a) <= half(p + 0x548) && rd(p + 0x17ac) == half(p + 0x54a) && rd(p + 0x17b4) == 12 &&
+         !rd(p + 0x6e4) && !rd(p + 0x6e8) && !rd(p + 0x6ec) && !rd(p + 0x70c) && !rd(p + 0x730) &&
+         !rd(p + 0x738);
+}
+
 int gh_actor_motion_bound_em00_air_recovery(const gh_actor_motion *motion)
 {
  if(!motion)return 0;
@@ -697,7 +714,7 @@ int gh_actor_motion_bound_em00_air_recovery(const gh_actor_motion *motion)
  const int gate=b->work&&b->work->room==0x102&&gh_actor_motion_registered_em0a_resource(b)&&
     gh_enemy_entry_model_has_registered_resource(b->model)&&half(b->model->root.bytes+0x640)==2&&
     b->model->root.bytes[0x1650]==5&&!rd(b->model->root.bytes+0x16c4);
- const int arena=gate||registered_arena_md2_resource(b,0xa94);
+ const int arena=gate||registered_arena_md2_resource(b,0xa94)||gh_actor_motion_opening_md2_air(b);
  const int attached=registered_attached_air(b);
  if(!arena&&!attached&&(!registered_unarmed_resource(&motion->b,0x200,0,0x5e0)||
     !gh_enemy_entry_model_has_registered_resource(motion->b.model)))return 0;
@@ -3912,6 +3929,14 @@ if(gh_r500_em0e_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
      (b->work->room==0x101&&half(root+0x2fe)==0x202&&rd(root+0x564)==0x200)||
      gh_enemy_em27_wave_counter_owner(b->model)||gh_registered_em27_room363(b->model,NULL)))
   return registered_wave_counter_seek(b,motion,candidate,start,blend,flags);
+ if (root && b->model->root.size > 0x17c3 && half(root + 0x2f4) == 0x0901 &&
+     gh_actor_motion_opening_md2_air(b)) {
+   const int landing = root[0x2f6] == 2;
+   const size_t row = landing ? 0xa8c : 0xa84;
+   return (!root[0x2f6] || landing) && !start && blend == (landing ? 0u : 3u) &&
+          flags == 2u * root[0x17c3] && motion == rd(b->resource + row) &&
+          candidate == rd(b->resource + row + 4);
+ }
  if(root&&b->model->root.size>0x17c3&&half(root+0x2f4)==0x0901&&rd(root+0x564)==0x220){
   const int land=root[0x2f6]==2;
   return (!root[0x2f6]||land)&&!root[0x2f7]&&!start&&root[0x17c3]<=1&&
