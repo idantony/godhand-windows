@@ -1,4 +1,5 @@
 #include "game_enemy_entry.h"
+#include "game_enemy_entry_retained.h"
 #include "game_actor_motion_r200_grab.h"
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r702_native.h"
@@ -25,6 +26,14 @@ static int manager_slot_matches(const gh_enemy_entry *entry,int unlinked)
   * virtual tail. Keep its registry/resource until physical mode3. */
  /* EM76's room-controlled body has 0x400 in place of the regular
   * 0x20 bit. 290770 already consumed the manager link and bit 1. */
+ /* 25F1F0 publishes the fade bit before releasing the slot. Stage 9
+  * of this same body update then consumes bit 1 of the removal mark.
+  * Rendering and object-type flags need not match across actors. */
+ if (unlinked == 4) {
+   const uint8_t *p = entry->object.view.bytes;
+   return !entry->published && !owns && p && (word(p, 0x250) & 0x80010002u) == 0x80010000u &&
+          (word(p, 0x2f4) & 0x00ffffffu) == 0x040202u && p[0x531] == 0xff && (word(p, 0x62c) & 4u);
+ }
  if (unlinked == 3)
    return !entry->published && !owns && entry->object.view.bytes &&
           word(entry->object.view.bytes, 0x250) == 0x80210400u;
@@ -284,6 +293,16 @@ static int entry_model_resource_matches(const gh_actor_model *model,int unlinked
     model->script.bytes==md.bytes&&model->script.size==md.size;
 }
 
+int gh_enemy_entry_model_has_released_body(const gh_actor_model *model)
+{
+  return entry_model_resource_matches(model, 4);
+}
+
+static int gh_enemy_entry_model_has_unlinked_resource(const gh_actor_model *model)
+{
+  return entry_model_resource_matches(model, 1) || entry_model_resource_matches(model, 2);
+}
+
 int gh_enemy_entry_model_has_registered_resource(const gh_actor_model *model)
 {
  return entry_model_resource_matches(model,0);
@@ -509,7 +528,7 @@ int gh_enemy_entry_model_has_r301_guard_death_tail_resource(const gh_actor_model
   return word(p, 0x2f4) == 0x40202u && !(word(p, 0x548) >> 16) && before && before <= paid &&
          before <= (word(p, 0x548) & 0xffffu) && (paid == 3 || paid == 6) && word(p, 0x564) == 0x229 &&
          word(p, 0x1644) == 0x04000010u && word(p, 0x1648) == 0x202 && word(p, 0x164c) == 1 && !p[0x1650] &&
-         p[0x1651] == 8 && (entry_model_resource_matches(m, 1) || entry_model_resource_matches(m, 2));
+         p[0x1651] == 8 && gh_enemy_entry_model_has_unlinked_resource(m);
 }
 /* R205 original TXE228 remains registered while authored trail borrowers
  * retain its real object after290770. This grants no live-actor admission. */
@@ -529,7 +548,7 @@ int gh_enemy_entry_model_has_r205_carrier_death_tail_resource(const gh_actor_mod
          before <= (word(p, 0x548) & 0xffffu) && power == 3 && word(p, 0x564) == 0x228 &&
          word(p, 0x1644) == 0x40000000u && word(p, 0x1648) == 0x201 && word(p, 0x164c) == 1 && !p[0x1650] &&
          p[0x1651] == 1 &&
-         (entry_model_resource_matches(model, 1) || entry_model_resource_matches(model, 2));
+         gh_enemy_entry_model_has_unlinked_resource(model);
 }
 /* EM0B's last Move may run after the manager unlinks the actor.  Only the
  * completed death path can retain its own original DAT and MD here. */
@@ -548,7 +567,7 @@ int gh_enemy_entry_model_has_r300_death_tail_resource(const gh_actor_model *m)
          e->initialize.model.occurrence == (id ? id + 1 : 4) && word(p, 0x564) == dep &&
          word(p, 0x2f4) == 0x40202u && !(word(p, 0x548) >> 16) && before && before <= power &&
          before <= (word(p, 0x548) & 0xffffu) && (power == 3 || power == 4 || power == 6) &&
-         (entry_model_resource_matches(m, 1) || entry_model_resource_matches(m, 2));
+         gh_enemy_entry_model_has_unlinked_resource(m);
 }
 int gh_enemy_entry_model_has_marked_resource(const gh_actor_model *model)
 {

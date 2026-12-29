@@ -6,6 +6,7 @@
 #include "game_enemy_hit_reaction.h"
 #include "game_enemy_recovery_rows.h"
 #include "game_enemy_prop_fall.h"
+#include "game_enemy_prone_death.h"
 #include "game_enemy_finalize.h"
 #include "game_enemy_solids.h"
 #include "game_enemy_motion.h"
@@ -11328,6 +11329,60 @@ static double first_damage_profile_clock(void)
 }
 /* Use the already loaded original ELF; alter only selected dispatch words
  * in a private copy. No scene, DAT, actor or synthetic successful provider. */
+static int check_prone_death_selector(const uint8_t *elf, size_t elf_size)
+{
+  /* Each authored branch once. Change the label on one dependency so
+   * a model/placement-based implementation cannot satisfy this test. */
+  static const struct {
+    uint32_t pc, flat, turned, extent;
+    unsigned draw, voice;
+  } arms[] = {{0x25edf4, 0x370, 0x380, 0x390, 1, 0},    {0x25ee6c, 0xb3c, 0xb44, 0xb4c, 0, 0},
+              {0x25ee9c, 0xb3c, 0xb44, 0xb4c, 0, 1},    {0x25ef0c, 0xb3c, 0xb44, 0xb4c, 0, 0},
+              {0x25ef3c, 0x326c, 0x326c, 0x3274, 0, 0}, {0x25ef6c, 0x3818, 0x3818, 0x3820, 0, 0},
+              {0x25ef9c, 0x17b0, 0x17b8, 0x17c0, 0, 0}, {0x25efcc, 0x17b0, 0x17b8, 0x17c0, 0, 0},
+              {0x25effc, 0xf64, 0xf6c, 0xf74, 0, 0},    {0x25f02c, 0x1390, 0x1398, 0x13a0, 0, 0}};
+  gh_enemy_prone_death plan;
+  CHECK(gh_enemy_prone_death_plan(elf, elf_size, 0x205, 8, &plan) && plan.row == 0x17b0);
+  CHECK(gh_enemy_prone_death_plan(elf, elf_size, 0x279, 0x208, &plan) && plan.row == 0xb44);
+  CHECK(gh_enemy_prone_death_plan(NULL, 0, 0x204, 0x218, &plan) && plan.row == 0x380 && plan.draw);
+  CHECK(gh_enemy_prone_death_plan(NULL, 0, 0x27a, 0x18, &plan) && plan.row == 0x370 && plan.draw);
+  CHECK(!gh_enemy_prone_death_select(&plan, NULL) && plan.row == 0x370 && plan.draw);
+  const uint8_t *slot = gh_elf_file_span(elf, elf_size, 0x443ca0, 4);
+  uint8_t *copy = malloc(elf_size);
+  CHECK(slot && copy);
+  memcpy(copy, elf, elf_size);
+  uint8_t *branch = copy + (slot - elf);
+  for (unsigned a = 0; a < sizeof(arms) / sizeof(*arms); ++a) {
+    memcpy(branch, &arms[a].pc, 4);
+    for (unsigned side = 0; side < 2; ++side) {
+      gh_game_mt rng;
+      gh_game_mt_seed_0030f2b0(&rng, side);
+      gh_game_mt after = rng;
+      uint32_t expected = side ? arms[a].turned : arms[a].flat;
+      CHECK(gh_enemy_prone_death_plan(copy, elf_size, 0x205, side ? 0x218 : 0x18, &plan) &&
+            plan.row == expected && plan.required == arms[a].extent && plan.draw == arms[a].draw &&
+            plan.extra_voice == arms[a].voice);
+      if (arms[a].draw) {
+        uint32_t value;
+        CHECK(!gh_game_mt_next_0030f348(&after, &value));
+        expected += value & 1u ? 0u : 8u;
+      }
+      CHECK(gh_enemy_prone_death_select(&plan, &rng) && !plan.draw && plan.row == expected &&
+            !memcmp(&rng, &after, sizeof(rng)));
+      CHECK(gh_enemy_prone_death_select(&plan, &rng) && plan.row == expected &&
+            !memcmp(&rng, &after, sizeof(rng)));
+    }
+  }
+  memset(branch, 0xff, 4);
+  const gh_enemy_prone_death before = plan;
+  CHECK(!gh_enemy_prone_death_plan(copy, elf_size, 0x205, 8, &plan) &&
+        !memcmp(&before, &plan, sizeof(plan)));
+  CHECK(!gh_enemy_prone_death_plan(NULL, 0, 0x205, 8, &plan) && !memcmp(&before, &plan, sizeof(plan)));
+  free(copy);
+  puts("PASS prone death branches, retained orientation, extra voice and one-shot random selection");
+  return 0;
+}
+
 static int check_prop_fall_selector(const uint8_t *elf, size_t elf_size)
 {
   uint8_t *copy = malloc(elf_size);
@@ -11490,6 +11545,7 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     CHECK(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_size));
     CHECK(!check_enemy_hit_dispatch(elf,elf_size));
     if(!attack_effect)CHECK(!check_prop_fall_selector(elf,elf_size));
+    if(!attack_effect)CHECK(!check_prone_death_selector(elf,elf_size));
 
     profile[1]=first_damage_profile_clock();
     gh_heap *heap;

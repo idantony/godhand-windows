@@ -1,3 +1,4 @@
+#include "game_enemy_entry_retained.h"
 static int registered_twin_recovery(const gh_enemy202_move *, const uint8_t *);
 
 static int r103_heavy_recoil_getup(const gh_enemy_actor *enemy, const uint8_t *p)
@@ -595,32 +596,6 @@ static int r700_wave_getup_owner(const gh_enemy202_move *s, const uint8_t *p)
 }
 static int r702_corpse19_landed(const gh_enemy202_move *, const uint8_t *);
 static int r701_em26_grab_owner(const gh_enemy202_move *, const uint8_t *);
-/* Only the original completed EM0D25 samples carrying bit8 enter
- *26EB20. Authenticate the full authored intervals, including overlap. */
-static int r700_em0d25_ground_sample(const gh_enemy202_move *s, const uint8_t *p)
-{
-  if (!s || !s->enemy || s->pending_ai_pc != 0x2276b0 || s->substate67_stage != 11 ||
-      s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
-      s->runtime.entry->object.view.bytes != p || !registered_stage6_owner(s, p))
-    return 0;
-  const gh_actor_motion *m = s->runtime.motion;
-  const unsigned row = gh_r700_em0d25_issued_row(m);
-  if ((row != 0x1f10 && row != 0x1f18 && row != 0x1f24) || !isfinite(m->sequence_time) ||
-      m->sequence_time < 0 || m->sequence_time >= m->motion.frames || !completed_interval_sample(m, p, 2))
-    return 0;
-  uint16_t count, observed;
-  const uint8_t *intervals = gh_twin_sample_intervals(m, p, 1, &count, &observed);
-  static const uint32_t gates[3][4] = {
-      {0, 0, 0x002c0021u, 8u},              /*1F10: zero gate;33..44 ground pitch. */
-      {0x00090008u, 1u, 0x00270000u, 8u},   /*1F18: throw marker overlaps pitch. */
-      {0x000b0000u, 8u, 0x0028001eu, 16u}}; /*1F24: early pitch, later choice. */
-  return intervals && count == 2 && (observed & 8u) &&
-         !memcmp(intervals,
-                 gates[row == 0x1f10   ? 0
-                       : row == 0x1f18 ? 1
-                                       : 2],
-                 sizeof(gates[0]));
-}
 static int em56_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
@@ -647,9 +622,16 @@ static int em56_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
   return mode == 0xd01 ? (row == 0x360 || row == 0x2b98 || row == 0x2ba0 || row == 0x262c)
                        : (row == 0x618 || row == 0x620);
 }
-static int em71_escape_follow_owner(const gh_enemy202_move *,const uint8_t *);
-static int ground_pitch_caller(const gh_enemy202_move *s, const uint8_t *p)
+static int released_body_sample(const gh_enemy202_move *, const uint8_t *);
+
+/* 209B28 consumes the last published SEQ after the AI may have changed
+ * action, mirror and HP. 26EB20 tests bit 8 and uses the actor matrix and
+ * the previous pitch. It never dispatches by spawn or by the next action.
+ * Keep the lifetime check separate from the already executed AI branch. */
+static int ground_pitch_sample(const gh_enemy202_move *s, const uint8_t *p)
 {
+  if (s->substate67_stage != 11 || !(half(p + 0x3ac) & 8u))
+    return 0;
   /* Extra actors have their own published entry and scene bindings. Only
      * the ordinary actor path owns the gh_enemy_actor used by its profiles. */
   /* 209B28 also evaluates the released C1's retained flags after 25F1F0. */
@@ -661,262 +643,31 @@ static int ground_pitch_caller(const gh_enemy202_move *s, const uint8_t *p)
              bound_recovery_row(s, s->reaction_resource_offset)) ||
             registered_devil_retained_reaction(s) || registered_devil_recoil_motion(s) ||
             (s->pending_ai_pc == 0x259a88 && registered_transform_flip(s, p)));
-  const gh_boot_work *work = s->runtime.entry->b.work;
-  if (s->dispatch_pc == 0x24c0f0 && (s->pending_ai_pc == 0x257948 || s->pending_ai_pc == 0x259a88) &&
-      s->substate67_stage == 11 && s->runtime.entry == &s->enemy->entry &&
-      s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry->object.view.bytes == p &&
-      gh_em56_recover_row(s->runtime.motion))
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (e != &s->enemy->entry || m != &s->enemy->motion.motion || e->object.view.bytes != p ||
+      m->b.model != &e->initialize.model.model || m->b.model->root.bytes != p)
+    return 0;
+  if (!m->original_call.complete)
+    return released_body_sample(s, p);
+  if (!gh_enemy_entry_model_has_registered_resource(m->b.model) ||
+      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->step_stage || m->sequence_stage ||
+      m->sequence_pending)
+    return 0;
+
+  /* 2C7FD0 records a rate at the first sample. Until it runs, the actor
+   * still carries its previous 3AC. Never resample a freshly bound clip. */
+  if (!m->sequence_rate_bits)
     return 1;
-  /* 259A88's B2C/B34 get-up calls 26EB20 only while grounded.
-   * The mirror is fixed at bind, the current SEQ interval is sampled. */
-  if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x259a88 && s->substate67_stage == 11 &&
-      s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
-      s->runtime.entry->object.view.bytes == p && p[0x2f6] == 1 && (half(p + 0x3ac) & 8u) &&
-      gh_r104_triangle_flip_resource(&s->runtime.motion->b) &&
-      gh_actor_motion_r104_wall_call(s->runtime.motion, 3) &&
-      (bound_recovery_row(s, 0xb2c) || bound_recovery_row(s, 0xb34)) &&
-      completed_interval_sample(s->runtime.motion, p, 2))
-    return 1;
-  /* Original EM71 EBC uses the same two-ray26EB20 tail at209B28.
-   * Its immutable paid C1 survives the native0801v4 ->0D01 choice. */
-  if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && s->substate67_stage == 11 &&
-      (word(p + 0x2f4) == 0x04030801u || word(p + 0x2f4) == 0xd01u) &&
-      r301_em71_paid_landing_sample(s, p) && (half(p + 0x3ac) & 8u))
-    return 1;
-  /* 254450 ->209B28 retains the issued floor C1 even when274FE8
-     * has already committed0D01/1401. Its SEQ8 owns this tail. */
-  if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && s->substate67_stage == 11 &&
-      s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
-      s->runtime.entry->object.view.bytes == p && gh_em56_air_paid(&s->runtime.motion->b) &&
-      !invalid_registered_motion_witness(s) && completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
-      ((bound_recovery_row(s, 0x5c0) &&
-        (word(p + 0x2f4) == 0x01030801u || word(p + 0x2f4) == 0xd01u || word(p + 0x2f4) == 0x1401u)) ||
-       (bound_recovery_row(s, 0x5c8) && word(p + 0x2f4) == 0x01050801u)))
-    return 1;
-  if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && s->substate67_stage == 11 &&
-      s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
-      p[0x17c3] <= 1 && gh_enemy_r700_grenade_retained(s->enemy) &&
-      completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
-      ((bound_recovery_row(s, 0x1718) &&
-        (word(p + 0x2f4) == 0x02030801u || word(p + 0x2f4) == 0xd01 || word(p + 0x2f4) == 0x1401)) ||
-       (bound_recovery_row(s, 0x1720) && word(p + 0x2f4) == 0x02050801u)))
-    return 1;
-  /* The original20F EBC landing carries the same SEQ8 ground tail
-     *after the paid50 explosion, including274FE8's newly stored action. */
-  if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && s->substate67_stage == 11 &&
-      s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
-      s->runtime.entry->object.view.bytes == p && gh_enemy_r700_grenade_retained(s->enemy) &&
-      gh_r700_em0f_grenade_air_row(s->runtime.motion) == 0xebc &&
-      (word(p + 0x2f4) == 0x02030801u || word(p + 0x2f4) == 0xd01 || word(p + 0x2f4) == 0x1401))
-    return 1;
-  if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && s->substate67_stage == 11 && s->enemy &&
-      s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
-      gh_r101_md3_square_air_row(s->runtime.motion) == 0xebc)
-    return 1;
-  /* The landing SEQ still requests terrain pitch on the sample
-     * that commits recovery, before the next AI dispatch. */
-  if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && s->substate67_stage == 11 &&
-      s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
-      p[0x17c3] <= 1 && positive_hp(p) && gh_r700_wave_walk_binding(&s->runtime.motion->b) &&
-      gh_enemy_r700_wave_body_retained(s->enemy) && bound_recovery_row(s, 0xebc) &&
-      completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
-      (word(p + 0x2f4) == 0x01030801u || word(p + 0x2f4) == 0xd01 || word(p + 0x2f4) == 0x1401))
-    return 1;
-  /* 209B28's SEQ8 terrain tail is also reached by21A538's
-     * EM26 attack. Retain all four original own MOT/SEQ pairs and both
-     * Heat columns after a chooser can replace the action byte. The
-     * immutable C1 owns its mirror;26EB20 does not read the next selector. */
-  if (s->pending_ai_pc == 0x21a538 && s->substate67_stage == 11 && s->runtime.entry == &s->enemy->entry &&
-      s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry->object.view.bytes == p &&
-      registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) &&
-      gh_r701_em26_attack_pair(s->runtime.motion) && !s->runtime.motion->step_stage &&
-      !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending &&
-      (half(p + 0x3ac) & 8u) &&
-      /* completed_interval_sample takes the authored record COUNT;
-        * it separately compares the full sampled flag mask to raw3AC. */
-      completed_interval_sample(
-          s->runtime.motion, p,
-          s->runtime.motion->motion.offset == word(s->runtime.entry->resource.bytes + 0xe24)   ? 1u
-          : s->runtime.motion->motion.offset == word(s->runtime.entry->resource.bytes + 0xe30) ? 2u
-          : s->runtime.motion->motion.offset == word(s->runtime.entry->resource.bytes + 0xe00) ? 4u
-                                                                                               : 7u))
-    return 1;
-  if (r700_em0d25_ground_sample(s, p))
-    return 1;
-  if (r100_om307_getup_call(s, p, 0) || r100_om307_getup_call(s, p, 1))
-    return 1;
-  /* The close attack leaves its last clip bound while the chooser
-     * commits a new selector before the common terrain-alignment tail. */
-  if (s->pending_ai_pc == 0x22b790 && s->runtime.motion && s->runtime.entry == &s->enemy->entry &&
-      s->runtime.motion == &s->enemy->motion.motion && gh_r603_attack_owner(&s->runtime.motion->b) &&
-      completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3])) {
-    const uint8_t *row = s->runtime.entry->resource.bytes + 0x21f4;
-    const gh_actor_motion *m = s->runtime.motion;
-    return m->motion.offset == word(row) &&
-           (m->sequence_offset == word(row + 4) || m->sequence_offset == word(row + 8));
-  }
-  /*22DF68 and the assisting3E sample the same66-frame2184 landing before209B28.
-   *Its sole native interval[15,66) is SEQ8. The final chooser may have
-   *replaced3D/3E with0D/14; the completed own C1 still owns this frame. */
-  if ((s->pending_ai_pc == 0x22d938 || s->pending_ai_pc == 0x22dff0) && s->substate67_stage == 11 &&
-      s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
-      s->runtime.entry->object.view.bytes == p && registered_own_motion_resource(s) &&
-      !invalid_registered_motion_witness(s) &&
-      (s->pending_ai_pc == 0x22d938 ? gh_r603_pair3d_row(s->runtime.motion)
-                                    : gh_r603_pair3e_row(s->runtime.motion)) == 0x2184 &&
-      (half(p + 0x3ac) & 8u) && completed_interval_sample(s->runtime.motion, p, 1))
-    return 1;
-  if ((s->pending_ai_pc == 0x257948 || s->pending_ai_pc == 0x259a88) && s->substate67_stage == 11 &&
-      gh_r603_pair_getup_row(s->runtime.motion) && (half(p + 0x3ac) & 8u) &&
-      completed_interval_sample(s->runtime.motion, p,
-                                gh_r603_pair_getup_row(s->runtime.motion) == 0xf34 ? 2u : 1u))
-    return 1;
-  const int counter_motion = s->pending_ai_pc == 0x25bcc0 || s->pending_ai_pc == 0x257948;
-  const int opening_counter =
-      work && counter_motion && work->room == 0x100 && word(p + 0x564) == 0x200 && half(p + 0x640) == 20;
-  const int arena_counter = counter_motion && r103_arena_em00(s->runtime.entry);
-  /* The final counter sample commits the fall or getup before the terrain tail. */
-  const unsigned state = half(p + 0x2f4);
-  const int counter_tail =
-      s->pending_ai_pc == 0x25bcc0 &&
-      (p[0x2f7] == 1 ||
-       (!p[0x2f7] && (state == 0x0d01 || state == 0x1401 || (state == 0x0202 && !positive_hp(p)))));
-  /* Original shared26EB20 receives the completed25BCC0 caller even
-     * after its sample changed the live AI state. Authenticate the acquired
-     * own-resource528/530 C1, not a room/stamp or later mutable selector. */
-  const gh_object_view *counter_resource = s->runtime.entry ? &s->runtime.entry->resource : NULL;
-  const int canonical_counter =
-      counter_tail && (registered_em00_escape_counter_motion(s) || exchanged_escape_motion(s)) &&
-      counter_resource->source.owner &&
-      !gh_game_objects_validate_source(counter_resource->source.owner, &counter_resource->source,
-                                       counter_resource->bytes, counter_resource->file_extent);
-  const int story_counter =
-      (r102_em00_stamp11(work, p) || r102_em00_stamp3(work, p) || r102_em00_stamp7_grab(work, p)) &&
-      (counter_tail || s->pending_ai_pc == 0x257948);
-  const int getup_pitch = s->enemy && s->pending_ai_pc == 0x257948 &&
-                          (registered_em00_getup_motion(s) || r103_heavy_recoil_getup(s->enemy, p) ||
-                           r104_heavy_recoil_getup(s->enemy, p) || registered_em0a_recovery_tail(s, p) ||
-                           registered_em00_wall_getup(s, p));
-  const int wave4_getup = ((s->pending_ai_pc == 0x257948 && state == 0x0d01) ||
-                           (s->pending_ai_pc == 0x259a88 && state == 0x1401)) &&
-                          p[0x2f6] == 1 && !p[0x2f7];
-  const int wave4_counter = (counter_tail || wave4_getup) && r101_arena_em27(work, p);
-  const int west_counter = counter_tail && r100_west_short_grab(work, p);
-  const int card_counter = (counter_tail || wave4_getup) &&
-                           gh_effect_registered_r101_em27_short_owner(
-                               &s->runtime.entry->initialize.model.model, &s->runtime.entry->object.view);
-  const int twin =
-      (s->pending_ai_pc == 0x259a88 || s->pending_ai_pc == 0x257948) && registered_twin_recovery(s, p);
-  const int arena_flip =
-      s->pending_ai_pc == 0x259a88 && (arena_md2_flip(s, p, 1) || registered_rise_flip_owner(s, p));
-  const int counter = s->dispatch_pc == 0x24c0f0 &&
-                      (opening_counter || arena_counter || story_counter || wave4_counter || west_counter ||
-                       card_counter || getup_pitch || canonical_counter || arena_flip);
-  const int em0a_formation = s->pending_ai_pc == 0x23a950 && word(p + 0x564) == 0x20a && !half(p + 0x640) &&
-                             p[0x1650] == 3 && work->room == 0x100;
-  /* The FEC grab also requests 26EB20 from its ordinary stage 11
-     * tail when the active sequence interval carries the pitch bit. */
-  /* The escape's own FFC sequence requests this stage-11 ground
-   * alignment from its pitch interval before the rank debit. */
-  if (s->pending_ai_pc == 0x2367c0 && s->substate67_stage == 11 && s->enemy &&
-      s->runtime.entry == &s->enemy->entry && s->runtime.entry->object.view.bytes == p &&
-      s->runtime.motion == &s->enemy->motion.motion && word(p + 0x2f4) == 0x74f00u &&
-      half(p + 0x3ac) == 0x208 && gh_r301_em71_pair_lender(s->runtime.entry, work) &&
-      bound_recovery_row(s, 0xffc))
-    return 1;
-  /* 236C18 has selected 0D01 but the final FFC interval still
-   * owns the pitch bit until the next motion call. */
-  if (s->substate67_stage == 11 && word(p + 0x2f4) == 0x0d01u && half(p + 0x3ac) == 0x208 &&
-      em71_escape_follow_owner(s, p))
-    return 1;
-  const int em0f_grab_pitch =
-      s->pending_ai_pc == 0x234d30 && s->enemy &&
-      (r101_arena_em0f(s->enemy) || (s->substate67_stage == 11 && r700_wave_fec_sample(s, p)));
-  if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x24f638 && s->substate67_stage == 11 &&
-      r700_em26_heavy_landing_getup(s, p))
-    return 1;
-  /* 209B28 consumes the current EBC interval bit8, before its bit10
-     * lethal landing. Keep the paid D08 ->0801 actor and full own C1. */
-  if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && s->substate67_stage == 11 && s->enemy &&
-      s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
-      s->runtime.entry->object.view.bytes == p &&
-      ((half(p + 0x2f4) == 0x801 && p[0x2f6] == 3 && p[0x2f7] == 1 &&
-        gh_r301_em70_square_air_row(s->runtime.motion) == 0xebc) ||
-       /* 254F6C..7C writes0102 before209B28 in this same update.
-          * The sampled EBC (bit8|10) remains the caller until the next Move;
-          * do not require an unissued F0C/F14 standing-death clip here. */
-       (word(p + 0x2f4) == 0x102u && s->runtime.entry->b.work && s->runtime.entry->b.work->room == 0x301 &&
-        gh_em70_paid_death(&s->runtime.motion->b) &&
-        (word(p + 0x17b4) == 3 || word(p + 0x17b4) == 4 || word(p + 0x17b4) == 6) &&
-        (half(p + 0x3ac) & 0x10u) && s->runtime.motion->motion.frames == 19 &&
-        bound_recovery_row(s, 0xebc) && completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]))) &&
-      !invalid_registered_motion_witness(s) && completed_interval_sample(s->runtime.motion, p, 2) &&
-      (half(p + 0x3ac) & 8u))
-    return 1;
-  if (r700_wave_getup_owner(s, p))
-    return 1;
-  const int blast_fall =
-      s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && s->enemy &&
-      (r101_grenade_knockdown(s->enemy, p) || (r101_arena_em0f(s->enemy) && state == 0x0102 && !p[0x2f6] &&
-                                               !p[0x2f7] && !positive_hp(p) && word(p + 0x17b4) == 50));
-  const int em0a_fall = s->dispatch_pc == 0x24c0f0 &&
-                        (r102_gate_em0a(work, p) || registered_em0a_recovery_tail(s, p)) &&
-                        (s->pending_ai_pc == 0x254450 || s->pending_ai_pc == 0x257948);
-  const int arena_slide =
-      (s->pending_ai_pc == 0x2236e8 || (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x257948)) &&
-      r103_arena_em0a(s->runtime.entry);
-  const uint8_t *slide_record = NULL;
-  const int bound_slide = em0a_slide_sequence(s, p, &slide_record);
-  const int catapult_landing =
-      s->dispatch_pc == 0x24c0f0 && work && work->room == 0x200 && word(p + 0x564) == 0x21a &&
-      !half(p + 0x640) &&
-      ((s->pending_ai_pc == 0x254450 && ((state == 0x0801 && p[0x2f6] == 3 && p[0x2f7] == 2) ||
-                                         (state == 0x0d01 && !p[0x2f6] && !p[0x2f7]))) ||
-       (s->pending_ai_pc == 0x257948 && state == 0x0d01 && p[0x2f6] == 1 && !p[0x2f7]));
-  const int north_wall = s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x2508d8 && p[0x2f6] == 5 &&
-                         registered_north_wall_motion(s, p);
-  /* 209B28's flag-8 terrain tail also consumes 22FAE0 ->22FEC0.
-     * Authenticate all three original EM79 pairs, including their heat SEQs;
-     * the final sample can already have published the following selector. */
-  if (s->pending_ai_pc == 0x22fae0 && s->runtime.entry == &s->enemy->entry &&
-      s->runtime.motion == &s->enemy->motion.motion && gh_r804_entry_binding(&s->runtime.motion->b) &&
-      p[0x17c3] <= 1 && registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) &&
-      completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
-      bound_attack_pair(s, (const uint16_t[]){0x203c, 0x2048, 0x2054}, 3))
-    return 1;
-  if (s->pending_ai_pc == 0x259a88 && r804_hold_flip(s, p))
-    return 1;
-  /* 237AB0 reuses 26EB20 on both throw clips. The last sample
-     * may already have selected the next action. */
-  if (s->pending_ai_pc == 0x2373b0 && r804_hold54_owner(s, p) &&
-      completed_registered_motion_call(s, 0, 0, 0) && bound_recovery_row(s, 0x20d8))
-    return 1;
-  if (s->pending_ai_pc == 0x237ab0 && r804_hold56_owner(s, p) &&
-      completed_registered_motion_call(s, 0, 0, 0) &&
-      (bound_recovery_row(s, 0x2118) || bound_recovery_row(s, 0x2120)))
-    return 1;
-  if (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x259548 && half(p + 0x3ac) == 8 && p[0x2f6] == 1 &&
-      r702_corpse19_landed(s, p))
-    return 1;
-  const int landed_wave = s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x259548 &&
-                          half(p + 0x3ac) == 0x208 && gh_actor_motion_bound_landed_wave(s->runtime.motion);
-  return (s->pending_ai_pc == 0x2282b8 &&
-          gh_r202_escort29_clip(s->runtime.motion->b.model, &s->runtime.entry->object.view)) ||
-         r200_em02_catapult_landing(s, p) || registered_twin_radial_landing(s, p) || landed_wave ||
-         (s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x254450&&
-          (p[0x2f6]==3||p[0x2f6]==5)&&gh_opening_air_bound(s->runtime.motion))||
-         north_wall || recoil_ground_sample(s) || r100_om307_landing_sequence(s, p) ||
-         registered_em27_landing_sequence(s, p) || catapult_landing || counter || twin || em0a_formation ||
-         bound_em0a_charge_followup(s, p) || bound_r104_substate66(s, p) || em0a_fall || blast_fall ||
-         em0f_grab_pitch || arena_slide || bound_slide ||
-         (s->dispatch_pc == 0x25e600 &&
-          (s->pending_ai_pc == 0x25e790 || s->pending_ai_pc == 0x25ed00 || s->pending_ai_pc == 0x25f1f0)) ||
-         (s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x253de8);
+  uint16_t count, flags;
+  const uint8_t *track = gh_twin_sample_intervals(m, p, 1, &count, &flags);
+  return track && isfinite(m->sequence_time) && isfinite(m->sequence_window) && m->sequence_window >= 0 &&
+         gh_actor_sequence_interval_mask(track, count, m->sequence_time, m->sequence_window) == flags;
 }
 
 static gh_actor_motion_status death_ground_pitch_0026eb20(gh_enemy202_move *s, uint8_t *p)
 {
-  if (!ground_pitch_caller(s, p))
+  if (!ground_pitch_sample(s, p))
     return stop(s, 0x26eb20, GH_ACTOR_MOTION_UNSUPPORTED);
   float matrix[16];
   memcpy(matrix, p + 0x80, sizeof(matrix));

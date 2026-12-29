@@ -1721,6 +1721,23 @@ static gh_actor_motion_status death_fade_0025f1f0(gh_enemy202_move *s,uint8_t *p
     return advance_state0_tail(s,p);
 }
 
+/* 25F1F0 releases 2A8578 before 209B28. The manager can also unlink
+ * the actor in this very Move. Only the existing body tail keeps its
+ * model and resource generation until physical removal. */
+static int released_body_sample(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (s->dispatch_pc != 0x25e600 || s->pending_ai_pc != 0x25f1f0 ||
+      s->death_fade_phase != DEATH_FADE_TAIL || half(p + 0x2f4) != 0x202 || p[0x531] != 0xff ||
+      !(half(p + 0x62c) & 4u) || half(p + 0x54a) || !same_wait_resource(s, e) ||
+      m->b.resource != e->resource.bytes || m->b.resource_bytes != e->resource.file_extent ||
+      m->b.work != e->b.work)
+    return 0;
+  return e->published ? gh_enemy_entry_model_has_registered_resource(m->b.model)
+                      : gh_enemy_entry_model_has_released_body(m->b.model);
+}
+
 /* 25E600 dispatches by the original state byte for these registered default
  * resources, including authored200 promoted to runtime227. The completed
  * native invocation authenticates entry; later original phases retain the
@@ -1908,6 +1925,8 @@ int gh_enemy_r704_death_sound_request(const gh_actor_model *m, const gh_motion_s
          !q->other_actor && !q->part && !q->argument7 && !q->argument8 && !q->sequence_owner;
 }
 
+#include "game_enemy_prone_death.h"
+
 static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -1929,8 +1948,6 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
     /* Actual 25ED00 default dependency203 keeps276468's mirror bit and
      * selects the original 370/378 or380/388 pair with one irand. */
     const int om307_death=r100_om307_knockdown_death_owner(s,p);
-    const int em70_knockdown=em70_team_death_owner(s,p) &&
-        entry->b.work && entry->b.work->room==0x301 && p[0x2f5]==1;
     const int r70219=r702_take19_death_owner(s,p);
     const int late19=late19_death_owner(s,p);
     const int em65=r704_death_owner(s,p);
@@ -1944,54 +1961,20 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
         if(p[0x2f6])s->death_phase=5;
         else{
             const gh_object_view *resource=&entry->resource;
-            const size_t required = r70219&&gh_r605_em11_resource(&motion->b)?0xf74:
-                                    r70219&&gh_stage7_take19_md2(&motion->b)?0xb4c:
-                                    r70219 && (gh_stage7_take19_em24(&motion->b)||gh_r702_em09_binding(&motion->b))   ? 0x17c0
-                                    : r70219 && (gh_stage7_take19_em25(&motion->b)||gh_r600_md4_take19(&motion->b)) ? 0x13a0
-                                    : em65                                       ? 0x3820
-                                    : late19         ? (word(p + 0x564) == 0x21f ? 0x17c0 : 0xb4c)
-                                    : r200_stamp0    ? 0x13a0
-                                    : (md3 || em70_knockdown) ? 0xf74
-                                    : (em0a || em03) ? 0xb4c
-                                                     : 0x390;
-            if(!resource->file_extent_known||resource->file_extent<required||
-               resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
-                return stop(s,0x25ed00,GH_ACTOR_MOTION_BOUNDS);
-            if (r70219 && gh_r605_em11_resource(&motion->b)) {
-              /*443CA0[211-205]->25EFFC, no random draw. */
-              s->reaction_resource_offset = (half(p + 0x3ac) & 0x200u) ? 0xf6c : 0xf64;
-            } else if (r70219 && gh_stage7_take19_md2(&motion->b)) {
-              s->reaction_resource_offset=(half(p+0x3ac)&0x200u)?0xb44:0xb3c;
-            } else if (r70219 && (gh_stage7_take19_em24(&motion->b) || gh_r702_em09_binding(&motion->b))) {
-              /*443CA0[224-205]=25EF9C: the sampled200 bit, no draw. */
-              s->reaction_resource_offset = (half(p + 0x3ac) & 0x200u) ? 0x17b8 : 0x17b0;
-            } else if (em65) {
-              s->reaction_resource_offset=0x3818;
-            } else if (late19) {
-              /*443CA0[279-205]->25EE6C, [21F-205]->25EFCC.
-                 * Read the completed landing's200 before replacing C1. */
-              s->reaction_resource_offset =
-                  (word(p + 0x564) == 0x21f ? 0x17b0u : 0xb3cu) + ((half(p + 0x3ac) & 0x200u) ? 8u : 0u);
-            } else if (md3 || em70_knockdown) {
-              /*443CA0[270..274-205]=25EFFC: sampled200 selectsF64/F6C,
-               * exactly as20F. No default370/378 irand belongs here. */
-              s->reaction_resource_offset = half(p + 0x3ac) & 0x200u ? 0xf6c : 0xf64;
-            } else if (r200_stamp0 || (r70219 && (gh_stage7_take19_em25(&motion->b)||gh_r600_md4_take19(&motion->b)))) {
-              /* Dependency 021A uses 25F02C and EM1A's death row pair. */
-              s->reaction_resource_offset = half(p + 0x3ac) & 0x200u ? 0x1398 : 0x1390;
-            } else if (em0a || em03) {
-              /* 020A uses 25EE6C. 0250 uses 25EE9C and adds a
-                 * local voice before binding the same offset pair. */
-              s->reaction_resource_offset = half(p + 0x3ac) & 0x200u ? 0xb44 : 0xb3c;
-            } else {
-              uint32_t draw;
-              if (gh_game_mt_next_0030f348(&entry->b.init->random, &draw))
-                return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-              const uint32_t offset = half(p + 0x3ac) & 0x200u ? 0x380u : 0x370u;
-              s->reaction_resource_offset = offset + ((draw & 1u) ? 0u : 8u);
-            }
-            if(r70219)s->wait_resource=entry->resource.source;
-            s->death_phase=em03?3:2;
+            gh_enemy_prone_death plan;
+            if (!gh_enemy_prone_death_plan(s->elf, s->elf_bytes, word(p + 0x564), half(p + 0x3ac), &plan))
+              return stop(s, 0x25ed00, GH_ACTOR_MOTION_UNSUPPORTED);
+            if (!resource->bytes || !resource->file_extent_known || resource->file_extent < plan.required ||
+                resource->file_extent > resource->size || motion->b.resource != resource->bytes)
+              return stop(s, 0x25ed00, GH_ACTOR_MOTION_BOUNDS);
+
+            /* Commit the choice before either the voice or C1 can pause. */
+            if (!gh_enemy_prone_death_select(&plan, &entry->b.init->random))
+              return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+            s->reaction_resource_offset = plan.row;
+            if (r70219)
+              s->wait_resource = entry->resource.source;
+            s->death_phase = plan.extra_voice ? 3 : 2;
         }
     }
     if(s->death_phase==3){
@@ -2010,8 +1993,8 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
             gh_actor_motion_bindings bindings=motion->b;
             if(devil){bindings.effect=runtime->bindings->effect;bindings.context=runtime->bindings->effect_context;}
             const gh_actor_motion_status result=gh_actor_motion_call_open_parameters_002a8578(
-                /* Added west identity: 25F07C raw t1=0. */
-                call,motion,&bindings,word(row),word(row+4),0,5,p[0x17c3]?2:0,em65?1:west?1:!em03);
+                /* 25F074 clears t1 on every branch. 2A85B0 therefore releases the old SEQ. */
+                call,motion,&bindings,word(row),word(row+4),0,5,p[0x17c3]?2:0,1);
             if(result)return stop(s,call->frontier?call->frontier:0x2a8578,result);
         }
         const gh_actor_motion_status result=gh_actor_motion_call_step_002a8578(call);
