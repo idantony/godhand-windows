@@ -1,5 +1,6 @@
 #ifndef GH_GAME_ACTOR_MOTION_R702_MD0_TRANSITION_H
 #define GH_GAME_ACTOR_MOTION_R702_MD0_TRANSITION_H
+#include "game_enemy_recovery_rows.h"
 #include "game_actor_motion_r702_native.h"
 #include <math.h>
 /* Own EM1E MD0 for original201 and its texture-only228. CC names
@@ -37,13 +38,8 @@ static inline unsigned gh_r702_md0_issued_row(const gh_actor_motion *m)
   for (unsigned i = 0; i < sizeof(walk) / sizeof(*walk); i++)
     if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, walk[i]))
       return walk[i];
-  static const uint16_t attack[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc};
-  for (unsigned i = 0; i < sizeof(attack) / sizeof(*attack); i++)
-    if (m->motion.offset == gh_r702_word(m->b.resource + attack[i]) &&
-        (m->sequence_offset == gh_r702_word(m->b.resource + attack[i] + 4) ||
-         m->sequence_offset == gh_r702_word(m->b.resource + attack[i] + 8)))
-      return attack[i];
-  return 0;
+  return gh_md0_attack_row(m->b.resource, m->b.resource_bytes, m->motion.offset,
+                            m->sequence_offset, GH_MD0_MELEE);
 }
 static inline int gh_r702_md0_sampled(const gh_actor_motion *m)
 {

@@ -7136,12 +7136,14 @@ static int r201_md0_attack_square_sample(const gh_actor_motion *m, const uint8_t
   if (!m || !gh_r201_wave456_resource(&m->b) || !gh_stage2_md0_attack_bound(m) ||
       word(p + 0x564) != 0x200 || (half(p + 0x3ac) & 0x100u))
     return 0;
-  static const uint16_t rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c};
-  static const uint8_t intervals[] = {5, 5, 5, 4, 5, 4, 5};
-  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
-    for (unsigned col = 4; col <= 8; col += 4)
-      if (arena_motion_sample_pair(m, p, rows[i], rows[i] + col, 10, 0, intervals[i], half(p + 0x3ac)))
-        return 1;
+  const gh_em27_short_attack *track =
+      gh_em27_short_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset, NULL);
+  if (!track)
+    return 0;
+  for (unsigned col = 4; col <= 8; col += 4)
+    if (arena_motion_sample_pair(m, p, track->row, track->row + col, 10, 0, track->intervals,
+                                 half(p + 0x3ac)))
+      return 1;
   return 0;
 }
 
@@ -10020,10 +10022,11 @@ static int r600_native_body_receiver_call(const gh_enemy_actor *a)
   }
   if (m->blend_frames != 10)
     return 0;
-  static const unsigned plain[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc, 0x50c};
-  static const unsigned tall[] = {0x1134, 0x114c, 0x1158, 0x1164};
-  const unsigned *rows = md0 ? plain : tall;
-  const unsigned count = md0 ? sizeof(plain) / sizeof(*plain) : sizeof(tall) / sizeof(*tall);
+  if (md0)
+    return gh_md0_attack_row(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset,
+                             GH_MD0_MELEE_OR_GRAB) != 0;
+  static const unsigned rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
+  const unsigned count = sizeof(rows) / sizeof(*rows);
   for (unsigned i = 0; i < count; i++)
     if (m->motion.offset == word(m->b.resource + rows[i]) &&
         (m->sequence_offset == word(m->b.resource + rows[i] + 4) ||

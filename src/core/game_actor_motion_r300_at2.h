@@ -1,5 +1,6 @@
 #ifndef GH_GAME_ACTOR_MOTION_R300_AT2_H
 #define GH_GAME_ACTOR_MOTION_R300_AT2_H
+#include "game_enemy_recovery_rows.h"
 #include "game_actor_motion_r202_entry.h"
 #include "game_enemy_actor.h"
 #include "game_enemy_row2.h"
@@ -60,13 +61,7 @@ static inline int gh_r300_at2_attack_pair(const gh_actor_motion_bindings *b, siz
 {
   if (!gh_r300_at2_resource(b) || gh_r202_entry_word(b->model->root.bytes + 0x564) != 0x200)
     return 0;
-  static const uint16_t rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c};
-  for (unsigned i = 0; i < 7; i++)
-    if (mot == gh_r202_entry_word(b->resource + rows[i]) &&
-        (seq == gh_r202_entry_word(b->resource + rows[i] + 4) ||
-         seq == gh_r202_entry_word(b->resource + rows[i] + 8)))
-      return 1;
-  return 0;
+  return gh_md0_attack_row(b->resource, b->resource_bytes, mot, seq, GH_MD0_SHORT) != 0;
 }
 static inline int gh_r300_at2_attack_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                                 uint32_t start, unsigned blend, uint16_t flags)

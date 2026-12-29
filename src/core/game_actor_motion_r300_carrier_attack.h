@@ -1,5 +1,6 @@
 #ifndef GH_R300_CARRIER_ATTACK_H
 #define GH_R300_CARRIER_ATTACK_H
+#include "game_enemy_recovery_rows.h"
 #include "game_actor_motion_r300_md2_square_death.h"
 #include "game_enemy_placement_flags.h"
 /* Authored204/1 selects EM0B MD4 and exchanges only live564 to22B.
@@ -48,14 +49,9 @@ static inline unsigned gh_r300_carrier_attack_row(const gh_actor_motion *m)
 {
   if (!m || !gh_r300_carrier_attack_resource(&m->b))
     return 0;
-  static const uint16_t rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c};
-  static const unsigned frames[] = {31, 43, 45, 31, 34, 51, 70};
-  for (unsigned i = 0; i < 7; i++)
-    if (m->motion.frames == frames[i] && m->motion.offset == gh_r300_d2_word(m->b.resource + rows[i]) &&
-        (m->sequence_offset == gh_r300_d2_word(m->b.resource + rows[i] + 4) ||
-         m->sequence_offset == gh_r300_d2_word(m->b.resource + rows[i] + 8)))
-      return rows[i];
-  return 0;
+  const gh_em27_short_attack *track = gh_em27_short_pair(m->b.resource, m->b.resource_bytes,
+                                                           m->motion.offset, m->sequence_offset, NULL);
+  return track && track->frames == m->motion.frames ? track->row : 0;
 }
 static inline int gh_r300_carrier_attack_parameters(const gh_actor_motion_bindings *b, size_t mot,
                                                     size_t seq, uint32_t start, unsigned blend,
@@ -67,13 +63,7 @@ static inline int gh_r300_carrier_attack_parameters(const gh_actor_motion_bindin
   const uint8_t *p = b->model->root.bytes;
   if (gh_r300_d2_half(p + 0x2f4) != 0x1500 || p[0x2f6] > 1 || p[0x2f7] || !gh_r300_d2_half(p + 0x54a))
     return 0;
-  static const uint16_t rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c};
-  for (unsigned i = 0; i < 7; i++)
-    if (mot == gh_r300_d2_word(b->resource + rows[i]) &&
-        (seq == gh_r300_d2_word(b->resource + rows[i] + 4) ||
-         seq == gh_r300_d2_word(b->resource + rows[i] + 8)))
-      return 1;
-  return 0;
+  return gh_md0_attack_row(b->resource, b->resource_bytes, mot, seq, GH_MD0_SHORT) != 0;
 }
 static inline int gh_r300_carrier_attack_bound(const gh_actor_motion *m)
 {

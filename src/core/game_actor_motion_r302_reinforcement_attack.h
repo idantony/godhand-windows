@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_R302_REINFORCEMENT_ATTACK_H
 #define GH_GAME_ACTOR_MOTION_R302_REINFORCEMENT_ATTACK_H
 #include "game_actor_motion_r302_reinforcement.h"
+#include "game_enemy_recovery_rows.h"
 /*437150/437350: runtime22B ->21A654/21AC0C;22F ->21BA1C.
  * Keep the EM52 MD1/MD2 registered resource, not EM00/EM1E packs. */
 static inline unsigned gh_r302_reinforcement_attack_pair(const gh_actor_motion_bindings *b, size_t mot,
@@ -8,13 +9,11 @@ static inline unsigned gh_r302_reinforcement_attack_pair(const gh_actor_motion_b
 {
   if (!gh_r302_reinforcement_resource(b))
     return 0;
-  static const uint16_t rows[] = {0x12c, 0x144,  0x150,  0x18c,  0x19c, 0x1ac,
-                                  0x21c, 0x1134, 0x114c, 0x1158, 0x1164};
-  const unsigned lo = b->model->enemy_entry->request.entry_number == 2 ? 7 : 0, hi = lo ? 11 : 7;
-  for (unsigned i = lo; i < hi; i++)
-    if (mot == gh_r302_square_word(b->resource + rows[i]) &&
-        (seq == gh_r302_square_word(b->resource + rows[i] + 4) ||
-         seq == gh_r302_square_word(b->resource + rows[i] + 8)))
+  if (b->model->enemy_entry->request.entry_number != 2)
+    return gh_md0_attack_row(b->resource, b->resource_bytes, mot, seq, GH_MD0_SHORT);
+  static const uint16_t rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); ++i)
+    if (gh_attack_pair_at(b->resource, b->resource_bytes, mot, seq, rows[i], 0))
       return rows[i];
   return 0;
 }

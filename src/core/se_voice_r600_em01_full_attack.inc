@@ -194,11 +194,8 @@ static int r600_em01_full_attack_voice(const struct voice *v, const gh_sequence_
           (m->sequence_offset == w(r + rows[k] + 4) || m->sequence_offset == w(r + rows[k] + 8)))
         pair = 1;
   } else if (state == 0x1500 && phase == 1 && m->blend_frames == 10) {
-    const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc};
-    for (unsigned k = 0; k < sizeof rows / sizeof *rows; k++)
-      if (m->motion.offset == w(r + rows[k]) &&
-          (m->sequence_offset == w(r + rows[k] + 4) || m->sequence_offset == w(r + rows[k] + 8)))
-        pair = 1;
+    pair = gh_md0_attack_row(m->b.resource, m->b.resource_bytes, m->motion.offset,
+                            m->sequence_offset, GH_MD0_MELEE) != 0;
   } else if (state == 0x4b00 && phase == 1 && m->blend_frames == 10) {
     pair = m->motion.offset == w(r + 0x50c) &&
            (m->sequence_offset == w(r + 0x510) || m->sequence_offset == w(r + 0x514));

@@ -55,13 +55,7 @@ static inline int gh_r204_far_exchange_resource(const gh_actor_motion_bindings *
 static inline int gh_r204_far_exchange_attack_pair(const gh_actor_motion_bindings *b, size_t mot,
                                                    size_t seq)
 {
-  static const uint16_t rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x6b8};
-  for (unsigned i = 0; i < 8; i++)
-    if (mot == gh_r204_far_word(b->resource + rows[i]) &&
-        ((i != 7 && seq == gh_r204_far_word(b->resource + rows[i] + 4)) ||
-         seq == gh_r204_far_word(b->resource + rows[i] + 8)))
-      return 1;
-  return 0;
+  return gh_md0_attack_row(b->resource, b->resource_bytes, mot, seq, GH_MD0_SHORT_OR_LONG) != 0;
 }
 static inline int gh_r204_far_exchange_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                                   uint32_t start, uint32_t blend, uint16_t flags)

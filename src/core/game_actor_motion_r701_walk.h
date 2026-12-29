@@ -221,12 +221,7 @@ static inline int gh_r600_em01_attack_parameters(const gh_actor_motion_bindings 
         return 1;
     return 0;
   }
-  const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc};
-  for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
-    if (mot == gh_r701_word(b->resource + rows[i]) &&
-        (seq == gh_r701_word(b->resource + rows[i] + 4) || seq == gh_r701_word(b->resource + rows[i] + 8)))
-      return 1;
-  return 0;
+  return gh_md0_attack_row(b->resource, b->resource_bytes, mot, seq, GH_MD0_MELEE) != 0;
 }
 static inline int gh_r600_turn_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, unsigned blend, uint16_t flags)

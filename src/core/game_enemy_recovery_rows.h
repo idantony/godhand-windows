@@ -58,30 +58,68 @@ typedef struct {
  uint8_t effect[2];
 } gh_em27_short_attack;
 
-static inline const gh_em27_short_attack *gh_em27_short_pair(
- const uint8_t *data,size_t bytes,size_t motion,size_t sequence,unsigned *variant)
-{
- static const gh_em27_short_attack rows[]={
+static const gh_em27_short_attack gh_md0_short_tracks[] = {
     {0x12c,31,5,0x10,{0,0}}, {0x144,43,5,0x50,{0x2c,0x5a}},
     {0x150,45,5,0x10,{0,0}}, {0x18c,31,4,0x10,{0,0}},
     {0x19c,34,5,0x10,{0x2b,0x46}}, {0x1ac,51,4,0x10,{0,0}},
     {0x21c,70,5,0x10,{0,0}}
  };
- if(!data)return NULL;
- for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);i++){
-    const size_t at=rows[i].row;
+
+static inline const gh_em27_short_attack *
+gh_em27_short_pair(const uint8_t *data, size_t bytes, size_t motion, size_t sequence, unsigned *variant)
+{
+  if (!data)
+    return NULL;
+  for (unsigned i = 0; i < sizeof(gh_md0_short_tracks) / sizeof(*gh_md0_short_tracks); i++) {
+    const size_t at=gh_md0_short_tracks[i].row;
     uint32_t pair[3];
     if(bytes<at+sizeof(pair))continue;
     memcpy(pair,data+at,sizeof(pair));
     if(pair[0]!=motion)continue;
     for(unsigned v=0;v<2;v++)if(pair[1+v]==sequence){
         if(variant)*variant=v;
-        return &rows[i];
+        return &gh_md0_short_tracks[i];
     }
  }
  return NULL;
 }
 
+/* 21A654 shares seven MD0 attacks. Some original callers also
+ * select 22C/1FC, allow the 50C grab, or force 6B8's second column.
+ * Match the issued MOT and SEQ together, independently of current Heat. */
+typedef enum { GH_MD0_SHORT, GH_MD0_MELEE, GH_MD0_MELEE_OR_GRAB, GH_MD0_SHORT_OR_LONG } gh_md0_attack_set;
+
+static inline int gh_attack_pair_at(const uint8_t *resource, size_t bytes, size_t motion, size_t sequence,
+                                    unsigned row, int second_only)
+{
+  uint32_t pair[3];
+  if (!resource || row > bytes || bytes - row < sizeof(pair))
+    return 0;
+  memcpy(pair, resource + row, sizeof(pair));
+  return motion == pair[0] && (sequence == pair[2] || (!second_only && sequence == pair[1]));
+}
+
+static inline unsigned gh_md0_attack_row(const uint8_t *resource, size_t bytes, size_t motion,
+                                         size_t sequence, gh_md0_attack_set set)
+{
+  if (set != GH_MD0_SHORT && set != GH_MD0_MELEE && set != GH_MD0_MELEE_OR_GRAB &&
+      set != GH_MD0_SHORT_OR_LONG)
+    return 0;
+  const gh_em27_short_attack *track = gh_em27_short_pair(resource, bytes, motion, sequence, NULL);
+  if (track)
+    return track->row;
+  if (set == GH_MD0_SHORT_OR_LONG)
+    return gh_attack_pair_at(resource, bytes, motion, sequence, 0x6b8, 1) ? 0x6b8 : 0;
+  if (set != GH_MD0_MELEE && set != GH_MD0_MELEE_OR_GRAB)
+    return 0;
+  static const uint16_t extra[] = {0x22c, 0x1fc};
+  for (unsigned i = 0; i < sizeof(extra) / sizeof(*extra); ++i)
+    if (gh_attack_pair_at(resource, bytes, motion, sequence, extra[i], 0))
+      return extra[i];
+  return set == GH_MD0_MELEE_OR_GRAB && gh_attack_pair_at(resource, bytes, motion, sequence, 0x50c, 0)
+             ? 0x50c
+             : 0;
+}
 
 /* 43B0E0 selects the ordinary MOT/SEQ pairs after 23C6A4. The
  * preceding 6B table skips 3E4. An equipment override is applied by

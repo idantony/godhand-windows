@@ -642,13 +642,8 @@ static int r600_em01_melee19_receiver(const gh_enemy_actor *enemy)
     return 0;
   if(r600_em01_take19_navigation(m,NULL))return 1;
   if(m->blend_frames!=10)return 0;
-  const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc, 0x50c};
-  for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
-    if (m->motion.offset == word(m->b.resource + rows[i]) &&
-        (m->sequence_offset == word(m->b.resource + rows[i] + 4) ||
-         m->sequence_offset == word(m->b.resource + rows[i] + 8)))
-      return 1;
-  return 0;
+  return gh_md0_attack_row(m->b.resource, m->b.resource_bytes, m->motion.offset,
+                            m->sequence_offset, GH_MD0_MELEE_OR_GRAB) != 0;
 }
 static int r605_em11_melee19_receiver(const gh_enemy_actor *enemy)
 {
@@ -849,12 +844,8 @@ static int gh_r702_19_receiver(const gh_enemy_actor *enemy)
   if(gh_r702_md0_evade_pair(m))return 1;
   if(gh_r702_plain19_locomotion(m))return 1;
   if(m->blend_frames!=10)return 0;
-  static const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc};
-  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
-    if (m->motion.offset == word(r + rows[i]) &&
-        (m->sequence_offset == word(r + rows[i] + 4) || m->sequence_offset == word(r + rows[i] + 8)))
-      return 1;
-  return 0;
+  return gh_md0_attack_row(m->b.resource, m->b.resource_bytes, m->motion.offset,
+                            m->sequence_offset, GH_MD0_MELEE) != 0;
 }
 /* R803's exchanged MD2 shares the queued navigation handoff, but
  * keeps its EM44 occurrence/mirror and10A8/10B0 native receipt. */

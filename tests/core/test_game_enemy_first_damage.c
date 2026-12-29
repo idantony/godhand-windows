@@ -11723,7 +11723,38 @@ static int test_recovery_prefix_scope(void)
     return 0;
 }
 
+/* Synthetic directory, distinct offsets. Each real caller supplies
+ * its own MD bytes, actor and motion receipt in the integration tests. */
+static int check_md0_attack_sets(void)
+{
+  uint8_t directory[0x6c4] = {0};
+  const uint16_t rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc, 0x50c, 0x6b8};
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); ++i) {
+    const uint32_t pair[] = {0x1000 + i, 0x2000 + i, 0x3000 + i};
+    memcpy(directory + rows[i], pair, sizeof(pair));
+  }
+  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); ++i) {
+    for (unsigned col = 0; col < 2; col++) {
+      const unsigned mot = 0x1000 + i, seq = 0x2000 + 0x1000 * col + i;
+      const unsigned row = rows[i];
+      CHECK(gh_md0_attack_row(directory, sizeof(directory), mot, seq, GH_MD0_SHORT) == (i < 7 ? row : 0));
+      CHECK(gh_md0_attack_row(directory, sizeof(directory), mot, seq, GH_MD0_MELEE) == (i < 9 ? row : 0));
+      CHECK(gh_md0_attack_row(directory, sizeof(directory), mot, seq, GH_MD0_MELEE_OR_GRAB) ==
+            (i < 10 ? row : 0));
+      CHECK(gh_md0_attack_row(directory, sizeof(directory), mot, seq, GH_MD0_SHORT_OR_LONG) ==
+            (i < 7 || (i == 10 && col) ? row : 0));
+      CHECK(!gh_md0_attack_row(directory, sizeof(directory), mot, seq + 1, GH_MD0_MELEE_OR_GRAB));
+      CHECK(!gh_md0_attack_row(directory, row + 11, mot, seq, GH_MD0_MELEE_OR_GRAB));
+    }
+  }
+  CHECK(!gh_md0_attack_row(directory, sizeof(directory), 0x1000, 0x2000, (gh_md0_attack_set)99));
+  CHECK(!gh_md0_attack_row(NULL, sizeof(directory), 0x1000, 0x2000, GH_MD0_SHORT));
+  CHECK(!gh_md0_attack_row(directory, sizeof(directory) - 1, 0x100a, 0x300a, GH_MD0_SHORT_OR_LONG));
+  return 0;
+}
+
 int main(int argc,char **argv){
+  CHECK(!check_md0_attack_sets());
   /* R704: split still live, behavior cleared first, then float.
      * Reversed partial state, unrelated status and unnormalized Take
      * or death flags must not pass the shared 3818 test. */

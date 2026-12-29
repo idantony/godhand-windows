@@ -289,12 +289,8 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
     return gh_r702_pair(b, motion, sequence, gh_enemy_home_row(gh_r702_word(p + 0x564), 1, 0, 0));
   /*201 underflows21A628;4371E8 aliases228 to the same21A654 arm. */
   if (gh_r702_plain_binding(b) && state == 0x1500 && phase <= 1 && !variant && blend == 10) {
-    const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc};
-    for (unsigned i = 0; i < 9; i++)
-      if (motion == gh_r702_word(b->resource + rows[i]) &&
-          (sequence == gh_r702_word(b->resource + rows[i] + 4) ||
-           sequence == gh_r702_word(b->resource + rows[i] + 8)))
-        return 1;
+    if (gh_md0_attack_row(b->resource, b->resource_bytes, motion, sequence, GH_MD0_MELEE))
+      return 1;
   }
   /* 21FF40/221718: plain201 uses the native MD0 combo, release1. */
   if (gh_r702_plain_binding(b) && state == 0x1600 && phase <= 1 && !variant && blend == 10)

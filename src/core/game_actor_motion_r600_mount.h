@@ -1,5 +1,6 @@
 #ifndef GH_GAME_ACTOR_MOTION_R600_MOUNT_H
 #define GH_GAME_ACTOR_MOTION_R600_MOUNT_H
+#include "game_enemy_recovery_rows.h"
 #include "game_actor_motion_r701_walk.h"
 /* Original REL1578/OM353 passengers retain EM0D MD0/MD4 and app6
  * after the EMS source row is reset to app0. Keep original TXE identity. */
@@ -27,10 +28,10 @@ static inline int gh_r600_mount_parameters(const gh_actor_motion_bindings *b, si
   /*437150:21A ->21BA1C;228 ->21A654, matching201's underflow.
    * Native attack C1s keep the same MD4/MD0 resource and raw release. */
   if (state == 0x1500 && phase <= 1 && blend == 10) {
-    static const uint16_t md0[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc};
-    static const uint16_t md4[] = {0x1134, 0x114c, 0x1158, 0x1164};
-    const uint16_t *rows = dep == 0x21a ? md4 : md0;
-    const unsigned count = dep == 0x21a ? 4 : 9;
+    if (dep != 0x21a)
+      return gh_md0_attack_row(b->resource, b->resource_bytes, motion, sequence, GH_MD0_MELEE) != 0;
+    static const uint16_t rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
+    const unsigned count = sizeof(rows) / sizeof(*rows);
     for (unsigned i = 0; i < count; i++)
       if (motion == gh_r701_word(b->resource + rows[i]) &&
           (sequence == gh_r701_word(b->resource + rows[i] + 4) ||

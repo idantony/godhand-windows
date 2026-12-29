@@ -2771,6 +2771,7 @@ static int md0_breakup_reaction(const gh_enemy202_move *,const uint8_t *);
 
 static int registered_em27_resource_owner(const gh_enemy202_move *,const uint8_t *);
 static int bound_attack_pair(const gh_enemy202_move *, const uint16_t *, size_t);
+static int bound_md0_attack_pair(const gh_enemy202_move *, gh_md0_attack_set);
 static int r804_hold_flip(const gh_enemy202_move *,const uint8_t *);
 static int r804_hold54_owner(const gh_enemy202_move *,const uint8_t *);
 static int r804_hold56_owner(const gh_enemy202_move *,const uint8_t *);
@@ -15030,11 +15031,19 @@ static int bound_attack_pair(const gh_enemy202_move *s,const uint16_t *rows,size
     return 0;
 }
 
+static int bound_md0_attack_pair(const gh_enemy202_move *s, gh_md0_attack_set set)
+{
+  const gh_actor_motion *motion = s->runtime.motion;
+  const gh_object_view *r = &s->runtime.entry->resource;
+  const uint16_t row = (uint16_t)gh_md0_attack_row(r->bytes, r->file_extent, motion->motion.offset,
+                                                   motion->sequence_offset, set);
+  return row && bound_attack_pair(s, &row, 1);
+}
+
 static int bound_em00_attack_pair(const gh_enemy202_move *s)
 {
-    if(gh_r702_plain_binding(&s->runtime.motion->b))return bound_attack_pair(s,(const uint16_t[]){0x12c,0x144,0x150,0x18c,0x19c,0x1ac,0x21c,0x22c,0x1fc},9);
-    static const uint16_t rows[]={0x12c,0x144,0x150,0x18c,0x19c,0x1ac,0x21c};
-    return bound_attack_pair(s,rows,sizeof(rows)/sizeof(rows[0]));
+    return bound_md0_attack_pair(s, gh_r702_plain_binding(&s->runtime.motion->b) ?
+                                    GH_MD0_MELEE : GH_MD0_SHORT);
 }
 
 /* 437170 dispatches 20A to 21CD78. Its distance, angle and Heat
