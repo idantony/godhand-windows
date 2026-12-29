@@ -1357,17 +1357,8 @@ static int registered_arena_md1_resource(const gh_actor_motion_bindings *b)
 
 static unsigned md1_attack_intervals(const gh_actor_motion_bindings *b, size_t motion, size_t sequence)
 {
-  if (!b || !b->resource)
-    return 0;
-  static const struct {
-    uint16_t mot, seq, intervals;
-  } attacks[] = {{0x69c, 0x6a0, 5}, {0x6a4, 0x6a8, 5}, {0x6a4, 0x6ac, 5}, {0x6b0, 0x6b4, 6},
-                 {0x6dc, 0x6e0, 4}, {0x6dc, 0x6e4, 4}, {0x6f4, 0x6f8, 4}, {0x6f4, 0x6fc, 4}};
-  for (unsigned i = 0; i < sizeof(attacks) / sizeof(*attacks); i++)
-    if (span(b->resource_bytes, attacks[i].seq, 4) && motion == rd(b->resource + attacks[i].mot) &&
-        sequence == rd(b->resource + attacks[i].seq))
-      return attacks[i].intervals;
-  return 0;
+  const gh_md1_attack_row *row=b?gh_md1_attack_pair(b->resource,b->resource_bytes,motion,sequence):NULL;
+  return row?row->intervals:0;
 }
 
 unsigned gh_arena_md1_attack_intervals(const gh_actor_motion_bindings *b, size_t motion, size_t sequence)

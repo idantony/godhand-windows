@@ -61,6 +61,7 @@
 #include "game_enemy_2a2.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_md2_take.h"
+#include "game_enemy_critical_sound.h"
 #include "game_effect_create.h"
 #include "game_effect_attack.h"
 #include "enemy_se_banks.h"
@@ -11109,7 +11110,7 @@ static int r700_native_take19_critical_birth(const struct voice *v)
 /* 271D5C/271DF4 are direct calls from the already paid default-MD0
  * Give19. Capture once at issue; the common critical_resource receipt keeps
  * CORE01 AFD26/27 and CORE121 valid across pending setup and C1 replacement. */
-static int r102_combo19_critical_birth(const struct voice *v)
+static int default_critical_birth(const struct voice *v)
 {
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
@@ -11118,14 +11119,7 @@ static int r102_combo19_critical_birth(const struct voice *v)
   const gh_motion_sound_request *q = v ? (const gh_motion_sound_request *)v->request_key : NULL;
   if (!e || !m || !s || !q || !v->direct_request || !v->source_owner || v->part_index != -1 ||
       v->requested_bank || (v->requested_program != 1 && v->requested_program != 0x121) || !s->enemy ||
-      &s->enemy->entry != e || s->runtime.entry != e || s->runtime.motion != m ||
-      s->runtime.hitareas != &s->enemy->hitareas || m->b.model != model || s->stage != 2 ||
-      s->damage.phase != (v->requested_program == 1 ? 17u : 62u) || !s->damage.reacted ||
-      !s->player || !((s->damage.effect == 0x19 && gh_enemy_r102_em00_combo19_recoil(s->enemy, s->player)) ||
-                      (!s->damage.effect &&
-                       (gh_enemy_r102_md4_square_critical(s->enemy, s->player) ||
-                        gh_enemy_r103_md2_forward45_square_critical(s->enemy, s->player)))) ||
-      q->model != model || q->actor != &e->object.view || q->bank || q->program != v->requested_program ||
+      !gh_enemy_critical_sound_owner(s,e,m,q)||m->b.model!=model||q->program!=v->requested_program||
       q->part || q->other_actor || q->argument7 || q->argument8 || q->sequence_owner ||
       q->sequence_record_index || q->sequence_surface)
     return 0;
@@ -11233,7 +11227,7 @@ static int registered_critical_birth(const struct voice *v)
     (v->requested_program!=1&&v->requested_program!=0x121)||
     !gh_enemy_entry_model_has_registered_resource(m))return 0;
  if (r204_3b7_square_critical_birth(v) || r200_real_square_critical_birth(v) ||
-     r103_md1_paid_square_critical_birth(v) || r102_combo19_critical_birth(v) ||
+     r103_md1_paid_square_critical_birth(v) || default_critical_birth(v) ||
      r700_native_take19_critical_birth(v) || registered_r104_critical(v) ||
      r702_take19_critical_birth(v) || r803_surviving_amplified_critical(v))
    return 1;

@@ -201,7 +201,7 @@ int gh_enemy_r702_body_retained(const gh_enemy_actor *);
 int gh_enemy_r700_wave_body_retained(const gh_enemy_actor *);
 int gh_enemy_r700_grenade_retained(const gh_enemy_actor *);
 int gh_enemy_r702_armed_body_retained(const gh_enemy_actor *);
-int gh_enemy_r102_em00_combo19_recoil(const gh_enemy_actor *, const gh_title_player_view *);
+int gh_enemy_md0_combo19_recoil(const gh_enemy_actor *, const gh_title_player_view *);
 int gh_r104_skill37_critical_sample(const gh_enemy_actor *);
 int gh_r104_skill37_critical_post(const gh_enemy_actor *, const gh_title_player_view *);
 /* Position and stage the original unattached 306838 request. The effect

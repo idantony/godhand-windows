@@ -297,3 +297,29 @@ a shared fallback before editing any entry.
 连续轮询两次，再分别在每个读取点取消，最后检查正常加载。核对任务编号、
 资源归属和堆用量，防止重入时重复偏移界面、消耗随机数或替换有效资源。
 原生指针单独存放，修改界面元素前先排除共用的后备条目。
+
+### Recover the rule behind repeat failures / 同类问题先还原规则
+
+When the same hit fails on another spawn, compare the original dispatch
+and the retained inputs before changing the admission test. A spawn index
+can check identity against a live registry slot. It need not select the
+damage algorithm. Match the issued animation and sequence through the
+original resource table, including alternate sequences. Validate the
+current source, receiver, ownership and the recorded payment separately.
+At each later call, use what the game retained. The selected skill, action
+and lifetime of the original hit area may have changed.
+
+Share the owner check between the impact producer and audio consumer.
+Keep different rules for equipment, reflected damage, refunds and actual
+room scripts when the original branches on them. Exercise a whole action
+family through one test, with corrupt bindings and stale HP as negative
+controls. Compare existing replays and a new route that used to fail.
+When inspecting a diff, look at newly added literal room and spawn checks
+and locate the corresponding branch in the game before keeping one.
+
+同一招换个敌人又停住时，先查原版到底按什么分派。出场编号可以核对对象身份，
+伤害计算则按原版使用的动作、资源和命中信息分派。动作和序列要成对查询，
+保留同一动作的不同序列。把命中来源、接收者和已扣血量分开校验，后续音效
+与受击动作共用同一份依据。装备、格挡退款和关卡脚本有独立规则时分别处理。
+测试按整组动作生成，另测失效对象、错配序列和错误血量。检查新增的房间号和
+出场编号条件，确认原版在对应位置确实依赖这些值。

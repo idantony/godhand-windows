@@ -1,7 +1,28 @@
-/* The opening EM03 uses the EM02 file. The opening and recoil motions
- * belong to the interrupted actor and remain bound until Move accepts
- * the reaction. Validate the incoming, debit and paid ledgers separately.
- * The published Take survives a change in the player's selected skill. */
+/* Ordinary unarmed CEm00 receivers share the PL00 Take, registration,
+ * ownership and resource rules. The selected model determines the attack
+ * table and selectors. Spawn indices are identity data, not dispatch keys. */
+static int unarmed_skill_owner(const gh_enemy_actor *enemy, const gh_title_player_view *player,
+                               unsigned dependency, unsigned effect, unsigned power)
+{
+  if (!enemy || !player)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  const uint8_t *p = e->object.view.bytes;
+  if (!p || e->object.view.size < 0x1944 || e->request.dependency_kind != dependency ||
+      e->request.dependency_flags || !registered_player_ledger(enemy, body, player) ||
+      word(body->bytes + 0x44) != (effect << 16 | 10u) || word(body->bytes + 0x4c) != power ||
+      word(p + 0x6ec) || enemy->timers.held || enemy->timers.loose || enemy->timers.room_weapon_handle ||
+      !gh_enemy_entry_model_is_default_counter(m->b.model) || !registered_interrupted_clip(e, m))
+    return 0;
+  /* The registered model checks the pool slot, occurrence, live stamp,
+   * vtable, MD bytes and dependency against the original request. */
+  return word(p + 0x564) == dependency && m->b.work == e->b.work && m->b.resource == e->resource.bytes &&
+         m->b.resource_bytes == e->resource.file_extent;
+}
+
+/* MD1 has distinct single-hit and refunded ledgers. */
 enum opening_skill_stage { OPENING_NEW, OPENING_DEBIT, OPENING_PAID, OPENING_REACTION, OPENING_REFUND };
 static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player_view *player,
                               unsigned effect, enum opening_skill_stage stage)
@@ -11,23 +32,12 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
                           : effect == 8    ? 6
                           : effect == 0xf  ? 25
                                            : 0;
-  if (!damage || !enemy || !player)
+  if (!damage || !unarmed_skill_owner(enemy, player, 0x203, effect, damage))
     return 0;
-  const gh_enemy_entry *e = &enemy->entry;
   const gh_actor_motion *m = &enemy->motion.motion;
-  const gh_hitarea_object *body = &enemy->hitareas.units[0];
-  const uint8_t *p = e->object.view.bytes;
-  if (!p || e->object.view.size < 0x1944 || !r100_stamp19(enemy, p) || word(p + 0x6ec) ||
-      enemy->timers.room_weapon_handle || e->request.dependency_kind != 0x203 ||
-      e->request.entry_number != 19 || e->object.view.original_vtable214 != 0x4479c8 ||
-      word(p + 0x214) != 0x4479c8 || half(p + 0x2fe) != 0x202 || p[0x1650] || word(p + 0x16c4) ||
-      enemy->timers.held || !registered_player_ledger(enemy, body, player) ||
-      word(body->bytes + 0x44) != (effect << 16 | 10u) || word(body->bytes + 0x4c) != damage ||
-      !gh_enemy_entry_model_is_default_counter(m->b.model) ||
-      !gh_enemy_entry_model_has_registered_resource(m->b.model) || !owned_reaction_invocation(enemy) ||
-      !isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames ||
-      p[0x17b9] || p[0x17ba] != 1 || p[0x17bb] != 1 || p[0x17bc] != 1 || p[0x17bd] != 1 ||
-      (effect == 8 && (!isfinite(number(p + 0x1740)) || !isfinite(number(p + 0x17cc)))) ||
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  if (p[0x1650] || word(p + 0x16c4) || p[0x17b9] || p[0x17ba] != 1 || p[0x17bb] != 1 || p[0x17bc] != 1 ||
+      p[0x17bd] != 1 || (effect == 8 && (!isfinite(number(p + 0x1740)) || !isfinite(number(p + 0x17cc)))) ||
       !isfinite(number(p + 0x760)) || number(p + 0x760) > 1.5707964f || !isfinite(number(p + 0x5a8)) ||
       !(number(p + 0x1734) <= 0) || !(number(p + 0x1740) <= 0) || !(number(p + 0x17cc) <= 0))
     return 0;
@@ -39,10 +49,13 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
      * expired. 20A524 refreshes 17AC immediately before 28FB88. */
   const unsigned maximum = half(p + 0x548);
   const unsigned seq = half(p + 0x3ac);
-  const int attack = word(p + 0x16d0) == 0x04200002u && word(p + 0x16d4) == 0x08000400u &&
-                     (stage == OPENING_REACTION || state == 0x11500u) && !(seq & ~0x8d0u) &&
-                     (arena_motion_sample_flags(m, p, 0x6a4, 10, m->flags, 5, seq) ||
-                      arena_motion_sample_flags(m, p, 0x6b0, 10, m->flags, 6, seq));
+  const gh_md1_attack_row *issued =
+      gh_md1_attack_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset);
+  const int attack =
+      issued && m->motion.frames == issued->frames && word(p + 0x16d0) == 0x04200002u &&
+      word(p + 0x16d4) == 0x08000400u && (stage == OPENING_REACTION || state == 0x11500u) &&
+      !(seq & ~0x8d0u) &&
+      arena_motion_sample_pair(m, p, issued->row, issued->sequence, 10, m->flags, issued->intervals, seq);
   /* 20A524 replaces the last loss with the current HP before the
    * next debit. A light strike can precede the directional hit. */
   const int after_light = attack && effect == 0x2d && paid == 3;

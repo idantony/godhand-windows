@@ -124,6 +124,7 @@
 #include "game_actor_motion_card_air.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_enemy_md2_take.h"
+#include "game_enemy_critical_sound.h"
 #include "game_actor_motion_r103_md2_jump_air.h"
 #include "game_actor_motion_r100_launch.h"
 #include "game_enemy_manager.h"
@@ -17774,25 +17775,7 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
            gh_r700_em24_recovery_binding(&motion->b) ||
            (gh_late_take_profile(motion->b.model) &&
             gh_late_take_profile(motion->b.model)->dependency == 0x276))));
-    /* R102 reaches the same original271D5C/271DF4 calls after its paid
-     * rank-amplified Take19. Publish only this synchronous producer; the
-     * voice captures the registered resource epoch before the pointer resets. */
-    const int r102_critical = request && !request->bank && entry && entry->b.work &&
-                              entry->b.work->room == 0x102 && s->stage == 2 && s->damage.reacted &&
-                              (s->damage.effect == 0x19 || !s->damage.effect) &&
-                              ((request->program == 1 && s->damage.phase == 17) ||
-                               (request->program == 0x121 && s->damage.phase == 62)) &&
-                              s->enemy && &s->enemy->entry == entry && s->runtime.motion == motion &&
-                              request->model == motion->b.model && request->actor == &entry->object.view &&
-                              ((s->damage.effect == 0x19 && gh_enemy_r102_em00_combo19_recoil(s->enemy, s->player)) ||
-                               (!s->damage.effect && gh_enemy_r102_md4_square_critical(s->enemy, s->player)));
-    const int r103_forward45_critical =
-        request && !request->bank && entry && s->enemy && s->runtime.entry == &s->enemy->entry &&
-        s->runtime.motion == motion && s->stage == 2 && s->damage.reacted && !s->damage.effect &&
-        ((request->program == 1 && s->damage.phase == 17) ||
-         (request->program == 0x121 && s->damage.phase == 62)) &&
-        request->model == motion->b.model && request->actor == &entry->object.view &&
-        gh_enemy_r103_md2_forward45_square_critical(s->enemy, s->player);
+    const int direct_critical=gh_enemy_critical_sound_owner(s,entry,motion,request);
     const int r200_critical = request && !request->bank && entry && s->enemy && s->stage == 2 &&
                               s->runtime.entry == &s->enemy->entry &&
                               s->runtime.motion == &s->enemy->motion.motion && s->damage.reacted &&
@@ -17826,7 +17809,7 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
                            s->stage == 2 && s->damage.phase == 11 && request == &s->hit_sound &&
                            entry == &s->enemy->entry && request->bank == 1 && request->program == 0x2a &&
                            entry->request.entry_number == 1 && entry->request.dependency_kind == 0x245;
-    const int critical = street_hit || later_critical || r102_critical || r103_forward45_critical ||
+    const int critical = street_hit || later_critical || direct_critical ||
                          r200_critical || paid_critical || r204_rest_sound;
     const gh_enemy202_move *previous = entry ? entry->reaction_move : NULL;
     if (critical && previous && previous != s)

@@ -4,6 +4,7 @@
 #include "game_actor_sequence.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_model.h"
+#include "game_enemy_recovery_rows.h"
 static inline uint32_t gh_r200_square_word(const uint8_t *p)
 {
   uint32_t v;
@@ -38,12 +39,13 @@ static inline unsigned gh_r200_square_row(const gh_actor_motion *m)
   if (m->flags != 2u * a[0x17c3] || !interval ||
       gh_actor_sequence_interval_mask(interval, count, m->sequence_time, m->sequence_window) != flags)
     return 0;
-  /* All literal213..21FD50 own short pairs in EM01.DAT. The last
-  * column distinguishes the original+4 and+8 sequence candidates. */
-  static const unsigned rows[][5] = {{0x69c, 137, 5, 10, 4}, {0x6a4, 64, 5, 10, 4}, {0x6a4, 64, 5, 10, 8},
-                                     {0x6b0, 123, 6, 10, 4}, {0x6dc, 81, 4, 10, 4}, {0x6dc, 81, 4, 10, 8},
-                                     {0x6f4,64,4,10,4},{0x6f4,64,4,10,8},{0x7cc,61,2,10,4},{0x7cc,61,2,10,8},
-  {0x774,11,0,2,4},{0x77c,11,0,2,4}};
+  const gh_md1_attack_row *attack =
+      gh_md1_attack_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset);
+  if (attack && m->motion.frames == attack->frames && count == attack->intervals && m->blend_frames == 10)
+    return attack->row;
+  /* Approach and recoil use separate bindings. */
+  static const unsigned rows[][5] = {
+      {0x7cc, 61, 2, 10, 4}, {0x7cc, 61, 2, 10, 8}, {0x774, 11, 0, 2, 4}, {0x77c, 11, 0, 2, 4}};
   for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
     if (m->motion.frames == rows[i][1] && count == rows[i][2] && m->blend_frames == rows[i][3] &&
         m->motion.offset == gh_r200_square_word(m->b.resource + rows[i][0]) &&

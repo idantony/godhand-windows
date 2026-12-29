@@ -3,6 +3,34 @@
 #include <stdint.h>
 #include <string.h>
 
+/* MD1 has five short attacks. A second SEQ exists only on the rows
+ * selected twice by the original dispatcher. Resolve by both offsets:
+ * mode, HP and meter can all change while the clip remains bound. */
+typedef struct {
+  uint16_t row, sequence, frames, intervals;
+} gh_md1_attack_row;
+
+static inline const gh_md1_attack_row *gh_md1_attack_pair(const uint8_t *data, size_t size, size_t motion,
+                                                          size_t sequence)
+{
+  static const gh_md1_attack_row rows[] = {
+      {0x69c, 0x6a0, 137, 5}, {0x6a4, 0x6a8, 64, 5}, {0x6a4, 0x6ac, 64, 5}, {0x6b0, 0x6b4, 123, 6},
+      {0x6dc, 0x6e0, 81, 4},  {0x6dc, 0x6e4, 81, 4}, {0x6f4, 0x6f8, 64, 4}, {0x6f4, 0x6fc, 64, 4}};
+  if (!data)
+    return NULL;
+  for (size_t i = 0; i < sizeof(rows) / sizeof(*rows); i++) {
+    const gh_md1_attack_row *row = &rows[i];
+    uint32_t mot, seq;
+    if (size < (size_t)row->sequence + 4)
+      continue;
+    memcpy(&mot, data + row->row, 4);
+    memcpy(&seq, data + row->sequence, 4);
+    if (mot == motion && seq == sequence)
+      return row;
+  }
+  return NULL;
+}
+
 /* 21A538 selects one MOT. 21F658 binds either SEQ at +4 or +8.
  * The meter can change before a contact or the last frame. Use the
  * pair retained by the original call. 21ADA8 forces 6B8/6C0 and has

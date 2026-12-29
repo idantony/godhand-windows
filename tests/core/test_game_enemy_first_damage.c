@@ -6920,7 +6920,7 @@ static int check_registered_em00_counter(gh_enemy_ems *owner,gh_disc *disc,const
  CHECK(!gh_actor_matrix_rotation_00147728(euler,0,matrix,GH_STATIC_BINARY32_REFERENCE,&pc));
  memcpy(location,center,12);location[1]-=1.15f;location[0]-=matrix[8]*.7f;location[2]-=matrix[10]*.7f;
  static const unsigned producer_skills[]={0,4,13,29,37};
- for(unsigned producer=0;producer<(dependency==0x203?5u:4u);++producer){
+ for(unsigned producer=0;producer<5;++producer){
   const unsigned kind=producer==4?0x19:producer==3?0x12:7;
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   CHECK(!gh_hitarea_object_set_active_001fd668(&give[4],0,&pc)&&
@@ -6943,6 +6943,75 @@ static int check_registered_em00_counter(gh_enemy_ems *owner,gh_disc *disc,const
     death_half(body->bytes+0x46)==kind&&
     !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==(producer>=2?10:100)&&word(body->bytes+0x4c)==power&&word(body->bytes+0x60)==3);
   if(dependency==0x203&&producer!=3){CHECK(!check_r101_attached_take(owner,disc,room_bundle,effects,enemy,player,receiver));continue;}
+  if (producer == 4) {
+    /* Exercise one registered MD0 Take across the issued short-attack
+    * family. No placement, room number or actor handle is substituted. */
+    gh_actor_motion *m = &enemy->motion.motion;
+    const gh_actor_motion original = *m;
+    gh_actor_model *model = &enemy->entry.initialize.model.model;
+    uint8_t *parts = malloc(0x220u * model->part_count);
+    CHECK(parts);
+    for (unsigned j = 0; j < model->part_count; j++)
+      memcpy(parts + j * 0x220, model->parts[j].bytes, 0x220);
+    const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c};
+    for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
+      for (unsigned variant = 0; variant < 2; variant++) {
+        *m = original;
+        memcpy(e, saved, enemy->entry.object.view.size);
+        for (unsigned j = 0; j < model->part_count; j++)
+          memcpy(model->parts[j].bytes, parts + j * 0x220, 0x220);
+        const uint8_t *row = enemy->entry.resource.bytes + rows[i];
+        gh_actor_motion_call bind = {0};
+        e[0x17c3] = 0;
+        memcpy(e + 0x2f4, &(uint32_t){0x11500}, 4);
+        memcpy(p + 0x2f4, &(uint32_t){0x10b00}, 4);
+        memcpy(p + 0x5e8, &(uint32_t){37}, 4);
+        memset(p + 0x5fc, 0, 4);
+        init->heat[0x10] = 0;
+        memset(e + 0x17cc, 0, 4);
+        memset(e + 0x17b8, 1, 6);
+        CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, word(row),
+                                                             word(row + 4 + 4 * variant), 0, 10, 0, 1) &&
+              !gh_actor_motion_call_step_002a8578(&bind));
+        const float frame = rows[i] == 0x144 && !variant ? 18.0f : 0.0f;
+        memcpy(e + 0x430, &frame, 4);
+        close_sample_cue cue = {.actor = model};
+        m->b.sound = close_sample_sound;
+        m->b.sound_context = &cue;
+        CHECK(!gh_actor_motion_sequence_002c7fd0(m, 1, GH_STATIC_BINARY32_REFERENCE, &pc));
+        memcpy(e + 0x430, &(float){frame + 1}, 4);
+        m->b.sound = sound;
+        m->b.sound_context = sound_context;
+        unsigned debit = death_half(e + 0x3ac) & 0x100u ? 20 : 10;
+        if (frame == 18.0f)
+          CHECK(debit == 20);
+        const uint16_t hp = death_half(e + 0x548);
+        CHECK(hp > debit);
+        memcpy(e + 0x54a, &hp, 2);
+        memcpy(e + 0x17ac, &(uint32_t){hp}, 4);
+        const gh_game_mt before = init->random;
+        CHECK(!gh_enemy202_damage_0028fb88(enemy, &player->view, (int)debit, &pc) && !pc &&
+              death_half(e + 0x54a) == hp - debit && !memcmp(&before, &init->random, sizeof(before)));
+        memcpy(e + 0x17b4, &debit, 4);
+        memcpy(e + 0x2f4, &(uint32_t){debit == 20 ? 0x301 : 0x101}, 4);
+        CHECK(gh_enemy_md0_combo19_recoil(enemy, &player->view));
+        m->original_call.candidate_offset++;
+        CHECK(!gh_enemy_md0_combo19_recoil(enemy, &player->view));
+        m->original_call.candidate_offset--;
+        e[0x17ac]--;
+        CHECK(!gh_enemy_md0_combo19_recoil(enemy, &player->view));
+        e[0x17ac]++;
+        enemy->entry.request.entry_number++;
+        CHECK(!gh_enemy_md0_combo19_recoil(enemy, &player->view));
+        enemy->entry.request.entry_number--;
+      }
+    *m = original;
+    for (unsigned j = 0; j < model->part_count; j++)
+      memcpy(model->parts[j].bytes, parts + j * 0x220, 0x220);
+    free(parts);
+    puts("PASS registered MD0 Give19 across short attack rows, alternate sequences and stale owners");
+    continue;
+  }
   if(producer!=3)CHECK(!check_registered_em00_square_owner(enemy,player,elf,elf_size,navigation,opacity));
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
   if(producer==3){
