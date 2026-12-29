@@ -426,7 +426,9 @@ static gh_save_map_bindings scene_save_map_bindings(gh_startup_host *h,const gh_
         .cockpit=s->cockpit,.heat=h->game_init.heat,.boot_elf=h->boot_reference,
         .boot_elf_bytes=h->boot_reference_bytes,.stage=&h->game_stage,
         .world_ticks=&h->game_init.world_time,
-        .stage_ticks=s->prepare ? &s->prepare->global_0061a994 : NULL};
+        .stage_ticks=s->prepare ? &s->prepare->global_0061a994 : NULL,
+        .scenario_room_override=s->scenario_bytes && s->scenario_bytes_size>0x14 ?
+                                s->scenario_bytes+0x14 : NULL};
 }
 static gh_door_status scene_save_map_scenario_end(void *context,uint32_t address,uint32_t *frontier)
 {
@@ -1708,22 +1710,17 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
         gh_object_step_status e=gh_game_objects_trans_static_0030f650(&h->object_step,s.pools,&h->work,frontier);
         return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
     }else if(address==0x1601d8){
-        gh_save_map_view map;
-        gh_child_status e=gh_game_children_save_map_view(h->game_children,&map);
-        if(!e&&map.active){
-            const gh_save_map_bindings bindings=scene_save_map_bindings(h,&s);
-            e=gh_game_children_save_map_move_001601d8(h->game_children,&bindings,frontier);
-        } else if (!e) {
-          const gh_save_map_bindings bindings = scene_save_map_bindings(h, &s);
-          const int had_pause = h->id_global && h->id_global->pair[4].bound;
-          const uint32_t picture=gh_game_children_picture_generation(h->game_children);
-          e = gh_game_children_bound_move_001601d8(h->game_children, &bindings, scene_menu_cover, h,
-                                                   frontier);
-          if ((h->id_global && had_pause != !!h->id_global->pair[4].bound) ||
-              picture != gh_game_children_picture_generation(h->game_children))
-            ++h->mc_ui_epoch;
-        }
-        return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
+      const gh_save_map_bindings bindings = scene_save_map_bindings(h, &s);
+      const int had_pause = h->id_global && h->id_global->pair[4].bound;
+      const int had_map = h->id_global && h->id_global->pair[7].bound;
+      const uint32_t picture = gh_game_children_picture_generation(h->game_children);
+      gh_child_status e =
+          gh_game_children_bound_move_001601d8(h->game_children, &bindings, scene_menu_cover, h, frontier);
+      if ((h->id_global &&
+           (had_pause != !!h->id_global->pair[4].bound || had_map != !!h->id_global->pair[7].bound)) ||
+          picture != gh_game_children_picture_generation(h->game_children))
+        ++h->mc_ui_epoch;
+      return e ? GH_SCENE_STEP_CALLEE : GH_SCENE_STEP_OK;
     }else if(address==0x2c5470){
         gh_object_step_status e=gh_game_object_step_forward_scroll_002c5470(&h->object_step,s.pools,&h->work,frontier);
         return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
@@ -4626,7 +4623,8 @@ gh_host_error gh_startup_host_destroy(gh_startup_host *h)
     if(h->game_children&&gh_game_children_pause_dispose(h->game_children)!=GH_CHILD_OK)return GH_HOST_ASSET;
     if(h->services){
         gh_save_map_view map;
-        if(h->game_children&&gh_game_children_save_map_view(h->game_children,&map)==GH_CHILD_OK&&map.active){
+        if(h->game_children&&gh_game_children_save_map_view(h->game_children,&map)==GH_CHILD_OK&&
+           (map.active||map.resource_pending_or_owned)){
             gh_game_services_scene_view scene;
             if(gh_game_services_get_scene_view(h->services,&scene))return GH_HOST_ASSET;
             const gh_save_map_bindings bindings=scene_save_map_bindings(h,&scene);

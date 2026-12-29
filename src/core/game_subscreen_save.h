@@ -37,6 +37,8 @@ typedef struct {
     struct gh_stage_case1 *stage;
     /* 61A990 and 61A994. The scene retains both clocks. */
     const uint32_t *world_ticks, *stage_ticks;
+    /* 3C2F84 -> 5FEB00 + 14 selects the room used by the pause map. */
+    const uint8_t *scenario_room_override;
 } gh_save_map_bindings;
 gh_child_status gh_game_children_bound_move_001601d8(gh_game_children *,const gh_save_map_bindings *,
     gh_child_cover_submit,void *context,uint32_t *frontier);
@@ -46,7 +48,7 @@ uint32_t gh_game_children_picture_generation(const gh_game_children *);
 typedef struct {
     gh_id_base *base;
     uint16_t chapter_message,selected,target,exit_kind;
-    uint8_t variant,active,visible;
+    uint8_t variant,active,visible,resource_pending_or_owned;
 } gh_save_map_view;
 /* Child3's original 002AAC28 IDBase Trans. The chapter is cMenu+BEE. */
 typedef gh_child_status (*gh_save_map_trans_submit)(void *,gh_id_base *,

@@ -508,10 +508,10 @@ static gh_id_error queue_view_groups(gh_mc_renderer*r,const gh_id_render_view*vi
     if(job->entry->kind==2&&view->base->resource_number==11&&
        (job->entry->message==0x20a4||job->entry->message==0x20a5))
         return queue_text_groups(r,view,job,0,tags,capacity,count);
-    if(scene_messages && !chapter_message && packed_label(view,job))
-        return queue_text_groups(r,view,job,0,tags,capacity,count);
-    if(chapter_message&&job->entry->kind==2&&view->base->resource_number==7&&job->entry->message==0x2022)
-        return queue_text_groups(r,view,job,chapter_message,tags,capacity,count);
+    /* Direct labels and 9401 insertions both use the scene depth plane.
+     * Only the text decoder consumes the chapter number, on an insertion. */
+    if (scene_messages && packed_label(view, job))
+      return queue_text_groups(r, view, job, chapter_message, tags, capacity, count);
     if(job->entry->kind==2&&view->base->id==25&&view->base->resource_number==1&&
        job->entry->source_index==3&&job->consumer_address==0x2ab0b8)
         return queue_text_groups(r,view,job,0,tags,capacity,count);

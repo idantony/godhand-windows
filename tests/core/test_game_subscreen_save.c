@@ -553,6 +553,81 @@ int main(int argc,char **argv)
       C(packed.cursor.bytes == prior_messages.cursor.bytes && packed.cursor.size == prior_messages.cursor.size &&
         font.slots[3].mst == prior_font.mst && font.slots[3].msa == prior_font.msa);
     }
+    /* Exercise the nested child through real input. The ordinary pause map
+     * never owns a Door task, even with an alternate scenario room. */
+    uint8_t alternate_room = 0;
+    b.scenario_room_override = &alternate_room;
+    memcpy((uint8_t *)&work + 0x5b6, &(uint16_t){0x302}, 2);
+    work.room = 0x101;
+    set(&work, 0x1a0, 0);
+    set(&work, 0x1b4, 0);
+#define FRAME()                                                                                            \
+    do {                                                                                                   \
+      gh_fade_draw output = {0};                                                                           \
+      gh_child_status rc = gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier);      \
+      if (rc)                                                                                              \
+        fprintf(stderr, "menu %u phase %u status %u pc %08X\\n", word(state + 0x48), state[0x50], rc,      \
+                frontier);                                                                                 \
+      C(!rc && !frontier && !gh_dvd_pump(&dvd));                                                           \
+      C(!gh_screen_fade_step_00307388(&fade, &b.fade_context, &output));                                   \
+    } while (0)
+    C(!gh_game_children_open_00160020(children, &work, &player, 0, 0, 1, &started, &frontier) && started);
+    for (unsigned i = 0; i < 40 && state[0x50] != 5; ++i)
+      FRAME();
+    C(state[0x50] == 5 && manager->pair[4].bound);
+    set(&work, 0x1b4, 0x20000);
+    FRAME();
+    FRAME();
+    set(&work, 0x1b4, 0);
+    C(state[0xba] == 2);
+    for (unsigned visit = 0; visit < 2; ++visit) {
+      set(&work, 0x1a0, 0x10000000);
+      FRAME();
+      C(state[0x50] == 6 && word(state + 0x4c) == 3 && state[0xf15] == 2 && !word(state + 0xeec));
+      C(audio.last == 0x15e && manager->pair[4].bound && !manager->pair[7].bound);
+      set(&work, 0x1a0, 0);
+      FRAME();
+      C(state[0xedc] & 0x80);
+      for (unsigned i = 0; i < 20 && state[0x50] == 6; ++i)
+        FRAME();
+      C(state[0x50] == 7 && manager->pair[4].bound);
+      FRAME();
+      C(state[0x50] == 2 && word(state + 0x48) == 3 && !manager->pair[4].bound && !manager->pair[7].bound &&
+        gh_heap_used(heap) == before_pause);
+      for (unsigned i = 0; i < 40 && state[0x50] != 5; ++i)
+        FRAME();
+      C(state[0x50] == 5 && manager->pair[7].bound && !(state[0xedc] & 0x80));
+      C(!gh_game_children_save_map_view(children, &view) && !view.active && view.visible && !view.variant &&
+        !view.target && !view.exit_kind && view.base->resource_number == 7);
+      gh_id_entry *point, *label;
+      C(!gh_id_base_get_work_002aa410(runtime, view.base, 0, &point, NULL));
+      C(!gh_id_base_get_work_002aa410(runtime, view.base, 25, &label, NULL));
+      C(view.chapter_message == (visit ? 0x2045 : 0x2024) && label->message == view.chapter_message);
+      C(point->pos_x == (visit ? 134 : 102) && point->pos_y == (visit ? 92 : 266));
+      alternate_room = !alternate_room;
+      FRAME();
+      C(point->pos_x == (visit ? 102 : 134) && label->message == view.chapter_message);
+      unsigned sounds = audio.count;
+      set(&work, 0x1a0, visit ? 0x20200000 : 0x20000000);
+      FRAME();
+      set(&work, 0x1a0, 0);
+      if (!visit) {
+        C(audio.count == sounds && state[0x50] == 6 && state[0xf15] == 1 &&
+          word(state + 0xeec) == UINT32_MAX && !word(state + 0x4c));
+        for (unsigned i = 0; i < 50 && state[0x50] != 5; ++i)
+          FRAME();
+        C(state[0x50] == 5 && !word(state + 0x48) && state[0xba] == 2 && manager->pair[4].bound &&
+          !manager->pair[7].bound);
+      } else {
+        C(audio.count == sounds + 1 && audio.last == 0x161 && state[0x50] == 8);
+        for (unsigned i = 0; i < 40 && state[0x50]; ++i)
+          FRAME();
+        C(!state[0x50] && !manager->pair[4].bound && !manager->pair[7].bound &&
+          !word((uint8_t *)&work + 0x5e4) && gh_heap_used(heap) == before_pause);
+        C(packed.cursor.bytes == prior_messages.cursor.bytes && font.slots[3].msa == prior_font.msa);
+      }
+    }
+#undef FRAME
     gh_stage_skills_clear(&stage->skills);
     free(stage);
     free(core);
