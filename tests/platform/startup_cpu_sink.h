@@ -131,7 +131,17 @@ static gh_effect_status effect(void *p,const gh_effect_trans_packet *packet)
 static gh_id_error save_map_draw(void *p,const gh_id_base *base,const gh_id_draw_job *job,
  const gh_packed_message_state *packed,uint16_t chapter,uint32_t *frontier)
 {
- GH_CPU_SINK_CHECK(packed&&chapter);
+  GH_CPU_SINK_CHECK(packed);
+  if (!chapter) {
+    GH_CPU_SINK_CHECK(base && base->packed.bytes && job && job->entry && job->entry->kind == 2 &&
+                      (job->entry->message >> 12) == 2 && job->consumer_address == 0x2ab0b8);
+    const gh_id_view *cursor = &packed->cursor;
+    GH_CPU_SINK_CHECK(packed->initialized && cursor->bytes && cursor->size >= 4 &&
+                      cursor->offset >= base->packed.offset);
+    const size_t offset = cursor->offset - base->packed.offset;
+    GH_CPU_SINK_CHECK(offset <= base->packed.size && cursor->size <= base->packed.size - offset &&
+                      cursor->bytes == base->packed.bytes + offset);
+  }
  return scene_draw(p,base,job,frontier);
 }
 static int movie(void *p,const unsigned char *rgba,size_t bytes,unsigned width,unsigned height,uint64_t pts)

@@ -4,6 +4,9 @@
 #include "game_stage.h"
 #include "game_scene_exit.h"
 #include "id_jobs.h"
+#include "id_number.h"
+#include "id_text.h"
+#include "id_texture_polygon.h"
 #include "audio_startup.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +42,76 @@ typedef struct {
     unsigned cover_count,trans_count;
     uint32_t failure;
 } draw_fixture;
+
+typedef struct {
+  gh_id_base *order[4];
+  gh_id_state *id;
+  gh_font_state *font;
+  gh_packed_message_state *packed;
+  gh_id_view palette;
+  unsigned digits, text;
+  unsigned seen, fans, visible;
+} pause_packet;
+
+static gh_id_error pause_trans(void *context, gh_id_base *base, uint32_t *frontier)
+{
+  pause_packet *draw = context;
+  C(draw->seen < 4 && draw->order[draw->seen] == base);
+  C(draw->fans == (draw->seen != 0));
+  gh_id_draw_job jobs[128];
+  gh_id_frontier detail;
+  size_t count = 0;
+  C(!gh_id_jobs_collect_visible(base, jobs, 128, &count, &detail));
+  if (base->hide)
+    C(count == 0);
+  for (size_t i = 0; i < count; ++i) {
+    const gh_id_entry *e = jobs[i].entry;
+    gh_id_texture_quad quads[10];
+    if (e->kind == 1) {
+      size_t used = 0;
+      C(!gh_id_number_prepare(draw->id, base, e, quads, 10, &used, frontier) && used);
+      const gh_id_texture *t = &quads[0].texture;
+      if (t->width == 64 && t->height == 64) {
+        uint8_t pixels[64 * 64 * 4];
+        C(!gh_id_number_texture_rgba(t, pixels, sizeof pixels));
+        C(gh_id_number_texture_rgba(t, pixels, sizeof pixels - 1) == GH_ID_CAPACITY);
+        gh_id_texture bad = *t;
+        bad.width *= 2;
+        C(gh_id_number_texture_rgba(&bad, pixels, sizeof pixels) == GH_ID_UNSUPPORTED);
+        ++draw->digits;
+      }
+    } else if (e->kind == 2) {
+      gh_menu_state menu = {0};
+      gh_id_text_glyph glyphs[256];
+      gh_id_text_result result = {0};
+      gh_id_text_context cfg = {1, 512, 448, 1824, draw->palette};
+      C(!gh_id_text_prepare(base, e, &menu, draw->packed, draw->font, &cfg, glyphs, 256, &result));
+      C(result.glyph_count && !result.frontier_address);
+      ++draw->text;
+    } else {
+      gh_id_texture_polygon poly;
+      C(!gh_id_texture_quad_prepare(draw->id, base, e, quads) ||
+        !gh_id_texture_polygon_prepare(draw->id, base, e, &poly));
+    }
+  }
+  draw->visible += (unsigned)count;
+  ++draw->seen;
+  *frontier = 0;
+  return GH_ID_OK;
+}
+
+static gh_id_error pause_fan(void *context, const gh_cockpit_fan *fan, uint32_t *frontier)
+{
+  pause_packet *draw = context;
+  C(draw->seen == 1 && !draw->fans && fan->ready && fan->bank == 6 && fan->depth == 5);
+  C(fan->x[0] == 46 && fan->y[0] == 334 && fan->x[1] == 50.5f && fan->y[1] == 369);
+  C(fan->u[0] == 0 && fan->v[0] == 1 && fan->u[32] == .5f && fan->v[32] == 0);
+  uint8_t pixels[16 * 16 * 4];
+  C(!gh_cockpit_fan_texture_rgba(&fan->texture, pixels, sizeof pixels));
+  ++draw->fans;
+  *frontier = 0;
+  return GH_ID_OK;
+}
 
 static gh_child_status cover(void *context,const gh_child_cover_quad *quad,
     int *emitted,uint32_t *frontier)
@@ -285,6 +358,8 @@ int main(int argc,char **argv)
     b.heat = pause_heat;
     b.cockpit = NULL;
     const size_t before_pause = gh_heap_used(heap);
+    const gh_packed_message_state prior_messages = packed;
+    const gh_font_slot prior_font = font.slots[3];
     for (unsigned trial = 0; trial < 3; trial++) {
       C(!gh_game_children_initialize_0015fd98(children));
       work = (gh_boot_work){.language = 1, .room = 0x100};
@@ -365,6 +440,21 @@ int main(int argc,char **argv)
             C(!gh_screen_fade_step_00307388(&fade, &b.fade_context, &draw));
           }
           C(state[0x50] == 5 && main_base->frame == frame + 1);
+          pause_packet packet = {.order = {last, secondary, common, main_base},
+                                 .id = manager,
+                                 .packed = &packed,
+                                 .font = &font};
+          C(!gh_id_text_palette_from_elf(elf, elf_size, &packet.palette));
+          const gh_cockpit_frame_callbacks callbacks = {
+              .context = &packet, .save = save, .fan = pause_fan, .trans = pause_trans};
+          draw_fixture backdrop = {0};
+          memcpy(save_bytes + 0x1c, &(uint16_t){500}, 2);
+          C(!gh_game_children_draw_with_menus_00160b90(children, &work, &env, cover, NULL, &callbacks,
+                                                       &backdrop, &frontier));
+          C(!frontier && backdrop.cover_count == 1 && packet.fans == 1 && packet.digits && packet.text &&
+            packet.seen == 4 && packet.visible && main_base->frame == frame + 1 &&
+            word(p + 0x220) == 0x3f000000);
+          memset(save_bytes + 0x1c, 0, 2);
           const unsigned plays = audio.count;
           set(&work, 0x5dc, 0x100000);
           C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier));
@@ -406,6 +496,8 @@ int main(int argc,char **argv)
       }
       C(!gh_game_children_pause_dispose(children) && !gh_game_children_pause_dispose(children));
       C(!manager->pair[4].bound && gh_heap_used(heap) == before_pause && !gh_dvd_check(&dvd, first));
+      C(packed.cursor.bytes == prior_messages.cursor.bytes && packed.cursor.size == prior_messages.cursor.size &&
+        font.slots[3].mst == prior_font.mst && font.slots[3].msa == prior_font.msa);
     }
     gh_stage_skills_clear(&stage->skills);
     free(stage);

@@ -565,28 +565,38 @@ static gh_id_error scene_cockpit_trans(void *context,gh_id_base *base,uint32_t *
         errno=hud_errno;
     }
 #endif
-    if(base->resource_number==0x1d&&base->packed.bytes&&count){
-        gh_bundle packed;
-        gh_bundle_entry text;
-        if(gh_bundle_open(base->packed.bytes,base->packed.size,&packed)||
-           gh_bundle_find(&packed,"MSD",0,&text)){
-            if(frontier)*frontier=0x2aead0;
-            return GH_ID_UNSUPPORTED;
-        }
-        h->mc_messages.cursor=(gh_id_view){text.bytes,text.size,base->packed.offset+text.offset};
-    }
+    /* 2AEAD0 selects the MSD bank from the message operand. A resource
+     * can also carry sprites and numbers that never touch this table. */
+    int cursor_ready = 0;
     for(size_t i=0;i<count;++i){
-        if(base->resource_number==0x1d&&jobs[i].entry->kind==2){
-            if(!h->scene_ui.draw_save_map||!h->mc_messages.initialized||
-               h->mc_messages.cursor.bytes==NULL){
-                if(frontier)*frontier=jobs[i].consumer_address;
-                return GH_ID_UNSUPPORTED;
-            }
-            e=h->scene_ui.draw_save_map(h->scene_ui.context,base,&jobs[i],&h->mc_messages,0,frontier);
-        }else{
-            if(!h->scene_ui.draw){if(frontier)*frontier=jobs[i].consumer_address;return GH_ID_UNSUPPORTED;}
-            e=h->scene_ui.draw(h->scene_ui.context,base,&jobs[i],frontier);
+      if (jobs[i].entry->kind == 2 && (jobs[i].entry->message >> 12) == 2 && base->packed.bytes) {
+        if (!cursor_ready) {
+          gh_bundle packed;
+          gh_bundle_entry text;
+          if (gh_bundle_open(base->packed.bytes, base->packed.size, &packed) ||
+              gh_bundle_find(&packed, "MSD", 0, &text)) {
+            if (frontier)
+              *frontier = 0x2aead0;
+            return GH_ID_UNSUPPORTED;
+          }
+          h->mc_messages.cursor = (gh_id_view){text.bytes, text.size, base->packed.offset + text.offset};
+          cursor_ready = 1;
         }
+        if (!h->scene_ui.draw_save_map || !h->mc_messages.initialized ||
+            h->mc_messages.cursor.bytes == NULL) {
+          if (frontier)
+            *frontier = jobs[i].consumer_address;
+          return GH_ID_UNSUPPORTED;
+        }
+        e = h->scene_ui.draw_save_map(h->scene_ui.context, base, &jobs[i], &h->mc_messages, 0, frontier);
+      } else {
+        if (!h->scene_ui.draw) {
+          if (frontier)
+            *frontier = jobs[i].consumer_address;
+          return GH_ID_UNSUPPORTED;
+        }
+        e = h->scene_ui.draw(h->scene_ui.context, base, &jobs[i], frontier);
+      }
         if(e)return e;
     }
     return GH_ID_OK;
@@ -1705,8 +1715,11 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
             e=gh_game_children_save_map_move_001601d8(h->game_children,&bindings,frontier);
         } else if (!e) {
           const gh_save_map_bindings bindings = scene_save_map_bindings(h, &s);
+          const int had_pause = h->id_global && h->id_global->pair[4].bound;
           e = gh_game_children_bound_move_001601d8(h->game_children, &bindings, scene_menu_cover, h,
                                                    frontier);
+          if (h->id_global && had_pause != !!h->id_global->pair[4].bound)
+            ++h->mc_ui_epoch;
         }
         return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
     }else if(address==0x2c5470){
@@ -1802,9 +1815,14 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
         if(e&&frontier)*frontier=h->effects_trans.frontier?h->effects_trans.frontier:address;
         return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
     }else if(address==0x160b90){
-        gh_child_status e=gh_game_children_draw_with_save_map_00160b90(h->game_children,&h->work,&h->draw_env,
-            scene_menu_cover,scene_save_map_trans,h,frontier);
-        return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
+      const gh_cockpit_frame_callbacks pause = {.context = h,
+                                                .trans = scene_cockpit_trans,
+                                                .fan = scene_cockpit_fan,
+                                                .save = {h->save_bytes, sizeof h->save_bytes}};
+      gh_child_status e = gh_game_children_draw_with_menus_00160b90(
+          h->game_children, &h->work, &h->draw_env, scene_menu_cover, scene_save_map_trans, &pause, h,
+          frontier);
+      return e ? GH_SCENE_STEP_CALLEE : GH_SCENE_STEP_OK;
     }else if(address==0x2bf2d0){
         if(h->scene_aux.save_load[0]==3)
             aux=gh_scene_cursor_save_step_002bf478(&h->scene_aux,&h->work,scene_start_save,h);

@@ -49,6 +49,9 @@ typedef struct {
 /* Child3's original 002AAC28 IDBase Trans. The chapter is cMenu+BEE. */
 typedef gh_child_status (*gh_save_map_trans_submit)(void *,gh_id_base *,
     uint16_t chapter_message,uint32_t *frontier);
+gh_child_status gh_game_children_draw_with_menus_00160b90(gh_game_children *,
+    const gh_boot_work *, gh_render_draw_env *, gh_child_cover_submit, gh_save_map_trans_submit,
+    const gh_cockpit_frame_callbacks *pause, void *context, uint32_t *frontier);
 gh_child_status gh_game_children_draw_with_save_map_00160b90(const gh_game_children *,
     const gh_boot_work *,gh_render_draw_env *,gh_child_cover_submit,
     gh_save_map_trans_submit,void *context,uint32_t *frontier);

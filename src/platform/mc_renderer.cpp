@@ -96,9 +96,17 @@ static gh_id_error render_indexed_quad(gh_mc_renderer*r,const gh_id_texture_quad
 {
     if(!r->polygon)*gpu=gh_ui_polygon_create(512,448,&r->polygon);gh_ui_polygon_item p={};
     for(const auto&t:r->number_textures)if(t.source==q.texture.source.bytes){p.texture=t.handle;break;}
-    if(*gpu==GH_UI_OK&&!p.texture){std::vector<unsigned char>rgba(128*128*4);gh_id_error e=pad_icon?gh_id_texture_rgba(&q.texture,rgba.data(),rgba.size()):
-            gh_id_number_texture_rgba(&q.texture,rgba.data(),rgba.size());if(e)return e;
-        *gpu=gh_ui_polygon_upload_number128(r->polygon,&q.texture,rgba.data(),rgba.size(),&p.texture);if(*gpu==GH_UI_OK)r->number_textures.push_back({q.texture.source.bytes,p.texture});}
+    if (*gpu == GH_UI_OK && !p.texture) {
+      std::vector<unsigned char> rgba((size_t)q.texture.width * q.texture.height * 4);
+      gh_id_error e = pad_icon ? gh_id_texture_rgba(&q.texture, rgba.data(), rgba.size())
+                               : gh_id_number_texture_rgba(&q.texture, rgba.data(), rgba.size());
+      if (e)
+        return e;
+      *gpu =
+          gh_ui_polygon_upload_indexed_atlas(r->polygon, &q.texture, rgba.data(), rgba.size(), &p.texture);
+      if (*gpu == GH_UI_OK)
+        r->number_textures.push_back({q.texture.source.bytes, p.texture});
+    }
     /* Number fields slide in from outside the viewport. A complete miss
      * has no color or depth samples, even when the far edge is beyond
      * the polygon kernel's fixed-point input range. */
@@ -396,6 +404,13 @@ static bool cockpit_prompt(const gh_id_render_view *view, const gh_id_draw_job *
          job->consumer_address == 0x2ab0b8;
 }
 
+static bool packed_label(const gh_id_render_view *view, const gh_id_draw_job *job)
+{
+  return job->consumer_address == 0x2ab0b8 && job->entry->kind == 2 && (job->entry->message >> 12) == 2 &&
+         view->base->packed.bytes && view->messages && view->messages->initialized &&
+         view->messages->cursor.bytes;
+}
+
 static gh_id_error queue_text_groups(gh_mc_renderer *r,const gh_id_render_view *view,
     const gh_id_draw_job *job,uint16_t chapter_message,gh_ui_ot_tag *tags,size_t capacity,size_t *count)
 {
@@ -413,7 +428,8 @@ static gh_id_error queue_text_groups(gh_mc_renderer *r,const gh_id_render_view *
     const bool chapter_map=view->base->resource_number==7&&job->consumer_address==0x2ab0b8;
     const bool cannon=view->base->resource_number==0x18&&job->entry->message>=0x1002&&
         job->entry->message<=0x1004&&job->consumer_address==0x2ab0b8;
-    const bool entry_z=cannon||cockpit_prompt(view,job)||results_unlock_message(view,job)||
+    const bool entry_z=(!tutorial && !chapter_map && packed_label(view,job)) ||
+        cannon||cockpit_prompt(view,job)||results_unlock_message(view,job)||
         (dograce_native_panel(view,job)&&job->entry->kind==2&&job->consumer_address==0x2ab0b8);
     const uint32_t font_bank=(tutorial||entry_z)?(view->base->mode==6?job->entry->b8d:view->base->mode):6;
     if(font_bank>=10)return GH_ID_UNSUPPORTED;
@@ -473,8 +489,9 @@ static gh_id_error queue_text_groups(gh_mc_renderer *r,const gh_id_render_view *
     }catch(const std::bad_alloc&){return GH_ID_MEMORY;}
 }
 
-extern "C" gh_id_error gh_mc_renderer_queue_view_groups_with_chapter(gh_mc_renderer*r,const gh_id_render_view*view,
-    const gh_id_draw_job*job,uint16_t chapter_message,gh_ui_ot_tag*tags,size_t capacity,size_t*count)
+static gh_id_error queue_view_groups(gh_mc_renderer*r,const gh_id_render_view*view,
+    const gh_id_draw_job*job,uint16_t chapter_message,gh_ui_ot_tag*tags,size_t capacity,size_t*count,
+    bool scene_messages)
 {
     if(!r||!r->begun||!view||!view->base||!view->manager||!job||!job->entry||!count)return GH_ID_ARGUMENT;
     if(r->flushing||r->queue_failed||r->status.jobs)return GH_ID_BUSY;
@@ -491,8 +508,7 @@ extern "C" gh_id_error gh_mc_renderer_queue_view_groups_with_chapter(gh_mc_rende
     if(job->entry->kind==2&&view->base->resource_number==11&&
        (job->entry->message==0x20a4||job->entry->message==0x20a5))
         return queue_text_groups(r,view,job,0,tags,capacity,count);
-    if(r->language==1&&job->entry->kind==2&&view->base->resource_number==0x1d&&
-       job->entry->message>=0x2000&&job->entry->message<=0x2009)
+    if(scene_messages && !chapter_message && packed_label(view,job))
         return queue_text_groups(r,view,job,0,tags,capacity,count);
     if(chapter_message&&job->entry->kind==2&&view->base->resource_number==7&&job->entry->message==0x2022)
         return queue_text_groups(r,view,job,chapter_message,tags,capacity,count);
@@ -515,27 +531,38 @@ extern "C" gh_id_error gh_mc_renderer_queue_view_groups_with_chapter(gh_mc_rende
         for(size_t i=0;i<n;i++)tags[i]={digits[i].color_mode,digits[i].font_mode,first+i};*count=n;return GH_ID_OK;
     }catch(const std::bad_alloc&){return GH_ID_MEMORY;}
 }
+extern "C" gh_id_error
+gh_mc_renderer_queue_view_groups_with_chapter(gh_mc_renderer *r, const gh_id_render_view *view,
+                                              const gh_id_draw_job *job, uint16_t chapter_message,
+                                              gh_ui_ot_tag *tags, size_t capacity, size_t *count)
+{
+  /* Scene messages share the world depth plane. The boot card caller uses
+     * a standalone surface even when both callers resolve the same bank. */
+  return queue_view_groups(r, view, job, chapter_message, tags, capacity, count, true);
+}
 extern "C" gh_id_error gh_mc_renderer_queue_view_groups(gh_mc_renderer *r,const gh_id_render_view *view,
     const gh_id_draw_job *job,gh_ui_ot_tag *tags,size_t capacity,size_t *count)
 {
-    return gh_mc_renderer_queue_view_groups_with_chapter(r,view,job,0,tags,capacity,count);
+    return queue_view_groups(r,view,job,0,tags,capacity,count,false);
 }
 extern "C" gh_id_error gh_mc_renderer_queue_view_groups_at_z(gh_mc_renderer *r,const gh_id_render_view *view,
  const gh_id_draw_job *job,gh_ui_ot_tag *tags,size_t capacity,size_t *count,uint16_t z)
 {
     gh_id_error error=gh_mc_renderer_queue_view_groups(r,view,job,tags,capacity,count);
-    // The cockpit and all-clear results share draw environment +30 for
-    // the ordinary sprite (2C5EA8) and each digit (2C6550 -> 2C5BD8).
-    if(error==GH_ID_OK&&(view->base->resource_number==1||
-        (view->base->resource_number==0x1a&&view->base->id==0))&&
-        ((job->entry->kind==0&&job->consumer_address==0x2aaef0)||
-         (job->entry->kind==1&&job->consumer_address==0x2aaff0))){
-        for(size_t i=0;i<*count;++i){
-            if(tags[i].bank!=6||tags[i].depth!=5)continue;
-            auto &id=r->queued[tags[i].index].id;
-            id.z=z;
-            id.z_known=true;
-        }
+    /* Scene Trans (2AAC28) constructs a local draw environment, then
+     * clears +30 at 2AAC78. Both 2AAEF0 sprites and the 2AAFF0 digit
+     * packets inherit it. Preserve explicit values set by their callers. */
+    if (error == GH_ID_OK && ((job->entry->kind == 0 && job->consumer_address == 0x2aaef0) ||
+                              (job->entry->kind == 1 && job->consumer_address == 0x2aaff0))) {
+      const bool outer =
+          view->base->resource_number == 1 || (view->base->resource_number == 0x1a && view->base->id == 0);
+      for (size_t i = 0; i < *count; ++i) {
+        auto &id = r->queued[tags[i].index].id;
+        if (id.z_known)
+          continue;
+        id.z = outer ? z : 0;
+        id.z_known = true;
+      }
     }
     return error;
 }

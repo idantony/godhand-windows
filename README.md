@@ -91,10 +91,13 @@ These checks did not compare pixels or audio.
 Airborne and zero-HP reactions share native action handlers selected by
 two tables in the user's game data.
 
-**Start now loads the pause menu data during the opening fight.**
-The native CPU test completed the fade, loaded the interface and photo,
-and initialized the gauges and skill list. It stopped at the first menu
-update. Drawing, navigation and returning to combat still need work.
+**Start opens and closes the pause screen during the opening fight.**
+Windows rendered the original menu labels, numbers and gauge from the disc.
+A recorded input opened the menu, returned to combat and continued through
+an enemy hit. The Windows and CPU runs agreed on 12 state fields over 2,010
+ticks. The test presented 900 scene frames, including every tick from 1,730
+through 1,869. This comparison checks two native builds. Photo changes
+and entering the submenus still need work.
 Repeated strikes now cover a guard that refunds the latest hit.
 
 **Two more opening attacks now carry through to enemy recovery.**
@@ -992,8 +995,10 @@ Windows 测试中跑了一遍，6,050 条状态记录和 14 次切场音频等�
 敌人血量归零后再受追击，会再次被击飞、撞墙，随后进入死亡动作。另一次回放中，10 点撞击伤害扣完了剩余的 4 点血。两次 CPU 回放都跑到了第 2,280 帧。带渲染的 Windows 测试版在隐藏、静音模式下重放了追击那一组输入。全部 2,280 帧记录的输入、玩家状态、位置、房间和随机数采样都与 CPU 版一致。这次测试绘制了命中过程，跳过了其他三个区间的绘制。此前全程绘制的回放在测试超时前比对了 2,235 帧，记录一致。未比对画面像素和音频。
 空中受击和血量耗尽后的反应共用一组原生动作处理函数，由用户游戏数据中的两张原版表选择。
 
-**开场战斗中按 Start 已能加载暂停菜单数据。** 原生 CPU 测试完成淡出，读取了界面和照片，
-并初始化了量表和技能列表。目前停在菜单首次更新，尚未显示菜单，也不能操作或返回战斗。
+**开场战斗中按 Start 已能打开暂停界面，再按一次继续战斗。** Windows 版从原盘读取并绘制菜单文字、数字和量表。
+同一段输入覆盖打开菜单、关闭菜单和恢复战斗后受到攻击。Windows 版和 CPU 测试版在 2,010 个更新周期中的
+12 项状态一致。Windows 实际呈现了 900 帧，其中第 1,730 至 1,869 个周期逐帧呈现。
+这项比较只覆盖两个原生版本。照片翻页和进入子菜单仍待完成。
 连续攻击已覆盖敌人格挡后返还本次伤害的情况。
 
 **开场战斗又有两招能完整走到敌人起身。** 原生 CPU 版分别用两个出招时机验证了

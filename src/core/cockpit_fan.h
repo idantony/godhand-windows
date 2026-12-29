@@ -14,6 +14,9 @@ typedef struct gh_cockpit_fan {
  * Explicit existing nativebinary32 rotation reference, no libc sin/cos. */
 gh_id_error gh_cockpit_fan_prepare(const gh_id_state *,gh_core_save_view,
  gh_cockpit_fan *,uint32_t *frontier);
+/* 1661D8 uses the same fan with the pause layout. */
+gh_id_error gh_pause_fan_prepare(const gh_id_state *, gh_core_save_view,
+                                gh_cockpit_fan *, float *progress, uint32_t *frontier);
 gh_id_error gh_cockpit_fan_texture_rgba(const gh_id_texture *,void *,size_t);
 #ifdef __cplusplus
 }

@@ -225,6 +225,20 @@ a distinct host error channel where needed.
 
 ## Verify host semantics and content
 
+### Reuse the consumer across screens
+
+Follow a visible job from its original producer to the draw environment, message bank, texture
+descriptor and renderer. Keep target-specific rules such as world depth in the scene caller.
+A packed string can have no chapter substitution. A numeric atlas can keep its normalized grid
+at a different resolution. Test all visible job kinds in one loaded fixture, including a short
+output buffer and a mismatched descriptor. Restore borrowed fonts and strings before releasing
+their allocation, and invalidate the renderer cache when a slot changes owner.
+
+When feeding a compressed CPU trace into a draw planner, pass the display-read masks and
+capture ticks as well as the state rows. Back up each resume point through its dependency
+chain. Check actual presentation counters across transitions and compare the raw captured
+frame against a longer continuous render. Record tick agreement and frames presented separately.
+
 An old recording can preserve a host bug. For a source-proven correction,
 pin both revisions and compare the unchanged prefix through the first affected
 event. Account for the changed probes, state writes and draws in original

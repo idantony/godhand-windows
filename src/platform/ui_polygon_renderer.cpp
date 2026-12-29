@@ -109,7 +109,17 @@ extern "C" gh_ui_error gh_ui_polygon_upload(gh_ui_polygon_renderer*r,const gh_id
   return upload(r, t, p, n, h, 64, 64, 20);
 }
 extern "C" gh_ui_error gh_ui_polygon_upload_fan16(gh_ui_polygon_renderer*r,const gh_id_texture*t,const unsigned char*p,size_t n,uint32_t*h){return upload(r,t,p,n,h,16,16,20);}
-extern "C" gh_ui_error gh_ui_polygon_upload_number128(gh_ui_polygon_renderer*r,const gh_id_texture*t,const unsigned char*p,size_t n,uint32_t*h){return upload(r,t,p,n,h,128,128,t&&((t->tex0>>20)&63)==19?19:20);}
+extern "C" gh_ui_error gh_ui_polygon_upload_indexed_atlas(gh_ui_polygon_renderer *r, const gh_id_texture *t,
+                                                          const unsigned char *p, size_t n, uint32_t *h)
+{
+  if (!t)
+    return GH_UI_ARGUMENT;
+  const unsigned psm = (unsigned)((t->tex0 >> 20) & 63);
+  if (t->width != t->height || t->width > 128 || t->width < 32 ||
+      (psm != 20 && !(psm == 19 && t->width == 128)))
+    return GH_UI_UNSUPPORTED;
+  return upload(r, t, p, n, h, t->width, t->height, psm);
+}
 static gh_ui_error parameters(const gh_ui_polygon_renderer*r,const gh_ui_polygon_item&item,PolygonParams*p){
  const auto&q=item.polygon;if(!item.texture||item.texture>r->textures.size())return GH_UI_ARGUMENT;const auto&t=*r->textures[item.texture-1];
  if(q.color_mode!=6||q.font_mode!=5||q.clip||(q.alignment!=0&&q.alignment!=3))return GH_UI_UNSUPPORTED;

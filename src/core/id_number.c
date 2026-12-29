@@ -18,10 +18,24 @@ static gh_id_error lookup(const gh_id_state*m,unsigned slot,unsigned n,gh_id_tex
  for(unsigned i=1;i<=count;i++){uint32_t a=word(b->bytes+(size_t)i*4);if(a&&(a<4+(size_t)count*4||a>b->size))return GH_ID_BOUNDS;if(a>off&&a<end)end=a;}
  *t=(gh_id_texture){.source={b->bytes+off,end-off,off}};return GH_ID_OK;
 }
-static gh_id_error picture(const gh_id_texture*t,gh_tim2_picture*p){
- gh_tim2_error e=gh_tim2_first(t->source.bytes,t->source.size,p);if(e)return e==GH_TIM2_BOUNDS?GH_ID_BOUNDS:GH_ID_UNSUPPORTED;
- if(p->width!=128||p->height!=128||p->image_type!=4||p->clut_type!=3||p->colors!=16||p->tex0!=GH_ID_TIM2_128X128_PSMT4_TEX0)return GH_ID_UNSUPPORTED;
- for(unsigned i=0;i<16;i++)if(p->clut[(size_t)i*4+3]>128)return GH_ID_UNSUPPORTED;return GH_ID_OK;
+static gh_id_error number_picture(gh_id_texture *atlas)
+{
+  /* 2C6D48 uses normalized quarters. The same grid may have different
+     * cell resolutions. Reuse the validated ID sprite descriptor. */
+  gh_id_texture decoded;
+  gh_id_error error = gh_id_texture_open_view(&atlas->source, &decoded);
+  if (error)
+    return error;
+  if (decoded.width != decoded.height || ((decoded.tex0 >> 20) & 63) != 20)
+    return GH_ID_UNSUPPORTED;
+  gh_tim2_picture p;
+  if (gh_tim2_first(atlas->source.bytes, atlas->source.size, &p) || p.colors != 16)
+    return GH_ID_UNSUPPORTED;
+  for (unsigned i = 0; i < 16; i++)
+    if (p.clut[(size_t)i * 4 + 3] > 128)
+      return GH_ID_UNSUPPORTED;
+  *atlas = decoded;
+  return GH_ID_OK;
 }
 static uint64_t wide(const uint8_t*p){return (uint64_t)word(p)|(uint64_t)word(p+4)<<32;}
 static gh_id_error transfers(const gh_id_texture*t,gh_font_transfer*image,gh_font_transfer*clut){
@@ -34,16 +48,52 @@ static gh_id_error transfers(const gh_id_texture*t,gh_font_transfer*image,gh_fon
 }
 static unsigned address32(unsigned x,unsigned y){unsigned bx=x%64/8,by=y%32/8;unsigned b=(bx&1)^((bx&2)<<1)^((bx&4)<<2)^((by&1)<<1)^((by&2)<<2);unsigned c=(x&1)^((x&2)<<1)^((x&4)<<1)^((y&1)<<1)^((y&2)<<3)^((y&4)<<3);return y/32*2048+b*64+c;}
 static unsigned address8(unsigned x,unsigned y){unsigned bx=x/16,by=y%64/16,cx=x%16,cy=y%16;unsigned b=(bx&1)^((bx&2)<<1)^((bx&4)<<2)^((by&1)<<1)^((by&2)<<2);unsigned c=((cx&1)<<2)^((cx&2)<<3)^((cx&4)<<3)^((cx&8)>>2)^((cy&1)<<3)^((cy&2)?33:0)^((cy&4)?96:0)^((cy&8)<<4);return y/64*8192+b*256+c;}
+static gh_id_error resolve_atlas(gh_id_texture *t)
+{
+  if (t->source.size >= 4 && !memcmp(t->source.bytes, "TIM2", 4))
+    return number_picture(t);
+  gh_font_transfer image, clut;
+  gh_id_error error = transfers(t, &image, &clut);
+  if (error)
+    return error;
+  t->tex0 = wide(t->source.bytes + 32);
+  t->width = t->height = 128;
+  return GH_ID_OK;
+}
 gh_id_error gh_id_number_texture_open(const gh_id_state*m,uint32_t slot,uint32_t index,gh_id_texture*out){
  if(!m||!out)return GH_ID_ARGUMENT;gh_id_texture t;gh_id_error e=lookup(m,slot,index,&t);if(e)return e;
- if(t.source.size>=4&&!memcmp(t.source.bytes,"TIM2",4)){gh_tim2_picture p;e=picture(&t,&p);if(e)return e;t.tex0=p.tex0;}
- else{gh_font_transfer image,clut;e=transfers(&t,&image,&clut);if(e)return e;t.tex0=wide(t.source.bytes+32);}t.width=t.height=128;*out=t;return GH_ID_OK;
+ e=resolve_atlas(&t);if(e)return e;*out=t;return GH_ID_OK;
 }
 gh_id_error gh_id_number_texture_rgba(const gh_id_texture*t,void*out,size_t n){
- if(!t||!out||!t->source.bytes)return GH_ID_ARGUMENT;if(n<128*128*4)return GH_ID_CAPACITY;
- if(t->source.size>=4&&!memcmp(t->source.bytes,"TIM2",4)){gh_tim2_picture p;gh_id_error e=picture(t,&p);if(e)return e;return gh_tim2_rgba4(&p,out,n)==GH_TIM2_OK?GH_ID_OK:GH_ID_UNSUPPORTED;}
- gh_font_transfer image,clut;gh_id_error e=transfers(t,&image,&clut);if(e)return e;unsigned inverse[4096];for(unsigned i=0;i<4096;i++)inverse[i]=UINT32_MAX;
- for(unsigned y=0;y<64;y++)for(unsigned x=0;x<64;x++){unsigned a=address32(x,y);if(a>=4096||inverse[a]!=UINT32_MAX)return GH_ID_FORMAT;inverse[a]=y*64+x;}
+  if (!t || !out || !t->source.bytes)
+    return GH_ID_ARGUMENT;
+  if (t->source.size >= 4 && !memcmp(t->source.bytes, "TIM2", 4)) {
+    gh_id_texture decoded = *t;
+    gh_id_error e = number_picture(&decoded);
+    if (e)
+      return e;
+    if (decoded.tex0 != t->tex0 || decoded.width != t->width || decoded.height != t->height)
+      return GH_ID_UNSUPPORTED;
+    return gh_id_texture_rgba(t, out, n);
+  }
+  if (t->width != 128 || t->height != 128 || t->tex0 != UINT64_C(0x20000001dd308000))
+    return GH_ID_UNSUPPORTED;
+  if (n < 128 * 128 * 4)
+    return GH_ID_CAPACITY;
+  gh_font_transfer image, clut;
+  gh_id_error e = transfers(t, &image, &clut);
+  if (e)
+    return e;
+  unsigned inverse[4096];
+  for (unsigned i = 0; i < 4096; i++)
+    inverse[i] = UINT32_MAX;
+  for (unsigned y = 0; y < 64; y++)
+    for (unsigned x = 0; x < 64; x++) {
+      unsigned a = address32(x, y);
+      if (a >= 4096 || inverse[a] != UINT32_MAX)
+        return GH_ID_FORMAT;
+      inverse[a] = y * 64 + x;
+    }
  uint8_t*rgba=out;for(unsigned y=0;y<128;y++)for(unsigned x=0;x<128;x++){unsigned a=address8(x,y);if(a>=16384||inverse[a/4]==UINT32_MAX)return GH_ID_BOUNDS;unsigned index=image.pixels[inverse[a/4]*4+a%4];unsigned palette=(index&~24u)|((index&8)<<1)|((index&16)>>1);const uint8_t*c=clut.pixels+palette*4;size_t o=((size_t)y*128+x)*4;rgba[o]=c[0];rgba[o+1]=c[1];rgba[o+2]=c[2];rgba[o+3]=c[3]==128?255:(uint8_t)(c[3]*2);}return GH_ID_OK;
 }
 gh_id_error gh_id_number_prepare(const gh_id_state*m,const gh_id_base*b,const gh_id_entry*e,gh_id_texture_quad*out,size_t cap,size_t*count,uint32_t*f){
@@ -56,8 +106,8 @@ gh_id_error gh_id_number_prepare(const gh_id_state*m,const gh_id_base*b,const gh
  size_t n=used+(unsigned)negative;if(n>cap)return GH_ID_CAPACITY;if(n&&!out)return GH_ID_ARGUMENT;
  gh_id_texture texture;gh_id_error error=lookup(m,e->b8b?e->b8a:1,e->b8b?(unsigned)e->b8b+1:28,&texture);
  if(error==GH_ID_NOT_FOUND)error=lookup(m,1,28,&texture);if(error)return fail(f,0x2acdc8,error);
- if(texture.source.size>=4&&!memcmp(texture.source.bytes,"TIM2",4)){gh_tim2_picture p;error=picture(&texture,&p);if(error)return fail(f,0x2c6d48,error);texture.tex0=p.tex0;}
- else {gh_font_transfer image,clut;error=transfers(&texture,&image,&clut);if(error)return fail(f,0x2c6d48,error);texture.tex0=wide(texture.source.bytes+32);}texture.width=texture.height=128;
+ error=resolve_atlas(&texture);
+ if(error)return fail(f,0x2c6d48,error);
  float x=e->draw_x,y=e->draw_y,w=e->f68,h=e->f6c,spacing=e->f70[0];
  if(!isfinite(x)||!isfinite(y)||!isfinite(w)||!isfinite(h)||!isfinite(spacing)||!isfinite(e->draw_scale_x)||!isfinite(e->draw_scale_y))return fail(f,0x2aaff0,GH_ID_UNSUPPORTED);
  gh_id_texture_quad q[10];fenv_t env;if(feholdexcept(&env))return GH_ID_UNSUPPORTED;if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return GH_ID_UNSUPPORTED;}

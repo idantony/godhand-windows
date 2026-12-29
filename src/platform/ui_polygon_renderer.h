@@ -28,8 +28,9 @@ gh_ui_error gh_ui_polygon_batch(gh_ui_polygon_renderer*,const gh_ui_sprite_state
  * Same manual GS fragment arithmetic, PRIM55 (fan), no generic D3D blend. */
 gh_ui_error gh_ui_polygon_upload_fan16(gh_ui_polygon_renderer*,const gh_id_texture*,
  const unsigned char*,size_t,uint32_t*);
-/* Actual numeric4x4 glyph atlas,128x128 TIM2/PSMT4 or T32/PSMT8 only. */
-gh_ui_error gh_ui_polygon_upload_number128(gh_ui_polygon_renderer*,const gh_id_texture*,
+/* Numeric grids and inline icons use normalized texture coordinates.
+ * Validate both descriptor dimensions against TEX0 before uploading. */
+gh_ui_error gh_ui_polygon_upload_indexed_atlas(gh_ui_polygon_renderer*,const gh_id_texture*,
  const unsigned char*,size_t,uint32_t*);
 gh_ui_error gh_ui_polygon_fan(gh_ui_polygon_renderer*,const gh_ui_sprite_state*,
  uint32_t texture,const gh_cockpit_fan*,const unsigned char*,unsigned char*,size_t);

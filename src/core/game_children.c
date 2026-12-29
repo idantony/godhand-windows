@@ -26,6 +26,11 @@ struct gh_game_children {uint8_t bytes[0xf18];const void *room_jump;
  size_t pause_asset_size;
  uint8_t pause_bound, pause_local;
  gh_id_runtime *pause_runtime;
+ /* The pause MSD and font slot borrow the menu asset until Quit. */
+ gh_font_state *pause_font;
+ gh_packed_message_state *pause_messages;
+ gh_font_slot prior_font;
+ gh_packed_message_state prior_messages;
  gh_r207_allocation pause_photo;
  uint32_t pause_photo_job;
  uint8_t pause_init_phase;
@@ -589,9 +594,35 @@ static gh_child_status save_map_trans_001640e8(const gh_game_children *s,
     return status?child_stop(frontier,original_frontier?original_frontier:0x2aac28,status):GH_CHILD_OK;
 }
 
-gh_child_status gh_game_children_draw_with_save_map_00160b90(const gh_game_children *s,
-    const gh_boot_work *w,gh_render_draw_env *env,gh_child_cover_submit submit,
-    gh_save_map_trans_submit map_trans,void *context,uint32_t *f)
+/* 165E88 calls 1661D8, then Trans on the main IDBase. 1661D8
+ * interleaves the same 15C410 fan used by the cockpit with its IDs. */
+static gh_child_status pause_trans_00165e88(gh_game_children *s, const gh_cockpit_frame_callbacks *draw,
+                                            uint32_t *f)
+{
+  if (!s || s->pause_init_phase != 15 || !s->pause_bound || !draw || !draw->trans || !draw->fan)
+    return child_stop(f, 0x165e88, GH_CHILD_UNSUPPORTED);
+  static const unsigned order[] = {3, 1, 2, 0};
+  uint32_t pc = 0;
+  for (unsigned i = 0; i < 4; ++i) {
+    if (i == 1) {
+      gh_cockpit_fan fan;
+      float progress;
+      if (gh_pause_fan_prepare(s->pause_manager, draw->save, &fan, &progress, &pc))
+        return child_stop(f, pc ? pc : 0x1661d8, GH_CHILD_UNSUPPORTED);
+      memcpy(s->bytes + 0x60 + 0x220, &progress, sizeof progress);
+      if (draw->fan(draw->context, &fan, &pc))
+        return child_stop(f, pc ? pc : 0x15c410, GH_CHILD_UNSUPPORTED);
+    }
+    if (draw->trans(draw->context, &s->bases[order[i]], &pc))
+      return child_stop(f, pc ? pc : 0x2aac28, GH_CHILD_UNSUPPORTED);
+  }
+  return GH_CHILD_OK;
+}
+
+static gh_child_status draw_children(const gh_game_children *s, const gh_boot_work *w,
+                                     gh_render_draw_env *env, gh_child_cover_submit submit,
+                                     gh_save_map_trans_submit map_trans, gh_game_children *pause_owner,
+                                     const gh_cockpit_frame_callbacks *pause, void *context, uint32_t *f)
 {
  if(f)*f=0;if(!s||!w)return GH_CHILD_ARGUMENT;
  if((w->system_flags&0x80000000u)||(r32((const uint8_t*)w+0x5dc)&0x100000u))return GH_CHILD_OK;
@@ -603,12 +634,30 @@ gh_child_status gh_game_children_draw_with_save_map_00160b90(const gh_game_child
   if(r32(active->bytes+0x70)!=active->vtable_address)return child_stop(f,0x160c20,GH_CHILD_UNSUPPORTED);
   static const uint32_t targets[]={0x165e88,0x16dc18,0x162278,0x1640e8,0x166b60,0x1678b8,0x1682a8,0x16acd0,0x161970};
   for(unsigned i=0;i<s->count;i++)if(active==&s->pairs[i]){
+   if (i == 0 && pause)
+     return pause_trans_00165e88(pause_owner, pause, f);
    if(i==3&&map_trans)return save_map_trans_001640e8(s,active,map_trans,context,f);
    return child_stop(f,targets[i],GH_CHILD_UNSUPPORTED);
   }
   return child_stop(f,0x160c20,GH_CHILD_UNSUPPORTED);
  }
  return GH_CHILD_OK;
+}
+
+gh_child_status gh_game_children_draw_with_save_map_00160b90(const gh_game_children *s,
+                                                             const gh_boot_work *w, gh_render_draw_env *env,
+                                                             gh_child_cover_submit submit,
+                                                             gh_save_map_trans_submit map_trans,
+                                                             void *context, uint32_t *f)
+{
+  return draw_children(s, w, env, submit, map_trans, NULL, NULL, context, f);
+}
+
+gh_child_status gh_game_children_draw_with_menus_00160b90(
+    gh_game_children *s, const gh_boot_work *w, gh_render_draw_env *env, gh_child_cover_submit submit,
+    gh_save_map_trans_submit map_trans, const gh_cockpit_frame_callbacks *pause, void *context, uint32_t *f)
+{
+  return draw_children(s, w, env, submit, map_trans, s, pause, context, f);
 }
 
 gh_child_status gh_game_children_draw_00160b90(const gh_game_children *s,
@@ -824,6 +873,16 @@ gh_child_status gh_game_children_pause_init_00164f30(gh_game_children *s, const 
     s->pause_init_phase++;
   }
   if (s->pause_init_phase == 7) {
+    if (!b->font || !b->packed)
+      return child_stop(frontier, 0x2a9f30, GH_CHILD_ARGUMENT);
+    if (!s->pause_font) {
+      s->pause_font = b->font;
+      s->pause_messages = b->packed;
+      s->prior_font = b->font->slots[3];
+      s->prior_messages = *b->packed;
+    } else if (s->pause_font != b->font || s->pause_messages != b->packed) {
+      return child_stop(frontier, 0x2a9f30, GH_CHILD_ARGUMENT);
+    }
     if (gh_packed_message_bind(main, b->manager, b->font, b->packed, b->language, b->work->language, 4, 3,
                                &original) != GH_ID_OK ||
         original != 1)
@@ -1048,6 +1107,12 @@ static gh_child_status pause_release_owned(gh_game_children *s)
   if (s->pause_bound) {
     s->pause_manager->pair[4] = (gh_id_pair){0};
     s->pause_bound = 0;
+  }
+  if (s->pause_font) {
+    s->pause_font->slots[3] = s->prior_font;
+    *s->pause_messages = s->prior_messages;
+    s->pause_font = NULL;
+    s->pause_messages = NULL;
   }
   if (s->pause_asset.pointer && gh_heap_release(s->pause_heap, s->pause_asset) != GH_MEM_OK)
     return GH_CHILD_MEMORY;
