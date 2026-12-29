@@ -132,6 +132,29 @@ class OrdinaryInputTape(unittest.TestCase):
         manifest=root/'process.json';manifest.write_text(json.dumps(record))
         return manifest,record
 
+    def test_silent_export_requires_both_reports_and_preserves_recording(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest, record, terminal, rows = self.close_tail_window(root)
+            with self.assertRaisesRegex(ValueError, "test mute"):
+                tool.export(manifest, root/'legacy', require_muted=True)
+            record.update(muted=True, environment_overrides={'GODHAND_TEST_MUTED': '1'})
+            terminal['muted'] = True
+            self.sync_window(root, manifest, record, terminal, rows)
+            silent = tool.export(manifest, root/'silent', require_muted=True)
+            self.assertEqual(silent, tool.export(manifest, root/'derived'))
+            for i, (override, driver, reported) in enumerate([
+                    ('1', True, False), ('1', False, True), ('1', True, 1),
+                    ('1', None, True), ('0', True, True), (True, True, True)]):
+                with self.subTest(override=override, driver=driver, reported=reported):
+                    record.update(muted=driver, environment_overrides={'GODHAND_TEST_MUTED': override})
+                    terminal['muted'] = reported
+                    self.sync_window(root, manifest, record, terminal, rows)
+                    dest = root/f'reject-{i}'
+                    with self.assertRaisesRegex(ValueError, "test mute"):
+                        tool.export(manifest, dest)
+                    self.assertFalse(dest.exists())
+
     def test_nonempty_unchanged_card_metadata_is_preserved_exactly(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)

@@ -9,6 +9,8 @@ against its source and executable, set `GODHAND_TEST_MUTED=1` in the
 child environment only. Preserve the one-element command line, record the
 environment and check the program's final `muted` value. Use the explicit
 flag for older builds. Keep the 10% per-process gain check independent.
+Use `tools/export-ordinary-input-tape.py --require-muted` with the usual
+process and destination paths. The tool checks both reports before writing.
 Never change the device master gain or other sessions. A silent run can
 verify input and scene transitions. It cannot establish audible output or
 replace the separate unmuted save/reload check.
@@ -17,7 +19,9 @@ replace the separate unmuted save/reload check.
 零参数启动前先核对构建版本，只在支持该功能的测试子进程中设置
 `GODHAND_TEST_MUTED=1`。保留真实命令行和环境记录，检查退出报告中的
 `muted`。静音测试可验证键盘和场景切换，不能替代有声测试。保留独立的
-进程音量回读，不调整系统或其他应用的音量。
+进程音量回读，不调整系统或其他应用的音量。导出零参数测试记录时给
+`tools/export-ordinary-input-tape.py` 加上 `--require-muted`，同时核对启动
+设置、进程记录和退出报告。
 
 When the window boots from an existing save, compare the pre-run and post-run
 card inventory. Clone the matching card into a fresh replay directory, then

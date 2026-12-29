@@ -94,7 +94,7 @@ def owned_close_tail(process, terminal, rows):
     return {key: value for key, value in result.items() if key != "rows"}
 
 
-def export(process_path, destination):
+def export(process_path, destination, *, require_muted=False):
     manifest = process_path.read_bytes()
     process = json.loads(manifest)
     card = process["profile_before"]
@@ -108,6 +108,16 @@ def export(process_path, destination):
     exe = Path(process["argv"][0])
     checked_bytes(exe, process["exe_sha256"])
     terminal = json.loads(checked_bytes(process_path.with_name("stdout.log"), process["stdout.log_sha256"]))
+    # A private desktop isolates input, not audio. An environment request
+    # alone cannot prove an older build actually ran muted. Keep historical
+    # receipts byte-compatible when no test mute was requested.
+    overrides = process.get("environment_overrides", {})
+    if not isinstance(overrides, dict):
+        raise ValueError("invalid window environment overrides")
+    if require_muted or "GODHAND_TEST_MUTED" in overrides:
+        if (overrides.get("GODHAND_TEST_MUTED") != "1" or process.get("muted") is not True or
+                terminal.get("muted") is not True):
+            raise ValueError("zero-argument test mute was not requested and confirmed")
     stderr = checked_bytes(process_path.with_name("stderr.log"), process["stderr.log_sha256"])
     if (terminal["synthetic_input"] is not False or terminal["hidden"] is not False or
             terminal["prefix_mode"] is not False or terminal["exit_code"] != process["returncode"] or
@@ -176,9 +186,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--process", type=Path, required=True)
     parser.add_argument("--destination", type=Path, required=True)
+    parser.add_argument("--require-muted", action="store_true",
+                        help="require the zero-argument test mute request and both mute reports")
     args = parser.parse_args()
     try:
-        receipt = export(args.process, args.destination)
+        receipt = export(args.process, args.destination, require_muted=args.require_muted)
     except (KeyError, TypeError, ValueError, OSError) as error:
         parser.exit(1, f"{error}\n")
     print(f'{receipt["ticks"]} samples exported from the ordinary window.')

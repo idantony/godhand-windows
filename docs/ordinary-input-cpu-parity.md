@@ -1,7 +1,21 @@
 # Replaying ordinary Windows input
 
-Export the actual zero-argument Windows recording with
-`tools/export-ordinary-input-tape.py`. Then run one CPU check:
+Start automated Windows tests with `GODHAND_TEST_MUTED=1` in the child
+environment only. Use a build that supports this option for a zero-argument
+launch. Verify the recorded request, driver and terminal report together
+when exporting the input.
+
+```powershell
+python -B tools/export-ordinary-input-tape.py `
+  --process E:/case/read/process.json --destination E:/case/export --require-muted
+```
+
+This check runs after recording. It cannot mute a running process. Historical
+recordings without the setting can still be exported without `--require-muted`.
+A successful silent run verifies the recorded input and provides no evidence
+about audible playback.
+
+Then run one CPU check.
 
 ```powershell
 python -B tools/replay-ordinary-input-cpu.py `
