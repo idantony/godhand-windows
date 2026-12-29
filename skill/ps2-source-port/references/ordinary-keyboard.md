@@ -1,5 +1,24 @@
 # Ordinary Windows keyboard verification / 普通键盘验证
 
+### Quiet window runs / 静音窗口测试
+
+A private desktop isolates keyboard focus. Its audio can still reach the
+same speakers. Mute the application before startup. For explicit arguments
+pass `--muted`. For a zero-argument Windows build with support verified
+against its source and executable, set `GODHAND_TEST_MUTED=1` in the
+child environment only. Preserve the one-element command line, record the
+environment and check the program's final `muted` value. Use the explicit
+flag for older builds. Keep the 10% per-process gain check independent.
+Never change the device master gain or other sessions. A silent run can
+verify input and scene transitions. It cannot establish audible output or
+replace the separate unmuted save/reload check.
+
+独立桌面只隔离输入。自动测试启动前就要静音。带参数时使用 `--muted`，
+零参数启动前先核对构建版本，只在支持该功能的测试子进程中设置
+`GODHAND_TEST_MUTED=1`。保留真实命令行和环境记录，检查退出报告中的
+`muted`。静音测试可验证键盘和场景切换，不能替代有声测试。保留独立的
+进程音量回读，不调整系统或其他应用的音量。
+
 When the window boots from an existing save, compare the pre-run and post-run
 card inventory. Clone the matching card into a fresh replay directory, then
 verify both copies after the run. Replay the same physical inputs, window focus

@@ -3,7 +3,7 @@
 ## User requirements
 
 - Keep development and integration in the current conversation. Leave the dedicated chat idle. Use one source worktree. Parallel verification jobs may read the same frozen revision.
-- Use 10% Windows per-process audio volume for audible game tests. Keep silent tests muted. Set `GODHAND_TEST_VOLUME_PERCENT=10` on the protected test process before launch and verify session readback before playback. Use silent mode for older binaries without that protection. Leave all other applications and the endpoint master volume under the user's control.
+- Start automated game tests muted, including windows on a private desktop. Pass `--muted` or set `GODHAND_TEST_MUTED=1` only on a verified zero-argument Windows test build. Confirm the final mute flag. Keep `GODHAND_TEST_VOLUME_PERCENT=10` on the test process and verify gain readback when a hardware session exists. Preserve the normal manual launch, other applications and the endpoint master volume. Reserve audible testing for an explicit request.
 - Port the existing PS2 game; preserve the original gameplay and assets.
 - Follow the OpenGOAL style of recovering readable source and replacing platform dependencies with native implementations.
 - Do not substitute a packaged PS2 emulator or a generic instruction-translated runtime for the requested source port.

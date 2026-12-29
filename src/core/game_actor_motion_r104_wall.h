@@ -50,6 +50,17 @@ static inline int gh_r104_skill37_recovery(const gh_actor_motion *m)
   if (!m || !gh_actor_motion_r104_wall_resource(&m->b))
     return 0;
   const uint8_t *p = m->b.model->root.bytes;
+  /* A second Give19 during the retained B0C replaces the initial
+   * heavy debit. Only that issued rise can continue at power10. */
+  if (gh_r104_wall_word(p + 0x17b4) == 10) {
+    const unsigned hp = gh_r104_wall_half(p + 0x54a);
+    return gh_r104_wall_word(p + 0x2f4) == 0x10d01u && hp && hp + 10u <= gh_r104_wall_half(p + 0x548) &&
+           gh_r104_wall_word(p + 0x17ac) == hp + 10u && m->motion.frames == 76 && m->blend_frames == 10 &&
+           m->flags == 2u * p[0x17c3] && m->b.resource_bytes >= 0xb14 &&
+           m->motion.offset == gh_r104_wall_word(m->b.resource + 0xb0c) &&
+           m->sequence_offset == gh_r104_wall_word(m->b.resource + 0xb10) &&
+           gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 0, 0);
+  }
   return gh_r104_wall_half(p + 0x2f4) == 0xd01 && !p[0x2f7] && p[0x2f6] <= 1 &&
          gh_r104_wall_word(p + 0x17b4) == 20 &&
          (gh_actor_motion_r104_wall_ledger(&m->b, 0) || gh_actor_motion_r104_wall_ledger(&m->b, 10));

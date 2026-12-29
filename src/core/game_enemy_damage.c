@@ -14759,7 +14759,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * Original20B394 reads the current behavior, after the critical debit. */
         if(((r104_braced||r104_combo19)&&(behavior&0x800000u))||r104_braced_triangle||r104_braced_kick){
             /* Original 20B394/20B8A8 calls 26A338 and preserves the live Move. */
-            if(((flags&0x12cu)&&!r104_getup_kick)||(status&0x04080040u)||!half(p+0x54a))
+            if (((flags & 0x12cu) && !r104_getup_kick && !(r104_combo19 && r104_skill37_rise(enemy, p, 1))) ||
+                (status & 0x04080040u) || !half(p + 0x54a))
                 return stop(frontier,0x20af20);
             recoil_angle_0026a338(p);
             call->reacted=1;

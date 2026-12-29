@@ -2197,6 +2197,9 @@ int wmain(int argc, wchar_t **argv)
         const char *trace = std::getenv("GODHAND_TRACE_NATIVE_INPUT");
         if (trace && std::strcmp(trace, "1") == 0)
             defaults.emplace_back(L"--trace-native-input");
+        const char *test_mute = std::getenv("GODHAND_TEST_MUTED");
+        if (test_mute && std::strcmp(test_mute, "1") == 0)
+            defaults.emplace_back(L"--muted");
         for (auto &argument : defaults) default_argv.push_back(argument.data());
         argc = static_cast<int>(default_argv.size());
         argv = default_argv.data();

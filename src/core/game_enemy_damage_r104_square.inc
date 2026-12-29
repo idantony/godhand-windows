@@ -46,6 +46,14 @@ static int r104_short_square_take(const gh_enemy_actor *enemy, const uint8_t *p,
  * it does not require another attack/wait action between contacts. */
 /* The own MD0 front rows store frame count at MTB3+4:9D0=101,
  *9D8=91. +6 is the packed track encoding, not a frame count. */
+static int r104_front_clip(const gh_actor_motion *m, const uint8_t *p)
+{
+  return gh_actor_motion_r104_wall_call(m, 2) && !half(p + 0x3ac) &&
+         ((m->motion.frames == 101 &&
+           arena_motion_sample_pair(m, p, 0x9d0, 0x9d4, 2, 2u * p[0x17c3], 0, 0)) ||
+          (m->motion.frames == 91 &&
+           arena_motion_sample_pair(m, p, 0x9d8, 0x9dc, 2, 2u * p[0x17c3], 0, 0)));
+}
 static int r104_front_take_call(const gh_enemy_actor *enemy, const uint8_t *p)
 {
   return r104_front_take_sample(enemy, p, 0);
@@ -62,12 +70,8 @@ static int r104_front_take_sample(const gh_enemy_actor *enemy, const uint8_t *p,
    * Only the issued action can set the next move's brace. */
   const unsigned next = word(p + 0x2f4);
   const int prebind = !replacement && (next == 0x2100u || next == 0x4500u);
-  return gh_actor_motion_r104_wall_call(m, 2) && (recoil || prebind || replaced) && !half(p + 0x3ac) &&
-         word(p + 0x16d0) == 0x24200002u && word(p + 0x16d4) == 0x08001000u &&
-         ((m->motion.frames == 101 &&
-           arena_motion_sample_pair(m, p, 0x9d0, 0x9d4, 2, 2u * p[0x17c3], 0, 0)) ||
-          (m->motion.frames == 91 &&
-           arena_motion_sample_pair(m, p, 0x9d8, 0x9dc, 2, 2u * p[0x17c3], 0, 0)));
+  return (recoil || prebind || replaced) && word(p + 0x16d0) == 0x24200002u &&
+         word(p + 0x16d4) == 0x08001000u && r104_front_clip(m, p);
 }
 /* Entry and paid consumers keep the prior debit. Only the actual28FB88
  * consumer may use20A524's intervening17AC=currentHP snapshot. */
@@ -164,6 +168,32 @@ static int r104_skill37_packet(const gh_enemy_actor *enemy, const gh_title_playe
   return word(player->bytes + 0x2f4) == 0x10b00u && word(player->bytes + 0x5e8) == 37;
 }
 
+/* 257948 opens B0C without releasing the old C1. Its first interval
+ * carries SEQ8. Superarmor at 20B394 precedes the grounded branch.
+ * 20A524 snapshots HP before 28FB88 replaces the old wall debit. */
+static int r104_skill37_rise(const gh_enemy_actor *enemy, const uint8_t *p, int post)
+{
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint32_t state = word(p + 0x2f4), behavior = word(p + 0x16d0);
+  const unsigned seq = half(p + 0x3ac);
+  /* After frame 45, SEQ8 and the brace have both expired. 20C484
+   * can replace the action before the caller retires this rise. */
+  const int braced = seq == 8 && behavior == 0x24a00002u && state == 0x10d01u;
+  const int exposed = !seq && behavior == 0x24200002u && state == (post == 1 ? 0x101u : 0x10d01u);
+  if ((!braced && !exposed) || word(p + 0x16d4) != 0x08001000u || m->motion.frames != 76 ||
+      !registered_reaction_call(&enemy->entry, m, 2u, 0) ||
+      !arena_motion_sample_pair(m, p, 0xb0c, 0xb10, 10, 2u * p[0x17c3], 2, seq))
+    return 0;
+  const unsigned hp = half(p + 0x54a), saved = word(p + 0x17ac), power = word(p + 0x17b4);
+  if (!hp || saved > half(p + 0x548))
+    return 0;
+  if (post == 2)
+    return saved == hp && (power == 20 || power == 10);
+  if (power == 10)
+    return saved == hp + 10;
+  return !post && power == 20 && (saved == hp + 20 || saved == hp + 30);
+}
+
 /* Resolve the issued clip before looking at the action. 20C484 may
  * have replaced that action with 0101 by the time the caller returns. */
 static uint32_t r104_skill37_action(const gh_actor_motion *m, const uint8_t *p)
@@ -200,6 +230,10 @@ static int r104_combo19_take(const gh_enemy_actor *enemy, const gh_title_player_
   const uint8_t *p = enemy->entry.object.view.bytes;
   if (!gh_actor_motion_r104_wall_resource(&m->b))
     return 0;
+  /* B0C and the 19E8 sweep both keep their preceding C1. Identify the
+   * actual clip, including after 20C484 replaces the action. */
+  if (gh_actor_motion_r104_wall_row(m, 0xb0c))
+    return r104_skill37_rise(enemy, p, post);
   /* 20A574 doubles the registered Give. 20C298 tests SEQ100 before
    * the dep250 table. 20C2D4 selects 0301 while the old C1 survives. */
   if (half(p + 0x3ac) & 0x100u) {
@@ -228,9 +262,21 @@ static int r104_combo19_take(const gh_enemy_actor *enemy, const gh_title_player_
       p[0x17bb] != 1 || p[0x17bc] != 2 || p[0x17bd] != 2 || p[0x2f7] || !isfinite(m->sequence_time) ||
       m->sequence_time < 0 || m->sequence_time >= m->motion.frames || (half(p + 0x3ac) & 0x12cu))
     return 0;
-  const int front = r104_front_take_call(enemy, p);
+  /* A second Give19 can land on the opening recoil before the AI
+   * refreshes its target. Its C1 and 10-point debit are already live. */
+  const int opening = word(p + 0x16d0) == 0x24000002u && word(p + 0x16d4) == 0x1000u &&
+                      word(p + 0x17b4) == 10 && half(p + 0x2f4) == 0x0101u &&
+                      (p[0x2f6] == 0 || p[0x2f6] == 1 || p[0x2f6] == 3) && r104_front_clip(m, p);
+  const int front = opening || r104_front_take_call(enemy, p);
   const uint32_t action = r104_skill37_action(m, p);
-  if (!action && !front)
+  /* 23CDB0 can leave the completed wait bound at action zero.
+   * The ordinary opening 1A38 has not acquired a target yet. */
+  const int ended = !action && word(p + 0x16d0) == 0x24008400u && word(p + 0x16d4) == 0x1000u &&
+                    !half(p + 0x3ac) && p[0x436] && m->blend_frames == 10 && m->motion.frames == 76 &&
+                    m->sequence_time == 75.0f && word(p + 0x41c) == 0x42960000u &&
+                    word(p + 0x430) == 0x42960000u && gh_actor_motion_r104_wall_row(m, 0x1a38) &&
+                    r104_square_track(m, p, R104_WAIT);
+  if (!action && !front && !ended)
     return 0;
   const unsigned hp = half(p + 0x54a), before = word(p + 0x17ac);
   const int paid = half(p + 0x2f4) == 0x0101u && (p[0x2f6] == 0 || p[0x2f6] == 1 || p[0x2f6] == 3) && hp &&

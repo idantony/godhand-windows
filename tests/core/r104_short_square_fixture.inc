@@ -16,6 +16,25 @@ static gh_actor_motion_status r104_grab_sample_sound(void *context, const gh_mot
   return GH_ACTOR_MOTION_OK;
 }
 
+/* Both SEQ records are due on the 19E8 sweep's frame 21. Account
+ * for the real cues while keeping the fixture independent of output. */
+static gh_actor_motion_status r104_sweep_sample_sound(void *context, const gh_motion_sound_request *request,
+                                                      uint32_t *handle, uint32_t *frontier)
+{
+  unsigned *count = context;
+  const gh_actor_motion *m = request->sequence_owner;
+  const unsigned index = *count == 0 ? 1 : 4;
+  C(*count < 2 && m && m->b.model == request->model && m == m->b.model->motion_owner &&
+    request->actor == &m->b.model->root && m->sequence_offset == 0x2e7fc0 &&
+    request->sequence_record_index == index && request->bank == (*count == 0 ? 1 : 0) &&
+    request->program == (*count == 0 ? 45 : 284) &&
+    !memcmp(request->sequence_record, m->b.resource + m->sequence_offset + 0x28 + index * 12, 12));
+  ++*count;
+  *handle = 0;
+  *frontier = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
 /* def260slow's real frame20 cue, independent of incoming Take. */
 static gh_actor_motion_status r104_critical_sample_sound(void *context,
                                                          const gh_motion_sound_request *request,
@@ -691,10 +710,32 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
       !memcmp(&expected, &init->random, sizeof(expected)));
   }
   puts("PASS R104 B44 sample 19 ranks 2/3/5, one or two MT draws, no revival, 0701, rejects and retry");
-  /* Skill37 publishes the real Give19/power10 packet against three
-   * outgoing own-DAT clips: released ranged, expired guard, critical melee. */
-  for (unsigned scenario = 0; scenario < 3; scenario++) {
-    const unsigned guard = scenario == 1, critical = scenario == 2;
+  /* Skill37 publishes Give19 against each retained own-DAT clip. */
+  static const struct skill37_case {
+    const char *description;
+    unsigned row, frames, blend, sample, seq;
+    unsigned state, behavior, status, hp, prior, power, result, remaining;
+  } skill37_cases[] = {
+      {"PASS R104 skill37 Give19 released19C8 debit10 to0101, stun/impact and rejects", 0x19c8, 114, 10,
+       0x42b60000, 0, 0x12300, 0x24200002, 0x08001000, 980, 990, 10, 0x101, 970},
+      {"PASS R104 skill37 Give19 expired1A18 debit/refund to6F, stun/impact and rejects", 0x1a18, 31, 3,
+       0x41c80000, 0, 0x1500, 0x24202402, 0x08001000, 980, 990, 10, 0x6f00, 980},
+      {"PASS R104 skill37 Give19 critical19BC/19C4 before frame21, paid20 to0301, stun/impact and raw-power reject",
+       0x19bc, 126, 10, 0x41a7fff7, 0x900, 0x11600, 0x24200002, 0x08001400, 880, 890, 10, 0x301, 860},
+      {"PASS R104 skill37 on completed 1A38 at action zero", 0x1a38, 76, 10, 0x42960000, 0, 0, 0x24008400,
+       0x1000, 1000, 0, 0, 0x101, 990},
+      {"PASS R104 skill37 on opening 9D8 recoil", 0x9d8, 91, 2, 0x40000000, 0, 0x10101, 0x24000002, 0x1000,
+       990, 1000, 10, 0x101, 980},
+      {"PASS R104 skill37 on braced 19E8 sweep with retained C1", 0x19e8, 43, 10, 0x41a80000, 0, 0x14500,
+       0x24a00002, 0x08001400, 890, 900, 10, 0x14500, 880},
+      {"PASS R104 skill37 on released B0C rise after armor expires", 0xb0c, 76, 10, 0x42480000, 0, 0x10d01,
+       0x24200002, 0x08001000, 930, 940, 10, 0x101, 920},
+      {"PASS R104 skill37 on braced B0C rise after wall damage", 0xb0c, 76, 10, 0, 8, 0x10d01, 0x24a00002,
+       0x08001000, 950, 980, 20, 0x10d01, 940},
+  };
+  for (unsigned scenario = 0; scenario < sizeof(skill37_cases) / sizeof(skill37_cases[0]); scenario++) {
+    const struct skill37_case *c = &skill37_cases[scenario];
+    const unsigned guard = c->row == 0x1a18, critical = c->row == 0x19bc, rise = c->row == 0xb0c;
     memcpy(p, saved, n);
     *m = old;
     e->resource = resource;
@@ -709,23 +750,24 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     wr(player->bytes + 0x5fc, 0);
     wr(player->bytes + 0x15f4, 0x520);
     r104_wall_put_half(player->bytes + 0x2fe, 0x100);
-    wr(p + 0x2f4, critical ? 0x11600 : guard ? 0x1500 : 0x12300);
+    wr(p + 0x2f4, c->state);
     r104_wall_put_half(p + 0x548, 1000);
-    r104_wall_put_half(p + 0x54a, critical ? 880 : 980);
-    wr(p + 0x16d0, guard ? 0x24202402 : 0x24200002);
-    wr(p + 0x16d4, critical ? 0x08001400 : 0x08001000);
+    r104_wall_put_half(p + 0x54a, c->hp);
+    wr(p + 0x16d0, c->behavior);
+    wr(p + 0x16d4, c->status);
     wr(p + 0x770, 0);
     wr(p + 0x54c, 0);
     wr(p + 0x1734, 0);
     wr(p + 0x1740, 0);
     wr(p + 0x173c, 0xbeb91480);
     wr(p + 0x17cc, 0);
-    wr(p + 0x17ac, critical ? 890 : 990);
-    wr(p + 0x17b4, 10);
+    wr(p + 0x17ac, c->prior);
+    wr(p + 0x17b4, c->power);
     wr(p + 0x17a4, 20);
     wr(p + 0x17a8, 20);
     r104_wall_put_half(p + 0x17ca, 0);
     p[0x17c3] = p[0x1700] = p[0x17bf] = 0;
+    p[0x17c3] = rise;
     p[0x17b9] = p[0x17ba] = p[0x17bc] = p[0x17bd] = 2;
     p[0x17bb] = 1;
     wr(p + 0x760, 0);
@@ -743,25 +785,28 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     memcpy(frontal_position, e->object.view.alias_f0, sizeof(frontal_position));
     frontal_position[2] += 1.0f;
     memcpy(player->alias_f0, frontal_position, sizeof(frontal_position));
-    const unsigned row = critical ? 0x19bc : guard ? 0x1a18 : 0x19c8;
+    const unsigned row = c->row;
     gh_actor_motion_call bind = {0};
     uint32_t pc = 0;
     int ended = 0;
     C(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, rd(resource.bytes + row),
                                                      rd(resource.bytes + row + (critical ? 8 : 4)), 0,
-                                                     guard ? 3 : 10, 0, 1) &&
+                                                     c->blend, rise ? 2 : 0, !rise && c->row != 0x19e8) &&
       !gh_actor_motion_call_step_002a8578(&bind) && bind.complete);
     /* The actual 19C4 cursor is just below 21. Rounding here would emit a cue early. */
-    const uint32_t sample = critical ? 0x41a7fff7u : guard ? 0x41c80000u : 0x42b60000u;
+    const uint32_t sample = c->sample;
+    unsigned sweep_cues = 0;
+    if (c->row == 0x19e8) {
+      m->b.sound = r104_sweep_sample_sound;
+      m->b.sound_context = &sweep_cues;
+    }
     wr(p + 0x430, sample);
     wr(p + 0x3a8, 0x3f800000);
     wr(p + 0x444, 0x3f800000);
-    C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !ended &&
-      r104_wall_short(p + 0x3ac) == (critical ? 0x900u : 0u) && rd(p + 0x41c) == sample &&
-      (!critical || rd(p + 0x430) == 0x41b3fff6u) &&
-      m->motion.frames == (critical ? 126u
-                           : guard  ? 31u
-                                    : 114u));
+    C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) &&
+      !!ended == (c->row == 0x1a38) && r104_wall_short(p + 0x3ac) == c->seq && rd(p + 0x41c) == sample &&
+      (!critical || rd(p + 0x430) == 0x41b3fff6u) && m->motion.frames == c->frames &&
+      sweep_cues == (c->row == 0x19e8 ? 2u : 0u));
     const gh_actor_motion issued = *m;
     memcpy(before, p, n);
     const gh_game_mt mt = init->random;
@@ -796,13 +841,8 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     gh_enemy202_hit_call hit = {0};
     C(!gh_enemy202_hit_0020a178(&hit, enemy, player, 1, &pc) && !pc && hit.phase == 5 && hit.reacted &&
       hit.effect == 0x19 &&
-      rd(p + 0x2f4) == (critical ? 0x301u
-                        : guard  ? 0x6f00u
-                                 : 0x101u) &&
-      r104_wall_short(p + 0x54a) == (critical ? 860u
-                                     : guard  ? 980u
-                                              : 970u) &&
-      rd(p + 0x17ac) == (critical ? 880u : 980u) && rd(p + 0x17b4) == (critical ? 20u : 10u) &&
+      rd(p + 0x2f4) == c->result && r104_wall_short(p + 0x54a) == c->remaining &&
+      rd(p + 0x17ac) == c->hp && rd(p + 0x17b4) == (critical ? 20u : 10u) &&
       m->motion.offset == issued.motion.offset && m->sequence_offset == issued.sequence_offset);
     if (guard)
       C(!memcmp(&mt, &init->random, sizeof(mt)));
@@ -815,11 +855,7 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     wr(player->bytes + 0x2f4, 0x10b00u);
     wr(player->bytes + 0x5e8, 37);
     memcpy(player->alias_f0, player_position, sizeof(player_position));
-    puts(
-        critical
-            ? "PASS R104 skill37 Give19 critical19BC/19C4 before frame21: paid20 to0301, stun/impact and raw-power reject"
-        : guard ? "PASS R104 skill37 Give19 expired1A18: debit/refund to6F, stun/impact and rejects"
-                : "PASS R104 skill37 Give19 released19C8: debit10 to0101, stun/impact and rejects");
+    puts(c->description);
   }
   puts("PASS R104 real critical skill10/4 -> paid8, slow/chain samples, saturation, retry and wrong C1");
   memcpy(p, saved, n);
