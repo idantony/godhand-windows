@@ -424,7 +424,9 @@ static gh_save_map_bindings scene_save_map_bindings(gh_startup_host *h,const gh_
         .id_runtime=h->id_runtime,.font=&h->font,.packed=s->root->packed,.language=s->root->language,
         .fade=&h->fade,.fade_context=host_fade_context(h),.sound=scene_save_map_sound,.sound_context=h,
         .cockpit=s->cockpit,.heat=h->game_init.heat,.boot_elf=h->boot_reference,
-        .boot_elf_bytes=h->boot_reference_bytes,.stage=&h->game_stage};
+        .boot_elf_bytes=h->boot_reference_bytes,.stage=&h->game_stage,
+        .world_ticks=&h->game_init.world_time,
+        .stage_ticks=s->prepare ? &s->prepare->global_0061a994 : NULL};
 }
 static gh_door_status scene_save_map_scenario_end(void *context,uint32_t address,uint32_t *frontier)
 {

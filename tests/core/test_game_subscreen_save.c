@@ -274,6 +274,10 @@ int main(int argc,char **argv)
     stage->core_bin = core;
     stage->core_bin_bytes = (size_t)entry.size;
     b.stage = stage;
+    uint32_t world_ticks = (100 * 3600 + 11 * 60 + 19) * 30 + 29;
+    uint32_t stage_ticks = 30 * 60 * 30;
+    b.world_ticks = &world_ticks;
+    b.stage_ticks = &stage_ticks;
     b.boot_elf = elf;
     b.boot_elf_bytes = elf_size;
     uint8_t pause_heat[0x18] = {0};
@@ -288,6 +292,11 @@ int main(int argc,char **argv)
       memcpy(player_bytes + 0x548, (uint16_t[2]){100, 75}, 4);
       memcpy(save_bytes + 0x80, &(uint32_t){100}, 4);
       memset(save_bytes + 0x1c, 0, 2);
+      memcpy(save_bytes + 0x20, &(uint32_t){12345}, 4);
+      memcpy(save_bytes + 0x8c, (uint16_t[]){1, 1, 1, 90, 1}, 10);
+      memcpy(save_bytes + 0x130, &(uint32_t){0x8000000fu}, 4);
+      memset(save_bytes + 0xa4, 0, 4);
+      memset(save_bytes + 0xb90, 0, 4);
       save_bytes[0x156] = 2;
       save_bytes[0xa8] = 1;
       save_bytes[0xa9] = 0;
@@ -322,17 +331,77 @@ int main(int argc,char **argv)
           origin->pos_y == y && word(p + 0x29c) == photo);
         if (trial == 2) {
           C(!gh_dvd_pump(&dvd));
+          /* A failed clock binding must not advance the manager or re-run Init. */
+          b.world_ticks = NULL;
           C(gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier) ==
                 GH_CHILD_UNSUPPORTED &&
             frontier == 0x165638 && stage->skills.image && stage->skills.count > 0);
-          gh_id_entry *message;
-          C(!gh_id_base_get_work_002aa410(runtime, main_base, 22, &message, NULL) &&
-            message->message == 0x2005);
-          C(word((uint8_t *)&work + 0x5e0) == 0xfe200120 && state[0x50] == 2);
           const void *skills = stage->skills.image;
-          C(gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier) ==
-                GH_CHILD_UNSUPPORTED &&
-            frontier == 0x165638 && origin->pos_y == y && skills == stage->skills.image);
+          b.world_ticks = &world_ticks;
+          const unsigned frame = main_base->frame;
+          set(&work, 0x1a0, 0x20200000u);
+          gh_child_status moved = gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier);
+          if (moved)
+            fprintf(stderr, "Pause Move %u pc%08X phase%u\n", moved, frontier, state[0x50]);
+          C(!moved && !frontier && state[0x50] == 3 && !word(p + 0x60) && !p[0x5a] && !p[0x5b]);
+          C(skills == stage->skills.image && main_base->frame == frame + 1);
+          gh_id_entry *item[31];
+          for (unsigned i = 0; i < 31; ++i)
+            C(!gh_id_base_get_work_002aa410(runtime, main_base, i, &item[i], NULL));
+          C(!(item[0]->flags & 0x08000000) && (item[1]->flags & 0x08000000));
+          C(item[5]->pos_y == 46.0f && item[6]->seed == 12345 && item[7]->seed == 27);
+          C(item[9]->seed == stage->skills.available && item[10]->seed == 114);
+          C(item[11]->seed == 2 && item[12]->seed == 29);
+          C(item[13]->seed == 100 && item[14]->seed == 11 && item[15]->seed == 19);
+          C(item[16]->message == 0x2000 && item[17]->message == 0x2000);
+          C((item[18]->flags & 0x08000000u) && !item[19]->seed && !item[20]->rotation_speed);
+          C(p[0x2a4] == 3 && !(item[21]->flags & 0x08000000u) && !(item[30]->flags & 0x08000000u));
+          C(item[22]->message == 0x2005 && word((uint8_t *)&work + 0x5e0) == 0xfe200120);
+          C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier) &&
+            state[0x50] == 4 && main_base->frame == frame + 1 && origin->pos_y == y);
+          for (unsigned i = 0; i < 20 && state[0x50] == 4; ++i) {
+            gh_fade_draw draw = {0};
+            C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier));
+            C(!gh_screen_fade_step_00307388(&fade, &b.fade_context, &draw));
+          }
+          C(state[0x50] == 5 && main_base->frame == frame + 1);
+          const unsigned plays = audio.count;
+          set(&work, 0x5dc, 0x100000);
+          C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier));
+          C(audio.count == plays && main_base->frame == frame + 1 && !word(p + 0x60));
+          set(&work, 0x5dc, 0);
+          set(&work, 0x1a0, 0);
+          set(&work, 0x1b0, 0x01000000);
+          world_ticks = 101 * 108000;
+          stage_ticks = 108000;
+          memcpy(save_bytes + 0xb90, &(uint32_t){15}, 4);
+          memset(save_bytes + 0x8c, 0, 10);
+          C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier));
+          C(audio.count == plays + 1 && audio.last == 0x15f && p[0x5a] == 4 && item[5]->pos_y == 254);
+          C(!item[7]->seed && item[13]->seed == 99 && item[14]->seed == 59 && item[15]->seed == 59);
+          C(p[0x2a4] == 4 && (item[30]->flags & 0x08000000u) && item[16]->message == 0x2004);
+          set(&work, 0x1b0, 0);
+          set(&work, 0x1b4, 0x20000);
+          C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier));
+          C(!p[0x5a] && item[5]->pos_y == 46 && audio.count == plays + 2);
+          set(&work, 0x1b4, 0);
+          set(&work, 0x1a0, 0x30000000);
+          C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier));
+          C(state[0x50] == 8 && word(p + 0x60) == UINT32_MAX && audio.count == plays + 4 &&
+            audio.last == 0x161 && state[0xf15] == 1);
+          set(&work, 0x1a0, 0);
+          for (unsigned i = 0; i < 20 && state[0x50] == 8; ++i) {
+            gh_fade_draw draw = {0};
+            C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier));
+            C(!gh_screen_fade_step_00307388(&fade, &b.fade_context, &draw));
+          }
+          C(state[0x50] == 9 && manager->pair[4].bound);
+          C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier));
+          C(state[0x50] == 21 && !manager->pair[4].bound && word(state + 0x48) == UINT32_MAX &&
+            word((uint8_t *)&work + 0x5e0) == 0x120 && gh_heap_used(heap) == before_pause);
+          C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier));
+          C(!state[0x50] && !word((uint8_t *)&work + 0x5d8) && !word((uint8_t *)&work + 0x5e4));
+          C(audio.count == plays + 4);
         }
       }
       C(!gh_game_children_pause_dispose(children) && !gh_game_children_pause_dispose(children));
@@ -342,7 +411,7 @@ int main(int argc,char **argv)
     free(stage);
     free(core);
     free(elf);
-    puts("PASS USA pause two DVD reads, real gauges, skill table and partial-init shutdown");
+    puts("PASS USA pause DVD waits, gauges, skills, time, rank, photos, first Move and partial-init shutdown");
     C(gh_task_threads_destroy(threads)==GH_THREAD_OK);
     gh_game_children_destroy(children);
     gh_audio_registry_destroy(audio.registry);

@@ -35,6 +35,8 @@ typedef struct {
     const void *boot_elf;
     size_t boot_elf_bytes;
     struct gh_stage_case1 *stage;
+    /* 61A990 and 61A994. The scene retains both clocks. */
+    const uint32_t *world_ticks, *stage_ticks;
 } gh_save_map_bindings;
 gh_child_status gh_game_children_bound_move_001601d8(gh_game_children *,const gh_save_map_bindings *,
     gh_child_cover_submit,void *context,uint32_t *frontier);

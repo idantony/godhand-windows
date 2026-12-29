@@ -2,6 +2,8 @@
  * Exactmapping and unchangedbytes:game-children-evidence.json. */
 #include "game_cockpit.h"
 #include "game_prepare.h"
+#include "game_core_gold.h"
+#include "../assets/elf_file_span.h"
 #include "game_subscreen_save.h"
 #include "id_jobs.h"
 #include <fenv.h>
@@ -150,6 +152,233 @@ gh_child_status gh_game_children_move_with_fade_001601d8(gh_game_children *s, gh
   return gh_game_children_bound_move_001601d8(s, &scene, submit, context, f);
 }
 
+static gh_child_status menu_sound(const gh_save_map_bindings *b, uint16_t program, uint32_t *frontier)
+{
+  if (!b->sound)
+    return child_stop(frontier, 0x2cb8a0, GH_CHILD_UNSUPPORTED);
+  return b->sound(b->sound_context, program, frontier);
+}
+
+static gh_child_status menu_fade(const gh_save_map_bindings *b, unsigned frames, int reverse,
+                                 uint32_t *frontier)
+{
+  if (!b->fade || gh_screen_fade_start_00307208(b->fade, &b->fade_context, 0, reverse ? 8 : 10, 0,
+                                                reverse ? 0xff000000 : 0, reverse ? 0 : 0xff000000,
+                                                (int32_t)frames) != GH_FADE_OK)
+    return child_stop(frontier, 0x307208, GH_CHILD_UNSUPPORTED);
+  return GH_CHILD_OK;
+}
+
+static void menu_entry_show(gh_id_entry *entry, int show)
+{
+  if (show)
+    entry->flags &= ~UINT32_C(0x08000000);
+  else
+    entry->flags |= UINT32_C(0x08000000);
+}
+
+/* 1FBFD0 is shared with the results map. The override cannot
+ * turn an out-of-range stage into a valid one. */
+static int menu_stage_cleared(const gh_save_map_bindings *b, unsigned stage)
+{
+  return stage < 9 && ((r32((const uint8_t *)b->work + 0x59c) & 0x80000u) ||
+                       (r32(b->save.bytes + 0xa4) & (1u << stage)));
+}
+
+/* 1657E0..165968. The four signed counters are the displayed ranks.
+ * 31ED08 truncates positive values and returns zero for a NaN. */
+static void pause_rank_stats(gh_id_entry **entries, const uint8_t *save)
+{
+  static const unsigned rank[] = {1, 2, 3, 5};
+  uint32_t count = 0;
+  int32_t weighted = 0;
+  for (unsigned i = 0; i < 4; ++i) {
+    int16_t n = (int16_t)r16(save + 0x8c + 2 * (rank[i] - 1));
+    entries[25 + i]->seed = (uint32_t)n;
+    count += (uint32_t)n;
+    weighted += (int32_t)rank[i] * n;
+  }
+  /* The signed 16-bit inputs keep all products and sums exact in
+   * binary32. Round the division separately from the final multiply. */
+  if (!count) {
+    entries[7]->seed = weighted > 0 ? UINT32_MAX : 0;
+    return;
+  }
+  volatile float average = (float)weighted / (float)count;
+  volatile float tenths = average * 10.0f;
+  entries[7]->seed = tenths > 0 ? (uint32_t)tenths : 0;
+}
+
+static unsigned pause_detail_count(gh_id_entry **entries, const gh_save_map_bindings *b,
+                                   const uint8_t *rows)
+{
+  uint32_t time[3];
+  gh_game_clock_parts_002d9d50(*b->stage_ticks, time);
+  const uint32_t viewed = r32(b->save.bytes + 0xb90);
+  unsigned count = 0;
+  int unread = 0;
+  for (unsigned i = 0; i < 24; ++i, rows += 0x24) {
+    const unsigned stage = r16(rows + 0x20);
+    if (stage != 1 && !menu_stage_cleared(b, stage - 1))
+      continue;
+    if (!menu_stage_cleared(b, stage) && !time[2] && time[1] < r16(rows + 0x22))
+      continue;
+    ++count;
+    if (!(viewed & (1u << i)))
+      unread = 1;
+  }
+  menu_entry_show(entries[21], count != 0);
+  menu_entry_show(entries[30], unread);
+  return count;
+}
+
+static uint64_t menu_repeat(const gh_boot_work *work)
+{
+  const uint8_t *w = (const uint8_t *)work;
+  return (uint64_t)r32(w + 0x1b0) | ((uint64_t)r32(w + 0x1b4) << 32);
+}
+
+/* 165EB8 handles the two column presses independently, but the
+ * forward detail press takes precedence over backward. A cancel
+ * at 166150 can still replace a confirmation from the same tick. */
+static gh_child_status pause_input_00165eb8(gh_game_children *s, const gh_save_map_bindings *b,
+                                            uint32_t *frontier)
+{
+  uint8_t *p = s->bytes + 0x60;
+  const uint64_t repeat = menu_repeat(b->work);
+  const uint32_t press = r32((const uint8_t *)b->work + 0x1a0);
+  gh_child_status status;
+  if (repeat & UINT64_C(0x1000001000000)) {
+    if ((status = menu_sound(b, 0x15f, frontier)))
+      return status;
+    p[0x5a] = p[0x5a] ? p[0x5a] - 1 : 4;
+  }
+  if (repeat & UINT64_C(0x2000002000000)) {
+    if ((status = menu_sound(b, 0x15f, frontier)))
+      return status;
+    if (++p[0x5a] >= 5)
+      p[0x5a] = 0;
+  }
+  if (!(p[0x2a2] & 2u) && (repeat & UINT64_C(0x11000000000))) {
+    if ((status = menu_sound(b, 0x164, frontier)))
+      return status;
+    p[0x2a3] = 10;
+    p[0x2a0] += (repeat & UINT64_C(0x10000000000)) ? 1 : -1;
+    p[0x2a2] &= ~2u;
+  }
+  if ((int8_t)p[0x2a0] < 0)
+    p[0x2a0] = p[0x2a4];
+  else if (p[0x2a0] > p[0x2a4])
+    p[0x2a0] = 0;
+  if ((press & 0x10000000u) && !(p[0x2a2] & 1u)) {
+    if ((status = menu_sound(b, 0x15e, frontier)))
+      return status;
+    w32(p, 0x60, p[0x5a] < 4 ? p[0x5a] + 1u : UINT32_MAX);
+  }
+  if (press & 0x20200000u) {
+    if ((status = menu_sound(b, 0x161, frontier)))
+      return status;
+    w32(p, 0x60, UINT32_MAX);
+  }
+  return GH_CHILD_OK;
+}
+
+/* 1603A4 and 160488 call the same child Move. The first invocation
+ * follows Init directly and must not consume the opening Start press. */
+static gh_child_status pause_move_00165638(gh_game_children *s, const gh_save_map_bindings *b,
+                                           uint32_t *frontier)
+{
+  uint8_t *p = s->bytes + 0x60;
+  gh_id_entry **entries = s->pause_main_entries;
+  if (s->pause_init_phase != 15 || s->pause_runtime != b->id_runtime || !s->pause_bound || !b->stage ||
+      !b->stage->skills.image || !b->save.bytes || b->save.size < GH_CORE_SAVE_BYTES || !b->world_ticks ||
+      !b->stage_ticks || p[0x5a] >= 5)
+    return child_stop(frontier, 0x165638, GH_CHILD_UNSUPPORTED);
+  const uint8_t *y = gh_elf_file_span(b->boot_elf, b->boot_elf_bytes, 0x3bd9d8, 5 * 2);
+  const uint8_t *rows = gh_elf_file_span(b->boot_elf, b->boot_elf_bytes, 0x41f718, 24 * 0x24);
+  if (!y || !rows)
+    return child_stop(frontier, !y ? 0x165698 : 0x1659f0, GH_CHILD_UNSUPPORTED);
+  const unsigned column = p[0x5a];
+  entries[5]->pos_y = (float)(int16_t)r16(y + 2 * column);
+  for (unsigned i = 0; i < 5; ++i)
+    menu_entry_show(entries[i], i == column);
+  entries[6]->seed = (uint32_t)gh_core_save_get_gold_001fa710(b->save, b->work);
+  entries[16]->message = entries[17]->message = (uint16_t)(0x2000 + column);
+  uint32_t time[3];
+  gh_game_clock_parts_002d9d50(*b->world_ticks, time);
+  if (time[2] >= 101) {
+    time[2] = 99;
+    time[0] = time[1] = 59;
+  }
+  for (unsigned i = 0; i < 3; ++i)
+    entries[13 + i]->seed = time[2 - i];
+  const uint32_t roulette =
+      r32((const uint8_t *)b->work + 0x594) & 2u ? UINT32_MAX : r32(b->save.bytes + 0x130);
+  unsigned owned = 0;
+  for (unsigned i = 0; i < 31; ++i)
+    owned += (roulette >> i) & 1u;
+  entries[11]->seed = owned - 2u;
+  entries[12]->seed = 29;
+  fenv_t env;
+  if (feholdexcept(&env))
+    return child_stop(frontier, 0x165944, GH_CHILD_UNSUPPORTED);
+  if (fesetround(FE_TOWARDZERO)) {
+    (void)fesetenv(&env);
+    return child_stop(frontier, 0x165944, GH_CHILD_UNSUPPORTED);
+  }
+  pause_rank_stats(entries, b->save.bytes);
+  entries[9]->seed = b->stage->skills.available;
+  entries[10]->seed = 114;
+  p[0x2a4] = (uint8_t)pause_detail_count(entries, b, rows);
+  const unsigned page = p[0x2a0];
+  menu_entry_show(entries[18], page && p[0x2a1]);
+  if (page != p[0x2a1] || p[0x5b]) {
+    (void)fesetenv(&env);
+    return child_stop(frontier, 0x165af4, GH_CHILD_UNSUPPORTED);
+  }
+  if ((int8_t)--p[0x2a3] < 0)
+    p[0x2a3] = 0;
+  entries[19]->seed = page;
+  entries[22]->message = (uint16_t)(0x2005 + page);
+  const uint32_t bits = 0x40c92f1bu;
+  float turn;
+  memcpy(&turn, &bits, 4);
+  volatile float fraction = (float)page / (float)(p[0x2a4] + 1);
+  entries[20]->rotation_speed = fraction * turn;
+  if (fesetenv(&env))
+    return child_stop(frontier, 0x165e40, GH_CHILD_UNSUPPORTED);
+  /* 1661A0 moves the three embedded bases before the primary base. */
+  static const unsigned order[] = {1, 2, 3, 0};
+  for (unsigned i = 0; i < 4; ++i) {
+    gh_id_frontier detail = {0};
+    if (gh_id_jobs_move_reference_rotation(&s->bases[order[i]], NULL, NULL, &detail))
+      return child_stop(frontier, detail.address ? detail.address : 0x2aaa40, GH_CHILD_UNSUPPORTED);
+  }
+  return GH_CHILD_OK;
+}
+
+static gh_child_status pause_release_owned(gh_game_children *s);
+
+/* 1655D8 calls 1615F0 before releasing +230, +100, main, +180
+ * and slot 4. Only the completed in-game Quit resets the child result. */
+static gh_child_status pause_quit_001655d8(gh_game_children *s, const gh_save_map_bindings *b,
+                                           uint32_t *frontier)
+{
+  if (s->pause_init_phase != 15 || s->pause_runtime != b->id_runtime || s->pause_manager != b->manager ||
+      s->pause_dvd != b->dvd || s->pause_heap != b->subscreen_heap)
+    return child_stop(frontier, 0x1655d8, GH_CHILD_UNSUPPORTED);
+  uint8_t *p = s->bytes + 0x60, *work = (uint8_t *)b->work;
+  w32(work, 0x5d8, r32(p + 0x68));
+  w32(work, 0x5e0, r32(p + 0x6c));
+  const gh_child_status status = pause_release_owned(s);
+  if (status)
+    return child_stop(frontier, 0x2aa078, status);
+  w32(p, 0x50, 0);
+  w32(p, 0x60, UINT32_MAX);
+  p[0x64] = 0;
+  return GH_CHILD_OK;
+}
+
 gh_child_status gh_game_children_bound_move_001601d8(gh_game_children *s, const gh_save_map_bindings *b,
                                                      gh_child_cover_submit submit, void *context,
                                                      uint32_t *f)
@@ -193,8 +422,8 @@ gh_child_status gh_game_children_bound_move_001601d8(gh_game_children *s, const 
     if (!p[0xed4]) {
       if (!fade || !fade_context)
         return child_stop(f, 0x307208, GH_CHILD_UNSUPPORTED);
-      if (gh_screen_fade_start_00307208(fade, fade_context, 0, 10, 0, 0, 0xff000000u, 15))
-        return child_stop(f, 0x307208, GH_CHILD_UNSUPPORTED);
+      if ((e = menu_fade(b, 15, 0, f)))
+        return e;
       p[0xed4]++;
     }
     if (!fade)
@@ -212,17 +441,65 @@ gh_child_status gh_game_children_bound_move_001601d8(gh_game_children *s, const 
         return child_stop(f, 0x1601d8, GH_CHILD_UNSUPPORTED);
       if (!b->id_runtime)
         return child_stop(f, 0x164f30, GH_CHILD_UNSUPPORTED);
-      return gh_game_children_pause_init_00164f30(s, b, f);
+      e = gh_game_children_pause_init_00164f30(s, b, f);
+      if (e || s->pause_init_phase != 15)
+        return e;
+      e = pause_move_00165638(s, b, f);
+      if (e)
+        return e;
     }
     w16(p, 0x50, 3);
     break;
   case 3:
     w16(p, 0x50, 4);
     break;
-  case 5:
-    if (!(r32(raw + 0x5dc) & 0x100000u) && active)
+  case 4:
+    if (!active || active->kind || s->pause_init_phase != 15)
       return child_stop(f, 0x1601d8, GH_CHILD_UNSUPPORTED);
+    if ((p[0xedc] & 0x82u) == 2) {
+      p[0xed4] = 0;
+      w16(p, 0x50, 5);
+      break;
+    }
+    if (!fade)
+      return child_stop(f, 0x307208, GH_CHILD_UNSUPPORTED);
+    if (!p[0xed4]) {
+      if ((e = menu_fade(b, 15, 1, f)))
+        return e;
+      ++p[0xed4];
+    }
+    if (!gh_screen_fade_status_00307718(fade)) {
+      w16(p, 0x50, 5);
+      p[0xed4] = 0;
+      p[0xedc] &= 0x7fu;
+    }
     break;
+  case 5: {
+    if ((r32(raw + 0x5dc) & 0x100000u) || !active)
+      break;
+    if (active->kind || s->pause_init_phase != 15)
+      return child_stop(f, 0x1601d8, GH_CHILD_UNSUPPORTED);
+    e = pause_input_00165eb8(s, b, f);
+    if (e)
+      return e;
+    e = pause_move_00165638(s, b, f);
+    if (e)
+      return e;
+    const uint32_t result = r32(active->bytes + 0x60);
+    if (result == UINT32_MAX) {
+      w16(p, 0x50, 8);
+    } else if (result) {
+      const unsigned index = p[0xf15];
+      if (result > 4 || index >= 9)
+        return child_stop(f, 0x160580, GH_CHILD_UNSUPPORTED);
+      w16(p, 0x50, 6);
+      w32(p, 0xee8 + 4 * index, active->kind);
+      p[0xf0c + index] = active->bytes[0x64];
+      ++p[0xf15];
+      w32(p, 0x4c, result);
+    }
+    break;
+  }
   case 7:
     if (r32(p + 0x4c) == 0xb)
       work->flags |= 0x8000;
@@ -230,12 +507,48 @@ gh_child_status gh_game_children_bound_move_001601d8(gh_game_children *s, const 
       return child_stop(f, 0x1601d8, GH_CHILD_UNSUPPORTED);
     w32(p, 0x48, r32(p + 0x4c));
     break;
-  case 9:
-    if (active)
+  case 8:
+    if (!active || active->kind || s->pause_init_phase != 15)
       return child_stop(f, 0x1601d8, GH_CHILD_UNSUPPORTED);
+    if (!(p[0xedc] & 0x20u)) {
+      if (!p[0xed4]) {
+        if ((e = menu_fade(b, 15, 0, f)))
+          return e;
+        p[0xed4] = 1;
+      }
+      if (!(gh_screen_fade_status_00307718(fade) & 4u))
+        break;
+    }
+    p[0xed4] = 0;
+    w16(p, 0x50, 9);
+    break;
+  case 9:
+    if (active) {
+      if (active->kind)
+        return child_stop(f, 0x1601d8, GH_CHILD_UNSUPPORTED);
+      if ((e = pause_quit_001655d8(s, b, f)))
+        return e;
+    }
     w32(raw, 0x5e0, r32(p + 0xee4));
     w32(p, 0x48, UINT32_MAX);
     w16(p, 0x50, 0x15);
+    break;
+  case 21:
+    /* 16085C returns to the scene once the reverse fade has started.
+     * The scene continues stepping it outside the paused child. */
+    if (!(p[0xedc] & 0x10u)) {
+      if (!p[0xed4]) {
+        if ((e = menu_fade(b, 15, 1, f)))
+          return e;
+        p[0xed4] = 1;
+      }
+      if (!gh_screen_fade_status_00307718(fade))
+        break;
+    }
+    w16(p, 0x50, 0);
+    w32(raw, 0x5e4, r32(raw + 0x5e4) & ~0x08000000u);
+    w32(raw, 0x5d8, r32(p + 0xee0));
+    p[0xed4] = 0;
     break;
   default:
     if (state < 0x16)
@@ -697,13 +1010,12 @@ gh_child_status gh_game_children_pause_init_00164f30(gh_game_children *s, const 
       return child_stop(frontier, 0x2c8ef8, GH_CHILD_UNSUPPORTED);
     s->pause_init_phase = 15;
   }
-  /* Init returned. 1603A4 calls the child's first Move on this same tick. */
-  return child_stop(frontier, 0x165638, GH_CHILD_UNSUPPORTED);
+  return GH_CHILD_OK;
 }
 
 /* Native shutdown, including a cancelled DVD or partially constructed
  * menu. In-game vtable Quit is a separate call. Unwind in pool LIFO order. */
-gh_child_status gh_game_children_pause_dispose(gh_game_children *s)
+static gh_child_status pause_release_owned(gh_game_children *s)
 {
   if (!s)
     return GH_CHILD_ARGUMENT;
@@ -745,6 +1057,11 @@ gh_child_status gh_game_children_pause_dispose(gh_game_children *s)
   s->pause_runtime = NULL;
   s->pause_init_phase = 0;
   return GH_CHILD_OK;
+}
+
+gh_child_status gh_game_children_pause_dispose(gh_game_children *s)
+{
+  return pause_release_owned(s);
 }
 
 static gh_child_status save_map_resource(gh_game_children *s,const gh_save_map_bindings *b,
@@ -791,11 +1108,6 @@ static gh_child_status save_map_resource(gh_game_children *s,const gh_save_map_b
     return GH_CHILD_OK;
 }
 
-static void save_map_show(gh_id_entry *entry,int show)
-{
-    if(show)entry->flags&=~UINT32_C(0x08000000);
-    else entry->flags|=UINT32_C(0x08000000);
-}
 
 static float map_word_float(const uint8_t *p,size_t offset)
 {
@@ -812,9 +1124,9 @@ static void map_store_float(uint8_t *p,size_t offset,float value)
 static void map_variant1_reveal(gh_id_entry **entries,unsigned stage)
 {
     static const uint8_t markers[]={0,1,2,3,4,5,7,8,0};
-    save_map_show(entries[stage+8],1);
-    if(markers[stage])save_map_show(entries[markers[stage]],1);
-    if(stage==5)save_map_show(entries[6],1);
+    menu_entry_show(entries[stage+8],1);
+    if(markers[stage])menu_entry_show(entries[markers[stage]],1);
+    if(stage==5)menu_entry_show(entries[6],1);
 }
 
 /* Original static initializer 164980 and interpolator 1646C0. The table
@@ -847,11 +1159,8 @@ static unsigned save_map_stage(const gh_save_map_bindings *b)
 {
   /* 16460C starts the 1FBFD0 query at one. Bit zero is the
      * starting stage and never advances the results destination. */
-  const uint32_t mask = r32(b->save.bytes + 0xa4);
-  if (r32((const uint8_t *)b->work + 0x59c) & 0x80000u)
-    return 8;
   unsigned stage = 0;
-  while (stage < 8 && (mask & (2u << stage)))
+  while (stage < 8 && menu_stage_cleared(b, stage + 1))
     ++stage;
   return stage;
 }
@@ -904,7 +1213,7 @@ static void save_map_init_variant1(gh_game_children *s,const gh_save_map_binding
     if(stage>7)stage=7;
     p[0xf0]=(uint8_t)stage;
     for(unsigned i=1;i<=8;++i){
-        save_map_show(s->save_map_entries[i+8],0);
+        menu_entry_show(s->save_map_entries[i+8],0);
         if(i<stage)map_variant1_reveal(s->save_map_entries,i);
     }
     map_store_float(p,0x120,start[stage]);
@@ -947,9 +1256,9 @@ static gh_child_status save_map_init(gh_game_children *s,const gh_save_map_bindi
     static const uint8_t marker[]={0,1,2,3,4,5,7,8,0};
     for(unsigned chapter=1;chapter<=8;++chapter){
         const int unlocked=debug||(unlock&(1u<<chapter));
-        save_map_show(entries[chapter+8],unlocked);
-        if(unlocked&&marker[chapter])save_map_show(entries[marker[chapter]],1);
-        if(unlocked&&chapter==5)save_map_show(entries[6],1);
+        menu_entry_show(entries[chapter+8],unlocked);
+        if(unlocked&&marker[chapter])menu_entry_show(entries[marker[chapter]],1);
+        if(unlocked&&chapter==5)menu_entry_show(entries[6],1);
     }
     static const float positions[9][2]={{254,289},{102,266},{167,195},{134,92},
         {235,126},{320,190},{320,88},{408,88},{455,47}};
@@ -977,7 +1286,7 @@ static void save_map_move_variant1(gh_game_children *s,const gh_save_map_binding
     gh_id_entry **entries=s->save_map_entries;
     switch(p[0x5b]){
     case 0:
-        save_map_show(entries[24],0);
+        menu_entry_show(entries[24],0);
         p[0x5c]=0;
         ++p[0x5b];
         break;
@@ -1025,9 +1334,9 @@ static void save_map_move_variant1(gh_game_children *s,const gh_save_map_binding
             static const float y[2][4]={{21,65,109,155},{22,66,110,156}};
             const unsigned selected=r16(p+0x130);
             const unsigned row=r32((const uint8_t *)b->work+0x56c)!=0;
-            save_map_show(entries[24],1);
-            save_map_show(entries[17],1);
-            for(unsigned i=0;i<4;++i)save_map_show(entries[19+i],i==selected);
+            menu_entry_show(entries[24],1);
+            menu_entry_show(entries[17],1);
+            for(unsigned i=0;i<4;++i)menu_entry_show(entries[19+i],i==selected);
             entries[18]->pos_y=y[row][selected];
             p[0x132]=(uint8_t)(selected>=2);
             entries[0]->pos_x=selected<2?map_word_float(p,0x128):255.0f;
@@ -1065,9 +1374,9 @@ static gh_child_status save_map_update(gh_game_children *s,const gh_save_map_bin
         e[24]->seed=999999;
         w32(b->save.bytes,0x20,e[24]->seed);
     }
-    save_map_show(e[25],1);
-    save_map_show(e[17],1);
-    for(unsigned i=19;i<=22;++i)save_map_show(e[i],i==19u+selected);
+    menu_entry_show(e[25],1);
+    menu_entry_show(e[17],1);
+    for(unsigned i=19;i<=22;++i)menu_entry_show(e[i],i==19u+selected);
     static const float selection_y[]={22,66,110,156};
     e[18]->pos_y=selection_y[selected];
     p[0x132]=(uint8_t)(selected>=2);
@@ -1078,32 +1387,27 @@ static gh_child_status save_map_update(gh_game_children *s,const gh_save_map_bin
         e[0]->pos_x=255;
         e[0]->pos_y=283;
     }
-    if(b->work->flags&0x40)save_map_show(e[27],0);
+    if(b->work->flags&0x40)menu_entry_show(e[27],0);
     gh_id_frontier id_frontier={0};
     if(gh_id_jobs_move_reference_rotation(save_map_base(s),NULL,NULL,&id_frontier)!=GH_ID_OK)
         return child_stop(frontier,id_frontier.address?id_frontier.address:0x2aaa40,GH_CHILD_UNSUPPORTED);
     return GH_CHILD_OK;
 }
 
-static gh_child_status save_map_sound(const gh_save_map_bindings *b,uint16_t program,uint32_t *frontier)
-{
-    if(!b->sound)return child_stop(frontier,0x2cb8a0,GH_CHILD_UNSUPPORTED);
-    return b->sound(b->sound_context,program,frontier);
-}
 
 static gh_child_status save_map_input(gh_game_children *s,const gh_save_map_bindings *b,uint32_t *frontier)
 {
     uint8_t *p=s->bytes+0x730;
     const uint8_t *w=(const uint8_t*)b->work;
-    const uint64_t repeat=(uint64_t)r32(w+0x1b0)|((uint64_t)r32(w+0x1b4)<<32);
+    const uint64_t repeat = menu_repeat(b->work);
     int selection=r16(p+0x130);
     gh_child_status status;
     if(repeat&UINT64_C(0x1000001000000)){
-        if((status=save_map_sound(b,0x15f,frontier)))return status;
+        if((status=menu_sound(b,0x15f,frontier)))return status;
         --selection;
     }
     if(repeat&UINT64_C(0x2000002000000)){
-        if((status=save_map_sound(b,0x15f,frontier)))return status;
+        if((status=menu_sound(b,0x15f,frontier)))return status;
         ++selection;
     }
     const int first_selection=(b->work->flags&0x40)?1:0;
@@ -1111,7 +1415,7 @@ static gh_child_status save_map_input(gh_game_children *s,const gh_save_map_bind
     else if(selection>3)selection=first_selection;
     w16(p,0x130,(uint16_t)selection);
     if(!(r32(w+0x1a0)&0x10000000u))return GH_CHILD_OK;
-    if((status=save_map_sound(b,0x15e,frontier)))return status;
+    if((status=menu_sound(b,0x15e,frontier)))return status;
     w32(p,0x60,selection==0?0xc:UINT32_MAX);
     if(selection==0)w16(p,0x134,0xffff);
     else if(selection==1){
@@ -1158,13 +1462,6 @@ static gh_child_status save_map_release(gh_game_children *s,const gh_save_map_bi
     return GH_CHILD_OK;
 }
 
-static gh_child_status save_map_fade(const gh_save_map_bindings *b,unsigned frames,int reverse,uint32_t *frontier)
-{
-    if(gh_screen_fade_start_00307208(b->fade,&b->fade_context,0,reverse?8:10,0,
-       reverse?0xff000000:0,reverse?0:0xff000000,(int32_t)frames)!=GH_FADE_OK)
-        return child_stop(frontier,0x307208,GH_CHILD_UNSUPPORTED);
-    return GH_CHILD_OK;
-}
 
 gh_child_status gh_game_children_save_map_move_001601d8(gh_game_children *s,
     const gh_save_map_bindings *b,uint32_t *frontier)
@@ -1205,7 +1502,7 @@ gh_child_status gh_game_children_save_map_move_001601d8(gh_game_children *s,
     case 4:
         if(p[0x794]==1&&(status=save_map_update(s,b,frontier)))return status;
         if(!p[0xed4]){
-            if((status=save_map_fade(b,15,1,frontier)))return status;
+            if((status=menu_fade(b,15,1,frontier)))return status;
             p[0xed4]=1;
             fade=gh_screen_fade_status_00307718(b->fade);
         }
@@ -1228,7 +1525,7 @@ gh_child_status gh_game_children_save_map_move_001601d8(gh_game_children *s,
         break;
     case 8:case 10:
         if(!p[0xed4]){
-            if((status=save_map_fade(b,15,0,frontier)))return status;
+            if((status=menu_fade(b,15,0,frontier)))return status;
             p[0xed4]=1;
             fade=gh_screen_fade_status_00307718(b->fade);
         }

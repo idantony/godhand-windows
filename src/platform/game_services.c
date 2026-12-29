@@ -1882,9 +1882,6 @@ static gh_scene_status room_results_move(void *context,uint32_t *frontier)
 static uint16_t room_all_clear_half(const uint8_t *p)
 {uint16_t n;memcpy(&n,p,2);return n;}
 
-static void room_all_clear_hms(uint32_t ticks,uint32_t values[3])
-{values[0]=ticks/30%60;values[1]=ticks/1800%60;values[2]=ticks/108000;}
-
 static uint16_t room_all_clear_average(gh_game_services *s)
 {
  const uint8_t *save=s->b.save.bytes;
@@ -1903,7 +1900,7 @@ static uint16_t room_all_clear_average(gh_game_services *s)
 static void room_all_clear_final_count(gh_game_services *s,unsigned state)
 {
  const uint8_t *save=s->b.save.bytes;
- if(state==1){uint32_t value[3];room_all_clear_hms(u32(save+0xbbc),value);
+ if(state==1){uint32_t value[3];gh_game_clock_parts_002d9d50(u32(save+0xbbc),value);
   for(unsigned i=0;i<3;i++)s->results_entries[6+i]->seed=value[i];
  }else if(state==2)s->results_entries[9]->seed=room_all_clear_half(save+0xbb8);
  else if(state==3)s->results_entries[10]->seed=room_all_clear_half(save+0xbb6);
@@ -1927,7 +1924,7 @@ static gh_scene_status room_all_clear_count(gh_game_services *s,unsigned state,u
  case 1:room_results_slide_heading(s,state);break;
  case 2:
   if(state==1){
-   uint32_t values[3];room_all_clear_hms(s->b.init->world_time,values);
+   uint32_t values[3];gh_game_clock_parts_002d9d50(s->b.init->world_time,values);
    for(unsigned i=0;i<3;i++){
     gh_id_entry *number=s->results_entries[6+i];number->seed++;
     if(number->seed>values[i]){number->seed=values[i];values[i]=0;}
