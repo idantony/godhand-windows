@@ -200,6 +200,29 @@ static int check_enemy_hit_dispatch(const uint8_t *elf, size_t elf_size)
   CHECK(gh_enemy_depleted_reaction(elf, elf_size, 0x53, actor) && word(actor + 0x2f4) == 0xa01);
   /* Only two of the live dispatch arms take this standing wall path.
    * Test the selector counts independently of the action oracle below. */
+  /* Use the extracted tables as an independent oracle. The gain and
+   * shift paths diverge for 2D, which grants no Heat but doubles. */
+  for (unsigned i = 0; i <= 0x56; i++) {
+    const gh_enemy_take_terms terms = gh_enemy_take_terms_0020a3f8(i);
+    const unsigned heat = gh_enemy_switch_target(elf, elf_size, 0x430890, 85, i - 1u, 0x20a490);
+    const unsigned shift = gh_enemy_switch_target(elf, elf_size, 0x4309f0, 58, i - 0x1cu, 0x20a574);
+    const unsigned timer = gh_enemy_switch_target(elf, elf_size, 0x430bd0, 73, i - 0xdu, 0x20a758);
+    CHECK(heat == (terms.heat == 0.8f   ? 0x20a424u
+                   : terms.heat == 0.6f ? 0x20a438u
+                   : terms.heat == 0.4f ? 0x20a44cu
+                   : terms.heat == 1.5f ? 0x20a460u
+                   : terms.heat == 2    ? 0x20a470u
+                   : terms.heat == 3    ? 0x20a480u
+                                        : 0x20a490u));
+    CHECK(shift == (terms.power_shift ? 0x20a574u : 0x20a578u));
+    CHECK(timer == (terms.cooldown == 0x41200000u   ? 0x20a738u
+                    : terms.cooldown == 0x41700000u ? 0x20a748u
+                                                    : 0x20a758u));
+  }
+  unsigned voices = 0;
+  for (unsigned dep = 0x200; dep < 0x280; dep++)
+    voices += gh_enemy_queues_take_voice(dep);
+  CHECK(voices == 15 && gh_enemy_queues_take_voice(0x24f) && !gh_enemy_queues_take_voice(0x252));
   unsigned punches = 0, kicks = 0, walls = 0;
   for (unsigned i = 1; i <= 0x55; ++i) {
     const uint32_t target = gh_enemy_live_target(elf, elf_size, i);

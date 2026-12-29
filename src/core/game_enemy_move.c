@@ -6739,6 +6739,7 @@ static int registered_guard_choice(const gh_enemy202_move *s, const uint8_t *p)
 }
 
 static int registered_front_choice(const gh_enemy202_move *, const uint8_t *);
+static int registered_armed_md1(const gh_enemy202_move *,const uint8_t *);
 static int paired_getup_choice(const gh_enemy202_move *, const uint8_t *);
 /* All 262AA8 callers share the decision order, including the periodic
  * pickup and the rear-facing probe. The verified caller only supplies
@@ -7297,9 +7298,19 @@ static int bound_md1_front_pair(const gh_enemy202_move *s,const uint8_t *p)
          completed_registered_motion_call(s, 0, 2, arena ? 2u * p[0x17c3] : 0u);
 }
 
+static int registered_pursuit_owner(const gh_enemy202_move *, const uint8_t *, uint32_t);
+
+/* 24DA80 -> 262AA8 -> 21A538 retains the same front recoil pair
+ * through approach and pursuit. The installed C1 identifies the
+ * predecessor. The home mode does not change the melee family. */
+static int registered_melee_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return registered_md1_walk_owner(s, p, 0) || registered_pursuit_owner(s, p, 2);
+}
+
 static int registered_md1_front_pair(const gh_enemy202_move *s,const uint8_t *p)
 {
-    return registered_md1_walk_owner(s,p,0)&&bound_md1_front_pair(s,p);
+    return registered_melee_owner(s,p) && bound_md1_front_pair(s,p);
 }
 
 static int registered_md1_idle_walk(const gh_enemy202_move *s,const uint8_t *p,int binding,int choosing)
@@ -7406,7 +7417,6 @@ static int registered_md1_approach_call(const gh_enemy202_move *s,const uint8_t 
     return s->pending_ai_pc==0x213710&&registered_md1_unarmed_walk(s,p)&&bound_md1_approach(s);
 }
 
-static int registered_pursuit_owner(const gh_enemy202_move *,const uint8_t *,uint32_t);
 /* A new invocation owns no row until 2A8578 finishes. On later updates
  * and on a paused return, retain the original 276468 choice and both C1
  * offsets even if the selector has changed the current action. */
@@ -14004,7 +14014,7 @@ static int registered_md1_melee_window(const gh_enemy202_move *s,const uint8_t *
   const int r500 = gh_r500_em0e_attack_row(s->runtime.motion) != 0;
   if (s->pending_ai_pc != 0x21a538 || !(half(p + 0x3ac) & 0x10u) || p[0x1864] ||
       (r500 ? p[0x17c3] > 1 : p[0x17c3] != 0) ||
-      (!r500 && !registered_md1_walk_owner(s, p, 0) && !md1_home_ready(s, p)) ||
+      (!r500 && !registered_melee_owner(s, p) && !md1_home_ready(s, p)) ||
       (!r500 && !bound_unarmed_melee_pair(s)))
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
@@ -14029,7 +14039,7 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
      * on the continuation of an already installed attack. */
     if(!registered_em02_after_drop(s,p)){
         const int home=md1_home_ready(s,p);
-        if(!home&&!registered_md1_walk_owner(s,p,0)&&!registered_pursuit_owner(s,p,2)&&
+        if(!home&&!registered_melee_owner(s,p)&&
            !unarmed_md4_counter_owner(s,p))return 0;
         /* 211C08, 213EA8 and 2147D0 can also select 1500 through
          * 262AA8. Validate the preceding pair before releasing it. */
@@ -14047,9 +14057,7 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
             if(!sidestep&&!completed_registered_motion_call(s,0,10,0))return 0;
             /* 211C08, 2130C8 and 213EA8 retain the issued walk until
              * 21F658. 213710's 660 was checked by bound_md1_approach. */
-            const int approach=(bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650)||
-                bound_recovery_row(s,0x658))&&registered_pursuit_owner(s,p,2);
-            if(!sidestep&&!approach&&(!registered_md1_walk_owner(s,p,0)||
+            if(!sidestep&&(!registered_melee_owner(s,p)||
                !(bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650)||
                  bound_recovery_row(s,0x658))))return 0;
         }

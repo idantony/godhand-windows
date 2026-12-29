@@ -430,46 +430,23 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         if(!motion->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_motion_sound_request *request=&s->reaction_sound;
         if(!request->model){
-            uint32_t random=0;
-            const int fixed_late=late_wait&&dependency==0x256&&(half(p+0x3ac)&2u);
-            if(!fixed_late&&gh_game_mt_next_0030f348(&runtime->entry->b.init->random,&random))
-                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* 4474B8 -> 274750 draws once from the five original EM50 cues. */
-            static const uint8_t em03_cues[]={0x0a,0x0b,0x0e,0x0f,0x10};
-            /* 447380[9] -> 27455C selects the first four using a low-bit mask. */
-            static const uint8_t em56_cues[]={11,14,15,16,17};
-            static const uint8_t em65_cues[] = {10, 11, 14, 15};
-            unsigned cue = r704_wait   ? em65_cues[random & 3u]
-                           : late_wait ? (dependency == 0x260   ? em03_cues[random % 5u]
-                                          : dependency == 0x264 ? (random & 1u ? 10u : 11u)
-                                          : fixed_late          ? 11u
-                                                                : em56_cues[random % 5u])
-                           : r203_em0b ? em03_cues[random & 3u]
-                           : (em50_recovery || em52_wait) ? em03_cues[random % 5u]
-                                                          : (random & 1u ? 10u : 11u);
-            const uint16_t program=(uint16_t)(word(p+0x424)+cue);
-            *request=(gh_motion_sound_request){.model=motion->b.model,.actor=actor,.bank=1};
-            memcpy(&request->program,&program,sizeof(program));
+          unsigned cue;
+          const uint32_t failure =
+              gh_enemy_wait_cue_002744e0(s->elf, s->elf_bytes, word(p + 0x564), half(p + 0x3ac),
+                                         &runtime->entry->b.init->random, &cue);
+          if (failure)
+            return stop(s, failure, GH_ACTOR_MOTION_UNSUPPORTED);
+          const uint16_t program = (uint16_t)(word(p + 0x424) + cue);
+          *request = (gh_motion_sound_request){.model = motion->b.model, .actor = actor, .bank = 1};
+          memcpy(&request->program, &program, sizeof(program));
         }
         uint32_t handle;
-        /*The original23C5F4/23D3E4 direct cue is synchronous for every
-         *admitted recovery owner. Publish this exact Move while sound
-         *captures its native resource epoch; a room list must not omit
-         *R701 and turn an authenticated finite cue into a legacy voice. */
-        const int recovery_sound_context =
-            r500_wait || gh_r403_em06_resource(&motion->b, 0x20b) || street_wait ||
-            gh_actor_motion_r203_em08_binding(&motion->b) ||
-            (md2_wait && gh_r700_em0d25_owner(&motion->b)) || gh_r205_carrier_resource(&motion->b) ||
-            r301_368 || r205_recovery || gh_r200_em1a_group_resource(&motion->b) ||
-            r408_em1d_movement_owner(s, p) || r303_em78_wait || r204_md0_wait || r704_wait || r400_wait ||
-            shield_wait || fixed_17f8 || late_wait || later_recovery;
-        if (recovery_sound_context) {
-          if (runtime->entry->reaction_move)
-            return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
-          runtime->entry->reaction_move = s;
-        }
+        /* Publish this exact Move for the synchronous 2744E0 callback. */
+        if (runtime->entry->reaction_move)
+          return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
+        runtime->entry->reaction_move = s;
         gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,request,&handle,&pc);
-        if(recovery_sound_context)runtime->entry->reaction_move=NULL;
+        runtime->entry->reaction_move=NULL;
         if(status)return stop(s,pc?pc:0x2cba48,status);
         s->substate67_stage=5;
     }

@@ -1577,6 +1577,40 @@ static void check_stun_choice(uint8_t *elf, size_t bytes)
 /* Exercise both original 125-entry dispatch tables against the real ELF. */
 static void check_wait_choice(uint8_t *elf, size_t bytes)
 {
+  gh_game_mt mt;
+  gh_game_mt_seed_0030f2b0(&mt, 37);
+  gh_game_mt expected = mt;
+  unsigned cue = 0;
+  C(!gh_enemy_wait_cue_002744e0(elf, bytes, 0x256, 2, &mt, &cue) && cue == 11 &&
+    !memcmp(&mt, &expected, sizeof(mt)));
+  uint32_t first, second;
+  unsigned branches = 0;
+  for (unsigned i = 0; i < 16; ++i) {
+    C(!gh_game_mt_next_0030f348(&expected, &first));
+    unsigned value = 15;
+    if (!(first & 1u)) {
+      C(!gh_game_mt_next_0030f348(&expected, &second));
+      value = (second & 1u) ? 14 : 11;
+    }
+    branches |= 1u << (first & 1u);
+    C(!gh_enemy_wait_cue_002744e0(elf, bytes, 0x209, 0, &mt, &cue) && cue == value &&
+      !memcmp(&mt, &expected, sizeof(mt)));
+  }
+  C(branches == 3);
+  /* With flag 2 the even branch returns 10 directly. */
+  branches = 0;
+  for (unsigned i = 0; i < 16; ++i) {
+    C(!gh_game_mt_next_0030f348(&expected, &first));
+    C(!gh_enemy_wait_cue_002744e0(elf, bytes, 0x209, 2, &mt, &cue));
+    C(cue == ((first & 1u) ? 15u : 10u) && !memcmp(&mt, &expected, sizeof(mt)));
+    branches |= 1u << (first & 1u);
+  }
+  C(branches == 3);
+  for (unsigned i = 0; i < 125; ++i)
+    C(!gh_enemy_wait_cue_002744e0(elf, bytes, 0x202 + i, 0, &mt, &cue) && cue >= 10 && cue <= 17 &&
+      cue != 12 && cue != 13);
+  C(gh_enemy_wait_cue_002744e0(NULL, 0, 0x202, 0, &mt, &cue) == 0x2744e0);
+
   gh_enemy_wait_plan plan;
   for (unsigned six_c = 0; six_c < 2; ++six_c) {
     const uint8_t *table = gh_elf_file_span(elf, bytes, six_c ? 0x43aee0 : 0x43ac50, 125 * 4);

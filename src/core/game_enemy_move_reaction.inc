@@ -1633,20 +1633,28 @@ static int registered_em27_front_kick(const gh_enemy202_move *s,const uint8_t *p
     (bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8));
 }
 
-static int registered_em02_weapon_reaction(const gh_enemy202_move *s,const uint8_t *p)
+/* 24DB98 tests the live hand before the hurt selection. MD1 and MD4
+ * both fall through 24DBD0. Keep the drop's issued owner until the
+ * detach finishes, then verify the actual loose object. */
+static int registered_weapon_reaction(const gh_enemy202_move *s, const uint8_t *p)
 {
- if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
-    s->runtime.timers!=&s->enemy->timers||!registered_motion(&s->runtime))return 0;
- const gh_enemy_timers *t=s->runtime.timers;
- const gh_enemy_entry *e=s->runtime.entry;
- const gh_actor_model *model=&e->initialize.model.model;
- return model->root.bytes==p&&e->request.dependency_kind==0x202&&!e->request.dependency_flags&&
-    !t->room_weapon_factory&&!t->room_weapon_handle&&!t->room_weapon_stage&&
-    ((t->held&&!t->loose&&(gh_registered_em02_held(e,gh_enemy_timers_held_weapon(t))||
-         (s->state1_phase==28&&t->room_weapon_drop_stage==3&&t->room_weapon_drop_enemy==e)))||
-     (!t->held&&!t->room_weapon_drop_stage&&gh_registered_em02_loose(e,gh_enemy_timers_loose_weapon_runtime(t))))&&
-    gh_enemy_entry_model_has_registered_resource(model)&&!p[0x17b9]&&p[0x17ba]==1&&
-    p[0x17bb]==1&&p[0x17bc]==1&&p[0x17bd]==1;
+  if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
+      s->runtime.timers != &s->enemy->timers || !registered_motion(&s->runtime))
+    return 0;
+  const gh_enemy_timers *t = s->runtime.timers;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_model *model = &e->initialize.model.model;
+  const int detaching = t->held && !t->loose && s->state1_phase == 28 && t->room_weapon_drop_stage == 3 &&
+                        t->room_weapon_drop_enemy == e;
+  return model->root.bytes == p &&
+         (e->request.dependency_kind == 0x202 ||
+          (e->request.dependency_kind == 0x203 && s->pending_ai_pc == 0x24da80)) &&
+         !e->request.dependency_flags && !t->room_weapon_factory && !t->room_weapon_handle &&
+         !t->room_weapon_stage &&
+         (detaching || (((t->held && !t->loose) || (!t->held && t->loose && !t->room_weapon_drop_stage)) &&
+                        gh_enemy_recovery_hand(e, t))) &&
+         gh_enemy_entry_model_has_registered_resource(model) && !p[0x17b9] && p[0x17ba] == 1 &&
+         p[0x17bb] == 1 && p[0x17bc] == 1 && p[0x17bd] == 1;
 }
 
 /* The 43E0EC entry selects 24DCD8, with the ordinary 784/78C pair.
@@ -1811,7 +1819,7 @@ static int registered_default_standing_reaction(const gh_enemy202_move *s,const 
  const int strong_square=(power==6||power==8)&&word(p+0x17ac)==half(p+0x54a)+power&&
     word(p+0x17ac)<=INT16_MAX;
  const int equipped=positive_hp(p)&&half(p+0x2f4)==0x0101&&(power==12||strong_square)&&
-    registered_em02_weapon_reaction(s,p);
+    registered_weapon_reaction(s,p);
  return r103_md0_strong_reaction(s,p)||registered_r700_em0d_hurt(s,p)||registered_r803_surviving19_front(s,p)||
     ((registered_default_standing_owner(s,p)||equipped)&&p[0x2f6]<=1&&!p[0x2f7])||
     registered_em27_front_kick(s,p)||(p[0x2f6]<=1&&registered_em0f_kick_reaction(s,p));
@@ -1836,7 +1844,7 @@ static int registered_front_choice(const gh_enemy202_move *s, const uint8_t *p)
   const gh_enemy_front_clips clips =
       gh_enemy_front_rows(s->elf, s->elf_bytes, word(p + 0x564), word(p + 0x16d4));
   const int held = gh_enemy_timers_held_weapon(s->runtime.timers) != NULL;
-  if (held && !registered_em02_weapon_reaction(s, p))
+  if (held && !registered_weapon_reaction(s, p))
     return 0;
   for (unsigned i = 0; i < clips.count; i++)
     if (bound_recovery_row(s, gh_enemy_front_row(clips, i, held)))
@@ -2232,9 +2240,10 @@ resume_drop:
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<minimum||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,entry,GH_ACTOR_MOTION_BOUNDS);
-            int equipped=dependency==0x202&&runtime->timers&&runtime->timers->held;
+            int equipped=(dependency==0x202||(triangle&&dependency==0x203))&&
+                          runtime->timers&&runtime->timers->held;
             if(equipped||s->state1_phase==28){
-                if(!equipped||!registered_em02_weapon_reaction(s,p))
+                if(!equipped||!registered_weapon_reaction(s,p))
                     return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
                 if(s->state1_phase==6){
                     uint32_t drop;

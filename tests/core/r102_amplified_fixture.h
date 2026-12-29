@@ -299,6 +299,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
    enemy->motion.motion.b=motion;
    puts("PASS registered MD2 lethal Take, Square to 02/00 or Triangle to 01/07, no early room count, stable retry and bad resource/source boundaries");
   }
+  const gh_actor_motion before_md2_sample=enemy->motion.motion;
   for(unsigned test=0;test<12;++test){
    memcpy(e,saved,enemy->entry.object.view.size);memcpy(body->bytes,published,sizeof(published));
    enemy->motion.motion.b=motion;enemy->entry.published=published_flag;enemy->entry.handle=handle;
@@ -314,6 +315,30 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
    if(!test&&!r100&&!square){
     CHECK(!check_gate_md2_interruption(enemy,player));
     CHECK(!check_registered_md2_rank3_ground(enemy,player));
+   }
+   /* Issue and sample the authored MD2 clip before testing its SEQ100.
+    * The two positive attempts share this exact retained C1. */
+   registered_md2_getup_release md2_release = {.actor = &enemy->entry.initialize.model.model.root};
+   if (!square && test < 2) {
+     gh_actor_motion *m = &enemy->motion.motion;
+     const uint8_t *r = enemy->entry.resource.bytes;
+     m->b.effect = registered_md2_getup_release_probe;
+     m->b.context = &md2_release;
+     memcpy(e + 0x2f4, &(uint32_t){0x1500}, 4);
+     e[0x17c3] = 0;
+     gh_actor_motion_call issued = {0};
+     CHECK(!gh_actor_motion_call_open_parameters_002a8578(&issued, m, &m->b, word(r + 0x8e4),
+                                                          word(r + 0x8e8), 0, 10, 0, 1) &&
+           !gh_actor_motion_call_step_002a8578(&issued) && issued.complete);
+     e[0x2f6] = 1;
+     const float sample = r100 ? 15.0f : 22.0f;
+     memcpy(e + 0x430, &sample, 4);
+     memcpy(e + 0x444, &(float){1}, 4);
+     memcpy(e + 0x3a8, &(float){1}, 4);
+     int ended = 0;
+     uint32_t sample_pc = 0;
+     CHECK(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &sample_pc) &&
+           !ended && death_half(e + 0x3ac) == (r100 ? 0x8900 : 0x900) && m->sequence_time == sample);
    }
    if(test==2)enemy->entry.published=0;
    if(test==3)enemy->entry.handle++;
@@ -375,6 +400,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
     }
    }
    enemy->b.actors=actors;
+   if(!square)enemy->motion.motion=before_md2_sample;
   }
  }
  /* Bind last: the real clip changes original SEQ flags used by later damage

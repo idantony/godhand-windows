@@ -1518,6 +1518,38 @@ static int md4_guard_sample(const gh_enemy_actor *enemy, const uint8_t *p)
          !enemy->timers.room_weapon_drop_stage && registered_guard_7c4(enemy, p);
 }
 
+static int issued_landing_sample(const gh_enemy_actor *, const uint8_t *);
+static int default_falling_sample(const gh_enemy_actor *, const uint8_t *);
+
+/* Neither 25EDF4 nor 20B798 branches on pursuit/turn bits. The same
+ * installed landing row survives a second Give until 253DE8 replaces
+ * it. 20A524 writes a zero balance before restarting the fall. */
+static int registered_fall_retake(const gh_enemy_actor *enemy, const uint8_t *p)
+{
+  const gh_enemy_entry *e = &enemy->entry;
+  const unsigned action = word(p + 0x2f4);
+  if (half(p + 0x54a) || word(p + 0x16d4) != 0x08000000u || word(p + 0x6ec) || enemy->timers.held ||
+      (!enemy->timers.loose && !unarmed_reaction(enemy, p)) || !gh_enemy_recovery_hand(e, &enemy->timers) ||
+      e->request.dependency_flags || !gh_enemy_entry_model_is_default_counter(&e->initialize.model.model) ||
+      !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model))
+    return 0;
+  /* Once pursuit has released the turn bit, 2736F8 has consumed
+     * the placement trigger. The request still has its original bits. */
+  const unsigned behavior = word(p + 0x16d0);
+  if ((behavior & 0x20000300u) == 0x20000000u &&
+      word(p + 0x1644) != gh_enemy_cleared_placement_flags(e->request.flags))
+    return 0;
+  const unsigned mode = behavior & ~0x20000300u;
+  if (action == 0x10701u)
+    return mode == 0x04201002u && half(p + 0x3ac) == 4 && p[0x17c3] <= 1 &&
+           enemy->motion.motion.flags == 2u * p[0x17c3] && default_falling_sample(enemy, p);
+  /* The unarmed 370/378 landing retains the pursuit bit. */
+  if (half(p + 0x3ac) == 8 && !enemy->timers.loose && word(p + 0x16d0) != 0x24200002u)
+    return 0;
+  return mode == 0x04200002u && (action == 0x10102u || (action == 0x701u && !word(p + 0x17ac))) &&
+         issued_landing_sample(enemy, p);
+}
+
 int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
 {
  if(!enemy||enemy->entry.request.dependency_kind!=0x202||!enemy->entry.object.view.bytes||
@@ -1531,21 +1563,9 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
  /* A second Give may overlap the lethal 253DE8 bind. 20DA18
   * sees the newly saved zero HP and keeps the active fall.
   * At frame 13 the simultaneous bit 8 takes priority instead. */
- const int restarted=!word(p+0x17ac)&&unarmed_street_fall(enemy,p,0x04201002u);
- if(flags==4)return word(p+0x2f4)==0x10701&&
-    (word(p+0x16d0)==0x24201102u||delayed_unarmed_pursuit(enemy,p,0x24201002u)||restarted)&&
-    word(p+0x16d4)==0x08000000u&&!half(p+0x54a)&&word(p+0x17ac)<=12&&
-    word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
-    !enemy->timers.room_weapon_stage&&arena_motion_sample(m,p,0x5e0,5,3,4);
- /* 20B798 restarts 0701 without restoring the credited HP. This
-  * clip remains installed until 253DE8 replaces it. A completed 380/388
-  * sample can have lost the pursuit bit before another Give arrives. */
- if(flags==0x208&&(word(p+0x16d0)==0x24200102u||delayed_unarmed_pursuit(enemy,p,0x24200002u)||
-    (unarmed_fall(enemy,p,0x04200002u) && !enemy->entry.request.dependency_flags &&
-     gh_enemy_entry_model_is_default_counter(m->b.model)))&&word(p+0x16d4)==0x08000000u&&
-    !half(p+0x54a)&&word(p+0x17b4)==12&&word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548))
-    return (word(p+0x2f4)==0x10102||(word(p+0x2f4)==0x701&&!word(p+0x17ac)))&&
-        !enemy->timers.room_weapon_stage&&default_landed_sample(m,p);
+ if(flags==4 || flags==0x208)
+    return word(p+0x17b4)==12 && word(p+0x17ac)<=12 && word(p+0x17ac)<=half(p+0x548) &&
+        registered_fall_retake(enemy,p);
  if(flags&0x12cu)return 0;
  /* 24DCD8 owns both front rows. A second Take may arrive before
   * the counter interval opens or the first recoil has finished. */
@@ -2839,7 +2859,13 @@ static int paid_default_fall(const gh_enemy_actor *enemy, const uint8_t *p)
                                                             : 1u) ||
       word(p + 0x2f4) != 0x10701u || p[0x17b8] != 1 || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] ||
       half(p + 0x3ac) != 4 || (word(p + 0x16d0) & ~0x20000300u) != 0x04201002u ||
-      word(p + 0x16d4) != 0x08000000u || !gh_enemy_paid_hit(p, 12) || !default_falling_sample(enemy, p))
+      word(p + 0x16d4) != 0x08000000u)
+    return 0;
+  /* A new Take writes zero to the saved HP on an already depleted fall.
+   * Keep this separate from the normal nonzero debit contract. */
+  if (!word(p + 0x17ac))
+    return word(p + 0x17b4) == 12 && registered_fall_retake(enemy, p);
+  if (!gh_enemy_paid_hit(p, 12) || !default_falling_sample(enemy, p))
     return 0;
   /* Both factory 202 and arena factory 204 own their 5E0/5E8 pairs.
   * Check the registered resource, including its generation, directly. */
@@ -4996,6 +5022,21 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
     damage>0&&(lethal?before<=(unsigned)damage:before==half(p+0x54a)+(unsigned)damage);
 }
 
+/* 20A4CC consumes the last completed C1 sample. Both attack columns
+ * describe the same strike. Keep the pair through the transition to
+ * standing recoil/fall, even when the next cursor crossed an edge. */
+static int md2_amplified_strike(const gh_enemy_actor *enemy, const uint8_t *p, int reacted)
+{
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const unsigned state = reacted ? 0 : word(p + 0x2f4);
+  const unsigned flags = half(p + 0x3ac);
+  if (!(flags & 0x100u) || (!reacted && !state) || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] ||
+      !(m->sequence_time >= 0 && m->sequence_time < m->motion.frames) || !owned_reaction_invocation(enemy))
+    return 0;
+  const gh_md2_attack_track *track = gh_md2_issued_strike(m, state);
+  return track && completed_interval_mask(m, p, track->intervals, flags);
+}
+
 static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player,int after_timers)
 {
@@ -5026,7 +5067,7 @@ static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
         word(p+0x17ac)<=power*2u&&enemy->motion.motion.blend_frames==3&&
         word(p+0x16d4)==(after_timers?0x08000000u:0x08000400u)&&
         gate_md2_critical_sample(enemy,body,player,1);
-    return (sequence==0x900||(effect==7&&sequence==0x901)||
+    return (md2_amplified_strike(enemy,p,1)||sequence==0x900||(effect==7&&sequence==0x901)||
         (effect==0x12&&sequence==0x901&&enemy->entry.request.object_kind==0x204&&
          enemy->motion.motion.blend_frames==3)||
         (effect==0x12&&sequence==0x100&&r105_md2_long_kick(enemy,p))||
@@ -5532,25 +5573,10 @@ static int registered_md4_death_take(const gh_enemy_actor *enemy,const uint8_t *
  const gh_title_player_view *player)
 {
  const gh_enemy_entry *e=&enemy->entry;
- const unsigned action = word(p + 0x2f4);
- if (e->request.dependency_kind != 0x202 || e->request.dependency_flags ||
-     e->initialize.model.occurrence != 4 || word(p + 0x564) != 0x202 || half(p + 0x54a) ||
-     word(p + 0x16d4) != 0x08000000u || word(p + 0x6ec) || enemy->timers.held ||
-     !gh_enemy_recovery_hand(e, &enemy->timers) ||
-     !gh_enemy_entry_model_is_default_counter(&e->initialize.model.model) ||
-     !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) ||
-     !registered_triangle_take(enemy, p) ||
-     !registered_player_ledger(enemy, &enemy->hitareas.units[0], player))
-   return 0;
- /* 25EDF4 dispatches by SEQ200 and mirror. Pursuit and turn bits
-  * are independent of the issued pair and the dropped weapon. */
- if (enemy->timers.loose)
-   return (action == 0x10102u || (action == 0x701 && !word(p + 0x17ac))) &&
-          (word(p + 0x16d0) & ~0x20000300u) == 0x04200002u && issued_landing_sample(enemy, p);
- return action == 0x10102u &&
-        (word(p + 0x16d0) == 0x24200002u ||
-         (half(p + 0x3ac) == 0x208 && gh_enemy_md4_interrupted_sample(enemy))) &&
-        owned_reaction_invocation(enemy) && default_landed_sample(&enemy->motion.motion, p);
+ return e->request.dependency_kind == 0x202 && e->initialize.model.occurrence == 4 &&
+        word(p + 0x564) == 0x202 && (half(p + 0x3ac) & 8u) && registered_fall_retake(enemy, p) &&
+        registered_triangle_take(enemy, p) &&
+        registered_player_ledger(enemy, &enemy->hitareas.units[0], player);
 }
 
 /* 20B798 restarts 0701 from the outgoing rise. A continuing
@@ -6258,28 +6284,6 @@ int gh_enemy_r103_md2_lethal_attack(const gh_enemy_actor *enemy)
   return word(p + 0x17b4) == 6 && m->motion.frames == 51 && (flags == 0x900 || flags == 0x901) &&
          (arena_motion_sample_pair(m, p, 0x8f0, 0x8f4, 10, m->flags, 4, flags) ||
           arena_motion_sample_pair(m, p, 0x8f0, 0x8f8, 10, m->flags, 4, flags));
-}
-
-/* 21A538 selected row+8 at rank five. 20A4CC checks the 100 bit
- * of the already issued track. The other intervals can overlap it.
- * Keep the same motion and its mirror through 20A574. */
-static int md2_melee_interruption(const gh_enemy_actor *enemy,const uint8_t *p)
-{
- const gh_actor_motion *m=&enemy->motion.motion;
- const unsigned flags=half(p+0x3ac);
- const int side=enemy->entry.request.appearance==6&&
-    gh_enemy_entry_model_is_r101_slide_owner(&enemy->entry.initialize.model.model)&&side_pursuit_sample_owner(m,p);
- const int wide=side&&word(p+0x2f4)==0x14500u;
- if(!(flags&0x100u)||(!wide&&word(p+0x2f4)!=0x11500u)||word(p+0x16d4)!=0x08000400u||
-    (!side&&(word(p+0x16d0)&~0x200u)!=0x04200002u)||p[0x17c3]>1||m->flags!=2u*p[0x17c3]||
-    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||!owned_reaction_invocation(enemy))return 0;
- for(size_t i=0;i<sizeof(gh_md2_attacks)/sizeof(*gh_md2_attacks);i++){
-    const gh_md2_attack_track *track=&gh_md2_attacks[i];
-    if(wide&&track->row!=0x8f0)continue;
-    if(m->motion.frames==track->frames&&arena_motion_sample_pair(m,p,track->row,track->row+8,
-       10,m->flags,track->intervals,flags))return 1;
- }
- return 0;
 }
 
 /* PL00 114120 submits Give2A with the original shape17 attachment. */
@@ -12406,7 +12410,8 @@ static gh_actor_motion_status fall_counter_0020da18(const gh_enemy_entry *entry,
     put(p+0x17c4,UINT32_MAX);
     put_half(p+0x17c8,0);
     p[0x1867]=0;
-    p[0x2f4]=1;p[0x2f5]=9;p[0x2f6]=p[0x2f7]=0;
+    /* 20DC9C selects the special recovery action from the current dependency. */
+    put(p+0x2f4,word(p+0x564)==0x260 ? 0xa00u : 0x901u);
     *recovered=1;
     return GH_ACTOR_MOTION_OK;
 }
@@ -14714,10 +14719,6 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(p+0x2f4)==0x11500u&&word(p+0x16d4)==0x08000400u&&
         (call->phase||!half(p+0x17ca))&&
         arena_timed_verified;
-    const int north_timed=rank==5&&effect==0x12&&dependency==0x20a&&
-        enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&
-        (call->phase||!half(p+0x17ca))&&registered_md2_player_contact(enemy,body,player)&&
-        md2_melee_interruption(enemy,p);
     const int gate_md2_amplified=(rank==2||
         (rank==3&&effect==0x12&&word(p+0x2f4)==0x14400u))&&dependency==0x20a&&r102_stamp2(enemy,p)&&
         (md2_sequence&0x100u)&&(call->phase||!half(p+0x17ca))&&
@@ -14726,15 +14727,18 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        (word(p+0x16d4)!=0x08000400u||!gate_md2_critical_sample(enemy,body,player,0)))
         return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
             __LINE__,call,&enemy->entry,body,source,player,rank);
-    const int md2_amplified=arena_forward45_square||arena_charge_amplified||gate_md2_amplified||north_timed||arena_heat_critical||arena_md2_amplified||
-        (rank==2&&dependency==0x20a&&r105_md2_amplified_take(enemy,body,player))||
-        (rank==1&&word(p+0x16d4)==0x08000400u&&
-        ((effect==0x12&&word(p+0x2f4)==0x00011500u&&md2_sequence==0x900&&word(p+0x16d0)==0x04200002u&&
-          registered_md2_player_contact(enemy,body,player))||
-         (effect==7&&((word(p+0x2f4)==0x00014b00u&&md2_sequence==0x900)||
-                     (word(p+0x2f4)==0x4c00u&&md2_sequence==0x901))&&
-          (word(p+0x16d0)&~0x800100u)==0x04200002u&&
-          registered_md2_combo_contact(enemy,body,player))));
+    const int md2_amplified =
+        arena_forward45_square || arena_charge_amplified || gate_md2_amplified || arena_heat_critical ||
+        arena_md2_amplified ||
+        (rank == 2 && dependency == 0x20a && r105_md2_amplified_take(enemy, body, player)) ||
+        (word(p + 0x16d4) == 0x08000400u &&
+         (((call->phase || !half(p + 0x17ca)) && md2_player_strike_contact(enemy, body, player) &&
+           md2_amplified_strike(enemy, p, 0)) ||
+          (rank == 1 && effect == 7 &&
+           ((word(p + 0x2f4) == 0x00014b00u && md2_sequence == 0x900) ||
+            (word(p + 0x2f4) == 0x4c00u && md2_sequence == 0x901)) &&
+           (word(p + 0x16d0) & ~0x800100u) == 0x04200002u &&
+           registered_md2_combo_contact(enemy, body, player))));
 
     if (call->phase == 0) {
         const float drain = number(p + 0x770), cooldown = number(p + 0x54c);
@@ -14799,18 +14803,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if (triangle||opening_skill||heat_contact||back_circle||standing_take||attached19||em76_combo19||md0_combo19||evade) call->effect = effect;
         call->phase = 1;
     }
+    const gh_enemy_take_terms terms=gh_enemy_take_terms_0020a3f8(effect);
     if (call->phase == 1) {
-        /* 430890[22h-1] selects 20A490 (zero Heat). */
-        /* 430890[2D-1] also skips Heat. */
-        if (half(p + 0x54a)&&!heat_contact&&!command7&&effect!=0x2d) {
-          gh_actor_motion_status status =
-              gain_heat_002a9978(&enemy->entry.b,
-                                 (back_circle || radial)                         ? 3.0f
-                                 : (triangle || combo19 || evade || effect == 8) ? 2.0f
-                                                                                 : 0.8f,
-                                 frontier);
-          if (status)
-            return status;
+        if (half(p+0x54a) && terms.heat>0) {
+            gh_actor_motion_status status=gain_heat_002a9978(&enemy->entry.b,terms.heat,frontier);
+            if (status) return status;
         }
         call->phase = 2;
     }
@@ -14874,17 +14871,19 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             !rank)
           return guarded_damage_stop(frontier, 0x20a4e8, "amplified_motion", __func__, __LINE__, call,
                                      &enemy->entry, body, source, player, rank);
-        /* 20A4CC adds a separate Heat gain before switching on the hit kind. */
-        gh_actor_motion_status status = gain_heat_002a9978(&enemy->entry.b, rank == 5 ? 1.0f : 4.0f, frontier);
-        if (status) return status;
+        if (half(p + 0x54a) && terms.heat > 0) {
+          gh_actor_motion_status status =
+              gain_heat_002a9978(&enemy->entry.b, rank == 5 ? 1.0f : 4.0f, frontier);
+          if (status)
+            return status;
+        }
         call->phase = amplified_power_ready;
     }
     if (call->phase == 2 || call->phase == amplified_power_ready) {
         begin_damage_debit(enemy, p);
         uint32_t power_bits = word(body->bytes + 0x4c);
         if (call->phase == amplified_power_ready) {
-            /* Give2A jumps to 20A578 and skips the default power doubling. */
-            if(!heat_contact)power_bits <<= 1;
+            power_bits <<= terms.power_shift;
             put(p + 0x16d0, word(p + 0x16d0) & ~0x800000u);
         }
         int32_t power;
@@ -14906,13 +14905,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           enemy->r200_square.paid = 6;
           enemy->r200_square.valid = 1;
         }
-        /* 20A6F0 queues the extra bank1 SE only for the original list,
-         * whose range starts at dependency 20A. Stamp19 falls through. */
-        if (dependency == 0x20a || (street_square && dependency==0x245) || em78_square || em0b_square || r202_square || r104_ordinary || r104_square_brace) {
+        if (gh_enemy_queues_take_voice(dependency)) {
             put(p + 0x17c4, 1);
             put_half(p + 0x17c8, 0x2a);
         }
-        put(p + 0x54c, radial ? 0x41700000u : back_circle ? 0x41200000u : 0x40400000u);
+        put(p + 0x54c, terms.cooldown);
         put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) */
         /* 20A7B8/20A7D0 converge at 20A7E4. Add pressure exactly once
          * before 26ECD0(actor,0) tests the default threshold of 200. */

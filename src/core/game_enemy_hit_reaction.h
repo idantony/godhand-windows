@@ -68,6 +68,53 @@ static inline uint32_t gh_enemy_switch_target(const void *elf, size_t size, uint
   return rows ? gh_elf_le32(rows + 4 * index) : 0;
 }
 
+/* 20A3F8, 20A548 and 20A70C look up the published Give kind in
+ * independent tables. A zero Heat award skips 20A4CC but still reaches
+ * the power switch at 20A538. The multiplier does not depend on rank. */
+typedef struct {
+  float heat;
+  unsigned power_shift;
+  uint32_t cooldown;
+} gh_enemy_take_terms;
+
+/* Group the common leaves of 430890, 4309F0 and 430BD0 here.
+ * Damage processing also runs in isolation before angle/scene bindings
+ * are available. The native fixture checks every leaf against the ELF. */
+static inline gh_enemy_take_terms gh_enemy_take_terms_0020a3f8(unsigned effect)
+{
+  gh_enemy_take_terms terms = {0, 1, 0x40400000u};
+  if (effect == 7 || effect == 0xe)
+    terms.heat = 0.8f;
+  else if (effect == 0x2c)
+    terms.heat = 0.6f;
+  else if (effect == 0x2b)
+    terms.heat = 0.4f;
+  else if (effect == 2 || effect == 5 || effect == 6)
+    terms.heat = 1.5f;
+  else if (effect == 8 || effect == 0xa || effect == 0xb ||
+           (effect >= 0x10 && effect <= 0x1b && effect != 0x14))
+    terms.heat = 2.0f;
+  else if ((effect >= 1 && effect <= 0x1d) || effect == 0x27)
+    terms.heat = 3.0f;
+
+  if ((effect >= 0x1c && effect <= 0x27) || effect == 0x29 || effect == 0x2a ||
+      (effect >= 0x2e && effect <= 0x31) || effect == 0x52 || effect == 0x55)
+    terms.power_shift = 0;
+  if (effect == 0xd || effect == 0xf || effect == 0x1a || effect == 0x1b)
+    terms.cooldown = 0x41200000u;
+  else if (effect == 0x1c || effect == 0x1d || effect == 0x27 || (effect >= 0x2e && effect <= 0x30) ||
+           effect == 0x52 || effect == 0x55)
+    terms.cooldown = 0x41700000u;
+  return terms;
+}
+
+/* 20A674 schedules the attached voice by the live dependency. */
+static inline int gh_enemy_queues_take_voice(unsigned dep)
+{
+  return (dep >= 0x20a && dep < 0x20f) || dep == 0x218 || (dep >= 0x245 && dep < 0x248) ||
+         (dep >= 0x24f && dep < 0x252) || dep == 0x260 || (dep >= 0x278 && dep < 0x27a);
+}
+
 static inline uint32_t gh_enemy_live_target(const void *elf, size_t size, unsigned effect)
 {
   return gh_enemy_switch_target(elf, size, 0x431780, 0x55, effect - 1u, 0x20bd6c);

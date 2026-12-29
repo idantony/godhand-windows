@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ENEMY_WAIT_CHOICE_H
 #define GH_GAME_ENEMY_WAIT_CHOICE_H
 #include "game_enemy_hit_reaction.h"
+#include "game_init.h"
 
 /* Original 23B9BC and 23C674. Each target describes a fixed pair,
  * a strided list of pairs or a list with one exceptional last entry.
@@ -251,5 +252,86 @@ static inline unsigned gh_enemy_wait_extent(const gh_enemy_wait_plan *p)
   if (p->last > end)
     end = p->last;
   return end + p->seq_delta + 4;
+}
+/* Direct recovery voice, 23C5F4 / 23D3E4 -> 2744E0. Keep the reachable
+ * offsets and their draw order in one place. The mixer can authenticate
+ * the request during the synchronous callback without consuming MT. */
+typedef struct {
+  const uint8_t *offsets;
+  unsigned count;
+  int conditional;
+} gh_enemy_wait_lines;
+
+static inline gh_enemy_wait_lines gh_enemy_wait_line_set(const void *elf, size_t bytes, uint32_t dep,
+                                                         unsigned flags)
+{
+  static const uint8_t lines[] = {10, 11, 14, 15, 16, 17};
+  static const uint8_t reverse[] = {11, 10};
+  static const uint8_t two[] = {15, 10};
+  static const uint8_t three[] = {15, 11, 14};
+  unsigned count;
+  switch (gh_enemy_switch_target(elf, bytes, 0x447380, 125, dep - 0x202u, 0x274520)) {
+  case 0x274520:
+  case 0x2748a8:
+    return (gh_enemy_wait_lines){reverse, 2, 0};
+  case 0x2745d8:
+    return flags & 2u ? (gh_enemy_wait_lines){two, 2, 1} : (gh_enemy_wait_lines){three, 3, 1};
+  case 0x274b90:
+    count = 2;
+    break;
+  case 0x274960:
+  case 0x2749d0:
+  case 0x274a40:
+  case 0x274ab0:
+  case 0x274b20:
+    count = 3;
+    break;
+  case 0x27455c:
+  case 0x2748e4:
+    count = 4;
+    break;
+  case 0x274bd4:
+    return (gh_enemy_wait_lines){lines + 1, (flags & 2u) ? 1u : 5u, 0};
+  /* 2747F8 divides by five. The sixth target of 4475C0 is unreachable. */
+  case 0x274750:
+  case 0x2747f0:
+    count = 5;
+    break;
+  case 0x274698:
+    count = 6;
+    break;
+  default:
+    return (gh_enemy_wait_lines){0};
+  }
+  return (gh_enemy_wait_lines){lines, count, 0};
+}
+
+static inline uint32_t gh_enemy_wait_cue_002744e0(const void *elf, size_t bytes, uint32_t dep,
+                                                  unsigned flags, gh_game_mt *mt, unsigned *out)
+{
+  if (!out || !mt)
+    return 0x2744e0;
+  const gh_enemy_wait_lines set = gh_enemy_wait_line_set(elf, bytes, dep, flags);
+  if (!set.count)
+    return 0x2744e0;
+  if (set.count == 1) {
+    *out = set.offsets[0];
+    return 0;
+  }
+  uint32_t first;
+  if (gh_game_mt_next_0030f348(mt, &first))
+    return 0x31cfe0;
+  unsigned index = first % set.count;
+  if (set.conditional) {
+    index = !(first & 1u);
+    if (index && set.count == 3) {
+      uint32_t second;
+      if (gh_game_mt_next_0030f348(mt, &second))
+        return 0x31cfe0;
+      index += second & 1u;
+    }
+  }
+  *out = set.offsets[index];
+  return 0;
 }
 #endif

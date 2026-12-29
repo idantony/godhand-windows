@@ -160,8 +160,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
   if (word(p + 0x6ec) || (weapon_kind && !r200_em1a_independent_shield(s, p))) {
     if (word(p + 0x6ec))
       return stop(s, 0x263560, GH_ACTOR_MOTION_UNSUPPORTED);
-    const int r101 = weapon_kind == 0x361 && enemy->b.entry.work->room == 0x101 && dependency == 0x203 &&
-                     half(p + 0x640) == 13 && !p[0x1650];
+    const int md1=weapon_kind==0x361 && registered_armed_md1(s,p);
     /* Dependency 0200 underflows the armed table at 263698 and
          * selects the same default range at 2636FC. */
     const int r102 =
@@ -203,7 +202,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
                             r702_armed_evade_call(s, p);
     if (!(weapon_kind == 0x368 && (r501_deck_idle_choice(s, p) || r200_em29_368_idle_choice(s, p) ||
                                    r205_carrier_choice_source(s, p) == 2)) &&
-        !r101 && !r102 && !exchanged && !evade_armed &&
+        !md1 && !r102 && !exchanged && !evade_armed &&
         !(weapon_kind == 0x3b7 &&
           ((s->substate67_stage == 79 && r204_3b7_approach_owner(s, p, 1)) || r204_3b7_idle_choice(s, p) ||
            (dependency == 0x201 && gh_r607_lighter_resource(&s->runtime.motion->b) && positive_hp(p) &&

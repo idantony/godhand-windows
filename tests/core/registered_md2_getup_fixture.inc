@@ -309,6 +309,9 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
     !memcmp(&init->random,&expected_random,sizeof(expected_random))&&
     !memcmp(init->heat,saved_heat,sizeof(saved_heat)));
   const unsigned released=probe.attempts;
+  /* Both following ground contacts start on the first completed
+   * get-up sample. Never inherit +41C from the interrupted strike. */
+  memcpy(actor + 0x41c, &motion->sequence_time, 4);
   memcpy(expected_actor,actor,actor_bytes);
   const gh_actor_motion bound_motion=*motion;
   for(unsigned retry=0;retry<2;++retry)
