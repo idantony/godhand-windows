@@ -10,11 +10,18 @@ static float number(const uint8_t *p){float value;memcpy(&value,p,4);return valu
 /* 12C000's two Square entries. 1FB830 returns zero on absent CoreSave
  * and otherwise reads a signed word at 1D0 + 24h * mode. */
 static gh_player_frame_status combo_gate(const uint8_t *p,gh_core_save_view save,
-    const gh_game_init_state *init,unsigned mode,int *allows,uint32_t *frontier)
+    const gh_game_init_state *init,unsigned mode,int *exhausted,uint32_t *frontier)
 {
-    *allows=0;
+    *exhausted=0;
     const uint16_t current=half(p+0x5e2);
-    if((!mode&&init->heat[0x10])||current!=mode||!save.bytes)return GH_PLAYER_FRAME_OK;
+    if ((!mode && init->heat[0x10]) || current != mode)
+      return GH_PLAYER_FRAME_OK;
+    /* 12C0B4 returns one when the signed comparison is false.
+     * An absent CoreSave has an original maximum of zero. */
+    if (!save.bytes) {
+      *exhausted = 1;
+      return GH_PLAYER_FRAME_OK;
+    }
     const size_t offset=0x1d0+mode*0x24;
     if(save.size<offset+4){
         *frontier=0x1fb830;
@@ -22,7 +29,7 @@ static gh_player_frame_status combo_gate(const uint8_t *p,gh_core_save_view save
     }
     int32_t maximum;
     memcpy(&maximum,save.bytes+offset,4);
-    *allows=(int32_t)half(p+0x5e0)<maximum;
+    *exhausted=(int32_t)half(p+0x5e0)>=maximum;
     return GH_PLAYER_FRAME_OK;
 }
 
@@ -48,19 +55,19 @@ gh_player_frame_status gh_player_square_input_00123fc8(
     }
     unsigned substate=0x0b;
     if(angle>2.35619449615478515625f){
-        int allows;
-        gh_player_frame_status status=combo_gate(p,save,init,3,&allows,frontier);
+        int exhausted;
+        gh_player_frame_status status=combo_gate(p,save,init,3,&exhausted,frontier);
         if(status)return status;
-        if(allows&&caller_mode&&!(half(p+0x3ac)&0x20))return GH_PLAYER_FRAME_OK;
+        if(exhausted&&caller_mode&&!(half(p+0x3ac)&0x20))return GH_PLAYER_FRAME_OK;
         store_half(p+0x5e2,3);
         store_half(p+0x5e0,0);
     }else if(word(p+0x15f4)&0x8000){
         substate=0x0c;
     }else{
-        int allows;
-        gh_player_frame_status status=combo_gate(p,save,init,0,&allows,frontier);
+        int exhausted;
+        gh_player_frame_status status=combo_gate(p,save,init,0,&exhausted,frontier);
         if(status)return status;
-        if(allows&&caller_mode&&!(half(p+0x3ac)&0x20))return GH_PLAYER_FRAME_OK;
+        if(exhausted&&caller_mode&&!(half(p+0x3ac)&0x20))return GH_PLAYER_FRAME_OK;
         if(half(p+0x5e2)){
             store_half(p+0x5e2,0);
             store_half(p+0x5e0,0);

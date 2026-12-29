@@ -5903,6 +5903,113 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
  const int16_t room=enemy->entry.b.work->room;const uint8_t heat=init->heat[0x10];
  uint8_t *parts=malloc(model->part_count*0x220);CHECK(parts);
  for(unsigned j=0;j<model->part_count;++j)memcpy(parts+j*0x220,model->parts[j].bytes,0x220);
+ /* Stamp 19 has a real PL00 Take on the registered EM02 resource.
+  * Issue an actual 23B968 motion, then vary only the incoming contract. */
+ uint8_t before_heat[sizeof(init->heat)];
+ memcpy(before_heat, init->heat, sizeof(before_heat));
+ const gh_model_view before_script = model->script;
+ for (unsigned kind = 0; kind < 2; ++kind) {
+   const unsigned effect = kind ? 0x2d : 0x19, power = kind ? 2 : 10;
+   for (unsigned trial = 0; trial < 10; ++trial) {
+     for (unsigned j = 0; j < model->part_count; ++j)
+       memcpy(model->parts[j].bytes, parts + j * 0x220, 0x220);
+     memcpy(e, saved, enemy->entry.object.view.size);
+     memcpy(p, saved_player, player->view.size);
+     memcpy(body->bytes, saved_body, sizeof(saved_body));
+     memcpy(init->heat, before_heat, sizeof(before_heat));
+     init->random = rng;
+     init->heat[0x10] = 0;
+     enemy->entry.request = request;
+     enemy->entry.resource = resource;
+     enemy->motion.motion = motion;
+     model->script = before_script;
+     memcpy(e + 0x548, &(uint32_t){0x004a004a}, 4);
+     memset(e + 0x54c, 0, 4);
+     memset(e + 0x770, 0, 4);
+     memcpy(e + 0x2f4, &(uint32_t){0x6b00}, 4);
+     memset(e + 0x3ac, 0, 2);
+     memset(e + 0x1734, 0, 4);
+     memset(e + 0x1740, 0, 4);
+     memset(e + 0x17cc, 0, 4);
+     memset(e + 0x17ac, 0, 12);
+     memset(e + 0x17ca, 0, 2);
+     e[0x17c3] = 0;
+     e[0x17bf] = 0;
+     e[0x17c1] = 0;
+     e[0x17b9] = 0;
+     e[0x17ba] = e[0x17bb] = e[0x17bc] = e[0x17bd] = 1;
+     memcpy(e + 0x16d0, &(uint32_t){0x04008400}, 4);
+     memcpy(e + 0x16d4, &(uint32_t){0x08000000}, 4);
+     memcpy(e + 0x760, &(float){0.01f}, 4);
+     memset(p + 0x5fc, 0, 4);
+     memcpy(p + 0x2f4, &(uint32_t){0x10b00}, 4);
+     memcpy(p + 0x5e8, &(uint32_t){kind ? 84 : 37}, 4);
+     gh_actor_motion *m = &enemy->motion.motion;
+     gh_actor_motion_call bind = {0};
+     uint32_t pc = 0;
+     int ended = 0;
+     CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, word(resource.bytes + 0x3cc),
+                                                          word(resource.bytes + 0x3d0), 0, 10, 0, 1));
+     CHECK(!gh_actor_motion_call_step_002a8578(&bind));
+     e[0x2f6] = 1;
+     CHECK(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !ended);
+     memcpy(body->bytes + 0x44, &(uint32_t){(effect << 16) | 10u}, 4);
+     memcpy(body->bytes + 0x4c, &power, 4);
+     if (trial == 1)
+       body->bytes[0x44]++;
+     if (trial == 2)
+       body->bytes[0x4c]++;
+     if (trial == 3)
+       m->sequence_offset++;
+     if (trial == 4)
+       m->original_call.release_previous = 0;
+     if (trial == 5)
+       enemy->entry.request.entry_number++;
+     if (trial == 6)
+       e[0x17bc] = 2;
+     if (trial == 7)
+       e[0x17ac] = 74;
+     if (trial == 8)
+       e[0x17b4] = 10;
+     if (trial == 9)
+       enemy->entry.resource.file_extent_known = 0;
+     gh_enemy202_hit_call call = {0};
+     const gh_game_mt before = init->random;
+     const uint32_t gauge = word(init->heat + 4);
+     const gh_actor_motion_status hit = gh_enemy202_hit_0020a178(&call, enemy, &player->view, 1, &pc);
+     if (!trial) {
+       if (hit)
+         fprintf(stderr, "opening Give%x failure pc%08x phase%u\n", effect, pc, call.phase);
+       CHECK(!hit && !pc && call.phase == 5 && call.reacted && call.effect == effect);
+       CHECK(word(e + 0x2f4) == (kind ? 1u : 0x101u) && word(e + 0x17ac) == 74 &&
+             word(e + 0x17b4) == power && death_half(e + 0x54a) == 74 - power &&
+             word(e + 0x54c) == 0x40400000u);
+       /* 20CAC8 consumes one selector draw. Only Give19 advances the
+     * D140 threshold, then rolls the variable stun at 208E48. */
+       gh_game_mt expected = before;
+       uint32_t draw;
+       CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+       if (!kind)
+         CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+       CHECK(!memcmp(&expected, &init->random, sizeof(expected)) && e[0x17bf] == (kind ? 0 : 1));
+       const uint32_t prior_stun = word(e + 0x5b4);
+       CHECK(!gh_enemy202_hit_stun_0028ed28(enemy, &pc) && !pc);
+       if (!kind)
+         CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+       CHECK(!memcmp(&expected, &init->random, sizeof(expected)));
+       CHECK(word(e + 0x5b4) == prior_stun + (kind ? 0u : 15u << (draw & 1u)));
+       if (kind)
+         CHECK(word(init->heat + 4) == gauge);
+     } else
+       CHECK(hit == GH_ACTOR_MOTION_UNSUPPORTED && pc == 0x20a178 && !call.phase && !call.reacted &&
+             death_half(e + 0x54a) == 74 && !word(e + 0x54c) && !death_half(e + 0x17ca) &&
+             word(init->heat + 4) == gauge && !memcmp(&before, &init->random, sizeof(before)));
+   }
+ }
+ memcpy(init->heat, before_heat, sizeof(before_heat));
+ init->random = rng;
+ model->script = before_script;
+ puts("PASS opening Give19/2D paid contacts and rejected stale motion, ledger and publisher");
  for(unsigned amplified=0;amplified<2;++amplified)for(unsigned test=0;test<17;++test){
   for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);

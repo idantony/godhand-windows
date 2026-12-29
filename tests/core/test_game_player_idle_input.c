@@ -217,7 +217,7 @@ static void test_forward_evade_square(gh_room_pools *pools){
    .current_player=&player.view,.auxiliary_bindings_known=1,.save={save,sizeof(save)}},.targets={.pools=pools,.player=&player.view}};
   gh_player_idle_input call={0};int result=17;
   gh_player_frame_status status=gh_game_player_dodge_input_00123938(&call,&b,&result);
-  C(!status&&result==(trial==1||trial==2)&&w(raw+0x2f4)==(trial==1||trial==2?0xb00u:0x10700u));
+  C(!status&&result==(trial==0||trial==1)&&w(raw+0x2f4)==(trial==0||trial==1?0xb00u:0x10700u));
   C(w(raw+0x548)==0x00640064&&!memcmp(&random,&init->random,sizeof(random)));
  }
  free(init);puts("PASS original forward evade Square: bit10 combo readiness/bit20/exhausted set and closed bit40-only, unchanged HP/MT");
@@ -326,16 +326,20 @@ static void test_reaction_square_rooms(gh_room_pools *pools)
   const gh_player_frame_status status=gh_game_player_dodge_input_00123938(&call,&b,&result);
   const int denied=trial==12||trial==13;
   if(denied)C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==0x123b14u&&result==17&&w(raw+0x2f4)==initial);
-  else if(trial==8||trial==9)C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==initial&&
+  /* 123FCC sees slot 1 of 4 before the movement fallback. */
+  else if(trial==8||trial==9)C(!status&&result&&call.phase==100&&w(raw+0x2f4)==0xb00u&&
       w(raw+0x5e0)==1&&raw[0x621]==2&&(w(raw+0x15f4)&0x400u));
-  else if(trial==7)C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==initial&&
+  else if(trial==7)C(!status&&result&&call.phase==100&&w(raw+0x2f4)==0xb00u&&
      raw[0x624]==1&&raw[0x621]==2&&!save[0xa8]);
   else if(trial>=14)C(!status&&call.phase==100&&result==(trial!=15)&&
      w(raw+0x2f4)==(trial==15?initial:0xb00u)&&w(raw+0x5e0)==(trial==15?0x20001u:0x20000u)&&
      raw[0x623]==3&&raw[0x621]==(trial==18?0:1)&&w((uint8_t *)&work+8)==0x800040);
   else if(trial==5||trial==6)C(!status&&result==1&&w(raw+0x2f4)==0xb00u&&
      w(raw+0x5e0)==(trial==5?0x10000u:0x20000u)&&raw[0x621]==2);
-  else C(!status&&result==(trial==1||trial==2)&&w(raw+0x2f4)==(trial==1||trial==2?0xb00u:initial));
+  else {
+    const int ready = trial == 0 || trial == 1 || trial == 10 || trial == 11;
+    C(!status && result == ready && w(raw + 0x2f4) == (ready ? 0xb00u : initial));
+  }
   C(w(raw+0x548)==0x00640005&&!w(raw+0x54c)&&!memcmp(&random,&init->random,sizeof(random)));
  }
  free(init);puts("PASS original dodge and forward evade in five rooms, overlapping 623/622/621 priority, SEQ10/20 gates and unchanged HP/MT");

@@ -35,6 +35,7 @@ int main(int argc,char **argv)
       !frontier&&word(player_bytes+0x2f4)==0x00000b00&&!word(player_bytes+0x5e0)&&
       player_bytes[0x621]==3);
     put(player_bytes+0x2f4,0x03020100);
+    put(player_bytes+0x5e0,4);
     C(!gh_player_square_input_00123fc8(&player,save,init,1,&result,&frontier)&&result==0&&
       word(player_bytes+0x2f4)==0x03020100);
     init->heat[0x10]=1;
@@ -53,10 +54,31 @@ int main(int argc,char **argv)
     put(player_bytes+0x608,0x4016cbe5);
     C(!gh_player_square_input_00123fc8(&player,save,init,0,&result,&frontier)&&result==1&&
       word(player_bytes+0x2f4)==0x00000b00&&word(player_bytes+0x5e0)==0x00030000);
-    C(!gh_player_square_input_00123fc8(&player,save,init,1,&result,&frontier)&&result==0);
+    C(!gh_player_square_input_00123fc8(&player, save, init, 1, &result, &frontier) && result == 1);
+    put(player_bytes + 0x5e0, 0x00030001);
+    C(!gh_player_square_input_00123fc8(&player, save, init, 1, &result, &frontier) && result == 0 &&
+      word(player_bytes + 0x5e0) == 0x00030001);
     player_bytes[0x3ac]=0x20;
     C(!gh_player_square_input_00123fc8(&player,save,init,1,&result,&frontier)&&result==1&&
       word(player_bytes+0x5e0)==0x00030000);
+    /* Same signed 12C0B4 exhaustion gate for both Square sets. */
+    for (unsigned back = 0; back < 2; ++back)
+      for (unsigned cancel = 0; cancel < 2; ++cancel)
+        for (unsigned heat = 0; heat < 2; ++heat)
+          for (unsigned slot = 0; slot < 6; ++slot) {
+            const unsigned set = back ? 3u : 0u, limit = back ? 1u : 4u;
+            put(player_bytes + 0x608, back ? 0x4016cbe5u : 0x4016cbe4u);
+            put(player_bytes + 0x15f4, 0);
+            put(player_bytes + 0x5e0, (set << 16) | slot);
+            put(player_bytes + 0x2f4, 0x10100u);
+            player_bytes[0x3ac] = (uint8_t)(cancel ? 0x20 : 0);
+            init->heat[0x10] = (uint8_t)heat;
+            C(!gh_player_square_input_00123fc8(&player, save, init, 1, &result, &frontier) && !frontier);
+            const int blocked = slot >= limit && !cancel && (back || !heat);
+            C(result == !blocked && word(player_bytes + 0x2f4) == (blocked ? 0x10100u : 0xb00u));
+            C(word(player_bytes + 0x5e0) == ((set << 16) | ((back && !blocked) ? 0 : slot)));
+          }
+    init->heat[0x10] = 0;
     /* Back Triangle precedes all neutral Triangle special branches. */
     C(word(combo + 16) == 0x12c084 && word(save_bytes + 0x21c) == 84 && word(save_bytes + 0x240) == 85);
     for (unsigned mode = 0; mode < 2; ++mode)

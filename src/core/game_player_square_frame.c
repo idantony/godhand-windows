@@ -66,7 +66,7 @@ static gh_player_frame_status attack_input(gh_player_square_frame *s,
  uint8_t *p=f->player->view.bytes;
  const uint8_t *work=(const uint8_t*)f->work;
  const unsigned sequence=half(p+0x3ac);
- const uint32_t pressed=word(work+8),flags=word(p+0x15f4);
+ const uint32_t pressed=word(work+8);
  int heat_expired;
  uint32_t heat_frontier=0;
  const gh_player_frame_status heat_status=gh_game_player_input_heat_00123938(
@@ -172,16 +172,9 @@ static gh_player_frame_status attack_input(gh_player_square_frame *s,
    return status?stop(s,pc?pc:0x123f44,status):GH_PLAYER_FRAME_OK;
   }
   if(p[0x621]){
-   if((flags&0x8000u)||(p[0x61f]&&value(p+0x608)>2.3561945f))
-    return stop(s,0x12c000,GH_PLAYER_FRAME_UNSUPPORTED);
-   if(!f->save.bytes||f->save.size<GH_CORE_SAVE_BYTES)return stop(s,0x1fb830,GH_PLAYER_FRAME_UNSUPPORTED);
-   int exhausted=!f->init->heat[0x10]&&!half(p+0x5e2)&&
-                 half(p+0x5e0)>=word(f->save.bytes+0x1d0);
-   if(exhausted&&!(sequence&0x20)){s->input_result=0;return GH_PLAYER_FRAME_OK;}
-   if(half(p+0x5e2)){sh(p+0x5e2,0);sh(p+0x5e0,0);}
-   p[0x2f4]=p[0x2f6]=p[0x2f7]=0;p[0x2f5]=0xb;
-   s->input_result=1;
-   return GH_PLAYER_FRAME_OK;
+   const gh_player_frame_status status=gh_player_square_input_00123fc8(
+       &f->player->view,f->save,f->init,1,&s->input_result,&pc);
+   return status?stop(s,pc?pc:0x123fc8,status):GH_PLAYER_FRAME_OK;
   }
  }
  if(sequence&0x40){
