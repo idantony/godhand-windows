@@ -7,7 +7,9 @@ static inline int gh_r301_guard_death_resource(const gh_actor_motion_bindings *b
 {
   if (!gh_r301_cannon_wait_resource(b) || b->model->enemy_entry->request.entry_number != 8)
     return 0;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)b->model->enemy_entry;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(b->model->enemy_entry);
+  if (!a)
+    return 0;
   if (a->timers.held)
     return gh_r301_cannon_armed_resource(b);
   return !a->timers.room_weapon_handle && gh_enemy_timers_loose_chain_is_registered(&a->timers);
@@ -17,7 +19,9 @@ static inline int gh_r205_carrier_amplified_receipt(const gh_actor_motion_bindin
   if (!gh_r205_carrier_resource(b)&&!gh_r301_guard_death_resource(b))
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   const uint8_t *p = b->model->root.bytes;
   const gh_title_player_view *from = a->r200_square.source;
   const gh_object_source_witness *r = &a->r200_square.resource, *now = &e->resource.source;

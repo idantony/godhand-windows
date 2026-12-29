@@ -170,18 +170,20 @@ static void roulette_command(context *c,gh_game_services_scene_view *scene)
   if(trial>=6)memcpy(player+(trial==6?0x698:0x6a0),&(uint32_t){1},4);
   uint8_t before[0x1660];memcpy(before,player,sizeof(before));
   uint32_t frontier;
-  CHECK(gh_game_services_roulette_command_00125f38(c->services,trial?14:3,&frontier)==GH_SCENE_STEP_UNSUPPORTED&&
+  CHECK(gh_game_services_roulette_command_00125f38(c->services,trial<2?(trial?32:31):14,&frontier)==GH_SCENE_STEP_UNSUPPORTED&&
         frontier==(trial==6?0x12ac28u:trial==7?0x12b928u:0x125f38u)&&
         !memcmp(before,player,sizeof(before)));
  }
  memcpy(player,saved,sizeof(saved));c->bindings.work->room=original_room;
  c->sound_control.flags_b0=flags_b0;c->sound_control.flags_ac=flags_ac;
- puts("PASS original Roulette14 R100/R103/R104/R200 and Roulette11 R103 handoff and eight unchanged rejection cases");
+ puts("PASS original Roulette handoffs, table bounds, state and retry guards");
 }
 int main(int argc,char**argv){
  gh_disc*disc;CHECK(argc==2&&gh_disc_open(argv[1],&disc)==GH_DISC_OK);size_t core_bytes,language_bytes;
  void*core=payload(disc,"etc/core.bin",&core_bytes),*language=payload(disc,"etc/core_usa.bin",&language_bytes);gh_bundle bundle;gh_bundle_entry idd;
  CHECK(gh_bundle_open(language,language_bytes,&bundle)==GH_BUNDLE_OK&&gh_id_find_language_data(&bundle,&idd)==GH_MENU_OK);
+ size_t elf_size=(size_t)gh_disc_boot_elf_size(disc);
+ uint8_t *elf=malloc(elf_size);CHECK(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_size));
  for(unsigned borrowed=0;borrowed<2;borrowed++){
   gh_boot_work work={0};work.language=1;work.room=0x20;gh_game_init_state*init=calloc(1,sizeof(*init));gh_stage_case1*stage=calloc(1,sizeof(*stage));gh_id_state*id=calloc(1,sizeof(*id));
   gh_game_children*children=NULL,*original_child=NULL;gh_id_state*id_global=id;gh_id_runtime*runtime;gh_font_state font={0};gh_menu_state menu={0};gh_heap*heap;gh_dvd_jobs dvd;
@@ -194,7 +196,34 @@ int main(int argc,char**argv){
   assets=(gh_game_assets){.work=&work,.dvd=&dvd,.heap=heap,.threads=threads};loop=(gh_game_loop){.work=&work,.threads=threads};
   uint8_t em_set_first_byte=0xa5;context c={.disc=disc};gh_movie_pool*movie_pool;CHECK(gh_movie_pool_create_002b4960(&movie_pool)==GH_MOVIE_OK);CHECK(gh_audio_registry_create(&c.audio)==GH_AUDIO_OK);assets.sound_context=&c;assets.sound_startup=sound;
   gh_camera_envelope camera={.loaded=1};
-  c.bindings=(gh_game_services_bindings){.camera_envelope=&camera,.assets=&assets,.loop=&loop,.init=init,.stage=stage,.children=&children,.save=save,.rate=&rate,.work=&work,.threads=threads,.id=id,.id_global=&id_global,.runtime=&runtime,.font=&font,.menu=&menu,.core_bin=core,.core_bin_size=core_bytes,.language=&bundle,.sound_control=&c.sound_control,.movie_pool=movie_pool,.audio_registry=c.audio,.em_set_first_byte=&em_set_first_byte,.sound_scene=&c.sound_scene,.event=&c.event,.display=&c.display,.fade=&c.fade};
+  c.bindings = (gh_game_services_bindings){.boot_elf = elf,
+                                           .boot_elf_bytes = elf_size,
+                                           .camera_envelope = &camera,
+                                           .assets = &assets,
+                                           .loop = &loop,
+                                           .init = init,
+                                           .stage = stage,
+                                           .children = &children,
+                                           .save = save,
+                                           .rate = &rate,
+                                           .work = &work,
+                                           .threads = threads,
+                                           .id = id,
+                                           .id_global = &id_global,
+                                           .runtime = &runtime,
+                                           .font = &font,
+                                           .menu = &menu,
+                                           .core_bin = core,
+                                           .core_bin_size = core_bytes,
+                                           .language = &bundle,
+                                           .sound_control = &c.sound_control,
+                                           .movie_pool = movie_pool,
+                                           .audio_registry = c.audio,
+                                           .em_set_first_byte = &em_set_first_byte,
+                                           .sound_scene = &c.sound_scene,
+                                           .event = &c.event,
+                                           .display = &c.display,
+                                           .fade = &c.fade};
   c.gate=(gh_game_gate){.work=&work,.dvd=&dvd,.threads=threads,.game_state=loop.game_state};int32_t slot;
   CHECK(gh_task_threads_start(threads,0,main_task,&c,0,&slot)==GH_THREAD_OK&&slot==0);
   CHECK(gh_task_threads_start(threads,2,assets_task,&c,0,&slot)==GH_THREAD_OK&&slot==2);
@@ -241,5 +270,11 @@ int main(int argc,char**argv){
   CHECK(gh_movie_pool_destroy(movie_pool)==GH_MOVIE_OK);gh_audio_registry_destroy(c.audio);free(init);free(stage);free(id);
   printf("services %s child identity: true GameMain0/1/2/3,443entries40runs, assets finished %u ticks, realcase3complete->state4boundary2A6690, all owned resources released\n",borrowed?"borrowed":"owned",visits);
  }
- free(core);free(language);gh_disc_close(disc);puts("PASS actual GameMain/DVD/audio/assets integrated services, canonical identity, nested Scenario lifetime and safe cleanup");return 0;
+ free(elf);
+ free(core);
+ free(language);
+ gh_disc_close(disc);
+ puts(
+     "PASS actual GameMain/DVD/audio/assets integrated services, canonical identity, nested Scenario lifetime and safe cleanup");
+ return 0;
 }

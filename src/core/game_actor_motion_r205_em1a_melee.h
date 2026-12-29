@@ -8,7 +8,9 @@ static inline __attribute__((unused)) int gh_r205_em1a_melee_resource(const gh_a
 {
   if (!gh_r205_em1a_resource(b) || b->model->enemy_entry->request.entry_number != 4)
     return 0;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)b->model->enemy_entry;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(b->model->enemy_entry);
+  if (!a)
+    return 0;
   const uint8_t *p = b->model->root.bytes;
   return a->stage == 13 && b->model->motion_owner == &a->motion.motion && !a->timers.held &&
          !a->timers.loose && !a->timers.room_weapon_handle && !a->timers.room_weapon_factory &&

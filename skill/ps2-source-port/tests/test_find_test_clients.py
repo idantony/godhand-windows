@@ -18,6 +18,16 @@ class ChangedSymbols(unittest.TestCase):
 """
         self.assertEqual(changed_symbols(diff), {"gh_actor_hit"})
 
+    def test_unrelated_header_context_and_callback_typedef(self):
+        diff = """@@ -4,0 +5 @@ int gh_earlier(void);
++int gh_current(void);
+@@ -14,0 +16 @@ typedef gh_scene_status (*gh_callback)(void *,uint32_t
++typedef gh_scene_status (*gh_callback)(void *, unsigned);
+@@ -20 +22 @@ static int gh_previous(void){return 0;}
++/* Changed comment */
+"""
+        self.assertEqual(changed_symbols(diff), {"gh_current"})
+
     def test_signatures_headers_and_fragments(self):
         diff = """diff --git a/src/x.h b/src/x.h
 @@ -1 +1 @@

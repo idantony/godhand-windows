@@ -17373,32 +17373,15 @@ gh_scene_step_status gh_game_services_roulette_command_00125f38(gh_game_services
  if(!s||!frontier)return GH_SCENE_STEP_ARGUMENT;
  *frontier=0x125f38;
  gh_title_player_view *player=&s->title_player.view;
- if(!s->b.work||!gh_scene_roulette_choice(s->b.work->room,command))return GH_SCENE_STEP_UNSUPPORTED;
- if(gh_roulette_r103_target_choice(command)){
-  if(!player->bytes||player->size<0x644)return GH_SCENE_STEP_UNSUPPORTED;
-  const uint32_t handle=u32(player->bytes+0x640);gh_enemy_ems_live live={0};
-  if(handle&&gh_enemy_ems_live_at(s->enemies,handle,&live))return GH_SCENE_STEP_UNSUPPORTED;
-  return gh_roulette_r103_target_command(command,roulette_end_sound,s,&live,s->b.work,s->b.init,handle,player,
-   &s->player_target_644,s->b.boot_elf,s->b.boot_elf_bytes,frontier);
- }
- uint8_t *p=player->bytes;
- /* 126250 and 1262C8 do not check distance or rotate a target. */
- if(!p||player->size<0x1660||
-    p[0x2f4]||p[0x2f5]!=0x2b||p[0x2f6]!=1||p[0x2f7]||!s->b.sound_control)
-  return GH_SCENE_STEP_UNSUPPORTED;
- if(u32(p+0x698)||u32(p+0x6a0)){
-  *frontier=u32(p+0x698)?0x12ac28:0x12b928;
-  return GH_SCENE_STEP_UNSUPPORTED;
- }
- const gh_scene_step_status ended=roulette_end_sound(s,p,frontier);
- if(ended)return ended;
- p[0x2f4]=0;p[0x2f5]=command==11?0x29:0x23;p[0x2f6]=0;p[0x2f7]=0;
- memset(p+0x165c,0,4);
- const uint32_t cooldown=0x41f00000u;
- memcpy(p+0x54c,&cooldown,4);
- if(u32(p+0x640))p[0x648]=0x5a;
- *frontier=0;
- return GH_SCENE_STEP_OK;
+ if (!player->bytes || player->size < 0x1660)
+   return GH_SCENE_STEP_UNSUPPORTED;
+ const uint32_t handle = u32(player->bytes + 0x640);
+ gh_enemy_ems_live live = {0};
+ if (handle && s->enemies && gh_enemy_ems_live_at(s->enemies, handle, &live))
+   live = (gh_enemy_ems_live){0};
+ const gh_player_target_bindings targets = gh_game_services_scene_targets(s);
+ return gh_roulette_command_00125f38(command, roulette_end_sound, s, &live, s->b.work, handle,
+                                     &s->player_target_644, &targets, frontier);
 }
 
 /* Original placed-item callback 2DB978 enters the ordinary 1C24E8 pickup state. */
@@ -17793,7 +17776,7 @@ static gh_player_frame_status player_roulette_time_scale(void *context,uint32_t 
  gh_effects_frame_globals *globals=s->b.effects_globals;
  gh_sound_control *sound=s->b.sound_control;
  if(!globals||!s->b.init||!sound||!sound->initialized)return GH_PLAYER_FRAME_ARGUMENT;
- if(factor!=0x3cf5c28fu&&factor!=0x3dcccccdu)return GH_PLAYER_FRAME_UNSUPPORTED;
+ if(factor!=0x3cf5c28fu&&factor!=0x3dcccccdu&&factor!=0x3e4ccccdu&&factor!=0x3d4ccccdu)return GH_PLAYER_FRAME_UNSUPPORTED;
  if(gh_effects_frame_set_speed_00292f38(globals,s->b.init,
      &globals->canonical_ratio_754c48,factor))
   return GH_PLAYER_FRAME_UNSUPPORTED;
@@ -17809,16 +17792,12 @@ static const gh_title_player_view *player_roulette_target_owner(void *context,ui
 {
  gh_game_services *s=context;
  gh_enemy_ems_live live;
- const unsigned room=s->b.work->room;
- if(!gh_reel_scene_bound(room)||gh_enemy_ems_live_at(s->enemies,handle,&live)||
-    !live.actor)return NULL;
- if(room==0x103)return gh_roulette_r103_owner(&live,s->b.work,s->b.init,handle);
- if(room==0x100)return live.model&&(live.enemy202||live.devil)?&live.actor->view:NULL;
- if(!live.enemy202)return NULL;
- const gh_enemy_request *request=&live.enemy202->entry.request;
- if(room==0x104&&!gh_enemy203_is_r104_entry(request,room))return NULL;
- if(room==0x200&&!gh_enemy201_is_r200_entry(request,room))return NULL;
- return &live.actor->view;
+ if (gh_enemy_ems_live_at(s->enemies, handle, &live) || !live.actor)
+   return NULL;
+ /* Transformed actors have their own factory and lifetime. */
+ if (live.devil)
+   return s->b.work->room == 0x100 && live.model ? &live.actor->view : NULL;
+ return gh_roulette_target_owner(&live, s->b.work, s->b.init, handle);
 }
 
 static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_frame_effect_request*r,uint32_t*f){
@@ -17856,9 +17835,7 @@ static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_
   const gh_player_tail_target_slot *slot=&s->player_target_644;
   gh_enemy_ems_live live;
   const uint8_t *player=s->title_player.view.bytes;
-  const int room_target=(s->b.work->room==0x100||s->b.work->room==0x103||s->b.work->room==0x104||s->b.work->room==0x200)&&
-      player_roulette_target_owner(s,slot->expected_guest_token)==r->actor;
-  if(!room_target||player[0x2f4]||player[0x2f5]!=0x2b||
+  if(player_roulette_target_owner(s,slot->expected_guest_token)!=r->actor||player[0x2f4]||player[0x2f5]!=0x2b||
      slot->view!=r->actor||!slot->expected_guest_token||r->parameter_bits||r->kind!=0x61||
      r->mode!=6||r->selector!=-1||r->sequence_scale||
      gh_enemy_ems_live_at(s->enemies,slot->expected_guest_token,&live)||

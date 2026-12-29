@@ -10,7 +10,9 @@ static inline int gh_r702_corpse19_parameters(const gh_actor_motion_bindings *b,
       b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
       b->borrowed_resource_handle || b->borrowed_resource_snapshot_known)
     return 0;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)b->model->enemy_entry;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(b->model->enemy_entry);
+  if (!a)
+    return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned state = gh_r702_word(p + 0x2f4) & 0xffffu;
   return a->motion.motion.b.model == b->model && b->model->motion_owner == &a->motion.motion &&

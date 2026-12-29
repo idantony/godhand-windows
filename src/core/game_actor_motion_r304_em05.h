@@ -19,7 +19,9 @@ static inline int gh_r304_em05_resource(const gh_actor_motion_bindings *b)
       b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
       b->borrowed_resource_handle || b->borrowed_resource_snapshot_known)
     return 0;
-  const gh_enemy_actor *actor = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *actor = gh_enemy_actor_from_entry(e);
+  if (!actor)
+    return 0;
   if (actor->stage != 13 || m->motion_owner != &actor->motion.motion)
     return 0;
   const uint8_t *p = m->root.bytes;

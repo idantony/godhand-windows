@@ -1,3 +1,4 @@
+#include "disc.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_counter_timer.h"
 #include "game_enemy_entry.h"
@@ -9,6 +10,8 @@
 #include <string.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"FAIL%d dep%X rank%u skip%u seed%u %s\n",__LINE__,dependency,rank,skip,seed,#x);exit(1);}}while(0)
 static unsigned dependency,rank,skip,seed;
+static uint8_t *elf;
+static size_t elf_size;
 static uint32_t word(const void *p){uint32_t n;memcpy(&n,p,4);return n;}
 static void put(void *p,uint32_t n){memcpy(p,&n,4);}
 static void half(void *p,uint16_t n){memcpy(p,&n,2);}
@@ -39,6 +42,7 @@ static void fixture(gh_enemy_actor *enemy,gh_game_init_state *init,gh_boot_work 
  C(!gh_title_player_construct_00107e40(player_raw,GH_TITLE_PLAYER_BYTES,player));half(player_raw+0x2fe,0x100);
  enemy->entry.object.view=(gh_title_player_view){.bytes=raw,.size=0x1980,.alias_f0=raw+0xb0,.original_vtable214=0x4479c8};
  *work=(gh_boot_work){0};work->room=0x103;enemy->entry.b.work=work;enemy->entry.b.init=init;
+ enemy->entry.b.boot_elf=elf;enemy->entry.b.boot_elf_bytes=elf_size;
  enemy->entry.request=(gh_enemy_request){.object_kind=0x204,.dependency_kind=(uint16_t)dependency,
   .entry_number=(uint8_t)(dependency==0x20a?4:dependency-0x214),.appearance=(uint8_t)(dependency==0x20a?24:15),.flags=0x14000000};
  C(gh_enemy204_is_r103_entry(&enemy->entry.request,work->room));
@@ -246,39 +250,79 @@ static void check_staged_delay(void)
  puts("PASS 274238 staged stream, four delay profiles, 80 rank/FEnv cases and four atomic rejects");
 }
 int main(int argc,char **argv){
- if(argc>2)return 2;const int bosses=argc==2&&!strcmp(argv[1],"boss");const int em0a=argc==2&&!strcmp(argv[1],"em0a");
- const unsigned deps[]={0x20a,0x214,0x215},seeds[]={123,7,0xdeadbeef};
- const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
- gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));gh_game_init_state *init=malloc(sizeof(*init));
- gh_boot_work work;uint8_t raw[0x1980],player_raw[GH_TITLE_PLAYER_BYTES];gh_title_player_view player;probe observed;unsigned cases=0;
- C(enemy&&init);
- check_staged_delay();
- boss_triangle(enemy,init);
- boss_square(enemy,init);
- for(unsigned d=0;d<3;d++){dependency=deps[d];if((bosses&&!d)||(em0a&&d))continue;
-  for(rank=1;rank<=5;rank++)for(skip=0;skip<2;skip++)for(unsigned s=0;s<3;s++)for(unsigned m=0;m<4;m++){
-   seed=seeds[s];fixture(enemy,init,&work,raw,&player,player_raw,&observed);
-   const unsigned normal[]={40,30,20,20,15},boss[]={10,8,6,6,5};
-   gh_game_mt expected=init->random;uint32_t draw=0,reset;
-   if(!skip&&rank<5)C(!gh_game_mt_next_0030f348(&expected,&draw));observed.before_sound=expected;
-   const uint32_t sentinel=0x7fc12345u,expected_timer=skip?sentinel:timer_bits((d?boss:normal)[rank-1],draw,rank<5);
-   put(raw+0x173c,sentinel);put(raw+0x16d0,0x04000002u|(skip?0x2000u:0));
-   put(raw+0x17c4,0x12345678);half(raw+0x17c8,0xabcd);half(raw+0x17ca,0x7654);raw[0x17bf]=0xa5;
-   gh_enemy202_hit_call call={.phase=15};uint32_t pc;
-   C(!fesetround(modes[m])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));
-   for(unsigned retry=0;retry<2;retry++){
-    C(gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x2cba48);
-    C(call.phase==42&&word(raw+0x173c)==expected_timer&&word(raw+0x2f4)==0x01006900u);
-    C(!memcmp(&init->random,&expected,sizeof(expected))&&raw[0x17bf]==0xa5&&word(raw+0x17c4)==0x12345678&&word(raw+0x17c8)==0x7654abcdu);
-    C(fegetround()==modes[m]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
-   }
-   observed.blocked=0;C(!gh_game_mt_next_0030f348(&expected,&reset));
-   C(!gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&!pc&&call.phase==5&&observed.calls==3);
-   C(!memcmp(&init->random,&expected,sizeof(expected))&&raw[0x17bf]==reset%3&&word(raw+0x17c4)==UINT32_MAX&&word(raw+0x17c8)==0x76540000u);
-   C(word(raw+0x173c)==expected_timer&&word(raw+0x16d0)==(0x04000002u|(skip?0x2000u:0)));
-   C(fegetround()==modes[m]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
-   C(!fesetround(FE_TONEAREST));C(!gh_game_object_pool_release_001fdfa8(init,&pc));cases++;
-  }
+  if (argc < 2 || argc > 3)
+    return 2;
+  const int bosses = argc == 3 && !strcmp(argv[2], "boss"), em0a = argc == 3 && !strcmp(argv[2], "em0a");
+  /* Post-counter standing reactions use both original dispatch tables. */
+  gh_disc *disc = NULL;
+  C(!gh_disc_open(argv[1], &disc));
+  elf_size = (size_t)gh_disc_boot_elf_size(disc);
+  elf = malloc(elf_size);
+  C(elf && !gh_disc_read_boot_elf(disc, 0, elf, elf_size));
+  gh_disc_close(disc);
+  const unsigned deps[] = {0x20a, 0x214, 0x215}, seeds[] = {123, 7, 0xdeadbeef};
+  const int modes[] = {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO};
+  gh_enemy_actor *enemy = calloc(1, sizeof(*enemy));
+  gh_game_init_state *init = malloc(sizeof(*init));
+  gh_boot_work work;
+  uint8_t raw[0x1980], player_raw[GH_TITLE_PLAYER_BYTES];
+  gh_title_player_view player;
+  probe observed;
+  unsigned cases = 0;
+  C(enemy && init);
+  check_staged_delay();
+  boss_triangle(enemy, init);
+  boss_square(enemy, init);
+  for (unsigned d = 0; d < 3; d++) {
+    dependency = deps[d];
+    if ((bosses && !d) || (em0a && d))
+      continue;
+    for (rank = 1; rank <= 5; rank++)
+      for (skip = 0; skip < 2; skip++)
+        for (unsigned s = 0; s < 3; s++)
+          for (unsigned m = 0; m < 4; m++) {
+            seed = seeds[s];
+            fixture(enemy, init, &work, raw, &player, player_raw, &observed);
+            const unsigned normal[] = {40, 30, 20, 20, 15}, boss[] = {10, 8, 6, 6, 5};
+            gh_game_mt expected = init->random;
+            uint32_t draw = 0, reset;
+            if (!skip && rank < 5)
+              C(!gh_game_mt_next_0030f348(&expected, &draw));
+            observed.before_sound = expected;
+            const uint32_t sentinel = 0x7fc12345u,
+                           expected_timer =
+                               skip ? sentinel : timer_bits((d ? boss : normal)[rank - 1], draw, rank < 5);
+            put(raw + 0x173c, sentinel);
+            put(raw + 0x16d0, 0x04000002u | (skip ? 0x2000u : 0));
+            put(raw + 0x17c4, 0x12345678);
+            half(raw + 0x17c8, 0xabcd);
+            half(raw + 0x17ca, 0x7654);
+            raw[0x17bf] = 0xa5;
+            gh_enemy202_hit_call call = {.phase = 15};
+            uint32_t pc;
+            C(!fesetround(modes[m]) && !feclearexcept(FE_ALL_EXCEPT) && !feraiseexcept(FE_DIVBYZERO));
+            for (unsigned retry = 0; retry < 2; retry++) {
+              C(gh_enemy202_hit_0020a178(&call, enemy, &player, rank, &pc) == GH_ACTOR_MOTION_UNSUPPORTED &&
+                pc == 0x2cba48);
+              C(call.phase == 42 && word(raw + 0x173c) == expected_timer &&
+                word(raw + 0x2f4) == 0x01006900u);
+              C(!memcmp(&init->random, &expected, sizeof(expected)) && raw[0x17bf] == 0xa5 &&
+                word(raw + 0x17c4) == 0x12345678 && word(raw + 0x17c8) == 0x7654abcdu);
+              C(fegetround() == modes[m] && fetestexcept(FE_ALL_EXCEPT) == FE_DIVBYZERO);
+            }
+            observed.blocked = 0;
+            C(!gh_game_mt_next_0030f348(&expected, &reset));
+            C(!gh_enemy202_hit_0020a178(&call, enemy, &player, rank, &pc) && !pc && call.phase == 5 &&
+              observed.calls == 3);
+            C(!memcmp(&init->random, &expected, sizeof(expected)) && raw[0x17bf] == reset % 3 &&
+              word(raw + 0x17c4) == UINT32_MAX && word(raw + 0x17c8) == 0x76540000u);
+            C(word(raw + 0x173c) == expected_timer &&
+              word(raw + 0x16d0) == (0x04000002u | (skip ? 0x2000u : 0)));
+            C(fegetround() == modes[m] && fetestexcept(FE_ALL_EXCEPT) == FE_DIVBYZERO);
+            C(!fesetround(FE_TONEAREST));
+            C(!gh_game_object_pool_release_001fdfa8(init, &pc));
+            cases++;
+          }
  }
  /* Existing host admission boundaries are retained, even when flag2000 is set. */
  dependency=0x214;rank=1;skip=1;seed=123;
@@ -292,5 +336,11 @@ int main(int argc,char **argv){
   C(!observed.calls&&!memcmp(&before,&init->random,sizeof(before))&&word(raw+0x173c)==0x7fc12345);
   C(!gh_game_object_pool_release_001fdfa8(init,&pc));rank=1;
  }
- free(init);free(enemy);printf("PASS R103 counter timer %u cases: dep20A vs214/215 all ranks1..5,3seeds,4FEnv,2000 skip,2 cue pauses, exact MT order/widths and7 retained admission rejects; typed continuation fixture, not gameplay replay\n",cases);return 0;
+ free(elf);
+ free(init);
+ free(enemy);
+ printf(
+     "PASS R103 counter timer %u cases: dep20A vs214/215 all ranks1..5,3seeds,4FEnv,2000 skip,2 cue pauses, exact MT order/widths and7 retained admission rejects; typed continuation fixture, not gameplay replay\n",
+     cases);
+ return 0;
 }

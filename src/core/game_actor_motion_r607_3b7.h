@@ -10,7 +10,9 @@ static inline int gh_r607_3b7_resource(const gh_actor_motion_bindings *b)
   if (!gh_r607_lighter_resource(b))
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   if (a->stage != 13 || b->model->motion_owner != &a->motion.motion || a->timers.loose ||
       a->timers.room_weapon_factory || a->timers.room_weapon_stage || a->timers.room_weapon_handle ||
       a->timers.room_weapon_drop_stage || gh_r607_light_word(b->model->root.bytes + 0x6ec) ||

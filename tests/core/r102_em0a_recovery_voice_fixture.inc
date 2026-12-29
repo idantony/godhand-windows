@@ -118,49 +118,80 @@ static void check_registered_em0a_wall_voice(gh_enemy_entry *entry,gh_audio_regi
  memcpy(p+0x2f4,&(uint32_t){0x00030401},4);memcpy(p+0x17b4,&(uint32_t){80},4);
  memcpy(p+0x54a,&(uint16_t){34},2);
  const gh_actor_motion_bindings good=motion.b;recorded_voice reference={0};
- for(unsigned test=0;test<12;++test){
-  entry->published=1;motion.b=good;motion.sequence_valid=1;
-  p[0x2f6]=3;p[0x2f7]=(uint8_t)(test==1);
-  const size_t row=p[0x2f7]?0x59c:0x578;
-  memcpy(&motion.motion.offset,entry->resource.bytes+row,4);
-  memcpy(&motion.sequence_offset,entry->resource.bytes+row+4,4);
-  if(test==2)entry->published=0;
-  if(test==3)motion.b.resource++;
-  if(test==4)motion.sequence_offset++;
-  if(test==5)motion.motion.offset++;
-  if(test==6)p[0x2f6]=2;
-  if(test==7)p[0x2f7]=2;
-  if(test==8)motion.sequence_valid=0;
-  if(test==9)model->motion_owner=NULL;
-  if(test==10)memcpy(p+0x54a,&(uint16_t){0},2);
-  gh_se_voice_engine *voices=new_engine(registry,disc,control,elf,elf_bytes);
-  uint32_t handle=0;const unsigned before=transport.count;
-  gh_voice_status status=gh_se_voice_request_attached(voices,model,&handle,model,test==11?1:-1,0,7,0,0,
-   attached_sequence_probe,NULL,NULL,NULL,&handle);
-  if(test>=2){
-   if(!status&&handle)status=gh_sound_control_flush_se_002ca5d8(control,voices);
-   CHECK(status==GH_VOICE_UNSUPPORTED&&transport.count==before);
-  }else{
-   if(status)fprintf(stderr,"EM0A wall request %u PC%08x\n",status,gh_se_voice_frontier(voices));
-   CHECK(!status&&handle&&voice_info(voices,handle).pending);
-   uint32_t duplicate=99;
-   CHECK(!gh_se_voice_request_attached(voices,model,&duplicate,model,-1,0,7,0,0,
-    attached_sequence_probe,NULL,NULL,NULL,&duplicate)&&!duplicate);
-   if(test==1){transport.fail_next=1;
-    CHECK(gh_sound_control_flush_se_002ca5d8(control,voices)==GH_VOICE_PLATFORM&&
-     transport.count==before&&voice_info(voices,handle).pending);}
-   CHECK(!gh_sound_control_flush_se_002ca5d8(control,voices)&&transport.count==before+1);
-   const gh_se_voice_info info=voice_info(voices,handle);
-   const recorded_voice actual=transport.voices[info.native_voice-1];
-   CHECK(!info.pending&&info.bank==0&&info.program==7&&actual.channels==2&&actual.frames&&actual.nonzero);
-   if(!test)reference=actual;
-   else CHECK(actual.frames==reference.frames&&actual.hash==reference.hash);
-  }
-  gh_se_voice_destroy(voices);CHECK(!model->sound_borrowers);
-  model->motion_owner=&motion;memcpy(p+0x54a,&(uint16_t){34},2);
+ for (unsigned test = 0; test < 16; ++test) {
+   /* Stage zero pays 80 on contact then 10 at the wall, leaving 34.
+   * A stale ledger or missing wall table must reject the voice. */
+   memcpy(p + 0x17ac, &(uint32_t){test == 12 ? 123 : 124}, 4);
+   entry->b.boot_elf_bytes = test == 13 ? 0 : elf_bytes;
+   entry->published = 1;
+   motion.b = good;
+   motion.sequence_valid = 1;
+   /* 43F110/43F310 for dep20A lead to 2512C8/25144C. The default
+   * 578/59C rows are different clips and cannot authorize this cue. */
+   p[0x2f6] = 3;
+   p[0x2f7] = (uint8_t)(test == 1 || test == 15);
+   const size_t row = test >= 14 ? (p[0x2f7] ? 0x59c : 0x578) : (p[0x2f7] ? 0xa50 : 0xa30);
+   memcpy(&motion.motion.offset, entry->resource.bytes + row, 4);
+   memcpy(&motion.sequence_offset, entry->resource.bytes + row + 4, 4);
+   if (test == 2)
+     entry->published = 0;
+   if (test == 3)
+     motion.b.resource++;
+   if (test == 4)
+     motion.sequence_offset++;
+   if (test == 5)
+     motion.motion.offset++;
+   if (test == 6)
+     p[0x2f6] = 2;
+   if (test == 7)
+     p[0x2f7] = 2;
+   if (test == 8)
+     motion.sequence_valid = 0;
+   if (test == 9)
+     model->motion_owner = NULL;
+   if (test == 10)
+     memcpy(p + 0x54a, &(uint16_t){0}, 2);
+   gh_se_voice_engine *voices = new_engine(registry, disc, control, elf, elf_bytes);
+   uint32_t handle = 0;
+   const unsigned before = transport.count;
+   gh_voice_status status =
+       gh_se_voice_request_attached(voices, model, &handle, model, test == 11 ? 1 : -1, 0, 7, 0, 0,
+                                    attached_sequence_probe, NULL, NULL, NULL, &handle);
+   if (test >= 2) {
+     if (!status && handle)
+       status = gh_sound_control_flush_se_002ca5d8(control, voices);
+     CHECK(status == GH_VOICE_UNSUPPORTED && transport.count == before);
+   } else {
+     if (status)
+       fprintf(stderr, "EM0A wall request %u PC%08x\n", status, gh_se_voice_frontier(voices));
+     CHECK(!status && handle && voice_info(voices, handle).pending);
+     uint32_t duplicate = 99;
+     CHECK(!gh_se_voice_request_attached(voices, model, &duplicate, model, -1, 0, 7, 0, 0,
+                                         attached_sequence_probe, NULL, NULL, NULL, &duplicate) &&
+           !duplicate);
+     if (test == 1) {
+       transport.fail_next = 1;
+       CHECK(gh_sound_control_flush_se_002ca5d8(control, voices) == GH_VOICE_PLATFORM &&
+             transport.count == before && voice_info(voices, handle).pending);
+     }
+     CHECK(!gh_sound_control_flush_se_002ca5d8(control, voices) && transport.count == before + 1);
+     const gh_se_voice_info info = voice_info(voices, handle);
+     const recorded_voice actual = transport.voices[info.native_voice - 1];
+     CHECK(!info.pending && info.bank == 0 && info.program == 7 && actual.channels == 2 && actual.frames &&
+           actual.nonzero);
+     if (!test)
+       reference = actual;
+     else
+       CHECK(actual.frames == reference.frames && actual.hash == reference.hash);
+   }
+   gh_se_voice_destroy(voices);
+   CHECK(!model->sound_borrowers);
+   model->motion_owner = &motion;
+   memcpy(p + 0x54a, &(uint16_t){34}, 2);
  }
+ entry->b.boot_elf_bytes=elf_bytes;
  entry->published=1;model->motion_owner=old_owner;work->room=old_room;memcpy(p,saved,model->root.size);
- printf("PASS registered EM0A wall CORE7 both real rows, stereo PCM%016llx frames%zu,10 rejects, duplicate and endpoint retry\n",
+ printf("PASS registered EM0A wall CORE7 A30/A50, stereo PCM%016llx frames%zu,14 rejects, duplicate and endpoint retry\n",
   (unsigned long long)reference.hash,reference.frames);
 }
 
@@ -180,9 +211,17 @@ static void check_r102_em0a_charge_start_voice(gh_audio_registry *registry,gh_di
     gh_boot_work work={.room=0x102};int present;uint32_t fog=0,pc;
     CHECK(!gh_enemy202_allocate_003130e0(&entry->object,heap,&work,&present)&&present);
     uint8_t *actor=entry->object.view.bytes;
-    entry->b=(gh_enemy_entry_bindings){.init=init,.pools=&pools,.work=&work};
+    entry->b=(gh_enemy_entry_bindings){.init=init,.pools=&pools,.work=&work,.boot_elf=elf,.boot_elf_bytes=elf_bytes};
     entry->request=(gh_enemy_request){.object_kind=0x202,.dependency_kind=0x20a,.entry_number=2};
-    entry->resource=(gh_object_view){.bytes=resource,.size=en,.file_extent=en,.file_extent_known=1,.kind=0x202};
+    gh_stage_slots slots = {0};
+    gh_game_objects *objects = NULL;
+    int added = 0;
+    CHECK(!gh_game_objects_create(&slots, 1, &objects) && !gh_stage_slots_reset(&slots, heap));
+    CHECK(!gh_game_objects_add_pinned_001fece0(objects, 0x202, resource, en, &added) && added);
+    CHECK(!gh_game_objects_set_file_extent(objects, 0x202, resource, en));
+    entry->b.room_objects = objects;
+    entry->resource_from_room = 1;
+    CHECK(!gh_game_objects_find(objects, 0x202, &entry->resource));
     memcpy(actor+0x564,&(uint32_t){0x20a},4);memcpy(actor+0x2fe,&(uint16_t){0x202},2);
     memcpy(actor+0x640,&(uint16_t){2},2);actor[0x1650]=5;
     CHECK(!gh_enemy_model_initialize_00208268(&entry->initialize.model,&entry->object.view,
@@ -216,8 +255,10 @@ static void check_r102_em0a_charge_start_voice(gh_audio_registry *registry,gh_di
         gh_se_voice_destroy(voices);CHECK(!model->sound_borrowers);
     }
     entry->published=1;
+    CHECK(gh_enemy_entry_model_has_registered_resource(model));
     check_registered_em0a_wall_voice(entry,registry,disc,control,elf,elf_bytes);
     CHECK(!gh_enemy_entry_abort_prefix(entry));free(entry);free(init);
+    gh_game_objects_destroy(objects);
     CHECK(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
     free(resource);free(room);
     puts("PASS R102 registered charge1A00 program6, original EM0A slot5 and four phase/owner negatives");

@@ -9,7 +9,9 @@ static inline int gh_r205_carrier_attack_resource(const gh_actor_motion_bindings
   if(gh_r301_cannon_attack_resource(b))return 1;
   if (!gh_r205_carrier_resource(b))
     return 0;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)b->model->enemy_entry;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(b->model->enemy_entry);
+  if (!a)
+    return 0;
   return b->model->enemy_entry->request.entry_number ? !a->timers.held : gh_r205_carrier_368(b);
 }
 static inline unsigned gh_r205_carrier_attack_pair(const gh_actor_motion_bindings *b, size_t mot,

@@ -45,7 +45,9 @@ static inline __attribute__((unused)) int gh_r205_carrier_368(const gh_actor_mot
   if (!gh_r205_carrier_resource(b) || b->model->enemy_entry->request.entry_number)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(&a->timers);
   gh_object_view r;
   return !a->timers.loose && !a->timers.room_weapon_handle && !a->timers.room_weapon_factory &&

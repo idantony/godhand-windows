@@ -33,7 +33,7 @@ static inline int gh_r700_em0f_grenade_air_parameters(const gh_actor_motion_bind
     return 0;
   const uint8_t *p = b->model->root.bytes;
   if (p[0x17c3] > 1 || flags != 2u * p[0x17c3] ||
-      !gh_enemy_r700_grenade_retained((const gh_enemy_actor *)(const void *)b->model->enemy_entry))
+      !gh_enemy_r700_grenade_retained(gh_enemy_actor_from_entry(b->model->enemy_entry)))
     return 0;
   const unsigned state = gh_r702_word(p + 0x2f4) & 65535u;
   if (state == 0x801 && p[0x2f7] == 2 && p[0x2f6] <= 5 && blend == 3) {

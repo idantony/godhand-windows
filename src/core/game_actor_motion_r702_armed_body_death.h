@@ -9,7 +9,9 @@ static inline int gh_r702_armed_body_death_parameters(const gh_actor_motion_bind
   if (!gh_r702_armed_binding(b) || start || blend != 5 || flags || b->borrowed_resource_owner ||
       b->borrowed_resource_entry || b->borrowed_resource_pools || b->borrowed_resource_handle)
     return 0;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)b->model->enemy_entry;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(b->model->enemy_entry);
+  if (!a)
+    return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned mode = gh_r702_word(p + 0x2f4) & 0xffffu;
   return gh_enemy_r702_armed_body_retained(a) && a->motion.motion.b.model == b->model &&

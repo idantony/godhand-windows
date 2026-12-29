@@ -9,7 +9,9 @@ static inline int gh_r301_em0c_square_death_paid(const gh_actor_motion_bindings 
   if (!gh_r301_em0c_jump_resource(b))
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned before = gh_r702_word(p + 0x17ac), paid = gh_r702_word(p + 0x17b4);
   if (a->stage != 13 || b->model->motion_owner != &a->motion.motion || a->timers.held || a->timers.loose ||

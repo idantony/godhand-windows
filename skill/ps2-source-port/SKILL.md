@@ -439,7 +439,16 @@ default branch and any recovery or guard calls that run before the jump.
 Use `scripts/group-dispatch-targets.py BOOT.ELF ADDRESS COUNT --first 1`
 for absolute little-endian ELF32 tables. If reading an embedded ELF, pass
 the verified file offset and length via `--image-offset` and `--image-bytes`.
-Group selectors by destination. Compare stores, fall-through and delay slots
+Group selectors by destination. For a function-pointer field inside a record,
+set the address to that field and pass the record size via --stride. Use
+--compare-words 512 to also find different destinations with matching MIPS
+instruction structure through the first return and its delay slot. Review each
+reported difference, including resource offsets, both slowdowns, action costs,
+and the order of interruptible calls. The comparison is only a lead. Check
+early exits and shared tails separately before merging behavior. Preserve the
+factory's typed owner on a common actor prefix. An independently registered
+model can lack combat fields beyond that prefix. Test both layouts.
+Compare stores, fall-through and delay slots
 across related tables. Reuse equivalent writes, including paths that preserve
 an in-progress animation. Keep player, NPC and environmental source checks
 at the point of contact. Read the original selector data from the supplied

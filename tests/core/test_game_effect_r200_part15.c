@@ -73,6 +73,8 @@ static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,i
  const int r101_card=room_id==0x101&&(stamp==9||stamp==10||stamp==11||stamp==21)&&(member==0x2c||member==0x2b||member==0x31||member==0x46||member==0x5a);
  const int default_em00=room_id==0x100&&stamp==10&&(member==0x2c||member==0x5a||member==0x2b||member==0x46);
  gh_test_r200_entry*f=room_id==0x200?gh_test_r200_entry_create(d,stamp):gh_test_room_entry_create(d,room_id,"em/em02.dat",stamp);
+ /* This fixture owns only the common entry, with no enclosing actor. */
+ C(!gh_enemy_actor_from_entry(f->entry)&&!gh_enemy_actor_motion_owner(&f->entry->initialize.model.model));
  size_t cn;uint8_t*core=gh_test_r200_asset(d,"etc/core.dat",&cn);
  size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));
  gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,en));

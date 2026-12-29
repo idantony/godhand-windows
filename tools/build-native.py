@@ -1158,7 +1158,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("r103-registered-take", "tests/core/test_r103_registered_take.c", "iso"),
         ("game-enemy-first-damage", "tests/core/test_game_enemy_first_damage.c", "iso"),
         ("game-enemy-r102-rear-collateral", "tests/core/test_game_enemy_r102_rear_collateral.c", "elf"),
-        ("game-r103-counter-timer", "tests/core/test_game_r103_counter_timer.c", "none"),
+        ("game-r103-counter-timer", "tests/core/test_game_r103_counter_timer.c", "iso"),
         ("game-enemy-r104-ordinary", "tests/core/test_game_enemy_r104_ordinary.c", "iso"),
         ("game-enemy-motion", "tests/core/test_game_enemy_motion.c", "iso"),
         ("game-enemy-2ad", "tests/core/test_game_enemy_2ad.c", "iso"),

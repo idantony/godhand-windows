@@ -8,7 +8,7 @@ static inline int gh_r700_em24_getup_paid(const gh_actor_motion_bindings *b)
   return gh_r700_em0d_hurt_paid(b) ||
          (gh_r700_em24_recovery_binding(b) && b->model->root.bytes[0x17c3] <= 1 &&
           (b->model->root.bytes[0x54a] || b->model->root.bytes[0x54b]) &&
-          gh_enemy_r700_grenade_retained((const gh_enemy_actor *)(const void *)b->model->enemy_entry));
+          gh_enemy_r700_grenade_retained(gh_enemy_actor_from_entry(b->model->enemy_entry)));
 }
 /*442430[224-202]->257C14: bit200 chooses1788, otherwise1790.
  *Both use the same own MD1, zero start, ten-frame blend and release1. */

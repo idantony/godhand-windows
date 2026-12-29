@@ -21,7 +21,26 @@ def elf(targets=(0x1000, 0x1004, 0x1000)):
     return bytes(image)
 
 
+similar_handlers = runpy.run_path(str(script))["similar_handlers"]
+
+
 class GroupTargetsTests(unittest.TestCase):
+    def test_strided_records_and_bounded_candidates(self):
+        data = bytearray(elf((0x1000, 0xffff0000, 0x1010)))
+        for i in range(2):
+            struct.pack_into("<4I", data, 0x100 + 16*i, 0x24050007+i, 0x0c000456, 0x03e00008, 0)
+        targets = group_targets(data, 0x2000, 2, first=8, stride=8)
+        self.assertEqual(targets, {0x1000: [8], 0x1010: [9]})
+        self.assertEqual(list(similar_handlers(data, targets, 4)), [([0x1000, 0x1010], 4, [0])])
+        self.assertFalse(list(similar_handlers(data, targets, 3)))  # missing delay slot
+        for offset in (0x114, 0x11c):
+            variant = data.copy()
+            variant[offset] ^= 1
+            self.assertFalse(list(similar_handlers(variant, targets, 4)))
+        for stride in (0, 2, 7, 32):
+            with self.assertRaises(ValueError):
+                group_targets(data, 0x2000, 2, stride=stride)
+
     def test_groups_and_indices(self):
         image = elf()
         self.assertEqual(group_targets(image, 0x2000, 3),

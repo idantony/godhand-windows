@@ -27,7 +27,9 @@ static inline int gh_r201_em08_7c_dagger_source(const gh_enemy_entry *e, unsigne
     return 0;
   const gh_actor_model *model = &e->initialize.model.model;
   const gh_actor_motion *m = model->motion_owner;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   const uint8_t *p = e->object.view.bytes, *r = e->resource.bytes;
   unsigned occurrence;
   gh_bundle_entry md;

@@ -117,8 +117,8 @@ static gh_scene_step_status enemies(gh_game_scene_step*s,const gh_game_scene_ste
       (prompt->flags&0x201u)!=1u||prompt->kind!=3||prompt->life!=0x32)
     return fail(s,0x125f38,GH_SCENE_STEP_ARGUMENT,0);
    /* The original switch returns immediately for unselected 1F. */
-   if(prompt->unknown2c!=0x1f){
-    if(!gh_scene_roulette_choice(b->work->room,prompt->unknown2c)||!b->external)
+   if(prompt->unknown2c!=GH_REEL_EMPTY){
+    if((unsigned)prompt->unknown2c>=GH_REEL_EMPTY||!b->external)
      return fail(s,0x125f38,GH_SCENE_STEP_UNSUPPORTED,prompt->unknown2c);
     uint32_t pc=0;
     const gh_scene_step_status status=b->external(b->external_context,0x125f38,prompt->unknown2c,&pc);

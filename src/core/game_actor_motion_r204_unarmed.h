@@ -41,7 +41,9 @@ static inline int gh_r204_unarmed_md0_resource(const gh_actor_motion_bindings *b
       gh_enemy_bundle_find(e->resource.bytes, e->resource.file_extent, "MD", 0, &md) ||
       md.bytes != m->script.bytes || md.size != m->script.size)
     return 0;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   const uint8_t *p = m->root.bytes;
   return a->stage == 13 && m->motion_owner == &a->motion.motion && b->model->pools == e->b.pools &&
          gh_r204_md0_half(p + 0x2fe) == 0x205 && gh_r204_md0_word(p + 0x564) == 0x200 &&

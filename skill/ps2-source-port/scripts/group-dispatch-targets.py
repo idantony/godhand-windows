@@ -5,12 +5,10 @@ import re
 import struct
 
 
-def group_targets(image: bytes, address: int, count: int, first: int = 1) -> dict[int, list[int]]:
-    """Read an absolute jump table from a little-endian MIPS ELF32 file."""
+def file_lookup(image: bytes):
+    """Locate file-backed data and executable ranges in a MIPS ELF32 file."""
     if len(image) < 52 or image[:6] != b"\x7fELF\x01\x01" or struct.unpack_from("<H", image, 18)[0] != 8:
         raise ValueError("expected a little-endian MIPS ELF32 file")
-    if count < 1 or count > len(image) // 4 or address < 0 or address % 4:
-        raise ValueError("invalid table address or count")
     table = struct.unpack_from("<I", image, 28)[0]
     stride, number = struct.unpack_from("<HH", image, 42)
     if stride < 32 or table + number * stride > len(image):
@@ -30,15 +28,60 @@ def group_targets(image: bytes, address: int, count: int, first: int = 1) -> dic
                 return offset + pc - start
         raise ValueError(f"no suitable file-backed segment for {pc:#x}")
 
-    base = locate(address, 4 * count)
+    return locate
+
+
+def group_targets(image: bytes, address: int, count: int, first: int = 1,
+                  stride: int = 4) -> dict[int, list[int]]:
+    """Read absolute jump targets, including pointers in strided records."""
+    locate = file_lookup(image)
+    if count < 1 or count > len(image) // 4 or address < 0 or address % 4 or stride < 4 or stride % 4:
+        raise ValueError("invalid table address, stride or count")
+    base = locate(address, stride * (count - 1) + 4)
     groups = {}
     for index in range(count):
-        target = struct.unpack_from("<I", image, base + index * 4)[0]
+        target = struct.unpack_from("<I", image, base + index * stride)[0]
         if target % 4:
             raise ValueError(f"unaligned target for index {first + index:#x}")
         locate(target, 4, executable=True)
         groups.setdefault(target, []).append(first + index)
     return groups
+
+
+def similar_handlers(image, targets, limit):
+    """Suggest handler families, retaining all control transfers and the delay slot.
+
+    Only constant materialization and load/store offsets can differ. A first
+    return is a comparison boundary, never evidence of a complete function.
+    """
+    if not 3 <= limit <= 4096:
+        raise ValueError("handler comparison needs 3..4096 words")
+    locate = file_lookup(image)
+    # addiu, ori, lui, daddiu, lw, sw, lwc1, swc1
+    variable = {9, 13, 15, 25, 35, 43, 49, 57}
+    families = {}
+    entries = sorted(set(targets))
+    for index, pc in enumerate(entries):
+        stop = entries[index+1] if index+1 < len(entries) else 2**32
+        signature, words = [], []
+        for address in range(pc, min(stop, pc + limit * 4), 4):
+            try:
+                offset = locate(address, 4, executable=True)
+            except ValueError:
+                break
+            word, = struct.unpack_from("<I", image, offset)
+            words.append(word)
+            signature.append(word & 0xffff0000 if word >> 26 in variable else word)
+            if len(words) >= 2 and words[-2] == 0x03e00008:  # jr ra followed by its delay slot
+                if len(words) >= 3:
+                    families.setdefault(tuple(signature), []).append((pc, words))
+                break
+    for signature, group in families.items():
+        if len(group) < 2:
+            continue
+        offsets = [i * 4 for i in range(len(signature))
+                   if any(row[i] != group[0][1][i] for _, row in group[1:])]
+        yield [pc for pc, _ in group], len(signature), offsets
 
 
 def number(value):
@@ -51,6 +94,8 @@ def main():
     parser.add_argument("address", type=number, help="virtual address of the first table word")
     parser.add_argument("count", type=number)
     parser.add_argument("--first", type=number, default=1)
+    parser.add_argument("--stride", type=number, default=4, help="bytes between pointers")
+    parser.add_argument("--compare-words", type=number, help="compare handler prefixes through jr ra and delay slot")
     parser.add_argument("--cases", type=Path, help="compare with literal case labels in one native switch")
     parser.add_argument("--image-offset", type=number, default=0, help="ELF byte offset inside a local image")
     parser.add_argument("--image-bytes", type=number, help="exact embedded ELF file size")
@@ -66,7 +111,9 @@ def main():
             data = stream.read(size)
         if len(data) != size:
             raise ValueError("truncated ELF file")
-        groups = group_targets(data, args.address, args.count, args.first)
+        groups = group_targets(data, args.address, args.count, args.first, args.stride)
+        similar = (list(similar_handlers(data, groups, args.compare_words))
+                   if args.compare_words is not None else [])
         labels = None
         if args.cases:
             code = args.cases.read_text(encoding="utf-8")
@@ -77,6 +124,10 @@ def main():
     for target, indices in sorted(groups.items(), key=lambda item: (-len(item[1]), item[0])):
         note = "  no label" if labels is not None and target not in labels else ""
         print(f"{target:#010x}  {len(indices):4d}  {' '.join(map(hex, indices))}{note}")
+    for entries, words, offsets in similar:
+        sites = " ".join(map(hex, entries))
+        delta = " ".join(map(hex, offsets)) or "none"
+        print(f"Review {sites} ({words} words), changed byte offsets {delta}")
     if labels is not None:
         print(f"{len(groups.keys() - labels)} targets without a literal case label")
         return int(bool(groups.keys() - labels))

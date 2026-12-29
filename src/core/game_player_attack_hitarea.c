@@ -16,29 +16,52 @@ static gh_hitarea_status stop(uint32_t *frontier, uint32_t entry, gh_hitarea_sta
     return status;
 }
 
-int gh_player_command7_give_side(const gh_title_player_view *player,unsigned side)
+/* 111210 and 1114B0 differ only at the two 10A408/10A420 calls,
+ * the original animation pair and the two 292F38 factors. */
+static const gh_player_reel_attack reel_attacks[] = {
+    /* entry,  startup,    SEQ100,    motion,power, flags, action,shape,Give,cost,bind first,radial */
+    {0x10f1f0, 0, 0x3dcccccd, 0x0c8, 90, 0x123, 0x19, 0x0e, 0x1c, 1, 0, 1},
+    {0x111210, 0x3dcccccd, 0x3dcccccd, 0x19c, 400, 0x123, 0x1a, 0x0f, 0x1e, 2, 1, 0},
+    {0x1114b0, 0x3e4ccccd, 0x3d4ccccd, 0x614, 700, 0x123, 0x1b, 0x10, 0x1e, 2, 1, 0},
+    {0x112318, 0x3dcccccd, 0x3dcccccd, 0x218, 50, 10, 0x20, 0x16, 0x22, 1, 0, 0},
+};
+
+const gh_player_reel_attack *gh_player_reel_attack_for(uint32_t entry)
 {
-    if(!player||!player->bytes||player->size<=0x1684||side>1)return 0;
-    const uint8_t *p=player->bytes;
-    const uint32_t state=word(p+0x2f4);
-    return word(p+0x1660+side*4)==0x16&&player->original_vtable214==0x41d220&&
-        word(p+0x214)==0x41d220&&(word(p+0x2fe)&0xffffu)==0x100&&
-        ((state&0xff00ffffu)==0x2000u||state==0)&&p[0x1684]==1&&
-        word(p+0x1668+side*4)==50&&word(p+0x1670+side*4)==0x22&&
-        !word(p+0x1678+side*4)&&((unsigned)p[0x1680+side*2]|(unsigned)p[0x1681+side*2]<<8)==10;
+  for (size_t i = 0; i < sizeof(reel_attacks) / sizeof(*reel_attacks); ++i)
+    if (reel_attacks[i].entry == entry)
+      return &reel_attacks[i];
+  return NULL;
 }
 
-/* Normal 10F1F0. The animation may already have ended before 10A438. */
+static int reel_give_side(const gh_title_player_view *player, unsigned side, unsigned shape)
+{
+  if (!player || !player->bytes || player->size <= 0x1684 || side > 1)
+    return 0;
+  const uint8_t *p = player->bytes;
+  if (player->original_vtable214 != 0x41d220 || word(p + 0x214) != 0x41d220 ||
+      (word(p + 0x2fe) & 0xffffu) != 0x100 || p[0x1684] != 1 || word(p + 0x1660 + 4 * side) != shape ||
+      word(p + 0x1678 + 4 * side))
+    return 0;
+  const uint32_t state = word(p + 0x2f4);
+  for (size_t i = 0; i < sizeof(reel_attacks) / sizeof(*reel_attacks); ++i) {
+    const gh_player_reel_attack *a = &reel_attacks[i];
+    if (a->shape == shape)
+      return (!state || (state & 0xff00ffffu) == (uint32_t)a->action << 8) &&
+             word(p + 0x1668 + 4 * side) == a->power && word(p + 0x1670 + 4 * side) == a->effect &&
+             ((unsigned)p[0x1680 + 2 * side] | (unsigned)p[0x1681 + 2 * side] << 8) == a->flags;
+  }
+  return 0;
+}
+
+int gh_player_command7_give_side(const gh_title_player_view *player,unsigned side)
+{
+ return reel_give_side(player,side,0x16);
+}
+
 int gh_player_radial_give_side(const gh_title_player_view *player,unsigned side)
 {
-    if(!player||!player->bytes||player->size<=0x1684||side>1)return 0;
-    const uint8_t *p=player->bytes;
-    const uint32_t state=word(p+0x2f4);
-    return word(p+0x1660+side*4)==0xe&&player->original_vtable214==0x41d220&&
-        word(p+0x214)==0x41d220&&(word(p+0x2fe)&0xffffu)==0x100&&
-        ((state&0xff00ffffu)==0x1900u||!state)&&p[0x1684]==1&&
-        word(p+0x1668+side*4)==90&&word(p+0x1670+side*4)==0x1c&&
-        !word(p+0x1678+side*4)&&p[0x1680+side*2]==0x23&&p[0x1681+side*2]==1;
+ return reel_give_side(player,side,0xe);
 }
 
 /* 10E3BC/E4 issue identical slots. PL00 1B4 only activates side zero. */
@@ -77,12 +100,15 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
     const int centered_box = shape_class == 0x17;
     /* 41BB70[16h]->10A86C, the recovered 112318 command7 producer.
      * The completion frame can already have cleared the original state. */
+    /* 10ACE8 enters the cylinder tail. 10AD10 enters the box tail. */
+    const int wide=shape_class==0xf&&reel_give_side(player,side,0xf);
+    const int forward=shape_class==0x10&&reel_give_side(player,side,0x10);
     const int radial=shape_class==0xe&&gh_player_radial_give_side(player,side);
     const int command7=shape_class==0x16&&gh_player_command7_give_side(player,side);
     /* 41BB70[2] -> 10A768 sets local (0,0,.7), then 10ADC8
      * publishes a 1.8 x .8 x 1.8 box with the original yaw vector. */
     const int strike=shape_class==2&&evade_strike_box(player);
-    if (shape_class > 1 && !strike && !kick && !back_circle && !tall_box && !centered_box && !command7 && !radial)
+    if (shape_class > 1 && !strike && !kick && !back_circle && !tall_box && !centered_box && !command7 && !radial && !wide && !forward)
         return stop(frontier, 0x10a608, GH_HITAREA_UNSUPPORTED);
     if (!give) return stop(frontier, 0x10a438, GH_HITAREA_ARGUMENT);
 
@@ -125,11 +151,17 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
     const float offset1[3] = {0.0f, 1.3f, 0.2f};
     const float offset2[3] = {0.0f, 0.8f, 0.2f};
     const float base_box[3] = {0.0f, 1.3f, 0.0f};
-    const float active_box[3] = {0.0f, centered_box || strike || tall_box ? 0.0f : shape_class ? 0.5f : 0.9f, centered_box ? 0.0f : 0.7f};
+    const float active_box[3] = {0.0f,
+                                 centered_box || strike || tall_box || forward ? 0.0f
+                                 : shape_class                                 ? 0.5f
+                                                                               : 0.9f,
+                                 centered_box ? 0.0f
+                                 : forward    ? 1.0f
+                                              : 0.7f};
     const float box_size[3] = {
-        centered_box ? 2.0f : tall_box ? 0.8f : shape_class ? 1.8f : 0.7f,
-        centered_box ? 2.0f : tall_box ? 2.2f : strike ? 0.8f : shape_class ? 1.5f : 1.0f,
-        centered_box ? 2.0f : shape_class && !tall_box ? 1.8f : 1.2f
+        centered_box || forward ? 2.0f : tall_box ? 0.8f : shape_class ? 1.8f : 0.7f,
+        forward ? 2.2f : centered_box ? 2.0f : tall_box ? 2.2f : strike ? 0.8f : shape_class ? 1.5f : 1.0f,
+        centered_box || forward ? 2.0f : shape_class && !tall_box ? 1.8f : 1.2f
     };
     for (unsigned i = 0; i < 5; ++i) {
         uint8_t *object = give[order[i]].bytes;
@@ -159,7 +191,7 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
         const float offset[3]={0,.9f,.5f};
         if(gh_collision_pair_shape_offset_002bb258(&shapes[1],offset,frontier))return GH_HITAREA_UNSUPPORTED;
     }
-    if (kick || back_circle || command7) {
+    if (kick || back_circle || command7 || wide) {
         /* Class 7 enters 10A9AC and class 6 enters 10AF5C. Both keep the
          * common center and select the first attack cylinder. */
         int16_t shape_index;
@@ -168,7 +200,7 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
         memcpy(cylinder + 0x46, p + 0x1670 + side * 4, 2);
         gh_hitarea_status status = gh_hitarea_object_set_active_001fd668(&give[1], 1, frontier);
         if (status) return status;
-        const uint32_t radius = command7?0x3e99999au:kick ? 0x3f333333u : 0x3fc00000u;
+        const uint32_t radius = wide?0x3f800000u:command7?0x3e99999au:kick ? 0x3f333333u : 0x3fc00000u;
         status = gh_hitarea_object_set_node_scalar_001fd7b0(&give[1], shape_index, radius, frontier);
         if (status) return status;
         memcpy(cylinder + 0x4c, &power, sizeof(power));

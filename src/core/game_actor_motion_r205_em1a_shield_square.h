@@ -12,7 +12,9 @@ gh_r205_em1a_shield_square_resource(const gh_actor_motion_bindings *b)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
   const unsigned stamp = e->request.entry_number;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   const gh_enemy_weapon_init *h = gh_enemy_timers_held_weapon(&a->timers);
   gh_object_view resource;
   const uint8_t *p = b->model->root.bytes;

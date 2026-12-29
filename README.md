@@ -107,6 +107,15 @@ that same save to the combat wheel. Technique 1 stayed owned, while
 12 replaced it on the wheel. This checks selection through wheel creation.
 Other submenus and some combat actions still need work.
 
+**Combat selection now uses the two original Roulette dispatch tables.**
+The 31 command indices lead to 19 actions. The native checks use registered
+enemies in R100 and R103 to test selection with a close, distant or absent
+target. Four melee actions share the player update and attack parameters.
+For commands 5 and 17 the checks use the original player model and attack
+volumes, with test callbacks for animation and camera services. They verify
+two units of stock on first contact and no second charge on retry. Complete
+enemy reactions and Windows gameplay for every command remain unverified.
+
 **Enemy deaths and scenery use a shared item lottery.** Each caller keeps
 its original final choice rules. Retrying item creation after four continues
 keeps both the selected item and the random stream. Standing death
@@ -1029,6 +1038,12 @@ Windows 版与原生 CPU 测试版在 2,100 个更新周期中的 12 项状态�
 战斗，2,100 次更新中的 12 项状态与 CPU 版一致，实际呈现 991 帧。另一项原生测试用有
 备用招式的存档把 1 号换成 12 号，再将同一份存档交给战斗轮盘。1 号仍归玩家所有，
 轮盘中已换为 12 号。此次验证到轮盘生成，其他子菜单和部分战斗动作仍待完成。
+
+**战斗轮盘现已读取原版两张分派表。** 31 个指令编号对应 19 个动作。原生测试使用 R100
+和 R103 中已登记的敌人，检查近距离、远距离和无目标时的选择结果。4 个近战动作共用玩家
+更新流程和攻击参数。其中 5 号和 17 号使用原版玩家模型和攻击判定，动画和镜头服务由测试
+回调提供。首次命中扣两格，中途重试不会重复扣费。各招式的完整受击反应和 Windows 实战
+仍需验证。
 
 **敌人死亡和场景物件共用一套掉落抽取逻辑。** 各入口保留原版最后一步的选择规则。
 续关达到四次后，物品创建中断再试会保留已选物品和随机数状态。站立死亡动作由

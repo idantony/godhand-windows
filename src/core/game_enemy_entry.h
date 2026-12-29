@@ -14,6 +14,7 @@ typedef struct {gh_game_init_state *init;gh_room_pools *pools;gh_game_objects *r
  gh_object_resource_bindings resources;gh_static_transform_policy policy;gh_game_effects *effects;const void *boot_elf;size_t boot_elf_bytes;} gh_enemy_entry_bindings;
 typedef struct gh_enemy_entry {gh_enemy_entry_bindings b;gh_enemy_request request;int32_t manager_kind;uint32_t argument,stage,frontier,handle;
  int slot;uint8_t resource_from_room,room_reference,global_reference,published,preload_reference;
+ uint16_t entry_room; /* Work is reused across scenes. Capture the room at factory admission. */
  uint16_t exchange_item; /* Native copy of the selection at 207DA8. */
  gh_game_title_player object;gh_object_view resource;gh_object_resource_load load,global_load;gh_object_sound_load sound;
  /* Separate virtual Init owns the heavy model; never the ordinary initialize member. */
@@ -26,10 +27,13 @@ typedef struct gh_enemy_entry {gh_enemy_entry_bindings b;gh_enemy_request reques
  struct {gh_object_source_witness resource;size_t motion,sequence;uint8_t valid;} r704_hold_escape_death;
  /* Set only during a synchronous native hit or death sound callback. */
  const struct gh_enemy202_move *reaction_move;
+ /* Only the full actor factory owns combat state beyond this entry. */
+ struct gh_enemy_actor *actor_owner;
 } gh_enemy_entry;
 /* Authenticates the original immutable request through the same published owner. */
 gh_actor_model_status gh_enemy_set_no_lost_00274140(const gh_actor_model *,uint32_t *);
 int gh_enemy_entry_model_is_registered(const gh_actor_model *);
+int gh_enemy_entry_matches_spawn(const gh_enemy_entry *,const gh_boot_work *,const gh_game_init_state *);
 /* Existing borrows only. The manager no longer publishes this model. */
 int gh_enemy_entry_model_has_marked_resource(const gh_actor_model *);
 int gh_enemy_entry_model_has_r300_death_tail_resource(const gh_actor_model *);

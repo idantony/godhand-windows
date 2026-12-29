@@ -1521,16 +1521,20 @@ static void test_registered_roulette_light(gh_disc *disc,gh_heap *heap,const voi
  C(gh_enemy_entry_model_is_registered(bound_model)&&bound_model->part_count);
  if(r103){
   gh_enemy_ems_live live={.actor=&entry->object,.model=bound_model,.enemy202=&registered};
-  C(gh_roulette_r103_owner(&live,&work,init,entry->handle)==view);
-  uint32_t handle=entry->handle;C(!gh_roulette_r103_owner(&live,&work,init,handle+1));
-  entry->published=0;C(!gh_roulette_r103_owner(&live,&work,init,handle));entry->published=1;
+  C(gh_roulette_target_owner(&live,&work,init,entry->handle)==view);
+  uint32_t handle=entry->handle;C(!gh_roulette_target_owner(&live,&work,init,handle+1));
+  entry->published=0;C(!gh_roulette_target_owner(&live,&work,init,handle));entry->published=1;
   const uint8_t *resource=entry->initialize.model.resource;entry->initialize.model.resource=NULL;
-  C(!gh_roulette_r103_owner(&live,&work,init,handle));entry->initialize.model.resource=resource;
+  C(!gh_roulette_target_owner(&live,&work,init,handle));entry->initialize.model.resource=resource;
   uint32_t flags=entry->request.flags;entry->request.flags=0;
-  C(!gh_roulette_r103_owner(&live,&work,init,handle));entry->request.flags=flags;
-  live.held_weapon=1;C(!gh_roulette_r103_owner(&live,&work,init,handle));live.held_weapon=0;
-  gh_boot_work other=work;C(!gh_roulette_r103_owner(&live,&other,init,handle));
-  C(gh_roulette_r103_owner(&live,&work,init,handle)==view);
+  C(!gh_roulette_target_owner(&live, &work, init, handle));
+  entry->request.flags = flags;
+  live.held_weapon = 1;
+  C(!gh_roulette_target_owner(&live, &work, init, handle));
+  live.held_weapon = 0;
+  gh_boot_work other = work;
+  C(!gh_roulette_target_owner(&live, &other, init, handle));
+  C(gh_roulette_target_owner(&live, &work, init, handle) == view);
  }
 
  put(actor+0x2f4,0x00011500);

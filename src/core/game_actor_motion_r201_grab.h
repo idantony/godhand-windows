@@ -9,7 +9,9 @@ static inline unsigned gh_r201_wave_grab_resource(const gh_actor_motion_bindings
   if (!gh_r201_wave456_resource(b))
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   const uint8_t *p = b->model->root.bytes;
   if (a->stage != 13 || b->model->motion_owner != &a->motion.motion || a->timers.held || a->timers.loose ||
       a->timers.room_weapon_handle || a->timers.room_weapon_factory || a->timers.room_weapon_stage ||

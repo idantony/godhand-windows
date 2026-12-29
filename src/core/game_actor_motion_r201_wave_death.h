@@ -11,7 +11,9 @@ static inline int gh_r201_wave_death_resource(const gh_actor_motion_bindings *b)
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned paid = gh_r202_entry_word(p + 0x17b4), saved = gh_r202_entry_word(p + 0x17ac);
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)b->model->enemy_entry;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(b->model->enemy_entry);
+  if (!a)
+    return 0;
   return (gh_r202_entry_word(p + 0x564) == 0x200 || gh_r202_entry_word(p + 0x564) == 0x202) &&
          !(gh_r202_entry_word(p + 0x548) >> 16) && saved && saved <= paid && (paid == 3 || paid == 4) &&
          !p[0x17c3] && !p[0x2f7] && !gh_r202_entry_word(p + 0x424) && !a->timers.held && !a->timers.loose &&

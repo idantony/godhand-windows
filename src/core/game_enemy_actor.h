@@ -86,6 +86,30 @@ typedef struct gh_enemy_actor {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_
  /* Committed non-player Give2E receipt. It never impersonates late19. */
  struct {gh_object_source_witness resource;uint32_t sender_handle,before,power,ledger_a,ledger_b;uint8_t valid;} r702_body_hit;
  int32_t manager_kind;uint32_t argument,stage,frontier;uint8_t bound,null_request,original_null;} gh_enemy_actor;
+
+/* Standalone EntryEm and full enemy actors both publish registered models.
+ * A live model alone cannot establish that timers, weapons or combat
+ * receipts exist beyond the end of gh_enemy_entry. */
+static inline const gh_enemy_actor *gh_enemy_actor_from_entry(const gh_enemy_entry *entry)
+{
+  const gh_enemy_actor *actor = entry ? entry->actor_owner : NULL;
+  return actor && &actor->entry == entry ? actor : NULL;
+}
+
+static inline int gh_enemy_actor_active(const gh_enemy_entry *entry)
+{
+  const gh_enemy_actor *actor = gh_enemy_actor_from_entry(entry);
+  return actor && actor->stage == 13;
+}
+
+static inline const gh_enemy_actor *gh_enemy_actor_motion_owner(const gh_actor_model *model)
+{
+  const gh_enemy_entry *entry = model ? model->enemy_entry : NULL;
+  const gh_enemy_actor *actor = gh_enemy_actor_from_entry(entry);
+  if (!actor || model != &entry->initialize.model.model || model->motion_owner != &actor->motion.motion)
+    return NULL;
+  return actor;
+}
 int gh_enemy_r202_reaction_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r302_square_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r302_attack_effect_request(const gh_actor_model *,const gh_effect_create_call *);

@@ -39,13 +39,15 @@ static inline int gh_r103_jump_air_binding(const gh_actor_motion_bindings *b)
   * callback frame. Later C1/Step owns the original ledger and resource,
   * not another fresh Take. Keep phase0's full source proof below. */
   if (p[0x2f6]) {
-    if (((const gh_enemy_actor *)(const void *)e)->stage != 13)
+    if (!gh_enemy_actor_active(e))
       return 0;
     const unsigned paid = gh_r103_jump_air_word(p + 0x17b4), saved = gh_r103_jump_air_word(p + 0x17ac);
     return (paid == 6 || paid == 8 || paid == 12) && saved && saved <= gh_r103_jump_air_half(p + 0x548) &&
            gh_r103_jump_air_half(p + 0x54a) == (saved > paid ? saved - paid : 0u);
   }
-  const gh_enemy_actor *enemy = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *enemy = gh_enemy_actor_from_entry(e);
+  if (!enemy)
+    return 0;
   const gh_hitarea_object *body = &enemy->hitareas.units[0];
   gh_title_player_view *owner = NULL;
   const gh_title_player_view *source = NULL;
@@ -118,7 +120,7 @@ static inline int gh_r103_jump_air_landing_tail(const gh_actor_motion *m)
     return 0;
   const gh_enemy_entry *e = m->b.model->enemy_entry;
   const uint8_t *p = m->b.model->root.bytes;
-  if (!p || m->b.model->root.size < 0x1944 || ((const gh_enemy_actor *)(const void *)e)->stage != 13 ||
+  if (!p || m->b.model->root.size < 0x1944 || !gh_enemy_actor_active(e) ||
       e->request.object_kind != 0x204 || e->request.dependency_kind != 0x20a ||
       e->request.dependency_flags || e->initialize.model.occurrence != 2 ||
       m->b.resource != e->resource.bytes || m->b.resource_bytes != e->resource.file_extent ||

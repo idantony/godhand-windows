@@ -78,6 +78,18 @@ int gh_enemy_entry_model_is_registered(const gh_actor_model *model)
  return entry_model_matches(model,0);
 }
 
+/* 2905D0 and 2022D0 retain independent copies of the original request.
+ * Check both before borrowing a live cEm00. Mutable AI fields, transformed
+ * dependency aliases and the actor's current XYZ are not spawn metadata. */
+int gh_enemy_entry_matches_spawn(const gh_enemy_entry *e, const gh_boot_work *work,
+                                 const gh_game_init_state *init)
+{
+  return e && work && init && e->b.work == work && e->b.init == init &&
+         e->entry_room == (uint16_t)work->room && e->initialize.root == &e->object.view &&
+         same_request(&e->request, &e->initialize.request) &&
+         gh_enemy_entry_model_is_registered(&e->initialize.model.model);
+}
+
 /* 23566C and 11BAF8 share EM02 MD2. Match the published lender,
  * including the room's actual MD bytes, across C80, C88 and C90. */
 #include "game_actor_motion_r301_em0c_grab.h"
@@ -889,8 +901,27 @@ static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry
      !gh_enemy_em1f_clone_request(r,b->work->room)&&
      (r->object_kind!=0x202||(r->dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(r,b->work->room))))
   return fail(s,0x2905d0);
- if(s->stage&&(s->b.init!=b->init||s->b.pools!=b->pools||s->b.work!=b->work||s->b.room_objects!=b->room_objects||s->b.global_objects!=b->global_objects||s->manager_kind!=kind||s->argument!=argument||s->b.room_heap!=b->room_heap||s->b.packet_heap!=b->packet_heap||s->b.factory_serial!=b->factory_serial||!same_request(&s->request,r)))return GH_ACTOR_MODEL_BUSY;
- if(!s->stage){int slot;if(gh_enemy_manager_find_free_00290958(b->init,&slot))return GH_ACTOR_MODEL_ARGUMENT;if(slot<0)return GH_ACTOR_MODEL_OK;s->slot=slot;s->b=*b;s->request=*r;s->manager_kind=kind;s->argument=argument;s->stage=1;}
+ if (s->stage &&
+     (s->entry_room != (uint16_t)b->work->room || s->b.init != b->init || s->b.pools != b->pools ||
+      s->b.work != b->work || s->b.room_objects != b->room_objects ||
+      s->b.global_objects != b->global_objects || s->manager_kind != kind || s->argument != argument ||
+      s->b.room_heap != b->room_heap || s->b.packet_heap != b->packet_heap ||
+      s->b.factory_serial != b->factory_serial || !same_request(&s->request, r)))
+   return GH_ACTOR_MODEL_BUSY;
+ if (!s->stage) {
+   int slot;
+   if (gh_enemy_manager_find_free_00290958(b->init, &slot))
+     return GH_ACTOR_MODEL_ARGUMENT;
+   if (slot < 0)
+     return GH_ACTOR_MODEL_OK;
+   s->slot = slot;
+   s->b = *b;
+   s->entry_room = (uint16_t)b->work->room;
+   s->request = *r;
+   s->manager_kind = kind;
+   s->argument = argument;
+   s->stage = 1;
+ }
  if(s->stage==1){int resource_ready=0;gh_object_status e=gh_game_objects_check_ready_001ff238(s->b.room_objects,r->object_kind,&s->b.resources,&resource_ready,&s->frontier);if(e==GH_OBJECT_MISSING)resource_ready=0;else if(e)return fail(s,s->frontier?s->frontier:0x1fe9b8);
   if(!resource_ready){e=gh_game_objects_load_wait_001fe8a0(&s->load,s->b.room_objects,r->object_kind,&s->b.resources,1,&s->resource,&s->frontier);if(e)return fail(s,s->frontier?s->frontier:0x1fe8a0);s->preload_reference=1;}s->stage=2;
  }

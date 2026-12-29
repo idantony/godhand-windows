@@ -169,7 +169,9 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
  if(!s->bound){s->b=*b;s->manager_kind=kind;s->argument=argument;s->null_request=(uint8_t)(r==NULL);if(r)s->request=*r;s->bound=1;}
  if(s->original_null)return GH_ACTOR_MOTION_OK;
  if(!r||kind< -1){s->original_null=1;s->frontier=0;return GH_ACTOR_MOTION_OK;}
- if(s->stage==0){int present=0;gh_actor_model_status status=gh_enemy_entry_002905d0(&s->entry,&s->b.entry,&s->request,kind,argument,&present);
+ if(s->stage==0){
+  s->entry.actor_owner=s;
+  int present=0;gh_actor_model_status status=gh_enemy_entry_002905d0(&s->entry,&s->b.entry,&s->request,kind,argument,&present);
   if(status==GH_ACTOR_MODEL_OK&&!present&&!s->entry.published){s->original_null=1;return GH_ACTOR_MOTION_OK;}
   if(status!=GH_ACTOR_MODEL_UNSUPPORTED||s->entry.frontier!=0x28ebf0||s->entry.initialize.stage!=3)return stop(s,s->entry.frontier,status==GH_ACTOR_MODEL_ARGUMENT?GH_ACTOR_MOTION_ARGUMENT:status==GH_ACTOR_MODEL_BUSY?GH_ACTOR_MOTION_BUSY:GH_ACTOR_MOTION_UNSUPPORTED);s->stage=1;
  }

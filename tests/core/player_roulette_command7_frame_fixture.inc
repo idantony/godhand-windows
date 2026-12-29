@@ -4,10 +4,11 @@
 /* Real PL00 factory/model/shape owners and original PL00 resource. Motion,
  * camera, rate, effect and stop callbacks are explicit caller-test seams. */
 typedef struct {const uint8_t *resource;size_t bytes;unsigned effects,binds,rates,cameras,samples,stops;
- unsigned block,ended;uint32_t last_stop;int last_effect;} command7_frame_probe;
+ unsigned block,ended;uint32_t last_stop,expected_rate;uint16_t sample_flags;int last_effect;} command7_frame_probe;
 static gh_player_init_status command7_begin(void *opaque,const gh_player_motion_request *r,uint32_t *pc){
  command7_frame_probe *p=opaque;++p->binds;
- const unsigned offset=r->player->view.bytes[0x2f5]==0x19?0xc8:0x218;
+ const unsigned action=r->player->view.bytes[0x2f5];
+ const unsigned offset=action==0x19?0xc8:action==0x1a?0x19c:action==0x1b?0x614:0x218;
  C(r->resource==p->resource&&r->resource_bytes==p->bytes&&r->motion_offset==w(p->resource+offset)&&
   r->sequence_candidate_offset==w(p->resource+offset+4)&&r->blend_frames==3&&!r->start_frame_bits&&!r->flags&&r->release_previous_sequence==1);
  *pc=0x2a8578;return p->block==2?GH_PLAYER_INIT_UNSUPPORTED:GH_PLAYER_INIT_OK;
@@ -18,7 +19,7 @@ static gh_player_frame_status command7_effect(void *opaque,const gh_player_frame
  *pc=0x306528;return p->block==1?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_OK;
 }
 static gh_player_frame_status command7_rate(void *opaque,uint32_t bits,uint32_t *pc){
- command7_frame_probe *p=opaque;++p->rates;C(bits==0x3dcccccdu);*pc=0x292f38;
+ command7_frame_probe *p=opaque;++p->rates;C(bits==(p->expected_rate?p->expected_rate:0x3dcccccdu));*pc=0x292f38;
  return p->block==3?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_OK;
 }
 static gh_player_frame_status command7_camera(void *opaque,const gh_actor_model *model,uint32_t *pc){
@@ -28,7 +29,7 @@ static gh_player_frame_status command7_camera(void *opaque,const gh_actor_model 
 static gh_player_frame_status command7_sample(void *opaque,const gh_player_motion_request *r,int *ended,uint32_t *pc){
  command7_frame_probe *p=opaque;++p->samples;*pc=0x157c18;
  if(p->block==5)return GH_PLAYER_FRAME_UNSUPPORTED;
- *ended=p->ended;uint16_t flags=p->ended?0:1;memcpy(r->player->view.bytes+0x3ac,&flags,2);
+ *ended=p->ended;uint16_t flags=p->ended?0:p->sample_flags?p->sample_flags:1;memcpy(r->player->view.bytes+0x3ac,&flags,2);
  return GH_PLAYER_FRAME_OK;
 }
 static gh_player_frame_status command7_stop(void *opaque,uint32_t handle,uint32_t *pc){
@@ -165,10 +166,75 @@ static void check_command7_frame(gh_game_title_player *player,gh_actor_model *mo
  const unsigned old_effects=probe.effects;
  for(unsigned fault=0;fault<4;++fault){
   put(p+0x2f4,fault==0?0x01002000: fault==1?0x00012001: fault==2?0x2100:0x2000);
-  work->room=fault==3?0x100:0x103;uint8_t snapshot[GH_TITLE_PLAYER_BYTES];memcpy(snapshot,p,sizeof(snapshot));
+  if(fault==3)p[0x214]^=1;
+  uint8_t snapshot[GH_TITLE_PLAYER_BYTES];memcpy(snapshot,p,sizeof(snapshot));
   frame=(gh_game_player_frame){.b=b,.bound=1,.stage=15,.state_entry=0x112318};
   C(command7_checked_step(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x112318&&
    !memcmp(snapshot,p,sizeof(snapshot))&&probe.effects==old_effects);
+  if (fault == 3)
+    p[0x214] ^= 1;
+ }
+ /* 111210 and 1114B0 share the bind-first path. Keep their real PL00
+  * resources and Give owners and interrupt each side of the charge. */
+ for (unsigned alt = 0; alt < 2; alt++) {
+   work->room = alt ? 0x103 : 0x100;
+   const uint32_t entry = alt ? 0x1114b0 : 0x111210;
+   const unsigned power = alt ? 700 : 400;
+   probe = (command7_frame_probe){.resource = resource,
+                                  .bytes = bytes,
+                                  .block = 2,
+                                  .sample_flags = 0x101,
+                                  .expected_rate = alt ? 0x3e4ccccd : 0x3dcccccd};
+   put(p + 0x2f4, alt ? 0x1b00 : 0x1a00);
+   put(p + 0x15f4, 0x20);
+   put(p + 0x640, 123);
+   p[0x648] = 90;
+   p[0x649] = 7;
+   put(p + 0x161c, 99);
+   put(p + 0x1610, 0x3f800000);
+   save.bytes[0xae] = 0;
+   put((uint8_t *)work + 0x58c, w((uint8_t *)work + 0x58c) & ~0x80000u);
+   for (unsigned i = 0; i < 6; i++)
+     save.bytes[0xa8 + i] = (uint8_t)(i + 1);
+   frame = (gh_game_player_frame){.b = b, .bound = 1, .stage = 15, .state_entry = entry};
+   C(command7_checked_step(&frame, &b) == GH_PLAYER_FRAME_UNSUPPORTED && frame.frontier == 0x2a8578 &&
+     !probe.effects && p[0x649] == 7 && !w(p + 0x640) && !p[0x648] && init->enemies[0x53c] == 2);
+   probe.block = 1;
+   C(command7_checked_step(&frame, &b) == GH_PLAYER_FRAME_UNSUPPORTED && frame.frontier == 0x306528 &&
+     probe.binds == 2 && probe.effects == 1 && probe.last_effect == 0x19 && p[0x649] == 7);
+   probe.block = 4;
+   C(command7_checked_step(&frame, &b) == GH_PLAYER_FRAME_UNSUPPORTED && frame.frontier == 0x124ec0 &&
+     probe.binds == 2 && probe.effects == 2 && probe.rates == 1 && !p[0x649] && p[0x2f6] == 1 &&
+     save.bytes[0xa8] == 1);
+   probe.expected_rate = alt ? 0x3d4ccccd : 0x3dcccccd;
+   probe.block = 6;
+   C(command7_checked_step(&frame, &b) == GH_PLAYER_FRAME_UNSUPPORTED && frame.frontier == 0x2cbba0 &&
+     probe.rates == 2 && probe.samples == 1 && probe.last_stop == 99 && save.bytes[0xa8] == 1);
+   gh_collision_pair_shape hit_shape;
+   const unsigned area = alt ? 4 : 1;
+   C(!gh_hitarea_node_at(give + area, 0, &node, &hit_shape));
+   C(w(give[area].bytes + 0x44) == 0x001e0123 && w(give[area].bytes + 0x4c) == power);
+   if (alt)
+     C(w(hit_shape.record + 0x138) == 0x3f800000 && w(hit_shape.record + 0x1f0) == 0x40000000 &&
+       w(hit_shape.record + 0x1f4) == 0x400ccccd && w(hit_shape.record + 0x1f8) == 0x40000000);
+   else
+     C(w(hit_shape.record + 0x1f4) == 0x3f800000);
+   probe.block = 0;
+   C(command7_checked_step(&frame, &b) == GH_PLAYER_FRAME_UNSUPPORTED && frame.frontier == 0x123938 &&
+     probe.samples == 1 && probe.rates == 2 && !w(p + 0x161c));
+   /* The preceding collision published a retained victim. Contact takes
+   * two slots exactly once, including a camera retry on the next tick. */
+   C(!gh_player_attack_recent_any_0010b2e8(&player->view, give, &hit, &pc) && hit);
+   frame = (gh_game_player_frame){.b = b, .bound = 1, .stage = 15, .state_entry = entry};
+   probe.block = 4;
+   for (unsigned retry = 0; retry < 2; retry++) {
+     C(command7_checked_step(&frame, &b) == GH_PLAYER_FRAME_UNSUPPORTED && frame.frontier == 0x124ec0 &&
+       p[0x649] == 1 && save.bytes[0xa8] == 3 && save.bytes[0xab] == 6 && !save.bytes[0xac] &&
+       !save.bytes[0xad]);
+   }
+   put(p + 0x1668, power + 1);
+   C(gh_player_attack_hitarea_0010a438(&player->view, give, &pc) == GH_HITAREA_UNSUPPORTED &&
+     pc == 0x10a608);
  }
  /* 10F1F0 clears the target only after the charge callback. Stock is
   * spent before binding, with no repeated debit on a provider retry. */

@@ -48,7 +48,9 @@ static inline int gh_r200_em1a_amplified_square_receipt_phase(const gh_actor_mot
   if (!gh_r200_em1a_square_resource(b))
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   const uint8_t *p = b->model->root.bytes;
   const gh_object_source_witness *r = &a->r200_square.resource, *now = &e->resource.source;
   const gh_title_player_view *from = a->r200_square.source;

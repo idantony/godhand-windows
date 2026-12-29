@@ -7,7 +7,9 @@ static inline int gh_r201_small_hurt_resource(const gh_actor_motion_bindings *b)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
   const uint8_t *p = b->model->root.bytes;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   const unsigned dep = gh_r202_entry_word(p + 0x564), power = gh_r202_entry_word(p + 0x17b4),
                  hp = gh_r202_entry_word(p + 0x548) >> 16;
   return (dep == 0x200 || dep == 0x202) && hp && hp < 0x8000 && (power == 3 || power == 4) &&

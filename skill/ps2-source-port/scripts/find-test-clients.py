@@ -39,7 +39,11 @@ def changed_symbols(diff):
     names = set()
     for line in diff.splitlines():
         if line.startswith("@@ "):
-            context = line.partition(" @@")[2]
+            context = line.partition(" @@")[2].strip()
+            # Git can label an insertion with the previous prototype, a
+            # complete one-line function or a callback typedef's return type.
+            if context.startswith("typedef ") or context.endswith((";", "}")):
+                continue
             match = re.search(r"\b(gh_\w+)\s*\(", context)
             if match:
                 names.add(match[1])
@@ -47,7 +51,7 @@ def changed_symbols(diff):
             code = line[1:]
             # Avoid every client of a common helper newly *called* by an
             # inline body. Match the changed signature, including prototypes.
-            decl = re.match(r"(?!return\b)(?:\w+\s+)+\**(gh_\w+)\s*\(", code)
+            decl = re.match(r"(?!(?:return|typedef)\b)(?:\w+\s+)+\**(gh_\w+)\s*\(", code)
             if decl:
                 names.add(decl[1])
     return names

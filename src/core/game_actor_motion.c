@@ -2941,9 +2941,8 @@ unsigned gh_r501_deck_walk_row(const gh_actor_motion_bindings *b, unsigned *sequ
   if (!row)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
-  if (a->stage == 13 && b->model->motion_owner == &a->motion.motion &&
-      gh_enemy_entry_model_requests_weapon(b->model, 0x368)) {
+  const gh_enemy_actor *a = gh_enemy_actor_motion_owner(b->model);
+  if (a && a->stage == 13 && gh_enemy_entry_model_requests_weapon(b->model, 0x368)) {
     const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(&a->timers);
     gh_object_view resource;
     if (gh_registered_equipment_owner(e, held, 0x368) &&
@@ -2969,8 +2968,8 @@ static int r501_deck_368_parameters(const gh_actor_motion_bindings *b, size_t mo
   const gh_enemy_entry *e = b->model->enemy_entry;
   /* reaction_move is scoped to callbacks. Match the actor-owned motion
    * before inspecting the live attachment during an ordinary AI call. */
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
-  if (b->model->motion_owner != &a->motion.motion || a->stage != 13 ||
+  const gh_enemy_actor *a = gh_enemy_actor_motion_owner(b->model);
+  if (!a || a->stage != 13 ||
       a->motion.motion.b.model != b->model || a->motion.motion.b.resource != b->resource ||
       !gh_enemy_entry_model_requests_weapon(b->model, 0x368) || a->timers.loose ||
       a->timers.room_weapon_handle || a->timers.room_weapon_factory || a->timers.room_weapon_stage)
@@ -3041,10 +3040,9 @@ static int r501_deck_walk_parameters(const gh_actor_motion_bindings *b, size_t m
   const uint8_t *deck_p = b->model->root.bytes;
   if (row && blend == 10 && !flags && half(deck_p + 0x2f4) == 0x1600 && deck_p[0x2f6] <= 1 &&
       !deck_p[0x2f7]) {
-    const gh_enemy_entry *e = b->model->enemy_entry;
-    const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+    const gh_enemy_actor *a = gh_enemy_actor_motion_owner(b->model);
     const unsigned dep = rd(deck_p + 0x564);
-    if (a->stage == 13 && b->model->motion_owner == &a->motion.motion &&
+    if (a && a->stage == 13 &&
         !gh_enemy_timers_weapon_kind(&a->timers) &&
         (dep == 0x202 || dep == 0x203 || dep == 0x216 || dep == 0x229 || dep == 0x22a || dep == 0x24b)) {
       const unsigned rows[] = {0x6c4, 0x700, 0x724};
@@ -3061,10 +3059,9 @@ static int r501_deck_walk_parameters(const gh_actor_motion_bindings *b, size_t m
   }
   if (row && blend == 10 && !flags && half(deck_p + 0x2f4) == 0x900 && deck_p[0x2f6] <= 1 &&
       deck_p[0x2f7] <= 2) {
-    const gh_enemy_entry *e = b->model->enemy_entry;
-    const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
-    const int attached = gh_enemy_timers_weapon_kind(&a->timers) == 0x368;
-    if (a->stage == 13 && b->model->motion_owner == &a->motion.motion)
+    const gh_enemy_actor *a = gh_enemy_actor_motion_owner(b->model);
+    const int attached = a && gh_enemy_timers_weapon_kind(&a->timers) == 0x368;
+    if (a && a->stage == 13)
       for (unsigned side = 0; side < 2; side++) {
         const unsigned at = gh_enemy_sidestep_row(rd(deck_p + 0x564), side, attached);
         if (motion == rd(b->resource + at) && candidate == rd(b->resource + at + 4))
@@ -3073,11 +3070,10 @@ static int r501_deck_walk_parameters(const gh_actor_motion_bindings *b, size_t m
   }
   if (row && blend == 10 && !flags && half(deck_p + 0x2f4) == 0x500 && deck_p[0x2f6] <= 1 &&
       !deck_p[0x2f7]) {
-    const gh_enemy_entry *e = b->model->enemy_entry;
-    const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
-    const int attached = gh_enemy_timers_weapon_kind(&a->timers) == 0x368;
+    const gh_enemy_actor *a = gh_enemy_actor_motion_owner(b->model);
+    const int attached = a && gh_enemy_timers_weapon_kind(&a->timers) == 0x368;
     const unsigned creep = gh_enemy_home_row(rd(deck_p + 0x564), 1, 0, attached);
-    if (a->stage == 13 && b->model->motion_owner == &a->motion.motion && creep &&
+    if (a && a->stage == 13 && creep &&
         motion == rd(b->resource + creep) && candidate == rd(b->resource + creep + 4))
       return 1;
   }
@@ -3494,7 +3490,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
    const uint8_t *p = b->model->root.bytes;
    if (half(p + 0x2f4) == 0x801 && p[0x2f7] == 2 && p[0x2f6] <= 5 && p[0x17c3] <= 1 &&
        flags == 2u * p[0x17c3] &&
-       gh_enemy_r700_grenade_retained((const gh_enemy_actor *)(const void *)b->model->enemy_entry))
+       gh_enemy_r700_grenade_retained(gh_enemy_actor_from_entry(b->model->enemy_entry)))
      return gh_r702_pair(b, motion, candidate, 0x1710u + (p[0x2f6] / 2u) * 8);
  }
  if (!start && blend == 10 && gh_r700_em24_recovery_binding(b)) {

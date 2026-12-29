@@ -11,7 +11,9 @@ static inline int gh_r200_em29_368_resource(const gh_actor_motion_bindings *b)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
   const uint8_t *p = b->model->root.bytes;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   if (!p || b->model->root.size < 0x1944 || a->stage != 13 || b->model != &e->initialize.model.model ||
       b->model->native_identity != b->model || b->model->motion_owner != &a->motion.motion ||
       b->work != e->b.work || e->request.object_kind != 0x201 || e->request.dependency_kind != 0x202 ||

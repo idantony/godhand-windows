@@ -9,7 +9,9 @@ static inline int gh_r205_carrier_small_paid(const gh_actor_motion_bindings *b)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
   const uint8_t *p = b->model->root.bytes;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   const unsigned hp = gh_r202_entry_word(p + 0x548) >> 16, saved = gh_r202_entry_word(p + 0x17ac);
   const unsigned paid = gh_r202_entry_word(p + 0x17b4);
   return hp && hp < 0x8000 && saved == hp + paid && saved < 0x8000 &&

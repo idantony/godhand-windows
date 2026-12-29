@@ -12,7 +12,9 @@ static inline int gh_r301_cannon_armed_resource(const gh_actor_motion_bindings *
   if (!gh_r301_cannon_wait_resource(b) || b->model->enemy_entry->request.entry_number != 8)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(&a->timers);
   gh_object_view resource;
   const uint8_t *p = b->model->root.bytes;
@@ -29,7 +31,9 @@ static inline int gh_r301_cannon_attack_resource(const gh_actor_motion_bindings 
     return 1;
   if (!gh_r301_cannon_wait_resource(b) || b->model->enemy_entry->request.entry_number != 9)
     return 0;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)b->model->enemy_entry;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(b->model->enemy_entry);
+  if (!a)
+    return 0;
   const gh_enemy_timers *t = &a->timers;
   const uint8_t *p = b->model->root.bytes;
   return !t->held && !gh_enemy_timers_weapon_kind(t) && !t->loose && !t->room_weapon_factory &&

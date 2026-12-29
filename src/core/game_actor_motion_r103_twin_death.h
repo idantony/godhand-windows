@@ -25,7 +25,7 @@ static inline int gh_r103_twin_dead_binding(const gh_actor_motion_bindings *b)
   const uint8_t *p = b->model->root.bytes;
   const unsigned stamp = e->request.entry_number, dep = e->request.dependency_kind;
   if (!p || stamp > 1 || dep != 0x214u + stamp || !gh_enemy204_is_r103_entry(&e->request, 0x103) ||
-      ((const gh_enemy_actor *)(const void *)e)->stage != 13 || b->model != &e->initialize.model.model ||
+      !gh_enemy_actor_active(e) || b->model != &e->initialize.model.model ||
       b->model->native_identity != b->model || b->model->root.bytes != e->object.view.bytes ||
       e->initialize.model.occurrence != 3u + stamp || b->resource != e->resource.bytes ||
       b->resource_bytes != e->resource.file_extent || gh_r103_twin_dead_half(p + 0x2fe) != 0x204 ||

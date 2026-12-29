@@ -12,7 +12,9 @@ static inline int gh_r200_em00_short_grab_resource(const gh_actor_motion_binding
   if (!gh_r200_creep05_resource(b) || gh_r200_1a_word(b->model->root.bytes + 0x564) != 0x200)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   const uint8_t *p = b->model->root.bytes;
   return a->stage == 13 && b->model->motion_owner == &a->motion.motion &&
          (int16_t)gh_r200_1a_half(p + 0x54a) > 0 && !a->timers.held && !a->timers.loose &&

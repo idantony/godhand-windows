@@ -216,6 +216,7 @@ static gh_r100_script_status devil_end(void *context,gh_soft_event_end *end,uint
 #include "r100_west_pair_fixture.inc"
 #include "r100_at8_pursuit_fixture.inc"
 
+#include "r103_roulette_command7_fixture.inc"
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -418,6 +419,11 @@ int main(int argc,char **argv)
         second_live.move202&&second_live.move202!=first_live.move202&&second_live.physical_row==2);
     CHECK(!gh_enemy_ems_live_at(owner,word((uint8_t*)v->allocation.pointer+4*4),&heavy_live)&&
         heavy_live.actor==init->enemy_actors[4]&&heavy_live.model&&heavy_live.shadow&&!heavy_live.move202);
+    CHECK(gh_enemy_actor_from_entry(&first_live.enemy202->entry) == first_live.enemy202);
+    CHECK(gh_enemy_actor_motion_owner(first_live.model) == first_live.enemy202);
+    CHECK(!gh_enemy_actor_from_entry(NULL) && !gh_enemy_actor_motion_owner(NULL));
+    /* Same registered cEm00 path as both R103 bosses and the ordinary fighter. */
+    CHECK(!check_registered_roulette(owner, init, &work, elf, elf_size, 0));
     uint32_t reverse=0;
     CHECK(!gh_enemy_ems_handle_for_actor(owner,heavy_live.actor,&reverse)&&
         reverse==word((uint8_t*)v->allocation.pointer+4*4));

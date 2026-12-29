@@ -44,11 +44,12 @@ static inline int gh_r102_take19_receipt_resource(const gh_actor_motion_bindings
       b->borrowed_resource_snapshot_known)
     return 0;
   const gh_enemy_entry *e = b->model->enemy_entry;
-  const gh_enemy_actor *enemy = (const gh_enemy_actor *)e;
+  const gh_enemy_actor *enemy = gh_enemy_actor_motion_owner(b->model);
+  if (!enemy)
+    return 0;
   const uint8_t *p = b->model->root.bytes;
   const gh_object_source_witness *r = &enemy->r102_wall19.resource;
   if (!p || b->model->root.size < 0x1944 || enemy->r102_wall19.valid != (paid ? 2 : 1) ||
-      b->model->motion_owner != &enemy->motion.motion ||
       !gh_md0_wall_source_live(b->model, enemy->r102_wall19.handle, r) ||
       e->request.flags != enemy->r102_wall19.request_flags ||
       gh_r102_wall_half(p + 0x640) != e->request.entry_number || p[0x1650] != e->request.appearance ||

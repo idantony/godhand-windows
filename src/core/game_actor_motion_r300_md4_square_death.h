@@ -21,7 +21,9 @@ static inline int gh_r300_md4_square_death_resource(const gh_actor_motion_bindin
       b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
       b->borrowed_resource_handle || b->borrowed_resource_snapshot_known)
     return 0;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)e;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(e);
+  if (!a)
+    return 0;
   gh_bundle_entry md;
   if (a->stage != 13 || m->motion_owner != &a->motion.motion || e->initialize.model.occurrence != 4 ||
       m->part_count != 30 ||

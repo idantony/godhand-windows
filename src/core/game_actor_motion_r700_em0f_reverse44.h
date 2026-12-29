@@ -6,7 +6,9 @@
 static inline int gh_r700_em0f_reverse44_resource(const gh_actor_motion_bindings *b)
 {
   if (gh_actor_motion_r203_em08_binding(b)) {
-    const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)b->model->enemy_entry;
+    const gh_enemy_actor *a = gh_enemy_actor_from_entry(b->model->enemy_entry);
+    if (!a)
+      return 0;
     const uint8_t *p = b->model->root.bytes;
     return b->resource_bytes == 3746112u && b->model->part_count == 29 &&
            b->model->enemy_entry->request.flags == 0x10000000u && !p[0x17c3] && !a->timers.held &&

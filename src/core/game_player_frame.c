@@ -7182,8 +7182,9 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
  }
  if(s->stage==15&&s->state_entry==0x110e98){gh_player_frame_status e=throw_box_00110e98(s);if(e)return e;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x115310){gh_player_frame_status e=interact_00115310(s);if(e)return e;s->stage=16;}
- if(s->stage==15&&(s->state_entry==0x112318||s->state_entry==0x10f1f0)){
-  const gh_player_frame_status status=roulette_attack_0010f1f0_00112318(s);
+ const gh_player_reel_attack *reel=s->stage==15?gh_player_reel_attack_for(s->state_entry):NULL;
+ if(reel){
+  const gh_player_frame_status status=roulette_attack(s,reel);
   if(status)return status;
   s->stage=16;
  }

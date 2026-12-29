@@ -6,7 +6,9 @@ static inline int gh_r301_em0c_grab_resource(const gh_actor_motion_bindings *b)
 {
   if (!gh_r301_em0c_jump_resource(b))
     return 0;
-  const gh_enemy_actor *a = (const gh_enemy_actor *)(const void *)b->model->enemy_entry;
+  const gh_enemy_actor *a = gh_enemy_actor_from_entry(b->model->enemy_entry);
+  if (!a)
+    return 0;
   const uint8_t *p = b->model->root.bytes;
   return !a->timers.held && !a->timers.loose && !a->timers.room_weapon_handle &&
          !a->timers.room_weapon_factory && !a->timers.room_weapon_stage &&
