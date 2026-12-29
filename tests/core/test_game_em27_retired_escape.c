@@ -560,7 +560,12 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   C(!gh_actor_motion_seek_start_for_motion(&m->b,mtb,seq,0,10,2));
   const gh_game_mt before=init->random;gh_actor_motion_call call={0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,mtb,seq,0,10,2,1));
+  C(!m->original_call.complete&&!m->original_call.melee.motion_row);
+  const gh_melee_directory issued={word(a+0x564),(uint16_t)row,(uint16_t)(row+(top?8:4))};
+  call.melee=issued;
   gh_actor_motion_status opened=gh_actor_motion_call_step_002a8578(&call);
+  C(m->original_call.melee.dependency==issued.dependency&&m->original_call.melee.motion_row==row&&
+    m->original_call.melee.sequence_row==issued.sequence_row);
   if(opened||!call.complete)fprintf(stderr,"DEFAULT15 row%zx top%u status%d pc%08X stage%u\n",row,top,opened,call.frontier,call.stage);
   C(!opened&&call.complete&&call.release_previous);
   C(!memcmp(&before,&init->random,sizeof(before)));
@@ -602,13 +607,22 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   int ended=0;uint32_t pc=0;
   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&ended);
   const uint32_t sample=word(a+0x3ac);
-  for(unsigned bad=0;bad<4;bad++){
+  for(unsigned bad=0;bad<8;bad++){
    gh_enemy202_move tail={.stage=10,.pending_ai_pc=0x21a538,.substate67_stage=166,.state71_exit=1};
+   m->original_call.melee = issued;
+   if (bad == 3)
+     m->original_call.melee.dependency ^= 1;
+   if (bad == 4)
+     m->original_call.melee.sequence_row += 12;
+   if (bad == 5)
+     m->original_call.melee.motion_row = 0xfffc;
+   if (bad == 6)
+     m->original_call.melee.sequence_row = 0;
    if(!bad)m->original_call.candidate_offset+=4;
    if(bad==1)put(a+0x3ac,sample^0x10u);
    if(bad==2)a[0x436]=0;
    status=gh_enemy202_move_00208be0(&tail,candidate,&player.view,elf,elfBytes);
-   if(bad<3)C(status&&word(a+0x2f4)==0x11500&&a[0x1864]==1);
+   if(bad<7)C(status&&word(a+0x2f4)==0x11500&&a[0x1864]==1);
    else{
     if(word(a+0x2f4)!=0x6c00||a[0x1864])
      fprintf(stderr,"SHORT_END row%zx variant%u pc%X state%X pending%u flags%X end%u dt%g\n",

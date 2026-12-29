@@ -13,7 +13,8 @@ extern "C" {
 typedef struct {gh_actor_motion *current;gh_actor_motion_bindings next;
  size_t motion_offset,candidate_offset,index;uint32_t stage,frontier,pending_mode;
  int32_t pending_kind;uint16_t flags;uint8_t active,complete,pending;
- uint32_t start_frame_bits,blend_frames;uint8_t release_previous;} gh_actor_motion_call;
+ uint32_t start_frame_bits,blend_frames;uint8_t release_previous;
+ gh_melee_directory melee;} gh_actor_motion_call;
 /* Pure own-enemy pending 2A8578 receipt. This checks the caller's exact
  * directory pair/parameters and the same registered resource, never gameplay
  * eligibility. Old original_call is cleared by open; old bound/complete may

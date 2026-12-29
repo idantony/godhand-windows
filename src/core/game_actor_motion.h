@@ -39,11 +39,18 @@ int gh_actor_motion_capture_borrowed_resource(gh_actor_motion_bindings *,const g
 int gh_actor_motion_bound_devil_hold(const struct gh_actor_motion *);
 int gh_actor_motion_bound_r203_hold(const struct gh_actor_motion *);
 int gh_actor_motion_r203_charge_owner(const gh_actor_motion_bindings *);
+/* Optional 21F658 provenance. Preserve the two directory positions as
+ * issued, even if heat changes before the final SEQ interval. */
+typedef struct {
+  uint32_t dependency;
+  uint16_t motion_row, sequence_row;
+} gh_melee_directory;
 /* Host-only evidence of a completed explicit original2A8578 invocation.
  * No guest fields, control decisions or random draws are represented here. */
 typedef struct {const gh_actor_model *model;const gh_boot_work *work;const uint8_t *resource;
  size_t resource_bytes,motion_offset,candidate_offset;uint32_t start_frame_bits,blend_frames;
- uint16_t flags;uint8_t complete,release_previous;} gh_actor_motion_invocation;
+ uint16_t flags;uint8_t complete,release_previous;
+ gh_melee_directory melee;} gh_actor_motion_invocation;
 typedef struct gh_actor_motion {gh_actor_motion_bindings b;gh_motion_view motion;size_t sequence_offset;
  gh_motion_cache caches[255];uint32_t stage,frontier,detail;size_t release_index;
  uint16_t flags;uint8_t bound,complete,sequence_valid,initial_zero_rate;

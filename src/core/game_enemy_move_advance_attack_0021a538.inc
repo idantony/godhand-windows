@@ -1649,6 +1649,14 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 s->pending_ai_pc==0x21a538||reverse||wide_kick||wide_2326a0||west_patrol||
                 recovered_selector||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));
             if(status)return stop(s,s->substate67_motion.frontier?s->substate67_motion.frontier:0x2a8578,status);
+            /* Record the selector's actual directory keys once. A suspended
+             * effect release retries this call without sampling heat again. */
+            if (s->pending_ai_pc == 0x21a538 && !devil && word(p + 0x2f4) == 0x1500 &&
+                (seq == row + 4 || seq == row + 8) && row && seq <= UINT16_MAX && runtime->timers &&
+                registered_motion(runtime) && registered_own_motion_resource(s) && !word(p + 0x6ec) &&
+                !runtime->timers->held && !runtime->timers->loose &&
+                !gh_enemy_timers_weapon_kind(runtime->timers))
+              s->substate67_motion.melee = (gh_melee_directory){dependency, (uint16_t)row, (uint16_t)seq};
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(&s->substate67_motion);
         if(status)return stop(s,s->substate67_motion.frontier?s->substate67_motion.frontier:0x2a8578,status);

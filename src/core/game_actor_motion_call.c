@@ -116,7 +116,7 @@ gh_actor_motion_status gh_actor_motion_call_step_002a8578(gh_actor_motion_call*s
   .resource_bytes=s->next.resource_bytes,.motion_offset=s->motion_offset,
   .candidate_offset=s->candidate_offset,.start_frame_bits=s->start_frame_bits,
   .blend_frames=s->blend_frames,.flags=s->flags,.complete=1,
-  .release_previous=s->release_previous};
+  .release_previous=s->release_previous, .melee=s->melee};
  s->complete=1;s->frontier=0;return GH_ACTOR_MOTION_OK;
 }
 

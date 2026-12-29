@@ -225,6 +225,20 @@ a distinct host error channel where needed.
 
 ## Verify host semantics and content
 
+### Preserve the issued motion and sequence through completion
+
+Recover dispatch targets from the executable's actual jump table, including the out-of-range
+arm. Check the common prefix before interpreting any destination. A branch that uses no random
+draws can still follow a shared cancellation test that consumes one. Check both sides of each
+distance threshold, and alter one table word in a private test copy to verify the lookup.
+
+For a resumable motion call, keep the exact directory keys on the pending call. Publish them
+with the completed invocation and clear them on the next open. Check the current actor, owner,
+resource extent, selected offsets, blend, mirror, release mode and sampled interval at return.
+Keep the selector's eligibility checks in place. Route the proven return to the common decision
+body. Reject a stale key rather than retrying a legacy admission path. Count reductions in
+duplicated conditions separately from new playable content.
+
 ### Reuse the consumer across screens
 
 Follow a visible job from its original producer to the draw environment, message bank, texture
