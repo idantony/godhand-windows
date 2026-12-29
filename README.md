@@ -12,6 +12,15 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+[Build and run](#build-and-run) · [Verification notes](docs/PROGRESS.md)
+
+**Enemies share the original approach, pickup and knockdown logic.**
+The walking table maps 125 entries to 25 routines. The native dispatcher
+handles 121 entries across 23 routines. The remaining four need a sound
+call or a linked actor. Picking up a dropped weapon keeps the same object.
+A follow-up kick after the weapon drops can interrupt the landing without
+rolling for another drop.
+
 **Hit reactions now follow the active animation and original dispatch tables.**
 Player attacks, transformed attacks and scenery impacts share the recovery
 rules. An interrupted get-up can keep playing after a failed counter roll.
@@ -1016,6 +1025,13 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+[构建与运行](#构建与运行) · [验证记录](docs/PROGRESS.md)
+
+**敌人按原版分派表共用接近、拾取和击倒逻辑。**
+走位表的 125 个入口指向 25 段逻辑。当前原生分派覆盖其中 23 段、121 个入口。
+其余 4 个入口需要先播放音效或驱动关联对象。捡回地上的武器会保留同一件物品。
+武器掉落后，追加踢击可以打断落地动作，不会再次抽取掉落随机数。
 
 **受击反应现在按正在播放的动作和原版分派表判定。**
 玩家攻击、变身攻击和场景物件碰撞共用起身反击规则。反击判定失败时，
