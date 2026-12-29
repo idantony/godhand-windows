@@ -40,6 +40,13 @@ static inline int gh_enemy_needs_wall_ray(const void *elf, size_t size, unsigned
   }
 }
 
+/* 20B798/20B7D0 and the air, lethal and standing fall branches
+ * preserve the entire action word when the current 0701 still has SEQ4. */
+static inline int gh_enemy_continues_fall(uint32_t prior, unsigned sequence)
+{
+  return (prior & 0xffffu) == 0x701 && (sequence & 4u);
+}
+
 /* 20BD7C and 20BEF0 run after 24BF20 declines the collision. The same
  * exceptional families branch differently for the two sets of hits. */
 static inline uint32_t gh_enemy_standing_action(uint32_t target, unsigned effect, unsigned dependency,
@@ -57,13 +64,67 @@ static inline uint32_t gh_enemy_standing_action(uint32_t target, unsigned effect
   if (dependency == 0x260 || dependency - 0x264u < 2u)
     return 1u;
   if (strong || exceptional) {
-    if ((prior & 0xffffu) == 0x701 && (sequence & 4u))
+    if (gh_enemy_continues_fall(prior, sequence))
       return prior;
     return effect == 0x11 || effect == 0x16 ? 0x01000701u : 0x701u;
   }
   if (effect == 0x15 || effect == 0x16)
     return effect == 0x16 ? 0x01000201u : 0x201u;
   return 0x101u;
+}
+
+/* 20B748. A declined recovery can keep the current clip, change it,
+ * or fall through to 20B8C0. Only Give08/0A consult the second table. */
+typedef enum {
+  GH_GROUND_INVALID,
+  GH_GROUND_CONTINUE,
+  GH_GROUND_RECOIL,
+  GH_GROUND_KEEP,
+  GH_GROUND_ACTION,
+  GH_GROUND_LETHAL
+} gh_enemy_ground_result;
+
+static inline gh_enemy_ground_result gh_enemy_ground_action(const void *elf, size_t size, unsigned effect,
+                                                            unsigned dependency, unsigned hp,
+                                                            uint32_t prior, unsigned sequence,
+                                                            uint32_t *action)
+{
+  uint32_t target = gh_enemy_switch_target(elf, size, 0x4311a0, 0x55, effect - 1u, 0x20b8c0);
+  if (target == 0x20b870) {
+    target = gh_enemy_switch_target(elf, size, 0x431300, 0x70, dependency - 0x20au, 0x20b8c0);
+    if (target == 0x20b89c)
+      target = 0x20b778;
+    else if (target != 0x20b8c0)
+      return GH_GROUND_INVALID;
+  }
+  switch (target) {
+  case 0x20b8c0:
+    return GH_GROUND_CONTINUE;
+  case 0x20b778:
+    if (hp && hp < 0x8000u)
+      return GH_GROUND_RECOIL;
+    /* fall through */
+  case 0x20b78c:
+  case 0x20b864:
+    *action = 0x1301;
+    break;
+  case 0x20b798:
+  case 0x20b7d0:
+    if (gh_enemy_continues_fall(prior, sequence))
+      return GH_GROUND_KEEP;
+    *action = target == 0x20b798 ? 0x701 : 0x01000701;
+    break;
+  case 0x20b81c:
+  case 0x20b848:
+    *action = target == 0x20b81c ? 0xa01 : 0x01000a01;
+    break;
+  case 0x20b828:
+    *action = 0x01001301;
+    return GH_GROUND_LETHAL;
+  default:
+    return GH_GROUND_INVALID;
+  }
+  return GH_GROUND_ACTION;
 }
 
 /* 20B9C0 and 20BB54 share the final action writes. The caller has
@@ -93,7 +154,7 @@ static inline uint32_t gh_enemy_hit_action(const uint8_t *elf, size_t elf_size, 
   case 0x20ba44:
   case 0x20bbe4:
     /* A continuing 0701 with SEQ4 keeps its phase and side. */
-    if (gh_elf_le16(p + 0x2f4) == 0x701 && (gh_elf_le16(p + 0x3ac) & 4))
+    if (gh_enemy_continues_fall(gh_elf_le32(p + 0x2f4), gh_elf_le16(p + 0x3ac)))
       return gh_elf_le32(p + 0x2f4);
     action = 7;
     variant = (target == 0x20ba44 || target == 0x20bbe4);

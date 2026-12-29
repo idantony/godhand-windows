@@ -2908,7 +2908,7 @@ int gh_enemy_em27_street_stun_sample(const gh_enemy_actor *enemy,const uint8_t *
  const unsigned flags=half(p+0x3ac),action=word(p+0x2f4);
  if(flags==0x218)return exchanged_stunned_ground_sample(enemy,p,post);
  if(flags==4||flags==0x20c||flags==0x208){
-    const int restart=post&&(flags&8u);
+    const int restart = post && !gh_enemy_continues_fall(0x10701, flags);
     return action==(restart?0x701u:0x10701u)&&p[0x17c3]<=1&&
        (card_behavior(p,side?0x24201082u:0x04201082u)||(restart&&card_behavior(p,side?0x24200082u:0x04200082u)))&&
        word(p+0x16d4)==0x08000000u&&owned_reaction_invocation(enemy)&&
@@ -4794,12 +4794,19 @@ static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
 
 /* 20B528 tests SEQ8 first, including the frame where SEQ4 is still
  * present. C1 remains on ABC through the declined 20B630 roll. */
+/* The issued ABC pair is phase one of 0701. The Take and the later
+ * timer-cleared impact see the same overlapping sample. */
+static unsigned md2_landing_reaction(unsigned flags)
+{
+  return gh_enemy_continues_fall(0x10701, flags) ? 0x10701 : 0x701;
+}
+
 static int md2_heat_landing(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  const unsigned flags=half(p+0x3ac);
  return (flags==0x20c||flags==0x208||flags==0x218)&&
     ((word(p+0x16d0)&~0x200u)==0x04201002u||
-     (word(p+0x2f4)==0x701&&(word(p+0x16d0)&~0x200u)==0x04200002u))&&
+     (word(p+0x2f4)==md2_landing_reaction(flags)&&(word(p+0x16d0)&~0x200u)==0x04200002u))&&
     word(p+0x16d4)==0x08000000u&&p[0x17b8]==1&&owned_reaction_invocation(enemy)&&
     arena_motion_sample(&enemy->motion.motion,p,0xabc,5,3,flags);
 }
@@ -4829,7 +4836,8 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
  const int lethal=!half(p+0x54a);
  if(lethal&&(!triangle||critical||flags||!registered_r103_md2_take_mode(enemy,&enemy->hitareas.units[0],player,2,1)||
     word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||!md2_front_recoil_sample(m,p)))return 0;
- const unsigned reaction=triangle?(critical||landing||lethal?0x701:0x101):(critical?0x101:1);
+ const unsigned reaction = landing ? md2_landing_reaction(flags) :
+     triangle ? (critical || lethal ? 0x701 : 0x101) : (critical ? 0x101 : 1);
  if(word(p+0x2f4)!=reaction||power!=(word(give+0x4c)<<critical))return 0;
  /* 24DD3C can issue either front recoil after the first strike. A
   * second contact must match that completed call and its empty SEQ.
@@ -7928,6 +7936,13 @@ static int registered_md0_combo19(const gh_enemy_actor *enemy,const gh_title_pla
   return gh_enemy_paid_hit(p, debit);
 }
 
+/* The outgoing Give and an incoming Take can use the same landing. */
+static int unarmed_landing_sample(const gh_actor_motion *m, const uint8_t *p, unsigned side, unsigned flags)
+{
+  return arena_motion_sample_pair(m, p, 0x560, 0x564, 5, side, 3, flags) ||
+         arena_motion_sample_pair(m, p, 0x568, 0x56c, 5, side, 2, flags);
+}
+
 /* The Move consumes the already paid Give, not a fresh player attack.
  * After C1 is replaced, keep the registered default resource plus its
  * exact ordinary front/heavy rows; the player's later skill is irrelevant. */
@@ -7944,8 +7959,7 @@ static int md0_flight_sample(const gh_actor_motion *m, const uint8_t *p)
     return arena_motion_sample_pair(m, p, 0x548, 0x54c, 2, side, 1, flags) ||
            arena_motion_sample_pair(m, p, 0x550, 0x554, 2, side, 1, flags) ||
            arena_motion_sample_pair(m, p, 0x558, 0x55c, 2, side, 1, flags);
-  return arena_motion_sample_pair(m, p, 0x560, 0x564, 5, side, 3, flags) ||
-         arena_motion_sample_pair(m, p, 0x568, 0x56c, 5, side, 2, flags);
+  return unarmed_landing_sample(m, p, side, flags);
 }
 
 /* From the first post-Take Move up to the bind, the outgoing C1
@@ -9576,17 +9590,25 @@ static void recoil_angle_0026a338(uint8_t *p)
 
 /* 430FC8 selects 20B630 for EM0A, 43103C selects 20B644 for EM27. The rank roll
  * precedes Heat, saved HP and 26F1D8 even if recovery is impossible. */
-static gh_actor_motion_status grounded_counter_0020b630(gh_game_init_state *init,uint8_t *p,
+static gh_actor_motion_status grounded_counter_0020b630(const gh_enemy_entry *entry,uint8_t *p,
     unsigned rank,int *recovered,uint32_t *frontier)
 {
-    gh_game_mt mt=init->random;
-    uint32_t draw;
-    if(gh_game_mt_next_0030f348(&mt,&draw))return stop(frontier,0x31cfe0);
-    int counter=(draw&gh_enemy_ground_counter_mask_0020b60c(word(p+0x564)))==0;
-    if(rank>=3){
-        if(gh_game_mt_next_0030f348(&mt,&draw))return stop(frontier,0x31cfe0);
-        if(draw%3u==0)counter=1;
-    }
+  gh_game_init_state *init = entry->b.init;
+  const unsigned mask =
+      gh_enemy_ground_counter_mask_0020b60c(entry->b.boot_elf, entry->b.boot_elf_bytes, word(p + 0x564));
+  if (!mask)
+    return stop(frontier, 0x20b60c);
+  gh_game_mt mt = init->random;
+  uint32_t draw;
+  if (gh_game_mt_next_0030f348(&mt, &draw))
+    return stop(frontier, 0x31cfe0);
+  int counter = (draw & mask) == 0;
+  if (rank >= 3) {
+    if (gh_game_mt_next_0030f348(&mt, &draw))
+      return stop(frontier, 0x31cfe0);
+    if (draw % 3u == 0)
+      counter = 1;
+  }
     *recovered=0;
     if(counter&&!init->heat[0x10]&&(int32_t)word(p+0x17ac)>0){
         const float stagger=number(p+0x17cc);
@@ -9605,46 +9627,37 @@ static gh_actor_motion_status grounded_counter_0020b630(gh_game_init_state *init
     return GH_ACTOR_MOTION_OK;
 }
 
-/* 255EB0 phase 3 samples 630 on MD1 and B54 on MD2. Both can still
- * receive the box after the prior cooldown expires. Verify the sampled
- * C1 and the preceding hit separately from the new damage transaction. */
-static int registered_om307_fall_retake(const gh_enemy_actor *enemy,const gh_enemy202_hit_call *call,
- int md2)
+/* At 20B630 a recovery wins before the effect dispatch. Otherwise
+ * only 20B8C0 continues into the caller's ordinary reaction path. */
+static gh_actor_motion_status grounded_hit(const gh_enemy_entry *entry, gh_enemy202_hit_call *call,
+                                           unsigned rank, unsigned effect, int allow_continue,
+                                           uint32_t *frontier)
 {
- if(!enemy)return 0;
- const gh_enemy_entry *entry=&enemy->entry;const gh_actor_motion *motion=&enemy->motion.motion;
- const gh_actor_model *model=&entry->initialize.model.model;const uint8_t *p=entry->object.view.bytes;
- const gh_object_view *r=&entry->resource;const gh_actor_motion_invocation *c=&motion->original_call;
- const unsigned row=md2?0xb54:0x630;
- if(!gh_enemy_entry_model_has_registered_resource(model)||model->motion_owner!=motion||
-    motion->b.model!=model||motion->b.work!=entry->b.work||motion->b.resource!=r->bytes||
-    motion->b.resource_bytes!=r->file_extent||motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||
-    motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||motion->b.borrowed_resource_snapshot_known||
-    !motion->bound||!motion->complete||!motion->sequence_valid||motion->motion.bytes!=r->bytes||
-    motion->motion.size!=r->file_extent||r->file_extent<row+8||
-    motion->motion.offset!=word(r->bytes+row)||motion->sequence_offset!=word(r->bytes+row+4)||
-    motion->start_frame_bits||motion->blend_frames||p[0x17c3]>1||motion->flags!=(p[0x17c3]?2u:0u)||
-    !c->complete||!c->release_previous||c->model!=model||c->work!=entry->b.work||c->resource!=r->bytes||
-    c->resource_bytes!=r->file_extent||c->motion_offset!=motion->motion.offset||c->candidate_offset!=motion->sequence_offset||
-    c->start_frame_bits||c->blend_frames||c->flags!=motion->flags||
-    word(p+0x16d0)!=(md2?0x04210082u:0x04210002u)||word(p+0x16d4)!=0x08000000u||
-    word(p+0x17b4)!=10||!isfinite(number(p+0x770))||!isfinite(number(p+0x1740))||!isfinite(number(p+0x1734))||
-    number(p+0x770)>0||number(p+0x1740)>0||number(p+0x1734)>0)return 0;
- /* 630's first sample is clear. Its inclusive [1,31] interval selects
-  * SEQ4. Recompute the actual flags before choosing the Take table. */
- const unsigned hp=half(p+0x54a),prior=word(p+0x17ac),seq=half(p+0x3ac);
- if((seq!=4&&(md2||seq||motion->sequence_time!=0))||
-    !arena_motion_sample_flags(motion,p,row,0,motion->flags,1,seq))return 0;
- if(md2){
-    if(hp)return 0;
- }else if(entry->request.dependency_flags||
-          (entry->request.dependency_kind == 0x200 ? entry->initialize.model.occurrence != 0
-                                                   : entry->initialize.model.occurrence != 1)||
-          p[0x17bc]!=1||p[0x17bd]!=1||prior>half(p+0x548)||!prior||prior>0x7fff||
-          hp!=(prior>10?prior-10:0))return 0;
- if(!call->phase)return word(p+0x2f4)==0x00030a01u&&prior&&(md2?prior<=10:hp>0)&&!word(p+0x54c);
- return call->effect==0x53&&call->phase<=12&&(!md2||!prior)&&word(p+0x54c)==0x40400000u&&
-    (call->phase<=4?word(p+0x2f4)==0x00030a01u:call->reacted&&word(p+0x2f4)==0x0a01u);
+  uint8_t *p = entry->object.view.bytes;
+  uint32_t action = 0;
+  const gh_enemy_ground_result result =
+      gh_enemy_ground_action(entry->b.boot_elf, entry->b.boot_elf_bytes, effect, word(p + 0x564),
+                             half(p + 0x54a), word(p + 0x2f4), half(p + 0x3ac), &action);
+  /* Validate without consuming randomness or publishing a partial action. */
+  if (result == GH_GROUND_INVALID || (result == GH_GROUND_CONTINUE && !allow_continue))
+    return stop(frontier, 0x20b748);
+  int recovered;
+  gh_actor_motion_status status = grounded_counter_0020b630(entry, p, rank, &recovered, frontier);
+  if (status)
+    return status;
+  if (!recovered) {
+    if (result == GH_GROUND_CONTINUE)
+      return GH_ACTOR_MOTION_OK;
+    if (result == GH_GROUND_RECOIL)
+      recoil_angle_0026a338(p);
+    if (result == GH_GROUND_LETHAL)
+      put_half(p + 0x54a, 0);
+    if (result == GH_GROUND_ACTION || result == GH_GROUND_LETHAL)
+      put(p + 0x2f4, action);
+  }
+  call->reacted = !recovered;
+  call->phase = 5;
+  return GH_ACTOR_MOTION_OK;
 }
 
 /* 20A3B0 refreshes17CA, then20A3EC declines a Give2E while the
@@ -10211,29 +10224,6 @@ static int r802_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_
          word(give->bytes + 0x40) == UINT32_MAX && word(give->bytes + 0x44) == 0x002e0000u &&
          word(give->bytes + 0x4c) == 10;
 }
-static int registered_breakup_wall(const gh_enemy_actor *enemy, const gh_enemy202_hit_call *call)
-{
-  const gh_enemy_entry *e = &enemy->entry;
-  const gh_actor_motion *motion = &enemy->motion.motion;
-  const uint8_t *p = e->object.view.bytes;
-  const unsigned hp = half(p + 0x54a), saved = word(p + 0x17ac), power = word(p + 0x17b4);
-  if (word(p + 0x16d0) != 0x04201002u || word(p + 0x16d4) != 0x08000000u || p[0x17bc] != 1 ||
-      p[0x17bd] != 1 || p[0x17c3] > 1 || enemy->timers.held || enemy->timers.room_weapon_handle ||
-      word(p + 0x6ec) || word(p + 0x16c4) || !owned_reaction_invocation(enemy) || !saved ||
-      saved > half(p + 0x548) || !arena_motion_sample_flags(motion, p, 0x578, 3, 2u * p[0x17c3], 1, 4))
-    return 0;
-  if (!call->phase) {
-    if (word(p + 0x2f4) != 0x30401u || word(p + 0x54c) || hp <= 10)
-      return 0;
-    if (e->request.dependency_kind == 0x200)
-      return gh_r102_wall_bound(motion);
-    return e->request.dependency_kind == 0x203 && power == 25 && saved == hp + power + 10;
-  }
-  return call->phase <= 12 && call->effect == 0x53 && word(p + 0x54c) == 0x40400000u && power == 10 &&
-         saved == hp + power &&
-         (call->phase < 5 ? word(p + 0x2f4) == 0x30401u : call->reacted && word(p + 0x2f4) == 0xa01u);
-}
-
 #include "game_enemy_damage_environment_hit.inc"
 
 static void restore_counter_hp(uint8_t *p)
@@ -12513,32 +12503,8 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         call->reacted=!recovered;call->phase=5;
         return GH_ACTOR_MOTION_OK;
     }
-    if(call->phase==DEVIL_DIRECT_COUNTER&&grounded){
-        /* 431020 selects 20B630, then 4311E4 selects 20B798 on
-         * a failed recovery. The 20CAC8 standing draw is not taken. */
-        int recovered;
-        gh_actor_motion_status status=grounded_counter_0020b630(entry->b.init,p,rank,&recovered,frontier);
-        if(status)return status;
-        if (!recovered) {
-          if (ground19) {
-            /*431200[Give19] ->20B778: retain the current C1 and
-                 *26A338 angle while alive; zero HP selects1301. */
-            if (half(p + 0x54a))
-              recoil_angle_0026a338(p);
-            else {
-              p[0x2f4] = 1;
-              p[0x2f5] = 0x13;
-              p[0x2f6] = p[0x2f7] = 0;
-            }
-          } else {
-            p[0x2f4] = 1;
-            p[0x2f5] = 7;
-            p[0x2f6] = p[0x2f7] = 0;
-          }
-        }
-        call->reacted=!recovered;call->phase=5;
-        return GH_ACTOR_MOTION_OK;
-    }
+    if (call->phase == DEVIL_DIRECT_COUNTER && grounded)
+      return grounded_hit(entry, call, rank, effect, 0, frontier);
     /* Live Give19:20D138 returns0; selector0 CAC8 returns0 without
      * a draw. Keep D398's unit draw before CD00/D140, once per Take. */
     enum { TRANSFORM_WAIT19_DEFAULT = 20, TRANSFORM_WAIT19_PROBES = 21 };
@@ -15010,28 +14976,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }
-        /* SEQ8 reaches 20B630 before the standing probes. Give07 at
-         * 4311B8 and Give2A at 431244 both select 20B778 for live HP.
-         * Heat cancels recovery only after the rank draws. */
-        if((pressured_square&&word(p+0x2f4)==0x10d01u&&(flags&8u))||
-           (heat_contact&&boss_strike&&rank&&rank<=5&&registered_twin_heat_rise(enemy,body,player))){
-            int recovered;
-            const gh_actor_motion_status result=grounded_counter_0020b630(body->state,p,rank,&recovered,frontier);
-            if(result)return result;
-            if(!recovered)recoil_angle_0026a338(p);
-            call->reacted=!recovered;
-            call->phase=5;
-            return GH_ACTOR_MOTION_OK;
-        }
-        if((arena_landed_expiry||side_landed)&&corpse_sequence){
-            /* 431244 selects 20B778. After 20A524 copied zero HP,
-             * recovery still draws but cannot restore the actor. */
-            int recovered;
-            gh_actor_motion_status result=grounded_counter_0020b630(body->state,p,rank,&recovered,frontier);
-            if(result)return result;
-            put(p+0x2f4,0x1301);call->reacted=1;call->phase=5;
-            return GH_ACTOR_MOTION_OK;
-        }
+        if ((pressured_square && word(p + 0x2f4) == 0x10d01u && (flags & 8u)) ||
+            (heat_contact && boss_strike && rank && rank <= 5 &&
+             registered_twin_heat_rise(enemy, body, player)) ||
+            ((arena_landed_expiry || side_landed) && corpse_sequence))
+          return grounded_hit(&enemy->entry, call, rank, effect, 0, frontier);
         if(heat_contact){
           if (r103_wake_fatal) {
             if (half(p + 0x54a) || word(p + 0x17ac) != 1 || word(p + 0x17b4) != 10)
@@ -15354,17 +15303,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             ((heat_landing || heated_fall)
                  ? saved_hp == half(p + 0x54a) + 24u
                  : half(p + 0x54a) == (saved_hp > follow_loss ? saved_hp - follow_loss : 0));
-        if(corpse_sequence||grounded_kick){
-            /* 20B748 table 4311E4 ->20B798. A declined recovery restarts
-             * 0701 through CA90, even for a lethal hit with saved HP. */
-            int recovered;
-            gh_actor_motion_status result=grounded_counter_0020b630(body->state,p,rank,&recovered,frontier);
-            if(result)return result;
-            if(recovered){call->reacted=0;call->phase=5;return GH_ACTOR_MOTION_OK;}
-            p[0x2f4]=1;p[0x2f5]=7;p[0x2f6]=p[0x2f7]=0;
-            call->reacted=1;call->phase=5;
-            return GH_ACTOR_MOTION_OK;
-        }
+        if (corpse_sequence || grounded_kick)
+          return grounded_hit(&enemy->entry, call, rank, effect, 0, frontier);
         /* 20DA18 declines a counter during stun or with previous HP <= 0. */
         if (continuing_knockdown) {
             call->reacted = 1;
@@ -16194,7 +16134,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         uint32_t duration=0;
                         const int refresh_timer=!(word(p+0x16d0)&0x2000u);
                         if(refresh_timer){
-                            const gh_counter_timer_arm arm=gh_enemy_counter_profile_00274238(word(p+0x564));
+                            const gh_counter_timer_arm arm=gh_enemy_counter_profile_00274238(
+                                enemy->entry.b.boot_elf, enemy->entry.b.boot_elf_bytes, word(p + 0x564));
                             uint32_t pc;
                             if(gh_enemy_counter_delay_00274238(arm,rank,&random_state,&duration,&pc))
                                 return stop(frontier,pc);

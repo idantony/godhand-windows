@@ -430,6 +430,15 @@ integer result after bonuses and truncation. Include fixed and scaled arms.
 Supply the local executable data before copying bindings into test owners,
 and keep it alive until the last owner releases it.
 
+When animation intervals overlap, trace two decisions. Identify the
+condition that triggers the recovery roll and the one that restarts the motion.
+The first branch can spend its draw and a later branch can still
+preserve the active clip. Test the overlap and both neighboring intervals
+with the same owner. Compare the full action including its phase, the
+motion and sequence pair, HP and the next RNG state. Check the following
+update too. A validator for a fresh bind should reject a retained clip.
+Use the existing continuation path for that clip.
+
 Before adding a room or placement check, find the original read that
 controls the branch. Keep scenario conditions in the script that owns
 them. In a shared service prefer the registered owner, issued resource

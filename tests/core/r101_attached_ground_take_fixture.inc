@@ -39,10 +39,12 @@ static int check_md1_ground_take(gh_enemy_actor *enemy,gh_title_player_view *pla
     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
     if(draw%3u==0)counter=1;
    }
-   if(rc||hit.phase!=5||word(p+0x2f4)!=(counter?0x1401:0x701))
+   /* 20B798 leaves the fall in its current phase during the SEQ4 overlap. */
+   const uint32_t miss=!rise&&(flags[t]&4u)?0x10701u:0x701u;
+   if(rc||hit.phase!=5||word(p+0x2f4)!=(counter?0x1401u:miss))
      fprintf(stderr,"MD1 ground row%X frame%u test%u pc%X phase%u state%X hp%u mode%X idx%u\n",
         row,t,test,pc,hit.phase,word(p+0x2f4),death_half(p+0x54a),word(p+0x16d0),init->random.index);
-   CHECK(!rc&&hit.phase==5&&hit.reacted==!counter&&word(p+0x2f4)==(counter?0x1401:0x701)&&
+   CHECK(!rc&&hit.phase==5&&hit.reacted==!counter&&word(p+0x2f4)==(counter?0x1401u:miss)&&
       word(p+0x17ac)==38&&word(p+0x17b4)==12&&death_half(p+0x54a)==(counter?38:26)&&
       !memcmp(&expected,&init->random,sizeof(expected)));
    CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -81,9 +83,26 @@ static int check_md1_ground_take(gh_enemy_actor *enemy,gh_title_player_view *pla
     CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10);
     CHECK(death_half(p+0x17ca)==10&&p[0x17b0]==15);
     p[0x17ca]--;p[0x17b0]--;p[0x16d1]&=(uint8_t)~0x10u;
-    CHECK(gh_enemy_em03_combo_knockdown(enemy,player));
-    m->original_call.release_previous=0;
-    CHECK(!gh_enemy_em03_combo_knockdown(enemy,player));
+    if (miss == 0x10701u) {
+      /* The entry-only knockdown must refuse a continuing fall. Move
+      * advances the issued C1 without a second bind or random draw. */
+      CHECK(!gh_enemy_em03_combo_knockdown(enemy, player));
+      for (unsigned valid = 0; valid < 2; valid++) {
+        m->original_call.release_previous = valid;
+        gh_enemy202_move move = {.stage = 8};
+        const gh_game_mt prior = init->random;
+        CHECK(gh_enemy202_move_00208be0(&move, enemy, player, entry->b.boot_elf, entry->b.boot_elf_bytes) &&
+              move.frontier == (valid ? 0x26ef60u : 0x24c0f0u) &&
+              !memcmp(&prior, &init->random, sizeof(prior)));
+        if (valid)
+          CHECK(move.pending_ai_pc == 0x253de8 && word(p + 0x2f4) == miss &&
+                m->motion.offset == word(entry->resource.bytes + row));
+      }
+    } else {
+      CHECK(gh_enemy_em03_combo_knockdown(enemy, player));
+      m->original_call.release_previous = 0;
+      CHECK(!gh_enemy_em03_combo_knockdown(enemy, player));
+    }
    }
    count++;
   }

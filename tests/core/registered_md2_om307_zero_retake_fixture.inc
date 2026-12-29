@@ -30,6 +30,23 @@ static int check_registered_md2_om307_zero_retake(gh_enemy_actor *enemy,gh_om_ob
  const gh_title_player_view *source=NULL;CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&om->view&&
   death_half(body->bytes+0x46)==0x53&&word(body->bytes+0x4c)==10&&word(body->bytes+0x60)==3);
  memcpy(post,p,bytes);const gh_actor_motion bound=*motion;const gh_game_mt before_mt=init->random;
+ /* The same registered box and airborne pair also occur after a
+  * nonlethal first hit. Debit exactly once, without a counter roll. */
+ {
+   const unsigned maximum = death_half(p + 0x548);
+   CHECK(maximum > 20 && maximum <= 0x7fff);
+   memcpy(p + 0x54a, &(uint16_t){(uint16_t)(maximum - 10)}, 2);
+   memcpy(p + 0x17ac, &(uint32_t){maximum}, 4);
+   memcpy(p + 0x16d0, &(uint32_t){0x04210002u}, 4);
+   gh_enemy202_hit_call live = {0};
+   CHECK(!gh_enemy202_hit_0020a178(&live, enemy, &player->view, 1, &pc) && !pc && live.phase == 5 &&
+         live.reacted && word(p + 0x2f4) == 0x0a01 && death_half(p + 0x54a) == maximum - 20 &&
+         word(p + 0x17ac) == maximum - 10 && word(p + 0x17b4) == 10 &&
+         !memcmp(&before_mt, &init->random, sizeof(before_mt)));
+   memcpy(before, p, bytes);
+   CHECK(!gh_enemy202_hit_0020a178(&live, enemy, &player->view, 1, &pc) && !pc &&
+         !memcmp(before, p, bytes) && !memcmp(&before_mt, &init->random, sizeof(before_mt)));
+ }
  for(unsigned trial=0;trial<16;trial++){
   memcpy(p,post,bytes);*motion=bound;model->motion_owner=motion;entry->resource=resource;
   if(trial==1)motion->original_call.release_previous=0;if(trial==2)motion->original_call.blend_frames=1;

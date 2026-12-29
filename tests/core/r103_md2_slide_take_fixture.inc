@@ -392,7 +392,7 @@ static int check_r103_md2_spent_b44(gh_enemy_ems *owner,gh_game_init_state *init
  for(unsigned seed=1;seed<1024&&(!seeds[0]||!seeds[1]);seed++){
    gh_game_mt probe;uint32_t first,second;gh_game_mt_seed_0030f2b0(&probe,seed);
    CHECK(!gh_game_mt_next_0030f348(&probe,&first)&&!gh_game_mt_next_0030f348(&probe,&second));
-   seeds[!(first&gh_enemy_ground_counter_mask_0020b60c(0x20a))||second%3u==0]=seed;
+   seeds[!(first&gh_enemy_ground_counter_mask_0020b60c(e->b.boot_elf,e->b.boot_elf_bytes,0x20a))||second%3u==0]=seed;
  }
  CHECK(seeds[0]&&seeds[1]);
  for(unsigned trial=0;trial<27;trial++){

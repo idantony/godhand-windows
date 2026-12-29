@@ -1442,21 +1442,39 @@ static void check_counter_duration(const uint8_t *elf,size_t size)
  const uint8_t *ground=gh_elf_file_span(elf,size,0x430fb0,123*4);
  const uint8_t *table=gh_elf_file_span(elf,size,0x447130,123*4);
  C(table&&ground);
- C(gh_enemy_ground_counter_mask_0020b60c(0x203)==7&&
-   gh_enemy_ground_counter_mask_0020b60c(0x27f)==7&&gh_enemy_ground_counter_mask_0020b60c(UINT32_MAX)==7);
+ C(gh_enemy_ground_counter_mask_0020b60c(elf,size,0x203)==7&&
+   gh_enemy_ground_counter_mask_0020b60c(elf,size,0x27f)==7&&gh_enemy_ground_counter_mask_0020b60c(elf,size,UINT32_MAX)==7);
  const uint32_t branches[]={0x27428c,0x274310,0x27438c,0x274384};
  for(unsigned i=0;i<123;i++){
-  const unsigned mask=gh_enemy_ground_counter_mask_0020b60c(0x204+i);
+  const unsigned mask=gh_enemy_ground_counter_mask_0020b60c(elf,size,0x204+i);
   C((mask==1||mask==7)&&read_word(ground+4*i)==(mask==1?0x20b644:0x20b630));
-  const unsigned arm=gh_enemy_counter_profile_00274238(0x204+i);
+  const unsigned arm=gh_enemy_counter_profile_00274238(elf,size,0x204+i);
   C(arm<4&&read_word(table+4*i)==branches[arm]);
  }
- C(gh_enemy_counter_profile_00274238(0x203)==GH_COUNTER_TIMER_ORDINARY&&
-   gh_enemy_counter_profile_00274238(0x27f)==GH_COUNTER_TIMER_ORDINARY&&
-   gh_enemy_counter_profile_00274238(UINT32_MAX)==GH_COUNTER_TIMER_ORDINARY);
+ C(gh_enemy_counter_profile_00274238(elf, size, 0x203) == GH_COUNTER_TIMER_ORDINARY &&
+   gh_enemy_counter_profile_00274238(elf, size, 0x27f) == GH_COUNTER_TIMER_ORDINARY &&
+   gh_enemy_counter_profile_00274238(elf, size, UINT32_MAX) == GH_COUNTER_TIMER_ORDINARY);
+ C(!gh_enemy_ground_counter_mask_0020b60c(elf, 0, 0x204));
+ C(gh_enemy_counter_profile_00274238(elf, 0, 0x27e) == GH_COUNTER_TIMER_INVALID);
+ C(gh_enemy_ground_counter_mask_0020b60c(NULL, 0, 0x203) == 7);
+ C(gh_enemy_counter_profile_00274238(NULL, 0, 0x27f) == GH_COUNTER_TIMER_ORDINARY);
  const uint32_t dependencies[]={0x200,0x220,0x227,0x278};
  uint8_t actor[0x1740],expected_actor[0x1740];gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
  gh_enemy_entry entry={0};entry.b.init=init;entry.object.view.bytes=actor;entry.object.view.size=sizeof(actor);
+ entry.b.boot_elf = elf;
+ entry.b.boot_elf_bytes = size;
+ {
+   memset(actor, 0, sizeof(actor));
+   word_at(actor + 0x564, 0x20a);
+   memcpy(expected_actor, actor, sizeof(actor));
+   gh_game_mt_seed_0030f2b0(&init->random, 123);
+   const gh_game_mt prior = init->random;
+   entry.b.boot_elf_bytes = 0;
+   uint32_t pc = 0;
+   C(gh_enemy_counter_duration_00274238(&entry, 1, &pc) && pc == 0x274238 &&
+     !memcmp(&prior, &init->random, sizeof(prior)) && !memcmp(expected_actor, actor, sizeof(actor)));
+   entry.b.boot_elf_bytes = size;
+ }
  const float base[4][5]={{40,30,20,20,15},{10,8,6,6,5},{15,13,12,12,10},{0}};
  for(unsigned arm=0;arm<4;++arm)for(unsigned rank=1;rank<=5;++rank)for(unsigned held=0;held<2;++held){
   memset(actor,0xa5,sizeof(actor));word_at(actor+0x564,dependencies[arm]);word_at(actor+0x16d0,held?0x2000:0);memcpy(expected_actor,actor,sizeof(actor));

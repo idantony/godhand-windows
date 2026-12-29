@@ -1,47 +1,39 @@
 #include "game_enemy_counter_timer.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_hit_reaction.h"
 #include <fenv.h>
 #include <string.h>
 
 /* 20B60C dispatches a grounded contact by the runtime dependency.
  * The two leaves draw once and test either one or three low bits. */
-unsigned gh_enemy_ground_counter_mask_0020b60c(uint32_t dependency)
+unsigned gh_enemy_ground_counter_mask_0020b60c(const void *elf, size_t size, uint32_t dependency)
 {
-    switch (dependency) {
-    case 0x204: case 0x205: case 0x206: case 0x207: case 0x208: case 0x209:
-    case 0x20b: case 0x20c: case 0x20d: case 0x210: case 0x211: case 0x213:
-    case 0x217: case 0x21c: case 0x21f: case 0x224: case 0x226: case 0x227:
-    case 0x228: case 0x229: case 0x22a: case 0x22b: case 0x22c: case 0x22d: case 0x22e: case 0x22f:
-    case 0x23a: case 0x241: case 0x24a: case 0x24b: case 0x24f: case 0x250:
-    case 0x251: case 0x252: case 0x256: case 0x25a: case 0x25b: case 0x260:
-    case 0x264: case 0x265: case 0x275: case 0x276: case 0x278: case 0x279: case 0x27e:
-        return 1;
-    default:
-        return 7;
-    }
+  switch (gh_enemy_switch_target(elf, size, 0x430fb0, 0x7b, dependency - 0x204u, 0x20b630)) {
+  case 0x20b630:
+    return 7;
+  case 0x20b644:
+    return 1;
+  default:
+    return 0;
+  }
 }
 
-/* 274260 reads actor+564. The 123 entries at 447130 select four
- * leaves. Out-of-range dependencies take 27428C as well. */
-gh_counter_timer_arm gh_enemy_counter_profile_00274238(uint32_t dependency)
+/* 274260 reads actor+564 again. A missing or invalid in-range target
+ * must not silently take the out-of-range delay or spend its RNG draw. */
+gh_counter_timer_arm gh_enemy_counter_profile_00274238(const void *elf, size_t size, uint32_t dependency)
 {
-    switch (dependency) {
-    case 0x204: case 0x208: case 0x209: case 0x20b: case 0x20e:
-    case 0x211: case 0x213: case 0x214: case 0x215: case 0x217: case 0x218: case 0x21c: case 0x21f:
-    case 0x220: case 0x221: case 0x222: case 0x223: case 0x241: case 0x244: case 0x247:
-    case 0x250: case 0x251: case 0x252: case 0x256: case 0x25b:
-    case 0x260: case 0x264: case 0x265: case 0x26a:
-    case 0x270: case 0x271: case 0x272: case 0x273: case 0x274: case 0x275: case 0x276: case 0x27e:
-        return GH_COUNTER_TIMER_SHORT;
-    case 0x206: case 0x20c: case 0x20d: case 0x224: case 0x225:
-    case 0x227: case 0x228: case 0x229: case 0x22a: case 0x22b: case 0x22c: case 0x22d: case 0x22e: case 0x22f:
-    case 0x23a: case 0x246: case 0x24b: case 0x24d: case 0x25a:
-        return GH_COUNTER_TIMER_EM27;
-    case 0x24f: case 0x278: case 0x279:
-        return GH_COUNTER_TIMER_ZERO;
-    default:
-        return GH_COUNTER_TIMER_ORDINARY;
-    }
+  switch (gh_enemy_switch_target(elf, size, 0x447130, 0x7b, dependency - 0x204u, 0x27428c)) {
+  case 0x27428c:
+    return GH_COUNTER_TIMER_ORDINARY;
+  case 0x274310:
+    return GH_COUNTER_TIMER_SHORT;
+  case 0x27438c:
+    return GH_COUNTER_TIMER_EM27;
+  case 0x274384:
+    return GH_COUNTER_TIMER_ZERO;
+  default:
+    return GH_COUNTER_TIMER_INVALID;
+  }
 }
 
 gh_actor_motion_status gh_enemy_counter_delay_00274238(gh_counter_timer_arm arm,
@@ -114,7 +106,7 @@ gh_actor_motion_status gh_enemy_counter_duration_00274238(const gh_enemy_entry *
     if (flags & 0x2000u) return GH_ACTOR_MOTION_OK;
     memcpy(&dependency, p + 0x564, sizeof(dependency));
     gh_actor_motion_status status = gh_enemy_counter_delay_00274238(
-        gh_enemy_counter_profile_00274238(dependency),
+        gh_enemy_counter_profile_00274238(entry->b.boot_elf, entry->b.boot_elf_bytes, dependency),
         rank, &entry->b.init->random, &delay, frontier);
     if (!status) memcpy(p + 0x173c, &delay, sizeof(delay));
     return status;

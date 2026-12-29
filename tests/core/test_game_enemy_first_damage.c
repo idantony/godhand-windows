@@ -162,12 +162,50 @@ static int check_enemy_hit_dispatch(const uint8_t *elf, size_t elf_size)
     CHECK(gh_enemy_standing_action(target, effect, standing[i].dependency, 0x01030701u,
                                    standing[i].sequence, standing[i].stunned) == standing[i].expected);
   }
+  /* A Give selects one of the original grounded labels. The target,
+   * not the sender, decides whether to retain, turn, restart or fall through. */
+  static const struct {
+    unsigned effect, dependency, hp, sequence;
+    gh_enemy_ground_result result;
+    uint32_t action;
+  } grounded[] = {{0x19, 0x200, 1, 8, GH_GROUND_RECOIL, 0},
+                  {7, 0x203, 0, 8, GH_GROUND_ACTION, 0x1301},
+                  {0x32, 0x203, 1, 8, GH_GROUND_ACTION, 0x1301},
+                  {0x12, 0x203, 1, 8, GH_GROUND_ACTION, 0x701},
+                  {0x12, 0x203, 1, 12, GH_GROUND_KEEP, 0},
+                  {0x11, 0x203, 1, 8, GH_GROUND_ACTION, 0x01000701},
+                  {0x16, 0x203, 1, 12, GH_GROUND_KEEP, 0},
+                  {0x53, 0x200, 1, 0x208, GH_GROUND_ACTION, 0xa01},
+                  {0x14, 0x203, 1, 8, GH_GROUND_ACTION, 0x01000a01},
+                  {0x54, 0x203, 1, 8, GH_GROUND_LETHAL, 0x01001301},
+                  {0x2b, 0x203, 1, 8, GH_GROUND_ACTION, 0x1301},
+                  {8, 0x209, 1, 8, GH_GROUND_CONTINUE, 0},
+                  {8, 0x20a, 1, 8, GH_GROUND_RECOIL, 0},
+                  {8, 0x20f, 0, 8, GH_GROUND_CONTINUE, 0},
+                  {0xa, 0x279, 0, 8, GH_GROUND_ACTION, 0x1301},
+                  {0xa, 0x27a, 0, 8, GH_GROUND_CONTINUE, 0},
+                  {0x52, 0x200, 1, 8, GH_GROUND_CONTINUE, 0}};
+  for (size_t i = 0; i < sizeof(grounded) / sizeof(grounded[0]); ++i) {
+    uint32_t action = 0;
+    CHECK(gh_enemy_ground_action(elf, elf_size, grounded[i].effect, grounded[i].dependency, grounded[i].hp,
+                                 0x01030701, grounded[i].sequence, &action) == grounded[i].result);
+    CHECK(action == grounded[i].action);
+  }
+  uint32_t untouched = 123;
+  CHECK(gh_enemy_ground_action(NULL, 0, 0, 0, 0, 0, 0, &untouched) == GH_GROUND_CONTINUE);
+  CHECK(gh_enemy_ground_action(NULL, 0, 0x56, 0, 0, 0, 0, &untouched) == GH_GROUND_CONTINUE);
+  CHECK(untouched == 123);
   /* Default arms do not access a selector beyond the original range. */
   CHECK(gh_enemy_air_reaction(elf, elf_size, 0, actor) && word(actor+0x2f4)==0x01000801u);
   CHECK(gh_enemy_depleted_reaction(elf, elf_size, 86, actor) && word(actor+0x2f4)==0x301u);
   /* Exercise table decoding without reproducing the dispatch table. */
   for (unsigned effect = 1; effect <= 85; ++effect) {
     memset(actor, 0, sizeof(actor));
+    uint32_t grounded_action = 0;
+    CHECK(gh_enemy_ground_action(elf, elf_size, effect, 0x20a, 1, 0, 8, &grounded_action) !=
+          GH_GROUND_INVALID);
+    CHECK(gh_enemy_ground_action(elf, 0, effect, 0x20a, 1, 0, 8, &untouched) == GH_GROUND_INVALID);
+    CHECK(untouched == 123);
     const uint32_t airborne = gh_enemy_hit_action(elf,elf_size,effect,actor,1);
     CHECK(airborne && !word(actor + 0x2f4));
     CHECK(gh_enemy_air_reaction(elf, elf_size, effect, actor) && word(actor + 0x2f4) == airborne);

@@ -495,10 +495,16 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
       if(result||memcmp(&end,&init->random,sizeof(end)))
        fprintf(stderr,"CARD_STUN landed%u mirror%u pc%X phase%u mt%u/%u state%X\n",landed,mirror,
          pc,kick.phase,init->random.index,end.index,word(a+0x2f4));
-      C(!result&&kick.reacted&&word(a+0x2f4)==(landed==3?0x10701u:0x701u)&&(word(a+0x548)>>16)==hp0-12&&
+      C(!result&&kick.reacted&&word(a+0x2f4)==((intervals[landed]&4u)?0x10701u:0x701u)&&(word(a+0x548)>>16)==hp0-12&&
          word(a+0x17ac)==hp0&&word(a+0x17b4)==12&&!memcmp(&end,&init->random,sizeof(end)));
       C(gh_enemy_em27_street_stun_sample(enemy,a,1));
-      if(landed==3)continue; /* 20DA18 kept the current 0701 and skipped the draw. */
+      if (intervals[landed] & 4u) {
+        /* 20DA18 skips the draw for air. A grounded overlap takes the
+        * two rank draws above, but 20B798 still retains the same C1. */
+        C(m->sequence_time == retained.sequence_time && m->motion.offset == retained.motion.offset &&
+          m->sequence_offset == retained.sequence_offset && m->original_call.complete);
+        continue;
+      }
       gh_enemy202_move next={.stage=8,.dispatch_pc=0x24c0f0};
       result=gh_enemy202_move_00208be0(&next,enemy,player,elf,elfBytes);
       if(next.frontier!=0x2a8608)fprintf(stderr,"CARD_STUN_FALL landed%u mirror%u pc%X phase%u row%X\n",

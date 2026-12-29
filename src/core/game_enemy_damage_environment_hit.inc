@@ -67,6 +67,78 @@ static int r103_wake_md1_body_contact(const gh_enemy202_hit_call *call, const gh
          word(p + 0x17ac) <= half(p + 0x548) && word(p + 0x17b4) == 10 && half(p + 0x17ca) == 10;
 }
 
+static int registered_breakup_wall(const gh_enemy_actor *enemy, const gh_enemy202_hit_call *call)
+{
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *motion = &enemy->motion.motion;
+  const uint8_t *p = e->object.view.bytes;
+  const unsigned hp = half(p + 0x54a), saved = word(p + 0x17ac), power = word(p + 0x17b4);
+  if (word(p + 0x16d0) != 0x04201002u || word(p + 0x16d4) != 0x08000000u || p[0x17bc] != 1 ||
+      p[0x17bd] != 1 || p[0x17c3] > 1 || enemy->timers.held || enemy->timers.room_weapon_handle ||
+      word(p + 0x6ec) || word(p + 0x16c4) || !owned_reaction_invocation(enemy) || !saved ||
+      saved > half(p + 0x548) || !arena_motion_sample_flags(motion, p, 0x578, 3, 2u * p[0x17c3], 1, 4))
+    return 0;
+  if (!call->phase) {
+    if (word(p + 0x2f4) != 0x30401u || word(p + 0x54c) || hp <= 10)
+      return 0;
+    if (e->request.dependency_kind == 0x200)
+      return gh_r102_wall_bound(motion);
+    return e->request.dependency_kind == 0x203 && power == 25 && saved == hp + power + 10;
+  }
+  return call->phase <= 12 && call->effect == 0x53 && word(p + 0x54c) == 0x40400000u && power == 10 &&
+         saved == hp + power &&
+         (call->phase < 5 ? word(p + 0x2f4) == 0x30401u : call->reacted && word(p + 0x2f4) == 0xa01u);
+}
+
+/* 20B528 tests the completed SEQ before choosing a grounded
+ * counter or the air table. Both consume the same registered box.
+ * The previous strike can have a different power from Give53. */
+static int registered_om307_fall_retake(const gh_enemy_actor *enemy, const gh_enemy202_hit_call *call)
+{
+  if (!enemy)
+    return 0;
+  const gh_enemy_entry *entry = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const uint8_t *p = entry->object.view.bytes;
+  const unsigned dependency = entry->request.dependency_kind;
+  const unsigned hp = half(p + 0x54a), prior = word(p + 0x17ac), seq = half(p + 0x3ac);
+  const int md2 = dependency == 0x20a;
+  const int landing = (seq & 8u) != 0;
+  const int exhausted = call->phase ? !prior : !hp;
+  uint8_t selectors[6];
+  if (entry->request.dependency_flags || p[0x17c3] > 1 || word(p + 0x16d4) != 0x08000000u ||
+      !registered_interrupted_clip(entry, m) || !gh_enemy_behavior_selectors(entry, selectors) ||
+      memcmp(p + 0x17b9, selectors + 1, 5) ||
+      entry->initialize.model.occurrence != (md2 ? 2u : dependency == 0x203) || !(number(p + 0x770) <= 0) ||
+      !(number(p + 0x1740) <= 0) || !(number(p + 0x1734) <= 0) || !isfinite(number(p + 0x770)) ||
+      !isfinite(number(p + 0x1740)) || !isfinite(number(p + 0x1734)))
+    return 0;
+  if (landing) {
+    const unsigned side = 2u * p[0x17c3];
+    if (md2 || exhausted || (seq & 0x124u) || word(p + 0x16d0) != 0x04201002u || word(p + 0x6ec) ||
+        enemy->timers.held || enemy->timers.room_weapon_handle || !unarmed_landing_sample(m, p, side, seq))
+      return 0;
+  } else {
+    const unsigned row = md2 ? 0xb54 : 0x630;
+    if (word(p + 0x16d0) != (exhausted ? 0x04210082u : 0x04210002u) ||
+        (seq != 4 && (md2 || seq || m->sequence_time != 0)) ||
+        !arena_motion_sample_flags(m, p, row, 0, 2u * p[0x17c3], 1, seq) || word(p + 0x17b4) != 10)
+      return 0;
+  }
+  const unsigned initial = landing ? 0x30301u : 0x30a01u;
+  if (!call->phase)
+    return word(p + 0x2f4) == initial && !word(p + 0x54c) && (!exhausted || md2) &&
+           gh_enemy_paid_hit(p, word(p + 0x17b4));
+  if (call->effect != 0x53 || call->phase > 12 || word(p + 0x17b4) != 10)
+    return 0;
+  if (landing && call->phase >= 5 && !call->reacted)
+    return word(p + 0x2f4) == 0x1401 && prior && prior == hp && prior <= half(p + 0x548) &&
+           word(p + 0x54c) == 0x40a00000u && word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8) &&
+           !p[0x1866];
+  return word(p + 0x54c) == 0x40400000u && (exhausted ? md2 && !hp : gh_enemy_paid_hit(p, 10)) &&
+         (call->phase <= 4 ? word(p + 0x2f4) == initial : call->reacted && word(p + 0x2f4) == 0xa01u);
+}
+
 static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const gh_enemy_entry *entry, const gh_hitarea_object *body, gh_enemy_actor *enemy,
     const gh_title_player_view *source, const gh_title_player_view *player,
@@ -124,7 +196,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
      * power is independent of the current Give53 and its own HP debit. */
     const int wall_take = om_default_counter && rank == 1 && registered_breakup_wall(enemy, call);
     const int om_fall_retake =
-        wall_take || (om307 && rank == 1 && registered_om307_fall_retake(enemy, call, entry->request.dependency_kind == 0x20a));
+        wall_take || (om307 && rank == 1 && registered_om307_fall_retake(enemy, call));
     /* SAME registered zero-power scenery source proof used by the existing
      * impact service; the current counter branch is certified separately. */
     const int scenery_counter_source=enemy&&effect==0x2e&&
@@ -445,6 +517,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         const int early_reaction = p[0x2f4] == 1 && p[0x2f5] == 0x16 && p[0x2f6] < 4;
         const int grounded_barrel=barrel&&(flags&8u)&&p[0x2f4]==1&&p[0x2f5]==8&&
             p[0x2f6]==3&&p[0x2f7]==2;
+        const int grounded_object = om_fall_retake && (flags & 8u);
+        const int grounded = grounded_barrel || charge_ground || grounded_object;
         const int scenery_counter=scenery_counter_source&&rank==1&&p[0x17bc]==1&&
             !(flags&0x12cu)&&!body->state->heat[0x10]&&player&&player->bytes&&
             player->size>=0x600&&!word(player->bytes+0x5fc);
@@ -523,7 +597,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         }
         if ((status & (grounded_barrel?0x180040u:0x80040u)) ||
             (behavior & ((om307||scenery_counter||r102_rear_body||native_body_guard_return)?0x804020u:0x806020u)) ||
-            (flags & ((grounded_barrel||charge_ground)?0x24u:om_fall_retake?0x28u:(r206_body||r700_wave_body)?0x8u:0x2cu)) || early_reaction){
+            (flags & (grounded?0x24u:om_fall_retake?0x28u:(r206_body||r700_wave_body)?0x8u:0x2cu)) || early_reaction){
 #ifdef GH_NATIVE_STARTUP_QA
             if(enemy&&effect==0x2e&&source_kind==0x303){
                 gh_title_player_view *qa_owner=NULL;const int owner_status=gh_hitarea_object_actor(body,&qa_owner);
@@ -549,11 +623,10 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
                 __LINE__, call, entry, body, source, player, rank);
         }
 
-        if(grounded_barrel||charge_ground){
-            int recovered;
-            gh_actor_motion_status result=grounded_counter_0020b630(body->state,p,rank,&recovered,frontier);
-            if(result)return result;
-            if(recovered){call->reacted=0;call->phase=5;return GH_ACTOR_MOTION_OK;}
+        if (grounded) {
+          gh_actor_motion_status result = grounded_hit(entry, call, rank, effect, 1, frontier);
+          if (result || call->phase == 5)
+            return result;
         }
 
         /* Give2E and Give53 decline 20DA18 before a random draw. */

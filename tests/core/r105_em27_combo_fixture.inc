@@ -1595,7 +1595,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   }
   const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
   if(result)fprintf(stderr,"MD2 Heat row%X pc%X phase%u state%X\n",row,pc,hit.phase,word(a+0x2f4));
-  C(!result&&hit.phase==5&&hit.reacted&&word(a+0x2f4)==(triangle?(critical||md2_landing?0x701u:0x101u):(critical?0x101u:1u))&&
+  const unsigned expected_action = md2_landing && (flags[frame] & 4u) ? 0x10701u :
+      triangle ? (critical || md2_landing ? 0x701u : 0x101u) : (critical ? 0x101u : 1u);
+  C(!result&&hit.phase==5&&hit.reacted&&word(a+0x2f4)==expected_action&&
     word(a+0x17ac)==hp&&(word(a+0x548)>>16)==hp-stored*2&&word(a+0x17b4)==stored);
   if(md2_landing)C(!memcmp(&expected,&init->random,sizeof(expected)));
   else expected=init->random;

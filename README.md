@@ -12,12 +12,19 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**Grounded hit reactions now share the original dispatch tables.**
+Player attacks, transformed attacks and scenery impacts use the same
+recovery and reaction rules. A failed recovery can leave a fall in progress
+when two animation intervals overlap. The tests cover both the random
+draw and the retained motion. Two opening replays now pass the scenery
+impact and stop at later player hits. Guard and get-up interrupts remain open.
+
 **Enemy setup reads the original behavior and attack power tables.**
 The six behavior choices use the active enemy type after a model exchange.
 The same choices govern hit reactions. Fixed damage multipliers stay fixed
 when the difficulty changes. A muted Windows replay matched 2,856 CPU state
 samples and presented all 160 selected ticks covering consecutive strikes and
-a counter. The next hit during guard and some scenery impacts still stop.
+a counter.
 
 **Unarmed enemies now share damage and landing rules.**
 A new strike can have a different power from the previous hit. The game
@@ -905,11 +912,16 @@ substantial verified milestones.
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
 
+**倒地受击现在共用原版判定表。**
+玩家攻击、变身攻击和场景物件碰撞共用起身反击和受击判定。两个动画区间重叠时，
+反击失败仍可能沿用正在播放的倒地动作。测试同时检查随机数和动作进度。
+两条开场回放已通过场景物件碰撞，随后停在玩家再次命中敌人时。
+防御和起身期间的受击仍有缺口。
+
 **敌人初始化现在读取原版行为表和攻击威力表。**
 模型置换后，游戏按当前敌人类型选择六项行为，受击时沿用这套规则。
 原版使用固定威力倍率的敌人不再随难度额外增伤。一次静音 Windows 回放与 CPU 版
-的 2,856 个状态一致，连续命中和反击所在的 160 帧全部呈现。防御中再次受击和
-部分场景物件碰撞仍会中断流程。
+的 2,856 个状态一致，连续命中和反击所在的 160 帧全部呈现。
 
 **徒手敌人现在共用扣血和落地规则。**
 前后两击的威力可以不同。每次命中按当前血量扣一次伤害，击飞落地时按剩余血量决定死亡或起身。

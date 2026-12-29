@@ -1032,7 +1032,8 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
       !memcmp(&keep,&init->random,sizeof(keep)));
    }
    /* 5E0 sample 2 keeps phase one on a miss. At sample 13
-    * both interval bits are set and the ground table takes priority. */
+    * both interval bits are set. 20B528 selects the ground counter,
+    * then 20B798 keeps the current 0701 phase while SEQ4 is set. */
    for(unsigned ground=0;ground<2;++ground){
     seen=0;
     for(unsigned seed=1;seed<=80&&seen!=3;seed++){
@@ -1047,7 +1048,7 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
      gh_enemy202_hit_call kick={0};
      TM_CHECK(!gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,2,&pc)&&
        kick.phase==5&&kick.reacted==!recover&&word(a+0x17ac)==318&&word(a+0x17b4)==12&&
-       word(a+0x2f4)==(recover?(ground?0x1401u:0x901u):(ground?0x701u:0x10701u))&&
+       word(a+0x2f4)==(recover?(ground?0x1401u:0x901u):0x10701u)&&
        death_half(a+0x54a)==(recover?318:306)&&!memcmp(&next,&init->random,sizeof(next)));
      if(recover&&!ground)transform_air_checks(runtime,&player.view);
     }
