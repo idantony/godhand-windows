@@ -309,6 +309,19 @@ static void verify_r500_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
    const unsigned dep = word(p + 0x564), old = word(p + 0x2f4);
    const uint8_t prior_side = p[0x17c3];
    const uint8_t *r = a->entry.resource.bytes;
+   for (unsigned side = 0; side < 2; ++side) {
+     const unsigned row = (dep == 0x20a || dep == 0x245 ? 0x85c : 0x67c) + side * 8;
+     const unsigned mot = word(r + row), seq = word(r + row + 4);
+     put(p + 0x2f4, 0x800);
+     p[0x17c3] = (uint8_t)side;
+     C(gh_r500_em0e_turn_parameters(&m->b, mot, seq, 0, 5, 2 * side) == row);
+     C(!gh_r500_em0e_turn_parameters(&m->b, mot, seq, 0, 5, 2 * !side));
+     C(!gh_r500_em0e_turn_parameters(&m->b, mot, seq, 0, 10, 2 * side));
+     size_t bytes = a->entry.b.boot_elf_bytes;
+     a->entry.b.boot_elf_bytes = 0;
+     C(!gh_r500_em0e_turn_parameters(&m->b, mot, seq, 0, 5, 2 * side));
+     a->entry.b.boot_elf_bytes = bytes;
+   }
    const int wide = dep == 0x20a || dep == 0x245;
    for (unsigned step = 0; step < 2; ++step)
      for (unsigned side = 0; side < 2; ++side) {

@@ -24,7 +24,28 @@ def elf(targets=(0x1000, 0x1004, 0x1000)):
 similar_handlers = runpy.run_path(str(script))["similar_handlers"]
 
 
+group_parallel_targets = runpy.run_path(str(script))["group_parallel_targets"]
+
+
 class GroupTargetsTests(unittest.TestCase):
+    def test_grouping_uses_each_direction_in_order(self):
+        data = elf((0x1000, 0x1000, 0x1004, 0x1000, 0x1004, 0x1000, 0x1000, 0x1004))
+        self.assertEqual(group_parallel_targets(data, [0x2000, 0x2010], 4, first=0x20), {
+            (0x1000, 0x1004): [0x20, 0x23],
+            (0x1000, 0x1000): [0x21],
+            (0x1004, 0x1000): [0x22],
+        })
+
+    def test_paired_fields_and_invalid_second_column(self):
+        data = elf((0x1000, 0x1004, 0x1000, 0x1004))
+        self.assertEqual(group_parallel_targets(data, [0x2000, 0x2004], 2, stride=8),
+                         {(0x1000, 0x1004): [1, 2]})
+        for other in (0x2001, 0x201c, 0x200c):
+            with self.assertRaises(ValueError):
+                group_parallel_targets(data, [0x2000, other], 2)
+        with self.assertRaises(ValueError):
+            group_parallel_targets(data, [], 1)
+
     def test_strided_records_and_bounded_candidates(self):
         data = bytearray(elf((0x1000, 0xffff0000, 0x1010)))
         for i in range(2):

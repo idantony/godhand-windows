@@ -2,6 +2,7 @@
 #define GH_GAME_ACTOR_MOTION_R500_EM0E_H
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_turn.h"
 #include "game_enemy_stride.h"
 #include "game_actor_motion.h"
 #include <string.h>
@@ -37,33 +38,21 @@ static inline int gh_r500_em0e_resource(const gh_actor_motion_bindings *b)
   return gh_r500_word(p + 0x564) == dep &&
          (dep == 0x203 || dep == 0x24b || dep == 0x20a || dep == 0x216 || dep == 0x245);
 }
-static inline int gh_r500_em0e_turn_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
-                                               uint32_t start, unsigned blend, uint16_t flags)
+static inline unsigned gh_r500_em0e_turn_parameters(const gh_actor_motion_bindings *b, size_t mot,
+                                                     size_t seq, uint32_t start, unsigned blend, uint16_t flags)
 {
-  if (!gh_r500_em0e_resource(b) || start || blend != 5)
+  if (start || blend != 5 || !gh_r500_em0e_resource(b))
     return 0;
-  const uint8_t *p = b->model->root.bytes;
-  const unsigned dep = gh_r500_word(p + 0x564);
-  if (p[0x17c3] > 1 || flags != 2u * p[0x17c3])
-    return 0;
-  const unsigned row = (dep == 0x20a || dep == 0x245) ? 0x85c : 0x67c;
-  for (unsigned i = 0; i < 2; i++)
-    if (mot == gh_r500_word(b->resource + row + i * 8) &&
-        seq == gh_r500_word(b->resource + row + i * 8 + 4))
-      return 1;
-  return 0;
+  const unsigned mirror = b->model->root.bytes[0x17c3];
+  return mirror <= 1 && flags == 2u * mirror ? gh_enemy_bound_turn_row(b, mot, seq) : 0;
 }
 static inline unsigned gh_r500_em0e_turn_row(const gh_actor_motion *m)
 {
   if (!m || !m->bound || !m->complete || !m->sequence_valid || !m->b.model ||
-      m->b.model->motion_owner != m ||
-      !gh_r500_em0e_turn_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
-                                    m->blend_frames, m->flags) ||
-      !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 0, 0))
+      m->b.model->motion_owner != m || !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 0, 0))
     return 0;
-  const unsigned dep = gh_r500_word(m->b.model->root.bytes + 0x564),
-                 base = (dep == 0x20a || dep == 0x245) ? 0x85c : 0x67c;
-  return m->motion.offset == gh_r500_word(m->b.resource + base) ? base : base + 8;
+  return gh_r500_em0e_turn_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
+                                      m->blend_frames, m->flags);
 }
 /*436690[6] ->4366E0: MD1 660/664 (24B only uses668 in
  * mode14), MD2 840/844;219EE0 returns through2112F0 home rows. */

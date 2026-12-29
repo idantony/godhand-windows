@@ -1,6 +1,7 @@
 #ifndef GH_ACTOR_MOTION_R701_EM26_H
 #define GH_ACTOR_MOTION_R701_EM26_H
 #include "game_actor_motion_r702_native.h"
+#include "game_enemy_turn.h"
 #include "game_enemy_r700_wall_debit.h"
 static inline int gh_r701_em26_resource(const gh_actor_motion_bindings *b)
 {
@@ -102,27 +103,16 @@ static inline int gh_r701_em26_attack_pair(const gh_actor_motion *m)
       return 1;
   return 0;
 }
-/* 435940/435B40 dispatch on emNo, independent of EM76's container.
- * 20F alone reads the variant. The positive turn is the next pair. */
-static inline unsigned gh_r700_turn_pair(const gh_actor_motion_bindings *b)
+/* 214298 uses the same call signature before and after the pack
+ * changes. The wave and tower retain independent registry checks. */
+static inline int gh_wave_turn_owner(const gh_actor_motion_bindings *b)
 {
-  if (!b || !b->work || b->work->room != 0x700 ||
-      (!gh_r700_wave_resource(b) && !gh_r700_em24_recovery_binding(b)))
+  if (!b || !b->work || (!gh_r700_wave_resource(b) && !gh_r700_em24_recovery_binding(b) &&
+                         !gh_r701_em26_resource(b)))
     return 0;
   const uint8_t *p = b->model->root.bytes;
-  if ((gh_r702_word(p + 0x2f4) & 0xffffu) != 0x800 || p[0x2f6] > 1 || p[0x2f7] > 1 || p[0x17c3] > 1 ||
-      gh_r702_word(p + 0x6ec))
-    return 0;
-  switch (gh_r702_word(p + 0x564)) {
-  case 0x224:
-    return 0x1594;
-  case 0x226:
-    return 0xd40;
-  case 0x20f:
-    return p[0x2f7] ? 0xd40 : 0xd28;
-  default:
-    return 0;
-  }
+  return (gh_r702_word(p + 0x2f4) & 0xffffu) == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1 &&
+         p[0x17c3] <= 1 && !gh_r702_word(p + 0x6ec);
 }
 /* The R101 EMS appearance6 MD3 uses the same original2359EC
  * arg4/2367C0 captor and PL0C directory as the arena EM0F. */
@@ -206,11 +196,9 @@ static inline int gh_r701_em26_parameters(const gh_actor_motion_bindings *b, siz
     return phase <= 7 && !p[0x2f7] && !p[0x17c3] && !start && !flags && blend == (phase >= 4 ? 3u : 0u) &&
            gh_r702_pair(b, mot, seq, row);
   }
-  if (!start && blend == 5) {
-    const unsigned row = gh_r700_turn_pair(b);
-    if (row && flags == 2u * b->model->root.bytes[0x17c3])
-      return gh_r702_pair(b, mot, seq, row) || gh_r702_pair(b, mot, seq, row + 8);
-  }
+  if (!start && blend == 5 && gh_wave_turn_owner(b) && flags == 2u * b->model->root.bytes[0x17c3] &&
+      gh_enemy_bound_turn_row(b, mot, seq))
+    return 1;
   if (!start && !blend && gh_r700_wave_resource(b)) {
     const uint8_t *p = b->model->root.bytes;
     return (gh_r702_word(p + 0x2f4) & 0xffff) == 0x8700 && !p[0x2f7] && p[0x2f6] <= 3 && p[0x17c3] <= 1 &&

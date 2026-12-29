@@ -3593,9 +3593,8 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
  if(gh_r204_3b7_jump75_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r506_em13_grab_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r704_ranged_parameters(b,motion,candidate,start,blend,flags))return 1;
- if(gh_r501_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_registered_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r201_solo_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
- if(gh_r600_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r600_initial_approach_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r602_em64_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r602_em64_grab_parameters(b,motion,candidate,start,blend,flags))return 1;

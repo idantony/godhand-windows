@@ -462,7 +462,15 @@ default branch and any recovery or guard calls that run before the jump.
 Use `scripts/group-dispatch-targets.py BOOT.ELF ADDRESS COUNT --first 1`
 for absolute little-endian ELF32 tables. If reading an embedded ELF, pass
 the verified file offset and length via `--image-offset` and `--image-bytes`.
-Group selectors by destination. For a function-pointer field inside a record,
+Group selectors by destination. If two or more switches read the same live
+index, confirm the lower bound, count, order and stride in each caller. Pass
+one `--with-table ADDRESS` per additional switch to group by the entire
+ordered set of targets. Check both directions against the actual resource
+loads. Some pairs reverse their order, or read a second flag. Swap one table
+entry in a private test and then both to verify mismatches, table ownership
+and the issued motion on return. Keep actor registration and equipment
+validation separate from the action lookup.
+For a function-pointer field inside a record,
 set the address to that field and pass the record size via --stride. Use
 --compare-words 512 to also find different destinations with matching MIPS
 instruction structure through the first return and its delay slot. Review each

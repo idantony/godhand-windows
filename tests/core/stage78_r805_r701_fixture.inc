@@ -33,6 +33,26 @@ static void stage78_check_r701_parameters(gh_enemy_actor *a)
         C(!valid(&m->b, mot, seq, 0, 9, (uint16_t)(flip * 2)));
         C(!valid(&m->b, mot, seq, 0, 10, 4));
       }
+  if (dep == 0x226) {
+    /* The same live type uses D40/D48 in the next pack. Neither
+     * variant may select the alternate EM0F row. */
+    for (unsigned v = 0; v < 2; ++v)
+      for (unsigned side = 0; side < 2; ++side) {
+        put(p + 0x2f4, 0x800u | (v << 24));
+        p[0x17c3] = (uint8_t)v;
+        const unsigned row = 0xd40 + side * 8;
+        const size_t mot = word(r + row), seq = word(r + row + 4);
+        C(mot && seq && mot < m->b.resource_bytes && seq < m->b.resource_bytes);
+        C(gh_r701_em26_parameters(&m->b, mot, seq, 0, 5, 2 * v));
+        C(gh_actor_motion_parameters_supported(&m->b, mot, seq, 0, 5, 2 * v));
+        C(!gh_r701_em26_parameters(&m->b, mot, word(r + (row ^ 8) + 4), 0, 5, 2 * v));
+        C(!gh_r701_em26_parameters(&m->b, mot, seq, 0, 5, 2 * !v));
+        C(!gh_r701_em26_parameters(&m->b, mot, seq, 0, 10, 2 * v));
+        ++a->entry.resource.source.generation;
+        C(!gh_r701_em26_parameters(&m->b, mot, seq, 0, 5, 2 * v));
+        --a->entry.resource.source.generation;
+      }
+  }
   put(p + 0x2f4, state);
   p[0x17c3] = mirror;
 }

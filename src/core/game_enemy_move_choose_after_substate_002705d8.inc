@@ -230,23 +230,12 @@ static int r300_area2_owner(const gh_enemy202_move *s, const uint8_t *p)
   return stamp == 12 || stamp == 18 || stamp == 5 || stamp == 6 || stamp == 9;
 }
 
-/* Original 435B40/435940 share a pair of adjacent rows. */
-static unsigned r300_turn_pair(unsigned dep)
+static int street_turn_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
-  switch (dep) {
-  case 0x200:
-  case 0x22b:
-    return 0xdc;
-  case 0x205:
-    return 0x1594;
-  case 0x21e:
-  case 0x22f:
-    return 0x10cc;
-  case 0x245:
-    return 0x85c;
-  default:
+  if (!r300_street_owner(s, p) || !r300_home_equipment(s))
     return 0;
-  }
+  const unsigned dep = word(p + 0x564);
+  return dep == 0x200 || dep == 0x22b || dep == 0x205 || dep == 0x21e || dep == 0x22f || dep == 0x245;
 }
 /* Original2146F0/2147AC: the registered street MD0 keeps its DC/E4
  * turn C1 while both the ended and live-turn calls enter262AA8.
@@ -254,13 +243,13 @@ static unsigned r300_turn_pair(unsigned dep)
  * EM0B is the resource owner; runtime200 still selects the default leaf. */
 static int r300_default_turn_call(const gh_enemy202_move *s, const uint8_t *p)
 {
-  const unsigned row = r300_turn_pair(word(p + 0x564));
-  if (!row || !r300_street_owner(s, p) || !r300_home_equipment(s) || s->enemy->timers.loose ||
+  gh_enemy_turn_rows rows;
+  if (!street_turn_owner(s, p) || enemy_turn_rows(s, p, p[0x2f7], &rows) || s->enemy->timers.loose ||
       gh_enemy_timers_room_weapon(&s->enemy->timers) || word(p + 0x6ec) || s->pending_ai_pc != 0x214298 ||
       (s->substate67_stage != 56 && s->substate67_stage != 59 && s->substate67_stage != 60 &&
        s->substate67_stage != 61) ||
       !completed_registered_motion_call(s, 0, 5, 0) ||
-      (!bound_recovery_row(s, row) && !bound_recovery_row(s, row + 8)) ||
+      (!bound_recovery_row(s, rows.negative) && !bound_recovery_row(s, rows.positive)) ||
       !s->runtime.motion->motion.frames || s->runtime.motion->step_stage ||
       s->runtime.motion->sequence_stage || s->runtime.motion->sequence_pending ||
       !completed_interval_sample(s->runtime.motion,p,0))

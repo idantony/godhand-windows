@@ -34,17 +34,30 @@ def file_lookup(image: bytes):
 def group_targets(image: bytes, address: int, count: int, first: int = 1,
                   stride: int = 4) -> dict[int, list[int]]:
     """Read absolute jump targets, including pointers in strided records."""
+    return {key[0]: indices for key, indices in group_parallel_targets(
+        image, [address], count, first, stride).items()}
+
+
+def group_parallel_targets(image, addresses, count, first=1, stride=4):
+    """Group one selector domain by ordered destinations across all its tables."""
+    if not addresses:
+        raise ValueError("at least one switch table is required")
     locate = file_lookup(image)
-    if count < 1 or count > len(image) // 4 or address < 0 or address % 4 or stride < 4 or stride % 4:
-        raise ValueError("invalid table address, stride or count")
-    base = locate(address, stride * (count - 1) + 4)
+    if count < 1 or count > len(image) // 4 or stride < 4 or stride % 4:
+        raise ValueError("invalid table stride or count")
+    bases = []
+    for address in addresses:
+        if address < 0 or address % 4:
+            raise ValueError("invalid table address")
+        bases.append(locate(address, stride * (count - 1) + 4))
     groups = {}
     for index in range(count):
-        target = struct.unpack_from("<I", image, base + index * stride)[0]
-        if target % 4:
-            raise ValueError(f"unaligned target for index {first + index:#x}")
-        locate(target, 4, executable=True)
-        groups.setdefault(target, []).append(first + index)
+        targets = tuple(struct.unpack_from("<I", image, base + index * stride)[0] for base in bases)
+        for address, target in zip(addresses, targets):
+            if target % 4:
+                raise ValueError(f"unaligned target for index {first + index:#x} at {address:#x}")
+            locate(target, 4, executable=True)
+        groups.setdefault(targets, []).append(first + index)
     return groups
 
 
@@ -95,6 +108,8 @@ def main():
     parser.add_argument("count", type=number)
     parser.add_argument("--first", type=number, default=1)
     parser.add_argument("--stride", type=number, default=4, help="bytes between pointers")
+    parser.add_argument("--with-table", type=number, action="append", default=[],
+                        help="group by this additional parallel table too (same index and stride, repeatable)")
     parser.add_argument("--compare-words", type=number, help="compare handler prefixes through jr ra and delay slot")
     parser.add_argument("--cases", type=Path, help="compare with literal case labels in one native switch")
     parser.add_argument("--image-offset", type=number, default=0, help="ELF byte offset inside a local image")
@@ -111,6 +126,16 @@ def main():
             data = stream.read(size)
         if len(data) != size:
             raise ValueError("truncated ELF file")
+        if args.with_table:
+            if args.compare_words is not None or args.cases:
+                raise ValueError("--compare-words and --cases operate on one table at a time")
+            tables = [args.address, *args.with_table]
+            aligned = group_parallel_targets(data, tables, args.count, args.first, args.stride)
+            print(f"{args.count} selectors, {len(tables)} tables, {len(aligned)} distinct target groups")
+            for targets, indices in sorted(aligned.items(), key=lambda item: (-len(item[1]), item[0])):
+                columns = " ".join(f"{pc:#010x}" for pc in targets)
+                print(f"{columns}  {len(indices):4d}  {' '.join(map(hex, indices))}")
+            return 0
         groups = group_targets(data, args.address, args.count, args.first, args.stride)
         similar = (list(similar_handlers(data, groups, args.compare_words))
                    if args.compare_words is not None else [])

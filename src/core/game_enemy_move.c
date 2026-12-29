@@ -107,6 +107,7 @@
 #include "game_player_root_delta.h"
 #include "game_enemy_route_graph.h"
 #include "game_player_targets.h"
+#include "game_enemy_turn.h"
 #include "game_enemy_move.h"
 #include "game_actor_motion_r101_md3_square_air.h"
 #include "game_actor_motion_r301_em70_square_air.h"
@@ -500,6 +501,13 @@ static int dependency_target(const void *elf, size_t bytes, uint32_t dependency,
     return 0;
   *target = word(rows + index * 4);
   return 1;
+}
+
+static gh_actor_motion_status enemy_turn_rows(const gh_enemy202_move *s, const uint8_t *p, unsigned variant,
+                                              gh_enemy_turn_rows *rows)
+{
+  return gh_enemy_turn_rows_00214298(s->elf, s->elf_bytes, word(p + 0x564), variant, word(p + 0x16d4),
+                                     rows);
 }
 
 static int body_allows_no_hit(gh_enemy_move_actor *actor)
@@ -5003,8 +5011,11 @@ static int r408_bridge_follower_owner(const gh_enemy202_move *s, const uint8_t *
          !s->enemy->timers.held && !s->enemy->timers.loose && !s->enemy->timers.room_weapon_factory &&
          !s->enemy->timers.room_weapon_handle && !s->enemy->timers.room_weapon_stage;
 }
-static unsigned stage_turn_row(const gh_enemy202_move *s, const uint8_t *p, int positive)
+/* Admission is separate from the original two turn tables. Only the
+ * variable turn may need its issued variant recovered after AI reset. */
+static int stage_turn_owner(const gh_enemy202_move *s, const uint8_t *p, unsigned *variant)
 {
+  *variant = p[0x2f7];
   /*The same dependency turn selector authenticates the issued C1
    *after262AA8 hands it to21A538, before21F658 replaces it. */
   const int melee_handoff = s->pending_ai_pc == 0x21a538 && word(p + 0x2f4) == 0x1500u &&
@@ -5028,167 +5039,129 @@ static unsigned stage_turn_row(const gh_enemy202_move *s, const uint8_t *p, int 
         s->runtime.motion->sequence_time == (float)(s->runtime.motion->motion.frames - 1) &&
         word(p + 0x430) == bits(s->runtime.motion->sequence_time);
     if (entering || own)
-      return positive ? 0xd48u : 0xd40u;
+      return 1;
     return 0;
   }
-  if (gh_r500_em0e_resource(&s->runtime.motion->b) && p[0x2f7] <= 1) {
-    const unsigned base = (dep == 0x20a || dep == 0x245) ? 0x85c : 0x67c;
-    return base + (positive ? 8u : 0u);
-  }
+  if (gh_r500_em0e_resource(&s->runtime.motion->b) && p[0x2f7] <= 1)
+    return 1;
   /* 435940[40] and 435B40[40] select 214378 and 214524.
    * The R402 home turn keeps its C1 through the common 2705D8 tail. */
   if (dep == 0x240 && r402_md0_default_grab_owner(s, p) &&
       ((half(p + 0x2f4) == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1) ||
        (!word(p + 0x2f4) && (s->substate67_stage == 59 || s->substate67_stage == 61))))
-    return positive ? 0xe4u : 0xdcu;
+    return 1;
   /* 435A40/435C40 dispatch240 to the original DC/E4 pair. */
   if(r408_bridge_follower_owner(s,p)&&p[0x2f7]<=1)
-    return positive?0xe4u:0xdcu;
+    return 1;
   /*435940/435B40[21D-200] select the actual MD3 10CC/10D4 pair. */
   if (r408_em1d_movement_owner(s, p) && p[0x2f7] <= 1)
-    return positive ? 0x10d4 : 0x10cc;
+    return 1;
   if (e->b.work && e->b.work->room == 0x700 && (dep == 0x224 || dep == 0x20f || dep == 0x226)) {
-    unsigned row = gh_r700_turn_pair(&s->runtime.motion->b);
-    /* 214728 calls the selector once more after 2705D8 restored idle.
-     * The C1 still identifies the exact pair, including EM0F variant 1. */
-    if (!row && !word(p + 0x2f4) && s->pending_ai_pc == 0x214298 &&
-        (s->substate67_stage == 59 || s->substate67_stage == 61) && !word(p + 0x6ec)) {
-      const gh_actor_motion_bindings *b = &s->runtime.motion->b;
-      if (gh_r700_wave_resource(b))
-        row =
-            dep == 0x20f && (bound_recovery_row(s, 0xd28) || bound_recovery_row(s, 0xd30)) ? 0xd28 : 0xd40;
-      else if (gh_r700_em24_recovery_binding(b))
-        row = 0x1594;
+    const gh_actor_motion_bindings *b = &s->runtime.motion->b;
+    if (!gh_wave_turn_owner(b)) {
+      /* 214728 can resume after 2705D8 restored idle. Only EM0F
+       * reads the former variant. Its C1 still holds the actual pair. */
+      if (word(p + 0x2f4) || s->pending_ai_pc != 0x214298 ||
+          (s->substate67_stage != 59 && s->substate67_stage != 61) || word(p + 0x6ec) ||
+          (!gh_r700_wave_resource(b) && !gh_r700_em24_recovery_binding(b)))
+        return 0;
+      if (dep == 0x20f)
+        *variant = !(bound_recovery_row(s, 0xd28) || bound_recovery_row(s, 0xd30));
     }
-    if (!row || !registered_motion(&s->runtime) || !registered_own_motion_resource(s) ||
-        s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry != e ||
-        s->runtime.timers != &s->enemy->timers || s->runtime.timers->held || s->runtime.timers->loose)
-      return 0;
-    return row + (positive ? 8 : 0);
+    return registered_motion(&s->runtime) && registered_own_motion_resource(s) &&
+           s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry == e &&
+           s->runtime.timers == &s->enemy->timers && !s->runtime.timers->held && !s->runtime.timers->loose;
   }
   if (gh_r201_solo_unarmed_resource(&s->runtime.motion->b) &&
       registered_stage6_owner_mirror(s, p, p[0x17c3]) && registered_motion(&s->runtime) &&
       registered_own_motion_resource(s)) {
-    unsigned row = 0;
     if (half(p + 0x2f4) == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1)
-      row = p[0x2f7] ? 0xd40u : 0xd28u;
-    else if (melee_handoff || (!word(p + 0x2f4) && s->pending_ai_pc == 0x214298 &&
-                               (s->substate67_stage == 59 || s->substate67_stage == 61))) {
+      return 1;
+    if (melee_handoff || (!word(p + 0x2f4) && s->pending_ai_pc == 0x214298 &&
+                          (s->substate67_stage == 59 || s->substate67_stage == 61))) {
       const unsigned issued = gh_r201_solo_turn_pair(s->runtime.motion);
-      if (issued)
-        row = issued == 0xd28 || issued == 0xd30 ? 0xd28u : 0xd40u;
+      if (issued) {
+        *variant = issued != 0xd28 && issued != 0xd30;
+        return 1;
+      }
     }
-    return row ? row + (positive ? 8u : 0u) : 0;
+    return 0;
   }
   if(gh_r205_em1a_resource(&s->runtime.motion->b)&&p[0x2f7]<=1&&
      registered_stage6_owner_mirror(s,p,p[0x17c3])&&(!s->runtime.timers->held||r200_em1a_independent_shield(s,p)))
-    return positive?0x10d4:0x10cc;
-  /* 435940/435B40 dispatch by the runtime dependency, including the
-   * two guards and the operator sharing physical EM08 in R201. */
-  if (gh_r201_wave456_resource(&s->runtime.motion->b) && registered_stage6_owner(s, p) && p[0x2f7] <= 1 &&
-      !word(p + 0x6ec) && !word(p + 0x6f0) && !s->enemy->timers.held && !s->enemy->timers.loose) {
-    if (dep == 0x206)
-      return positive ? 0x159c : 0x1594;
-    if (dep == 0x202)
-      return positive ? 0x684 : 0x67c;
-    if (dep == 0x200)
-      return positive ? 0xe4 : 0xdc;
-  }
-  if(gh_r301_cannon_attack_resource(&s->runtime.motion->b)&&registered_stage6_owner(s,p)&&
-     registered_own_motion_resource(s)&&registered_motion(&s->runtime)&&p[0x2f7]<=1)
-    return positive?0x684:0x67c;
-  if(gh_r501_em17_binding(&s->runtime.motion->b)&&registered_stage6_owner(s,p)&&
-     p[0x2f7]<=1&&!word(p+0x6ec)&&!word(p+0x6f0)&&!s->runtime.timers->held&&
-     !s->runtime.timers->loose)return positive?0x684:0x67c;
-  if(gh_r600_reinforcement_binding(&s->runtime.motion->b)&&registered_stage6_owner(s,p)&&
-     p[0x2f7]<=1&&!word(p+0x6ec)&&!word(p+0x6f0)&&!s->runtime.timers->held&&
-     !s->runtime.timers->loose)return gh_r600_turn_row(dep,positive);
+    return 1;
+  const gh_actor_motion_bindings *b = &s->runtime.motion->b;
+  if (gh_r301_cannon_attack_resource(b) && registered_stage6_owner(s, p) &&
+      registered_own_motion_resource(s) && registered_motion(&s->runtime) && p[0x2f7] <= 1)
+    return 1;
+  /* The guards and operator can share a pack with different live types.
+   * A held weapon still needs a separate admission path. */
+  if ((gh_r501_em17_binding(b) || gh_r600_reinforcement_binding(b) ||
+       ((dep == 0x206 || dep == 0x202 || dep == 0x200) && gh_r201_wave456_resource(b))) &&
+      registered_stage6_owner(s, p) && p[0x2f7] <= 1 && !word(p + 0x6ec) && !word(p + 0x6f0) &&
+      !s->enemy->timers.held && !s->enemy->timers.loose)
+    return 1;
   if (dep == 0x21c && r203_held_shield(s, p) && !word(p + 0x6ec) && registered_motion(&s->runtime) &&
       registered_own_motion_resource(s))
-    return positive ? 0x10d4 : 0x10cc;
+    return 1;
   /*435940[1F]->214418,435B40[1F]->2145C4. Dynamic
    * clones use the same own MD0; their typed parent must still resolve. */
   if (dep == 0x21f && p[0x2f7] <= 1 && gh_r703_sidestep_resource(&s->runtime.motion->b) &&
       registered_stage6_owner(s, p) && registered_own_motion_resource(s) && !s->runtime.timers->held &&
       !s->runtime.timers->loose && !s->runtime.timers->room_weapon_factory &&
       !s->runtime.timers->room_weapon_handle && !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x708))
-    return positive ? 0x344c : 0x3454;
+    return 1;
   if (dep == 0x260 && e->b.work && e->b.work->room == 0x504 && p[0x2f7] <= 1 && half(p + 0x2f4) == 0x800 &&
       p[0x2f6] == 1 && p[0x17c3] <= 1 && positive_hp(p) &&
       gh_em60_ranged23_resource(&s->runtime.motion->b) && registered_own_motion_resource(s) &&
       !word(p + 0x6ec) && !word(p + 0x6f0) && !s->runtime.timers->held && !s->runtime.timers->loose)
-    return positive ? 0x3070 : 0x3068;
+    return 1;
   if (dep == 0x201 && p[0x2f7] <= 1 && r206_initial_owner(s, p))
-    return positive ? 0xe4 : 0xdc;
+    return 1;
   if (!e->b.work ||
       (e->b.work->room != 0x607 && !gh_enemy_stage7_is_cem00_entry(&e->request, e->b.work->room) &&
        !gh_enemy_stage8_is_cem00_entry(&e->request, e->b.work->room) &&
        !gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)) ||
       !registered_stage6_owner(s, p))
     return 0;
+  /* Registration already authenticated the EMS request, texture
+   * exchange, live type, mirror, equipment and model. Do not duplicate
+   * that roster here. Linked controllers need their own checks above
+   * or at the original call site. The motion binder still verifies
+   * the pack-specific call before changing the active sequence. */
   switch (dep) {
-  case 0x201:
-  case 0x23a:case 0x204:case 0x22b:
-  case 0x242:case 0x243:
-  case 0x228:
-    return positive ? 0xe4 : 0xdc;
-  case 0x209:
-    return positive ? 0x344c : 0x3454;
-  /* Original435940/435B40 mixed dependency selectors. */
-  /* 435940 and 435B40 share 214388/214534 for the live EM03 family. */
+  case 0x21f:
+  case 0x265:
+  case 0x275:
+  case 0x276:
+    return 0;
   case 0x216:
   case 0x22a:
   case 0x24b:
-    if (e->b.work->room != 0x701)
-      return 0;
-    /* fall through */
-  case 0x213:
-  case 0x217:
-    return positive ? 0x684 : 0x67c;
-  /* 435940/435B40[emNo - 200] dispatch both R805 roles to 2143D8/214584. */
+    return gh_r701_em1d_binding(b);
   case 0x20c:
   case 0x24f:
-    if (p[0x2f7] > 1 || !gh_r805_em4f_attack_binding(&s->runtime.motion->b) ||
-        !registered_own_motion_resource(s) || word(p + 0x6ec))
-      return 0;
-    /* fall through */
-  case 0x20d:
-  case 0x20e:
-    return positive ? 0x864 : 0x85c;
-  case 0x21d:
-  case 0x22e:
-  case 0x21c:
-    return positive ? 0x10d4 : 0x10cc;
-  case 0x207:
-    return positive ? 0x159c : 0x1594;
-  case 0x244:
-    return positive ? 0xe4 : 0xdc;
-  case 0x211:
-  case 0x270:
-  case 0x271:
-  case 0x272:
-  case 0x273:
-  case 0x274:
-    return positive ? 0xd48 : 0xd40;
-  case 0x21a:case 0x22c:return positive?0x10d4:0x10cc;
-  case 0x206:
-  case 0x224:
-    return positive ? 0x159c : 0x1594;
-  case 0x225:
-  case 0x24d:
-    return positive ? 0x3cc0 : 0x3cb8;
+    return p[0x2f7] <= 1 && gh_r805_em4f_attack_binding(b) && registered_own_motion_resource(s) &&
+           !word(p + 0x6ec);
+  case 0x226:
+    return gh_r701_em26_resource(b) && p[0x2f7] <= 1 && !s->enemy->timers.held;
   default:
-    return 0;
+    return gh_enemy_entry_model_has_registered_resource(b->model) && !invalid_registered_motion_witness(s);
   }
 }
 static int stage_turn_sample(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if(gh_r500_em0e_resource(&s->runtime.motion->b))return gh_r500_em0e_turn_row(s->runtime.motion)&&
-    !s->runtime.motion->step_stage&&!s->runtime.motion->sequence_stage&&!s->runtime.motion->sequence_pending;
-  unsigned row = stage_turn_row(s, p, 0);
-  return row && registered_motion_invocation(s, 0, 5, 2u * p[0x17c3], 1,
-                  gh_r600_reinforcement_binding(&s->runtime.motion->b)||gh_r702_plain_binding(&s->runtime.motion->b)||word(p + 0x564) != 0x201) &&
-         (bound_recovery_row(s, row) || bound_recovery_row(s, stage_turn_row(s, p, 1)));
+  gh_enemy_turn_rows rows;
+  if (gh_r500_em0e_resource(&s->runtime.motion->b))
+    return gh_r500_em0e_turn_row(s->runtime.motion) && !s->runtime.motion->step_stage &&
+           !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending;
+  unsigned variant;
+  return stage_turn_owner(s, p, &variant) && !enemy_turn_rows(s, p, variant, &rows) &&
+         registered_motion_invocation(s, 0, 5, 2u * p[0x17c3], 1,
+                                      gh_r600_reinforcement_binding(&s->runtime.motion->b) ||
+                                          gh_r702_plain_binding(&s->runtime.motion->b) ||
+                                          word(p + 0x564) != 0x201) &&
+         (bound_recovery_row(s, rows.negative) || bound_recovery_row(s, rows.positive));
 }
 static int stage_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
 {
@@ -9584,114 +9557,103 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
             float scale=mul(fabsf(turn),0.63661975f);
             if(fesetenv(&env))return stop(s,0x214298,GH_ACTOR_MOTION_CALLEE);
             put(p+0x600,bits(scale));
-            int positive=p[0x17c3]?turn<=0:turn>0;
-            size_t offset;
-            const unsigned stage_turn=stage_turn_row(s,p,positive);
-            if (r300_street_owner(s, p) && r300_home_equipment(s) && p[0x2f7] <= 1 && !word(p + 0x6ec) &&
-                r300_turn_pair(word(p + 0x564)))
-              offset = r300_turn_pair(word(p + 0x564)) + (positive ? 8u : 0u);
-            else if (stage_turn)
-              offset = stage_turn;
-            else switch(word(p+0x564)){
-            case 0x227:
-                /* Original 4359DC/435BDC select the default turn rows. */
-                offset=positive?0xe4:0xdc;
+            const int positive = p[0x17c3] ? turn <= 0 : turn > 0;
+            const unsigned dep = word(p + 0x564);
+            unsigned variant;
+            /* Only ownership differs across these paths. The selected
+             * motion always comes from 435940 / 435B40, including TXE. */
+            if (!stage_turn_owner(s, p, &variant) &&
+                !(p[0x2f7] <= 1 && !word(p + 0x6ec) && street_turn_owner(s, p))) {
+              int allowed = 0;
+              switch (dep) {
+              case 0x200:
+              case 0x202:
+              case 0x203:
+              case 0x20a:
+              case 0x227:
+              case 0x264:
+              case 0x275:
+              case 0x276:
+                /* EM27, EM64 and the native08 pair were checked on entry. */
+                allowed = 1;
                 break;
-            case 0x201:
-                if(work->room!=0x200||(half(p+0x640)!=6&&half(p+0x640)!=7)||p[0x1650]||p[0x2f7]>1)
-                    return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
-                /* dep0201 underflows both authored turn tables. */
-                offset=positive?0xe4:0xdc;break;
-            case 0x204:if(!r604_turn)return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);offset=positive?0xe4:0xdc;break;
-            case 0x205:if(!r202_escort)return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);offset=positive?0x159c:0x1594;break;
-            case 0x208:
-              if (!r203_em08_shared_owner(s, p) || p[0x2f7] > 1)
-                return stop(s, 0x214298, GH_ACTOR_MOTION_UNSUPPORTED);
-              /*435960->2143F8;435B60->2145A4.*/
-              offset = positive ? 0x159c : 0x1594;
-              break;
-            case 0x200:offset=positive?0xe4:0xdc;break;
-            case 0x202:case 0x203:offset=positive?0x684:0x67c;break;
-            case 0x20b:case 0x20c:case 0x20d:case 0x20e:case 0x218:
-            case 0x245:case 0x246:case 0x247:case 0x24f:
-                if(!r200_turn)return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
-                /* Original214298 shares this resource-row family with20A. */
-                offset=positive?0x864:0x85c;break;
-            case 0x21a:
-                if(!r206_turn&&((!gh_r200_em1a_group_resource(&motion->b)&&!gh_r205_em1a_resource(&motion->b))||p[0x2f7]>1))
-                    return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
-                /* 435940/435B40 are indexed by (emNo - 200). Both
-                 * 21A and 248 use 2143B8/214564, even with a left shield. */
-                offset=positive?0x10d4:0x10cc;break;
-            case 0x20a:offset=positive?0x864:0x85c;break;
-            case 0x248:case 0x24c:case 0x21d:case 0x22c:
-                if(!registered_r400_wake_owner(s,p))return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
-                offset=positive?0x10d4:0x10cc;break;
-            case 0x252:
-                /* 435940/435B40 both select the same pair as the twins. */
-                if(!registered_r302_em52_owner(&s->runtime))return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
-                offset=positive?0x10d4:0x10cc;
+              case 0x201:
+                allowed = work->room == 0x200 && (half(p + 0x640) == 6 || half(p + 0x640) == 7) &&
+                          !p[0x1650] && p[0x2f7] <= 1;
                 break;
-            case 0x214:case 0x215:
-                if(!boss)return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
-                offset=positive?0x10d4:0x10cc;
+              case 0x204:
+                allowed = r604_turn;
                 break;
-            case 0x251:
-                if(!r202_ai_owner(s,p))return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
-                /* Original4359D0/435BD0 share21444C/2145F8 with250. */
-                /* fall through */
-            case 0x250:
-                if(!r104&&!r202_ai_owner(s,p))return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
-                offset=positive?0x192c:0x1924;
+              case 0x205:
+                allowed = r202_escort;
                 break;
-            case 0x265:
-              if (!gh_enemy_r704_model(motion->b.model) || invalid_registered_motion_witness(s) ||
-                  !positive_hp(p) || p[0x2f7] > 1 || p[0x17c3] || word(p + 0x6ec) || word(p + 0x744))
-                return stop(s, word(p + 0x744) ? 0x27e7f0 : 0x214298, GH_ACTOR_MOTION_UNSUPPORTED);
-              /*435940[65h]->21448C,435B40[65h]->214638.*/
-              offset = (word(p + 0x16d4) & 0x20000000u) ? (positive ? 0x38d8 : 0x38d0)
-                                                        : (positive ? 0x3750 : 0x3748);
-              break;
-            case 0x275:
-            case 0x276:
-              if (!r700_native08_owner(s, p))
-                return stop(s, 0x214298, GH_ACTOR_MOTION_UNSUPPORTED);
-              offset = positive ? 0x22ac : 0x22a4;
-              break;
-            case 0x260:
-              if (work->room != 0x504 || !gh_em60_ranged23_resource(&motion->b) || !positive_hp(p) ||
-                  p[0x17c3] > 1 || p[0x2f7] > 1 || invalid_registered_motion_witness(s))
-                return stop(s, 0x214298, GH_ACTOR_MOTION_UNSUPPORTED);
-              /* 435940[60] and 435B40[60] reach 21446C and 214618. */
-              offset = positive ? 0x3070 : 0x3068;
-              break;
-            case 0x279:
-              /* 435940[79h] -> 2143E8, 435B40[79h] -> 214594.
-               * The facing sign has already been inverted for mirrored motion. */
-              if (!gh_r804_entry_binding(&motion->b) || s->runtime.entry != &enemy->entry ||
-                  s->runtime.motion != motion || !registered_own_motion_resource(s) ||
-                  enemy->entry.object.view.bytes != p || invalid_registered_motion_witness(s) ||
-                  p[0x17c3] > 1 || p[0x2f7] > 1)
-                return stop(s, 0x214298, GH_ACTOR_MOTION_UNSUPPORTED);
-              offset = positive ? 0x1fec : 0x1fe4;
-              break;
-            case 0x264:
-              if(!r602_turn_owner(s,p))return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
-              offset=positive?0x3284:0x327c;break;
-            case 0x256:
-              if (work->room != 0x806 || !late_boss_choice_family(s, p) || p[0x2f7] > 1)
-                return stop(s, 0x214298, GH_ACTOR_MOTION_UNSUPPORTED);
-              /*435940[56h] ->214398,435B40[56h] ->214544. */
-              offset = positive ? 0x25a4 : 0x259c;
-              break;
-            case 0x20f:
-                if(!r102_route_runner(work,p)&&!r101_arena_em0f(enemy))
-                    return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
-                offset=p[0x2f7]?0xd40:0xd28;
-                if(positive)offset+=8;
+              case 0x208:
+                allowed = r203_em08_shared_owner(s, p) && p[0x2f7] <= 1;
                 break;
-            default:return stop(s,0x214298,GH_ACTOR_MOTION_UNSUPPORTED);
+              case 0x20b:
+              case 0x20c:
+              case 0x20d:
+              case 0x20e:
+              case 0x218:
+              case 0x245:
+              case 0x246:
+              case 0x247:
+              case 0x24f:
+                allowed = r200_turn;
+                break;
+              case 0x21a:
+                allowed = r206_turn ||
+                          ((gh_r200_em1a_group_resource(&motion->b) || gh_r205_em1a_resource(&motion->b)) &&
+                           p[0x2f7] <= 1);
+                break;
+              case 0x248:
+              case 0x24c:
+              case 0x21d:
+              case 0x22c:
+                allowed = registered_r400_wake_owner(s, p);
+                break;
+              case 0x252:
+                allowed = registered_r302_em52_owner(&s->runtime);
+                break;
+              case 0x214:
+              case 0x215:
+                allowed = boss;
+                break;
+              case 0x250:
+              case 0x251:
+                allowed = (dep == 0x250 && r104) || r202_ai_owner(s, p);
+                break;
+              case 0x265:
+                if (word(p + 0x744))
+                  return stop(s, 0x27e7f0, GH_ACTOR_MOTION_UNSUPPORTED);
+                allowed = gh_enemy_r704_model(motion->b.model) && !invalid_registered_motion_witness(s) &&
+                          positive_hp(p) && p[0x2f7] <= 1 && !p[0x17c3] && !word(p + 0x6ec);
+                break;
+              case 0x260:
+                allowed = work->room == 0x504 && gh_em60_ranged23_resource(&motion->b) && positive_hp(p) &&
+                          p[0x17c3] <= 1 && p[0x2f7] <= 1 && !invalid_registered_motion_witness(s);
+                break;
+              case 0x279:
+                allowed = gh_r804_entry_binding(&motion->b) && s->runtime.entry == &enemy->entry &&
+                          s->runtime.motion == motion && registered_own_motion_resource(s) &&
+                          enemy->entry.object.view.bytes == p && !invalid_registered_motion_witness(s) &&
+                          p[0x17c3] <= 1 && p[0x2f7] <= 1;
+                break;
+              case 0x256:
+                allowed = work->room == 0x806 && late_boss_choice_family(s, p) && p[0x2f7] <= 1;
+                break;
+              case 0x20f:
+                allowed = r102_route_runner(work, p) || r101_arena_em0f(enemy);
+                break;
+              }
+              if (!allowed)
+                return stop(s, 0x214298, GH_ACTOR_MOTION_UNSUPPORTED);
             }
+            gh_enemy_turn_rows rows;
+            const gh_actor_motion_status selected = enemy_turn_rows(s, p, variant, &rows);
+            if (selected)
+              return stop(s, positive ? 0x21436c : 0x214518, selected);
+            const size_t offset = positive ? rows.positive : rows.negative;
             const gh_object_view *resource=&enemy->entry.resource;
             if(!resource->bytes||!resource->file_extent_known||
                 resource->file_extent<offset+8||resource->file_extent>resource->size)
@@ -10511,13 +10473,11 @@ static int registered_walk_owner(const gh_enemy202_move *s, const uint8_t *p, un
                                                       2u * p[0x17c3], 1);
   /* A completed214298 may select walking while its own turn C1 is
    * still retained. Do not demand the next walk's blend10 before Bind. */
-  if (!p[0x2f6] && gh_r600_reinforcement_binding(&m->b) && completed_registered_motion_call(s, 0, 5, 0) &&
-      (bound_recovery_row(s, gh_r600_turn_row(dep, 0)) || bound_recovery_row(s, gh_r600_turn_row(dep, 1))))
+  if (!p[0x2f6] && (gh_r600_reinforcement_binding(&m->b) || gh_r501_em17_binding(&m->b)) &&
+      completed_registered_motion_call(s, 0, 5, 0) && gh_enemy_bound_turn_row(&m->b, m->motion.offset, m->sequence_offset))
     return 1;
   if(gh_r605_em11_resource(&m->b) && state==0x500 && !p[0x2f6] &&
      completed_registered_motion_call(s,0,0,2u*p[0x17c3]) && bound_recovery_row(s,0xecc))return 1;
-  if(!p[0x2f6]&&gh_r501_em17_binding(&m->b)&&completed_registered_motion_call(s,0,5,0)&&
-     (bound_recovery_row(s,0x67c)||bound_recovery_row(s,0x684)))return 1;
   /* 244CF8 returns with its actual arrival C1 retained until walking binds. */
   if (!p[0x2f6] && gh_r700_wave_walk_binding(&m->b) &&
       completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]) && bound_recovery_row(s, 0xd78))

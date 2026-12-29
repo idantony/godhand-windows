@@ -136,6 +136,12 @@ the current model even after an exchange. Each actor still uses its own
 animation and sound data. Three assisted checkpoint replays in R500, R501
 and R701 matched the preceding test build across 66,198 state records.
 
+**Turning now uses the two original direction tables.** The 127 selectors
+resolve to 19 pairs of handlers. The AI, motion and return paths share
+the lookup. Tests check both directions against the original resource
+loads and confirm that exchanging table entries changes the chosen turns.
+Registration and equipment checks still apply to each actor.
+
 A hidden, muted Windows replay using scripted controller inputs matched
 the CPU replay on 12 fields for 6,070 updates. Windows presented 1,206
 frames and skipped 4,697 draws. The CPU trace recorded a sixth defeat
@@ -1085,6 +1091,10 @@ Windows 版与原生 CPU 测试版在 2,100 个更新周期中的 12 项状态�
 **敌人移动和徒手出招会跟随当前敌人类型。**
 五类敌人共用出招逻辑。步行动作按换模后的类型选择，每个角色仍使用自己的动画和声音数据。
 R500、R501 和 R701 三段辅助检查点回放共 66,198 条状态记录，与上一轮测试版本一致。
+
+**转身动作改为读取原版的两张方向表。** 127 个索引对应 19 组处理逻辑。
+敌人决策、动画播放和动作接续共用查询结果。测试逐项核对正反方向的资源，
+并在内存中交换表项，确认动作随之改变。角色登记和装备仍各自校验。
 
 开场战斗使用脚本输入手柄操作，Windows 后台静音回放的 6,070 次更新中，
 12 项状态均与 CPU 回放一致。Windows 实际呈现 1,206 帧，跳过 4,697 次绘制。

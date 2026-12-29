@@ -111,10 +111,6 @@ static inline int gh_r600_reinforcement_binding(const gh_actor_motion_bindings *
 {
   return gh_r600_reinforcement_resource(b) && !b->model->root.bytes[0x17c3];
 }
-static inline unsigned gh_r600_turn_row(unsigned dep, int positive)
-{
-  return gh_r600_md0_dependency(dep) ? (positive ? 0xe4u : 0xdcu) : (positive ? 0x10d4u : 0x10ccu);
-}
 static inline int gh_r701_walk_binding(const gh_actor_motion_bindings *b)
 {
   /* 20C and 24F also select paired rows at 213218 and 213830. */
@@ -139,8 +135,7 @@ static inline int gh_r600_square_call(const gh_actor_motion *m)
     return 0;
   const int md0 = gh_r600_md0_dependency(gh_r701_word(m->b.model->root.bytes + 0x564));
   if (m->blend_frames == 5)
-    return gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, md0 ? 0xdc : 0x10cc) ||
-           gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, md0 ? 0xe4 : 0x10d4);
+    return gh_enemy_bound_turn_row(&m->b, m->motion.offset, m->sequence_offset) != 0;
   if (m->blend_frames != 10)
     return 0;
   static const unsigned md0rows[] = {0x98,  0xa0,  0xa8,  0xb0,  0xb8,  0xc0,  0x414, 0x41c,
@@ -178,16 +173,16 @@ static inline int gh_r600_jump75_parameters(const gh_actor_motion_bindings *b, s
   const unsigned base = gh_r600_md0_dependency(gh_r701_word(p + 0x564)) ? 0x104u : 0x110cu;
   return gh_r701_walk_pair(b, mot, seq, base + (p[0x2f6] >= 2 ? 8u : 0u));
 }
-/* 435940/435B40 send all four real EM17 dependencies to214388/214534,
- * the684/67C pair; the original2146C4 call is start0/blend5/flags0. */
-static inline int gh_r501_turn_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
-                                          uint32_t start, unsigned blend, uint16_t flags)
+/* The unmirrored deck actors and reinforcements have the same call
+ * signature. Their live type still selects the turn in their own pack. */
+static inline int gh_registered_turn_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                                uint32_t start, unsigned blend, uint16_t flags)
 {
-  if (!gh_r501_em17_binding(b) || start || blend != 5 || flags)
+  if (start || blend != 5 || flags || (!gh_r501_em17_binding(b) && !gh_r600_reinforcement_binding(b)))
     return 0;
   const uint8_t *p = b->model->root.bytes;
   return (gh_r701_word(p + 0x2f4) & 65535u) == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1 &&
-         (gh_r701_walk_pair(b, mot, seq, 0x67c) || gh_r701_walk_pair(b, mot, seq, 0x684));
+         gh_enemy_bound_turn_row(b, mot, seq);
 }
 /*21A628's201 underflow selects original21A654, not MD1's69C group. */
 static inline int gh_r600_em01_attack_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
@@ -210,17 +205,6 @@ static inline int gh_r600_em01_attack_parameters(const gh_actor_motion_bindings 
     return 0;
   }
   return gh_md0_attack_row(b->resource, b->resource_bytes, mot, seq, GH_MD0_MELEE) != 0;
-}
-static inline int gh_r600_turn_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
-                                          uint32_t start, unsigned blend, uint16_t flags)
-{
-  if (!gh_r600_reinforcement_binding(b) || start || blend != 5 || flags)
-    return 0;
-  const uint8_t *p = b->model->root.bytes;
-  const unsigned dep = gh_r701_word(p + 0x564);
-  return (gh_r701_word(p + 0x2f4) & 65535u) == 0x800 && p[0x2f6] <= 1 && p[0x2f7] <= 1 &&
-         (gh_r701_walk_pair(b, mot, seq, gh_r600_turn_row(dep, 0)) ||
-          gh_r701_walk_pair(b, mot, seq, gh_r600_turn_row(dep, 1)));
 }
 static inline int gh_r701_walk_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, unsigned blend, uint16_t flags)

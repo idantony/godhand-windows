@@ -1,3 +1,4 @@
+#include "game_enemy_turn.h"
 #include "game_enemy_motion.h"
 #include "elf_file_span.h"
 #include "game_actor_motion_ik.h"
@@ -1681,6 +1682,50 @@ static void check_pending_choice(uint8_t *elf, size_t n)
   C(pc == 0x2709d4 && !memcmp(&stream, &expected, sizeof stream));
 }
 
+static void check_turn_switches(uint8_t *elf, size_t size)
+{
+  const uint8_t *pos = gh_elf_file_span(elf, size, 0x435940, 127 * 4);
+  const uint8_t *neg = gh_elf_file_span(elf, size, 0x435b40, 127 * 4);
+  C(pos && neg);
+  gh_enemy_turn_rows rows;
+  /* Independently read the resource offsets in the signed fixed leaves.
+   * The two dynamic leaves have separate loads for each outcome. */
+  for (unsigned i = 0; i < 127; ++i) {
+    const unsigned a = read_word(pos + 4 * i), b = read_word(neg + 4 * i);
+    for (unsigned v = 0; v <= 1; ++v) {
+      C(!gh_enemy_turn_rows_00214298(elf, size, 0x200 + i, v, v << 29, &rows));
+      const unsigned at = i == 0x0f ? (v ? 12 : 24) : i == 0x65 ? (v ? 20 : 36) : 4;
+      const uint8_t *front = gh_elf_file_span(elf, size, a + at, 4);
+      const uint8_t *back = gh_elf_file_span(elf, size, b + at, 4);
+      C(front && back);
+      C(read_word(front) == (0x8c430000u | rows.positive));
+      C(read_word(back) == (0x8c430000u | rows.negative));
+    }
+  }
+  C(!gh_enemy_turn_rows_00214298(elf, size, 0x20f, 1, 0, &rows) && rows.negative == 0xd40);
+  C(!gh_enemy_turn_rows_00214298(elf, size, 0x265, 0, 1u << 29, &rows) && rows.positive == 0x38d8);
+  C(!gh_enemy_turn_rows_00214298(elf, size, 0x27f, 1, 0, &rows) && rows.positive == 0xe4);
+  C(!gh_enemy_turn_rows_00214298(elf, size, 0x1ff, 0, 0, &rows) && rows.negative == 0xdc);
+  C(gh_enemy_turn_rows_00214298(elf, (size_t)(neg - elf) + 127 * 4 - 1, 0x200, 0, 0, &rows) ==
+    GH_ACTOR_MOTION_BOUNDS);
+  /* Retarget a pair in the private ELF buffer. No room or stamp may
+   * override it. Mismatched and unknown targets must leave output intact. */
+  uint8_t *p = elf + (pos - elf), *n = elf + (neg - elf);
+  const unsigned old_pos = read_word(p), old_neg = read_word(n);
+  word_at(p, read_word(p + 9 * 4));
+  C(gh_enemy_turn_rows_00214298(elf, size, 0x200, 0, 0, &rows) == GH_ACTOR_MOTION_UNSUPPORTED);
+  C(rows.negative == 0xdc && rows.positive == 0xe4);
+  word_at(n, read_word(n + 9 * 4));
+  C(!gh_enemy_turn_rows_00214298(elf, size, 0x200, 0, 0, &rows));
+  C(rows.positive == 0x344c && rows.negative == 0x3454);
+  word_at(p, 0);
+  word_at(n, 0);
+  C(gh_enemy_turn_rows_00214298(elf, size, 0x200, 0, 0, &rows) == GH_ACTOR_MOTION_UNSUPPORTED);
+  C(rows.positive == 0x344c && rows.negative == 0x3454);
+  word_at(p, old_pos);
+  word_at(n, old_neg);
+}
+
 static void check_attack_tracking(uint8_t *elf, size_t size)
 {
   const uint8_t *table = gh_elf_file_span(elf, size, 0x437520, 5 * 4);
@@ -1811,6 +1856,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  C(en);
  uint8_t *elf = malloc(en);
  C(elf && !gh_disc_read_boot_elf(d, 0, elf, en));
+ check_turn_switches(elf, en);
  check_attack_tracking(elf, en);
  check_death_choice(elf,en);
  check_rear_choice(elf,en);
