@@ -24,21 +24,27 @@ gh_id_error gh_id_texture_quad_prepare(const gh_id_state *manager,const gh_id_ba
     return GH_ID_UNSUPPORTED;
  if(e->texture.bytes&&o->id==5&&o->resource_number==1){
   error=gh_id_roulette_option_texture(o,e,&q.texture);
- }else if(e->texture.bytes){
-  /* Original 2AAEF0 uses the cockpit's selected 41E1B0 name texture. */
-  if(o->resource_number!=0x0d||e->source_index!=2||e->b8a!=0x0d||e->b8b!=1||e->b89!=1)
-   return GH_ID_UNSUPPORTED;
-  error=GH_ID_UNSUPPORTED;
-  for(size_t i=0;i<sizeof(gh_id_middle_boss_labels)/sizeof(gh_id_middle_boss_labels[0]);++i){
-   const uint32_t name=gh_id_middle_boss_labels[i].texture;
-   if(gh_id_texture_open(manager,0x0d,name,&q.texture)==GH_ID_OK&&
-      q.texture.source.bytes==e->texture.bytes&&q.texture.source.size==e->texture.size&&
-      q.texture.source.offset==e->texture.offset){
-    error=GH_ID_OK;
-    break;
+ } else if (e->texture.bytes && o->packed.bytes && e->b8a < 32 && e->b8a == o->resource_number &&
+            manager->pair[e->b8a].bound && !e->texture.offset) {
+   /* 2AAEF0 takes the entry's bounded, separately loaded texture before
+   * looking up its default table item. No global slot is replaced. */
+   error = gh_id_texture_open_view(&e->texture, &q.texture);
+ } else if (e->texture.bytes) {
+   /* Original 2AAEF0 uses the cockpit's selected 41E1B0 name texture. */
+   if (o->resource_number != 0x0d || e->source_index != 2 || e->b8a != 0x0d || e->b8b != 1 || e->b89 != 1)
+     return GH_ID_UNSUPPORTED;
+   error = GH_ID_UNSUPPORTED;
+   for (size_t i = 0; i < sizeof(gh_id_middle_boss_labels) / sizeof(gh_id_middle_boss_labels[0]); ++i) {
+     const uint32_t name = gh_id_middle_boss_labels[i].texture;
+     if (gh_id_texture_open(manager, 0x0d, name, &q.texture) == GH_ID_OK &&
+         q.texture.source.bytes == e->texture.bytes && q.texture.source.size == e->texture.size &&
+         q.texture.source.offset == e->texture.offset) {
+       error = GH_ID_OK;
+       break;
+     }
    }
-  }
- }else error=gh_id_texture_open(manager,e->b8a,(uint32_t)e->b8b+1,&q.texture);
+ } else
+   error = gh_id_texture_open(manager, e->b8a, (uint32_t)e->b8b + 1, &q.texture);
  if(error)return error;
  width=e->f68*e->draw_scale_x;height=e->f6c*e->draw_scale_y;cx=e->draw_x+1;cy=e->draw_y+1;
  if(!isfinite(width)||!isfinite(height)||!isfinite(cx)||!isfinite(cy)||width==0||height==0||

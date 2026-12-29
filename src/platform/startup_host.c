@@ -1716,9 +1716,11 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
         } else if (!e) {
           const gh_save_map_bindings bindings = scene_save_map_bindings(h, &s);
           const int had_pause = h->id_global && h->id_global->pair[4].bound;
+          const uint32_t picture=gh_game_children_picture_generation(h->game_children);
           e = gh_game_children_bound_move_001601d8(h->game_children, &bindings, scene_menu_cover, h,
                                                    frontier);
-          if (h->id_global && had_pause != !!h->id_global->pair[4].bound)
+          if ((h->id_global && had_pause != !!h->id_global->pair[4].bound) ||
+              picture != gh_game_children_picture_generation(h->game_children))
             ++h->mc_ui_epoch;
         }
         return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;

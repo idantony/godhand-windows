@@ -41,6 +41,8 @@ typedef struct {
 gh_child_status gh_game_children_bound_move_001601d8(gh_game_children *,const gh_save_map_bindings *,
     gh_child_cover_submit,void *context,uint32_t *frontier);
 gh_child_status gh_game_children_pause_dispose(gh_game_children *);
+/* ID renderer caches borrowed images by address. A replacement can reuse it. */
+uint32_t gh_game_children_picture_generation(const gh_game_children *);
 typedef struct {
     gh_id_base *base;
     uint16_t chapter_message,selected,target,exit_kind;

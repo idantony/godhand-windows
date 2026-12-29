@@ -173,6 +173,21 @@ int main(int argc,char **argv){
  C(gh_se_voice_request_origin(engine,0,0x160,-1,-1,0,0,&handle[0])==GH_VOICE_OK && gh_se_voice_update(engine)==GH_VOICE_OK);
  gh_se_voice_destroy(engine);
  C(gh_se_voice_create(registry,output,&mix,&engine)==GH_VOICE_OK);
+ /* Menu page changes share the same origin consumer but start in a
+  * different channel group. Use the registry as the slot oracle. */
+ const unsigned menu_programs[] = {0x15f, 0x163, 0x164};
+ for (unsigned j = 0; j < sizeof menu_programs / sizeof *menu_programs; ++j) {
+   uint8_t row[48];
+   const int16_t id = (int16_t)menu_programs[j];
+   C(!gh_audio_get_program(registry, 0, id, 0, row));
+   uint32_t token = 0;
+   C(!gh_se_voice_request_origin(engine, 0, id, -1, -1, 0, 0, &token) && token);
+   C(!gh_se_voice_query(engine, token, &info) && info.pending && info.program == id &&
+     info.sample_slot == (unsigned)(row[4] | row[5] << 8));
+ }
+ C(!gh_se_voice_update(engine));
+ gh_se_voice_destroy(engine);
+ C(gh_se_voice_create(registry, output, &mix, &engine) == GH_VOICE_OK);
  uint32_t queued[64];for(unsigned i=0;i<64;++i)C(gh_se_voice_request_origin(engine,0,0x161,-1,-1,0,0,&queued[i])==GH_VOICE_OK && queued[i]);
  C(gh_se_voice_request_origin(engine,0,0x161,-1,-1,0,0,&unknown)==GH_VOICE_OK && !unknown);
  C(gh_se_voice_update(engine)==GH_VOICE_OK);active_count=0;

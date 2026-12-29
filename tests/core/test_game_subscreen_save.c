@@ -475,9 +475,63 @@ int main(int argc,char **argv)
           C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier));
           C(!p[0x5a] && item[5]->pos_y == 46 && audio.count == plays + 2);
           set(&work, 0x1b4, 0);
+          /* Both wrap edges and a replacement without leaving detail mode.
+           * Each transition is driven by repeat input and the original data. */
+          const unsigned steps[] = {1, 2, 1, 0, 4, 0};
+          const uint32_t forward = 0x100, back = 0x10;
+          const uint32_t buttons[] = {forward, forward, back, back, back, forward};
+          const size_t resident = gh_heap_used(heap);
+          uint32_t generation = gh_game_children_picture_generation(children);
+          C(generation && generation == word(p + 0x29c));
+          memset(save_bytes + 0xb90, 0, 4);
+          unsigned viewed = 0;
+          for (unsigned n = 0; n < sizeof steps / sizeof *steps; n++) {
+            const unsigned page = steps[n];
+            const unsigned previous = p[0x2a1];
+            set(&work, 0x1b4, buttons[n]);
+            for (unsigned tick = 0; tick < 17; tick++) {
+              const gh_child_status rc =
+                  gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier);
+              if (rc)
+                fprintf(stderr, "Detail %u tick%u phase%u status%u pc%08X\\n", page, tick, p[0x5b], rc,
+                        frontier);
+              C(!rc && !frontier && state[0x50] == 5 && p[0x2a0] == page);
+              set(&work, 0x1b4, 0);
+              const unsigned alpha = tick < 2    ? 48 * (tick + 1)
+                                     : tick < 11 ? 128
+                                     : tick < 15 ? 128 - 32 * (tick - 10)
+                                                 : 0;
+              const unsigned phase = tick < 2     ? 1
+                                     : tick < 10  ? 2
+                                     : tick == 10 ? 3
+                                     : tick < 15  ? 4
+                                     : tick == 15 ? 5
+                                                  : 0;
+              C(p[0x5b] == phase && item[23]->color_base >> 24 == alpha);
+              C(item[19]->seed == page && item[22]->message == 0x2005 + page);
+              C(p[0x2a1] == (tick == 16 ? page : previous));
+              C(word(save_bytes + 0xb90) == (tick == 16 ? (viewed | (1u << page)) : viewed));
+              if (tick == 11 && page) {
+                const uint32_t next = gh_game_children_picture_generation(children);
+                C(next != generation && word(p + 0x29c) == next && !gh_dvd_check(&dvd, next));
+                generation = next;
+                gh_id_texture_quad image;
+                C(!gh_id_texture_quad_prepare(manager, main_base, item[18], &image));
+                C(image.texture.width == 512 && image.texture.height == 256 &&
+                  image.texture.source.size == item[18]->texture.size);
+                const size_t len = (size_t)image.texture.width * image.texture.height * 4;
+                void *rgba = malloc(len);
+                C(rgba && !gh_id_texture_rgba(&image.texture, rgba, len));
+                free(rgba);
+              }
+            }
+            viewed |= 1u << page;
+            C(!p[0x2a2] && audio.last == 0x164 && gh_heap_used(heap) == resident);
+            C(!!(item[18]->flags & 0x08000000u) == !page);
+          }
           set(&work, 0x1a0, 0x30000000);
           C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier));
-          C(state[0x50] == 8 && word(p + 0x60) == UINT32_MAX && audio.count == plays + 4 &&
+          C(state[0x50] == 8 && word(p + 0x60) == UINT32_MAX && audio.count == plays + 4 + sizeof steps/sizeof *steps &&
             audio.last == 0x161 && state[0xf15] == 1);
           set(&work, 0x1a0, 0);
           for (unsigned i = 0; i < 20 && state[0x50] == 8; ++i) {
@@ -491,7 +545,7 @@ int main(int argc,char **argv)
             word((uint8_t *)&work + 0x5e0) == 0x120 && gh_heap_used(heap) == before_pause);
           C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier));
           C(!state[0x50] && !word((uint8_t *)&work + 0x5d8) && !word((uint8_t *)&work + 0x5e4));
-          C(audio.count == plays + 4);
+          C(audio.count == plays + 4 + sizeof steps/sizeof *steps);
         }
       }
       C(!gh_game_children_pause_dispose(children) && !gh_game_children_pause_dispose(children));

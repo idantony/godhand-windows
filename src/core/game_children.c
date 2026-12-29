@@ -6,6 +6,7 @@
 #include "../assets/elf_file_span.h"
 #include "game_subscreen_save.h"
 #include "id_jobs.h"
+#include "id_entry_reset.h"
 #include <fenv.h>
 #include <math.h>
 #include <stdlib.h>
@@ -33,6 +34,7 @@ struct gh_game_children {uint8_t bytes[0xf18];const void *room_jump;
  gh_packed_message_state prior_messages;
  gh_r207_allocation pause_photo;
  uint32_t pause_photo_job;
+ size_t pause_photo_bytes;
  uint8_t pause_init_phase;
  gh_id_entry *pause_main_entries[31], *pause_secondary_entries[10];
  gh_id_entry *pause_common_entries[19], *pause_last_entries[6];
@@ -288,6 +290,155 @@ static gh_child_status pause_input_00165eb8(gh_game_children *s, const gh_save_m
   return GH_CHILD_OK;
 }
 
+uint32_t gh_game_children_picture_generation(const gh_game_children *s)
+{
+  return s ? s->pause_photo_job : 0;
+}
+
+static gh_child_status release_picture(gh_game_children *s)
+{
+  if (s->pause_photo_job && gh_dvd_check(s->pause_dvd, s->pause_photo_job) &&
+      !gh_dvd_cancel(s->pause_dvd, s->pause_photo_job))
+    return GH_CHILD_UNSUPPORTED;
+  if (s->pause_photo.pointer) {
+    if (s->pause_main_entries[18])
+      s->pause_main_entries[18]->texture = (gh_id_view){0};
+    if (gh_heap_release(s->pause_heap, s->pause_photo) != GH_MEM_OK)
+      return GH_CHILD_MEMORY;
+  }
+  s->pause_photo = (gh_r207_allocation){0};
+  s->pause_photo_job = 0;
+  s->pause_photo_bytes = 0;
+  return GH_CHILD_OK;
+}
+
+/* 166540 stores an owned image and a DVD token. Resolve the path before
+ * replacing an existing image. The decoded view ends at the file length,
+ * not the sector-aligned allocation. Row zero is the status screen. */
+static gh_child_status begin_picture_00166540(gh_game_children *s, const uint8_t *record,
+                                              uint32_t *frontier)
+{
+  const char *path = (const char *)record;
+  size_t index;
+  gh_disc_entry file;
+  if (!path || !*path || !memchr(path, 0, 32) || !s->pause_dvd || !s->pause_heap ||
+      gh_disc_find(s->pause_dvd->disc, path, &index) != GH_DISC_OK ||
+      gh_disc_entry_at(s->pause_dvd->disc, index, &file) != GH_DISC_OK || !file.size ||
+      file.size > SIZE_MAX)
+    return child_stop(frontier, 0x200cb0, GH_CHILD_UNSUPPORTED);
+  gh_child_status released = release_picture(s);
+  if (released)
+    return child_stop(frontier, 0x166540, released);
+  s->pause_photo_job = gh_dvd_read_alloc(s->pause_dvd, path, &s->pause_photo, s->pause_heap, 0, 0, 0, 0);
+  w32(s->bytes + 0x60, 0x29c, s->pause_photo_job);
+  if (!s->pause_photo_job)
+    return child_stop(frontier, 0x200cb0,
+                      s->pause_dvd->last_error == GH_DVD_MEMORY ? GH_CHILD_MEMORY : GH_CHILD_UNSUPPORTED);
+  s->pause_photo_bytes = (size_t)file.size;
+  return GH_CHILD_OK;
+}
+
+static gh_child_status bind_picture_00166540(gh_game_children *s, const uint8_t *record, uint32_t *frontier)
+{
+  gh_child_status status = begin_picture_00166540(s, record, frontier);
+  if (status)
+    return status;
+  /* 201160 pumps pending jobs and returns without 201108's extra sleep. */
+  while (gh_dvd_check(s->pause_dvd, s->pause_photo_job))
+    if (gh_dvd_pump(s->pause_dvd) != GH_DVD_OK)
+      return child_stop(frontier, 0x201160, GH_CHILD_UNSUPPORTED);
+  if (s->pause_dvd->failed_id == s->pause_photo_job || !s->pause_photo.pointer)
+    return child_stop(frontier, 0x201160, GH_CHILD_UNSUPPORTED);
+  gh_id_view view = {s->pause_photo.pointer, s->pause_photo_bytes, 0};
+  gh_id_texture image;
+  if (gh_id_texture_open_view(&view, &image))
+    return child_stop(frontier, 0x2aaef0, GH_CHILD_UNSUPPORTED);
+  s->pause_main_entries[18]->texture = view;
+  return GH_CHILD_OK;
+}
+
+static void menu_alpha(gh_id_entry *entry, unsigned alpha)
+{
+  entry->color_base = (entry->color_base & 0xffffffu) | ((uint32_t)alpha << 24);
+}
+
+static gh_child_status pause_page_00165af4(gh_game_children *s, const gh_save_map_bindings *b,
+                                           const uint8_t *rows, uint32_t *frontier)
+{
+  uint8_t *p = s->bytes + 0x60;
+  gh_id_entry **e = s->pause_main_entries;
+  const unsigned cur = p[0x2a0], prev = p[0x2a1];
+  if (cur > 24 || prev > 24 || s->pause_dvd != b->dvd || s->pause_heap != b->subscreen_heap)
+    return child_stop(frontier, 0x165af4, GH_CHILD_UNSUPPORTED);
+  gh_id_entry *overlay = e[23];
+  int alpha = (int)(overlay->color_base >> 24);
+  switch (p[0x5b]) {
+  case 0:
+    p[0x2a2] |= 1;
+    p[0x5b] = 1;
+    alpha = 0;
+    /* fall through */
+  case 1:
+    alpha += 48;
+    menu_entry_show(overlay, 1);
+    if (!cur)
+      menu_entry_show(e[18], 1);
+    if (alpha > 128) {
+      alpha = 128;
+      p[0x5b] = 2;
+    }
+    break;
+  case 2:
+    menu_entry_show(e[18], !cur);
+    if (!p[0x2a3])
+      p[0x5b] = 3;
+    return GH_CHILD_OK;
+  case 3: {
+    p[0x2a2] |= 2;
+    gh_id_frontier detail = {0};
+    if (gh_id_entry_reset_family_002ac9b8(&s->bases[0], e[21], 0, &detail))
+      return child_stop(frontier, detail.address ? detail.address : 0x2ac9b8, GH_CHILD_UNSUPPORTED);
+    if (cur) {
+      if (!prev)
+        menu_entry_show(e[18], 1);
+      const gh_child_status status = bind_picture_00166540(s, rows + (cur - 1) * 0x24, frontier);
+      if (status)
+        return status;
+    }
+    p[0x5b] = 4;
+  }
+    /* fall through */
+  case 4:
+    menu_entry_show(overlay, 1);
+    if (!prev)
+      menu_entry_show(e[18], 1);
+    alpha -= 32;
+    /* 165CC8 keeps the zero-alpha sample for one tick. */
+    if (alpha < 0) {
+      alpha = 0;
+      p[0x5b] = 5;
+    }
+    break;
+  case 5:
+    if (!prev)
+      menu_entry_show(e[18], 1);
+    menu_entry_show(overlay, 0);
+    w32(b->save.bytes, 0xb90, r32(b->save.bytes + 0xb90) | (1u << cur));
+    menu_alpha(overlay, 0);
+    p[0x5b] = 0;
+    p[0x2a1] = (uint8_t)cur;
+    p[0x2a2] &= ~3u;
+    return GH_CHILD_OK;
+  default:
+    return child_stop(frontier, 0x165af4, GH_CHILD_UNSUPPORTED);
+  }
+  menu_alpha(overlay, (unsigned)alpha);
+  /* 165CDC multiplies by 1/128 then 64. Both powers of two are
+     * exact for byte alpha, and cvt.w.s truncates the nonnegative sum. */
+  menu_alpha(e[29], e[29]->source[0x53] + (unsigned)alpha / 2u);
+  return GH_CHILD_OK;
+}
+
 /* 1603A4 and 160488 call the same child Move. The first invocation
  * follows Init directly and must not consume the opening Start press. */
 static gh_child_status pause_move_00165638(gh_game_children *s, const gh_save_map_bindings *b,
@@ -338,9 +489,10 @@ static gh_child_status pause_move_00165638(gh_game_children *s, const gh_save_ma
   const unsigned page = p[0x2a0];
   menu_entry_show(entries[18], page && p[0x2a1]);
   if (page != p[0x2a1] || p[0x5b]) {
-    (void)fesetenv(&env);
-    return child_stop(frontier, 0x165af4, GH_CHILD_UNSUPPORTED);
+    const gh_child_status status=pause_page_00165af4(s,b,rows,frontier);
+    if(status){(void)fesetenv(&env);return status;}
   }
+  if(!page&&!p[0x2a1])menu_entry_show(entries[18],0);
   if ((int8_t)--p[0x2a3] < 0)
     p[0x2a3] = 0;
   entries[19]->seed = page;
@@ -1044,13 +1196,8 @@ gh_child_status gh_game_children_pause_init_00164f30(gh_game_children *s, const 
      * A pending read retains the completed gauges and the same native owner. */
   if (s->pause_init_phase == 13) {
     if (!s->pause_photo_job) {
-      s->pause_photo_job = gh_dvd_read_alloc(b->dvd, "id/photo/orivia_tex001.tm2", &s->pause_photo,
-                                             b->subscreen_heap, 0, 0, 0, 0);
-      if (!s->pause_photo_job)
-        return child_stop(frontier, 0x200cb0,
-                          b->dvd->last_error == GH_DVD_MEMORY ? GH_CHILD_MEMORY : GH_CHILD_UNSUPPORTED);
-      w32(p, 0x29c, s->pause_photo_job);
-      return GH_CHILD_OK;
+      const uint8_t *first=gh_elf_file_span(b->boot_elf,b->boot_elf_bytes,0x41f718,0x24);
+      return begin_picture_00166540(s,first,frontier);
     }
     if (gh_dvd_check(b->dvd, s->pause_photo_job))
       return GH_CHILD_OK;
@@ -1080,13 +1227,8 @@ static gh_child_status pause_release_owned(gh_game_children *s)
     return GH_CHILD_ARGUMENT;
   if (!s->pause_init_phase && !s->pause_job)
     return GH_CHILD_OK;
-  if (s->pause_photo_job && gh_dvd_check(s->pause_dvd, s->pause_photo_job) &&
-      !gh_dvd_cancel(s->pause_dvd, s->pause_photo_job))
-    return GH_CHILD_UNSUPPORTED;
-  if (s->pause_photo.pointer && gh_heap_release(s->pause_heap, s->pause_photo) != GH_MEM_OK)
-    return GH_CHILD_MEMORY;
-  s->pause_photo = (gh_r207_allocation){0};
-  s->pause_photo_job = 0;
+  gh_child_status picture=release_picture(s);
+  if(picture)return picture;
   if (s->pause_job && gh_dvd_check(s->pause_dvd, s->pause_job) &&
       !gh_dvd_cancel(s->pause_dvd, s->pause_job))
     return GH_CHILD_UNSUPPORTED;

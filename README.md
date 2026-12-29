@@ -91,13 +91,18 @@ These checks did not compare pixels or audio.
 Airborne and zero-HP reactions share native action handlers selected by
 two tables in the user's game data.
 
-**Start opens and closes the pause screen during the opening fight.**
-Windows rendered the original menu labels, numbers and gauge from the disc.
-A recorded input opened the menu, returned to combat and continued through
-an enemy hit. The Windows and CPU runs agreed on 12 state fields over 2,010
-ticks. The test presented 900 scene frames, including every tick from 1,730
-through 1,869. This comparison checks two native builds. Photo changes
-and entering the submenus still need work.
+**The pause menu now displays status and unlockable photos.** One transition
+reads all 24 photo records from the original data. A Windows replay used
+controller input to open the menu, view the first unlocked photo, return
+to status and resume the fight. It matched the native CPU build on 12 state
+fields over 2,070 ticks. Windows presented 916 scene frames, including every
+tick from 1,730 through 1,919. The other submenus still need work.
+
+**Enemy follow-up choices use the original 122-entry dispatch table.**
+The selector preserves the order of cancellation checks and random draws.
+Ordinary registered melee attacks carry the issued motion and sequence
+through completion, so a change in difficulty cannot select a different
+row when the enemy finishes the attack.
 Repeated strikes now cover a guard that refunds the latest hit.
 
 **Two more opening attacks now carry through to enemy recovery.**
@@ -995,10 +1000,13 @@ Windows 测试中跑了一遍，6,050 条状态记录和 14 次切场音频等�
 敌人血量归零后再受追击，会再次被击飞、撞墙，随后进入死亡动作。另一次回放中，10 点撞击伤害扣完了剩余的 4 点血。两次 CPU 回放都跑到了第 2,280 帧。带渲染的 Windows 测试版在隐藏、静音模式下重放了追击那一组输入。全部 2,280 帧记录的输入、玩家状态、位置、房间和随机数采样都与 CPU 版一致。这次测试绘制了命中过程，跳过了其他三个区间的绘制。此前全程绘制的回放在测试超时前比对了 2,235 帧，记录一致。未比对画面像素和音频。
 空中受击和血量耗尽后的反应共用一组原生动作处理函数，由用户游戏数据中的两张原版表选择。
 
-**开场战斗中按 Start 已能打开暂停界面，再按一次继续战斗。** Windows 版从原盘读取并绘制菜单文字、数字和量表。
-同一段输入覆盖打开菜单、关闭菜单和恢复战斗后受到攻击。Windows 版和 CPU 测试版在 2,010 个更新周期中的
-12 项状态一致。Windows 实际呈现了 900 帧，其中第 1,730 至 1,869 个周期逐帧呈现。
-这项比较只覆盖两个原生版本。照片翻页和进入子菜单仍待完成。
+**暂停界面已能显示状态和解锁的照片。** 同一套翻页流程读取原盘中的 24 条照片记录。
+Windows 版用手柄输入打开菜单，查看第一张已解锁的照片，退回状态页并继续战斗。
+Windows 版与原生 CPU 测试版在 2,070 个更新周期中的 12 项状态一致。Windows 实际呈现了
+916 帧，其中第 1,730 至 1,919 个周期逐帧呈现。其他子菜单仍待完成。
+
+**敌人的后续动作由原版 122 项分派表选择。** 选择过程保留了原版取消判断和随机取值的顺序。
+已登记的普通近战动作会保留出招时选定的动画与序列，避免难度变化后在收招时重新选招。
 连续攻击已覆盖敌人格挡后返还本次伤害的情况。
 
 **开场战斗又有两招能完整走到敌人起身。** 原生 CPU 版分别用两个出招时机验证了

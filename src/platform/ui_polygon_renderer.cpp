@@ -120,12 +120,37 @@ extern "C" gh_ui_error gh_ui_polygon_upload_indexed_atlas(gh_ui_polygon_renderer
     return GH_UI_UNSUPPORTED;
   return upload(r, t, p, n, h, t->width, t->height, psm);
 }
+/* CLAMP=0 repeats the texture at sampling time. Translate the entire
+ * axis by the same integer period for the unsigned interpolation kernel.
+ * Wrapping vertices independently would interpolate across the atlas. */
+static bool repeat_axis(const float *axis, unsigned extent, unsigned *out)
+{
+  const double period = double(extent) * 65536.0;
+  if (!extent)
+    return false;
+  double minimum = 0;
+  for (unsigned i = 0; i < 4; ++i) {
+    const double value = axis[i];
+    if (!std::isfinite(value) || value * period < INT32_MIN || value * period > INT32_MAX)
+      return false;
+    if (value < minimum)
+      minimum = value;
+  }
+  const double shift = std::floor(minimum);
+  for (unsigned i = 0; i < 4; ++i) {
+    const double fixed = (double(axis[i]) - shift) * period;
+    if (fixed > INT32_MAX)
+      return false;
+    out[i] = static_cast<unsigned>(fixed);
+  }
+  return true;
+}
 static gh_ui_error parameters(const gh_ui_polygon_renderer*r,const gh_ui_polygon_item&item,PolygonParams*p){
  const auto&q=item.polygon;if(!item.texture||item.texture>r->textures.size())return GH_UI_ARGUMENT;const auto&t=*r->textures[item.texture-1];
  if(q.color_mode!=6||q.font_mode!=5||q.clip||(q.alignment!=0&&q.alignment!=3))return GH_UI_UNSUPPORTED;
  for(unsigned i=0;i<4;i++){float x=q.x[i],y=q.y[i];if(!std::isfinite(x)||!std::isfinite(y)||x< -512||x>1024||y< -512||y>1024)return GH_UI_UNSUPPORTED;p->xy[i*2]=(int)(x*16);p->xy[i*2+1]=(int)(y*16);
-  if(!std::isfinite(q.u[i])||!std::isfinite(q.v[i])||q.u[i]<0||q.u[i]>1||q.v[i]<0||q.v[i]>1)return GH_UI_UNSUPPORTED;p->su[i]=(unsigned)(q.u[i]*t.width*65536.0f);p->sv[i]=(unsigned)(q.v[i]*t.height*65536.0f);
  }
+ if(!repeat_axis(q.u,t.width,p->su)||!repeat_axis(q.v,t.height,p->sv))return GH_UI_UNSUPPORTED;
  const unsigned order[]={0,1,3,2};int sign=0;
  for(unsigned i=0;i<4;i++){unsigned a=order[i],b=order[(i+1)%4],c=order[(i+2)%4];int64_t dx=p->xy[b*2]-p->xy[a*2],dy=p->xy[b*2+1]-p->xy[a*2+1];int64_t cross=dx*(p->xy[c*2+1]-p->xy[a*2+1])-dy*(p->xy[c*2]-p->xy[a*2]);if(!cross||cross>INT32_MAX||cross< -INT32_MAX)return GH_UI_UNSUPPORTED;int next=cross<0?-1:1;if(sign&&sign!=next)return GH_UI_UNSUPPORTED;sign=next;}
  p->info[0]=q.color;p->info[1]=t.width;p->info[2]=t.height;p->info[3]=r->width;p->dimensions[0]=r->height;p->dimensions[1]=p->dimensions[2]=p->dimensions[3]=0;return GH_UI_OK;

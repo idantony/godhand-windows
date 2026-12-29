@@ -24,14 +24,20 @@ gh_id_error gh_id_texture_open(const gh_id_state *m,uint32_t slot,uint32_t n,gh_
 }
 static int tim2_hud8(const gh_tim2_picture *picture)
 {
- const int profile=(picture->tex0==GH_ID_TIM2_128X64_PSMT8_TEX0&&picture->width==128)||
-    (picture->tex0==GH_ID_TIM2_64X64_PSMT8_TEX0&&picture->width==64);
- const int game_over_stripe=picture->tex0==GH_ID_TIM2_32X32_PSMT8_TEX0&&
-    picture->width==32&&picture->height==32;
- const int radar_arrow=picture->tex0==GH_ID_TIM2_64X32_PSMT8_TEX0&&
-    picture->width==64&&picture->height==32;
- return ((profile&&picture->height==64)||game_over_stripe||radar_arrow)&&
-        picture->image_type==5&&picture->clut_type==3&&picture->colors==256;
+  /* Linear PSMT8 with CSM1 and a 32-bit CLUT. Match the image geometry
+  * to TEX0, including the GS two-block minimum texture buffer width. */
+  const unsigned width = picture->width, height = picture->height;
+  const uint64_t tex0 = picture->tex0;
+  if (width != (1u << ((tex0 >> 26) & 15)) || height != (1u << ((tex0 >> 30) & 15)))
+    return 0;
+  const unsigned pitch = width < 128 ? 2 : width / 64;
+  const uint64_t dimensions = tex0 & (UINT64_C(0xff) << 26);
+  if (tex0 != (dimensions | ((uint64_t)pitch << 14) | (UINT64_C(19) << 20)))
+    return 0;
+  const int supported = (width == 32 && height == 32) || (width == 64 && (height == 32 || height == 64)) ||
+                        (width == 128 && height == 64) ||
+                        (width == 512 && (height == 256 || height == 512));
+  return supported && picture->image_type == 5 && picture->clut_type == 3 && picture->colors == 256;
 }
 static int tim2_number4(const gh_tim2_picture *picture)
 {

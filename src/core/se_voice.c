@@ -12147,6 +12147,10 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
                        (bank == 2 && (program == 0x50 || program == 0xf0 || program == 0xf1))) &&
                       !gh_audio_external_path(s->registry, 2, &ship_path) && ship_path &&
                       !strcmp(ship_path, "se/r501.afs");
+ /* Bank-zero menu effects are direct mono programs. Let their
+  * descriptors pick the sample, channel range, priority and volume.
+  * 165 uses a separate timed pitch profile. */
+ const int menu_effect = bank == 0 && program >= 0x15e && program < 0x165;
  const int results_count=bank==0&&program==0x165;
  const int r101_side_door=bank==2&&program==3&&archive&&!strcmp(archive,"se/r101.afs");
  const int r201_unlock=bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r201.afs");
@@ -12208,8 +12212,7 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
                            (bank == 2 && program == 0x14 && archive && !strcmp(archive, "se/r200.afs"));
  if ((!r806 && !rock_origin && !title && !sequence && !empty_load && !results_count && !gate_loop &&
       !gate_close && !r101_side_door && !r205_lever && !stage2_unlock && !wave_arrival && !bridge_wobble && !ship_cue &&
-      (bank || (program != 0x2d && program != 0x15e && program != 0x15f && program != 0x160 &&
-                program != 0x161))) ||
+      !menu_effect && (bank || program != 0x2d)) ||
      arg3 != -1 || arg4 != -1 || flags || delay)
    return unsupported(s, 0x2cb8a0);
  if(s->mix.system_flags&0x08000040)return unsupported(s,0x2ce588);
@@ -12468,7 +12471,9 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
      return unsupported(s, 0x2cdff0);
    if (!s->origin_scene_bound || s->origin_seh || s->origin_seh_size)
      return unsupported(s, 0x2cae10);
- } else if (p[6] || p[7] != 4 || p[8] != 120 || p[9] || h(p + 0xe) != 0x23 || w(p + 0x20))
+ } else if (!menu_effect || h(p) || h(p+2)!=(unsigned)program ||
+            p[6]+(unsigned)p[7]>=51 || p[8]>=128 || p[9] || w(p+10) ||
+            h(p+0xe)!=0x23 || h(p+0x10)>127 || w(p+0x20))
    return unsupported(s, 0x2cdff0);
  if (!rock_origin && !sequence && !gate_close && !r101_side_door && !r205_lever && !stage2_unlock && !bridge_wobble &&
      !ship_cue &&
@@ -12479,8 +12484,6 @@ static gh_voice_status request_origin_body(gh_se_voice_engine *s,int16_t bank,in
  if (!r806 && !rock_origin && !title && !sequence && !gate_loop && !gate_close && !r101_side_door &&
      !r205_lever && !stage2_unlock && !wave_arrival && !bridge_wobble && !ship_cue && (h(p + 0x1e) != 255 || w(p + 0x24)))
    return unsupported(s, 0x2cdff0);
- if(bank==0&&program==0x15f&&(h(p+4)!=171||h(p+0x10)!=75))
-  return unsupported(s,0x2cdff0);
  /* Actual2CBF78 compares bank AND program; duplicate-age suppression for
   * equal-origin zero-delay is shared by logo and room confirmation0. */
  if(origin_duplicate(s,bank,program,p[0x22]))return GH_VOICE_OK;
