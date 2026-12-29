@@ -17,6 +17,7 @@
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_hit_reaction.h"
+#include "game_enemy_behavior.h"
 #include "game_actor_motion_r703_recoil.h"
 #include "game_actor_motion_r702_md0_transition.h"
 #include "game_enemy_r704.h"
@@ -6040,6 +6041,22 @@ const gh_md2_attack_track gh_md2_attacks[8]={
     {0x924,71,4},{0x930,105,4},{0x8f0,51,4},{0x8e4,77,7}
 };
 
+/* 21A538 has already selected the attack. A later change in Heat or
+ * rank must not reselect a column or pair a MOT with a different row. */
+const gh_md2_attack_track *gh_md2_attack_pair(const uint8_t *resource, size_t size, size_t motion,
+                                              size_t sequence)
+{
+  if (!resource || sequence > size || size - sequence < 4 || memcmp(resource + sequence, "SEQ\0", 4))
+    return NULL;
+  for (size_t i = 0; i < sizeof(gh_md2_attacks) / sizeof(*gh_md2_attacks); ++i) {
+    const size_t row = gh_md2_attacks[i].row;
+    if (size >= row + 12 && motion == word(resource + row) &&
+        (sequence == word(resource + row + 4) || sequence == word(resource + row + 8)))
+      return &gh_md2_attacks[i];
+  }
+  return NULL;
+}
+
 /* Give07 can exhaust an enemy turning on 830 or starting 93C or 8CC.
  * In both cases SEQ100 and SEQ8 are clear. Reuse the issued sample
  * before and after 20BB9C changes the receiver to standing death. */
@@ -7933,11 +7950,11 @@ static int md0_flight_sample(const gh_actor_motion *m, const uint8_t *p)
 
 /* From the first post-Take Move up to the bind, the outgoing C1
  * owns this hit. After the bind, Motion validates its own issued pair. */
-int gh_enemy_unarmed_launch_entry(const gh_enemy_actor *enemy, const gh_title_player_view *player,
-                                  unsigned effect)
+int gh_enemy_unarmed_skill_entry(const gh_enemy_actor *enemy, const gh_title_player_view *player,
+                                  unsigned effect, uint32_t action)
 {
   return enemy && enemy->entry.object.view.bytes && enemy->entry.object.view.size >= 0x1944 &&
-         word(enemy->entry.object.view.bytes + 0x2f4) == 0x301 &&
+         word(enemy->entry.object.view.bytes + 0x2f4) == action &&
          opening_skill_take(enemy, player, effect, OPENING_REACTION);
 }
 
@@ -8789,7 +8806,7 @@ static int md1_airborne_collision(const gh_enemy_actor *enemy,int committed)
                      word(p + 0x54c) != 0x41700000u)
                   : !hp)
       return 0;
-    const int swing = unarmed_strike_interrupt(recipient, p, 0, committed);
+    const int swing = unarmed_strike_interrupt(recipient, p, 0x203, committed);
     const int front = (committed || state == 0x10101u) && word(p + 0x16d0) == 0x04200002u &&
                       word(p + 0x16d4) == 0x08000000u &&
                       front_recoil_pair_flags(recipient, p, 0x784, flags, recipient->flags);
@@ -11096,6 +11113,7 @@ static int r803_front_native_retake_source(const gh_actor_model *model)
 }
 typedef enum {
   COUNTER_ORDINARY,
+  COUNTER_PAID_SKILL,
   COUNTER_TRANSFORM,
   COUNTER_BOSS_FRONT,
   COUNTER_MD2_FRONT,
@@ -11246,8 +11264,12 @@ static gh_actor_motion_status counter_cue_00274238(
              (rank<=2&&gh_enemy_entry_model_is_r105_em27(model))||
              (rank==2&&gh_enemy_entry_model_is_r103_balcony(model))))||
            !(word(entry->object.view.bytes+0x16d0)&0x2000u))return stop(frontier,0x274238);
-    }else if(domain!=COUNTER_ORDINARY||!ordinary_counter_model(model))
-        return stop(frontier,0x274238);
+    } else if (domain == COUNTER_PAID_SKILL) {
+      if (model->motion_owner != motion || !gh_actor_motion_registered_em0a_resource(&motion->b) ||
+          !registered_interrupted_clip(entry, motion))
+        return stop(frontier, 0x274238);
+    } else if (domain != COUNTER_ORDINARY || !ordinary_counter_model(model))
+      return stop(frontier, 0x274238);
     const gh_object_view *resource=&entry->resource;
     if(!call->owner){
         if(call->phase)return stop(frontier,0x274238);
@@ -11299,8 +11321,8 @@ static gh_actor_motion_status counter_cue_00274238(
         /* Original274238 has no new task or motion owner. Publish only
          * this synchronous nativeMD1 CORE7C callback as its live witness. */
         const void *previous = model->counter_sound_request;
-        if (gh_r700_em0d25_owner(&motion->b) || gh_r700_em24_recovery_binding(&motion->b) ||
-            (domain==COUNTER_MD2_FRONT&&rank==1&&r103_md2_rank1_guard_model(model)))
+        if (domain == COUNTER_PAID_SKILL || gh_r700_em0d25_owner(&motion->b) ||
+            gh_r700_em24_recovery_binding(&motion->b) || (domain==COUNTER_MD2_FRONT&&rank==1&&r103_md2_rank1_guard_model(model)))
           model->counter_sound_request = &call->sound;
         const gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,
             &call->sound,&handle,frontier);
@@ -11312,12 +11334,13 @@ static gh_actor_motion_status counter_cue_00274238(
     return GH_ACTOR_MOTION_OK;
 }
 
-int gh_enemy_r700_md1_counter_sound_request(const gh_actor_model *model, const gh_motion_sound_request *q)
+int gh_enemy_registered_counter_sound_request(const gh_actor_model *model, const gh_motion_sound_request *q)
 {
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   if (!m || !e || !q || model->counter_sound_request != q ||
-      !(gh_r700_em0d25_owner(&m->b) || gh_r700_em24_recovery_binding(&m->b)) || m->b.model != model ||
+      !(gh_r700_em0d25_owner(&m->b) || gh_r700_em24_recovery_binding(&m->b) ||
+        gh_actor_motion_registered_em0a_resource(&m->b)) || m->b.model != model ||
       model != &e->initialize.model.model || model->root.bytes != e->object.view.bytes ||
       q->model != model || q->actor != &e->object.view || q->bank || q->program != 0x7c || q->other_actor ||
       q->part || q->argument7 || q->argument8 || q->sequence_owner || q->sequence_record_index ||
@@ -14004,7 +14027,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int r204_rest=effect==7 && rank==1 && source==player && r204_rest_last_square(enemy,p);
     const int r201_wave_square=effect==7&&rank==1&&source==player&&r201_wave_square_take(enemy,player,0);
     const int hit_probe_selector =
-        opening_skill || r205_square || r201_wave_square || (r204_rest && p[0x17bc]) || r204_armed ||
+        (opening_skill && p[0x17bc]) || r205_square || r201_wave_square || (r204_rest && p[0x17bc]) || r204_armed ||
         r200_em28 || r200_square ||
         (!r400_idle_combo19_take(enemy, player, effect) &&
          (md0_combo19 || r402_wait_combo19_take(enemy, player, effect) || opening_pair ||

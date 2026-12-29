@@ -149,7 +149,8 @@ static void check_r303_em78_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
  uint8_t *p=actor->view.bytes;size_t fields_size;const uint8_t *fields=gh_game_cockpit_fields(cockpit,&fields_size);
  C(fields&&fields_size>0x21e8&&fields[0x21e8]==1&&p[0x616]==1&&p[0x622]==1&&p[0x17c1]==1&&p[0x531]==6&&!p[0x1868]&&
    word(p+0x548)==(live_case?1356u:1300u)*0x10001u&&word(p+0x110)==0x3f99999a&&word(p+0x114)==0x3f99999a&&word(p+0x118)==0x3f99999a&&
-   word(p+0x2f4)==0x100&&word(p+0x430)==0x3f800000&&word(p+0x76c)==0x40333333&&word(p+0x560)==0xffff&&
+   /* 42F5B0[78] -> 206CC0 skips the rank product. */
+   word(p+0x2f4)==0x100&&word(p+0x430)==0x3f800000&&word(p+0x76c)==0x40000000&&word(p+0x560)==0xffff&&
    !memcmp(p+0x17b8,(const uint8_t[]){2,3,0,1,0,1},6)&&r303_bank_refs(effects,0xd0)==1&&r303_bank_refs(effects,0x9e)==1);
  C(live.enemy202->motion.motion_offset==word(em+0x1fb0)&&live.enemy202->motion.sequence_offset==word(em+0x1fb4)&&
    live.enemy202->solids.sphere&&live.enemy202->solids.sphere->radius_bits==0x3f333333);

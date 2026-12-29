@@ -238,11 +238,11 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
                                 .elf = elf,
                                 .elf_bytes = elf_bytes};
   gh_em_resource_prefix prefix = {0};
+  b.entry.boot_elf = elf;
+  b.entry.boot_elf_bytes = elf_bytes;
   gh_enemy_ems_bindings eb = {.actor = b, .names_2a2 = &names};
   gh_enemy_ems *owner = NULL;
   int detail = 0;
-  b.entry.boot_elf = elf;
-  b.entry.boot_elf_bytes = elf_bytes;
   eb.effects_2ad = (gh_effect_create_bindings){.storage = {.effects = effects,
                                                            .esp = esp,
                                                            .esp_bytes = 0x100180,

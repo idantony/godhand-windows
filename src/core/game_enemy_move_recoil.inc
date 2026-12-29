@@ -64,7 +64,7 @@ static int registered_unarmed_launch(const gh_enemy202_move *s, const uint8_t *p
     return 0;
   if ((s->damage.effect == 0x0f || (md1 && word(p + 0x17ac) && s->damage.effect == 0x19)) &&
       s->runtime.hitareas == &s->enemy->hitareas && s->runtime.timers == &s->enemy->timers)
-    return gh_enemy_unarmed_launch_entry(s->enemy, s->player, s->damage.effect);
+    return gh_enemy_unarmed_skill_entry(s->enemy, s->player, s->damage.effect, 0x301);
   if (s->damage.effect != 0x19)
     return 0;
   if (!md1)

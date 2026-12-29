@@ -62,7 +62,7 @@ gh_actor_motion_status gh_enemy_default_counter_00274238(
  * This does not abort a shared sound owner or roll back the executed prefix.
  * An unfinished call leaves a native abort barrier until owner teardown. */
 gh_actor_motion_status gh_enemy_d140_cancel_native(gh_enemy_actor *,uint32_t *frontier);
-int gh_enemy_r700_md1_counter_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
+int gh_enemy_registered_counter_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r700_em24_getup_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 
 typedef struct {
@@ -164,6 +164,7 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *);
 /* Original unarmed 21A538 rows shared by Move and interrupted Take. */
 typedef struct {uint16_t row,frames,intervals;} gh_md2_attack_track;
 extern const gh_md2_attack_track gh_md2_attacks[8];
+const gh_md2_attack_track *gh_md2_attack_pair(const uint8_t *resource, size_t size, size_t motion, size_t sequence);
 int gh_enemy_md2_heat_reaction(const gh_enemy_actor *,const gh_title_player_view *player);
 int gh_enemy_em0a_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_r101_em0f_kick_post(const gh_enemy_actor *,const gh_title_player_view *);
@@ -202,7 +203,7 @@ int gh_enemy_r702_body_retained(const gh_enemy_actor *);
 int gh_enemy_r700_wave_body_retained(const gh_enemy_actor *);
 int gh_enemy_r700_grenade_retained(const gh_enemy_actor *);
 int gh_enemy_r702_armed_body_retained(const gh_enemy_actor *);
-int gh_enemy_unarmed_launch_entry(const gh_enemy_actor *, const gh_title_player_view *, unsigned effect);
+int gh_enemy_unarmed_skill_entry(const gh_enemy_actor *, const gh_title_player_view *, unsigned effect, uint32_t action);
 int gh_enemy_md0_combo19_recoil(const gh_enemy_actor *, const gh_title_player_view *);
 int gh_r104_skill37_critical_sample(const gh_enemy_actor *);
 int gh_r104_skill37_critical_post(const gh_enemy_actor *, const gh_title_player_view *);

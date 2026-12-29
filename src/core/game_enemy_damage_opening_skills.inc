@@ -14,7 +14,9 @@ static int unarmed_skill_owner(const gh_enemy_actor *enemy, const gh_title_playe
       e->request.dependency_flags || !registered_player_ledger(enemy, body, player) ||
       word(body->bytes + 0x44) != (effect << 16 | 10u) || word(body->bytes + 0x4c) != power ||
       word(p + 0x6ec) || enemy->timers.held || enemy->timers.loose || enemy->timers.room_weapon_handle ||
-      !gh_enemy_entry_model_is_default_counter(m->b.model) || !registered_interrupted_clip(e, m))
+      !(dependency == 0x20a ? gh_actor_motion_registered_em0a_resource(&m->b)
+                            : gh_enemy_entry_model_is_default_counter(m->b.model)) ||
+      !registered_interrupted_clip(e, m))
     return 0;
   /* The registered model checks the pool slot, occurrence, live stamp,
    * vtable, MD bytes and dependency against the original request. */
@@ -64,16 +66,26 @@ static int md1_strike_sample(const gh_actor_motion *m, const uint8_t *p, unsigne
          arena_motion_sample_pair(m, p, row->row, row->sequence, 10, m->flags, row->intervals, flags);
 }
 
-/* PL00 and an airborne body interrupt the same issued standing or
- * short-attack sample. Only the original strike carries nonzero SEQ. */
-static int unarmed_strike_interrupt(const gh_actor_motion *m, const uint8_t *p, int md0, int reacted)
+/* PL00 and an airborne body interrupt the same issued clip. The
+ * completed SEQ can combine high event bits with a normal Take.
+ * Keep critical, grounded and airborne intervals on their own paths. */
+static int unarmed_strike_interrupt(const gh_actor_motion *m, const uint8_t *p, unsigned dependency,
+                                    int reacted)
 {
   const unsigned seq = half(p + 0x3ac);
-  const unsigned state = word(p + 0x2f4);
-  return unarmed_standing_sample(m, p, reacted) ||
-         ((reacted || state == 0x11500u) && word(p + 0x16d0) == 0x04200002u &&
-          (word(p + 0x16d4) == 0x08000400u || (reacted && word(p + 0x16d4) == 0x08000000u)) &&
-          !(seq & ~0x8d0u) && (md0 ? md0_strike_sample(m, p, seq) : md1_strike_sample(m, p, seq)));
+  if (dependency != 0x20a && unarmed_standing_sample(m, p, reacted))
+    return 1;
+  if ((!reacted && word(p + 0x2f4) != 0x11500u) || word(p + 0x16d0) != 0x04200002u ||
+      (word(p + 0x16d4) != 0x08000400u && (!reacted || word(p + 0x16d4) != 0x08000000u)) || (seq & 0x12cu))
+    return 0;
+  if (dependency == 0x20a) {
+    const gh_md2_attack_track *track =
+        gh_md2_attack_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset);
+    return track && m->sequence_valid && m->motion.frames == track->frames && m->blend_frames == 10 &&
+           m->flags == 2u * p[0x17c3] && completed_interval_mask(m, p, track->intervals, seq);
+  }
+  return !(seq & ~0x8d0u) &&
+         (dependency == 0x200 ? md0_strike_sample(m, p, seq) : md1_strike_sample(m, p, seq));
 }
 
 /* 257948 can choose any of the three get-up pairs. Only the current
@@ -110,7 +122,8 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
   if (actor && e->object.view.size >= 0x1944 && !half(actor + 0x54a) && half(actor + 0x3ac) == 4) {
     /* The prior hit exhausted HP. SEQ4 can still receive a player
      * strike. 20A524 saves zero and 20DA68 declines recovery before MT. */
-    if (!unarmed_skill_owner(enemy, player, e->request.dependency_kind, effect, damage) ||
+    if (e->request.dependency_kind == 0x20a ||
+        !unarmed_skill_owner(enemy, player, e->request.dependency_kind, effect, damage) ||
         stage == OPENING_REFUND || e->b.init->heat[0x10] || word(player->bytes + 0x5fc) ||
         (word(actor + 0x16d0) & 0x846020u) || (word(actor + 0x16d4) & 0x04180040u) ||
         !(number(actor + 0x1734) <= 0) || !(number(actor + 0x1740) <= 0) ||
@@ -125,14 +138,19 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
       return 0;
     return stage != OPENING_REACTION || word(actor + 0x2f4) == action;
   }
-  const int md0 = e->request.dependency_kind == 0x200;
-  if (!unarmed_skill_owner(enemy, player, md0 ? 0x200 : 0x203, effect, damage) ||
-      (md0 && !md0_skill_binding(enemy)))
+  const unsigned dependency = e->request.dependency_kind;
+  const int md0 = dependency == 0x200, md2 = dependency == 0x20a;
+  if ((!md0 && !md2 && dependency != 0x203) ||
+      !unarmed_skill_owner(enemy, player, dependency, effect, damage) || (md0 && !md0_skill_binding(enemy)))
     return 0;
   const gh_actor_motion *m = &enemy->motion.motion;
   const uint8_t *p = enemy->entry.object.view.bytes;
-  if (p[0x1650] || word(p + 0x16c4) || p[0x17b9] != md0 || p[0x17ba] != 1 || p[0x17bb] != 1 || p[0x17bc] != 1 ||
-      p[0x17bd] != 1 || (effect == 8 && (!isfinite(number(p + 0x1740)) || !isfinite(number(p + 0x17cc)))) ||
+  uint8_t selectors[6];
+  /* 20A178 sees a live attack, independently of the spawn animation
+   * and home mode. The appearance still belongs to this entry. */
+  if (p[0x1650] != e->request.appearance || !gh_enemy_behavior_selectors(e, selectors) ||
+      memcmp(p + 0x17b9, selectors + 1, 5) ||
+      (effect == 8 && (!isfinite(number(p + 0x1740)) || !isfinite(number(p + 0x17cc)))) ||
       !isfinite(number(p + 0x760)) || number(p + 0x760) > 1.5707964f || !isfinite(number(p + 0x5a8)) ||
       !(number(p + 0x1734) <= 0) || !(number(p + 0x1740) <= 0) || !(number(p + 0x17cc) <= 0))
     return 0;
@@ -148,11 +166,18 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
      * expired. 20A524 refreshes 17AC immediately before 28FB88. */
   const unsigned maximum = half(p + 0x548);
   const int reacted = stage == OPENING_REACTION;
-  const int rise = unarmed_rise_interrupt(m, p, reacted);
-  const int attack = unarmed_strike_interrupt(m, p, md0, reacted);
+  const int rise = !md2 && unarmed_rise_interrupt(m, p, reacted);
+  const int attack = unarmed_strike_interrupt(m, p, dependency, reacted);
+  /* A fresh Give can land during a previous hurt clip after the
+   * immunity timer expires. Authenticate the issued pair instead of
+   * expecting the previous attack action or the previous power. */
+  const int flinch = md2 && (reacted || state == 0x10101u) && word(p + 0x16d0) == 0x04200002u &&
+                     word(p + 0x16d4) == 0x08000000u && md2_front_recoil_sample(m, p);
+  if (md2 && !attack && !flinch)
+    return 0;
   /* 20B140 performs the selector probe even when 20CC1C will
    * decline this effect. The pending 7C cue already owns the refund. */
-  const int guard = effect == 0x19 && word(p + 0x16d0) == 0x04202402u && word(p + 0x16d4) == 0x08000000u &&
+  const int guard = !word(p + 0x16c4) && effect == 0x19 && word(p + 0x16d0) == 0x04202402u && word(p + 0x16d4) == 0x08000000u &&
                     (md0 ? arena_motion_sample_flags(m, p, 0x39c, 3, 2u * p[0x17c3], 1, 0xc0) :
                            registered_em03_guard_sample(enemy, p)) && number(p + 0x173c) > 0 &&
                     !word(player->bytes + 0x5fc);
@@ -188,7 +213,7 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
     return 1;
   if (md0 && effect == 0x19)
     return 0; /* Dedicated critical and lethal launch ledger. */
-  if (attack)
+  if (attack || flinch)
     return 1;
   if (md0)
     return 0;

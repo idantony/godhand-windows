@@ -602,9 +602,12 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
   gh_game_mt expected=e->b.init->random;for(unsigned i=0;i<4;++i)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   status=gh_enemy_devil_finish_002055b8(&finish,&pose,b->node_names,&b->shapes,&original);
   fprintf(stderr,"TRANSFORM_SHARED_FINISH flags%08X status%u pc%08X stage%u return%d\n",flags,status,finish.frontier,finish.stage,original);
+  /* 42F5B0 selects 206B3C/206B4C/206B5C at rank one regardless of room. */
+  const uint32_t factor = word(a+0x564) == 0x221 ? 0x3fa00000u :
+                          word(a+0x564) == 0x222 ? 0x3fc00000u : 0x3f800000u;
   TM_CHECK(!status&&original&&finish.final.complete&&finish.hitareas.stage==4&&finish.behavior.stage==2&&
    a[0x17b9]==3&&a[0x17b8]==1&&!a[0x17ba]&&a[0x17bd]==1&&a[0x17bb]==1&&!a[0x17bc]&&
-   word(a+0x76c)==0x3f800000&&word(a+0x560)==0xffff&&a[0x17bf]==draw%3&&
+   word(a+0x76c)==factor&&word(a+0x560)==0xffff&&a[0x17bf]==draw%3&&
    !memcmp(&expected,&e->b.init->random,sizeof(expected)));
   for(unsigned i=0;i<6;++i)TM_CHECK(finish.hitareas.created[i]&&!finish.hitareas.units[i].fallback);
   memcpy(saved,a,sizeof(saved));

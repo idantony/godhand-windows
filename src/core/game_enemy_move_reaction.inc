@@ -326,9 +326,20 @@ static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_
         return !half(p+0x3ac)&&completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&
             (bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8));
     }
+    /* 24DD3C consumes a committed front reaction regardless of the
+     * attacker's next skill. After C1 the issued hurt pair owns both
+     * mirrors. Never derive its side from the interrupted attack. */
+    const int skill = !p[0x2f6] && s->damage.phase == 12 && s->damage.reacted &&
+                      gh_enemy_unarmed_skill_entry(s->enemy, s->player, s->damage.effect, 0x101);
+    if (p[0x2f6] && positive_hp(p) && gh_enemy_paid_hit(p, word(p + 0x17b4)) &&
+        gh_actor_motion_registered_em0a_resource(&motion->b) &&
+        completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) &&
+        (bound_recovery_row(s, 0x9d0) || bound_recovery_row(s, 0x9d8)) && !half(p + 0x3ac) &&
+        completed_interval_sample(motion, p, 0))
+      return 1;
     /* 24E020 retains the mirror chosen by 259C08. The outgoing
      * flip owns the first Take, then the completed hurt call owns it. */
-    if(p[0x17c3]&&!gh_enemy_r102_md4_square_recoil(s->enemy,s->player)){
+    if(!skill&&p[0x17c3]&&!gh_enemy_r102_md4_square_recoil(s->enemy,s->player)){
         if(!entry->b.work||!positive_hp(p)||word(p+0x17b4)!=12)return 0;
         const int north=entry->b.work->room==0x101&&entry->request.entry_number==20&&
             entry->b.init&&!entry->b.init->heat[0x10];
@@ -364,7 +375,7 @@ static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_
     }
     if(!p[0x2f6]){
         const gh_title_player_view *source=NULL;
-        if((!gh_enemy_em0a_triangle_take(s->enemy,p)&&!registered_md2_square_front(s,p))||
+        if((!skill&&!gh_enemy_em0a_triangle_take(s->enemy,p)&&!registered_md2_square_front(s,p))||
            gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)||source!=s->player)return 0;
         float own[3],from[3],angle;uint32_t pc=0;
         return position(&entry->object.view,own)&&position(source,from)&&

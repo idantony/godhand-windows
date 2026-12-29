@@ -350,7 +350,7 @@ int main(int argc,char **argv)
     CHECK(!gh_game_objects_add_pinned_001fece0(global,0x363,weapon_data,weapon_extent,&pinned)&&pinned);
     gh_enemy2a2_node_names heavy_names={0};
     gh_enemy_ems_bindings bindings={.actor={
-        .entry={.init=init,.pools=&pools,.global_objects=global,
+        .entry={.boot_elf=elf,.boot_elf_bytes=elf_size,.init=init,.pools=&pools,.global_objects=global,
             .room_objects=room_objects,.work=&work,.room_heap=heap,.packet_heap=heap,
             .fog_rgb=light.scalar+4,.save=save,.scenario14=&scenario,.factory_serial=&serial,
             .policy=GH_STATIC_BINARY32_REFERENCE},

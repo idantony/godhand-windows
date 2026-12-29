@@ -65,8 +65,8 @@ static void verify_r206_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  C(word(elf+0x28fe48-0xff000)==0x03e00008u&&!word(elf+0x28fe4c-0xff000));
  gh_collision_scroll_mutation scroll={0};b.weapon_scroll=&scroll;
  gh_em_resource_bindings rb={.em=&placements,.room=&room,.room_objects=objects,.work=&work,.scenario14=&scenario};
- gh_em_resource_prefix prefix={0};gh_enemy_ems_bindings eb={.actor=b,.names_2a2=&names};gh_enemy_ems *owner=NULL;int detail=0;
  b.entry.boot_elf=elf;b.entry.boot_elf_bytes=elf_bytes;
+ gh_em_resource_prefix prefix={0};gh_enemy_ems_bindings eb={.actor=b,.names_2a2=&names};gh_enemy_ems *owner=NULL;int detail=0;
  C(gh_em_resources_00294ca0(&prefix,&rb)==GH_PLACE_UNSUPPORTED&&prefix.prefix_complete&&prefix.frontier==0x2905d0);
  gh_scene_placement_status spawned=gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&eb,&pc,&detail);
  if(spawned)fprintf(stderr,"R206 initial spawn status%d pc%X detail%d cursor%u serial%u\n",spawned,pc,detail,prefix.spawn_cursor,serial);

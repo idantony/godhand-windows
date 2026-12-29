@@ -74,6 +74,12 @@ static void street_attack_trails(gh_enemy_entry *e,const gh_effect_create_bindin
  memcpy(part+0x80,saved,64);tf_put((uint8_t*)e->b.work+0x574,old_speed);
  printf("PASS street 58:%02X part29 paired 25-sample trails, double buffers, both edges, movement and expiry\n",index);
 }
+static uint32_t transform_expected_power(const uint8_t *p, uint32_t base)
+{
+  const unsigned quarters = word(p + 0x564) == 0x221 ? 5u : word(p + 0x564) == 0x222 ? 6u : 4u;
+  return base * quarters / 4u;
+}
+
 static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion,
  gh_enemy_devil_finish *finish,const gh_enemy_actor_bindings *b,const gh_effect_create_bindings *effects)
 {
@@ -189,8 +195,11 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
     /* The published box carries the 260B30 increase. The two attack
      * parameters still contain the original base power. */
     const uint8_t *give=finish->hitareas.units[4].bytes;
-    TM_CHECK(word(give+0x4c)==(mirror?75u:50u)&&word(give+0x44)==0x003e00f0u&&
-     !word(give+0x40)&&word(a+0x1874)==50&&word(a+0x1888)==50);
+    /* 260B30 adds the bonus to 50 before multiplying by +76C.
+     * Truncate the resulting positive power once. */
+    const uint32_t base = mirror ? 75u : 50u;
+    TM_CHECK(word(give + 0x4c) == transform_expected_power(a, base) && word(give + 0x44) == 0x003e00f0u &&
+             !word(give + 0x40) && word(a + 0x1874) == 50 && word(a + 0x1888) == 50);
     contact_variants|=1u<<(mirror*8+rr*4+high*2+far);
    }
    if(street&&!count){
@@ -367,7 +376,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
       (death_half(a+0x3ac)&3u)==(unsigned)first);
     if(first){
      const uint8_t *give=finish->hitareas.units[4].bytes;
-     TM_CHECK(word(give+0x4c)==5&&!word(give+0x40)&&word(give+0x44)==0x003d00f0u);
+     TM_CHECK(word(give+0x4c)==transform_expected_power(a,5)&&!word(give+0x40)&&word(give+0x44)==0x003d00f0u);
     }
     transitions|=first?1u:2u;
    }

@@ -78,8 +78,8 @@ static void verify_r402_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  C(word(elf+0x28fe48-0xff000)==0x03e00008u&&!word(elf+0x28fe4c-0xff000));
  gh_collision_scroll_mutation scroll={0};b.weapon_scroll=&scroll;
  gh_em_resource_bindings rb={.em=&placements,.room=&room,.room_objects=objects,.work=&work,.scenario14=&scenario};
- gh_em_resource_prefix prefix={0};gh_enemy_ems_bindings eb={.actor=b,.names_2a2=&names};gh_enemy_ems *owner=NULL;int detail=0;
  b.entry.boot_elf=elf;b.entry.boot_elf_bytes=elf_bytes;
+ gh_em_resource_prefix prefix={0};gh_enemy_ems_bindings eb={.actor=b,.names_2a2=&names};gh_enemy_ems *owner=NULL;int detail=0;
  eb.effects_2ad=(gh_effect_create_bindings){.storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060},.work=&work,.random=&init->random,.atan_coeff=b.atan_coeff};
  C(gh_em_resources_00294ca0(&prefix,&rb)==GH_PLACE_UNSUPPORTED&&prefix.prefix_complete&&prefix.frontier==0x2905d0);
  const gh_game_mt initial_rng=init->random;uint8_t remaining[6*24];memcpy(remaining,room.active+12+8*24,sizeof(remaining));

@@ -424,7 +424,7 @@ int main(int argc,char **argv)
     CHECK(gh_enemy202_is_row2_profile(&row2)&&row2.entry_number==3);
 
     uint8_t scenario=0,serial=255;
-    gh_enemy_actor_bindings bindings={.entry={.init=init,.pools=&pools,.global_objects=global,
+    gh_enemy_actor_bindings bindings={.entry={.boot_elf=elf,.boot_elf_bytes=elf_size,.init=init,.pools=&pools,.global_objects=global,
         .room_objects=room_objects,.work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=light.scalar+4,
         .save=save,.scenario14=&scenario,.factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE},
         .cockpit=cockpit,.ik=&ik,.actors=&actors,.atan_coeff=camera.atan_coeff,.canonical_rate=&rate,

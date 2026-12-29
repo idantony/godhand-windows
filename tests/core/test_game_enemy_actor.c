@@ -960,7 +960,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
   C(!result&&move.original_returned&&word(object->view.bytes+0x2f4)==0x10100u&&
     !(word(object->view.bytes+0x16d0)&0x20000000u));
  }
- init->active_camera=prior_camera;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&navigation);C(!gh_game_title_player_release(&target));free(elf);
+ init->active_camera=prior_camera;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&navigation);C(!gh_game_title_player_release(&target));
  const gh_game_mt after=init->random;gh_game_title_player *again=NULL;
  C(!gh_enemy_ems_set_002952d0(owner,&call,7,&again,&pc)&&again==object&&serial==10&&
   !memcmp(&after,&init->random,sizeof(after)));
@@ -1023,7 +1023,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
  }
  C(!gh_enemy_ems_release_native(&owner,&pc)&&!owner&&gh_collision_solid_units_empty(&solids)&&!gh_collision_pair_shapes_have_live(&pairs));
  }
- if(arms||street||bosses||heavy3||common3)free(elf);
+ free(elf); /* The published entries borrow the ELF through destruction. */
  C(!gh_collision_scroll_mutation_release(&scroll));gh_scene_ray_triangle_state_release(&actors);C(!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  C(room_hash==hash(rd,rn)&&em_hash==hash(em,en)&&shield_hash==hash(shield,sn));
@@ -1160,7 +1160,7 @@ int main(int argc, char **argv)
   printf("actualR100first requestXYZ=%08x/%08x/%08x yaw=%08x\n", request.position_xyz[0],
          request.position_xyz[1], request.position_xyz[2], request.yaw_bits);
   uint8_t scenario = 0, serial = 255;
-  gh_enemy_actor_bindings b = {.entry = {.init = init,
+  gh_enemy_actor_bindings b = {.entry = {.boot_elf = elf, .boot_elf_bytes = elfBytes, .init = init,
                                          .pools = &pools,
                                          .global_objects = global,
                                          .room_objects = objects,

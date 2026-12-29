@@ -6106,7 +6106,9 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
      if (trial == 10)
        memcpy(e + 0x54a, &(uint16_t){power}, 2); /* Lethal is outside this admission. */
      if (trial == 11)
-       memcpy(e + 0x16c4, &(uint32_t){1}, 4); /* Armed receiver. */
+       memcpy(e + 0x6ec, &(uint32_t){1}, 4); /* Nonzero weapon handle. */
+     if (!trial)
+       memcpy(e + 0x16c4, &(uint32_t){1}, 4); /* Pursuit mode alone is unarmed. */
      if (trial == 12)
        m->sequence_time = NAN;
      gh_enemy202_hit_call call = {0};
@@ -6153,9 +6155,9 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
          CHECK(word(e + 0x2f4) == 0x301 && !death_half(e + 0x54a) && word(e + 0x17ac) == balance &&
                gh_enemy_paid_hit(e, power) && !memcmp(&before, &init->random, sizeof(before)));
        }
-       CHECK(gh_enemy_unarmed_launch_entry(enemy, &player->view, effect));
+       CHECK(gh_enemy_unarmed_skill_entry(enemy, &player->view, effect, 0x301));
        e[0x17b4]++;
-       CHECK(!gh_enemy_unarmed_launch_entry(enemy, &player->view, effect));
+       CHECK(!gh_enemy_unarmed_skill_entry(enemy, &player->view, effect, 0x301));
        e[0x17b4]--;
      } else if (lottery) {
        gh_game_mt expected = before;

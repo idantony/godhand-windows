@@ -57,8 +57,8 @@ static void verify_r500_ema2_effects(gh_disc *disc,const gh_enemy_actor_bindings
  C(!gh_game_objects_add_pinned_001fece0(objects,0x223,aux23,aux23_size,&added)&&added&&!gh_game_objects_set_file_extent(objects,0x223,aux23,aux23_size));
  gh_frame_random frame_random={0};C(!gh_frame_seed_0031ceb8(&frame_random,&init->random,GH_FRAME_CHOP_REFERENCE));
  gh_em_resource_bindings rb={.em=&placements,.room=&room,.room_objects=objects,.work=&work,.scenario14=&scenario,.frame_random=&frame_random,.save=save,.elf=elf,.elf_bytes=elf_bytes};
- gh_em_resource_prefix prefix={0};gh_enemy_ems_bindings eb={.actor=b,.names_2a2=&names};gh_enemy_ems *owner=NULL;int detail=0;
  b.entry.boot_elf=elf;b.entry.boot_elf_bytes=elf_bytes;
+ gh_em_resource_prefix prefix={0};gh_enemy_ems_bindings eb={.actor=b,.names_2a2=&names};gh_enemy_ems *owner=NULL;int detail=0;
  eb.effects_2ad=(gh_effect_create_bindings){.storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060},.work=&work,.random=&init->random,.atan_coeff=b.atan_coeff};
 
 

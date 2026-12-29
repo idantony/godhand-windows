@@ -3391,9 +3391,10 @@ static int registered_core_counter_owner(const struct voice *v)
    return v->registered_core_counter ||
           gh_r200_counter_sound_request(model, (const gh_motion_sound_request *)v->request_key);
  if (front && front->b.model == model &&
-     (gh_r700_em0d25_owner(&front->b) || gh_r700_em24_recovery_binding(&front->b)))
+     (gh_r700_em0d25_owner(&front->b) || gh_r700_em24_recovery_binding(&front->b) ||
+      gh_actor_motion_registered_em0a_resource(&front->b)))
    return v->registered_core_counter ||
-          gh_enemy_r700_md1_counter_sound_request(model, (const gh_motion_sound_request *)v->request_key);
+          gh_enemy_registered_counter_sound_request(model, (const gh_motion_sound_request *)v->request_key);
  if (front && gh_r803_em2c_take19_binding(&front->b) && front->b.model == model &&
      !front->start_frame_bits && front->blend_frames == 2 && front->flags == 2 &&
      gh_actor_motion_matches_enemy_call(model->enemy_entry, front, 2, 1, 0) &&

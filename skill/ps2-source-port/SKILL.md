@@ -420,6 +420,16 @@ in a small table test, then replay representative contacts with live owners.
 The optional `--cases` check compares literal labels only. It cannot verify
 the behavior of those branches or whether a real collision reaches them.
 
+When an initializer writes several adjacent fields, recover each switch
+independently. Identify the live key after resource exchange, preserve
+out-of-range defaults and apply later overrides in store order. Reuse the
+same decoder to check an incoming contact. A paid or refunded hit carries
+its own state into the next call. Check who reads a field before naming it.
+For a numeric multiplier, compare both the stored coefficient and its final
+integer result after bonuses and truncation. Include fixed and scaled arms.
+Supply the local executable data before copying bindings into test owners,
+and keep it alive until the last owner releases it.
+
 Before adding a room or placement check, find the original read that
 controls the branch. Keep scenario conditions in the script that owns
 them. In a shared service prefer the registered owner, issued resource

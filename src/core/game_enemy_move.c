@@ -119,6 +119,7 @@
 #include "game_enemy_late_death.h"
 #include "game_enemy_ems.h"
 #include "game_enemy_recovery_rows.h"
+#include "game_enemy_hit_reaction.h"
 #include "game_effect_attack.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_actor_motion_card_air.h"
@@ -15009,9 +15010,11 @@ static int registered_unarmed_em0a_grab(const gh_enemy202_move *s,const uint8_t 
 
 static const gh_md2_attack_track *bound_em0a_melee_track(const gh_enemy202_move *s)
 {
-    for(size_t i=0;i<sizeof(gh_md2_attacks)/sizeof(*gh_md2_attacks);i++)
-        if(bound_attack_pair(s,&gh_md2_attacks[i].row,1))return &gh_md2_attacks[i];
-    return NULL;
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_object_view *resource = &s->runtime.entry->resource;
+  return m->sequence_valid ? gh_md2_attack_pair(resource->bytes, resource->file_extent, m->motion.offset,
+                                                m->sequence_offset)
+                           : NULL;
 }
 
 static int completed_md2_melee_sample(const gh_enemy202_move *s,const uint8_t *p)

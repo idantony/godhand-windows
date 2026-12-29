@@ -12,6 +12,13 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**Enemy setup reads the original behavior and attack power tables.**
+The six behavior choices use the active enemy type after a model exchange.
+The same choices govern hit reactions. Fixed damage multipliers stay fixed
+when the difficulty changes. A muted Windows replay matched 2,856 CPU state
+samples and presented all 160 selected ticks covering consecutive strikes and
+a counter. The next hit during guard and some scenery impacts still stop.
+
 **Unarmed enemies now share damage and landing rules.**
 A new strike can have a different power from the previous hit. The game
 checks the current balance, charges once and uses the remaining HP when
@@ -897,6 +904,12 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**敌人初始化现在读取原版行为表和攻击威力表。**
+模型置换后，游戏按当前敌人类型选择六项行为，受击时沿用这套规则。
+原版使用固定威力倍率的敌人不再随难度额外增伤。一次静音 Windows 回放与 CPU 版
+的 2,856 个状态一致，连续命中和反击所在的 160 帧全部呈现。防御中再次受击和
+部分场景物件碰撞仍会中断流程。
 
 **徒手敌人现在共用扣血和落地规则。**
 前后两击的威力可以不同。每次命中按当前血量扣一次伤害，击飞落地时按剩余血量决定死亡或起身。

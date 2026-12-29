@@ -183,14 +183,24 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
                          gh_r700_em24_recovery_binding(&enemy->motion.motion.b);
         const int em56 = domain == COUNTER_ORDINARY && rank >= 1 && rank <= 5 &&
                           em56_counter_source(&enemy->entry.initialize.model.model);
+        /* The original D140 uses +17BB independently of the default
+         * counter profile at +17B9. Require the issued, already paid
+         * contact here. 274238 still checks its own cue ownership. */
+        const int paid_skill = domain == COUNTER_ORDINARY && rank == 1 &&
+                               opening_skill_take(enemy, player, half(body->bytes + 0x46), OPENING_PAID);
         if ((!em24 && !em56 && rank != (domain == COUNTER_MD2_FRONT ? 2u : 1u)) || !body || body->size > 0x70 ||
             call->counter.owner || call->counter.phase ||
-            (domain == COUNTER_ORDINARY && !ordinary_counter_model(&enemy->entry.initialize.model.model)) ||
+            (domain == COUNTER_ORDINARY && !paid_skill && !ordinary_counter_model(&enemy->entry.initialize.model.model)) ||
             enemy->entry.b.init->random.index > 624)
           return original_d140_unstarted_abort(call, enemy, frontier);
         s=calloc(1,sizeof(*s));
         if(!s)return original_d140_unstarted_abort(call,enemy,frontier);
-        s->domain=domain;
+        /* D140 refunded HP before calling 274238. Preserve the paid
+         * admission across the cue and retry instead of asking the
+         * restored actor to prove a debit again. */
+        s->domain = paid_skill && !ordinary_counter_model(&enemy->entry.initialize.model.model)
+                        ? COUNTER_PAID_SKILL
+                        : domain;
         s->actor_size=enemy->entry.object.view.size;
         s->actor_bytes=enemy->entry.object.view.bytes;
         s->actor_prefix=malloc(s->actor_size);
@@ -229,6 +239,9 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
            (s->resource.source.owner&&gh_game_objects_validate_source(s->resource.source.owner,
                &s->resource.source,s->resource.bytes,s->resource.file_extent))||
            !(s->domain==COUNTER_R803_FRONT?r803_front_native_retake_source(&enemy->entry.initialize.model.model):
+             s->domain==COUNTER_PAID_SKILL ?
+               (gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b) &&
+                registered_interrupted_clip(&enemy->entry,&enemy->motion.motion)) :
              s->domain!=COUNTER_ORDINARY?arena_front_counter_clip(enemy,s->domain):
              ordinary_counter_model(&enemy->entry.initialize.model.model))||
            !gh_task_threads_manager(s->threads)||
