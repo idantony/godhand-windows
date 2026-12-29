@@ -14850,15 +14850,8 @@ static gh_actor_motion_status choose_devil_002705d8(gh_enemy202_move *s,uint8_t 
     else{
         const unsigned heat=heat_category(s);
         if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(p[0x1864]){
-            if(heat>=3){
-                uint32_t draw;
-                if(gh_game_mt_next_0030f348(&init->random,&draw))
-                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(draw&1u)p[0x1864]=0;
-            }
-            if(word(p+0x16ec)||angle>1.5707964f)p[0x1864]=0;
-        }
+        gh_actor_motion_status status=filter_pending_002706f4(s,p);
+        if(status)return status;
         if(p[0x1864]){next=0x6b;p[0x1864]=0;}
         else if(distance<9.0f){
             if(init->heat[0x10]||rate<1.0f)next=0x6b;

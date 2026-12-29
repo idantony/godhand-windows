@@ -1437,6 +1437,69 @@ static void placed_md2_slide(const uint8_t *elf,size_t elf_bytes,
 #include "registered_em00_escape_counter_fixture.inc"
 #include "registered_em00_getup_fixture.inc"
 #include "registered_em00_choice_fixture.inc"
+/* Branch boundaries come from 2709A4..270BF8. The reference consumes
+ * only the expected RNG draws, including the different busy checks. */
+static void check_pending_choice(uint8_t *elf, size_t n)
+{
+  static const struct {
+    uint32_t dep;
+    uint16_t player;
+    float distance;
+    uint8_t consumes, even, odd, variant, probe_even, probe_odd;
+  } cases[] = {
+      {0x204, 0, 0, 0, 0x6c, 0x6c, 0, 0, 0},     {0x27f, 0x501, 0, 0, 0, 0, 0, 0, 0},
+      {0x227, 0x601, 0, 0, 0, 0, 0, 0, 0},       {0x276, 0, 0, 0, 0x6c, 0x6c, 0, 0, 0},
+      {0x205, 0, 8, 1, 0x6c, 0xa, 1, 0, 0},      {0x205, 0, 9, 0, 0x6c, 0x6c, 0, 0, 0},
+      {0x205, 0x501, 8, 0, 0, 0, 0, 0, 0},       {0x208, 0x601, 8, 1, 0x6c, 0x6c, 0, 1, 1},
+      {0x208, 0, 8, 1, 0x6c, 0x6c, 0, 0, 1},     {0x208, 0x601, 9, 0, 0x6c, 0x6c, 0, 0, 0},
+      {0x220, 0, 0, 0, 0x12, 0x12, 1, 0, 0},     {0x223, 0, 8, 1, 0, 0xa, 1, 0, 0},
+      {0x223, 0, 9, 0, 0, 0, 0, 0, 0},           {0x256, 0x501, 0, 0, 0x4b, 0x4b, 0, 0, 0},
+      {0x279, 0x601, 24, 1, 0x6c, 9, 2, 0, 0},   {0x279, 0, 25, 0, 0x6c, 0x6c, 0, 0, 0},
+      {0x27e, 0x601, 0, 0, 0x4b, 0x4b, 0, 0, 0},
+  };
+  uint32_t pc = 0;
+  gh_enemy_pending_choice selected;
+  gh_game_mt stream = {0}, expected;
+  unsigned seen = 0;
+  for (unsigned seed = 1; seed < 32 && seen != 3; seed++) {
+    gh_game_mt_seed_0030f2b0(&stream, seed);
+    expected = stream;
+    uint32_t bit;
+    C(!gh_game_mt_next_0030f348(&expected, &bit));
+    bit &= 1;
+    if (seen & (1u << bit))
+      continue;
+    seen |= 1u << bit;
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+      gh_game_mt mt = stream;
+      C(!gh_enemy_pending_choice_002709a4(elf, n, cases[i].dep, cases[i].player, cases[i].distance, &mt,
+                                          &selected, &pc));
+      C(!pc && selected.action == (bit ? cases[i].odd : cases[i].even));
+      C(selected.variant == ((bit || cases[i].dep == 0x220) ? cases[i].variant : 0));
+      C(selected.try_evade == (bit ? cases[i].probe_odd : cases[i].probe_even));
+      C(!memcmp(&mt, cases[i].consumes ? &expected : &stream, sizeof mt));
+    }
+  }
+  C(seen == 3);
+  const uint8_t *table = gh_elf_file_span(elf, n, 0x445e20, 0x7a * 4);
+  C(table);
+  uint8_t *entry = elf + (table - elf);
+  const uint32_t first = read_word(entry);
+  expected = stream;
+  selected = (gh_enemy_pending_choice){0xff, 0xff, 0xff};
+  word_at(entry, 0);
+  C(gh_enemy_pending_choice_002709a4(elf, n, 0x205, 0, 0, &stream, &selected, &pc) ==
+    GH_ACTOR_MOTION_UNSUPPORTED);
+  C(pc == 0x2709d8 && selected.action == 0xff && !memcmp(&stream, &expected, sizeof stream));
+  word_at(entry, read_word(table + 4 * 0x79));
+  C(!gh_enemy_pending_choice_002709a4(elf, n, 0x205, 0x501, 0, &stream, &selected, &pc));
+  C(!pc && selected.action == 0x4b && !memcmp(&stream, &expected, sizeof stream));
+  word_at(entry, first);
+  C(gh_enemy_pending_choice_002709a4(elf, 0, 0x205, 0, 0, &stream, &selected, &pc) ==
+    GH_ACTOR_MOTION_BOUNDS);
+  C(pc == 0x2709d4 && !memcmp(&stream, &expected, sizeof stream));
+}
+
 static void check_attack_tracking(uint8_t *elf, size_t size)
 {
   const uint8_t *table = gh_elf_file_span(elf, size, 0x437520, 5 * 4);
@@ -1568,6 +1631,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  uint8_t *elf = malloc(en);
  C(elf && !gh_disc_read_boot_elf(d, 0, elf, en));
  check_attack_tracking(elf, en);
+ check_pending_choice(elf,en);
  check_counter_duration(elf, en);
  gh_motion_ik_globals ik = {0};
  C(!gh_motion_ik_globals_from_elf(&ik, elf, en));

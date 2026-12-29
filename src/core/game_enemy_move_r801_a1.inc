@@ -31,7 +31,7 @@ static gh_actor_motion_status r801_ring_002495e0(gh_enemy202_move*s,uint8_t*p,fl
 static gh_actor_motion_status r801_orbit_002495e0(gh_enemy202_move*s,uint8_t*p){return r801_ring_002495e0(s,p,0,0);}
 /* 2DDDF8 scans754C58, counts300..4FF only when1B8030 identifies
  * cOmItem3C0..3FF. No HP/state/visibility test is present in the original. */
-static gh_actor_motion_status r801_item_count_002dddf8(gh_enemy202_move*s,unsigned*out)
+static gh_actor_motion_status scene_item_count_002dddf8(gh_enemy202_move*s,unsigned*out)
 {
  const gh_player_target_bindings*b=&s->targets;const gh_room_vector*registry=NULL;
  if(b->pools!=s->runtime.entry->b.pools||b->actors!=s->enemy->b.actors||b->player!=s->player||!b->resolve||
@@ -69,7 +69,7 @@ static gh_actor_motion_status r801_choice_00262aa8(gh_enemy202_move*s,uint8_t*p)
  gh_game_mt random=init->random;uint32_t draw=0;
  /* Even a NULL optional child does not suppress the original first draw. */
  if(distance>36&&gh_game_mt_next_0030f348(&random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
- if(timer<=0){unsigned count=0;gh_actor_motion_status status=r801_item_count_002dddf8(s,&count);if(status)return status;
+ if(timer<=0){unsigned count=0;gh_actor_motion_status status=scene_item_count_002dddf8(s,&count);if(status)return status;
   if(count<5){uint32_t peers=0;for(unsigned dep=0x220;dep<=0x222;dep++){uint32_t n=0;if(gh_enemy_manager_count_dependency_002919c0(init,dep,&n))return stop(s,0x2919c0,GH_ACTOR_MOTION_UNSUPPORTED);peers+=n;}
    if(peers<2){init->random=random;put(p+0x16e4,0x45a8c000u);enemy_decision(p,0,0xac,0);return GH_ACTOR_MOTION_OK;}
   }

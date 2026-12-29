@@ -43,6 +43,16 @@ typedef struct {
     uint8_t power,shape,kind,tracking,timed;
     uint32_t speed_bits;
 } gh_enemy_attack_selection;
+/* Original 2709A4 pending-action switch. Zero action falls through
+ * to the target-angle query. A requested 273960 query runs first. */
+typedef struct {
+  uint8_t action, variant, try_evade;
+} gh_enemy_pending_choice;
+gh_actor_motion_status gh_enemy_pending_choice_002709a4(const void *elf, size_t bytes, uint32_t dependency,
+                                                        uint16_t player_mode, float distance_squared,
+                                                        gh_game_mt *random, gh_enemy_pending_choice *out,
+                                                        uint32_t *frontier);
+
 /* 21F5A0 follows row selection. The caller supplies the active
  * dependency, which may differ from the one owning the model. */
 gh_actor_motion_status gh_enemy_attack_tracking_0021f5a0(const void *elf, size_t bytes, uint32_t dependency,

@@ -701,6 +701,173 @@ static int r607_lighter_goto_return(const gh_enemy202_move *s, const uint8_t *p)
   return bound_recovery_row(s, held == 0x3b7 ? 0x4f4 : 0xc0);
 }
 
+static gh_actor_motion_status evade_player_clear_00273960(gh_enemy202_move *, uint8_t *, int *);
+static void enemy_decision(uint8_t *, uint8_t, uint8_t, uint8_t);
+
+/* 2709B0 indexes by active dependency, independently of room and model.
+ * Selecting from the user's table also covers out-of-range dependencies
+ * via the original unsigned default. Never execute a guest address. */
+gh_actor_motion_status gh_enemy_pending_choice_002709a4(const void *elf, size_t bytes, uint32_t dependency,
+                                                        uint16_t player_mode, float distance_squared,
+                                                        gh_game_mt *random, gh_enemy_pending_choice *out,
+                                                        uint32_t *frontier)
+{
+  if (!out || !frontier || !random)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  *frontier = 0;
+  const uint32_t index = dependency - 0x205u;
+  uint32_t target = 0x2709e0;
+  if (index < 0x7a) {
+    const uint8_t *rows = elf_span(elf, bytes, 0x445e20, 0x7a * 4);
+    if (!rows) {
+      *frontier = 0x2709d4;
+      return GH_ACTOR_MOTION_BOUNDS;
+    }
+    target = word(rows + index * 4);
+  }
+  const int busy = player_mode == 0x501 || player_mode == 0x601; /* 12C4F0 */
+  const gh_enemy_pending_choice face = {0}, follow = {0x6c, 0, 0}, step = {0xa, 1, 0};
+  gh_enemy_pending_choice result = face;
+  uint32_t draw;
+  switch (target) {
+  case 0x2709e0:
+    if (!busy)
+      result = follow;
+    break;
+  case 0x270a04:
+    /* 270A24 draws before calling 12C4F0. On a clear ray the
+         * caller uses 273960's destination instead of the fallback. */
+    result = follow;
+    if (distance_squared < 9.0f) {
+      if (gh_game_mt_next_0030f348(random, &draw))
+        goto rng_failed;
+      result.try_evade = (draw & 1u) || busy;
+    }
+    break;
+  case 0x270a74:
+  case 0x270b40:
+    if (busy)
+      break;
+    if (target == 0x270a74)
+      result = follow;
+    if (distance_squared < 9.0f) {
+      if (gh_game_mt_next_0030f348(random, &draw))
+        goto rng_failed;
+      if (draw & 1u)
+        result = step;
+    }
+    break;
+  case 0x270ae0:
+    if (!busy)
+      result = (gh_enemy_pending_choice){0x12, 1, 0};
+    break;
+  case 0x270b08:
+    result = busy ? (gh_enemy_pending_choice){0x4b, 0, 0} : follow;
+    break;
+  case 0x270b98:
+    result = follow;
+    if (distance_squared < 25.0f) {
+      if (gh_game_mt_next_0030f348(random, &draw))
+        goto rng_failed;
+      if (draw & 1u)
+        result = (gh_enemy_pending_choice){9, 2, 0};
+    }
+    break;
+  default:
+    *frontier = 0x2709d8;
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+  *out = result;
+  return GH_ACTOR_MOTION_OK;
+rng_failed:
+  *frontier = 0x31cfe0;
+  return GH_ACTOR_MOTION_UNSUPPORTED;
+}
+
+static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *, uint8_t *, int *);
+static gh_actor_motion_status scene_item_count_002dddf8(gh_enemy202_move *, unsigned *);
+
+/* 2706F4 runs before the dependency checks, even for a selector which
+ * later ignores the pending bit. The random read precedes both vetoes. */
+static gh_actor_motion_status filter_pending_002706f4(gh_enemy202_move *s, uint8_t *p)
+{
+  if (!p[0x1864])
+    return GH_ACTOR_MOTION_OK;
+  const unsigned heat = heat_category(s);
+  if (!heat)
+    return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (heat >= 3) {
+    uint32_t draw;
+    if (gh_game_mt_next_0030f348(&s->runtime.entry->b.init->random, &draw))
+      return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (draw & 1u)
+      p[0x1864] = 0;
+  }
+  if (word(p + 0x16ec) || number(word(p + 0x760)) > number(0x3fc90fdb))
+    p[0x1864] = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
+/* 270758 branches before 445E20. A direct decision here returns before
+ * 2709C0 clears the pending bit. 2919C0 counts the entire linked list. */
+static gh_actor_motion_status choose_special_00270758(gh_enemy202_move *s, uint8_t *p, int *chosen)
+{
+  const uint32_t dependency = word(p + 0x564);
+  gh_game_init_state *init = s->runtime.entry->b.init;
+  uint8_t action = 0;
+  *chosen = 0;
+  if (dependency == 0x211) {
+    if (word(p + 0x16d4) & 0x20u)
+      action = 0x7f;
+    else {
+      static const uint16_t families[] = {0x200, 0x203, 0x227, 0x22a};
+      uint32_t total = 0;
+      for (size_t i = 0; i < sizeof families / sizeof *families; i++) {
+        uint32_t count;
+        if (gh_enemy_manager_count_dependency_002919c0(init, families[i], &count))
+          return stop(s, 0x2919c0, GH_ACTOR_MOTION_UNSUPPORTED);
+        total += count;
+      }
+      if (total < 2) {
+        unsigned count;
+        gh_actor_motion_status status = scene_item_count_002dddf8(s, &count);
+        if (status)
+          return status;
+        if (count < 10)
+          action = 0x84;
+      }
+    }
+  } else if (dependency == 0x21f && number(word(p + 0x618)) > 9.0f && number(word(p + 0x16e4)) <= 0.0f) {
+    uint32_t count;
+    if (gh_enemy_manager_count_dependency_002919c0(init, dependency, &count))
+      return stop(s, 0x2919c0, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (count < 2)
+      action = 0x8b;
+  } else if (dependency == 0x265 && (word(p + 0x16d4) & 0x20000000u)) {
+    if (!s->player || !s->player->bytes || s->player->size < 0x2f6)
+      return stop(s, 0x12c4f0, GH_ACTOR_MOTION_BOUNDS);
+    const uint16_t mode = half(s->player->bytes + 0x2f4);
+    if (mode == 0x501 || mode == 0x601) {
+      gh_actor_motion_status status = attack_choice_00262aa8(s, p, chosen);
+      if (status || *chosen)
+        return status;
+    }
+    if (p[0x1864]) {
+      p[0x1864] = 0;
+      action = 0x6c;
+    } else if (number(word(p + 0x618)) < 12.25f) {
+      put(p + 0x16d0, word(p + 0x16d0) | 0x800000u);
+      action = 0x9e;
+    } else
+      action = 0x9c;
+  }
+  if (action) {
+    enemy_decision(p, 0, action, 0);
+    *chosen = 1;
+  }
+  return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -2099,32 +2266,36 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
                 return stop(s, 0x2c30c8, GH_ACTOR_MOTION_UNSUPPORTED);
             }
           }
-            uint8_t pending=p[0x1864];
-            /*445E20[276-205] ->2709E0: this native owner tests only
-             *12C4F0's two player selectors. It does not take the generic
-             *rank>=3 probability or17xx/facing cancellation below. Keep
-             *the issued own C1; no extra MT is consumed for this arm. */
-            const gh_late_boss *native = gh_late_take_profile(return_motion->b.model);
-            const int native276_pending =
-                native && native->dependency == 0x276 && gh_r700_native_own_call_row(return_motion);
-            if (pending && !native276_pending) {
-              unsigned heat = heat_category(s);
-              if (!heat)
-                return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
-              if (heat >= 3) {
-                uint32_t draw;
-                if (gh_game_mt_next_0030f348(&enemy->b.entry.init->random, &draw))
-                  return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-                if (draw & 1u)
-                  pending = 0;
-              }
-              if (word(p + 0x16ec) || number(word(p + 0x760)) > number(0x3fc90fdb))
-                pending = 0;
+          int chosen = 0;
+          gh_actor_motion_status filtered = filter_pending_002706f4(s, p);
+          if (filtered)
+            return filtered;
+          filtered = choose_special_00270758(s, p, &chosen);
+          if (filtered || chosen)
+            return filtered;
+          const int pending = p[0x1864];
+          p[0x1864] = 0;
+          if (pending) {
+            if (!s->player || !s->player->bytes || s->player->size < 0x2f6)
+              return stop(s, 0x12c4f0, GH_ACTOR_MOTION_BOUNDS);
+            gh_enemy_pending_choice selected;
+            uint32_t pc = 0;
+            gh_actor_motion_status status = gh_enemy_pending_choice_002709a4(
+                s->elf, s->elf_bytes, dependency, half(s->player->bytes + 0x2f4), number(word(p + 0x618)),
+                &enemy->b.entry.init->random, &selected, &pc);
+            if (status)
+              return stop(s, pc ? pc : 0x2709a4, status);
+            if (selected.try_evade) {
+              status = evade_player_clear_00273960(s, p, &chosen);
+              if (status || chosen)
+                return status;
             }
-            uint16_t player_mode=half(s->player->bytes+0x2f4);
-            p[0x1864]=0;
-            if(pending&&player_mode!=0x501&&player_mode!=0x601)next=0x6c;
-            else{
+            if (selected.action) {
+              enemy_decision(p, 0, selected.action, selected.variant);
+              return GH_ACTOR_MOTION_OK;
+            }
+          }
+            {
                 float actor[3],target[3],turn;
                 uint32_t pc=0;
                 memcpy(target,p+0x16a0,12);
