@@ -93,4 +93,47 @@ static inline uint16_t default_6b_row(uint32_t draw)
  const unsigned i=draw%(DEFAULT_6C_COUNT-1);
  return default_6c_rows[i<4?i:i+1];
 }
+
+/* 23BC30 and 23C9F8 issue MOT and SEQ together. An equipment
+ * override can also select 3E4 in 6B. A consumer matches both offsets
+ * without repeating the draw. Return the table index, or the count. */
+static inline unsigned gh_default_wait_index(const uint8_t *data, size_t size, size_t mot, size_t seq,
+                                             int allow_equipment_row)
+{
+  if (!data)
+    return DEFAULT_6C_COUNT;
+  for (unsigned i = 0; i < DEFAULT_6C_COUNT; ++i) {
+    const size_t row = default_6c_rows[i];
+    if ((!allow_equipment_row && row == 0x3e4) || row > size || size - row < 8)
+      continue;
+    uint32_t pair[2];
+    memcpy(pair, data + row, sizeof(pair));
+    if (pair[0] == mot && pair[1] == seq)
+      return i;
+  }
+  return DEFAULT_6C_COUNT;
+}
+
+/* The sequence owns the frame and cue index. Match the pending
+ * record to its source bytes. Each caller still checks its own bank,
+ * descriptor and live resource generation. */
+static inline int gh_default_wait_cue(const uint8_t *data, size_t size, size_t mot, size_t seq,
+                                      int allow_equipment_row, unsigned program, size_t index,
+                                      const uint8_t *record)
+{
+  if (!record || gh_default_wait_index(data, size, mot, seq, allow_equipment_row) == DEFAULT_6C_COUNT ||
+      seq > size || size - seq < 0x1b)
+    return 0;
+  const uint8_t *header = data + seq;
+  if (memcmp(header, "SEQ\0", 4) || header[0x1a] != 1)
+    return 0;
+  uint16_t table[2];
+  memcpy(table, header + 12, sizeof(table));
+  if (table[0] > size - seq || table[1] > (size - seq - table[0]) / 12 || index >= table[1] ||
+      memcmp(record, header + table[0] + index * 12, 12))
+    return 0;
+  uint32_t cue[3];
+  memcpy(cue, record, sizeof(cue));
+  return cue[0] >> 16 == program && !cue[1] && cue[2] == 1;
+}
 #endif

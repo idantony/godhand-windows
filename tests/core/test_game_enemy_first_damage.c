@@ -84,8 +84,44 @@ static uint32_t word(const uint8_t *bytes)
 
 #include "devil_scene_jump_binding_fixture.inc"
 
+static int check_default_wait_pair(void)
+{
+  /* Fixture uses a deliberately different cue time. The SEQ, not the
+   * current display frame, owns this event. */
+  uint8_t data[0x480] = {0};
+  const uint32_t pair[] = {0x30, 0x408};
+  uint8_t *seq = data + pair[1];
+  memcpy(seq, "SEQ", 4);
+  seq[12] = 0x20;
+  seq[14] = 2;
+  seq[0x1a] = 1;
+  const uint32_t cue[3] = {(11u << 16) | 23, 0, 1};
+  uint8_t pending[12];
+  memcpy(pending, cue, sizeof(pending));
+  memcpy(seq + 0x20 + 12, pending, sizeof(pending));
+  for (unsigned i = 0; i < DEFAULT_6C_COUNT; ++i) {
+    const unsigned row = default_6c_rows[i];
+    memcpy(data + row, pair, sizeof(pair));
+    CHECK(gh_default_wait_index(data, sizeof(data), pair[0], pair[1], 1) == i);
+    CHECK(gh_default_wait_index(data, sizeof(data), pair[0], pair[1], 0) ==
+          (row == 0x3e4 ? DEFAULT_6C_COUNT : i));
+    CHECK(gh_default_wait_index(data, row + 7, pair[0], pair[1], 1) == DEFAULT_6C_COUNT);
+    CHECK(gh_default_wait_cue(data, sizeof(data), pair[0], pair[1], 1, 11, 1, pending));
+    CHECK(!gh_default_wait_cue(data, sizeof(data), pair[0], pair[1], 1, 11, 0, pending));
+    CHECK(!gh_default_wait_cue(data, sizeof(data), pair[0], pair[1], 1, 10, 1, pending));
+    CHECK(!gh_default_wait_cue(data, sizeof(data), pair[0] + 4, pair[1], 1, 11, 1, pending));
+    CHECK(!gh_default_wait_cue(data, pair[1] + 0x37, pair[0], pair[1], 1, 11, 1, pending));
+    pending[0] ^= 1;
+    CHECK(!gh_default_wait_cue(data, sizeof(data), pair[0], pair[1], 1, 11, 1, pending));
+    pending[0] ^= 1;
+    memset(data + row, 0, sizeof(pair));
+  }
+  return 0;
+}
+
 static int check_enemy_hit_dispatch(const uint8_t *elf, size_t elf_size)
 {
+  CHECK(!check_default_wait_pair());
   /* Exercise resource selection independently from identity and payment.
    * 20A and 250 share the MD2 labels. 222 used to be read for 20A. */
   uint8_t body[0x17b8] = {0};

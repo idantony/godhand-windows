@@ -1,5 +1,6 @@
 #ifndef GH_GAME_ACTOR_MOTION_R205_EM01_WAIT_H
 #define GH_GAME_ACTOR_MOTION_R205_EM01_WAIT_H
+#include "game_enemy_recovery_rows.h"
 #include "game_actor_motion_r205_em1a.h"
 static inline __attribute__((unused)) int gh_r205_em01_wait_resource(const gh_actor_motion_bindings *b)
 {
@@ -42,14 +43,10 @@ static inline __attribute__((unused)) unsigned gh_r205_em01_wait_row(const gh_ac
     const unsigned row = gh_r205_em1a_motion_row(m);
     return row == 0x13e8 || row == 0x13f0 ? row : 0;
   }
-  static const uint16_t rows[] = {0x3c4, 0x3cc, 0x3d4, 0x3dc, 0x3e4, 0x3ec};
-  static const uint8_t frames[] = {26, 41, 51, 36, 91, 73};
-  for (unsigned i = 0; i < 6; i++)
-    if ((state == 0x6c00 || rows[i] != 0x3e4) && m->motion.frames == frames[i] &&
-        m->motion.offset == gh_r200_1a_word(m->b.resource + rows[i]) &&
-        m->sequence_offset == gh_r200_1a_word(m->b.resource + rows[i] + 4))
-      return rows[i];
-  return 0;
+  static const uint8_t frames[DEFAULT_6C_COUNT] = {26, 41, 51, 36, 91, 73};
+  const unsigned i = gh_default_wait_index(m->b.resource, m->b.resource_bytes, m->motion.offset,
+                                           m->sequence_offset, state == 0x6c00);
+  return i < DEFAULT_6C_COUNT && m->motion.frames == frames[i] ? default_6c_rows[i] : 0;
 }
 static inline __attribute__((unused)) int gh_r205_em01_wait_parameters(const gh_actor_motion_bindings *b,
                                                                        size_t mot, size_t seq,
@@ -62,10 +59,7 @@ static inline __attribute__((unused)) int gh_r205_em01_wait_parameters(const gh_
   const unsigned mode = gh_r200_1a_half(p + 0x2f4);
   if ((mode != 0x6b00 && mode != 0x6c00) || p[0x2f6] > 1 || p[0x2f7])
     return 0;
-  static const uint16_t rows[] = {0x3c4, 0x3cc, 0x3d4, 0x3dc, 0x3e4, 0x3ec};
-  for (unsigned i = 0; i < 6; i++)
-    if ((mode == 0x6c00 || rows[i] != 0x3e4) && gh_r205_em1a_pair(b, mot, seq, rows[i]))
-      return 1;
-  return 0;
+  return gh_default_wait_index(b->resource, b->resource_bytes, mot, seq, mode == 0x6c00) <
+         DEFAULT_6C_COUNT;
 }
 #endif

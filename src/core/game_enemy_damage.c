@@ -1373,6 +1373,16 @@ static int arena_motion_sample_flags(const gh_actor_motion *m,const uint8_t *p,
  return arena_motion_sample_pair(m,p,row,row+(row==0x6b8?8u:4u),blend,call_flags,count,expected);
 }
 
+/* 23B21C passes 276468's side to the issued guard. Its callers
+ * differ in timer and refund policy, but all observe the same B74
+ * sequence, including when the next AI action has already been set. */
+static int md2_guard_sample(const gh_actor_motion *m, const uint8_t *p)
+{
+  return p[0x17c3] <= 1 && m->motion.frames == 24 && m->sequence_time >= 0 &&
+         m->sequence_time < m->motion.frames &&
+         arena_motion_sample_flags(m, p, 0xb74, 3, 2u * p[0x17c3], 0, 0);
+}
+
 static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
     size_t row,unsigned blend,unsigned count,unsigned expected)
 {
@@ -4043,7 +4053,7 @@ static int r103_md2_ordinary_pressure_motion(const gh_enemy_entry *e,const gh_ac
     (behavior==0x04200082u&&number(p+0x17cc)>0)))
   return md2_front_recoil_sample(m,p);
  if((action==0x16900u||action==0x1016900u)&&behavior==0x04202402u&&number(p+0x17cc)<=0)
-  return arena_motion_sample(m,p,0xb74,3,0,0);
+  return md2_guard_sample(m, p);
  return action==0x10f01u&&behavior==0x04200082u&&number(p+0x17cc)>0&&
   arena_motion_sample(m,p,0xadc,3,0,0);
 }
@@ -5163,10 +5173,8 @@ static int r205_carrier_square_take(const gh_enemy_actor *enemy, const gh_title_
   if (!stamp && arena_motion_sample_flags(m, p, 0x3e4, 10, mirror, 0, 0))
     return post || mode == 0x16b00u || mode == 0x16c00u;
   if (stamp && (post || mode == 0x16b00u || mode == 0x16c00u)) {
-    static const unsigned rows[] = {0x3c4, 0x3cc, 0x3d4, 0x3dc, 0x3e4, 0x3ec};
-    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
-      if (arena_motion_sample_flags(m, p, rows[i], 10, mirror, 0, 0))
-        return 1;
+    if (m->flags == mirror && default_6c_sample(m, p))
+      return 1;
   }
   if (post || mode == 0x10000u || mode == 0x30000u) {
     return arena_motion_sample_flags(m, p, stamp ? 0x98 : 0x648, 10, mirror, 0, 0) ||
@@ -11247,10 +11255,8 @@ static int r103_md2_rank1_guard_model(const gh_actor_model *model)
          gh_enemy_entry_model_has_registered_resource(model) && m->b.model == model &&
          model == &e->initialize.model.model && word(p + 0x16d0) == 0x04202402u &&
          word(p + 0x16d4) == 0x08000000u && !p[0x17b9] && !p[0x17ba] && p[0x17bb] == 1 && !p[0x17bc] &&
-         p[0x17bd] == 1 && !p[0x17c3] && !word(p + 0x6ec) && m->motion.frames == 24 &&
-         isfinite(m->sequence_time) && m->sequence_time >= 0 && m->sequence_time < 24 &&
-         owned_reaction_invocation((const gh_enemy_actor *)(const void *)e) &&
-         arena_motion_sample(m, p, 0xb74, 3, 0, 0);
+         p[0x17bd] == 1 && !word(p + 0x6ec) &&
+         owned_reaction_invocation((const gh_enemy_actor *)(const void *)e) && md2_guard_sample(m, p);
 }
 
 static gh_actor_motion_status counter_cue_00274238(
@@ -11435,11 +11441,11 @@ static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
     const int north=triangle&&north_md2_guard(&enemy->entry,rank)&&
         (action==(resumed?0x1006900u:0x1016900u)||(!resumed&&rank==5&&action==0x16900u))&&
         registered_md2_player_contact(enemy,body,player)&&
-        owned_reaction_invocation(enemy)&&arena_motion_sample(m,p,0xb74,3,0,0);
+        owned_reaction_invocation(enemy);
     return (first_square || north ||
             ((rank == 2 || (rank == 3 && triangle)) && (resumed ? action == 0x1006900u : guard))) &&
            (north || word(p + 0x16d0) == 0x04202402u) && word(p + 0x16d4) == 0x08000000u &&
-           !half(p + 0x3ac) && !p[0x17c3] && isfinite(number(p + 0x173c)) &&
+           md2_guard_sample(m, p) && isfinite(number(p + 0x173c)) &&
            (!resumed || number(p + 0x173c) > 0 || ((rank == 3 || north) && !word(p + 0x173c))) &&
            (north || registered_r103_md2_take_owner(enemy, body, player)) &&
            (triangle ? (power == 12 && half(body->bytes + 0x44) == 10) : square_combo_packet(body)) &&
@@ -11450,10 +11456,7 @@ static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
                                                       : word(p + 0x17ac) > power ? word(p + 0x17ac) - power
                                                                                  : 0u))
                          : word(p + 0x17ac) == half(p + 0x54a) + (resumed ? 0u : power)) &&
-           word(p + 0x17ac) <= half(p + 0x548) && !m->flags && m->blend_frames == 3 && !m->step_stage &&
-           !m->sequence_stage && !m->sequence_pending && m->b.resource_bytes >= 0xb7c &&
-           m->motion.offset == word(m->b.resource + 0xb74) &&
-           m->sequence_offset == word(m->b.resource + 0xb78);
+           word(p + 0x17ac) <= half(p + 0x548);
 }
 
 int gh_enemy_r103_md2_guard_sound_request(const gh_actor_model *model, const gh_motion_sound_request *q)
@@ -11485,11 +11488,10 @@ static int md2_expired_guard_handoff(const gh_enemy_actor *enemy,const gh_hitare
     half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==10&&
     word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
     !p[0x17b9]&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
-    !p[0x17c3]&&isfinite(timer)&&timer<=0&&half(p+0x54a)&&
+    isfinite(timer)&&timer<=0&&half(p+0x54a)&&
     word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17ac)<=half(p+0x548)&&
     owned_reaction_invocation(enemy)&&gh_enemy_entry_model_has_registered_resource(m->b.model)&&
-    m->motion.frames==24&&m->sequence_time>=0&&
-    m->sequence_time<24&&arena_motion_sample(m,p,0xb74,3,0,0);
+    md2_guard_sample(m, p);
 }
 
 /* 430E5C sends Give12 to 20B05C. 20B190 restores saved HP.

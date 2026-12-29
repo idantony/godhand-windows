@@ -41,7 +41,10 @@ hits during a grounded reaction reuse the original ground dispatch.
 A separate Windows QA replay matched all 6,050 CPU state records and
 presented 916 scene frames, including all 180 ticks selected around the
 charge and later hits. It skipped 4,967 draws outside those intervals.
-One other opening input sequence still stops during a guard.
+The mirrored guard now works on the other input sequence. Motion,
+damage and three sound banks share the ordinary wait rows. Each sound
+request is checked against its original sequence record. A later hit
+from broken scenery still interrupts that replay.
 
 **Enemy setup reads the original behavior and attack power tables.**
 The six behavior choices use the active enemy type after a model exchange.
@@ -955,7 +958,8 @@ Windows 图形版也已显示 R605、R704 的登场过场。
 也可能被击飞。双倍伤害的冷却结束后，符合条件的命中也会触发击飞。敌人倒地后再次
 挨打时，继续按原版倒地分支处理。另一轮 Windows 测试的 6,050 条状态记录均与 CPU 回放一致，
 实际呈现了 916 帧场景，其中包含冲撞和后续命中附近选定的全部 180 帧。测试跳过了其他
-区间的 4,967 次绘制。另一组开场输入仍然会在防御时中断。
+区间的 4,967 次绘制。另一组开场输入已通过镜像防御。动作、受击和三个音效库共用待机动作表，
+音效请求会核对原版动作序列中记录的触发时间。后续场景物件破碎造成的命中仍会中断这组回放。
 
 **敌人初始化现在读取原版行为表和攻击威力表。**
 模型置换后，游戏按当前敌人类型选择六项行为，受击时沿用这套规则。

@@ -156,7 +156,7 @@ static int unarmed_guard_interrupt(const gh_enemy_actor *enemy, const uint8_t *p
     return 0;
   /* An expired timer refunds the debit without a probe or a 7C cue. */
   if (e->request.dependency_kind == 0x20a)
-    return (timer <= 0 || !p[0x17bc]) && arena_motion_sample(m, p, 0xb74, 3, 0, 0);
+    return (timer <= 0 || !p[0x17bc]) && md2_guard_sample(m, p);
   return timer > 0 && !word(p + 0x16c4) &&
          (e->request.dependency_kind == 0x200
               ? arena_motion_sample_flags(m, p, 0x39c, 3, 2u * p[0x17c3], 1, 0xc0)
@@ -440,6 +440,10 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
   if (effect == 8 && (stage == OPENING_REACTION || state == 0x14b00u) && word(p + 0x16d0) == 0x04200002u &&
       word(p + 0x16d4) == 0x08000400u && arena_motion_sample_flags(m, p, 0x7cc, 10, m->flags, 2, 0))
     return 1;
-  return (stage == OPENING_REACTION || state == 0x16b00u) && word(p + 0x16d0) == 0x04008400u &&
-         word(p + 0x16d4) == 0x08000000u && arena_motion_sample(m, p, 0x3cc, 10, 0, 0);
+  const int six_c = state == 0x16c00u;
+  return (reacted || state == 0x16b00u || six_c || tail) && word(p + 0x16d0) == 0x04008400u &&
+         word(p + 0x16d4) == 0x08000000u && m->blend_frames == 10 && m->flags == 2u * p[0x17c3] &&
+         !(half(p + 0x3ac) & 0x12cu) && completed_interval_mask(m, p, -1, half(p + 0x3ac)) &&
+         gh_default_wait_index(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset,
+                               reacted || six_c || tail) < DEFAULT_6C_COUNT;
 }

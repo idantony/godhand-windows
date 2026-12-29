@@ -2189,6 +2189,13 @@ the old HP balance until the next debit replaces it. Include the driver
 of every changed test fixture in the focused run, even when the fixture
 is included indirectly.
 
+Search for copies of a sequence of table offsets across movement, hit
+reactions and audio. Match the issued motion and sequence as a pair in
+one place. Read cue timing and event index from the bound resource and
+keep bank-specific ownership and sample validation with the sound
+consumer. Check both sides, equipment overrides, a mismatched pair,
+a truncated event table and a stale pending record.
+
 For random drops, record the defeated owner, draw, item identity and
 position at spawn in a diagnostic build. Vary only the controller route.
 Check the actual inventory, wallet or HP delta on an independent build

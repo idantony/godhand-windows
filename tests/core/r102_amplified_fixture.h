@@ -124,16 +124,17 @@ static int check_gate_md2_interruption(gh_enemy_actor *enemy,gh_game_title_playe
  {
   uint8_t player_xyz[12];memcpy(player_xyz,player->view.alias_f0,12);
   const uint32_t boost=word(player->view.bytes+0x5fc);
+  for(unsigned side=0;side<2;++side)
   for(unsigned expired=0;expired<2;expired++){
    *m=original;*model=old_model;memcpy(p,saved,bytes);memcpy(body->bytes,packet,sizeof(packet));
    memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;init->random=random;
    registered_md2_getup_release release={.actor=&model->root};
    m->b.effect=registered_md2_getup_release_probe;m->b.context=&release;
-   memcpy(p+0x2f4,&(uint32_t){0x1016900},4);p[0x17c3]=0;
+   memcpy(p+0x2f4,&(uint32_t){0x1016900},4);p[0x17c3]=(uint8_t)side;
    memcpy(p+0x570,&(uint32_t){0xffff},4);
    gh_actor_motion_call guard={0};
    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&guard,m,&m->b,word(r+0xb74),
-     word(r+0xb78),0,3,0,1)&&!gh_actor_motion_call_step_002a8578(&guard)&&guard.complete);
+     word(r+0xb78),0,3,2u*side,1)&&!gh_actor_motion_call_step_002a8578(&guard)&&guard.complete);
    memcpy(p+0x430,&(float){1},4);memcpy(p+0x41c,&(float){0},4);
    memcpy(p+0x3a8,&(float){1},4);memcpy(p+0x444,&(float){1},4);
    int ended;uint32_t pc=0;
@@ -148,7 +149,7 @@ static int check_gate_md2_interruption(gh_enemy_actor *enemy,gh_game_title_playe
    memcpy(enemy->entry.object.view.alias_f0,(float[]){0,0,0},12);
    memcpy(player->view.alias_f0,(float[]){0,0,1},12);memset(player->view.bytes+0x5fc,0,4);
    const gh_actor_motion active=*m;uint8_t snapshot[GH_EM202_BYTES];memcpy(snapshot,p,sizeof(snapshot));
-   for(unsigned bad=0;bad<11;bad++){
+   for(unsigned bad=0;bad<12;bad++){
     *m=active;memcpy(p,snapshot,sizeof(snapshot));memcpy(body->bytes,packet,sizeof(packet));init->random=random;
     if(bad==1)m->original_call.candidate_offset+=4;
     if(bad==2)m->original_call.release_previous=0;
@@ -161,6 +162,7 @@ static int check_gate_md2_interruption(gh_enemy_actor *enemy,gh_game_title_playe
     if(bad==8)p[0x2f7]=1;
     if(bad==9)p[0x3ac]=1;
     if(bad==10)p[0x41c]^=1;
+    if(bad==11)p[0x17c3]^=1;
     gh_enemy202_hit_call hit={.phase=3,.effect=0x12};
     const gh_actor_motion_status rc=gh_enemy202_hit_0020a178(&hit,enemy,consumer,2,&pc);
     if(bad){
@@ -176,7 +178,8 @@ static int check_gate_md2_interruption(gh_enemy_actor *enemy,gh_game_title_playe
    }
   }
   memcpy(player->view.alias_f0,player_xyz,12);memcpy(player->view.bytes+0x5fc,&boost,4);
-  puts("PASS actual MD2 B74 guard-to-grab phase3: zero/negative timer, Give12 refund76,6F without MT, real sampled C1 and ten owner/contact/timer/side/cursor exclusions");
+  puts(
+      "PASS actual MD2 B74 guard-to-grab phase3: zero/negative timer, Give12 refund76,6F without MT, both mirrors and eleven owner/contact/timer/side/cursor exclusions");
  }
  *m=original;*model=old_model;memcpy(p,saved,bytes);memcpy(body->bytes,packet,sizeof(packet));
  for(unsigned i=0;i<model->parts_allocated;i++)memcpy(model->parts[i].bytes,parts+0x220*i,0x220);

@@ -1,3 +1,4 @@
+#include "game_enemy_recovery_rows.h"
 /* R607 EM42 DAT carries genuine MD0/EM01 and MD1/EM1A recovery
  * rows as well as its own MD2 fixed36B8. Banks still follow live dep. */
 static int r607_recovery_voice(const struct voice *v, const gh_sequence_sound_proof *o,
@@ -61,14 +62,8 @@ static int r607_recovery_voice(const struct voice *v, const gh_sequence_sound_pr
       unsigned found = 0;
       const uint8_t *record = m->pending_sound.sequence_record;
       if (!kind) {
-        static const unsigned rows[] = {0x3c4, 0x3cc, 0x3d4, 0x3dc, 0x3e4, 0x3ec};
-        static const uint8_t programs[] = {10, 11, 10, 11, 16, 10}, frames[] = {2, 9, 17, 6, 7, 4},
-                             indices[] = {0, 0, 1, 0, 0, 0};
-        for (unsigned i = 0; i < 6; i++)
-          if (!(i == 4 && h(p + 0x2f4) == 0x6b00) && m->motion.offset == w(r + rows[i]) &&
-              m->sequence_offset == w(r + rows[i] + 4) && program == programs[i] &&
-              o->record_index == indices[i] && h(record) == frames[i])
-            found = 1;
+        found = gh_default_wait_cue(r, e->resource.file_extent, m->motion.offset, m->sequence_offset,
+                                    h(p + 0x2f4) == 0x6c00, program, o->record_index, record);
       } else if (kind == 1 || kind == 2 || kind == 4)
         found = program == 16 && !o->record_index && h(record) == 9 && m->motion.offset == w(r + 0x13f0) &&
                 m->sequence_offset == w(r + 0x13f4);

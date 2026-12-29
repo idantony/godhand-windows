@@ -2373,11 +2373,10 @@ static int r200_em28_square_death_owner(const gh_enemy202_move *s, const uint8_t
       return 0;
     if (armed)
       return bound_recovery_row(s, 0x3e4) || bound_recovery_row(s, 0x648) || bound_recovery_row(s, 0x650);
-    static const unsigned rows[] = {0x98, 0xb0, 0x3c4, 0x3cc, 0x3d4, 0x3dc, 0x3e4, 0x3ec};
-    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
-      if (bound_recovery_row(s, rows[i]))
+    for (unsigned i = 0; i < DEFAULT_6C_COUNT; ++i)
+      if (bound_recovery_row(s, default_6c_rows[i]))
         return 1;
-    return 0;
+    return bound_recovery_row(s, 0x98) || bound_recovery_row(s, 0xb0);
   }
   const int incoming = s->runtime.entry->request.entry_number == 0x15;
   if (p[0x2f5] || p[0x2f6] || s->death_phase > 2 || invalid_registered_motion_witness(s) ||

@@ -1,5 +1,6 @@
 #ifndef GH_GAME_ACTOR_MOTION_R204_FAR_EXCHANGE_H
 #define GH_GAME_ACTOR_MOTION_R204_FAR_EXCHANGE_H
+#include "game_enemy_recovery_rows.h"
 #include "game_actor_motion.h"
 #include "game_enemy_actor.h"
 #include "game_enemy_model.h"
@@ -72,11 +73,8 @@ static inline int gh_r204_far_exchange_parameters(const gh_actor_motion_bindings
   if (state == 0x1500)
     return gh_r204_far_exchange_attack_pair(b, mot, seq);
   if (state == 0x6b00 || state == 0x6c00) {
-    static const uint16_t rows[] = {0x3c4, 0x3cc, 0x3d4, 0x3dc, 0x3e4, 0x3ec};
-    for (unsigned i = 0; i < 6; i++)
-      if ((state == 0x6c00 || i != 4) && mot == gh_r204_far_word(b->resource + rows[i]) &&
-          seq == gh_r204_far_word(b->resource + rows[i] + 4))
-        return 1;
+    return gh_default_wait_index(b->resource, b->resource_bytes, mot, seq, state == 0x6c00) <
+           DEFAULT_6C_COUNT;
   }
   return 0;
 }

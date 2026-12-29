@@ -1,5 +1,6 @@
 #ifndef GH_GAME_ACTOR_MOTION_R205_CARRIERS_H
 #define GH_GAME_ACTOR_MOTION_R205_CARRIERS_H
+#include "game_enemy_recovery_rows.h"
 #include "game_actor_motion_r202_entry.h"
 #include "game_enemy_home_rows.h"
 #include "game_enemy_actor.h"
@@ -84,15 +85,8 @@ static inline int gh_r205_carrier_parameters(const gh_actor_motion_bindings *b, 
   if (mode == 0x6b00 || mode == 0x6c00) {
     if (blend != 10 || p[0x2f6] > 1)
       return 0;
-    static const uint16_t rows[] = {0x3c4, 0x3cc, 0x3d4, 0x3dc, 0x3e4, 0x3ec};
-    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++) {
-      if (mode == 0x6b00 && rows[i] == 0x3e4 && !gh_r205_carrier_368(b))
-        continue;
-      if (mot == gh_r202_entry_word(b->resource + rows[i]) &&
-          seq == gh_r202_entry_word(b->resource + rows[i] + 4))
-        return 1;
-    }
-    return 0;
+    return gh_default_wait_index(b->resource, b->resource_bytes, mot, seq,
+                                 mode == 0x6c00 || gh_r205_carrier_368(b)) < DEFAULT_6C_COUNT;
   }
   /* 211EE8/21251C override the dependency rows for real held368. */
   if (mode == 0 && blend == 10 && p[0x2f6] <= 3 && gh_r205_carrier_368(b)) {

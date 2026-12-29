@@ -1,3 +1,4 @@
+#include "game_enemy_recovery_rows.h"
 #include "game_enemy_r204_recovery_sound.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_r204_3b7_movement.h"
@@ -95,19 +96,9 @@ static int r204_md0_recovery_voice(const struct voice *v, const gh_sequence_soun
   const unsigned state = h(p + 0x2f4);
   if ((state != 0x6b00 && state != 0x6c00) || p[0x2f6] != 1 || p[0x2f7])
     return 0;
-  static const unsigned rows[] = {0x3c4, 0x3cc, 0x3d4, 0x3dc, 0x3e4, 0x3ec};
-  static const uint8_t cues[] = {10, 11, 10, 11, 16, 10}, frames[] = {2, 9, 17, 6, 7, 4},
-                       indices[] = {0, 0, 1, 0, 0, 0};
-  for (unsigned i = 0; i < 6; i++) {
-    /* Native23C308 overrides the already-drawn MD0 row for an attached
-   * authored3B7. Its3E4/3E8 C1 publishes the same original local16 in6B. */
-    if (state == 0x6b00 && rows[i] == 0x3e4 && !gh_enemy_entry_model_requests_weapon(model, 0x3b7))
-      continue;
-    const uint8_t *r = e->resource.bytes + rows[i], *record = m->pending_sound.sequence_record;
-    if (m->motion.offset == w(r) && m->sequence_offset == w(r + 4) && cue == cues[i] &&
-        o->record_index == indices[i] && h(record) == frames[i] && h(record + 2) == cue && !w(record + 4) &&
-        w(record + 8) == 1)
-      return 1;
-  }
-  return 0;
+  /* 23C308 allows the equipment override in 6B. */
+  const int alternate = state == 0x6c00 || gh_enemy_entry_model_requests_weapon(model, 0x3b7);
+  const uint8_t *record = m->pending_sound.sequence_record;
+  return gh_default_wait_cue(e->resource.bytes, e->resource.file_extent, m->motion.offset,
+                             m->sequence_offset, alternate, cue, o->record_index, record);
 }
