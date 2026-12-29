@@ -118,6 +118,50 @@ static int check_enemy_hit_dispatch(const uint8_t *elf, size_t elf_size)
   memset(actor, 0, sizeof(actor));
   CHECK(gh_enemy_depleted_reaction(elf, elf_size, 0x19, actor) && word(actor + 0x2f4) == 0x301);
   CHECK(gh_enemy_depleted_reaction(elf, elf_size, 0x53, actor) && word(actor + 0x2f4) == 0xa01);
+  /* Only two of the live dispatch arms take this standing wall path.
+   * Test the selector counts independently of the action oracle below. */
+  unsigned punches = 0, kicks = 0, walls = 0;
+  for (unsigned i = 1; i <= 0x55; ++i) {
+    const uint32_t target = gh_enemy_live_target(elf, elf_size, i);
+    CHECK(target && !gh_enemy_live_target(elf, 0, i));
+    punches += target == 0x20bd6c;
+    kicks += target == 0x20bee0;
+  }
+  CHECK(punches == 47 && kicks == 4);
+  for (unsigned dep = 0x208; dep < 0x27f; ++dep) {
+    const int ray = gh_enemy_needs_wall_ray(elf, elf_size, dep);
+    CHECK((ray == 0 || ray == 1) && gh_enemy_needs_wall_ray(elf, 0, dep) < 0);
+    walls += ray == 1;
+  }
+  CHECK(walls == 84 && !gh_enemy_needs_wall_ray(elf, elf_size, 0x27e));
+  CHECK(gh_enemy_needs_wall_ray(NULL, 0, 0x207) == 1 && gh_enemy_needs_wall_ray(NULL, 0, 0x27f) == 1);
+  CHECK(gh_enemy_live_target(NULL, 0, 0) == 0x20bd6c && gh_enemy_live_target(NULL, 0, 0x56) == 0x20bd6c);
+  static const struct {
+    unsigned effect, dependency, sequence, stunned;
+    uint32_t expected;
+  } standing[] = {{7, 0x200, 0, 0, 1},
+                  {7, 0x200, 0, 1, 0x101},
+                  {0x22, 0x203, 0x100, 0, 0x101},
+                  {2, 0x20e, 0, 0, 0x101},
+                  {5, 0x212, 0, 0, 0x101},
+                  {7, 0x20f, 0, 0, 0x04000801u},
+                  {0x2d, 0x274, 0x100, 0, 0x04000801u},
+                  {0x2d, 0x275, 0, 0, 1},
+                  {0x12, 0x203, 0, 0, 0x101},
+                  {0x12, 0x203, 0x100, 0, 0x701},
+                  {0x12, 0x226, 0, 0, 0x701},
+                  {0x12, 0x264, 0x100, 1, 1},
+                  {0x11, 0x203, 0, 1, 0x01000701u},
+                  {0x16, 0x203, 0, 0, 0x01000201u},
+                  {0x15, 0x203, 0, 0, 0x201},
+                  {0x12, 0x203, 4, 1, 0x01030701u},
+                  {8, 0x203, 0, 0, 0}};
+  for (size_t i = 0; i < sizeof(standing) / sizeof(standing[0]); ++i) {
+    const unsigned effect = standing[i].effect;
+    const uint32_t target = gh_enemy_live_target(elf, elf_size, effect);
+    CHECK(gh_enemy_standing_action(target, effect, standing[i].dependency, 0x01030701u,
+                                   standing[i].sequence, standing[i].stunned) == standing[i].expected);
+  }
   /* Default arms do not access a selector beyond the original range. */
   CHECK(gh_enemy_air_reaction(elf, elf_size, 0, actor) && word(actor+0x2f4)==0x01000801u);
   CHECK(gh_enemy_depleted_reaction(elf, elf_size, 86, actor) && word(actor+0x2f4)==0x301u);
@@ -11065,6 +11109,7 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     gh_enemy2a2_node_names heavy_names={0};
     gh_enemy_ems_bindings bindings={.actor={
         .entry={.init=init,.pools=&pools,.global_objects=global,
+            .boot_elf=elf,.boot_elf_bytes=elf_size,
             .room_objects=room_objects,.work=&work,.room_heap=heap,.packet_heap=heap,
             .fog_rgb=light.scalar+4,.save=save,.scenario14=&scenario,.factory_serial=&serial,
             .policy=GH_STATIC_BINARY32_REFERENCE},

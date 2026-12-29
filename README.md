@@ -12,14 +12,25 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**Standing hits now use shared reaction and wall checks.**
+Eight paths now consult the original tables to choose a standing reaction
+and decide whether to check for a wall. Combat tests cover light and
+critical hits, knockdowns and retries during animation changes. Other
+attacks and counter paths still need work.
+
 **The opening fight now handles a launch, a body collision and hits from breaking scenery.**
 In a native CPU replay, a critical strike dealt 20 damage. The launched
 enemy hit another fighter, slammed into a wall and took damage from a
 breaking plank. A follow-up at zero HP now launches the enemy into a wall
 before the death animation. In a separate replay, a 10-point collision
-took the last 4 HP. Both CPU runs reached tick 2,280. The Windows check
-covered startup only. Airborne and zero-HP reactions share native action
-handlers selected by two tables in the user's game data.
+took the last 4 HP. Both CPU runs reached tick 2,280. A hidden, muted
+Windows test build matched the CPU run on input, player state, position,
+room and RNG samples for 2,280 ticks. It drew the impact sequence and
+skipped drawing three intervals outside it. An earlier run with drawing
+enabled throughout matched the first 2,235 ticks before the test timed out.
+These checks did not compare pixels or audio.
+Airborne and zero-HP reactions share native action handlers selected by
+two tables in the user's game data.
 
 **Start now loads the pause menu data during the opening fight.**
 The native CPU test completed the fade, loaded the interface and photo,
@@ -877,9 +888,12 @@ substantial verified milestones.
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
 
+**站立受击现在共用动作选择和墙面检测。**
+8 处受击流程已改为查询原版数据表，决定受击动作和是否检测墙面。战斗测试覆盖普通命中、暴击、倒地和动作切换中断后的重试。其他攻击和反击分支仍待恢复。
+
 **开场战斗已能连续处理击飞、敌人互撞和场景破坏造成的伤害。**
 一次原生 CPU 回放中，暴击扣了 20 点血。敌人被击飞后撞到同伴，接着撞墙，又被破碎的木板击中。
-敌人血量归零后再受追击，会再次被击飞、撞墙，随后进入死亡动作。另一次回放中，10 点撞击伤害扣完了剩余的 4 点血。两次 CPU 回放都跑到了第 2,280 帧。这次 Windows 检查只覆盖启动。
+敌人血量归零后再受追击，会再次被击飞、撞墙，随后进入死亡动作。另一次回放中，10 点撞击伤害扣完了剩余的 4 点血。两次 CPU 回放都跑到了第 2,280 帧。带渲染的 Windows 测试版在隐藏、静音模式下重放了追击那一组输入。全部 2,280 帧记录的输入、玩家状态、位置、房间和随机数采样都与 CPU 版一致。这次测试绘制了命中过程，跳过了其他三个区间的绘制。此前全程绘制的回放在测试超时前比对了 2,235 帧，记录一致。未比对画面像素和音频。
 空中受击和血量耗尽后的反应共用一组原生动作处理函数，由用户游戏数据中的两张原版表选择。
 
 **开场战斗中按 Start 已能加载暂停菜单数据。** 原生 CPU 测试完成淡出，读取了界面和照片，

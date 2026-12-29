@@ -420,7 +420,22 @@ in a small table test, then replay representative contacts with live owners.
 The optional `--cases` check compares literal labels only. It cannot verify
 the behavior of those branches or whether a real collision reaches them.
 
-For an interrupted attack, test every related clip that shares the dispatch.
+Before adding a room or placement check, find the original read that
+controls the branch. Keep scenario conditions in the script that owns
+them. In a shared service prefer the registered owner, issued resource
+and already committed state. Run
+`python -B skill/ps2-source-port/scripts/review-scenario-checks.py HEAD~1 HEAD`
+from the repository root after a commit. Set repeated `--field` and
+`--offset` options to the title's known placement fields and scalar
+reader offsets. Review new direct comparisons. The scan ignores comments
+and strings but cannot detect aliases or prove a condition is unnecessary.
+
+For an interrupted attack, group clips by the code and side effects they
+reach. Test each distinct outcome, including the default arm. Use a small
+data test to check the table and one or more real contacts per behavior.
+Preserve the original order of payment, counter draws, wall queries and
+animation binding. Check the interval after attack flags clear and before
+the new animation takes ownership. A retry must resume any pending release.
 Keep the sampled sequence time and the next animation clock separate. A rate
 event can advance the clock by a fractional frame. Bind the same attachment
 during the sequence step that the live caller uses for sound selection.

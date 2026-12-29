@@ -353,11 +353,11 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
  memcpy(a,saved,sizeof(saved));memcpy(body->bytes,body_saved,body->size);e->resource=resource;e->b.save=old_save;*init=*saved_init;free(saved_init);
 }
 static void transform_exhaustion_take_component(gh_enemy_entry *,gh_enemy_devil_finish *,const gh_enemy_actor_bindings *);
-static void transform_triangle_take_component(gh_enemy_entry *,gh_enemy_devil_finish *,const gh_enemy_actor_bindings *);
+static void transform_triangle_take_component(gh_enemy_entry *,gh_enemy_devil_finish *,const gh_enemy_actor_bindings *,const gh_effect_create_bindings *);
 static void transform_heat_take_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
- const gh_enemy_actor_bindings *b)
+ const gh_enemy_actor_bindings *b, const gh_effect_create_bindings *effects)
 {
- transform_triangle_take_component(e,finish,b);
+ transform_triangle_take_component(e,finish,b,effects);
  transform_exhaustion_take_component(e,finish,b);
  transform_punch_packet(e,finish,b,6,10,0);
  transform_punch_packet(e,finish,b,3,100,0);
@@ -567,7 +567,7 @@ static void transform_air_checks(gh_enemy_move_actor runtime,const gh_title_play
 }
 
 static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
- const gh_enemy_actor_bindings *b)
+ const gh_enemy_actor_bindings *b, const gh_effect_create_bindings *effects)
 {
  const uint32_t original_room=e->b.work->room;
  const int street=e->request.dependency_kind==0x221;
@@ -689,21 +689,30 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
    gh_enemy202_hit_call critical={0};
    for(unsigned repeat=0;repeat<2;repeat++){
     TM_CHECK(!gh_enemy_devil_hit_0020a178(&critical,e,&finish->hitareas,NULL,&player.view,5,&pc)&&
-      critical.phase==5&&critical.reacted&&word(a+0x2f4)==(air?0x701:0x101)&&word(a+0x17ac)==312&&
+      critical.phase==5&&critical.reacted&&word(a+0x2f4)==0x701&&word(a+0x17ac)==312&&
       word(a+0x17b4)==24&&death_half(a+0x54a)==288&&word(a+0x16e8)==(jump?20u:40u)&&
       word(a+0x16ec)==(jump?75u:0u)&&
       !memcmp(&before,&init->random,sizeof(before)));
    }
+   TM_CHECK(gh_enemy_transform_critical_fall(model));
+   exit_clip.original_call.candidate_offset++;
+   TM_CHECK(!gh_enemy_transform_critical_fall(model));
+   exit_clip.original_call.candidate_offset--;
    TM_CHECK(gh_enemy_transform_takeoff_hit(model)==air);
-   if(air){
+   {
     tf_put(a+0x16d4,0x08100000u);
-    TM_CHECK(gh_enemy_transform_takeoff_hit(model));
+    TM_CHECK(gh_enemy_transform_takeoff_hit(model)==air);
+    TM_CHECK(gh_enemy_transform_critical_fall(model));
     exit_clip.original_call.candidate_offset++;
     TM_CHECK(!gh_enemy_transform_takeoff_hit(model));
+    TM_CHECK(!gh_enemy_transform_critical_fall(model));
     exit_clip.original_call.candidate_offset--;
     tf_put(a+0x1644,e->request.flags^0x03000000u);
     TM_CHECK(!gh_enemy_transform_takeoff_hit(model));
     tf_put(a+0x1644,e->request.flags);
+    original_motion_release_fixture release = {effects, &e->object.view, 0, 0, 0};
+    exit_clip.b.effect = original_motion_release;
+    exit_clip.b.context = &release;
     gh_enemy202_move fall={.stage=8,.devil_selector=transform_reaction_unused_selector};
     const gh_enemy_move_actor runtime={e,b,&finish->nodes,&finish->hitareas,&exit_clip,&finish->timers};
     for(unsigned retry=0;retry<2;retry++){
@@ -711,6 +720,8 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
       fall.frontier==0x2a8608&&fall.state1_phase==8&&fall.substate67_motion.complete&&
       gh_actor_motion_bound_transform_fall(&exit_clip)&&!memcmp(&before,&init->random,sizeof(before)));
     }
+    if (!air)
+      continue;
     tf_put(a+0x2f4,0x1401);tf_put(a+0x3ac,0x1020c);
     gh_effect_create_call dust={0};
     gh_effect_create_request root={.actor=&e->object.view,.bank=0x58,.index=2,.mode=-1,.selector=-1};
@@ -949,14 +960,18 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
        word(a+0x17b4)==power&&word(a+0x17ac)==hp&&!memcmp(&next,&init->random,sizeof(next)));
      TM_CHECK(gh_enemy_transform_lethal_critical_post(model)==critical);
     }
+    /* 20BF04 keeps the amplified arm through 20BFFC. A cooldown
+     * clears the bit before payment and leaves the ordinary recoil. */
+    const unsigned reaction = finish_kick ? 0x202u : critical ? 0x701u : 0x101u;
     for(unsigned retry=0;!finish_kick&&retry<2;retry++){
      int rc=gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,strike_rank,&pc);
      if(rc||pc)fprintf(stderr,"EM20 strike%u rc%d pc%X phase%u hp%u\n",sample_kind,rc,pc,kick.phase,death_half(a+0x54a));
-     TM_CHECK(!rc&&!pc&&kick.phase==5&&kick.reacted&&word(a+0x2f4)==0x101&&word(a+0x17b4)==power&&word(a+0x17ac)==hp&&death_half(a+0x54a)==hp-power&&
+     TM_CHECK(!rc&&!pc&&kick.phase==5&&kick.reacted&&word(a+0x2f4)==reaction&&word(a+0x17b4)==power&&word(a+0x17ac)==hp&&death_half(a+0x54a)==hp-power&&
        !memcmp(&next,&init->random,sizeof(next)));
     }
     TM_CHECK(!gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,b->actors,&player.view,strike_rank,&pc)&&
-       kick.phase==5&&kick.reacted&&word(a+0x2f4)==(finish_kick?0x202:0x101)&&!memcmp(&next,&init->random,sizeof(next)));
+       kick.phase==5&&kick.reacted&&word(a+0x2f4)==reaction&&!memcmp(&next,&init->random,sizeof(next)));
+    TM_CHECK(gh_enemy_transform_critical_fall(model)==(critical&&!finish_kick));
     TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
     unsigned stun=(8u<<(draw&1))*(critical?3u:1u);
     for(unsigned i=0;i<3;i++)TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));

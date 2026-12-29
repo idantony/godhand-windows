@@ -644,7 +644,7 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
     emit.part=effect.model->parts;
     TM_CHECK(!gh_effect_devil_emitter_is_bound(fx,&emit));
    }
-   transform_triangle_take_component(e,&finish,b);
+   transform_triangle_take_component(e,&finish,b,&effect);
    transform_attack_component(e,&init.motion.motion,&finish,b,&effect);
    if(flags==0x01000000u){
     transform_recovery_component(e,&init.motion.motion,&finish,b,&effect);
@@ -657,7 +657,7 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
   transform_grab_component(e,&init.motion.motion,&finish,b,&effect);
   transform_counter_component(e,&init.motion.motion,&finish,b,&effect);
   transform_recovery_component(e,&init.motion.motion,&finish,b,&effect);
-  transform_heat_take_component(e,&finish,b);
+  transform_heat_take_component(e,&finish,b,&effect);
   if(flags==0x02000000u||flags==0x01000000u){
    gh_game_effects *previous=e->b.effects;e->b.effects=fx;
    gh_effect_view rows;

@@ -2,6 +2,61 @@
 #define GH_GAME_ENEMY_HIT_REACTION_H
 #include "../assets/elf_file_span.h"
 
+/* Original switch tables contain labels, not callable functions. A missing
+ * segment differs from an out-of-range selector taking the default arm. */
+static inline uint32_t gh_enemy_switch_target(const void *elf, size_t size, uint32_t table, unsigned count,
+                                              unsigned index, uint32_t fallback)
+{
+  if (index >= count)
+    return fallback;
+  const uint8_t *rows = gh_elf_file_span(elf, size, table, count * sizeof(uint32_t));
+  return rows ? gh_elf_le32(rows + 4 * index) : 0;
+}
+
+static inline uint32_t gh_enemy_live_target(const void *elf, size_t size, unsigned effect)
+{
+  return gh_enemy_switch_target(elf, size, 0x431780, 0x55, effect - 1u, 0x20bd6c);
+}
+
+/* 24BF40 dispatches by dependency before accessing any scene geometry. */
+static inline int gh_enemy_needs_wall_ray(const void *elf, size_t size, unsigned dependency)
+{
+  switch (gh_enemy_switch_target(elf, size, 0x43d870, 0x77, dependency - 0x208u, 0x24bf6c)) {
+  case 0x24c028:
+    return 0;
+  case 0x24bf6c:
+    return 1;
+  default:
+    return -1;
+  }
+}
+
+/* 20BD7C and 20BEF0 run after 24BF20 declines the collision. The same
+ * exceptional families branch differently for the two sets of hits. */
+static inline uint32_t gh_enemy_standing_action(uint32_t target, unsigned effect, unsigned dependency,
+                                                uint32_t prior, unsigned sequence, int stunned)
+{
+  const int strong = stunned || (sequence & 0x100u);
+  const int exceptional = dependency == 0x226 || dependency - 0x20fu < 3u || dependency - 0x270u < 5u;
+  if (target == 0x20bd6c) {
+    if (exceptional)
+      return 0x04000801u;
+    return strong || effect - 2u < 4u ? 0x101u : 1u;
+  }
+  if (target != 0x20bee0)
+    return 0;
+  if (dependency == 0x260 || dependency - 0x264u < 2u)
+    return 1u;
+  if (strong || exceptional) {
+    if ((prior & 0xffffu) == 0x701 && (sequence & 4u))
+      return prior;
+    return effect == 0x11 || effect == 0x16 ? 0x01000701u : 0x701u;
+  }
+  if (effect == 0x15 || effect == 0x16)
+    return effect == 0x16 ? 0x01000201u : 0x201u;
+  return 0x101u;
+}
+
 /* 20B9C0 and 20BB54 share the final action writes. The caller has
  * already handled the collision, HP debit and any recovery draws. Read
  * selector data from the original tables. Never invoke a guest address. */
@@ -10,16 +65,11 @@ static inline uint32_t gh_enemy_hit_action(const uint8_t *elf, size_t elf_size, 
 {
   if (!p)
     return 0;
-  uint32_t target = airborne ? 0x20b9f0 : 0x20bc2c;
-  if (effect - 1u < 0x55u) {
-    const uint8_t *rows = gh_elf_file_span(elf, elf_size, airborne ? 0x4314c0 : 0x431620, 0x55 * 4);
-    if (!rows)
-      return 0;
-    target = gh_elf_le32(rows + 4 * (effect - 1u));
-    /* Reject a corrupt row pointing into the other dispatch. */
-    if (target != 0x20ca88 && (target < 0x20bb40) != !!airborne)
-      return 0;
-  }
+  const uint32_t target = gh_enemy_switch_target(elf, elf_size, airborne ? 0x4314c0 : 0x431620, 0x55,
+                                                 effect - 1u, airborne ? 0x20b9f0 : 0x20bc2c);
+  /* Reject a corrupt row pointing into the other dispatch. */
+  if (target != 0x20ca88 && (target < 0x20bb40) != !!airborne)
+    return 0;
 
   unsigned action, variant = 0;
   switch (target) {

@@ -11391,9 +11391,10 @@ static int core_critical_sequence(const struct voice *v)
   * resource witness even after 25F1F0 advances the actor's step. */
  const int transform_amplified=registered_transform_critical_source(v)&&
     h(actor+0x2fe)==0x220&&stamp==0xff&&dependency==model->enemy_entry->request.dependency_kind&&
-    ((dependency==0x220&&(w(actor+0x2f4)==0x0101u||gh_enemy_transform_lethal_critical_post(model)))||
+    ((dependency==0x220&&(w(actor+0x2f4)==0x0101u||gh_enemy_transform_critical_fall(model)||
+                         gh_enemy_transform_lethal_critical_post(model)))||
      (dependency==0x221&&model->root.size>=0x17b8&&gh_enemy_entry_r101_devil_matches(model->enemy_entry,actor)&&
-      (w(actor+0x2f4)==0x0101u||gh_enemy_transform_takeoff_hit(model))&&
+      (w(actor+0x2f4)==0x0101u||gh_enemy_transform_critical_fall(model))&&
       w(actor+0x17b4)==24&&h(actor+0x54a)&&
       w(actor+0x17ac)==h(actor+0x54a)+24u));
  /* 20BC2C selects 0301 for the lethal Give19 launch before 271D5C

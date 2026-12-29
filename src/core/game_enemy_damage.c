@@ -5778,9 +5778,12 @@ static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
       issued_motion_interval(m,p,0xfec,0xff0,10,mirror,5,0x900)));
  if(post){
     const unsigned prior=word(p+0x17ac),debit=grab&&(seq&0x100u)?24u:12u;
-    const int rising_grab=grab&&seq==0x920&&action==0x701;
-    if(!prior||prior>half(p+0x548)||word(p+0x17b4)!=debit||
-       (hp?((action!=0x101&&action!=0x20101&&!rising_grab)||prior!=hp+debit):(action!=0x701||prior>debit)))return 0;
+    /* 20BF38 forces the fall on this dependency even without stun.
+     * A later phase may still be consuming the prior front recoil. */
+    if (!prior || prior > half(p + 0x548) || word(p + 0x17b4) != debit ||
+        (hp ? ((action != 0x701 && action != 0x20101) || prior != hp + debit)
+            : (action != 0x701 || prior > debit)))
+      return 0;
  }
  if(grab)return 1;
  /* The evade ends before the idle rebind, leaving the D08
@@ -8270,9 +8273,6 @@ gh_actor_motion_status gh_enemy_counter_heat_002a9978(gh_enemy_actor *enemy, uin
 }
 static gh_actor_motion_status first_punch_wall(gh_game_scene_tables *actors,const uint8_t *p,uint32_t *frontier)
 {
-    /* 24BF40 indexes 43D870 by dependency - 208. MD3's 43D88C and
-     * both devil entries return at 24C028 before the scene ray. */
-    if(word(p+0x564)==0x20f||word(p+0x564)==0x220||word(p+0x564)==0x221)return GH_ACTOR_MOTION_OK;
     if(!actors)return stop(frontier,0x131e10);
     gh_scene_ray_report wall = {0};
     gh_scene_ray_request ray = {.mask = 1, .report_limit = 1, .segmented = 1,
@@ -8301,6 +8301,34 @@ static gh_actor_motion_status first_punch_wall(gh_game_scene_tables *actors,cons
         if (word(wall.attributes + 4) & 0x120u) return stop(frontier, 0x1f8180);
     }
     return GH_ACTOR_MOTION_OK;
+}
+
+/* The Take authenticates the hit and resolves counters first. The
+ * surviving standing path is shared by ordinary and transformed actors.
+ * Do not issue a reaction until the wall ray has completed. */
+static gh_actor_motion_status finish_standing_hit(gh_enemy202_hit_call *call, const gh_enemy_entry *entry,
+                                                  gh_game_scene_tables *actors, unsigned effect,
+                                                  uint32_t *frontier)
+{
+  uint8_t *p = entry->object.view.bytes;
+  const gh_enemy_entry_bindings *b = &entry->b;
+  const unsigned dependency = word(p + 0x564);
+  const uint32_t target = gh_enemy_live_target(b->boot_elf, b->boot_elf_bytes, effect);
+  if (target != 0x20bd6c && target != 0x20bee0)
+    return stop(frontier, 0x20bd64);
+  const int ray = gh_enemy_needs_wall_ray(b->boot_elf, b->boot_elf_bytes, dependency);
+  if (ray < 0)
+    return stop(frontier, 0x24bf64);
+  if (ray) {
+    const gh_actor_motion_status status = first_punch_wall(actors, p, frontier);
+    if (status)
+      return status;
+  }
+  put(p + 0x2f4, gh_enemy_standing_action(target, effect, dependency, word(p + 0x2f4), half(p + 0x3ac),
+                                          number(p + 0x17cc) > 0));
+  call->reacted = 1;
+  call->phase = 5;
+  return GH_ACTOR_MOTION_OK;
 }
 
 static int r101_scenery_reaction_enemy(const gh_enemy_actor *enemy, const uint8_t *actor)
@@ -11840,12 +11868,7 @@ static gh_actor_motion_status em56_live_square(gh_enemy202_hit_call *call, gh_en
       original_d140_step(call, enemy, body, player, rank, &selected, frontier);
   if (result || selected)
     return result;
-  /* 431780[6] -> 20BD6C. 43D9A8 sends EM56's wall probe
-     * directly to 24C028. 26F1D8 distinguishes light and heavy hurt. */
-  put(p + 0x2f4, resist > 0 ? 0x101u : 1u);
-  call->reacted = 1;
-  call->phase = 5;
-  return GH_ACTOR_MOTION_OK;
+  return finish_standing_hit(call, &enemy->entry, enemy->b.actors, half(body->bytes + 0x46), frontier);
 }
 
 /* 274238's default timer arm is shared by the native ordinary200..203
@@ -12127,7 +12150,12 @@ static int transform_strike_sample(const gh_enemy_entry *e,int retained)
             return arena_motion_sample_flags(m,p,0x1d68,10,mirror,0,0)||
                    arena_motion_sample_flags(m,p,0x1d70,10,mirror,0,0);
     }
-    if(word(p+0x16d4)!=0x08100400u)return 0;
+    /* Move may have dropped AT after Take and before the fall binds.
+     * Only a retained, paid knockdown can still own that opening call. */
+    if (word(p + 0x16d4) != 0x08100400u &&
+        !(retained && word(p + 0x16d4) == 0x08100000u && word(p + 0x2f4) == 0x701 &&
+          (half(p + 0x3ac) & 0x100u) && paid_unarmed_hit(p, 24)))
+      return 0;
     /* At rank five 21E760 uses +8 except for 1C28. Its sole +4
      * sequence first exposes a standing counter, then sets 0x24
      * on takeoff. Never count an airborne sample as a standing hit. */
@@ -12194,13 +12222,28 @@ int gh_enemy_transform_takeoff_hit(const gh_actor_model *model)
         word(p+0x17b4)==24&&transform_takeoff_sample(entry);
 }
 
+/* A live amplified kick reaches the same fall from a strike as from
+ * takeoff. Keep the interrupted C1 and paid contact as the proof until
+ * the fall binds its own animation. */
+int gh_enemy_transform_critical_fall(const gh_actor_model *model)
+{
+  if (!gh_enemy_entry_model_is_registered(model) || !model->enemy_entry->b.init ||
+      model->root.size < 0x1944)
+    return 0;
+  const gh_enemy_entry *e = model->enemy_entry;
+  const uint8_t *p = model->root.bytes;
+  return word(p + 0x2f4) == 0x701 && (half(p + 0x3ac) & 0x100u) && half(p + 0x54a) &&
+         paid_unarmed_hit(p, 24) &&
+         (gh_enemy_transform_takeoff_hit(model) || transform_strike_sample(e, 1));
+}
+
 static int transform_critical_kick(const gh_enemy_entry *e,const gh_enemy202_hit_call *call,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
     const uint8_t *p=e->object.view.bytes;
     const unsigned hp=half(p+0x54a),previous=word(p+0x17ac);
     const int takeoff=word(p+0x2f4)==0x701&&gh_enemy_transform_takeoff_hit(&e->initialize.model.model);
-    const int applied=hp?((takeoff||word(p+0x2f4)==0x101)&&previous==hp+24u):
+    const int applied=hp?((takeoff||word(p+0x2f4)==0x701)&&previous==hp+24u):
         (word(p+0x2f4)==0x202&&previous&&previous<=24u&&(word(p+0x16d4)&0x100000u));
     return call->effect==0x12&&call->reacted&&applied&&
         (half(p+0x3ac)&0x100u)&&word(p+0x17b4)==24&&previous<=half(p+0x548)&&
@@ -12550,12 +12593,9 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         return finish_transform_d140_counter(call,entry,rank,frontier);
     }
     if(call->phase==4){
-        /* 431824 selects20C8D8; dep220 takes20C91C directly to0101.
-         * The ordinary12 default alone probes24BF20 at20BD6C. */
-        if(call->effect!=0x2a){
-            gh_actor_motion_status status=first_punch_wall(actors,p,frontier);
-            if(status)return status;
-        }
+        if (call->effect != 0x2a)
+          return finish_standing_hit(call, entry, actors, effect, frontier);
+        /* 431824 selects 20C8D8. Dependency 220 goes directly to 0101. */
         p[0x2f4]=1;
         p[0x2f5]=1;
         p[0x2f6]=p[0x2f7]=0;
@@ -12754,11 +12794,8 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
         if(status)return status;
     }
     if(call->phase==15)return finish_transform_d140_counter(call,entry,rank,frontier);
-    if(call->phase==17){
-        gh_actor_motion_status status=first_punch_wall(actors,p,frontier);if(status)return status;
-        p[0x2f4]=1;p[0x2f5]=(uint8_t)((half(p+0x3ac)&0x100u)||number(p+0x17cc)>0);
-        p[0x2f6]=p[0x2f7]=0;call->reacted=1;call->phase=5;
-    }
+    if (call->phase == 17)
+      return finish_standing_hit(call, entry, actors, half(body->bytes + 0x46), frontier);
     return GH_ACTOR_MOTION_OK;
 }
 
@@ -14683,10 +14720,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           if (p[0x17bd] != 1 || p[0x17bc] || p[0x17ba] || p[0x17b9] || p[0x17bb] || !isfinite(facing) ||
               facing <= 2.35619449f || !isfinite(number(p + 0x17cc)))
             return stop(frontier, 0x20bce8);
-          put(p + 0x2f4, 0x04000801u);
-          call->reacted = 1;
-          call->phase = 5;
-          return GH_ACTOR_MOTION_OK;
+          return finish_standing_hit(call, &enemy->entry, enemy->b.actors, effect, frontier);
         }
         /*20BB40 tests HP before the live counter probes;431620's
          *Give07 leaf20BB80/9C writes02 because8F0 has no SEQ8 bit. */
@@ -14871,10 +14905,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             if (dependency == 0x256 && (flags & 0x100u) && effect == 7 &&
                 gh_em56_ground_contact_clip(&enemy->motion.motion) && word(p + 0x17b4) == 6 &&
                 word(p + 0x17ac) == half(p + 0x54a) + 6u && !(status & 0x40000u) && !(flags & 0x2cu)) {
-              put(p + 0x2f4, 0x101u);
-              call->reacted = 1;
-              call->phase = 5;
-              return GH_ACTOR_MOTION_OK;
+              return finish_standing_hit(call, &enemy->entry, enemy->b.actors, effect, frontier);
             }
             if(dependency==0x256)return em56_live_square(call,enemy,body,player,rank,frontier);
             if (dependency == 0x264) {
@@ -14890,10 +14921,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
               const float resistance = number(p + 0x17cc);
               if (!isfinite(resistance) || resistance > 0)
                 return stop(frontier, 0x20bd7c);
-              put(p + 0x2f4, 1u);
-              call->reacted = 1;
-              call->phase = 5;
-              return GH_ACTOR_MOTION_OK;
+              return finish_standing_hit(call, &enemy->entry, enemy->b.actors, effect, frontier);
             }
             /* Retain the committed debit at the exact unrecovered live branch. */
             return stop(frontier,0x20bce8);
@@ -14944,11 +14972,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           }
           /* 20D398, 20CD00 and 20D140 decline with flag100. Original
              * 24BF20 returns zero for dep0250 and 20BDDC selects 01/01. */
-          p[0x2f4] = p[0x2f5] = 1;
-          p[0x2f6] = p[0x2f7] = 0;
-          call->reacted = 1;
-          call->phase = 5;
-          return GH_ACTOR_MOTION_OK;
+          return finish_standing_hit(call, &enemy->entry, enemy->b.actors, effect, frontier);
         }
         if(back_circle&&!opening_skill){
             /* Give0F reaches 20C4A0 after the standing counter probes decline.
@@ -16276,29 +16300,7 @@ counter_cue:
           call->phase = 5;
           return GH_ACTOR_MOTION_OK;
         }
-        /* 43D870[20B-208], 214, 215 and 250 all select the 24C028 return. */
-        if(!selector3_square&&!boss_strike&&!r202_square&&!r104_recovery&&!r104_ordinary&&!r104_triangle){
-            gh_actor_motion_status status = first_punch_wall(enemy->b.actors,p,frontier);
-            if (status) return status;
-        }
-        p[0x2f4] = 1;
-        const int stunned = number(p + 0x17cc) > 0;
-        /* Original20BD7C..20BE0C selects the standing reaction from stun
-         * orSEQ100, then dependency. Rank, room and incoming motion are not
-         * selectors. The exceptional dependencies take01/08/variant4. */
-        const int amplified_square = effect==7&&(half(p+0x3ac)&0x100u);
-        const int exceptional_square=effect==7&&(stunned||amplified_square)&&
-            (dependency==0x226||(dependency>=0x20f&&dependency<=0x211)||
-             (dependency>=0x270&&dependency<=0x274));
-        /* 20BF04..20BFFC selects 0701 for an amplified Give12 on
-         * the ordinary dependency path, including the arena bosses. */
-        const int triangle_fall=stunned||((canonical_triangle||card_triangle||interrupted_kick||r104_triangle||md2_amplified||boss_strike)&&
-            (half(p+0x3ac)&0x100u));
-        p[0x2f5] = exceptional_square?8:triangle ? (triangle_fall ? 7 : 1) : (stunned || amplified_square ? 1 : 0);
-        p[0x2f6] = 0;
-        p[0x2f7] = exceptional_square?4:0;
-        call->reacted = 1;
-        call->phase = 5;
+        return finish_standing_hit(call, &enemy->entry, enemy->b.actors, effect, frontier);
     }
     return GH_ACTOR_MOTION_OK;
 }
@@ -16938,7 +16940,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         word(stamp10_heat_source->bytes+0x214)==0x423230;
     const gh_title_player_view *west_triangle_source=NULL;
     const int west_triangle_reaction=triangle||(take_effect==0x12&&call->effect==0x12&&
-        take_power==12&&reaction==0x0701&&!half(p+0x54a));
+        take_power==12&&reaction==0x0701&&(!half(p+0x54a)||dependency==0x20f));
     const int west_triangle_phase=!p[0x2f6]||(reaction==0x0701&&!half(p+0x54a)&&p[0x2f6]==1);
     const int west_boosted_triangle=boost_timer&&!init->heat[0x10]&&!manager_active&&west_triangle_reaction&&
         enemy->entry.b.work&&enemy->entry.b.work->room==0x100&&dependency==0x202&&

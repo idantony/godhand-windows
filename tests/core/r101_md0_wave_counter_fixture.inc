@@ -1569,7 +1569,7 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
   const int retake=clips[k].blend==2,landed=!hp&&!airborne,lethal=hp<=12;
   const int windup=at==0xfec&&!grab,ended=at==0xd08||at==0xdd0,critical=windup&&hp==37;
   const int rising=windup&&clips[k].mask==0x920;
-  const unsigned debit=critical?24:12,remaining=lethal?0:hp-debit,reaction=airborne?0x10701:(lethal||rising)?0x701:0x101;
+  const unsigned debit=critical?24:12,remaining=lethal?0:hp-debit,reaction=airborne?0x10701:0x701;
   memcpy(p,saved,actor->view.size);init->random=before;
   put(p+0x250,word(p+0x250)&~0x8000u);
   memcpy(actor->view.alias_f0,(float[]){1000,0,1000,1},16);
@@ -1660,14 +1660,12 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
    * Retry the same C1 and reject a different resource or motion pair
    * before any additional release, damage or random draw. */
   if(rising||(at==0x104c&&!clips[k].mask)||(at==0x540&&hp==25)||(at==0x784&&hp==1)){
-   const int falling=lethal||rising;
-   const unsigned reason=falling?0x253de8:0x24da80;
-   const unsigned target=falling?(mirror?0xf04:0xefc):rear?0x540:0x784;
-   if(rear)p[0x2f6]=2;
-   if(falling)put(p+0x16d0,word(p+0x16d0)|0x1000u);
+   /* 20BF38 takes the knockdown even on a light standing hit. */
+   const unsigned reason = 0x253de8, target = mirror ? 0xf04 : 0xefc;
+   put(p+0x16d0,word(p+0x16d0)|0x1000u);
    put(p+0x570,321);put(p+0x574,2);release=(turn_release_probe){.pause=1};
    gh_enemy202_move resume={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=reason,
-     .state1_phase=rear?30:7,.reaction_resource_offset=target};
+     .state1_phase=7,.reaction_resource_offset=target};
    gh_actor_motion_call *c=&resume.substate67_motion;
    for(unsigned n=0;n<2;n++){
     rc=gh_enemy202_move_00208be0(&resume,enemy,&player,elf,elf_bytes);
@@ -1675,7 +1673,7 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
     C(rc&&resume.frontier==0x306200&&release.sentinel_calls==n+1&&!m->original_call.complete&&
       c->active&&!c->complete&&c->motion_offset==word(r.bytes+target)&&
       c->candidate_offset==word(r.bytes+target+4)&&c->release_previous&&
-      c->flags==(2u*mirror+(rear?0x40u:0u))&&c->blend_frames==(falling?5u:2u));
+      c->flags==2u*mirror&&c->blend_frames==5);
     if(!n){
      const gh_actor_motion_call valid=*c;
      for(unsigned bad=0;bad<11;bad++){

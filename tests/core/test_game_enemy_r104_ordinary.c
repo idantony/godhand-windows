@@ -43,6 +43,10 @@ typedef struct {
     gh_title_player_view player;
     uint8_t actor[0x1980],player_bytes[GH_TITLE_PLAYER_BYTES],save[GH_CORE_SAVE_BYTES];
 } fixture;
+/* Fixtures borrow the original switch tables loaded by main. */
+static const uint8_t *boot_elf;
+static size_t boot_elf_size;
+
 static fixture *create_fixture(uint32_t power) {
     fixture *f=calloc(1,sizeof(*f)); CHECK(f);
     f->work.room=0x104;
@@ -69,6 +73,8 @@ static fixture *create_fixture(uint32_t power) {
     f->player=(gh_title_player_view){.bytes=f->player_bytes,.size=sizeof(f->player_bytes)};
     f->enemy.entry.object.view=(gh_title_player_view){.bytes=f->actor,.size=sizeof(f->actor),.original_vtable214=0x4479c8};
     f->enemy.entry.b.init=&f->init;
+    f->enemy.entry.b.boot_elf = boot_elf;
+    f->enemy.entry.b.boot_elf_bytes = boot_elf_size;
     f->enemy.entry.b.work=&f->work;
     f->enemy.entry.b.save=(gh_core_save_view){f->save,sizeof(f->save)};
     f->enemy.entry.request=(gh_enemy_request){.object_kind=0x203,.dependency_kind=0x250,.flags=0x80000};
@@ -328,6 +334,8 @@ int main(int argc,char **argv) {
     CHECK(argc==2);gh_disc *disc;CHECK(!gh_disc_open(argv[1],&disc));
     size_t elf_size=(size_t)gh_disc_boot_elf_size(disc),ses_size;
     uint8_t *elf=malloc(elf_size);CHECK(elf && !gh_disc_read_boot_elf(disc,0,elf,elf_size));
+    boot_elf = elf;
+    boot_elf_size = elf_size;
     uint32_t power=elf_word(elf,elf_size,0x3bc7d0);CHECK(power==3);
     CHECK(elf_word(elf,elf_size,0x4479c8+0xa8)==0 && elf_word(elf,elf_size,0x4479c8+0xac)==0x28fb88);
     check_hit(power,0);check_hit(power,1);
