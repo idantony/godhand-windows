@@ -235,7 +235,7 @@ struct voice {
  uint8_t sequence_transform_wall,sequence_transform_ranged;
  uint8_t borrowed_escape_voice;
  uint8_t registered_r700_player37;
- uint8_t sequence_em56_pair_core0,sequence_em56_release;
+ uint8_t sequence_em56_pair_core0,sequence_em56_release,sequence_player_e2;
  uint8_t sequence_default_grab; /* 1=certified original call, 2=rejected native claim */
  uint8_t r200_short_core;const gh_enemy_entry *r200_short_lender;uint32_t r200_short_handle;
  uint16_t default_grab_program;
@@ -1696,19 +1696,20 @@ static int player_literal_cc_record(const gh_sequence_sound_proof *proof)
 }
 
 /* Pin the original combo variation while the SEQ callback still owns it. */
-static int player_square_cc_record(const gh_sequence_sound_proof *proof)
+static int player_combo_record(const gh_sequence_sound_proof *proof,int literal_e2)
 {
  const gh_actor_model *model=proof->model;
  const gh_actor_motion *motion=model->motion_owner;
- if(proof->source_bank||proof->source_flags||proof->source_program!=0xca||
-    proof->variations!=4||proof->program!=0xcc||model->enemy_entry||
+ if(proof->source_bank||proof->source_flags||model->enemy_entry||
+    proof->source_program!=(literal_e2?0xe2:0xca)||
+    proof->variations!=(literal_e2?0:4)||proof->program!=(literal_e2?0xe2:0xcc)||
     model->root.size<GH_TITLE_PLAYER_BYTES||model->root.original_vtable214!=0x41d220||
     w(model->root.bytes+0x2f4)!=0x00010b00u||!motion||
     motion->b.borrowed_sequence_resource||motion->b.borrowed_resource_owner)return 0;
  const uint32_t skill=w(model->root.bytes+0x5e8);
  return !proof->bank&&motion->motion.bytes==proof->resource&&
     motion->motion.size==proof->resource_bytes&&
-    gh_player_combo_motion_ca_cue(skill,
+    (literal_e2?gh_player_combo_motion_e2_cue:gh_player_combo_motion_ca_cue)(skill,
        proof->resource,proof->resource_bytes,motion->motion.offset,
        proof->sequence_offset,proof->record_index,motion->pending_sound.sequence_record);
 }
@@ -10292,13 +10293,12 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(p+28)==0x00ff0000&&w(p+32)==5&&!w(p+36)&&w(p+40)==0xffff&&!w(p+44)&&
     w(descriptor.data)==0x3540&&w(descriptor.data+4)==11025;
  /* Skill29 SEQ9AD20 logical CORE F3 maps to PL00 row43. */
- /* Skill 52 SEQ140920 requests CORE E2, which maps to PL00 row 26. */
+ /* Authenticate the PL00 motion and SEQ at issue, before a combo can change. */
  const int em56_release_voice=em56_player_release_pcm(candidate,bank,program,p,descriptor.data);
- const int back_circle_voice=adsr2==0x5fcb&&candidate->source_owner&&bank==3&&program==26&&
+ const int combo_e2_voice=adsr2==0x5fcb&&candidate->source_owner&&bank==3&&program==26&&
     candidate->requested_bank==0&&candidate->requested_program==0xe2&&candidate->part_index==-1&&
+    candidate->sequence_player_e2&&!candidate->direct_request&&w(p)==0x001a0003u&&
     candidate->model&&candidate->model->work&&player&&
-    (candidate->model->work->room==0x103||candidate->model->work->room==0x104)&&
-    h(player+0x2f4)==0x0b00&&skill==52&&
     candidate->model->root.original_vtable214==0x41d220&&h(player+0x2fe)==0x100&&
     w(p+4)==0x000f0017&&w(p+8)==0x50&&w(p+12)==0x00210000&&
     w(p+16)==0x007f007f&&w(p+20)==0x005a0040&&!w(p+24)&&
@@ -10692,7 +10692,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int evade_voice=player_evade_award_voice(candidate,bank,program,p,descriptor.data);
  if (adsr1 != 0x80ff ||
      (adsr2 != 0x5fc0 && !r301_cannon_pcm && !finite_sequence && !evade_voice && !roulette_motion_voice && !pressure_cue &&
-      !ema2_timer_voice && !square_voice && !back_circle_voice && !em56_release_voice && !triangle_voice &&
+      !ema2_timer_voice && !square_voice && !combo_e2_voice && !em56_release_voice && !triangle_voice &&
       !r603_take && !escape_voice && !taunt_voice && !player_cc && !player_cd && !hurt_voice && !player_death &&
       !fall_grunt && !pickup_voice && !impact_voice && !em0a_attack_voice && !reaction_voice &&
       !timed_voice && !sequence_voice && !local_cue_voice && !attack_voice && !death_voice &&
@@ -14804,9 +14804,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    }
    if (em56_player_release_birth(model, origin, key))
      v->sequence_em56_release = 1;
+   if (!bank && program == 0xe2 && origin->model == model && model->motion_owner &&
+       key == &model->motion_owner->pending_sound && model->motion_owner->sequence_valid &&
+       model->motion_owner->sequence_offset == origin->sequence_offset)
+     v->sequence_player_e2 = (uint8_t)player_combo_record(origin, 1);
    if(program==0xcc)
      v->sequence_player_cc =
-         (uint8_t)(player_square_cc_record(origin) || player_literal_cc_record(origin) ||
+         (uint8_t)(player_combo_record(origin,0) || player_literal_cc_record(origin) ||
                    (!bank && origin->model == model && !origin->bank && !origin->source_bank &&
                     model->motion_owner && key == &model->motion_owner->pending_sound &&
                     origin->source_program == 0xcc && origin->program == 0xcc && !origin->source_flags &&

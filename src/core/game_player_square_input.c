@@ -121,34 +121,37 @@ gh_player_frame_status gh_player_triangle_input_00123f44(
         return GH_PLAYER_FRAME_ARGUMENT;
     }
     uint8_t *p=player->bytes;
+    unsigned set=1;
     if(p[0x61f]){
         const float angle=number(p+0x608);
         if(!isfinite(angle)){*frontier=0x123ed8;return GH_PLAYER_FRAME_NUMERIC;}
-        if(angle>2.35619449615478515625f){*frontier=0x123efc;return GH_PLAYER_FRAME_UNSUPPORTED;}
+        /* 123EFC reaches 12C084 with set four before any special flags. */
+        if(angle>2.35619449615478515625f)set=4;
     }
     const uint32_t flags=word(p+0x15f4);
     /* 123F44 tests 8000 first. 123F68 branches to 1244CC with 0D
      * before either the 20000 test or the set-one combo gate. */
-    if(!(flags&0x8000u)&&(flags&0x10000u)){
+    if(set==1&&!(flags&0x8000u)&&(flags&0x10000u)){
         p[0x2f4]=p[0x2f6]=p[0x2f7]=0;
         p[0x2f5]=0x0d;
         *original_return=1;
         return GH_PLAYER_FRAME_OK;
     }
-    if(flags&0x28000u){
+    if(set==1&&(flags&0x28000u)){
         *frontier=0x123f44;
         return GH_PLAYER_FRAME_UNSUPPORTED;
     }
-    /* 12C000(set1) returns true for the same set at/above its limit. */
-    if(half(p+0x5e2)==1&&caller_mode&&!(half(p+0x3ac)&0x20)){
+    /* 12C000(set1/set4) returns true for the same set at/above its limit. */
+    if(half(p+0x5e2)==set&&caller_mode&&!(half(p+0x3ac)&0x20)){
         int32_t maximum=0;
         if(save.bytes){
-            if(save.size<0x1f8){*frontier=0x1fb830;return GH_PLAYER_FRAME_ARGUMENT;}
-            memcpy(&maximum,save.bytes+0x1f4,4);
+            const size_t offset=0x1d0+set*0x24;
+            if(save.size<offset+4){*frontier=0x1fb830;return GH_PLAYER_FRAME_ARGUMENT;}
+            memcpy(&maximum,save.bytes+offset,4);
         }
         if((int32_t)half(p+0x5e0)>=maximum)return GH_PLAYER_FRAME_OK;
     }
-    store_half(p+0x5e2,1);
+    store_half(p+0x5e2,(uint16_t)set);
     store_half(p+0x5e0,0);
     p[0x2f4]=p[0x2f6]=p[0x2f7]=0;
     p[0x2f5]=0x0b;

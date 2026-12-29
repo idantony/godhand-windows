@@ -57,6 +57,34 @@ int main(int argc,char **argv)
     player_bytes[0x3ac]=0x20;
     C(!gh_player_square_input_00123fc8(&player,save,init,1,&result,&frontier)&&result==1&&
       word(player_bytes+0x5e0)==0x00030000);
+    /* Back Triangle precedes all neutral Triangle special branches. */
+    C(word(combo + 16) == 0x12c084 && word(save_bytes + 0x21c) == 84 && word(save_bytes + 0x240) == 85);
+    for (unsigned mode = 0; mode < 2; ++mode)
+      for (unsigned back = 0; back < 2; ++back)
+        for (unsigned current = 0; current < 2; ++current)
+          for (unsigned full = 0; full < 2; ++full)
+            for (unsigned cancel = 0; cancel < 2; ++cancel) {
+              const unsigned set = back ? 4u : 1u;
+              memset(player_bytes, 0, sizeof(player_bytes));
+              player_bytes[0x622] = 2;
+              player_bytes[0x61f] = 1;
+              put(player_bytes + 0x608, back ? 0x4016cbe5u : 0x4016cbe4u);
+              put(player_bytes + 0x15f4, back ? 0x38000 : 0);
+              put(player_bytes + 0x2f4, 0x00010b00);
+              const uint32_t prior = ((current ? set : 0u) << 16) | full;
+              put(player_bytes + 0x5e0, prior);
+              player_bytes[0x3ac] = (uint8_t)(cancel ? 0x20u : 0);
+              C(!gh_player_triangle_input_00123f44(&player, save, (int)mode, &result, &frontier) &&
+                !frontier);
+              const int blocked = mode && current && full && !cancel;
+              C(result == !blocked && word(player_bytes + 0x2f4) == (blocked ? 0x00010b00u : 0x00000b00u) &&
+                word(player_bytes + 0x5e0) == (blocked ? prior : set << 16));
+            }
+    player_bytes[0x3ac] = 0;
+    put(player_bytes + 0x5e0, 0x40001);
+    C(gh_player_triangle_input_00123f44(&player, (gh_core_save_view){save_bytes, 0x263}, 1, &result,
+                                        &frontier) == GH_PLAYER_FRAME_ARGUMENT &&
+      frontier == 0x1fb830 && word(player_bytes + 0x5e0) == 0x40001);
     /* Original Circle branch, shared by idle and interruptible callers. */
     for(unsigned mode=0;mode<2;++mode)for(unsigned back=0;back<2;++back)
     for(unsigned current=0;current<2;++current)for(unsigned exhausted=0;exhausted<2;++exhausted)

@@ -71,6 +71,8 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
         shape_class,word(p+0x1670+side*4));
     const int kick=shape_class==7&&known_side;
     const int back_circle=shape_class==6&&known_side;
+    /* 41BB70[0A] -> 10AAD0, shared 10B264 size setter on the +5D0 box. */
+    const int tall_box=shape_class==0xa&&known_side;
     /* The original jump-table case 17h at 10AE28 uses the caller's power and effect. */
     const int centered_box = shape_class == 0x17;
     /* 41BB70[16h]->10A86C, the recovered 112318 command7 producer.
@@ -80,7 +82,7 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
     /* 41BB70[2] -> 10A768 sets local (0,0,.7), then 10ADC8
      * publishes a 1.8 x .8 x 1.8 box with the original yaw vector. */
     const int strike=shape_class==2&&evade_strike_box(player);
-    if (shape_class > 1 && !strike && !kick && !back_circle && !centered_box && !command7 && !radial)
+    if (shape_class > 1 && !strike && !kick && !back_circle && !tall_box && !centered_box && !command7 && !radial)
         return stop(frontier, 0x10a608, GH_HITAREA_UNSUPPORTED);
     if (!give) return stop(frontier, 0x10a438, GH_HITAREA_ARGUMENT);
 
@@ -123,11 +125,11 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
     const float offset1[3] = {0.0f, 1.3f, 0.2f};
     const float offset2[3] = {0.0f, 0.8f, 0.2f};
     const float base_box[3] = {0.0f, 1.3f, 0.0f};
-    const float active_box[3] = {0.0f, centered_box || strike ? 0.0f : shape_class ? 0.5f : 0.9f, centered_box ? 0.0f : 0.7f};
+    const float active_box[3] = {0.0f, centered_box || strike || tall_box ? 0.0f : shape_class ? 0.5f : 0.9f, centered_box ? 0.0f : 0.7f};
     const float box_size[3] = {
-        centered_box ? 2.0f : shape_class ? 1.8f : 0.7f,
-        centered_box ? 2.0f : strike ? 0.8f : shape_class ? 1.5f : 1.0f,
-        centered_box ? 2.0f : shape_class ? 1.8f : 1.2f
+        centered_box ? 2.0f : tall_box ? 0.8f : shape_class ? 1.8f : 0.7f,
+        centered_box ? 2.0f : tall_box ? 2.2f : strike ? 0.8f : shape_class ? 1.5f : 1.0f,
+        centered_box ? 2.0f : shape_class && !tall_box ? 1.8f : 1.2f
     };
     for (unsigned i = 0; i < 5; ++i) {
         uint8_t *object = give[order[i]].bytes;

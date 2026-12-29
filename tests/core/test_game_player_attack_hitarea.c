@@ -116,12 +116,15 @@ int main(int argc,char**argv){C(argc==3);context c={0};FILE*f=fopen(argv[2],"rb"
   if(is_cylinder){
    C(w(cylinder.record+0x134)==0x3fa66666&&w(cylinder.record+0x138)==0x3e4ccccd);
    C(w(cylinder.record+0x1f4)==(attack.shape==7?0x3f333333u:0x3fc00000u));
+  }else if(attack.shape==10){
+   C(!w(box.record+0x130)&&!w(box.record+0x134)&&w(box.record+0x138)==0x3f333333);
+   C(w(box.record+0x1f0)==0x3f4ccccd&&w(box.record+0x1f4)==0x400ccccd&&w(box.record+0x1f8)==0x3f99999a);
   }else C(w(box.record+0x1f0)==(attack.shape?0x3fe66666u:0x3f333333u));
   C(w(tail.give_objects[give].bytes+0x4c)==attack.power);
   C(tail.give_objects[give].bytes[0x46]==attack.effect);
   C(tail.give_objects[give].bytes[0x44]==attack.cue&&!w(tail.give_objects[give].bytes+0x40));
   C(!gh_hitarea_object_set_active_001fd668(&tail.give_objects[give],0,&frontier));
-  if(is_cylinder){
+  if(is_cylinder||attack.shape==10){
    put(actor+0x5e8,0xff);
    C(gh_player_attack_hitarea_0010a438(&player.view,tail.give_objects,&frontier)==GH_HITAREA_UNSUPPORTED);
    C(frontier==0x10a608&&!(w(cylinder.record)&2u));
@@ -130,7 +133,7 @@ int main(int argc,char**argv){C(argc==3);context c={0};FILE*f=fopen(argv[2],"rb"
    C(frontier==0x10a608&&!(w(cylinder.record)&2u));
   }
  }
- C(side_cases==146);
+ C(side_cases==2*GH_EXPECTED_COMBO_SKILLS);
  /* The 10AE28 shape consumes both Heat and wake-up strikes in either slot. */
  for(unsigned side=0;side<2;++side){
   actor[0x3ac]=(uint8_t)(1u<<side);actor[0x1684]=(uint8_t)side;

@@ -112,7 +112,7 @@ static batch_clip expected_clip_at(unsigned index)
 }
 static void check_combo_cues(const uint8_t *pl,size_t n)
 {
- unsigned checked=0,accepted=0;
+ unsigned checked=0,accepted=0,literals=0;
  for(unsigned j=0;j<GH_EXPECTED_COMBO_SKILLS;++j){
   const batch_clip expected=expected_clip_at(j);
   const size_t motion=word(pl+expected.rows[0]);
@@ -127,6 +127,24 @@ static void check_combo_cues(const uint8_t *pl,size_t n)
     const uint8_t *record=pl+sequence+start+i*12;
     const int match=word(record)>>16==0xca&&word(record+4)==4&&!word(record+8);
     C(gh_player_combo_motion_ca_cue(expected.skill,pl,n,motion,sequence,i,record)==match);
+    const int e2 = (expected.skill == 84 && i == 0) || (expected.skill == 52 && i == 1);
+    C(gh_player_combo_motion_e2_cue(expected.skill, pl, n, motion, sequence, i, record) == e2);
+    if (e2) {
+      ++literals;
+      C(word(record) == (expected.skill == 84 ? 0x00e2000au : 0x00e2000bu));
+      C(!gh_player_combo_motion_e2_cue(37, pl, n, motion, sequence, i, record));
+      C(!gh_player_combo_motion_e2_cue(expected.skill, pl, n, motion + 1, sequence, i, record));
+      C(!gh_player_combo_motion_e2_cue(expected.skill, pl, n, motion, sequence + 1, i, record));
+      C(!gh_player_combo_motion_e2_cue(expected.skill, pl, n, motion, sequence, i ^ 1, record));
+      C(!gh_player_combo_motion_e2_cue(expected.skill, pl, sequence + start + 12 * count - 1, motion,
+                                       sequence, i, record));
+      for (unsigned k = 0; k < 12; ++k) {
+        uint8_t changed[12];
+        memcpy(changed, record, sizeof(changed));
+        changed[k] ^= 1;
+        C(!gh_player_combo_motion_e2_cue(expected.skill, pl, n, motion, sequence, i, changed));
+      }
+    }
     ++checked;
     if(!match)continue;
     ++accepted;
@@ -146,7 +164,7 @@ static void check_combo_cues(const uint8_t *pl,size_t n)
    }
   }
  }
- C(checked==715&&accepted==97);
+ C(checked==727&&accepted==100&&literals==6);
 }
 static void check_saved_skill_dispatch(const gh_player_frame_bindings *original)
 {
@@ -204,7 +222,7 @@ static void check_saved_skill_dispatch(const gh_player_frame_bindings *original)
    C(!gh_actor_motion_seek_start_for_motion(&seek,call.motion.motion_offset,
        call.motion.sequence_candidate_offset,start,blend==5?7:5,0x40));
    C(!gh_actor_motion_seek_start_for_motion(&seek,call.motion.motion_offset,
-       call.motion.sequence_candidate_offset,0x40800000u,call.motion.blend_frames,0x40));
+       call.motion.sequence_candidate_offset,start^1u,call.motion.blend_frames,0x40));
    const uint32_t effect=word(p+0x1674);
    memcpy(p+0x1674,&(uint32_t){0xffff},4);
    C(!gh_actor_motion_seek_start_for_motion(&seek,call.motion.motion_offset,
@@ -233,7 +251,7 @@ static void check_saved_skill_dispatch(const gh_player_frame_bindings *original)
   C(!gh_player_square_attack_begin_00126918(&call,&b)&&retry.calls==2);
   C(call.skill==expected.skill&&word(p+0x5e8)==0x72);
  }
- C(requests==4380);
+ C(requests==4*GH_EXPECTED_COMBO_SKILLS*5*3);
  check_combo_cues(b.resource,b.resource_bytes);
  C(!gh_player_combo_motion_supported(53)&&!gh_player_combo_motion_supported(0xff));
  C(!gh_player_combo_motion_alias(53,52)&&!gh_player_combo_motion_alias(100,29));
@@ -365,7 +383,7 @@ int main(int argc,char**argv){
    if(begin)fprintf(stderr,"batch begin skill%u style%u status%d frontier%08X\n",clip->skill,style,begin,call.frontier);
    if(begin){++batch_failures;goto release_fixture;}
    C(call.stage==2&&call.skill==clip->skill&&backend.begins==2);
-   C(num(raw+0x430)==(clip->start==0x40a00000u?5.0f:clip->start?1.0f:0.0f));
+   C(word(raw+0x430)==clip->start);
    const size_t row=clip->rows[style<3?1:style==3?2:3];
    C(backend.motion.sequence_offset==word(pl+row));
    C(backend.motion.sequence_valid==(row!=clip->rows[0]));
@@ -475,7 +493,7 @@ int main(int argc,char**argv){
     !gh_heap_used(heap)&&!gh_heap_destroy(heap));
   free(init);
  }
- C(!batch_failures&&batch_completed==365);
+ C(!batch_failures&&batch_completed==5*GH_EXPECTED_COMBO_SKILLS);
  C(!memcmp(pl,copy,pn));free(copy);free(elf);free(pl);free(room_bytes);
  puts("PASS actual PL00 neutral Triangle skill29 and Square skill0, original motion, SEQ strike windows and FEnv");
  return 0;

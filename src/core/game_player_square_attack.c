@@ -82,6 +82,8 @@ static const combo_motion cases[]={
  {{76},1,{0x770,0x778,0x77c,0x774},0x128b18,0x0,{0x0,0x0},{0x2d,0x2d},{0xa,0xa},0},
  {{73},1,{0x740,0x748,0x74c,0x744},0x128d28,0x0,{0x6,0x6},{0x6,0x6},{0xa,0xa},0},
  {{79},1,{0x7a0,0x7a8,0x7ac,0x7a4},0x128eac,0x0,{0x0,0x0},{0x5,0x5},{0xa,0xa},0},
+ {{84},1,{0x93c,0x944,0x948,0x940},0x129148,0x40800000,{0x0,0x0},{0x2d,0x2d},{0xa,0xa},0},
+ {{85},1,{0xb4,0xbc,0xc0,0xb8},0x129250,0x0,{0xa,0xa},{0x8,0x8},{0xa,0xa},0},
  {{92},1,{0x880,0x888,0x88c,0x884},0x1292cc,0x0,{0x0,0x0},{0x3,0x3},{0x64,0x64},0},
  {{93},1,{0x890,0x898,0x89c,0x894},0x129348,0x0,{0x0,0x0},{0x4,0x4},{0x64,0x64},0},
 };
@@ -108,7 +110,7 @@ int gh_player_combo_motion_alias(uint32_t skill,uint32_t known_skill)
 /* 1269E0 selects one SEQ for the equipped skill. Some skills share an
  * MTB3 but use unrelated SEQs. Match the actual cue in that style, including
  * its authored frame and slot, before any deferred voice can outlive it. */
-int gh_player_combo_motion_ca_cue(uint32_t skill,
+static int combo_motion_record(uint32_t skill,
  const uint8_t *resource,size_t bytes,size_t motion,size_t sequence,size_t index,
  const uint8_t record[12])
 {
@@ -126,8 +128,24 @@ int gh_player_combo_motion_ca_cue(uint32_t skill,
  if(memcmp(seq,"SEQ",4)||seq[0x1a]!=1)return 0;
  const size_t offset=half(seq+12),count=half(seq+14);
  if(offset<0x20||offset>bytes-sequence||count>(bytes-sequence-offset)/12||index>=count)return 0;
- return (word(record)&0xffff0000u)==0x00ca0000u&&word(record+4)==4&&!word(record+8)&&
-    !memcmp(seq+offset+index*12,record,12);
+ return !memcmp(seq + offset + index * 12, record, 12);
+}
+
+int gh_player_combo_motion_ca_cue(uint32_t skill, const uint8_t *resource, size_t bytes, size_t motion,
+                                  size_t sequence, size_t index, const uint8_t record[12])
+{
+  return combo_motion_record(skill, resource, bytes, motion, sequence, index, record) &&
+         (word(record) & 0xffff0000u) == 0x00ca0000u && word(record + 4) == 4 && !word(record + 8);
+}
+
+int gh_player_combo_motion_e2_cue(uint32_t skill, const uint8_t *resource, size_t bytes, size_t motion,
+                                  size_t sequence, size_t index, const uint8_t record[12])
+{
+  /* 129148 and 127D24 issue the same literal voice from different SEQs. */
+  return ((skill == 84 && index == 0) || (skill == 52 && index == 1)) &&
+         combo_motion_record(skill, resource, bytes, motion, sequence, index, record) &&
+         word(record) == (skill == 84 ? 0x00e2000au : 0x00e2000bu) && !word(record + 4) &&
+         !word(record + 8);
 }
 
 int gh_player_combo_motion_shape_supported(uint32_t skill,unsigned side,
