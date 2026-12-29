@@ -40,30 +40,43 @@ static int registered_devil_square_rear(const gh_enemy202_move *s, const uint8_t
   return leaf && word(leaf) == 0x24d374;
 }
 
-/* The rear Square's issued540 remains its actual chooser capability;
- * a completed old interrupting clip or changed debit cannot stand in. */
-static int registered_devil_square_rear_motion(const gh_enemy202_move *s, const uint8_t *p)
+/* One issued reaction survives the caller's AI changes. 24E974 binds
+ * rear540;24ECDC/24ECEC then call274238/262AA8 without another C1.
+ * Authenticate that source once for recovery, chooser, stun and body tail.
+ * Return1 for front,2 for rear. This is NOT a new-hit/packed-state gate. */
+static int registered_devil_retained_reaction(const gh_enemy202_move *s)
 {
-  if (!registered_devil_square_rear(s, p))
+  if (!s || !s->runtime.entry || !s->runtime.motion)
     return 0;
-  const uint32_t start = s->runtime.motion->start_frame_bits;
-  return (!start || start == 0x41200000u) &&
-         runtime_motion_invocation(s, start, 2, 0x40u | 2u * p[0x17c3], 1, 1) &&
-         bound_recovery_row(s, 0x540);
+  const uint8_t *p = s->runtime.entry->object.view.bytes;
+  if (!registered_devil_reaction_owner(s, p))
+    return 0;
+  uint32_t caller = s->pending_ai_pc;
+  /* A fresh Move has not selected its original state1 callee yet. */
+  if (!caller) {
+    if (half(p + 0x2f4) == 1)
+      caller = 0x24c3c8;
+    else if (half(p + 0x2f4) == 0x101)
+      caller = 0x24da80;
+  }
+  if (caller != 0x24c3c8 && caller != 0x24da80)
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const unsigned mirror = 2u * p[0x17c3], start = m->start_frame_bits;
+  if (!runtime_motion_invocation(s, start, 2, m->flags, 1, 1))
+    return 0;
+  if (m->flags == (0x40u | mirror) && (!start || start == 0x41200000u) && bound_recovery_row(s, 0x540))
+    return 2;
+  if (start || m->flags != mirror)
+    return 0;
+  if (caller == 0x24da80)
+    return bound_recovery_row(s, 0x1d08) ? 1 : 0;
+  return (bound_recovery_row(s, 0x1cf8) || bound_recovery_row(s, 0x1d00)) ? 1 : 0;
 }
-
 static int registered_devil_rear_pair(const gh_enemy202_move *s,const uint8_t *p)
 {
-    return registered_devil_resource(s)&&s->runtime.entry->object.view.bytes==p&&
-        p[0x17c3]<=1&&runtime_motion_invocation(s,0,2,0x40u|2u*p[0x17c3],1,1)&&
-        bound_recovery_row(s,0x540);
-}
-
-static int registered_devil_front_motion(const gh_enemy202_move *s)
-{
- return (s->pending_ai_pc==0x24c3c8||s->pending_ai_pc==0x24da80)&&
-    registered_devil_resource(s)&&
-    gh_actor_motion_bound_transform_front(s->runtime.motion,s->pending_ai_pc==0x24da80);
+ return s&&s->runtime.entry&&s->runtime.entry->object.view.bytes==p&&
+    registered_devil_retained_reaction(s)==2;
 }
 /* Both real23AFD8 C1 invocations, retained through their sampler/chooser. */
 static int registered_devil_counter_pair(const gh_enemy202_move *s)
@@ -247,7 +260,7 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
     const float guard=number(word(p+0x17cc));
     const int registered=idle_caller?registered_devil_idle_motion(s):
         (registered_devil_locomotion(s,0x213ea8)||registered_devil_retreat_motion(s)||registered_devil_attack_motion(s)||
-         registered_devil_front_motion(s)||registered_devil_square_rear_motion(s,p)||
+         registered_devil_retained_reaction(s)||
          registered_devil_counter_motion(s)||registered_devil_air_landing(s)||
          registered_devil_combo_motion(s,p));
     if ((entry->transform_owner && !registered) ||
@@ -264,8 +277,9 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
          * applies in200/204;274F50 returns0 for dep!=21C;26E458/6B0
          * apply only in204/501;445970[220-208] is26E698's zero.
          * None consumes or tests53B on this original invocation. */
-        (manager[0x53b] && !(registered && work->room == 0x101 && entry->transform_owner &&
-                             entry->request.dependency_kind == 0x220)) ||
+        /* This registered invocation does not read53B. Keep the unknown
+         * legacy domain stopped without an unrelated room exception. */
+        (manager[0x53b] && !registered) ||
         manager[0x53d] || manager[0x5b5] ||
         /*262B44 calls26E258 for the live explosive warning at530.
          *4457B0[220..222-20A] all select26E310's literal zero return:

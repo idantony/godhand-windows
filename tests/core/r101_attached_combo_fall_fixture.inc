@@ -169,8 +169,37 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
   if(!frame){
    CHECK(move.death_effect_create.complete&&move.death_effect_create.count==6&&
       move.death_effect_create.request.index==0x2f+side);
+   /* This actor was loaded through the real EMS/resource managers;
+    * these six views come from the native 253DE8 producer above. */
+   CHECK(gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model));
    for(unsigned i=0;i<6;i++){
     gh_effect_emitter_view v;CHECK(!gh_effect_create_emitter_at(fx,i,&v)&&gh_effect_knockdown_emitter_is_bound(&v));
+    CHECK(v.creator == fx && v.creator_identity && v.serial && v.initialized &&
+          v.model == &entry->initialize.model.model &&
+          v.record.bytes == move.death_effect_create.est.bytes + 16 + i * 0x2f0);
+    const gh_object_view issued_resource = entry->resource;
+    const gh_game_mt before_epoch = init->random;
+    uint8_t emitted[0x260];
+    memcpy(emitted, v.payload, sizeof(emitted));
+    for (unsigned bad_epoch = 0; bad_epoch < 2; bad_epoch++) {
+      if (!bad_epoch)
+        ++entry->resource.source.generation;
+      else
+        ++entry->resource.source.owner_identity;
+      CHECK(!gh_enemy_entry_model_has_registered_resource(v.model));
+      gh_effect_emitter_view still_issued;
+      CHECK(!gh_effect_create_emitter_at(fx, i, &still_issued) && still_issued.serial == v.serial &&
+            still_issued.creator_identity == v.creator_identity &&
+            still_issued.record.bytes == v.record.bytes);
+      for (unsigned retry = 0; retry < 2; retry++)
+        CHECK(!gh_effect_knockdown_emitter_is_bound(&v) &&
+              !gh_effect_knockdown_emitter_is_bound(&still_issued) &&
+              !memcmp(emitted, v.payload, sizeof(emitted)) &&
+              !memcmp(&before_epoch, &init->random, sizeof(before_epoch)));
+      entry->resource = issued_resource;
+      CHECK(gh_enemy_entry_model_has_registered_resource(v.model) &&
+            gh_effect_knockdown_emitter_is_bound(&v));
+    }
    }
   }
   if(!detach&&frame==2)CHECK(!check_md1_retake(enemy,&player->view,held));

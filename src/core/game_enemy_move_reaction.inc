@@ -2,8 +2,7 @@
 
 static gh_actor_motion_status triangle_recovery_00274238(gh_enemy202_move *s,uint8_t *p)
 {
-    const int transform=!s->enemy&&(registered_devil_front_motion(s)||
-        registered_devil_square_rear_motion(s,p));
+    const int transform=registered_devil_retained_reaction(s);
     if(!s->enemy&&!transform)return stop(s,0x274238,GH_ACTOR_MOTION_UNSUPPORTED);
     const gh_enemy_entry *entry=s->enemy?&s->enemy->entry:s->runtime.entry;
     uint32_t pc=0;
@@ -943,10 +942,7 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
     gh_game_init_state *init=owner->b.init;
     gh_actor_motion *motion=runtime->motion;
     uint32_t pc=0;
-    const int devil=!s->enemy&&(owner->b.work->room==0x100||gh_enemy_entry_has_registered_transform_resource(owner))&&
-        owner->request.object_kind==0x220&&owner->request.dependency_kind==0x220&&
-        owner->request.entry_number==0xff&&word(p+0x214)==0x4479c8&&
-        half(p+0x2fe)==0x220&&word(p+0x564)==0x220&&half(p+0x640)==0xff&&
+    const int devil=registered_devil_reaction_owner(s,p)&&
         !p[0x1650]&&!word(p+0x16c4)&&positive_hp(p)&&!p[0x2f7]&&
         half(p+0x2f4)==0x0101&&(p[0x2f6]==2||p[0x2f6]==3);
     if(!s->enemy&&!devil)return stop(s,0x24e95c,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1108,7 +1104,6 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
         }
     }
     if(s->state1_phase==36){
-        if(devil)return stop(s,0x274238,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_actor_motion_status status=triangle_recovery_00274238(s,p);
         if(status)return status;
         s->state1_phase=17;
@@ -2375,7 +2370,7 @@ rear_reaction:
     const int card_stun=linked_front&&(front_stun||(s->state1_phase==25&&number(word(p+0x17cc))>0));
     const int devil_stun=devil&&triangle&&(front_stun||(s->state1_phase==25&&number(word(p+0x17cc))>0));
     if((native_stun||boss_stun||arena_stun||card_stun||devil_stun)&&(half(p+0x568)||
-       !(native_stun?1:devil_stun?registered_devil_front_motion(s):
+       !(native_stun?1:devil_stun?registered_devil_retained_reaction(s):
          card_stun?registered_front_stun_owner(s,p)&&registered_card_front_clip(s,p):
          arena_stun?registered_md2_front_stun_motion(s,p):registered_boss_front_stun_motion(s,p))||
        (word(p+0x2f4)!=0x00010101u&&(s->state1_phase<14||word(p+0x2f4)!=0x0f01u))))
@@ -2475,7 +2470,7 @@ rear_reaction:
         r203_em0b_square_response(s, p) || gh_r205_carrier_small_bound(motion) || em1a_square ||
         arena_md0_square || arena_md1_square || front_square || em56_front_reaction(s, p) || r602_front_hurt(s,p) || escort_hit ||
         boss_square || bound_em0a_square || bound_md4_square ||
-        (!triangle && devil && registered_devil_front_motion(s));
+        (!triangle && devil && registered_devil_retained_reaction(s));
     /* Matched24DA80 case1: a positive26F1D8 decrements600 before root
      * motion, including the frame270C78 selects010F. The extra positive-
      * resistance counter arm requires568; retain its unsupported boundary. */

@@ -20,7 +20,7 @@ static gh_actor_motion_status release_effect(void*ctx,const gh_title_player_view
 static unsigned attack_emitters(gh_game_effects *effects,int stopped)
 {
  unsigned count=0;for(unsigned i=0;i<256;++i){gh_effect_emitter_view v;
-  if(!gh_effect_create_emitter_at(effects,i,&v)&&v.initialized&&gh_effect_stamp19_attack_part_is_bound(&v))
+  if(!gh_effect_create_emitter_at(effects,i,&v)&&v.initialized&&gh_effect_r200_attack_emitter_is_bound(effects,&v))
    count+=(unsigned)(!!(rd(v.payload+0x114)&0x40000000u)==stopped);}
  return count;
 }
@@ -53,10 +53,38 @@ static void em02_call(const gh_bundle *room,const uint8_t *data,size_t n,const u
   gh_effect_create_bindings eb={.storage=observer.effects,.work=&work,.random=&random,.model=&model};
   C(!gh_effect_create_actor_sequence_in_room_0014fb48(&create,&request,0x3f800000,&work)&&!gh_game_effect_create_00306528(&create,&eb)&&create.complete);
   const unsigned live=attack_emitters(effects,0);C(live==4&&!attack_emitters(effects,1));const gh_game_mt before=random;
-   wr(raw+0x2f4,death?0x00000102:landing?0x00020801:0x00020a01);raw[0x17c3]=(uint8_t)mirror;wr(raw+0x548,target?0x0000004a:0x0006004a);
-   wr(raw+0x17b4,death?10:0);
-   const size_t row=rows[target],motion=rd(data+row),seq=rd(data+row+4);gh_actor_motion_call call={0};
-   const uint32_t blend_frames=death?5:landing?3:0,duration=death?0x40a00000:landing?0x40400000:0;
+  /* All four 58:2D rows stay attached after the original attack.
+   * Changing placement data cannot rescue a stale emitter. */
+  raw[0x640] = 0xe3;
+  raw[0x1650] = 0x79;
+  C(attack_emitters(effects, 0) == live);
+  for (unsigned i = 0; i < live; i++) {
+    gh_effect_emitter_view v;
+    C(!gh_effect_create_emitter_at(effects, i, &v) && gh_effect_r200_attack_emitter_is_bound(effects, &v));
+    gh_effect_emitter_view stale = v;
+    stale.serial++;
+    C(!gh_effect_r200_attack_emitter_is_bound(effects, &stale));
+    stale = v;
+    stale.creator_identity++;
+    C(!gh_effect_r200_attack_emitter_is_bound(effects, &stale));
+    stale = v;
+    stale.part = model.parts + 14;
+    C(!gh_effect_r200_attack_emitter_is_bound(effects, &stale));
+  }
+  raw[0x640] = 19;
+  raw[0x1650] = 0;
+  wr(raw + 0x2f4, death ? 0x00000102 : landing ? 0x00020801 : 0x00020a01);
+  raw[0x17c3] = (uint8_t)mirror;
+  wr(raw + 0x548, target ? 0x0000004a : 0x0006004a);
+  wr(raw + 0x17b4, death ? 10 : 0);
+  const size_t row = rows[target], motion = rd(data + row), seq = rd(data + row + 4);
+  gh_actor_motion_call call = {0};
+  const uint32_t blend_frames = death     ? 5
+                                : landing ? 3
+                                          : 0,
+                 duration = death     ? 0x40a00000
+                            : landing ? 0x40400000
+                                      : 0;
   observer.block0=1;const unsigned attempts=observer.calls;
    C(!gh_actor_motion_call_open_parameters_002a8578(&call,&current,&b,motion,seq,0,blend_frames,(uint16_t)(mirror*2),!skip));
   if(skip){

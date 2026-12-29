@@ -37,6 +37,36 @@ static int state2(void*p,gh_game_loop*l){context*c=p;(void)l;c->calls[2]++;retur
 static int state3(void*p,gh_game_loop*l){context*c=p;(void)l;c->calls[3]++;return gh_game_services_state3(c->services);}
 static void warm_stage_reentry(context *c){
  gh_game_services_scene_view scene;CHECK(!gh_game_services_get_scene_view(c->services,&scene));
+ /* A pending SetEffect cursor cannot be rebound to a later call,
+  * another owner or an actor-attached ABI. Refusal must not consume MT. */
+ {
+   gh_game_mt before = c->bindings.init->random;
+   gh_effect_create_call call = {0};
+   uint32_t pc = 99;
+   const gh_effect_create_request request = {.bank = 1, .index = 6, .mode = -1, .selector = -1};
+   CHECK(!gh_effect_create_begin(&call, &request));
+   gh_effect_create_call saved = call;
+   CHECK(gh_game_services_set_effect_00306528(c->services, &call, 1, 7, &pc) == GH_EFFECT_ARGUMENT && !pc &&
+         !memcmp(&call, &saved, sizeof(call)));
+   CHECK(gh_game_services_set_effect_00306528(c->services, &call, 0, 6, &pc) == GH_EFFECT_ARGUMENT &&
+         !memcmp(&call, &saved, sizeof(call)));
+   call.request.actor = &scene.title_player->view;
+   saved = call;
+   CHECK(gh_game_services_set_effect_00306528(c->services, &call, 1, 6, &pc) == GH_EFFECT_ARGUMENT &&
+         !memcmp(&call, &saved, sizeof(call)));
+   call.request.actor = NULL;
+   call.random_identity = &before;
+   saved = call;
+   CHECK(gh_game_services_set_effect_00306528(c->services, &call, 1, 6, &pc) == GH_EFFECT_ARGUMENT &&
+         !memcmp(&call, &saved, sizeof(call)));
+   call.random_identity = NULL;
+   call.identity = NULL;
+   saved = call;
+   CHECK(gh_game_services_set_effect_00306528(c->services, &call, 1, 6, &pc) == GH_EFFECT_ARGUMENT &&
+         !memcmp(&call, &saved, sizeof(call)));
+   CHECK(gh_game_services_set_effect_00306528(NULL, &call, 1, 6, &pc) == GH_EFFECT_ARGUMENT &&
+         !memcmp(&before, &c->bindings.init->random, sizeof(before)));
+ }
  gh_game_cockpit *cockpit=scene.cockpit;gh_game_children *children=*c->bindings.children;
  gh_stage_textures *textures=c->bindings.stage->textures;gh_stage_texture_cursor cursor,before_cursor;
  CHECK(!gh_stage_texture_cursor_get(textures,&before_cursor));

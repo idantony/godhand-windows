@@ -2549,8 +2549,12 @@ int gh_actor_motion_bound_transform_air(const gh_actor_motion *m,int landed)
 
 int gh_actor_motion_bound_transform_fall(const gh_actor_motion *m)
 {
- return bound_zero_start_call(m,5)&&!m->flags&&
-    registered_transform_row(&m->b,0x5e0,m->motion.offset,m->sequence_offset);
+  if (!bound_zero_start_call(m, 5) || !m->b.model || m->b.model->root.size <= 0x17c3 ||
+      !m->b.model->root.bytes || m->b.model->root.bytes[0x17c3] > 1 ||
+      m->flags != 2u * m->b.model->root.bytes[0x17c3])
+    return 0;
+  return registered_transform_row(&m->b, 0x5e0, m->motion.offset, m->sequence_offset) ||
+         registered_transform_row(&m->b, 0x5e8, m->motion.offset, m->sequence_offset);
 }
 
 int gh_actor_motion_bound_transform_recoil(const gh_actor_motion *m,int landing)
@@ -4174,6 +4178,16 @@ if(gh_r500_em0e_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
      flags==(root[0x17c3]?2u:0u)&&blend==(root[0x2f6]?0u:3u)&&
      motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
  }
+ /* 253EBC..253ECC XORs the side and reads276468 for220/221/222
+  * exactly as for the ordinary actors. Authenticate the own pair before
+  * the generic mirrored-bind guard; the Move caller owns paid admission. */
+ if (!start && blend == 5 && root && b->model->root.size > 0x17c3 && half(root + 0x2f4) == 0x701 &&
+     root[0x2f6] <= 1 && root[0x2f7] <= 1 && root[0x17c3] <= 1 && flags == 2u * root[0x17c3] &&
+     !rd(root + 0x6ec)) {
+   const size_t row = (root[0x2f7] ^ root[0x17c3]) ? 0x5e8u : 0x5e0u;
+   if (registered_transform_row(b, row, motion, candidate))
+     return 1;
+ }
  if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&root[0x17c3]==1&&
     rd(root+0x2f4)==0x02002300&&b->resource_bytes>=0x1ce8){
   const size_t row=half(root+0x54a)>half(root+0x548)/2?0x1cd0:0x1cdc;
@@ -4184,7 +4198,9 @@ if(gh_r500_em0e_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(flags==2&&!start&&blend==3&&root&&b->model->root.size>0x17c3&&root[0x17c3]==1&&
     rd(root+0x2f4)==0x1401&&registered_transform_row(b,0x618,motion,candidate))return 1;
  if(flags==2&&!start&&blend==3&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
-    half(root+0x2f4)==0x0e01&&!root[0x2f7]&&rd(root+0x17b4)==80&&
+    half(root+0x2f4)==0x0e01&&!root[0x2f7]&&
+    (rd(root+0x17b4)==80||
+     ((rd(root+0x17b4)==12||rd(root+0x17b4)==24)&&gh_enemy_paid_hit(root,rd(root+0x17b4))))&&
     (!root[0x2f6]||root[0x2f6]==2)){
   const size_t row=(root[0x2f6]?0x1d40:0x1ce8)+((half(root+0x3ac)&0x200u)?0:8);
   if(registered_transform_row(b,row,motion,candidate))return 1;

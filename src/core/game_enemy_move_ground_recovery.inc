@@ -259,7 +259,7 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s, cons
 
 static int registered_devil_wait(const gh_enemy202_move *, const uint8_t *);
 static int registered_transform_fade(const gh_enemy202_move *, const uint8_t *);
-static int registered_devil_front_motion(const gh_enemy202_move *);
+static int registered_devil_retained_reaction(const gh_enemy202_move *);
 static int registered_devil_counter_motion(const gh_enemy202_move *);
 static int card_attack_ended(const gh_actor_motion *, const uint8_t *, unsigned, unsigned);
 
@@ -659,7 +659,7 @@ static int ground_pitch_caller(const gh_enemy202_move *s, const uint8_t *p)
     return s->dispatch_pc == 0x24c0f0 && s->wait_resource.owner &&
            ((s->pending_ai_pc == 0x257e90 && registered_devil_wait(s, p) &&
              bound_recovery_row(s, s->reaction_resource_offset)) ||
-            registered_devil_front_motion(s) || registered_devil_recoil_motion(s) ||
+            registered_devil_retained_reaction(s) || registered_devil_recoil_motion(s) ||
             (s->pending_ai_pc == 0x259a88 && registered_transform_flip(s, p)));
   const gh_boot_work *work = s->runtime.entry->b.work;
   if (s->dispatch_pc == 0x24c0f0 && (s->pending_ai_pc == 0x257948 || s->pending_ai_pc == 0x259a88) &&

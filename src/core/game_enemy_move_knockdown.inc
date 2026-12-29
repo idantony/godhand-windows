@@ -158,25 +158,34 @@ static int registered_transform_wait_hit(const gh_enemy202_move *s,const uint8_t
 
 static int registered_transform_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(s->enemy||!registered_devil_resource(s)||!positive_hp(p)||
-       (s->runtime.entry->request.flags!=0x02000000u&&s->runtime.entry->request.flags!=0x01000000u)||
-       word(p+0x1644)!=s->runtime.entry->request.flags||
-       (s->pending_ai_pc&&s->pending_ai_pc!=0x253de8)||p[0x17c3])return 0;
-    if(s->state1_phase<=10&&(half(p+0x2f4)!=0x0701||p[0x2f7]||p[0x2f6]>1))return 0;
-    const gh_actor_motion *m=s->runtime.motion;
-    if(s->state1_phase==7&&s->substate67_motion.active)
-        return s->substate67_motion.current==m&&s->reaction_resource_offset==0x5e0;
-    if(s->state1_phase>=8||p[0x2f6])
-        return runtime_motion_invocation(s,0,5,0,1,1)&&bound_recovery_row(s,0x5e0);
-    const gh_title_player_view *source=NULL;
-    /* 20BA3C and 20BFFC share the 5E0 knockdown. */
-    if (gh_enemy_transform_critical_fall(m->b.model))
-        return !gh_hitarea_object_last_hit_actor(&s->runtime.hitareas->units[0],&source)&&source==s->player;
-    const int wait=registered_transform_wait_hit(s,p);
-    const int landed=runtime_motion_invocation(s,0,5,0,1,1)&&bound_recovery_row(s,0x5e0);
-    return (wait||landed)&&(half(p+0x3ac)&8u)&&
-        word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17ac)<=half(p+0x548)&&
-        !gh_hitarea_object_last_hit_actor(&s->runtime.hitareas->units[0],&source)&&source==s->player;
+  /* 253DE8 selects by the live dependency, side and276468. Placement
+     * flags do not select its fall: keep the registered child/resource
+     * identity and exact paid Take instead of an initializer-flag list. */
+  if (!registered_devil_reaction_owner(s, p) || !positive_hp(p) ||
+      word(p + 0x1644) != s->runtime.entry->request.flags ||
+      (s->pending_ai_pc && s->pending_ai_pc != 0x253de8))
+    return 0;
+  if (s->state1_phase <= 10 && (half(p + 0x2f4) != 0x0701 || p[0x2f7] || p[0x2f6] > 1))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const unsigned flags = 2u * p[0x17c3];
+  const unsigned row = (p[0x2f7] ^ p[0x17c3]) ? 0x5e8u : 0x5e0u;
+  if (s->state1_phase == 7 && s->substate67_motion.active)
+    return s->reaction_resource_offset == row &&
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, row,
+                                                      row + 4, 0, 5, flags, 1);
+  if (s->state1_phase >= 8 || p[0x2f6])
+    return gh_actor_motion_bound_transform_fall(m);
+  const gh_title_player_view *source = NULL;
+  /* 20BA3C and 20BFFC share the 5E0 knockdown. */
+  if (gh_enemy_transform_critical_fall(m->b.model))
+    return !gh_hitarea_object_last_hit_actor(&s->runtime.hitareas->units[0], &source) &&
+           source == s->player;
+  const int wait = registered_transform_wait_hit(s, p);
+  const int landed = gh_actor_motion_bound_transform_fall(m);
+  return (wait || landed) && (half(p + 0x3ac) & 8u) && word(p + 0x17b4) == 12 &&
+         word(p + 0x17ac) == half(p + 0x54a) + 12u && word(p + 0x17ac) <= half(p + 0x548) &&
+         !gh_hitarea_object_last_hit_actor(&s->runtime.hitareas->units[0], &source) && source == s->player;
 }
 
 static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *s,uint8_t *p)
@@ -930,7 +939,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
        (p[0x2f6]||!registered_em0f_fall(s,p)))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int md3=r101_arena_em0f(enemy);
-    const int mirror=(em03||boss||card||paired||md0||md3||registered)&&p[0x17c3];
+    const int mirror=(devil||em03||boss||card||paired||md0||md3||registered)&&p[0x17c3];
     const unsigned side=p[0x2f7]^mirror;
     if(boss&&!registered_em14_knockdown(s,p))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1540,17 +1549,19 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
 
 static int registered_transform_flip(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(!registered_devil_resource(s)||
-       (s->runtime.entry->request.flags!=0x02000000u&&s->runtime.entry->request.flags!=0x01000000u)||
-       word(p+0x1644)!=s->runtime.entry->request.flags||!positive_hp(p)||p[0x17c3]>1||
-       (s->pending_ai_pc&&s->pending_ai_pc!=0x259a88))return 0;
-    const gh_actor_motion_call *call=&s->substate67_motion;
-    if(s->pending_ai_pc&&call->active&&!call->complete){
-        const gh_object_view *r=&s->runtime.entry->resource;
-        return r->file_extent>=0x620&&call->current==s->runtime.motion&&
-            call->motion_offset==word(r->bytes+0x618)&&call->candidate_offset==word(r->bytes+0x61c)&&
-            call->blend_frames==3&&call->flags==2u*p[0x17c3]&&call->release_previous;
-    }
+  /* 259A88 uses the registered child's own row; placement1644 does
+     * not select it. Keep the exact live identity and reaction state. */
+  if (!registered_devil_reaction_owner(s, p) || word(p + 0x1644) != s->runtime.entry->request.flags ||
+      !positive_hp(p) || (s->pending_ai_pc && s->pending_ai_pc != 0x259a88))
+    return 0;
+  const gh_actor_motion_call *call = &s->substate67_motion;
+  if (s->pending_ai_pc && call->active && !call->complete) {
+    const gh_object_view *r = &s->runtime.entry->resource;
+    return r->file_extent >= 0x620 && call->current == s->runtime.motion &&
+           call->motion_offset == word(r->bytes + 0x618) &&
+           call->candidate_offset == word(r->bytes + 0x61c) && call->blend_frames == 3 &&
+           call->flags == 2u * p[0x17c3] && call->release_previous;
+  }
     if(!s->pending_ai_pc||!s->substate67_stage){
         if(half(p+0x2f4)!=0x1401||p[0x2f7]||p[0x2f6]>1)return 0;
     }
@@ -1576,7 +1587,13 @@ static int registered_transform_flip(const gh_enemy202_move *s,const uint8_t *p)
             word(body->bytes + 0x60) == 3 && word(p + 0x17b4) == 10 &&
             word(p + 0x17ac) <= half(p + 0x548) && isfinite(cooldown) && cooldown > 0 && cooldown <= 5;
       }
-      return gh_actor_motion_bound_transform_fall(s->runtime.motion) ||
+      /* 2740D8 may already have chosen a NEW17C3 before an opening
+       * C1 failure. The old fall retains its issued flags on that retry;
+       * validate the original call, not a later mirror-selection byte. */
+      const gh_actor_motion *m = s->runtime.motion;
+      const int issued_fall = !(m->flags & ~2u) && runtime_motion_invocation(s, 0, 5, m->flags, 1, 1) &&
+                              (bound_recovery_row(s, 0x5e0) || bound_recovery_row(s, 0x5e8));
+      return issued_fall ||
              (word(p + 0x17ac) == half(p + 0x54a) && (word(p + 0x17b4) == 12 || refunded19) &&
               word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8) && registered_transform_wait_hit(s, p));
     }

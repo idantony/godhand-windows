@@ -1,6 +1,7 @@
 #ifndef GH_R100_LIVE_TASKS_H
 #define GH_R100_LIVE_TASKS_H
 #include "r100_counter_task.h"
+#include "../core/game_effect_create.h"
 #include "../core/scene_at_units.h"
 #include "../core/game_enemy_ems.h"
 #include "../core/game_math_globals.h"
@@ -37,6 +38,11 @@ typedef struct {
     gh_r100_collision_enable battle_collision;
     gh_r100_script_register_other battle_register;
     gh_r100_script_status (*battle_player_pose)(void *,const uint32_t[3],const uint32_t[3],uint32_t *);
+    /* Original NULL actor/config, mode=-1, selector=-1 SetEffect.
+     * The caller owns this cursor until completion; clear it for a new call. */
+    gh_r100_script_status (*set_effect)(void *, gh_effect_create_call *, uint32_t bank, uint32_t index,
+                                        uint32_t *);
+    gh_r100_script_status (*start_break)(void *, const gh_r100_om_view *, uint32_t *);
 } gh_r100_live_bindings;
 struct gh_r100_live_tasks;
 typedef struct {
@@ -51,6 +57,8 @@ typedef struct {
     gh_enemy_stamp_pose at1_pose;
     gh_soft_event_end soft_end;
     uint8_t devil_event_stage,battle_stage,battle_spawn_index,post_devil_stage;
+    gh_r100_om_view roofs[2];
+    gh_effect_create_call roof_effect;
     struct gh_r100_live_tasks *owner;
     gh_r100_om_view battle_gate;
     uint8_t battle_tail_stage;

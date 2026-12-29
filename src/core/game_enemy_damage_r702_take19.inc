@@ -1505,7 +1505,7 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
         (word(p+0x2f4)==0x01014b00u&&r702_em25_far_grab_call(m)&&(half(p+0x3ac)&0x20u))) {
       int recovered = 0;
       const gh_actor_motion_status counter =
-          fall_counter_0020da18(&enemy->entry, enemy, player, &recovered, frontier);
+          fall_counter_0020da18(&enemy->entry, player, &recovered, frontier);
       if (counter)
         return counter;
       if (recovered) {

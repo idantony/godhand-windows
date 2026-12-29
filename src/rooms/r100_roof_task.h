@@ -12,6 +12,8 @@ typedef struct {gh_r100_roof_bindings b;uint32_t frontier,scan_index;gh_r100_scr
 /* Actual2C5168→14FD98 freshcanonicalSearchOM→2C5110: missing=true;
  * otherwise SAME RoomSave256slots key/used==1, elseOM+5B0bit1.
  * Cached Init.roofs[] neverreplacefreshlookup orpointatfreedobjects. */
+gh_r100_script_status gh_r100_om_is_broken_002c5168(const gh_room_state *,
+    const gh_r100_om_view *,int *original_broken,uint32_t *frontier);
 gh_r100_script_status gh_r100_roof_is_broken_002c5168(const gh_r100_roof_bindings *,const char *name,int *original_broken,uint32_t *frontier);
 gh_r100_script_status gh_r100_roof_bind(gh_r100_roof_task *,const gh_r100_roof_bindings *);
 /* REL2F30: checksrofF00/rofF01 everypass, firstbreak enablesactual

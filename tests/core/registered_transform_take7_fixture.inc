@@ -650,7 +650,7 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
    * Re-enter the same completed contact without rolling or paying twice. */
   init->heat[0x10]=0;
   tf_put(player_bytes+0x15f4,0x520);
-  for(unsigned strike=0;strike<6;strike++){
+  for(unsigned strike=0;strike<6;strike++)for(unsigned fall_mirror=0;fall_mirror<(strike<3?2u:1u);fall_mirror++){
    const int second=strike==1,melee=strike>=2,jump=strike>=3,air=strike>=4;
    memcpy(a,saved,sizeof(saved));exit_clip=*prior;
    tf_put(a+0x770,0);tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);
@@ -660,10 +660,10 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
    tf_put(a+0x2f4,melee?0x1500:second?0x41600:0x21600);
    tf_put(a+0x548,(312u<<16)|330);tf_put(a+0x54c,0);memset(a+0x17ca,0,2);
    tf_put(a+0x16d0,0x04200102);tf_put(a+0x16d4,0x08100400);
-   tf_put(a+0x16e8,20);tf_put(a+0x5a8,0x3f800000);a[0x17c3]=0;
+   tf_put(a+0x16e8,20);tf_put(a+0x5a8,0x3f800000);a[0x17c3]=(uint8_t)fall_mirror;
    gh_actor_motion_call bind={0};
    gh_actor_motion_status rc=gh_actor_motion_call_open_parameters_002a8578(&bind,&exit_clip,&exit_clip.b,
-    word(resource.bytes+row),word(resource.bytes+row+(jump?4:8)),0,blend,0,1);
+    word(resource.bytes+row),word(resource.bytes+row+(jump?4:8)),0,blend,2u*fall_mirror,1);
    if(!rc)rc=gh_actor_motion_call_step_002a8578(&bind);
    if(rc)fprintf(stderr,"child strike row%X status%u pc%X\n",row,rc,bind.frontier);
    TM_CHECK(!rc&&bind.complete);
@@ -715,9 +715,19 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     exit_clip.b.context = &release;
     gh_enemy202_move fall={.stage=8,.devil_selector=transform_reaction_unused_selector};
     const gh_enemy_move_actor runtime={e,b,&finish->nodes,&finish->hitareas,&exit_clip,&finish->timers};
+    /* Real paid Take/C1, both mirrors: corrupting its source call must
+     * still stop before the replacement binds or any new MT is drawn. */
+    exit_clip.original_call.candidate_offset++;
+    TM_CHECK(
+        gh_enemy_devil_move_00208be0(&fall, &runtime, &player.view, e->b.boot_elf, e->b.boot_elf_bytes) &&
+        fall.frontier == 0x24c0f0 && !fall.state1_phase && !memcmp(&before, &init->random, sizeof(before)));
+    exit_clip.original_call.candidate_offset--;
+    fall = (gh_enemy202_move){.stage = 8, .devil_selector = transform_reaction_unused_selector};
     for(unsigned retry=0;retry<2;retry++){
      TM_CHECK(gh_enemy_devil_move_00208be0(&fall,&runtime,&player.view,e->b.boot_elf,e->b.boot_elf_bytes)&&
       fall.frontier==0x2a8608&&fall.state1_phase==8&&fall.substate67_motion.complete&&
+      fall.reaction_resource_offset==(fall_mirror?0x5e8u:0x5e0u)&&
+      fall.substate67_motion.flags==2u*fall_mirror&&fall.substate67_motion.release_previous&&
       gh_actor_motion_bound_transform_fall(&exit_clip)&&!memcmp(&before,&init->random,sizeof(before)));
     }
     if (!air)
@@ -993,27 +1003,47 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
    TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,&wait,&wait.b,
      word(resource.bytes+0x1ce8),word(resource.bytes+0x1cec),0,3,0,1)&&
      !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-   unsigned seen=0;
-   for(unsigned seed=1;seed<=64&&seen!=3;seed++){
-    *init=*paused;memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
-    tf_put(a+0x2f4,0x10e01);tf_put(a+0x16d0,0x04000102);tf_put(a+0x16d4,0x100000);
-    tf_put(a+0x3ac,0x208);a[0x17c3]=0;a[0x17bc]=1;a[0x17bd]=1;
-    wait.sequence_time=12;tf_put(a+0x41c,0x41400000);tf_put(a+0x430,0x41500000);
-    gh_game_mt_seed_0030f2b0(&init->random,seed);gh_game_mt next=init->random;
-    gh_enemy202_hit_call kick={0};
-    wait.original_call.candidate_offset++;
-    TM_CHECK(gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,2,&pc)&&
-      pc==0x20a394&&!kick.phase&&death_half(a+0x54a)==330&&!memcmp(&next,&init->random,sizeof(next)));
-    wait.original_call.candidate_offset--;
-    TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
-    const int recover=!(draw&7u);seen|=recover?2u:1u;
-    const int rc=gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,2,&pc);
-    if(rc)fprintf(stderr,"Grounded transform pc%X phase%u motion%u\n",pc,kick.phase,gh_actor_motion_bound_transform_wait(&wait));
-    TM_CHECK(!rc&&kick.phase==5&&kick.reacted==!recover&&word(a+0x2f4)==(recover?0x1401u:0x701u)&&
-      death_half(a+0x54a)==(recover?330:318)&&word(a+0x17ac)==330&&word(a+0x17b4)==12&&
-      !memcmp(&next,&init->random,sizeof(next)));
+   /* Wait and turn retain the same 1CE8. Both must reject a stale
+    * invocation, then consume the same draw for the same contact. */
+   unsigned seen;
+   for (unsigned phase = 1; phase <= 2; phase++) {
+     seen = 0;
+     for (unsigned seed = 1; seed <= 64 && seen != 3; seed++) {
+       *init = *paused;
+       memcpy(a, before, sizeof(before));
+       memset(save, 0, sizeof(save));
+       tf_put(a + 0x2f4, 0xe01u | (phase << 16));
+       tf_put(a + 0x16d0, 0x04000102);
+       tf_put(a + 0x16d4, 0x100000);
+       tf_put(a + 0x3ac, 0x208);
+       a[0x17c3] = 0;
+       a[0x17bc] = 1;
+       a[0x17bd] = 1;
+       wait.sequence_time = 12;
+       tf_put(a + 0x41c, 0x41400000);
+       tf_put(a + 0x430, 0x41500000);
+       gh_game_mt_seed_0030f2b0(&init->random, seed);
+       gh_game_mt next = init->random;
+       gh_enemy202_hit_call kick = {0};
+       wait.original_call.candidate_offset++;
+       TM_CHECK(gh_enemy_devil_hit_0020a178(&kick, e, &finish->hitareas, NULL, &player.view, 2, &pc) &&
+                pc == 0x20a394 && !kick.phase && death_half(a + 0x54a) == 330 &&
+                !memcmp(&next, &init->random, sizeof(next)));
+       wait.original_call.candidate_offset--;
+       TM_CHECK(!gh_game_mt_next_0030f348(&next, &draw));
+       const int recover = !(draw & 7u);
+       seen |= recover ? 2u : 1u;
+       const int rc = gh_enemy_devil_hit_0020a178(&kick, e, &finish->hitareas, NULL, &player.view, 2, &pc);
+       if (rc)
+         fprintf(stderr, "Grounded transform pc%X phase%u motion%u\n", pc, kick.phase,
+                 gh_actor_motion_bound_transform_wait(&wait));
+       TM_CHECK(!rc && kick.phase == 5 && kick.reacted == !recover &&
+                word(a + 0x2f4) == (recover ? 0x1401u : 0x701u) &&
+                death_half(a + 0x54a) == (recover ? 330 : 318) && word(a + 0x17ac) == 330 &&
+                word(a + 0x17b4) == 12 && !memcmp(&next, &init->random, sizeof(next)));
+     }
+     TM_CHECK(seen == 3);
    }
-   TM_CHECK(seen==3);
    /* Resume through the genuine 5E0 C1 up to the unbound EST service. */
    tf_put(a+0x2f4,0x701);tf_put(a+0x548,(318u<<16)|330);
    tf_put(a+0x17ac,330);tf_put(a+0x17b4,12);tf_put(a+0x570,0xffff);
@@ -1080,9 +1110,10 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
    const gh_actor_motion grounded=wait;
    /* The ordinary fall tail enters 0E01 without a flip. Check that
     * stale samples stop before either of the random wait draws. */
-   *init=*paused;memcpy(a,before,sizeof(before));
+   for(unsigned wait_power=12;wait_power<=24;wait_power+=12){
+   wait=grounded;*init=*paused;memcpy(a,before,sizeof(before));
    tf_put(a+0x2f4,0xe01);tf_put(a+0x16d0,0x04000102);tf_put(a+0x16d4,0x100000);
-   tf_put(a+0x548,(306u<<16)|330);tf_put(a+0x17ac,318);tf_put(a+0x17b4,12);a[0x17c3]=0;
+   tf_put(a+0x548,((318u-wait_power)<<16)|330);tf_put(a+0x17ac,318);tf_put(a+0x17b4,wait_power);a[0x17c3]=0;
    tf_put(a+0x3ac,0x218);tf_put(a+0x430,0x42400000);
    float suspended=NAN;
    gh_enemy_actor_bindings paused_bindings=*b;paused_bindings.canonical_rate=&suspended;
@@ -1100,6 +1131,7 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     TM_CHECK(gh_enemy_devil_move_00208be0(&idle,&idle_rt,&player.view,e->b.boot_elf,e->b.boot_elf_bytes)&&
      idle.frontier==0x157c18&&word(a+0x2f4)==0x10e01&&wait.motion.offset==word(resource.bytes+0x1ce8)&&
      word(a+0x5f0)==delay&&!memcmp(&idle_rng,&init->random,sizeof(idle_rng)));
+   }
    for(unsigned face=0;face<2;++face){
     wait=grounded;*init=*paused;memcpy(a,before,sizeof(before));
     tf_put(a+0x2f4,0x1401);tf_put(a+0x3ac,face?0x20c:0xc);

@@ -213,6 +213,58 @@ static gh_r100_script_status devil_end(void *context,gh_soft_event_end *end,uint
     *frontier=0;
     return GH_R100_SCRIPT_OK;
 }
+/* Tail protocol controls: these callbacks inspect ordering only. They
+ * do not certify native camera playback, sound or effect emission. */
+typedef struct {
+  unsigned wait, end, effect, unexpected;
+} roof_tail_probe;
+static gh_r100_script_status roof_tail_wait(void *context, int *ended, uint32_t *pc)
+{
+  roof_tail_probe *p = context;
+  if (!ended || !pc || p->end || p->effect)
+    return GH_R100_SCRIPT_ARGUMENT;
+  ++p->wait;
+  *ended = p->wait >= 2;
+  *pc = 0;
+  return GH_R100_SCRIPT_OK;
+}
+static gh_r100_script_status roof_tail_end(void *context, gh_soft_event_end *call, uint32_t *pc)
+{
+  roof_tail_probe *p = context;
+  if (!call || !pc || p->wait != 2 || p->end || p->effect)
+    return GH_R100_SCRIPT_ARGUMENT;
+  ++p->end;
+  *pc = 0;
+  return GH_R100_SCRIPT_OK;
+}
+static gh_r100_script_status roof_tail_effect(void *context, gh_effect_create_call *call, uint32_t bank,
+                                              uint32_t index, uint32_t *pc)
+{
+  roof_tail_probe *p = context;
+  if (!call || !pc || bank != 1 || index != 8 || p->wait != 2 || p->end != 1 || p->effect) {
+    ++p->unexpected;
+    return GH_R100_SCRIPT_ARGUMENT;
+  }
+  ++p->effect;
+  *pc = 0;
+  return GH_R100_SCRIPT_OK;
+}
+static gh_r100_script_status roof_tail_sound(void *context, int16_t program, uint32_t *pc)
+{
+  (void)program;
+  roof_tail_probe *p = context;
+  ++p->unexpected;
+  *pc = 0x2cb8a0;
+  return GH_R100_SCRIPT_UNSUPPORTED;
+}
+static gh_r100_script_status roof_tail_break(void *context, const gh_r100_om_view *object, uint32_t *pc)
+{
+  (void)object;
+  roof_tail_probe *p = context;
+  ++p->unexpected;
+  *pc = 0x1c3b98;
+  return GH_R100_SCRIPT_UNSUPPORTED;
+}
 #include "r100_west_pair_fixture.inc"
 #include "r100_at8_pursuit_fixture.inc"
 
@@ -1744,8 +1796,8 @@ int main(int argc,char **argv)
       if (elapsed < 25)
         CHECK(!tasks.tasks[8].status && !tasks.tasks[8].frontier);
       else
-        CHECK(tasks.tasks[8].status == GH_R100_SCRIPT_UNSUPPORTED && tasks.tasks[8].frontier == 0x13a0 &&
-              tasks.tasks[8].frontier_relative);
+        CHECK(tasks.tasks[8].status == GH_R100_SCRIPT_UNSUPPORTED && tasks.tasks[8].frontier == 0x14fd98 &&
+              !tasks.tasks[8].frontier_relative);
       CHECK(devil_events.calls == 3 && devil_events.camera_calls == 1 &&
             word(live_b.room_init->work.pointer) == roof_total_before + 2u &&
             pools.next_object_handle == roof_next_handle && pools.object_slots == roof_slots &&
@@ -1758,6 +1810,73 @@ int main(int argc,char **argv)
     }
     row10[0x14]=row11[0x14]=0;
     CHECK(!gh_task_threads_cancel(scenario_threads,tasks.tasks[8].slot));
+    /* A separate continuation starts from the verified post-sleep checkpoint;
+     * the failed task above is never revived. A valid empty OM inventory is
+     * the real SearchOM missing-object case, with no invented OM resources. */
+    {
+      gh_room_pools no_roofs = pools;
+      no_roofs.vectors[3].count = 0;
+      roof_tail_probe control = {0};
+      gh_r100_live_tasks tail = {0};
+      gh_r100_live_bindings b = devil_b;
+      b.context = &control;
+      b.pools = &no_roofs;
+      b.object_view = NULL;
+      b.camera_ended = roof_tail_wait;
+      b.end_soft_event = roof_tail_end;
+      b.set_effect = roof_tail_effect;
+      b.program_se = roof_tail_sound;
+      b.start_break = roof_tail_break;
+      uint8_t *records[2] = {0}, record_before[2][24];
+      uint16_t packed[2][3];
+      float original_positions[2][3];
+      const float positions[2][3] = {{1.25f, -2.5f, 3.75f}, {4.5f, -5.25f, 6.0f}};
+      for (unsigned i = 0; i < 2; i++) {
+        for (unsigned j = 0; j < room.active[8]; j++)
+          if (room.active[12 + j * 24 + 0x13] == 33 + i)
+            records[i] = room.active + 12 + j * 24;
+        gh_game_title_player *actor = NULL;
+        CHECK(records[i] && records[i][0x10] == 6 && !gh_enemy_manager_get_00290868(init, 33 + i, &actor) &&
+              actor);
+        memcpy(record_before[i], records[i], 24);
+        memcpy(original_positions[i], actor->view.alias_f0, 12);
+        /* Exact binary fractions distinguish live actor coordinates from
+         * the earlier room record without a float-rounding oracle. */
+        memcpy(actor->view.alias_f0, positions[i], 12);
+        for (unsigned axis = 0; axis < 3; axis++)
+          packed[i][axis] = (uint16_t)(int32_t)(positions[i][axis] * 20.0f);
+      }
+      CHECK(!gh_r100_live_register(&tail, &b, 0x11b0, -1, &frontier));
+      tail.tasks[8].post_devil_stage = 10;
+      CHECK(gh_tasks_run_matching_002d52a0(&task_manager).status == GH_TASK_OK && !control.wait);
+      CHECK(gh_tasks_run_matching_002d52a0(&task_manager).status == GH_TASK_OK && control.wait == 1 &&
+            tail.tasks[8].post_devil_stage == 16 && !tail.tasks[8].finished && !tail.tasks[8].status);
+      for (unsigned i = 0; i < 2; i++)
+        CHECK(!memcmp(records[i], record_before[i], 24));
+      CHECK(gh_tasks_run_matching_002d52a0(&task_manager).status == GH_TASK_OK && control.wait == 2 &&
+            control.end == 1 && control.effect == 1 && !control.unexpected &&
+            tail.tasks[8].post_devil_stage == 21 && tail.tasks[8].finished && !tail.tasks[8].status &&
+            !tail.tasks[8].frontier);
+      for (unsigned i = 0; i < 2; i++) {
+        gh_game_title_player *actor = NULL;
+        CHECK(!memcmp(records[i], packed[i], 6) && !records[i][0x10] &&
+              !memcmp(records[i] + 6, record_before[i] + 6, 10) &&
+              !memcmp(records[i] + 17, record_before[i] + 17, 7) &&
+              !gh_enemy_manager_get_00290868(init, 33 + i, &actor) && actor &&
+              !memcmp(positions[i], actor->view.alias_f0, 12));
+      }
+      for (unsigned repeat = 0; repeat < 2; repeat++)
+        CHECK(gh_tasks_run_matching_002d52a0(&task_manager).status == GH_TASK_OK && control.wait == 2 &&
+              control.end == 1 && control.effect == 1 && !control.unexpected &&
+              pools.next_object_handle == roof_next_handle && pools.object_slots == roof_slots &&
+              !memcmp(&roof_random, &init->random, sizeof(roof_random)));
+      for (unsigned i = 0; i < 2; i++) {
+        gh_game_title_player *actor = NULL;
+        CHECK(!gh_enemy_manager_get_00290868(init, 33 + i, &actor) && actor);
+        memcpy(actor->view.alias_f0, original_positions[i], 12);
+        memcpy(records[i], record_before[i], 24);
+      }
+    }
     memcpy(devil_bytes+0x2f4,prior_state,3);
     devil_bytes[0x614]=prior_dev;
     memcpy((uint8_t *)&work+0x5ec,&prior_dev_work,4);

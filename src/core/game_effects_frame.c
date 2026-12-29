@@ -117,7 +117,7 @@ static gh_effect_status emitter_transform(gh_game_effects_frame*s,uint8_t*p,cons
       gh_effect_r200_catapult_part_is_bound(v->record, v->actor, v->selector)) ||
      gh_effect_stamp19_death_part_is_bound(v) || gh_effect_knockdown_emitter_is_bound(v) ||
      gh_effect_enemy_light_emitter_is_bound(s->b.storage.effects, v) ||
-     gh_effect_em00_attack_emitter_is_bound(v) || gh_effect_stamp19_attack_part_is_bound(v) ||
+     gh_effect_em00_attack_emitter_is_bound(v) ||
      gh_effect_r200_attack_emitter_is_bound(s->b.storage.effects, v) ||
      gh_effect_r101_weapon_emitter_is_bound(v) || (v->part && gh_effect_player_attachment_emitter_is_bound(v)) ||
      gh_effect_devil_emitter_is_bound(s->b.storage.effects, v) ||
@@ -534,7 +534,6 @@ static gh_effect_status emitter_update(gh_game_effects_frame*s,unsigned i){
          !gh_effect_knockdown_emitter_is_bound(&current) &&
          !gh_effect_enemy_light_emitter_is_bound(s->b.storage.effects, &current) &&
          !gh_effect_em00_attack_emitter_is_bound(&current) &&
-         !gh_effect_stamp19_attack_part_is_bound(&current) &&
          !gh_effect_r200_attack_emitter_is_bound(s->b.storage.effects, &current) &&
          !gh_effect_r101_weapon_emitter_is_bound(&current) &&
          !gh_effect_player_attachment_emitter_is_bound(&current) &&

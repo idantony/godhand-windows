@@ -249,7 +249,6 @@ int gh_effect_player_stun_row(gh_effect_view);
 int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *);
 int gh_effect_player_heat_root_emitter_is_bound(const gh_effect_emitter_view *);
 int gh_effect_r101_weapon_emitter_is_bound(const gh_effect_emitter_view *);
-int gh_effect_stamp19_attack_part_is_bound(const gh_effect_emitter_view *);
 /* Original R200 attack operation, with retained model/resource/EST owner. */
 int gh_effect_r200_attack_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_r103_slide_camera_emitter_is_bound(const gh_effect_emitter_view *);

@@ -66,19 +66,53 @@ class TestObjectDependencies(unittest.TestCase):
                 self.assertEqual(list((root / 'cache/tmp').iterdir()), [])
 
     def test_split_tests_have_distinct_object_targets_and_current_archive(self):
-        # Split objects use the source stem in the same directory as modules.
-        # A collision could replace an input of a concurrent focused link.
+        # All registered C fixtures have a separate target namespace. Keep
+        # historical FocusPrecompile source registrations and link contracts.
         sources = {name: source for name, source, _ in manifest_cases(build.PROJECT / 'tools/build-native.py')}
         self.assertEqual(build.SPLIT_TEST_SOURCES['game-enemy-motion'], sources['game-enemy-motion'])
-        targets = {name.casefold() for name, _ in build.NATIVE_MODULES}
+        targets = {str(Path('build') / (name + '.o')).casefold() for name, _ in build.NATIVE_MODULES}
         for name, source in build.SPLIT_TEST_SOURCES.items():
             with self.subTest(name=name):
                 self.assertEqual(source, sources[name])
-                target = Path(source).stem.casefold()
+                target = str(build.test_object_target(Path('build'), 'compile-' + name + '-tests', source)).casefold()
                 self.assertNotIn(target, targets)
                 targets.add(target)
                 archive = Path('current/native-modules.a')
                 self.assertEqual(build.extra_test_link_inputs(name, source, [], archive)[-2:], [source, archive])
+
+    def test_registered_c_sources_automatically_opt_in_but_not_qa_cpp_or_aliases(self):
+        cases = {'ordinary': ('ordinary', 'tests/core/new_fixture.c', 'none'),
+                 'cpp': ('cpp', 'tests/core/new_fixture.cpp', 'none'),
+                 'outside': ('outside', 'src/core/new_fixture.c', 'none'),
+                 'escape': ('escape', 'tests/core/../new_fixture.c', 'none'),
+                 'native-test-assertions': ('native-test-assertions',
+                                           build.STANDALONE_QA_SOURCES['native-test-assertions'], 'none')}
+        self.assertNotIn('ordinary', build.SPLIT_TEST_SOURCES)
+        self.assertEqual(build.extra_test_object_source('ordinary', cases['ordinary'][1], cases),
+                         cases['ordinary'][1])
+        for name in ['cpp', 'outside', 'escape', 'native-test-assertions']:
+            with self.subTest(name=name):
+                self.assertIsNone(build.extra_test_object_source(name, cases[name][1], cases))
+        self.assertIsNone(build.extra_test_object_source('ordinary', 'tests/core/different.c', cases))
+        self.assertIsNone(build.extra_test_object_source('unregistered', cases['ordinary'][1], cases))
+        archive, transport = Path('current/native-modules.a'), Path('current/recording.o')
+        self.assertEqual(build.extra_test_link_inputs('ordinary', cases['ordinary'][1], [transport], archive)[-3:],
+                         [cases['ordinary'][1], transport, archive])
+
+    def test_automatic_objects_cannot_collide_with_modules_duplicate_stems_or_shared_sources(self):
+        output = Path('build')
+        cases = [('compile-first-tests', 'tests/core/shared.c'),
+                 ('compile-second-tests', 'tests/platform/shared.c'),
+                 ('compile-alias-tests', 'tests/core/shared.c'),
+                 ('compile-FIRST-tests', 'tests/core/shared.c')]
+        targets = [build.test_object_target(output, label, source) for label, source in cases]
+        self.assertEqual(len({str(path).casefold() for path in targets}), len(cases))
+        for path, (label, source) in zip(targets, cases):
+            self.assertEqual(path.parent, output)
+            self.assertTrue(path.name.startswith('.test-object-'))
+            self.assertEqual(path.suffix, '.o')
+            self.assertEqual(path, build.test_object_target(output, label, source))
+            self.assertNotEqual(path, output / 'shared.o')
 
     def test_dependency_and_compile_commands_are_never_link_or_exe_reuse_steps(self):
         compiler = Path('zig.exe')

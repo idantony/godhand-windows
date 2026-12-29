@@ -16,6 +16,8 @@ static gh_actor_motion_status transform_give7_sound(void *context,const gh_motio
  TM_CHECK(cue->bank==p->cue.bank&&cue->program==p->cue.program&&cue->sequence_owner==p->cue.sequence_owner);
  p->pending=0;++p->completed;*handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
 }
+#include "game_enemy_counter_timer.h"
+
 static void transform_give7_component(gh_enemy_entry *e,gh_actor_motion *motion,
  gh_enemy_devil_finish *finish,const gh_enemy_actor_bindings *b,const gh_effect_create_bindings *effects)
 {
@@ -178,6 +180,102 @@ static void transform_give7_component(gh_enemy_entry *e,gh_actor_motion *motion,
    ++count;++frames;
   }while(rear?count<3:(death_half(a+0x2f4)==(enhanced?0x0101:1))&&count<200);
   TM_CHECK(count>2&&count<200&&!sound.pending);
+  if (rear) {
+    /* Actual rear540; enter the bounded post-counter chooser continuation.
+    * The signed grab counter returns zero before any attack draw. */
+    uint8_t actor_before[GH_EM202_BYTES];
+    memcpy(actor_before, a, sizeof(actor_before));
+    const gh_actor_motion issued = *motion;
+    const gh_game_mt next = e->b.init->random;
+    const uint8_t delay = e->b.init->enemies[0x53b], evade = e->b.init->enemies[0x53d];
+    const uint8_t inhibit = e->b.init->enemies[0x5b5];
+    const uint8_t delays[] = {0, 60, 255};
+    for (unsigned v = 0; v < sizeof(delays); v++) {
+      memcpy(a, actor_before, sizeof(actor_before));
+      e->b.init->enemies[0x53b] = delays[v];
+      e->b.init->enemies[0x53d] = 0;
+      e->b.init->enemies[0x5b5] = 0;
+      gh_enemy202_move choose = {.stage = 8,
+                                 .state1_phase = 26,
+                                 .dispatch_pc = 0x24c0f0,
+                                 .pending_ai_pc = 0x24da80,
+                                 .wait_resource = e->resource.source,
+                                 .impact_bindings = *effects,
+                                 .player_aux_698_known = 1,
+                                 .devil_selector = transform_reaction_unused_selector};
+      TM_CHECK(!gh_enemy202_move_bind_opacity(&choose, &opacity));
+      const gh_actor_motion_status rc =
+          gh_enemy_devil_move_00208be0(&choose, &runtime, &player, e->b.boot_elf, e->b.boot_elf_bytes);
+      if (rc)
+        fprintf(stderr, "REAR540 chooser mirror%u delay%u pc%X phase%u\n", mirror, delays[v],
+                choose.frontier, choose.state1_phase);
+      TM_CHECK(!rc && choose.original_returned && !choose.substate67_motion.active &&
+               motion->motion.offset == issued.motion.offset &&
+               motion->sequence_offset == issued.sequence_offset &&
+               motion->flags == (0x40u | 2u * mirror) && !memcmp(&next, &e->b.init->random, sizeof(next)));
+    }
+    memcpy(a, actor_before, sizeof(actor_before));
+    motion->original_call.candidate_offset++;
+    gh_enemy202_move denied = {.stage = 8,
+                               .state1_phase = 26,
+                               .dispatch_pc = 0x24c0f0,
+                               .pending_ai_pc = 0x24da80,
+                               .wait_resource = e->resource.source,
+                               .impact_bindings = *effects,
+                               .player_aux_698_known = 1,
+                               .devil_selector = transform_reaction_unused_selector};
+    TM_CHECK(!gh_enemy202_move_bind_opacity(&denied, &opacity));
+    TM_CHECK(gh_enemy_devil_move_00208be0(&denied, &runtime, &player, e->b.boot_elf, e->b.boot_elf_bytes) &&
+             !denied.substate67_motion.active && !memcmp(&next, &e->b.init->random, sizeof(next)));
+    motion->original_call.candidate_offset--;
+    /* Same real540 source, now at24ECDC's selected recovery arm.
+    * It must reach the existing274238 callee, retain C1, and consume
+    * exactly its timer draw; retrying the completed Move adds none. */
+    memcpy(a, actor_before, sizeof(actor_before));
+    gh_game_mt counter_expected = next;
+    uint32_t expected_delay = word(a + 0x173c), counter_pc = 0;
+    TM_CHECK(!word(save + 0x1c)); /* This fixture's ordinary rank-one save. */
+    if (!(word(a + 0x16d0) & 0x2000u))
+      TM_CHECK(!gh_enemy_counter_delay_00274238(
+          gh_enemy_counter_profile_00274238(e->b.boot_elf, e->b.boot_elf_bytes, word(a + 0x564)), 1,
+          &counter_expected, &expected_delay, &counter_pc));
+    gh_enemy202_move recover = {.stage = 8,
+                                .state1_phase = 36,
+                                .dispatch_pc = 0x24c0f0,
+                                .pending_ai_pc = 0x24da80,
+                                .wait_resource = e->resource.source,
+                                .impact_bindings = *effects,
+                                .player_aux_698_known = 1,
+                                .devil_selector = transform_reaction_unused_selector};
+    TM_CHECK(!gh_enemy202_move_bind_opacity(&recover, &opacity));
+    for (unsigned retry = 0; retry < 2; retry++)
+      TM_CHECK(
+          !gh_enemy_devil_move_00208be0(&recover, &runtime, &player, e->b.boot_elf, e->b.boot_elf_bytes) &&
+          recover.original_returned && word(a + 0x2f4) == 0x6900 && word(a + 0x173c) == expected_delay &&
+          motion->motion.offset == issued.motion.offset &&
+          motion->sequence_offset == issued.sequence_offset && !recover.substate67_motion.active &&
+          !memcmp(&counter_expected, &e->b.init->random, sizeof(counter_expected)));
+    e->b.init->random = next;
+    memcpy(a, actor_before, sizeof(actor_before));
+    motion->original_call.release_previous = 0;
+    gh_enemy202_move bad_recovery = {.stage = 8,
+                                     .state1_phase = 36,
+                                     .dispatch_pc = 0x24c0f0,
+                                     .pending_ai_pc = 0x24da80,
+                                     .wait_resource = e->resource.source,
+                                     .impact_bindings = *effects,
+                                     .player_aux_698_known = 1,
+                                     .devil_selector = transform_reaction_unused_selector};
+    TM_CHECK(!gh_enemy202_move_bind_opacity(&bad_recovery, &opacity));
+    TM_CHECK(gh_enemy_devil_move_00208be0(&bad_recovery, &runtime, &player, e->b.boot_elf,
+                                          e->b.boot_elf_bytes) &&
+             !bad_recovery.substate67_motion.active && !memcmp(&next, &e->b.init->random, sizeof(next)));
+    motion->original_call.release_previous = 1;
+    e->b.init->enemies[0x53b] = delay;
+    e->b.init->enemies[0x53d] = evade;
+    e->b.init->enemies[0x5b5] = inhibit;
+    memcpy(a, actor_before, sizeof(actor_before));
+  }
   if(exhaustion){
    TM_CHECK(count==15);
    /* The outer scheduler owns +17CC. Cross zero between component calls

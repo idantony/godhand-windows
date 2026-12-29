@@ -8812,26 +8812,6 @@ int gh_effect_r101_weapon_emitter_is_bound(const gh_effect_emitter_view *v)
  return 0;
 }
 
-static int em02_em03_attack_actor(const gh_title_player_view *actor)
-{
- if(!actor||!actor->bytes||actor->size<0x644)return 0;
- const unsigned kind=w(actor->bytes+0x2fc)>>16;
- const unsigned stamp=w(actor->bytes+0x640)&0xffffu;
- const uint32_t dependency=w(actor->bytes+0x564);
- if(kind==0x204)return dependency==0x203&&(stamp==6||stamp==7)&&actor->size>0x1650&&
-     actor->bytes[0x1650]==24&&actor->original_vtable214==0x4479c8;
- if(kind!=0x202)return 0;
- const int appearance0=actor->size>0x1650&&actor->original_vtable214==0x4479c8&&!actor->bytes[0x1650];
- const int side_em03=r101_side_em03_effect_actor(actor);
- const int side_em02=dependency==0x202&&stamp==0x27&&actor->size>0x1650&&
-     actor->original_vtable214==0x4479c8&&actor->bytes[0x1650]==6;
- const int west_formation=actor->size>=0x16c8&&actor->original_vtable214==0x4479c8&&
-     actor->bytes[0x1650]==2&&w(actor->bytes+0x16c4)==6&&((dependency==0x202&&stamp==4)||(dependency==0x203&&stamp==5));
- return side_em02||side_em03||west_formation||(dependency==0x203&&(stamp==19||((stamp==1||stamp==8)&&appearance0)))||
-        (dependency==0x202&&appearance0&&
-         (stamp==0x17||stamp==32||(stamp==0x19&&actor->size>=0x16c8&&w(actor->bytes+0x16c4)==2)));
-}
-
 /* The EM02 MD0 factory owns both the short and long EM27 attacks.
  * Current action and sample are dispatch conditions, not lifetime proofs. */
 /* The northern EM27 and street carrier use the same short attacks
@@ -9219,6 +9199,27 @@ static int r200_attack_row(const gh_game_effects *owner,unsigned member,gh_effec
 }
 #include "game_effect_r200_event_retire.inc"
 
+/* 303A30 attaches the issued CORE 58:2D rows to part 15. Their
+ * lifetime belongs to the selected model and EST, independently of
+ * placement, appearance and the next C1. Do not use a retained slot as
+ * permission to start a new attack in 14FB48. */
+static int retained_part15_owner(const gh_actor_model *m, const gh_title_player_view *actor)
+{
+  if (!m || m->native_identity != m || !m->bound || !m->parts_ready || !actor || !actor->bytes ||
+      actor->size < 0x568 || actor->bytes != m->root.bytes || actor->size != m->root.size ||
+      actor->original_vtable214 != 0x4479c8)
+    return 0;
+  const unsigned kind = h(actor->bytes + 0x2fe), dep = w(actor->bytes + 0x564);
+  if (!((kind == 0x202 && (dep == 0x202 || dep == 0x203)) || (kind == 0x204 && dep == 0x203)))
+    return 0;
+  /* A standalone motion may issue against its own initialized root.
+   * A factory model must still resolve to the same registered DAT. */
+  if (!m->enemy_entry)
+    return actor == &m->root;
+  return actor == &m->enemy_entry->object.view &&
+         (gh_enemy_entry_model_has_registered_resource(m) || gh_enemy_entry_model_has_marked_resource(m));
+}
+
 int gh_effect_r200_attack_emitter_is_bound(const gh_game_effects *owner,
  const gh_effect_emitter_view *v)
 {
@@ -9229,22 +9230,24 @@ int gh_effect_r200_attack_emitter_is_bound(const gh_game_effects *owner,
     !v->record.bytes||v->record.size!=0x2f0||(w(v->payload+0x18c)&0xffffu)!=0x58||
     w(v->payload+0x110)||v->payload[0x1ec]!=0xff)return 0;
  const unsigned member=w(v->payload+0x18c)>>16,part=v->record.bytes[0xbe];
+ /* The pool supplied the same identity at allocation and on reread.
+  * Check it before consulting the model. A recycled slot cannot fall
+  * through to a placement-based part check. */
+ const emitter_metadata *issued = v->creator == owner ? emitter_creator_record(v) : NULL;
+ if (!issued || !v->model || part >= v->model->part_count || v->part != v->model->parts + part ||
+     issued->part_index != part || issued->part_handle != v->part->handle ||
+     !r200_attack_row(owner, member, v->record))
+   return 0;
+ if (member == 0x2d && v->actor && v->actor->bytes && v->actor->size >= 0x300 &&
+     (h(v->actor->bytes + 0x2fe) == 0x202 || h(v->actor->bytes + 0x2fe) == 0x204))
+   return retained_part15_owner(v->model, v->actor);
  /* The 6B8 attack on the street can still have active emitters when
   * 290770 hands the room to the event. This check applies only to
   * already issued slots, never a request to start another attack. */
  const int marked=(member==0x31&&v->model&&v->model->work&&v->model->work->room==0x101&&
     gh_enemy_entry_model_is_marked_em27(v->model)&&v->actor==&v->model->enemy_entry->object.view)||
     r200_marked_attack_owner(v->model,v->actor,member);
- if((!marked&&!r200_attack_owner(v->model,v->actor,member))||part>=v->model->part_count||
-    v->part!=v->model->parts+part||!r200_attack_row(owner,member,v->record))return 0;
- const uintptr_t start=(uintptr_t)owner->native->emitters,at=(uintptr_t)v->payload;
- if(at<start||at-start>=256u*0x260u||(at-start)%0x260u)return 0;
- const unsigned slot=(unsigned)((at-start)/0x260u);
- const emitter_metadata *m=owner->native->slots+slot;
- return m->associated&&!m->quiesced&&m->initialized&&m->serial==v->serial&&
-    m->actor==v->actor&&m->selector==v->selector&&m->model==v->model&&
-    m->record==v->record.bytes&&m->part_index==part&&m->part_handle==v->part->handle&&
-    (w(owner->native->emitters+0x26000+(slot>>5)*4)&(0x80000000u>>(slot&31)));
+ return marked || r200_attack_owner(v->model, v->actor, member);
 }
 /* A typed slot must not fall back to a legacy profile after an identity
  * check fails (in particular, a stale or changed ESP serial). */
@@ -9278,27 +9281,6 @@ int gh_effect_r200_attack_esp_is_bound(const gh_game_effects *owner,const gh_eff
 {
  const int r603=r603_c8_esp(owner,view);if(r603>=0)return r603;
  return r200_attack_esp_bound(owner,view);
-}
-
-int gh_effect_stamp19_attack_part_is_bound(const gh_effect_emitter_view *v)
-{
- if(!v||!em02_em03_attack_actor(v->actor)||!v->model)return 0;
- /* The original EM02 and EM03 use 58:2D on part 15. */
- const unsigned stamp=w(v->actor->bytes+0x640)&0xffffu;
- int16_t room=0x102;
- if(stamp==1)room=0x105;
- else if(stamp==4||stamp==5||(stamp==32&&!r101_side_em03_effect_actor(v->actor)))room=0x100;
- else if(stamp==6||stamp==7)room=0x103;
- else if(stamp==0x20||stamp==0x27||stamp==0x28)room=0x101;
- if(stamp!=19&&(!v->model->work||v->model->work->room!=room))return 0;
- return v->selector==v->actor&&
-        v->model->root.bytes==v->actor->bytes&&v->model->part_count>15&&
-        v->part==v->model->parts+15&&v->record.bytes&&v->record.size==0x2f0&&
-        v->payload&&v->payload_size==0x260&&w(v->payload+0x18c)==0x002d0058u&&
-        v->record.bytes[0xbe]==15&&
-        !v->record.bytes[0x128]&&!v->record.bytes[0x136]&&
-        (v->record.bytes[0x133]==0x12||v->record.bytes[0x133]==9)&&
-        !w(v->payload+0x110)&&v->payload[0x1ec]==0xff;
 }
 
 int gh_effect_slide_camera_emitter_is_bound(const gh_game_effects *owner,const gh_effect_emitter_view *v)
@@ -9545,7 +9527,7 @@ static int r100_stamp20_dead_actor(const gh_title_player_view *actor)
 
 /* The original six CORE58:2F rows retain their registered skeleton owner,
  * independently of room, mutable AI state and the emitter's later children. */
-static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned index)
+static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned index,int *claimed)
 {
  const int default_model=gh_enemy_entry_model_is_default_counter(v->model);
  const unsigned dep=default_model?v->model->enemy_entry->request.dependency_kind:0;
@@ -9554,50 +9536,48 @@ static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned ind
  const int canonical=(dep==0x200||dep==0x202||dep==0x203)&&
     v->model->work==v->model->enemy_entry->b.work&&
     registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x202?4:dep==0x203?1:0,0x5f0);
+ /* A canonical resource owns the decision even on failure. No old
+  * placement predicate may accept a stale generation or emitter. */
+ *claimed = canonical;
+ if (canonical && !gh_enemy_entry_model_has_registered_resource(v->model))
+   return 0;
  const int md2=registered_em0a_owner(v->model,v->actor);
  /* 440388/440568 select the paired falls for the linked MD0. Once
   * published, the EST owns its side even after 17C3 changes again. */
  const int mirror=index==0x30;
- /* 254044 attaches 58/2F to the transformed actor's own parts.
-  * Preserve that owner after the fall clip has been replaced. */
- const int transformed=!mirror&&transform_recoil_effect_owner(v->model,v->actor,0)&&
-    v->model->work==v->model->enemy_entry->b.work&&
-    (v->model->enemy_entry->request.flags==0x02000000u||
-     v->model->enemy_entry->request.flags==0x01000000u)&&
-    v->model->enemy_entry->resource.file_extent>=0x5e8;
+ /* 254044 publishes one of two six-row ESTs. 303A30 pins the
+  * selected part to that emission. A later C1 can replace the fall
+  * without changing the attachment, its serial or its original side. */
+ const emitter_metadata *issued = emitter_creator_record(v);
+ const gh_actor_part *part = NULL;
+ const int attached = issued && issued->part_index == v->record.bytes[0xbe] &&
+                      !gh_actor_model_part_at(v->model, issued->part_index, &part) && part &&
+                      v->part == part && issued->part_handle == part->handle;
+ /* The row can also be queried before allocation. Once published,
+  * neither a stale serial nor a different slot may stand in for it. */
+ if ((v->creator || v->creator_identity || v->serial) && !attached)
+   return 0;
+ const int transformed = transform_recoil_effect_owner(v->model, v->actor, 0) &&
+                         v->model->work == v->model->enemy_entry->b.work &&
+                         v->model->enemy_entry->resource.file_extent >= (mirror ? 0x5f0u : 0x5e8u);
  const int linked=linked_md0_owner(v->model,v->actor)&&
     v->model->work==v->model->enemy_entry->b.work&&
     v->model->enemy_entry->resource.file_extent>=(mirror?0x5f0u:0x5e8u);
- const int md1=canonical&&dep==0x203&&v->model->work&&v->model->work->room==0x101&&
-    v->model->enemy_entry->request.flags==1&&!v->model->enemy_entry->request.appearance;
- const int paired_md2=md2&&v->model->work&&v->model->work==v->model->enemy_entry->b.work&&
-    v->model->enemy_entry->resource.file_extent>=0xacc&&
-    (v->model->work->room==0x105||
-     (v->model->work->room==0x102&&v->model->enemy_entry->request.entry_number==2&&
-      v->model->enemy_entry->request.appearance==5)||
-     (v->model->work->room==0x101&&v->model->enemy_entry->request.entry_number==20));
- /* 254044 also uses 58/30 after the mirrored side-arena MD0
-  * approach. Keep following the published parts once the C1 changes. */
- const int md3=em0f_route_effect_room(v->actor)==0x101&&
-    registered_enemy_effect_owner(v->model,v->actor,0x20f,3,0xf0c);
- const int side=((canonical&&dep==0x200)||md3)&&v->model->work&&v->model->work->room==0x101&&
-    v->model->enemy_entry->request.appearance==6&&v->actor->bytes[0x1650]==6&&
-    v->model->enemy_entry->request.entry_number==h(v->actor->bytes+0x640)&&
-    gh_enemy202_is_room_supported_profile(&v->model->enemy_entry->request,0x101)&&
-    gh_enemy_entry_model_has_registered_resource(v->model);
- const emitter_metadata *issued = emitter_creator_record(v);
- const gh_actor_part *part = NULL;
- const int r704 = !mirror && issued && issued->provider_model == v->model && issued->model == v->model &&
-                  issued->actor == v->actor && issued->selector == v->selector &&
-                  issued->serial == v->serial && issued->part_index == v->record.bytes[0xbe] &&
-                  !gh_actor_model_part_at(v->model, issued->part_index, &part) && v->part == part &&
-                  issued->part_handle == part->handle &&
+ const int md3 = registered_enemy_effect_owner(v->model, v->actor, 0x20f, 3, 0xf0c) &&
+                 v->model->work == v->model->enemy_entry->b.work &&
+                 gh_enemy_entry_model_has_registered_resource(v->model);
+ const int r704 = !mirror && attached && issued->provider_model == v->model &&
                   r704_fx_owner(&issued->r203_owner, &issued->source, v->model, v->actor);
- if (!linked && !md1 && !side && !transformed && !paired_md2 && !r704 && (mirror || (!canonical && !md2)))
+ if (!linked && !transformed && !md3 && !r704 && !canonical &&
+     !(md2 && (!mirror || v->model->enemy_entry->resource.file_extent >= 0xacc)))
    return 0;
  const gh_enemy_entry *entry=v->model->enemy_entry;
+ /* The allocating pool owns the EST even if the entry was initialized
+  * before its effect service. A conflicting pool cannot lend a row. */
+ const gh_game_effects *owner=attached?v->creator:entry->b.effects;
  gh_effect_view est;
- if(!entry->b.effects||gh_effect_est_at_00306030(entry->b.effects,0x58,index,&est)||
+ if(!owner||(entry->b.effects&&entry->b.effects!=owner)||
+    gh_effect_est_at_00306030(owner,0x58,index,&est)||
     !est.bytes||est.size!=16+6*0x2f0||w(est.bytes)!=0x00545345u||w(est.bytes+4)!=6)return 0;
  static const uint8_t parts[2][6]={{25,20,21,25,25,25},{20,25,21,25,25,25}};
  static const uint8_t types[6]={9,9,0,0,0x1a,0};
@@ -9812,7 +9792,9 @@ int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
  const int r200_recoil=recoil&&v->model->work&&v->model->work->room==0x200&&r200_shockwave_actor(v->actor);
  const int west_recoil=recoil&&v->model->work&&v->model->work->room==0x100&&r100_stamp10_recoil_owner(v->actor);
  /* A retained emitter follows its original row after Move/phase advances. */
- const int registered_fall=!recoil&&registered_knockdown_row(v,program>>16);
+ int claimed=0;
+ const int registered_fall=!recoil&&registered_knockdown_row(v,program>>16,&claimed);
+ if(claimed&&!registered_fall)return 0;
  const int arena_recoil =
      arena && recoil && v->actor->size >= 0x17b8 && (dependency == 0x200 || dependency == 0x203) &&
      (w(v->actor->bytes + 0x17b4) == 80 ||
@@ -11445,107 +11427,12 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
    return GH_EFFECT_UNSUPPORTED;
  const gh_actor_part*part=NULL;if(m->model){if(gh_actor_model_part_at(m->model,m->part_index,&part)||part->handle!=m->part_handle)return GH_EFFECT_UNSUPPORTED;}
  uint8_t *payload=n->emitters+(size_t)slot*0x260;
- const int em6a_owner = m->provider_model && m->r203_owner.handle &&
-                        (w(payload + 0x18c) == 0x000500c2u || w(payload + 0x18c) == 0x000600c2u ||
-                         w(payload + 0x18c) == 0x000900c2u || w(payload + 0x18c) == 0x000f00c2u ||
-                         w(payload + 0x18c) == 0x002000c2u || w(payload + 0x18c) == 0x001d00c2u ||
-                         w(payload + 0x18c) == 0x001e00c2u || w(payload + 0x18c) == 0x000700c2u ||
-                         w(payload + 0x18c) == 0x000c00c2u || w(payload + 0x18c) == 0x000a00c2u ||
-                         w(payload + 0x18c) == 0x000b00c2u);
- const int late_part_owner=m->provider_model&&m->r203_owner.handle&&late_part_profile(w(payload+0x18c));
- const int r406_owner =
-     m->provider_model && m->r203_owner.handle &&
-     (r406_attack_member(w(payload + 0x18c)) ||
-      (m->source.kind==0x256&&!(w(payload+0x18c)&65535u)&&
-       (w(payload+0x18c)>>16)>=0x29&&(w(payload+0x18c)>>16)<=0x2b) ||
-      ((w(payload + 0x18c) & 65535u) == 0xbd && r704_fx_count(w(payload + 0x18c) >> 16)));
- /* Publish the captured receipt without dereferencing a detached provider.
-  * registered_knockdown_row still validates the live owner and generation. */
- const int r704_knockdown_owner = m->provider_model && m->r203_owner.handle &&
-                                  w(payload + 0x18c) == 0x002f0058u && m->source.kind == 0x265;
- /* These real part0 emitters need their creator to resolve the canonical
-  * EST, just as their siblings do. Publishing a creator receipt must not
-  * depend on a later frame consumer already recognizing that receipt. */
- const int native_ground_owner = m->model && m->actor == m->selector && !m->part_index &&
-                                 w(payload + 0x18c) == 0x00020058u &&
-                                 (standing_dust_source(m->model, m->actor)||r200_ground_source(m->model,m->actor));
- /* PL37's original room1:D/E/F part-zero emitters retain their birth
- * provider. Publish that slot receipt before the consumer checks it;
- * requiring the consumer first would hide creator_identity forever. */
- const int r700_sink_owner =
-     m->provider_model && m->model == m->provider_model && m->actor && m->actor == m->selector &&
-     m->model->work && m->model->work->room == 0x700 && m->model->native_identity == m->model &&
-     m->model->ready && m->model->parts_ready && !m->model->enemy_entry &&
-     m->actor->bytes == m->model->root.bytes && !m->part_index && part == m->model->parts &&
-     !w(payload + 0x110) && (w(payload + 0x18c) & 65535u) == 1 &&
-     r700_sink_row(s, w(payload + 0x18c) >> 16, (gh_effect_view){m->record, 0x2f0});
- const int r700_pillar_owner =
-     m->provider_model && m->model == m->provider_model && m->actor == m->selector && !m->part_index &&
-     part == m->model->parts && (w(payload + 0x18c) & 65535u) == 1 && w(payload + 0x110) == UINT32_MAX &&
-     r700_pillar_model(m->model, m->actor, w(payload + 0x18c) >> 16) &&
-     r700_pillar_row(s, w(payload + 0x18c) >> 16, (gh_effect_view){m->record, 0x2f0});
- /* Resolve the captured native slot/factory before publishing its creator.
-  * The public consumer uses that creator to resolve this same slot; asking
-  * the still-unpublished public view first would make the proof circular. */
- const gh_effect_emitter_view r204_swing_view = {.record = {m->record, 0x2f0},
-                                                 .actor = m->actor,
-                                                 .selector = m->selector,
-                                                 .model = m->model,
-                                                 .part = part,
-                                                 .serial = m->serial,
-                                                 .initialized = m->initialized,
-                                                 .payload = payload,
-                                                 .payload_size = 0x260,
-                                                 .first_esp_child = m->first_esp_child,
-                                                 .creator = s,
-                                                 .creator_identity = n->identity};
- const int r204_swing_owner = m->r204_swing_factory && r204_issued_3b7_swing_emitter(&r204_swing_view);
- const int with_owner =
-     r204_swing_owner || r700_pillar_owner || r700_sink_owner || m->r501_ship.meshes ||
-     (m->provider_model && !m->model && m->actor && m->actor == m->selector &&
-      w(payload + 0x18c) == 0x002a00bdu && !w(payload + 0x110)) ||
-     (m->provider_model && m->model == m->provider_model && m->actor == m->selector && m->model->work &&
-      (w(payload + 0x18c) == 0x005c0058u ||
-       (m->model->work->room == 0x700 && w(payload + 0x18c) == 0x005f0058u && !m->part_index &&
-        part == m->model->parts && em0f_route_effect_row(m->record))) &&
-      m->source.kind == (m->model->work->room == 0x700 ? 0x276 : m->model->work->room == 0x201 ? 0x208 : 0x270) &&
-      r603_short_carrier(m->model, m->actor) && r603_c8_source_live(m->model, &m->source)) ||
-     (m->initialized&&!m->actor&&!m->selector&&!m->model&&!m->object.handle&&
-      w(payload+0x18c)==0x000500b8u&&w(payload+0x110)==UINT32_MAX&&
-      em60_projectile_impact_row(s,0xb8,(gh_effect_view){m->record,0x2f0})) ||
-     m->retired_event40_radial ||
-     (m->provider_model && m->r203_owner.handle && boss_part_count(w(payload + 0x18c))) ||
-     /*2EFFF0's real detached group1 emitter uses base44FD58, not
-      * the actor/radial44FC98 specialization. Publish its existing native
-      * slot identity only after exact original EST membership. */
-     (m->initialized && !m->actor && !m->selector && !m->model &&
-      ev6b_world10_child_record_bound(s, payload, (gh_effect_view){m->record, 0x2f0})) ||
-     native_ground_owner || m->r501_cannon || r704_knockdown_owner ||
-     (m->provider_model && m->r203_owner.handle && w(payload + 0x18c) == 0x000b0000u) ||
-     (m->shield_wait.handle && m->provider_model &&
-      (w(payload + 0x18c) == 0x00640058u || w(payload + 0x18c) == 0x00650058u ||
-       w(payload + 0x18c) == 0x00930058u || w(payload + 0x18c) == 0x00620058u ||
-       w(payload + 0x18c) == 0x00630058u || w(payload + 0x18c) == 0x00770058u ||
-       w(payload + 0x18c) == 0x00780058u || w(payload + 0x18c) == 0x00940058u)) ||
-     (m->initialized&&!m->actor&&!m->selector&&!m->model&&
-      gh_effect_ev4a_world_row_bound(s,w(payload+0x18c),w(payload+0x110),
-        (gh_effect_view){m->record,0x2f0})) ||
-     gh_effect_ev6b_world_ring_bound(s, w(payload + 0x18c), w(payload + 0x110),
-                                     (gh_effect_view){m->record, 0x2f0}) ||
-     (w(payload + 0x18c) == 0x10001u &&
-      room_400_506_radial_member(s, (gh_effect_view){m->record, 0x2f0})) ||
-     r406_owner || late_part_owner || em6a_owner || m->r703_attack || m->r302_attack ||
-     m->sprite_projectile || m->r202_hold || m->r202_run || m->r203_hold || m->r203_evade_member ||
-     m->counter_handle || m->burst.handle || m->street_grab || m->arena_md2_recoil ||
-     (m->object.handle && m->actor && m->actor == m->selector && m->model == m->object.model &&
-      (w(payload + 0x18c) == 0x000a006fu || w(payload + 0x18c) == 0x000b006fu) &&
-      gh_om_r506_37a_model_owner(m->model)) ||
-     (m->object.handle && m->selector && m->selector != m->actor) || w(payload + 0x18c) == 0x00250000u ||
-     w(payload + 0x18c) == 0x00730000u ||
-     (m->provider_model &&
-      (event_attached_class2_record(m->record) || r602_room1_radial_record(m->record)));
+ /* The pool owns every live allocation, regardless of its program.
+  * Return its identity together with the slot serial. Consumers check
+  * their actual EST row, typed provider and resource generation. No
+  * provider lookup here can outlive the provider on a later frame. */
  *out=(gh_effect_emitter_view){.record={m->record,0x2f0},.actor=m->actor,.selector=m->selector,.model=m->model,.part=part,.serial=m->serial,.initialized=m->initialized,.payload=payload,.payload_size=0x260,.first_esp_child=m->first_esp_child,
-   .creator=with_owner?s:NULL,.creator_identity=with_owner?n->identity:0,.cleanup_only=m->cleanup_stage!=0};return GH_EFFECT_OK;
+   .creator=s,.creator_identity=n->identity,.cleanup_only=m->cleanup_stage!=0};return GH_EFFECT_OK;
 }
 
 /* EV7A cut 2 row 2 is a detached ESP04 with the original model-5

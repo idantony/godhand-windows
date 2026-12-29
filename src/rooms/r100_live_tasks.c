@@ -1,4 +1,5 @@
 #include "r100_live_tasks.h"
+#include "r100_roof_task.h"
 #include "r100_watch_geometry.h"
 #include "../core/game_enemy_ems.h"
 #include "../core/game_enemy_request.h"
@@ -665,6 +666,131 @@ static gh_r100_script_status pursuit_payload(gh_r100_live_task *s)
     return GH_R100_SCRIPT_OK;
 }
 
+static gh_r100_script_status roof_effect(gh_r100_live_task *s, unsigned index)
+{
+  if (!s->b.set_effect)
+    return fail(s, 0x306528, GH_R100_SCRIPT_UNSUPPORTED);
+  uint32_t pc = 0;
+  gh_r100_script_status status = s->b.set_effect(s->b.context, &s->roof_effect, 1, index, &pc);
+  if (status)
+    return fail(s, pc ? pc : 0x306528, status);
+  memset(&s->roof_effect, 0, sizeof(s->roof_effect));
+  return GH_R100_SCRIPT_OK;
+}
+
+/* REL1350..1578 fetches both objects before either virtual call.
+ * A completed break must not be issued again if its effect stalls. */
+static gh_r100_script_status post_devil_landing(gh_r100_live_task *s)
+{
+  enum {
+    SEARCH = 10,
+    FIRST,
+    FIRST_EFFECT,
+    SECOND,
+    SECOND_EFFECT,
+    SOUND,
+    CAMERA,
+    POSITION,
+    APPEARANCE,
+    END,
+    LAST_EFFECT,
+    DONE
+  };
+  static const char *const names[2] = {"rofF00", "rofF01"};
+  uint32_t pc = 0;
+  gh_r100_script_status status;
+  if (s->post_devil_stage == SEARCH) {
+    if (!s->b.pools)
+      return fail(s, 0x14fd98, GH_R100_SCRIPT_UNSUPPORTED);
+    for (unsigned i = 0; i < 2; i++) {
+      status =
+          gh_r100_find_om_0014fd98(s->b.pools, s->b.object_view, s->b.context, names[i], &s->roofs[i], &pc);
+      if (status)
+        return fail(s, pc ? pc : 0x14fd98, status);
+    }
+    ++s->post_devil_stage;
+  }
+  while (s->post_devil_stage >= FIRST && s->post_devil_stage <= SECOND_EFFECT) {
+    const unsigned i = (s->post_devil_stage - FIRST) / 2;
+    if (s->post_devil_stage == FIRST + 2 * i) {
+      int broken;
+      status = gh_r100_om_is_broken_002c5168(s->b.room, &s->roofs[i], &broken, &pc);
+      if (status)
+        return fail(s, pc ? pc : 0x2c5168, status);
+      if (broken) {
+        s->post_devil_stage += 2;
+        continue;
+      }
+      if (!s->b.start_break)
+        return fail(s, 0x1c3b98, GH_R100_SCRIPT_UNSUPPORTED);
+      status = s->b.start_break(s->b.context, &s->roofs[i], &pc);
+      if (status)
+        return fail(s, pc ? pc : 0x1c3b98, status);
+      ++s->post_devil_stage;
+    }
+    status = roof_effect(s, 6 + i);
+    if (status)
+      return status;
+    ++s->post_devil_stage;
+  }
+  if (s->post_devil_stage == SOUND) {
+    for (unsigned i = 0; i < 2; i++) {
+      int broken;
+      status = gh_r100_om_is_broken_002c5168(s->b.room, &s->roofs[i], &broken, &pc);
+      if (status)
+        return fail(s, pc ? pc : 0x2c5168, status);
+      if (!broken) {
+        status = program_se(s, 0x0c);
+        if (status)
+          return status;
+        break;
+      }
+    }
+    ++s->post_devil_stage;
+  }
+  if (s->post_devil_stage == CAMERA) {
+    status = wait_camera(s);
+    if (status)
+      return status;
+    ++s->post_devil_stage;
+  }
+  if (s->post_devil_stage == POSITION) {
+    for (uint8_t stamp = 33; stamp <= 34; stamp++) {
+      float position[4];
+      status = gh_r100_enemy_position_00295ab8(s->b.init, stamp, s->b.math, position, &pc);
+      if (status)
+        return fail(s, pc ? pc : 0x295ab8, status);
+      if (gh_enemy_set_data_position_00295380(s->b.room, stamp, position))
+        return fail(s, 0x295380, GH_R100_SCRIPT_CALLEE);
+    }
+    ++s->post_devil_stage;
+  }
+  if (s->post_devil_stage == APPEARANCE) {
+    for (uint8_t stamp = 33; stamp <= 34; stamp++)
+      if (gh_enemy_set_data_appearance_00295458(s->b.room, stamp, 0))
+        return fail(s, 0x295458, GH_R100_SCRIPT_CALLEE);
+    ++s->post_devil_stage;
+  }
+  if (s->post_devil_stage == END) {
+    if (!s->b.end_soft_event)
+      return fail(s, 0x2c3c10, GH_R100_SCRIPT_UNSUPPORTED);
+    status = s->b.end_soft_event(s->b.context, &s->soft_end, &pc);
+    if (status)
+      return fail(s, pc ? pc : 0x2c3c10, status);
+    ++s->post_devil_stage;
+  }
+  if (s->post_devil_stage == LAST_EFFECT) {
+    status = roof_effect(s, 8);
+    if (status)
+      return status;
+    ++s->post_devil_stage;
+  }
+  if (s->post_devil_stage != DONE)
+    return fail(s, 0x2c5168, GH_R100_SCRIPT_ARGUMENT);
+  s->finished = 1;
+  return GH_R100_SCRIPT_OK;
+}
+
 static gh_r100_script_status watch(gh_r100_live_task *s)
 {
     int triggered=0,ready=0,died=0;
@@ -863,8 +989,7 @@ static gh_r100_script_status watch(gh_r100_live_task *s)
             return fail(s, 0x2d5aa0, GH_R100_SCRIPT_THREAD);
           ++s->post_devil_stage;
         }
-        s->frontier_relative=1;
-        return fail(s,0x13a0,GH_R100_SCRIPT_UNSUPPORTED); /* next original SearchOM call */
+        return post_devil_landing(s);
     }
     case 0x1780:return battle_successor_00001780(s);
     case 0x1bd0:{

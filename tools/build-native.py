@@ -36,6 +36,8 @@ FULL_SUITE_REFERENCES = (
     "SLUS_215.03", "render/face_hm00.tm2", "model/om0e.scr", "overlays/r207.rel",
 )
 
+# Historical cost ranking for private FocusPrecompile only. Ordinary registered
+# C fixtures automatically use the locked dependency/object-cache path below.
 SPLIT_TEST_SOURCES = {
     # Repeated core fixtures from three complete test builds. Rank by
     # their minimum compile/link cost across all three, avoiding cold outliers.
@@ -179,6 +181,22 @@ def extra_test_link_inputs(name, source, transport, archive):
         return [source]
     return ["-Isrc/core", "-Isrc/platform", "-Isrc/rooms", "-Isrc/assets",
             source, *transport, archive]
+
+
+def extra_test_object_source(name, source, registered):
+    """Cache a manifest-bound ordinary C TU, never an independent QA/C++ link."""
+    case = registered.get(name)
+    if (not case or case[1] != source or name in STANDALONE_QA_SOURCES
+            or not source.startswith("tests/") or not source.endswith(".c")
+            or "\\" in source or any(part in ("", ".", "..") for part in source.split("/"))):
+        return None
+    return source
+
+
+def test_object_target(output, label, source):
+    """Separate fixtures from modules and disambiguate concurrent manifest cases."""
+    identity = hashlib.sha256((label + "\0" + source).encode("utf-8")).hexdigest()
+    return output / (".test-object-" + identity + ".o")
 
 
 class FocusPrecompile:
@@ -742,7 +760,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                     command = executable_reuse.compiler_command(plan,command)
             if test_object and cache and not (plan and plan['hit']):
                 source = test_object
-                target = output / (Path(source).stem + ".o")
+                target = test_object_target(output, label, source)
                 depfile = plan['depfile'] if plan else target.with_suffix('.d')
                 depfile.unlink(missing_ok=True)
                 prefix = command[:command.index(source)]
@@ -1691,7 +1709,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         return run("compile-" + name + "-tests", test_driver +
             extra_test_link_inputs(name, source, transport, native_archive) +
             ["-o", extra_test_path(name)],
-            test_object=source if SPLIT_TEST_SOURCES.get(name) == source and cache else None)
+            test_object=extra_test_object_source(name, source, by_name) if cache else None)
 
     baseline_path = PROJECT / "analysis" / "disc-baseline.json"
     original_iso = None

@@ -1366,6 +1366,31 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
  const unsigned kind=om_kind(object);
  if(kind==0x3ea)return factory&&factory->bindings.work&&factory->bindings.work->room==1&&gh_om3ea_resource(object);
  if(kind==0x3da&&gh_om_r301_key_casket(object))return 1;
+ /* 195CA8 releases the same fragment base then1B6F38. Require the
+  * live canonical OM320 which completed its shared state2/3 path. */
+ if (kind == 0x320) {
+   /* The destructor consumes the registered placed instance, not the
+    * Move-only effect/sound capability. Trans has already unlinked its
+    * secondary vector; retain the object registry until mode3 finishes. */
+   const gh_om303_state *roof = (const gh_om303_state *)object->initialization;
+   gh_actor_model *canonical = NULL;
+   if (!factory || !factory->bindings.work || !roof || object->source.size < 64 ||
+       object->source.type != gh_om_record_type(object->source.bytes, object->source.version) ||
+       object->view.size != 0x800 || object->view.original_vtable214 != 0x424c30 ||
+       object->view.bytes[0x2f4] != 3 || roof->stage != 5 || roof->sphere_created ||
+       roof->segments != object->view.bytes + 0x620 || object->view.bytes[0x60c] != 5 ||
+       !object->resource_manager || object->resource.kind != 0x320 || !object->resource.file_extent_known ||
+       !object->resource.file_extent || object->resource.file_extent > object->resource.size ||
+       gh_game_objects_validate_source(object->resource_manager, &object->resource.source,
+                                       object->resource.bytes, object->resource.file_extent) ||
+       gh_om_factory_model_at(factory, object->handle, &canonical) || canonical != &roof->common.model)
+     return 0;
+   return canonical->native_identity == canonical && canonical->bound && canonical->ready &&
+          canonical->parts_ready && canonical->work == factory->bindings.work &&
+          canonical->pools == factory->bindings.pools && canonical->root.bytes == object->view.bytes &&
+          canonical->root.size == object->view.size && canonical->root.original_vtable214 == 0x424c30 &&
+          canonical->root.alias_f0 == object->view.alias_f0 && canonical->part_count == 5;
+ }
  /* The victory script changes the placed mast to Move state 2. OL16
   * marks it for the ordinary mode-3 sweep, and 178848 calls 1B6F38. */
  if (kind == 0x416) {

@@ -1,6 +1,8 @@
 /* Readable original waiting-state Move for verified R100 OM classes.
  * Patched SLUS_215.03; semantic host pointers replace raw644/634/414. */
 #include "game_om_frame.h"
+#include "game_om_break.h"
+#include "../assets/elf_file_span.h"
 #include "game_roulette.h"
 #include "game_om_r301_em70_projectile.h"
 #include "game_om3b3.h"
@@ -1326,12 +1328,62 @@ static gh_object_step_status special35d(gh_om_frame_state*s,gh_static_transform_
  if(s->special_phase==6){int hit=0;uint32_t pc=0;gh_solid_unit_status e=gh_collision_solid_step_resume_001348e8(s->runtime.solids,&s->object->view,policy,&s->solid_frame,&hit,&pc);if(e)return fail(s,pc?pc:0x1348e8,f,GH_OBJSTEP_CALLEE);s->special_phase=7;}
  return GH_OBJSTEP_OK;
 }
+/* Scripted VT+A4 and a lethal ordinary hit share these four state
+ * bytes and request bit. Only the scripted leaf has the broken-bit guard;
+ * its caller must not run damage, change HP, or mark RoomSave broken. */
+static void om_request_break_state(uint8_t *p)
+{
+  put(p + 0x5b0, word(p + 0x5b0) | 1u);
+  p[0x2f4] = 2;
+  p[0x2f5] = p[0x2f6] = p[0x2f7] = 0;
+}
+
+/* These classes share the CORE7 fragment path. Factory ownership
+ * and the actual part count are checked before changing the object. */
+int gh_om_is_core7_fragment(unsigned kind)
+{
+  return gh_om_is_ceramic_fragment(kind) || kind == 0x320 || kind == 0x42f || kind == 0x381;
+}
+
+gh_object_step_status gh_om_start_break_001c3b98(gh_actor_model *model, uint32_t *frontier)
+{
+  if (!frontier)
+    return GH_OBJSTEP_ARGUMENT;
+  *frontier = 0x1c3b98;
+  const gh_om_factory *factory = NULL;
+  const gh_om_object *object = gh_om_registered_model_owner(model, &factory);
+  if (!object || !factory || !object->initialization || !model->bound || !model->ready ||
+      !model->parts_ready || model->root.bytes != object->view.bytes ||
+      model->root.size != object->view.size || model->root.alias_f0 != object->view.alias_f0 ||
+      object->view.size < 0x5b4 || object->source.size < 64 ||
+      object->source.type != gh_om_record_type(object->source.bytes, object->source.version) ||
+      !object->resource_manager ||
+      gh_game_objects_validate_source(object->resource_manager, &object->resource.source,
+                                      object->resource.bytes, object->resource.file_extent))
+    return GH_OBJSTEP_UNSUPPORTED;
+  const gh_om_initializer_bindings *bindings = object->initialization->bindings;
+  const uint32_t vtable = word(object->view.bytes + 0x214);
+  if (!bindings || bindings != factory->bindings.initializer || bindings->work != model->work ||
+      vtable != object->view.original_vtable214 || vtable != model->root.original_vtable214 ||
+      vtable > UINT32_MAX - 0xa8u || half(object->view.bytes + 0x2fe) != object->source.type)
+    return GH_OBJSTEP_UNSUPPORTED;
+  const uint8_t *dispatch = gh_elf_file_span(bindings->elf, bindings->elf_bytes, vtable + 0xa0u, 8);
+  /* The native leaf requires an unadjusted cOm owner. Other A4 handlers
+  * and nonzero this-adjustments remain separate operations. */
+  if (!dispatch || gh_elf_le32(dispatch) || gh_elf_le32(dispatch + 4) != 0x1c3b98)
+    return GH_OBJSTEP_UNSUPPORTED;
+  if (!(word(object->view.bytes + 0x5b0) & 2u))
+    om_request_break_state(object->view.bytes);
+  *frontier = 0;
+  return GH_OBJSTEP_OK;
+}
+
 static void hit_transition(gh_om_frame_state*s,unsigned index,const gh_hitarea_object*h){
  uint8_t*p=s->object->view.bytes;uint32_t kind=s->object->source.type;int dead=0;unsigned state=1;
  if(kind==0x307||kind==0x322||kind==0x323||kind==0x346||ol12_pair(s->object)){size_t hp=kind==0x307?0xcd2:kind==0x346?0xd98:ol12_pair(s->object)?0xd38:0x9d8,selector=kind==0x307?0xcd6:kind==0x346?0xd9c:ol12_pair(s->object)?0xd3c:0x9da;uint32_t next=half(p+hp+index*2)-word(h->bytes+0x4c);sh(p+hp+index*2,(uint16_t)next);dead=(next&0x8000)!=0;if(dead)p[selector]=(uint8_t)index;}
  else if(plain(s->object))dead=1;
  else if(kind!=0x310){unsigned hp=half(p+0x54a);dead=hp>=0x8000||hp==0;}
- if(dead){state=2;put(p+0x5b0,word(p+0x5b0)|1u);}p[0x2f4]=(uint8_t)state;p[0x2f5]=p[0x2f6]=p[0x2f7]=0;
+ if(dead){om_request_break_state(p);return;}p[0x2f4]=(uint8_t)state;p[0x2f5]=p[0x2f6]=p[0x2f7]=0;
 }
 
 /* Both 30E and 324 use the same original state table at 004297B8.
@@ -1465,7 +1517,7 @@ static unsigned fragment_capacity(uint16_t kind)
 {
  const gh_om_fragment_profile *profile=gh_om_fragment_profile_for(kind);
  if(profile)return profile->fragments;
- return kind==0x303?10:kind==0x319?5:(kind==0x31a||kind==0x339)?4:6;
+ return kind==0x303?10:(kind==0x319||kind==0x320)?5:(kind==0x31a||kind==0x339)?4:6;
 }
 
 static gh_object_step_status fragment_spawn_001c3540(gh_om_frame_state *state,
@@ -7619,13 +7671,13 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
   const gh_om_object *object=binding->object;
   const unsigned kind=object->source.type;
   const gh_om_fragment_profile *profile=gh_om_fragment_profile_for(kind);
-  const size_t bytes=profile?profile->bytes:kind==0x303?0x9e0:kind==0x304?0x850:kind==0x309?0x9c0:
+  const size_t bytes=profile?profile->bytes:kind==0x320?0x800:kind==0x303?0x9e0:kind==0x304?0x850:kind==0x309?0x9c0:
      (kind==0x317||kind==0x318)?0x860:kind==0x319?0x800:kind==0x31a?GH_OM31A_BYTES:
      kind==0x339?GH_OM339_BYTES:GH_OM338_BYTES;
-  const uint32_t vtable=profile?profile->vtable:kind==0x303?0x423230:kind==0x304?0x423338:kind==0x309?0x4237e8:
+  const uint32_t vtable=profile?profile->vtable:kind==0x320?0x424c30:kind==0x303?0x423230:kind==0x304?0x423338:kind==0x309?0x4237e8:
      kind==0x317?0x4243f0:kind==0x318?0x4244d8:kind==0x319?0x4245c0:kind==0x31a?0x4246a8:
      kind==0x339?0x426268:0x426180;
-  const int retiring=kind==0x309||kind==0x304||kind==0x42f||kind==0x381||gh_om_is_grave_fragment(kind);
+  const int retiring=kind==0x320||kind==0x309||kind==0x304||kind==0x42f||kind==0x381||gh_om_is_grave_fragment(kind);
   if((!gh_om_is_core7_fragment(kind)&&!gh_om_is_grave_fragment(kind)&&kind!=0x309&&kind!=0x304)||!object->source.bytes||object->runtime_created||
      !object->registered||object->stage!=7||object->handle!=binding->handle||
      object->view.size!=bytes||object->view.original_vtable214!=vtable||
@@ -7658,6 +7710,20 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
         !prop || prop->stage != 5 || &prop->common.model != canonical ||
         prop->segments != object->view.bytes + 0x620 || object->view.bytes[0x60c] != profile->fragments ||
         word(object->view.bytes + 0x5ec) != 7 || half(object->view.bytes + 0x5f6))
+      continue;
+  }
+  if (kind == 0x320) {
+    /* 195E58 delegates to1C29D0; B4/C4 are1C2CE0/1C2D60.
+    * Keep the actual five-record OM20 owner, including after state3. */
+    const gh_om303_state *roof = (const gh_om303_state *)object->initialization;
+    if (gh_om_registered_model_owner(canonical, NULL) != object || !object->resource_manager ||
+        gh_game_objects_validate_source(object->resource_manager, &object->resource.source,
+                                        object->resource.bytes, object->resource.file_extent) ||
+        !roof || roof->stage != 5 || &roof->common.model != canonical ||
+        roof->segments != object->view.bytes + 0x620 || object->view.bytes[0x60c] != 5 ||
+        canonical->part_count != 5 || canonical->script.mesh_count != 2 ||
+        word(object->view.bytes + 0x5ec) != 7 || half(object->view.bytes + 0x5f6) != 10 ||
+        word(object->view.bytes + 0x600) || word(object->view.bytes + 0x604) || roof->sphere_created)
       continue;
   }
   if(gh_om_is_grave_fragment(kind)){

@@ -2777,7 +2777,25 @@ static int registered_devil_wait(const gh_enemy202_move *s,const uint8_t *p)
        word(p+0x564)!=entry->request.dependency_kind||half(p+0x2fe)!=0x220||half(p+0x640)!=0xff)return 0;
     const int alternate=entry->request.flags==0x01000000u;
     const int initializer=alternate||entry->request.flags==0x02000000u;
-    if(!initializer&&(!positive_hp(p)||word(p+0x17b4)!=80))return 0;
+    /* 253DE8/274FE8 can select0E01 after either ordinary or critical
+     * paid knockdown. 257E90 then readsSEQ200, not placement flags.
+     * An unbound initializer still needs its original constructor domain. */
+    const unsigned paid = word(p + 0x17b4);
+    const int landed_knockdown = registered_devil_reaction_owner(s, p) && !p[0x2f6] && !p[0x2f7] &&
+                                 half(p + 0x2f4) == 0x0e01 && positive_hp(p) &&
+                                 (paid == 12 || paid == 24) && gh_enemy_paid_hit(p, paid) &&
+                                 gh_actor_motion_bound_transform_fall(motion) && half(p + 0x3ac) == 0x218 &&
+                                 completed_fall_sample(motion, p);
+    const int issued_wait = registered_devil_reaction_owner(s, p) && positive_hp(p) &&
+                            (paid == 12 || paid == 24) && gh_enemy_paid_hit(p, paid) &&
+                            gh_actor_motion_bound_transform_wait(motion);
+    /* A retained257E90 cursor can be between release and the new bind.
+     * The epoch/caller checks immediately below still authenticate it. */
+    const int retained_wait =
+        s->wait_resource.owner && s->pending_ai_pc == 0x257e90 && s->state1_phase >= 6;
+    if (!initializer && !landed_knockdown && !issued_wait && !retained_wait &&
+        (!positive_hp(p) || paid != 80))
+      return 0;
     if(s->wait_resource.owner){
         const gh_object_source_witness *current=&entry->resource.source;
         if((s->state1_phase<=5&&half(p+0x2f4)!=0x0e01)||
@@ -2795,10 +2813,7 @@ static int registered_devil_wait(const gh_enemy202_move *s,const uint8_t *p)
         gh_actor_motion_bound_transform_recoil(motion,1)))return 1;
     /* 253DE8 may finish 5E0 without the 259A88 flip. 257E90 consumes
      * its final combined 208/10 window before selecting the wait row. */
-    if(initializer&&!p[0x2f6]&&positive_hp(p)&&p[0x17c3]<=1&&
-       word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
-       gh_actor_motion_bound_transform_fall(motion))
-        return half(p+0x3ac)==0x218&&completed_fall_sample(motion,p);
+    if(landed_knockdown)return 1;
     if(!initializer)return gh_actor_motion_bound_transform_wait(motion);
     /* The tested phase-zero entry was bound by this child's own initializer.
      * The initializer has no C1 invocation; 257E90 must still rebind the row. */

@@ -54,6 +54,7 @@
 #include "../core/game_om_factory.h"
 #include "../core/game_om_box_lottery.h"
 #include "../core/game_om_frame.h"
+#include "../core/game_om_break.h"
 #include "../core/game_om3bb.h"
 #include "../core/game_om371.h"
 #include "../core/game_om31f.h"
@@ -2125,6 +2126,45 @@ static gh_title_player_status player_child_initialize(void*p,gh_game_player_chil
 static gh_effect_release_bindings player_effect_storage(gh_game_services*s){
  return (gh_effect_release_bindings){.effects=&s->effects,.esp=s->scene_buffer_a,.emitters=s->scene_buffer_b,
   .esp_bytes=sizeof(s->scene_buffer_a),.emitter_bytes=sizeof(s->scene_buffer_b),.actor_match=gh_effect_create_actor_match,.context=&s->effects};
+}
+gh_effect_status gh_game_services_set_effect_00306528(gh_game_services *s, gh_effect_create_call *call,
+                                                      uint32_t bank, uint32_t index, uint32_t *frontier)
+{
+  if (frontier)
+    *frontier = 0;
+  if (!s || !call || !s->b.work || !s->b.init)
+    return GH_EFFECT_ARGUMENT;
+  if (call->active) {
+    if (call->identity != call || call->request.bank != bank || call->request.index != index ||
+        call->request.actor || call->request.mode != -1 || call->request.selector != -1 ||
+        (call->owner && call->owner != &s->effects) ||
+        (call->random_identity && call->random_identity != &s->b.init->random))
+      return GH_EFFECT_ARGUMENT;
+  } else {
+    const gh_effect_create_request request = {.bank = bank, .index = index, .mode = -1, .selector = -1};
+    const gh_effect_status status = gh_effect_create_begin(call, &request);
+    if (status)
+      return status;
+  }
+  const gh_effect_create_bindings bindings = {
+      .storage = player_effect_storage(s),
+      .work = s->b.work,
+      .random = &s->b.init->random,
+      .atan_coeff = s->b.camera_envelope ? s->b.camera_envelope->atan_coeff : NULL};
+  const gh_effect_status status = gh_game_effect_create_00306528(call, &bindings);
+  if (frontier)
+    *frontier = call->frontier;
+  return status;
+}
+static gh_r100_script_status room_r100_set_effect(void *context, gh_effect_create_call *call, uint32_t bank,
+                                                  uint32_t index, uint32_t *frontier)
+{
+  const gh_effect_status status =
+      gh_game_services_set_effect_00306528(context, call, bank, index, frontier);
+  return status == GH_EFFECT_OK         ? GH_R100_SCRIPT_OK
+         : status == GH_EFFECT_ARGUMENT ? GH_R100_SCRIPT_ARGUMENT
+         : status == GH_EFFECT_BOUNDS   ? GH_R100_SCRIPT_BOUNDS
+                                        : GH_R100_SCRIPT_UNSUPPORTED;
 }
 static gh_effect_status create_model_emitter(void *context,const gh_esp14_nested_request *request,
  const gh_actor_model *model,int *original_return,uint32_t *frontier)
@@ -7248,6 +7288,22 @@ static gh_r100_script_status room_r100_checkpoint(void *context,uint32_t *fronti
  return !status?GH_R100_SCRIPT_OK:
   status==GH_CHECKPOINT_UNSUPPORTED?GH_R100_SCRIPT_UNSUPPORTED:GH_R100_SCRIPT_CALLEE;
 }
+static gh_r100_script_status room_start_break(void *context, const gh_r100_om_view *view, uint32_t *pc)
+{
+  gh_game_services *s = context;
+  if (!s || !view || !view->identity || !pc)
+    return GH_R100_SCRIPT_ARGUMENT;
+  *pc = 0x1c3b98;
+  gh_om_object *object = room_registered_om(s, view);
+  if (!object || !object->initialization || object->view.bytes != view->identity ||
+      object->view.size != view->size)
+    return GH_R100_SCRIPT_UNSUPPORTED;
+  const gh_object_step_status result = gh_om_start_break_001c3b98(&object->initialization->model, pc);
+  if (result == GH_OBJSTEP_OK)
+    return GH_R100_SCRIPT_OK;
+  return result == GH_OBJSTEP_UNSUPPORTED ? GH_R100_SCRIPT_UNSUPPORTED : GH_R100_SCRIPT_CALLEE;
+}
+
 static gh_r100_script_status room_r100_door(void *context,const void *identity,
  unsigned operation,int arg0,int arg1,uint32_t *frontier)
 {
@@ -15992,7 +16048,8 @@ static gh_r100_init_status room_r100_task_exec(void*p,uint32_t entry,int32_t arg
    .program_se=room_r100_program_se,.pools=&s->pools,.object_view=room_r100_om_view,
    .camera_ended=room_r100_camera_ended,.end_soft_event=room_r100_end_live_soft,
    .battle_door=room_r100_door,.battle_collision=room_r100_collision,
-   .battle_register=room_r100_register_other,.battle_player_pose=room_r100_successor_player};
+   .battle_register=room_r100_register_other,.battle_player_pose=room_r100_successor_player,
+   .set_effect=room_r100_set_effect,.start_break=room_start_break};
   e=gh_r100_live_register(&s->r100_live,&bindings,entry,argument,&f);
  }else return GH_R100_INIT_UNSUPPORTED;
  if(e){if(frontier)*frontier=f;return e==GH_R100_SCRIPT_UNSUPPORTED?GH_R100_INIT_UNSUPPORTED:GH_R100_INIT_CALLEE;}

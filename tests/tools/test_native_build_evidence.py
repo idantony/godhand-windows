@@ -251,7 +251,8 @@ class NativeFailureEvidence(unittest.TestCase):
         fixture.write_text('int main(void){return 0;}\n')
         source.write_text('#include "test_task_threads.inc"\n')
         prepare = build.FocusPrecompile.prepare
-        target = self.shared / 'build/native/test_task_threads.o'
+        target = build.test_object_target(self.shared / 'build/native', 'compile-task-threads-tests',
+                                          'tests/platform/test_task_threads.c')
         def while_locked(candidate, *args):
             prepare(candidate, *args)
             self.assertEqual(candidate.report['status'], 'unused')

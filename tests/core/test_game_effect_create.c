@@ -1069,6 +1069,17 @@ static void test_r102_charge_sequence(gh_disc *disc,gh_heap *heap,const void *co
     v.model==model&&v.actor==actor&&v.selector==actor&&v.part==model->parts+v.record.bytes[0xbe]&&
     w(v.record.bytes+4)==0x00c00000&&gh_effect_knockdown_emitter_is_bound(&v));
   matched_fall++;
+  C(v.creator == effects && v.creator_identity && v.serial);
+  gh_effect_emitter_view stale = v;
+  ++stale.serial;
+  C(!gh_effect_knockdown_emitter_is_bound(&stale));
+  stale = v;
+  stale.creator = NULL;
+  C(!gh_effect_knockdown_emitter_is_bound(&stale));
+  stale = v;
+  stale.creator_identity = 0;
+  C(!gh_effect_knockdown_emitter_is_bound(&stale));
+  C(gh_effect_knockdown_emitter_is_bound(&v));
   const gh_model_view script=model->script;const gh_enemy_request saved_request=entry->request;
   const gh_object_view saved_fall_resource=entry->resource;
   for(unsigned bad=0;bad<7;++bad){
@@ -2537,6 +2548,84 @@ static void test_r100_stamp10_recoil(gh_disc *disc,gh_heap *heap,const void *cor
 
 #include "om363_ground_est_fixture.inc"
 #include "registered_pressure_effect_fixture.inc"
+/* Original R100 REL144C/1494/1568: NULL actor/config, mode and
+ * selector -1. Mount the actual room EFF and keep every authored EST row. */
+static void test_r100_roof_room_effects(const void *core, size_t core_size, const gh_bundle *room,
+                                        const void *elf, size_t elf_size)
+{
+  uint8_t *esp = calloc(1, 0x100180), *emit = calloc(1, 0x26060), *emitted = malloc(0x26060);
+  gh_game_effects *effects = calloc(1, sizeof(*effects));
+  C(esp && emit && emitted && effects &&
+    !gh_game_effects_initialize_00305a68(effects, esp, 0x100180, emit, 0x26060, core, core_size, room));
+  gh_boot_work work = {.room = 0x100};
+  gh_game_mt random, expected;
+  gh_game_mt_seed_0030f2b0(&random, 0x100);
+  expected = random;
+  gh_camera_envelope camera = {0};
+  uint32_t pc = 0;
+  C(!gh_game_camera_envelope_from_elf(&camera, elf, elf_size, &pc));
+  const gh_effect_create_bindings bindings = {.storage = {.effects = effects,
+                                                          .esp = esp,
+                                                          .esp_bytes = 0x100180,
+                                                          .emitters = emit,
+                                                          .emitter_bytes = 0x26060},
+                                              .work = &work,
+                                              .random = &random,
+                                              .atan_coeff = camera.atan_coeff};
+  static const unsigned offsets[] = {0x158690, 0x159840, 0x15a700}, counts[] = {6, 5, 1};
+  unsigned total = 0;
+  uint32_t serial = 0;
+  for (unsigned index = 6; index <= 8; index++) {
+    const unsigned which = index - 6, count = counts[which];
+    gh_effect_view est;
+    C(!gh_effect_est_at_00306030(effects, 1, index, &est) && est.bytes == room->bytes + offsets[which] &&
+      est.size == 16 + count * 0x2f0 && w(est.bytes) == 0x545345 && w(est.bytes + 4) == count);
+    uint32_t seeds[6];
+    for (unsigned row = 0; row < count; row++) {
+      const uint8_t *record = est.bytes + 16 + row * 0x2f0;
+      C(record[0xbe] == 0xff && !record[0x128] && !record[0x136]);
+      if (record[0x28e])
+        seeds[row] = record[0x28e];
+      else
+        C(!gh_game_mt_next_0030f348(&expected, seeds + row));
+    }
+    gh_effect_create_call call = {0};
+    const gh_effect_create_request request = {.bank = 1, .index = index, .mode = -1, .selector = -1};
+    C(!gh_effect_create_begin(&call, &request));
+    const gh_effect_status status = gh_game_effect_create_00306528(&call, &bindings);
+    if (status)
+      fprintf(stderr, "R100 room1:%u status%u pc%X stage%u row%u slot%u\n", index, status, call.frontier,
+              call.stage, call.row, call.slot);
+    C(!status && call.complete && call.original_return == 1 && call.count == count && call.row == count &&
+      call.est.bytes == est.bytes && call.owner == effects && !memcmp(&random, &expected, sizeof(random)));
+    for (unsigned row = 0; row < count; row++) {
+      gh_effect_emitter_view view;
+      C(!gh_effect_create_emitter_at(effects, total + row, &view) && view.initialized &&
+        view.serial > serial && view.creator == effects && view.creator_identity &&
+        view.record.bytes == est.bytes + 16 + row * 0x2f0 && view.record.size == 0x2f0 && !view.actor &&
+        !view.selector && !view.model && !view.part && view.first_esp_child == -1 &&
+        view.payload == emit + (total + row) * 0x260 && w(view.payload + 0x18c) == ((index << 16) | 1u) &&
+        w(view.payload + 0x110) == UINT32_MAX && w(view.payload + 0x220) == seeds[row]);
+      serial = view.serial;
+    }
+    total += count;
+    C(w(emit + 0x26000) == (UINT32_MAX << (32 - total)) && !w(emit + 0x26020) && !w(emit + 0x26040));
+    memcpy(emitted, emit, 0x26060);
+    /* Polling a completed producer must not allocate a second batch or
+   * reseed an existing row, including the single bank1:8 tail emitter. */
+    for (unsigned repeat = 0; repeat < 2; repeat++)
+      C(!gh_game_effect_create_00306528(&call, &bindings) && call.complete && call.row == count &&
+        !memcmp(emitted, emit, 0x26060) && !memcmp(&random, &expected, sizeof(random)));
+  }
+  C(total == 12 && !w(esp + 0x100000)); /* Producer coverage; no particle Move/render claim. */
+  gh_effect_create_forget_on_owner_destroy(effects);
+  free(effects);
+  free(esp);
+  free(emit);
+  free(emitted);
+  puts(
+      "PASS actual R100 room1:6/7/8 twelve native emitters, original rows/seeds/NULL attachment and completed-cursor replay");
+}
 static void test_om324_break(const void *core,size_t core_size,const gh_bundle *room,
  const void *elf,size_t elf_size)
 {
@@ -2710,6 +2799,7 @@ int main(int argc,char**argv){C(argc==3);test_r701_wave_request_contract();test_
  gh_effect_create_request unknown={.bank=0,.index=1,.actor=&player.view,.mode=-1,.selector=-1};gh_effect_create_call pending={0};C(!gh_effect_create_begin(&pending,&unknown)&&gh_game_effect_create_00306528(&pending,&eb)==GH_EFFECT_UNSUPPORTED&&pending.frontier==0x304d70&&w(emit+0x26000)==0xfffffffe);effects->resources[0].tbl1=original_table;
  /* Native host destruction detaches only metadata, never fake kills slots. */
  test_r700_esp25_native_geometry(d,core,core_size,c.elf,c.elf_size);
+ test_r100_roof_room_effects(core,core_size,&bundle,c.elf,c.elf_size);
  test_om324_break(core,core_size,&bundle,c.elf,c.elf_size);
  test_om363_ground_est(d,&c,core,core_size,&player.view);
  test_r105_em00_trail(d,c.heap,core,core_size);

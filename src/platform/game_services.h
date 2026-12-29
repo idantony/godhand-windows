@@ -26,6 +26,7 @@
 #include "../core/sound_scene.h"
 #include "../core/game_collision_pairs.h"
 #include "../core/game_effects.h"
+#include "../core/game_effect_create.h"
 #include "../core/game_scene_filters.h"
 #include "../core/bgm_requests.h"
 #include "../core/game_world_light.h"
@@ -68,6 +69,10 @@
 extern "C" {
 #endif
 typedef struct gh_game_services gh_game_services;
+/* Original 306528 NULL actor/config and literal -1 mode/selector.
+ * Retain call on error and repeated completion; zero it only for a new invocation. */
+gh_effect_status gh_game_services_set_effect_00306528(gh_game_services *, gh_effect_create_call *,
+                                                      uint32_t bank, uint32_t index, uint32_t *frontier);
 typedef enum {GH_SERVICES_OK,GH_SERVICES_ARGUMENT,GH_SERVICES_MEMORY,
  GH_SERVICES_BUSY,GH_SERVICES_THREAD,GH_SERVICES_ASSET,GH_SERVICES_FRONTIER} gh_game_services_status;
 typedef struct {

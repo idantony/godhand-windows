@@ -304,27 +304,6 @@ int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_eff
  return 0;
 }
 
-static int stamp19_attack_esp_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
-{
- if(!v||!v->payload||v->payload_size!=0x400||!em02_em03_attack_actor(v->actor)||v->actor!=v->selector||
-    v->actor->original_vtable214!=0x4479c8||
-    !v->record.bytes||v->record.size!=0x2f0||(v->type!=9&&v->type!=0x12))
-  return 0;
- gh_effect_emitter_view emitter;
- if(!gh_effect_create_emitter_at(owner,v->emitter_slot,&emitter)&&emitter.serial==v->emitter_serial)
-  return emitter.actor==v->actor&&emitter.selector==v->selector&&
-      emitter.record.bytes==v->record.bytes&&gh_effect_stamp19_attack_part_is_bound(&emitter);
- if(w(v->payload+0x23a)!=0x002d0058u)return 0;
- gh_effect_view est;
- if(gh_effect_est_at_00306030(owner,0x58,0x2d,&est)||!est.bytes||est.size<16+4*0x2f0||
-    w(est.bytes+4)!=4)return 0;
- for(unsigned i=0;i<4;i++){
-  const uint8_t *row=est.bytes+16+i*0x2f0;
-  if(row==v->record.bytes)return row[0x133]==v->type&&row[0xbe]==15;
- }
- return 0;
-}
-
 static int r601_shield_esp_bound(const gh_game_effects *owner, const gh_effect_esp_view *v)
 {
   if (!owner || !owner->native || !owner->native->esp || !v || !v->payload || v->payload_size != 0x400 ||
@@ -387,7 +366,7 @@ int gh_effect_attack_esp_is_bound(const gh_game_effects *owner,const gh_effect_e
  const int r603=r603_c8_esp(owner,v);if(r603>=0)return r603;
  if(gh_effect_r702_wave_esp_is_bound(owner,v))return 1;
  if(r200_attack_esp_claimed(owner,v))return r200_attack_esp_bound(owner,v);
- if(gh_effect_em00_attack_esp_is_bound(owner,v)||stamp19_attack_esp_bound(owner,v)||
+ if(gh_effect_em00_attack_esp_is_bound(owner,v)||
     gh_effect_weapon_esp_is_bound(owner,v)||
     (v&&(v->type==9||v->type==0x12)&&((gh_effect_em03_esp_is_bound(owner,v)||(gh_effect_r500_drinking_esp_is_bound(owner,v)||gh_effect_em6a_entry_esp_is_bound(owner,v)))||gh_effect_registered_object_esp_is_bound(owner,v))))return 1;
  if(!v||v->type!=0x12||!v->payload||v->payload_size!=0x400)return 0;
@@ -924,7 +903,6 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
      paired_hold_registered_row(e,source.record,attack_profile>>16);
  const int player_heat_root=gh_effect_player_heat_root_emitter_is_bound(&source)||(r[0x133]==3&&final_event_nopart_row(source.record)&&gh_effect_event_without_part_is_bound(source.record,source.actor,source.selector)&&event_owns_row(e,w(source.payload+0x18c),source.record));
  const int r200_attack=gh_effect_r200_attack_emitter_is_bound(e,&source);
- const int stamp19=gh_effect_stamp19_attack_part_is_bound(&source)||r200_attack;
  const int weapon=gh_effect_r101_weapon_emitter_is_bound(&source);
  const int emad=gh_effect_emad_emitter_is_bound(e,&source)||
      ((gh_effect_em03_emitter_is_bound(e,&source)||(gh_effect_r500_drinking_emitter_is_bound(e,&source)||gh_effect_em6a_entry_emitter_is_bound(&source)))||gh_effect_registered_object_emitter_is_bound(e,&source));
@@ -942,7 +920,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  const int late_death=late_profile>=3&&late_profile<=5&&late_part_emitter_bound(e,&source);
  const int nested_om500=gh_esp14_nested_sprite_is_bound(source.record,source.actor,source.selector);
  const int nested_part=nested_om500&&(int8_t)r[0xbe]>=0;
- const int event_part=registered_object||enemy_light||emad||stamp19||weapon||
+ const int event_part=registered_object||enemy_light||emad||r200_attack||weapon||
     (player_attachment&&!(em65_player_effect&&(int8_t)r[0xbe]<0))||nested_part||
     attack||knock||death_ground||gh_effect_event_part_is_bound(source.record,source.actor,source.selector)||
     gh_effect_r101_door_break_part_is_bound(source.record,source.actor,source.selector)||
@@ -950,7 +928,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  const int devil=gh_effect_devil_emitter_is_bound(e,&source);
  const int burst_root=gh_effect_transform_root_emitter_is_bound(e,&source);
  const int bound = r501_ship || gh_effect_r702_wave_emitter_is_bound(e, &source) || burst_root || object_root ||
-                   registered_object || devil || enemy_light || emad || stamp19 || weapon ||
+                   registered_object || devil || enemy_light || emad || r200_attack || weapon ||
                    player_attachment || attack || knock || death_ground || player_heat_root || r100_slide ||
                    gh_effect_r103_slide_camera_emitter_is_bound(&source) ||
                    sprite_binding(source.record, source.actor, source.selector);

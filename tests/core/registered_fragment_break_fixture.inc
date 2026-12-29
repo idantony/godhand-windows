@@ -1,7 +1,9 @@
 #include "frame_state.h"
 #include "game_om303.h"
+#include "../../src/assets/elf_file_span.h"
 #include "game_om_fragments.h"
 #include "game_om_frame.h"
+#include "game_om_break.h"
 #include "disc.h"
 #include "game_camera_envelope.h"
 #include "game_hitarea_frame.h"
@@ -24,7 +26,7 @@ static uint32_t word(const uint8_t *p){uint32_t value;memcpy(&value,p,4);return 
 static uint16_t half(const uint8_t *p){uint16_t value;memcpy(&value,p,2);return value;}
 static void put_word(uint8_t *p,uint32_t value){memcpy(p,&value,4);}
 
-typedef struct {unsigned effects,sounds,collisions,removes;uint64_t collision_key;} om338_break_probe;
+typedef struct {unsigned effects,sounds,collisions,removes,first_program;uint64_t collision_key;} om338_break_probe;
 static gh_object_step_status om338_break_effect_probe(void *context,const gh_actor_model *model,
  const uint32_t position[3],uint32_t yaw,uint32_t *frontier)
 {
@@ -37,7 +39,7 @@ static gh_actor_motion_status om338_break_sound_probe(void *context,const gh_mot
  uint32_t *handle,uint32_t *frontier)
 {
  om338_break_probe *probe=context;
- CHECK(request&&request->bank==2&&request->program==(probe->sounds<2?0:0x13));
+ CHECK(request&&request->bank==2&&request->program==(probe->sounds<2?(int)probe->first_program:0x13));
  if(handle)*handle=0;
  if((++probe->sounds&1u)!=0){if(frontier)*frontier=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
  return GH_ACTOR_MOTION_OK;
@@ -192,19 +194,64 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
    gh_game_collision_solids solids={0};
    gh_camera_envelope envelope={0};
    CHECK(!gh_game_camera_envelope_from_elf(&envelope,elf,(size_t)elf_size,&frontier));
-   om338_break_probe probe={.collision_key=(uint64_t)word(actor+0x544)<<32|word(actor+0x540)};
+   om338_break_probe probe={.first_program=cfg->kind==0x320?10u:0u,
+    .collision_key=(uint64_t)word(actor+0x544)<<32|word(actor+0x540)};
    gh_om_frame_runtime runtime={.init=hitareas,.canonical_rate=&rate,.solids=&solids,
     .context=&probe,.break_effect=om338_break_effect_probe,.break_sound=om338_break_sound_probe,
     .break_collision=om338_collision_probe,.remove_sound=om338_remove_probe,
     .fragment_atan_coeff=envelope.atan_coeff};
-   CHECK(word(actor+0x5ec)==7&&half(actor+0x5f6)==0&&word(actor+0x560)==0xffff);
+   CHECK(word(actor+0x5ec)==7&&half(actor+0x5f6)==(cfg->kind==0x320?10:0)&&word(actor+0x560)==0xffff);
    CHECK(!word(actor+0x600)&&!word(actor+0x604)&&!!state->sphere_created==cfg->sphere);
    /* Explicit fixture clock and RNG, never an actor/continuation shortcut. */
    put_word((uint8_t *)&work+0x574,0x3f800000u);
    put_word(hitareas->enemies+0x548,0x3f800000u);
    gh_game_mt_seed_0030f2b0(&hitareas->random,42);
    CHECK(!gh_om_fragment_break_factory(&state->common.model));
-   put_word((uint8_t *)actor+0x2f4,2);
+   if (cfg->kind == 0x320) {
+     /* The loaded ELF, not a synthetic A4 target, authorizes this same
+      * real OMS45/46 owner. No HP, force, RNG or RoomSave writes belong
+      * to the request leaf. */
+     CHECK(object->view.size == 0x800);
+     uint8_t before[0x800], expected[0x800];
+     memcpy(before, actor, sizeof(before));
+     memcpy(expected, actor, sizeof(expected));
+     put_word(expected + 0x5b0, word(expected + 0x5b0) | 1u);
+     put_word(expected + 0x2f4, 2);
+     const gh_game_mt before_request = hitareas->random;
+     const uint32_t before_handles = pools.next_object_handle;
+     const uint8_t *dispatch = gh_elf_file_span(elf, (size_t)elf_size, 0x424c30 + 0xa0, 8);
+     CHECK(dispatch && !word(dispatch) && word(dispatch + 4) == 0x1c3b98);
+     gh_actor_model copied = state->common.model;
+     CHECK(gh_om_start_break_001c3b98(&copied, &frontier) == GH_OBJSTEP_UNSUPPORTED &&
+           frontier == 0x1c3b98 && !memcmp(before, actor, sizeof(before)));
+     const gh_object_view saved = object->resource;
+     object->resource.source.generation++;
+     CHECK(gh_om_start_break_001c3b98(&state->common.model, &frontier) == GH_OBJSTEP_UNSUPPORTED &&
+           !memcmp(before, actor, sizeof(before)));
+     object->resource = saved;
+     put_word((uint8_t *)dispatch + 4, 0x1c3b9c);
+     CHECK(gh_om_start_break_001c3b98(&state->common.model, &frontier) == GH_OBJSTEP_UNSUPPORTED &&
+           !memcmp(before, actor, sizeof(before)));
+     put_word((uint8_t *)dispatch + 4, 0x1c3b98);
+     CHECK(!gh_om_start_break_001c3b98(&state->common.model, &frontier) && !frontier &&
+           !memcmp(expected, actor, sizeof(expected)) &&
+           !memcmp(&before_request, &hitareas->random, sizeof(before_request)) &&
+           pools.next_object_handle == before_handles);
+     actor[0x2f5] = 3;
+     actor[0x2f6] = 4;
+     actor[0x2f7] = 5;
+     CHECK(!gh_om_start_break_001c3b98(&state->common.model, &frontier) &&
+           !memcmp(expected, actor, sizeof(expected)));
+     put_word(actor + 0x5b0, word(actor + 0x5b0) | 2u);
+     actor[0x2f5] = 3;
+     actor[0x2f6] = 4;
+     actor[0x2f7] = 5;
+     memcpy(before, actor, sizeof(before));
+     CHECK(!gh_om_start_break_001c3b98(&state->common.model, &frontier) &&
+           !memcmp(before, actor, sizeof(before)));
+     memcpy(actor, expected, sizeof(expected));
+   } else
+     put_word((uint8_t *)actor + 0x2f4, 2);
    CHECK(gh_om_fragment_break_factory(&state->common.model)==&factory);
    gh_title_player_view copied_actor=object->view;
    CHECK(gh_om338_break_owner(&pools,&object->view)==NULL);
@@ -215,7 +262,7 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
    CHECK(!gh_om_fragment_break_factory(&copied_model));
    if (cfg->kind == 0x317 || cfg->kind == 0x318 || cfg->kind == 0x319 || cfg->kind == 0x31a ||
        cfg->kind == 0x31b || cfg->kind == 0x32f || cfg->kind == 0x337 || cfg->kind == 0x339 ||
-       cfg->kind == 0x42f || cfg->kind == 0x381) {
+       cfg->kind == 0x320 || cfg->kind == 0x42f || cfg->kind == 0x381) {
      /* Same real OMS owner, independently corrupted identities. None may
      * borrow its positional effect or attached breaking voice. */
      gh_object_view saved_resource = object->resource;
@@ -247,7 +294,7 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
      CHECK(!gh_om_fragment_break_factory(&state->common.model));
      put_word(actor + 0x214, saved_vtable);
      put_word(actor + 0x2f4, 3);
-     if (cfg->kind == 0x42f || cfg->kind == 0x381)
+     if (cfg->kind == 0x320 || cfg->kind == 0x42f || cfg->kind == 0x381)
        CHECK(gh_om_fragment_break_factory(&state->common.model) == &factory);
      else
        CHECK(!gh_om_fragment_break_factory(&state->common.model));

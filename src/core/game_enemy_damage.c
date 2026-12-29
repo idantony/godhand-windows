@@ -12166,7 +12166,7 @@ static gh_actor_motion_status transform_counter_choice(gh_enemy202_hit_call *cal
 
 /* Original 432420 maps Give07 and Give12 to 20DB14. A successful recovery is
  * reported separately from the caller's preserved-fall return value. */
-static gh_actor_motion_status fall_counter_0020da18(const gh_enemy_entry *entry,const gh_enemy_actor *enemy,
+static gh_actor_motion_status fall_counter_0020da18(const gh_enemy_entry *entry,
     const gh_title_player_view *player,int *recovered,uint32_t *frontier)
 {
     uint8_t *p=entry->object.view.bytes;
@@ -12180,13 +12180,11 @@ static gh_actor_motion_status fall_counter_0020da18(const gh_enemy_entry *entry,
     if(!isfinite(block))return stop(frontier,0x20da18);
     if(block>0||word(player->bytes+0x5fc))return GH_ACTOR_MOTION_OK;
     const unsigned selector=p[0x17b8];
-    /* 20DB24/28 heads directly to 20DC54 with a zero choice. */
-    if (!selector && enemy &&
-        (registered_room363_fall_contact(enemy, p) || registered_em00_square_owner(enemy, p, 7) ||
-         em70_team_square(enemy, player, 3) ||
-         gh_r600_reinforcement_resource(&enemy->motion.motion.b)))
+    /* Both 432438 and 432464 dispatch here. 20DB28 clears the
+     * result in the branch delay slot. Only selectors 1 and 2
+     * proceed to a random draw, independent of the actor type. */
+    if (selector != 1 && selector != 2)
       return GH_ACTOR_MOTION_OK;
-    if(selector!=1&&selector!=2)return stop(frontier,0x20db14);
     uint32_t draw;
     if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
         return stop(frontier,0x31cfe0);
@@ -12383,32 +12381,28 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
      * 208 even after 1CF0's plain bit 8. Ground wins the 4/8 boundary. */
     const gh_actor_motion *motion=entry->initialize.model.model.motion_owner;
     const unsigned sequence=half(p+0x3ac);
-    const int alternate_wait=entry->request.flags==0x01000000u;
     const int ground19=effect==0x19&&!normal_enemy&&
         registered_transform_ground19_contact(entry,body,player);
-    const int wait_source=(triangle||ground19)&&(rank>=1&&rank<=5)&&(alternate_wait||entry->request.flags==0x02000000u)&&
-        word(p+0x1644)==entry->request.flags&&word(p+0x16d4)==0x100000u&&
-        !(word(p+0x16d0)&0xe000u)&&motion&&registered_reaction_invocation(entry,motion,0)&&
-        motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames;
-    const int landed_source = wait_source && (rank == 1 || rank == 2);
-    /* 257E90's own wait SEQ clears208 after frame11.20B528 then
-     * takes the standing arm, retaining the same registered C1. */
-    const int standing19 =
-        ground19 && rank >= 1 && rank <= 5 &&
-        (registered_transform_hurt19_sample(entry, motion, p) ||
-         (wait_source && gh_actor_motion_bound_transform_wait(motion) && !sequence &&
-          ((word(p + 0x2f4) == 0x10e01u && (arena_motion_sample(motion, p, 0x1ce8, 3, 1, 0) ||
-                                            arena_motion_sample(motion, p, 0x1cf0, 3, 1, 0))) ||
-           (word(p + 0x2f4) == 0x30e01u && (arena_motion_sample(motion, p, 0x1d40, 3, 1, 0) ||
-                                            arena_motion_sample(motion, p, 0x1d48, 3, 1, 0))))));
-    const int falling=landed_source&&word(p+0x2f4)==0x10701u&&
-        arena_motion_sample(motion,p,0x5e0,5,3,sequence);
-    const int grounded=(falling&&(sequence&8u))||(landed_source&&
-        gh_actor_motion_bound_transform_wait(motion)&&
-        ((word(p+0x2f4)==0x10e01u&&(arena_motion_sample(motion,p,0x1ce8,3,1,0x208)||
-                                       arena_motion_sample(motion,p,0x1cf0,3,1,8)))||
-         (word(p+0x2f4)==0x30e01u&&(arena_motion_sample(motion,p,0x1d40,3,1,0x208)||
-                                       arena_motion_sample(motion,p,0x1d48,3,1,0x208)))));
+    /* 20B528 classifies the active 253DE8 or 257E90 clip by SEQ.
+     * Both retain the same registered child after a critical Take.
+     * 08000000 marks the prior reaction, not a different receiver. */
+    const int sampled = (triangle || ground19) && rank >= 1 && rank <= 5 &&
+                        word(p + 0x1644) == entry->request.flags &&
+                        (word(p + 0x16d4) & ~0x08000000u) == 0x100000u && !(word(p + 0x16d0) & 0xe000u) &&
+                        motion && p[0x17c3] <= 1 && registered_reaction_invocation(entry, motion, 2u) &&
+                        motion->sequence_time >= 0 && motion->sequence_time < motion->motion.frames;
+    /* 20B524 clears the phase before 20B528 tests bit 8. 257E90 can
+     * advance from wait to turn without rebinding C1. The bound model
+     * already selects its motion/SEQ pair and side. Validate the active
+     * interval once, then let the actual SEQ decide the contact. */
+    const int waiting = sampled && gh_actor_motion_bound_transform_wait(motion) &&
+                        completed_interval_mask(motion, p, 1, sequence);
+    const int standing19 = ground19 && rank >= 1 && rank <= 5 &&
+                           (registered_transform_hurt19_sample(entry, motion, p) || (waiting && !sequence));
+    const int falling = sampled && word(p + 0x2f4) == 0x10701u &&
+                        gh_actor_motion_bound_transform_fall(motion) &&
+                        completed_interval_mask(motion, p, 3, sequence);
+    const int grounded = (falling || waiting) && (sequence & 8u);
     const int takeoff=triangle&&rank==5&&word(p+0x2f4)==0x11500&&transform_takeoff_sample(entry);
     const int airborne=(falling&&sequence==4)||takeoff;
     if(!call->phase){
@@ -12586,7 +12580,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         /* 431504 -> 20BA0C preserves an existing 0701 with SEQ4.
          * A critical 1C28 bypasses the roll and starts a fresh fall. */
         int recovered;
-        gh_actor_motion_status status=fall_counter_0020da18(entry,NULL,player,&recovered,frontier);
+        gh_actor_motion_status status=fall_counter_0020da18(entry,player,&recovered,frontier);
         if(status)return status;
         if(takeoff&&!recovered)put(p+0x2f4,0x701);
         call->reacted=!recovered;call->phase=5;
@@ -15345,7 +15339,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
 #ifdef GH_NATIVE_STARTUP_QA
             const unsigned before_rng=body->state->random.index;
 #endif
-            gh_actor_motion_status result=fall_counter_0020da18(&enemy->entry,enemy,player,&recovered,frontier);
+            gh_actor_motion_status result=fall_counter_0020da18(&enemy->entry,player,&recovered,frontier);
             if(result)return result;
 #ifdef GH_NATIVE_STARTUP_QA
             const char *trace=getenv("GODHAND_TRACE_NATIVE_INPUT");
@@ -15701,7 +15695,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             !(flags & ~0x21u) && !p[0x17b8] && em70_team_square(enemy, player, 3)) {
           int recovered = 0;
           gh_actor_motion_status result =
-              fall_counter_0020da18(&enemy->entry, enemy, player, &recovered, frontier);
+              fall_counter_0020da18(&enemy->entry, player, &recovered, frontier);
           if (result)
             return result;
           if (!recovered) {
@@ -15724,7 +15718,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           int recovered = 0;
           if (p[0x17b8]) {
             gh_actor_motion_status result =
-                fall_counter_0020da18(&enemy->entry, enemy, player, &recovered, frontier);
+                fall_counter_0020da18(&enemy->entry, player, &recovered, frontier);
             if (result)
               return result;
           }

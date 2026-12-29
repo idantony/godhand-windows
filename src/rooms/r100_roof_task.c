@@ -12,14 +12,42 @@ gh_r100_script_status gh_r100_roof_is_broken_002c5168(const gh_r100_roof_binding
       gh_r100_find_om_0014fd98(b->pools, b->object_view, b->context, name, &found, f);
   if (status)
     return status;
-  if (!found.bytes) {
+  return gh_r100_om_is_broken_002c5168(b->room,&found,out,f);
+}
+
+/* isOmBreak has independent persistent and live sources. The active
+ * request bit (1C3B98) alone does not mean the fragments have spawned. */
+gh_r100_script_status gh_r100_om_is_broken_002c5168(const gh_room_state *room,
+                                                    const gh_r100_om_view *object, int *out, uint32_t *f)
+{
+  if (!room || !room->active || room->size < 0x1610 || !object || !out || !f)
+    return GH_R100_SCRIPT_ARGUMENT;
+  *f = 0;
+  if (!object->bytes) {
     *out = 1;
     return GH_R100_SCRIPT_OK;
-  }if(found.size<0x5b4){*f=0x2c5110;return GH_R100_SCRIPT_BOUNDS;}
- uint64_t object_key=(uint64_t)rd(found.bytes+0x538)|(uint64_t)rd(found.bytes+0x53c)<<32;
- if(object_key){for(unsigned i=0;i<256;i++){const uint8_t*p=b->room->active+0x610+(size_t)i*16;uint64_t stored=(uint64_t)rd(p)|(uint64_t)rd(p+4)<<32;if(stored==object_key){if(p[8]==1){*out=1;return GH_R100_SCRIPT_OK;}break;}}}
- *out=(rd(found.bytes+0x5b0)&2)!=0;return GH_R100_SCRIPT_OK;
+  }
+  if (object->size < 0x5b4) {
+    *f = 0x2c5110;
+    return GH_R100_SCRIPT_BOUNDS;
+  }
+  const uint8_t *name = object->bytes + 0x538;
+  if (rd(name) || rd(name + 4)) {
+    for (unsigned i = 0; i < 256; i++) {
+      const uint8_t *saved = room->active + 0x610 + (size_t)i * 16;
+      if (memcmp(name, saved, 8))
+        continue;
+      if (saved[8] == 1) {
+        *out = 1;
+        return GH_R100_SCRIPT_OK;
+      }
+      break;
+    }
+  }
+  *out = (rd(object->bytes + 0x5b0) & 2) != 0;
+  return GH_R100_SCRIPT_OK;
 }
+
 gh_r100_script_status gh_r100_roof_bind(gh_r100_roof_task*s,const gh_r100_roof_bindings*b){
  if(!s||s->bound||!b||!b->room_init||!b->room_init->work.pointer||!b->room||!b->room->active||b->room->size<0x1610||!b->pools||!b->pools->initialized||!b->actors||!b->actors->actors_ready||!b->actors->akg.bytes||!b->threads||gh_task_threads_manager(b->threads)!=b->scenario.manager||!b->scenario.bytes||b->scenario.size<0x114)return GH_R100_SCRIPT_ARGUMENT;s->b=*b;s->bound=1;s->slot=-1;return GH_R100_SCRIPT_OK;
 }
