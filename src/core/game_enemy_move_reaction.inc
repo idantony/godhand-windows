@@ -1817,6 +1817,33 @@ static int registered_default_standing_reaction(const gh_enemy202_move *s,const 
     registered_em27_front_kick(s,p)||(p[0x2f6]<=1&&registered_em0f_kick_reaction(s,p));
 }
 
+/* 24E498 reaches 262AA8 only after the delay and the recovery draw.
+ * Validate the issued C1 and the live owner. The earlier Take may already
+ * have expired and the weapon may now belong to the floor. */
+static int registered_front_choice(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (s->pending_ai_pc != 0x24da80 || s->state1_phase != 22 || word(p + 0x2f4) != 0x10101u || !s->enemy ||
+      s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
+      s->runtime.timers != &s->enemy->timers || s->runtime.entry->object.view.bytes != p ||
+      !registered_motion(&s->runtime) || !positive_hp(p) || word(p + 0x5f4) || p[0x17c3] > 1 ||
+      !completed_interval_track(s->runtime.motion, p, NULL, 0) ||
+      !completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]))
+    return 0;
+  const unsigned power = word(p + 0x17b4);
+  if (!power || power > INT16_MAX || word(p + 0x17ac) != half(p + 0x54a) + power ||
+      word(p + 0x17ac) > half(p + 0x548) || !registered_default_standing_reaction(s, p))
+    return 0;
+  const gh_enemy_front_clips clips =
+      gh_enemy_front_rows(s->elf, s->elf_bytes, word(p + 0x564), word(p + 0x16d4));
+  const int held = gh_enemy_timers_held_weapon(s->runtime.timers) != NULL;
+  if (held && !registered_em02_weapon_reaction(s, p))
+    return 0;
+  for (unsigned i = 0; i < clips.count; i++)
+    if (bound_recovery_row(s, gh_enemy_front_row(clips, i, held)))
+      return 1;
+  return 0;
+}
+
 static int registered_default_triangle_rear(const gh_enemy202_move *s,const uint8_t *p)
 {
  const int em27_entry=positive_hp(p)&&half(p+0x2f4)==0x0101&&
@@ -2180,9 +2207,28 @@ resume_drop:
         if(s->state1_phase==6||s->state1_phase==28){
             const gh_object_view *resource=&owner->resource;
             if(em0a_square&&!registered_em0a_square)return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
-            const size_t minimum=escort_hit?0x1690u:devil?0x1d10u:registered_em0a_square?0x9c8u:(r104||r202_square)?(triangle?0x9e0u:0x9c8u):
-                (em2c_front||arena_boss||r200_em1a||em52_reaction||em10_square)?(triangle?0x1258u:0x1248u):
-                em0a_reaction?0x9e0u:triangle?0x794u:0x784u;
+            gh_enemy_front_clips clips = {0};
+            size_t minimum = 0;
+            if (triangle) {
+              clips = gh_enemy_front_rows(s->elf, s->elf_bytes, dependency, word(p + 0x16d4));
+              if (!clips.count)
+                return stop(s, 0x24dc30, GH_ACTOR_MOTION_UNSUPPORTED);
+              /* The two auxiliary callbacks need a live child. Do not
+                 * substitute a plain hurt when that child is present. */
+              if ((clips.callback == 0x27db08 && word(p + 0x740)) ||
+                  (clips.callback == 0x27ea50 && word(p + 0x744)))
+                return stop(s, clips.callback, GH_ACTOR_MOTION_UNSUPPORTED);
+              for (unsigned i = 0; i < clips.count; i++)
+                if (minimum < clips.row[i] + 8u)
+                  minimum = clips.row[i] + 8u;
+              if (runtime->timers && runtime->timers->held && minimum < 0x78cu)
+                minimum = 0x78cu;
+            } else
+              minimum = escort_hit                                                  ? 0x1690u
+                        : devil                                                     ? 0x1d10u
+                        : (registered_em0a_square || r104 || r202_square)           ? 0x9c8u
+                        : (arena_boss || r200_em1a || em52_reaction || em10_square) ? 0x1248u
+                                                                                    : 0x784u;
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<minimum||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,entry,GH_ACTOR_MOTION_BOUNDS);
@@ -2210,47 +2256,39 @@ resume_drop:
                 s->wait_resource=owner->resource.source;
             }
             uint32_t random=0;
-            if(!native_front_take&&!(triangle&&gh_r700_em24_recovery_binding(&motion->b))&&
-               (!devil||!triangle)&&gh_game_mt_next_0030f348(&init->random,&random))
+            if((!triangle||clips.count>1)&&gh_game_mt_next_0030f348(&init->random,&random))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* The MD4 selection is consumed even when +6EC overrides it.
-             * 24C3C8 draws a second variant; 24DA80 fixes the pair to 784. */
-            if(equipped&&!triangle&&gh_game_mt_next_0030f348(&init->random,&random))
+            if (triangle) {
+              s->reaction_resource_offset = gh_enemy_front_row(clips, random, equipped);
+              if (em2c_front)
+                s->wait_resource = owner->resource.source;
+            } else {
+              /* 24C3C8 consumes a second variant when still equipped. */
+              if (equipped && gh_game_mt_next_0030f348(&init->random, &random))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* 24CA20 draws once for the weaker 0220 hit. 24DFB4 selects
-             * the fixed stronger pair without consuming a selection draw. */
-            if(native_front_take)s->reaction_resource_offset=0x2364;
-            else if(!triangle&&r602_front_hurt(s,p))s->reaction_resource_offset=0x3300u+8u*(random%3u);
-            else if(dependency==0x256&&em56_front_reaction(s,p))s->reaction_resource_offset=gh_em56_front_row(triangle,random);
-            /*43E140 ->24DF84 is the fixed EM24 short hurt. No MT draw. */
-            else if(triangle&&gh_r700_em24_recovery_binding(&motion->b))s->reaction_resource_offset=0x1690;
-            else if(devil)s->reaction_resource_offset=triangle?0x1d08:(random&1u)?0x1cf8:0x1d00;
-            /* 43DB54 -> 24C978 selects the two MD2 front reactions. */
-            /*43DB40[21A-200]=24C62C: normal Square keeps1238/1240;
-             * strong0101 uses the separate1248/1250 table. One MT each. */
-            else if (gh_r200_em1a_square_live(&motion->b))
-              s->reaction_resource_offset = (triangle ? 0x1248u : 0x1238u) + ((random & 1u) ? 0u : 8u);
-            else if(escort_hit)s->reaction_resource_offset=(random&1u)?0x1688:0x1680;
-            else if(registered_em0a_square||r202_square||(r104&&!triangle)){
-                /* 43DB40[20A..20E - 200] -> 24C658, the same three rows as 250. */
-                s->reaction_resource_offset=0x9b0u+(random%3u)*8u;
-            }else if(r104||em0a_reaction){
-                /* dep0250 at 43E1F0 and EM0A at 43E0D8 select matching rows. */
-                s->reaction_resource_offset=(random&1u)?0x9d0:0x9d8;
-            }else if(em2c_front||boss_triangle||r200_em1a||em52_strong||r400_registered_combo19_front(s,p)){
-                /* 24DA80 selects the two original EM14/EM15 short-hurt rows. */
-                s->reaction_resource_offset=(random&1u)?0x1248:0x1250;
-                if(em2c_front)s->wait_resource=owner->resource.source;
-            }else if(triangle) {
-                const uint32_t offset=(dependency==0x200||dependency==0x227||r402_registered_combo19_front(s,p))?0x2e0u:0x784u;
-                s->reaction_resource_offset=equipped?0x784u:offset+(random&1u)*8u;
-            }else if(boss_square||front_square)s->reaction_resource_offset=(random&1u)?0x1238:0x1240;
-            else if ((gh_r205_carrier_small_paid(&motion->b) && dependency == 0x228) ||
-                     dependency == 0x200 || r102_east_em27(work, p) || r101_scenery_enemy(work, p) ||
-                     r101_arena_em27(work, p) || em27_combo_front(s, p))
-              s->reaction_resource_offset = (random & 1u) ? 0x2d0 : 0x2d8;
-            else s->reaction_resource_offset=(random&1u)?0x774:0x77c;
-            s->state1_phase=(r104||(r202_square&&!escort_hit))?29:7;
+              if (r602_front_hurt(s, p))
+                s->reaction_resource_offset = 0x3300u + 8u * (random % 3u);
+              else if (dependency == 0x256 && em56_front_reaction(s, p))
+                s->reaction_resource_offset = gh_em56_front_row(0, random);
+              else if (devil)
+                s->reaction_resource_offset = (random & 1u) ? 0x1cf8 : 0x1d00;
+              else if (gh_r200_em1a_square_live(&motion->b))
+                s->reaction_resource_offset = (random & 1u) ? 0x1238u : 0x1240u;
+              else if (escort_hit)
+                s->reaction_resource_offset = (random & 1u) ? 0x1688 : 0x1680;
+              else if (registered_em0a_square || r202_square || r104)
+                s->reaction_resource_offset = 0x9b0u + (random % 3u) * 8u;
+              else if (boss_square || front_square)
+                s->reaction_resource_offset = (random & 1u) ? 0x1238 : 0x1240;
+              else if ((gh_r205_carrier_small_paid(&motion->b) && dependency == 0x228) ||
+                       dependency == 0x200 || r102_east_em27(work, p) || r101_scenery_enemy(work, p) ||
+                       r101_arena_em27(work, p) || em27_combo_front(s, p))
+                s->reaction_resource_offset = (random & 1u) ? 0x2d0 : 0x2d8;
+              else
+                s->reaction_resource_offset = (random & 1u) ? 0x774 : 0x77c;
+            }
+            const int cue = triangle ? clips.callback == 0x2cba48 : r104 || (r202_square && !escort_hit);
+            s->state1_phase = cue ? 29 : 7;
         }
     }
 rear_reaction:

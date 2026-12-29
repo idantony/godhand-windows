@@ -61,9 +61,9 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (p[0x2f6] == 3 || p[0x2f6] == 5 || p[0x2f6] == 7) && !p[0x2f7] && !s->runtime.motion->step_stage &&
         !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending)
       return attack_choice_common(s, p, distance, chosen);
-    /*2146F0's ended turn uses stage56, not only the lower-rank61 tail.
-     * All five native20C callers retain their own sampled C1 here. */
-    if (r301_em0c_choice_owner(s, p)) {
+    /* Dispatch paid front reactions from their original C1 instead of
+     * reclassifying them by room or initial equipment. */
+    if (registered_front_choice(s, p) || registered_guard_choice(s, p) || r301_em0c_choice_owner(s, p)) {
       if (!isfinite(distance) || distance < 0 || !isfinite(face))
         return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
       return attack_choice_common(s, p, distance, chosen);
@@ -522,8 +522,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         r100_formation ||
         ((area11_em02 || gate_reinforcement || east_em27 || r101_gate || side_em02_em03 || arena_em27) &&
          distance <= 144.0f) ||
-        ((locomotion || r100_armed_em02(enemy, p)) && distance <= 144.0f) ||
-        r100_stamp18_armed_approach(enemy, p) || r105_opening_enemy(enemy->b.entry.work, p) ||
+        (locomotion && distance <= 144.0f) || r105_opening_enemy(enemy->b.entry.work, p) ||
         r105_gate_approach(enemy->b.entry.work, p)) {
       if (!isfinite(distance) || distance < 0 || !isfinite(face))
         return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -545,7 +544,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int r102_far=(area11_em02||gate_reinforcement||east_em27||
         r102_route_runner(enemy->b.entry.work,p))&&distance>144.0f;
     const int arena_em03_far=distance>144.0f&&(r103_arena_em03(&enemy->entry)||side_em02_em03);
-    if(locomotion||em00||r102_far||r100_far_stamp18(enemy,p,distance)||arena_em03_far||((r101_gate||arena_em27)&&distance>144.0f)||
+    if(locomotion||em00||r102_far||arena_em03_far||((r101_gate||arena_em27)&&distance>144.0f)||
        r101_em03_stamp13(room,p)||
        (room==0x100&&(dependency==0x203||far_em02||(free_r100_enemy&&distance>144.0f))))
         return attack_choice_ordinary_far(s,p,distance,face,chosen);

@@ -8,6 +8,8 @@
 #include "game_enemy_factory.h"
 #include "game_enemy_model.h"
 #include "game_enemy_move.h"
+#include "game_enemy_front_reaction.h"
+#include "game_enemy_guard_motion.h"
 #include "game_enemy_damage.h"
 #include "disc.h"
 #include <stdlib.h>
@@ -178,6 +180,33 @@ static void west_recoil_entry(const uint8_t *elf,size_t elf_bytes,const uint8_t 
 
 /* Exercise the ordinary Move dispatcher with the actual ELF member table.
  * The empty motion deliberately stops at the next unreached operation. */
+/* Check the original selector by branch, including no-draw rows and
+ * late hand override. A missing table is not the unsigned default. */
+static void check_front_reaction_rows(const void *elf, size_t bytes)
+{
+  const gh_enemy_front_clips md0 = gh_enemy_front_rows(elf, bytes, 0x200, 0);
+  const gh_enemy_front_clips md1 = gh_enemy_front_rows(elf, bytes, 0x203, 0);
+  const gh_enemy_front_clips md4 = gh_enemy_front_rows(elf, bytes, 0x202, 0);
+  C(md0.count == 2 && gh_enemy_front_row(md0, 0, 0) == 0x2e0 && gh_enemy_front_row(md0, 1, 0) == 0x2e8);
+  C(md1.count == 2 && md4.count == 2 && gh_enemy_front_row(md1, 0, 0) == 0x784 &&
+    gh_enemy_front_row(md1, 1, 0) == 0x78c && gh_enemy_front_row(md4, 3, 0) == 0x78c &&
+    gh_enemy_front_row(md4, 3, 1) == 0x784);
+  const gh_enemy_front_clips md2 = gh_enemy_front_rows(elf, bytes, 0x20a, 0);
+  const gh_enemy_front_clips voiced = gh_enemy_front_rows(elf, bytes, 0x250, 0);
+  C(!md2.callback && voiced.callback == 0x2cba48 && gh_enemy_front_row(md2, 0, 0) == 0x9d8 &&
+    gh_enemy_front_row(voiced, 1, 0) == 0x9d0);
+  const gh_enemy_front_clips fixed = gh_enemy_front_rows(elf, bytes, 0x224, 0);
+  C(fixed.count == 1 && gh_enemy_front_row(fixed, 0, 0) == 0x1690);
+  C(gh_enemy_front_row(gh_enemy_front_rows(elf, bytes, 0x256, 0), 2, 0) == 0x2bc8);
+  const gh_enemy_front_clips child = gh_enemy_front_rows(elf, bytes, 0x265, 0);
+  C(child.count == 3 && child.callback == 0x27ea50 && gh_enemy_front_row(child, 5, 0) == 0x3828);
+  C(gh_enemy_front_row(gh_enemy_front_rows(elf, bytes, 0x265, 0x20000000u), 3, 0) == 0x3950);
+  C(!gh_enemy_front_rows(elf, 0, 0x202, 0).count &&
+    gh_enemy_front_row(gh_enemy_front_rows(elf, bytes, 0x1ff, 0), 1, 0) == 0x78c &&
+    gh_enemy_front_row(gh_enemy_front_rows(elf, bytes, 0x27f, 0), 0, 0) == 0x784);
+  C(!gh_enemy_front_row((gh_enemy_front_clips){0}, 1, 1));
+}
+
 static void west_triangle_entry(const uint8_t *elf,size_t elf_bytes)
 {
  gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));
@@ -1924,6 +1953,17 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  check_counter_duration(elf, en);
  gh_motion_ik_globals ik = {0};
  C(!gh_motion_ik_globals_from_elf(&ik, elf, en));
+ check_front_reaction_rows(elf, (size_t)en);
+ const gh_enemy_guard_motion guard = gh_enemy_guard_row(elf, (size_t)en, 0x202, 0);
+ C(guard.row == 0x7c4 && !guard.callback && gh_enemy_guard_row(elf, (size_t)en, 0x203, 0).row == guard.row);
+ C(gh_enemy_guard_row(elf, (size_t)en, 0x202, 1).row == 0x3a4);
+ C(gh_enemy_guard_row(elf, (size_t)en, 0x200, 0).row == 0x39c);
+ C(gh_enemy_guard_row(elf, (size_t)en, 0x224, 0).row == 0x17d8 &&
+   gh_enemy_guard_row(elf, (size_t)en, 0x224, 1).row == 0x17e8);
+ C(gh_enemy_guard_row(elf, (size_t)en, 0x250, 0).callback == 0x2cba48 &&
+   !gh_enemy_guard_row(elf, (size_t)en, 0x250, 1).callback);
+ C(gh_enemy_guard_row(elf, (size_t)en, 0x218, 0).callback == 0x26b1e8);
+ C(!gh_enemy_guard_row(elf, 0, 0x202, 0).row && !gh_enemy_guard_row(elf, 0, 0x205, 1).row);
  west_triangle_entry(elf,(size_t)en);
   west_opening_counter_entry(elf,(size_t)en,em,m);
   west_stamp8_square_front(elf,(size_t)en,em,m,&bundle);

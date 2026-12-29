@@ -149,7 +149,6 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
   if (word(p + 0x6ec) || (weapon_kind && !r200_em1a_independent_shield(s, p))) {
     if (word(p + 0x6ec))
       return stop(s, 0x263560, GH_ACTOR_MOTION_UNSUPPORTED);
-    const int stamp18 = weapon_kind == 0x363 && r100_armed_em02(enemy, p);
     const int r101 = weapon_kind == 0x361 && enemy->b.entry.work->room == 0x101 && dependency == 0x203 &&
                      half(p + 0x640) == 13 && !p[0x1650];
     /* Dependency 0200 underflows the armed table at 263698 and
@@ -193,7 +192,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
                             r702_armed_evade_call(s, p);
     if (!(weapon_kind == 0x368 && (r501_deck_idle_choice(s, p) || r200_em29_368_idle_choice(s, p) ||
                                    r205_carrier_choice_source(s, p) == 2)) &&
-        !stamp18 && !r101 && !r102 && !exchanged && !evade_armed &&
+        !r101 && !r102 && !exchanged && !evade_armed &&
         !(weapon_kind == 0x3b7 &&
           ((s->substate67_stage == 79 && r204_3b7_approach_owner(s, p, 1)) || r204_3b7_idle_choice(s, p) ||
            (dependency == 0x201 && gh_r607_lighter_resource(&s->runtime.motion->b) && positive_hp(p) &&
@@ -203,7 +202,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
              (s->pending_ai_pc == 0x213710 && s->substate67_stage == 79 && word(p + 0x2f4) == 0x10600 &&
               r607_lighter_wall_owner(s, p) && bound_recovery_row(s, 0x4f4) &&
               completed_registered_motion_call(s, 0, 10, 0)))))) &&
-        !registered_em02_equipped_choice(s, p))
+        !registered_em02_equipped_choice(s, p) && !registered_front_choice(s, p) && !registered_guard_choice(s,p))
       return stop(s, 0x263560, GH_ACTOR_MOTION_UNSUPPORTED);
     /* 263698 unsigned underflow and out-of-range both use 2636FC.
          * Keep ownership independent from the original 52-way selector. */
@@ -299,46 +298,6 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
       enemy->b.entry.init->random = random;
       enemy_decision(p, 0, (draw & 1u) ? 0x30 : 0x17, 0);
       put(p + 0x16e0, 300);
-      *chosen = 1;
-      return GH_ACTOR_MOTION_OK;
-    }
-    enemy->b.entry.init->random = random;
-    return GH_ACTOR_MOTION_OK;
-  }
-  /*444770[202/203/216 and TXE aliases] ->264130. Keep its
-     * second parity draw and alias-only17 range, rather than EM0B's
-     * unrelated265380 selector. The issued source C1 is authenticated. */
-  if ((r501_deck_idle_choice(s, p) || r501_deck_approach_owner(s, p) || r501_deck_sidestep_owner(s, p)) &&
-      (dependency == 0x202 || dependency == 0x203 || dependency == 0x216 || dependency == 0x229 ||
-       dependency == 0x22a || dependency == 0x24b)) {
-    if (heat > 1 && distance < 4 && !word(p + 0x16e0)) {
-      if (gh_game_mt_next_0030f348(&random, &draw))
-        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-      const uint32_t klass = word(p + 0x474);
-      if (!(draw & 1u) && (klass == 1 || klass == 5 || klass == 8 || klass == 9))
-        return commit_attack_0026ee40(s, p, random, heat, 0x18, 0, 300, chosen);
-    }
-    if (distance < (heat < 2 ? 4.0f : 9.0f)) {
-      if (gh_game_mt_next_0030f348(&random, &draw))
-        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-      unsigned next = 0x15;
-      if (!(draw & 7u) && height <= number(0x3dcccccd))
-        next = 0x4b;
-      else if (dependency == 0x229 || dependency == 0x22a || dependency == 0x24b) {
-        if (gh_game_mt_next_0030f348(&random, &draw))
-          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-        if (draw & 1u)
-          next = 0x16;
-      }
-      return commit_attack_0026ee40(s, p, random, heat, next, 100, 0, chosen);
-    }
-    /*2642DC/444AF0: only runtime aliases have the strict9..16
-       * heading-conditioned17 arm; their444BD0 continuation is268034. */
-    static const uint32_t limits[] = {0, 0x3f060a92u, 0x3f490fdbu, 0x3f860a92u, 0x3f860a92u, 0x3fc90fdbu};
-    if (heat >= 2 && (dependency == 0x229 || dependency == 0x22a || dependency == 0x24b) &&
-        number(word(p + 0x768)) < number(limits[heat]) && distance > 9 && distance < 16) {
-      enemy->b.entry.init->random = random;
-      enemy_decision(p, 0, 0x17, 0);
       *chosen = 1;
       return GH_ACTOR_MOTION_OK;
     }
@@ -496,18 +455,59 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
     enemy->b.entry.init->random = random;
     return GH_ACTOR_MOTION_OK;
   }
+  /* 263888 dispatches by live dependency. 264130 and the old
+   * ordinary tail have the same draws except for the three aliases
+   * at 264264 and their heading-limited follow-up at 26437C. */
+  const unsigned leaf =
+      gh_enemy_switch_target(s->elf, s->elf_bytes, 0x444770, 0x7f, dependency - 0x200u, 0x265ab0);
+  if (!leaf)
+    return stop(s, 0x2638ac, GH_ACTOR_MOTION_UNSUPPORTED);
+  const int alias = leaf == 0x264130 && (dependency == 0x229 || dependency == 0x22a || dependency == 0x24b);
   if (heat > 1 && distance < 4 && !word(p + 0x16e0)) {
     if (gh_game_mt_next_0030f348(&random, &draw))
       return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-    const uint32_t class_flags = word(p + 0x474);
-    if (!(draw & 1u) && (class_flags == 1 || class_flags == 5 || class_flags == 8 || class_flags == 9))
+    const uint32_t klass = word(p + 0x474);
+    if (!(draw & 1u) && (klass == 1 || klass == 5 || klass == 8 || klass == 9))
       return commit_attack_0026ee40(s, p, random, heat, 0x18, 0, 300, chosen);
   }
   if (distance < (heat < 2 ? 4.0f : 9.0f)) {
     if (gh_game_mt_next_0030f348(&random, &draw))
       return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-    const unsigned substate = !(draw & 7u) && height <= .1f ? 0x4b : 0x15;
-    return commit_attack_0026ee40(s, p, random, heat, substate, 100, 0, chosen);
+    unsigned next = 0x15;
+    if (!(draw & 7u) && height <= number(0x3dcccccd))
+      next = 0x4b;
+    else if (alias) {
+      if (gh_game_mt_next_0030f348(&random, &draw))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (draw & 1u)
+        next = 0x16;
+    }
+    return commit_attack_0026ee40(s, p, random, heat, next, 100, 0, chosen);
+  }
+  if (alias && heat >= 2 && distance > 9 && distance < 16) {
+    unsigned limit;
+    switch (gh_enemy_switch_target(s->elf, s->elf_bytes, 0x444af0, 5, heat - 1u, 0x264320)) {
+    case 0x264320:
+      limit = 0x3f060a92u;
+      break;
+    case 0x264334:
+      limit = 0x3f490fdbu;
+      break;
+    case 0x264348:
+      limit = 0x3f860a92u;
+      break;
+    case 0x26435c:
+      limit = 0x3fc90fdbu;
+      break;
+    default:
+      return stop(s, 0x264318, GH_ACTOR_MOTION_UNSUPPORTED);
+    }
+    if (number(word(p + 0x768)) < number(limit)) {
+      enemy->b.entry.init->random = random;
+      enemy_decision(p, 0, 0x17, 0);
+      *chosen = 1;
+      return GH_ACTOR_MOTION_OK;
+    }
   }
   enemy->b.entry.init->random = random;
   return GH_ACTOR_MOTION_OK;

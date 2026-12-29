@@ -1496,6 +1496,27 @@ static int unarmed_attack_sample(const gh_actor_motion *m,const uint8_t *p,
   return 0;
 }
 
+/* 23AFD8 issues the same 7C4 guard for MD1 and MD4. The pursuit
+ * flags can survive the transition. 20AF18 tests the guard bit, and
+ * 20B18C can already have changed 2F4 when the counter cue is retried. */
+static int registered_guard_7c4(const gh_enemy_actor *enemy, const uint8_t *p)
+{
+  const gh_actor_motion *m = &enemy->motion.motion;
+  return enemy->entry.request.object_kind == 0x202 && p[0x1650] == enemy->entry.request.appearance &&
+         gh_enemy_entry_model_has_registered_resource(m->b.model) && isfinite(number(p + 0x173c)) &&
+         m->sequence_time >= 0 && m->sequence_time < m->motion.frames &&
+         owned_reaction_invocation_flags(enemy, 0) && arena_motion_sample(m, p, 0x7c4, 3, 0, 0);
+}
+
+static int md4_guard_sample(const gh_enemy_actor *enemy, const uint8_t *p)
+{
+  const uint32_t action = word(p + 0x2f4);
+  return enemy->entry.request.dependency_kind == 0x202 && enemy->entry.initialize.model.occurrence == 4 &&
+         ((action & ~0x01000000u) == 0x16900u || action == 0x01006900u) &&
+         (word(p + 0x16d0) & ~0x20000100u) == 0x04202402u && word(p + 0x16d4) == 0x08000000u &&
+         !enemy->timers.room_weapon_drop_stage && registered_guard_7c4(enemy, p);
+}
+
 int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
 {
  if(!enemy||enemy->entry.request.dependency_kind!=0x202||!enemy->entry.object.view.bytes||
@@ -1538,11 +1559,7 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
  if(!flags&&word(p+0x16d4)==0x08000000u){
     const int after=action==0x101||action==0x701;
     const int walking=word(p+0x16d0)==0x24200502u;
-    /* 23AFD8 uses 7C4 for MD4 too. 20B18C restores the saved HP
-     * and publishes 01006900 before the 274238 cue can suspend. */
-    if(((action&~0x01000000u)==0x16900||action==0x01006900)&&word(p+0x16d0)==0x24202502u&&
-       isfinite(number(p+0x173c))&&number(p+0x173c)>0&&
-       arena_motion_sample(m,p,0x7c4,3,0,0))return 1;
+    if(md4_guard_sample(enemy,p))return 1;
     if((after||((walking||word(p+0x16d0)==0x24200402u)&&action==0x16c00))&&
        default_6c_sample(m,p))return 1;
     if((after||(walking&&action==0x10700))&&arena_motion_sample(m,p,0x658,10,0,0))return 1;
@@ -3771,12 +3788,8 @@ int gh_enemy_em03_swing_recoil_entry(const gh_enemy_actor *enemy,const gh_title_
  * variants. Equipment ownership is checked separately by each caller. */
 static int registered_em03_guard_sample(const gh_enemy_actor *enemy,const uint8_t *p)
 {
- const gh_actor_motion *m=&enemy->motion.motion;
- return enemy->entry.request.object_kind==0x202&&enemy->entry.request.dependency_kind==0x203&&
-    enemy->entry.initialize.model.occurrence==1&&p[0x1650]==enemy->entry.request.appearance&&
-    gh_enemy_entry_model_has_registered_resource(m->b.model)&&isfinite(number(p+0x173c))&&
-    m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
-    owned_reaction_invocation_flags(enemy,0)&&arena_motion_sample(m,p,0x7c4,3,0,0);
+ return enemy->entry.request.dependency_kind==0x203&&enemy->entry.initialize.model.occurrence==1&&
+    registered_guard_7c4(enemy,p);
 }
 
 /* 211C08 can hand 05 back to the dispatcher while the last 44C sample
@@ -11932,9 +11945,9 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         return rank==1&&(resumed?state==0x01006900u:(state&~0x01000000u)==0x16900u)&&
             p[0x17bc]==1&&p[0x17bd]==1&&word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
             half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&
-            !enemy->timers.held&&!enemy->timers.loose&&
+            md4_guard_sample(enemy,p)&&(!resumed||number(p+0x173c)>0)&&
             registered_player_take(enemy,body,player,0x202)&&
-            registered_default_triangle_owner(enemy,p,0x12)&&gh_enemy_md4_interrupted_sample(enemy);
+            registered_default_triangle_owner(enemy,p,0x12);
     /* A placed MD0 and the arena wrapper enter the same 39C guard.
      * Require the issued clip, its sampled interval and the Take owner. */
     const int placed=entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
