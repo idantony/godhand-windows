@@ -41,12 +41,36 @@ static int registered_r104_critical19_recoil(const gh_enemy202_move *s, const ui
   return s->wait_resource.owner && !p[0x2f6] && gh_r104_skill37_critical_sample(e);
 }
 
-static int registered_md0_combo19_recoil(const gh_enemy202_move *s, const uint8_t *p)
+/* MD0 and MD1 consume the same completed player hit. A later Move
+ * authenticates the actor's own issued flight, after the Give expires. */
+static int registered_unarmed_launch(const gh_enemy202_move *s, const uint8_t *p)
 {
-  return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
-         s->runtime.motion == &s->enemy->motion.motion && s->runtime.entry->object.view.bytes == p &&
-         !invalid_registered_motion_witness(s) && s->damage.phase == 12 && s->damage.reacted &&
-         s->damage.effect == 0x19 && gh_enemy_md0_combo19_recoil(s->enemy, s->player);
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.entry->object.view.bytes != p ||
+      invalid_registered_motion_witness(s))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  const int md1 = !half(p + 0x54a) && gh_opening_recoil_resource(&m->b);
+  /* The shared wall binding verifies the issued flight until phase 3,
+   * then the primary or recovery pair selected by the collision side. */
+  if (md1 && half(p + 0x2f4) == 0x401)
+    return gh_actor_motion_bound_md1_wall(m);
+  if (md1 && p[0x2f6])
+    return gh_actor_motion_bound_md1_recoil(m);
+  if (s->damage.phase != 12 || !s->damage.reacted || s->damage.effect != 0x19)
+    return 0;
+  if (!md1)
+    return gh_enemy_md0_combo19_recoil(s->enemy, s->player);
+  const gh_hitarea_object *box = &s->enemy->hitareas.units[0];
+  const gh_title_player_view *source = NULL;
+  gh_title_player_view *target = NULL;
+  return s->player && s->runtime.hitareas == &s->enemy->hitareas && s->enemy->hitareas.created[0] &&
+         box->bytes && box->size >= 0x64 && !box->fallback && box->group == 2 &&
+         box->state == s->runtime.entry->b.init && !gh_hitarea_object_actor(box, &target) &&
+         target == &s->enemy->entry.object.view && !gh_hitarea_object_last_hit_actor(box, &source) &&
+         source == s->player && !word(box->bytes + 0x40) && word(box->bytes + 0x44) == 0x0019000au &&
+         word(box->bytes + 0x4c) == 10 && word(box->bytes + 0x60) == 3 &&
+         gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, 1, 0) && half(p + 0x3ac) == 4;
 }
 
 static int registered_r702_lethal19_recoil(const gh_enemy202_move *s, const uint8_t *p)
@@ -1088,7 +1112,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
     const int r70219=registered_r702_lethal19_recoil(s,p);
     const int late19=registered_r804_lethal19_recoil(s,p)||r70219;
     const int exhausted=word(p+0x17b4)==5&&(registered_em0a||registered_em00_shockwave_recoil(s,p));
-    const int md0_19=registered_md0_combo19_recoil(s,p);
+    const int unarmed_launch=registered_unarmed_launch(s,p);
     /* IMPACT_PEER selects 0301 variant 1 when the partner leaves 3B.
      * The flank is recoiling from the broken pair, without a new Take. */
     const int flank=half(p+0x2f4)==0x0301&&p[0x2f7]==1&&registered_arena_boss_owner(s,p)&&
@@ -1196,7 +1220,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
       return state1_recoil_tail(s, p);
     }
     if(s->state1_phase==START&&p[0x2f6]){
-        if((p[0x2f7]&&!flank)||p[0x2f6]>3||(!wake&&!em03&&!r200&&!west&&!exhausted&&!late19&&!md0_19&&!positive_hp(p))||
+        if((p[0x2f7]&&!flank)||p[0x2f6]>3||(!wake&&!em03&&!r200&&!west&&!exhausted&&!late19&&!unarmed_launch&&!positive_hp(p))||
            (p[0x2f6]==2&&!(word(p+0x16d0)&0x4000000u)))return stop(s,0x24f638,GH_ACTOR_MOTION_UNSUPPORTED);
         s->state1_phase=p[0x2f6]==2?CHOOSE_MOTION:ADVANCE;
     }
@@ -1209,14 +1233,14 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         s->state1_phase=CHOOSE_MOTION;
     }
     if(s->state1_phase==START||s->state1_phase==DROP_361){
-        if(p[0x2f7]||(!wake&&!em03&&!r200&&!west&&!exhausted&&!late19&&!md0_19&&!positive_hp(p))||word(p+0x6ec))
+        if(p[0x2f7]||(!wake&&!em03&&!r200&&!west&&!exhausted&&!late19&&!unarmed_launch&&!positive_hp(p))||word(p+0x6ec))
             return stop(s,0x24f638,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_hitarea_object *body=&s->runtime.hitareas->units[0];
         const gh_title_player_view *source=NULL;
         if(!body->bytes||body->size<0x50||
            (half(body->bytes+0x46)!=0x0f&&
             !(half(body->bytes+0x46)==0x27&&s->damage.effect==0x27)&&
-            !attached&&!late19&&!md0_19&&!exhausted&&!wake&&!r10419&&
+            !attached&&!late19&&!unarmed_launch&&!exhausted&&!wake&&!r10419&&
             !north_exhaustion_recoil(s,p)&&!registered_charge_recoil_entry(s,p))||
            gh_hitarea_object_last_hit_actor(body,&source)||!source||!source->bytes)
             return stop(s,0x24f788,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1638,16 +1662,19 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
     const int r702_wall=registered_r702_take19_wall(s,p);
     const int late_wall=registered_late19_wall(s,p)||r702_wall;
     const int r102_wall=registered_r102_wall_motion(s,p);
-    const int default_lethal=r102_wall||late_wall||registered_arena_wall_motion(s,p)||street_md2_wall(s,p)||(enemy&&r100_west_em00_patrol(entry->b.work,p)&&
-        !positive_hp(p)&&word(p+0x17b4)==80&&p[0x2f7]<2);
+    const int opening_wall =
+        enemy && gh_actor_motion_md1_wall_resource(&motion->b) && gh_opening_recoil_resource(&motion->b);
+    const int spent_wall = opening_wall && !half(p + 0x54a);
+    const int default_lethal = spent_wall || r102_wall || late_wall || registered_arena_wall_motion(s, p) ||
+                               street_md2_wall(s, p) ||
+                               (enemy && r100_west_em00_patrol(entry->b.work, p) && !positive_hp(p) &&
+                                word(p + 0x17b4) == 80 && p[0x2f7] < 2);
     const int em0a=registered_r100_em0a_wall_motion(s,p);
     const int north=enemy&&entry->b.work->room==0x101&&
         (entry->request.dependency_kind==0x203||word(p+0x564)==0x227);
     if(north&&(!s->wait_resource.owner||!registered_north_wall_motion(s,p)||
        ((s->state1_phase==BIND||s->state1_phase==RECOVER_BIND)&&s->substate67_motion.complete)))
         return stop(s,0x2508d8,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int opening_wall=enemy&&gh_actor_motion_md1_wall_resource(&motion->b)&&
-        gh_opening_recoil_resource(&motion->b);
     const int both_faces=default_lethal||em0a||transform||north||r104||opening_wall;
     if(s->state1_phase==ENTER){
         const int em00=registered_em00_wall_motion(s,p);
@@ -1755,11 +1782,12 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,0x2519bc,GH_ACTOR_MOTION_BOUNDS);
-        if (r102_wall && call->active && call->complete &&
+        if ((r102_wall || spent_wall) && call->active && call->complete &&
             (call->motion_offset != word(resource->bytes + row) ||
              call->candidate_offset != word(resource->bytes + row + 4))) {
-          if (p[0x2f6] != 4 || call->current != motion || !gh_r102_wall_bound(motion) ||
-              !gh_r102_wall_pair(motion, gh_r102_wall_row(&motion->b, 0), 3) ||
+          const int primary = spent_wall ? gh_actor_motion_bound_md1_wall(motion) :
+              gh_r102_wall_bound(motion) && gh_r102_wall_pair(motion, gh_r102_wall_row(&motion->b, 0), 3);
+          if (p[0x2f6] != 4 || call->current != motion || !primary ||
               call->next.model != motion->b.model || call->next.resource != resource->bytes ||
               call->next.resource_bytes != resource->file_extent ||
               call->motion_offset != motion->motion.offset ||
@@ -3249,7 +3277,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     if(native_front_take&&!s->state1_phase&&p[0x2f6]==1)
         s->reaction_resource_offset=0x2364;
     const int regular=!s->state1_phase&&!wait&&!transformed;
-    const int md0_combo19=regular&&registered_md0_combo19_recoil(s,p);
+    const int unarmed_launch=regular&&registered_unarmed_launch(s,p);
     const int stun=regular&&registered_stun_motion(s,p);
     const int wake_recoil=regular&&registered_r103_wake_recoil(s,p);
     const int swing_recoil=regular&&(registered_md1_swing_recoil(s,p)||registered_north_wall_motion(s,p));
@@ -3417,7 +3445,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
                bound_recovery_row(s, p[0x2f6] == 2 ? 0x630 : 0x5c0))) &&
              (p[0x2f6] == 2 || p[0x2f6] == 3) && !p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
-        if (!((stamp19&&gh_opening_recoil_resource(&s->runtime.motion->b)) ||
+        if (!((positive_hp(p)&&gh_opening_recoil_resource(&s->runtime.motion->b)) ||
               r301_em71_square4_owner(s,p) || registered_r702_take19_wall(s, p) || registered_r702_lethal19_recoil(s, p) ||
               registered_late19_wall(s, p) || registered_r804_lethal19_recoil(s, p) ||
               r602_front_hurt(s,p) ||
@@ -3450,7 +3478,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
               registered_em00_wall_motion(s, p) || r200_catapult || arena_boss || boss_getup ||
               wave4_flip || (p[0x2f5] == 0x14 && (arena_md2_flip(s, p, 0) || r804_hold_flip(s, p))) ||
               side_stun || r203_partner_air_owner(s,p) || r700_body_air_owner(s, p) || r700_grenade_air_owner(s, p) ||
-              r700_em0f_grenade_air_owner(s, p) || r101_grenade_knockdown(s->enemy, p) || md0_combo19 ||
+              r700_em0f_grenade_air_owner(s, p) || r101_grenade_knockdown(s->enemy, p) || unarmed_launch ||
               ((dependency == 0x20a || stamp19 || stamp20 || r102_em00 || r102_em03 || arena ||
                 arena_em03 || r102_east_em27(work, p) || r102_area11_em02(work, p)) &&
                p[0x2f5] == 0) ||

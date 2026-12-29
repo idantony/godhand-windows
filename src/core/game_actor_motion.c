@@ -637,7 +637,7 @@ int gh_actor_motion_bound_card_air(const gh_actor_motion *motion)
  * Keep the recoil bound to the actual damage debit through every Move. */
 int gh_opening_unarmed_md1(const gh_actor_motion_bindings *b)
 {
-  if (!b || !b->work || b->work->room != 0x100 || !registered_unarmed_resource(b, 0x203, 1, 0x5e0) ||
+  if (!b || !b->work || !registered_unarmed_resource(b, 0x203, 1, 0x5e0) ||
       b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
       b->borrowed_resource_handle || b->borrowed_resource_snapshot_known ||
       !gh_enemy_entry_model_is_default_counter(b->model) ||
@@ -646,7 +646,7 @@ int gh_opening_unarmed_md1(const gh_actor_motion_bindings *b)
   const gh_enemy_entry *e = b->model->enemy_entry;
   const uint8_t *p = b->model->root.bytes;
   return b->model->root.size >= 0x1944 && e->initialize.model.occurrence == 1 && !e->request.appearance &&
-         half(p + 0x640) == 19 && e->request.entry_number == 19 && !p[0x1650] && !rd(p + 0x16c4) &&
+         half(p + 0x640) == e->request.entry_number && !p[0x1650] && !rd(p + 0x16c4) &&
          !rd(p + 0x6f0) && !rd(p + 0x700) && !rd(p + 0x704) && !rd(p + 0x708);
 }
 
@@ -672,10 +672,24 @@ int gh_opening_escape_resource(const gh_actor_motion_bindings *b)
 
 int gh_opening_recoil_resource(const gh_actor_motion_bindings *b)
 {
-  if (!opening_launch_actor(b))
+  if (!gh_opening_unarmed_md1(b))
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned action = half(p + 0x2f4), power = rd(p + 0x17b4), hp = half(p + 0x54a);
+  const unsigned before = rd(p + 0x17ac);
+  if (before > half(p + 0x548) || hp >= 0x8000)
+    return 0;
+  /* 20BAD4 can relaunch a spent MD1. The current hit already saved
+   * zero before setting 0301, while the previous damage stays paid. */
+  if (!hp) {
+    if (before || power != 10 || rd(p + 0x17a4) < power || rd(p + 0x17a8) < power)
+      return 0;
+    return (action == 0x301 && !p[0x2f7] && p[0x2f6] <= 3) ||
+           (action == 0x401 && p[0x2f7] <= 1 && p[0x2f6] >= 2 && p[0x2f6] <= 5 && !rd(p + 0x6f4) &&
+            ((const uint8_t *)b->work)[0x5b1] <= 8);
+  }
+  if (before != half(p + 0x548))
+    return 0;
   return ((action == 0x401 && power == 25 && rd(p + 0x17ac) == hp + 35u && p[0x2f7] <= 1 &&
            !rd(p + 0x6f4) && p[0x2f6] >= 2 && p[0x2f6] <= 5 && ((const uint8_t *)b->work)[0x5b1] <= 1) ||
           (!p[0x2f7] && rd(p + 0x17ac) == hp + power &&

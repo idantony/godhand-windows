@@ -5,8 +5,8 @@
 /* 20B9C0 and 20BB54 share the final action writes. The caller has
  * already handled the collision, HP debit and any recovery draws. Read
  * selector data from the original tables. Never invoke a guest address. */
-static inline int gh_enemy_hit_reaction(const uint8_t *elf, size_t elf_size, unsigned effect, uint8_t *p,
-                                        int airborne)
+static inline uint32_t gh_enemy_hit_action(const uint8_t *elf, size_t elf_size, unsigned effect,
+                                            const uint8_t *p, int airborne)
 {
   if (!p)
     return 0;
@@ -24,10 +24,7 @@ static inline int gh_enemy_hit_reaction(const uint8_t *elf, size_t elf_size, uns
   unsigned action, variant = 0;
   switch (target) {
   case 0x20bb80:
-    p[0x2f4] = 2;
-    p[0x2f5] = (gh_elf_le16(p + 0x3ac) & 8) != 0;
-    p[0x2f6] = p[0x2f7] = 0;
-    return 1;
+    return (gh_elf_le16(p + 0x3ac) & 8) ? 0x102u : 2u;
   case 0x20b9f0:
     action = 8;
     variant = 1;
@@ -38,7 +35,7 @@ static inline int gh_enemy_hit_reaction(const uint8_t *elf, size_t elf_size, uns
   case 0x20bbe4:
     /* A continuing 0701 with SEQ4 keeps its phase and side. */
     if (gh_elf_le16(p + 0x2f4) == 0x701 && (gh_elf_le16(p + 0x3ac) & 4))
-      return 1;
+      return gh_elf_le32(p + 0x2f4);
     action = 7;
     variant = (target == 0x20ba44 || target == 0x20bbe4);
     break;
@@ -71,7 +68,6 @@ static inline int gh_enemy_hit_reaction(const uint8_t *elf, size_t elf_size, uns
   case 0x20baec:
   case 0x20bc94:
     action = 0x13;
-    p[0x54a] = p[0x54b] = 0;
     break;
   case 0x20ca88:
     action = 4;
@@ -79,10 +75,19 @@ static inline int gh_enemy_hit_reaction(const uint8_t *elf, size_t elf_size, uns
   default:
     return 0;
   }
-  p[0x2f4] = 1;
-  p[0x2f5] = (uint8_t)action;
-  p[0x2f6] = 0;
-  p[0x2f7] = (uint8_t)variant;
+  return 1u | (action << 8) | (variant << 24);
+}
+
+static inline int gh_enemy_hit_reaction(const uint8_t *elf, size_t size, unsigned effect, uint8_t *p,
+                                        int airborne)
+{
+  const uint32_t state = gh_enemy_hit_action(elf, size, effect, p, airborne);
+  if (!state)
+    return 0;
+  if (state == 0x1301u)
+    p[0x54a] = p[0x54b] = 0;
+  for (unsigned i = 0; i < 4; ++i)
+    p[0x2f4 + i] = (uint8_t)(state >> (8 * i));
   return 1;
 }
 

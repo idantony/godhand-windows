@@ -118,12 +118,19 @@ static int check_enemy_hit_dispatch(const uint8_t *elf, size_t elf_size)
   memset(actor, 0, sizeof(actor));
   CHECK(gh_enemy_depleted_reaction(elf, elf_size, 0x19, actor) && word(actor + 0x2f4) == 0x301);
   CHECK(gh_enemy_depleted_reaction(elf, elf_size, 0x53, actor) && word(actor + 0x2f4) == 0xa01);
+  /* Default arms do not access a selector beyond the original range. */
+  CHECK(gh_enemy_air_reaction(elf, elf_size, 0, actor) && word(actor+0x2f4)==0x01000801u);
+  CHECK(gh_enemy_depleted_reaction(elf, elf_size, 86, actor) && word(actor+0x2f4)==0x301u);
   /* Exercise table decoding without reproducing the dispatch table. */
   for (unsigned effect = 1; effect <= 85; ++effect) {
     memset(actor, 0, sizeof(actor));
-    CHECK(gh_enemy_air_reaction(elf, elf_size, effect, actor) == 1);
+    const uint32_t airborne = gh_enemy_hit_action(elf,elf_size,effect,actor,1);
+    CHECK(airborne && !word(actor + 0x2f4));
+    CHECK(gh_enemy_air_reaction(elf, elf_size, effect, actor) && word(actor + 0x2f4) == airborne);
     memset(actor, 0, sizeof(actor));
-    CHECK(gh_enemy_depleted_reaction(elf, elf_size, effect, actor) == 1);
+    const uint32_t depleted = gh_enemy_hit_action(elf,elf_size,effect,actor,0);
+    CHECK(depleted && !word(actor + 0x2f4));
+    CHECK(gh_enemy_depleted_reaction(elf, elf_size, effect, actor) && word(actor + 0x2f4) == depleted);
   }
   for (unsigned effect = 1; effect <= 85; ++effect) {
     memset(actor, 0xa5, sizeof(actor));

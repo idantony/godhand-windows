@@ -33,6 +33,15 @@ static int unarmed_standing_sample(const gh_actor_motion *m, const uint8_t *p, i
          m->flags == 2u * p[0x17c3] && completed_interval_mask(m, p, -1, 0);
 }
 
+/* The raw amount survives saturation at zero. A retried Take and its
+ * following Move must agree on the same pre-hit balance and debit. */
+static int paid_unarmed_hit(const uint8_t *p, unsigned power)
+{
+  const unsigned before = word(p + 0x17ac);
+  return before && before <= half(p + 0x548) && power && word(p + 0x17b4) == power &&
+         half(p + 0x54a) == (before > power ? before - power : 0u);
+}
+
 /* MD1 has distinct single-hit and refunded ledgers. */
 enum opening_skill_stage { OPENING_NEW, OPENING_DEBIT, OPENING_PAID, OPENING_REACTION, OPENING_REFUND };
 static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player_view *player,
@@ -43,7 +52,29 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
                           : effect == 8    ? 6
                           : effect == 0xf  ? 25
                                            : 0;
-  if (!damage || !unarmed_skill_owner(enemy, player, 0x203, effect, damage))
+  if (!damage || !enemy)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const uint8_t *actor = e->object.view.bytes;
+  if (actor && e->object.view.size >= 0x1944 && !half(actor + 0x54a) && half(actor + 0x3ac) == 4) {
+    /* The prior hit exhausted HP. SEQ4 can still receive a player
+     * strike. 20A524 saves zero and 20DA68 declines recovery before MT. */
+    if (!unarmed_skill_owner(enemy, player, e->request.dependency_kind, effect, damage) ||
+        stage == OPENING_REFUND || e->b.init->heat[0x10] || word(player->bytes + 0x5fc) ||
+        (word(actor + 0x16d0) & 0x846020u) || (word(actor + 0x16d4) & 0x04180040u) ||
+        !(number(actor + 0x1734) <= 0) || !(number(actor + 0x1740) <= 0) ||
+        !completed_interval_mask(&enemy->motion.motion, actor, -1, 4))
+      return 0;
+    const uint32_t action = gh_enemy_hit_action(e->b.boot_elf, e->b.boot_elf_bytes, effect, actor, 1);
+    if (!action || word(actor + 0x17ac) > word(actor + 0x17b4) ||
+        (stage >= OPENING_DEBIT && word(actor + 0x17ac)))
+      return 0;
+    if (stage >= OPENING_PAID && (word(actor + 0x17b4) != damage ||
+                                  word(actor + 0x54c) != (effect == 0xf ? 0x41200000u : 0x40400000u)))
+      return 0;
+    return stage != OPENING_REACTION || word(actor + 0x2f4) == action;
+  }
+  if (!unarmed_skill_owner(enemy, player, 0x203, effect, damage))
     return 0;
   const gh_actor_motion *m = &enemy->motion.motion;
   const uint8_t *p = enemy->entry.object.view.bytes;

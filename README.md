@@ -15,8 +15,10 @@ The native Windows renderer also shows the R605 and R704 introductions.
 **The opening fight now handles a launch, a body collision and hits from breaking scenery.**
 In a native CPU replay, a critical strike dealt 20 damage. The launched
 enemy hit another fighter, slammed into a wall and took damage from a
-breaking plank. The replay still stops when a follow-up hits a downed
-enemy at zero HP. Airborne and zero-HP reactions share native action
+breaking plank. A follow-up at zero HP now launches the enemy into a wall
+before the death animation. In a separate replay, a 10-point collision
+took the last 4 HP. Both CPU runs reached tick 2,280. The Windows check
+covered startup only. Airborne and zero-HP reactions share native action
 handlers selected by two tables in the user's game data.
 
 **Start now loads the pause menu data during the opening fight.**
@@ -877,7 +879,8 @@ Windows 图形版也已显示 R605、R704 的登场过场。
 
 **开场战斗已能连续处理击飞、敌人互撞和场景破坏造成的伤害。**
 一次原生 CPU 回放中，暴击扣了 20 点血。敌人被击飞后撞到同伴，接着撞墙，又被破碎的木板击中。
-回放仍会在玩家追击倒地且血量已归零的敌人时中断。空中受击和血量耗尽后的反应共用一组原生动作处理函数，由用户游戏数据中的两张原版表选择。
+敌人血量归零后再受追击，会再次被击飞、撞墙，随后进入死亡动作。另一次回放中，10 点撞击伤害扣完了剩余的 4 点血。两次 CPU 回放都跑到了第 2,280 帧。这次 Windows 检查只覆盖启动。
+空中受击和血量耗尽后的反应共用一组原生动作处理函数，由用户游戏数据中的两张原版表选择。
 
 **开场战斗中按 Start 已能加载暂停菜单数据。** 原生 CPU 测试完成淡出，读取了界面和照片，
 并初始化了量表和技能列表。目前停在菜单首次更新，尚未显示菜单，也不能操作或返回战斗。

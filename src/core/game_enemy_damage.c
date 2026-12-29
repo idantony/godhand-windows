@@ -7919,7 +7919,7 @@ static int registered_md0_combo19(const gh_enemy_actor *enemy,const gh_title_pla
    * The debit has not happened yet. A Move must still prove the loss. */
   if (stage == OPENING_DEBIT)
     return front && before == hp;
-  return hp == (before > debit ? before - debit : 0u);
+  return paid_unarmed_hit(p, debit);
 }
 
 /* The Move consumes the already paid Give, not a fresh player attack.
@@ -7947,10 +7947,10 @@ int gh_enemy_md0_combo19_recoil(const gh_enemy_actor *enemy, const gh_title_play
   if(!md0_combo19_owner(enemy,player))return 0;
   const gh_actor_motion *m=&enemy->motion.motion;
   const uint8_t *p=enemy->entry.object.view.bytes;
-  const unsigned before = word(p + 0x17ac), debit = word(p + 0x17b4), hp = half(p + 0x54a);
+  const unsigned debit = word(p + 0x17b4);
   const unsigned action = half(p + 0x2f4), side = 2u * p[0x17c3], flags = half(p + 0x3ac);
-  if (!before || before > half(p + 0x548) || (debit != 10 && debit != 20) ||
-      hp != (before > debit ? before - debit : 0u) || p[0x2f7] || (action != 0x101 && action != 0x301) ||
+  if ((debit != 10 && debit != 20) ||
+      !paid_unarmed_hit(p, debit) || p[0x2f7] || (action != 0x101 && action != 0x301) ||
       p[0x2f6] > 3)
     return 0;
   if (!p[0x2f6] && registered_md0_combo19(enemy, player, OPENING_REACTION))
@@ -8754,15 +8754,15 @@ static int md1_airborne_collision(const gh_enemy_actor *enemy,int committed)
     const gh_actor_motion *recipient = &enemy->motion.motion;
     if (e->request.object_kind != 0x202 || e->request.dependency_kind != 0x203 ||
         e->request.dependency_flags || !gh_enemy_entry_model_is_default_counter(recipient->b.model) ||
-        !registered_interrupted_clip(e, recipient) || !hp || hp > half(p + 0x548) || word(p + 0x6ec) ||
+        !registered_interrupted_clip(e, recipient) || hp > half(p + 0x548) || word(p + 0x6ec) ||
         enemy->timers.held || enemy->timers.loose || enemy->timers.room_weapon_handle || p[0x17bc] != 1 ||
         p[0x17bd] != 1 || word(p + 0x16d0) != 0x04200002u)
       return 0;
-    /* 20A524 snapshots current HP, irrespective of the last paid attack.
-     * 20C784 changes mode before 258D80 binds the reaction. */
-    if (committed ? (word(p + 0x17ac) != hp + 10 || state != 0x1101u || word(p + 0x17b4) != 10 ||
+    /* 20A3D8 checks life before payment. The same packet can exhaust HP.
+     * 20BB80 then selects death instead of the live 20C784 reaction. */
+    if (committed ? (!paid_unarmed_hit(p, 10) || state != (hp ? 0x1101u : 2u) ||
                      word(p + 0x54c) != 0x41700000u)
-                  : hp <= 10)
+                  : !hp)
       return 0;
     const gh_md1_attack_row *row = gh_md1_attack_pair(recipient->b.resource, recipient->b.resource_bytes,
                                                       recipient->motion.offset, recipient->sequence_offset);
@@ -14448,7 +14448,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              * A valid high-rank guard may reset this timer at 20B18C. */
             (dependency == 0x200 && effect == 0x12 && (opening_move & ~0x01000000u) == 0x16900u &&
              !isfinite(number(p + 0x173c))) ||
-            (!hp && !continuing_knockdown && !continued_fall && !corpse_sequence) || hp >= 0x8000 ||
+            (!hp && !continuing_knockdown && !continued_fall && !corpse_sequence && !opening_skill) || hp >= 0x8000 ||
             !isfinite(drain) || drain > 0 || !isfinite(cooldown) || cooldown > 0 || !isfinite(block) ||
             !isfinite(armor)) {
 #ifdef GH_NATIVE_STARTUP_QA
@@ -14654,6 +14654,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if (call->phase == 3) {
         const uint16_t flags = half(p + 0x3ac);
         const uint32_t behavior = word(p + 0x16d0), status = word(p + 0x16d4);
+        if (opening_skill && flags == 4 && !half(p + 0x54a) && !word(p + 0x17ac)) {
+          if (!gh_enemy_air_reaction(enemy->entry.b.boot_elf, enemy->entry.b.boot_elf_bytes, effect, p))
+            return stop(frontier, 0x20b9c0);
+          call->reacted = 1;
+          call->phase = 5;
+          return GH_ACTOR_MOTION_OK;
+        }
         /*20BB40's exhausted-HP Give12 table precedes the ordinary
          *20A7E0/live probe gate. The retained91/101-frame C1 is not
          *rebound, and no Take counter draw is consumed on this arm. */
