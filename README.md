@@ -14,6 +14,18 @@ The native Windows renderer also shows the R605 and R704 introductions.
 
 [Build and run](#build-and-run) · [Verification notes](docs/PROGRESS.md)
 
+**Enemies now share the original rules for attack choice and recovery.**
+The two waiting-animation tables each have 125 entries and 38 distinct
+targets. The shared selector preserves when to draw a random number,
+when to draw a second one and when the held weapon overrides the result.
+Two other tables control stun and recovery. The player's item search
+and pickup prompt also share an eligibility check.
+
+A hit now checks the attacker's current weapon before playing a second
+blade sound. Tests cover both strikes of a combo without changing the
+enemy's room or spawn number. Some child actions still stop at their
+original calls. Full encounters remain under test.
+
 **Enemies use the original front-hit selector.**
 The 127 entries in the original table lead to 15 branches. Some pick a
 motion at random, others use a fixed one. A weapon still in hand can
@@ -1058,6 +1070,15 @@ substantial verified milestones.
 Windows 图形版也已显示 R605、R704 的登场过场。
 
 [构建与运行](#构建与运行) · [验证记录](docs/PROGRESS.md)
+
+**敌人现在共用原版的攻击选择和恢复规则。**
+两张待机动作表各有 125 项，分别指向 38 个不同入口。共用的选择器保留了
+原版抽取随机数的时机，包括何时多抽一次，以及何时根据手持武器替换动作。
+另两张表负责眩晕和恢复。玩家查找物件和显示拾取提示也共用同一套资格判断。
+
+玩家受击后，程序会先检查攻击者当前手里的武器，再决定是否追加刀刃音效。
+测试覆盖了连击的两次命中，保留了敌人原来的房间和出生编号。部分子动作仍会
+停在尚未移植的原版调用处，整场战斗还在验证。
 
 **敌人按原版分派表选择正面受击动作。**
 原表的 127 个入口指向 15 段逻辑。有的随机选动作，有的使用固定动作。

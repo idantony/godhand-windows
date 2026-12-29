@@ -222,3 +222,88 @@ a game stop. A final partial JSON line is incomplete evidence. Keep the
 input, inspect the child exit and last complete tick, then rerun with a
 bounded buffered stream and a time budget appropriate to machine load.
 Verify all records through the requested endpoint.
+
+## Share decisions across callers and builds
+
+When a selector contains two copies of its tail, compare the original
+calls and the order of their side effects before deleting either copy.
+Write down the early returns, the first random draw and the first write.
+A shorter copy may have skipped a real probe. Check its original switch
+table, including the index base, both out-of-range cases and invalid
+input. Run the shared prefix once and pass only the final decision that
+actually differs to the child. A caller proof can expire after the first
+write.
+
+A saved invocation and the active caller can coexist. Validate the
+caller's model, resource and selected motion and sequence against the
+installed pair if the bind is still active. Test a resumed call with the
+resource advanced by one byte. Verify rejection preserves actor bytes
+and the random stream, then restore the pointer and resume once.
+
+When two Windows QA targets compile the same expensive object, compare
+their cache keys and flags. If the keys match, let the second QA build
+start after the first publishes its verified cache. Keep production
+compilation parallel when flags differ. Check actual cache hits in the
+second build report. Do not copy an object by its filename or assume
+the two executables prove the same behavior. Keep assists private and
+run unchanged-input comparisons against a clean production candidate.
+
+### Identify shared work before adding a case
+
+Use `scripts/review-shared-probes.py file.c other.inc --minimum 9` to
+find functions that repeat a sequence of calls and actor-field reads.
+It reports source order and ignores some operands. Inspect branch
+conditions, early returns, arithmetic, ownership and writes in the
+original program before consolidating. A shared helper can validate the
+current action, timer and step while the caller keeps the checks that
+actually differ for equipment or a companion.
+
+For a recovered MIPS switch, try
+`scripts/inspect-switch-loads.py boot.elf --table ADDRESS --count N --index-base BASE`.
+Derive the subtracted base, unsigned bound, fallback and branch targets
+from the caller first. Classify distinct targets, including side effects
+before the common join. The report is a static candidate list. An adjacent
+pair of loads does not rule out a conditional child call, and a load in
+the delay slot is still part of the branch. Review these by hand.
+
+Keep the selector in the native implementation. Read the caller's live
+key and map the original table target to its recovered behavior. Keep
+input validation, the issued resource binding and the consuming action
+separate. A target query and its UI prompt should agree on the same
+eligibility rule, while an independent search may use a narrower set.
+
+Verify the selector against the local executable in one compact test.
+For straight-line paired loads, compare both offsets and the base
+register. Perturb a dispatch word in memory to prove the selector reads
+the table. Also check both out-of-range cases, missing data, unexpected
+targets and a suspended call without a second draw. A matching selector
+does not establish that every actor can execute every child action.
+
+A test that changes only the current room can expose a misplaced gate.
+When the original code ignores that value, require the full successful
+path in both rooms with identical effects and random draws. Preserve a
+negative test by changing a genuine invariant such as resource identity.
+A synthetic change of room in a unit test is not a live transition.
+
+### Test the shared rule before a long replay
+
+When two owners reach the same original caller, compare the data the
+callee actually reads. A live weapon can determine the animation,
+outgoing hit and impact sound at different times. Resolve the current
+hand again at each original lookup. Preserve the committed damage and
+the original number and order of random draws. A test that has to
+change the level or spawn ID to get through a shared service deserves
+a second look.
+
+For a quick diagnostic on a stable build, compile changed translation
+units and the affected test into a temporary directory. The existing
+link recipe and archive can be reused when their inputs and ABI still
+match. Include every changed header consumer. If this is uncertain,
+build the target normally. Keep the diagnostic separate from acceptance
+results. Confirm the final source with a clean dependency check and the
+normal build settings.
+
+A Windows replay can hold an executable open past the end of linking.
+Use a temporary copy verified against the build receipt, or hold the
+shared build lock until the last replay reader exits. Avoid duplicating
+the source tree, resources and object cache for each replay.
