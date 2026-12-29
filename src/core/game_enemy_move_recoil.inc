@@ -407,7 +407,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
     const int west_scope=work->room==0x100&&word(p+0x564)==0x203&&half(p+0x640)==19;
     const int registered_landing=registered_em0a_landing(s,p);
     const int west_landing=(west_scope&&r100_om307_landing_owner(s,p))||
-        (md0_breakup_reaction(s,p)&&half(p+0x2f4)==0x801);
+        (default_breakup_reaction(s,p)&&half(p+0x2f4)==0x801);
     const int em71_air=r301_em71_square4_owner(s,p);
     const int body_air=r700_body_air_owner(s,p);
     const int em24_air=r700_grenade_air_owner(s,p);
@@ -430,7 +430,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
     if(west_scope&&!west_landing&&!opening_air)return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==START){
         if(west_landing||registered_landing){
-            if(half(p+0x2f4)!=0x0801||p[0x2f7]||(p[0x2f6]!=2&&p[0x2f6]!=3))
+            if(half(p+0x2f4)!=0x0801||p[0x2f7]||p[0x2f6]<2||p[0x2f6]>(registered_landing?5:3))
                 return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
         }else if(default_air){
             if(!(opening_air||catapult_air||em56_air||(twin_air?registered_twin_radial_air(s,p):registered_em27_airborne(s,p))))
@@ -648,7 +648,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,0x254e34,GH_ACTOR_MOTION_BOUNDS);
         if(!call->active){
-            const int release_previous=catapult_air||work->room!=0x200;
+            const int release_previous=registered_landing||catapult_air||work->room!=0x200;
             gh_actor_motion_status result=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),0,3,p[0x17c3]?2:0,release_previous);
 #ifdef GH_NATIVE_STARTUP_QA
@@ -1919,9 +1919,9 @@ static int md1_breakup_reaction(const gh_enemy_entry *entry,const uint8_t *p)
          !word(p + 0x16c4) && (positive_hp(p) || !half(p + 0x54a)) && word(p + 0x17b4) == 10;
 }
 
-/* Original dep200 is below255EB0's20A table range:628/630 and
- *254450's default5C0, independently of the MD1 occurrence. */
-static int md0_breakup_owner(const gh_enemy202_move *s, const uint8_t *p)
+/* Both initial model occurrences use the same out-of-range leaves.
+ * An issued Take is independent of the previous room and clip. */
+static int default_breakup_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || !p || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers)
@@ -1930,23 +1930,24 @@ static int md0_breakup_owner(const gh_enemy202_move *s, const uint8_t *p)
   const gh_actor_motion *m = s->runtime.motion;
   const gh_actor_model *model = &e->initialize.model.model;
   const gh_object_view *r = &e->resource;
-  if (!e->b.work || e->request.object_kind != 0x202 || e->request.dependency_kind != 0x200 ||
-      e->request.dependency_flags || e->initialize.model.occurrence || e->object.view.bytes != p ||
-      e->object.view.size < 0x1944 ||
+  if (!e->b.work || e->object.view.bytes!=p || e->object.view.size<0x1944 ||
+      e->request.object_kind!=0x202 || e->request.dependency_flags ||
+      e->request.dependency_kind!=word(p+0x564) || word(p+0x564)>=0x205 ||
       !gh_enemy_entry_model_is_default_counter(model) ||
       !gh_enemy_entry_model_has_registered_resource(model) || !e->published || m->b.model != model ||
       m->b.resource != r->bytes || m->b.resource_bytes != r->file_extent ||
       invalid_registered_motion_witness(s) || !r->file_extent_known || r->file_extent > r->size ||
-      !(gh_enemy_paid_hit(p,10)||gh_enemy_retains_take(s->enemy,p,0x53,10)) ||
+      !(s->enemy->take_debit.effect ? gh_enemy_retains_take(s->enemy,p,0x53,10) :
+        (!e->initialize.model.occurrence && e->request.dependency_kind==0x200 && gh_enemy_paid_hit(p,10))) ||
       word(p + 0x17a4) < 10 || word(p + 0x17a8) < 10 ||
       p[0x17c3] > 1 || p[0x2f7] || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x700) || word(p + 0x704))
     return 0;
   return 1;
 }
 
-static int md0_breakup_reaction(const gh_enemy202_move *s, const uint8_t *p)
+static int default_breakup_reaction(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!md0_breakup_owner(s, p))
+  if (!default_breakup_owner(s, p))
     return 0;
   const gh_enemy_entry *e = s->runtime.entry;
   const gh_actor_motion *m = s->runtime.motion;
@@ -1971,26 +1972,69 @@ static int md0_breakup_reaction(const gh_enemy202_move *s, const uint8_t *p)
   }
   return 0;
 }
-static int registered_em0a_om307_fall(const gh_enemy202_move *s,const uint8_t *p)
+/* 255EB0, the state dispatcher and the root effect must agree on
+ * the same pair. Validate the actor separately from the four original
+ * decisions. A table value alone never authenticates a receiver. */
+static int prop_fall_binding(const gh_enemy202_move *s, const uint8_t *p, gh_enemy_prop_fall *out)
 {
- if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
-    !gh_actor_motion_registered_em0a_fall(&s->runtime.motion->b)||
-    !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
-    invalid_registered_motion_witness(s)||s->runtime.motion->b.model->motion_owner!=s->runtime.motion||
-    (!positive_hp(p)&&half(p+0x54a))||
-    s->enemy->entry.b.init->heat[0x10]||heat_category(s)!=1)return 0;
- /* Original per-dependency tables select B4C/B54 and the supported no-Heat
-  * speed/rank-one landing arms. Equal model owners do not imply equal rows. */
- static const uint32_t table[]={0x441854,0x441bf4,0x441a20,0x441dc0};
- static const uint32_t target[]={0x256038,0x2564ac,0x256428,0x256708};
- for(unsigned i=0;i<4;++i){const uint8_t *v=elf_span(s->elf,s->elf_bytes,table[i],4);
-  if(!v||word(v)!=target[i])return 0;}
- if(!p[0x2f6])return gh_enemy_registered_om307_take(s->enemy);
- const gh_actor_motion *motion=s->runtime.motion;
- const uint8_t *resource=s->runtime.entry->resource.bytes;
- return motion->bound&&motion->sequence_valid&&motion->motion.bytes==resource&&
-    ((motion->motion.offset==word(resource+0xb4c)&&motion->sequence_offset==word(resource+0xb50))||
-     (motion->motion.offset==word(resource+0xb54)&&motion->sequence_offset==word(resource+0xb58)));
+  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || !p || p != s->runtime.entry->object.view.bytes ||
+      s->runtime.entry->object.view.size < 0x1944)
+    return 0;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
+  const uint32_t dep = word(p + 0x564);
+  gh_enemy_prop_fall plan;
+  if (dep != e->request.dependency_kind || !gh_enemy_prop_fall_plan(s->elf, s->elf_bytes, dep, &plan))
+    return 0;
+  if (gh_enemy_retains_take(s->enemy, p, 0x53, 10)) {
+    const gh_actor_model *model = &e->initialize.model.model;
+    const gh_object_view *resource = &e->resource;
+    const unsigned phase = p[0x2f6];
+    /* A fresh unissued Take cannot enter in active Heat. Once the
+     * first clip is issued the original speed branch reads current Heat. */
+    if (!e->published || !e->b.init || !e->b.work || m->b.model != model || model->motion_owner != m ||
+        (!phase && !s->substate67_motion.active && e->b.init->heat[0x10]) ||
+        !gh_enemy_entry_model_has_registered_resource(model) || invalid_registered_motion_witness(s) ||
+        m->b.resource != resource->bytes || m->b.resource_bytes != resource->file_extent ||
+        plan.first + 8 > m->b.resource_bytes || plan.second + 8 > m->b.resource_bytes || p[0x17c3] > 1 ||
+        p[0x2f7] || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x700) || word(p + 0x704))
+      return 0;
+    /* Before issuing the second motion, the first is still bound.
+    * An interrupted Open must continue the exact issued C1. */
+    if (s->substate67_motion.active && !s->substate67_motion.complete) {
+      const unsigned row = phase == 2 ? plan.second : plan.first;
+      if (!gh_actor_motion_matches_pending_enemy_call(e, &s->substate67_motion, m, row, row + 4, 0,
+                                                      phase == 2 ? 0 : 3, 2u * p[0x17c3], 1))
+        return 0;
+    } else if (phase) {
+      const int second = phase >= 3 || half(p + 0x2f4) == 0x801;
+      if (!completed_registered_motion_call(s, 0, second ? 0 : 3, 2u * p[0x17c3]) ||
+          !bound_recovery_row(s, second ? plan.second : plan.first))
+        return 0;
+    }
+  } else if (plan.first_pc == 0x256010 && plan.second_pc == 0x25648c && plan.speed_pc == 0x256454 &&
+             plan.landing_pc == 0x256838) {
+    if (!default_breakup_reaction(s, p) && (s->enemy->take_debit.effect || !md1_breakup_reaction(e, p)))
+      return 0;
+  } else {
+    /* A standalone motion request has no preceding Take cursor. Keep
+    * the existing producer and live-row checks on that entry point. */
+    if (plan.first_pc != 0x256038 || plan.second_pc != 0x2564ac || plan.speed_pc != 0x256428 ||
+        plan.landing_pc != 0x256708 || !gh_actor_motion_registered_em0a_fall(&m->b) ||
+        !gh_enemy_entry_model_has_registered_resource(m->b.model) || invalid_registered_motion_witness(s) ||
+        m->b.model->motion_owner != m || (!positive_hp(p) && half(p + 0x54a)) || !e->b.init ||
+        e->b.init->heat[0x10] || heat_category(s) != 1)
+      return 0;
+    if (!p[0x2f6]) {
+      if (!gh_enemy_retains_take(s->enemy, p, 0x53, 10) && !gh_enemy_registered_om307_take(s->enemy))
+        return 0;
+    } else if (!bound_recovery_row(s, plan.first) && !bound_recovery_row(s, plan.second))
+      return 0;
+  }
+  if (out)
+    *out = plan;
+  return 1;
 }
 
 /* Shared segmented rays for 2557F8 and 255EB0. Use pre-step endpoints
@@ -2540,19 +2584,19 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     return advance_state0_tail(s,p);
 }
 
-/* Original 255EB0, reached through selector 0A at 3BF788. The observed
- * unarmed dep0203 uses the default EM02 628/630 pairs in both tables. */
+/* Original 255EB0, selector 0A at 3BF788. Keep the calls, speed and
+ * landing choices separate even when two leaves bind identical rows. */
 static gh_actor_motion_status advance_om307_fall_00255eb0(gh_enemy202_move *s,uint8_t *p)
 {
     enum { START=6, CHOOSE, OPEN, VOICE, CACHE_SOURCE, TURN, PHYSICS, FLOOR,
-           CEILING, SAMPLE, ROTATE, TRANSLATE, DONE, TURN_APPLY };
+           CEILING, SAMPLE, ROTATE, TRANSLATE, DONE, TURN_APPLY, PRE_CUE, LANDING };
     gh_enemy_actor *enemy=s->enemy;
     gh_actor_motion *motion=s->runtime.motion;
     gh_title_player_view *actor=&enemy->entry.object.view;
     const gh_boot_work *work=enemy->entry.b.work;
     uint32_t pc=0;
-    const int registered_fall=registered_em0a_om307_fall(s,p);
-    if(!registered_fall&&!md1_breakup_reaction(&enemy->entry,p)&&!md0_breakup_reaction(s,p))
+    gh_enemy_prop_fall plan;
+    if(!prop_fall_binding(s,p,&plan))
         return stop(s,0x255eb0,GH_ACTOR_MOTION_UNSUPPORTED);
     put(p+0x16d0,word(p+0x16d0)|0x10000u);
     if(s->state1_phase==START){
@@ -2568,11 +2612,18 @@ static gh_actor_motion_status advance_om307_fall_00255eb0(gh_enemy202_move *s,ui
             s->state1_phase=CHOOSE;
         }else if(p[0x2f6]==2){
             put(p+0x1710,0);put(p+0x5c4,0x3e1fbe77u);
-            if(registered_fall){
-                fenv_t env;if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x256428,GH_ACTOR_MOTION_CALLEE);
-                const float speed=mul(number(word(p+0x5c4)),number(0x3f4ccccdu));
-                if(fesetenv(&env))return stop(s,0x256428,GH_ACTOR_MOTION_CALLEE);
-                put(p+0x5c4,bits(speed));
+            if (plan.speed_pc == 0x2563e0 && (word((const uint8_t *)work + 0x59c) & 0xc000u) &&
+                half((const uint8_t *)work + 0x5b0) == 0x45)
+              put(p + 0x5c4, 0x3ddfa440u);
+            const int boost = plan.speed_pc == 0x2563cc;
+            if (boost || (plan.speed_pc != 0x256454 && !enemy->entry.b.init->heat[0x10])) {
+              fenv_t env;
+              if (!set_round(&env, FE_TOWARDZERO))
+                return stop(s, plan.speed_pc, GH_ACTOR_MOTION_CALLEE);
+              const float speed = mul(number(word(p + 0x5c4)), number(boost ? 0x3f8ccccdu : 0x3f4ccccdu));
+              if (fesetenv(&env))
+                return stop(s, plan.speed_pc, GH_ACTOR_MOTION_CALLEE);
+              put(p + 0x5c4, bits(speed));
             }
             s->substate67_motion=(gh_actor_motion_call){0};
             s->state1_phase=OPEN;
@@ -2587,10 +2638,22 @@ static gh_actor_motion_status advance_om307_fall_00255eb0(gh_enemy202_move *s,ui
             p[0x17c3]=(uint8_t)(draw&1u);
         }
         s->substate67_motion=(gh_actor_motion_call){0};
-        s->state1_phase=OPEN;
+        s->state1_phase = plan.first_pc == 0x25604c ? PRE_CUE : OPEN;
+    }
+    if (s->state1_phase == PRE_CUE) {
+      if (!motion->b.sound)
+        return stop(s, 0x2cba48, GH_ACTOR_MOTION_UNSUPPORTED);
+      s->reaction_sound = (gh_motion_sound_request){
+          .model = motion->b.model, .actor = actor, .bank = 1, .program = (int16_t)(half(p + 0x424) + 23u)};
+      uint32_t handle;
+      const gh_actor_motion_status status =
+          motion->b.sound(motion->b.sound_context, &s->reaction_sound, &handle, &pc);
+      if (status)
+        return stop(s, pc ? pc : 0x2cba48, status);
+      s->state1_phase = OPEN;
     }
     if(s->state1_phase==OPEN){
-        const unsigned row=registered_fall?(p[0x2f6]==2?0xb54u:0xb4cu):p[0x2f6]==2?0x630u:0x628u;
+        const unsigned row=p[0x2f6]==2?plan.second:plan.first;
         const gh_object_view *resource=&enemy->entry.resource;
         if(resource->kind!=0x202||!resource->bytes||!resource->file_extent_known||
            resource->file_extent<row+8||resource->file_extent>resource->size||
@@ -2691,14 +2754,25 @@ static gh_actor_motion_status advance_om307_fall_00255eb0(gh_enemy202_move *s,ui
         int landed=0;
         gh_actor_motion_status status=enemy_vertical_ray(s,p,s->state1_phase==FLOOR,.01f,0x2562d0,&landed);
         if(status)return status;
+        s->state1_phase=SAMPLE;
         if(landed){
             if(p[0x2f6]==1)put(p+0x5f4,word(p+0x5f4)|2u);
             else{
-                /* dep0203 is below 020A: 2566E4 takes the default, no rank MT. */
                 enemy_decision(p,1,8,0);p[0x2f6]=2;
+                s->state1_phase=LANDING;
             }
         }
-        s->state1_phase=SAMPLE;
+    }
+    if (s->state1_phase == LANDING) {
+      /* 256708 consumes the rank draw even on a lethal hit. Neither
+         * the collision ray nor the draw repeats after a sampling yield. */
+      unsigned phase;
+      const unsigned rank = plan.landing_pc == 0x256708 ? heat_category(s) : 0;
+      if (!gh_enemy_prop_landing_phase(plan.landing_pc, rank, (int16_t)half(p + 0x54a),
+                                       number(word(p + 0x17cc)), &enemy->entry.b.init->random, &phase))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+      p[0x2f6] = (uint8_t)phase;
+      s->state1_phase = SAMPLE;
     }
     if(s->state1_phase==SAMPLE){
         if(!enemy->b.canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -3482,11 +3556,9 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int west_recoil=r100_west_em00_patrol(work,p)&&!positive_hp(p)&&word(p+0x17b4)==80&&
             ((p[0x2f5]==3&&p[0x2f6]<=3&&!p[0x2f7])||
              (p[0x2f5]==4&&p[0x2f6]>=2&&p[0x2f6]<=5&&p[0x2f7]<2));
-        const int om307_fall = (md1_breakup_reaction(entry, p) ||
-                                md0_breakup_reaction(s, p) || registered_em0a_om307_fall(s, p)) &&
-                               p[0x2f5] == 0x0a && p[0x2f6] <= 3 && !p[0x2f7];
+        const int om307_fall = p[0x2f5]==0x0a&&p[0x2f6]<=3&&!p[0x2f7]&&prop_fall_binding(s,p,NULL);
         const int om307_landing =
-            (md0_breakup_reaction(s, p) && half(p + 0x2f4) == 0x801) ||
+            (default_breakup_reaction(s, p) && half(p + 0x2f4) == 0x801) ||
             registered_em0a_landing(s, p) ||
             (md1_breakup_reaction(entry, p) && half(p + 0x2f4) == 0x0801 &&
              (!half(p + 0x54a) ||

@@ -123,6 +123,7 @@
 #include "game_enemy_ems.h"
 #include "game_enemy_recovery_rows.h"
 #include "game_enemy_hit_reaction.h"
+#include "game_enemy_prop_fall.h"
 #include "game_effect_attack.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_actor_motion_card_air.h"
@@ -2765,9 +2766,9 @@ static int md1_breakup_reaction(const gh_enemy_entry *,const uint8_t *);
 #include "game_actor_motion_r700_warning.h"
 static int r700_warning_owner(const gh_enemy202_move *,const uint8_t *);
 static int r700_warning_issued_sample(const gh_enemy202_move *,const uint8_t *);
-static int registered_em0a_om307_fall(const gh_enemy202_move *,const uint8_t *);
-static int md0_breakup_owner(const gh_enemy202_move *,const uint8_t *);
-static int md0_breakup_reaction(const gh_enemy202_move *,const uint8_t *);
+static int prop_fall_binding(const gh_enemy202_move *,const uint8_t *,gh_enemy_prop_fall *);
+static int default_breakup_owner(const gh_enemy202_move *,const uint8_t *);
+static int default_breakup_reaction(const gh_enemy202_move *,const uint8_t *);
 
 static int registered_em27_resource_owner(const gh_enemy202_move *,const uint8_t *);
 static int bound_attack_pair(const gh_enemy202_move *, const uint16_t *, size_t);
@@ -3176,6 +3177,33 @@ static int recovery_call_has_row(const gh_enemy202_move *s,size_t row)
 
 static int registered_em0a_landing(const gh_enemy202_move *s,const uint8_t *p)
 {
+  /* 256708 has already selected the landing. Check the retained
+  * contact and the actual C1, independently of current rank and Heat. */
+  if (s && s->enemy && half(p + 0x2f4) == 0x801 && !p[0x2f7] && p[0x2f6] >= 2 && p[0x2f6] <= 5 &&
+      s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+      gh_enemy_retains_take(s->enemy, p, 0x53, 10) &&
+      gh_actor_motion_registered_em0a_fall(&s->runtime.motion->b)) {
+    const gh_enemy_entry *e = s->runtime.entry;
+    const gh_actor_motion *m = s->runtime.motion;
+    const uint32_t index = word(p + 0x564) - 0x205u;
+    const int rise = p[0x2f6] >= 4;
+    const unsigned row = rise ? 0xa78 : 0xa70;
+    uint32_t target;
+    if (!e->published || !gh_enemy_entry_model_has_registered_resource(m->b.model) ||
+        invalid_registered_motion_witness(s) || p[0x17c3] > 1 || index >= 0x75 ||
+        !gh_enemy_prop_fall_target(s->elf, s->elf_bytes, rise ? 0x440ec0 : 0x440ce0, index, 0x75, 0,
+                                   &target) ||
+        target != (rise ? 0x255000u : 0x254d58u))
+      return 0;
+    if (s->substate67_motion.active && !s->substate67_motion.complete)
+      return gh_actor_motion_matches_pending_enemy_call(e, &s->substate67_motion, m, row, row + 4, 0, 3,
+                                                        2u * p[0x17c3], 1);
+    if (!(p[0x2f6] & 1u))
+      return m->complete && bound_recovery_row(s, 0xb54) &&
+             gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) && !m->blend_frames;
+    return bound_recovery_row(s, row) && gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) &&
+           m->blend_frames == 3 && m->flags == 2u * p[0x17c3];
+  }
  if(!registered_em0a_recovery_owner(s,p)||!gh_actor_motion_registered_em0a_recover(&s->runtime.motion->b)||
     half(p+0x2f4)!=0x0801)return 0;
  const uint8_t *dispatch=elf_span(s->elf,s->elf_bytes,0x440cf4,4);
@@ -3425,7 +3453,7 @@ static int r100_om307_landing_sequence(const gh_enemy202_move *s,const uint8_t *
   /* The MD0 and MD1 counters share 5C0. After 274FE8 selects a
      * new mode, 26EB20 still sees the final sample in this Move. */
   const int md0 =
-      s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && md0_breakup_owner(s, p) &&
+      s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && default_breakup_owner(s, p) &&
       (word(p + 0x2f4) == 0x30801u ||
        (p[0x436] && positive_hp(p) && (word(p + 0x2f4) == 0x1401u || word(p + 0x2f4) == 0xd01u))) &&
       completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]);
@@ -3449,11 +3477,12 @@ static int r100_om307_fall_root_effect(const gh_enemy202_move *s,const uint8_t *
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_motion *motion=s->runtime.motion;
-    const int registered=registered_em0a_om307_fall(s,p);
-    const size_t row=registered?0xb54:0x630;
+    gh_enemy_prop_fall plan;
+    if(!prop_fall_binding(s,p,&plan))return 0;
+    const size_t row=plan.second;
     if(!s->enemy||entry!=&s->enemy->entry||motion!=&s->enemy->motion.motion||
        s->pending_ai_pc!=0x255eb0||s->state1_phase!=18||s->substate67_stage!=9||
-       (!registered&&!md1_breakup_reaction(entry,p)&&!md0_breakup_reaction(s,p))||word(p+0x2f4)!=0x00030a01u||
+       word(p+0x2f4)!=0x00030a01u||
        !entry->published||!motion->bound||!motion->complete||!motion->sequence_valid)return 0;
     const gh_object_view *resource=&entry->resource;
     const gh_actor_model *model=&entry->initialize.model.model;

@@ -17,6 +17,7 @@
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_hit_reaction.h"
+#include "game_enemy_prop_fall.h"
 #include "game_enemy_behavior.h"
 #include "game_actor_motion_r703_recoil.h"
 #include "game_actor_motion_r702_md0_transition.h"
@@ -9585,11 +9586,11 @@ static int breakup_give53(const gh_hitarea_object *box)
          word(box->bytes + 0x44) == 0x00530000u && word(box->bytes + 0x4c) == 10;
 }
 
-static int breakup_contact(const gh_enemy_entry *entry, const gh_enemy_actor *enemy,
+static const gh_om_object *breakup_contact(const gh_enemy_entry *entry, const gh_enemy_actor *enemy,
                            const gh_hitarea_object *body, const gh_title_player_view *source)
 {
   if (!entry || !source || !breakup_give53(body) || body->size < 0x64)
-    return 0;
+    return NULL;
   const gh_actor_model *model = &entry->initialize.model.model;
   gh_title_player_view *target = NULL;
   const gh_title_player_view *published = NULL;
@@ -9598,7 +9599,7 @@ static int breakup_contact(const gh_enemy_entry *entry, const gh_enemy_actor *en
    * by transformation. Only the receiver's registration differs. */
   if (!enemy) {
     if (!gh_enemy_entry_has_registered_transform_resource(entry))
-      return 0;
+      return NULL;
   } else if (entry != &enemy->entry || !gh_enemy_entry_model_is_registered(model) ||
              entry->request.object_kind != 0x202 || word(model->root.bytes + 0x564) != dependency ||
              (dependency == 0x203 && word(model->root.bytes + 0x16c4)) ||
@@ -9608,15 +9609,15 @@ static int breakup_contact(const gh_enemy_entry *entry, const gh_enemy_actor *en
              enemy->motion.motion.b.model != model ||
              enemy->motion.motion.b.resource != entry->resource.bytes || entry->resource.kind != 0x202 ||
              !entry->resource.file_extent_known || entry->resource.file_extent > entry->resource.size)
-    return 0;
+    return NULL;
   if (body->fallback || body->group != 2 ||
       body->state != entry->b.init || gh_hitarea_object_actor(body, &target) ||
       target != &entry->object.view || gh_hitarea_object_last_hit_actor(body, &published) ||
       published != source || word(body->bytes + 0x60) != 3)
-    return 0;
+    return NULL;
   const gh_room_pools *pools = entry->b.pools;
   if (!pools || !pools->initialized || !pools->objects || pools->object_slots > pools->object_capacity)
-    return 0;
+    return NULL;
   for (size_t i = 0; i < pools->object_slots; i++) {
     const gh_room_object_binding *binding = pools->objects + i;
     if (binding->kind != GH_ROOM_OBJECT_OM || !binding->object || !binding->owner)
@@ -9628,16 +9629,16 @@ static int breakup_contact(const gh_enemy_entry *entry, const gh_enemy_actor *en
     if (!object->registered || object->runtime_created || !object->source.bytes ||
         !object->initialization || object->handle != binding->handle || factory->bindings.pools != pools ||
         factory->bindings.work != entry->b.work)
-      return 0;
+      return NULL;
     const gh_hitarea_object *box = breakup_box(object);
     if (!breakup_give53(box) || box->size != 0x60 || box->fallback || box->group != 1 ||
         box->state != entry->b.init)
-      return 0;
+      return NULL;
     /* 189818 retires OM307's last group with the A box. */
     if (object->source.type == 0x307 && dependency == 0x203 && word(source->bytes + 0x2f4) == 0x302u &&
         (!half(source->bytes + 0xcd0) || half(source->bytes + 0xcd0) > 30 ||
          (word(source->bytes + 0x5b0) & 0x1au) != 0x12u))
-      return 0;
+      return NULL;
     const gh_om_init_state *state = (const gh_om_init_state *)object->initialization;
     const gh_om_initializer_bindings *b = state->bindings;
     gh_actor_model *canonical = NULL;
@@ -9647,9 +9648,9 @@ static int breakup_contact(const gh_enemy_entry *entry, const gh_enemy_actor *en
            !gh_om_factory_model_at(factory, object->handle, &canonical) && canonical == &state->model &&
            canonical->root.bytes == source->bytes && canonical->root.alias_f0 == source->alias_f0 &&
            canonical->work == entry->b.work && canonical->pools == pools &&
-           !gh_hitarea_object_actor(box, &producer) && producer == source;
+           !gh_hitarea_object_actor(box, &producer) && producer == source ? object : NULL;
   }
-  return 0;
+  return NULL;
 }
 
 static int registered_breakup_contact(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
@@ -9701,46 +9702,36 @@ int gh_enemy_view_position(const gh_title_player_view *view, float xyz[3])
 /* Retain the authenticated source while it exists, before20A524 debits.
  * Failure to mint a receipt never changes the original bare API's result. */
 static int prepare_paid_breakup_contact(gh_enemy_paid_contact *r, const gh_enemy_entry *entry,
-                                        const gh_enemy_actor *enemy, const gh_hitarea_object *body,
+                                        const gh_om_object *object, const gh_hitarea_object *body,
                                         const gh_title_player_view *source)
 {
-  if (!r || !entry || !breakup_contact(entry, enemy, body, source))
+  if (!r || !entry || !object || &object->view != source)
     return 0;
   const gh_actor_model *model = &entry->initialize.model.model;
   if (!(entry->transform_owner ? gh_enemy_entry_has_registered_transform_resource(entry)
                                : gh_enemy_entry_model_has_registered_resource(model)))
     return 0;
-  const gh_room_pools *pools = entry->b.pools;
-  for (size_t i = 0; i < pools->object_slots; i++) {
-    const gh_room_object_binding *binding = pools->objects + i;
-    if (binding->kind != GH_ROOM_OBJECT_OM || !binding->object)
-      continue;
-    const gh_om_object *object = binding->object;
-    if (source != &object->view)
-      continue;
-    *r = (gh_enemy_paid_contact){.owner = entry,
-                                 .model = model,
-                                 .resource = entry->resource,
-                                 .actor_bytes = entry->object.view.bytes,
-                                 .actor_size = entry->object.view.size,
-                                 .source_resource = object->resource.source,
-                                 .handle = entry->handle,
-                                 .dependency = word(entry->object.view.bytes + 0x564),
-                                 .source_handle = binding->handle,
-                                 .source_kind = object->source.type,
-                                 .source_vtable = source->original_vtable214,
-                                 .bank = word(body->bytes + 0x40),
-                                 .program = half(body->bytes + 0x44),
-                                 .effect = half(body->bytes + 0x46),
-                                 .raw_power = word(body->bytes + 0x4c),
-                                 .give_flags = word(body->bytes + 0x60)};
-    memcpy(r->position, body->bytes + 0x20, sizeof(r->position));
-    /* 2561C0 faces the OM origin, not the contact point. The cue
-         * can yield after damage and before the first turn. */
-    r->source_position_valid = gh_enemy_view_position(source, r->source_xyz);
-    return 1;
-  }
-  return 0;
+  *r = (gh_enemy_paid_contact){.owner = entry,
+                               .model = model,
+                               .resource = entry->resource,
+                               .actor_bytes = entry->object.view.bytes,
+                               .actor_size = entry->object.view.size,
+                               .source_resource = object->resource.source,
+                               .handle = entry->handle,
+                               .dependency = word(entry->object.view.bytes + 0x564),
+                               .source_handle = object->handle,
+                               .source_kind = object->source.type,
+                               .source_vtable = source->original_vtable214,
+                               .bank = word(body->bytes + 0x40),
+                               .program = half(body->bytes + 0x44),
+                               .effect = half(body->bytes + 0x46),
+                               .raw_power = word(body->bytes + 0x4c),
+                               .give_flags = word(body->bytes + 0x60)};
+  memcpy(r->position, body->bytes + 0x20, sizeof(r->position));
+  /* 2561C0 faces the OM origin, not the contact point. The cue
+       * can yield after damage and before the first turn. */
+  r->source_position_valid = gh_enemy_view_position(source, r->source_xyz);
+  return 1;
 }
 
 int gh_enemy_hit_paid_contact(const gh_enemy202_hit_call *call, const gh_enemy_entry *entry)

@@ -5,6 +5,7 @@
 #include "game_enemy_ems.h"
 #include "game_enemy_hit_reaction.h"
 #include "game_enemy_recovery_rows.h"
+#include "game_enemy_prop_fall.h"
 #include "game_enemy_finalize.h"
 #include "game_enemy_solids.h"
 #include "game_enemy_motion.h"
@@ -11325,6 +11326,150 @@ static double first_damage_profile_clock(void)
  struct timespec now;if(timespec_get(&now,TIME_UTC)!=TIME_UTC)return 0;
  return (double)now.tv_sec+(double)now.tv_nsec*1e-9;
 }
+/* Use the already loaded original ELF; alter only selected dispatch words
+ * in a private copy. No scene, DAT, actor or synthetic successful provider. */
+static int check_prop_fall_selector(const uint8_t *elf, size_t elf_size)
+{
+  uint8_t *copy = malloc(elf_size);
+  CHECK(copy);
+  static const uint32_t table[] = {0x441840, 0x441be0, 0x441a20, 0x441dc0};
+  static const uint32_t targets[] = {0x256024, 0x25652c, 0x256428, 0x256708};
+  static const uint32_t dependencies[] = {0x205, 0x209, 0x20a, 0x279};
+  gh_enemy_prop_fall plan;
+  CHECK(gh_enemy_prop_fall_plan(elf, elf_size, 0x220, &plan) && plan.first && plan.second &&
+        plan.speed_pc && plan.landing_pc);
+  for (unsigned edge = 0; edge < 4; ++edge) {
+    const uint32_t dep = dependencies[edge];
+    memcpy(copy, elf, elf_size);
+    /* First/second use dep-205; speed/landing independently use dep-20A. */
+    for (unsigned t = 0; t < 4; ++t) {
+      if (t >= 2 && dep < 0x20a)
+        continue;
+      const uint32_t index = dep - (t < 2 ? 0x205u : 0x20au);
+      const uint8_t *slot = gh_elf_file_span(copy, elf_size, table[t] + 4 * index, 4);
+      CHECK(slot);
+      memcpy(copy + (slot - copy), &targets[t], 4);
+    }
+    CHECK(gh_enemy_prop_fall_plan(copy, elf_size, dep, &plan) && plan.first == 0xf74 &&
+          plan.second == 0x13a8 && plan.first_pc == targets[0] && plan.second_pc == targets[1] &&
+          plan.speed_pc == (dep < 0x20a ? 0x256454u : targets[2]) &&
+          plan.landing_pc == (dep < 0x20a ? 0x256838u : targets[3]));
+  }
+  /* Outside both unsigned domains, original dispatch never reads an ELF. */
+  static const uint32_t defaults[] = {0x204, 0x27a, UINT32_MAX};
+  for (unsigned i = 0; i < 3; ++i)
+    CHECK(gh_enemy_prop_fall_plan(NULL, 0, defaults[i], &plan) && plan.first == 0x628 &&
+          plan.second == 0x630 && plan.first_pc == 0x256010 && plan.second_pc == 0x25648c &&
+          plan.speed_pc == 0x256454 && plan.landing_pc == 0x256838);
+  memcpy(copy, elf, elf_size);
+  size_t slots[4];
+  for (unsigned t = 0; t < 4; ++t) {
+    const uint8_t *slot = gh_elf_file_span(copy, elf_size, table[t] + (t < 2 ? 20 : 0), 4);
+    CHECK(slot);
+    slots[t] = (size_t)(slot - copy);
+    memcpy(copy + slots[t], &targets[t], 4);
+    /* Poison the other group's index. Sharing dep-205 across all four
+   * tables or dep-20A across all four must fail this positive case. */
+    const uint8_t *wrong = gh_elf_file_span(copy, elf_size, table[t] + (t < 2 ? 0 : 20), 4);
+    CHECK(wrong);
+    memcpy(copy + (wrong - copy), &(uint32_t){0xdeadbeef}, 4);
+  }
+  CHECK(gh_enemy_prop_fall_plan(copy, elf_size, 0x20a, &plan) && plan.first == 0xf74 &&
+        plan.second == 0x13a8 && plan.speed_pc == 0x256428 && plan.landing_pc == 0x256708);
+  /* Crossing valid row families and repeating one row are both legitimate;
+  * first/second are independent calls, not a curated matching-pair list. */
+  memcpy(copy + slots[0], &(uint32_t){0x2560bc}, 4);
+  memcpy(copy + slots[1], &(uint32_t){0x2564cc}, 4);
+  CHECK(gh_enemy_prop_fall_plan(copy, elf_size, 0x20a, &plan) && plan.first == 0x326c &&
+        plan.second == 0x326c && plan.first_pc == 0x2560bc && plan.second_pc == 0x2564cc);
+  for (unsigned missing = 0; missing < 4; ++missing) {
+    uint32_t retained = word(copy + slots[missing]);
+    memcpy(copy + slots[missing], &(uint32_t){0xdeadbeef}, 4);
+    gh_enemy_prop_fall before;
+    memset(&before, 0xa5, sizeof(before));
+    plan = before;
+    CHECK(!gh_enemy_prop_fall_plan(copy, elf_size, 0x20a, &plan) && !memcmp(&plan, &before, sizeof(plan)));
+    memcpy(copy + slots[missing], &retained, 4);
+  }
+  gh_enemy_prop_fall before;
+  memset(&before, 0x5a, sizeof(before));
+  plan = before;
+  CHECK(!gh_enemy_prop_fall_plan(NULL, 0, 0x20a, &plan) && !memcmp(&plan, &before, sizeof(plan)));
+  CHECK(!gh_enemy_prop_fall_plan(elf, elf_size, 0x20a, NULL));
+  /* Native landing phase selection: use real MT, not a supplied draw.
+  * Find both modulo classes and compare the entire post-draw generator. */
+  {
+    gh_game_mt seeds[2], after[2];
+    unsigned found = 0;
+    uint32_t draw;
+    for (unsigned seed = 0; seed < 256 && found != 3; ++seed) {
+      gh_game_mt rng;
+      gh_game_mt_seed_0030f2b0(&rng, seed);
+      gh_game_mt next = rng;
+      CHECK(!gh_game_mt_next_0030f348(&next, &draw));
+      const unsigned cls = draw % 3u == 0;
+      if (!(found & (1u << cls))) {
+        seeds[cls] = rng;
+        after[cls] = next;
+        found |= 1u << cls;
+      }
+    }
+    CHECK(found == 3);
+    unsigned phase = 99;
+    /* Default ignores even an unusable rank, timer and NULL RNG. */
+    CHECK(gh_enemy_prop_landing_phase(0x256838, UINT32_MAX, 1, NAN, NULL, &phase) && phase == 2);
+    for (unsigned rank = 0; rank <= 6; ++rank) {
+      if (rank >= 2 && rank <= 4)
+        continue;
+      for (unsigned hp = 0; hp < 2; ++hp)
+        for (unsigned t = 0; t < 3; ++t) {
+          const float timer = t == 0 ? -1.0f : t == 1 ? 0.0f : 1.0f;
+          phase = 99;
+          CHECK(gh_enemy_prop_landing_phase(0x256708, rank, hp, timer, NULL, &phase) &&
+                phase == (rank == 5 && hp && timer <= 0 ? 4u : 2u));
+        }
+    }
+    const float timers[] = {-1.0f, 0.0f, 1.0f, NAN, INFINITY, -INFINITY};
+    for (unsigned cls = 0; cls < 2; ++cls)
+      for (unsigned rank = 2; rank <= 4; ++rank)
+        for (int hp = -1; hp <= 1; ++hp)
+          for (unsigned t = 0; t < 6; ++t) {
+            gh_game_mt rng = seeds[cls];
+            phase = 99;
+            const unsigned expected = cls && hp > 0 && !(timers[t] > 0) ? 4u : 2u;
+            CHECK(gh_enemy_prop_landing_phase(0x256708, rank, hp, timers[t], &rng, &phase) &&
+                  phase == expected && !memcmp(&rng, &after[cls], sizeof(rng)));
+          }
+    /* Rank5 is unconditional with respect to MT, not unconditional recovery. */
+    for (unsigned t = 0; t < 6; ++t) {
+      gh_game_mt rng = seeds[0];
+      phase = 99;
+      CHECK(gh_enemy_prop_landing_phase(0x256708, 5, 1, timers[t], &rng, &phase) &&
+            phase == (!(timers[t] > 0) ? 4u : 2u) && !memcmp(&rng, &seeds[0], sizeof(rng)));
+    }
+    gh_game_mt invalid = seeds[0];
+    invalid.index = 626;
+    const gh_game_mt invalid_before = invalid;
+    phase = 99;
+    CHECK(!gh_enemy_prop_landing_phase(0x256708, 2, 0, 0, &invalid, &phase) && phase == 99 &&
+          !memcmp(&invalid, &invalid_before, sizeof(invalid)));
+    phase = 99;
+    CHECK(!gh_enemy_prop_landing_phase(0x256708, 4, 1, 0, NULL, &phase) && phase == 99);
+    gh_game_mt rng = seeds[0];
+    phase = 99;
+    CHECK(!gh_enemy_prop_landing_phase(0xdeadbeef, 2, 1, 0, &rng, &phase) && phase == 99 &&
+          !memcmp(&rng, &seeds[0], sizeof(rng)));
+    CHECK(!gh_enemy_prop_landing_phase(0x256708, 2, 1, 0, &rng, NULL) &&
+          !memcmp(&rng, &seeds[0], sizeof(rng)));
+    CHECK(gh_enemy_prop_landing_phase(0x256838, 2, 1, 0, &invalid, &phase) && phase == 2 &&
+          !memcmp(&invalid, &invalid_before, sizeof(invalid)));
+  }
+  free(copy);
+  puts(
+      "PASS original ELF prop fall four independent selectors, unsigned boundaries, crossed/repeated rows and atomic rejection");
+  return 0;
+}
+
 static int run_fixture(int argc,char **argv,int attack_effect)
 {
     double profile[8]={first_damage_profile_clock()};
@@ -11344,6 +11489,7 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     uint8_t *elf=malloc(elf_size);
     CHECK(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_size));
     CHECK(!check_enemy_hit_dispatch(elf,elf_size));
+    if(!attack_effect)CHECK(!check_prop_fall_selector(elf,elf_size));
 
     profile[1]=first_damage_profile_clock();
     gh_heap *heap;

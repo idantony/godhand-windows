@@ -184,17 +184,29 @@ static int registered_breakup_fall(const gh_enemy_actor *enemy, const gh_enemy20
                       default_falling_sample(enemy, p);
   if (landing) {
     const unsigned side = 2u * p[0x17c3];
-    if (md2 || exhausted || (seq & 0x124u) || word(p + 0x16d0) != 0x04201002u || word(p + 0x6ec) ||
-        enemy->timers.held || enemy->timers.room_weapon_handle || !unarmed_landing_sample(m, p, side, seq))
+    /* 20B528 reads the outgoing SEQ even after HP reached zero.
+     * 20B630 still takes its draw. 20B6A0 checks the HP saved by
+     * this Take before it can refund a living receiver. */
+    if (md2 || (seq & 0x124u) || word(p + 0x6ec) || enemy->timers.held ||
+        enemy->timers.room_weapon_handle || !gh_enemy_entry_model_is_default_counter(m->b.model))
       return 0;
+    if(exhausted){
+      if((behavior&~0x20000200u)!=0x04200002u||!default_landed_sample_flags(m,p,side))return 0;
+    }else if(behavior!=0x04201002u||!unarmed_landing_sample(m,p,side,seq))return 0;
   } else if (!falling) {
-    const unsigned row = md2 ? 0xb54 : 0x630;
-    if (word(p + 0x16d0) != (md2 && exhausted ? 0x04210082u : 0x04210002u) ||
-        (seq != 4 && (md2 || seq || m->sequence_time != 0)) ||
-        !arena_motion_sample_flags(m, p, row, 0, 2u * p[0x17c3], 1, seq) || word(p + 0x17b4) != 10)
+    /* Authenticate the interrupted interval, including its first
+     * inactive frame. Facing does not select a different second row. */
+    gh_enemy_prop_fall plan;
+    if ((behavior & ~0x20000000u) != (md2 && exhausted ? 0x04210082u : 0x04210002u) ||
+        !gh_enemy_prop_fall_plan(entry->b.boot_elf, entry->b.boot_elf_bytes, dependency, &plan) ||
+        !gh_enemy_prop_bound_pair(&plan, 1, m->b.resource, m->b.resource_bytes, m->motion.offset,
+                                  m->sequence_offset) ||
+        m->blend_frames || m->flags != 2u * p[0x17c3] || (seq & ~4u) ||
+        !completed_interval_mask(m, p, -1, seq) || word(p + 0x17b4) != 10)
       return 0;
   }
-  const unsigned initial = landing ? 0x30301u : falling ? 0x10701u : 0x30a01u;
+  const unsigned initial = landing ? (exhausted?0x10102u:0x30301u) :
+                           falling ? 0x10701u : 0x30a01u;
   if (!call->phase)
     return word(p + 0x2f4) == initial && !word(p + 0x54c) &&
            paid_scenery_hit(enemy, p, word(p + 0x17b4));
@@ -250,7 +262,10 @@ static gh_actor_motion_status environment_hit_body(gh_enemy202_hit_call *call,
             __LINE__,call,entry,body,source,player,rank);
     /* A 302 A-box can remain published through a 630 retake.
      * Validate its source without switching the receiver to MD2's B54. */
-    const int breakup = effect == 0x53 && breakup_contact(entry, enemy, body, source);
+    /* Authenticate the producer once while the A-box is live. Borrow
+     * only through this synchronous debit. No pointer crosses a yield. */
+    const gh_om_object *prop = effect == 0x53 ? breakup_contact(entry, enemy, body, source) : NULL;
+    const int breakup = prop != NULL;
     const int child_breakup = breakup && !enemy;
     if (child_breakup) {
       if (call->phase)
@@ -490,7 +505,7 @@ static gh_actor_motion_status environment_hit_body(gh_enemy202_hit_call *call,
             return stop(frontier, 0x20a178);
         if (cooldown > 0) return GH_ACTOR_MOTION_OK;
         gh_enemy_paid_contact pending={0};
-        const int retain_contact=breakup&&prepare_paid_breakup_contact(&pending,entry,enemy,body,source);
+        const int retain_contact=breakup&&prepare_paid_breakup_contact(&pending,entry,prop,body,source);
         call->effect = effect;
         if (half(p + 0x17ca)) flags &= (uint16_t)~0x100u;
         if ((behavior & 0x40000u) || block > 0 || armor > 0) {

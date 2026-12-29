@@ -42,6 +42,7 @@
 #include "game_enemy_model.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_damage.h"
+#include "game_enemy_prop_fall.h"
 #include "game_actor_motion_late19_death.h"
 #include "game_actor_motion_r703_square_death.h"
 #include "game_actor_motion_r804_weak_square_death.h"
@@ -93,6 +94,33 @@ static int r100_md0_throw_sample(const gh_actor_motion *s)
   return (state == 0x30a01 || state == 0x20801) && !s->blend_frames &&
          gh_r702_pair(&s->b, s->motion.offset, s->sequence_offset, 0x630);
 }
+/* The completed invocation carries MOT, SEQ, mirror and blend across
+ * the 0A -> 08 handoff. Reuse the same four-table selection as Move.
+ * A weapon, room or placement is not part of 255EB0's sampling rule. */
+static int retained_prop_sample(const gh_actor_motion *s)
+{
+  const gh_actor_model *model = s->b.model;
+  const gh_enemy_entry *entry = model->enemy_entry;
+  const gh_enemy_actor *enemy = gh_enemy_actor_from_entry(entry);
+  const uint8_t *p = model->root.bytes;
+  if (!enemy || !p || model->root.size < 0x1944 || p[0x2f7] || p[0x17c3] > 1 ||
+      !gh_enemy_retains_take(enemy, p, 0x53, 10) || s->flags != 2u * p[0x17c3] ||
+      !gh_enemy_entry_model_has_registered_resource(model) ||
+      !gh_actor_motion_matches_enemy_call(entry, s, 2, 1, 0))
+    return 0;
+  const unsigned action = half(p + 0x2f4), phase = p[0x2f6];
+  if (action != 0xa01 && action != 0x801)
+    return 0;
+  gh_enemy_prop_fall plan;
+  if (!gh_enemy_prop_fall_plan(entry->b.boot_elf, entry->b.boot_elf_bytes, rd(p + 0x564), &plan))
+    return 0;
+  const int first = action == 0xa01 && phase == 1 && s->blend_frames == 3;
+  const int second = !s->blend_frames &&
+                     ((action == 0xa01 && phase == 3) || (action == 0x801 && (phase == 2 || phase == 4)));
+  return (first || second) && gh_enemy_prop_bound_pair(&plan, second, s->b.resource, s->b.resource_bytes,
+                                                       s->motion.offset, s->sequence_offset);
+}
+
 /* 255EB0 sets434 bit8 before both original samples. The two authored
  * nonloop clips use the existing complete sample/root-delta path. */
 static int west_leap_sample(const gh_actor_motion *s)
@@ -665,6 +693,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
   return 0x48u;
  if(gh_r101_md3_square_death_row(s)&&rd(p+0x2f4)==0x10002u)return admitted|8u;
  if(r100_md0_throw_sample(s))return admitted|8u;
+ if(retained_prop_sample(s))return admitted|8u;
  if(west_leap_sample(s)||md0_front_square_sample(s)||registered_default_square_sample(s))return 0x48u;
  if(p[0x2f5])return 0x40u;
  const int stamp19=model->root.size>=0x642&&dependency==0x203&&half(p+0x640)==19&&
