@@ -4,6 +4,7 @@ import importlib.util
 import json
 import math
 import os
+import zlib
 from pathlib import Path
 
 SPEC=importlib.util.spec_from_file_location('cpu_timing',Path(__file__).with_name('compare-cpu-replay-timing.py'))
@@ -30,7 +31,7 @@ def compare_batch(before,after):
                 seen_files.add(file_id)
             try:
                 trace=TIMING.read_trace(path)
-            except (ValueError,KeyError,TypeError) as error:
+            except (ValueError,KeyError,TypeError,OSError,EOFError,zlib.error) as error:
                 raise ValueError(str(path)+': '+str(error)) from error
             counts,digest,timing=trace
             group=groups.setdefault(digest,dict(before=[],after=[],trace=trace))

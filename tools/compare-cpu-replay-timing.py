@@ -1,11 +1,13 @@
 """Compare two completed CPU traces with the same observed gameplay."""
 import argparse
 from collections import Counter
+import gzip
 import hashlib
 from itertools import zip_longest
 import json
 import math
 from pathlib import Path
+import zlib
 
 RECORDS = set(b"""QA_NATIVE_STATE QA_R100_PAD_STATE QA_R200_APPLIED QA_REPLAY_RESOURCES
 NATIVE_ENEMY_STATE NATIVE_ENEMY_ROSTER QA_R102_ROOM_POST QA_R100_GATE QA_R100_RESOURCES
@@ -23,13 +25,18 @@ def require(value, message):
         raise ValueError(message)
 
 
+def open_trace(path):
+    """Read plain or gzip-compressed traces as binary observations."""
+    return gzip.open(path, 'rb') if path.suffix.lower() == '.gz' else path.open('rb')
+
+
 def read_trace(path, phase_records=None):
     """The selected gameplay hash excludes timing, allocator addresses and process IDs."""
     counts = Counter()
     digest = hashlib.sha256()
     timing = {}
     cleanup = False
-    with path.open('rb') as stream:
+    with open_trace(path) as stream:
         for row in stream:
             tag, _, raw = row.partition(b' ')
             if tag in RECORDS:
@@ -183,7 +190,7 @@ def first_observation_difference(before, after):
     def location(item):
         return 'EOF' if item is None else f'line {item[0]} {item[1].decode()}'
 
-    with before.open('rb') as left, after.open('rb') as right:
+    with open_trace(before) as left, open_trace(after) as right:
         for index, (a, b) in enumerate(zip_longest(observations(left), observations(right)), 1):
             if a and b and a[1:] == b[1:]:
                 continue
@@ -205,7 +212,7 @@ def compare_traces(before_trace, after_trace, *, paths=None):
         if paths is not None:
             try:
                 message += ': ' + first_observation_difference(*paths)
-            except OSError as error:
+            except (OSError, EOFError, zlib.error) as error:
                 message += ': cannot reread observations: ' + str(error)
         raise ValueError(message)
     result = dict(records=counts, ordered_sha256=sha, before=left, after=right,
@@ -241,12 +248,12 @@ def compare(before, after, actor_phases_mode=False):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('before', type=Path, help='baseline stderr.log')
-    parser.add_argument('after', type=Path, help='candidate stderr.log')
+    parser.add_argument('before', type=Path, help='baseline stderr.log or .log.gz')
+    parser.add_argument('after', type=Path, help='candidate stderr.log or .log.gz')
     parser.add_argument('--actor-phases', action='store_true',
                         help='require complete matching actor phase evidence, after all ordered observations match')
     args = parser.parse_args()
     try:
         print(json.dumps(compare(args.before, args.after, args.actor_phases), indent=2))
-    except (OSError, KeyError, TypeError, ValueError) as error:
+    except (OSError, EOFError, zlib.error, KeyError, TypeError, ValueError) as error:
         parser.exit(1, str(error) + '\n')

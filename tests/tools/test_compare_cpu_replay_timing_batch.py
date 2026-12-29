@@ -40,6 +40,17 @@ class TimingBatchTests(unittest.TestCase):
         represented=[row['path'] for group in result['groups']+result['unmatched'] for side in ('before','after') for row in group[side]]
         self.assertCountEqual(represented,list(map(str,before+after)))
 
+    def test_gzip_matches_raw_and_refuses_a_truncated_stream(self):
+        import gzip
+        plain = self.trace('plain', 10)
+        zipped = self.root / 'after.log.gz'
+        valid = gzip.compress(plain.read_bytes(), mtime=0)
+        zipped.write_bytes(valid)
+        self.assertEqual(len(TOOL.compare_batch([plain], [zipped])['groups']), 1)
+        zipped.write_bytes(valid[:-6])
+        with self.assertRaisesRegex(ValueError, 'after.log.gz'):
+            TOOL.compare_batch([plain], [zipped])
+
     def test_no_cross_group_fallback(self):
         result=TOOL.compare_batch([self.trace('a',5)],[self.trace('b',4,2)])
         self.assertEqual(result['status'],'no-comparable-groups')

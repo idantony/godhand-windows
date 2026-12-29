@@ -1,6 +1,9 @@
+import gzip
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -186,6 +189,31 @@ class TimingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'bucket sets differ'):
             timing.compare(self.a, self.b, True)
 
+    def test_gzip_matches_plain_and_reports_observation_difference(self):
+        self.a.write_bytes(self.record.encode())
+        compressed = self.b.with_suffix('.log.gz')
+        compressed.write_bytes(gzip.compress(self.record.encode(), mtime=0))
+        self.assertEqual(timing.compare(self.a, compressed), timing.compare(self.a, self.a))
+        self.assertEqual(timing.compare(compressed, self.a), timing.compare(self.a, self.a))
+        changed = self.record.replace('"rng":[4,5]', '"rng":[4,6]')
+        self.assertNotEqual(changed, self.record)
+        compressed.write_bytes(gzip.compress(changed.encode(), mtime=0))
+        with self.assertRaisesRegex(ValueError, r'observation #3, .*field.*rng'):
+            timing.compare(self.a, compressed)
+
+    def test_gzip_rejects_truncated_and_invalid_streams(self):
+        self.a.write_bytes(self.record.encode())
+        compressed = self.b.with_suffix('.gz')
+        valid = gzip.compress(self.record.encode(), mtime=0)
+        for data in (valid[:-5], b'not gzip'):
+            with self.subTest(data=data[:10]):
+                compressed.write_bytes(data)
+                with self.assertRaises((OSError, EOFError, timing.zlib.error)):
+                    timing.compare(self.a, compressed)
+                result = subprocess.run([sys.executable, '-B', str(path), str(self.a), str(compressed)],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertNotIn('Traceback', result.stderr)
 
 if __name__ == '__main__':
     unittest.main()
