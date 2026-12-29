@@ -65,17 +65,14 @@ static int registered_em0a_charge_followup(const gh_enemy202_move *s, const uint
     return 0;
   const gh_enemy_entry *entry = s->runtime.entry;
   const gh_actor_motion *m = s->runtime.motion;
-  /* 224090 can also select variant 1 for the R100 formation when
-   * the charge loop ends. 23AA20 reads C20/C24 without a new draw.
-   * Keep variant 2 on its independent C20/C28 path. */
-  const int opening = entry->b.work->room == 0x100 && word(p + 0x564) == 0x20a && !half(p + 0x640) &&
-                      p[0x1650] == 3 && !entry->request.entry_number && entry->request.appearance == 3;
-  if (opening || entry->b.work->room == 0x103) {
+  /* 23AA20 keeps the side selected by 276468. Variant 1 follows the
+   * charge loop into C20/C24. Variant 2 has its own C20/C28 path. */
+  if (gh_registered_em0a_charge_ready(m->b.model, &entry->object.view)) {
     const gh_object_view *r = &entry->resource;
-    if (!gh_effect_registered_em0a_charge_owner(m->b.model, &entry->object.view) ||
-        m->b.model->motion_owner != m || m->b.work != entry->b.work || m->b.resource != r->bytes ||
+    if (m->b.model->motion_owner != m || m->b.work != entry->b.work || m->b.resource != r->bytes ||
         m->b.resource_bytes != r->file_extent || r->file_extent < 0xc2c ||
-        m->motion.size != r->file_extent || !m->complete || word(p + 0x6ec) || p[0x17c3] || !positive_hp(p))
+        m->motion.size != r->file_extent || !m->complete || !positive_hp(p) ||
+        m->flags != 2u * p[0x17c3])
       return 0;
     if (word(p + 0x2f4) == 0x01006600u)
       return (

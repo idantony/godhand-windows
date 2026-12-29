@@ -16613,7 +16613,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          !triangle && !heat_contact && !back_circle && !standing && !room_unarmed_punch(enemy, p, effect) &&
          !em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
          !r102_at0b_em02_punch(enemy, p, effect)) ||
-        (amplified && !(opening_skill && effect == 0x19 && word(p + 0x17b4) == 20) &&
+        (amplified && !unarmed_amplified_hit(opening_skill, p, effect) &&
          !street_post && !(r202_punch && word(p + 0x564) == 0x256 && word(p + 0x17b4) == 6) &&
          !partner && !attached19 && !ceramic && !grenade && !shockwave && !heat_contact && !back_circle &&
          !boss_square && !r104_punch && !r200_amplified_square &&
@@ -17128,7 +17128,10 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
      *keeps power10. Authenticate its committed native source/ledger;
      *preserve the original CORE12/byte538 critical selection below. */
     const int native_wake2a = call->effect == 0x2a && call->reacted && (gh_r702_wake2a_post(enemy, player)||em56_wake2a_post(enemy,player));
+    const int skill_impact = call->reacted && call->effect == take_effect &&
+                             opening_skill_take(enemy, player, take_effect, OPENING_REACTION);
     if (amplified && !manager_active && !partner && !native_wake2a &&
+        !unarmed_amplified_hit(skill_impact, p, take_effect) &&
         !(!call->effect&&r200_amplified_square_impact(enemy,body,player,p)) &&
         !(!call->effect&&r204_combo_critical(enemy,body,player,p)) &&
         (!(take_effect == 0x2a && gh_enemy_heat_exhaustion_post(enemy, p, player) &&
@@ -17166,8 +17169,6 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
                             half(p + 0x17ca) == 10 && registered_player_take(enemy, body, player, 0x270) &&
                             half(body->bytes + 0x44) == 100 &&
                             gh_r301_em71_square4_predecessor(&enemy->motion.motion);
-    const int skill_impact = call->reacted && call->effect == take_effect &&
-                             opening_skill_take(enemy, player, take_effect, OPENING_REACTION);
     if ((!skill_impact && !em71_impact && !street_post && !partner && !em0b && !r105_square && !balcony_square &&
          !charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult &&
          !exhausted_impact && !r202_punch && !r104_punch && !r200_punch &&

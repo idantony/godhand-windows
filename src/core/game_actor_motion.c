@@ -937,7 +937,9 @@ static int registered_md2_wall_paid(const gh_actor_motion_bindings *b)
   if (power == 5)
     return b->work->room == 0x101 && !hp && !rd(p + 0x6ec) && gh_enemy_paid_hit(p, power);
   const unsigned extra = gh_enemy_wall_debit(((const uint8_t *)b->work)[0x5b1]);
-  return hp && hp < 0x8000 && (power == 25 || power == 80) && extra &&
+  if (!hp)
+    return extra && gh_enemy_unarmed_launch_paid(p);
+  return hp < 0x8000 && (power == 25 || power == 80) && extra &&
          gh_enemy_paid_hit_with_extra(p, power, extra);
 }
 

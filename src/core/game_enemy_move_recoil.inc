@@ -779,7 +779,7 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
                 enemy &&
                 (enemy->entry.b.work->room == 0x100 ||
                  ((p[0x2f6] == 1 || p[0x2f6] == 2) && gh_actor_motion_bound_md2_recoil(s->runtime.motion) &&
-                  (word(p + 0x17b4) == 25 ||
+                  (gh_enemy_unarmed_launch_paid(p) ||
                    (word(p + 0x17b4) == 5 && enemy->entry.b.work->room == 0x101)))) &&
                 registered_em0a_heavy_recoil(s, p);
             const int live_default=enemy&&(positive_hp(p)||(word(p+0x17b4)==5&&
@@ -1481,6 +1481,12 @@ static int registered_md2_wall_motion(const gh_enemy202_move *s, const uint8_t *
   const gh_actor_motion *m = s->runtime.motion;
   if (!s->enemy || e != &s->enemy->entry || e->object.view.bytes != p || m != &s->enemy->motion.motion ||
       !gh_actor_motion_registered_em0a_wall_resource(&m->b) || invalid_registered_motion_witness(s))
+    return 0;
+  /* Saturation hides the second debit in HP. Require the actual wall
+   * contact, including its stage, before transferring a spent launch. */
+  if (!half(p + 0x54a) && gh_enemy_unarmed_launch_paid(p) &&
+      (s->enemy->wall_hit.stage != ((const uint8_t *)e->b.work)[0x5b1] ||
+       !gh_enemy_committed_wall_hit(s->enemy, p, word(p + 0x17b4))))
     return 0;
   const unsigned phase = p[0x2f6], flags = 2u * p[0x17c3];
   const unsigned row = gh_enemy_wall_row(s->elf, s->elf_bytes, p, e->b.work->room, phase >= 4);

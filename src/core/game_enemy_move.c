@@ -649,8 +649,8 @@ static int charge_owner_00224090(const gh_enemy_entry *entry,const uint8_t *acto
        actor[0x17c3]<=1&&!word(actor+0x6ec)&&!word(actor+0x6f0)&&!word(actor+0x700))return 1;
     if(gh_r202_charge_model(&entry->initialize.model.model,&entry->object.view)&&entry->object.view.bytes==actor)return 1;
     if(gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room))return 1;
-    if(entry->object.view.bytes==actor&&!word(actor+0x6ec)&&!actor[0x17c3]&&
-       gh_effect_registered_em0a_charge_owner(&entry->initialize.model.model,&entry->object.view))return 1;
+    if(entry->object.view.bytes==actor&&
+       gh_registered_em0a_charge_ready(&entry->initialize.model.model,&entry->object.view))return 1;
     return r102_gate_em0a(entry->b.work,actor)&&entry->published&&
         entry->object.view.bytes==actor&&entry->object.view.original_vtable214==0x4479c8&&
         entry->request.object_kind==0x202&&entry->request.dependency_kind==0x20a&&

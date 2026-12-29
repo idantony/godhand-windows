@@ -392,10 +392,36 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
       CHECK(word(actor + 0x2f4) == (lethal ? 0x301u : impacts[i].action == 0x14b00 ? 0x14b00u : 0x101u));
       CHECK(!gh_enemy202_hit_0020a178(&hit, enemy, &player->view, 1, &pc) &&
             death_half(actor + 0x54a) == after);
-      if (impacts[i].power == 20)
+      if (impacts[i].power == 20) {
         CHECK(!gh_enemy202_hit_stun_0028ed28(enemy, &pc) && death_half(actor + 0x54a) == after);
-      if (lethal)
+        gh_game_mt impact_random = init->random;
+        uint32_t impact_draw;
+        for (unsigned j = 0; j < 3; ++j)
+          CHECK(!gh_game_mt_next_0030f348(&impact_random, &impact_draw));
+        hit.phase = 9;
+        uint8_t *control = (uint8_t *)work + 0x591;
+        const uint8_t prior = *control;
+        const gh_game_mt pending = init->random;
+        *control |= 8;
+        CHECK(gh_enemy202_impact_00271810(&hit, enemy, &player->view, &pc) && hit.phase == 9 &&
+              pc == 0x271d7c && !memcmp(&pending, &init->random, sizeof(pending)));
+        *control &= 0xf7u;
+        status = gh_enemy202_impact_00271810(&hit, enemy, &player->view, &pc);
+        *control = prior;
+        CHECK(!status && hit.phase == 10 && hit.impact.bank == 0x58 &&
+              hit.impact.index == (init->enemies[0x538] ? 0 : 0x12) &&
+              !memcmp(&impact_random, &init->random, sizeof(impact_random)));
+        CHECK(!gh_enemy202_impact_00271810(&hit, enemy, &player->view, &pc) &&
+              !memcmp(&impact_random, &init->random, sizeof(impact_random)));
+      }
+      if (lethal) {
         CHECK(gh_enemy_unarmed_skill_entry(enemy, &player->view, 0x19, 0x301));
+        actor[0x16d2] &= 0x7fu;
+        CHECK(gh_enemy_unarmed_skill_entry(enemy, &player->view, 0x19, 0x301));
+        ++motion->original_call.candidate_offset;
+        CHECK(!gh_enemy_unarmed_skill_entry(enemy, &player->view, 0x19, 0x301));
+        --motion->original_call.candidate_offset;
+      }
     }
   }
   /* Keep the published source, target and issued get-up. Substitute

@@ -1,7 +1,7 @@
 /* Same actual R100 room request/factory as the wide-kick fixture. */
 static void check_registered_em0a_charge(gh_enemy_actor *enemy,gh_title_player_view *player,
  gh_object_opacity_environment *opacity,gh_game_pl_camera *camera,gh_heap *heap,const gh_bundle *room,
- const void *core,size_t core_size,const uint8_t *elf,size_t elf_size)
+ const void *core,size_t core_size,const uint8_t *elf,size_t elf_size,unsigned mirror)
 {
  gh_enemy_entry *entry=&enemy->entry;gh_actor_model *model=&entry->initialize.model.model;
  gh_game_init_state *init=entry->b.init;uint8_t *raw=entry->object.view.bytes;
@@ -9,7 +9,7 @@ static void check_registered_em0a_charge(gh_enemy_actor *enemy,gh_title_player_v
  C(effects&&esp&&emit&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,core_size,room));
  gh_effect_create_bindings bindings={.storage={.effects=effects,.esp=esp,.emitters=emit,
    .esp_bytes=0x100180,.emitter_bytes=0x26060},.work=entry->b.work,.model=model,.random=&init->random};
- put(raw+0x2f4,0x1a00);raw[0x17c3]=0;put(raw+0x6ec,0);put(raw+0x5fc,0);
+ put(raw+0x2f4,0x1a00);raw[0x17c3]=(uint8_t)mirror;put(raw+0x6ec,0);put(raw+0x5fc,0);
  C(gh_effect_registered_em0a_charge_owner(model,&entry->object.view));
  gh_effects_frame_globals globals={0};C(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size));
  gh_esp_create_bindings cb={.storage=bindings.storage,.globals=&globals,.work=entry->b.work,
@@ -57,7 +57,7 @@ static void check_registered_em0a_charge(gh_enemy_actor *enemy,gh_title_player_v
   if(bad==5)enemy->motion.motion.b.resource++;
   if(bad==6)put(raw+0x6ec,1);
   if(bad==7)raw[0x2f7]=1;
-  if(bad==8)raw[0x17c3]=1;
+  if(bad==8)raw[0x17c3]=2;
   if(bad==9)raw[0x2f6]=6;
   if(bad==10)enemy->timers.room_weapon_handle=1;
   if(bad==11)enemy->timers.room_weapon_stage=1;
@@ -70,7 +70,7 @@ static void check_registered_em0a_charge(gh_enemy_actor *enemy,gh_title_player_v
   }
   entry->request=request;entry->resource=resource;entry->published=(uint8_t)published;
   model->native_identity=(gh_actor_model*)identity;enemy->motion.motion.b=mb;
-  put(raw+0x2f4,0x1a00);raw[0x17c3]=0;put(raw+0x6ec,0);
+  put(raw+0x2f4,0x1a00);raw[0x17c3]=(uint8_t)mirror;put(raw+0x6ec,0);
   enemy->timers.room_weapon_handle=0;enemy->timers.room_weapon_stage=0;
  }
  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x224090,.player_aux_698_known=1,.impact_bindings=bindings};
@@ -79,7 +79,8 @@ static void check_registered_em0a_charge(gh_enemy_actor *enemy,gh_title_player_v
  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
  fprintf(stderr,"CHARGE_PAUSE status%d pc%08X cursor%u motion%zX seq%zX\n",status,move.frontier,move.substate67_stage,move.substate67_motion.motion_offset,move.substate67_motion.candidate_offset);
  C(status&&move.frontier==0x306528&&move.death_effect_create.active&&!move.death_effect_create.complete&&
-   move.substate67_motion.complete&&move.substate67_motion.motion_offset==word(entry->resource.bytes+0x950)&&
+   move.substate67_motion.complete&&move.substate67_motion.flags==2u*mirror&&
+   move.substate67_motion.motion_offset==word(entry->resource.bytes+0x950)&&
    move.substate67_motion.candidate_offset==word(entry->resource.bytes+0x954)&&
    !memcmp(&start,&init->random,sizeof(start)));
  C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==status&&
@@ -98,6 +99,7 @@ static void check_registered_em0a_charge(gh_enemy_actor *enemy,gh_title_player_v
   phases|=1u<<raw[0x2f6];
   if(status)break;
   if(raw[0x2f6]==3){
+   C(enemy->motion.motion.flags==2u*mirror);
    const gh_hitarea_object *body=&enemy->hitareas.units[5];gh_title_player_view *owner;
    C(!gh_hitarea_object_actor(body,&owner)&&owner->bytes==raw&&
      word(body->bytes+0x4c)==20&&(word(body->bytes+0x44)>>16)==0x2f&&

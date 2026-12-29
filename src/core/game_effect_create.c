@@ -9107,6 +9107,14 @@ int gh_effect_registered_em0a_charge_owner(const gh_actor_model *model,const gh_
  return registered_em0a_owner(model,actor)&&model->enemy_entry->resource.file_extent>=0x974;
 }
 
+/* 224170, 224378 and 2248A8 all call 276468 before issuing C1.
+ * Both sides use the same charge rows, Give and effects. */
+int gh_registered_em0a_charge_ready(const gh_actor_model *model, const gh_title_player_view *actor)
+{
+  return gh_effect_registered_em0a_charge_owner(model, actor) && actor->bytes[0x17c3] <= 1 &&
+         !w(actor->bytes + 0x6ec);
+}
+
 static int registered_em0a_charge_request(const gh_actor_model *model,const gh_effect_create_request *r)
 {
  if(!r||r->bank!=0x58||r->selector!=-1)return 0;
@@ -9123,9 +9131,9 @@ static int registered_em0a_charge_request(const gh_actor_model *model,const gh_e
     row+8<=t->b.resource_bytes&&t->motion.offset==w(t->b.resource+row)&&
     t->sequence_offset==w(t->b.resource+row+4);
  }
- if(!gh_effect_registered_em0a_charge_owner(model,r->actor))return 0;
+ if(!gh_registered_em0a_charge_ready(model,r->actor))return 0;
  const uint8_t *p=r->actor->bytes;
- if((w(p+0x2f4)&0xffffu)!=0x1a00||p[0x2f7]||p[0x17c3]||w(p+0x6ec))return 0;
+ if((w(p+0x2f4)&0xffffu)!=0x1a00||p[0x2f7])return 0;
  return (r->index==0x1a&&((r->mode==-1&&!p[0x2f6])||(!r->mode&&p[0x2f6]<=1)))||
     ((r->index==0x1b||r->index==0x23)&&!r->mode&&p[0x2f6]==3)||
     (r->index==0x1c&&r->mode==-1&&p[0x2f6]==4);

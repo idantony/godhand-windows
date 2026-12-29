@@ -204,6 +204,7 @@ int gh_enemy_r702_body_retained(const gh_enemy_actor *);
 int gh_enemy_r700_wave_body_retained(const gh_enemy_actor *);
 int gh_enemy_r700_grenade_retained(const gh_enemy_actor *);
 int gh_enemy_r702_armed_body_retained(const gh_enemy_actor *);
+int gh_enemy_committed_wall_hit(const gh_enemy_actor *, const uint8_t *, unsigned power);
 int gh_enemy_unarmed_skill_entry(const gh_enemy_actor *, const gh_title_player_view *, unsigned effect, uint32_t action);
 int gh_enemy_md0_combo19_recoil(const gh_enemy_actor *, const gh_title_player_view *);
 int gh_r104_skill37_critical_sample(const gh_enemy_actor *);

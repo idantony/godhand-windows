@@ -168,7 +168,7 @@ static int unarmed_guard_interrupt(const gh_enemy_actor *enemy, const uint8_t *p
 /* A later Take can arrive after the wall animation and get-up have
  * finished. The current motion authorizes the new contact. Only a real
  * 272134 debit can explain the prior balance. */
-static int committed_wall_hit(const gh_enemy_actor *enemy, const uint8_t *p, unsigned power)
+int gh_enemy_committed_wall_hit(const gh_enemy_actor *enemy, const uint8_t *p, unsigned power)
 {
   const unsigned before = word(p + 0x17ac);
   const unsigned extra = gh_enemy_wall_debit(enemy->wall_hit.stage);
@@ -203,8 +203,12 @@ static int unarmed_braced_grab(const gh_enemy_actor *enemy, const uint8_t *p, un
 {
   const gh_actor_motion *m = &enemy->motion.motion;
   const unsigned flags = half(p + 0x3ac);
+  /* Move clears the brace before binding the depleted launch. Only
+   * the paid, outgoing grab may outlive it. Keep checking its issued C1. */
+  const unsigned behavior = word(p + 0x16d0) & ~0x04000000u;
+  const int spent = reacted && !half(p + 0x54a) && word(p + 0x2f4) == 0x301;
   if (effect != 0x19 || enemy->entry.b.init->heat[0x10] || (!reacted && word(p + 0x2f4) != 0x14b00) ||
-      (word(p + 0x16d0) & ~0x04000000u) != 0x00a00002u ||
+      (behavior != 0x00a00002u && !(spent && behavior == 0x00200002u)) ||
       (word(p + 0x16d4) != 0x08000400u && (!reacted || word(p + 0x16d4) != 0x08000000u)) ||
       (flags & ~0x800u) || p[0x17c3] > 1)
     return 0;
@@ -222,6 +226,13 @@ static unsigned opening_skill_power(const uint8_t *p, unsigned effect, unsigned 
   return effect == 0x19 && (half(p + 0x3ac) & 0x100u) && (stage != OPENING_NEW || !half(p + 0x17ca))
              ? base * 2u
              : base;
+}
+
+/* The stun and impact consumers run after 20A524. Both need the same
+ * authenticated reaction and the actual doubled amount in the ledger. */
+static int unarmed_amplified_hit(int reacted, const uint8_t *p, unsigned effect)
+{
+  return reacted && effect == 0x19 && word(p + 0x17b4) == 20;
 }
 
 static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player_view *player,
@@ -345,7 +356,7 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
       /* 20B1E8 restores HP but leaves the queued sound fields alone. */
       const int deflected = wait && saved == hp && paid && word(p + 0x17c4) == 1 && half(p + 0x17c8) == 0x2a;
       if (!fresh && !refunded && !deflected && !gh_enemy_paid_hit(p, paid) &&
-          !committed_wall_hit(enemy, p, paid))
+          !gh_enemy_committed_wall_hit(enemy, p, paid))
         return 0;
     }
   } else if (!gh_enemy_paid_hit(p, damage))

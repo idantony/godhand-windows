@@ -136,6 +136,7 @@ const uint8_t *gh_effect_r607_attack_record(const gh_actor_model *,const gh_titl
 /* Published MD2 owner for original 224090 CORE58 charge effects. */
 const uint8_t *gh_effect_r700_em0f_combo5f_record(const gh_actor_model *, const gh_title_player_view *);
 int gh_effect_registered_em0a_charge_owner(const gh_actor_model *,const gh_title_player_view *);
+int gh_registered_em0a_charge_ready(const gh_actor_model *, const gh_title_player_view *);
 /* Canonical exchanged EM00 factory used by R101's registered EM27 short trail.
  * Lifetime proof only: independent of mutable AI, carry and animation fields. */
 int gh_effect_registered_r101_em27_short_owner(const gh_actor_model *,const gh_title_player_view *);

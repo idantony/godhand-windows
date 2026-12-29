@@ -137,7 +137,7 @@ int gh_enemy_late_boss_19_retained(const gh_enemy_actor *enemy, const gh_title_p
     const unsigned hp = half(p + 0x54a);
     return (power == 10 || power == 20) && before > 0 && before <= half(p + 0x548) &&
            (hp == (before > power ? before - power : 0) ||
-            committed_wall_hit(enemy, p, power)) &&
+            gh_enemy_committed_wall_hit(enemy, p, power)) &&
            word(p + 0x17ac) == before && word(p + 0x17b4) == power && word(p + 0x17a4) >= power &&
            word(p + 0x17a8) >= power;
   }
