@@ -1217,6 +1217,16 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_object_view *r=&enemy->entry.resource;const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned state=half(p+0x2f4),flags=half(p+0x3ac);
+ /* 253DE8 has selected 0D01 but 257948 has not opened a rise yet.
+  * 20B528 still sees bit 8 of the last ABC sample. Keep the original
+  * ground counter and the HP transaction of this new Give12. */
+ if (rank == 1 && enemy->entry.b.work && enemy->entry.b.work->room == 0x100 && word(p + 0x564) == 0x20a &&
+     !half(p + 0x640) && word(p + 0x2f4) == 0xd01u && flags == 0x218 && word(p + 0x16d0) == 0x04201082u &&
+     word(p + 0x16d4) == 0x08000000u && !body->state->heat[0x10] && !p[0x17c3] && p[0x436] &&
+     m->motion.frames == 55 && m->sequence_time == 54.0f && word(p + 0x41c) == 0x42580000u &&
+     word(p + 0x430) == 0x42580000u && owned_reaction_invocation(enemy) &&
+     arena_motion_sample_flags(m, p, 0xabc, 5, 0, 3, flags))
+   return MD2_GETUP;
  if(p[0x2f6]!=1||p[0x2f7]||
     (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
     !owned_reaction_invocation(enemy)||r->file_extent<0xb4c)return 0;
@@ -15003,19 +15013,35 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             !enemy->entry.request.dependency_flags&&enemy->entry.request.appearance==1&&
             !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_factory&&
             !enemy->timers.room_weapon_stage&&behavior==0x04201002u&&flags==4;
-        const int ordinary_fall=(live_arena_fall||(dependency==0x200&&clamped_fall)||north_fall||fall_finish)&&canonical_triangle&&source==player&&
-            (rank==1||rank==2||pursuit_fall||street_fall||arena_md1_fall||north_fall||high_air)&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
-            (behavior==0x04201002u||pursuit_fall||attached_airborne||(behavior==0x24201102u&&dependency==0x200&&
-              enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
-              registered_default_contact_owner(enemy,p,effect)&&gh_enemy_entry_model_is_default_counter(fall_motion->b.model)))&&
-            status==0x08000000u&&(fall_finish||(live_arena_fall&&attached_fall)||(((dependency==0x203&&enemy->entry.initialize.model.occurrence==1)||
-              (dependency==0x200&&!enemy->entry.initialize.model.occurrence&&
-               !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_factory&&!enemy->timers.room_weapon_stage))&&
-             p[0x17c3]<=1&&fall_motion->flags==2u*p[0x17c3]&&
-             !enemy->timers.held&&!enemy->timers.loose&&!enemy->timers.room_weapon_drop_stage&&
-             saved_hp<=half(p+0x548)&&default_falling_sample(enemy,p))||
-             (live_arena_fall&&r103_arena_punch_target(enemy,dependency)&&owned_reaction_invocation(enemy)&&
-             arena_motion_sample(fall_motion,p,0x5e0,5,3,4)));
+        /* 20DA68 checks the pre-debit HP for the opening MD1 as well.
+         * A follow-up kick may clamp it to zero while its 5E0 fall is live.
+         * Preserve the normal recovery roll and any resulting HP refund. */
+        const int opening_fall = clamped_fall && rank == 1 && dependency == 0x203 && flags == 4 &&
+                                 r100_stamp19(enemy, p) && enemy->entry.initialize.model.occurrence == 1 &&
+                                 !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
+                                 !enemy->timers.room_weapon_stage && default_falling_sample(enemy, p);
+        const int ordinary_fall =
+            (live_arena_fall || (dependency == 0x200 && clamped_fall) || opening_fall || north_fall ||
+             fall_finish) &&
+            canonical_triangle && source == player &&
+            (rank == 1 || rank == 2 || pursuit_fall || street_fall || arena_md1_fall || north_fall ||
+             high_air) &&
+            word(p + 0x2f4) == 0x00010701u && p[0x17b8] == 1 &&
+            (behavior == 0x04201002u || pursuit_fall || attached_airborne ||
+             (behavior == 0x24201102u && dependency == 0x200 && enemy->entry.b.work &&
+              enemy->entry.b.work->room == 0x105 && registered_default_contact_owner(enemy, p, effect) &&
+              gh_enemy_entry_model_is_default_counter(fall_motion->b.model))) &&
+            status == 0x08000000u &&
+            (fall_finish || (live_arena_fall && attached_fall) ||
+             (((dependency == 0x203 && enemy->entry.initialize.model.occurrence == 1) ||
+               (dependency == 0x200 && !enemy->entry.initialize.model.occurrence &&
+                !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
+                !enemy->timers.room_weapon_stage)) &&
+              p[0x17c3] <= 1 && fall_motion->flags == 2u * p[0x17c3] && !enemy->timers.held &&
+              !enemy->timers.loose && !enemy->timers.room_weapon_drop_stage &&
+              saved_hp <= half(p + 0x548) && default_falling_sample(enemy, p)) ||
+             (live_arena_fall && r103_arena_punch_target(enemy, dependency) &&
+              owned_reaction_invocation(enemy) && arena_motion_sample(fall_motion, p, 0x5e0, 5, 3, 4)));
         /* 20DA68 tests the pre-hit HP. The same sampled ABC can recover
          * even when this kick consumes the last of it at 28FB88. */
         const int arena_fall_finish=rank==3&&saved_hp&&saved_hp<=12&&!half(p+0x54a)&&
