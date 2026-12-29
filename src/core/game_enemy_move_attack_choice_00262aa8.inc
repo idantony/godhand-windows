@@ -51,10 +51,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
       }
     }
     gh_enemy_actor *enemy=s->enemy;
-    gh_game_init_state *init=enemy->b.entry.init;
-    const uint8_t *work=(const uint8_t*)enemy->b.entry.work,*manager=init->enemies;
     const float distance=number(word(p+0x618)),face=number(word(p+0x760));
-    const uint32_t route=word(p+0x16d4);
     *chosen=0;
     if (s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 187 &&
         gh_r301_armed16_row(s->runtime.motion) && half(p + 0x2f4) == 0x1600 &&
@@ -63,7 +60,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
       return attack_choice_common(s, p, distance, chosen);
     /* Dispatch paid front reactions from their original C1 instead of
      * reclassifying them by room or initial equipment. */
-    if (registered_front_choice(s, p) || registered_guard_choice(s, p) || r301_em0c_choice_owner(s, p)) {
+    if (registered_front_choice(s, p) || registered_guard_choice(s, p) || paired_getup_choice(s,p) || r301_em0c_choice_owner(s, p)) {
       if (!isfinite(distance) || distance < 0 || !isfinite(face))
         return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
       return attack_choice_common(s, p, distance, chosen);
@@ -636,67 +633,6 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->substate67_stage==52||s->substate67_stage==61)return stop(s,0x273c38,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!isfinite(distance)||!isfinite(face))return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(number(word(p+0x16c0))>0||number(word(p+0x1734))>0){
-        enemy_decision(p,0,number(word(p+0x16c0))>0?0x13:0x89,0);
-        *chosen=1;
-        return GH_ACTOR_MOTION_OK;
-    }
-    if((int32_t)word(manager+0x530)>0){
-        if(!r202_escort_choice_owner(s,p)&&!r700_warning_owner(s,p))return stop(s,0x26e258,GH_ACTOR_MOTION_UNSUPPORTED);
-        const gh_actor_motion_status warning=arena_explosive_escape_0026e258(s,p,chosen);
-        if(warning||*chosen)return warning;
-    }
-    if(distance>=16&&!(word(p+0x1644)&0x40000000u)&&(int32_t)word(p+0x16ec)<1){
-        if((half(p+0x640)||p[0x1650]!=3)&&!gate_em0a&&!arena_em0a&&!md2_owner&&!em0b)
-            return stop(s,0x26e588,GH_ACTOR_MOTION_UNSUPPORTED);
-        gh_actor_motion_status status=enemy_home_range_0026e588(s,p,distance,chosen);
-        if(status||*chosen)return status;
-    }
-    if(number(word(p+0x770))>0)enemy_decision(p,0,0x36,0);
-    else{
-        if((int16_t)half(s->player->bytes+0x54a)<=0||(word(work+0x5e4)&0x01000000u)||manager[0x5b5])
-            return GH_ACTOR_MOTION_OK;
-        if(manager[0x53d])enemy_decision(p,0,distance<2.25f?7:0x6c,distance<2.25f?1:0);
-        else{
-            if(distance<16&&!(route&0x40000000u)){
-                if(s->player->size<0x69c||!s->player_aux_698_known||word(s->player->bytes+0x698))
-                    return stop(s,0x262cdc,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(s->player_aux_698&&half(s->player_aux_698->bytes+0x2fe)==0x380){
-                    put(p+0x16d4,route|0x40000000u);
-                    enemy_decision(p,0,0x6c,1);
-                    *chosen=1;
-                    return GH_ACTOR_MOTION_OK;
-                }
-            }
-            if(manager[0x53c])return GH_ACTOR_MOTION_OK;
-            if(number(word(p+0x17cc))>0)enemy_decision(p,1,0x0f,0);
-            else if((word(p+0x16d0)&2u)&&distance<49&&manager[0x53b])enemy_decision(p,0,0x6c,0);
-            else{
-                if(p[0x1864]||word(p+0x16dc)||(int32_t)word(manager+0x514)>0||
-                   (!word(p+0x16ec)&&(int32_t)word(manager+0x510)>0)||
-                   !(word(p+0x16d0)&0x200000u))return GH_ACTOR_MOTION_OK;
-                float actor[3],target[3],turn;
-                uint32_t pc=0;
-                if(!position(&enemy->entry.object.view,actor)||!position(s->player,target))
-                    return stop(s,0x2db6b0,GH_ACTOR_MOTION_UNSUPPORTED);
-                fenv_t env;
-                if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x2630f0,GH_ACTOR_MOTION_CALLEE);
-                float height=fabsf(sub(actor[1],target[1]));
-                if(fesetenv(&env))return stop(s,0x2630f0,GH_ACTOR_MOTION_CALLEE);
-                if(height>1.5f)return GH_ACTOR_MOTION_OK;
-                memcpy(target,p+0x1690,12);
-                if(gh_player_target_angle_002da038(s->elf,s->elf_bytes,actor,target,
-                    number(word(p+0x104)),number(0x40490fdb),&turn,&pc))
-                    return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-                const gh_actor_motion_status rear=gh_enemy_rear_choice_002631e8(s,turn,chosen);
-                if(rear||*chosen)return rear;
-                const unsigned heat=heat_category(s);
-                if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(dependency!=0x26a&&!attack_angle_allows(heat,turn))return GH_ACTOR_MOTION_OK;
-                return unarmed_attack_choice_00263514(s,p,distance,heat,chosen,md2_owner,em0b);
-            }
-        }
-    }
-    *chosen=1;
-    return GH_ACTOR_MOTION_OK;
+    return dispatch_attack_choice(s,p,distance,chosen,
+        em0b?ATTACK_PARTNER:md2_owner?ATTACK_MD2:ATTACK_UNARMED);
 }

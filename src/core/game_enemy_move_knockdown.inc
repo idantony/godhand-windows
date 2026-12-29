@@ -506,7 +506,7 @@ static int registered_combo_recovery(const gh_enemy202_move *s,const uint8_t *p)
      * issued 361 can be older than the current placement flags. */
     const unsigned dep = entry->request.dependency_kind;
     const int owner = dep == 0x203 ? gh_registered_em03_owner361(entry)
-                                   : dep == 0x202 && !half(p + 0x54a) && !p[0x17c3] &&
+                                   : dep == 0x202 &&
                                          gh_registered_plain_pickup_owner(entry, s->runtime.motion);
     return owner && s->runtime.motion == &enemy->motion.motion && s->runtime.timers == &enemy->timers &&
            entry->object.view.bytes == p && p[0x17c3] <= 1 && !invalid_registered_motion_witness(s) &&
@@ -543,18 +543,17 @@ static int registered_combo_fall(const gh_enemy202_move *s, const uint8_t *p)
   if (t->room_weapon_handle || t->room_weapon_factory || t->room_weapon_stage ||
       (t->room_weapon_drop_stage && s->state1_phase != 18))
     return 0;
-  const int attached =
-      md4 ? t->held && !t->loose && gh_registered_em02_held(entry, gh_enemy_timers_held_weapon(t))
-          : registered_md1_attached(entry, t);
-  if (s->state1_phase == 18)
-    return attached ||
-           (t->room_weapon_drop_stage == 3 && t->room_weapon_drop_enemy == entry && t->held && !t->loose);
-  if (!attached) {
-    const gh_enemy_weapon_init *loose = gh_enemy_timers_loose_weapon_runtime(t);
-    if (t->held ||
-        !(md4 ? gh_registered_em02_loose(entry, loose) : gh_registered_em03_loose361(entry, loose)))
+  /* A suspended 26B1E8 owns the attachment until the final detach.
+   * It validates the remaining parent links at its own release stage. */
+  if (s->state1_phase == 18) {
+    if (!t->held || t->loose)
       return 0;
+    if (t->room_weapon_drop_stage)
+      return t->room_weapon_drop_stage <= 3 && t->room_weapon_drop_enemy == entry &&
+             t->room_weapon_drop_actors == enemy->b.actors;
   }
+  if((!t->held&&!t->loose)||!gh_enemy_recovery_hand(entry,t))return 0;
+  const int attached=t->held!=NULL;
   if (!p[0x2f6] && s->state1_phase <= 6)
     return (attached ? prior != 0 : md4 && !prior) && s->damage.phase == 12 && s->damage.reacted &&
            s->damage.effect == 0x12 && s->runtime.hitareas == &enemy->hitareas &&
@@ -926,7 +925,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     const int unarmed=md0||(own_md1&&registered_unarmed_fall(s,p));
     const int has_equipment = rt->timers && (rt->timers->held || rt->timers->loose);
     const int equipped_md4 = s->wait_resource.owner && entry->request.dependency_kind == 0x202 &&
-                             has_equipment && !half(p + 0x54a);
+                             has_equipment;
     const int paired = equipped_md4 || (own_md1 && (unarmed || positive_hp(p) || has_equipment));
     if (paired && !unarmed && !registered_combo_fall(s, p))
       return stop(s, 0x253de8, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1462,7 +1461,7 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
     s->runtime.motion==&s->enemy->motion.motion&&registered_own_motion_resource(s)&&
     gh_actor_motion_arena_landing_flip(&s->runtime.motion->b)&&!invalid_registered_motion_witness(s);
  if(!arena&&!registered_em00_getup_resource(s))return 0;
- const int attached=s->runtime.entry->request.dependency_kind==0x203&&s->enemy->timers.held;
+ const int attached=s->enemy->timers.held&&paired_getup_resource(s,p);
  const int ordinary=!s->runtime.entry->request.dependency_flags&&
     (s->runtime.entry->request.dependency_kind==0x203||s->runtime.entry->request.dependency_kind==0x200);
  const int guard=registered_gate_unarmed(s,p);
@@ -1788,7 +1787,8 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         if(!call->active){
             const gh_enemy_timers *t=s->runtime.timers;
             const int pickup=!flip&&canonical_getup&&
-                ((entry->request.dependency_kind==0x203&&t->held)||gh_enemy_room363_attached(enemy)||r102_armed_em27(enemy,p));
+                (((entry->request.dependency_kind==0x203||entry->request.dependency_kind==0x202)&&t->held)||
+                 gh_enemy_room363_attached(enemy)||r102_armed_em27(enemy,p));
             if(!flip&&(word(p+0x6ec)||(!pickup&&(gh_enemy_timers_weapon_kind(t)||
                t->room_weapon_stage||t->room_weapon_handle||t->room_weapon_factory))))
                 return stop(s,0x257d34,GH_ACTOR_MOTION_UNSUPPORTED);

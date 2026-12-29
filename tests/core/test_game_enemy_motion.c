@@ -10,6 +10,7 @@
 #include "game_enemy_move.h"
 #include "game_enemy_front_reaction.h"
 #include "game_enemy_guard_motion.h"
+#include "game_enemy_attack_choice.h"
 #include "game_enemy_damage.h"
 #include "disc.h"
 #include <stdlib.h>
@@ -1954,6 +1955,12 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  gh_motion_ik_globals ik = {0};
  C(!gh_motion_ik_globals_from_elf(&ik, elf, en));
  check_front_reaction_rows(elf, (size_t)en);
+ C(gh_enemy_pickup_target(elf, (size_t)en, 0x202) == 0x2725e0);
+ C(gh_enemy_pickup_target(elf, (size_t)en, 0x227) == 0x2725e0);
+ C(gh_enemy_pickup_target(elf, (size_t)en, 0x20a) == 0x272670);
+ C(gh_enemy_pickup_target(elf, (size_t)en, 0x1ff) == 0x272670);
+ C(gh_enemy_pickup_target(elf, (size_t)en, 0x24c) == 0x272670);
+ C(!gh_enemy_pickup_target(elf, 0, 0x202));
  const gh_enemy_guard_motion guard = gh_enemy_guard_row(elf, (size_t)en, 0x202, 0);
  C(guard.row == 0x7c4 && !guard.callback && gh_enemy_guard_row(elf, (size_t)en, 0x203, 0).row == guard.row);
  C(gh_enemy_guard_row(elf, (size_t)en, 0x202, 1).row == 0x3a4);

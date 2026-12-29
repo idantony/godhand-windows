@@ -1,5 +1,5 @@
 static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint8_t *p, float distance,
-                                                       int *chosen)
+                                                       int *chosen,enum attack_dispatch dispatch)
 {
   gh_enemy_actor *enemy = s->enemy;
   const uint8_t *work = (const uint8_t *)enemy->b.entry.work;
@@ -33,6 +33,8 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
     enemy->b.entry.init->random = random;
     return GH_ACTOR_MOTION_OK;
   }
+  if(dispatch!=ATTACK_DEFAULT)
+    return unarmed_attack_choice_00263514(s,p,distance,heat,chosen,dispatch==ATTACK_MD2,dispatch==ATTACK_PARTNER);
   if (r103_arena_boss(&enemy->entry))
     return boss_attack_range_00263ad0(s, p, distance, height, actor, player, heat, random, chosen);
   if (gh_player_target_angle_002da038(s->elf, s->elf_bytes, player, actor,
@@ -202,7 +204,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
              (s->pending_ai_pc == 0x213710 && s->substate67_stage == 79 && word(p + 0x2f4) == 0x10600 &&
               r607_lighter_wall_owner(s, p) && bound_recovery_row(s, 0x4f4) &&
               completed_registered_motion_call(s, 0, 10, 0)))))) &&
-        !registered_em02_equipped_choice(s, p) && !registered_front_choice(s, p) && !registered_guard_choice(s,p))
+        !registered_em02_equipped_choice(s, p) && !registered_front_choice(s, p) && !registered_guard_choice(s,p) && !paired_getup_choice(s,p))
       return stop(s, 0x263560, GH_ACTOR_MOTION_UNSUPPORTED);
     /* 263698 unsigned underflow and out-of-range both use 2636FC.
          * Keep ownership independent from the original 52-way selector. */

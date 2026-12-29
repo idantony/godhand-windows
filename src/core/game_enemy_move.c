@@ -94,6 +94,7 @@
 #include "game_actor_model_material.h"
 #include "game_actor_sequence.h"
 #include "registered_em27_room363.h"
+#include "game_enemy_recovery_hand.h"
 #include "game_enemy_home_rows.h"
 #include "game_actor_motion_r408_bridge_home.h"
 #include "game_enemy_r402_short_grab.h"
@@ -125,6 +126,7 @@
 #include "game_enemy_hit_reaction.h"
 #include "game_enemy_front_reaction.h"
 #include "game_enemy_guard_motion.h"
+#include "game_enemy_attack_choice.h"
 #include "game_enemy_prop_fall.h"
 #include "game_effect_attack.h"
 #include "game_actor_motion_arena_boss.h"
@@ -6004,26 +6006,39 @@ static gh_actor_motion_status find_ground_weapon_002ddab0(gh_enemy202_move *s,
 /* Original 2DDAB0 mode zero, then 272588's player-distance gate and SetGoto. */
 static gh_actor_motion_status enemy_periodic_pickup_00272588(gh_enemy202_move *s,uint8_t *p,int *chosen)
 {
-    float player[3],target[3];
-    if(!position(s->player,player))return stop(s,0x2ddab0,GH_ACTOR_MOTION_BOUNDS);
-    gh_player_target found;
-    gh_actor_motion_status status=find_ground_weapon_002ddab0(s,100.0f,0,&found,target);
-    if(status||!found.handle)return status;
-
-    fenv_t env;
-    if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x1f7eb0,GH_ACTOR_MOTION_CALLEE);
-    const float player_range=distance_xz(player,target);
-    if(fesetenv(&env)||!isfinite(player_range))return stop(s,0x1f7eb0,GH_ACTOR_MOTION_CALLEE);
-    /* A found weapon close to the player rejects this invocation. */
-    if(player_range<6.25f)return GH_ACTOR_MOTION_OK;
-    if(word(p+0x738))return stop(s,0x1d0408,GH_ACTOR_MOTION_UNSUPPORTED);
-    put(found.view.bytes+0x66c,0x43e10000);
-    memcpy(p+0x16b0,target,12);
-    put(p+0x16c0,0x43960000);
-    put(p+0x16c4,8);
-    enemy_decision(p,0,0x13,0);
-    *chosen=1;
+  if (word(p + 0x6ec) || word(p + 0x6f0) || gh_enemy_timers_weapon_kind(&s->enemy->timers))
     return GH_ACTOR_MOTION_OK;
+  const unsigned leaf = gh_enemy_pickup_target(s->elf, s->elf_bytes, word(p + 0x564));
+  if (leaf == 0x272670)
+    return GH_ACTOR_MOTION_OK;
+  if (leaf != 0x2725e0)
+    return stop(s, 0x2725d8, GH_ACTOR_MOTION_UNSUPPORTED);
+  float player[3], target[3];
+  if (!position(s->player, player))
+    return stop(s, 0x2ddab0, GH_ACTOR_MOTION_BOUNDS);
+  gh_player_target found;
+  gh_actor_motion_status status = find_ground_weapon_002ddab0(s, 100.0f, 0, &found, target);
+  if (status || !found.handle)
+    return status;
+
+  fenv_t env;
+  if (!set_round(&env, FE_TOWARDZERO))
+    return stop(s, 0x1f7eb0, GH_ACTOR_MOTION_CALLEE);
+  const float player_range = distance_xz(player, target);
+  if (fesetenv(&env) || !isfinite(player_range))
+    return stop(s, 0x1f7eb0, GH_ACTOR_MOTION_CALLEE);
+  /* A found weapon close to the player rejects this invocation. */
+  if (player_range < 6.25f)
+    return GH_ACTOR_MOTION_OK;
+  if (word(p + 0x738))
+    return stop(s, 0x1d0408, GH_ACTOR_MOTION_UNSUPPORTED);
+  put(found.view.bytes + 0x66c, 0x43e10000);
+  memcpy(p + 0x16b0, target, 12);
+  put(p + 0x16c0, 0x43960000);
+  put(p + 0x16c4, 8);
+  enemy_decision(p, 0, 0x13, 0);
+  *chosen = 1;
+  return GH_ACTOR_MOTION_OK;
 }
 
 static void set_attack_timers_0026ee40(gh_game_init_state *init,uint8_t *p,
@@ -6853,18 +6868,19 @@ static int registered_guard_choice(const gh_enemy202_move *s, const uint8_t *p)
       !completed_interval_track(s->runtime.motion, p, NULL, 0))
     return 0;
   const gh_enemy_timers *t = s->runtime.timers;
-  if (word(p + 0x6ec) || t->room_weapon_factory || t->room_weapon_handle || t->room_weapon_stage ||
-      t->room_weapon_drop_stage || (t->held && t->loose))
-    return 0;
-  if (t->held && !gh_registered_em02_held(s->runtime.entry, gh_enemy_timers_held_weapon(t)))
-    return 0;
-  if (t->loose && !gh_registered_em02_loose(s->runtime.entry, gh_enemy_timers_loose_weapon_runtime(t)))
-    return 0;
+  if(word(p+0x6ec)||!gh_enemy_recovery_hand(s->runtime.entry,t))return 0;
   const gh_enemy_guard_motion guard = gh_enemy_guard_row(s->elf, s->elf_bytes, word(p + 0x564), 0);
   return guard.row && current_substate_bind(s) && bound_recovery_row(s, guard.row);
 }
 
 static int registered_front_choice(const gh_enemy202_move *, const uint8_t *);
+static int paired_getup_choice(const gh_enemy202_move *, const uint8_t *);
+/* All 262AA8 callers share the decision order, including the periodic
+ * pickup and the rear-facing probe. The verified caller only supplies
+ * the final attack dispatch once the shared probes decline. */
+enum attack_dispatch { ATTACK_DEFAULT, ATTACK_UNARMED, ATTACK_MD2, ATTACK_PARTNER };
+static gh_actor_motion_status unarmed_attack_choice_00263514(gh_enemy202_move *, uint8_t *, float, unsigned,
+                                                             int *, int, int);
 #include "game_enemy_move_attack_in_range_002630f0.inc"
 
 
@@ -6982,8 +6998,8 @@ static gh_actor_motion_status arena_explosive_escape_0026e258(gh_enemy202_move *
 }
 
 
-static gh_actor_motion_status attack_choice_common(gh_enemy202_move *s,uint8_t *p,
-    float distance,int *chosen)
+static gh_actor_motion_status dispatch_attack_choice(gh_enemy202_move *s,uint8_t *p,
+    float distance,int *chosen,enum attack_dispatch dispatch)
 {
     gh_enemy_actor *enemy=s->enemy;
     const uint8_t *work=(const uint8_t *)enemy->b.entry.work;
@@ -7028,15 +7044,14 @@ static gh_actor_motion_status attack_choice_common(gh_enemy202_move *s,uint8_t *
                  * the periodic pickup or any further attack choice. */
                 const int card=registered_card_stun_owner(s,p)&&registered_em00_getup_motion(s);
                 const int twin=registered_boss_stun_owner(s,p)&&gh_twin_getup_damage(p);
-                if (half(p+0x2f4)!=0x0d01 || (!r104_stun_rise(s,p) &&
-                    ((!card && !twin) || !getup_stun_interval(s,p))))
+                if (dispatch==ATTACK_DEFAULT && (half(p+0x2f4)!=0x0d01 || (!r104_stun_rise(s,p) &&
+                    ((!card && !twin) || !getup_stun_interval(s,p)))))
                     return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
                 enemy_decision(p,1,0xf,0);
                 *chosen=1;
                 return GH_ACTOR_MOTION_OK;
             }
-            if(distance<25.0f&&((word(work+0x210)^word(p+0x17d0))&7u)==0&&
-                !word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&enemy->timers)&&!word(p+0x6f0)){
+            if(distance<25.0f&&((word(work+0x210)^word(p+0x17d0))&7u)==0){
                 gh_actor_motion_status pickup_status=enemy_periodic_pickup_00272588(s,p,chosen);
                 if(pickup_status||*chosen)return pickup_status;
             }
@@ -7044,11 +7059,17 @@ static gh_actor_motion_status attack_choice_common(gh_enemy202_move *s,uint8_t *
             else if(p[0x1864]||word(p+0x16dc)||(int32_t)word(manager+0x514)>0||
                 (!word(p+0x16ec)&&(int32_t)word(manager+0x510)>0)||!(behavior&0x200000u))
                 return GH_ACTOR_MOTION_OK;
-            else return attack_in_range_002630f0(s,p,distance,chosen);
+            else return attack_in_range_002630f0(s,p,distance,chosen,dispatch);
         }
     }
     *chosen=1;
     return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status attack_choice_common(gh_enemy202_move *s, uint8_t *p, float distance,
+                                                   int *chosen)
+{
+  return dispatch_attack_choice(s, p, distance, chosen, ATTACK_DEFAULT);
 }
 
 static int registered_released_formation_owner(const gh_enemy202_move *s,const uint8_t *p)
@@ -7990,6 +8011,21 @@ static int registered_md1_attached(const gh_enemy_entry *entry,const gh_enemy_ti
  return t->held&&!t->loose&&gh_registered_equipment_owner(entry,gh_enemy_timers_held_weapon(t),0x361);
 }
 
+static int registered_combo_recovery(const gh_enemy202_move *, const uint8_t *);
+
+/* 253DE8 selects a side before 257948. The next caller can see the
+ * original attachment or the live object detached by the fall. */
+static int paired_getup_resource(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_timers *t = s->runtime.timers;
+  const unsigned power = word(p + 0x17b4);
+  return t && (t->held || t->loose) && positive_hp(p) && p[0x17b8] == 1 && (power == 12 || power == 24) &&
+         (gh_enemy_paid_hit(p, power) ||
+          (half(p + 0x2f4) == 0x1401 && power == 12 && word(p + 0x17ac) == half(p + 0x54a))) &&
+         registered_combo_recovery(s, p) && s->runtime.entry->resource.file_extent >= 0x7b4 &&
+         gh_enemy_recovery_hand(s->runtime.entry, t);
+}
+
 /* 257994 maps 200 and linked 227 to the same 2579C0 MD0 rows. At entry
  * the old clip can be a fall, counter or landing. Later consumers must
  * authenticate the newly bound 257D80 invocation. */
@@ -8000,12 +8036,9 @@ static int registered_em00_getup_resource(const gh_enemy202_move *s)
  const gh_actor_model *model=&entry->initialize.model.model;
  const uint8_t *p=entry->object.view.bytes;
  if(r100_om307_getup_resource(s,p))return 1;
- if(entry->request.dependency_kind==0x203){
-    const gh_enemy_timers *t=&s->enemy->timers;
-    if(!t->held)return registered_unarmed_recovery(s,p);
-    return registered_md1_recovery(s,p)&&positive_hp(p)&&s->runtime.motion->b.model==model&&
-       entry->resource.file_extent>=0x7b4&&!t->room_weapon_stage&&!t->room_weapon_drop_stage&&
-       !t->room_weapon_handle&&!t->room_weapon_factory&&registered_md1_attached(entry,t);
+ if(entry->request.dependency_kind==0x203||entry->request.dependency_kind==0x202){
+    if(s->enemy->timers.held||s->enemy->timers.loose)return paired_getup_resource(s,p);
+    return entry->request.dependency_kind==0x203&&registered_unarmed_recovery(s,p);
  }
  if(entry->request.dependency_flags){
     const gh_enemy_timers *t=&s->enemy->timers;
@@ -8039,7 +8072,7 @@ static int registered_em00_getup_motion(const gh_enemy202_move *s)
  if((m->original_call.flags!=0&&m->original_call.flags!=2)||r->file_extent<0x370||
     !completed_registered_motion_call(s,0,10,m->original_call.flags))return 0;
  const gh_enemy_timers *t=&s->enemy->timers;
- if(s->runtime.entry->request.dependency_kind==0x203){
+ if(s->runtime.entry->request.dependency_kind==0x203||s->runtime.entry->request.dependency_kind==0x202){
     if(m->original_call.flags!=2*s->runtime.entry->object.view.bytes[0x17c3])return 0;
     if(t->held||r100_om307_getup_resource(s,s->runtime.entry->object.view.bytes))
    return bound_recovery_row(s,0x7a4)||bound_recovery_row(s,0x7ac);
@@ -8052,6 +8085,15 @@ static int registered_em00_getup_motion(const gh_enemy202_move *s)
   if(m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4))return 1;
  return 0;
 }
+/* The SEQ10 handoff can run before the get-up ends. Validate the
+ * installed C1 after the chooser has modified the action bytes. */
+static int paired_getup_choice(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s->pending_ai_pc == 0x257948 && s->substate67_stage == 236 && (half(p + 0x3ac) & 0x10u) &&
+         paired_getup_resource(s, p) && registered_em00_getup_motion(s) && current_substate_bind(s) &&
+         completed_interval_track(s->runtime.motion, p, NULL, 0);
+}
+
 /* Only368's authored frame28 record queues this root particle.358/360
  * have empty FX tables; a same-shaped synthetic queue is not that producer. */
 static int registered_em00_getup_part0(const gh_enemy202_move *s,const uint8_t *p)
@@ -8099,7 +8141,7 @@ static int registered_em00_getup_owner(const gh_enemy202_move *s,const uint8_t *
  }
  /* Otherwise the exchanged 227 enters from a finished mirrored fall.
   * Preserve the other MD0 entry paths from counters and landings. */
- if(s->runtime.entry->request.dependency_kind!=0x203&&
+ if(s->runtime.entry->request.dependency_kind!=0x203&&s->runtime.entry->request.dependency_kind!=0x202&&
     !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&
     !gh_enemy_entry_model_is_r103_balcony(s->runtime.motion->b.model)&&
     !gh_enemy_em27_unarmed_exchange(s->enemy)&&!r102_armed_em27(s->enemy,p))return 1;

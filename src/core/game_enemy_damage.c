@@ -32,6 +32,7 @@
 #include "game_actor_motion_r103_md2_jump_air.h"
 #include "game_enemy_counter_timer.h"
 #include "registered_em27_room363.h"
+#include "game_enemy_recovery_hand.h"
 #include "registered_exchanged_pickup.h"
 #include "game_enemy_move.h"
 #include "game_enemy_critical_sound.h"
@@ -2824,6 +2825,34 @@ static int default_falling_sample(const gh_enemy_actor *enemy,const uint8_t *p)
     arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,m->flags,3,4);
 }
 
+/* 20B9B0 reaches 20DA18 from the same 253F04 fall for MD0, MD1
+ * and MD4. The selector consumes saved HP, even after a lethal debit.
+ * Pursuit and turning can survive into the sample. Neither the spawn
+ * point nor rank selects a different recovery roll here. */
+static int paid_default_fall(const gh_enemy_actor *enemy, const uint8_t *p)
+{
+  const gh_enemy_entry *entry = &enemy->entry;
+  const gh_enemy_timers *t = &enemy->timers;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const unsigned dep = entry->request.dependency_kind;
+  if ((dep != 0x200 && dep != 0x202 && dep != 0x203) ||
+      entry->initialize.model.occurrence != (dep == 0x200   ? 0u
+                                             : dep == 0x202 ? 4u
+                                                            : 1u) ||
+      word(p + 0x2f4) != 0x10701u || p[0x17b8] != 1 || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] ||
+      half(p + 0x3ac) != 4 || (word(p + 0x16d0) & ~0x20000300u) != 0x04201002u ||
+      word(p + 0x16d4) != 0x08000000u || !gh_enemy_paid_hit(p, 12) || !default_falling_sample(enemy, p))
+    return 0;
+  /* Both factory 202 and arena factory 204 own their 5E0/5E8 pairs.
+  * Check the registered resource, including its generation, directly. */
+  if (!gh_enemy_entry_model_has_registered_resource(m->b.model) ||
+      !(gh_enemy_entry_model_is_default_counter(m->b.model) ||
+        (entry->request.object_kind == 0x204 && entry->resource.kind == 0x204 &&
+         (dep == 0x200 || dep == 0x203) && !t->held && !t->loose)))
+    return 0;
+  return gh_enemy_recovery_hand(entry, t);
+}
+
 /* 20B528 checks bit 8 before bit 4. At frame 13 both intervals
  * of 5E0/5E8 are active. 257D30 then replaces that fall by a held
  * get-up clip. CA90 can restart 0701 before a new C1 is issued. */
@@ -3445,7 +3474,7 @@ int gh_enemy_em27_airborne_turn_post(const gh_enemy_actor *enemy,const gh_title_
 /* 2338DC and 233A80 issue C1 with blend 3. Until the first attack
  * marker clears 16D4:400, 260B30 has not yet latched a hit in 5FC.
  * Authenticate the completed sample before looking at its SEQ100 bit. */
-static int registered_em03_swing_sample(const gh_enemy_entry *entry,const gh_actor_motion *m,const uint8_t *p,int move)
+static int registered_attached_swing_sample(const gh_enemy_entry *entry,const gh_actor_motion *m,const uint8_t *p,int move)
 {
  const uint32_t behavior=word(p+0x16d0);
  const unsigned flags=half(p+0x3ac);
@@ -3479,7 +3508,7 @@ static int registered_combo_rows(const gh_enemy_entry *entry,const gh_actor_moti
         ((!action||action==0x71600)&&arena_motion_sample_flags(m,p,0x4e0,2,m->flags,3,flags));
 }
 
-static int registered_em03_combo_sample(const gh_enemy_entry *entry,const gh_actor_motion *m,
+static int registered_attached_combo_sample(const gh_enemy_entry *entry,const gh_actor_motion *m,
     const uint8_t *p,unsigned action)
 {
  if(word(p+0x16d0)!=0x04200002u)return 0;
@@ -3703,10 +3732,10 @@ int gh_enemy_em03_swing_critical_post(const gh_actor_model *model)
     half(p+0x17ca)==10&&half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
     word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)&&
     ((word(p+0x2f4)==0x0301&&half(p+0x3ac)==0x900&&word(p+0x17b4)==20&&
-      registered_em03_swing_sample(entry,model->motion_owner,p,0))||
+      registered_attached_swing_sample(entry,model->motion_owner,p,0))||
      (word(p+0x2f4)==0x0701&&(half(p+0x3ac)&0x100u)&&word(p+0x17b4)==24&&
-      (registered_em03_combo_sample(entry,model->motion_owner,p,0)||
-       (half(p+0x3ac)==0x900&&registered_em03_swing_sample(entry,model->motion_owner,p,0)))));
+      (registered_attached_combo_sample(entry,model->motion_owner,p,0)||
+       (half(p+0x3ac)==0x900&&registered_attached_swing_sample(entry,model->motion_owner,p,0)))));
 }
 
 /* 24DA80 uses the MD1 pair with the same 0/2 C1 calling convention.
@@ -3756,7 +3785,7 @@ static int registered_em03_attached19(const gh_enemy_actor *enemy,const gh_title
     !registered_player_ledger(enemy,body,player)||player->size<0x600||
     word(player->bytes+0x2f4)!=0x00010b00u||word(player->bytes+0x5e8)!=37||
     word(body->bytes+0x44)!=0x0019000au||word(body->bytes+0x4c)!=10)return 0;
- const int swing=registered_em03_swing_sample(entry,&enemy->motion.motion,p,result==ATTACHED19_MOVE);
+ const int swing=registered_attached_swing_sample(entry,&enemy->motion.motion,p,result==ATTACHED19_MOVE);
  if(result==ATTACHED19_MOVE&&(!swing||half(p+0x3ac)!=0x900||half(p+0x17ca)!=9||
     p[0x17b0]!=14||word(p+0x17ac)>half(p+0x548)))return 0;
  if(!swing&&!attached_front_sample(enemy,p,0))return 0;
@@ -3839,7 +3868,7 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
     return 0;
  }
  if(effect==0x12&&(post||(state==0x701&&(half(p+0x3ac)&0x100u))||state==0x51600||state==0x71600)&&
-    registered_em03_combo_sample(&enemy->entry,m,p,post||state==0x701?0:state))return 1;
+    registered_attached_combo_sample(&enemy->entry,m,p,post||state==0x701?0:state))return 1;
  /* 431664 points at 20BBB0. Only 784/78C can supply this
   * interrupted front reaction to stun and impact after 20CA90. */
  if(state==0x0701u&&effect==0x12)return attached_clamped_hit(p)&&attached_front_sample(enemy,p,0);
@@ -3894,7 +3923,7 @@ int gh_enemy_em03_opening_counter(const gh_enemy_actor *enemy)
     word(p+0x54c)==0x40000000u&&word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&
     word(p+0x16d0)==0x04200002u&&half(p+0x3ac)==0x800&&!p[0x436]&&
     m->sequence_window==1.0f&&m->step_dt==1.0f&&number(p+0x430)==m->sequence_time+1.0f&&
-    registered_em03_swing_sample(&enemy->entry,m,p,1)&&arena_motion_sample(m,p,0x4a4,3,4,0x800);
+    registered_attached_swing_sample(&enemy->entry,m,p,1)&&arena_motion_sample(m,p,0x4a4,3,4,0x800);
 }
 
 /* A later Give12 can reach the still-attached fatal 5E0/5E8 after
@@ -3921,10 +3950,10 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
  if(word(p+0x16d4)==0x08000400u&&enemy->motion.motion.blend_frames==2)
     return (state==0x51600||(falling&&half(p+0x17ca)==10))&&gh_enemy_timers_held_weapon(&enemy->timers)&&
        registered_default_contact_profile(enemy,p,0x12,1)&&
-       registered_em03_combo_sample(&enemy->entry,&enemy->motion.motion,p,falling?0:state);
+       registered_attached_combo_sample(&enemy->entry,&enemy->motion.motion,p,falling?0:state);
  if(word(p+0x16d4)==0x08000400u||(move&&enemy->motion.motion.blend_frames==3)){
     if(!gh_enemy_timers_held_weapon(&enemy->timers)||!registered_default_contact_profile(enemy,p,0x12,1)||
-       !registered_em03_swing_sample(&enemy->entry,&enemy->motion.motion,p,move))return 0;
+       !registered_attached_swing_sample(&enemy->entry,&enemy->motion.motion,p,move))return 0;
     if(half(p+0x3ac)&0x100u)return half(p+0x3ac)==0x900&&(state==0x14700||falling);
     if(word(p+0x2f4)==0x14700)return 1;
  }else{
@@ -3980,6 +4009,24 @@ int gh_enemy_em03_attached_rise_flip(const gh_enemy_actor *enemy,const gh_title_
     default_held_ground_sample(enemy,p)&&registered_em03_attached_triangle(enemy,p);
 }
 
+/* 20A4CC doubles the published Give12 when the interrupted attack
+ * exposes SEQ100. The debit, attachment and original C1 survive the
+ * timer pass. Both model variants issue the same swing and combo rows. */
+static int equipped_critical_fall(const gh_enemy_actor *enemy, const uint8_t *p)
+{
+  const gh_enemy_entry *entry = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const unsigned hp = half(p + 0x54a);
+  if (!hp || word(p + 0x17ac) != hp + 24u || word(p + 0x17ac) > half(p + 0x548) ||
+      !(half(p + 0x3ac) & 0x100u) || word(p + 0x16d4) != 0x08000000u ||
+      !gh_enemy_timers_held_weapon(&enemy->timers) ||
+      !registered_default_contact_profile(enemy, p, 0x12, 1))
+    return 0;
+  if (m->blend_frames == 3)
+    return half(p + 0x3ac) == 0x900 && registered_attached_swing_sample(entry, m, p, 1);
+  return m->blend_frames == 2 && registered_attached_combo_sample(entry, m, p, 0);
+}
+
 /* 2090C4 ticks both timers after the hit and before the first
  * 24C0F0 call. The retained Take must still name the actual player. */
 int gh_enemy_attached_combo_knockdown(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -3993,6 +4040,8 @@ int gh_enemy_attached_combo_knockdown(const gh_enemy_actor *enemy,const gh_title
     gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)||source!=player)return 0;
  if(half(p+0x54a)){
     const unsigned power=word(p+0x17b4);
+    if(power==24&&enemy->motion.motion.blend_frames!=5)
+       return equipped_critical_fall(enemy,p);
     return dep==0x203&&(power==24||(power==12&&default_held_ground_sample(enemy,p)))&&
        registered_em03_attached_triangle(enemy,p);
  }
@@ -13699,7 +13748,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if(attached&&word(p+0x2f4)==0x0701u&&
        (call->phase<5||!call->reacted||call->effect!=0x12||(rank!=1&&rank!=2&&
          !high_ground&&!(half(p+0x3ac)==0x900&&word(p+0x17b4)==24&&
-             (rank==3||(high_rank&&registered_em03_combo_sample(&enemy->entry,&enemy->motion.motion,p,0)))))))
+             (rank==3||(high_rank&&registered_attached_combo_sample(&enemy->entry,&enemy->motion.motion,p,0)))))))
         return stop(frontier,0x20a178);
     if(attached_guard&&(rank!=1||(call->phase&&call->effect!=effect)||
        (call->phase>=5&&(p[0x2f6]||call->reacted!=(word(p+0x2f4)==0x6f00u)))))
@@ -13770,7 +13819,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int attached_punch=rank==3&&dependency==0x203&&effect==7&&opening_move==0x14700&&enemy->timers.held;
     if(attached_punch&&(!gh_enemy_timers_held_weapon(&enemy->timers)||
        !registered_default_contact_profile(enemy,p,effect,1)||(half(p+0x3ac)&~0x800u)||
-       !registered_em03_swing_sample(&enemy->entry,&enemy->motion.motion,p,0)))return stop(frontier,0x20a178);
+       !registered_attached_swing_sample(&enemy->entry,&enemy->motion.motion,p,0)))return stop(frontier,0x20a178);
     const int opening_square_pressure = effect==7&&
         ((r100_stamp19(enemy,p)&&(opening_move==0x00001500u||opening_square_followup))||opening_square_collateral)&&
         !p[0x1650]&&!word(p+0x16c4)&&
@@ -15337,79 +15386,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * Validate the completed sample and the post-Take ledger here. */
         const int live_arena_fall=saved_hp>12&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&half(p+0x54a)==saved_hp-12;
-        /* 20DA68 reads the HP saved before 28FB88 clamped it. Even
-         * an exact or excess hit on MD0 or a released MD1 can be undone. */
-        const int clamped_fall=saved_hp&&saved_hp<=12&&
-            !half(p+0x54a)&&word(p+0x17b4)==12&&
-            registered_default_contact_owner(enemy,p,effect)&&
-            gh_enemy_entry_model_is_default_counter(fall_motion->b.model);
-        /* 20DB14 reads the retained selector after a second contact.
-         * The live MD0 pursuit fall still takes 20DB40's one %6 draw. */
-        const int side_fall=high_rank&&enemy->entry.request.appearance==6&&p[0x1650]==6&&
-            unarmed_street_fall(enemy,p,0x24201002u)&&gh_enemy202_is_room_supported_profile(&enemy->entry.request,0x101)&&
-            gh_actor_motion_registered_md0_wave_counter(&fall_motion->b);
-        /* A delayed MD0 can leave 230F20 directly for 253DE8, keeping
-         * pursuit without bit 100. 20DA68 tests the saved HP, including
-         * the second kick that just clamped the current HP to zero. */
-        const int delayed_fall=rank==2&&delayed_unarmed_pursuit(enemy,p,0x24201002u)&&
-            gh_actor_motion_registered_md0_wave_counter(&fall_motion->b)&&(live_arena_fall||clamped_fall);
-        const int pursuit_fall=behavior==0x24201002u&&dependency==0x200&&
-            (delayed_fall||(((word(p+0x16c4)==2&&rank==3)||side_fall)&&live_arena_fall))&&canonical_triangle&&
-            registered_default_contact_owner(enemy,p,effect)&&
-            gh_enemy_entry_model_is_default_counter(fall_motion->b.model)&&default_falling_sample(enemy,p);
-        const int street_fall=high_rank&&live_arena_fall&&dependency==0x200&&
-            unarmed_street_fall(enemy,p,0x04201002u)&&
-            gh_actor_motion_registered_md0_wave_counter(&fall_motion->b)&&default_falling_sample(enemy,p);
-        /* 253E6C can drop OM361 before the next hit on 5E0/5E8.
-         * 20DA18 still rolls selector one from the receiver, even
-         * while the released item has its own live room slot. */
-        const int released_fall=dependency==0x203&&high_rank&&(live_arena_fall||clamped_fall)&&
-            source==player&&canonical_triangle&&behavior==0x04201002u&&status==0x08000000u&&
-            word(p+0x2f4)==0x10701u&&p[0x17b8]==1&&released_street_weapon(enemy)&&
-            saved_hp<=half(p+0x548)&&p[0x17c3]<=1&&fall_motion->flags==2u*p[0x17c3]&&default_falling_sample(enemy,p);
-        /* A second Give12 can arrive inside the arena MD1's 5E0 fall.
-         * 20B988 still reaches the rank-dependent 20DA18 draw. */
-        const int arena_md1_fall=high_rank&&live_arena_fall&&dependency==0x203&&
-            behavior==0x04201002u&&gh_actor_motion_registered_arena_deflect(&fall_motion->b)&&
-            registered_player_take(enemy,body,player,0x204)&&unarmed_fall(enemy,p,behavior)&&
-            owned_reaction_invocation(enemy)&&arena_motion_sample(fall_motion,p,0x5e0,5,3,4);
-        /* Give12 can spend the last HP of the upstairs MD1 on the
-         * active 5E0 fall. 20DA68 still uses the saved positive HP. */
-        const int north_fall=clamped_fall&&rank==5&&dependency==0x203&&
-            enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&
-            !enemy->entry.request.entry_number&&!enemy->entry.request.flags&&
-            !enemy->entry.request.dependency_flags&&enemy->entry.request.appearance==1&&
-            !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_factory&&
-            !enemy->timers.room_weapon_stage&&behavior==0x04201002u&&flags==4;
-        /* 20DA68 checks the pre-debit HP for the opening MD1 as well.
-         * A follow-up kick may clamp it to zero while its 5E0 fall is live.
-         * Preserve the normal recovery roll and any resulting HP refund. */
-        const int opening_fall = clamped_fall && rank == 1 && dependency == 0x203 && flags == 4 &&
-                                 r100_stamp19(enemy, p) && enemy->entry.initialize.model.occurrence == 1 &&
-                                 !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
-                                 !enemy->timers.room_weapon_stage && default_falling_sample(enemy, p);
-        const int ordinary_fall =
-            (live_arena_fall || (dependency == 0x200 && clamped_fall) || opening_fall || north_fall ||
-             fall_finish) &&
-            canonical_triangle && source == player &&
-            (rank == 1 || rank == 2 || pursuit_fall || street_fall || arena_md1_fall || north_fall ||
-             high_air) &&
-            word(p + 0x2f4) == 0x00010701u && p[0x17b8] == 1 &&
-            (behavior == 0x04201002u || pursuit_fall || attached_airborne ||
-             (behavior == 0x24201102u && dependency == 0x200 && enemy->entry.b.work &&
-              enemy->entry.b.work->room == 0x105 && registered_default_contact_owner(enemy, p, effect) &&
-              gh_enemy_entry_model_is_default_counter(fall_motion->b.model))) &&
-            status == 0x08000000u &&
-            (fall_finish || (live_arena_fall && attached_fall) ||
-             (((dependency == 0x203 && enemy->entry.initialize.model.occurrence == 1) ||
-               (dependency == 0x200 && !enemy->entry.initialize.model.occurrence &&
-                !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
-                !enemy->timers.room_weapon_stage)) &&
-              p[0x17c3] <= 1 && fall_motion->flags == 2u * p[0x17c3] && !enemy->timers.held &&
-              !enemy->timers.loose && !enemy->timers.room_weapon_drop_stage &&
-              saved_hp <= half(p + 0x548) && default_falling_sample(enemy, p)) ||
-             (live_arena_fall && r103_arena_punch_target(enemy, dependency) &&
-              owned_reaction_invocation(enemy) && arena_motion_sample(fall_motion, p, 0x5e0, 5, 3, 4)));
+        const int ordinary_fall=falling&&canonical_triangle&&source==player&&rank>=1&&rank<=5&&
+            paid_default_fall(enemy,p);
         /* 20DA68 tests the pre-hit HP. The same sampled ABC can recover
          * even when this kick consumes the last of it at 28FB88. */
         const int arena_fall_finish=rank==3&&saved_hp&&saved_hp<=12&&!half(p+0x54a)&&
@@ -15477,8 +15455,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int card_fall=card_triangle&&flags==4&&word(p+0x2f4)==0x10701u&&
             (live_arena_fall||(exchange_fall&&saved_hp&&saved_hp<=12&&
              !half(p+0x54a)&&word(p+0x17b4)==12));
-        if (airborne_square||airborne_triangle||((r104_triangle||ordinary_fall||released_fall||md2_fall||pickup_fall||twin_fall||card_fall) && falling && !(flags & 0x100u))) {
-            int recovered;
+        if (airborne_square || airborne_triangle ||
+            ((r104_triangle || ordinary_fall || md2_fall || pickup_fall || twin_fall || card_fall) &&
+             falling && !(flags & 0x100u))) {
+          int recovered;
 #ifdef GH_NATIVE_STARTUP_QA
             const unsigned before_rng=body->state->random.index;
 #endif
