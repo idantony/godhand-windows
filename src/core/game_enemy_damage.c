@@ -2526,29 +2526,35 @@ static int side_pursuit_sample_owner(const gh_actor_motion *m,const uint8_t *p)
     p[0x17c3]<=1&&m->flags==2u*p[0x17c3];
 }
 
-static int md0_amplified_sample(const gh_actor_motion *m,const uint8_t *p)
+static int md0_strike_sample(const gh_actor_motion *m, const uint8_t *p, unsigned flags)
 {
- /* 21A538 also issues the high-rank 18C/194 attack. Authenticate
-  * its SEQ100 sample when 271D5C queues CORE01, then on knockdown. */
- return md0_attack_sample(m,p,0,1,half(p+0x3ac))||
-    (side_pursuit_sample_owner(m,p)&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
-     (arena_motion_sample_pair(m,p,0x144,0x14c,10,m->flags,5,half(p+0x3ac))||
-      balcony_grab_critical(m,p)))||
-    (m->b.work&&m->b.work->room==0x101&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
-     p[0x17c3]<=1&&arena_motion_sample_pair(m,p,0x18c,0x194,10,2u*p[0x17c3],4,half(p+0x3ac)))||
-    arena_motion_sample(m,p,0x50c,10,4,0x900);
+  const unsigned side = 2u * p[0x17c3];
+  /* 21A538 selects a row; 21F658 chooses the sequence. The original
+   * pair survives the timer pass, HP debit and reaction mode switch. */
+  unsigned variant;
+  const gh_em27_short_attack *row = gh_em27_short_pair(m->b.resource, m->b.resource_bytes, m->motion.offset,
+                                                       m->sequence_offset, &variant);
+  return row && m->motion.frames == row->frames &&
+         arena_motion_sample_pair(m, p, row->row, row->row + 4 + 4 * variant, 10, side, row->intervals,
+                                  flags);
 }
 
-/* 21A538 can bind either SEQ. Impact and the subsequent CORE01
- * both read the completed +41C sample, never the next cursor. */
+/* Both 21A538 sequences survive the hit. Validate the issued attack
+ * against its own resource and mirror, independent of the approach.
+ * Long strikes and grabs have separate tables. */
+static int md0_amplified_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ const unsigned flags=half(p+0x3ac);
+ if(!(flags&0x100u)||p[0x17c3]>1||m->flags!=2u*p[0x17c3])return 0;
+ return md0_strike_sample(m,p,flags)||md0_attack_sample(m,p,0,1,flags)||
+    (side_pursuit_sample_owner(m,p)&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
+     balcony_grab_critical(m,p))||arena_motion_sample(m,p,0x50c,10,4,0x900);
+}
+
 static int side_md0_short_sample(const gh_actor_motion *m,const uint8_t *p)
 {
- if(!side_pursuit_sample_owner(m,p)||!gh_actor_motion_registered_md0_wave_counter(&m->b))return 0;
- unsigned variant=0;
- const gh_em27_short_attack *pair=gh_em27_short_pair(m->b.resource,m->b.resource_bytes,
-    m->motion.offset,m->sequence_offset,&variant);
- return pair&&m->motion.frames==pair->frames&&
-    arena_motion_sample_pair(m,p,pair->row,pair->row+4+4*variant,10,m->flags,pair->intervals,half(p+0x3ac));
+ return side_pursuit_sample_owner(m,p)&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
+    md0_strike_sample(m,p,half(p+0x3ac));
 }
 
 static int em00_heat_critical_swing(const gh_actor_motion *m,const uint8_t *p)
@@ -2576,9 +2582,8 @@ int gh_enemy_em00_critical_post(const gh_actor_model *model)
  if(!model||!model->work||!model->motion_owner||
     !gh_enemy_entry_model_has_registered_resource(model)||!gh_enemy_entry_model_is_default_counter(model))return 0;
  const gh_enemy_entry *e=model->enemy_entry;
- /* 271D5C queues CORE01 while the interrupted MD0 attack is still
-  * bound. Require the same C1 and doubled Take on the return street. */
- if(model->work->room!=0x105&&model->work->room!=0x102&&model->work->room!=0x101)return 0;
+ /* The call and ledger below identify the interrupted actor even
+  * when 271D5C runs before the next Move in a different encounter. */
  const uint8_t *p=model->root.bytes;
  const gh_actor_motion *m=model->motion_owner;
  if(!p||p!=e->object.view.bytes||model->root.size<0x17cc)return 0;
@@ -5470,52 +5475,56 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
  const gh_actor_model *model=&entry->initialize.model.model;
  const uint8_t *p=model->root.bytes;
  const gh_title_player_view *source=NULL;
- return p&&model->root.size>0x17cb&&p==entry->object.view.bytes&&
-    entry->request.dependency_kind==0x200&&!entry->request.dependency_flags&&
-    entry->initialize.model.occurrence==0&&word(p+0x564)==0x200&&
-    gh_enemy_entry_model_is_default_counter(model)&&gh_enemy_entry_model_has_registered_resource(model)&&
-    !word(p+0x6ec)&&word(p+0x2f4)==0x701&&half(p+0x17ca)==9&&p[0x17b0]==14&&
-    word(p+0x17ac)<=half(p+0x548)&&word(p+0x16d4)==0x08000000u&&
-    (!half(p+0x54a)?
-     /* 2090C4 has cleared 16EC on zero HP. The outgoing 800 effect
+ return p && model->root.size > 0x17cb && p == entry->object.view.bytes &&
+        entry->request.dependency_kind == 0x200 && !entry->request.dependency_flags &&
+        entry->initialize.model.occurrence == 0 && word(p + 0x564) == 0x200 &&
+        gh_enemy_entry_model_is_default_counter(model) &&
+        gh_enemy_entry_model_has_registered_resource(model) && !word(p + 0x6ec) &&
+        word(p + 0x2f4) == 0x701 && half(p + 0x17ca) == 9 && p[0x17b0] == 14 &&
+        word(p + 0x17ac) <= half(p + 0x548) && word(p + 0x16d4) == 0x08000000u &&
+        (!half(p + 0x54a)
+             ?
+             /* 2090C4 has cleared 16EC on zero HP. The outgoing 800 effect
       * remains until 268788 runs after this action. Its lifetime does
       * not change 253EBC's mirror selection or the retained power. */
-     (!word(p+0x16ec)&&arena_landed_kick(enemy,p,player,1))||
-     (!word(p+0x16ec)&&entry->request.appearance==6&&entry->b.init&&entry->b.init->heat[0x10]&&
-      registered_em00_heat_triangle(enemy,p))||
-     (word(p+0x17b4)==12&&word(p+0x17ac)&&word(p+0x17ac)<=12&&
-      !word(p+0x16ec)&&side_md0_rise(enemy,p)&&unarmed_rise_sample(enemy,p))||
-     /* 20A524 can also interrupt 213710 before the next 21A538.
+             (!word(p + 0x16ec) && arena_landed_kick(enemy, p, player, 1)) ||
+                 (!word(p + 0x16ec) && entry->request.appearance == 6 && entry->b.init &&
+                  entry->b.init->heat[0x10] && registered_em00_heat_triangle(enemy, p)) ||
+                 (word(p + 0x17b4) == 12 && word(p + 0x17ac) && word(p + 0x17ac) <= 12 &&
+                  !word(p + 0x16ec) && side_md0_rise(enemy, p) && unarmed_rise_sample(enemy, p)) ||
+                 /* 20A524 can also interrupt 213710 before the next 21A538.
       * 28FB88 clamps HP, retaining the issued C0/C4 and its mirror. */
-     (word(p+0x17b4)==12&&word(p+0x17ac)&&word(p+0x17ac)<=12&&
-      !word(p+0x16ec)&&side_pursuit_sample_owner(&enemy->motion.motion,p)&&
-      owned_reaction_invocation(enemy)&&
-      arena_motion_sample_flags(&enemy->motion.motion,p,0xc0,10,2u*p[0x17c3],0,0))||
-     (word(p+0x17b4)==12&&word(p+0x17ac)<=12&&
-      !word(p+0x16ec)&&(word(p+0x16d0)&~0x800u)==0x04200002u&&
-      p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
-      (word(p+0x17ac)?
-       arena_motion_sample_flags(&enemy->motion.motion,p,0x1ac,10,2u*p[0x17c3],4,0):
-       /* A second Take after 25EDF4 can restart 0701 at zero HP.
+                 (word(p + 0x17b4) == 12 && word(p + 0x17ac) && word(p + 0x17ac) <= 12 &&
+                  !word(p + 0x16ec) && side_pursuit_sample_owner(&enemy->motion.motion, p) &&
+                  owned_reaction_invocation(enemy) &&
+                  arena_motion_sample_flags(&enemy->motion.motion, p, 0xc0, 10, 2u * p[0x17c3], 0, 0)) ||
+                 (word(p + 0x17b4) == 12 && word(p + 0x17ac) <= 12 && !word(p + 0x16ec) &&
+                  (word(p + 0x16d0) & ~0x800u) == 0x04200002u && p[0x17c3] <= 1 &&
+                  owned_reaction_invocation(enemy) &&
+                  (word(p + 0x17ac) ? arena_motion_sample_flags(&enemy->motion.motion, p, 0x1ac, 10,
+                                                                2u * p[0x17c3], 4, 0)
+                                    :
+                                    /* A second Take after 25EDF4 can restart 0701 at zero HP.
         * Verify its existing landed call, without drawing another row. */
-       (word(p+0x16d0)==0x04200002u&&half(p+0x3ac)==0x208&&
-        (arena_motion_sample_flags(&enemy->motion.motion,p,0x380,5,2u*p[0x17c3],1,0x208)||
-         arena_motion_sample_flags(&enemy->motion.motion,p,0x388,5,2u*p[0x17c3],1,0x208))))):
-     (arena_leader_loss(enemy,player,p)||(word(p+0x17b4)==12?declined_unarmed_rise(enemy,p):
-     ((word(p+0x16d0)==0x04200002u||
-       side_pursuit_sample_owner(&enemy->motion.motion,p)||
-       /* Pursuit can retain 24200002 after the same SEQ100 double
-        * damage. Authenticate the incoming 150/18C instead of matching
-        * a room or relaxing the registered reinforcement profile. */
-       (word(p+0x16d0)==0x24200002u&&word(p+0x16c4)==2&&
-        (arena_motion_sample_flags(&enemy->motion.motion,p,0x150,10,2u*p[0x17c3],5,0x180)||
-         arena_motion_sample_flags(&enemy->motion.motion,p,0x18c,10,2u*p[0x17c3],4,0x900)))||
-       (reinforcement_md0(enemy,p)&&
-        arena_motion_sample_flags(&enemy->motion.motion,p,0x18c,10,2u*p[0x17c3],4,0x900)))&&
-      (half(p+0x3ac)&0x100u)&&owned_reaction_invocation(enemy)&&
-      em00_critical_loss(entry,&enemy->motion.motion,p)))))&&
-    registered_triangle_take(enemy,p)&&
-    !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
+                       (word(p + 0x16d0) == 0x04200002u && half(p + 0x3ac) == 0x208 &&
+                        (arena_motion_sample_flags(&enemy->motion.motion, p, 0x380, 5, 2u * p[0x17c3], 1,
+                                                   0x208) ||
+                         arena_motion_sample_flags(&enemy->motion.motion, p, 0x388, 5, 2u * p[0x17c3], 1,
+                                                   0x208)))))
+             : (arena_leader_loss(enemy, player, p) ||
+                (word(p + 0x17b4) == 12 ? declined_unarmed_rise(enemy, p) :
+                                        /* 2090C4 does not revoke a paid SEQ100 strike when pursuit
+      * survives the handoff. The same issued pair and exact debit
+      * own both the CORE01 callback and this first 253DE8. */
+                     (((word(p + 0x16d0) & ~0x20000000u) == 0x04200002u ||
+                       side_pursuit_sample_owner(&enemy->motion.motion, p) ||
+                       (reinforcement_md0(enemy, p) &&
+                        arena_motion_sample_flags(&enemy->motion.motion, p, 0x18c, 10, 2u * p[0x17c3], 4,
+                                                  0x900))) &&
+                      owned_reaction_invocation(enemy) &&
+                      em00_critical_loss(entry, &enemy->motion.motion, p))))) &&
+        registered_triangle_take(enemy, p) &&
+        !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0], &source) && source == player;
 }
 
 int gh_enemy_em03_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -11503,23 +11512,67 @@ static int md2_expired_guard_handoff(const gh_enemy_actor *enemy,const gh_hitare
     md2_guard_sample(m, p);
 }
 
-/* 430E5C sends Give12 to 20B05C. 20B190 restores saved HP.
- * Both unarmed guards restore even when Take temporarily clamped HP
- * to zero. Keep the separate attached profile nonlethal. */
-/* 20CB18 samples selector one before 20CC08 rejects Give07/12.
- * 20B168 makes a separate unit draw for rank three and above. */
-static gh_actor_motion_status guard_timer_roll(gh_game_init_state *init,uint8_t *p,
-    unsigned rank,int probe,uint32_t *frontier)
+/* 430E20 joins several Gives at 20B05C. Callers authenticate the
+ * published contact, then supply their continuation for a rear hit or
+ * the 274238 cue. Neither room nor motion row selects this branch. */
+enum guard_resolution { GUARD_REAR, GUARD_DONE, GUARD_RESTART };
+static gh_actor_motion_status resolve_guard_0020b05c(gh_enemy202_hit_call *call, gh_enemy_actor *enemy,
+                                                     const gh_title_player_view *player, unsigned rank,
+                                                     int tracked_cue, uint32_t invalid_geometry,
+                                                     enum guard_resolution *result, uint32_t *frontier)
 {
-    gh_game_mt random=init->random;
-    uint32_t draw;
-    if(probe&&gh_game_mt_next_0030f348(&random,&draw))return stop(frontier,0x31cfe0);
-    if(rank>=3){
-        if(gh_game_mt_next_0030f348(&random,&draw))return stop(frontier,0x31d000);
-        if(gh_frame_unit_bits_0030f518_word(draw)<=0x3f000000u)put(p+0x173c,0);
-    }
-    init->random=random;
+  const gh_enemy_entry *entry = &enemy->entry;
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  uint8_t *p = entry->object.view.bytes;
+  const float facing = number(p + 0x760), timer = number(p + 0x173c);
+  float from[3], to[3], angle;
+  if (!isfinite(facing) || !isfinite(timer) || !entry->object.view.alias_f0 || !player->alias_f0)
+    return stop(frontier, invalid_geometry);
+  memcpy(from, entry->object.view.alias_f0, sizeof(from));
+  memcpy(to, player->alias_f0, sizeof(to));
+  if (gh_player_target_angle_002da038(entry->b.boot_elf, entry->b.boot_elf_bytes, from, to,
+                                      number(p + 0x104), 3.1415927f, &angle, frontier))
+    return stop(frontier, 0x2da038);
+  /* The two comparisons deliberately disagree at exactly pi/2. */
+  if (fabsf(angle) > 1.5707964f || facing >= 1.5707964f) {
+    *result = GUARD_REAR;
     return GH_ACTOR_MOTION_OK;
+  }
+  const uint32_t status = word(p + 0x16d4);
+  if (status & 0x2000u) {
+    restore_counter_hp(p);
+    put(p + 0x16d4, status | 0x4000u);
+  } else if (timer <= 0) {
+    /* 20B1E8 refunds even a lethal Take without a probe or a cue. */
+    restore_counter_hp(p);
+    put(p + 0x2f4, 0x6f00u);
+  } else {
+    const unsigned give = half(body->bytes + 0x46);
+    if (tracked_cue && (call->counter.phase || call->counter.owner || call->counter.sound.model ||
+                        call->effect != (give == 7 ? 0 : give) || call->reacted))
+      return stop(frontier, 0x20b1b0);
+    /* 20CAC8 reads the live selector. Only selector one draws at
+         * 20CB18. 20B168 can then clear the timer before the suspended
+         * cue. The resume path must never repeat either draw or refund. */
+    gh_game_mt random = body->state->random;
+    uint32_t draw;
+    if (p[0x17bc] == 1 && gh_game_mt_next_0030f348(&random, &draw))
+      return stop(frontier, 0x31cfe0);
+    if (rank >= 3) {
+      if (gh_game_mt_next_0030f348(&random, &draw))
+        return stop(frontier, 0x31d000);
+      if (gh_frame_unit_bits_0030f518_word(draw) <= 0x3f000000u)
+        put(p + 0x173c, 0);
+    }
+    body->state->random = random;
+    restore_counter_hp(p);
+    *result = GUARD_RESTART;
+    return GH_ACTOR_MOTION_OK;
+  }
+  call->reacted = 1;
+  call->phase = 5;
+  *result = GUARD_DONE;
+  return GH_ACTOR_MOTION_OK;
 }
 
 /* 20D30C can select the same counter during a front recoil and an
@@ -11736,18 +11789,17 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
     const int placed=entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
         !entry->request.dependency_flags&&gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)&&
         gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model);
-    /* The same unarmed MD1 guard is published on 7C4 with or without
-     * bit 100. 20B05C tests facing and the timer in both cases. */
-    /* The first 7C4 block can be followed immediately by a second
-     * contact. 20B168 can clear the timer before its paused cue. */
-    const int north_md1=rank==5&&entry->b.work&&entry->b.work->room==0x101&&
-        !entry->request.entry_number&&half(body->bytes+0x46)==0x12&&
-        word(p+0x16d0)==0x04202402u&&p[0x17bc]==1&&p[0x17bd]==1&&
-        state==(resumed?0x01006900u:0x01016900u)&&registered_em03_guard_sample(enemy,p);
-    const int guard_md1=(rank==2||north_md1)&&md1&&entry->b.work&&
-        !entry->request.dependency_flags&&!enemy->timers.held&&!enemy->timers.loose&&
-        !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_stage&&
-        (word(p+0x16d0)&~0x100u)==0x04202402u;
+    /* 20AF18 selects the guard on bit 2000. The approach and pursuit
+     * bits survive 23AFD8 but do not select the reaction. 20B15C uses
+     * rank only for the optional timer draw after a frontal block. */
+    const int bare_md1 = md1 && entry->b.work && !entry->request.dependency_flags && !enemy->timers.held &&
+                         !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
+                         !enemy->timers.room_weapon_stage;
+    const int kick_guard = bare_md1 && rank >= 1 && rank <= 5 && half(body->bytes + 0x46) == 0x12 &&
+                           (word(p + 0x16d0) & ~0x20000100u) == 0x04202402u &&
+                           state == (resumed ? 0x01006900u : 0x01016900u);
+    /* The 3A4 exit and Give07 have independent sample contracts. */
+    const int guard_md1 = bare_md1 && rank == 2 && (word(p + 0x16d0) & ~0x100u) == 0x04202402u;
     /* A second Square on 7C4 takes the same selector-one probe as a
      * kick. 20CC04 rejects Give07 after the draw. Keep the issued
      * guard and the debited or refunded ledger across the 7C cue. */
@@ -11787,11 +11839,11 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         enemy->motion.motion.sequence_time>=0&&enemy->motion.motion.sequence_time<enemy->motion.motion.motion.frames&&
         owned_reaction_invocation_flags(enemy,0)&&
         arena_motion_sample(&enemy->motion.motion,p,0x3a4,10,0,0);
-    return (guard_md1||placed_guard||exit_guard||(rank==1&&word(p+0x16d0)==0x04202402u))&&
+    return (kick_guard||guard_md1||placed_guard||exit_guard||(rank==1&&word(p+0x16d0)==0x04202402u))&&
         (resumed?state==0x01006900u:exit_guard||(state&~0x01000000u)==0x00016900u)&&
         word(p+0x16d4)==0x08000000u&&
         p[0x1650]==entry->request.appearance&&isfinite(number(p+0x173c))&&
-        (!resumed||number(p+0x173c)>0||((north_md1||((rank==3||street_guard)&&placed_guard))&&!word(p+0x173c)))&&
+        (!resumed||number(p+0x173c)>0||(((kick_guard&&rank>=3)||((rank==3||street_guard)&&placed_guard))&&!word(p+0x173c)))&&
         registered_player_take(enemy,body,player,(md1||placed)?0x202:0x204)&&
         word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
         half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&
@@ -11830,42 +11882,21 @@ static gh_actor_motion_status em56_native_guard_hit(gh_enemy202_hit_call *call, 
 {
   uint8_t *p = enemy->entry.object.view.bytes;
   const gh_hitarea_object *body = &enemy->hitareas.units[0];
-  const float facing = number(p + 0x760), timer = number(p + 0x173c);
   if (!em56_native_guard_contact(enemy, player) || !rank || rank > 5 || body->state->heat[0x10] ||
-      word(player->bytes + 0x5fc) || !isfinite(facing) || !enemy->entry.object.view.alias_f0 ||
-      !player->alias_f0 || word(p + 0x17b4) != word(body->bytes + 0x4c) || !word(p + 0x17ac) ||
+      word(player->bytes + 0x5fc) ||
+      word(p + 0x17b4) != word(body->bytes + 0x4c) || !word(p + 0x17ac) ||
       word(p + 0x17ac) > half(p + 0x548) ||
       half(p + 0x54a) != (word(p + 0x17ac) > word(p + 0x17b4) ? word(p + 0x17ac) - word(p + 0x17b4) : 0))
     return stop(frontier, 0x20b05c);
-  float from[3], to[3], angle;
-  memcpy(from, enemy->entry.object.view.alias_f0, 12);
-  memcpy(to, player->alias_f0, 12);
-  const gh_enemy_entry_bindings *b = &enemy->entry.b;
-  if (gh_player_target_angle_002da038(b->boot_elf, b->boot_elf_bytes, from, to, number(p + 0x104),
-                                      3.1415927f, &angle, frontier))
-    return stop(frontier, 0x2da038);
-  if (fabsf(angle) > 1.5707964f || facing >= 1.5707964f)
+  enum guard_resolution result;
+  const gh_actor_motion_status rc =
+      resolve_guard_0020b05c(call, enemy, player, rank, 0, 0x20b05c, &result, frontier);
+  if (rc || result == GUARD_DONE)
+    return rc;
+  if (result == GUARD_REAR)
     return stop(frontier, 0x20b394);
-  if (word(p + 0x16d4) & 0x2000u) {
-    restore_counter_hp(p);
-    put(p + 0x16d4, word(p + 0x16d4) | 0x4000u);
-    call->reacted = 1;
-    call->phase = 5;
-    return GH_ACTOR_MOTION_OK;
-  }
-  if (timer > 0) {
-    const gh_actor_motion_status r = guard_timer_roll(body->state, p, rank, 0, frontier);
-    if (r)
-      return r;
-    restore_counter_hp(p);
-    call->phase = EM56_NATIVE_GUARD_CUE;
-    return finish_kind_one_counter(call, &enemy->entry, rank, COUNTER_ORDINARY, frontier);
-  }
-  restore_counter_hp(p);
-  put(p + 0x2f4, 0x6f00u);
-  call->reacted = 1;
-  call->phase = 5;
-  return GH_ACTOR_MOTION_OK;
+  call->phase = EM56_NATIVE_GUARD_CUE;
+  return finish_kind_one_counter(call, &enemy->entry, rank, COUNTER_ORDINARY, frontier);
 }
 static gh_actor_motion_status em56_live_square(gh_enemy202_hit_call *call, gh_enemy_actor *enemy,
                                                const gh_hitarea_object *body,
@@ -15434,83 +15465,41 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             const int lethal_guard=rank2_counter_retake&&approach_guard&&
                 word(p+0x17ac)>0&&word(p+0x17ac)<=half(p+0x548)&&
                 word(p+0x17b4)==word(body->bytes+0x4c)&&word(p+0x17ac)<=word(p+0x17b4);
-            const float facing=number(p+0x760),timer=number(p+0x173c);
-            if((!ordinary_guard&&!lethal_guard&&!half(p+0x54a))||(flags&0x12cu)||!isfinite(facing)||!isfinite(timer)||
-               !enemy->entry.object.view.alias_f0||!player->alias_f0)
+            if((!ordinary_guard&&!lethal_guard&&!half(p+0x54a))||(flags&0x12cu))
                 return stop(frontier,0x20b05c);
-            float from[3],to[3],angle;
-            memcpy(from,enemy->entry.object.view.alias_f0,sizeof(from));
-            memcpy(to,player->alias_f0,sizeof(to));
-            const gh_enemy_entry_bindings *binding=&enemy->entry.b;
-            if(gh_player_target_angle_002da038(binding->boot_elf,binding->boot_elf_bytes,
-                from,to,number(p+0x104),3.1415927f,&angle,frontier))return stop(frontier,0x2da038);
-            /* The unobserved rear branch remains a strict frontier instead
-             * of ignoring2000 and running D140's unrelated threshold. */
-            if(fabsf(angle)>1.5707964f||facing>=1.5707964f)
-                return stop(frontier,0x20b05c);
-            if(timer>0){
-                if(ordinary_guard&&(call->counter.phase||call->counter.owner||call->counter.sound.model||
-                   call->effect!=(effect==7?0:effect)||call->reacted))return stop(frontier,0x20b1b0);
-                /* 20CB08 sends selector 2 directly to 20CB2C, skipping
-                 * the selector 1 draw. Give07/12 fail at 20CC08.
-                 * At ranks 1/2, 274238 retains 173C and the 7C cue
-                 * precedes the single reset draw at 20B1C0. */
-                const gh_actor_motion_status roll=guard_timer_roll(body->state,p,rank,
-                    opening_skill && dependency == 0x20a ? p[0x17bc] == 1 : !em27_guard,frontier);
-                if(roll)return roll;
-                restore_counter_hp(p);
-                if(ordinary_guard){
-                    call->phase=ORDINARY_GUARD_CUE;
-                    return finish_kind_one_counter(call,&enemy->entry,rank,COUNTER_ORDINARY,frontier);
-                }
-                if(rank2_counter_retake){
-                    call->phase=DEFAULT_COUNTER_CALLEE;
-                    return finish_default_d140_counter(call,enemy,rank,frontier);
-                }
-                p[0x2f4]=p[0x2f6]=0;p[0x2f5]=0x69;p[0x2f7]=1;
-                call->phase=WEST_COUNTER_SOUND;
-                return finish_west_counter(call,enemy,frontier);
+            enum guard_resolution result;
+            const gh_actor_motion_status rc = resolve_guard_0020b05c(
+                call, enemy, player, rank, ordinary_guard, 0x20b05c, &result, frontier);
+            if (rc || result == GUARD_DONE)
+              return rc;
+            if (result == GUARD_REAR)
+              return stop(frontier, 0x20b05c);
+            if (ordinary_guard) {
+              call->phase = ORDINARY_GUARD_CUE;
+              return finish_kind_one_counter(call, &enemy->entry, rank, COUNTER_ORDINARY, frontier);
             }
-            /* B1E8 restores HP before selecting6F; no probe/cue/reset MT. */
-            restore_counter_hp(p);
-            p[0x2f4]=p[0x2f6]=p[0x2f7]=0;p[0x2f5]=0x6f;
-            call->reacted=1;call->phase=5;
-            return GH_ACTOR_MOTION_OK;
+            if (rank2_counter_retake) {
+              call->phase = DEFAULT_COUNTER_CALLEE;
+              return finish_default_d140_counter(call, enemy, rank, frontier);
+            }
+            put(p + 0x2f4, 0x01006900u);
+            call->phase = WEST_COUNTER_SOUND;
+            return finish_west_counter(call, enemy, frontier);
         }
         const int at0b_counter=r102_at0b_em02_punch(enemy,p,effect)&&half(p+0x2f4)==0x6900&&
             p[0x2f6]==1&&p[0x2f7]==1&&(behavior&0x2000u)&&!(behavior&0x804020u)&&
             !(status&0x182040u)&&!(flags&0x12cu)&&p[0x17bc]==1&&rank&&rank<=2;
         if(at0b_counter&&!body->state->heat[0x10]&&!word(player->bytes+0x5fc)){
-            const gh_enemy_entry_bindings *binding=&enemy->entry.b;
-            const gh_title_player_view *receiver=&enemy->entry.object.view;
-            float origin[3],target[3],angle;
-            const float face=number(p+0x760),timer=number(p+0x173c);
-            if(!isfinite(face)||!isfinite(timer)||!receiver->alias_f0||!player->alias_f0)
-                return stop(frontier,0x20b140);
-            memcpy(origin,receiver->alias_f0,sizeof(origin));
-            memcpy(target,player->alias_f0,sizeof(target));
-            if(gh_player_target_angle_002da038(binding->boot_elf,binding->boot_elf_bytes,
-                origin,target,number(p+0x104),3.1415927f,&angle,frontier))return stop(frontier,0x2da038);
-            if(fabsf(angle)<=1.5707964f&&face<1.5707964f){
-                if(timer>0){
-                    /* 20B140's original selector1 draw occurs before it rejects Give07. */
-                    uint32_t draw;
-                    if(gh_game_mt_next_0030f348(&body->state->random,&draw))
-                        return stop(frontier,0x31cfe0);
-                    restore_counter_hp(p);
-                    p[0x2f4]=p[0x2f6]=0;
-                    p[0x2f5]=0x69;
-                    p[0x2f7]=1;
-                    call->phase=stamp2_counter_cue;
-                    goto counter_cue;
-                }
-                restore_counter_hp(p);
-                p[0x2f4]=p[0x2f6]=p[0x2f7]=0;
-                p[0x2f5]=0x6f;
-                call->reacted=1;
-                call->phase=5;
-                return GH_ACTOR_MOTION_OK;
-            }
+          enum guard_resolution result;
+          const gh_actor_motion_status rc =
+              resolve_guard_0020b05c(call, enemy, player, rank, 0, 0x20b140, &result, frontier);
+          if (rc || result == GUARD_DONE)
+            return rc;
+          if (result == GUARD_RESTART) {
+            put(p + 0x2f4, 0x01006900u);
+            call->phase = stamp2_counter_cue;
+            goto counter_cue;
+          }
         }
         /* 20B3A8 skips the 0x800000 live bracing response at zero HP.
          * The registered standing receiver then uses the same dead-HP
@@ -15772,36 +15761,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             !word(player->bytes+0x5fc);
 
         if (guard_counter) {
-            /* HEADINGS computed 2DA038 against this same live Player. */
-            const float angle=number(p+0x760),timer=number(p+0x173c);
-            if(!isfinite(angle)||!isfinite(timer))return stop(frontier,0x20b394);
-            if(angle<1.5707964f){
-                if(status&0x2000u){
-                    restore_counter_hp(p);
-                    put(p+0x16d4,status|0x4000u);
-                    call->reacted=1;
-                    call->phase=5;
-                    return GH_ACTOR_MOTION_OK;
-                }
-                if(timer>0){
-                    /* 20CAC8 draws for probe 1, then rejects effect12 before
-                     * the timed 274238 counter is restarted. */
-                    const gh_actor_motion_status roll=guard_timer_roll(body->state,p,rank,p[0x17bc]==1,frontier);
-                    if(roll)return roll;
-                    restore_counter_hp(p);
-                    p[0x2f4]=p[0x2f6]=0;
-                    p[0x2f5]=0x69;
-                    p[0x2f7]=1;
-                    call->phase=WEST_COUNTER_SOUND;
-                    return finish_west_counter(call,enemy,frontier);
-                }
-                restore_counter_hp(p);
-                p[0x2f4]=p[0x2f6]=p[0x2f7]=0;
-                p[0x2f5]=0x6f;
-                call->reacted=1;
-                call->phase=5;
-                return GH_ACTOR_MOTION_OK;
-            }
+          enum guard_resolution result;
+          const gh_actor_motion_status rc =
+              resolve_guard_0020b05c(call, enemy, player, rank, 0, 0x20b394, &result, frontier);
+          if (rc || result == GUARD_DONE)
+            return rc;
+          if (result == GUARD_RESTART) {
+            put(p + 0x2f4, 0x01006900u);
+            call->phase = WEST_COUNTER_SOUND;
+            return finish_west_counter(call, enemy, frontier);
+          }
         }
         /* 20B140 accepts frontal Give07 and Give12 during the bosses' recovery.
          * 20CAC8 selector0 returns false without the earlier draw. */
@@ -15831,53 +15800,24 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              (boss_recover && triangle && registered_boss_guard_take(enemy, body, player, rank)) ||
              pressured_square);
         if(recover&&!body->state->heat[0x10]&&!word(player->bytes+0x5fc)){
-            const gh_enemy_entry_bindings *binding=&enemy->entry.b;
-            float from[3],to[3],angle;
-            const float facing=number(p+0x760),timer=number(p+0x173c);
-            if(!isfinite(facing)||!isfinite(timer)||!enemy->entry.object.view.alias_f0||!player->alias_f0)
-                return stop(frontier,0x20b140);
-            memcpy(from,enemy->entry.object.view.alias_f0,sizeof(from));
-            memcpy(to,player->alias_f0,sizeof(to));
-            if(gh_player_target_angle_002da038(binding->boot_elf,binding->boot_elf_bytes,from,to,
-               number(p+0x104),3.1415927f,&angle,frontier))return stop(frontier,0x2da038);
-            if(fabsf(angle)<=1.5707964f&&facing<1.5707964f){
-                if(boss_recover&&(status&0x2000u)){
-                    restore_counter_hp(p);
-                    put(p+0x16d4,status|0x4000u);
-                    call->reacted=1;
-                    call->phase=5;
-                    return GH_ACTOR_MOTION_OK;
-                }
-                if(timer>0){
-                    if(md2_guard&&(call->counter.phase||call->counter.owner||call->counter.sound.model||
-                       call->effect!=(effect==0x12?0x12:0)||call->reacted))return stop(frontier,0x20b1b0);
-                    /* 20B168 can clear the B74 timer before the cue.
-                     * The suspended cue never draws this roll again. */
-                    const gh_actor_motion_status roll=guard_timer_roll(body->state,p,rank,p[0x17bc]==1,frontier);
-                    if(roll)return roll;
-                    restore_counter_hp(p);
-                    if(md2_guard){
-                        call->phase=MD2_GUARD_CUE;
-                        return finish_kind_one_counter(call,&enemy->entry,rank,COUNTER_MD2_FRONT,frontier);
-                    }
-                    if(side_recover||r200_recover||r104_guard){
-                        /* 20B1B0 restarts 274238's variant-1 cue without
-                         * refreshing the timer while the 2000 flag is set. */
-                        p[0x2f4]=p[0x2f6]=0;
-                        p[0x2f5]=0x69;
-                        p[0x2f7]=1;
-                        call->phase=stamp2_counter_cue;
-                        goto counter_cue;
-                    }
-                    call->phase=EM0A_COUNTER_START;
-                    return em0a_counter_00274238(call,enemy,p,player,effect,rank,frontier);
-                }
-                restore_counter_hp(p);
-                p[0x2f4]=0;p[0x2f5]=0x6f;p[0x2f6]=p[0x2f7]=0;
-                call->reacted=1;
-                call->phase=5;
-                return GH_ACTOR_MOTION_OK;
+          enum guard_resolution result;
+          const gh_actor_motion_status rc =
+              resolve_guard_0020b05c(call, enemy, player, rank, md2_guard, 0x20b140, &result, frontier);
+          if (rc || result == GUARD_DONE)
+            return rc;
+          if (result == GUARD_RESTART) {
+            if (md2_guard) {
+              call->phase = MD2_GUARD_CUE;
+              return finish_kind_one_counter(call, &enemy->entry, rank, COUNTER_MD2_FRONT, frontier);
             }
+            if (side_recover || r200_recover || r104_guard) {
+              put(p + 0x2f4, 0x01006900u);
+              call->phase = stamp2_counter_cue;
+              goto counter_cue;
+            }
+            call->phase = EM0A_COUNTER_START;
+            return em0a_counter_00274238(call, enemy, p, player, effect, rank, frontier);
+          }
         }
         if(md2_guard||expired_guard||r104_guard)return stop(frontier,0x20b394); /* off-axis B74 probes */
         if(boss_guard_exit)return stop(frontier,0x20b390); /* off-axis exit */

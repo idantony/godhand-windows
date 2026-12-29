@@ -427,37 +427,129 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
  const gh_actor_motion_bindings mb={.model=live.model,.work=work,.resource=r.bytes,
    .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release,
    .sound=stamp9_6b_record_sound,.sound_context=&voice};
- *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
- put(p+0x2f4,0x1016900);p[0x17c3]=0;put(p+0x104,0);put(p+0x570,0xffff);put(p+0x5a8,0x3f800000);
- gh_actor_motion_call bind={0};
- int opened=gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+slot),word(r.bytes+slot+4),0,3,0,1);
- if(!opened)opened=gh_actor_motion_call_step_002a8578(&bind);
- if(opened)fprintf(stderr,"NORTH_GUARD md2%d bind%d pc%X stage%u pair%X/%X detail%u\n",
-   md2,opened,bind.frontier,bind.stage,word(r.bytes+slot),word(r.bytes+slot+4),m->detail);
- C(!opened&&bind.complete);
- put(p+0x548,(hp<<16)|(md2?148u:74u));put(p+0x17ac,0);put(p+0x17b4,0);
- put(p+0x16d0,side?0x24202402:carrier?0x04202602:0x04202402);put(p+0x16d4,0x08000000);
- put(p+0x54c,0);put(p+0x16e8,100);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);
- put(p+0x173c,0x41400000);put(p+0x760,0);p[0x17bc]=!md2;p[0x17bd]=1;
- p[0x17ca]=p[0x17cb]=0;put(p+0x3ac,0);
- m->sequence_time=2;m->sequence_window=0;m->step_dt=1;put(p+0x41c,0x40000000);put(p+0x430,0x40400000);
- const gh_game_mt before=init->random;gh_game_mt expected=before;uint32_t draw;
- gh_enemy202_hit_call hit={0};
- if(!md2)C(!gh_game_mt_next_0030f348(&expected,&draw));
- C(!gh_game_mt_next_0030f348(&expected,&draw));
- int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
- if(pc!=0x2cba48)fprintf(stderr,"NORTH_GUARD md2%d status%d pc%X stage%u hp%u\n",md2,rc,pc,hit.phase,word(p+0x548)>>16);
- C(rc&&pc==0x2cba48&&voice.calls==1&&!voice.bank&&voice.program==0x7c&&
-    word(p+0x17ac)==hp&&word(p+0x17b4)==12&&word(p+0x548)>>16==hp&&
-    word(p+0x2f4)==0x1006900&&!memcmp(&init->random,&expected,sizeof(expected)));
- m->original_call.candidate_offset+=4;
- C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&pc==0x274238&&voice.calls==1&&
-    !memcmp(&init->random,&expected,sizeof(expected)));
- m->original_call.candidate_offset-=4;voice.pause=0;
- C(!gh_game_mt_next_0030f348(&expected,&draw));
- C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&hit.phase==5);
- C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&voice.calls==2&&
-    word(p+0x548)>>16==hp&&p[0x17bf]==draw%3&&!memcmp(&init->random,&expected,sizeof(expected)));
+ const gh_game_mt before = init->random;
+ gh_game_mt expected = before;
+ uint32_t draw;
+ /* Reuse this registered MD1 and its published Give12 at every rank.
+  * 23AFD8 may retain pursuit bit 20000000 on the same 7C4 sample.
+  * MD2 keeps its existing rank/behavior and separate guard dispatch. */
+ for (unsigned trial = 0; trial < (md2 ? 1u : 10u); trial++) {
+   const unsigned rank = md2 ? (carrier ? 3u : 5u) : 1u + trial / 2;
+   const uint32_t pursuit = !md2 && (trial & 1) ? 0x20000000u : 0;
+   init->random = before;
+   voice = (stamp9_6b_sound_probe){.pause = 1};
+   *m = (gh_actor_motion){.b = mb, .bound = 1, .complete = 1};
+   live.model->motion_owner = m;
+   put(p + 0x2f4, 0x1016900);
+   p[0x17c3] = 0;
+   put(p + 0x104, 0);
+   put(p + 0x570, 0xffff);
+   put(p + 0x5a8, 0x3f800000);
+   gh_actor_motion_call bind = {0};
+   int opened = gh_actor_motion_call_open_parameters_002a8578(&bind, m, &mb, word(r.bytes + slot),
+                                                              word(r.bytes + slot + 4), 0, 3, 0, 1);
+   if (!opened)
+     opened = gh_actor_motion_call_step_002a8578(&bind);
+   if (opened)
+     fprintf(stderr, "NORTH_GUARD md2%d bind%d pc%X stage%u pair%X/%X detail%u\n", md2, opened,
+             bind.frontier, bind.stage, word(r.bytes + slot), word(r.bytes + slot + 4), m->detail);
+   C(!opened && bind.complete);
+   put(p + 0x548, (hp << 16) | (md2 ? 148u : 74u));
+   put(p + 0x17ac, 0);
+   put(p + 0x17b4, 0);
+   put(p + 0x16d0, (side ? 0x24202402u : carrier ? 0x04202602u : 0x04202402u) | pursuit);
+   put(p + 0x16d4, 0x08000000);
+   put(p + 0x54c, 0);
+   put(p + 0x16e8, 100);
+   put(p + 0x16ec, 0);
+   put(p + 0x1734, 0);
+   put(p + 0x1740, 0);
+   put(p + 0x173c, 0x41400000);
+   put(p + 0x760, 0);
+   p[0x17bc] = !md2;
+   p[0x17bd] = 1;
+   p[0x17ca] = p[0x17cb] = 0;
+   put(p + 0x3ac, 0);
+   m->sequence_time = 2;
+   m->sequence_window = 0;
+   m->step_dt = 1;
+   put(p + 0x41c, 0x40000000);
+   put(p + 0x430, 0x40400000);
+   expected = before;
+   gh_enemy202_hit_call hit = {0};
+   if (!md2)
+     C(!gh_game_mt_next_0030f348(&expected, &draw));
+   if (rank >= 3)
+     C(!gh_game_mt_next_0030f348(&expected, &draw));
+   int rc = gh_enemy202_hit_0020a178(&hit, enemy, &player, rank, &pc);
+   if (pc != 0x2cba48)
+     fprintf(stderr, "NORTH_GUARD md2%d status%d pc%X stage%u hp%u\n", md2, rc, pc, hit.phase,
+             word(p + 0x548) >> 16);
+   C(rc && pc == 0x2cba48 && voice.calls == 1 && !voice.bank && voice.program == 0x7c &&
+     word(p + 0x17ac) == hp && word(p + 0x17b4) == 12 && word(p + 0x548) >> 16 == hp &&
+     word(p + 0x2f4) == 0x1006900 && !memcmp(&init->random, &expected, sizeof(expected)));
+   m->original_call.candidate_offset += 4;
+   C(gh_enemy202_hit_0020a178(&hit, enemy, &player, rank, &pc) && pc == 0x274238 && voice.calls == 1 &&
+     !memcmp(&init->random, &expected, sizeof(expected)));
+   m->original_call.candidate_offset -= 4;
+   /* A paused cue reauthenticates the issued guard, Take ledger,
+  * unarmed owner and finite timer before another sound or draw. */
+   if (!md2) {
+     uint8_t *guard_saved = malloc(actor->view.size);
+     C(guard_saved);
+     memcpy(guard_saved, p, actor->view.size);
+     const gh_actor_motion guard_motion = *m;
+     for (unsigned bad = 0; bad < 11; bad++) {
+       unsigned bad_rank = rank;
+       switch (bad) {
+       case 0:
+         put(p + 0x16d0, word(p + 0x16d0) | 0x80000000u);
+         break;
+       case 1:
+         put(p + 0x16d4, 0);
+         break;
+       case 2:
+         put(p + 0x2f4, 0x01006901);
+         break;
+       case 3:
+         put(p + 0x17b4, 11);
+         break;
+       case 4:
+         put(p + 0x17ac, hp - 1);
+         break;
+       case 5:
+         put(p + 0x173c, 0x7fc00000);
+         break;
+       case 6:
+         p[0x1650] ^= 1;
+         break;
+       case 7:
+         m->b.resource_bytes = 0;
+         break;
+       case 8:
+         m->original_call.motion_offset += 4;
+         break;
+       case 9:
+         bad_rank = 0;
+         break;
+       case 10:
+         bad_rank = 6;
+         break;
+       }
+       C(gh_enemy202_hit_0020a178(&hit, enemy, &player, bad_rank, &pc) && pc == 0x274238 &&
+         voice.calls == 1 && !memcmp(&init->random, &expected, sizeof(expected)));
+       memcpy(p, guard_saved, actor->view.size);
+       *m = guard_motion;
+     }
+     free(guard_saved);
+   }
+   voice.pause = 0;
+   C(!gh_game_mt_next_0030f348(&expected, &draw));
+   C(!gh_enemy202_hit_0020a178(&hit, enemy, &player, rank, &pc) && hit.phase == 5);
+   C(!gh_enemy202_hit_0020a178(&hit, enemy, &player, rank, &pc) && voice.calls == 2 &&
+     word(p + 0x548) >> 16 == hp && p[0x17bf] == draw % 3 &&
+     !memcmp(&init->random, &expected, sizeof(expected)));
+ }
  /* 20DA68 still sees the saved two HP. Run both outcomes of the
   * selector-one draw on the issued 5E0 sample, then retry the same hit. */
  if(!md2)for(unsigned recover=0;recover<2;recover++){
@@ -3030,6 +3122,88 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
  memcpy(saved,p,actor->view.size);memcpy(packet,body->bytes,sizeof(packet));memcpy(heat,init->heat,sizeof(heat));
  gh_title_player_view **source=&init->hitarea_native->last_hit_actors[body->index],*old=*source;
  uint8_t *score=entry->b.save.bytes+0x1c;const uint32_t old_score=word(score);
+ /* A registered plain MD0 keeps its interrupted short-attack C1
+  * while 253DE8 consumes a SEQ100-amplified Give12. Pursuit belongs
+  * to the action, independently of the occurrence's room/appearance.
+  * The actual 150/154 pair owns frames21/22 and its SEQ100 interval. */
+ {
+   unsigned amplified_samples = 0;
+   for (unsigned pursuit = 0; pursuit < 2; pursuit++) {
+     const unsigned row_id = 0x150;
+     memcpy(p, saved, actor->view.size);
+     memcpy(init->heat, heat, sizeof(heat));
+     init->heat[0x10] = 0;
+     *source = &player;
+     put(body->bytes + 0x40, 0);
+     put(body->bytes + 0x44, 0x0012000a);
+     put(body->bytes + 0x4c, 12);
+     put(body->bytes + 0x60, 3);
+     put(p + 0x2f4, 0x11500);
+     put(p + 0x548, 74u << 16 | 74u);
+     put(p + 0x16c4, 0);
+     put(p + 0x16d0, 0x04200002u | (pursuit ? 0x20000000u : 0));
+     put(p + 0x16d4, 0x08000000);
+     put(p + 0x16ec, 0);
+     p[0x17c3] = 0;
+     p[0x17b8] = 1;
+     put(p + 0x570, 0xffff);
+     put(p + 0x104, 0);
+     turn_release_probe release = {0};
+     *m = (gh_actor_motion){.bound = 1,
+                            .complete = 1,
+                            .b = {.model = live.model,
+                                  .work = work,
+                                  .resource = r.bytes,
+                                  .resource_bytes = r.file_extent,
+                                  .ik_globals = &ik,
+                                  .effect = turn_release,
+                                  .context = &release}};
+     live.model->motion_owner = m;
+     gh_actor_motion_call bind = {0};
+     C(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, word(r.bytes + row_id),
+                                                      word(r.bytes + row_id + 4), 0, 10, 0, 1) &&
+       !gh_actor_motion_call_step_002a8578(&bind) && bind.complete);
+     for (unsigned frame = 21; frame <= 22; frame++) {
+       const float sample = (float)frame;
+       put(p + 0x2f4, 0x11500);
+       put(p + 0x444, 0x3f800000);
+       put(p + 0x3a8, 0x3f800000);
+       memcpy(p + 0x430, &sample, 4);
+       C(!gh_actor_motion_sequence_002c7fd0(m, 1, GH_STATIC_BINARY32_REFERENCE, &pc));
+       C((word(p + 0x3ac) & 0x100u) != 0);
+       amplified_samples++;
+       put(p + 0x2f4, 0x701);
+       put(p + 0x548, 50u << 16 | 74u);
+       put(p + 0x17ac, 74);
+       put(p + 0x17b4, 24);
+       p[0x17b0] = 14;
+       memcpy(p + 0x17ca, &(uint16_t){9}, 2);
+       const gh_game_mt before = init->random;
+       C(gh_enemy_em00_unarmed_knockdown(enemy, &player));
+       put(p + 0x17ac, 73);
+       C(!gh_enemy_em00_unarmed_knockdown(enemy, &player));
+       put(p + 0x17ac, 74);
+       put(body->bytes + 0x4c, 24);
+       C(!gh_enemy_em00_unarmed_knockdown(enemy, &player));
+       put(body->bytes + 0x4c, 12);
+       m->original_call.candidate_offset++;
+       C(!gh_enemy_em00_unarmed_knockdown(enemy, &player));
+       m->original_call.candidate_offset--;
+       *source = NULL;
+       C(!gh_enemy_em00_unarmed_knockdown(enemy, &player));
+       *source = &player;
+       C(!memcmp(&before, &init->random, sizeof(before)) && word(p + 0x548) == (50u << 16 | 74u));
+     }
+   }
+   C(amplified_samples == 4);
+   memcpy(p, saved, actor->view.size);
+   memcpy(body->bytes, packet, sizeof(packet));
+   memcpy(init->heat, heat, sizeof(heat));
+   *source = old;
+   *m = original;
+   live.model->motion_owner = owner_motion;
+   live.model->blend_globals = previous_blend;
+ }
  if(side){
   check_r101_fall_parts(live,actor,effects);
   /* Same published Give12, including an interrupted linked pair.

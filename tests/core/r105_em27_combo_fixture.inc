@@ -1916,7 +1916,17 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   const uint32_t prior_mode=word(a+0x16c4);
   put(a+0x16d0,0x24200002);put(a+0x16c4,2);
   C(gh_enemy_em00_unarmed_knockdown(enemy,&player));
-  put(a+0x16c4,0);C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));put(a+0x16c4,2);
+  /* The retained SEQ100 debit and issued attack own 253DE8 even
+   * after the AI mode changes; pursuit does not require mode2. */
+  const gh_game_mt before_recovery = b->entry.init->random;
+  put(a + 0x16c4, 0);
+  C(gh_enemy_em00_unarmed_knockdown(enemy, &player));
+  C(word(a + 0x17ac) == 74 && word(a + 0x17b4) == 24 && (word(a + 0x548) >> 16) == 50 &&
+    !memcmp(&before_recovery, &b->entry.init->random, sizeof(before_recovery)));
+  put(a + 0x17ac, 73);
+  C(!gh_enemy_em00_unarmed_knockdown(enemy, &player));
+  put(a + 0x17ac, 74);
+  put(a + 0x16c4, 2);
   m->original_call.release_previous=0;C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));
   m->original_call.release_previous=1;
   const gh_actor_motion saved_attack=*m;

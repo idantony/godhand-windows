@@ -68,19 +68,6 @@ static int md0_skill_binding(const gh_enemy_actor *enemy)
          !word(p + 0x6f0) && p[0x17c3] <= 1;
 }
 
-static int md0_strike_sample(const gh_actor_motion *m, const uint8_t *p, unsigned flags)
-{
-  const unsigned side = 2u * p[0x17c3];
-  /* 21A538 selects a row; 21F658 chooses the sequence. The original
-   * pair survives the timer pass, HP debit and reaction mode switch. */
-  unsigned variant;
-  const gh_em27_short_attack *row = gh_em27_short_pair(m->b.resource, m->b.resource_bytes, m->motion.offset,
-                                                       m->sequence_offset, &variant);
-  return row && m->motion.frames == row->frames &&
-         arena_motion_sample_pair(m, p, row->row, row->row + 4 + 4 * variant, 10, side, row->intervals,
-                                  flags);
-}
-
 static int md1_strike_sample(const gh_actor_motion *m, const uint8_t *p, unsigned flags)
 {
   size_t sequence;
