@@ -732,6 +732,14 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
        0x24200002, 0x08001000, 930, 940, 10, 0x101, 920},
       {"PASS R104 skill37 on braced B0C rise after wall damage", 0xb0c, 76, 10, 0, 8, 0x10d01, 0x24a00002,
        0x08001000, 950, 980, 20, 0x10d01, 940},
+      {"PASS R104 skill37 during stunned 9D8 pays ten and selects heavy recoil", 0x9d8, 91, 2, 0x40000000,
+       0, 0x10101, 0x24200082, 0x08001000, 850, 860, 10, 0x301, 840},
+      {"PASS R104 skill37 on braced B0C with live stun and prior wall damage", 0xb0c, 76, 10, 0x3f800000, 8,
+       0x10d01, 0x24a00082, 0x08001000, 830, 850, 10, 0x10d01, 820},
+      {"PASS R104 skill37 after B0C brace expires with stun still active", 0xb0c, 76, 10, 0x42480000, 0,
+       0x10d01, 0x24200082, 0x08001000, 810, 820, 10, 0x301, 800},
+      {"PASS R104 skill37 on the last 1A58 grab interval", 0x1a58, 73, 10, 0x428e0000, 0x10, 0x14b00,
+       0x24200002, 0x08001000, 720, 730, 10, 0x101, 710},
   };
   for (unsigned scenario = 0; scenario < sizeof(skill37_cases) / sizeof(skill37_cases[0]); scenario++) {
     const struct skill37_case *c = &skill37_cases[scenario];
@@ -760,7 +768,7 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     wr(p + 0x1734, 0);
     wr(p + 0x1740, 0);
     wr(p + 0x173c, 0xbeb91480);
-    wr(p + 0x17cc, 0);
+    wr(p + 0x17cc, (c->behavior & 0x80u) ? 0x43140000u : 0u);
     wr(p + 0x17ac, c->prior);
     wr(p + 0x17b4, c->power);
     wr(p + 0x17a4, 20);

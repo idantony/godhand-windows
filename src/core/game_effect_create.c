@@ -1109,9 +1109,34 @@ int gh_effect_r103_md1_stun_owner(const gh_actor_model *model, const gh_title_pl
          p[0x1651] == e->request.entry_number;
 }
 
+/* CORE04 retains its actor-owned MD after hurt/stun C1 replacement.
+ * Marked admission keeps the original registry/resource epoch until retirement. */
+int gh_effect_r104_stun_owner(const gh_actor_model *model, const gh_title_player_view *actor)
+{
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!e || !m || !actor || !actor->bytes || actor->size < 0x1978 || actor != &e->object.view ||
+      model != &e->initialize.model.model || model->root.bytes != actor->bytes ||
+      model->root.alias_f0 != actor->alias_f0 || !model->work || e->b.work != model->work ||
+      model->part_count != 42 || model->part_count != model->parts_allocated || m->b.model != model ||
+      m->b.work != model->work || !gh_enemy203_is_r104_entry(&e->request, model->work->room) ||
+      !(gh_enemy_entry_model_has_registered_resource(model) ||
+        gh_enemy_entry_model_has_marked_resource(model)) ||
+      e->resource.kind != 0x203 || !e->resource.file_extent_known || e->resource.file_extent != 3368832u ||
+      e->resource.file_extent > e->resource.size || m->b.resource != e->resource.bytes ||
+      m->b.resource_bytes != e->resource.file_extent || m->b.borrowed_resource_owner ||
+      m->b.borrowed_resource_entry || m->b.borrowed_resource_pools || m->b.borrowed_resource_handle ||
+      m->b.borrowed_resource_snapshot_known)
+    return 0;
+  const uint8_t *p = actor->bytes;
+  return actor->original_vtable214 == 0x4479c8 && w(p + 0x214) == 0x4479c8 && h(p + 0x2fe) == 0x203 &&
+         w(p + 0x564) == 0x250 && w(p + 0x1648) == 0x250 && !w(p + 0x164c) && !h(p + 0x640) && !p[0x1650] &&
+         !p[0x1651];
+}
+
 static int registered_typed_stun_owner(const gh_actor_model *model, const gh_title_player_view *actor)
 {
-  return gh_effect_r103_md1_stun_owner(model, actor) ||
+  return gh_effect_r104_stun_owner(model, actor) || gh_effect_r103_md1_stun_owner(model, actor) ||
          gh_effect_registered_em26_stun_owner(model, actor) ||
          gh_effect_registered_native276_stun_owner(model, actor);
 }
@@ -1200,6 +1225,27 @@ gh_effect_status gh_effect_create_registered_em26_stun_part4_00306900(gh_effect_
   float timer;
   memcpy(&timer, actor->bytes + 0x17cc, 4);
   if (!isfinite(timer) || !(timer > 0))
+    return GH_EFFECT_UNSUPPORTED;
+  return create_registered_stun_part4(c, actor, model);
+}
+
+gh_effect_status gh_effect_create_r104_stun_part4(gh_effect_create_call *c,
+                                                  const gh_title_player_view *actor,
+                                                  const gh_actor_model *model)
+{
+  if (!gh_effect_r104_stun_owner(model, actor))
+    return GH_EFFECT_UNSUPPORTED;
+  const gh_actor_motion *m = model->motion_owner;
+  const uint8_t *p = actor->bytes;
+  float timer;
+  memcpy(&timer, p + 0x17cc, 4);
+  const unsigned hp = h(p + 0x54a);
+  if (!hp || hp > h(p + 0x548) || w(p + 0x17ac) != hp + 10u || w(p + 0x17ac) > h(p + 0x548) ||
+      w(p + 0x17b4) != 10 || w(p + 0x2f4) != 0x10101u || h(p + 0x3ac) ||
+      (w(p + 0x16d0) & ~0x80u) != 0x24200002u || w(p + 0x16d4) != 0x08001000u || !isfinite(timer) ||
+      !(timer > 0) || !gh_actor_motion_r104_wall_call(m, 2) || !gh_actor_motion_r104_wall_row(m, 0x9d8) ||
+      m->motion.frames != 91 || !isfinite(m->sequence_time) || m->sequence_time < 0 ||
+      m->sequence_time >= 91)
     return GH_EFFECT_UNSUPPORTED;
   return create_registered_stun_part4(c, actor, model);
 }
@@ -16517,11 +16563,18 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
  }
  const int arena_stun=r103_em0a_effect_actor(actor)&&w(actor->bytes+0x2f4)==0x00040202u&&
     !h(actor->bytes+0x54a)&&(w(actor->bytes+0x250)&0xe0008000u)==0xe0000000u;
- const int em26_stun_actor = actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 &&
-                             w(actor->bytes + 0x214) == 0x4479c8 &&
-                             ((w(actor->bytes + 0x564) == 0x226 &&
-                               (h(actor->bytes + 0x2fe) == 0x276 || h(actor->bytes + 0x2fe) == 0x21d)) ||
-                              (w(actor->bytes + 0x564) == 0x276 && h(actor->bytes + 0x2fe) == 0x276));
+ /* Only typed CORE04 metadata minted from this original R104 owner may detach. */
+ const int r104_stun_actor = actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 &&
+                             w(actor->bytes + 0x214) == 0x4479c8 && h(actor->bytes + 0x2fe) == 0x203 &&
+                             w(actor->bytes + 0x564) == 0x250 && w(actor->bytes + 0x1648) == 0x250 &&
+                             !w(actor->bytes + 0x164c) && !h(actor->bytes + 0x640) &&
+                             !actor->bytes[0x1650] && !actor->bytes[0x1651];
+ const int em26_stun_actor =
+     r104_stun_actor || (actor->size >= 0x1978 && actor->original_vtable214 == 0x4479c8 &&
+                         w(actor->bytes + 0x214) == 0x4479c8 &&
+                         ((w(actor->bytes + 0x564) == 0x226 &&
+                           (h(actor->bytes + 0x2fe) == 0x276 || h(actor->bytes + 0x2fe) == 0x21d)) ||
+                          (w(actor->bytes + 0x564) == 0x276 && h(actor->bytes + 0x2fe) == 0x276)));
  const int side_stun=r101_side_em00_effect_actor(actor)&&w(actor->bytes+0x2f4)==0x00040202u&&
  !h(actor->bytes+0x54a)&&(w(actor->bytes+0x250)&0xe0008000u)==0xe0000000u;
 if ((em26_stun_actor || arena_stun || side_stun || r101_wave4_em27_actor(actor) ||

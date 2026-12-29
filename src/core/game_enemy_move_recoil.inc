@@ -13,8 +13,9 @@ static int registered_r104_critical19_recoil(const gh_enemy202_move *s, const ui
       s->runtime.hitareas != &e->hitareas || s->runtime.timers != &e->timers ||
       e->entry.object.view.bytes != p || !s->runtime.bindings || !s->runtime.bindings->canonical_rate ||
       !gh_actor_motion_r104_wall_resource(&m->b) || invalid_registered_motion_witness(s) ||
-      half(p + 0x2f4) != 0x301 || p[0x2f6] > 3 || p[0x2f7] || !positive_hp(p) || word(p + 0x17b4) != 20 ||
-      word(p + 0x17ac) != half(p + 0x54a) + 20u || word(p + 0x17ac) > half(p + 0x548) || !e->entry.b.init ||
+      half(p + 0x2f4) != 0x301 || p[0x2f6] > 3 || p[0x2f7] || !positive_hp(p) ||
+      (word(p + 0x17b4) != 20 && word(p + 0x17b4) != 10) ||
+      word(p + 0x17ac) != half(p + 0x54a) + word(p + 0x17b4) || word(p + 0x17ac) > half(p + 0x548) || !e->entry.b.init ||
       e->entry.b.init->heat[0x10])
     return 0;
   if (!s->state1_phase && !p[0x2f6])
@@ -1078,7 +1079,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
     const gh_title_player_view *actor=&entry->object.view;
     uint32_t pc=0;
     const int r104 = s->enemy && gh_enemy203_is_r104_entry(&entry->request, entry->b.work->room);
-    const int r10419 = r104 && word(p + 0x17b4) == 20;
+    const int r10419 = r104 && (word(p + 0x17b4) == 20 || word(p + 0x17b4) == 10);
     if (r10419 && !registered_r104_critical19_recoil(s, p))
       return stop(s, 0x24f638, GH_ACTOR_MOTION_UNSUPPORTED);
     const int em03 = r104 && (word(p + 0x17b4) == 80 || r10419);

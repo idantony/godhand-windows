@@ -415,10 +415,16 @@ static int registered_md2_front_stun_motion(const gh_enemy202_move *s,const uint
     const gh_actor_motion *motion=s->runtime.motion;
     const gh_actor_motion_bindings *b=&motion->b;
     const gh_actor_motion_invocation *call=&motion->original_call;
+    /* 24DA80 also binds 9D0/9D8 on the R104 EM03. A paid Give19 can
+     * fill the stun gauge. Keep 24E330's wait countdown on the last
+     * frame even when 270C78 has just selected the next action. */
+    const int em03 = gh_actor_motion_r104_wall_call(motion, 2) && word(p + 0x17b4) == 10 &&
+                     word(p + 0x17ac) == half(p + 0x54a) + 10u && word(p + 0x17ac) <= half(p + 0x548) &&
+                     (word(p + 0x2f4) == 0x10101u || word(p + 0x2f4) == 0xf01u);
     if(b->model!=&s->runtime.entry->initialize.model.model||b->model->motion_owner!=motion||
        b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
        b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
-       (!gh_actor_motion_registered_em0a_resource(b)&&!arena_md2_recovery_actor(s,p,0x9e0))||!motion->complete||
+       (!em03&&!gh_actor_motion_registered_em0a_resource(b)&&!arena_md2_recovery_actor(s,p,0x9e0))||!motion->complete||
        motion->motion.size!=b->resource_bytes||!call->complete||!call->release_previous||
        call->model!=b->model||call->work!=b->work||call->resource!=b->resource||
        call->resource_bytes!=b->resource_bytes||call->motion_offset!=motion->motion.offset||

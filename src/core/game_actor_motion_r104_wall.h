@@ -38,7 +38,11 @@ static inline int gh_actor_motion_r104_wall_ledger(const gh_actor_motion_binding
  const unsigned prior = gh_r104_wall_word(p + 0x17ac), power = gh_r104_wall_word(p + 0x17b4);
  if ((extra && extra != 10) || !prior || prior > gh_r104_wall_half(p + 0x548))
    return 0;
- if (power != 80 && !(power == 20 && prior > power + extra))
+ const unsigned action = gh_r104_wall_half(p + 0x2f4);
+ const int stunned = power == 10 &&
+                     (action == 0x301u || action == 0x401u || (action == 0xd01u && extra == 10)) &&
+                     (gh_r104_wall_word(p + 0x16d0) & 0x80u);
+ if (power != 80 && !((power == 20 || stunned) && prior > power + extra))
    return 0;
  const unsigned loss = power + extra;
  return gh_r104_wall_half(p + 0x54a) == (prior > loss ? prior - loss : 0);
@@ -50,6 +54,24 @@ static inline int gh_r104_skill37_recovery(const gh_actor_motion *m)
   if (!m || !gh_actor_motion_r104_wall_resource(&m->b))
     return 0;
   const uint8_t *p = m->b.model->root.bytes;
+  /* 2508D8 has written 0D01 before the terrain tail. The ten-point
+   * stunned reaction paid a separate ten on the wall. Check the last
+   * landing or the new rise before accepting that two-part debit. */
+  if (gh_r104_wall_word(p + 0x17b4) == 10 && gh_r104_wall_half(p + 0x2f4) == 0xd01 && !p[0x2f7] &&
+      p[0x2f6] <= 1 && gh_actor_motion_r104_wall_ledger(&m->b, 10)) {
+    const int rising = p[0x2f6] == 1;
+    const size_t first = rising ? 0xb04 : 0xa38;
+    const size_t last = rising ? 0xb14 : 0xa58;
+    if (m->b.resource_bytes < last + 8 || m->flags != 2u * p[0x17c3] ||
+        m->blend_frames != (rising ? 10 : 3) ||
+        !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, !rising, 0))
+      return 0;
+    for (size_t row = first; row <= last; row += rising ? 8u : 0x20u)
+      if (m->motion.offset == gh_r104_wall_word(m->b.resource + row) &&
+          m->sequence_offset == gh_r104_wall_word(m->b.resource + row + 4))
+        return 1;
+    return 0;
+  }
   /* A second Give19 during the retained B0C replaces the initial
    * heavy debit. Only that issued rise can continue at power10. */
   if (gh_r104_wall_word(p + 0x17b4) == 10) {
@@ -173,7 +195,7 @@ static inline int gh_r104_critical_recoil(const gh_actor_motion *m)
     return 0;
   const uint8_t *p = m->b.model->root.bytes;
   return gh_r104_wall_half(p + 0x2f4) == 0x301 && p[0x2f6] <= 2 && !p[0x2f7] &&
-         gh_r104_wall_word(p + 0x17b4) == 20 && gh_actor_motion_r104_wall_ledger(&m->b, 0) &&
+         gh_r104_wall_word(p + 0x17b4) != 80 && gh_actor_motion_r104_wall_ledger(&m->b, 0) &&
          (gh_actor_motion_r104_wall_row(m, 0x9f8) || gh_actor_motion_r104_wall_row(m, 0xa00) ||
           gh_actor_motion_r104_wall_row(m, 0xa08));
 }

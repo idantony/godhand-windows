@@ -178,7 +178,8 @@ static int r104_skill37_rise(const gh_enemy_actor *enemy, const uint8_t *p, int 
   const unsigned seq = half(p + 0x3ac);
   /* After frame 45, SEQ8 and the brace have both expired. 20C484
    * can replace the action before the caller retires this rise. */
-  const int braced = seq == 8 && behavior == 0x24a00002u && state == 0x10d01u;
+  const int stunned = behavior == 0x24a00082u && isfinite(number(p+0x17cc)) && number(p+0x17cc)>0;
+  const int braced = seq == 8 && (behavior == 0x24a00002u || stunned) && state == 0x10d01u;
   const int exposed = !seq && behavior == 0x24200002u && state == (post == 1 ? 0x101u : 0x10d01u);
   if ((!braced && !exposed) || word(p + 0x16d4) != 0x08001000u || m->motion.frames != 76 ||
       !registered_reaction_call(&enemy->entry, m, 2u, 0) ||
@@ -190,7 +191,7 @@ static int r104_skill37_rise(const gh_enemy_actor *enemy, const uint8_t *p, int 
   if (post == 2)
     return saved == hp && (power == 20 || power == 10);
   if (power == 10)
-    return saved == hp + 10;
+    return saved == hp + 10 || (!post && stunned && saved == hp + 20);
   return !post && power == 20 && (saved == hp + 20 || saved == hp + 30);
 }
 
@@ -212,10 +213,39 @@ static uint32_t r104_skill37_action(const gh_actor_motion *m, const uint8_t *p)
   }
   if (r104_released_ranged_sample(m, p))
     return 0x12300u;
+  /* On the last 1A58 interval the grab has lost its brace. The
+   * original Give19 can replace 4B with a front recoil before C1 changes. */
+  if (word(p + 0x16d0) == 0x24200002u && word(p + 0x16d4) == 0x08001000u && half(p + 0x3ac) == 0x10 &&
+      m->blend_frames == 10 && m->motion.frames == 73 && r104_square_track(m, p, R104_GRAB))
+    return 0x14b00u;
   if (m->blend_frames == 10 && word(p + 0x16d0) == 0x24200002u && word(p + 0x16d4) == 0x08001400u &&
       r104_square_track(m, p, R104_MELEE))
     return 0x11500u;
   return 0;
+}
+
+/* 20C288 calls 26F1D8 before checking SEQ100. A live stun selects
+ * 0301 on the original power10 debit. Both the interrupted front
+ * reaction and 25821C's ADC can have the same actor-owned marker. */
+static int r104_stunned19_sample(const gh_enemy_actor *enemy, const uint8_t *p, int post)
+{
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const unsigned state = word(p + 0x2f4), hp = half(p + 0x54a), saved = word(p + 0x17ac);
+  if (!hp || saved > half(p + 0x548) || word(p + 0x17b4) != 10 || half(p + 0x3ac) ||
+      word(p + 0x16d0) != 0x24200082u || word(p + 0x16d4) != 0x08001000u || !isfinite(number(p + 0x17cc)) ||
+      number(p + 0x17cc) <= 0 || saved != (post == 2 ? hp : hp + 10u) || (post == 1 && state != 0x301u))
+    return 0;
+  /* During B0C, the brace and SEQ8 expire before the stun timer.
+   * 20C290 still sees the live stun after 20B394 stops guarding. */
+  if (gh_actor_motion_r104_wall_row(m, 0xb0c))
+    return (post == 1 || state == 0x10d01u) && m->motion.frames == 76 &&
+           registered_reaction_call(&enemy->entry, m, 2u, 0) &&
+           arena_motion_sample_pair(m, p, 0xb0c, 0xb10, 10, 2u * p[0x17c3], 2, 0);
+  if (m->blend_frames == 2)
+    return (post == 1 || state == 0x10101u) && gh_actor_motion_r104_wall_row(m, 0x9d8) &&
+           r104_front_clip(m, p);
+  return (post == 1 || state == 0x10f01u) && gh_actor_motion_r104_wall_call(m, 3) &&
+         m->motion.frames == 111 && arena_motion_sample_pair(m, p, 0xadc, 0xae0, 3, 2u * p[0x17c3], 0, 0);
 }
 
 /* Original R104203/250 Give19 from PL00's equipped37. The shared
@@ -230,6 +260,8 @@ static int r104_combo19_take(const gh_enemy_actor *enemy, const gh_title_player_
   const uint8_t *p = enemy->entry.object.view.bytes;
   if (!gh_actor_motion_r104_wall_resource(&m->b))
     return 0;
+  if (word(p + 0x16d0) == 0x24200082u)
+    return r104_stunned19_sample(enemy, p, post);
   /* B0C and the 19E8 sweep both keep their preceding C1. Identify the
    * actual clip, including after 20C484 replaces the action. */
   if (gh_actor_motion_r104_wall_row(m, 0xb0c))
@@ -299,6 +331,8 @@ int gh_r104_skill37_critical_sample(const gh_enemy_actor *enemy)
     return 0;
   const uint8_t *p = enemy->entry.object.view.bytes;
   const unsigned hp = half(p + 0x54a), saved = word(p + 0x17ac);
+  if (word(p + 0x17b4) == 10)
+    return r104_stunned19_sample(enemy, p, 1);
   return hp && saved == hp + 20u && saved <= half(p + 0x548) && word(p + 0x17b4) == 20 &&
          word(p + 0x2f4) == 0x301u && r104_critical_melee_sample(enemy, p, 1);
 }

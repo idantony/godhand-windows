@@ -1254,6 +1254,7 @@ static int r203_shield_guard_stun(const gh_enemy202_move *,const uint8_t *);
 static int registered_balcony_unarmed(const gh_enemy202_move *,const uint8_t *);
 static int registered_card_stun_owner(const gh_enemy202_move *,const uint8_t *);
 static int getup_stun_interval(const gh_enemy202_move *,const uint8_t *);
+static int r104_stun_rise(const gh_enemy202_move *,const uint8_t *);
 static int registered_card_stun_motion(const gh_enemy202_move *,const uint8_t *);
 
 static int r101_arena_md0_square_owner(const gh_enemy202_move *, const uint8_t *);
@@ -1304,7 +1305,13 @@ static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p
         entry->object.view.bytes == p && positive_hp(p) && number(word(p + 0x17cc)) > 0 &&
         gh_r700_native19_paid(p) && gh_late_take_profile(r->motion->b.model) &&
         gh_effect_registered_native276_stun_owner(r->motion->b.model, &entry->object.view);
-    const int boss = native276 || registered_arena_boss_owner(s, p);
+    /* 2DD01C indexes by dependency, not model kind. 44D430[250-205]
+     * selects the same 2DD168 life-18 offer and 2DD270 callback. */
+    const int r104 = s->enemy && entry == &s->enemy->entry && r->motion == &s->enemy->motion.motion &&
+                     entry->object.view.bytes == p && positive_hp(p) && number(word(p + 0x17cc)) > 0 &&
+                     (word(p + 0x16d0) & 0x80u) && gh_actor_motion_r104_wall_resource(&r->motion->b) &&
+                     gh_effect_r104_stun_owner(r->motion->b.model, &entry->object.view);
+    const int boss = native276 || r104 || registered_arena_boss_owner(s, p);
     const int gate=work->room==0x102&&word(p+0x564)==0x200&&half(p+0x640)==0x10&&!p[0x1650];
     const int side=r101_side_em00_stun(s,p,0);
 /* 44D4B8 -> 2DD17C tests 621 for both 227 placements. */
@@ -1825,10 +1832,13 @@ const int registered_r102_em03=r102_em03_stamp8(work,p)&&actor->motion&&
             const int native276 = actor->motion && actor->motion == s->runtime.motion &&
                                   gh_effect_registered_native276_stun_owner(
                                       &actor->entry->initialize.model.model, &actor->entry->object.view);
+            const int r104_stun = actor->motion && actor->motion == s->runtime.motion &&
+                                  gh_effect_r104_stun_owner(&actor->entry->initialize.model.model,
+                                                           &actor->entry->object.view);
             const int md1_stun = actor->motion && actor->motion == s->runtime.motion &&
                                  gh_effect_r103_md1_stun_owner(&actor->entry->initialize.model.model,
                                                                &actor->entry->object.view);
-            if (!md1_stun && !native276 && !em26 && !transformed && !md2 && !arena && !boss && !card &&
+            if (!r104_stun && !md1_stun && !native276 && !em26 && !transformed && !md2 && !arena && !boss && !card &&
                 !side && !registered_r102_em03 && !registered_r102_area11_stun_owner(s, p) &&
                 !r101_arena_em27(work, p) &&
                 (work->room != 0x102 || word(p + 0x564) != 0x200 || half(p + 0x640) != 0x10 || p[0x1650]))
@@ -1843,6 +1853,7 @@ const int registered_r102_em03=r102_em03_stamp8(work,p)&&actor->motion&&
                 if(!pending->active||pending->complete){
                     if((transformed?gh_effect_create_registered_transform_stun_part4_00306900(pending,view,bindings.model):
                        native276?gh_effect_create_registered_native276_stun_part4_00306900(pending,view,bindings.model):
+                       r104_stun?gh_effect_create_r104_stun_part4(pending,view,bindings.model):
                        md1_stun?gh_effect_create_r103_md1_stun_part4(pending,view,bindings.model):
                        em26?gh_effect_create_registered_em26_stun_part4_00306900(pending,view,bindings.model):
                        card?gh_effect_create_registered_card_stun_part4_00306900(pending,view,bindings.model):
@@ -6962,7 +6973,8 @@ static gh_actor_motion_status attack_choice_common(gh_enemy202_move *s,uint8_t *
                  * the periodic pickup or any further attack choice. */
                 const int card=registered_card_stun_owner(s,p)&&registered_em00_getup_motion(s);
                 const int twin=registered_boss_stun_owner(s,p)&&gh_twin_getup_damage(p);
-                if((!card&&!twin)||half(p+0x2f4)!=0x0d01||!getup_stun_interval(s,p))
+                if (half(p+0x2f4)!=0x0d01 || (!r104_stun_rise(s,p) &&
+                    ((!card && !twin) || !getup_stun_interval(s,p))))
                     return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
                 enemy_decision(p,1,0xf,0);
                 *chosen=1;

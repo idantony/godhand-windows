@@ -32,6 +32,26 @@ wait, use the observed transition to teardown after that UI finishes and confirm
 the actual finite sources drain without an engine tick advancing. Check the
 whole prefix against a window-paced run before using this shortcut again.
 
+### Retry timing / 重试时序
+
+When a fast replay first differs during room teardown, compare the sound
+exit polls at the same tick. A muted device can still have a queued voice.
+If the reference has already drained it, rerun the same build and input
+at window cadence over the lead-in to that poll. Record the interval and
+compare every state and actor again. Preserve the failed run. Do not force
+the device-ready flag or discard the mismatching updates.
+
+For one R104 retry, a live voice extended the wait by 12 ticks. Setting
+`GODHAND_QA_CPU_WINDOW_CADENCE_FROM_TICK=4034` and
+`GODHAND_QA_CPU_WINDOW_CADENCE_THROUGH_TICK=4275` on the CPU test process
+restored the recorded transition and all 4,578 updates. Derive the interval
+from each recording and check the result.
+
+快速回放在房间退出时首次出现差异，可以先对照同一帧的音频等待记录。
+静音时音频队列仍会运行。若原记录中声音已结束而回放仍在等，用同一构建、
+同一输入，只在退出前一段恢复窗口运行节奏。保留初次差异，重新逐帧比对。
+不要强制设置设备就绪标志。上面的帧号只适用于该条记录。
+
 For a rendered scene, retain the request and the actual swapchain readback.
 Use the two adjacent input-trace rows around the capture marker to identify
 the room and state. Input tick, scene presentation count and swapchain serial

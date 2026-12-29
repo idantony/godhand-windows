@@ -15030,6 +15030,30 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        r104_flip = 1;
    }
    if(actor&&resolved_origin&&r104_air_landing_origin(model,origin,key))r104_flip=1;
+   /* 25821C opens EM03's ADC. Its six original AA records resolve to
+    * local program 17. Authenticate before the attachment can outlive
+    * the clip, then retain the existing EM50 duplicate and gain paths. */
+   int stun_step = 0;
+   if (actor && resolved_origin && origin && flip && key == &flip->pending_sound &&
+       origin->model == model && !origin->source_bank && origin->source_program == 0xaa &&
+       !origin->source_flags && !origin->variations && origin->bank == 1 && origin->program == 17 &&
+       origin->resource == flip->b.resource && origin->resource_bytes == flip->b.resource_bytes &&
+       origin->sequence_offset == flip->sequence_offset && flip->b.model == model &&
+       gh_actor_motion_r104_wall_call(flip, 3) && gh_actor_motion_r104_wall_row(flip, 0xadc) &&
+       flip->motion.frames == 111 && w(actor + 0x2f4) == 0x10f01u && w(actor + 0x17b4) == 10 &&
+       h(actor + 0x54a) &&
+       (w(actor + 0x17ac) == h(actor + 0x54a) + 10u || w(actor + 0x17ac) == h(actor + 0x54a) + 20u) &&
+       w(actor + 0x17ac) <= h(actor + 0x548)) {
+     const size_t o = origin->sequence_offset, n = origin->resource_bytes;
+     const unsigned index = origin->record_index;
+     static const unsigned frame[] = {10, 28, 52, 65, 84, 110};
+     if (index < 6 && o <= n && n - o >= 0x68) {
+       const uint8_t *seq = origin->resource + o, *record = seq + 0x20 + 12u * index;
+       stun_step = h(seq + 0xc) == 0x20 && h(seq + 0xe) == 6 && w(record) == (0xaa0000u | frame[index]) &&
+                   !w(record + 4) && !w(record + 8) &&
+                   !memcmp(flip->pending_sound.sequence_record, record, 12);
+     }
+   }
    const int retreat = actor && resolved_origin && r104_retreat_origin(model, origin, key);
    if (retreat) {
      v->sequence_r104_retreat = 1;
@@ -15039,7 +15063,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    if (actor && (!actor[0x2f7] || retreat))
      /* Keep this issued cue through pitch/gain retries or the next AI choice.
      *Existing EM50 descriptor/PCM and2CBF78 suppression remain unchanged. */
-     v->r104_footstep_queued = (uint8_t)(retreat || r104_flip || (h(actor + 0x2f4) == 0x0101 && actor[0x2f6] == 3) ||
+     v->r104_footstep_queued = (uint8_t)(retreat || r104_flip || stun_step || (h(actor + 0x2f4) == 0x0101 && actor[0x2f6] == 3) ||
                                          (h(actor + 0x2f4) == 0x0600 && actor[0x2f6] == 1));
   }
   gh_voice_status positioned=source_position(v,1);if(positioned){drop(s,(int)index,0);s->frontier=0x2cdd18;return positioned;}

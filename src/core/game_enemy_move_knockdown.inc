@@ -1884,19 +1884,51 @@ static int registered_r103_md1_stun_motion(const gh_enemy202_move *s, const uint
   const unsigned row = gh_r103_md1_stun_row(s->runtime.motion);
   return ((phase == 1 || phase == 8) && row == 0x5f0) || (phase == 9 && row == 0x648);
 }
+/* 442670[250-205] reaches 25821C, sharing ADC with EM0A.
+ * 442860[250-202] reaches 25893C and returns to the EM03 18F0. */
+static int r104_stun_resource(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  return s->enemy && s->runtime.entry == &s->enemy->entry && s->runtime.entry->object.view.bytes == p &&
+         m == &s->enemy->motion.motion && gh_actor_motion_r104_wall_resource(&m->b) && positive_hp(p) &&
+         word(p + 0x17b4) == 10 &&
+         (word(p + 0x17ac) == half(p + 0x54a) + 10u ||
+          ((half(p + 0x2f4) == 0x0d01 || half(p + 0x2f4) == 0xf01) &&
+           word(p + 0x17ac) == half(p + 0x54a) + 20u)) &&
+         word(p + 0x17ac) <= half(p + 0x548) && !s->enemy->timers.held &&
+         !s->enemy->timers.room_weapon_handle && !s->enemy->timers.room_weapon_stage;
+}
+
+/* 262CC4 checks remaining stun during B0C's 65..75 interval.
+ * The non-releasing get-up still owns C1 after 270C78 installs 0F01. */
+static int r104_stun_rise(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  return r104_stun_resource(s, p) && !p[0x2f7] &&
+         (word(p + 0x2f4) == 0x10d01u || word(p + 0x2f4) == 0xf01u) && word(p + 0x16d0) == 0x24200082u &&
+         word(p + 0x16d4) == 0x08001000u && number(word(p + 0x17cc)) > 0 && half(p + 0x3ac) == 0x10 &&
+         bound_recovery_row(s, 0xb0c) && m->motion.frames == 76 && m->blend_frames == 10 &&
+         m->flags == 2u * p[0x17c3] && m->sequence_time >= 65 && m->sequence_time <= 75 &&
+         gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, 0, 0) &&
+         completed_interval_sample(m, p, 2);
+}
+
 static int registered_md2_stun_motion(const gh_enemy202_move *s,const uint8_t *p)
 {
- if(!registered_md2_stun_resource(s,p)||invalid_registered_motion_witness(s)||
+ const int r104 = r104_stun_resource(s,p);
+ if((!r104 && !registered_md2_stun_resource(s,p))||invalid_registered_motion_witness(s)||
     s->runtime.motion->b.borrowed_resource_snapshot_known||half(p+0x2f4)!=0x0f01||p[0x2f7]||
     !isfinite(number(word(p+0x17cc)))||!isfinite(number(word(p+0x600)))||
     !isfinite(number(word(p+0x5a8)))||!(number(word(p+0x5a8))>0))return 0;
+ if (r104 && !p[0x2f6] && bound_recovery_row(s,0xb0c))
+   return r104_stun_rise(s,p);
  const unsigned phase=p[0x2f6],flags=2u*p[0x17c3];
  if(!phase)return (number(word(p+0x17cc))>0)&&(word(p+0x16d0)&0x80u)&&
     completed_registered_motion_call(s,0,2,flags)&&
-    (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0)||
+    ((!r104 && (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0))) ||
      bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8));
  if(phase==1||phase==8)return completed_registered_motion_call(s,0,3,flags)&&bound_recovery_row(s,0xadc);
- return phase==9&&completed_registered_motion_call(s,0,10,flags)&&bound_recovery_row(s,0x828);
+ return phase==9&&completed_registered_motion_call(s,0,10,flags)&&bound_recovery_row(s,r104?0x18f0:0x828);
 }
 
 /* 257DA4 takes the 270C78 stun exit when the 358 get-up ends with
@@ -2072,7 +2104,12 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
     const gh_boot_work *work=entry->b.work;
     gh_title_player_view *actor=&entry->object.view;
     const int devil=!s->enemy;
-    const int md2=!devil&&registered_md2_stun_resource(s,p);
+    const int r104 = !devil && r104_stun_resource(s, p);
+    const int md2 = !devil && (r104 || registered_md2_stun_resource(s, p));
+    if (r104 && (!s->wait_resource.owner || !same_wait_resource(s, entry) ||
+                 (s->state1_phase <= TAIL && !(s->state1_phase == BIND && s->substate67_motion.active) &&
+                  !registered_md2_stun_motion(s, p))))
+      return stop(s, 0x2580b8, GH_ACTOR_MOTION_UNSUPPORTED);
     const int md1=!devil&&gh_r103_md1_stun_resource(&motion->b);
     const int side_md0 = !devil && r101_arena_md0_square_owner(s, p);
     if (side_md0 && s->state1_phase <= TAIL && !(s->state1_phase == BIND && s->substate67_motion.active) &&
@@ -2123,7 +2160,7 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
             const size_t row=em1a?(phase==8?0x10a8u:0x1348u):
                 native?(phase==8?0x2274u:0x5f0u):em26?(phase==8?0xcf8u:0xf1cu):
                 devil?(phase==8?0x1bc0u:0x5f0u):boss?(phase==8?0x10a8u:0x5f0u):
-                md1?(phase==8?0x648u:0x5f0u):
+                md1?(phase==8?0x648u:0x5f0u):r104?(phase==8?0x18f0u:0xadcu):
                 (md2||r103_arena_em0a(entry))?
                 (phase==8?0x828u:0xadcu):(phase==8?0x98u:0x5f0u);
             const gh_object_view *res=&entry->resource;
@@ -2145,14 +2182,14 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
                     word(res->bytes+row),word(res->bytes+row+4),0,phase==8?10:3,p[0x17c3]?2:0,1);
                 if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
             }
-            if((side_md0||native||em26||em1a||md1||boss||exchanged||devil)&&(!recovery_call_has_row(s,row)||!call->release_previous||call->start_frame_bits||
-               call->blend_frames!=(phase==8?10u:3u)||call->flags!=(p[0x17c3]?2u:0u)||
-               call->next.model!=motion->b.model||
-               call->next.work!=work||call->next.resource_bytes!=res->file_extent||
-               call->next.borrowed_resource_owner||call->next.borrowed_resource_entry||
-               call->next.borrowed_resource_handle||call->next.borrowed_resource_pools||
-               call->next.borrowed_resource_snapshot_known))
-                return stop(s,0x2580b8,GH_ACTOR_MOTION_UNSUPPORTED);
+            if ((r104 || side_md0 || native || em26 || em1a || md1 || boss || exchanged || devil) &&
+                (!recovery_call_has_row(s, row) || !call->release_previous || call->start_frame_bits ||
+                 call->blend_frames != (phase == 8 ? 10u : 3u) || call->flags != (p[0x17c3] ? 2u : 0u) ||
+                 call->next.model != motion->b.model || call->next.work != work ||
+                 call->next.resource_bytes != res->file_extent || call->next.borrowed_resource_owner ||
+                 call->next.borrowed_resource_entry || call->next.borrowed_resource_handle ||
+                 call->next.borrowed_resource_pools || call->next.borrowed_resource_snapshot_known))
+              return stop(s, 0x2580b8, GH_ACTOR_MOTION_UNSUPPORTED);
             status=gh_actor_motion_call_step_002a8578(call);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
             if(phase==8)put(p+0x600,0x41700000u);
