@@ -338,7 +338,10 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
                    {0x14b00, 0x04a00002, 0xc5c, 10, 0, 0x800, 0, 10, 14},
                    {0x14b00, 0x04a00002, 0xc5c, 10, 0, 0x900, 3, 10, 26},
                    {0x11500, 0x04200002, 0x918, 10, 0, 0x900, 0, 20, 21},
-                   {0x14b00, 0x04a00002, 0xc5c, 10, 0, 0x800, 7, 10, 14}};
+                   {0x14b00, 0x04a00002, 0xc5c, 10, 0, 0x800, 7, 10, 14},
+                   {0x10f01, 0x04200082, 0xadc, 3, 0, 0, 0, 10, 29},
+                   {0x50401, 0x04201002, 0xa38, 3, 0, 0x18, 0, 10, 20},
+                   {0x11301, 0x04200002, 0xb1c, 3, 0, 0x208, 0, 10, 2}};
     for (unsigned i = 0; i < sizeof(impacts) / sizeof(*impacts); ++i) {
       memcpy(actor, expected_actor, actor_bytes);
       *motion = bound_motion;
@@ -353,13 +356,16 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
       motion->sequence_time = impacts[i].time;
       motion->sequence_window = 1;
       const int lethal = i == 4;
-      const uint16_t previous = lethal ? 8 : death_half(actor + 0x548);
+      const int stunned = impacts[i].action == 0x10f01;
+      const int wall = impacts[i].action == 0x50401;
+      const int grounded = wall || impacts[i].action == 0x11301;
+      const uint16_t previous = grounded ? 0 : lethal ? 8 : death_half(actor + 0x548);
       const unsigned after = previous > impacts[i].power ? previous - impacts[i].power : 0;
       memcpy(actor + 0x54a, &previous, 2);
       memcpy(actor + 0x2f4, &impacts[i].action, 4);
       memcpy(actor + 0x41c, &motion->sequence_time, 4);
       memcpy(actor + 0x16d0, &impacts[i].behavior, 4);
-      memcpy(actor + 0x16d4, &(uint32_t){i ? 0x08000400 : 0x08000000}, 4);
+      memcpy(actor + 0x16d4, &(uint32_t){impacts[i].blend == 10 ? 0x08000400 : 0x08000000}, 4);
       memcpy(actor + 0x3ac, &(uint16_t){(uint16_t)impacts[i].sequence}, 2);
       memcpy(actor + 0x17ca, &(uint16_t){(uint16_t)impacts[i].lock}, 2);
       memset(actor + 0x17a4, 0, 0x14);
@@ -379,6 +385,23 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
       gh_enemy202_hit_call hit = {0};
       uint32_t pc = 0;
       const gh_game_mt before = init->random;
+      if (stunned)
+        memcpy(actor + 0x17cc, &(float){106.0f}, 4);
+      uint8_t original_wall[sizeof(enemy->wall_hit)];
+      memcpy(original_wall, &enemy->wall_hit, sizeof(original_wall));
+      if (grounded && !wall)
+        memcpy(actor + 0x17b4, &(uint32_t){10}, 4);
+      if (wall) {
+        memcpy(actor + 0x17ac, &(uint32_t){8}, 4);
+        memcpy(actor + 0x17b4, &(uint32_t){10}, 4);
+        enemy->wall_hit.valid = 0;
+        CHECK(gh_enemy202_hit_0020a178(&hit, enemy, &player->view, 1, &pc) && !hit.phase &&
+              word(actor + 0x17ac) == 8 && !memcmp(&before, &init->random, sizeof(before)));
+        enemy->wall_hit.before = enemy->wall_hit.after = 0;
+        enemy->wall_hit.stage = 0;
+        enemy->wall_hit.debit = 10;
+        enemy->wall_hit.valid = 1;
+      }
       ++motion->original_call.candidate_offset;
       CHECK(gh_enemy202_hit_0020a178(&hit, enemy, &player->view, 1, &pc) && !hit.phase &&
             death_half(actor + 0x54a) == previous && !memcmp(&before, &init->random, sizeof(before)));
@@ -389,7 +412,22 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
                 death_half(actor + 0x54a));
       CHECK(!status && hit.phase == 5 && word(actor + 0x17ac) == previous &&
             word(actor + 0x17b4) == impacts[i].power && death_half(actor + 0x54a) == after);
-      CHECK(word(actor + 0x2f4) == (lethal ? 0x301u : impacts[i].action == 0x14b00 ? 0x14b00u : 0x101u));
+      const int launched = lethal || stunned || impacts[i].power == 20;
+      CHECK(word(actor + 0x2f4) == (grounded                       ? 0x1301u
+                                    : launched                     ? 0x301u
+                                    : impacts[i].action == 0x14b00 ? 0x14b00u
+                                                                   : 0x101u));
+      if (grounded) {
+        gh_game_mt expected = before;
+        uint32_t roll;
+        CHECK(!gh_game_mt_next_0030f348(&expected, &roll));
+        CHECK(!enemy->wall_hit.valid && !memcmp(&expected, &init->random, sizeof(expected)));
+        CHECK(gh_enemy_unarmed_skill_entry(enemy, &player->view, 0x19, 0x1301));
+        ++motion->original_call.candidate_offset;
+        CHECK(!gh_enemy_unarmed_skill_entry(enemy, &player->view, 0x19, 0x1301));
+        --motion->original_call.candidate_offset;
+        memcpy(&enemy->wall_hit, original_wall, sizeof(original_wall));
+      }
       CHECK(!gh_enemy202_hit_0020a178(&hit, enemy, &player->view, 1, &pc) &&
             death_half(actor + 0x54a) == after);
       if (impacts[i].power == 20) {
@@ -414,8 +452,9 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
         CHECK(!gh_enemy202_impact_00271810(&hit, enemy, &player->view, &pc) &&
               !memcmp(&impact_random, &init->random, sizeof(impact_random)));
       }
-      if (lethal) {
+      if (launched) {
         CHECK(gh_enemy_unarmed_skill_entry(enemy, &player->view, 0x19, 0x301));
+        CHECK(!gh_enemy_unarmed_skill_entry(enemy, &player->view, 0x19, 0x101));
         actor[0x16d2] &= 0x7fu;
         CHECK(gh_enemy_unarmed_skill_entry(enemy, &player->view, 0x19, 0x301));
         ++motion->original_call.candidate_offset;

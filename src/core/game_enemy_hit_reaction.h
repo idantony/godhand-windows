@@ -18,12 +18,43 @@ static inline int gh_enemy_paid_hit(const uint8_t *p, unsigned power)
   return gh_enemy_paid_hit_with_extra(p, power, 0);
 }
 
-/* 20BB40 sends a depleted Give19 to the same 24F638 launch as
- * Give0F. Its nominal power survives saturation and the C1 handoff. */
+/* PL00 common Give records. Use the same amounts at the Take,
+ * when rechecking a retained landing and after an interrupted launch. */
+static inline unsigned gh_enemy_unarmed_base_power(unsigned effect)
+{
+  switch (effect) {
+  case 0x2d:
+    return 2;
+  case 0x19:
+    return 10;
+  case 8:
+    return 6;
+  case 0xf:
+    return 25;
+  default:
+    return 0;
+  }
+}
+
+static inline int gh_enemy_unarmed_ground_power(unsigned power)
+{
+  return power == gh_enemy_unarmed_base_power(0x19) || power == gh_enemy_unarmed_base_power(0x2d) ||
+         power == gh_enemy_unarmed_base_power(8);
+}
+
+static inline int gh_enemy_unarmed_launch_power(unsigned power)
+{
+  const unsigned hit = gh_enemy_unarmed_base_power(0x19);
+  return power == gh_enemy_unarmed_base_power(0xf) || power == hit || power == 2 * hit;
+}
+
+/* 20BB40 and 20C288 share 24F638. The outgoing Take proves why
+ * the flight began. After C1 binds, its own call proves the motion.
+ * The retained amount must still explain the balance. */
 static inline int gh_enemy_unarmed_launch_paid(const uint8_t *p)
 {
-  return gh_enemy_paid_hit(p, 25) ||
-         (!gh_elf_le16(p + 0x54a) && (gh_enemy_paid_hit(p, 10) || gh_enemy_paid_hit(p, 20)));
+  const unsigned power = gh_elf_le32(p + 0x17b4);
+  return gh_enemy_unarmed_launch_power(power) && gh_enemy_paid_hit(p, power);
 }
 
 /* Original switch tables contain labels, not callable functions. A missing
@@ -134,6 +165,15 @@ static inline uint32_t gh_enemy_standing_action(uint32_t target, unsigned effect
 {
   const int strong = stunned || (sequence & 0x100u);
   const int exceptional = dependency == 0x226 || dependency - 0x20fu < 3u || dependency - 0x270u < 5u;
+  /* 20C288 calls 26F1D8 before testing SEQ100. The two inputs
+   * affect the motion independently of the earlier power calculation.
+   * For Give19 both 431950 arms select 20C484, and 431940 selects
+   * 20C398 for the three alternate receivers. */
+  if (target == 0x20c288 && effect == 0x19) {
+    if (dependency == 0x260 || dependency - 0x264u < 2u)
+      return strong ? 0x101u : 1u;
+    return strong || exceptional ? 0x301u : 0x101u;
+  }
   if (target == 0x20bd6c) {
     if (exceptional)
       return 0x04000801u;

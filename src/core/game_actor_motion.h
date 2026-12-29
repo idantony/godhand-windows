@@ -124,6 +124,7 @@ int gh_actor_motion_registered_arena_md2_front(const gh_actor_motion_bindings *)
 int gh_actor_motion_bound_arena_md2_front(const gh_actor_motion *);
 int gh_actor_motion_bound_landed_wave(const gh_actor_motion *);
 int gh_actor_motion_bound_md2_wall(const gh_actor_motion *);
+int gh_actor_motion_md2_landed_hit(const gh_actor_motion_bindings *);
 int gh_actor_motion_md2_wall_landing(const gh_actor_motion *);
 int gh_actor_motion_md2_getup_landing(const gh_actor_motion *);
 int gh_actor_motion_registered_em0a_wall_resource(const gh_actor_motion_bindings *);

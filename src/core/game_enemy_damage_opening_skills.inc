@@ -228,6 +228,15 @@ static unsigned opening_skill_power(const uint8_t *p, unsigned effect, unsigned 
              : base;
 }
 
+static uint32_t live_combo_action(const gh_enemy_entry *e, const uint8_t *p)
+{
+  const uint32_t target = gh_enemy_live_target(e->b.boot_elf, e->b.boot_elf_bytes, 0x19);
+  if (target != 0x20c288 || !isfinite(number(p + 0x17cc)))
+    return 0;
+  return gh_enemy_standing_action(target, 0x19, word(p + 0x564), word(p + 0x2f4), half(p + 0x3ac),
+                                  number(p + 0x17cc) > 0);
+}
+
 /* The stun and impact consumers run after 20A524. Both need the same
  * authenticated reaction and the actual doubled amount in the ledger. */
 static int unarmed_amplified_hit(int reacted, const uint8_t *p, unsigned effect)
@@ -238,26 +247,43 @@ static int unarmed_amplified_hit(int reacted, const uint8_t *p, unsigned effect)
 static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player_view *player,
                               unsigned effect, enum opening_skill_stage stage)
 {
-  unsigned damage = effect == 0x2d   ? 2
-                          : effect == 0x19 ? 10
-                          : effect == 8    ? 6
-                          : effect == 0xf  ? 25
-                                           : 0;
+  unsigned damage = gh_enemy_unarmed_base_power(effect);
   if (!damage || !enemy)
     return 0;
   const gh_enemy_entry *e = &enemy->entry;
   const uint8_t *actor = e->object.view.bytes;
-  if (actor && e->object.view.size >= 0x1944 && !half(actor + 0x54a) && half(actor + 0x3ac) == 4) {
-    /* The prior hit exhausted HP. SEQ4 can still receive a player
-     * strike. 20A524 saves zero and 20DA68 declines recovery before MT. */
-    if (e->request.dependency_kind == 0x20a ||
+  if (!actor || e->object.view.size < 0x1944)
+    return 0;
+  const unsigned sequence = half(actor + 0x3ac);
+  const int grounded = (sequence & 0x12cu) == 8 && e->request.dependency_kind == 0x20a &&
+                       gh_enemy_unarmed_ground_power(damage);
+  if (!half(actor + 0x54a) && (grounded || sequence == 4)) {
+    /* Both a falling actor and an actor on the ground can receive a
+     * fresh hit after HP runs out. 20A524 saves zero. Only the grounded
+     * branch rolls 20B630 before choosing its reaction. */
+    if ((!grounded && e->request.dependency_kind == 0x20a) ||
         !unarmed_skill_owner(enemy, player, e->request.dependency_kind, effect, damage) ||
         stage == OPENING_REFUND || e->b.init->heat[0x10] || word(player->bytes + 0x5fc) ||
         (word(actor + 0x16d0) & 0x846020u) || (word(actor + 0x16d4) & 0x04180040u) ||
         !(number(actor + 0x1734) <= 0) || !(number(actor + 0x1740) <= 0) ||
-        !completed_interval_mask(&enemy->motion.motion, actor, -1, 4))
+        !completed_interval_mask(&enemy->motion.motion, actor, -1, sequence))
       return 0;
-    const uint32_t action = gh_enemy_hit_action(e->b.boot_elf, e->b.boot_elf_bytes, effect, actor, 1);
+    uint32_t action = 0;
+    if (grounded) {
+      /* Once 20A524 replaces the old balance, the issued C1 and the
+       * completed interval above remain authoritative. A second hit
+       * during the resulting flinch takes the very same ground switch. */
+      const gh_actor_motion *m = &enemy->motion.motion;
+      if ((stage == OPENING_NEW && !gh_actor_motion_bound_landed_wave(m) &&
+           !(gh_actor_motion_bound_md2_wall(m) &&
+             gh_enemy_committed_wall_hit(enemy, actor, word(actor + 0x17b4)))) ||
+          m->blend_frames != 3 || m->flags != 2u * actor[0x17c3] ||
+          gh_enemy_ground_action(e->b.boot_elf, e->b.boot_elf_bytes, effect, word(actor + 0x564), 0,
+                                 word(actor + 0x2f4), sequence, &action) != GH_GROUND_ACTION ||
+          action != 0x1301u)
+        return 0;
+    } else
+      action = gh_enemy_hit_action(e->b.boot_elf, e->b.boot_elf_bytes, effect, actor, 1);
     if (!action || word(actor + 0x17ac) > word(actor + 0x17b4) ||
         (stage >= OPENING_DEBIT && word(actor + 0x17ac)))
       return 0;
@@ -280,10 +306,18 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
       memcmp(p + 0x17b9, selectors + 1, 5) ||
       (effect == 8 && (!isfinite(number(p + 0x1740)) || !isfinite(number(p + 0x17cc)))) ||
       !isfinite(number(p + 0x760)) || !isfinite(number(p + 0x5a8)) ||
-      !(number(p + 0x1734) <= 0) || !(number(p + 0x1740) <= 0) || !(number(p + 0x17cc) <= 0))
+      !(number(p + 0x1734) <= 0) || !(number(p + 0x1740) <= 0) || !isfinite(number(p + 0x17cc)))
     return 0;
   const unsigned state = word(p + 0x2f4), hp = half(p + 0x54a), saved = word(p + 0x17ac),
                  paid = word(p + 0x17b4);
+  /* 2580B8 owns the active stun. A normal Give can interrupt it
+   * before the timer expires. 26F1D8 tests the timer again at dispatch. */
+  const int stunned = md2 && effect == 0x19 && (stage == OPENING_REACTION || state == 0x10f01u) &&
+                      number(p + 0x17cc) > 0 && p[0x17c3] <= 1 &&
+                      (word(p + 0x16d0) & ~0x04000000u) == 0x00200082u && word(p + 0x16d4) == 0x08000000u &&
+                      arena_motion_sample_flags(m, p, 0xadc, 3, 2u * p[0x17c3], 0, 0);
+  if (number(p + 0x17cc) > 0 && !stunned)
+    return 0;
   const int pressure = md2 && effect == 0x19 && !e->b.init->heat[0x10] && !word(player->bytes + 0x5fc) &&
                        unarmed_amplified_interval(enemy, p, stage == OPENING_REACTION);
   if (pressure)
@@ -311,10 +345,14 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
   /* The wait and front hurt clips survive the frame reset of bit
    * 04000000. A hit can arrive before the first AI update sets bit 2. */
   const uint32_t live_behavior = word(p + 0x16d0) & ~0x04000002u;
-  const int wait = md2 && (reacted || state == 0x16b00u || state == 0x16c00u) &&
+  /* 6B/6C can finish between two hits. The final sample still belongs
+   * to the outgoing call until a new motion is issued. */
+  const int tail = !state && m->sequence_time + m->sequence_window >= m->motion.frames;
+  const int wait = md2 && (reacted || tail || state == 0x16b00u || state == 0x16c00u) &&
                    (live_behavior == 0x00200400u || (reacted && live_behavior == 0x00200000u)) &&
-                   word(p + 0x16d4) == 0x08000000u && !half(p + 0x3ac) && m->blend_frames == 10 &&
-                   m->flags == 2u * p[0x17c3] && completed_interval_mask(m, p, -1, 0) &&
+                   word(p + 0x16d4) == 0x08000000u && !(half(p + 0x3ac) & 0x12cu) &&
+                   m->blend_frames == 10 && m->flags == 2u * p[0x17c3] &&
+                   completed_interval_mask(m, p, -1, half(p + 0x3ac)) &&
                    gh_md2_wait_pair(m->b.resource, m->b.resource_bytes, m->motion.offset,
                                     m->sequence_offset, !reacted && state == 0x16c00u);
   const int attack = pressure || unarmed_strike_interrupt(m, p, dependency, reacted);
@@ -326,7 +364,7 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
                       ((reacted || state == 0x30101u) && md2_rear_recoil_sample(enemy, p)));
   const int guard = effect == 0x19 && !word(player->bytes + 0x5fc) &&
                     unarmed_guard_interrupt(enemy, p, effect);
-  if (md2 && !attack && !flinch && !ground && !guard && !wait && !brace)
+  if (md2 && !attack && !flinch && !ground && !guard && !wait && !brace && !stunned)
     return 0;
   if (stage == OPENING_REFUND) {
     if (hp != saved || paid != damage || saved <= damage)
@@ -366,7 +404,7 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
   if (brace && !depleted)
     return state == 0x14b00;
   if (stage == OPENING_REACTION && state != (depleted ? gh_enemy_hit_action(e->b.boot_elf, e->b.boot_elf_bytes, effect, p, 0)
-                                             : effect == 0x19  ? 0x101u
+                                             : effect == 0x19  ? live_combo_action(e, p)
                                              : effect == 8   ? 0x801u
                                              : effect == 0xf ? 0x301u
                                                              : 1u))
@@ -377,7 +415,7 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
     return 1;
   if (md0 && effect == 0x19)
     return 0; /* Dedicated critical and lethal launch ledger. */
-  if (attack || flinch || wait || brace)
+  if (attack || flinch || wait || brace || stunned)
     return 1;
   if (md0)
     return 0;

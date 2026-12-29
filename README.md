@@ -31,8 +31,17 @@ and the extra HP lost on impact.
 **Follow-up hits now recognize an active rear reaction or grab.**
 An enemy can keep a grab in progress after taking a hit. A lethal hit
 instead follows the original knockdown table. The same timing check
-governs double damage during attacks and grabs. Longer opening replays
-still encounter unsupported combat states.
+governs double damage during attacks and grabs.
+
+**The charge uses the original facing flag on both sides.** Its motion,
+attack volume and effects run through one path. A hit on a stunned enemy
+can launch it even when the damage stays at the base amount. An expired
+damage cooldown can also allow a doubled hit to launch an enemy. Further
+hits during a grounded reaction reuse the original ground dispatch.
+A separate Windows QA replay matched all 6,050 CPU state records and
+presented 916 scene frames, including all 180 ticks selected around the
+charge and later hits. It skipped 4,967 draws outside those intervals.
+One other opening input sequence still stops during a guard.
 
 **Enemy setup reads the original behavior and attack power tables.**
 The six behavior choices use the active enemy type after a model exchange.
@@ -940,7 +949,13 @@ Windows 图形版也已显示 R605、R704 的登场过场。
 
 **连续命中时可以识别敌人正在播放的背后受击和抓取动作。**
 抓取中的敌人挨打后可以继续抓取。致命一击则按原版倒地表处理。普通攻击与抓取共用
-双倍伤害的计时判定。更长的开场回放仍会遇到尚未支持的战斗状态。
+双倍伤害的计时判定。
+
+**敌人朝两个方向冲撞时共用动作、攻击范围和特效逻辑。** 眩晕中的敌人受到普通伤害
+也可能被击飞。双倍伤害的冷却结束后，符合条件的命中也会触发击飞。敌人倒地后再次
+挨打时，继续按原版倒地分支处理。另一轮 Windows 测试的 6,050 条状态记录均与 CPU 回放一致，
+实际呈现了 916 帧场景，其中包含冲撞和后续命中附近选定的全部 180 帧。测试跳过了其他
+区间的 4,967 次绘制。另一组开场输入仍然会在防御时中断。
 
 **敌人初始化现在读取原版行为表和攻击威力表。**
 模型置换后，游戏按当前敌人类型选择六项行为，受击时沿用这套规则。

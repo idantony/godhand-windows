@@ -939,7 +939,7 @@ static int registered_md2_wall_paid(const gh_actor_motion_bindings *b)
   const unsigned extra = gh_enemy_wall_debit(((const uint8_t *)b->work)[0x5b1]);
   if (!hp)
     return extra && gh_enemy_unarmed_launch_paid(p);
-  return hp < 0x8000 && (power == 25 || power == 80) && extra &&
+  return hp < 0x8000 && (gh_enemy_unarmed_launch_power(power) || power == 80) && extra &&
          gh_enemy_paid_hit_with_extra(p, power, extra);
 }
 
@@ -994,7 +994,7 @@ int gh_actor_motion_md2_getup_landing(const gh_actor_motion *m)
     return 0;
   if (m->blend_frames == 3)
     return gh_actor_motion_md2_wall_landing(m);
-  return gh_enemy_entry_model_has_registered_resource(m->b.model) && gh_enemy_paid_hit(p, 25) &&
+  return gh_enemy_entry_model_has_registered_resource(m->b.model) && gh_enemy_unarmed_launch_paid(p) &&
          bound_zero_start_call(m, 5) && m->flags == 2u * p[0x17c3] && bound_resource_rows(m, 0xa10, 0xa20);
 }
 
@@ -1652,6 +1652,17 @@ int gh_actor_motion_arena_md2_deflect(const gh_actor_motion_bindings *b)
     b->model->root.bytes[0x17c3]<=1;
 }
 
+/* A new strike on a depleted body saves zero. Authenticate the Give
+ * at entry to 259548, then require its own issued landing call. */
+int gh_actor_motion_md2_landed_hit(const gh_actor_motion_bindings *b)
+{
+  if (!gh_actor_motion_registered_em0a_resource(b) ||
+      !gh_enemy_entry_model_has_registered_resource(b->model))
+    return 0;
+  const uint8_t *p = b->model->root.bytes;
+  return !half(p + 0x54a) && !rd(p + 0x17ac) && gh_enemy_unarmed_ground_power(rd(p + 0x17b4));
+}
+
 int gh_actor_motion_bound_landed_wave(const gh_actor_motion *m)
 {
  if(gh_r702_corpse19_bound(m))return 1;
@@ -1659,11 +1670,12 @@ int gh_actor_motion_bound_landed_wave(const gh_actor_motion *m)
  const int side=gh_actor_motion_registered_md0_wave_counter(&m->b)&&
     m->b.work->room==0x101&&m->b.model->root.bytes[0x1650]==6;
  const size_t row=side?0x608:0xb1c;
- if((!side&&!registered_arena_md2_resource(&m->b,0xb24))||!bound_resource_rows(m,row,row)||
+ const int spent = !side && gh_actor_motion_md2_landed_hit(&m->b);
+ if((!side&&!spent&&!registered_arena_md2_resource(&m->b,0xb24))||!bound_resource_rows(m,row,row)||
     m->b.model->root.size<=0x17c3)return 0;
  const uint8_t *p=m->b.model->root.bytes;
  const gh_actor_motion_invocation *c=&m->original_call;
- return (rd(p+0x2f4)==0x11301u||rd(p+0x2f4)==0x202u||rd(p+0x2f4)==0x302u)&&!half(p+0x54a)&&!rd(p+0x17ac)&&rd(p+0x17b4)==5&&
+ return (rd(p+0x2f4)==0x11301u||rd(p+0x2f4)==0x202u||rd(p+0x2f4)==0x302u)&&!half(p+0x54a)&&!rd(p+0x17ac)&&(spent||rd(p+0x17b4)==5)&&
     p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&c->flags==m->flags&&
     c->complete&&c->release_previous&&c->model==m->b.model&&c->work==m->b.work&&
     c->resource==m->b.resource&&c->resource_bytes==m->b.resource_bytes&&

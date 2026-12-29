@@ -14716,7 +14716,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if (call->phase == 3) {
         const uint16_t flags = half(p + 0x3ac);
         const uint32_t behavior = word(p + 0x16d0), status = word(p + 0x16d4);
-        if (opening_skill && (flags & 8u) && unarmed_ground_rise(enemy, p, effect))
+        if (opening_skill && (flags & 8u) && (!half(p + 0x54a) || unarmed_ground_rise(enemy, p, effect)))
           return grounded_hit(&enemy->entry, call, rank, effect, 0, frontier);
         if (opening_skill && !half(p + 0x54a)) {
           const int airborne = (flags & 4u) != 0;
@@ -16287,21 +16287,17 @@ counter_cue:
             call->reacted=1;call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }
-        /* 431780[19-1] ->20C288. Ordinary 200/203 reach C484.
-         * With SEQ100, C2D4 commits 0301 through CA90. */
-        if(combo19){
-          /* 20C290 takes the same heavy reaction on live stun,
-             * independently of SEQ100's earlier damage multiplier. */
-          const int heavy19 =
-              ((attached19 || md0_combo19 || r104_combo19) && (half(p + 0x3ac) & 0x100u)) ||
-              (r104_combo19 && number(p + 0x17cc) > 0);
+        if (combo19) {
+          const uint32_t action = live_combo_action(&enemy->entry, p);
+          if (!action)
+            return stop(frontier, 0x20c288);
           if (md0_combo19) {
-            if (heavy19)
+            if (action == 0x301)
               retain_md0_launch(enemy, player, p);
             else
               enemy->r102_wall19.valid = 0;
           }
-          put(p + 0x2f4, heavy19 ? 0x0301 : 0x0101);
+          put(p + 0x2f4, action);
           call->reacted = 1;
           call->phase = 5;
           return GH_ACTOR_MOTION_OK;

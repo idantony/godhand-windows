@@ -2180,6 +2180,15 @@ time and the effective mask at the debit separately. Replay the same hit
 with the cooldown active and expired. Verify the stun update and next
 motion consume the paid amount exactly once.
 
+Separate the amount paid from the reaction chosen. Trace the original
+selector through the last action write. A timer and an interval bit can
+each select the same launch while only one doubles damage. Test each
+input on its own, both together and neither. Repeat a hit after the
+original action has changed but before the next motion binds. Only use
+the old HP balance until the next debit replaces it. Include the driver
+of every changed test fixture in the focused run, even when the fixture
+is included indirectly.
+
 For random drops, record the defeated owner, draw, item identity and
 position at spawn in a diagnostic build. Vary only the controller route.
 Check the actual inventory, wallet or HP delta on an independent build

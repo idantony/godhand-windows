@@ -62,9 +62,9 @@ static int registered_unarmed_launch(const gh_enemy202_move *s, const uint8_t *p
     return 1;
   if (s->damage.phase != 12 || !s->damage.reacted)
     return 0;
-  const int depleted_md2 = word(p + 0x564) == 0x20a && !half(p + 0x54a) &&
+  const int md2 = word(p + 0x564) == 0x20a &&
                            gh_enemy_unarmed_launch_paid(p) && gh_actor_motion_registered_em0a_resource(&m->b);
-  if ((s->damage.effect == 0x0f || ((md1 || depleted_md2) && word(p + 0x17ac) && s->damage.effect == 0x19)) &&
+  if ((s->damage.effect == 0x0f || ((md1 || md2) && word(p + 0x17ac) && s->damage.effect == 0x19)) &&
       s->runtime.hitareas == &s->enemy->hitareas && s->runtime.timers == &s->enemy->timers)
     return gh_enemy_unarmed_skill_entry(s->enemy, s->player, s->damage.effect, 0x301);
   if (s->damage.effect != 0x19)
@@ -903,11 +903,11 @@ static int registered_em0a_heavy_recoil(const gh_enemy202_move *s,const uint8_t 
     return s->wait_resource.owner&&same_wait_resource(s,&s->enemy->entry)&&
         (!s->pending_ai_pc||s->pending_ai_pc==0x24f638);
  }
+ if (!p[0x2f6] && s->damage.effect == 0x2f && word(p + 0x17b4) == 20)
+   return gh_enemy_registered_charge_body_take(s->enemy);
  if (gh_enemy_unarmed_launch_paid(p) && gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b))
    return p[0x2f6] ? gh_actor_motion_bound_md2_recoil(s->runtime.motion) : registered_unarmed_launch(s, p);
- if(!p[0x2f6])return word(p+0x17b4)==20?
-    (s->damage.effect==0x2f&&gh_enemy_registered_charge_body_take(s->enemy)):
-    gh_enemy_registered_roulette_shockwave_take(s->enemy);
+ if(!p[0x2f6])return word(p+0x17b4)!=20 && gh_enemy_registered_roulette_shockwave_take(s->enemy);
  const gh_actor_motion *m=s->runtime.motion;const gh_object_view *r=&s->runtime.entry->resource;
  if(!m->bound||!m->complete||!m->sequence_valid||m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent)return 0;
  for(size_t row=0x9f8;row<=0xa20;row+=8)
@@ -1484,7 +1484,8 @@ static int registered_md2_wall_motion(const gh_enemy202_move *s, const uint8_t *
     return 0;
   /* Saturation hides the second debit in HP. Require the actual wall
    * contact, including its stage, before transferring a spent launch. */
-  if (!half(p + 0x54a) && gh_enemy_unarmed_launch_paid(p) &&
+  if ((word(p + 0x17b4) == 10 || word(p + 0x17b4) == 20 ||
+       (!half(p + 0x54a) && gh_enemy_unarmed_launch_paid(p))) &&
       (s->enemy->wall_hit.stage != ((const uint8_t *)e->b.work)[0x5b1] ||
        !gh_enemy_committed_wall_hit(s->enemy, p, word(p + 0x17b4))))
     return 0;
@@ -2929,14 +2930,18 @@ static int arena_landed_wave(const gh_enemy202_move *s,const uint8_t *p)
     const int side=entry->request.appearance==6&&entry->b.work&&entry->b.work->room==0x101&&
         p[0x1650]==6&&gh_actor_motion_registered_md0_wave_counter(&m->b);
     const size_t row=side?0x608:0xb1c;
-    if((!side&&(!r103_arena_em0a(entry)||
+    const int spent = !side && gh_actor_motion_md2_landed_hit(&m->b);
+    if((!side&&((!spent&&!r103_arena_em0a(entry))||
        !gh_effect_registered_em0a_charge_owner(m->b.model,&entry->object.view)))||
        m->b.model->motion_owner!=m||m->b.work!=entry->b.work||
        m->b.resource!=entry->resource.bytes||m->b.resource_bytes!=entry->resource.file_extent||
        m->b.resource_bytes<(side?0x610u:0xb4cu)||m->b.borrowed_resource_snapshot_known||
-       invalid_registered_motion_witness(s)||half(p+0x54a)||word(p+0x17ac)||word(p+0x17b4)!=5||
+       invalid_registered_motion_witness(s)||half(p+0x54a)||word(p+0x17ac)||(!spent&&word(p+0x17b4)!=5)||
        half(p+0x2f4)!=0x1301||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
        word(p+0x6ec)||word(p+0x6f0)||word(p+0x700)||word(p+0x704))return 0;
+    if (spent && !p[0x2f6] && s->state1_phase <= 6 && s->damage.effect != 0x2a)
+      return s->damage.phase == 12 && s->damage.reacted &&
+             gh_enemy_unarmed_skill_entry(s->enemy, s->player, s->damage.effect, 0x1301);
     if(!p[0x2f6]&&s->state1_phase<=6)return side?gh_enemy_md0_exhaustion_reaction(s->enemy,s->player):
         gh_enemy_md2_landed_wave(s->enemy,s->player);
     if(s->state1_phase==7){
