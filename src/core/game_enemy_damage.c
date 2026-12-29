@@ -2872,6 +2872,17 @@ static int default_held_ground_sample(const gh_enemy_actor *enemy,const uint8_t 
     arena_motion_sample_flags(m,p,(flags&0x200)?0x7a4:0x7ac,10,m->flags,1,flags);
 }
 
+/* A hit can interrupt either 253DE8 or 257948. After the hit, 20B798
+ * can replace both states by 0701 and 20B6BC can select 1401 instead.
+ * Follow the issued fall or rise through both returns. */
+static int registered_held_ground_contact(const gh_enemy_actor *enemy, const uint8_t *p)
+{
+  const gh_enemy_entry *entry = &enemy->entry;
+  return enemy->timers.held && p[0x17b8] == 1 && p[0x17c3] <= 1 && word(p + 0x16d4) == 0x08000000u &&
+         gh_enemy_recovery_hand(entry, &enemy->timers) &&
+         registered_default_contact_profile(enemy, p, 0x12, 1) && default_held_ground_sample(enemy, p);
+}
+
 /* 20DA48 tests the same timer before drawing on a falling Take.
  * Keep the live 80 bit tied to the R105 fall issued during stun. */
 static int r105_stunned_fall(const gh_enemy_actor *enemy,const uint8_t *p)
@@ -4006,7 +4017,8 @@ int gh_enemy_em03_attached_rise_flip(const gh_enemy_actor *enemy,const gh_title_
  return word(p+0x2f4)==0x1401&&word(p+0x54c)==0x40a00000u&&!p[0x1866]&&
     word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&number(p+0x17cc)<=0&&
     registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
-    default_held_ground_sample(enemy,p)&&registered_em03_attached_triangle(enemy,p);
+    half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&half(p+0x54a)<=half(p+0x548)&&
+    word(p+0x17b4)==12&&registered_held_ground_contact(enemy,p);
 }
 
 /* 20A4CC doubles the published Give12 when the interrupted attack
@@ -4038,12 +4050,14 @@ int gh_enemy_attached_combo_knockdown(const gh_enemy_actor *enemy,const gh_title
  const gh_title_player_view *source=NULL;
  if(word(p+0x2f4)!=0x701||half(p+0x17ca)!=9||p[0x17b0]!=14||
     gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)||source!=player)return 0;
+ /* A zero-HP landing after detach can expose the same interval.
+  * Its issued landing pair is validated separately below. */
+ if (enemy->timers.held && (half(p + 0x3ac) & 8u))
+   return gh_enemy_paid_hit(p, 12) && registered_held_ground_contact(enemy, p);
  if(half(p+0x54a)){
-    const unsigned power=word(p+0x17b4);
-    if(power==24&&enemy->motion.motion.blend_frames!=5)
-       return equipped_critical_fall(enemy,p);
-    return dep==0x203&&(power==24||(power==12&&default_held_ground_sample(enemy,p)))&&
-       registered_em03_attached_triangle(enemy,p);
+    if(word(p+0x17b4)!=24)return 0;
+    if(enemy->motion.motion.blend_frames!=5)return equipped_critical_fall(enemy,p);
+    return dep==0x203&&registered_em03_attached_triangle(enemy,p);
  }
  /* 25E630 has already dropped the attachment when 20DA18
   * interrupts a landing. Authenticate the issued 25EDF4 row and
@@ -13722,7 +13736,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int attached_hurt=attached&&word(p+0x2f4)==0x10101u;
     const int attached_airborne=attached&&word(p+0x2f4)==0x10701&&half(p+0x3ac)==4&&
         (word(p+0x16d0)&~0x200u)==0x04201002u;
-    const int attached_ground=attached&&(half(p+0x3ac)&8u)&&default_held_ground_sample(enemy,p);
+    const int attached_ground=effect==0x12&&source==player&&(half(p+0x3ac)&8u)&&
+        registered_held_ground_contact(enemy,p);
     /* 20B65C adds the second grounded roll for every rank >= 3. */
     const int high_rank=rank>=3&&rank<=5;
     const int high_ground=high_rank&&attached_ground;

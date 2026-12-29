@@ -1301,6 +1301,7 @@ static int registered_balcony_unarmed(const gh_enemy202_move *,const uint8_t *);
 static int registered_card_stun_owner(const gh_enemy202_move *,const uint8_t *);
 static int getup_stun_interval(const gh_enemy202_move *,const uint8_t *);
 static int r104_stun_rise(const gh_enemy202_move *,const uint8_t *);
+static int r104_stun_resource(const gh_enemy202_move *,const uint8_t *);
 static int registered_card_stun_motion(const gh_enemy202_move *,const uint8_t *);
 
 static int r101_arena_md0_square_owner(const gh_enemy202_move *, const uint8_t *);
@@ -5900,85 +5901,6 @@ static int registered_r200_em01_approach(const gh_enemy202_move *s,const uint8_t
     bound_recovery_row(s,0xc0);
 }
 
-/* Ordinary active dependencies beyond every 211C08 attack radius. */
-static gh_actor_motion_status attack_choice_ordinary_far(gh_enemy202_move *s,
-    uint8_t *p, float distance, float face, int *chosen)
-{
-    gh_enemy_actor *enemy=s->enemy;
-    gh_game_init_state *init=enemy->b.entry.init;
-    const uint8_t *manager=init->enemies,*work=(const uint8_t *)enemy->b.entry.work;
-    const uint32_t behavior=word(p+0x16d0),route=word(p+0x16d4);
-    if(!isfinite(distance)||!isfinite(face)||distance<=144.0f)
-        return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(number(word(p+0x16c0))>0)enemy_decision(p,0,0x13,0);
-    else if(number(word(p+0x1734))>0)enemy_decision(p,0,0x89,0);
-    else{
-        if((int32_t)word(manager+0x530)>0){
-            const gh_actor_motion_status status=arena_explosive_escape_0026e258(s,p,chosen);
-            if(status||*chosen)return status;
-        }
-        gh_actor_motion_status status=enemy_home_range_0026e588(s,p,distance,chosen);
-        if(status||*chosen)return status;
-        if(registered_unarmed_em00_choice_owner(s,p)&&enemy->b.entry.work->room==0x501&&
-           word(p+0x16d8)&&(word(p+0x1644)&0x10000u))
-            return stop(s,0x26e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(number(word(p+0x770))>0)enemy_decision(p,0,0x36,0);
-        else{
-            if((int16_t)half(s->player->bytes+0x54a)<=0||(word(work+0x5e4)&0x01000000u)||manager[0x5b5])
-                return GH_ACTOR_MOTION_OK;
-            if(manager[0x53d])enemy_decision(p,0,0x6c,0);
-            else{
-                if(manager[0x53c])return GH_ACTOR_MOTION_OK;
-                if(number(word(p+0x17cc))>0)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(p[0x1864]||word(p+0x16dc)||(int32_t)word(manager+0x514)>0||
-                    (!word(p+0x16ec)&&(int32_t)word(manager+0x510)>0)||!(behavior&0x200000u))
-                    return GH_ACTOR_MOTION_OK;
-                float actor[3],player[3],target[3],turn,player_turn;
-                uint32_t pc=0;
-                if(!position(&enemy->entry.object.view,actor)||!position(s->player,player))
-                    return stop(s,0x2db6b0,GH_ACTOR_MOTION_UNSUPPORTED);
-                fenv_t env;
-                if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x2630f0,GH_ACTOR_MOTION_CALLEE);
-                float height=fabsf(sub(actor[1],player[1]));
-                float remaining=sub(number(word(p+0x171c)),number(word(p+0x5a8)));
-                if(fesetenv(&env)||!isfinite(remaining))return stop(s,0x2630f0,GH_ACTOR_MOTION_CALLEE);
-                if(height>1.5f)return GH_ACTOR_MOTION_OK;
-                memcpy(target,p+0x1690,12);
-                if(gh_player_target_angle_002da038(s->elf,s->elf_bytes,actor,target,
-                    number(word(p+0x104)),number(0x40490fdb),&turn,&pc)||
-                    gh_player_target_angle_002da038(s->elf,s->elf_bytes,player,actor,
-                    number(word(s->player->bytes+0x104)),number(0x40490fdb),&player_turn,&pc))
-                    return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-                const unsigned heat=heat_category(s);
-                if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(heat<5&&face>1.3089969f&&(route&0x08000000u)){
-                    uint32_t draw;
-                    if(gh_game_mt_next_0030f348(&init->random,&draw))
-                        return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                    if(draw&1u){
-                        put(p+0x16d4,route|1u);
-                        enemy_decision(p,0,8,1);
-                        *chosen=1;
-                        return GH_ACTOR_MOTION_OK;
-                    }
-                }
-                static const float actor_limits[]={0,0.5235988f,1.0471976f,1.2217305f,1.5707964f,2.3561945f};
-                static const float player_limits[]={0,1.0471976f,1.5707964f,2.3561945f,2.3561945f,3.1415927f};
-                if(fabsf(turn)>actor_limits[heat])return GH_ACTOR_MOTION_OK;
-                if(fabsf(player_turn)>player_limits[heat]){
-                    if(!word(work+0x56c)&&heat<3)return GH_ACTOR_MOTION_OK;
-                    put(p+0x171c,bits(remaining));
-                }else put(p+0x171c,heat<3?0x44160000u:0x43960000u);
-                /* Both the held and ordinary dep0200 attack selections
-                 * return zero this far from the player (2663A8/268034). */
-                return GH_ACTOR_MOTION_OK;
-            }
-        }
-    }
-    *chosen=1;
-    return GH_ACTOR_MOTION_OK;
-}
-
 /* Original 2DDAB0 uses the room weapon list in insertion order. The
  * approach search skips weapons already reserved by another enemy; pickup
  * mode skips that timer gate while retaining the eligibility and ray tests. */
@@ -6878,7 +6800,7 @@ static int paired_getup_choice(const gh_enemy202_move *, const uint8_t *);
 /* All 262AA8 callers share the decision order, including the periodic
  * pickup and the rear-facing probe. The verified caller only supplies
  * the final attack dispatch once the shared probes decline. */
-enum attack_dispatch { ATTACK_DEFAULT, ATTACK_UNARMED, ATTACK_MD2, ATTACK_PARTNER };
+enum attack_dispatch { ATTACK_DEFAULT, ATTACK_OUT_OF_REACH, ATTACK_UNARMED, ATTACK_MD2, ATTACK_PARTNER };
 static gh_actor_motion_status unarmed_attack_choice_00263514(gh_enemy202_move *, uint8_t *, float, unsigned,
                                                              int *, int, int);
 #include "game_enemy_move_attack_in_range_002630f0.inc"
@@ -6997,6 +6919,27 @@ static gh_actor_motion_status arena_explosive_escape_0026e258(gh_enemy202_move *
     return GH_ACTOR_MOTION_OK;
 }
 
+/* 270C78 is called from 262CC4 and 257DA4. The 279 drop has
+ * an additional 1D0818 child for a live weapon. Never publish 0F01
+ * before that child returns. */
+static gh_actor_motion_status choose_stun_00270c78(gh_enemy202_move *s, uint8_t *p)
+{
+  const unsigned dep = word(p + 0x564);
+  if (dep == 0x265 && (word(p + 0x16d4) & 0x20000000u)) {
+    enemy_decision(p, 0, 0x9f, 1);
+    return GH_ACTOR_MOTION_OK;
+  }
+  if (dep == 0x279) {
+    if (!s->enemy || s->runtime.timers != &s->enemy->timers || word(p + 0x6ec))
+      return stop(s, 0x26b1e8, GH_ACTOR_MOTION_UNSUPPORTED);
+    const gh_enemy_timers *t = s->runtime.timers;
+    if (t->held || t->room_weapon_handle || t->room_weapon_factory || t->room_weapon_stage ||
+        t->room_weapon_drop_stage)
+      return stop(s, 0x1d0818, GH_ACTOR_MOTION_UNSUPPORTED);
+  }
+  enemy_decision(p, 1, 0xf, 0);
+  return GH_ACTOR_MOTION_OK;
+}
 
 static gh_actor_motion_status dispatch_attack_choice(gh_enemy202_move *s,uint8_t *p,
     float distance,int *chosen,enum attack_dispatch dispatch)
@@ -7040,16 +6983,21 @@ static gh_actor_motion_status dispatch_attack_choice(gh_enemy202_move *s,uint8_t
         }else{
             if(manager[0x53c])return GH_ACTOR_MOTION_OK;
             if(special>0){
-                /* 262CB4..262CD0 checks stun after 293100, before
-                 * the periodic pickup or any further attack choice. */
-                const int card=registered_card_stun_owner(s,p)&&registered_em00_getup_motion(s);
-                const int twin=registered_boss_stun_owner(s,p)&&gh_twin_getup_damage(p);
-                if (dispatch==ATTACK_DEFAULT && (half(p+0x2f4)!=0x0d01 || (!r104_stun_rise(s,p) &&
-                    ((!card && !twin) || !getup_stun_interval(s,p)))))
-                    return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
-                enemy_decision(p,1,0xf,0);
-                *chosen=1;
-                return GH_ACTOR_MOTION_OK;
+              /* 26F1D8 reads +17CC. Authenticate an interrupted
+                 * get-up before replacing its state, independently of
+                 * the remaining range or weapon dispatch. */
+              if (s->pending_ai_pc == 0x257948 && half(p + 0x2f4) == 0x0d01) {
+                const int card = registered_card_stun_owner(s, p) && registered_em00_getup_motion(s);
+                const int twin = registered_boss_stun_owner(s, p) && gh_twin_getup_damage(p);
+                if ((card || twin) && !getup_stun_interval(s, p))
+                  return stop(s, 0x270c78, GH_ACTOR_MOTION_UNSUPPORTED);
+                if (r104_stun_resource(s, p) && !r104_stun_rise(s, p))
+                  return stop(s, 0x270c78, GH_ACTOR_MOTION_UNSUPPORTED);
+              }
+              gh_actor_motion_status stun = choose_stun_00270c78(s, p);
+              if (!stun)
+                *chosen = 1;
+              return stun;
             }
             if(distance<25.0f&&((word(work+0x210)^word(p+0x17d0))&7u)==0){
                 gh_actor_motion_status pickup_status=enemy_periodic_pickup_00272588(s,p,chosen);
@@ -7070,6 +7018,14 @@ static gh_actor_motion_status attack_choice_common(gh_enemy202_move *s, uint8_t 
                                                    int *chosen)
 {
   return dispatch_attack_choice(s, p, distance, chosen, ATTACK_DEFAULT);
+}
+
+static gh_actor_motion_status attack_choice_ordinary_far(gh_enemy202_move *s, uint8_t *p, float distance,
+                                                         float face, int *chosen)
+{
+  if (!isfinite(distance) || !isfinite(face) || distance <= 144.0f)
+    return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
+  return dispatch_attack_choice(s, p, distance, chosen, ATTACK_OUT_OF_REACH);
 }
 
 static int registered_released_formation_owner(const gh_enemy202_move *s,const uint8_t *p)
@@ -9884,6 +9840,42 @@ static int r301_em0c_step_owner(const gh_enemy202_move *s, const uint8_t *p, int
          completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
          (bound_recovery_row(s, 0x1eac) || gh_r301_em0c_walk_row(m)) && completed_interval_sample(m, p, 0);
 }
+/* 2A74B0 applies the global rate after each caller scales its own
+ * cap. 2A74C4 wraps the result before publishing yaw. Transformed
+ * actors can own the runtime entry without a separate enemy wrapper. */
+static gh_actor_motion_status turn_toward_point_002a7498(gh_enemy202_move *s, uint8_t *p,
+                                                         const float target[3], float radians)
+{
+  const gh_title_player_view *actor = &s->runtime.entry->object.view;
+  const gh_boot_work *work = s->runtime.entry->b.work;
+  uint32_t pc = 0;
+  float origin[3], turn;
+  const float yaw = number(word(p + 0x104)), rate = number(word(p + 0x5a8));
+  const float work_rate = number(word((const uint8_t *)work + 0x55c));
+  fenv_t env;
+  if (!position(actor, origin) || !isfinite(rate) || !isfinite(work_rate) ||
+      !set_round(&env, FE_TOWARDZERO))
+    return stop(s, 0x2a7498, GH_ACTOR_MOTION_UNSUPPORTED);
+  const float cap = mul(mul(rate, radians), work_rate);
+  gh_player_target_status status =
+      gh_player_target_angle_002da038(s->elf, s->elf_bytes, origin, target, yaw, cap, &turn, &pc);
+  float next = status ? 0 : add(yaw, turn);
+  if (fesetenv(&env) || status)
+    return stop(s, pc ? pc : 0x2da038, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (gh_id_angle_reference_001f7d48(next, &next))
+    return stop(s, 0x1f7d48, GH_ACTOR_MOTION_UNSUPPORTED);
+  put(p + 0x104, bits(next));
+  return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status turn_toward_player_002a7498(gh_enemy202_move *s, uint8_t *p, uint32_t cap)
+{
+  float to[3];
+  if (!position(s->player, to))
+    return stop(s, 0x2a7498, GH_ACTOR_MOTION_UNSUPPORTED);
+  return turn_toward_point_002a7498(s, p, to, number(cap));
+}
+
 static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uint8_t *p)
 {
     enum { SELECT=102, BIND, TURN, STEP, CHOOSE, ROTATE, TRANSLATE, ATTACK };
@@ -10001,21 +9993,8 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
         s->substate67_stage=TURN;
     }
     if(s->substate67_stage==TURN){
-        float origin[3],target[3],turn;
-        const float yaw=number(word(p+0x104)),rate=number(word(p+0x5a8));
-        const float work_rate=number(word((const uint8_t *)work+0x55c));
-        fenv_t env;
-        if(!position(actor,origin)||!position(s->player,target)||!isfinite(rate)||!isfinite(work_rate)||
-            !set_round(&env,FE_TOWARDZERO))
-            return stop(s,0x2a7498,GH_ACTOR_MOTION_UNSUPPORTED);
-        const float cap=mul(mul(rate,number(0x3dc90fdb)),work_rate);
-        gh_player_target_status status=gh_player_target_angle_002da038(s->elf,s->elf_bytes,
-            origin,target,yaw,cap,&turn,&pc);
-        float next=status?0:add(yaw,turn);
-        if(fesetenv(&env)||status)return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(gh_id_angle_reference_001f7d48(next,&next))
-            return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
-        put(p+0x104,bits(next));
+        const gh_actor_motion_status status=turn_toward_player_002a7498(s,p,0x3dc90fdb);
+        if(status)return status;
         s->substate67_stage=STEP;
     }
     if(s->substate67_stage==STEP){
@@ -10110,22 +10089,11 @@ static gh_actor_motion_status advance_em03_approach_00215d40(gh_enemy202_move *s
         s->substate67_stage=TURN;
     }
     if(s->substate67_stage==TURN){
-        float origin[3],target[3],turn;
+        float target[3];
         memcpy(target,p+0x16a0,sizeof(target));
-        const float yaw=number(word(p+0x104));
-        const float work_rate=number(word((const uint8_t *)work+0x55c));
-        const float turn_rate=number(s->substate67_phase==1?0x3dc90fdb:0x3e490fdb);
-        fenv_t env;
-        if(!position(actor,origin)||!isfinite(rate)||!isfinite(work_rate)||
-           !set_round(&env,FE_TOWARDZERO))return stop(s,0x2a7498,GH_ACTOR_MOTION_UNSUPPORTED);
-        const float cap=mul(mul(rate,turn_rate),work_rate);
-        const gh_player_target_status status=gh_player_target_angle_002da038(s->elf,s->elf_bytes,
-            origin,target,yaw,cap,&turn,&pc);
-        float forward=status?0:add(yaw,turn);
-        if(fesetenv(&env)||status)return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(gh_id_angle_reference_001f7d48(forward,&forward))
-            return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
-        put(p+0x104,bits(forward));
+        const float limit=number(s->substate67_phase==1?0x3dc90fdb:0x3e490fdb);
+        const gh_actor_motion_status status=turn_toward_point_002a7498(s,p,target,limit);
+        if(status)return status;
         s->substate67_stage=SAMPLE;
     }
     if(s->substate67_stage==SAMPLE){
@@ -11075,21 +11043,8 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
         s->substate67_stage=TURN;
     }
     if(s->substate67_stage==TURN){
-        float origin[3],target[3],turn;
-        const float yaw=number(word(p+0x104)),rate=number(word(p+0x5a8));
-        const float work_rate=number(word((const uint8_t *)work+0x55c));
-        fenv_t env;
-        if(!position(actor,origin)||!position(s->player,target)||!isfinite(rate)||!isfinite(work_rate)||
-            !set_round(&env,FE_TOWARDZERO))
-            return stop(s,0x2a7498,GH_ACTOR_MOTION_UNSUPPORTED);
-        const float cap=mul(mul(rate,number(0x3dc90fdb)),work_rate);
-        gh_player_target_status status=gh_player_target_angle_002da038(s->elf,s->elf_bytes,
-            origin,target,yaw,cap,&turn,&pc);
-        float next=status?0:add(yaw,turn);
-        if(fesetenv(&env)||status)return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(gh_id_angle_reference_001f7d48(next,&next))
-            return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
-        put(p+0x104,bits(next));
+        const gh_actor_motion_status status=turn_toward_player_002a7498(s,p,0x3dc90fdb);
+        if(status)return status;
         s->substate67_stage=SAMPLE;
     }
     if(s->substate67_stage==SAMPLE){
@@ -12546,21 +12501,8 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
         put(p+0x16d0,word(p+0x16d0)|0x2000u);
         const uint32_t turns=word(p+0x5f0);
         if(turns){
-            float from[3],to[3],turn;
-            const float yaw=number(word(p+0x104)),rate=number(word(p+0x5a8));
-            const float frame_rate=number(word((const uint8_t *)work+0x55c));
-            fenv_t env;
-            if(!position(actor,from)||!position(s->player,to)||!isfinite(rate)||!isfinite(frame_rate)||
-                !set_round(&env,FE_TOWARDZERO))
-                return stop(s,0x2a7498,GH_ACTOR_MOTION_UNSUPPORTED);
-            const float cap=mul(mul(rate,number(0x3ec90fdb)),frame_rate);
-            gh_player_target_status status=gh_player_target_angle_002da038(s->elf,s->elf_bytes,
-                from,to,yaw,cap,&turn,&pc);
-            float next=status?0:add(yaw,turn);
-            if(fesetenv(&env)||status)return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(gh_id_angle_reference_001f7d48(next,&next))
-                return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
-            put(p+0x104,bits(next));
+            const gh_actor_motion_status status=turn_toward_player_002a7498(s,p,0x3ec90fdb);
+            if(status)return status;
             put(p+0x5f0,turns-1);
         }
         s->substate67_stage=TICK;
@@ -15893,30 +15835,6 @@ static gh_actor_motion_status formation_attack_peer(gh_enemy202_move *s,uint32_t
     const gh_player_target_status status=s->targets.resolve(s->targets.context,handle,peer,&frontier);
     if(status)return stop(s,frontier?frontier:pc,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!peer->bytes||peer->size<0x550)return stop(s,pc,GH_ACTOR_MOTION_BOUNDS);
-    return GH_ACTOR_MOTION_OK;
-}
-
-static gh_actor_motion_status turn_toward_point_002a7498(gh_enemy202_move *s,
-    uint8_t *p,const float target[3],float radians)
-{
-    const gh_title_player_view *actor=&s->runtime.entry->object.view;
-    const gh_boot_work *work=s->runtime.entry->b.work;
-    uint32_t pc=0;
-    float origin[3],turn;
-    const float yaw=number(word(p+0x104)),rate=number(word(p+0x5a8));
-    const float work_rate=number(word((const uint8_t *)work+0x55c));
-    fenv_t env;
-    if(!position(actor,origin)||!isfinite(rate)||
-        !isfinite(work_rate)||!set_round(&env,FE_TOWARDZERO))
-        return stop(s,0x2a7498,GH_ACTOR_MOTION_UNSUPPORTED);
-    const float cap=mul(mul(rate,radians),work_rate);
-    gh_player_target_status status=gh_player_target_angle_002da038(s->elf,s->elf_bytes,
-        origin,target,yaw,cap,&turn,&pc);
-    float next=status?0:add(yaw,turn);
-    if(fesetenv(&env)||status)return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(gh_id_angle_reference_001f7d48(next,&next))
-        return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
-    put(p+0x104,bits(next));
     return GH_ACTOR_MOTION_OK;
 }
 

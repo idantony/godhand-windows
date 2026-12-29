@@ -1887,8 +1887,8 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     if(s->substate67_stage==CHOOSE){
         if(!flip&&number(word(p+0x17cc))>0){
             if(!canonical_getup&&!registered_getup&&!twin)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* 270C78 special-cases only dependencies 265 and 279. */
-            enemy_decision(p,1,0xf,0);
+            gh_actor_motion_status status=choose_stun_00270c78(s,p);
+            if(status)return status;
         }else{
             const gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):choose_after_substate_002705d8(s,p);
             if(status)return status;

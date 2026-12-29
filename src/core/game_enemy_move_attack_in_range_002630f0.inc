@@ -20,6 +20,8 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
   if (gh_player_target_angle_002da038(s->elf, s->elf_bytes, actor, target, number(word(p + 0x104)),
                                       number(0x40490fdb), &turn, &pc))
     return stop(s, pc ? pc : 0x2da038, GH_ACTOR_MOTION_UNSUPPORTED);
+  /* 263454 calls 268068 before 26350C tests the facing limit.
+   * The draw for turning back can happen even outside attack range. */
   const gh_actor_motion_status rear = gh_enemy_rear_choice_002631e8(s, turn, chosen);
   if (rear || *chosen)
     return rear;
@@ -33,14 +35,15 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
     enemy->b.entry.init->random = random;
     return GH_ACTOR_MOTION_OK;
   }
-  if(dispatch!=ATTACK_DEFAULT)
+  if(dispatch!=ATTACK_DEFAULT&&dispatch!=ATTACK_OUT_OF_REACH)
     return unarmed_attack_choice_00263514(s,p,distance,heat,chosen,dispatch==ATTACK_MD2,dispatch==ATTACK_PARTNER);
-  if (r103_arena_boss(&enemy->entry))
+  if (dispatch==ATTACK_DEFAULT && r103_arena_boss(&enemy->entry))
     return boss_attack_range_00263ad0(s, p, distance, height, actor, player, heat, random, chosen);
   if (gh_player_target_angle_002da038(s->elf, s->elf_bytes, player, actor,
                                       number(word(s->player->bytes + 0x104)), number(0x40490fdb), &turn,
                                       &pc))
     return stop(s, pc ? pc : 0x2da038, GH_ACTOR_MOTION_UNSUPPORTED);
+  if(dispatch==ATTACK_DEFAULT){
   /* Runtime20F/226 use444330[dep-208] ->263584, then
      *444770[dep-200] ->265AF4/265BE4 and the independent far table
      *444BD0[dep-205] ->266FFC/26711C. Their native selector already
@@ -59,6 +62,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
       r806_turn_choice(s, p) || late_boss_sidestep_choice(s, p) || late_boss_choice_owner(s, p) ||
       late_boss_approach_choice(s, p))
     return late_boss_unarmed_choice(s, p, distance, height, heat, random, chosen);
+  }
   if (ordered_abs(turn) > player_limit[heat]) {
     enemy->b.entry.init->random = random;
     if (!word(work + 0x56c) && heat < 3)
@@ -68,6 +72,11 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
       return GH_ACTOR_MOTION_OK;
   } else
     put(p + 0x171c, heat < 3 ? 0x44160000u : 0x43960000u);
+
+  /* 2663A8 and 268034 both return zero outside the ordinary
+   * attack bands. The facing probe and +171C timer still ran. */
+  if (dispatch == ATTACK_OUT_OF_REACH)
+    return GH_ACTOR_MOTION_OK;
 
   const uint32_t dependency = word(p + 0x564);
   const unsigned native_weapon_kind = gh_enemy_timers_weapon_kind(&enemy->timers);

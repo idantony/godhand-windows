@@ -58,25 +58,12 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (p[0x2f6] == 3 || p[0x2f6] == 5 || p[0x2f6] == 7) && !p[0x2f7] && !s->runtime.motion->step_stage &&
         !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending)
       return attack_choice_common(s, p, distance, chosen);
-    /* Dispatch paid front reactions from their original C1 instead of
-     * reclassifying them by room or initial equipment. */
-    if (registered_front_choice(s, p) || registered_guard_choice(s, p) || paired_getup_choice(s,p) || r301_em0c_choice_owner(s, p)) {
-      if (!isfinite(distance) || distance < 0 || !isfinite(face))
-        return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
-      return attack_choice_common(s, p, distance, chosen);
-    }
-    if (r302_reinforcement_home_choice(s, p) || r302_reinforcement_approach_choice(s, p) ||
-        r302_reinforcement_creep_choice(s, p) || r302_reinforcement_step_choice(s, p)) {
-      if (!isfinite(distance) || distance < 0 || !isfinite(face))
-        return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
-      return attack_choice_common(s, p, distance, chosen);
-    }
-    if (r408_bridge_approach_choice(s, p)) {
-      if (!isfinite(distance) || distance < 0 || !isfinite(face))
-        return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
-      return attack_choice_common(s, p, distance, chosen);
-    }
-    if (r403_em06_home_choice(s, p)) {
+    /* A completed caller is sufficient to enter the same 262AA8 probes. */
+    if (registered_front_choice(s, p) || registered_guard_choice(s, p) || paired_getup_choice(s, p) ||
+        r301_em0c_choice_owner(s, p) || r302_reinforcement_home_choice(s, p) ||
+        r302_reinforcement_approach_choice(s, p) || r302_reinforcement_creep_choice(s, p) ||
+        r302_reinforcement_step_choice(s, p) || r408_bridge_approach_choice(s, p) ||
+        r403_em06_home_choice(s, p)) {
       if (!isfinite(distance) || distance < 0 || !isfinite(face))
         return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
       return attack_choice_common(s, p, distance, chosen);

@@ -3151,18 +3151,46 @@ static int enemy_pressure_cue_profile(const struct voice *v,int16_t bank,int16_t
                    w(sample+8)==0x5fcb80ff&&!w(sample+12)));
 }
 
+/* CORE 115 and 116 point to the same PCM data through different
+ * sample slots and pitch intervals. A break and a landing can request
+ * 116 from different owners. Keep owner checks at each call site. */
+static int core_weapon_impact(unsigned program, const uint8_t *d, const uint8_t *sample)
+{
+  unsigned slot, volume, pitch, offset, rate;
+  switch (program) {
+  case 0x115:
+  case 0x116:
+    slot = program == 0x115 ? 136 : 137;
+    volume = 0x780078;
+    pitch = program == 0x115 ? 0xfe70fe00u : 0xff00fe70u;
+    offset = 0x7eca0;
+    rate = 16000;
+    break;
+  case 0x11e:
+    slot = 144;
+    volume = 0x6e006e;
+    pitch = 0xfe70fe00u;
+    offset = 0xcbcc0;
+    rate = 20000;
+    break;
+  default:
+    return 0;
+  }
+  return w(d) == (program << 16) && w(d + 4) == (0x020b0000u | slot) && w(d + 8) == 0x248 &&
+         w(d + 12) == 0x200000 && w(d + 16) == volume && w(d + 20) == 0x5a0040 && w(d + 24) == pitch &&
+         w(d + 28) == 0x60000 && w(d + 32) == 5 && w(d + 36) == 0x300 && w(d + 40) == 0xffff &&
+         !w(d + 44) &&
+         (!sample ||
+          (w(sample) == offset && w(sample + 4) == rate && w(sample + 8) == 0x5fc080ff && !w(sample + 12)));
+}
+
 static int r804_362_break_voice(const struct voice *v, int16_t bank, int16_t program, const uint8_t *d,
                                 const uint8_t *sample)
 {
   const gh_enemy_weapon *f = v->model ? gh_r804_broken362_factory(v->model) : NULL;
   return f && v->source_owner && v->direct_request && v->part_index == -1 && !v->requested_bank && !bank &&
          v->requested_program == 0x116 && program == 0x116 && v->request_key == &f->r804_break_sound &&
-         w(d) == 0x01160000u && w(d + 4) == 0x020b0089u && w(d + 8) == 0x248 && w(d + 12) == 0x200000 &&
-         w(d + 16) == 0x780078 && w(d + 20) == 0x5a0040 && w(d + 24) == 0xff00fe70u &&
-         w(d + 28) == 0x60000 && w(d + 32) == 5 && w(d + 36) == 0x300 && w(d + 40) == 0xffff &&
-         !w(d + 44) &&
-         (!sample || (w(sample) == 0x7eca0 && w(sample + 4) == 16000 && w(sample + 8) == 0x5fc080ff &&
-                      !w(sample + 12)));
+         core_weapon_impact(program,d,sample);
 }
 static int weapon_swing_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
@@ -9673,14 +9701,30 @@ static int om363_ground_voice_profile(const struct voice *v,int16_t bank,int16_t
     static const uint32_t pcm[4] = {0x1b620u, 0x36b0u, 0x5fc080ffu, 0x0u};
     return !memcmp(p, descriptor, 48) && (!sample || !memcmp(sample, pcm, 16));
   }
- const int om361=v->om363_resource.kind==0x361 || (v->om363_resource.kind==0x368&&v->ems363_factory&&gh_r200_dropped368_factory(v->ems363_factory,v->model));
- if(!v->direct_request||!v->source_owner||v->part_index!=-1||bank||v->requested_bank||
-    program!=(om361?0x115:0x11e)||v->requested_program!=program||!om363_ground_voice_live(v))return 0;
- return w(p)==((uint32_t)program<<16)&&w(p+4)==(om361?0x020b0088u:0x020b0090u)&&w(p+8)==0x248&&
-    w(p+12)==0x00200000u&&w(p+16)==(om361?0x00780078u:0x006e006eu)&&w(p+20)==0x005a0040u&&
-    w(p+24)==0xfe70fe00u&&w(p+28)==0x00060000u&&w(p+32)==5&&w(p+36)==0x300&&w(p+40)==0xffffu&&!w(p+44)&&
-    (!sample||(w(sample)==(om361?0x7eca0u:0xcbcc0u)&&w(sample+4)==(om361?16000u:20000u)&&
-       w(sample+8)==0x5fc080ffu&&!w(sample+12)));
+  if (!v->registered_om363_ground || !v->direct_request || !v->source_owner || v->part_index != -1 ||
+      bank || v->requested_bank || v->requested_program != program || !om363_ground_voice_live(v))
+    return 0;
+  switch (v->om363_resource.kind) {
+  case 0x368:
+    if (!v->ems363_factory || !gh_r200_dropped368_factory(v->ems363_factory, v->model))
+      return 0;
+    /* fall through */
+  case 0x361:
+    if (program != 0x115)
+      return 0;
+    break;
+  case 0x362:
+    if (program != 0x116)
+      return 0;
+    break;
+  case 0x363:
+    if (program != 0x11e)
+      return 0;
+    break;
+  default:
+    return 0;
+  }
+  return core_weapon_impact(program, p, sample);
 }
 
 /* Original 1AF500/1AF7A4 use CORE106/107 on the same registered cOm35D.
@@ -16432,13 +16476,10 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
   return unsupported(s,0x2ce588);
  if(v->registered_om363_ground&&v->info.pending){
   uint8_t descriptor[48];gh_sound_span sample,tail;
-  const int om361 =
-      v->om363_resource.kind == 0x361 || (v->om363_resource.kind == 0x368 && v->ems363_factory &&
-                                          gh_r200_dropped368_factory(v->ems363_factory, v->model));
   const int bank = v->om363_resource.kind == 0x3b7 ? 2 : 0;
   if (gh_audio_get_program(s->registry, bank, v->requested_program, 0, descriptor) ||
       memcmp(descriptor, v->descriptor, 48) ||
-      gh_audio_sample_at(s->registry, bank, bank ? 8 : (om361 ? 136 : 144), &sample, &tail) ||
+      gh_audio_sample_at(s->registry, bank, h(descriptor+4), &sample, &tail) ||
       sample.size != 16 ||
       !om363_ground_voice_profile(v, bank, v->requested_program, descriptor, sample.data))
     return unsupported(s, 0x2ce588);
