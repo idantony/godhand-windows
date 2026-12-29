@@ -14,6 +14,19 @@ The native Windows renderer also shows the R605 and R704 introductions.
 
 [Build and run](#build-and-run) · [Verification notes](docs/PROGRESS.md)
 
+**Breakable props and enemy rewards now use the original owners.**
+An impact from a broken prop can finish a transformed enemy. The hit
+uses the prop's damage, the current sequence and the original cooldown
+before deciding whether to double the damage. Heavy enemies now offer
+the item already selected at initialization. The item follows the same
+owner until collection or release. A separate check activates the
+paired rooftop breaks and the waves that follow.
+
+An ordinary input replay matched 44,222 recorded player, enemy and
+event states over 6,070 ticks. A separate hidden, muted Windows run
+completed 850 ticks. These checks cover the opening, and full game
+progression remains unverified.
+
 **Enemies share the original approach, pickup and knockdown logic.**
 The walking table maps 125 entries to 25 routines. The native dispatcher
 handles 121 entries across 23 routines. The remaining four need a sound
@@ -1027,6 +1040,16 @@ substantial verified milestones.
 Windows 图形版也已显示 R605、R704 的登场过场。
 
 [构建与运行](#构建与运行) · [验证记录](docs/PROGRESS.md)
+
+**场景物件的伤害和敌人递出的奖励现在都能追溯到原对象。**
+物件破碎时的撞击可以击败变身敌人。伤害取自真实碰撞，是否翻倍取决于
+当时的动作标记和冷却状态。重型敌人会递出初始化时已经选好的物品，
+物品一直跟随原持有者，直到被领取或解除绑定。另有独立测试触发了
+屋顶两处破坏事件及后续增援。
+
+普通输入回放运行了 6,070 帧，玩家、敌人和事件的 44,222 条记录与基线一致。
+独立 Windows 程序还在隐藏窗口、静音条件下运行了 850 帧。这些检查覆盖开场，
+完整游戏流程仍待验证。
 
 **敌人按原版分派表共用接近、拾取和击倒逻辑。**
 走位表的 125 个入口指向 25 段逻辑。当前原生分派覆盖其中 23 段、121 个入口。

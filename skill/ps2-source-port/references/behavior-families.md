@@ -49,3 +49,79 @@ Check whether the original function reads either value before using it in code.
   reached only through that changed file. If a new operation has just a few
   callers, put its declaration next to those callers in a small shared header.
   Keep one implementation. Use compiler receipts to measure real cache misses.
+
+## Trace ownership through a shared service
+
+When a hit effect, sound or attachment succeeds for one actor and fails for
+another, trace three operations independently.
+
+1. At issue time, validate the caller, the selected source row and the live
+   owner. Publish the allocating pool, its generation and the slot serial
+   uniformly. Consumers decide which operations they implement.
+2. During updates, resolve the recorded slot, row, model and part. Check
+   the archive generation separately. A slot can remain allocated while a
+   model's archive has been replaced. A pool can also be valid before an
+   actor's optional service pointer is populated. Reject conflicting owners.
+3. At release, use the original attachment even if the actor changed action
+   or turned around. Once a registered source claims a request, a failed
+   validation must end the request. Falling through to a placement rule can
+   accidentally authorize a stale serial. Preserve the child's allocation
+   identity if it can outlive the emitter.
+
+Use paired tests. Keep the original call and change placement or phase.
+Then keep the placement and change just the serial, row, archive generation
+or part. Compare HP, resource counts and the next random draw. Test the
+same case through the real allocator as well as a preallocation view.
+
+For repeated native test builds, derive eligible translation units from the
+test manifest. Check the compiler's dependency graph against the current
+source snapshot, including nested fixture includes. Cache object files by
+compiler and inputs, keep link inputs current, and measure clean and warm
+builds separately. Include a same-filename collision test and a changed
+header test. A cached test object says nothing about the result of a run.
+
+## Recover a selection once and carry it through its lifetime
+
+If several consumers accept one observed reward, find the original store to
+the actor's selection field. Distinguish random initialization, scripted
+replacement and publication. Check the live actor, original motion call
+and sequence cue at publication. Resume an interrupted factory call with
+the same selection. Avoid another lottery draw. During follow and removal,
+resolve the actual registered item, owner handle, model, node and resource
+generation. Check which reference survives a manager unlink. An unlinked
+actor may still need to release a child it can no longer create.
+
+Use a different reachable initialization outcome in a second fixture.
+Verify the following update, wrong owner, wrong item, repeated release,
+and the next random word. In collision tests, prepare the receiver before
+the frame publishes contacts. Refresh the actual shapes before positioning
+the other collider. A missing last-hit source points to a problem before
+damage dispatch. Never fill the hit packet by hand to make the test pass.
+
+For long development replays, distinguish an unsupported game call, a
+stalled input driver, and a successful endpoint. Compare the unmodified
+prefix including random state. On a blocked walk, use recent positions
+the actor really traversed to locate a return path. Keep temporary assists
+and route choices outside game logic, and report assisted and ordinary
+runs separately.
+
+## Avoid compiling an entire fixture for each test wrapper
+
+Look for C tests that temporarily rename `main` and include a larger test
+to borrow its setup functions. The renamed entry may still have external
+linkage. This keeps an unrelated call tree live in every wrapper. Where
+nothing links to that renamed function from another object, give it
+internal linkage only in the include case. Keep the standalone entry and
+any intentional calls from the wrapper. Confirm this with the real build
+flags and preserve dependency tracking for included C files.
+
+Measure object size and compiler seconds for the same translation units.
+Distinguish a sum of compiler times from elapsed build time. Run the
+standalone case and its consumers. An unchanged game binary does not
+prove that a changed fixture still reaches its assertions.
+
+For replay logs, distinguish an interrupted write or watchdog timeout from
+a game stop. A final partial JSON line is incomplete evidence. Keep the
+input, inspect the child exit and last complete tick, then rerun with a
+bounded buffered stream and a time budget appropriate to machine load.
+Verify all records through the requested endpoint.
