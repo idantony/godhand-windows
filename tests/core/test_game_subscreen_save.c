@@ -1,4 +1,7 @@
 #include "game_subscreen_save.h"
+#include "game_roulette.h"
+#include "game_player_frame.h"
+#include "game_player_idle_input.h"
 #include "game_cockpit.h"
 #include "game_door.h"
 #include "game_stage.h"
@@ -627,6 +630,122 @@ int main(int argc,char **argv)
         C(packed.cursor.bytes == prior_messages.cursor.bytes && font.slots[3].msa == prior_font.msa);
       }
     }
+    /* Real nested roulette. A gap in the ELF list makes index 11 select
+     * ID 12. Rebuilding the list must put the displaced ID back. */
+    C(!gh_game_children_initialize_0015fd98(children));
+    memset(save.bytes + 0x98, GH_REEL_EMPTY, GH_REEL_SLOTS);
+    memset(save.bytes + 0x130, 0, 4);
+    gh_reel_acquire_001fb8b8(save, 1);
+    gh_reel_acquire_001fb8b8(save, 12);
+    gh_reel_set_001fc170(save, 1, GH_REEL_EMPTY);
+    set(&work, 0x598, 2);
+    C(!gh_reel_owned_001fb928(save, &work, 8));
+    set(&work, 0x598, 0);
+    C(gh_reel_owned_001fb928(save, &work, 12) && !gh_reel_equipped(save, 12));
+    C(!gh_game_children_open_00160020(children, &work, &player, 0, 0, 1, &started, &frontier) && started);
+    for (unsigned i = 0; i < 40 && state[0x50] != 5; ++i)
+      FRAME();
+    C(state[0x50] == 5 && !state[0xba]);
+    set(&work, 0x1b4, 0x20000);
+    FRAME();
+    set(&work, 0x1b4, 0);
+    set(&work, 0x1a0, 0x10000000);
+    FRAME();
+    set(&work, 0x1a0, 0);
+    C(state[0x50] == 6 && word(state + 0x4c) == 2);
+    for (unsigned i = 0; i < 60 && state[0x50] != 5; ++i)
+      FRAME();
+    const uint8_t *reel = state + 0x620;
+    C(state[0x50] == 5 && !manager->pair[4].bound && manager->pair[6].bound && reel[0xf0] == 1 &&
+      reel[0xf1] == 11 && word(reel + 0x60) == 2);
+    gh_id_base *reel_base;
+    C(!gh_game_children_id_base(children, 0x620, &reel_base));
+    gh_id_entry *hint, *label, *bar;
+    C(!gh_id_base_get_work_002aa410(runtime, reel_base, 25, &hint, NULL) && hint->message == 0x2086);
+    C(!gh_id_base_get_work_002aa410(runtime, reel_base, 12, &label, NULL) && label->message == 0x30dd &&
+      label->b8b == 6);
+    C(!gh_id_base_get_work_002aa410(runtime, reel_base, 24, &bar, NULL) && bar->scale_y == 1);
+    set(&work, 0x1a0, 0x10000000);
+    FRAME();
+    C(reel[0x5a] == 1 && hint->message == 0x2091);
+    FRAME();
+    C(gh_reel_at_001fc198(save, 0) == 12 && gh_reel_equipped(save, 12) && !gh_reel_equipped(save, 1));
+    C(reel[0xf0] == 1 && reel[0xf1] == 1 && hint->message == 0x2086 && label->message == 0x30d2);
+    /* A blank row beeps without equipping the empty sentinel. */
+    set(&work, 0x1b4, 0x20000);
+    FRAME();
+    C(reel[0xee] == 1 && audio.last == 0x160 && hint->message == 0x2000 &&
+      gh_reel_at_001fc198(save, 0) == 12);
+    set(&work, 0x1a0, 0);
+    set(&work, 0x1b4, 0);
+    set(&work, 0x594, 2);
+    FRAME();
+    C(reel[0xf0] == 27 && bar->scale_y > 0 && bar->scale_y < 1);
+    set(&work, 0x1b4, 0x10000);
+    FRAME();
+    FRAME();
+    C(reel[0xee] == 5 && reel[0xef] == 21 && hint->message == 0x20a3);
+    set(&work, 0x1b4, 0x20000);
+    FRAME();
+    C(!reel[0xee] && !reel[0xef]);
+    set(&work, 0x1b4, 0);
+    set(&work, 0x594, 0);
+    set(&work, 0x1a0, 0x20000000);
+    FRAME();
+    C(!reel[0x5a] && hint->message == 0x2091 && state[0x50] == 5);
+    FRAME();
+    set(&work, 0x1a0, 0);
+    C(state[0x50] == 6 && !word(state + 0x4c));
+    for (unsigned i = 0; i < 60 && state[0x50] != 5; ++i)
+      FRAME();
+    C(state[0xba] == 1 && !manager->pair[6].bound && manager->pair[4].bound);
+    set(&work, 0x1a0, 0x200000);
+    FRAME();
+    set(&work, 0x1a0, 0);
+    for (unsigned i = 0; i < 40 && state[0x50]; ++i)
+      FRAME();
+    C(!state[0x50] && gh_heap_used(heap) == before_pause && font.slots[3].msa == prior_font.msa &&
+      packed.cursor.bytes == prior_messages.cursor.bytes && gh_reel_at_001fc198(save, 0) == 12);
+    /* Hand the unchanged menu save to the original PL00 roulette entry.
+     * The old technique is still owned. Only the equipped one may appear. */
+    {
+      gh_game_init_state *init = calloc(1, sizeof(*init));
+      gh_game_action_buttons buttons = {0};
+      gh_game_title_player combat = {0};
+      uint8_t raw[GH_TITLE_PLAYER_BYTES] = {0};
+      gh_boot_work fight = {.room = 0x100};
+      C(init && !gh_title_player_construct_00107e40(raw, sizeof(raw), &combat.view));
+      gh_player_idle_input_bindings input = {
+          .targets = {.player = &combat.view, .elf = elf, .elf_bytes = elf_size},
+          .action_buttons = &buttons};
+      gh_player_frame_bindings bindings = {.player = &combat,
+                                           .work = &fight,
+                                           .init = init,
+                                           .save = save,
+                                           .current_player = &combat.view,
+                                           .elf = elf,
+                                           .elf_bytes = elf_size,
+                                           .idle_input_bindings = &input,
+                                           .numeric_policy = GH_CAMERA_NATIVE_BINARY32_REFERENCE};
+      memcpy(raw + 0x2f4, &(uint32_t){0x12b00}, 4);
+      memcpy(raw + 0x3ac, &(uint32_t){0x100}, 4);
+      memcpy(raw + 0x15b0, (uint32_t[]){102, 1}, 8);
+      memcpy(raw + 0x548, (uint16_t[]){100, 12}, 4);
+      gh_game_mt_seed_0030f2b0(&init->random, 4);
+      gh_game_action_buttons_reset_001f72c0(&buttons);
+      gh_game_player_frame pl = {
+          .b = bindings, .bound = 1, .stage = 15, .state_entry = 0x114608, .hurt_phase = 6};
+      C(gh_game_player_frame_00108ab0(&pl, &bindings) == GH_PLAYER_FRAME_UNSUPPORTED &&
+        pl.frontier == 0x2cba48 && pl.hurt_phase == 7 && word(raw + 0x165c) == 1);
+      const gh_action_prompt *wheel = &buttons.entries[0];
+      C(wheel->command_count == 2 && wheel->id_table[0] == 11 && wheel->id_table[1] == 12 &&
+        gh_reel_owned_001fb928(save, &fight, 1));
+      free(init);
+    }
+    for (unsigned i = 1; i < GH_REEL_SLOTS; ++i)
+      gh_reel_set_001fc170(save, i, i);
+    gh_reel_acquire_001fb8b8(save, 28);
+    C(gh_reel_owned_001fb928(save, &work, 28) && !gh_reel_equipped(save, 28));
 #undef FRAME
     gh_stage_skills_clear(&stage->skills);
     free(stage);

@@ -1,6 +1,7 @@
 /* Readable original waiting-state Move for verified R100 OM classes.
  * Patched SLUS_215.03; semantic host pointers replace raw644/634/414. */
 #include "game_om_frame.h"
+#include "game_roulette.h"
 #include "game_om_r301_em70_projectile.h"
 #include "game_om3b3.h"
 #include "game_om_card.h"
@@ -3572,7 +3573,7 @@ static gh_object_step_status r700_reward_casket_update(gh_om_frame_state *s,
           unowned = !(word(work + 0x594) & 0x800000u) && (int8_t)save.bytes[0xb0 + 0x5d] < 0;
         } else {
           const unsigned roulette = gh_om_r500_rescue_ticket(o) ? 17u : 4u;
-          unowned = !(word(work + 0x598) & 2u) && !(word(save.bytes + 0x130) & (1u << roulette));
+          unowned = !gh_reel_owned_001fb928(save, s->factory->bindings.work, roulette);
         }
         if (unowned) {
           p[0x2f6] = 20;

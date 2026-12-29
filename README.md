@@ -97,7 +97,20 @@ chapter and location. Back restores the previous selection and Start
 resumes combat. A Windows replay matched the CPU build on 12 fields over
 2,100 updates, with 991 scene frames presented. A separate replay opened
 the first unlocked photo. One transition reads all 24 photo records.
-Other submenus still need work.
+**The pause menu also opens Roulette.** The original 28-row table drives
+the list of spare techniques. Pickups, the equipment screen and combat
+read the same ownership bits and ten equipped slots. A Windows replay
+opened the empty spare list, returned and resumed combat. It matched
+12 CPU fields over 2,100 updates with 991 presented frames. A separate
+native test exchanged technique 1 for 12 on a populated save and passed
+that same save to the combat wheel. Technique 1 stayed owned, while
+12 replaced it on the wheel. This checks selection through wheel creation.
+Other submenus and some combat actions still need work.
+
+**Enemy deaths and scenery use a shared item lottery.** Each caller keeps
+its original final choice rules. Retrying item creation after four continues
+keeps both the selected item and the random stream. Standing death
+animations now use the original 117-entry table with ten distinct targets.
 
 **The same rear response now serves ordinary attacks and forced recovery.**
 The original 113-entry and 118-entry tables select five and three distinct
@@ -1011,7 +1024,15 @@ Windows 测试中跑了一遍，6,050 条状态记录和 14 次切场音频等�
 普通地图显示当前章节和位置，返回时保留选中行，按 Start 可继续战斗。
 Windows 版与原生 CPU 测试版在 2,100 个更新周期中的 12 项状态一致，Windows 实际呈现了
 991 帧。另一次回放打开了首张已解锁照片。24 条照片记录共用一套翻页流程。
-其余子菜单仍待完成。
+**暂停菜单已可打开轮盘装备页。** 备用招式由原版 28 行表生成，物品拾取、装备页和战斗
+共用同一份已获得标记和 10 个装备槽。Windows 回放从新游戏打开空的备用列表，返回并继续
+战斗，2,100 次更新中的 12 项状态与 CPU 版一致，实际呈现 991 帧。另一项原生测试用有
+备用招式的存档把 1 号换成 12 号，再将同一份存档交给战斗轮盘。1 号仍归玩家所有，
+轮盘中已换为 12 号。此次验证到轮盘生成，其他子菜单和部分战斗动作仍待完成。
+
+**敌人死亡和场景物件共用一套掉落抽取逻辑。** 各入口保留原版最后一步的选择规则。
+续关达到四次后，物品创建中断再试会保留已选物品和随机数状态。站立死亡动作由
+原版 117 项表中的 10 个分支选择。
 
 **普通攻击和受击恢复现在共用背后反应逻辑。** 原版两张表分别有 113 项和 118 项，
 对应 5 个和 3 个不同的目标。两条攻击路径共用首次判断，后续恢复函数保留了各入口的

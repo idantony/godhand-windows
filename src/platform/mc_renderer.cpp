@@ -406,9 +406,13 @@ static bool cockpit_prompt(const gh_id_render_view *view, const gh_id_draw_job *
 
 static bool packed_label(const gh_id_render_view *view, const gh_id_draw_job *job)
 {
-  return job->consumer_address == 0x2ab0b8 && job->entry->kind == 2 && (job->entry->message >> 12) == 2 &&
-         view->base->packed.bytes && view->messages && view->messages->initialized &&
-         view->messages->cursor.bytes;
+  if (job->consumer_address != 0x2ab0b8 || job->entry->kind != 2 || !view->base->packed.bytes)
+    return false;
+  // 2AEAD0 switches the text source, not the depth of the font packet.
+  const unsigned bank = job->entry->message >> 12;
+  if (bank == 3)
+    return view->menu && view->menu->texture_data.bytes;
+  return bank == 2 && view->messages && view->messages->initialized && view->messages->cursor.bytes;
 }
 
 static gh_id_error queue_text_groups(gh_mc_renderer *r,const gh_id_render_view *view,
@@ -548,7 +552,9 @@ extern "C" gh_id_error gh_mc_renderer_queue_view_groups(gh_mc_renderer *r,const 
 extern "C" gh_id_error gh_mc_renderer_queue_view_groups_at_z(gh_mc_renderer *r,const gh_id_render_view *view,
  const gh_id_draw_job *job,gh_ui_ot_tag *tags,size_t capacity,size_t *count,uint16_t z)
 {
-    gh_id_error error=gh_mc_renderer_queue_view_groups(r,view,job,tags,capacity,count);
+    // This entry point is used by scene Trans, including text resolved
+    // directly from cMenu (3xxx). It does not borrow the packed MSD.
+    gh_id_error error = queue_view_groups(r, view, job, 0, tags, capacity, count, true);
     /* Scene Trans (2AAC28) constructs a local draw environment, then
      * clears +30 at 2AAC78. Both 2AAEF0 sprites and the 2AAFF0 digit
      * packets inherit it. Preserve explicit values set by their callers. */

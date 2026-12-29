@@ -463,6 +463,15 @@ page's resource bindings and input rules in its methods. Test entry, Back,
 re-entry and direct close with a live heap. Validate text from both a direct
 message and an inserted value during a fade on the actual graphics device.
 
+For an equipment screen, distinguish the original list index, the item ID
+and the equipped slot. Verify offsets against the base register of the
+original save and work objects. Use a list with a hole, an empty row and a
+full loadout. Pass the same save from pickup through the menu and into the
+combat consumer. Check the displaced item remains owned. Keep text lookup
+separate from draw ordering. Mixed local and global labels on a single
+screen must preserve the same depth during transitions. Inspect the first
+untracked draw before debugging a later fade that needs the depth plane.
+
 When an initializer writes several adjacent fields, recover each switch
 independently. Identify the live key after resource exchange, preserve
 out-of-range defaults and apply later overrides in store order. Reuse the

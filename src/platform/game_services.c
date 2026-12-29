@@ -1,4 +1,5 @@
 #include "../core/game_enemy_entry.h"
+#include "../core/game_roulette.h"
 #include "../core/game_message_step.h"
 #include "../core/game_actor_motion_r200_grab.h"
 #include "../core/game_om364_runtime_owner.h"
@@ -12381,7 +12382,7 @@ static gh_scene_status room_r600_init(void*context,uint32_t*pc)
  uint8_t*flags=s->room_state.active+4;uint8_t*save=s->b.save.bytes;
  if(s->r600_stage==1){s->r600_stage=((u32(flags)&0x10000000u)||(u32(save+0x130)&0x10000000u))?5:2;}
  if(s->r600_stage==2){if(gh_game_cockpit_on_scroll_00146978(s->cockpit,0x1c,0)){*pc=0x146978;return GH_SCENE_CALLEE;}s->r600_stage=3;}
- if(s->r600_stage==3){w32(save+0x130,u32(save+0x130)|0x10000000u);for(unsigned i=0;i<10;i++)if(save[0x98+i]==0x1f){save[0x98+i]=0x1c;break;}w32(flags,u32(flags)|0x10000000u);s->r600_stage=4;}
+ if(s->r600_stage==3){gh_reel_acquire_001fb8b8(s->b.save, 0x1c);w32(flags,u32(flags)|0x10000000u);s->r600_stage=4;}
  if(s->r600_stage==4){if(room_r100_checkpoint(s,pc))return GH_SCENE_CALLEE;s->r600_stage=5;}
  if(s->r600_stage==5){
   static const uint8_t stamps[]={0,1,2,3,4,6,15,16};
@@ -19149,12 +19150,7 @@ static gh_object_step_status r204_ticket_book_award(gh_game_services *s, gh_om_i
          *This does not equip it or alter any combo count/roulette slot. */
         save.bytes[0xb0 + reward] = 1;
       } else {
-        w32(save.bytes + 0x130, u32(save.bytes + 0x130) | (1u << roulette));
-        for (unsigned i = 0; i < 10; i++)
-          if (save.bytes[0x98 + i] == 0x1f) {
-            save.bytes[0x98 + i] = (uint8_t)roulette;
-            break;
-          }
+        gh_reel_acquire_001fb8b8(save, roulette);
       }
       pickup->stage = 1;
     }

@@ -3,6 +3,7 @@
 #include "game_actor_motion_r701_walk.h"
 #include "game_actor_motion_r700_em24_wide45.h"
 #include "game_player_frame.h"
+#include "game_roulette.h"
 #include "game_actor_motion_r301_em0c_grab.h"
 #include "game_actor_motion_r506_grab.h"
 #include "game_actor_motion_r301_armed47.h"
@@ -4412,9 +4413,7 @@ static gh_player_frame_status lateral_dodge_focus(gh_game_player_frame *s,int tu
  * The stored icon is the original zero-based TIM2 entry in the language bundle. */
 static int roulette_unlocked(gh_core_save_view save,unsigned id)
 {
- if(id==0xb)return 1;
- for(unsigned i=0;i<10;i++)if(save.bytes[0x98+i]==id)return 1;
- return 0;
+ return id == 0xb || gh_reel_equipped(save, id);
 }
 
 static gh_player_frame_status roulette_open_00125048(gh_game_player_frame *s)

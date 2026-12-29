@@ -1,6 +1,7 @@
 /* Native readable recovery of1612C8/15FD98 and their9vtable-derivedmethods.
  * Exactmapping and unchangedbytes:game-children-evidence.json. */
 #include "game_cockpit.h"
+#include "game_roulette.h"
 #include "game_prepare.h"
 #include "game_core_gold.h"
 #include "../assets/elf_file_span.h"
@@ -26,7 +27,8 @@ struct gh_game_children {uint8_t bytes[0xf18];const void *room_jump;
  gh_id_pair pause_pair;
  uint32_t pause_job;
  size_t pause_asset_size;
- uint8_t pause_bound, pause_local;
+ uint8_t pause_bound, pause_local, menu_bank;
+ gh_id_base *menu_primary;
  gh_id_runtime *pause_runtime;
  /* One active child at a time borrows the MSD and font slot until Quit. */
  gh_font_state *menu_font;
@@ -469,11 +471,9 @@ static gh_child_status pause_move_00165638(gh_game_children *s, const gh_save_ma
   }
   for (unsigned i = 0; i < 3; ++i)
     entries[13 + i]->seed = time[2 - i];
-  const uint32_t roulette =
-      r32((const uint8_t *)b->work + 0x594) & 2u ? UINT32_MAX : r32(b->save.bytes + 0x130);
   unsigned owned = 0;
-  for (unsigned i = 0; i < 31; ++i)
-    owned += (roulette >> i) & 1u;
+  for (unsigned i = 0; i < GH_REEL_EMPTY; ++i)
+    owned += gh_reel_owned_001fb928(b->save, b->work, i);
   entries[11]->seed = owned - 2u;
   entries[12]->seed = 29;
   fenv_t env;
@@ -583,6 +583,12 @@ static gh_child_status pause_init(gh_game_children *s, const gh_save_map_binding
   return e;
 }
 
+static gh_child_status reel_init_00161bd0(gh_game_children *, const gh_save_map_bindings *, int *,
+                                          uint32_t *);
+static gh_child_status menu_single_quit(gh_game_children *, const gh_save_map_bindings *, uint32_t *);
+static gh_child_status reel_move_00161d08(gh_game_children *, const gh_save_map_bindings *, uint32_t *);
+static gh_child_status reel_input_00162298(gh_game_children *, const gh_save_map_bindings *, uint32_t *);
+
 /* Vtable +14/+1C/+24/+2C/+34, indexed by kind (not construction order).
  * Unsupported children stop before borrowing any IDs or changing player mode. */
 typedef gh_child_status (*menu_call)(gh_game_children *, const gh_save_map_bindings *, uint32_t *);
@@ -594,7 +600,7 @@ typedef struct {
 static const menu_methods menu_children[] = {
     {0x164f30, 0x165e88, pause_init, pause_quit_001655d8, pause_move_00165638, pause_input_00165eb8},
     {.init_pc = 0x16c260, .trans_pc = 0x16dc18},
-    {.init_pc = 0x161bd0, .trans_pc = 0x162278},
+    {0x161bd0, 0x162278, reel_init_00161bd0, menu_single_quit, reel_move_00161d08, reel_input_00162298},
     {0x1627d8, 0x1640e8, save_map_init, save_map_release, save_map_update, save_map_input},
     {.init_pc = 0x166638, .trans_pc = 0x166b60},
     {.init_pc = 0x1673d0, .trans_pc = 0x1678b8},
@@ -917,6 +923,13 @@ static gh_child_status draw_children(const gh_game_children *s, const gh_boot_wo
   if(r32(active->bytes+0x70)!=active->vtable_address)return child_stop(f,0x160c20,GH_CHILD_UNSUPPORTED);
   if (active->kind == 0 && pause)
     return pause_trans_00165e88(pause_owner, pause, f);
+  if (active->kind == 2 && pause && pause->trans && s->initialized_child == active &&
+      s->menu_primary == active->native_base && s->pause_bound) {
+    uint32_t pc = 0;
+    if (pause->trans(pause->context, s->menu_primary, &pc))
+      return child_stop(f, pc ? pc : 0x2aac28, GH_CHILD_UNSUPPORTED);
+    return GH_CHILD_OK;
+  }
   if (active->kind == 3 && map_trans)
     return save_map_trans_001640e8(s, active, map_trans, context, f);
   return child_stop(f, menu_children[active->kind].trans_pc, GH_CHILD_UNSUPPORTED);
@@ -1010,8 +1023,9 @@ gh_child_status gh_game_children_save_map_open_00160020(gh_game_children *s,
  * matched2ACFA8 chooses US when present and otherwise the base filename.
  * The caller retains164F30's prior1615D0/bank1:12 initialization ordering.
  * Outer scene pumps DVD; waiting here never claims the child Init finished. */
-gh_child_status gh_game_children_pause_resource_00161500(gh_game_children *s, const gh_save_map_bindings *b,
-                                                         int *ready, uint32_t *frontier)
+static gh_child_status menu_resource_00161500(gh_game_children *s, const gh_save_map_bindings *b,
+                                               unsigned kind, unsigned bank, const char *localized,
+                                               const char *fallback, int *ready, uint32_t *frontier)
 {
   if (frontier)
     *frontier = 0;
@@ -1020,20 +1034,23 @@ gh_child_status gh_game_children_pause_resource_00161500(gh_game_children *s, co
   *ready = 0;
   if (!b->dvd || !b->dvd->disc || !b->subscreen_heap || !b->manager || b->work->language != 1)
     return child_stop(frontier, 0x161500, GH_CHILD_UNSUPPORTED);
-  if (s->count != 9 || r32(s->bytes + 0x48) != 0 || r16(s->bytes + 0x50) != 2)
-    return child_stop(frontier, 0x164f30, GH_CHILD_UNSUPPORTED);
+  if (s->count != 9 || r32(s->bytes + 0x48) != kind || r16(s->bytes + 0x50) != 2)
+    return child_stop(frontier, menu_children[kind].init_pc, GH_CHILD_UNSUPPORTED);
   if (s->pause_job &&
-      (s->pause_dvd != b->dvd || s->pause_heap != b->subscreen_heap || s->pause_manager != b->manager))
+      (s->pause_dvd != b->dvd || s->pause_heap != b->subscreen_heap || s->pause_manager != b->manager || s->menu_bank != bank))
     return child_stop(frontier, 0x161500, GH_CHILD_UNSUPPORTED);
+  const gh_game_child_view *child = NULL;
+  if (gh_game_children_active_00161288(s, &child) || !child || !child->native_base)
+    return child_stop(frontier, 0x161500, GH_CHILD_ARGUMENT);
   if (!s->pause_job) {
-    if (b->manager->pair[4].bound)
+    if (b->manager->pair[bank].bound)
       return child_stop(frontier, 0x2accf8, GH_CHILD_UNSUPPORTED);
     size_t index;
-    gh_disc_error error = gh_disc_find(b->dvd->disc, "id/local/US/idsubscrmenu_US.idd", &index);
+    gh_disc_error error = gh_disc_find(b->dvd->disc, localized, &index);
     if (error != GH_DISC_OK && error != GH_DISC_NOT_FOUND)
       return child_stop(frontier, 0x2acfa8, GH_CHILD_UNSUPPORTED);
     s->pause_local = error == GH_DISC_OK;
-    const char *path = s->pause_local ? "id/local/US/idsubscrmenu_US.idd" : "id/idsubscrmenu.idd";
+    const char *path = s->pause_local ? localized : fallback;
     gh_disc_entry file;
     if ((!s->pause_local && gh_disc_find(b->dvd->disc, path, &index) != GH_DISC_OK) ||
         gh_disc_entry_at(b->dvd->disc, index, &file) != GH_DISC_OK || !file.size || file.size > SIZE_MAX)
@@ -1046,8 +1063,10 @@ gh_child_status gh_game_children_pause_resource_00161500(gh_game_children *s, co
     s->pause_dvd = b->dvd;
     s->pause_heap = b->subscreen_heap;
     s->pause_manager = b->manager;
+    s->menu_bank = bank;
+    s->menu_primary = child->native_base;
     /* Retain the guest-width job ID, but keep its data pointer native. */
-    w32(s->bytes + 0x60, 0x54, s->pause_job);
+    w32(s->bytes + child->original_offset, 0x54, s->pause_job);
     return GH_CHILD_OK;
   }
   if (gh_dvd_check(b->dvd, s->pause_job))
@@ -1056,20 +1075,20 @@ gh_child_status gh_game_children_pause_resource_00161500(gh_game_children *s, co
       !s->pause_asset_size)
     return child_stop(frontier, 0x201160, GH_CHILD_UNSUPPORTED);
   if (!s->pause_bound) {
-    if (b->manager->pair[4].bound)
+    if (b->manager->pair[bank].bound)
       return child_stop(frontier, 0x2accf8, GH_CHILD_UNSUPPORTED);
     const gh_bundle_entry data = {.bytes = s->pause_asset.pointer, .size = s->pause_asset_size};
     /* Restore the unbound pair if2ACCF8 rejects either table, so malformed
-         * data cannot leave a partially published bank4. */
-    gh_id_pair old = b->manager->pair[4];
-    if (gh_id_set_data_002accf8(b->manager, 4, &data) != GH_MENU_OK) {
-      b->manager->pair[4] = old;
+         * data cannot leave a partially published bank. */
+    gh_id_pair old = b->manager->pair[bank];
+    if (gh_id_set_data_002accf8(b->manager, bank, &data) != GH_MENU_OK) {
+      b->manager->pair[bank] = old;
       return child_stop(frontier, 0x2accf8, GH_CHILD_UNSUPPORTED);
     }
-    s->pause_pair = b->manager->pair[4];
+    s->pause_pair = b->manager->pair[bank];
     s->pause_bound = 1;
   }
-  const gh_id_pair *pair = &b->manager->pair[4];
+  const gh_id_pair *pair = &b->manager->pair[bank];
   if (!pair->bound || pair->data.bytes != s->pause_pair.data.bytes ||
       pair->data.size != s->pause_pair.data.size ||
       pair->texture_data.bytes != s->pause_pair.texture_data.bytes ||
@@ -1077,6 +1096,13 @@ gh_child_status gh_game_children_pause_resource_00161500(gh_game_children *s, co
     return child_stop(frontier, 0x2accf8, GH_CHILD_UNSUPPORTED);
   *ready = 1;
   return GH_CHILD_OK;
+}
+
+gh_child_status gh_game_children_pause_resource_00161500(gh_game_children *s, const gh_save_map_bindings *b,
+                                                         int *ready, uint32_t *frontier)
+{
+  return menu_resource_00161500(s, b, 0, 4, "id/local/US/idsubscrmenu_US.idd", "id/idsubscrmenu.idd", ready,
+                                frontier);
 }
 
 /* Actual164F30 through the delay-slot store16514C. Native pointers stay
@@ -1352,21 +1378,24 @@ static gh_child_status pause_release_owned(gh_game_children *s)
       !gh_dvd_cancel(s->pause_dvd, s->pause_job))
     return GH_CHILD_UNSUPPORTED;
   if (s->pause_bound) {
-    const gh_id_pair *pair = &s->pause_manager->pair[4];
+    const gh_id_pair *pair = &s->pause_manager->pair[s->menu_bank];
     if (!pair->bound || pair->data.bytes != s->pause_pair.data.bytes ||
         pair->texture_data.bytes != s->pause_pair.texture_data.bytes)
       return GH_CHILD_UNSUPPORTED;
   }
+  /* 1655D8 releases the four pause bases in reverse allocation order.
+   * 161CC0 and 161780 own only their primary base. */
   const unsigned order[] = {3, 1, 0, 2};
-  for (unsigned i = 0; i < 4; i++) {
-    gh_id_base *base = &s->bases[order[i]];
+  const int single = s->menu_primary && s->menu_primary != &s->bases[0];
+  for (unsigned i = 0; i < (single ? 1u : 4u); ++i) {
+    gh_id_base *base = single ? s->menu_primary : &s->bases[order[i]];
     int released, reclaimed;
     if (base->entries &&
         gh_id_base_release_002aa078(s->pause_runtime, base, &released, &reclaimed) != GH_ID_OK)
       return GH_CHILD_UNSUPPORTED;
   }
   if (s->pause_bound) {
-    s->pause_manager->pair[4] = (gh_id_pair){0};
+    s->pause_manager->pair[s->menu_bank] = (gh_id_pair){0};
     s->pause_bound = 0;
   }
   menu_restore_text(s);
@@ -1376,6 +1405,8 @@ static gh_child_status pause_release_owned(gh_game_children *s)
   s->pause_pair = (gh_id_pair){0};
   s->pause_job = 0;
   s->pause_runtime = NULL;
+  s->menu_primary = NULL;
+  s->menu_bank = 0;
   s->pause_init_phase = 0;
   s->initialized_child = NULL;
   return GH_CHILD_OK;
@@ -1431,11 +1462,258 @@ static gh_child_status save_map_resource(gh_game_children *s,const gh_save_map_b
 }
 
 
-static float map_word_float(const uint8_t *p,size_t offset)
+static float menu_word_float(const uint8_t *p,size_t offset)
 {
     float value;
     memcpy(&value,p+offset,sizeof(value));
     return value;
+}
+
+/* 161BD0 and 1616A8 borrow a single subscreen base. Preserve the
+ * 1615D0 snapshot over DVD waits, then restart exactly once, before text. */
+static gh_child_status menu_single_init(gh_game_children *s, const gh_save_map_bindings *b, unsigned kind,
+                                        unsigned bank, const char *localized, const char *fallback,
+                                        unsigned count, int pack, int *ready, uint32_t *f)
+{
+  const gh_game_child_view *child = NULL;
+  *ready = 0;
+  if (gh_game_children_active_00161288(s, &child) || !child || child->kind != kind || !b->id_runtime ||
+      (pack >= 0 && (!b->packed || !b->font)) || (s->pause_init_phase && s->pause_runtime != b->id_runtime))
+    return child_stop(f, menu_children[kind].init_pc, GH_CHILD_UNSUPPORTED);
+  uint8_t *p = s->bytes + child->original_offset;
+  if (!s->pause_init_phase) {
+    s->pause_runtime = b->id_runtime;
+    w32(p, 0x68, r32((const uint8_t *)b->work + 0x5d8));
+    w32(p, 0x6c, r32((const uint8_t *)b->work + 0x5e0));
+    s->pause_init_phase = 1;
+  }
+  int loaded = 0;
+  gh_child_status status = menu_resource_00161500(s, b, kind, bank, localized, fallback, &loaded, f);
+  if (status || !loaded)
+    return status;
+  gh_id_base *base = s->menu_primary;
+  if (s->pause_init_phase == 1) {
+    int original = 0;
+    if (gh_id_base_initialize_002a9ea0(b->id_runtime, base, bank, 0, NULL, NULL, &original) ||
+        original != 1)
+      return child_stop(f, base->first_unported ? base->first_unported : 0x2a9ea0, GH_CHILD_UNSUPPORTED);
+    s->pause_init_phase = 2;
+  }
+  if (s->pause_init_phase == 2) {
+    /* 2ABA78 followed by an explicit playing=1, like 2ABBE8. */
+    if (gh_id_base_restart_anim(base, NULL, NULL))
+      return child_stop(f, base->first_unported ? base->first_unported : 0x2aba78, GH_CHILD_UNSUPPORTED);
+    s->pause_init_phase = 3;
+  }
+  if (pack >= 0 && (status = menu_bind_text(s, b, base, bank, pack, f)))
+    return status;
+  w32(p, 0x60, kind);
+  memset(p + 0x5a, 0, 4);
+  status = pause_cache(s, b, (unsigned)(base - s->bases), s->pause_main_entries, count, 0, f);
+  if (status)
+    return status;
+  *ready = 1;
+  return GH_CHILD_OK;
+}
+
+static gh_child_status menu_single_quit(gh_game_children *s, const gh_save_map_bindings *b, uint32_t *f)
+{
+  if (!s->initialized_child || s->initialized_child->native_base != s->menu_primary ||
+      b->id_runtime != s->pause_runtime || b->manager != s->pause_manager ||
+      b->subscreen_heap != s->pause_heap || b->dvd != s->pause_dvd)
+    return child_stop(f, 0x1615f0, GH_CHILD_ARGUMENT);
+  uint8_t *p = s->bytes + s->initialized_child->original_offset;
+  w32((uint8_t *)b->work, 0x5d8, r32(p + 0x68));
+  w32((uint8_t *)b->work, 0x5e0, r32(p + 0x6c));
+  gh_child_status status = pause_release_owned(s);
+  if (status)
+    return child_stop(f, 0x2aa078, status);
+  w32(p, 0x50, 0);
+  w32(p, 0x60, UINT32_MAX);
+  p[0x64] = 0;
+  return GH_CHILD_OK;
+}
+
+static gh_child_status reel_init_00161bd0(gh_game_children *s, const gh_save_map_bindings *b, int *ready,
+                                          uint32_t *f)
+{
+  gh_child_status status = menu_single_init(s, b, 2, 6, "id/local/US/idsubscrgodreel_US.idd",
+                                            "id/idsubscrgodreel.idd", 27, 1, ready, f);
+  if (!status && *ready)
+    memset(s->bytes + 0x620 + 0xec, 0, 4);
+  return status;
+}
+
+static gh_child_status menu_single_move(gh_game_children *s, uint32_t *f)
+{
+  gh_id_frontier detail = {0};
+  if (gh_id_jobs_move_reference_rotation(s->menu_primary, NULL, NULL, &detail))
+    return child_stop(f, detail.address ? detail.address : 0x2aaa40, GH_CHILD_UNSUPPORTED);
+  return GH_CHILD_OK;
+}
+
+enum { REEL_ROWS = 28, REEL_VISIBLE = 6 };
+
+static void reel_label(gh_id_entry *entry, unsigned id)
+{
+  entry->b8b = id == GH_REEL_EMPTY ? 7 : 6;
+  entry->message = id == GH_REEL_EMPTY ? 0x30c1 : (uint16_t)(0x30d1 + id);
+}
+
+static gh_child_status reel_move_00161d08(gh_game_children *s, const gh_save_map_bindings *b, uint32_t *f)
+{
+  const uint8_t *list = gh_elf_file_span(b->boot_elf, b->boot_elf_bytes, 0x3bd938, 4 * REEL_ROWS);
+  const uint8_t *anchors = gh_elf_file_span(b->boot_elf, b->boot_elf_bytes, 0x41f3e0, 0x38);
+  uint8_t *p = s->bytes + 0x620;
+  gh_id_entry **e = s->pause_main_entries;
+  const int row = (int8_t)p[0xec];
+  const unsigned column = p[0xed], cursor = p[0xee], scroll = p[0xef];
+  if (!list || !anchors || row < -1 || row >= 5 || column >= 2 || cursor >= REEL_VISIBLE ||
+      scroll > REEL_ROWS - REEL_VISIBLE || !s->menu_primary || !e[24]->source)
+    return child_stop(f, 0x161d08, GH_CHILD_BOUNDS);
+  e[0]->pos_x = menu_word_float(anchors, 0x18 + column * 4);
+  if (row >= 0)
+    e[0]->pos_y = menu_word_float(anchors, row * 4);
+  e[1]->pos_y = menu_word_float(anchors, 0x20 + cursor * 4);
+  e[22]->message = e[23]->message = 0x20bb;
+  /* Cache table indices, not technique IDs. Rebuild after each assignment
+   * so the replaced reel reappears in its original position. */
+  uint8_t *available = p + 0xf1;
+  unsigned count = 0;
+  for (unsigned i = 0; i < REEL_ROWS; ++i) {
+    const unsigned id = r32(list + 4 * i);
+    if (gh_reel_owned_001fb928(b->save, b->work, id) && !gh_reel_equipped(b->save, id))
+      available[count++] = i;
+  }
+  p[0xf0] = count;
+  for (unsigned i = 0; i < GH_REEL_SLOTS; ++i)
+    reel_label(e[2 + i], gh_reel_at_001fc198(b->save, i));
+  for (unsigned i = 0; i < REEL_VISIBLE; ++i)
+    reel_label(e[12 + i], scroll + i < count ? r32(list + 4 * available[scroll + i]) : GH_REEL_EMPTY);
+
+  menu_entry_show(e[20], row == -1);
+  menu_entry_show(e[0], row >= 0 && !p[0x5a]);
+  menu_entry_show(e[1], row >= 0 && p[0x5a]);
+  if (row == -1) {
+    e[0]->flags |= 8;
+  } else {
+    e[0]->flags &= ~8u;
+    e[21]->flags &= ~8u;
+    if (p[0x5a] && e[12 + cursor]->b8b != 6)
+      e[22]->message = e[23]->message = 0x20bc;
+  }
+  gh_id_entry *bar = e[24];
+  bar->scale_y = 1.0f;
+  bar->pos_y = menu_word_float(bar->source, 0xc);
+  if (count > REEL_VISIBLE) {
+    fenv_t env;
+    if (feholdexcept(&env))
+      return child_stop(f, 0x1620a8, GH_CHILD_UNSUPPORTED);
+    if (fesetround(FE_TOWARDZERO)) {
+      (void)fesetenv(&env);
+      return child_stop(f, 0x1620a8, GH_CHILD_UNSUPPORTED);
+    }
+    bar->scale_y = 6.0f / (float)count;
+    volatile float travel = menu_word_float(bar->source, 0x18) * (1.0f - bar->scale_y);
+    volatile float fraction = (float)scroll / (float)(count - REEL_VISIBLE);
+    volatile float offset = travel * fraction;
+    bar->pos_y += offset;
+    if (fesetenv(&env))
+      return child_stop(f, 0x162120, GH_CHILD_UNSUPPORTED);
+  }
+  unsigned id = GH_REEL_EMPTY;
+  if (row >= 0) {
+    if (!p[0x5a])
+      id = gh_reel_at_001fc198(b->save, row + 5 * column);
+    else if (cursor + scroll < count)
+      id = r32(list + 4 * available[cursor + scroll]);
+  }
+  e[25]->message = e[26]->message = id == GH_REEL_EMPTY ? 0x2000 : (uint16_t)(0x2085 + id);
+  return menu_single_move(s, f);
+}
+
+static void reel_back_00162720(uint8_t *p)
+{
+  if (p[0x64] <= 1)
+    w32(p, 0x60, p[0x64] ? UINT32_MAX : 10u);
+}
+
+static gh_child_status reel_input_00162298(gh_game_children *s, const gh_save_map_bindings *b, uint32_t *f)
+{
+  uint8_t *p = s->bytes + 0x620;
+  const uint64_t repeat = menu_repeat(b->work);
+  const uint32_t press = r32((const uint8_t *)b->work + 0x1a0);
+  const int up = !!(repeat & UINT64_C(0x1000001000000));
+  const int down = !!(repeat & UINT64_C(0x2000002000000));
+  gh_child_status status;
+  /* The two directions are separate repeat checks on both panels. */
+  if (up && (status = menu_sound(b, 0x15f, f)))
+    return status;
+  if (down && (status = menu_sound(b, 0x15f, f)))
+    return status;
+  if (!p[0x5a]) {
+    int row = (int8_t)p[0xec] - up + down;
+    if ((repeat & UINT64_C(0xc00000c000000)) && row != -1) {
+      if ((status = menu_sound(b, 0x15f, f)))
+        return status;
+      p[0xed] ^= 1;
+    }
+    p[0xec] = (uint8_t)(row < -1 ? 4 : row >= 5 ? -1 : row);
+    if (press & 0x10000000u) {
+      if ((status = menu_sound(b, 0x15e, f)))
+        return status;
+      if (p[0xec] == 0xff)
+        reel_back_00162720(p);
+      else
+        p[0x5a] = 1;
+    }
+    if (press & 0x20000000u) {
+      if ((status = menu_sound(b, 0x161, f)))
+        return status;
+      reel_back_00162720(p);
+    }
+  } else {
+    int cursor = p[0xee], scroll = p[0xef], count = p[0xf0];
+    if (up && --cursor < 0) {
+      cursor = 0;
+      if (--scroll < 0) {
+        cursor = REEL_VISIBLE - 1;
+        scroll = count > REEL_VISIBLE ? count - REEL_VISIBLE : 0;
+      }
+    }
+    if (down && ++cursor >= REEL_VISIBLE) {
+      cursor = REEL_VISIBLE - 1;
+      if (++scroll + cursor >= count)
+        cursor = scroll = 0;
+    }
+    if (cursor >= REEL_VISIBLE || count > REEL_ROWS || scroll > REEL_ROWS - REEL_VISIBLE)
+      return child_stop(f, 0x1625d8, GH_CHILD_BOUNDS);
+    p[0xee] = cursor;
+    p[0xef] = scroll;
+    if (press & 0x10000000u) {
+      const int selectable = s->pause_main_entries[12 + cursor]->b8b == 6;
+      if ((status = menu_sound(b, selectable ? 0x15e : 0x160, f)))
+        return status;
+      if (selectable) {
+        const uint8_t *list = gh_elf_file_span(b->boot_elf, b->boot_elf_bytes, 0x3bd938, 4 * REEL_ROWS);
+        if (!list || scroll + cursor >= count || p[0xf1 + scroll + cursor] >= REEL_ROWS || p[0xec] >= 5 ||
+            p[0xed] >= 2)
+          return child_stop(f, 0x16265c, GH_CHILD_BOUNDS);
+        gh_reel_set_001fc170(b->save, p[0xec] + 5 * p[0xed], r32(list + 4 * p[0xf1 + scroll + cursor]));
+      }
+    }
+    if (press & 0x20000000u) {
+      if ((status = menu_sound(b, 0x161, f)))
+        return status;
+      p[0x5a] = 0;
+    }
+  }
+  if (press & 0x200000u) {
+    if ((status = menu_sound(b, 0x161, f)))
+      return status;
+    w32(p, 0x60, UINT32_MAX);
+  }
+  return GH_CHILD_OK;
 }
 
 static void map_store_float(uint8_t *p,size_t offset,float value)
@@ -1509,8 +1787,8 @@ gh_child_status gh_game_children_save_map_route_quads(const gh_game_children *s,
     const gh_id_entry *route=s->save_map_entries[stage+8];
     for(unsigned i=0;i<2;++i){
         const size_t offset=i?0x110:0x100;
-        const float x=map_word_float(p,offset),y=map_word_float(p,offset+4);
-        const float reveal=map_word_float(p,offset+8);
+        const float x=menu_word_float(p,offset),y=menu_word_float(p,offset+4);
+        const float reveal=menu_word_float(p,offset+8);
         const float width=route->f68*reveal,height=route->f6c*reveal;
         if(reveal==0.0f)continue; /* Zero-area sprite before its reveal starts. */
         gh_id_texture texture;
@@ -1656,7 +1934,7 @@ static void save_map_move_variant1(gh_game_children *s,const gh_save_map_binding
         }
         if(p[0x5c]<=2){
             const size_t offset=p[0x5c]==1?0x108:0x118;
-            const float value=map_word_float(p,offset)+0.1f;
+            const float value=menu_word_float(p,offset)+0.1f;
             map_store_float(p,offset,value>1?1:value);
             if(value>1)++p[0x5c];
         }else{
@@ -1671,9 +1949,9 @@ static void save_map_move_variant1(gh_game_children *s,const gh_save_map_binding
             map_store_float(p,0x138,0);
             phase=++p[0x5c];
         }
-        float motion=map_word_float(p,0x138);
+        float motion=menu_word_float(p,0x138);
         if(phase==1){
-            const float start=map_word_float(p,0x120),end=map_word_float(p,0x124);
+            const float start=menu_word_float(p,0x120),end=menu_word_float(p,0x124);
             map_variant1_position(entries[0], start+(end-start)*motion);
             motion+=0.01f;
             if(motion>1){
@@ -1690,8 +1968,8 @@ static void save_map_move_variant1(gh_game_children *s,const gh_save_map_binding
             for(unsigned i=0;i<4;++i)menu_entry_show(entries[19+i],i==selected);
             entries[18]->pos_y=y[row][selected];
             p[0x132]=(uint8_t)(selected>=2);
-            entries[0]->pos_x=selected<2?map_word_float(p,0x128):255.0f;
-            entries[0]->pos_y=selected<2?map_word_float(p,0x12c):283.0f;
+            entries[0]->pos_x=selected<2?menu_word_float(p,0x128):255.0f;
+            entries[0]->pos_y=selected<2?menu_word_float(p,0x12c):283.0f;
             if(r32((const uint8_t *)b->work+0x1a0)&0x10000000u)++p[0x5c];
         }else if(phase==3)++p[0x5c];
         else if(phase==4){p[0x5c]=0;++p[0x5b];}
