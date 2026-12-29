@@ -474,7 +474,17 @@ def execute_extra_tests(tests, command_for, run, skipped, *, test_jobs=1):
         drain()
 
 
-def execute_native_pipeline(cases, compile_one, path_for, command_for, run, skipped, evidence, jobs):
+def audio_test_option(name):
+    if name == "audio-session-volume":
+        return "--device-muted"
+    if name in ("enemy-se-banks", "game-object-sounds", "game-enemy-resources", "game-event-audio",
+                "sound-spatial-step", "audio-reverb-bus", "game-om309", "game-om33f"):
+        return "--hardware-audio"
+    return None
+
+
+def execute_native_pipeline(cases, compile_one, path_for, command_for, run, skipped, evidence, jobs,
+                            *, focused=False, hardware_audio=False):
     """One serial consumer, in manifest order. Join all links before sealing or unwinding."""
     commands, targets, deferred = {}, set(), []
     for name, source, mode in cases:
@@ -486,8 +496,12 @@ def execute_native_pipeline(cases, compile_one, path_for, command_for, run, skip
         if (target.is_symlink() or target.resolve() != target or target in targets or
                 str(target) in evidence.compiled or source not in evidence.initial):
             raise ValueError("Unsafe pipeline output or source: " + name)
+        option = audio_test_option(name) if focused and hardware_audio else None
+        if focused and command is None:
+            raise ValueError("Missing focused pipeline command: " + name)
         if command is not None and (mode not in ("none", "iso", "elf", "both", "scratch", "scratch-iso") or
-                len(command) != MODE_ARGC[mode] or command[0] != target or
+                len(command) != MODE_ARGC[mode] + bool(option) or (option and command[-1] != option) or
+                command[0] != target or
                 any(Path(arg).suffix.lower() in (".exe", ".dll") for arg in command[1:])):
             raise ValueError("Unsupported pipeline dependency: " + name)
         targets.add(target)
@@ -525,7 +539,7 @@ def execute_native_pipeline(cases, compile_one, path_for, command_for, run, skip
             for case in cases:
                 name = case[0]
                 command = commands[name]
-                if command is not None and tuple(case) in PARALLEL_EXTRA_TESTS:
+                if not focused and command is not None and tuple(case) in PARALLEL_EXTRA_TESTS:
                     deferred.append(case)
                     continue
                 pending[name].result()
@@ -632,9 +646,15 @@ def main():
         parser.error("--precompile-focus-on-wait requires a split --focus test and the object cache")
     if args.private_independent_tests and (not args.archive_report or not args.keep_going or args.skip_tests):
         parser.error("--private-independent-tests requires --archive-report, --keep-going and executed tests")
-    if args.pipeline_native_tests and (not args.private_independent_tests or args.focus or not 2 <= args.jobs <= 4
-            or args.hardware_audio or args.movie_codec or args.adx_reference_wave or args.event_adx_reference_wave):
-        parser.error("--pipeline-native-tests requires full --private-independent-tests, --jobs 2..4 and no hardware, movie or WAV options")
+    if args.pipeline_native_tests:
+        focused_pipeline = (args.focus and args.keep_going and args.archive_report and
+                            not args.private_independent_tests)
+        full_pipeline = args.private_independent_tests and not args.focus and not args.hardware_audio
+        if (not (focused_pipeline or full_pipeline) or not 2 <= args.jobs <= 4 or
+                args.movie_codec or args.adx_reference_wave or args.event_adx_reference_wave):
+            parser.error("--pipeline-native-tests requires 2..4 jobs, no movie/WAV inputs and either "
+                         "--focus --keep-going --archive-report without private tests or "
+                         "a full non-device --private-independent-tests run")
     if not 1 <= args.test_jobs <= 4:
         parser.error("--test-jobs must be in 1..4")
     if args.test_jobs > 1 and (not args.keep_going or args.focus or args.skip_tests):
@@ -1752,10 +1772,9 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             arguments.append(require_original_iso(name))
         if inputs in wave_inputs:
             arguments.append(wave_inputs[inputs].resolve())
-        if name == "audio-session-volume" and args.hardware_audio:
-            arguments.append("--device-muted")
-        if name in ("enemy-se-banks", "game-object-sounds", "game-enemy-resources", "game-event-audio", "sound-spatial-step", "audio-reverb-bus", "game-om309", "game-om33f") and args.hardware_audio:
-            arguments.append("--hardware-audio")
+        option = audio_test_option(name) if args.hardware_audio else None
+        if option:
+            arguments.append(option)
         return arguments
 
     if focused:
@@ -1820,7 +1839,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                                [*symbols,
                                 "-Dgh_audio_output_play_stereo=__wrap_gh_audio_output_play_stereo",
                                 "-Dgh_audio_output_play_q12=__wrap_gh_audio_output_play_q12"])
-        if focused:
+        if focused and not args.pipeline_native_tests:
             try:
                 list(workers.map(compile_extra_test, focused))
             except SystemExit as error:
@@ -1839,11 +1858,33 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         raise fixture_failure
     if focused:
         deferred = []
-        for case, command in focused_commands:
-            if args.private_independent_tests and tuple(case) in PARALLEL_EXTRA_TESTS:
-                deferred.append(case)
-            else:
-                run("test-" + case[0], command)
+        if args.pipeline_native_tests:
+            # Keep the writer lock and the requested test order. Only the
+            # remaining links overlap this single serial test consumer.
+            started = time.monotonic()
+            manifest["test_execution_policy"] = dict(pipeline_native_tests=True, scope="focused",
+                                                     link_jobs=args.jobs, serial_consumers=1)
+            commands = {case[0]: command for case, command in focused_commands}
+            try:
+                execute_native_pipeline(focused, compile_extra_test, extra_test_path,
+                                        lambda case: commands[case[0]], run, None, evidence, args.jobs,
+                                        focused=True, hardware_audio=args.hardware_audio)
+            except BaseException as error:
+                manifest["status"] = "failed"
+                manifest["pipeline_error"] = repr(error)
+                if "failure_source_sha256" not in manifest:
+                    manifest.update(evidence.failure("focused-pipeline", repr(error)))
+                if module_candidates and manifest.get("failure_source_changed") is False:
+                    publish_failed_test_modules()
+                save_report(terminal=True)
+                raise
+            manifest["timing"]["pipeline_seconds"] = round(time.monotonic() - started, 6)
+        else:
+            for case, command in focused_commands:
+                if args.private_independent_tests and tuple(case) in PARALLEL_EXTRA_TESTS:
+                    deferred.append(case)
+                else:
+                    run("test-" + case[0], command)
         # An earlier full run may have left hundreds of unrelated programs
         # and symbol files in this shared directory. Hash the declared build
         # products and linker inputs for this selection.

@@ -218,7 +218,7 @@ def main(argv=None):
     parser.add_argument("--private-independent-tests", action="store_true",
                         help="run reviewed native tests privately after releasing the shared build lock")
     parser.add_argument("--pipeline-native-tests", action="store_true",
-                        help="overlap serial native tests with later links in a full non-device verification")
+                        help="overlap serial tests with later links in focused or full non-device verification")
     parser.add_argument("--precompile-focus-on-wait", action="store_true",
                         help="experimentally compile one split test object only on native writer contention")
     reuse = parser.add_mutually_exclusive_group()
@@ -249,9 +249,15 @@ def main(argv=None):
         parser.error("--keep-going requires native verification")
     if args.private_independent_tests and (args.only not in NATIVE_GROUPS or not args.keep_going or not args.archive_report):
         parser.error("--private-independent-tests requires native verification, --keep-going and --archive-report")
-    if args.pipeline_native_tests and (not args.private_independent_tests or args.focus or not 2 <= args.jobs <= 4
-            or args.hardware_audio or args.movie_codec or args.adx_reference_wave or args.event_adx_reference_wave):
-        parser.error("--pipeline-native-tests requires full --private-independent-tests, --jobs 2..4 and no hardware, movie or WAV options")
+    if args.pipeline_native_tests:
+        focused_pipeline = (args.focus and args.keep_going and args.archive_report and
+                            not args.private_independent_tests)
+        full_pipeline = args.private_independent_tests and not args.focus and not args.hardware_audio
+        if (not (focused_pipeline or full_pipeline) or not 2 <= args.jobs <= 4 or
+                args.movie_codec or args.adx_reference_wave or args.event_adx_reference_wave):
+            parser.error("--pipeline-native-tests requires 2..4 jobs, no movie/WAV inputs and either "
+                         "--focus --keep-going --archive-report without private tests or "
+                         "a full non-device --private-independent-tests run")
     if args.only == "native-tests" and args.windows_report_dir is not None:
         parser.error("use --archive-report for native-tests")
     if args.keep_executable and args.windows_report_dir is None:

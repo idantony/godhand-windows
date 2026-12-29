@@ -195,6 +195,40 @@ class Pipeline(unittest.TestCase):
                 build.main()
             lock.assert_not_called()
 
+    def test_focused_pipeline_keeps_order_and_checks_device_argument(self):
+        first = ("game-om309", self.cases[0][1], "both")
+        cases = [first, *self.cases[1:]]
+        def invoke(option):
+            def command(case):
+                args = ["iso", "elf", option] if case == first else []
+                return [self.path(case[0]), *args]
+            return build.execute_native_pipeline(cases, self.link, self.path, command,
+                                                 self.consume, None, self.evidence, 2,
+                                                 focused=True, hardware_audio=True)
+        with patch.object(build, "PARALLEL_EXTRA_TESTS", set(cases)):
+            with self.assertRaisesRegex(ValueError, "Unsupported pipeline dependency"):
+                invoke("--other")
+            self.assertFalse(self.executed)
+            self.assertEqual(invoke("--hardware-audio"), [])
+            self.assertEqual([step["name"] for step in self.executed], ["test-" + c[0] for c in cases])
+
+    def test_focused_pipeline_cli(self):
+        options = ["--only", "native-tests", "--focus", "game-om309", "--hardware-audio",
+                   "--archive-report", str(self.archive), "--keep-going", "--pipeline-native-tests", "--jobs", "2"]
+        with patch.object(project.subprocess, "run", return_value=Mock(returncode=0)) as child, patch("builtins.print"):
+            self.assertEqual(project.main(options), 0)
+            self.assertIn("--pipeline-native-tests", child.call_args_list[0].args[0])
+        with patch.object(sys, "argv", ["build-native.py", *options[2:]]), patch.object(build, "BuildDirectoryLock"), \
+                patch.object(build, "build_native", return_value=0) as call:
+            self.assertEqual(build.main(), 0)
+            self.assertTrue(call.call_args.args[0].pipeline_native_tests)
+        for missing in ("--keep-going", "--archive-report"):
+            invalid = options[:]
+            i = invalid.index(missing)
+            del invalid[i:i + (2 if missing == "--archive-report" else 1)]
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                project.main(invalid)
+
     def test_cli_opt_in_and_forwarding(self):
         options = ["--keep-going", "--archive-report", str(self.archive), "--private-independent-tests"]
         flag = "--pipeline-native-tests"
