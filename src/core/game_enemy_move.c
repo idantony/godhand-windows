@@ -3449,6 +3449,7 @@ static int registered_r102_wall_motion(const gh_enemy202_move *,const uint8_t *)
 static int registered_r702_take19_wall(const gh_enemy202_move *,const uint8_t *);
 static int registered_r104_wall_motion(const gh_enemy202_move *,const uint8_t *);
 static int recoil_ground_sample(const gh_enemy202_move *);
+static int registered_r104_critical19_recoil(const gh_enemy202_move *,const uint8_t *);
 
 /* The two 560 landing records are identical except for frame (1 or 20).
  * Match the submitted queue element against the actual issued SEQ. */
@@ -3734,7 +3735,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const int linked_effect=registered_linked_turn_effect(s,p,&linked_record);
     const int formation_pair=s->pending_ai_pc==0x230f20&&(r100_at2_formation(work,p)||opening_pair||linked_effect);
     const int recoil_landing=s->pending_ai_pc==0x24f638&&p[0x2f6]==3&&!p[0x2f7]&&
-        ((word(p+0x17b4)==80&&gh_enemy203_is_r104_entry(&s->runtime.entry->request,work->room))||
+        (((word(p+0x17b4)==80||registered_r104_critical19_recoil(s,p))&&
+          gh_enemy203_is_r104_entry(&s->runtime.entry->request,work->room))||
          (half(p+0x3ae)==1&&recoil_ground_sample(s)&&
           (word(p+0x17b4)==80||gh_actor_motion_bound_md2_exhaustion(s->runtime.motion)||
            (word(p+0x17b4)==5&&gh_actor_motion_bound_em00_recoil(s->runtime.motion)))));
@@ -17776,16 +17778,19 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
                                (request->program == 0x121 && s->damage.phase == 62)) &&
                               request->model == motion->b.model && request->actor == &entry->object.view &&
                               (gh_r200_em1a_amplified_square_receipt(&motion->b)||gh_r205_carrier_amplified_receipt(&motion->b));
-    const int lethal_square_critical = request && !request->bank && entry && s->enemy && s->stage == 2 &&
-                              s->runtime.entry == &s->enemy->entry &&
-                              s->runtime.motion == &s->enemy->motion.motion && s->damage.reacted &&
-                              !s->damage.effect &&
-                              ((request->program == 1 && s->damage.phase == 17) ||
-                               (request->program == 0x121 && s->damage.phase == 62)) &&
-                              request->model == motion->b.model && request->actor == &entry->object.view &&
-                              (gh_enemy_r204_3b7_square_critical(s->enemy, s->player) ||
-                               (entry->b.work && entry->b.work->room==0x104 &&
-                                gh_enemy_r104_fatal_critical(s->enemy, s->player)));
+    /* CORE01 and CORE121 borrow the active Take only during sound
+     * creation. A critical Give19 retains its actual effect in phase17. */
+    const int paid_critical =
+        request && !request->bank && entry && s->enemy && s->stage == 2 &&
+        s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+        s->damage.reacted &&
+        ((request->program == 1 && s->damage.phase == 17) ||
+         (request->program == 0x121 && s->damage.phase == 62)) &&
+        request->model == motion->b.model && request->actor == &entry->object.view &&
+        ((!s->damage.effect && gh_enemy_r204_3b7_square_critical(s->enemy, s->player)) ||
+         (entry->b.work && entry->b.work->room == 0x104 &&
+          ((!s->damage.effect && gh_enemy_r104_fatal_critical(s->enemy, s->player)) ||
+           (s->damage.effect == 0x19 && gh_r104_skill37_critical_post(s->enemy, s->player)))));
     const int r204_rest_sound =
         request && entry && s->enemy && s->stage == 2 && request == &s->hit_sound &&
         s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
@@ -17799,7 +17804,7 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
                            entry == &s->enemy->entry && request->bank == 1 && request->program == 0x2a &&
                            entry->request.entry_number == 1 && entry->request.dependency_kind == 0x245;
     const int critical = street_hit || later_critical || r102_critical || r103_forward45_critical ||
-                         r200_critical || lethal_square_critical || r204_rest_sound;
+                         r200_critical || paid_critical || r204_rest_sound;
     const gh_enemy202_move *previous = entry ? entry->reaction_move : NULL;
     if (critical && previous && previous != s)
       return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);

@@ -11,7 +11,9 @@ static int r104_heavy_recoil_getup(const gh_enemy_actor *enemy, const uint8_t *p
   const uint32_t power = word(p + 0x17b4);
   return enemy && gh_enemy203_is_r104_entry(&enemy->entry.request, enemy->b.entry.work->room) &&
          /* 257948 uses the same selector even after a hit during the fall. */
-         positive_hp(p) && (power == 80 || power == 24 || power == 12) && !p[0x2f7] && p[0x2f6] <= 1;
+         positive_hp(p) && !p[0x2f7] && p[0x2f6] <= 1 &&
+         (power == 80 || power == 24 || power == 12 ||
+          gh_r104_skill37_recovery(&enemy->motion.motion));
 }
 
 /* After a second kick, the saved HP is zero even when the original

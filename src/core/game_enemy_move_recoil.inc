@@ -2,6 +2,44 @@
 #include "game_enemy_em26_recoil03.h"
 #include "game_actor_motion_r702_take19_wall.h"
 #include "game_enemy_r700_wall_debit.h"
+/* 20C2D4's paid Give19 survives the next body-Take clear. Before
+ * release retain the sampled attacking C1; after release accept only the
+ * issued 24FFAC/2505C8 call on the same registered EM03 resource. */
+static int registered_r104_critical19_recoil(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *e = s ? s->enemy : NULL;
+  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
+  if (!e || s->runtime.entry != &e->entry || m != &e->motion.motion ||
+      s->runtime.hitareas != &e->hitareas || s->runtime.timers != &e->timers ||
+      e->entry.object.view.bytes != p || !s->runtime.bindings || !s->runtime.bindings->canonical_rate ||
+      !gh_actor_motion_r104_wall_resource(&m->b) || invalid_registered_motion_witness(s) ||
+      half(p + 0x2f4) != 0x301 || p[0x2f6] > 3 || p[0x2f7] || !positive_hp(p) || word(p + 0x17b4) != 20 ||
+      word(p + 0x17ac) != half(p + 0x54a) + 20u || word(p + 0x17ac) > half(p + 0x548) || !e->entry.b.init ||
+      e->entry.b.init->heat[0x10])
+    return 0;
+  if (!s->state1_phase && !p[0x2f6])
+    return gh_r104_skill37_critical_post(e, s->player);
+  if (s->wait_resource.owner && !same_wait_resource(s, &e->entry))
+    return 0;
+  const gh_actor_motion_call *call = &s->substate67_motion;
+  if (s->pending_ai_pc == 0x24f638 && s->state1_phase == 13 && call->active && !call->complete) {
+    const size_t row = s->reaction_resource_offset;
+    return row >= (p[0x2f6] ? 0xa10u : 0x9f8u) && row <= (p[0x2f6] ? 0xa20u : 0xa08u) &&
+           !((row - (p[0x2f6] ? 0xa10u : 0x9f8u)) % 8u) &&
+           gh_actor_motion_matches_pending_enemy_call(&e->entry, call, m, row, row + 4, 0, p[0x2f6] ? 5 : 2,
+                                                      2u * p[0x17c3], 1);
+  }
+  if (p[0x2f6] != 3 && (p[0x2f6] || s->state1_phase >= 14) && gh_r104_critical_recoil(m))
+    return 1;
+  if (p[0x2f6] == 3 && gh_actor_motion_r104_wall_call(m, 5)) {
+    const size_t base = 0xa10u;
+    if ((gh_actor_motion_r104_wall_row(m, base) || gh_actor_motion_r104_wall_row(m, base + 8) ||
+         gh_actor_motion_r104_wall_row(m, base + 16)))
+      return 1;
+  }
+  return s->wait_resource.owner && !p[0x2f6] && gh_r104_skill37_critical_sample(e);
+}
+
 static int registered_r102_em00_combo19_recoil(const gh_enemy202_move *s, const uint8_t *p)
 {
   return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
@@ -1039,8 +1077,11 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
     gh_actor_motion *motion=s->runtime.motion;
     const gh_title_player_view *actor=&entry->object.view;
     uint32_t pc=0;
-    const int em03=s->enemy&&gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room)&&
-        word(p+0x17b4)==80;
+    const int r104 = s->enemy && gh_enemy203_is_r104_entry(&entry->request, entry->b.work->room);
+    const int r10419 = r104 && word(p + 0x17b4) == 20;
+    if (r10419 && !registered_r104_critical19_recoil(s, p))
+      return stop(s, 0x24f638, GH_ACTOR_MOTION_UNSUPPORTED);
+    const int em03 = r104 && (word(p + 0x17b4) == 80 || r10419);
     const int wake=registered_r103_wake_recoil(s,p);
     const int registered_em0a=registered_em0a_heavy_recoil(s,p);
     const int r70219=registered_r702_lethal19_recoil(s,p);
@@ -1174,7 +1215,8 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         if(!body->bytes||body->size<0x50||
            (half(body->bytes+0x46)!=0x0f&&
             !(half(body->bytes+0x46)==0x27&&s->damage.effect==0x27)&&
-            !attached&&!late19&&!r10219&&!exhausted&&!wake&&!north_exhaustion_recoil(s,p)&&!registered_charge_recoil_entry(s,p))||
+            !attached&&!late19&&!r10219&&!exhausted&&!wake&&!r10419&&
+            !north_exhaustion_recoil(s,p)&&!registered_charge_recoil_entry(s,p))||
            gh_hitarea_object_last_hit_actor(body,&source)||!source||!source->bytes)
             return stop(s,0x24f788,GH_ACTOR_MOTION_UNSUPPORTED);
         if(exhausted&&(source!=s->player||half(body->bytes+0x46)!=0x2a))
@@ -3314,7 +3356,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int boss_getup=twin_recovery||
             (p[0x2f5]==0x0d&&(r103_heavy_recoil_getup(s->enemy,p)||r104_heavy_recoil_getup(s->enemy,p)||registered_em0a_getup(s,p)));
         const int r104=gh_enemy203_is_r104_entry(&entry->request,work->room)&&
-            ((p[0x2f5]<=1&&positive_hp(p))||(p[0x2f5]==3&&word(p+0x17b4)==80)||
+            ((p[0x2f5]<=1&&positive_hp(p))||(p[0x2f5]==3&&
+              (word(p+0x17b4)==80||registered_r104_critical19_recoil(s,p)))||
              (p[0x2f5]==7&&(r104_knockdown_motion(p)||r104_lethal_kick_fall_entry(s,p))))&&
             p[0x2f6]<=3&&!p[0x2f7];
         const int r200_square_front=gh_r200_em1a_square_live(&s->runtime.motion->b);
@@ -3417,7 +3460,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
           s->wait_resource = entry->resource.source;
         if(combo_fall||card_fall||(p[0x2f5]==7&&r103_arena_boss(entry)))
             s->wait_resource=entry->resource.source;
-        if(twin_recovery||strike||balcony_body||registered_r104_wall_motion(s,p))s->wait_resource=entry->resource.source;
+        if(twin_recovery||strike||balcony_body||registered_r104_wall_motion(s,p)||
+           registered_r104_critical19_recoil(s,p))s->wait_resource=entry->resource.source;
         p[0x1864]=0;
         if(p[0x2f6]==0){
             put(p+0x16d0,(word(p+0x16d0)&~0x8000u)|2u);

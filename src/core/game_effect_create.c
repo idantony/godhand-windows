@@ -1500,8 +1500,11 @@ static gh_effect_status enemy_knockdown(gh_effect_create_call *c,
   const int arena=actor->size>0x1650&&actor->original_vtable214==0x4479c8&&
       actor->bytes[0x1650]==15&&(w(actor->bytes+0x2fc)>>16)==0x204&&
       w(actor->bytes+0x564)>=0x214&&w(actor->bytes+0x564)<=0x215;
-  const int em03=r104_charge_actor(actor)&&actor->size>=0x17b8&&w(actor->bytes+0x17b4)==80;
   const gh_actor_motion *motion=model?model->motion_owner:NULL;
+  const int em03 = r104_charge_actor(actor) && actor->size >= 0x17b8 &&
+                   (w(actor->bytes + 0x17b4) == 80 ||
+                    (registered_r104_wall_owner(model, actor) && motion && motion->b.model == model &&
+                     !actor->bytes[0x2f6] && gh_r104_critical_recoil(motion)));
   if(model&&model->work&&model->work->room==0x103&&actor->size>=0x17b8&&r103_em0a_effect_actor(actor)&&
      w(actor->bytes+0x17b4)==5&&!h(actor->bytes+0x54a)&&
      !r103_md2_exhaustion_recoil_birth(model,actor))return GH_EFFECT_UNSUPPORTED;

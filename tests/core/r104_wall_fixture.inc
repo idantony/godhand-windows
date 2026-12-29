@@ -107,13 +107,18 @@ static void check_r104_wall(gh_disc *disc,gh_enemy_actor *old,const gh_title_pla
    !gh_player_shared_vector_from_elf(&pivot,elf,en));
  const gh_cloth_step_bindings cloth={.templates=&tables,.globals=&globals,.random=&init->random,
    .actors=&actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
- const struct {unsigned saved,face,mirror,close;} cases[]={{60,0,0,0},{1144,0,0,0},
-   {60,1,1,0},{1144,1,1,0},{85,0,0,0},{1144,0,0,1}};
+ /* Both the original wave and critical Give19 can drive 2721C4.
+  * The wall costs 10 independently of the retained 80 or 20. */
+ const struct {
+   unsigned saved, face, mirror, close, power;
+ } cases[] = {{60, 0, 0, 0, 80}, {1144, 0, 0, 0, 80}, {60, 1, 1, 0, 80},  {1144, 1, 1, 0, 80},
+              {85, 0, 0, 0, 80}, {1144, 0, 0, 1, 80}, {880, 0, 0, 0, 20}, {880, 1, 1, 0, 20}};
  for(unsigned trial=0;trial<sizeof(cases)/sizeof(*cases);trial++){
   memcpy(p,saved,bytes);*m=original;model->motion_owner=m;
-  const unsigned prior_hp=cases[trial].saved,hp=prior_hp>80?prior_hp-80:0,expected=hp>10?hp-10:0;
+  const unsigned power=cases[trial].power, prior_hp=cases[trial].saved;
+  const unsigned hp=prior_hp>power?prior_hp-power:0,expected=hp>10?hp-10:0;
   r104_wall_put_half(p+0x548,1200);r104_wall_put_half(p+0x54a,hp);
-  wr(p+0x17ac,prior_hp);wr(p+0x17b4,80);wr(p+0x2f4,0x301);p[0x17c3]=(uint8_t)cases[trial].mirror;
+  wr(p+0x17ac,prior_hp);wr(p+0x17b4,power);wr(p+0x2f4,0x301);p[0x17c3]=(uint8_t)cases[trial].mirror;
   wr(p+0x16d0,0x24201002);wr(p+0x16d4,0x08001000);wr(p+0x1644,0x80000);
   wr(p+0x5a8,0x3f800000);wr(p+0x17cc,0);wr(p+0x1734,0);wr(p+0x618,cases[trial].close?0x3f800000:0x42440000);
   memcpy(p+0x110,(float[]){1,1,1},12);memcpy(e->object.view.alias_f0,now,12);memcpy(p+0x490,prior,12);
@@ -140,7 +145,7 @@ static void check_r104_wall(gh_disc *disc,gh_enemy_actor *old,const gh_title_pla
    if(bad==0)--e->resource.source.generation;
    if(bad==1)m->original_call.release_previous=1;
    if(bad==2)m->sequence_offset^=1;
-   if(bad==3)wr(p+0x17b4,80);
+   if(bad==3)wr(p+0x17b4,power);
    if(bad==4)wr(p+0x17ac,prior_hp);
   }
   gh_enemy202_move collision={.stage=8,.pending_ai_pc=0x24f638,.state1_phase=21,.impact_bindings=fx};
@@ -149,7 +154,7 @@ static void check_r104_wall(gh_disc *disc,gh_enemy_actor *old,const gh_title_pla
   gh_actor_motion_status wall_rc=gh_enemy202_move_00208be0(&collision,enemy,player,elf,en);
   C(!wall_rc&&collision.original_returned&&
     rd(p+0x2f4)==(0x20401u|(cases[trial].face<<24))&&r104_wall_short(p+0x54a)==expected&&
-    rd(p+0x17ac)==prior_hp&&rd(p+0x17b4)==80&&rd(p+0x17a4)==retained_a4&&rd(p+0x17a8)==retained_a8&&
+    rd(p+0x17ac)==prior_hp&&rd(p+0x17b4)==power&&rd(p+0x17a4)==retained_a4&&rd(p+0x17a8)==retained_a8&&
     !memcmp(&expected_mt,&init->random,sizeof(expected_mt))&&gh_actor_motion_bound_r104_wall(m));
   C(!gh_enemy202_move_00208be0(&collision,enemy,player,elf,en)&&r104_wall_short(p+0x54a)==expected);
   r104_wall_cues cues={.model=model};m->b.sound=r104_wall_sound;m->b.sound_context=&cues;
@@ -181,7 +186,7 @@ static void check_r104_wall(gh_disc *disc,gh_enemy_actor *old,const gh_title_pla
    }
    if(status)fprintf(stderr,"R104 wall trial%u frame%u state%X phase%u pc%X stage%u\n",trial,frames,rd(p+0x2f4),move.state1_phase,move.frontier,move.substate67_stage);
    C(!status&&move.original_returned&&r104_wall_short(p+0x54a)==expected&&
-     rd(p+0x17ac)==prior_hp&&rd(p+0x17b4)==80&&
+     rd(p+0x17ac)==prior_hp&&rd(p+0x17b4)==power&&
      !memcmp(&final_mt,&init->random,sizeof(final_mt)));
    if(move.death_effect_cursor){C(move.death_effect_cursor==1&&move.death_effect_create.complete&&
       move.death_effect_create.configuration_death_part_zero==3);packets++;}
@@ -202,7 +207,7 @@ static void check_r104_wall(gh_disc *disc,gh_enemy_actor *old,const gh_title_pla
      }
      if(bad==0)m->original_call.release_previous=1;
      if(bad==1)--m->original_call.blend_frames;
-     if(bad==2)wr(p+0x17b4,80);
+     if(bad==2)wr(p+0x17b4,power);
      if(bad==3)--e->resource.source.generation;
      C(!memcmp(unchanged,p,bytes));
     }

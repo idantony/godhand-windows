@@ -32,10 +32,29 @@ static inline int gh_actor_motion_r104_wall_resource(const gh_actor_motion_bindi
 static inline int gh_actor_motion_r104_wall_ledger(const gh_actor_motion_bindings *b,unsigned extra)
 {
  if(!gh_actor_motion_r104_wall_resource(b))return 0;
- const uint8_t *p=b->model->root.bytes;const unsigned prior=gh_r104_wall_word(p+0x17ac),loss=80+extra;
- return gh_r104_wall_word(p+0x17b4)==80&&prior&&prior<=gh_r104_wall_half(p+0x548)&&
-    gh_r104_wall_half(p+0x54a)==(prior>loss?prior-loss:0);
+ /* 2721C4 debits ten through the same receiver without overwriting the
+  * saved HP and power of the shockwave or the doubled Give19. */
+ const uint8_t *p = b->model->root.bytes;
+ const unsigned prior = gh_r104_wall_word(p + 0x17ac), power = gh_r104_wall_word(p + 0x17b4);
+ if ((extra && extra != 10) || !prior || prior > gh_r104_wall_half(p + 0x548))
+   return 0;
+ if (power != 80 && !(power == 20 && prior > power + extra))
+   return 0;
+ const unsigned loss = power + extra;
+ return gh_r104_wall_half(p + 0x54a) == (prior > loss ? prior - loss : 0);
 }
+/* 257948 and the EM50 footstep may follow a direct landing or a
+ * wall hit. Both consume the same positive-HP heavy recoil ledger. */
+static inline int gh_r104_skill37_recovery(const gh_actor_motion *m)
+{
+  if (!m || !gh_actor_motion_r104_wall_resource(&m->b))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  return gh_r104_wall_half(p + 0x2f4) == 0xd01 && !p[0x2f7] && p[0x2f6] <= 1 &&
+         gh_r104_wall_word(p + 0x17b4) == 20 &&
+         (gh_actor_motion_r104_wall_ledger(&m->b, 0) || gh_actor_motion_r104_wall_ledger(&m->b, 10));
+}
+
 static inline int gh_actor_motion_r104_wall_call(const gh_actor_motion *m,unsigned blend)
 {
  if(!m||!gh_actor_motion_r104_wall_resource(&m->b)||!m->bound||!m->complete||!m->sequence_valid||
@@ -133,6 +152,19 @@ static inline int gh_actor_motion_bound_r104_square_death(const gh_actor_motion 
  return gh_r104_wall_word(p+0x2f4)==0x10002&&gh_r104_fatal_contact(p)&&
   m->b.resource_bytes>=0xadc && p[0x17c3]<=1&&
   (gh_actor_motion_r104_wall_row(m,0xacc)||gh_actor_motion_r104_wall_row(m,0xad4));
+}
+
+/* The original 24FFAC heavy recoil can follow a doubled Give19.
+ * Its two attached effects are created before 2F6 advances to one. */
+static inline int gh_r104_critical_recoil(const gh_actor_motion *m)
+{
+  if (!gh_actor_motion_r104_wall_call(m, 2))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  return gh_r104_wall_half(p + 0x2f4) == 0x301 && p[0x2f6] <= 2 && !p[0x2f7] &&
+         gh_r104_wall_word(p + 0x17b4) == 20 && gh_actor_motion_r104_wall_ledger(&m->b, 0) &&
+         (gh_actor_motion_r104_wall_row(m, 0x9f8) || gh_actor_motion_r104_wall_row(m, 0xa00) ||
+          gh_actor_motion_r104_wall_row(m, 0xa08));
 }
 
 static inline int gh_actor_motion_r104_wave_wall_contact(const gh_actor_motion *m)

@@ -1380,7 +1380,8 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
  const int em03_recoil=em03_state==0x0301&&em03_phase<=1&&v->model->root.size>=0x17b8&&
     w(charge+0x17b4)==80&&(w(charge+0x16d0)&0x1000u);
  const int em03_getup=em03_state==0x0d01&&em03_phase<=1&&v->model->root.size>=0x17b8&&
-    (w(charge+0x17b4)==80||w(charge+0x17b4)==24||w(charge+0x17b4)==12);
+    (w(charge+0x17b4)==80||w(charge+0x17b4)==24||w(charge+0x17b4)==12||
+     gh_r104_skill37_recovery(v->model->motion_owner));
  const int em03_melee=(em03_state==0x1500||em03_state==0x4500)&&em03_phase==1;
  const int em03_wide=em03_state==0x4500&&em03_phase==1;
  const int em03_hold=em03_state==0x4c00&&
@@ -3230,7 +3231,8 @@ static int core_enemy_turn_profile(const struct voice *v,int16_t bank,int16_t pr
  const int r104_rear=r104&&h(r104+0x2f4)==0x0a00&&r104[0x2f6]==1&&r104[0x2f7]<=1&&v->part_index==-1;
  const int r104_getup=r104&&v->model->root.size>=0x17b8&&h(r104+0x2f4)==0x0d01&&
     r104[0x2f6]==1&&!r104[0x2f7]&&
-    (w(r104+0x17b4)==80||w(r104+0x17b4)==24||w(r104+0x17b4)==12)&&v->part_index==-1;
+    (w(r104+0x17b4)==80||w(r104+0x17b4)==24||w(r104+0x17b4)==12||
+     gh_r104_skill37_recovery(v->model->motion_owner))&&v->part_index==-1;
  if(program==0x29){
   if(!r104_rear&&!r104_getup&&!r200_em1a_sidestep29_source(v))return 0;
   /* Original rear SEQ 2C9900 frame7 plays CORE29 alongside CORE8E. */
@@ -10953,7 +10955,7 @@ static int registered_opening_lethal_critical(const gh_actor_model *m)
 /* 271D5C/271DF4 consume the same published Give07 after20BB9C.
  * Critical SEQ100 doubles the actual equipped punch before saturation;
  * preserve its old attack C1 until the ordinary death Move replaces it. */
-static int registered_r104_lethal_critical(const struct voice *v)
+static int registered_r104_critical(const struct voice *v)
 {
  const gh_actor_model *model=v?v->model:NULL;
  const gh_enemy_entry *e=model?model->enemy_entry:NULL;
@@ -10966,14 +10968,16 @@ static int registered_r104_lethal_critical(const struct voice *v)
      m != &s->enemy->motion.motion || s->runtime.hitareas != &s->enemy->hitareas || m->b.model != model ||
      model != &e->initialize.model.model || model->native_identity != model ||
      !gh_actor_motion_r104_wall_call(m, 10) || m->step_stage || m->sequence_stage || m->sequence_pending ||
-     s->stage != 2 || !s->damage.reacted || s->damage.effect ||
+     s->stage != 2 || !s->damage.reacted ||
      s->damage.phase != (v->requested_program == 1 ? 17u : 62u) || !s->player || !s->player->bytes ||
      s->player->size <= 0x15f8 || r->model != model || r->actor != &e->object.view || r->bank ||
      r->program != v->requested_program || r->part || r->other_actor || r->argument7 || r->argument8 ||
      r->sequence_owner || r->sequence_record_index || r->sequence_surface ||
      memcmp(r->sequence_record, (const uint8_t[12]){0}, 12))
    return 0;
- return gh_enemy_r104_fatal_critical(s->enemy, s->player);
+ /* The paid nonlethal skill37 front reaction issues the same CORE cues. */
+ return (!s->damage.effect && gh_enemy_r104_fatal_critical(s->enemy, s->player)) ||
+        (s->damage.effect == 0x19 && gh_r104_skill37_critical_post(s->enemy, s->player));
 }
 
 /* 271D5C's CORE01 follows the original amplified R702 Take19 debit.
@@ -11203,7 +11207,7 @@ static int registered_critical_birth(const struct voice *v)
     !gh_enemy_entry_model_has_registered_resource(m))return 0;
  if (r204_3b7_square_critical_birth(v) || r200_real_square_critical_birth(v) ||
      r103_md1_paid_square_critical_birth(v) || r102_combo19_critical_birth(v) ||
-     r700_native_take19_critical_birth(v) || registered_r104_lethal_critical(v) ||
+     r700_native_take19_critical_birth(v) || registered_r104_critical(v) ||
      r702_take19_critical_birth(v) || r803_surviving_amplified_critical(v))
    return 1;
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
@@ -13891,7 +13895,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
                               .request_key = key,
                               .requested_bank = bank,
                               .requested_program = program};
-   if (!registered_r104_lethal_critical(&gate))
+   if (!registered_r104_critical(&gate))
      return unsupported(s, 0x2cbf78);
  }
  /* The dead R101 fourth-wave receiver cannot borrow CORE121's
@@ -14487,7 +14491,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }
   if(!origin&&registered_critical_birth(v)){
    v->registered_critical=1;v->critical_resource=model->enemy_entry->resource;
-   if(registered_r104_lethal_critical(v)){v->registered_r104_critical=1;v->r104_critical_handle=model->enemy_entry->handle;}
+   if(registered_r104_critical(v)){v->registered_r104_critical=1;v->r104_critical_handle=model->enemy_entry->handle;}
    if(r200_real_square_critical_birth(v)){v->registered_r200_critical=1;v->r200_critical_handle=model->enemy_entry->handle;}
    if(r103_md1_paid_square_critical_birth(v)){v->registered_r103_md1_critical=1;v->r103_md1_critical_handle=model->enemy_entry->handle;}
 

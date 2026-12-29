@@ -691,6 +691,136 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
       !memcmp(&expected, &init->random, sizeof(expected)));
   }
   puts("PASS R104 B44 sample 19 ranks 2/3/5, one or two MT draws, no revival, 0701, rejects and retry");
+  /* Skill37 publishes the real Give19/power10 packet against three
+   * outgoing own-DAT clips: released ranged, expired guard, critical melee. */
+  for (unsigned scenario = 0; scenario < 3; scenario++) {
+    const unsigned guard = scenario == 1, critical = scenario == 2;
+    memcpy(p, saved, n);
+    *m = old;
+    e->resource = resource;
+    init->random = random;
+    memcpy(init->heat, heat, 24);
+    init->heat[0x10] = 0;
+    wr(init->heat, 0x42c80000);
+    wr(init->heat + 4, 0);
+    wr(init->heat + 8, 0);
+    wr(player->bytes + 0x2f4, 0x10b00);
+    wr(player->bytes + 0x5e8, 37);
+    wr(player->bytes + 0x5fc, 0);
+    wr(player->bytes + 0x15f4, 0x520);
+    r104_wall_put_half(player->bytes + 0x2fe, 0x100);
+    wr(p + 0x2f4, critical ? 0x11600 : guard ? 0x1500 : 0x12300);
+    r104_wall_put_half(p + 0x548, 1000);
+    r104_wall_put_half(p + 0x54a, critical ? 880 : 980);
+    wr(p + 0x16d0, guard ? 0x24202402 : 0x24200002);
+    wr(p + 0x16d4, critical ? 0x08001400 : 0x08001000);
+    wr(p + 0x770, 0);
+    wr(p + 0x54c, 0);
+    wr(p + 0x1734, 0);
+    wr(p + 0x1740, 0);
+    wr(p + 0x173c, 0xbeb91480);
+    wr(p + 0x17cc, 0);
+    wr(p + 0x17ac, critical ? 890 : 990);
+    wr(p + 0x17b4, 10);
+    wr(p + 0x17a4, 20);
+    wr(p + 0x17a8, 20);
+    r104_wall_put_half(p + 0x17ca, 0);
+    p[0x17c3] = p[0x1700] = p[0x17bf] = 0;
+    p[0x17b9] = p[0x17ba] = p[0x17bc] = p[0x17bd] = 2;
+    p[0x17bb] = 1;
+    wr(p + 0x760, 0);
+    wr(p + 0x104, 0);
+    wr(p + 0x5a8, 0x3f800000);
+    wr(body->bytes + 0x40, 0);
+    wr(body->bytes + 0x44, 0x0019000a);
+    wr(body->bytes + 0x4c, 10);
+    wr(body->bytes + 0x60, 3);
+    *source = (gh_title_player_view *)player;
+    C(e->object.view.alias_f0 && player->alias_f0);
+    float player_position[3];
+    memcpy(player_position, player->alias_f0, sizeof(player_position));
+    float frontal_position[3];
+    memcpy(frontal_position, e->object.view.alias_f0, sizeof(frontal_position));
+    frontal_position[2] += 1.0f;
+    memcpy(player->alias_f0, frontal_position, sizeof(frontal_position));
+    const unsigned row = critical ? 0x19bc : guard ? 0x1a18 : 0x19c8;
+    gh_actor_motion_call bind = {0};
+    uint32_t pc = 0;
+    int ended = 0;
+    C(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, rd(resource.bytes + row),
+                                                     rd(resource.bytes + row + (critical ? 8 : 4)), 0,
+                                                     guard ? 3 : 10, 0, 1) &&
+      !gh_actor_motion_call_step_002a8578(&bind) && bind.complete);
+    /* The actual 19C4 cursor is just below 21. Rounding here would emit a cue early. */
+    const uint32_t sample = critical ? 0x41a7fff7u : guard ? 0x41c80000u : 0x42b60000u;
+    wr(p + 0x430, sample);
+    wr(p + 0x3a8, 0x3f800000);
+    wr(p + 0x444, 0x3f800000);
+    C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !ended &&
+      r104_wall_short(p + 0x3ac) == (critical ? 0x900u : 0u) && rd(p + 0x41c) == sample &&
+      (!critical || rd(p + 0x430) == 0x41b3fff6u) &&
+      m->motion.frames == (critical ? 126u
+                           : guard  ? 31u
+                                    : 114u));
+    const gh_actor_motion issued = *m;
+    memcpy(before, p, n);
+    const gh_game_mt mt = init->random;
+    for (unsigned bad = 0; bad < 3; bad++) {
+      if (!bad)
+        wr(player->bytes + 0x5e8, 36);
+      else if (bad == 1)
+        wr(body->bytes + 0x4c, 11);
+      else
+        ++m->original_call.candidate_offset;
+      gh_enemy202_hit_call denied = {0};
+      C(gh_enemy202_hit_0020a178(&denied, enemy, player, 1, &pc) && !denied.phase &&
+        !memcmp(before, p, n) && !memcmp(&mt, &init->random, sizeof(mt)));
+      wr(player->bytes + 0x5e8, 37);
+      wr(body->bytes + 0x4c, 10);
+      *m = issued;
+    }
+    C(body->index >= 160 && body->index < 416 && body->serial);
+    gh_player_give_record *record = &init->hitarea_native->player_give[body->index - 160];
+    const gh_player_give_record original_record = *record;
+    if (critical) {
+      /* Use the packet copied by collision. A simultaneous hit
+       * has already changed PL00 by the time Receive reads this Take. */
+      *record = (gh_player_give_record){body->serial, 0x10b00u, 36, 0, 0x0019000a, 10};
+      gh_enemy202_hit_call denied = {0};
+      C(gh_enemy202_hit_0020a178(&denied, enemy, player, 1, &pc) && !denied.phase &&
+        !memcmp(before, p, n) && !memcmp(&mt, &init->random, sizeof(mt)));
+      record->skill = 37;
+      wr(player->bytes + 0x2f4, 0x10001u);
+      wr(player->bytes + 0x5e8, 36);
+    }
+    gh_enemy202_hit_call hit = {0};
+    C(!gh_enemy202_hit_0020a178(&hit, enemy, player, 1, &pc) && !pc && hit.phase == 5 && hit.reacted &&
+      hit.effect == 0x19 &&
+      rd(p + 0x2f4) == (critical ? 0x301u
+                        : guard  ? 0x6f00u
+                                 : 0x101u) &&
+      r104_wall_short(p + 0x54a) == (critical ? 860u
+                                     : guard  ? 980u
+                                              : 970u) &&
+      rd(p + 0x17ac) == (critical ? 880u : 980u) && rd(p + 0x17b4) == (critical ? 20u : 10u) &&
+      m->motion.offset == issued.motion.offset && m->sequence_offset == issued.sequence_offset);
+    if (guard)
+      C(!memcmp(&mt, &init->random, sizeof(mt)));
+    /* The retained result must survive both native post consumers. */
+    C(!gh_enemy202_hit_stun_0028ed28(enemy, &pc));
+    hit.phase = 9;
+    C(!gh_enemy202_impact_00271810(&hit, enemy, player, &pc) && !pc && hit.phase == 10 &&
+      (!critical || (hit.impact.bank == 0x58 && hit.impact.index == (init->enemies[0x538] ? 0 : 0x12))));
+    *record = original_record;
+    wr(player->bytes + 0x2f4, 0x10b00u);
+    wr(player->bytes + 0x5e8, 37);
+    memcpy(player->alias_f0, player_position, sizeof(player_position));
+    puts(
+        critical
+            ? "PASS R104 skill37 Give19 critical19BC/19C4 before frame21: paid20 to0301, stun/impact and raw-power reject"
+        : guard ? "PASS R104 skill37 Give19 expired1A18: debit/refund to6F, stun/impact and rejects"
+                : "PASS R104 skill37 Give19 released19C8: debit10 to0101, stun/impact and rejects");
+  }
   puts("PASS R104 real critical skill10/4 -> paid8, slow/chain samples, saturation, retry and wrong C1");
   memcpy(p, saved, n);
   *m = old;
