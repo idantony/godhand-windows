@@ -715,15 +715,10 @@ gh_actor_motion_status gh_enemy_pending_choice_002709a4(const void *elf, size_t 
   if (!out || !frontier || !random)
     return GH_ACTOR_MOTION_ARGUMENT;
   *frontier = 0;
-  const uint32_t index = dependency - 0x205u;
-  uint32_t target = 0x2709e0;
-  if (index < 0x7a) {
-    const uint8_t *rows = elf_span(elf, bytes, 0x445e20, 0x7a * 4);
-    if (!rows) {
-      *frontier = 0x2709d4;
-      return GH_ACTOR_MOTION_BOUNDS;
-    }
-    target = word(rows + index * 4);
+  uint32_t target;
+  if (!dependency_target(elf, bytes, dependency, 0x205, 0x7a, 0x445e20, 0x2709e0, &target)) {
+    *frontier = 0x2709d4;
+    return GH_ACTOR_MOTION_BOUNDS;
   }
   const int busy = player_mode == 0x501 || player_mode == 0x601; /* 12C4F0 */
   const gh_enemy_pending_choice face = {0}, follow = {0x6c, 0, 0}, step = {0xa, 1, 0};

@@ -689,53 +689,11 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
                 if(gh_player_target_angle_002da038(s->elf,s->elf_bytes,actor,target,
                     number(word(p+0x104)),number(0x40490fdb),&turn,&pc))
                     return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
+                const gh_actor_motion_status rear=gh_enemy_rear_choice_002631e8(s,turn,chosen);
+                if(rear||*chosen)return rear;
                 const unsigned heat=heat_category(s);
                 if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(fabsf(turn)>2.3561945f&&distance<6.25f){
-                    enemy_decision(p,0,0x44,0);
-                    *chosen=1;
-                    return GH_ACTOR_MOTION_OK;
-                }
-                if(face>=1.3089969f&&(route&0x08000000u)){
-                    uint32_t draw=0;
-                    if(!s->selector_rear_pending&&heat<5&&face>1.3089969f){
-                        if(gh_game_mt_next_0030f348(&init->random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                        if(draw&1u){
-                            put(p+0x16d4,route|1u);
-                            enemy_decision(p,0,8,1);
-                            *chosen=1;
-                            return GH_ACTOR_MOTION_OK;
-                        }
-                    }
-                    if (s->selector_rear_pending || (p[0x17b9] >= 2 && p[0x17b9] < 4 && distance < 6.25f)) {
-                      if (!s->selector_rear_pending) {
-                        if (gh_game_mt_next_0030f348(&init->random, &draw))
-                          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-                        s->selector_rear_pending = (draw & 3u) == 1;
-                      }
-                      if (s->selector_rear_pending) {
-                        int clear;
-                        const gh_actor_motion_status status = triangle_rear_clear_00273c38(s, p, &clear);
-                        if (status)
-                          return status;
-                        s->selector_rear_pending = 0;
-                        if (clear) {
-                          enemy_decision(p, 0, 10, 1);
-                          *chosen = 1;
-                          return GH_ACTOR_MOTION_OK;
-                        }
-                      }
-                    }
-                    if(distance<=4&&!(route&0x10380u)){
-                        enemy_decision(p,0,0x45,0);
-                        *chosen=1;
-                        return GH_ACTOR_MOTION_OK;
-                    }
-                    /* EM0A's jump-table slot enters 263214. When 268068
-                     * returns zero, the original continues at 263464. */
-                }
-                static const float angular_limits[]={0,0.5235988f,1.0471976f,1.2217305f,1.5707964f,2.3561945f};
-                if(fabsf(turn)>angular_limits[heat])return GH_ACTOR_MOTION_OK;
+                if(dependency!=0x26a&&!attack_angle_allows(heat,turn))return GH_ACTOR_MOTION_OK;
                 return unarmed_attack_choice_00263514(s,p,distance,heat,chosen,md2_owner,em0b);
             }
         }

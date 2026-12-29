@@ -484,6 +484,23 @@ static const uint8_t *elf_span(const void *image,size_t size,uint32_t address,si
     return NULL;
 }
 
+/* A dependency outside the switch enters its original default arm.
+ * An in-range but truncated table is a data error. No guest code executes. */
+static int dependency_target(const void *elf, size_t bytes, uint32_t dependency, unsigned first,
+                             unsigned count, uint32_t address, uint32_t fallback, uint32_t *target)
+{
+  const uint32_t index = dependency - first;
+  if (index >= count) {
+    *target = fallback;
+    return 1;
+  }
+  const uint8_t *rows = elf_span(elf, bytes, address, (size_t)count * 4);
+  if (!rows)
+    return 0;
+  *target = word(rows + index * 4);
+  return 1;
+}
+
 static int body_allows_no_hit(gh_enemy_move_actor *actor)
 {
     const gh_hitarea_object *body=&actor->hitareas->units[0];
@@ -6566,6 +6583,17 @@ static gh_actor_motion_status em0f_attack_choice(gh_enemy202_move *s,uint8_t *p,
     return commit_attack_0026ee40(s,p,random,heat,(draw&1u)?0x34:0x63,100,30,chosen);
 }
 
+static int rear_strike(float distance, float angle)
+{
+  return ordered_abs(angle) > number(0x4016cbe4u) && distance < 6.25f;
+}
+
+static int attack_angle_allows(unsigned heat, float turn)
+{
+  static const uint32_t limits[] = {0, 0x3f060a92, 0x3f860a92, 0x3f9c61aa, 0x3fc90fdb, 0x4016cbe4};
+  return heat && heat <= 5 && ordered_abs(turn) <= number(limits[heat]);
+}
+
 /* Original dependency table 44414C -> 263214. This early rear reaction
  * precedes 268068 and consumes no random draw or attack cooldown. */
 gh_actor_motion_status gh_enemy_em0c_near_choice_00263214(gh_enemy_entry *entry,
@@ -6582,7 +6610,7 @@ gh_actor_motion_status gh_enemy_em0c_near_choice_00263214(gh_enemy_entry *entry,
       return GH_ACTOR_MOTION_UNSUPPORTED;
     if(!isfinite(distance_squared)||distance_squared<0||!isfinite(target_angle))
         return GH_ACTOR_MOTION_BOUNDS;
-    if(ordered_abs(target_angle)>number(0x4016cbe4u)&&distance_squared<number(0x40c80000u)){
+    if(rear_strike(distance_squared,target_angle)){
         enemy_decision(entry->object.view.bytes,0,0x44,0);
         *chosen=1;
     }
@@ -6593,7 +6621,6 @@ static int em08_em60_attack_choice(const gh_enemy202_move *,const uint8_t *);
 static int late_boss_choice_owner(const gh_enemy202_move *,const uint8_t *);
 static int late_boss_approach_choice(const gh_enemy202_move *,const uint8_t *);
 static int late_boss_sidestep_choice(const gh_enemy202_move *,const uint8_t *);
-static gh_actor_motion_status late_boss_rear_choice(gh_enemy202_move *,uint8_t *,float,float,int *);
 static gh_actor_motion_status late_boss_unarmed_choice(gh_enemy202_move *,uint8_t *,float,float,unsigned,gh_game_mt,int *);
 
 /* Real211C08 can retain3420 after2705D8 clears C1. Authenticate

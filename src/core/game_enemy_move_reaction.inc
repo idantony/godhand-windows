@@ -38,55 +38,169 @@ static gh_actor_motion_status triangle_rear_clear_00273c38(gh_enemy202_move *s,
     return GH_ACTOR_MOTION_OK;
 }
 
-/* Original23DC1C,24CEC8 and24E438 all pass forced=1 to268068. */
-static gh_actor_motion_status forced_recovery_00268068(gh_enemy202_move *s,uint8_t *p,
-    gh_game_mt *random,int *chosen)
+/* 263454 calls the same routine as 23DC1C, 24CEC8 and 24E438. A forced
+ * call skips the initial facing check and uses the caller's staged MT.
+ * Ordinary callers retain a completed lottery across a suspended ray. */
+static gh_actor_motion_status recovery_00268068(gh_enemy202_move *s, uint8_t *p, gh_game_mt *random,
+                                                int forced, int *chosen)
 {
-    const float distance=number(word(p+0x618)),face=number(word(p+0x760));
-    *chosen=0;
-    if(!isfinite(distance)||!isfinite(face))return stop(s,0x268068,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(!(word(p+0x16d0)&0x200000u)||!(word(p+0x16d4)&0x08000000u))
-        return GH_ACTOR_MOTION_OK;
-    uint32_t draw;
-    const unsigned heat=heat_category(s);
-    if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-    unsigned selector=0,variant=0;
-    if(heat<5&&face>number(0x3fa78d36)){
-        if(gh_game_mt_next_0030f348(random,&draw))
-            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(draw&1u){
-            put(p+0x16d4,word(p+0x16d4)|1u);
-            selector=8;
-            variant=1;
-        }
-    }
-    if(!selector&&p[0x17b9]>=2&&p[0x17b9]<4&&distance<6.25f){
-        if(gh_game_mt_next_0030f348(random,&draw))
-            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if((draw&3u)==1){
-            int clear;
-            const gh_actor_motion_status status=triangle_rear_clear_00273c38(s,p,&clear);
-            if(status)return status;
-            if(clear){selector=10;variant=1;}
-        }
-    }
-    if(!selector&&distance<=4.0f&&!(word(p+0x16d4)&0x10380u)){
-        /* Actual268388 table starts at209:200..204 fall through to0.
-         * Preserve the original dependency arm, not a universal45. */
-        switch(word(p+0x564)){
-        case 0x209:case 0x20a:case 0x20b:case 0x20c:case 0x20d:case 0x218:
-        case 0x222:case 0x223:case 0x245:case 0x246:case 0x247:case 0x24f:
-        case 0x250:case 0x251:case 0x252:case 0x256:case 0x260:case 0x275:
-        case 0x276:case 0x278:case 0x279:case 0x27e:selector=0x45;break;
-        case 0x20e:return stop(s,0x268068,GH_ACTOR_MOTION_UNSUPPORTED);
-        default:break;
-        }
-    }
-    if(selector){
-        enemy_decision(p,0,selector,variant);
-        *chosen=1;
-    }
+  const uint32_t dep = word(p + 0x564), route = word(p + 0x16d4);
+  const float distance = number(word(p + 0x618)), face = number(word(p + 0x760));
+  const float limit = number(0x3fa78d36);
+  *chosen = 0;
+  if (dep == 0x26a)
     return GH_ACTOR_MOTION_OK;
+  if (!isfinite(distance) || !isfinite(face))
+    return stop(s, 0x268068, GH_ACTOR_MOTION_UNSUPPORTED);
+  if ((!forced && face < limit) || !(word(p + 0x16d0) & 0x200000u) || !(route & 0x08000000u))
+    return GH_ACTOR_MOTION_OK;
+
+  int probe = !forced && s->selector_rear_pending;
+  if (!probe) {
+    unsigned heat = heat_category(s);
+    if (!heat)
+      return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
+    uint32_t draw;
+    if (heat < 5) {
+      int turn = 0;
+      if (dep >= 0x220 && dep <= 0x222) {
+        if (gh_game_mt_next_0030f348(random, &draw))
+          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+        if (draw & 1u)
+          return GH_ACTOR_MOTION_OK;
+      } else if (dep == 0x264) {
+        turn = face > limit && distance > 49;
+      } else if (dep == 0x265 && (route & 0x20000000u)) {
+        return GH_ACTOR_MOTION_OK;
+      } else if (face > limit) {
+        if (gh_game_mt_next_0030f348(random, &draw))
+          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+        turn = draw & 1u;
+      }
+      if (turn) {
+        put(p + 0x16d4, route | 1u);
+        enemy_decision(p, 0, 8, 1);
+        *chosen = 1;
+        return GH_ACTOR_MOTION_OK;
+      }
+    }
+    if (p[0x17b9] >= 2 && p[0x17b9] < 4 && distance < 6.25f) {
+      /* 2682E8 performs the extra draw even if the first already succeeded. */
+      const unsigned rolls = dep == 0x252 || dep == 0x256 || dep == 0x27e ? 2 : 1;
+      for (unsigned i = 0; i < rolls; ++i) {
+        if (gh_game_mt_next_0030f348(random, &draw))
+          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+        probe |= (draw & 3u) == 1;
+      }
+    }
+  }
+  if (probe) {
+    int clear;
+    if (!forced)
+      s->selector_rear_pending = 1;
+    gh_actor_motion_status status = triangle_rear_clear_00273c38(s, p, &clear);
+    if (status)
+      return status;
+    if (!forced)
+      s->selector_rear_pending = 0;
+    if (clear) {
+      enemy_decision(p, 0, 10, 1);
+      *chosen = 1;
+      return GH_ACTOR_MOTION_OK;
+    }
+  }
+  if (distance > (dep == 0x264 ? 49.0f : 4.0f) || (route & 0x10380u))
+    return GH_ACTOR_MOTION_OK;
+
+  uint32_t target;
+  if (!dependency_target(s->elf, s->elf_bytes, dep, 0x209, 0x76, 0x444e20, 0x2683ec, &target))
+    return stop(s, 0x2683a4, GH_ACTOR_MOTION_BOUNDS);
+  switch (target) {
+  case 0x2683ec:
+    return GH_ACTOR_MOTION_OK;
+  case 0x2683b0:
+    enemy_decision(p, 0, 0x45, 0);
+    break;
+  case 0x2683c4:
+    s->enemy->b.entry.init->enemies[0x541] = 150; /* 586A31 */
+    enemy_decision(p, 0, 0x27, 0);
+    break;
+  default:
+    return stop(s, 0x2683a8, GH_ACTOR_MOTION_UNSUPPORTED);
+  }
+  *chosen = 1;
+  return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status forced_recovery_00268068(gh_enemy202_move *s, uint8_t *p, gh_game_mt *random,
+                                                       int *chosen)
+{
+  return recovery_00268068(s, p, random, 1, chosen);
+}
+
+/* 2631E8 routes by the runtime dependency. Both attack callers reach
+ * this point after authenticating the live actor and checking height. */
+gh_actor_motion_status gh_enemy_rear_choice_002631e8(gh_enemy202_move *s, float turn, int *chosen)
+{
+  if (!s || !chosen || !s->enemy || !s->enemy->b.entry.init || s->runtime.entry != &s->enemy->entry)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  *chosen = 0;
+  const gh_title_player_view *view = &s->enemy->entry.object.view;
+  uint8_t *p = view->bytes;
+  if (!p || view->size <= 0x17b9)
+    return stop(s, 0x2631e8, GH_ACTOR_MOTION_BOUNDS);
+  const float distance = number(word(p + 0x618));
+  if (!isfinite(turn) || !isfinite(distance) || distance < 0)
+    return stop(s, 0x2631e8, GH_ACTOR_MOTION_BOUNDS);
+  gh_game_mt *random = &s->enemy->b.entry.init->random;
+  if (s->selector_rear_pending)
+    return recovery_00268068(s, p, random, 0, chosen);
+
+  uint32_t target;
+  if (!dependency_target(s->elf, s->elf_bytes, word(p + 0x564), 0x209, 0x71, 0x444140, 0x263450, &target))
+    return stop(s, 0x263208, GH_ACTOR_MOTION_BOUNDS);
+  uint8_t action = 0;
+  switch (target) {
+  case 0x263450:
+    break;
+  case 0x26325c:
+  case 0x263214:
+    if ((target == 0x263214 || !(word(p + 0x16d4) & 0x100000u)) && rear_strike(distance, turn))
+      action = 0x44;
+    break;
+  case 0x2632b8:
+  case 0x26334c: {
+    const float timer = number(word(p + 0x16e4));
+    if (!isfinite(timer))
+      return stop(s, target, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (timer > 0 || ordered_abs(turn) <= number(0x3f060a92) || distance >= 25)
+      break;
+    if (target == 0x26334c && (word(p + 0x16d4) & 0x20000000u)) {
+      if (distance < 12.25f) {
+        put(p + 0x16d0, word(p + 0x16d0) | 0x800000u);
+        action = 0x9e;
+      }
+    } else {
+      gh_game_mt staged = *random;
+      uint32_t draw;
+      if (gh_game_mt_next_0030f348(&staged, &draw))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+      /* 27DD00 requires the native owner of the optional +740 attachment. */
+      if (target == 0x2632b8 && !(draw & 3u) && word(p + 0x740))
+        return stop(s, 0x27dd00, GH_ACTOR_MOTION_UNSUPPORTED);
+      *random = staged;
+      action = target == 0x26334c && !(draw & 3u) ? 0x2f : 0x44;
+    }
+    break;
+  }
+  default:
+    return stop(s, 0x26320c, GH_ACTOR_MOTION_UNSUPPORTED);
+  }
+  if (!action)
+    return recovery_00268068(s, p, random, 0, chosen);
+  enemy_decision(p, 0, action, 0);
+  *chosen = 1;
+  return GH_ACTOR_MOTION_OK;
 }
 
 static gh_actor_motion_status r104_frontal_recovery_0024cec8(gh_enemy202_move *s,uint8_t *p)

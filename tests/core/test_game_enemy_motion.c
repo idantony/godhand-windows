@@ -1439,6 +1439,127 @@ static void placed_md2_slide(const uint8_t *elf,size_t elf_bytes,
 #include "registered_em00_choice_fixture.inc"
 /* Branch boundaries come from 2709A4..270BF8. The reference consumes
  * only the expected RNG draws, including the different busy checks. */
+static void check_rear_choice(uint8_t *elf, size_t bytes)
+{
+  gh_enemy_actor *actor = calloc(1, sizeof *actor);
+  gh_game_init_state *init = calloc(1, sizeof *init);
+  C(actor && init);
+  uint8_t raw[0x1980] = {0}, save[0x20] = {0};
+  actor->entry.object.view = (gh_title_player_view){.bytes = raw, .size = sizeof raw};
+  actor->entry.b.save = (gh_core_save_view){save, sizeof save};
+  actor->b.entry.init = actor->entry.b.init = init;
+  gh_enemy202_move move = {.enemy = actor, .elf = elf, .elf_bytes = bytes};
+  move.runtime.entry = &actor->entry;
+  const uint32_t enabled = 0x200000u;
+  int chosen;
+  gh_game_mt seed = {0};
+  gh_game_mt_seed_0030f2b0(&seed, 9);
+  /* Both sides of each strict comparison. 21F additionally consults +16D4.
+   * 20E's close counter owns the shared 586A31 timer. */
+  static const struct {
+    unsigned dep, flags, action;
+    float distance, angle;
+  } cases[] = {{0x209, 0, 0x44, 6.249f, -3},
+               {0x209, 0, 0, 6.25f, 3},
+               {0x279, 0, 0, 1, 2.3561945f},
+               {0x21f, 0x100000, 0, 1, 3},
+               {0x21f, 0, 0x44, 1, 3},
+               {0x265, 0x20000000, 0x9e, 12.249f, 1},
+               {0x265, 0x20000000, 0, 12.25f, 1},
+               {0x265, 0, 0, 25, 1},
+               {0x264, 0x08000000, 8, 49.001f, 0},
+               {0x264, 0x08000000, 0, 49, 0},
+               {0x20e, 0x08000000, 0x27, 4, 0},
+               {0x20e, 0x08000000, 0, 4.001f, 0},
+               {0x20c, 0x08000000, 0x45, 4, 0},
+               {0x20c, 0x08000100, 0, 4, 0},
+               {0x21c, 0x08000000, 0, 4, 0},
+               {0x208, 0x08000000, 0, 1, 3},
+               {0x27f, 0x08000000, 0, 1, 3},
+               {0x26a, 0x08000000, 0, 1, 3}};
+  for (size_t i = 0; i < sizeof cases / sizeof *cases; ++i) {
+    init->random = seed;
+    init->enemies[0x541] = 17;
+    memset(raw, 0, sizeof raw);
+    word_at(raw + 0x2f4, 0x02170300);
+    word_at(raw + 0x564, cases[i].dep);
+    word_at(raw + 0x16d0, enabled);
+    word_at(raw + 0x16d4, cases[i].flags);
+    word_at(raw + 0x760, cases[i].dep == 0x264 ? 0x40000000 : 0x3fa78d36);
+    memcpy(raw + 0x618, &cases[i].distance, 4);
+    C(!gh_enemy_rear_choice_002631e8(&move, cases[i].angle, &chosen));
+    unsigned action = cases[i].action;
+    C(chosen == !!action);
+    C(read_word(raw + 0x2f4) == (action ? (action << 8) | (action == 8 ? 1u << 24 : 0) : 0x02170300));
+    C(read_word(raw + 0x16d0) == (enabled | (action == 0x9e ? 0x800000u : 0)));
+    C(read_word(raw + 0x16d4) == (cases[i].flags | (action == 8)));
+    C(init->enemies[0x541] == (action == 0x27 ? 150 : 17));
+    C(!memcmp(&init->random, &seed, sizeof seed));
+  }
+
+  /* A suspended 273C38 retains both rolls, including a successful first
+   * draw. Re-enter without a collision scene and verify no third draw. */
+  word_at(raw + 0x564, 0x252);
+  raw[0x17b9] = 2;
+  gh_game_mt expected = seed;
+  uint32_t draw;
+  C(!gh_game_mt_next_0030f348(&expected, &draw));
+  for (unsigned i = 0; i < 64 && (draw & 3u) != 1; ++i) {
+    seed = expected;
+    C(!gh_game_mt_next_0030f348(&expected, &draw));
+  }
+  C((draw & 3u) == 1);
+  C(!gh_game_mt_next_0030f348(&expected, &draw));
+  init->random = seed;
+  for (int retry = 0; retry < 2; ++retry) {
+    C(gh_enemy_rear_choice_002631e8(&move, 0, &chosen) == GH_ACTOR_MOTION_UNSUPPORTED);
+    C(!chosen && move.frontier == 0x131e10 && move.selector_rear_pending);
+    C(!memcmp(&init->random, &expected, sizeof expected));
+  }
+  move.selector_rear_pending = raw[0x17b9] = 0;
+  word_at(raw + 0x16d4, 0);
+  word_at(raw + 0x564, 0x265);
+  init->random = seed;
+  expected = seed;
+  C(!gh_game_mt_next_0030f348(&expected, &draw));
+  C(!gh_enemy_rear_choice_002631e8(&move, 1, &chosen) && chosen && raw[0x2f5] == 0x44);
+  C(!memcmp(&init->random, &expected, sizeof expected));
+
+  /* Repoint one local ELF row to a different real leaf, then reject an
+   * unknown target. Only the dispatch data changes, never the actor. */
+  const uint8_t *rows = gh_elf_file_span(elf, bytes, 0x444140, 0x71 * 4);
+  C(rows);
+  uint8_t *entry = elf + (rows - elf);
+  const uint32_t saved = read_word(entry);
+  C(saved == 0x263214);
+  word_at(raw + 0x564, 0x209);
+  word_at(entry, 0x263450);
+  C(!gh_enemy_rear_choice_002631e8(&move, 3, &chosen) && !chosen);
+  word_at(entry, 0);
+  C(gh_enemy_rear_choice_002631e8(&move, 3, &chosen) == GH_ACTOR_MOTION_UNSUPPORTED);
+  C(!chosen && move.frontier == 0x26320c);
+  word_at(entry, saved);
+  C(!gh_enemy_rear_choice_002631e8(&move, 3, &chosen) && chosen && raw[0x2f5] == 0x44);
+  rows = gh_elf_file_span(elf, bytes, 0x444e20, 0x76 * 4);
+  C(rows);
+  entry = elf + (rows - elf);
+  const uint32_t close = read_word(entry);
+  C(close == 0x2683b0);
+  word_at(raw + 0x16d4, 0x08000000);
+  word_at(entry, 0x2683ec);
+  C(!gh_enemy_rear_choice_002631e8(&move, 0, &chosen) && !chosen);
+  word_at(entry, 0);
+  C(gh_enemy_rear_choice_002631e8(&move, 0, &chosen) == GH_ACTOR_MOTION_UNSUPPORTED);
+  C(!chosen && move.frontier == 0x2683a8);
+  word_at(entry, close);
+  C(!gh_enemy_rear_choice_002631e8(&move, 0, &chosen) && chosen && raw[0x2f5] == 0x45);
+  move.elf_bytes = 0;
+  C(gh_enemy_rear_choice_002631e8(&move, 3, &chosen) == GH_ACTOR_MOTION_BOUNDS);
+  C(!chosen && move.frontier == 0x263208 && !memcmp(&init->random, &expected, sizeof expected));
+  free(init);
+  free(actor);
+}
+
 static void check_pending_choice(uint8_t *elf, size_t n)
 {
   static const struct {
@@ -1631,6 +1752,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  uint8_t *elf = malloc(en);
  C(elf && !gh_disc_read_boot_elf(d, 0, elf, en));
  check_attack_tracking(elf, en);
+ check_rear_choice(elf,en);
  check_pending_choice(elf,en);
  check_counter_duration(elf, en);
  gh_motion_ik_globals ik = {0};

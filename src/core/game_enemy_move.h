@@ -197,6 +197,9 @@ typedef struct gh_enemy202_move {
     gh_cloth_frame spring_frame;
 } gh_enemy202_move;
 
+/* Shared rear response after 2DA038. A zero choice continues at 263464. */
+gh_actor_motion_status gh_enemy_rear_choice_002631e8(gh_enemy202_move *, float turn, int *chosen);
+
 /* Registered own-220, 212C08 steps 0/1. The Move invocation owns retries. */
 gh_actor_motion_status gh_enemy_devil_choose_rise_002705d8(gh_enemy202_move *);
 gh_actor_motion_status gh_enemy_devil_wake_00212c08(gh_enemy202_move *);

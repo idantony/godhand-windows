@@ -20,86 +20,16 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
   if (gh_player_target_angle_002da038(s->elf, s->elf_bytes, actor, target, number(word(p + 0x104)),
                                       number(0x40490fdb), &turn, &pc))
     return stop(s, pc ? pc : 0x2da038, GH_ACTOR_MOTION_UNSUPPORTED);
-  if ((r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||
-       r704_sidestep_choice_owner(s, p) || r704_turn_choice_owner(s, p)) &&
-      number(word(p + 0x16e4)) <= 0 && ordered_abs(turn) > number(0x3f060a92) && distance < 25) {
-    if (word(p + 0x16d4) & 0x20000000u) {
-      if (distance < 12.25f) {
-        put(p + 0x16d0, word(p + 0x16d0) | 0x800000u);
-        enemy_decision(p, 0, 0x9e, 0);
-        *chosen = 1;
-        return GH_ACTOR_MOTION_OK;
-      }
-    } else {
-      uint32_t rear_draw;
-      if (gh_game_mt_next_0030f348(&enemy->b.entry.init->random, &rear_draw))
-        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-      enemy_decision(p, 0, (rear_draw & 3u) ? 0x44 : 0x2f, 0);
-      *chosen = 1;
-      return GH_ACTOR_MOTION_OK;
-    }
-  }
-  if (word(p + 0x564) == 0x20c &&
-      (gh_enemy201_is_r200_entry(&enemy->entry.request, enemy->b.entry.work->room) ||
-       r301_em0c_choice_owner(s, p))) {
-    const gh_actor_motion_status status =
-        gh_enemy_em0c_near_choice_00263214(&enemy->entry, distance, turn, chosen);
-    if (status || *chosen)
-      return status;
-  }
-  if (r804_turn_choice(s, p) || (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x260) ||
-      r602_turn_choice(s, p) || r602_front_hurt_choice(s, p) || r602_hold5d_choice(s, p) ||
-      r806_turn_choice(s, p) || late_boss_sidestep_choice(s, p) || late_boss_choice_owner(s, p) ||
-      late_boss_approach_choice(s, p)) {
-    const gh_actor_motion_status late_status = late_boss_rear_choice(s, p, distance, turn, chosen);
-    if (late_status || *chosen)
-      return late_status;
-  }
+  const gh_actor_motion_status rear = gh_enemy_rear_choice_002631e8(s, turn, chosen);
+  if (rear || *chosen)
+    return rear;
   const unsigned heat = heat_category(s);
   if (!heat)
     return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
   const uint32_t route = word(p + 0x16d4);
-  const float face = number(word(p + 0x760));
-  if (!isfinite(face))
-    return stop(s, 0x268068, GH_ACTOR_MOTION_BOUNDS);
   gh_game_mt random = enemy->b.entry.init->random;
-  if (face >= number(0x3fa78d36) && (route & 0x08000000u)) {
-    if (heat < 5 && face > number(0x3fa78d36)) {
-      if (gh_game_mt_next_0030f348(&random, &draw))
-        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-      if (draw & 1u) {
-        enemy->b.entry.init->random = random;
-        put(p + 0x16d4, route | 1u);
-        enemy_decision(p, 0, 8, 1);
-        *chosen = 1;
-        return GH_ACTOR_MOTION_OK;
-      }
-    }
-    if (p[0x17b9] >= 2 && p[0x17b9] < 4 && distance < 6.25f) {
-      if (gh_game_mt_next_0030f348(&random, &draw))
-        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-      if ((draw & 3u) == 1) {
-        gh_scene_ray_request ray = {.mask = 1, .segmented = 1};
-        float matrix[16];
-        memcpy(matrix, p + 0x80, sizeof(matrix));
-        if (gh_scene_at_apply_world_001508d8(matrix, (const float[3]){0, 0.5f, 0}, ray.from) ||
-            gh_scene_at_apply_world_001508d8(matrix, (const float[3]){0, 0.5f, -6}, ray.to))
-          return stop(s, 0x30a2b0, GH_ACTOR_MOTION_UNSUPPORTED);
-        int hit;
-        if (gh_scene_ray_query_00131e10(enemy->b.actors, &ray, &hit, &pc))
-          return stop(s, pc ? pc : 0x131e10, GH_ACTOR_MOTION_UNSUPPORTED);
-        if (!hit) {
-          enemy->b.entry.init->random = random;
-          enemy_decision(p, 0, 10, 1);
-          *chosen = 1;
-          return GH_ACTOR_MOTION_OK;
-        }
-      }
-    }
-  }
-  static const float actor_limit[] = {0, 0.5235988f, 1.0471976f, 1.2217305f, 1.5707964f, 2.3561945f};
   static const float player_limit[] = {0, 1.0471976f, 1.5707964f, 2.3561945f, 2.3561945f, 3.1415927f};
-  if (ordered_abs(turn) > actor_limit[heat]) {
+  if (word(p + 0x564) != 0x26a && !attack_angle_allows(heat, turn)) {
     enemy->b.entry.init->random = random;
     return GH_ACTOR_MOTION_OK;
   }
@@ -277,15 +207,10 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
       return stop(s, 0x263560, GH_ACTOR_MOTION_UNSUPPORTED);
     /* 263698 unsigned underflow and out-of-range both use 2636FC.
          * Keep ownership independent from the original 52-way selector. */
-    const uint32_t index = dependency - 0x227u;
-    uint32_t branch = 0x2636fc;
-    if (index < 0x34) {
-      const uint8_t *entry = elf_span(s->elf, s->elf_bytes, 0x444530 + index * 4, 4);
-      if (!entry || (word(entry) != 0x2636c0 && word(entry) != 0x2636fc) ||
-          (exchanged && word(entry) != 0x2636c0))
-        return stop(s, 0x263698, GH_ACTOR_MOTION_UNSUPPORTED);
-      branch = word(entry);
-    }
+    uint32_t branch;
+    if (!dependency_target(s->elf, s->elf_bytes, dependency, 0x227, 0x34, 0x444530, 0x2636fc, &branch) ||
+        (branch != 0x2636c0 && branch != 0x2636fc) || (exchanged && branch != 0x2636c0))
+      return stop(s, 0x263698, GH_ACTOR_MOTION_UNSUPPORTED);
     /* 267C4C passes (100,30) to 26EE40. Unlike 267C78 it does
          * not additionally store a 30-tick timer at +16E0. */
     if (distance < 20.25f) {

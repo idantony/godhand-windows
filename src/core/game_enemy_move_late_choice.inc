@@ -693,21 +693,6 @@ static int late_boss_wait_return(const gh_enemy202_move*s,const uint8_t*p)
   (late_boss_wait_owner(s,p)||r700_native_boss_wait_owner(s,p));
 }
 
-/* 444140[264-209] selects2632B8 before268068. */
-static gh_actor_motion_status late_boss_rear_choice(gh_enemy202_move*s,uint8_t*p,
- float distance,float angle,int*chosen)
-{
- if(word(p+0x564)!=0x264)return GH_ACTOR_MOTION_OK;
- const float timer=number(word(p+0x16e4));
- if(!isfinite(timer))return stop(s,0x2632b8,GH_ACTOR_MOTION_UNSUPPORTED);
- if(timer>0||ordered_abs(angle)<=number(0x3f060a92u)||distance>=25)return GH_ACTOR_MOTION_OK;
- gh_game_mt random=s->enemy->b.entry.init->random;uint32_t draw;
- if(gh_game_mt_next_0030f348(&random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
- if(!(draw&3u)&&word(p+0x740))return stop(s,0x27dd00,GH_ACTOR_MOTION_UNSUPPORTED);
- s->enemy->b.entry.init->random=random;enemy_decision(p,0,0x44,0);*chosen=1;
- return GH_ACTOR_MOTION_OK;
-}
-
 static gh_actor_motion_status triangle_rear_clear_00273c38(gh_enemy202_move *,const uint8_t *,int *);
 
 /* Distinct original unarmed leaves: EM56=265FD8/267DC4,

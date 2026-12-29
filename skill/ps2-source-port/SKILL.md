@@ -448,6 +448,21 @@ in a small table test, then replay representative contacts with live owners.
 The optional `--cases` check compares literal labels only. It cannot verify
 the behavior of those branches or whether a real collision reaches them.
 
+When several callers enter the same original routine, check them together.
+Separate live object ownership from the choice it makes. Compare the entry
+arguments, the guards they bypass, the stores and the order of random draws.
+Share the routine across callers that differ only in those arguments. Test
+the exact threshold and each side of it. Redirect a row in an in-memory
+copy to another known target, then to an unsupported address. Verify the
+output follows the data and an invalid branch cannot commit the action.
+Include a retry after a suspended query to catch duplicate random draws.
+
+For nested menus, distinguish factory order, runtime kind and virtual method
+offsets. Share the manager's push, pop, fade, exit and first Move. Keep each
+page's resource bindings and input rules in its methods. Test entry, Back,
+re-entry and direct close with a live heap. Validate text from both a direct
+message and an inserted value during a fade on the actual graphics device.
+
 When an initializer writes several adjacent fields, recover each switch
 independently. Identify the live key after resource exchange, preserve
 out-of-range defaults and apply later overrides in store order. Reuse the
