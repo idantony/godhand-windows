@@ -1,3 +1,4 @@
+#include "game_actor_motion_em16_attack.h"
 #if defined(GH_TEST_R500_EMA2_PCM) && !defined(GH_TEST_R500_EMA2_FX)
 #include "r500_ema2_voice_transport.inc"
 #endif
@@ -298,6 +299,50 @@ static void verify_r500_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
    }init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
   }
  }
+ /* A real EM0E slot running 216 uses its own EM16 attack, even though
+  * the same dispatcher also appears on the deck and in the tower. */
+ {
+   gh_enemy_actor *a = live[1].enemy202;
+   uint8_t *p = a->entry.object.view.bytes;
+   gh_actor_motion *m = &a->motion.motion;
+   const uint8_t *r = a->entry.resource.bytes;
+   const uint32_t old = word(p + 0x2f4);
+   const uint8_t face = p[0x17c3];
+   const gh_game_mt original = init->random;
+   const gh_actor_motion_bindings previous = m->b;
+   gh_effect_release_bindings release = eb.effects_2ad.storage;
+   gh_actor_motion_bindings mb = m->b;
+   mb.effect = stage2_release_weapon_effect;
+   mb.context = &release;
+   for (unsigned hot = 0; hot < 2; ++hot) {
+     put(p + 0x2f4, 0x1500);
+     p[0x17c3] = (uint8_t)hot;
+     const unsigned mot = word(r + 0x6d0), seq = word(r + 0x6d4 + hot * 4);
+     C(gh_em16_long_parameters(&m->b, mot, seq, 0, 10, 2u * hot));
+     C(!gh_em16_long_parameters(&m->b, mot, word(r + 0x6e0), 0, 10, 2u * hot));
+     C(!gh_em16_long_parameters(&m->b, mot, seq, 0, 10, 2u * !hot));
+     gh_actor_motion_call issue = {0};
+     C(!gh_actor_motion_call_open_parameters_002a8578(&issue, m, &mb, mot, seq, 0, 10, 2u * hot, 1));
+     gh_actor_motion_status result = gh_actor_motion_call_step_002a8578(&issue);
+     if (result)
+       fprintf(stderr, "EM16 strike hot%u status%d frontier%X stage%u\n", hot, result, issue.frontier,
+               issue.stage);
+     C(!result);
+     put(p + 0x2f4, 0x11500);
+     const uint8_t *record = gh_em16_long_trail(m);
+     C(gh_r500_em0e_attack_row(m) == 0x6d0 && m->motion.frames == 181 && record &&
+       record[8] == 0xba + hot && record[4] == hot && r[seq + 14] == 34);
+     ++a->entry.resource.source.generation;
+     C(!gh_em16_long_trail(m));
+     --a->entry.resource.source.generation;
+     C(gh_em16_long_trail(m) == record);
+   }
+   m->b.context = previous.context;
+   m->b.effect = previous.effect;
+   put(p + 0x2f4, old);
+   p[0x17c3] = face;
+   C(!memcmp(&original, &init->random, sizeof(original)));
+ }
  /* All seven real resources/instance selectors: the seventh EMA2 is read and
   * its original MD0/rest168 pair verified without granting its entry. */
  gh_object_view heavy_view;C(!gh_game_objects_find(objects,0x2a2,&heavy_view)&&heavy_view.bytes==heavy&&heavy_view.file_extent==hn);
@@ -310,7 +355,13 @@ static void verify_r500_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  C(!gh_audio_registry_create(&registry)&&!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&!gh_se_voice_create(registry,(gh_audio_output*)&unused_output,&mix,&voices));const gh_game_mt retirement_mt=init->random;
  for(unsigned row=0;row<6;row++){
   gh_enemy_manager_remove remove={.r200_release_all=gh_enemy_room_releases_placements(work.room)};int removed=0;C(!gh_enemy_ems_remove_00290770(owner,&remove,handles[row],voices,&removed,&pc)&&removed);
-  r206_ems_retire_context context={.owner=owner,.bindings={.effects=effects,.dynamic=&dynamic}};gh_game_object_step trans={0};C(!gh_game_object_step_construct_002c53a8(&trans,init));
+  r206_ems_retire_context context = {.owner = owner,
+                                     .bindings = {.effects = effects,
+                                                  .dynamic = &dynamic,
+                                                  .release_effect = stage2_release_weapon_effect,
+                                                  .effect_context = &eb.effects_2ad.storage}};
+  gh_game_object_step trans = {0};
+  C(!gh_game_object_step_construct_002c53a8(&trans, init));
   const gh_object_move_bindings resolver={r206_ems_resolve,r206_ems_unused_move,&context,elf,elf_bytes};const gh_object_trans_bindings destroy={.invoke=r206_ems_destroy,.context=&context,.erase=r206_ems_erase};C(!gh_game_object_step_bind_live(&trans,&resolver)&&!gh_game_object_step_bind_trans(&trans,&destroy));int erased=0;
   C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handles[row],&erased,&pc)&&!erased&&!context.invokes);C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handles[row],&erased,&pc)&&!erased&&!context.invokes);
   gh_object_step_status result=gh_object_live_trans_one_0030f650(&trans,&pools,&work,handles[row],&erased,&pc);if(result)fprintf(stderr,"R500 mode3 row%u PC%X status%d stage%u\n",row,pc,result,context.call.stage);C(!result&&erased&&context.call.stage==7&&context.erases==1);

@@ -155,6 +155,7 @@
 #include "game_actor_motion_r500_em0e.h"
 #include "game_actor_motion_r500_em0e_wait.h"
 #include "game_actor_motion_r500_em0e_attack.h"
+#include "game_actor_motion_em16_attack.h"
 #include "game_effect_create.h"
 #include <fenv.h>
 #include <string.h>
@@ -3452,6 +3453,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
  if(gh_enemy_r704_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_em16_long_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r701_melee_parameters(b,motion,candidate,start,blend,flags))return 1;
+ if(gh_em16_long_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r605_em11_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r303_em78_approach_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r303_em78_wait_parameters(b,motion,candidate,start,blend,flags))return 1;

@@ -21,32 +21,95 @@ static inline unsigned gh_md2_wait_pair(const uint8_t *data, size_t bytes, size_
   return 0;
 }
 
-/* MD1 has five short attacks. A second SEQ exists only on the rows
- * selected twice by the original dispatcher. Resolve by both offsets:
- * mode, HP and meter can all change while the clip remains bound. */
+/* 437150 dispatches on the runtime dependency. 21B1C8 and 21B5C4
+ * share the near and far strikes. Only 216 can replace a far choice
+ * with 6D0 at 21B470. The resource belongs to the actor, not this table. */
 typedef struct {
-  uint16_t row, sequence, frames, intervals;
+  uint16_t row, frames;
+  uint8_t intervals, columns, power, kind, tracking, sounds;
 } gh_md1_attack_row;
+
+static const gh_md1_attack_row gh_md1_attacks[] = {
+    {0x69c, 137, 5, 1, 30, 0x3e, 50, 14}, {0x6a4, 64, 5, 2, 20, 0x37, 15, 3},
+    {0x6b0, 123, 6, 1, 60, 0x3e, 50, 12}, {0x6dc, 81, 4, 2, 20, 0x37, 15, 7},
+    {0x6f4, 64, 4, 2, 20, 0x37, 15, 4},   {0x6d0, 181, 10, 2, 20, 0x37, 140, 34}};
+enum { GH_MD1_ATTACK_COUNT = sizeof(gh_md1_attacks) / sizeof(*gh_md1_attacks) };
+
+typedef enum { GH_MD1_NONE, GH_MD1_STANDARD, GH_MD1_SHORT, GH_MD1_EXTENDED } gh_md1_attack_set;
+
+static inline gh_md1_attack_set gh_md1_attack_family(unsigned dependency)
+{
+  switch (dependency) {
+  case 0x202:
+  case 0x203:
+    return GH_MD1_STANDARD;
+  case 0x216:
+    return GH_MD1_EXTENDED;
+  case 0x22a:
+  case 0x24b:
+    return GH_MD1_SHORT;
+  default:
+    return GH_MD1_NONE;
+  }
+}
+
+static inline int gh_md1_issued_by(const gh_md1_attack_row *t, gh_md1_attack_set set)
+{
+  if (set == GH_MD1_EXTENDED)
+    return 1;
+  if (set == GH_MD1_SHORT)
+    return t->row == 0x69c || t->row == 0x6dc || t->row == 0x6f4;
+  return set == GH_MD1_STANDARD && t->row != 0x6d0;
+}
+
+static inline const gh_md1_attack_row *gh_md1_attack_at(size_t row, gh_md1_attack_set set)
+{
+  for (unsigned i = 0; i < GH_MD1_ATTACK_COUNT; ++i)
+    if (gh_md1_attacks[i].row == row && gh_md1_issued_by(&gh_md1_attacks[i], set))
+      return &gh_md1_attacks[i];
+  return NULL;
+}
+
+static inline unsigned gh_md1_sequence_delta(const gh_md1_attack_row *t, unsigned heat)
+{
+  return t && t->columns == 2 && heat == 5 ? 8 : 4;
+}
+
+/* An issued call retains its actual SEQ even when Heat changes. Filter
+ * by dispatcher before comparing offsets, since directory entries can alias. */
+static inline const gh_md1_attack_row *gh_md1_issued_attack(const uint8_t *data, size_t size, size_t motion,
+                                                            size_t sequence, gh_md1_attack_set set,
+                                                            size_t *sequence_word)
+{
+  if (!data)
+    return NULL;
+  for (unsigned i = 0; i < GH_MD1_ATTACK_COUNT; ++i) {
+    const gh_md1_attack_row *t = &gh_md1_attacks[i];
+    uint32_t mot, seq;
+    if (!gh_md1_issued_by(t, set) || size < (size_t)t->row + 8)
+      continue;
+    memcpy(&mot, data + t->row, 4);
+    if (mot != motion)
+      continue;
+    for (unsigned j = 1; j <= t->columns; ++j) {
+      const size_t at = t->row + 4u * j;
+      if (size < at + 4)
+        break;
+      memcpy(&seq, data + at, 4);
+      if (seq == sequence) {
+        if (sequence_word)
+          *sequence_word = at;
+        return t;
+      }
+    }
+  }
+  return NULL;
+}
 
 static inline const gh_md1_attack_row *gh_md1_attack_pair(const uint8_t *data, size_t size, size_t motion,
                                                           size_t sequence)
 {
-  static const gh_md1_attack_row rows[] = {
-      {0x69c, 0x6a0, 137, 5}, {0x6a4, 0x6a8, 64, 5}, {0x6a4, 0x6ac, 64, 5}, {0x6b0, 0x6b4, 123, 6},
-      {0x6dc, 0x6e0, 81, 4},  {0x6dc, 0x6e4, 81, 4}, {0x6f4, 0x6f8, 64, 4}, {0x6f4, 0x6fc, 64, 4}};
-  if (!data)
-    return NULL;
-  for (size_t i = 0; i < sizeof(rows) / sizeof(*rows); i++) {
-    const gh_md1_attack_row *row = &rows[i];
-    uint32_t mot, seq;
-    if (size < (size_t)row->sequence + 4)
-      continue;
-    memcpy(&mot, data + row->row, 4);
-    memcpy(&seq, data + row->sequence, 4);
-    if (mot == motion && seq == sequence)
-      return row;
-  }
-  return NULL;
+  return gh_md1_issued_attack(data,size,motion,sequence,GH_MD1_STANDARD,NULL);
 }
 
 /* 21A538 selects one MOT. 21F658 binds either SEQ at +4 or +8.

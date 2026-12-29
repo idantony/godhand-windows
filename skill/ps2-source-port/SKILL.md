@@ -434,6 +434,18 @@ unchanged while a transition owns input. Check the actual fade counter
 and any intermediate menu before trying another route. A stopped frame
 can expose an unrelated sound or actor update after the action succeeded.
 
+Before sharing an attack across asset packs, compare each motion header and
+each ordered speed, sound, interval and effect table. Match directory words
+and ignore relocation of the data. A repeated command or a second sequence
+column can affect timing even if the poses look identical. Report missing
+columns separately. Compare the actor's runtime type against the original
+dispatcher, including conditional random draws at distance thresholds.
+Keep skeleton binding, bank resolution, resource generation and effect
+release with the live actor. A matching timeline alone proves none of these.
+Verify a real handoff from one clip to another and then destroy the actor
+with the effect release callback still connected. Test the interrupted
+case with an obsolete generation.
+
 When multiple callers keep copies of a motion or selector table, run
 `scripts/review-repeated-tables.py src/core` on the authored source tree.
 It groups flat literal integer arrays in order and retains duplicate choices.

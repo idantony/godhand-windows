@@ -193,11 +193,9 @@ static int r501_em17_attack_voice(const struct voice *v, const gh_sequence_sound
    *retain exactly the same authentic EM16 SES and finite lifecycle. */
   if ((dep == 0x216 || dep == 0x202 || dep == 0x203) && h(model->root.bytes + 0x2f4) == 0x1500 && model->root.bytes[0x2f6] <= 1 &&
       !model->root.bytes[0x2f7]) {
-    const unsigned rows[] = {0x69c, 0x6a4, 0x6b0, 0x6dc, 0x6f4};
-    for (unsigned k = 0; k < sizeof(rows) / sizeof(rows[0]); k++)
-      if (m->motion.offset == w(r + rows[k]) &&
-          (m->sequence_offset == w(r + rows[k] + 4) || m->sequence_offset == w(r + rows[k] + 8)))
-        pair = 1;
+    if (gh_md1_issued_attack(r,m->b.resource_bytes,m->motion.offset,m->sequence_offset,
+                             gh_md1_attack_family(dep),NULL))
+      pair = 1;
   }
   if (long_hold) {
     pair = 0;

@@ -452,6 +452,8 @@ static int r701_em03_recovery_voice(const struct voice *v, const gh_sequence_sou
  *234E24 grab7CC and2363E8's7D8/7E0/7E8/7F0 share one SEQ producer.
  *The complete native C1 and its current original record authenticate birth;
  *each bank retains its own exact SES and PCM sample. */
+#include "game_actor_motion_em16_attack.h"
+#include "se_voice_md1_strike.inc"
 static int r701_family_grab_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                   const uint8_t *sample)
 {
@@ -520,6 +522,9 @@ static int r701_family_grab_voice(const struct voice *v, const gh_sequence_sound
     return 1;
   const gh_actor_motion *m = model->motion_owner;
   const uint8_t *p = model->root.bytes;
+  if(runtime==0x216 && m && o && m->b.model==model && v->request_key==&m->pending_sound &&
+     o->bank==(core?0:1) && w(p+0x2f4)==0x11500u && gh_em16_long_call(m))
+    return md1_strike_sound(m,o,GH_MD1_EXTENDED,v->requested_program);
   if (!e || !m || !model->work || model->work->room != 0x701 || e->b.work != model->work ||
       e->request.object_kind != 0x21d || !gh_enemy_stage7_is_cem00_entry(&e->request, 0x701) ||
       (e->request.dependency_kind != 0x203 && e->request.dependency_kind != 0x216) ||
@@ -545,17 +550,8 @@ static int r701_family_grab_voice(const struct voice *v, const gh_sequence_sound
   const unsigned state = h(p + 0x2f4), phase = p[0x2f6];
   int pair = 0;
   if (state == 0x1500 && phase == 1 && m->blend_frames == 10) {
-    static const unsigned rows[] = {0x69c, 0x6a4, 0x6b0, 0x6dc, 0x6f4};
-    for (unsigned j = 0; j < 5; j++)
-      if (m->motion.offset == w(r + rows[j]) &&
-          (m->sequence_offset == w(r + rows[j] + 4) ||
-           ((j != 0 && j != 2) && m->sequence_offset == w(r + rows[j] + 8))))
-        pair = 1;
-    /*21B470's216-only second draw selects6D0; rank5 uses6D8.
-     * It shares the same genuine EM16 local6 PCM, not an old-voice conflict. */
-    if (family == 2 && m->motion.offset == w(r + 0x6d0) &&
-        (m->sequence_offset == w(r + 0x6d4) || m->sequence_offset == w(r + 0x6d8)))
-      pair = 1;
+    pair = gh_md1_issued_attack(r,m->b.resource_bytes,m->motion.offset,m->sequence_offset,
+                                gh_md1_attack_family(runtime),NULL) != NULL;
   } else if (state == 0x4b00 && phase == 1 && m->blend_frames == 10) {
     pair = m->motion.offset == w(r + 0x7cc) &&
            (m->sequence_offset == w(r + 0x7d0) || m->sequence_offset == w(r + 0x7d4));

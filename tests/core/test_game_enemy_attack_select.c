@@ -1,4 +1,5 @@
 #include "game_enemy_move.h"
+#include "game_enemy_recovery_rows.h"
 #include <fenv.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,6 +33,83 @@ static void em27_distance_draw_boundary(void)
             C(!memcmp(&mt, &expected, sizeof(mt)));
         }
     }
+}
+
+/* 437150 / 21B1C8 / 21B5C4. Test the dispatcher and the held call
+ * separately. The latter can outlive a change to Heat. */
+static void unarmed_selector(void)
+{
+  static const unsigned deps[] = {0x202, 0x203, 0x216, 0x22a, 0x24b};
+  static const unsigned near_rows[2][3] = {{0x6a4, 0x6a4, 0x6b0}, {0x6f4, 0x6a4, 0x6b0}};
+  static const unsigned far_rows[2][3] = {{0x69c, 0x69c, 0x69c}, {0x69c, 0x69c, 0x6dc}};
+  unsigned extended = 0, ordinary = 0;
+  for (unsigned j = 0; j < 5; ++j)
+    for (unsigned heat = 1; heat <= 5; ++heat)
+      for (unsigned far = 0; far < 2; ++far)
+        for (unsigned seed = 0; seed < 12; ++seed) {
+          const unsigned dep = deps[j];
+          gh_game_mt mt, expected;
+          gh_game_mt_seed_0030f2b0(&mt, seed);
+          expected = mt;
+          gh_enemy_attack_selection got;
+          uint32_t pc = ~0u, draw = 0;
+          if (j < 3 || far)
+            C(!gh_game_mt_next_0030f348(&expected, &draw));
+          unsigned row = j >= 3 ? (!far       ? 0x6f4
+                                   : draw & 1 ? 0x69c
+                                              : 0x6dc)
+                                : (far ? far_rows : near_rows)[heat > 1][draw % 3];
+          if (dep == 0x216 && far) {
+            C(!gh_game_mt_next_0030f348(&expected, &draw));
+            if (draw & 1) {
+              row = 0x6d0;
+              ++extended;
+            } else
+              ++ordinary;
+          }
+          C(!gh_enemy_unarmed_attack_select_0021b1c8(&mt, dep, heat, 0x4038f5c2u + far, &got, &pc));
+          C(!pc && !memcmp(&mt, &expected, sizeof(mt)) && got.row == row && got.shape == (far ? 0 : 2));
+          C(got.power == (row == 0x6b0 ? 60 : row == 0x69c ? 30 : 20));
+          C(got.kind == (got.power == 20 ? 0x37 : 0x3e) && !got.timed && got.speed_bits == 0x3f800000u);
+          C(got.tracking == (row == 0x6d0 ? 140 : got.power == 20 ? 15 : 50));
+          const gh_md1_attack_row *r = gh_md1_attack_at(row, gh_md1_attack_family(dep));
+          C(r && gh_md1_sequence_delta(r, heat) == (heat == 5 && row != 0x6b0 && row != 0x69c ? 8 : 4));
+        }
+  C(extended && ordinary);
+  uint8_t data[0x700] = {0};
+  const uint32_t words[] = {0x1100, 0x2400, 0x2500};
+  memcpy(data + 0x6d0, words, sizeof(words));
+  for (unsigned j = 0; j < 5; ++j)
+    for (unsigned col = 1; col <= 2; ++col) {
+      size_t at = ~(size_t)0;
+      const gh_md1_attack_set set = gh_md1_attack_family(deps[j]);
+      const gh_md1_attack_row *r = gh_md1_issued_attack(data, sizeof(data), words[0], words[col], set, &at);
+      if (deps[j] != 0x216) {
+        C(!r && at == ~(size_t)0);
+        continue;
+      }
+      C(r && r->row == 0x6d0 && r->frames == 181 && r->intervals == 10 && at == 0x6d0 + 4 * col);
+      C(!gh_md1_issued_attack(data, at + 3, words[0], words[col], set, NULL));
+    }
+  /* A forbidden alias cannot hide the allowed row on the short dispatcher. */
+  memcpy(data + 0x6a4, words, sizeof(words));
+  memcpy(data + 0x6dc, words, sizeof(words));
+  const gh_md1_attack_row *r =
+      gh_md1_issued_attack(data, sizeof(data), words[0], words[2], GH_MD1_SHORT, NULL);
+  C(r && r->row == 0x6dc && !gh_md1_attack_at(0x6b0, GH_MD1_SHORT));
+  memcpy(data + 0x69c, words, sizeof(words));
+  C(!gh_md1_attack_pair(data, 0x6a8, words[0], words[2]));
+  gh_game_mt mt, initial;
+  gh_game_mt_seed_0030f2b0(&mt, 9);
+  initial = mt;
+  gh_enemy_attack_selection out, prior;
+  memset(&out, 0xa5, sizeof(out));
+  memcpy(&prior, &out, sizeof(prior));
+  uint32_t pc;
+  C(gh_enemy_unarmed_attack_select_0021b1c8(&mt, 0x217, 2, 0, &out, &pc) && pc == 0x21b1c8);
+  C(gh_enemy_unarmed_attack_select_0021b1c8(&mt, 0x24b, 0, 0, &out, &pc) && pc == 0x21b5c4);
+  C(gh_enemy_unarmed_attack_select_0021b1c8(&mt, 0x216, 2, 0x7fc00000, &out, &pc));
+  C(!memcmp(&mt, &initial, sizeof(mt)) && !memcmp(&out, &prior, sizeof(out)));
 }
 
 static void charge_sequence_rows(void)
@@ -109,6 +187,7 @@ int main(void)
  charge_sequence_rows();
  recovery_26f120_fixture();
  em27_distance_draw_boundary();
+ unarmed_selector();
  const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
  const int saved=fegetround();unsigned retries=0,unchanged_far227=0;
  for(unsigned mode=0;mode<4;mode++){

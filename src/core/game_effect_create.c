@@ -3653,34 +3653,16 @@ const uint8_t *gh_effect_registered_em27_short_record(const gh_actor_model *mode
 }
 
 #include "game_actor_motion_r701_melee.h"
-/*EM1D MD4:6D0 publishes BA/frame0 or BB/frame1. Authenticate the
- *SEQ at birth; captured particles retain the registered part/resource. */
-static const uint8_t *r701_em16_effect_record(const gh_actor_model *model,
-                                              const gh_title_player_view *actor)
+#include "game_actor_motion_em16_attack.h"
+static const uint8_t *em16_strike_record(const gh_actor_model *model, const gh_title_player_view *actor)
 {
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (!e || !m || actor != &e->object.view || !gh_r701_melee_resource(&m->b, 0x216) ||
-      m->b.model != model || w(actor->bytes + 0x2f4) != 0x11500u ||
-      !gh_r701_melee_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
-                                m->blend_frames, m->flags) ||
-      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0))
+  if (!e || !m || m->b.model != model || actor != &e->object.view || actor->bytes != model->root.bytes ||
+      !actor->bytes || w(actor->bytes+0x2f4)!=0x11500u)
     return NULL;
-  const uint8_t *r = e->resource.bytes;
-  const size_t seq = m->sequence_offset, n = e->resource.file_extent;
-  const unsigned hot = seq == w(r + 0x6d8);
-  if (m->motion.offset != w(r + 0x6d0) || (seq != w(r + 0x6d4) && !hot) || seq > n || n - seq < 0x20)
-    return NULL;
-  const uint8_t *h0 = r + seq;
-  const size_t off = h(h0 + 0x14);
-  if (memcmp(h0, "SEQ\0", 4) || h0[0x1c] != 1 || h(h0 + 0x16) != 1 || off < 0x20 || off > n - seq ||
-      n - seq - off < 12)
-    return NULL;
-  const uint8_t *fx = h0 + off;
-  if (w(fx) || h(fx + 4) != hot || fx[6] || fx[7] != 0x58 || fx[8] != (hot ? 0xbb : 0xba) ||
-      fx[9] != 0xff || fx[10] != 7 || fx[11])
-    return NULL;
-  return sampled_em27_record(model, actor, fx);
+  const uint8_t *fx = gh_em16_long_trail(m);
+  return fx ? sampled_em27_record(model, actor, fx) : NULL;
 }
 
 static const uint8_t *r701_sequence_request_record(const gh_actor_model *, const gh_title_player_view *,
@@ -3735,7 +3717,7 @@ static int registered_attack_request(const gh_actor_model *model,
   if (r701_sequence_request_record(model, actor, member, 0))
     return 1;
   if (member == 0xba || member == 0xbb) {
-    const uint8_t *r = r701_em16_effect_record(model, actor);
+    const uint8_t *r = em16_strike_record(model, actor);
     return r && r[8] == member;
   }
  if(member>=0xa4&&member<=0xa7){const uint8_t*r=gh_effect_r607_attack_record(model,actor);return r&&r[8]==member;}
@@ -4887,7 +4869,7 @@ static const uint8_t*r203_sequence_request_record(const gh_actor_model*m,const g
   if (!q || q->mode || q->selector != -1)
     return NULL;
   if (q->bank == 0x58 && (q->index == 0xba || q->index == 0xbb)) {
-    const uint8_t *fx = r701_em16_effect_record(m, q->actor);
+    const uint8_t *fx = em16_strike_record(m, q->actor);
     return fx && fx[8] == q->index ? fx : NULL;
   }
   const uint8_t *r = gh_effect_registered_r203_evade_record(m, q->actor);
@@ -9369,7 +9351,7 @@ static int r203_evade_captured_owner(const burst_owner *b, const gh_object_sourc
          (member == 0x6c && m->motion_owner && gh_r702_md2_binding(&m->motion_owner->b) &&
           a == &m->enemy_entry->object.view) ||
          ((member == 0xba || member == 0xbb) && m->motion_owner && a == &b->entry->object.view &&
-          gh_r701_melee_resource(&m->motion_owner->b, 0x216)) ||
+          gh_em16_strike_resource(&m->motion_owner->b)) ||
          /* PL00 may interrupt the EM17 strike and flip its mirror bit
           * before 306200 stops the issued trail. Keep the captured
           * slot, model, parts and resource proof through that C1 change. */

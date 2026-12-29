@@ -1475,15 +1475,18 @@ int gh_enemy_md4_heat_debit(const gh_enemy_actor *enemy)
 static int unarmed_attack_sample(const gh_actor_motion *m,const uint8_t *p,
  unsigned flags,int alternate)
 {
- if(alternate){
-    const unsigned side=2u*p[0x17c3];
-    if(arena_motion_sample_pair(m,p,0x6a4,0x6ac,10,side,5,flags)||
-       arena_motion_sample_pair(m,p,0x6dc,0x6e4,10,side,4,flags)||
-       arena_motion_sample_pair(m,p,0x6f4,0x6fc,10,side,4,flags))return 1;
- }
- return arena_motion_sample(m,p,0x6f4,10,4,flags)||arena_motion_sample(m,p,0x6a4,10,5,flags)||
-    arena_motion_sample(m,p,0x6b0,10,6,flags)||arena_motion_sample(m,p,0x6dc,10,4,flags)||
-    arena_motion_sample(m,p,0x69c,10,5,flags);
+  /* Aliased offsets can name more than one track. The completed
+   * interval and mirror must belong to the same candidate. */
+  for (unsigned i = 0; i < GH_MD1_ATTACK_COUNT; ++i) {
+    const gh_md1_attack_row *t = &gh_md1_attacks[i];
+    if (!gh_md1_issued_by(t, GH_MD1_STANDARD))
+      continue;
+    if (arena_motion_sample(m, p, t->row, 10, t->intervals, flags) ||
+        (alternate && t->columns == 2 &&
+         arena_motion_sample_pair(m, p, t->row, t->row + 8, 10, 2u * p[0x17c3], t->intervals, flags)))
+      return 1;
+  }
+  return 0;
 }
 
 int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)

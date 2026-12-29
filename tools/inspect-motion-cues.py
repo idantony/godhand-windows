@@ -347,10 +347,63 @@ def hexadecimal(value):
     raise argparse.ArgumentTypeError("expected a hexadecimal DAT offset")
 
 
+def cue_signatures(resource, rows, *, both_sequences=False):
+    """Compare authored records without using physical offsets as identity."""
+    result = {}
+    for clip in cue_rows(resource, rows, timeline=True, both_sequences=both_sequences):
+        pair = (clip["row"], clip["sequence_row"])
+        if pair in result:
+            raise ValueError(f"duplicate comparison pair {pair}")
+        # cue_rows checks tags, member extents, table spans and overlap.
+        seq = clip["sequence"]
+        fields = {"motion_header": (clip["frames"], clip["tracks"], clip["motion_flags"])}
+        for i, (name, stride) in enumerate((("speed", 8), ("sound", 12), ("intervals", 8), ("effects", 12))):
+            offset, count = struct.unpack_from("<HH", resource, seq + 8 + 4 * i)
+            fmt = resource[seq + 0x19 + i]
+            if count and fmt != 1:
+                raise ValueError(f"unverified {name} format {fmt} at {seq:#x}")
+            start = seq + offset
+            fields[name] = (fmt, count, resource[start:start + stride * count])
+        result[pair] = fields
+    return result
+
+
+def compare_cues(index, assets, rows, *, verify_disc=False, both_sequences=False):
+    """Summarize comparable fields. Only one complete DAT is read at a time."""
+    if len(set(assets)) != len(assets) or len(assets) < 2 or not rows:
+        raise ValueError("comparison requires distinct assets and explicit MOT rows")
+    packs = {}
+    for name in assets:
+        data = read_resource(index, name, verify_disc=verify_disc and not packs)
+        packs[name] = cue_signatures(data, rows, both_sequences=both_sequences)
+        del data
+    pairs = sorted(set().union(*(pack.keys() for pack in packs.values())))
+    details = []
+    for pair in pairs:
+        missing = [name for name, pack in packs.items() if pair not in pack]
+        present = [pack[pair] for pack in packs.values() if pair in pack]
+        first = present[0]
+        changed = {field: [name for name, pack in packs.items()
+                           if pair in pack and pack[pair][field] != value]
+                   for field, value in first.items()} if not missing else {}
+        changed = {field: names for field, names in changed.items() if names}
+        item = {"motion_word": hex(pair[0]), "sequence_word": hex(pair[1]),
+                "missing": missing, "different_from_first": changed}
+        if not missing and not changed:
+            item["shared"] = {"frames": first["motion_header"][0], "tracks": first["motion_header"][1],
+                              **{key: first[key][1] for key in ("speed", "sound", "intervals", "effects")}}
+        details.append(item)
+    return {"assets": assets, "pairs": details, "matching": sum("shared" in item for item in details),
+            "scope": "MOT header fields and ordered SEQ table bytes only. Skeletons, motion payloads, "
+                     "resource ownership, runtime dispatch and sound banks require separate checks."}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index", type=Path, required=True)
     parser.add_argument("--asset", required=True)
+    parser.add_argument("--compare-asset", action="append", metavar="DAT",
+                        help="compare the selected rows to another indexed resource, repeatable")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--row", action="append", type=parse_row,
                            help="MTB-word offset, optionally :SEQ-word offset for shared motions")
@@ -383,28 +436,34 @@ def main():
     timeline = args.timeline or bool(args.rows or args.frontier) or reverse
     try:
         index = json.loads(args.index.read_bytes())
-        resource = read_resource(index, args.asset, verify_disc=args.verify_disc)
-        if args.frontier:
-            binding = recorded_binding(json.loads(args.frontier.read_bytes()), len(resource))
-            args.mot, args.seq = binding["motion"], binding["sequence"]
-        data = {"asset": args.asset, "resource_sha256": hashlib.sha256(resource).hexdigest(),
-                "scope": "authored records before actor, surface and bank remapping",
-                "rows": cue_rows(resource, rows, effects=args.effects, both_sequences=args.both_sequences,
-                                 timeline=timeline, mot=args.mot, seq=args.seq,
-                                 sound_literals=args.sound_literals)}
-        if args.frontier:
-            data["recorded_binding"] = binding
-            for row in data["rows"]:
-                annotate_sample(row, binding)
-            data["scope"] += ". Recorded pair and raw sample times only. Asset identity and replay acceptance require separate checks"
-        if args.verify_disc:
-            data["verified_disc_sha256"] = index["source_iso"]["sha256"]
-        if timeline:
-            data["scope"] += (". MOT frames are indexed 0..frames-1. SEQ flag records keep inclusive authored "
-                              "ends. Spans OR the low 16 bits at integer samples with a unit window, before "
-                              "speed and rate adjustments. Adjacent SEQs are candidate bindings")
-        if args.effects or timeline:
-            data["scope"] += ". Effect frames are stored values before runtime gates and the eight-entry queue."
+        if args.compare_asset:
+            if not rows or reverse or args.frontier or args.sound_literals:
+                parser.error("comparison requires --row or --rows without reverse lookup or literals")
+            data = compare_cues(index, [args.asset, *args.compare_asset], rows,
+                                verify_disc=args.verify_disc, both_sequences=args.both_sequences)
+        else:
+            resource = read_resource(index, args.asset, verify_disc=args.verify_disc)
+            if args.frontier:
+                binding = recorded_binding(json.loads(args.frontier.read_bytes()), len(resource))
+                args.mot, args.seq = binding["motion"], binding["sequence"]
+            data = {"asset": args.asset, "resource_sha256": hashlib.sha256(resource).hexdigest(),
+                    "scope": "authored records before actor, surface and bank remapping",
+                    "rows": cue_rows(resource, rows, effects=args.effects, both_sequences=args.both_sequences,
+                                     timeline=timeline, mot=args.mot, seq=args.seq,
+                                     sound_literals=args.sound_literals)}
+            if args.frontier:
+                data["recorded_binding"] = binding
+                for row in data["rows"]:
+                    annotate_sample(row, binding)
+                data["scope"] += ". Recorded pair and raw sample times only. Asset identity and replay acceptance require separate checks"
+            if args.verify_disc:
+                data["verified_disc_sha256"] = index["source_iso"]["sha256"]
+            if timeline:
+                data["scope"] += (". MOT frames are indexed 0..frames-1. SEQ flag records keep inclusive authored "
+                                  "ends. Spans OR the low 16 bits at integer samples with a unit window, before "
+                                  "speed and rate adjustments. Adjacent SEQs are candidate bindings")
+            if args.effects or timeline:
+                data["scope"] += ". Effect frames are stored values before runtime gates and the eight-entry queue."
         report = json.dumps(data, indent=2) + "\n"
         if args.output:
             with args.output.open("x", encoding="utf-8") as stream:

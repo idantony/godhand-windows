@@ -47,6 +47,45 @@ class MotionCuesTests(unittest.TestCase):
             data[sequence + offset:sequence + offset + 24] = b"".join(raw)
         return data, raw
 
+    def test_compare_relocated_and_different_records(self):
+        a, _ = self.literal_bundle()
+        b = bytearray(a)
+        b[104:128] = a[96:120]
+        b[96:104] = bytes(8)
+        struct.pack_into("<H", b, 64 + 12, 40)
+        # A relocation is immaterial. An otherwise undecoded final byte
+        # of the second SEQ's second sound record is still significant.
+        b[191] ^= 1
+        with patch.object(CUES, "read_resource", side_effect=[a, b]) as read:
+            result = CUES.compare_cues({}, ["a", "b"], [(4, None)], verify_disc=True)
+        self.assertEqual([c.kwargs["verify_disc"] for c in read.call_args_list], [True, False])
+        self.assertEqual(result["matching"], 1)
+        self.assertEqual(result["pairs"][0]["shared"]["sound"], 2)
+        self.assertEqual(result["pairs"][1]["different_from_first"], {"sound": ["b"]})
+        json.dumps(result)
+
+    def test_compare_missing_column_and_effect(self):
+        a = bundle()
+        b = bytearray(a)
+        b[28:32] = b"ALT\0"
+        c = bytearray(a)
+        c[64 + 44 + 8] ^= 1
+        with patch.object(CUES, "read_resource", side_effect=[a, b, c]):
+            result = CUES.compare_cues({}, ["a", "b", "c"], [(4, None)])
+        self.assertEqual(result["matching"], 0)
+        self.assertEqual(result["pairs"][0]["different_from_first"], {"effects": ["c"]})
+        self.assertEqual(result["pairs"][1]["missing"], ["b"])
+
+    def test_compare_rejects_unsupported_and_duplicate_inputs(self):
+        a = bundle()
+        with self.assertRaises(ValueError):
+            CUES.compare_cues({}, ["a", "a"], [(4, None)])
+        with self.assertRaises(ValueError):
+            CUES.cue_signatures(a, [(4, 8), (4, 8)])
+        a[64 + 26] = 9
+        with self.assertRaises(ValueError):
+            CUES.cue_signatures(a, [(4, None)])
+
     def test_sound_literal_optin_keeps_default_and_every_original_byte(self):
         data, raw = self.literal_bundle()
         before = bytes(data)

@@ -83,10 +83,11 @@ static int md0_strike_sample(const gh_actor_motion *m, const uint8_t *p, unsigne
 
 static int md1_strike_sample(const gh_actor_motion *m, const uint8_t *p, unsigned flags)
 {
-  const gh_md1_attack_row *row =
-      gh_md1_attack_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset);
+  size_t sequence;
+  const gh_md1_attack_row *row = gh_md1_issued_attack(m->b.resource, m->b.resource_bytes, m->motion.offset,
+                                                     m->sequence_offset, GH_MD1_STANDARD, &sequence);
   return row && m->motion.frames == row->frames &&
-         arena_motion_sample_pair(m, p, row->row, row->sequence, 10, m->flags, row->intervals, flags);
+         arena_motion_sample_pair(m, p, row->row, sequence, 10, m->flags, row->intervals, flags);
 }
 
 /* PL00 and an airborne body interrupt the same issued clip. The

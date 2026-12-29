@@ -43,6 +43,9 @@ typedef struct {
     uint8_t power,shape,kind,tracking,timed;
     uint32_t speed_bits;
 } gh_enemy_attack_selection;
+/* 437150 selects 21B1C8 or 21B5C4 by runtime dependency. */
+gh_actor_motion_status gh_enemy_unarmed_attack_select_0021b1c8(gh_game_mt *, uint32_t dependency,
+    unsigned heat, uint32_t distance_bits, gh_enemy_attack_selection *, uint32_t *frontier);
 /* Original 2709A4 pending-action switch. Zero action falls through
  * to the target-angle query. A requested 273960 query runs first. */
 typedef struct {

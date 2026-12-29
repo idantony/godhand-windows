@@ -135,6 +135,7 @@
 #include "game_actor_motion_r500_em0e.h"
 #include "game_actor_motion_r500_em0e_wait.h"
 #include "game_actor_motion_r500_em0e_attack.h"
+#include "game_actor_motion_em16_attack.h"
 static int registered_md1_melee_window(const gh_enemy202_move *,const uint8_t *);
 #include "game_enemy_r400_dead_retire.h"
 #include "game_enemy_r704.h"
@@ -2419,6 +2420,15 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
       return 0;
     }
     if (s->enemy && entry == &s->enemy->entry && motion == &s->enemy->motion.motion &&
+        s->pending_ai_pc == 0x21a538 && word(actor + 0x564) == 0x216 && !s->enemy->timers.held &&
+        !s->enemy->timers.loose && !s->enemy->timers.room_weapon_handle &&
+        !s->enemy->timers.room_weapon_stage && !word(actor + 0x6ec) && !word(actor + 0x6f0) &&
+        gh_em16_long_parameters(&motion->b, motion->motion.offset, motion->sequence_offset,
+                                motion->start_frame_bits, motion->blend_frames, motion->flags)) {
+      *effect_record = gh_em16_long_trail(motion);
+      return *effect_record && half(actor + 0x3ae) <= 1;
+    }
+    if (s->enemy && entry == &s->enemy->entry && motion == &s->enemy->motion.motion &&
         s->pending_ai_pc == 0x21a538 && gh_r500_em0e_attack_row(motion)) {
       const unsigned row = gh_r500_em0e_attack_row(motion);
       const size_t at = motion->sequence_offset, n = motion->b.resource_bytes;
@@ -2530,10 +2540,7 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
         return 1;
       }
     }
-    /*R701 EM16 uses its original MD4 melee SEQs. Most rows have no
-     * particle records;6D0 has exactly one BA (normal) or BB (rank5).
-     * Validate the actual native C1 and authored record, then let the
-     * ordinary14FB48 queue and EST factory execute it. */
+    /* The long strike was handled above. Other EM16 calls here have no pending trail. */
     if (s->enemy && s->pending_ai_pc == 0x21a538 && entry == &s->enemy->entry &&
         motion == &s->enemy->motion.motion && gh_r701_melee_resource(&motion->b, 0x216) &&
         gh_r701_melee_parameters(&motion->b, motion->motion.offset, motion->sequence_offset,
@@ -2546,20 +2553,7 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
       if (seq > extent || extent - seq < 0x20 || memcmp(r + seq, "SEQ\0", 4) || r[seq + 0x1c] != 1)
         return 0;
       const uint8_t *header = r + seq;
-      if (!half(header + 0x16))
-        return !half(actor + 0x3ae);
-      const unsigned hot = seq == word(r + 0x6d8);
-      const size_t off = half(header + 0x14);
-      if (motion->motion.offset != word(r + 0x6d0) || (seq != word(r + 0x6d4) && !hot) ||
-          half(header + 0x16) != 1 || off > extent - seq || extent - seq - off < 12 ||
-          half(actor + 0x3ae) > 1)
-        return 0;
-      const uint8_t *record = header + off;
-      if (word(record) || half(record + 4) != hot || record[6] || record[7] != 0x58 ||
-          record[8] != (hot ? 0xbb : 0xba) || record[9] != 0xff || record[10] != 7 || record[11])
-        return 0;
-      *effect_record = record;
-      return 1;
+      return !half(header+0x16) && !half(actor+0x3ae);
     }
     /*244CF8 appearance17 phase3 issues EM26 D78/D7C with mix0.
      *Its own SEQ2E57C0 frame0 record is CORE58:9A,mode0,partFF,flags7.
@@ -13981,15 +13975,13 @@ static int bound_unarmed_melee_pair(const gh_enemy202_move *s)
 {
     if(!completed_registered_motion_call(s,0,10,0))return 0;
     const gh_actor_motion *motion=s->runtime.motion;
-    const uint8_t *data=s->runtime.entry->resource.bytes;
-    static const uint16_t rows[]={0x6f4,0x6a4,0x6b0,0x69c,0x6dc};
-    for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);i++){
-        const unsigned row=rows[i];
-        if(s->runtime.entry->resource.file_extent<row+12)return 0;
-        if(motion->motion.offset==word(data+row)&&(motion->sequence_offset==word(data+row+4)||
-           ((row==0x6f4||row==0x6a4||row==0x6dc)&&motion->sequence_offset==word(data+row+8))))return 1;
-    }
-    return 0;
+    const gh_enemy_entry *entry = s->runtime.entry;
+    const uint8_t *p = entry->object.view.bytes;
+    if (!p || entry->resource.file_extent < 0x700)
+      return 0;
+    const gh_md1_attack_set set = word(p + 0x564) == 0x216 ? GH_MD1_EXTENDED : GH_MD1_STANDARD;
+    return gh_md1_issued_attack(entry->resource.bytes, entry->resource.file_extent, motion->motion.offset,
+                                motion->sequence_offset, set, NULL) != NULL;
 }
 
 /* 21FC4C reads the completed Give interval before 262AA8.
@@ -14909,6 +14901,61 @@ gh_actor_motion_status gh_enemy_devil_wake_00212c08(gh_enemy202_move *s)
     }
     s->frontier=0;
     return GH_ACTOR_MOTION_OK;
+}
+
+static const gh_md1_attack_row *md1_standard_choice(unsigned choice, unsigned heat, int close)
+{
+  const unsigned row = close ? (choice == 2           ? 0x6b0
+                                : heat > 1 && !choice ? 0x6f4
+                                                      : 0x6a4)
+                             : (heat > 1 && choice == 2 ? 0x6dc : 0x69c);
+  return gh_md1_attack_at(row, GH_MD1_STANDARD);
+}
+
+/* 21B5C4 skips the draw for a close strike. 21B1C8 draws on both
+ * paths. At 21B470 only runtime 216 rolls again after a far choice.
+ * Publish the resulting stream and strike together, before 21F658. */
+gh_actor_motion_status gh_enemy_unarmed_attack_select_0021b1c8(gh_game_mt *mt, uint32_t dependency,
+                                                               unsigned heat, uint32_t distance_bits,
+                                                               gh_enemy_attack_selection *out,
+                                                               uint32_t *frontier)
+{
+  if (!frontier)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  const gh_md1_attack_set set = gh_md1_attack_family(dependency);
+  const float distance = number(distance_bits);
+  *frontier = set == GH_MD1_SHORT ? 0x21b5c4 : 0x21b1c8;
+  if (!mt || !out || mt->index > 625 || !heat || heat > 5 || !isfinite(distance) || distance < 0 ||
+      set == GH_MD1_NONE)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  const int close = distance < number(0x4038f5c3u);
+  gh_game_mt next = *mt;
+  uint32_t draw = 0;
+  *frontier = 0x31cfe0;
+  if ((!close || set != GH_MD1_SHORT) && gh_game_mt_next_0030f348(&next, &draw))
+    return GH_ACTOR_MOTION_CALLEE;
+  const gh_md1_attack_row *t = set == GH_MD1_SHORT ? gh_md1_attack_at(close         ? 0x6f4
+                                                                      : (draw & 1u) ? 0x69c
+                                                                                    : 0x6dc,
+                                                                      set)
+                                                   : md1_standard_choice(draw % 3, heat, close);
+  if (!close && set == GH_MD1_EXTENDED) {
+    if (gh_game_mt_next_0030f348(&next, &draw))
+      return GH_ACTOR_MOTION_CALLEE;
+    if (draw & 1u)
+      t = gh_md1_attack_at(0x6d0, set);
+  }
+  if (!t)
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  *out = (gh_enemy_attack_selection){.row = t->row,
+                                     .power = t->power,
+                                     .shape = close ? 2 : 0,
+                                     .kind = t->kind,
+                                     .tracking = t->tracking,
+                                     .speed_bits = 0x3f800000u};
+  *mt = next;
+  *frontier = 0;
+  return GH_ACTOR_MOTION_OK;
 }
 
 /* 4371E4/E8 ->21A654; 437350 alternate table distinguishes 227/228.

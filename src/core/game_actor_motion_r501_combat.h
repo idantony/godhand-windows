@@ -142,16 +142,13 @@ static inline int gh_r501_combat_pair(const gh_actor_motion *m, const uint8_t *i
   const uint8_t *r = m->b.resource;
   size_t mot = m->motion.offset, seq = m->sequence_offset;
   if (!incoming || state == 0x1500) {
-    const unsigned attacks[] = {0x69c, 0x6a4, 0x6b0, 0x6dc, 0x6f4};
     if (dep == 0x217) {
       if (mot == gh_r701_word(r + 0x2f60) &&
           (seq == gh_r701_word(r + 0x2f64) || seq == gh_r701_word(r + 0x2f68)))
         return 1;
-    } else
-      for (unsigned i = 0; i < 5; i++)
-        if (mot == gh_r701_word(r + attacks[i]) &&
-            (seq == gh_r701_word(r + attacks[i] + 4) || seq == gh_r701_word(r + attacks[i] + 8)))
-          return 1;
+    } else if (gh_md1_issued_attack(r,m->b.resource_bytes,mot,seq,
+                    gh_md1_attack_family(gh_r701_word(m->b.model->root.bytes+0x564)),NULL))
+      return 1;
   }
   if ((!incoming || state == 0x4b00) && mot == gh_r701_word(r + 0x7cc) &&
       (seq == gh_r701_word(r + 0x7d0) || seq == gh_r701_word(r + 0x7d4)))

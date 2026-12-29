@@ -116,6 +116,13 @@ volumes, with test callbacks for animation and camera services. They verify
 two units of stock on first contact and no second charge on retry. Complete
 enemy reactions and Windows gameplay for every command remain unverified.
 
+**Five enemy types now share the original unarmed attack selection.**
+Distance and Heat determine which strikes can be drawn. Only type 216 draws
+again at long range. Its normal and alternate trails were checked on an
+enemy created from the R500 data. [The comparison tool](docs/EVIDENCE_TOOLS.md)
+checks ordered events across resource packs. Live combat in each pack
+still needs separate verification.
+
 **Eight MD2 attacks share a single motion table.** Selection, interruption
 and trail creation follow the animation and sequence that were actually issued.
 Native tests cover drawing and expiry for all six trails in R100 and R105.
@@ -1058,6 +1065,11 @@ Windows 版与原生 CPU 测试版在 2,100 个更新周期中的 12 项状态�
 更新流程和攻击参数。其中 5 号和 17 号使用原版玩家模型和攻击判定，动画和镜头服务由测试
 回调提供。首次命中扣两格，中途重试不会重复扣费。各招式的完整受击反应和 Windows 实战
 仍需验证。
+
+**5 种敌人已共用原版徒手出招逻辑。** 距离和热度决定可选的招式，只有类型 216
+会在远距离额外抽取一次。用 R500 数据创建的敌人已验证这一招的两种拖尾记录。
+[动作对比工具](docs/EVIDENCE_TOOLS.md)能检查多个资源包的事件顺序。
+各资源包在实际战斗中的表现仍需分别验证。
 
 **8 种 MD2 攻击已共用一张动作表。** 出招、受击中断和特效创建都按实际发出的动作和序列处理。
 原生测试在 R100、R105 分别验证了全部 6 种拖尾的绘制和自然回收。MD0 的动作、命中和声音也已

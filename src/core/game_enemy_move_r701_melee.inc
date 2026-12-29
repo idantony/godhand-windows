@@ -10,15 +10,9 @@ static int r701_em2a_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
       s->runtime.timers->loose || s->runtime.timers->room_weapon_factory ||
       s->runtime.timers->room_weapon_handle || word(p + 0x6ec))
     return 0;
-  const unsigned rows[] = {0x6f4, 0x69c, 0x6dc, 0x6a4, 0x6b0, 0x6d0};
-  int pair = 0;
-  if (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]))
-    for (unsigned i = 0; i < (dep == 0x22a ? 3u : 6u); i++)
-      if (m->motion.offset == word(m->b.resource + rows[i]) &&
-          (m->sequence_offset == word(m->b.resource + rows[i] + 4) ||
-           (rows[i] != 0x6b0 && rows[i] != 0x69c &&
-            m->sequence_offset == word(m->b.resource + rows[i] + 8))))
-        pair = 1;
+  const gh_md1_attack_set set = gh_md1_attack_family(dep);
+  const int pair = completed_registered_motion_call(s,0,10,2u*p[0x17c3]) &&
+      gh_md1_issued_attack(m->b.resource,m->b.resource_bytes,m->motion.offset,m->sequence_offset,set,NULL);
   if (post)
     return pair;
   if (half(p + 0x2f4) != 0x1500 || p[0x2f6] > 1 || p[0x2f7])
@@ -27,11 +21,10 @@ static int r701_em2a_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
     return pair;
   if (s->substate67_stage == 161 && s->substate67_motion.active) {
     const unsigned row = s->reaction_resource_offset, delta = s->substate67_phase;
-    for (unsigned i = 0; i < (dep == 0x22a ? 3u : 6u); i++)
-      if (row == rows[i] && (delta == 4 || (row != 0x6b0 && row != 0x69c && delta == 8)))
-        return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, row,
-                                                          row + delta, 0, 10, 2u * p[0x17c3], 1);
-    return 0;
+    const gh_md1_attack_row *t = gh_md1_attack_at(row, set);
+    return t && (delta == 4 || (delta == 8 && t->columns == 2)) &&
+           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, row,
+                                                      row + delta, 0, 10, 2u * p[0x17c3], 1);
   }
   if (pair)
     return (half(p + 0x3ac) & 0x10u) != 0;

@@ -130,6 +130,22 @@ python -B tools/inspect-motion-cues.py --index analysis/asset-index.json --asset
 python -B tools/inspect-motion-cues.py --index analysis/asset-index.json --asset em/em02.dat --verify-disc --mot 1ab440 --seq 1ad180 --output $matches
 ```
 
+To check whether different enemy packs can share the same attack logic, use a
+single comparison before adding a placement-specific case.
+
+```powershell
+python -B tools/inspect-motion-cues.py --index analysis/asset-index.json --asset em/em0e.dat --compare-asset em/em17.dat --compare-asset em/em1d.dat --rows 69c 6a4 6b0 6dc 6f4 6d0
+```
+
+This reads each indexed resource once. The report compares the MOT frame
+count, track count and flags, and the exact ordered records in the speed,
+sound, interval and effect tables. It ignores changes to file offsets.
+`missing` lists absent SEQ columns. A comparison with an undecoded nonempty
+table fails. The report contains no original event bytes. For these packs
+the ten candidate pairs match. The original dispatcher still restricts
+6D0 to runtime 216 after a second far-range draw. Check each actor's own
+model, sound bank and effect ownership before changing live code.
+
 Use fresh private output paths. Verify the motion and sequence pair against
 the original caller, including the start time, blend, flags and release.
 Test the sampled frame and both sides of each interval boundary. Keep

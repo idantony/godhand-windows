@@ -1,6 +1,7 @@
 #ifndef GH_ACTOR_MOTION_R701_MELEE_H
 #define GH_ACTOR_MOTION_R701_MELEE_H
 #include "game_actor_motion_r702_native.h"
+#include "game_enemy_recovery_rows.h"
 /* The two witnessed R701 cEm1D rows keep the same own MD/resource
  * selected at construction; runtime22A is an original TXE, not an EM03 cast. */
 static inline int gh_r701_melee_resource(const gh_actor_motion_bindings *b, unsigned dep)
@@ -46,13 +47,7 @@ static inline int gh_r701_melee_parameters(const gh_actor_motion_bindings *b, si
   if (dep == 0x22a || dep == 0x216) {
     if (p[0x2f7])
       return 0;
-    const unsigned rows[] = {0x6f4, 0x69c, 0x6dc, 0x6a4, 0x6b0, 0x6d0};
-    for (unsigned i = 0; i < (dep == 0x22a ? 3u : 6u); i++)
-      if (mot == gh_r702_word(b->resource + rows[i]) &&
-          (seq == gh_r702_word(b->resource + rows[i] + 4) ||
-           (rows[i] != 0x6b0 && rows[i] != 0x69c && seq == gh_r702_word(b->resource + rows[i] + 8))))
-        return 1;
-    return 0;
+    return gh_md1_issued_attack(b->resource,b->resource_bytes,mot,seq,gh_md1_attack_family(dep),NULL) != NULL;
   }
   const unsigned rows[3] = {0x1610, 0x18c4, 0x18d0};
   for (unsigned i = 0; i < 3; i++)
