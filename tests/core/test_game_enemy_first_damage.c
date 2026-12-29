@@ -7064,6 +7064,15 @@ static int check_registered_em00_counter(gh_enemy_ems *owner,gh_disc *disc,const
         memcpy(e + 0x17b4, &debit, 4);
         memcpy(e + 0x2f4, &(uint32_t){debit == 20 ? 0x301 : 0x101}, 4);
         CHECK(gh_enemy_md0_combo19_recoil(enemy, &player->view));
+        /* A valid binding alone cannot establish the current sample.
+         * Corrupt the interval mask or its clock, then restore each. */
+        e[0x3ac] ^= 8;
+        CHECK(!gh_enemy_md0_combo19_recoil(enemy, &player->view));
+        e[0x3ac] ^= 8;
+        e[0x41c] ^= 1;
+        CHECK(!gh_enemy_md0_combo19_recoil(enemy, &player->view));
+        e[0x41c] ^= 1;
+        CHECK(gh_enemy_md0_combo19_recoil(enemy, &player->view));
         m->original_call.candidate_offset++;
         CHECK(!gh_enemy_md0_combo19_recoil(enemy, &player->view));
         m->original_call.candidate_offset--;

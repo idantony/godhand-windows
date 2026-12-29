@@ -22,6 +22,17 @@ static int unarmed_skill_owner(const gh_enemy_actor *enemy, const gh_title_playe
          m->b.resource_bytes == e->resource.file_extent;
 }
 
+/* 20A178 reads the issued SEQ mask, not the attack selector. At a
+ * standing interrupt the authenticated C1 already owns the MOT, SEQ,
+ * blend and flags. Keep exceptional SEQ branches on their own paths. */
+static int unarmed_standing_sample(const gh_actor_motion *m, const uint8_t *p, int after)
+{
+  const uint32_t behavior = word(p + 0x16d0);
+  return (after || (!p[0x2f4] && p[0x2f6] == 1 && !p[0x2f7])) && (behavior & ~0x400u) == 0x04200002u &&
+         (word(p + 0x16d4) & ~0x400u) == 0x08000000u && !half(p + 0x3ac) && m->blend_frames == 10 &&
+         m->flags == 2u * p[0x17c3] && completed_interval_mask(m, p, -1, 0);
+}
+
 /* MD1 has distinct single-hit and refunded ledgers. */
 enum opening_skill_stage { OPENING_NEW, OPENING_DEBIT, OPENING_PAID, OPENING_REACTION, OPENING_REFUND };
 static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player_view *player,
@@ -52,10 +63,11 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
   const gh_md1_attack_row *issued =
       gh_md1_attack_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset);
   const int attack =
-      issued && m->motion.frames == issued->frames && word(p + 0x16d0) == 0x04200002u &&
+      ((effect == 0x19 || effect == 0x2d) && unarmed_standing_sample(m,p,stage == OPENING_REACTION)) ||
+      (issued && m->motion.frames == issued->frames && word(p + 0x16d0) == 0x04200002u &&
       word(p + 0x16d4) == 0x08000400u && (stage == OPENING_REACTION || state == 0x11500u) &&
       !(seq & ~0x8d0u) &&
-      arena_motion_sample_pair(m, p, issued->row, issued->sequence, 10, m->flags, issued->intervals, seq);
+      arena_motion_sample_pair(m, p, issued->row, issued->sequence, 10, m->flags, issued->intervals, seq));
   /* 20A524 replaces the last loss with the current HP before the
    * next debit. A light strike can precede the directional hit. */
   const int after_light = attack && effect == 0x2d && paid == 3;

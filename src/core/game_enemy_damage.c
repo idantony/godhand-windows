@@ -1316,22 +1316,33 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
 
 /* The owning C1 and its exact MOT/SEQ pair must still describe the
  * completed sample. The next frame in +430 may cross an interval boundary. */
-static int issued_motion_interval(const gh_actor_motion *m,const uint8_t *p,
-    size_t row,size_t candidate,unsigned blend,unsigned call_flags,unsigned count,unsigned expected)
+static int completed_interval_mask(const gh_actor_motion *m,const uint8_t *p,
+                                   int expected_count,unsigned expected)
 {
- if(m->blend_frames!=blend||m->flags!=call_flags||
-    m->step_stage||m->sequence_stage||m->sequence_pending||
+ if (m->step_stage||m->sequence_stage||m->sequence_pending||
     !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
  const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
  gh_motion_view clip;
- if(!row||n<candidate+4||o>n||n-o<0x1c||m->motion.offset!=word(r+row)||o!=word(r+candidate)||
+ if(!r||o>n||n-o<0x1c||
     gh_motion_open_mtb3(r,n,m->motion.offset,&clip)||clip.frames!=m->motion.frames||
     clip.count!=m->motion.count||clip.flags!=m->motion.flags||memcmp(r+o,"SEQ\0",4)||
-    r[o+0x1b]!=1||half(r+o+0x12)!=count)return 0;
+    r[o+0x1b]!=1||(expected_count >= 0 && half(r+o+0x12) != (unsigned)expected_count))return 0;
+ const unsigned count = half(r+o+0x12);
  const size_t table=half(r+o+0x10);
  if(table>n-o||n-o-table<count*8u)return 0;
  if(!isfinite(m->sequence_window)||m->sequence_window<0)return 0;
  return gh_actor_sequence_interval_mask(r+o+table,count,m->sequence_time,m->sequence_window)==expected;
+}
+
+static int issued_motion_interval(const gh_actor_motion *m, const uint8_t *p, size_t row, size_t candidate,
+                                  unsigned blend, unsigned call_flags, unsigned count, unsigned expected)
+{
+  const uint8_t *r = m->b.resource;
+  const size_t n = m->b.resource_bytes;
+  return m->blend_frames == blend && m->flags == call_flags && r && row && n >= 4 && row <= n - 4 &&
+         candidate <= n - 4 && m->motion.offset == word(r + row) &&
+         m->sequence_offset == word(r + candidate) && count <= 0xffffu &&
+         completed_interval_mask(m, p, (int)count, expected);
 }
 
 static int motion_sample_data(const gh_actor_motion *m,const uint8_t *p,
@@ -7867,7 +7878,8 @@ static void retain_md0_launch(gh_enemy_actor *enemy, const gh_title_player_view 
   enemy->r102_wall19.valid = 2;
 }
 
-static int registered_md0_combo19(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+static int registered_md0_combo19(const gh_enemy_actor *enemy,const gh_title_player_view *player,
+                                  enum opening_skill_stage stage)
 {
   if (!md0_combo19_owner(enemy, player))
     return 0;
@@ -7892,14 +7904,22 @@ static int registered_md0_combo19(const gh_enemy_actor *enemy,const gh_title_pla
   const int front = arena_motion_sample_pair(m, p, 0x2e0, 0x2e4, 2, side, 1, flags) ||
                     arena_motion_sample_pair(m, p, 0x2e8, 0x2ec, 2, side, 1, flags);
   const unsigned action = half(p + 0x2f4);
+  const int standing = unarmed_standing_sample(m,p,action==0x101 || action==0x301);
+  if (standing && !p[0x2f4])
+    return 1;
   if ((attack15 && action == 0x1500 && p[0x2f6] == 1) || (attack4b && action == 0x4b00 && p[0x2f6] == 1))
     return !p[0x2f7];
   /* HIT retries and the following front reaction retain this issued C1
      * until the original Move binds the new clip. */
   const unsigned debit = word(p + 0x17b4), before = word(p + 0x17ac), hp = half(p + 0x54a);
-  return (attack15 || attack4b || front) && (action == 0x0101 || action == 0x0301) && p[0x2f6] <= 1 &&
-         !p[0x2f7] && (debit == 10 || debit == 20) && before && before <= half(p + 0x548) &&
-         hp == (before > debit ? before - debit : 0u);
+  if (!(standing || attack15 || attack4b || front) || (action != 0x0101 && action != 0x0301) ||
+      p[0x2f6] > 1 || p[0x2f7] || (debit != 10 && debit != 20) || !before || before > half(p + 0x548))
+    return 0;
+  /* 20A524 has just replaced the previous hit's balance with live HP.
+   * The debit has not happened yet. A Move must still prove the loss. */
+  if (stage == OPENING_DEBIT)
+    return front && before == hp;
+  return hp == (before > debit ? before - debit : 0u);
 }
 
 /* The Move consumes the already paid Give, not a fresh player attack.
@@ -7933,7 +7953,7 @@ int gh_enemy_md0_combo19_recoil(const gh_enemy_actor *enemy, const gh_title_play
       hp != (before > debit ? before - debit : 0u) || p[0x2f7] || (action != 0x101 && action != 0x301) ||
       p[0x2f6] > 3)
     return 0;
-  if (!p[0x2f6] && registered_md0_combo19(enemy, player))
+  if (!p[0x2f6] && registered_md0_combo19(enemy, player, OPENING_REACTION))
     return 1;
   if (action == 0x101)
     return arena_motion_sample_pair(m, p, 0x2e0, 0x2e4, 2, side, 1, flags) ||
@@ -8107,7 +8127,7 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
               registered_em03_attached19(enemy,player,ATTACHED19_INPUT))&&
             !(half(body->bytes+0x46)==0x19&&
               power==((half(view->bytes+0x3ac)&0x100u)?20:10)&&
-              registered_md0_combo19(enemy,player))&&
+              registered_md0_combo19(enemy,player,OPENING_DEBIT))&&
             !(power==((half(view->bytes+0x3ac)&0x100u)?20:10)&&r104_combo19_take(enemy,player,2))&&
             !((half(body->bytes+0x46)==0x19||half(body->bytes+0x46)==0x1c||half(body->bytes+0x46)==0x22)&&
               (uint32_t)power==word(body->bytes+0x4c)&&r103_standing_take(enemy,player,half(body->bytes+0x46))) &&
@@ -13326,7 +13346,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int em76_combo19 = effect == 0x19 && rank >= 1 && rank <= 5 && word(p + 0x564) == 0x276 &&
                              source == player && late_square_take(enemy, player);
     const int md0_combo19=effect==0x19&&rank>=1&&rank<=5&&source==player&&
-        registered_md0_combo19(enemy,player);
+        registered_md0_combo19(enemy,player,call->phase < 3 ? OPENING_NEW : OPENING_PAID);
     const int r104_combo19=effect==0x19&&rank==1&&source==player&&r104_combo19_take(enemy,player,0);
     /* Keep unsupported lethal/amplified crossings before Heat, HP or MT. */
     if(r104_combo19&&call->phase<3&&half(p+0x54a)<=10)return stop(frontier,0x20a178);
