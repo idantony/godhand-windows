@@ -44,6 +44,7 @@ typedef struct gh_enemy_actor {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_
  struct {
    uint64_t owner_identity, generation;
    uint32_t handle, before, after, power, total, chain;
+   uint16_t effect;
    uint8_t valid;
  } take_debit;
  /* 272134 makes a second debit without replacing the original hit.

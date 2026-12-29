@@ -1937,7 +1937,8 @@ static int md0_breakup_owner(const gh_enemy202_move *s, const uint8_t *p)
       !gh_enemy_entry_model_has_registered_resource(model) || !e->published || m->b.model != model ||
       m->b.resource != r->bytes || m->b.resource_bytes != r->file_extent ||
       invalid_registered_motion_witness(s) || !r->file_extent_known || r->file_extent > r->size ||
-      !gh_enemy_paid_hit(p, 10) || word(p + 0x17a4) < 10 || word(p + 0x17a8) < 10 ||
+      !(gh_enemy_paid_hit(p,10)||gh_enemy_retains_take(s->enemy,p,0x53,10)) ||
+      word(p + 0x17a4) < 10 || word(p + 0x17a8) < 10 ||
       p[0x17c3] > 1 || p[0x2f7] || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x700) || word(p + 0x704))
     return 0;
   return 1;
@@ -1952,7 +1953,7 @@ static int md0_breakup_reaction(const gh_enemy202_move *s, const uint8_t *p)
   const unsigned state = half(p + 0x2f4), phase = p[0x2f6];
   if (state == 0xa01) {
     if (!phase && !s->substate67_motion.active)
-      return gh_enemy_registered_om307_take(s->enemy);
+      return gh_enemy_retains_take(s->enemy,p,0x53,10) || gh_enemy_registered_om307_take(s->enemy);
     if (phase > 3)
       return 0;
     if (s->substate67_motion.active && !s->substate67_motion.complete) {
@@ -2622,12 +2623,24 @@ static gh_actor_motion_status advance_om307_fall_00255eb0(gh_enemy202_move *s,ui
         const gh_title_player_view *source=NULL;
         const gh_hitarea_object *body=&enemy->hitareas.units[0];
         float target[3];
-        if(gh_hitarea_object_last_hit_actor(body,&source)||(source&&!position(source,target)))
-            return stop(s,0x2561a0,GH_ACTOR_MOTION_UNSUPPORTED);
-        /* 2561C0 copies the original OM coordinates once. No source borrow
-         * survives into the ten subsequent 2A7498 turns. */
-        put(p+0x5f0,source?10u:0u);
-        if(source)memcpy(p+0x5d0,target,sizeof(target));
+        const gh_enemy_paid_contact *contact = &s->damage.paid_contact;
+        int has_source;
+        if (contact->complete) {
+          if (contact->owner != &enemy->entry || contact->actor_bytes != p ||
+              !contact->source_position_valid || contact->handle != enemy->entry.handle ||
+              !gh_enemy_retains_take(enemy, p, contact->effect, contact->effective_power))
+            return stop(s, 0x2561a0, GH_ACTOR_MOTION_UNSUPPORTED);
+          memcpy(target, contact->source_xyz, sizeof(target));
+          has_source = 1;
+        } else {
+          if (gh_hitarea_object_last_hit_actor(body, &source) || (source && !position(source, target)))
+            return stop(s, 0x2561a0, GH_ACTOR_MOTION_UNSUPPORTED);
+          has_source = source != NULL;
+        }
+        /* Only 5D0/5F0 survive into the following ten turns. */
+        put(p + 0x5f0, has_source ? 10u : 0u);
+        if (has_source)
+          memcpy(p + 0x5d0, target, sizeof(target));
         put(p+0x5f4,0);p[0x2f6]=1;s->state1_phase=TURN;
     }
     if(s->state1_phase==TURN){

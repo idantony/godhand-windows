@@ -524,7 +524,8 @@ static int registered_transform_breakup(gh_disc *disc, gh_enemy_ems *owner, cons
       for (unsigned retry = 0; retry < 2; retry++)
         CHECK(gh_enemy_devil_hit_0020a178(&refused, entry, live->devil_hitareas, b->actors, &player.view, 1,
                                           &pc) == GH_ACTOR_MOTION_UNSUPPORTED &&
-              pc == 0x20a178 && !refused.phase && !memcmp(before, a, entry->object.view.size) &&
+              pc == 0x20a178 && !refused.phase && !gh_enemy_hit_paid_contact(&refused, entry) &&
+              !memcmp(before, a, entry->object.view.size) &&
               !memcmp(&prior, &init->random, sizeof(prior)) &&
               !memcmp(prior_heat, init->heat, sizeof(prior_heat)));
       om->registered = 1;
@@ -547,8 +548,106 @@ static int registered_transform_breakup(gh_disc *disc, gh_enemy_ems *owner, cons
             hit.phase == 5 && !memcmp(before, a, entry->object.view.size) &&
             !memcmp(&prior, &init->random, sizeof(prior)) &&
             !memcmp(prior_heat, init->heat, sizeof(prior_heat)));
+    /* The completed payment is receiver-owned. A later frame may replace
+     * the collision packet and retire its OM producer without undoing it. */
+    CHECK(gh_enemy_hit_paid_contact(&hit, entry));
+    gh_enemy202_hit_call paid_copy = hit;
+    CHECK(gh_enemy_hit_paid_contact(&paid_copy, entry));
+    const gh_object_view paid_resource = entry->resource;
+    uint8_t paid_packet[0x64];
+    memcpy(paid_packet, body->bytes, sizeof(paid_packet));
+    gh_title_player_view *paid_source = init->hitarea_native->last_hit_actors[body->index];
+    /* Compare original post-Take geometry against the same completed
+     * receipt after its producer and B packet have gone away. */
+    const size_t rank_offset = 0x3bf160 - 0xff000;
+    CHECK(rank_offset + 20 <= elf_size && b->entry.save.bytes);
+    uint8_t *post_actor = malloc(entry->object.view.size), *post_save = malloc(b->entry.save.size);
+    CHECK(post_actor && post_save);
+    memcpy(post_save, b->entry.save.bytes, b->entry.save.size);
+    gh_enemy202_hit_call reference = hit;
+    CHECK(!gh_enemy_devil_take_post_00208be0(&reference, entry, live->devil_hitareas, &player.view,
+                                             (const uint8_t *)elf + rank_offset, &pc) &&
+          !pc && reference.phase == 10 && reference.impact.index);
+    memcpy(post_actor, a, entry->object.view.size);
+    const gh_game_mt post_random = init->random;
+    gh_game_mt expected_post = prior;
+    uint32_t post_draw;
+    for (unsigned draw_index = 0; draw_index < 4; ++draw_index)
+      CHECK(!gh_game_mt_next_0030f348(&expected_post, &post_draw));
+    CHECK(!memcmp(&expected_post, &post_random, sizeof(post_random)));
+    memcpy(a, before, entry->object.view.size);
+    memcpy(b->entry.save.bytes, post_save, b->entry.save.size);
+    init->random = prior;
+    const uint32_t paid_clock = word((uint8_t *)b->entry.work + 0x210);
+    CHECK(!gh_frame_counter_advance(b->entry.work));
+    om->registered = 0;
+    init->hitarea_native->last_hit_actors[body->index] = NULL;
+    memset(body->bytes + 0x40, 0, 0x24);
+    for (unsigned coord = 0; coord < 3; ++coord)
+      memcpy(body->bytes + 0x20 + 4 * coord, &(uint32_t){0x7fc00000}, 4);
+    gh_enemy202_hit_call retired_post = hit;
+    CHECK(!gh_enemy_devil_take_post_00208be0(&retired_post, entry, live->devil_hitareas, &player.view,
+                                             (const uint8_t *)elf + rank_offset, &pc) &&
+          !pc && retired_post.phase == 10 &&
+          !memcmp(&retired_post.impact, &reference.impact, sizeof(reference.impact)) &&
+          !memcmp(a, post_actor, entry->object.view.size) &&
+          !memcmp(&post_random, &init->random, sizeof(post_random)));
+    for (unsigned post_retry = 0; post_retry < 2; ++post_retry)
+      CHECK(!gh_enemy_devil_take_post_00208be0(&retired_post, entry, live->devil_hitareas, &player.view,
+                                               (const uint8_t *)elf + rank_offset, &pc) &&
+            retired_post.phase == 10 &&
+            !memcmp(&retired_post.impact, &reference.impact, sizeof(reference.impact)) &&
+            !memcmp(a, post_actor, entry->object.view.size) &&
+            !memcmp(&post_random, &init->random, sizeof(post_random)));
+    memcpy(a, before, entry->object.view.size);
+    memcpy(b->entry.save.bytes, post_save, b->entry.save.size);
+    init->random = prior;
+    free(post_actor);
+    free(post_save);
+    CHECK(gh_enemy_hit_paid_contact(&hit, entry) && gh_enemy_hit_paid_contact(&paid_copy, entry));
+    uint8_t *invalid_image = malloc(entry->object.view.size);
+    CHECK(invalid_image);
+    for (unsigned bad_receipt = 0; bad_receipt < 4; ++bad_receipt) {
+      if (!bad_receipt)
+        entry->resource.source.generation++;
+      if (bad_receipt == 1)
+        memcpy(a + 0x17ac, &(uint32_t){7}, 4);
+      if (bad_receipt == 2)
+        memcpy(a + 0x17b4, &(uint32_t){(timed ? 10u : 20u) + 1u}, 4);
+      if (bad_receipt == 3)
+        memcpy(a + 0x54a, &(uint16_t){1}, 2);
+      memcpy(invalid_image, a, entry->object.view.size);
+      CHECK(!gh_enemy_hit_paid_contact(&hit, entry) && !gh_enemy_hit_paid_contact(&paid_copy, entry) &&
+            !memcmp(invalid_image, a, entry->object.view.size) &&
+            !memcmp(&prior, &init->random, sizeof(prior)) &&
+            !memcmp(prior_heat, init->heat, sizeof(prior_heat)));
+      entry->resource = paid_resource;
+      memcpy(a, before, entry->object.view.size);
+    }
+    const uint32_t paid_handle = entry->handle;
+    entry->handle++;
+    CHECK(!gh_enemy_hit_paid_contact(&hit, entry));
+    entry->handle = paid_handle;
+    for (unsigned ledger_word = 0; ledger_word < 2; ++ledger_word) {
+      memcpy(a + (ledger_word ? 0x17a8 : 0x17a4),
+             &(uint32_t){word(before + (ledger_word ? 0x17a8 : 0x17a4)) + 1u}, 4);
+      CHECK(!gh_enemy_hit_paid_contact(&hit, entry));
+      memcpy(a, before, entry->object.view.size);
+    }
+    paid_copy.phase = 12;
+    CHECK(!gh_enemy_hit_paid_contact(&paid_copy, entry));
+    CHECK(!memcmp(before, a, entry->object.view.size) && !memcmp(&prior, &init->random, sizeof(prior)) &&
+          !memcmp(prior_heat, init->heat, sizeof(prior_heat)));
+    free(invalid_image);
+    CHECK(gh_enemy_hit_paid_contact(&hit, entry) && !memcmp(before, a, entry->object.view.size) &&
+          !memcmp(&prior, &init->random, sizeof(prior)) &&
+          !memcmp(prior_heat, init->heat, sizeof(prior_heat)));
+    memcpy(body->bytes, paid_packet, sizeof(paid_packet));
+    init->hitarea_native->last_hit_actors[body->index] = paid_source;
+    om->registered = 1;
+    memcpy((uint8_t *)b->entry.work + 0x210, &paid_clock, 4);
     /* Both synchronous cues belong to the charged Take. The recorder
-   * must still reject an unrelated request or a retired producer. */
+     * still rejects unrelated requests and a stale receiver resource. */
     gh_enemy202_move move = {
         .stage = 2,
         .damage = hit,
@@ -564,7 +663,10 @@ static int registered_transform_breakup(gh_disc *disc, gh_enemy_ems *owner, cons
       CHECK(!gh_enemy_critical_sound_owner(&move, entry, live->devil_motion, &cue));
       cue.program = i ? 0x121 : 1;
       om->registered = 0;
+      CHECK(gh_enemy_critical_sound_owner(&move, entry, live->devil_motion, &cue) == !timed);
+      entry->resource.source.generation++;
       CHECK(!gh_enemy_critical_sound_owner(&move, entry, live->devil_motion, &cue));
+      entry->resource = paid_resource;
       om->registered = 1;
     }
     CHECK(!memcmp(before, a, entry->object.view.size) && !memcmp(&prior, &init->random, sizeof(prior)));

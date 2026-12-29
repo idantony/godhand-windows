@@ -191,6 +191,7 @@ struct voice {
  uint8_t registered_critical;gh_object_view critical_resource;
  uint8_t registered_r104_critical;uint32_t r104_critical_handle;
  uint8_t registered_r103_md1_critical;uint32_t r103_md1_critical_handle;
+ uint8_t registered_core01_issue;uint32_t core01_issue_handle;
  uint8_t registered_r200_critical;uint32_t r200_critical_handle;
  gh_object_view item_spawn_resource;
  uint32_t roulette_item_handle;
@@ -11221,6 +11222,7 @@ static int registered_critical_birth(const struct voice *v)
  if(!v->direct_request||!v->source_owner||v->part_index!=-1||v->requested_bank||
     (v->requested_program!=1&&v->requested_program!=0x121)||
     !gh_enemy_entry_model_has_registered_resource(m))return 0;
+ if(v->requested_program==1&&gh_enemy_core01_sound_issued(m,v->request_key))return 1;
  if (r204_3b7_square_critical_birth(v) || r200_real_square_critical_birth(v) ||
      r103_md1_paid_square_critical_birth(v) || default_critical_birth(v) ||
      r700_native_take19_critical_birth(v) || registered_r104_critical(v) ||
@@ -11309,6 +11311,7 @@ static int registered_critical_live(const struct voice *v)
 {
  const gh_actor_model *m=v->model;
  if(!v->registered_critical||!gh_enemy_entry_model_has_registered_resource(m))return 0;
+ if(v->registered_core01_issue&&m->enemy_entry->handle!=v->core01_issue_handle)return 0;
  if(v->registered_r103_md1_critical&&m->enemy_entry->handle!=v->r103_md1_critical_handle)return 0;
  if(v->registered_r200_critical&&m->enemy_entry->handle!=v->r200_critical_handle)return 0;
  if(v->registered_r104_critical&&m->enemy_entry->handle!=v->r104_critical_handle)return 0;
@@ -11317,8 +11320,17 @@ static int registered_critical_live(const struct voice *v)
     same_finite_source(&r->source,&saved->source);
 }
 #include "game_actor_motion_r803_em2c_take19.h"
+static int core01_descriptor_profile(const struct voice *v)
+{
+  const uint8_t *p = v->descriptor;
+  return v->part_index == -1 && !v->requested_bank && v->requested_program == 1 && !v->info.bank &&
+         v->info.program == 1 && w(p) == 0x00010000u && w(p + 4) == 0x01310000u && w(p + 8) == 0x272u &&
+         w(p + 12) == 0x00220000u && w(p + 16) == 0x007f007fu && w(p + 20) == 0x005a0040u && !w(p + 24) &&
+         !w(p + 28) && w(p + 32) == 4 && !w(p + 36) && w(p + 40) == 26 && !w(p + 44);
+}
 static int core_critical_sequence(const struct voice *v)
 {
+ if(v->registered_core01_issue)return registered_critical_live(v)&&core01_descriptor_profile(v);
  const uint8_t *p=v->descriptor;
  const gh_actor_model *model=v->model;
  if(!v->source_owner||!model||!model->work||!model->root.bytes||
@@ -11399,65 +11411,15 @@ static int core_critical_sequence(const struct voice *v)
       (w(actor+0x2f4)==0x0101u||gh_enemy_transform_critical_fall(model))&&
       w(actor+0x17b4)==24&&h(actor+0x54a)&&
       w(actor+0x17ac)==h(actor+0x54a)+24u));
- /* 20BC2C selects 0301 for the lethal Give19 launch before 271D5C
-  * queues CORE01. The retained debit and current C1 identify this hit. */
- const int late_launch = state == 0x0301 && !stamp && model->root.size >= 0x17d0 &&
-                         ((model->work->room == 0x703 && dependency == 0x21f) ||
-                          (model->work->room == 0x804 && dependency == 0x279)) &&
-                         gh_enemy_entry_model_has_registered_resource(model) && model->enemy_entry &&
-                         gh_late_boss_placement(&model->enemy_entry->request, model->work->room) &&
-                         model->enemy_entry->request.object_kind == dependency &&
-                         h(actor + 0x2fe) == dependency && !h(actor + 0x54a) && !h(actor + 0x2f6) &&
-                         w(actor + 0x17ac) > 0 && w(actor + 0x17ac) <= 20 && w(actor + 0x17b4) == 20 &&
-                         h(actor + 0x17ca) == 10 && w(actor + 0x54c) == 0x40400000u &&
-                         w(actor + 0x17a4) >= 20 && w(actor + 0x17a8) >= 20;
- /* 271D5C queues the same authored CORE01 AFD26 after the shield's
-  * lethal Give19 Take. Authenticate the original recipient and C1;
-  * preserve the shared descriptor and critical-bit checks below. */
- const int r803_shield_launch =
-     model->work->room == 0x803 && stamp == 2 && state == 0x0301 && model->root.size >= 0x17d0 &&
-     gh_enemy_entry_model_has_registered_resource(model) && model->enemy_entry &&
-     model->enemy_entry->request.object_kind == 0x244 &&
-     model->enemy_entry->request.dependency_kind == 0x21c && h(actor + 0x2fe) == 0x244 &&
-     w(actor + 0x564) == 0x21c && !h(actor + 0x54a) && !h(actor + 0x2f6) && w(actor + 0x17ac) > 0 &&
-     w(actor + 0x17ac) <= 20 && w(actor + 0x17b4) == 20 && model->motion_owner &&
-     gh_actor_motion_matches_enemy_call(model->enemy_entry, model->motion_owner, 2, 1, 0) &&
-     model->motion_owner->blend_frames == 10 && !model->motion_owner->flags;
- /* Same original271D5C CORE01/AFD26 after the genuine R802 Take19.
-  * Keep the 50C/navigation incoming C1 and exact lethal debit witness. */
- const gh_actor_motion *r802_motion = model->motion_owner;
- const int r802_launch =
-     state == 0x0301 && model->root.size >= 0x1978 && r802_motion &&
-     gh_r802_take19_binding(&r802_motion->b) && gh_r802_take19_pair(r802_motion, NULL) &&
-     r802_motion->b.model == model && model->enemy_entry && !h(actor + 0x54a) && !h(actor + 0x2f6) &&
-     actor[0x17c3] <= 1 && w(actor + 0x17ac) > 0 && w(actor + 0x17ac) <= 20 && w(actor + 0x17b4) == 20 &&
-     gh_actor_motion_matches_enemy_call(model->enemy_entry, r802_motion, 2, 1, 0) &&
-     r802_motion->flags == 2u * actor[0x17c3];
- /* Same271D5C producer on EM44's exchanged22C receiver. Its
-  * mirrored114C C1 remains bound across the authenticated lethal debit. */
- const gh_actor_motion *em2c_motion = model->motion_owner;
- const int r803_em2c_launch =
-     state == 0x0301 && model->root.size >= 0x1978 && em2c_motion &&
-     gh_r803_em2c_take19_binding(&em2c_motion->b) && gh_r803_em2c_take19_pair(em2c_motion, NULL) &&
-     em2c_motion->b.model == model && model->enemy_entry && !h(actor + 0x54a) && !h(actor + 0x2f6) &&
-     actor[0x17c3] == 1 && w(actor + 0x17ac) > 0 && w(actor + 0x17ac) <= 20 && w(actor + 0x17b4) == 20 &&
-     gh_actor_motion_matches_enemy_call(model->enemy_entry, em2c_motion, 2, 1, 0) &&
-     em2c_motion->flags == 2;
- /* 271D5C: the original amplified Take19 CORE01 cue. The native
-  * quartet keeps its authenticated incoming C1 until the lethal sound. */
- const gh_actor_motion *r501_motion = model->motion_owner;
- const int r501_launch = state == 0x0301 && model->root.size >= 0x1978 && r501_motion &&
-                         gh_r501_combat_pair(r501_motion, NULL) && r501_motion->b.model == model &&
-                         model->enemy_entry && !h(actor + 0x54a) && !h(actor + 0x2f6) &&
-                         w(actor + 0x17ac) > 0 && w(actor + 0x17ac) <= 20 && w(actor + 0x17b4) == 20 &&
-                         w(actor + 0x17a4) >= 20 && w(actor + 0x17a8) >= 20;
+ /* Player Take19 cues use the same synchronous271D5C receipt above.
+  * The separate non-player EM25 Take2E remains explicitly certified. */
  /* 271D5C uses the same CORE critical cue for a lethal EM25 Take2E.
   * Retain the original power-ten ledger and its registered DAT. */
  const int r702_fall = model->work->room == 0x702 && state == 2 && !h(actor + 0x2f6) &&
                        model->motion_owner && model->motion_owner->b.model == model &&
                        gh_r702_em25_binding(&model->motion_owner->b) && model->enemy_entry &&
                        gh_enemy_r702_body_retained((const gh_enemy_actor *)model->enemy_entry);
- return (r702_fall || r501_launch || r803_em2c_launch || r802_launch || r803_shield_launch || late_launch ||
+ return (r702_fall ||
          registered_critical_live(v) || registered_room363_critical(v) ||
          registered_amplified_recipient_voice(v) || registered_amplified || transform_amplified ||
          room_actor || arena || r104 || r200 || r100_devil_scenery_voice_actor(v) ||
@@ -13779,6 +13741,21 @@ static int retained_long_grab_death_proof(const gh_se_voice_engine *s,const void
 static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*owner,const void*key,gh_actor_model*model,int32_t part,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe probe,void*probe_context,gh_se_attached_random random,void*random_context,uint32_t*handle,const gh_sequence_sound_proof *origin,int resolved_origin,const gh_om_item_heat_benefit *roulette,const char **disposition){
  if(!owner||!key||!model||!probe||model->native_identity!=model||!model->bound||!model->parts_ready||!model->root.bytes||model->root.size<0x5ac||part < -1||(part>=0&&(uint32_t)part>=model->part_count))return GH_VOICE_ARGUMENT;
  if(flags||delay)return unsupported(s,0x2cdff0);
+ /* A claimed synchronous271D5C must not fall back to a legacy actor
+  * profile when its paid Take or exact published request was changed. */
+ const gh_enemy_entry *core01_entry = model->enemy_entry;
+ const gh_enemy202_move *core01_move = core01_entry ? core01_entry->reaction_move : NULL;
+ if (core01_move && core01_move->issued_core01) {
+   /* While this direct CORE01 is being issued, a copied key must not
+   * escape to an older room/state profile. Other banks/programs and
+   * independent SEQ-origin requests retain their existing contracts. */
+   if (core01_move->issued_core01 == key) {
+     if (origin || part != -1 || bank || program != 1 || !gh_enemy_core01_sound_issued(model, key))
+       return unsupported(s, 0x2cbf78);
+   } else if (!origin && !bank && program == 1) {
+     return unsupported(s, 0x2cbf78);
+   }
+ }
  /* This recovered direct prop call cannot borrow another owner, part,
   * SEQ source or stale resource to enter the shared duplicate/PCM path. */
  if (bank == 2 && program == 0 && model->work && model->work->room == 0x203 && model->root.size >= 0x300 &&
@@ -13887,6 +13864,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        gh_enemy_se_resolve_002cb418(model->enemy_entry->b.banks, 0x26a, &actual) || actual != bank)
      return unsupported(s, 0x2cbf78);
  }
+ if(!gh_enemy_core01_sound_issued(model,key)){
  if(index==64&&!origin&&!bank&&(program==1||program==0x121)&&
     gh_enemy_entry_model_is_r103_balcony(model)&&model->root.size>0x17b7&&
     w(model->root.bytes+0x17b4)==6){
@@ -13963,6 +13941,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }
   if((amplified||program==1)&&(part!=-1||!gh_enemy_r103_twin_activation_critical(model)))
    return unsupported(s,0x2cbf78);
+ }
  }
  /* A native R200 CORE7C may not fall through to generic PCM when its
   * synchronous274238 request or restored Take source is invalid. */
@@ -14520,6 +14499,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }
   if(!origin&&registered_critical_birth(v)){
    v->registered_critical=1;v->critical_resource=model->enemy_entry->resource;
+   if(program==1&&gh_enemy_core01_sound_issued(model,key)){
+    v->registered_core01_issue=1;v->core01_issue_handle=model->enemy_entry->handle;
+   }
    if(registered_r104_critical(v)){v->registered_r104_critical=1;v->r104_critical_handle=model->enemy_entry->handle;}
    if(r200_real_square_critical_birth(v)){v->registered_r200_critical=1;v->r200_critical_handle=model->enemy_entry->handle;}
    if(r103_md1_paid_square_critical_birth(v)){v->registered_r103_md1_critical=1;v->r103_md1_critical_handle=model->enemy_entry->handle;}

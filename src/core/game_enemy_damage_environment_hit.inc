@@ -25,22 +25,35 @@ static void finish_damage_debit(gh_enemy_actor *enemy, uint8_t *p, uint32_t powe
   enemy->take_debit.power = power;
   enemy->take_debit.total = word(p + 0x17a4);
   enemy->take_debit.chain = word(p + 0x17a8);
+  enemy->take_debit.effect = 0;
   enemy->take_debit.valid = 1;
 }
 
-/* At zero HP subtraction alone cannot distinguish a fresh Take from
- * empty memory. Require the last completed debit on this live actor. */
+/* A completed debit can outlive the Take cursor and the original
+ * collision. Match it to this actor's live ledger, including a zero
+ * to zero debit where the HP difference carries no information. */
+static int current_take_debit(const gh_enemy_actor *enemy, const uint8_t *p, unsigned power)
+{
+  return enemy && p && enemy->take_debit.valid && enemy->entry.object.view.bytes == p &&
+         enemy->take_debit.handle == enemy->entry.handle &&
+         enemy->take_debit.owner_identity == enemy->entry.resource.source.owner_identity &&
+         enemy->take_debit.generation == enemy->entry.resource.source.generation &&
+         enemy->take_debit.before == word(p + 0x17ac) && enemy->take_debit.after == half(p + 0x54a) &&
+         power && enemy->take_debit.power == power && word(p + 0x17b4) == power &&
+         enemy->take_debit.total == word(p + 0x17a4) && enemy->take_debit.chain == word(p + 0x17a8);
+}
+
 static int paid_scenery_hit(const gh_enemy_actor *enemy, const uint8_t *p, unsigned power)
 {
   if (word(p + 0x17ac))
     return gh_enemy_paid_hit(p, power);
-  return enemy && enemy->take_debit.valid && enemy->entry.object.view.bytes == p &&
-         enemy->take_debit.handle == enemy->entry.handle &&
-         enemy->take_debit.owner_identity == enemy->entry.resource.source.owner_identity &&
-         enemy->take_debit.generation == enemy->entry.resource.source.generation &&
-         !enemy->take_debit.before && !enemy->take_debit.after && !half(p + 0x54a) && power &&
-         enemy->take_debit.power == power && word(p + 0x17b4) == power &&
-         enemy->take_debit.total == word(p + 0x17a4) && enemy->take_debit.chain == word(p + 0x17a8);
+  return !half(p + 0x54a) && current_take_debit(enemy, p, power);
+}
+
+int gh_enemy_retains_take(const gh_enemy_actor *enemy, const uint8_t *p, unsigned effect, unsigned power)
+{
+  return effect && current_take_debit(enemy, p, power) && enemy->take_debit.effect == effect &&
+         paid_scenery_hit(enemy, p, power);
 }
 
 /* The native24F638/2501C0 wake recoil publishes262750(mode0)
@@ -195,7 +208,7 @@ static int registered_breakup_fall(const gh_enemy_actor *enemy, const gh_enemy20
          (call->phase <= 4 ? word(p + 0x2f4) == initial : call->reacted && word(p + 0x2f4) == 0xa01u);
 }
 
-static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
+static gh_actor_motion_status environment_hit_body(gh_enemy202_hit_call *call,
     const gh_enemy_entry *entry, const gh_hitarea_object *body, gh_enemy_actor *enemy,
     const gh_title_player_view *source, const gh_title_player_view *player,
     unsigned rank, uint32_t *frontier)
@@ -241,7 +254,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int child_breakup = breakup && !enemy;
     if (child_breakup) {
       if (call->phase)
-        return gh_enemy_transform_breakup_paid(call, entry, body) ? GH_ACTOR_MOTION_OK
+        return gh_enemy_transform_breakup_paid(call, entry) ? GH_ACTOR_MOTION_OK
                                                                   : stop(frontier, 0x20a178);
       /* 20A340 clears the retained critical before the 4309F0 lookup.
        * Restrict admission to the recovered standing lethal branch. */
@@ -476,6 +489,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             (drain > 0 && hp > 0))
             return stop(frontier, 0x20a178);
         if (cooldown > 0) return GH_ACTOR_MOTION_OK;
+        gh_enemy_paid_contact pending={0};
+        const int retain_contact=breakup&&prepare_paid_breakup_contact(&pending,entry,enemy,body,source);
         call->effect = effect;
         if (half(p + 0x17ca)) flags &= (uint16_t)~0x100u;
         if ((behavior & 0x40000u) || block > 0 || armor > 0) {
@@ -498,6 +513,17 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         const uint32_t debit = breakup ? breakup_power_0020a574(body, flags) : power;
         put_half(p + 0x54a, (uint16_t)((uint32_t)hp > debit ? (uint32_t)hp - debit : 0));
         finish_damage_debit(enemy, p, debit);
+        /* A fresh committed debit consumes any previous receipt, even
+         * if this contact could not mint a retained one. */
+        memset(&call->paid_contact, 0, sizeof(call->paid_contact));
+        if (retain_contact) {
+          pending.debit_sequence_flags = flags;
+          pending.before = word(p + 0x17ac);
+          pending.debit_after = half(p + 0x54a);
+          pending.effective_power = debit;
+          pending.debited = 1;
+          call->paid_contact = pending;
+        }
         if((r702_body||r803_body)&&!half(p+0x54a))r702_body_capture(enemy,source);
         if(r700_wave_body)r702_body_capture(enemy,source);
         if (grenade && entry->b.work->room == 0x700) {
@@ -743,4 +769,29 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         call->phase = 5;
     }
     return GH_ACTOR_MOTION_OK;
+}
+
+/* Preserve every original admission/retry path. Only successful completion
+ * publishes the paid result; an intermediate strict stop leaves it pending. */
+static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call, const gh_enemy_entry *entry,
+                                              const gh_hitarea_object *body, gh_enemy_actor *enemy,
+                                              const gh_title_player_view *source,
+                                              const gh_title_player_view *player, unsigned rank,
+                                              uint32_t *frontier)
+{
+  const gh_actor_motion_status status =
+      environment_hit_body(call, entry, body, enemy, source, player, rank, frontier);
+  gh_enemy_paid_contact *r = &call->paid_contact;
+  if (!status && call->reacted && call->effect == 0x53 && call->phase == 5 && r->debited && !r->complete &&
+      r->owner == entry) {
+    const uint8_t *p = entry->object.view.bytes;
+    r->after = half(p + 0x54a);
+    r->total = word(p + 0x17a4);
+    r->chain = word(p + 0x17a8);
+    r->sequence_flags = half(p + 0x3ac);
+    r->complete = 1;
+    if (enemy)
+      enemy->take_debit.effect = r->effect;
+  }
+  return status;
 }

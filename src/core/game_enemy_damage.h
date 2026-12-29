@@ -66,6 +66,27 @@ gh_actor_motion_status gh_enemy_d140_cancel_native(gh_enemy_actor *,uint32_t *fr
 int gh_enemy_registered_counter_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_enemy_r700_em24_getup_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 
+int gh_enemy_view_position(const gh_title_player_view *, float xyz[3]);
+
+/* Immutable Give53 evidence owned by one hit invocation. Source metadata
+ * is historical: no consumer may dereference or re-resolve its retired OM.
+ * A complete call copy retains the receipt; a new Take resets the whole call. */
+typedef struct {
+  const gh_enemy_entry *owner;
+  const gh_actor_model *model;
+  gh_object_view resource;
+  const uint8_t *actor_bytes;
+  size_t actor_size;
+  gh_object_source_witness source_resource;
+  uint32_t handle, dependency, source_handle, source_kind, source_vtable;
+  uint32_t bank, program, raw_power, give_flags, effective_power;
+  uint32_t before, debit_after, after, total, chain;
+  float position[3], source_xyz[3];
+  uint8_t source_position_valid;
+  uint16_t effect, debit_sequence_flags, sequence_flags;
+  uint8_t debited, complete;
+} gh_enemy_paid_contact;
+
 typedef struct {
     gh_enemy202_impact_request impact;
     gh_motion_sound_request pressure_sound;
@@ -78,7 +99,14 @@ typedef struct {
     uint8_t phase, reacted, effect;
     /* 20A348 can mask SEQ100 before Move inspects the interrupted C1. */
     uint8_t cleared_amplification;
+    gh_enemy_paid_contact paid_contact;
 } gh_enemy202_hit_call;
+/* Completed Give53 only. Validate the invocation, recipient identity, current
+ * resource epoch and native debit ledger; never the live source, B box or
+ * newly selected reaction state. Valid until the Take sound is consumed. */
+/* Only a completed reaction may continue across Move frames. */
+int gh_enemy_retains_take(const gh_enemy_actor *, const uint8_t *, unsigned effect, unsigned power);
+int gh_enemy_hit_paid_contact(const gh_enemy202_hit_call *, const gh_enemy_entry *);
 /* Ordered positive effect-7 and OM304 effect-2E responses at 20A178. The caller keeps
  * this cursor across strict stops and only resets it for a new Move. */
 /* Canonical registered EM0A receiver and retained original PL00 Triangle Take. */
@@ -178,6 +206,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
 gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *,
     const gh_enemy_entry *,const gh_enemy_hitareas *,gh_game_scene_tables *,
     const gh_title_player_view *,unsigned save_rank,uint32_t *frontier);
+
+gh_actor_motion_status gh_enemy_take_post_00208be0(gh_enemy202_hit_call *, const gh_enemy_entry *,
+                                                   const gh_enemy_hitareas *, gh_enemy_actor *,
+                                                   const gh_title_player_view *, const uint8_t *thresholds,
+                                                   uint32_t *frontier);
 
 gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *,
     const gh_enemy_entry *,const gh_enemy_hitareas *,const gh_title_player_view *,

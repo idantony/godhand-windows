@@ -63,7 +63,9 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call, c
       !enemy && call->effect == 0x27 && gh_enemy_transform_shockwave_take(entry, body, player);
   const int ground19 =
       !enemy && call->effect == 0x19 && registered_transform_ground19_contact(entry, body, player);
-  const int breakup=!enemy&&call->effect==0x53&&gh_enemy_transform_breakup_paid(call,entry,body);
+  const int breakup=call->effect==0x53 && (enemy ? entry==&enemy->entry &&
+      gh_enemy_hit_paid_contact(call,entry) : gh_enemy_transform_breakup_paid(call,entry));
+  if(call->effect==0x53&&!breakup)return stop(frontier,0x271810);
   const int devil = !enemy && (dependency == 0x220 || street_kick || ground19 || breakup) &&
                     half(p + 0x2fe) == 0x220 && half(p + 0x640) == 0xff &&
                     (breakup || own_wave || inactive_transform || street_kick || ground19 ||
@@ -101,7 +103,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call, c
     if (init->heat[0x10] || word(player->bytes + 0x5fc))
       return stop(frontier, 0x271df4);
   }
-  const int amplified = (half(p + 0x3ac) & 0x100u) != 0;
+  const int amplified = ((breakup ? call->paid_contact.sequence_flags : half(p + 0x3ac)) & 0x100u) != 0;
   const int amplified_triangle =
       enemy && call->effect == 0x12 && r100_amplified_triangle_receiver(enemy, p);
   const int armored_devil = devil && amplified && !manager_active &&
@@ -125,7 +127,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call, c
                                           (word(p + 0x16d4) & 0x8000u));
   if (skip_critical && !armored_devil && !transform_punch)
     return stop(frontier, 0x271d7c);
-  if ((!native_wake2a && !heat_wave && !registered_heat && !transform_punch && !devil &&
+  if ((!breakup && !native_wake2a && !heat_wave && !registered_heat && !transform_punch && !devil &&
        (!enemy ||
         (!thrown_box && (call->effect == 0x2e
                              ? !scenery_reaction_enemy(enemy, p)
@@ -143,54 +145,14 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call, c
   if (origin < base || origin - base > actor->size - 16)
     return stop(frontier, 0x271518);
 
-  const float x = number(actor->alias_f0), z = number(actor->alias_f0 + 8);
-  const float hit_x = number(body->bytes + 0x20), hit_y = number(body->bytes + 0x24);
-  const float hit_z = number(body->bytes + 0x28);
-  if (!isfinite(x) || !isfinite(z) || !isfinite(hit_x) || !isfinite(hit_y) || !isfinite(hit_z))
-    return stop(frontier, 0x271518);
-  fenv_t saved;
-  if (feholdexcept(&saved))
-    return stop(frontier, 0x271518);
-  if (fesetround(FE_TOWARDZERO)) {
-    (void)fesetenv(&saved);
-    return stop(frontier, 0x271518);
-  }
-  volatile float dx = hit_x - x, dz = hit_z - z;
-  float angle, angles[3] = {0}, rotation[16];
-  if (gh_game_angle_001f8180(dx, dz, &angle, GH_CAMERA_NATIVE_BINARY32_REFERENCE, frontier)) {
-    (void)fesetenv(&saved);
-    return GH_ACTOR_MOTION_UNSUPPORTED;
-  }
-  angles[1] = angle;
-  if (gh_actor_matrix_rotation_00147728(angles, 0, rotation, GH_STATIC_BINARY32_REFERENCE, frontier)) {
-    (void)fesetenv(&saved);
-    return GH_ACTOR_MOTION_UNSUPPORTED;
-  }
-  uint32_t noise[3];
-  for (unsigned i = 0; i < 3; ++i) {
-    if (gh_game_mt_next_0030f348(&init->random, &noise[i])) {
-      (void)fesetenv(&saved);
-      return stop(frontier, 0x31d020);
-    }
-    noise[i] = gh_frame_jitter_bits_0031d020_word(noise[i]);
-  }
-  volatile float local_x = number((const uint8_t *)noise) * 0.2f;
-  volatile float local_y = number((const uint8_t *)(noise + 1)) * 0.2f;
-  volatile float jitter_z = number((const uint8_t *)(noise + 2)) * 0.1f;
-  volatile float local_z = 0.4f + jitter_z;
-  float world[3];
-  for (unsigned i = 0; i < 3; ++i) {
-    volatile float a = rotation[i] * local_x;
-    volatile float b = rotation[4 + i] * local_y;
-    volatile float c = rotation[8 + i] * local_z;
-    volatile float ab = a + b;
-    world[i] = ab + c;
-  }
-  volatile float out_x = x + world[0], out_z = z + world[2];
-  if (fesetenv(&saved) || !isfinite(out_x) || !isfinite(out_z))
-    return stop(frontier, 0x30a2b0);
+  float position[4];
+  gh_actor_motion_status position_status =
+      breakup ? impact_position_from_contact(entry, call->paid_contact.position, position, frontier)
+              : gh_enemy_entry_impact_position_00271518(entry, body, position, frontier);
+  if (position_status)
+    return position_status;
   call->impact = (gh_enemy202_impact_request){
-      .position = {out_x, hit_y, out_z, 1.0f},
+      .position = {position[0], position[1], position[2], position[3]},
       .bank =
           (manager_active || costume_flash || heat_wave || (active_heat && !(transform_punch && amplified)))
               ? 0

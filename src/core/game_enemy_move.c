@@ -455,11 +455,7 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
 
 static int position(const gh_title_player_view *view,float xyz[3])
 {
-    if(!view||!view->bytes||!view->alias_f0)return 0;
-    uintptr_t start=(uintptr_t)view->bytes,alias=(uintptr_t)view->alias_f0;
-    if(alias<start||alias-start>view->size||view->size-(alias-start)<12)return 0;
-    memcpy(xyz,view->alias_f0,12);
-    return isfinite(xyz[0])&&isfinite(xyz[1])&&isfinite(xyz[2]);
+    return gh_enemy_view_position(view,xyz);
 }
 
 static int set_round(fenv_t *env,int mode)
@@ -17908,26 +17904,49 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
                            s->stage == 2 && s->damage.phase == 11 && request == &s->hit_sound &&
                            entry == &s->enemy->entry && request->bank == 1 && request->program == 0x2a &&
                            entry->request.entry_number == 1 && entry->request.dependency_kind == 0x245;
-    const int critical = street_hit || later_critical || direct_critical ||
+    const int shared_core01=gh_enemy_core01_sound_context(s,entry,motion,request);
+    const int critical = shared_core01 || street_hit || later_critical || direct_critical ||
                          r200_critical || paid_critical || r204_rest_sound;
     const gh_enemy202_move *previous = entry ? entry->reaction_move : NULL;
     if (critical && previous && previous != s)
       return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
+    const gh_motion_sound_request *previous_core01=s->issued_core01;
+    if(shared_core01&&previous_core01&&previous_core01!=request)
+      return stop(s,0x2cba48,GH_ACTOR_MOTION_BUSY);
     if (critical)
       entry->reaction_move = s;
+    if(shared_core01)s->issued_core01=request;
     gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,request,&handle,&pc);
+    s->issued_core01=previous_core01;
     if(critical)entry->reaction_move=previous;
     return status?stop(s,pc?pc:0x2cba48,status):GH_ACTOR_MOTION_OK;
+}
+
+/* Original271D5C, kept separate from271DF4's CORE121 cue. */
+gh_actor_motion_status gh_enemy_core01_sound_00271d5c(gh_enemy202_move *s)
+{
+  if (!s || !s->runtime.entry || !s->runtime.motion)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  const gh_motion_sound_request cue = {.model = s->runtime.motion->b.model,
+                                       .actor = &s->runtime.entry->object.view,
+                                       .bank = 0,
+                                       .program = 1};
+  if (!gh_enemy_core01_sound_context(s, s->runtime.entry, s->runtime.motion, &cue))
+    return stop(s, 0x271d5c, GH_ACTOR_MOTION_UNSUPPORTED);
+  return submit_hit_sound(s, &cue);
 }
 
 static gh_actor_motion_status play_hit_sound(gh_enemy202_move *s, gh_actor_model *model)
 {
     const gh_hitarea_object *body=&s->runtime.hitareas->units[0];
     gh_title_player_view *view=&s->runtime.entry->object.view;
+    const gh_enemy_paid_contact *paid=s->damage.paid_contact.debited?&s->damage.paid_contact:NULL;
+    if(paid&&!gh_enemy_hit_paid_contact(&s->damage,s->runtime.entry))
+        return stop(s,0x208f84,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->hit_sound.model){
-        if(!body->bytes||body->size<0x46)return stop(s,0x208f84,GH_ACTOR_MOTION_ARGUMENT);
-        uint32_t bank=word(body->bytes+0x40);
-        unsigned program=half(body->bytes+0x44);
+        if(!paid&&(!body->bytes||body->size<0x46))return stop(s,0x208f84,GH_ACTOR_MOTION_ARGUMENT);
+        uint32_t bank=paid?paid->bank:word(body->bytes+0x40);
+        unsigned program=paid?paid->program:half(body->bytes+0x44);
         const uint32_t extra=word(view->bytes+0x17c4);
         if(bank==0&&extra!=UINT32_MAX){
             if(program!=10&&program!=100)return stop(s,0x208f84,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -18015,9 +18034,15 @@ static gh_actor_motion_status enemy_move(gh_enemy202_move *s,gh_enemy_actor *ene
               return stop(s, 0x20a178, GH_ACTOR_MOTION_BUSY);
             if (take_owner)
               enemy->entry.reaction_move = s;
-            gh_actor_motion_status status=enemy?
-                gh_enemy202_hit_0020a178(&s->damage,enemy,player,rank,&pc):
-                gh_enemy_devil_hit_0020a178(&s->damage,rt->entry,rt->hitareas,rt->bindings->actors,player,rank,&pc);
+            /* The original Take has returned at this point. On a yield from
+             * its consumer, a reused B-box belongs to a different contact. */
+            const int paid = s->damage.paid_contact.complete;
+            gh_actor_motion_status status =
+                paid    ? (gh_enemy_hit_paid_contact(&s->damage, rt->entry) ? GH_ACTOR_MOTION_OK
+                                                                            : GH_ACTOR_MOTION_UNSUPPORTED)
+                : enemy ? gh_enemy202_hit_0020a178(&s->damage, enemy, player, rank, &pc)
+                        : gh_enemy_devil_hit_0020a178(&s->damage, rt->entry, rt->hitareas,
+                                                      rt->bindings->actors, player, rank, &pc);
             if (take_owner)
               enemy->entry.reaction_move = previous;
             if(status){
@@ -18025,10 +18050,10 @@ static gh_actor_motion_status enemy_move(gh_enemy202_move *s,gh_enemy_actor *ene
                 return stop(s,pc?pc:0x20a178,status);
             }
             if(s->damage.reacted){
-                if(!enemy&&s->damage.phase<10){
+                if((!enemy||s->damage.paid_contact.debited)&&s->damage.phase<10){
                     const uint8_t *thresholds=elf_span(elf,elf_bytes,0x3bf160,20);
                     if(!thresholds)return stop(s,0x1fa280,GH_ACTOR_MOTION_UNSUPPORTED);
-                    status=gh_enemy_devil_take_post_00208be0(&s->damage,rt->entry,rt->hitareas,player,thresholds,&pc);
+                    status=gh_enemy_take_post_00208be0(&s->damage,rt->entry,rt->hitareas,enemy,player,thresholds,&pc);
                     if(status)return stop(s,pc?pc:0x208f34,status);
                 }
                 if(s->damage.phase==5){
@@ -18073,7 +18098,12 @@ static gh_actor_motion_status enemy_move(gh_enemy202_move *s,gh_enemy_actor *ene
                     /* Positive-manager271CC8 creates CORE0:C, then returns
                      * at271CE8 without visiting271D5C's critical CORE01. */
                     else if(s->damage.impact.bank==0&&s->damage.impact.index==0xc)s->damage.phase=11;
-                    else s->damage.phase=(half(p+0x3ac)&0x100u)?17:11;
+                    else {
+                      const uint16_t seq = s->damage.paid_contact.complete
+                                               ? s->damage.paid_contact.sequence_flags
+                                               : half(p + 0x3ac);
+                      s->damage.phase = (seq & 0x100u) ? 17 : 11;
+                    }
                 }
                 if(s->damage.phase==61){
                     /* 271DF4 follows the boosted world impact and precedes the Take's own sound. */
@@ -18085,7 +18115,8 @@ static gh_actor_motion_status enemy_move(gh_enemy202_move *s,gh_enemy_actor *ene
                 if(s->damage.phase==17){
                     /* 271D5C is a separate original cue before the ledger hit sound. */
                     const gh_motion_sound_request cue={.model=model,.actor=view,.bank=0,.program=1};
-                    status=submit_hit_sound(s,&cue);
+                    status=gh_enemy_core01_sound_context(s,rt->entry,s->runtime.motion,&cue)?
+                        gh_enemy_core01_sound_00271d5c(s):submit_hit_sound(s,&cue);
                     if(status)return status;
                     if(s->damage.impact.heat_after_critical){
                         s->impact_create=(gh_effect_create_call){0};

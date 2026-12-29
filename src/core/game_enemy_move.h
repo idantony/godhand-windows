@@ -147,6 +147,7 @@ typedef struct gh_enemy202_move {
     gh_enemy_route_call route;
     gh_enemy202_hit_call damage;
     gh_motion_sound_request hit_sound;
+    const gh_motion_sound_request *issued_core01; /* synchronous271D5C only */
     gh_effect_create_call impact_create;
     gh_effect_create_bindings impact_bindings;
     uint32_t pickup_weapon_handle;
@@ -229,6 +230,7 @@ gh_actor_motion_status gh_enemy_timer_effect_00268788(gh_enemy202_move *);
 /* Borrow original Main+18C bound PFD2 owner before entering Move. */
 gh_actor_motion_status gh_enemy204_move_bind_springs(gh_enemy202_move *,const gh_cloth_step_bindings *,
     gh_player_shared_vector *);
+gh_actor_motion_status gh_enemy_core01_sound_00271d5c(gh_enemy202_move *);
 gh_actor_motion_status gh_enemy202_move_bind_navigation(gh_enemy202_move *,const gh_scene_nearcheck *);
 gh_actor_motion_status gh_enemy202_move_bind_opacity(gh_enemy202_move *,const gh_object_opacity_environment *);
 /* Borrow the canonical player auxiliary; NULL is an explicit known-empty binding. */
