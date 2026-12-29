@@ -12,6 +12,12 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**Two more opening attacks now carry through to enemy recovery.**
+Native CPU replays tested a launch and a wall slam at two input timings
+each. The enemy got up and acted again on all four runs. Two diagnostic
+runs forced an airborne escape and checked the subsequent turn and attack.
+The Windows startup check covered rendering and mute settings only.
+
 **A full-health Stage 1 boss fight now leads to the casino in an assisted CPU test.**
 Separate punch and kick runs depleted all 1,000 boss HP. Both replenished the player's HP.
 After the fight the player walked to a Video Poker table, played one
@@ -810,7 +816,8 @@ with the original game.
 </details>
 
 Game tests set the Windows session for the test process to **10%** and read
-it back. Silent tests stay software-muted. Actual listening and physical
+it back. Automated Windows tests start software-muted.
+Manual launches keep normal sound. Actual listening and physical
 controller checks are separate from automated playback.
 
 ### Build and run
@@ -854,6 +861,10 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**开场战斗又有两招能完整走到敌人起身。** 原生 CPU 版分别用两个出招时机验证了
+击飞和撞墙，敌人落地后能重新行动。另两组诊断回放强制触发空中脱身，验证了后续转向和攻击。
+这一批 Windows 启动检查只覆盖渲染和静音设置。
 
 **已从第一关满血首领战连续走到赌场牌桌。** 原生 CPU 测试只给玩家补血，
 连续出拳和连续踢击两条路线都打完了首领的 1,000 点血量。结算后步行到视频扑克桌，玩完一局后返回大厅。
@@ -1467,7 +1478,7 @@ Direct3D 回放的 12,991 组输入和状态全部匹配，实际呈现 4,413 �
 
 </details>
 
-测试只把游戏进程的 Windows 会话音量设为 **10%** 并回读。静音测试保持软件静音。
+测试只把游戏进程的 Windows 会话音量设为 **10%** 并回读。自动化测试从启动时就静音，手动运行游戏时正常出声。
 实际听感和实体手柄操作另行验收。
 
 ### 构建与运行

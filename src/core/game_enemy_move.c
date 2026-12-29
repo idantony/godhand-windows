@@ -125,6 +125,7 @@
 #include "game_actor_motion_arena_md2.h"
 #include "game_enemy_md2_take.h"
 #include "game_actor_motion_r103_md2_jump_air.h"
+#include "game_actor_motion_r100_launch.h"
 #include "game_enemy_manager.h"
 #include "game_enemy_resources.h"
 #include "game_om_initialize.h"
@@ -3407,7 +3408,13 @@ static int r100_om307_landing_sequence(const gh_enemy202_move *s,const uint8_t *
       (word(p + 0x2f4) == 0x30801u ||
        (p[0x436] && positive_hp(p) && (word(p + 0x2f4) == 0x1401u || word(p + 0x2f4) == 0xd01u))) &&
       completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]);
-  if (!md0 && !r100_om307_landing_owner(s, p))
+  const int launch_tail =
+      s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 &&
+      (word(p + 0x2f4) == 0xd01 || word(p + 0x2f4) == 0x1401) && p[0x436] && word(p + 0x17b4) == 6 &&
+      r100_om307_getup_resource(s, p) && completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
+      s->runtime.motion->motion.frames == 29 && s->runtime.motion->sequence_time == 28.0f &&
+      word(p + 0x430) == bits(28.0f) && completed_interval_sample(s->runtime.motion, p, 2);
+  if (!md0 && !launch_tail && !r100_om307_landing_owner(s, p))
     return 0;
   const gh_object_view *resource = &s->runtime.entry->resource;
   const gh_actor_motion *motion = s->runtime.motion;
@@ -3476,6 +3483,7 @@ static const uint8_t *transform_root_record(const gh_enemy202_move *s,const uint
         if (registered_r102_wall_motion(s, p) || registered_r702_take19_wall(s, p) ||
             registered_late19_wall(s, p) || registered_arena_wall_motion(s, p) || street_md2_wall(s, p) ||
             registered_r104_wall_motion(s, p) ||
+            (gh_opening_recoil_resource(&m->b)&&gh_actor_motion_bound_md1_wall(m))||
             (registered_arena_boss_owner(s, p) && gh_actor_motion_bound_twin_wall(m))) {
           if (!recoil_ground_sample(s))
             return NULL;

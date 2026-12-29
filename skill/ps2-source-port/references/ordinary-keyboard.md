@@ -248,3 +248,29 @@ The ordinary process, successful non-QA build, zero-argument invocation,
 owned-window key timeline/normal close, volume readbacks, unchanged profile and
 explicit user-profile preservation checks still apply. Captures do not imply a
 particular gameplay outcome or all-frame image equivalence.
+
+### Testing knockdowns and escapes / 击倒与脱身测试
+
+Replay a single press and release against the same starting save. Delay
+the press in a second run so a different animation frame or facing can
+take effect. Record HP changes by source, the last airborne frame, the
+landing, the get-up and the actor's next chosen action. A successful
+landing can still leave the opposite facing unable to turn or attack.
+
+Use the original random generator in the unit test. Find seeds just
+below and at each threshold after all earlier draws. Compare the final
+generator state, HP, cooldown and action. A separate diagnostic build
+can force the rare outcome for an integration run. Keep its executable
+hash and results separate. Run the normal build again against unchanged
+input, including one previously verified route.
+
+For delayed effects and sounds, check the original creator at emission.
+Keep the creator handle, serial and resource generation for subsequent
+updates. Check a queued effect after the actor has switched animations
+and reject the same slot after it has been recycled.
+
+同一个起点测两次点按，第二次错开几帧。按伤害来源分别核对血量，跟到
+敌人起身后的下一次转身或攻击。用原随机数发生器选取刚好命中和刚好
+落空的种子，核对抽数、血量、冷却和动作。诊断版可以强制触发罕见分支，
+单独记录程序哈希和结果，正式版再用原输入跑一遍。特效和声音在创建时
+核对来源，换动作后仍应继续，槽位回收后要拒绝旧引用。

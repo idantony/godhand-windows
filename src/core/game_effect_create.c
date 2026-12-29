@@ -24,6 +24,7 @@
 #include "game_enemy_em1f_clone.h"
 #include "game_effect_event_ev14.h"
 #include "game_actor_motion_r104_wall.h"
+#include "game_actor_motion_r100_launch.h"
 #include "game_actor_motion_r202_entry.h"
 #include "game_actor_motion_r202_charge.h"
 #include "game_actor_motion_r202_escort.h"
@@ -7290,6 +7291,18 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
    e->native->slots[slot].r102_wall_handle = b->model->enemy_entry->handle;
    e->native->slots[slot].recoil_source = b->model->enemy_entry->resource.source;
  }
+ /* Retain the issued opening EM03 wall source independently of later C1/HP. */
+ if (c->configuration_death_part_zero == 3 && c->request.bank == 0x58 &&
+     (c->request.index == 1 || c->request.index == 2) && c->request.mode == -1 &&
+     c->request.selector == -1 && b->model && b->model->motion_owner &&
+     gh_opening_recoil_resource(&b->model->motion_owner->b) &&
+     gh_actor_motion_bound_md1_wall(b->model->motion_owner) &&
+     actor == &b->model->enemy_entry->object.view) {
+   emitter_metadata *issued = e->native->slots + slot;
+   issued->arena_md2_recoil = 6;
+   issued->r102_wall_handle = b->model->enemy_entry->handle;
+   issued->recoil_source = b->model->enemy_entry->resource.source;
+ }
  if(c->configuration_death_part_zero==2&&c->request.bank==0x58&&
     (c->request.index==4||c->request.index==8)&&!c->request.mode&&c->request.selector==-1&&
     (r103_md2_exhaustion_recoil_birth(b->model,actor)||r804_recoil_effect_birth(b->model,actor))){
@@ -9661,6 +9674,26 @@ static int r702_wall_root_issued(const gh_effect_emitter_view *v)
          a->kind == b->kind && !gh_game_objects_validate_source(a->owner, a, r->bytes, r->file_extent);
 }
 
+/* Birth certified the real wall clip and damage debit. Keep the registered
+ * model, creator serial, handle and DAT generation after the actor changes C1. */
+static int opening_wall_root_issued(const gh_effect_emitter_view *v)
+{
+  if (!v || !v->model || !v->actor || !v->actor->bytes || v->actor->size < 0x1898 || !v->model->work ||
+      v->model->work->room != 0x100 || !gh_enemy_entry_model_is_default_counter(v->model) ||
+      !registered_md1_recoil_owner(v->model, v->actor))
+    return 0;
+  const gh_enemy_entry *e = v->model->enemy_entry;
+  const emitter_metadata *m = emitter_creator_record(v);
+  if (!m || m->arena_md2_recoil != 6 || m->model != v->model || m->actor != v->actor ||
+      m->selector != v->selector || !m->r102_wall_handle || m->r102_wall_handle != e->handle ||
+      e->request.entry_number != 19 || h(v->actor->bytes + 0x640) != 19 || v->actor->bytes[0x1650])
+    return 0;
+  const gh_object_source_witness *a = &m->recoil_source, *b = &e->resource.source;
+  return a->owner && a->owner == b->owner && a->owner_identity == b->owner_identity &&
+         a->generation == b->generation && a->bytes == b->bytes && a->size == b->size &&
+         a->kind == b->kind &&
+         !gh_game_objects_validate_source(a->owner, a, e->resource.bytes, e->resource.file_extent);
+}
 static int transform_root_emitter(const gh_effect_emitter_view *v,unsigned index)
 {
  if(!v->initialized||!v->part||!v->model||v->part!=v->model->parts||
@@ -9668,6 +9701,7 @@ static int transform_root_emitter(const gh_effect_emitter_view *v,unsigned index
        !registered_twin_effect_actor(v->model,v->actor)&&
        !registered_arena_wall_owner(v->model,v->actor)&&!registered_r104_wall_owner(v->model,v->actor)&&
        !late19_wall_effect_owner(v->model,v->actor)&&!r702_wall_root_issued(v)&&!r102_wall_root_issued(v)&&
+       !opening_wall_root_issued(v)&&
        !street_md2_root_owner(v->model,v->actor)&&
        !north_recoil_owner(v->model,v->actor,0)&&
        !(v->model->work&&v->model->work->room==0x101&&registered_md1_recoil_owner(v->model,v->actor)))||

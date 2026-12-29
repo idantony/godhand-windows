@@ -6155,71 +6155,7 @@ static int r103_heat_activation_contact(const gh_enemy_actor *enemy,
          arena_md2_activation(enemy,player)||street_md2_activation(enemy,player));
 }
 
-/* The opening EM03 uses the EM02 file. The opening and recoil motions
- * belong to the interrupted actor and remain bound until Move accepts
- * the reaction. Validate the incoming, debit and paid ledgers separately.
- * The published Take survives a change in the player's selected skill. */
-enum opening_skill_stage { OPENING_NEW, OPENING_DEBIT, OPENING_PAID, OPENING_REACTION };
-static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player_view *player,
-                              unsigned effect, enum opening_skill_stage stage)
-{
-  const unsigned damage = effect == 0x2d ? 2 : effect == 0x19 ? 10 : 0;
-  if (!damage || !enemy || !player)
-    return 0;
-  const gh_enemy_entry *e = &enemy->entry;
-  const gh_actor_motion *m = &enemy->motion.motion;
-  const gh_hitarea_object *body = &enemy->hitareas.units[0];
-  const uint8_t *p = e->object.view.bytes;
-  if (!p || e->object.view.size < 0x1944 || !r100_stamp19(enemy, p) || word(p + 0x6ec) ||
-      enemy->timers.room_weapon_handle || e->request.dependency_kind != 0x203 ||
-      e->request.entry_number != 19 || e->object.view.original_vtable214 != 0x4479c8 ||
-      word(p + 0x214) != 0x4479c8 || half(p + 0x2fe) != 0x202 || p[0x1650] || word(p + 0x16c4) ||
-      enemy->timers.held || !registered_player_ledger(enemy, body, player) ||
-      word(body->bytes + 0x44) != (effect << 16 | 10u) || word(body->bytes + 0x4c) != damage ||
-      !gh_enemy_entry_model_is_default_counter(m->b.model) ||
-      !gh_enemy_entry_model_has_registered_resource(m->b.model) || !owned_reaction_invocation(enemy) ||
-      !isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames ||
-      p[0x17b9] || p[0x17ba] != 1 || p[0x17bb] != 1 || p[0x17bc] != 1 || p[0x17bd] != 1 ||
-      !isfinite(number(p + 0x760)) || number(p + 0x760) > 1.5707964f || !isfinite(number(p + 0x5a8)) ||
-      !(number(p + 0x1734) <= 0) || !(number(p + 0x1740) <= 0) || !(number(p + 0x17cc) <= 0))
-    return 0;
-  const unsigned state = word(p + 0x2f4), hp = half(p + 0x54a), saved = word(p + 0x17ac),
-                 paid = word(p + 0x17b4);
-  if (!hp || hp > half(p + 0x548))
-    return 0;
-  /* An active strike can overlap the same actor again once 54C has
-     * expired. 20A524 refreshes 17AC immediately before 28FB88. */
-  const unsigned maximum = half(p + 0x548);
-  if (stage < OPENING_PAID) {
-    if (hp <= damage)
-      return 0;
-    if (hp == maximum) {
-      if (paid || saved != (stage == OPENING_DEBIT ? hp : 0))
-        return 0;
-    } else if (paid != damage || saved != (stage == OPENING_DEBIT ? hp : hp + paid) || hp + paid > maximum)
-      return 0;
-  } else if (saved != hp + damage || saved > maximum || paid != damage)
-    return 0;
-  if (stage == OPENING_REACTION && state != (effect == 0x19 ? 0x101u : 1u))
-    return 0;
-  if (m->blend_frames == 2) {
-    if (word(p + 0x16d0) != 0x04000002u || word(p + 0x16d4) != 0x08000000u || paid != damage ||
-        (stage < OPENING_PAID ? hp : saved) >= maximum)
-      return 0;
-    if (effect == 0x2d && (stage == OPENING_REACTION || state == 0x10001u))
-      return arena_motion_sample(m, p, 0x774, 2, 0, 0) || arena_motion_sample(m, p, 0x77c, 2, 0, 0);
-    if (effect == 0x19 && (stage == OPENING_REACTION || state == 0x10101u)) {
-      const unsigned flags = half(p + 0x3ac);
-      return !(flags & ~0x10u) && (arena_motion_sample(m, p, 0x784, 2, 1, flags) ||
-                                   arena_motion_sample(m, p, 0x78c, 2, 1, flags));
-    }
-    return 0;
-  }
-  if ((stage < OPENING_PAID ? hp : saved) != maximum)
-    return 0;
-  return (stage == OPENING_REACTION || state == 0x16b00u) && word(p + 0x16d0) == 0x04008400u &&
-         word(p + 0x16d4) == 0x08000000u && arena_motion_sample(m, p, 0x3cc, 10, 0, 0);
-}
+#include "game_enemy_damage_opening_skills.inc"
 
 static int back_circle_contact(const gh_enemy_actor *enemy,
     const gh_title_player_view *player, uint16_t effect)
@@ -9469,7 +9405,8 @@ static int registered_em0a_om307_contact(const gh_enemy_actor *enemy,
        (r100_stamp19(enemy, model->root.bytes) && entry->request.dependency_kind == 0x203 &&
         /* The 6900 frontal counter and 630 retake keep their own
          * retry and draw rules, independently of the A-box owner. */
-        (word(model->root.bytes + 0x16d0) == 0x04200002u ||
+        (word(model->root.bytes + 0x16d0) == 0x04201002u ||
+         word(model->root.bytes + 0x16d0) == 0x04200002u ||
          word(model->root.bytes + 0x16d0) == 0x04210002u) &&
         /* 189818 releases the A-box as the last fragment group expires.
          * In phase 3 the live countdown and break flags must still agree. */
@@ -13278,7 +13215,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          word(p+0x17b4)!=10))))return stop(frontier,0x20a178);
     const int opening_skill=rank==1&&source==player&&opening_skill_take(enemy,player,effect,
         call->phase<3?OPENING_NEW:OPENING_PAID);
-    const int back_circle=back_circle_contact(enemy,player,effect);
+    const int back_circle=back_circle_contact(enemy,player,effect)||(opening_skill&&effect==0xf);
     const int twin_command=(effect==0x22||effect==0x1c)&&r103_boss_player_strike_target(enemy,p);
     const int standing_take=(twin_command?(rank==3||rank==5):rank==1)&&(effect==0x19||effect==0x22||effect==0x1c)&&
         r103_standing_take(enemy,player,effect);
@@ -14456,8 +14393,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 430890[22h-1] selects 20A490 (zero Heat). */
         /* 430890[2D-1] also skips Heat. */
         if (half(p + 0x54a)&&!heat_contact&&!command7&&effect!=0x2d) {
-            gh_actor_motion_status status = gain_heat_002a9978(&enemy->entry.b, (back_circle||radial) ? 3.0f : (triangle||combo19||evade) ? 2.0f : 0.8f, frontier);
-            if (status) return status;
+          gh_actor_motion_status status =
+              gain_heat_002a9978(&enemy->entry.b,
+                                 (back_circle || radial)                         ? 3.0f
+                                 : (triangle || combo19 || evade || effect == 8) ? 2.0f
+                                                                                 : 0.8f,
+                                 frontier);
+          if (status)
+            return status;
         }
         call->phase = 2;
     }
@@ -14901,7 +14844,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           call->phase = 5;
           return GH_ACTOR_MOTION_OK;
         }
-        if(back_circle){
+        if(back_circle&&!opening_skill){
             /* Give0F reaches 20C4A0 after the standing counter probes decline.
              * Selector0 returns before consuming MT in 20CAC8. */
             const float stun=number(p+0x17cc);
@@ -15955,9 +15898,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             !body->state->heat[0x10]&&!word(player->bytes+0x5fc)&&
             ((rank==1&&boss_strike&&arena_counter_state(p,0))||
              (rank==2&&r103_arena_em0a(enemy,p)&&arena_counter_state(p,1)));
-        /* 432140 dispatches 2D to the zero return at 20D380.
+        /* 432140 dispatches 2D and 0F to the zero return at 20D380.
          * It still takes the earlier selector-one CAC8 draw. */
-        if (opening_skill && effect == 0x2d)
+        if (opening_skill && (effect == 0x2d || effect == 0x0f))
           goto d140_finished;
         if (opening_skill || front_counter ||
             (rank == 1 && source == player && isfinite(number(p + 0x760)) &&
@@ -16167,6 +16110,38 @@ counter_cue:
         call->phase=5;
     }
     if (call->phase == 4) {
+      if (opening_skill && effect == 0x0f) {
+        /* 20C49C, unstunned and unamplified. */
+        put(p + 0x2f4, 0x301);
+        call->reacted = 1;
+        call->phase = 5;
+        return GH_ACTOR_MOTION_OK;
+      }
+      if (opening_skill && effect == 8) {
+        /* 20C660 -> 20DB80. The original selector uses a tenth
+             * roll indexed by the number of prior airborne hits. */
+        const unsigned selector = p[0x17b8], count = p[0x1867];
+        static const uint8_t odds[2][4] = {{1, 3, 7, 8}, {3, 5, 8, 9}};
+        if (!body->state->heat[0x10] && !word(player->bytes + 0x5fc) && (selector == 1 || selector == 2)) {
+          uint32_t draw;
+          if (gh_game_mt_next_0030f348(&body->state->random, &draw))
+            return stop(frontier, 0x31cfe0);
+          if (draw % 10u < odds[selector - 1][count < 3 ? count : 3]) {
+            restore_counter_hp(p);
+            put(p + 0x54c, 0x40000000u);
+            put(p + 0x17c4, UINT32_MAX);
+            put_half(p + 0x17c8, 0);
+            p[0x1867] = 0;
+            put(p + 0x2f4, 0x901);
+            call->phase = 5;
+            return GH_ACTOR_MOTION_OK;
+          }
+        }
+        put(p + 0x2f4, 0x801);
+        call->reacted = 1;
+        call->phase = 5;
+        return GH_ACTOR_MOTION_OK;
+      }
         /* 431780[18-1] -> 20C0C4. For the unstunned twins 17C1
          * bypasses the rank test, and 20C248 selects 0201 variant one. */
         if(evade){
@@ -16401,7 +16376,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
        gh_hitarea_object_last_hit_actor(body,&ceramic_source)||!gh_enemy_r102_om338_take(enemy,ceramic_source)))
         return stop(frontier,0x208e48);
     const gh_title_player_view *source=NULL;
-    const int has_source = (effect == 0x2d || effect == 0x18 || effect == 0x2a || effect == 0x0f ||
+    const int has_source = (effect == 8 || effect == 0x2d || effect == 0x18 || effect == 0x2a || effect == 0x0f ||
                             effect == 0x30 || effect == 0x19 || effect == 0x1c || effect == 0x22) &&
                            body->bytes && body->size >= 0x50 &&
                            !gh_hitarea_object_last_hit_actor(body, &source) && source && source->bytes &&
@@ -16559,7 +16534,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
       enemy->r200_square.paid = 6;
       enemy->r200_square.valid = 1;
     }
-    /* 42FFF0[2D-2] keeps the zero increment. 19 reaches 208E48. */
+    /* 42FFF0[2D-2] keeps the zero increment. 08, 0F and 19 reach 208E48. */
     const int variable=(opening_skill&&effect!=0x2d)||body_collateral||ceramic||triangle||standing||effect==0x52||
         grenade||heat_contact||shockwave||back_circle||om307;
     unsigned increment=opening_skill&&effect==0x2d?0:gh_enemy_stun_base_00208e08(word(p+0x564),variable);

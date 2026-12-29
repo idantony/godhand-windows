@@ -217,8 +217,13 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s, cons
       s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
       gh_r700_em24_recovery_binding(&s->runtime.motion->b) && gh_enemy_r700_grenade_retained(s->enemy) &&
       bound_recovery_row(s, 0x1718) && completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]);
-  if (!(em24_blast_landing || body_landing || r702_wall || r702_recoil || wall_tail || late_recoil ||
-        blowaway || em0a_formation || bound_em0a_charge_followup(s, p) || bound_r104_substate66(s, p) ||
+  /* 254450 lands on the MD1 5C0 clip, with one part-zero 58:02
+   * record at frame 1. The original 14FB48 queue still owns emission. */
+  const int opening_landing = s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && p[0x2f6] == 3 &&
+                              count == 1 && gh_opening_air_bound(s->runtime.motion);
+  if (!(opening_landing || em24_blast_landing || body_landing || r702_wall || r702_recoil || wall_tail ||
+        late_recoil || blowaway || em0a_formation || bound_em0a_charge_followup(s, p) ||
+        bound_r104_substate66(s, p) ||
         (s->dispatch_pc == 0x25e600 && (s->pending_ai_pc == 0x25e790 || s->pending_ai_pc == 0x25ed00)) ||
         (s->dispatch_pc == 0x24c0f0 &&
          (s->pending_ai_pc == 0x253de8 || getup ||
@@ -278,6 +283,9 @@ static int recoil_ground_sample(const gh_enemy202_move *s)
   /* 250770 can transform a key carrier before 26EB20 samples
      * the ground. Keep the very same landing through 25F1F0. */
   const uint8_t *landing = e->object.view.bytes;
+  if (s->pending_ai_pc==0x2508d8 && (landing[0x2f6]==3||landing[0x2f6]==5)&&
+      e==&s->enemy->entry&&m==&s->enemy->motion.motion&&gh_opening_recoil_resource(&m->b)&&
+      gh_actor_motion_bound_md1_wall(m))return 1;
   if (s->pending_ai_pc == 0x24f638 && landing && word(landing + 0x2f4) == 0x202u &&
       !half(landing + 0x54a) && word(landing + 0x560) == 0x3e3 && !(word(landing + 0x16d0) & 0x200u) &&
       !(word(landing + 0x16d4) & 0x101000u) && gh_r701_take19_owner(&m->b) &&
@@ -897,6 +905,8 @@ static int ground_pitch_caller(const gh_enemy202_move *s, const uint8_t *p)
   return (s->pending_ai_pc == 0x2282b8 &&
           gh_r202_escort29_clip(s->runtime.motion->b.model, &s->runtime.entry->object.view)) ||
          r200_em02_catapult_landing(s, p) || registered_twin_radial_landing(s, p) || landed_wave ||
+         (s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x254450&&
+          (p[0x2f6]==3||p[0x2f6]==5)&&gh_opening_air_bound(s->runtime.motion))||
          north_wall || recoil_ground_sample(s) || r100_om307_landing_sequence(s, p) ||
          registered_em27_landing_sequence(s, p) || catapult_landing || counter || twin || em0a_formation ||
          bound_em0a_charge_followup(s, p) || bound_r104_substate66(s, p) || em0a_fall || blast_fall ||

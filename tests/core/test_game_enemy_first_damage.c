@@ -5908,9 +5908,13 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
  uint8_t before_heat[sizeof(init->heat)];
  memcpy(before_heat, init->heat, sizeof(before_heat));
  const gh_model_view before_script = model->script;
- for (unsigned kind = 0; kind < 2; ++kind) {
-   const unsigned effect = kind ? 0x2d : 0x19, power = kind ? 2 : 10;
-   for (unsigned trial = 0; trial < 10; ++trial) {
+ for (unsigned kind = 0; kind < 4; ++kind) {
+   const unsigned effects[] = {0x19, 0x2d, 8, 0x0f};
+   const unsigned powers[] = {10, 2, 6, 25};
+   const unsigned states[] = {0x101, 1, 0x801, 0x301};
+   const unsigned effect = effects[kind], power = powers[kind];
+   const unsigned row = effect == 0x0f ? 0x6b0 : 0x3cc;
+   for (unsigned trial = 0; trial < (effect == 8 ? 29u : 13u); ++trial) {
      for (unsigned j = 0; j < model->part_count; ++j)
        memcpy(model->parts[j].bytes, parts + j * 0x220, 0x220);
      memcpy(e, saved, enemy->entry.object.view.size);
@@ -5926,7 +5930,7 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
      memcpy(e + 0x548, &(uint32_t){0x004a004a}, 4);
      memset(e + 0x54c, 0, 4);
      memset(e + 0x770, 0, 4);
-     memcpy(e + 0x2f4, &(uint32_t){0x6b00}, 4);
+     memcpy(e + 0x2f4, &(uint32_t){effect == 0x0f ? 0x1500 : 0x6b00}, 4);
      memset(e + 0x3ac, 0, 2);
      memset(e + 0x1734, 0, 4);
      memset(e + 0x1740, 0, 4);
@@ -5934,22 +5938,23 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
      memset(e + 0x17ac, 0, 12);
      memset(e + 0x17ca, 0, 2);
      e[0x17c3] = 0;
+     e[0x17b8] = 0; /* No airborne escape lottery in this paid-hit contract. */
      e[0x17bf] = 0;
      e[0x17c1] = 0;
      e[0x17b9] = 0;
      e[0x17ba] = e[0x17bb] = e[0x17bc] = e[0x17bd] = 1;
-     memcpy(e + 0x16d0, &(uint32_t){0x04008400}, 4);
-     memcpy(e + 0x16d4, &(uint32_t){0x08000000}, 4);
+     memcpy(e + 0x16d0, &(uint32_t){effect == 0x0f ? 0x04200002 : 0x04008400}, 4);
+     memcpy(e + 0x16d4, &(uint32_t){effect == 0x0f ? 0x08000400 : 0x08000000}, 4);
      memcpy(e + 0x760, &(float){0.01f}, 4);
      memset(p + 0x5fc, 0, 4);
      memcpy(p + 0x2f4, &(uint32_t){0x10b00}, 4);
-     memcpy(p + 0x5e8, &(uint32_t){kind ? 84 : 37}, 4);
+     memcpy(p + 0x5e8, &(uint32_t){effect == 0x0f ? 52 : effect == 8 ? 85 : kind ? 84 : 37}, 4);
      gh_actor_motion *m = &enemy->motion.motion;
      gh_actor_motion_call bind = {0};
      uint32_t pc = 0;
      int ended = 0;
-     CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, word(resource.bytes + 0x3cc),
-                                                          word(resource.bytes + 0x3d0), 0, 10, 0, 1));
+     CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, word(resource.bytes + row),
+                                                          word(resource.bytes + row + 4), 0, 10, 0, 1));
      CHECK(!gh_actor_motion_call_step_002a8578(&bind));
      e[0x2f6] = 1;
      CHECK(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !ended);
@@ -5973,43 +5978,82 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
        e[0x17b4] = 10;
      if (trial == 9)
        enemy->entry.resource.file_extent_known = 0;
+     if (trial == 10)
+       memcpy(e + 0x54a, &(uint16_t){power}, 2); /* Lethal is outside this admission. */
+     if (trial == 11)
+       memcpy(e + 0x16c4, &(uint32_t){1}, 4); /* Armed receiver. */
+     if (trial == 12)
+       m->sequence_time = NAN;
      gh_enemy202_hit_call call = {0};
+     /* 20DB80 thresholds. Exercise both sides of every cutoff with
+      * real MT streams after CAC8 and D140 have consumed their draws. */
+     const int lottery = trial >= 13;
+     const int escape = lottery && ((trial - 13) & 1u);
+     if (lottery) {
+       const unsigned bucket = (trial - 13) / 2u;
+       static const unsigned threshold[] = {1, 3, 7, 8, 3, 5, 8, 9};
+       e[0x17b8] = (uint8_t)(1 + bucket / 4);
+       e[0x1867] = (uint8_t)(bucket % 4);
+       unsigned seed;
+       for (seed = 1; seed < 1000; ++seed) {
+         gh_game_mt_seed_0030f2b0(&init->random, seed);
+         gh_game_mt preview = init->random;
+         uint32_t value;
+         for (unsigned j = 0; j < 3; j++)
+           CHECK(!gh_game_mt_next_0030f348(&preview, &value));
+         if (value % 10u == threshold[bucket] - (unsigned)escape)
+           break;
+       }
+       CHECK(seed < 1000);
+     }
      const gh_game_mt before = init->random;
      const uint32_t gauge = word(init->heat + 4);
      const gh_actor_motion_status hit = gh_enemy202_hit_0020a178(&call, enemy, &player->view, 1, &pc);
-     if (!trial) {
+     if (lottery) {
+       gh_game_mt expected = before;
+       uint32_t draw;
+       for (unsigned j = 0; j < 3; ++j)
+         CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+       CHECK(!hit && !pc && call.phase == 5 && call.effect == 8 && call.reacted == !escape);
+       CHECK(!memcmp(&expected, &init->random, sizeof(expected)));
+       CHECK(word(e + 0x2f4) == (escape ? 0x901u : 0x801u) && word(e + 0x17ac) == 74 &&
+             word(e + 0x17b4) == 6 && death_half(e + 0x54a) == (escape ? 74 : 68) &&
+             word(e + 0x54c) == (escape ? 0x40000000u : 0x40400000u));
+       if (escape)
+         CHECK(!e[0x1867] && word(e + 0x17c4) == UINT32_MAX && !death_half(e + 0x17c8));
+     } else if (!trial) {
        if (hit)
          fprintf(stderr, "opening Give%x failure pc%08x phase%u\n", effect, pc, call.phase);
        CHECK(!hit && !pc && call.phase == 5 && call.reacted && call.effect == effect);
-       CHECK(word(e + 0x2f4) == (kind ? 1u : 0x101u) && word(e + 0x17ac) == 74 &&
+       CHECK(word(e + 0x2f4) == states[kind] && word(e + 0x17ac) == 74 &&
              word(e + 0x17b4) == power && death_half(e + 0x54a) == 74 - power &&
-             word(e + 0x54c) == 0x40400000u);
-       /* 20CAC8 consumes one selector draw. Only Give19 advances the
-     * D140 threshold, then rolls the variable stun at 208E48. */
+             word(e + 0x54c) == (effect == 0x0f ? 0x41200000u : 0x40400000u));
+       /* 20CAC8 consumes one selector draw. Give19 and Give08 advance the
+     * D140 threshold, then roll the variable stun at 208E48. */
        gh_game_mt expected = before;
        uint32_t draw;
        CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
-       if (!kind)
+       if (!kind || effect == 8)
          CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
-       CHECK(!memcmp(&expected, &init->random, sizeof(expected)) && e[0x17bf] == (kind ? 0 : 1));
+       CHECK(!memcmp(&expected, &init->random, sizeof(expected)) && e[0x17bf] == (effect == 8 || !kind));
        const uint32_t prior_stun = word(e + 0x5b4);
        CHECK(!gh_enemy202_hit_stun_0028ed28(enemy, &pc) && !pc);
-       if (!kind)
+       if (effect != 0x2d)
          CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
        CHECK(!memcmp(&expected, &init->random, sizeof(expected)));
-       CHECK(word(e + 0x5b4) == prior_stun + (kind ? 0u : 15u << (draw & 1u)));
-       if (kind)
+       CHECK(word(e + 0x5b4) == prior_stun + (effect == 0x2d ? 0u : 15u << (draw & 1u)));
+       if (effect == 0x2d)
          CHECK(word(init->heat + 4) == gauge);
      } else
        CHECK(hit == GH_ACTOR_MOTION_UNSUPPORTED && pc == 0x20a178 && !call.phase && !call.reacted &&
-             death_half(e + 0x54a) == 74 && !word(e + 0x54c) && !death_half(e + 0x17ca) &&
+             death_half(e + 0x54a) == (trial == 10 ? power : 74) && !word(e + 0x54c) && !death_half(e + 0x17ca) &&
              word(init->heat + 4) == gauge && !memcmp(&before, &init->random, sizeof(before)));
    }
  }
  memcpy(init->heat, before_heat, sizeof(before_heat));
  init->random = rng;
  model->script = before_script;
- puts("PASS opening Give19/2D paid contacts and rejected stale motion, ledger and publisher");
+ puts("PASS opening Give19/2D/08/0F paid HP/reactions and post-Take MT/stun; stale motion, ledger, publisher, lethal and armed rejected");
  for(unsigned amplified=0;amplified<2;++amplified)for(unsigned test=0;test<17;++test){
   for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);

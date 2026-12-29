@@ -16,7 +16,7 @@ static inline unsigned gh_r100_om307_half(const uint8_t *p)
   memcpy(&v, p, 2);
   return v;
 }
-/* Give53 has already paid ten HP. This retained resource certificate does
+/* Give53 and the unarmed launch share the terminal 5C0. This check does
  * not re-read a hit object which 255EB0/254450 have finished consuming. */
 static inline int gh_r100_om307_getup_binding(const gh_actor_motion_bindings *b)
 {
@@ -40,13 +40,17 @@ static inline int gh_r100_om307_getup_binding(const gh_actor_motion_bindings *b)
       e->resource.kind != 0x202 || !e->resource.file_extent_known || e->resource.file_extent != 4681920u ||
       e->resource.file_extent > e->resource.size || b->borrowed_resource_owner ||
       b->borrowed_resource_entry || b->borrowed_resource_pools || b->borrowed_resource_handle ||
-      b->borrowed_resource_snapshot_known || gh_r100_om307_word(p + 0x17b4) != 10 || p[0x17c3] > 1 ||
+      b->borrowed_resource_snapshot_known || p[0x17c3] > 1 ||
       gh_r100_om307_word(p + 0x6ec) || gh_r100_om307_word(p + 0x6f0) || gh_r100_om307_word(p + 0x700) ||
       gh_r100_om307_word(p + 0x704))
     return 0;
   const unsigned hp = gh_r100_om307_half(p + 0x54a), before = gh_r100_om307_word(p + 0x17ac);
-  return hp && hp < 0x8000u && before == hp + 10u && before <= gh_r100_om307_half(p + 0x548) &&
-         gh_r100_om307_word(p + 0x17a4) >= 10 && gh_r100_om307_word(p + 0x17a8) >= 10;
+  const unsigned damage = gh_r100_om307_word(p + 0x17b4);
+  if (damage != 10 && !(damage == 6 && e->request.entry_number == 19 &&
+                        before == gh_r100_om307_half(p + 0x548) && !gh_r100_om307_word(p + 0x708)))
+    return 0;
+  return hp && hp < 0x8000u && before == hp + damage && before <= gh_r100_om307_half(p + 0x548) &&
+         gh_r100_om307_word(p + 0x17a4) >= damage && gh_r100_om307_word(p + 0x17a8) >= damage;
 }
 /*442430[203-202]=257A04, even with no held object: MD1 uses7A4/7AC.
  * MD0 is below the dispatch table and uses358/360/368. */

@@ -1,0 +1,76 @@
+/* The opening EM03 uses the EM02 file. The opening and recoil motions
+ * belong to the interrupted actor and remain bound until Move accepts
+ * the reaction. Validate the incoming, debit and paid ledgers separately.
+ * The published Take survives a change in the player's selected skill. */
+enum opening_skill_stage { OPENING_NEW, OPENING_DEBIT, OPENING_PAID, OPENING_REACTION };
+static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player_view *player,
+                              unsigned effect, enum opening_skill_stage stage)
+{
+  const unsigned damage = effect == 0x2d   ? 2
+                          : effect == 0x19 ? 10
+                          : effect == 8    ? 6
+                          : effect == 0xf  ? 25
+                                           : 0;
+  if (!damage || !enemy || !player)
+    return 0;
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const gh_hitarea_object *body = &enemy->hitareas.units[0];
+  const uint8_t *p = e->object.view.bytes;
+  if (!p || e->object.view.size < 0x1944 || !r100_stamp19(enemy, p) || word(p + 0x6ec) ||
+      enemy->timers.room_weapon_handle || e->request.dependency_kind != 0x203 ||
+      e->request.entry_number != 19 || e->object.view.original_vtable214 != 0x4479c8 ||
+      word(p + 0x214) != 0x4479c8 || half(p + 0x2fe) != 0x202 || p[0x1650] || word(p + 0x16c4) ||
+      enemy->timers.held || !registered_player_ledger(enemy, body, player) ||
+      word(body->bytes + 0x44) != (effect << 16 | 10u) || word(body->bytes + 0x4c) != damage ||
+      !gh_enemy_entry_model_is_default_counter(m->b.model) ||
+      !gh_enemy_entry_model_has_registered_resource(m->b.model) || !owned_reaction_invocation(enemy) ||
+      !isfinite(m->sequence_time) || m->sequence_time < 0 || m->sequence_time >= m->motion.frames ||
+      p[0x17b9] || p[0x17ba] != 1 || p[0x17bb] != 1 || p[0x17bc] != 1 || p[0x17bd] != 1 ||
+      (effect == 8 && (!isfinite(number(p + 0x1740)) || !isfinite(number(p + 0x17cc)))) ||
+      !isfinite(number(p + 0x760)) || number(p + 0x760) > 1.5707964f || !isfinite(number(p + 0x5a8)) ||
+      !(number(p + 0x1734) <= 0) || !(number(p + 0x1740) <= 0) || !(number(p + 0x17cc) <= 0))
+    return 0;
+  const unsigned state = word(p + 0x2f4), hp = half(p + 0x54a), saved = word(p + 0x17ac),
+                 paid = word(p + 0x17b4);
+  if (!hp || hp > half(p + 0x548))
+    return 0;
+  /* An active strike can overlap the same actor again once 54C has
+     * expired. 20A524 refreshes 17AC immediately before 28FB88. */
+  const unsigned maximum = half(p + 0x548);
+  if (stage < OPENING_PAID) {
+    if (hp <= damage)
+      return 0;
+    if (hp == maximum) {
+      if (paid || saved != (stage == OPENING_DEBIT ? hp : 0))
+        return 0;
+    } else if (paid != damage || saved != (stage == OPENING_DEBIT ? hp : hp + paid) || hp + paid > maximum)
+      return 0;
+  } else if (saved != hp + damage || saved > maximum || paid != damage)
+    return 0;
+  if (stage == OPENING_REACTION && state != (effect == 0x19  ? 0x101u
+                                             : effect == 8   ? 0x801u
+                                             : effect == 0xf ? 0x301u
+                                                             : 1u))
+    return 0;
+  if (m->blend_frames == 2) {
+    if (word(p + 0x16d0) != 0x04000002u || word(p + 0x16d4) != 0x08000000u || paid != damage ||
+        (stage < OPENING_PAID ? hp : saved) >= maximum)
+      return 0;
+    if (effect == 0x2d && (stage == OPENING_REACTION || state == 0x10001u))
+      return arena_motion_sample(m, p, 0x774, 2, 0, 0) || arena_motion_sample(m, p, 0x77c, 2, 0, 0);
+    if (effect == 0x19 && (stage == OPENING_REACTION || state == 0x10101u)) {
+      const unsigned flags = half(p + 0x3ac);
+      return !(flags & ~0x10u) && (arena_motion_sample(m, p, 0x784, 2, 1, flags) ||
+                                   arena_motion_sample(m, p, 0x78c, 2, 1, flags));
+    }
+    return 0;
+  }
+  if ((stage < OPENING_PAID ? hp : saved) != maximum)
+    return 0;
+  if (effect == 0xf)
+    return (stage == OPENING_REACTION || state == 0x11500u) && word(p + 0x16d0) == 0x04200002u &&
+           word(p + 0x16d4) == 0x08000400u && arena_motion_sample(m, p, 0x6b0, 10, 6, 0x80);
+  return (stage == OPENING_REACTION || state == 0x16b00u) && word(p + 0x16d0) == 0x04008400u &&
+         word(p + 0x16d4) == 0x08000000u && arena_motion_sample(m, p, 0x3cc, 10, 0, 0);
+}

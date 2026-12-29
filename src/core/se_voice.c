@@ -23,6 +23,7 @@
 #include "game_actor_motion_r203_shield_hold.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
+#include "game_actor_motion_r100_launch.h"
 #include "game_actor_motion_r200_grab.h"
 #include "game_actor_motion_r200_at07_goto.h"
 #include "game_actor_motion_r200_creep05.h"
@@ -1717,6 +1718,16 @@ static int player_combo_record(const gh_sequence_sound_proof *proof,int literal_
 /* The synchronous2559F0 producer captures this MD1 source epoch before
  * the four finite cues outlive0901. Authenticate that epoch independently
  * from the later live AI state. */
+static int opening_md1_air_voice(const struct voice *v)
+{
+  const gh_actor_model *m = v->model;
+  if (!v->registered_md1_air || !v->direct_request || v->part_index != -1 || !m || !m->motion_owner ||
+      m->motion_owner->b.model != m || !gh_opening_unarmed_md1(&m->motion_owner->b))
+    return 0;
+  const gh_object_view *r = &m->enemy_entry->resource, *birth = &v->parry_resource;
+  return r->bytes == birth->bytes && r->file_extent == birth->file_extent &&
+         same_finite_source(&r->source, &birth->source);
+}
 static int r103_md1_air_voice_owner(const struct voice *v)
 {
   const gh_actor_model *m = v->model;
@@ -3100,7 +3111,7 @@ static int enemy_pressure_cue_profile(const struct voice *v,int16_t bank,int16_t
  const int16_t room=v->model->work->room;
  const int em00=room==0x100&&dependency==0x200&&stamp==10&&appearance==5;
  const int em03=dependency==0x203&&
-    (wave_md1||(room==0x101&&stamp==13&&!appearance)||(room==0x100&&stamp==11&&appearance==5));
+    (wave_md1||opening_md1_air_voice(v)||(room==0x101&&stamp==13&&!appearance)||(room==0x100&&stamp==11&&appearance==5));
  const int em27=v->registered_r103_em27_pressure||(room==0x101&&dependency==0x227&&stamp==9&&appearance==4);
  if(!em00&&!em03&&!em27&&!md2&&!boss)return 0;
  if(h(p)!=(unsigned)bank||h(p+2)!=(unsigned)program||w(p+12)!=0x00200000||
@@ -8690,7 +8701,7 @@ static int registered_em00_parry_voice(const struct voice *v)
  if(!v->direct_request||v->part_index!=-1)return 0;
  if(v->registered_md1_air){
    if (!v->model || !v->model->enemy_entry ||
-       !(gh_registered_em03_owner361(v->model->enemy_entry) ||
+       !(opening_md1_air_voice(v)||gh_registered_em03_owner361(v->model->enemy_entry) ||
          (v->model->work && v->model->work->room == 0x103 && v->model->motion_owner &&
           gh_actor_motion_registered_arena_deflect(&v->model->motion_owner->b))) ||
        v->model != &v->model->enemy_entry->initialize.model.model)
@@ -8716,11 +8727,15 @@ static int air_recovery_cue(const gh_actor_model *model,int16_t bank,int16_t pro
  int card,int attached,const gh_audio_registry *registry)
 {
  const gh_actor_motion *m=model->motion_owner;const uint8_t *p=model->root.bytes;
- if(!m||model->root.size<0x17c4||!gh_enemy_entry_model_has_registered_resource(model)||
-    w(p+0x2f4)!=0x0901||w(p+0x424)||p[0x17c3]>1||!(w(p+0x16d0)&0x1000u)||
-    !h(p+0x54a)||w(p+0x17ac)!=h(p+0x54a)||w(p+0x17b4)!=12)return 0;
- const int wave_md1=attached&&model->work&&model->work->room==0x103&&
-    gh_actor_motion_registered_arena_deflect(&m->b);
+ if (!m || model->root.size < 0x17c4 || !gh_enemy_entry_model_has_registered_resource(model) ||
+     w(p + 0x2f4) != 0x0901 || w(p + 0x424) || p[0x17c3] > 1 || !(w(p + 0x16d0) & 0x1000u) ||
+     !h(p + 0x54a) || w(p + 0x17ac) != h(p + 0x54a))
+   return 0;
+ const int opening = attached && gh_opening_escape_resource(&m->b);
+ if (!opening && w(p + 0x17b4) != 12)
+   return 0;
+ const int wave_md1 = opening || (attached && model->work && model->work->room == 0x103 &&
+                                  gh_actor_motion_registered_arena_deflect(&m->b));
  int32_t local_bank=boss?1:8;
  if(attached&&!wave_md1&&(!model->external_borrowers||!gh_registered_em03_owner361(model->enemy_entry)||
     h(p+0x2fe)!=0x202||w(p+0x6f0)||w(p+0x700)||w(p+0x704)))return 0;
@@ -14072,9 +14087,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    return unsupported(s, 0x2cbf78);
  const int gate_air=air_cue&&air_kind==0x20a&&model->work&&model->work->room==0x102&&
     h(model->root.bytes+0x2fe)==0x202;
- const int attached_air=air_cue&&air_kind==0x203&&model->work&&
-    (model->work->room==0x101||(model->work->room==0x103&&model->motion_owner&&
-      gh_actor_motion_registered_arena_deflect(&model->motion_owner->b)));
+ const int attached_air = air_cue && air_kind == 0x203 && model->work &&
+                          ((model->work->room == 0x100 && model->motion_owner &&
+                            gh_opening_escape_resource(&model->motion_owner->b)) ||
+                           model->work->room == 0x101 ||
+                           (model->work->room == 0x103 && model->motion_owner &&
+                            gh_actor_motion_registered_arena_deflect(&model->motion_owner->b)));
  if((arena_air||gate_air||opening_air||card_air||attached_air)&&(origin||part!=-1||
     !air_recovery_cue(model,bank,program,boss_air,card_air,attached_air,s->registry)))return unsupported(s,0x2cbf78);
  const int arena_deflect=index==64&&!bank&&program==0xf6&&model->work&&model->work->room==0x103&&

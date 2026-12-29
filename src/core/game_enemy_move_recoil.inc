@@ -391,14 +391,15 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
     const int catapult_air = gh_r200_square_resource(&motion->b) && half(p + 0x2f4) == 0x801 &&
                              p[0x2f7] == 2 && p[0x2f6] <= 5 && word(p + 0x17b4) == 20 &&
                              word(p + 0x17ac) == (uint32_t)half(p + 0x54a) + 20u;
-    const int default_air = em27_air || blast_air || twin_air || em56_air || catapult_air;
-    if(west_scope&&!west_landing)return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int opening_air=west_scope&&gh_opening_recoil_resource(&motion->b)&&half(p+0x2f4)==0x801;
+    const int default_air = opening_air || em27_air || blast_air || twin_air || em56_air || catapult_air;
+    if(west_scope&&!west_landing&&!opening_air)return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==START){
         if(west_landing||registered_landing){
             if(half(p+0x2f4)!=0x0801||p[0x2f7]||(p[0x2f6]!=2&&p[0x2f6]!=3))
                 return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
         }else if(default_air){
-            if(!(catapult_air||em56_air||(twin_air?registered_twin_radial_air(s,p):registered_em27_airborne(s,p))))
+            if(!(opening_air||catapult_air||em56_air||(twin_air?registered_twin_radial_air(s,p):registered_em27_airborne(s,p))))
                 return stop(s,0x254450,GH_ACTOR_MOTION_UNSUPPORTED);
         }else if(!em71_air&&!body_air&&!md2_jump_air&&!partner_air&&(p[0x2f7]!=2||p[0x2f6]>5))return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
         switch(p[0x2f6]){
@@ -413,6 +414,8 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
          * 3 and 4 dispatch 292E80 / 2717D0. */
         put(p+0x5c4,(em27_air||body_air||em56_air||md2_jump_air||partner_air)?(init->heat[0x10]?0x3cd4fdf4u:0x3d1fbe77u):0x3e6f9db2u);
         if(em71_air)put(p+0x5c4,0x3dba5e36u);
+        /* 4406E0[0] -> 25452C. The unarmed launch uses speed 0.13. */
+        if(opening_air)put(p+0x5c4,0x3e051eb8u);
         s->state1_phase=(grenade||body_air||em24_air||default_air||md2_jump_air||partner_air)?IMPACT:SCREEN_EFFECT;
     }
     if(s->state1_phase==SCREEN_EFFECT){
@@ -427,7 +430,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
         }
         if(!em71_air&&p[0x1867]<4)p[0x1867]++;
         if(em71_air)put(p+0x5c4,bits(mul(number(word(p+0x5c4)),1.1f)));
-        if (!em71_air && !em24_air && !default_air && !partner_air && (grenade || body_air || !init->heat[0x10]))
+        if (!em71_air && !em24_air && (!default_air||opening_air) && !partner_air && (grenade || body_air || !init->heat[0x10]))
           put(p + 0x5c4, bits(mul(number(word(p + 0x5c4)), (grenade || body_air) ? 1.1f : .7f)));
         if(!word(p+0x6ec)&&!word(p+0x6f0)&&!word(p+0x700)&&!word(p+0x704)){
             uint32_t random;
@@ -752,6 +755,9 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
             /* Original2721C4..21E0 calls4479C8+AC(10,NULL,1,0)
              * even for the spent R103 MD1 body. Its own issued flight
              * remains the owner; do not borrow a surviving actor's HP. */
+            const int opening_md1 = enemy&&s->pending_ai_pc==0x24f638&&s->runtime.entry==&enemy->entry&&
+                s->runtime.motion==&enemy->motion.motion&&enemy->entry.object.view.bytes==p&&
+                gh_opening_recoil_resource(&s->runtime.motion->b)&&gh_actor_motion_bound_md1_recoil(s->runtime.motion);
             const int wake_md1 = enemy && s->pending_ai_pc == 0x24f638 &&
                                  s->runtime.entry == &enemy->entry && enemy->entry.object.view.bytes == p &&
                                  s->runtime.motion == &enemy->motion.motion &&
@@ -776,14 +782,14 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
                              gh_enemy_late_boss_19_retained(enemy, s->player);
             if ((!transform && !r103_arena_boss(&enemy->entry) &&
                  !r200_shockwave_recoil_actor(&enemy->entry, p) && !west && !em0a && !live_default &&
-                 !arena && !r104 && !late && !wave && !r102_wall && !wake_md1) ||
+                 !arena && !r104 && !late && !wave && !r102_wall && !wake_md1 && !opening_md1) ||
                 !report.attributes || report.attribute_bytes < 8 || (word(report.attributes + 4) & 2u))
               return stop(s, 0x2722a0, GH_ACTOR_MOTION_UNSUPPORTED);
             float facing;
             if(gh_id_angle_reference_001f7d48(sub(yaw,number(word(p+0x104))),&facing))
                 return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
             const unsigned wall_before=half(p+0x54a);
-            if(transform||em0a||live_default||r104||wave||r102_wall||wake_md1){
+            if(transform||em0a||live_default||r104||wave||r102_wall||wake_md1||opening_md1){
                 const gh_actor_motion_status status=direct_damage_0028fb88(s,p,10,0);
                 if(status)return status;
             }else{
@@ -1646,7 +1652,9 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
     if(north&&(!s->wait_resource.owner||!registered_north_wall_motion(s,p)||
        ((s->state1_phase==BIND||s->state1_phase==RECOVER_BIND)&&s->substate67_motion.complete)))
         return stop(s,0x2508d8,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int both_faces=default_lethal||em0a||transform||north||r104;
+    const int opening_wall=enemy&&gh_actor_motion_md1_wall_resource(&motion->b)&&
+        gh_opening_recoil_resource(&motion->b);
+    const int both_faces=default_lethal||em0a||transform||north||r104||opening_wall;
     if(s->state1_phase==ENTER){
         const int em00=registered_em00_wall_motion(s,p);
         if((!transform&&!r103_arena_boss(entry)&&!r200&&!both_faces&&!em00)||
@@ -1654,7 +1662,7 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
            (!r200&&!default_lethal&&!r104&&!positive_hp(p))||p[0x2f6]<2||p[0x2f6]>5)
             return stop(s,0x2508d8,GH_ACTOR_MOTION_UNSUPPORTED);
         /* 250914 restores the per-frame protection before dispatching. */
-        if(em00||transform||north||r104||late_wall||r103_arena_boss(entry))put(p+0x16d0,word(p+0x16d0)|0x1000u);
+        if(em00||transform||north||opening_wall||r104||late_wall||r103_arena_boss(entry))put(p+0x16d0,word(p+0x16d0)|0x1000u);
         switch(p[0x2f6]){
             case 2:s->state1_phase=BIND;break;
             case 3:s->state1_phase=SAMPLE;break;
@@ -2090,6 +2098,12 @@ static int r103_wave_md1_air_owner(const gh_enemy202_move *s, const uint8_t *p)
 static int attached_air_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(r103_wave_md1_air_owner(s,p))return 1;
+    if (s->enemy && s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
+        s->runtime.timers == &s->enemy->timers && s->runtime.entry->object.view.bytes == p &&
+        gh_opening_escape_resource(&s->runtime.motion->b))
+      return !s->enemy->timers.held && !s->enemy->timers.loose && !s->enemy->timers.room_weapon_handle &&
+             !s->enemy->timers.room_weapon_factory && !invalid_registered_motion_witness(s) &&
+             same_wait_resource(s, s->runtime.entry) && registered_own_motion_resource(s);
     const gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_entry *entry=s->runtime.entry;
     if(!enemy||entry!=&enemy->entry||s->runtime.motion!=&enemy->motion.motion||
@@ -2172,6 +2186,9 @@ static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
     }
     if(word(p+0x564)==0x203){
         if(!attached_air_owner(s,p))return 0;
+        if(!p[0x2f6]&&gh_opening_escape_resource(&s->runtime.motion->b))
+           return !p[0x436]&&!half(p+0x3ac)&&completed_registered_motion_call(s,0,10,0)&&
+               bound_recovery_row(s,0x3cc);
         if(p[0x2f6])return gh_actor_motion_bound_em00_air_recovery(s->runtime.motion);
         const gh_actor_motion *m=s->runtime.motion;
         float next;
@@ -2238,7 +2255,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     const int card=word(p+0x564)==0x227||
         (entry->request.dependency_kind==0x200&&entry->request.dependency_flags==1);
     const int attached=!devil&&word(p+0x564)==0x203;
-    const int wave_md1=attached&&r103_wave_md1_air_owner(s,p);
+    const int wave_md1=attached&&(r103_wave_md1_air_owner(s,p)||gh_opening_escape_resource(&motion->b));
     const int em11 = r605_em11_air_owner(s, p);
     const int r104 = registered_r104_air_owner(s, p);
     if (gh_enemy203_is_r104_entry(&entry->request, work->room) && !r104)
@@ -3397,7 +3414,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
                bound_recovery_row(s, p[0x2f6] == 2 ? 0x630 : 0x5c0))) &&
              (p[0x2f6] == 2 || p[0x2f6] == 3) && !p[0x2f7]);
         const int stamp8_square=r100_stamp8_square_front(s,p);
-        if (!(r301_em71_square4_owner(s,p) || registered_r702_take19_wall(s, p) || registered_r702_lethal19_recoil(s, p) ||
+        if (!((stamp19&&gh_opening_recoil_resource(&s->runtime.motion->b)) ||
+              r301_em71_square4_owner(s,p) || registered_r702_take19_wall(s, p) || registered_r702_lethal19_recoil(s, p) ||
               registered_late19_wall(s, p) || registered_r804_lethal19_recoil(s, p) ||
               r602_front_hurt(s,p) ||
               (dependency == 0x256 &&

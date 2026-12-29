@@ -9,6 +9,7 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r200_square.h"
 #include "game_actor_motion_r103_md2_jump_air.h"
+#include "game_actor_motion_r100_launch.h"
 #include "game_actor_motion_r103_twin_death.h"
 #include "game_enemy_r700_body_air.h"
 #include "game_actor_motion_r301_em71_square4.h"
@@ -435,7 +436,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
      gh_enemy_r700_grenade_retained((const gh_enemy_actor *)(const void *)model->enemy_entry))
    return admitted | 8u;
  if(gh_r103_twin_dead_bound(s))return admitted|8u;
- if(gh_r103_jump_air_bound(s))return admitted|8u;
+ if(gh_r103_jump_air_bound(s)||gh_opening_air_bound(s))return admitted|8u;
  /* 254450 raises434:8 on the issued native208/21C flight and floor C1. */
  if(half(p+0x2f4)==0x801&&p[0x2f7]==1&&p[0x2f6]<=5&&
     gh_r203_partner_air_row(s))return admitted|8u;

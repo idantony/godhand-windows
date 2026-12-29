@@ -111,7 +111,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
      * Validate its source without switching the receiver to MD2's B54. */
     const int issued_om307 = effect == 0x53 && registered_em0a_om307_contact(enemy, body, source);
     const int registered_om307 =
-        issued_om307 && !(r100_stamp19(enemy, p) && word(p + 0x16d0) == 0x04210002u);
+        issued_om307 && !(r100_stamp19(enemy, p) && (word(p + 0x16d0) == 0x04210002u || word(p + 0x16d0) == 0x04201002u));
     const int om307 = effect == 0x53 && (issued_om307 || r100_om307_contact(enemy, body, source));
     /* R100's original stamp19 MD1 and stamp20 MD0 both retain the
      * default counter selector. Their registered A-box source is identical;
@@ -120,7 +120,25 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
                                    ((r100_stamp20(enemy, p) && entry->request.dependency_kind == 0x200) ||
                                     (r100_stamp19(enemy, p) && entry->request.dependency_kind == 0x203)) &&
                                    gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model);
-    const int om_fall_retake=om307&&rank==1&&registered_om307_fall_retake(enemy,call,registered_om307);
+    /* A wall impact can break the adjacent OM307. Its A box reaches
+     * 20B9B0 on the wall's 578 SEQ4 before the next Move. Check the
+     * original strike and wall loss on entry, the new Give53 debit on retry. */
+    const int wall_take =
+        issued_om307 && rank == 1 && r100_stamp19(enemy, p) && entry->request.dependency_kind == 0x203 &&
+        word(p + 0x16d0) == 0x04201002u && word(p + 0x16d4) == 0x08000000u && p[0x17bc] == 1 &&
+        p[0x17bd] == 1 && p[0x17c3] <= 1 && !enemy->timers.held && !enemy->timers.room_weapon_handle &&
+        !word(p + 0x6ec) && !word(p + 0x16c4) && owned_reaction_invocation(enemy) &&
+        arena_motion_sample_flags(&enemy->motion.motion, p, 0x578, 3, 2u * p[0x17c3], 1, 4) &&
+        (call->phase == 0 ? (word(p + 0x2f4) == 0x30401u && !word(p + 0x54c) && half(p + 0x54a) > 10 &&
+                             word(p + 0x17b4) == 25 && word(p + 0x17ac) == half(p + 0x548) &&
+                             word(p + 0x17ac) == half(p + 0x54a) + 35u)
+                          : (call->phase <= 12 && call->effect == 0x53 && word(p + 0x54c) == 0x40400000u &&
+                             word(p + 0x17b4) == 10 && word(p + 0x17ac) == half(p + 0x54a) + 10u &&
+                             word(p + 0x17ac) + 35u == half(p + 0x548) &&
+                             (call->phase < 5 ? word(p + 0x2f4) == 0x30401u
+                                              : call->reacted && word(p + 0x2f4) == 0xa01u)));
+    const int om_fall_retake =
+        wall_take || (om307 && rank == 1 && registered_om307_fall_retake(enemy, call, registered_om307));
     /* SAME registered zero-power scenery source proof used by the existing
      * impact service; the current counter branch is certified separately. */
     const int scenery_counter_source=enemy&&effect==0x2e&&
