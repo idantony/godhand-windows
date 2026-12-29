@@ -3108,10 +3108,40 @@ static int arena_md2_recovery_actor(const gh_enemy202_move *s,const uint8_t *p,s
  return 1;
 }
 
+/* 20B630 has refunded a real Take. The old get-up proves the
+ * transition only until the new 259A88 call starts. The pending
+ * call or the issued B2C/B34 owns every subsequent update. */
+static int registered_md2_rise_counter(const gh_enemy202_move *s, const uint8_t *p, int tail)
+{
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
+  if (!s->enemy || e != &s->enemy->entry || p != e->object.view.bytes || m != &s->enemy->motion.motion ||
+      !gh_actor_motion_registered_em0a_resource(&m->b) ||
+      !gh_enemy_entry_model_has_registered_resource(m->b.model) || !positive_hp(p) || !word(p + 0x17b4) ||
+      word(p + 0x17ac) != half(p + 0x54a) || word(p + 0x17ac) > half(p + 0x548) ||
+      invalid_registered_motion_witness(s) ||
+      (!tail && (half(p + 0x2f4) != 0x1401u || p[0x2f6] > 1 || p[0x2f7])))
+    return 0;
+  if (tail || p[0x2f6])
+    return completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
+           (bound_recovery_row(s, 0xb2c) || bound_recovery_row(s, 0xb34));
+  if (word(p + 0x17c4) != UINT32_MAX || half(p + 0x17c8) || p[0x1866])
+    return 0;
+  if (s->substate67_motion.active) {
+    const size_t row = half(p + 0x3ac) & 0x200u ? 0xb2c : 0xb34;
+    return s->pending_ai_pc == 0x259a88 && s->substate67_stage == 230 &&
+           gh_actor_motion_matches_pending_enemy_call(e, &s->substate67_motion, m, row, row + 4, 0, 3,
+                                                      2u * p[0x17c3], 1);
+  }
+  return gh_enemy_md2_issued_getup(s->enemy);
+}
+
 /* The ordinary 20A entry in 443170 selects 259C08. The 20B630
  * recovery keeps the prior get-up bound until the new 2A8578 call. */
 static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
 {
+ if (registered_md2_rise_counter(s, p, tail))
+   return 1;
  const gh_actor_motion *m=s->runtime.motion;
  const int carrier=s->enemy&&s->runtime.entry==&s->enemy->entry&&m==&s->enemy->motion.motion&&
     gh_enemy_entry_model_is_r101_md2_carrier(m->b.model);
@@ -15036,11 +15066,10 @@ static int registered_unarmed_em0a_attack(const gh_enemy202_move *s,const uint8_
        s->enemy->timers.room_weapon_factory||!registered_own_motion_resource(s))return 0;
     if(s->pending_ai_pc==0x231ac0||s->pending_ai_pc==0x232500){
         const int reverse=s->pending_ai_pc==0x231ac0;
-        const uint16_t row=reverse?0x8fc:0x8f0;
         if(half(p+0x2f4)!=(reverse?0x4400:0x4500)||p[0x17c3]>1)return 0;
         if(!p[0x2f6])return 1;
         return registered_motion_invocation(s,0,reverse?3:10,2u*p[0x17c3],0,1)&&
-            bound_attack_pair(s,&row,1);
+            gh_md2_issued_strike(s->runtime.motion, word(p + 0x2f4)) != NULL;
     }
     if(s->pending_ai_pc!=0x21a538||half(p+0x2f4)!=0x1500)return 0;
     if(!p[0x2f6])return 1;

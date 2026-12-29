@@ -3,6 +3,24 @@
 #include <stdint.h>
 #include <string.h>
 
+/* 23BC30/23C9F8 use the same six recovery pairs. Only 6B
+ * can issue the final three. After a Take, the old action is gone
+ * but the issued pair still has to belong to this resource. */
+static inline unsigned gh_md2_wait_pair(const uint8_t *data, size_t bytes, size_t motion, size_t sequence,
+                                        int six_c)
+{
+  const unsigned end = six_c ? 0xbb4 : 0xbcc;
+  if (!data || bytes < end)
+    return 0;
+  for (unsigned row = 0xb84; row < end; row += 8) {
+    uint32_t pair[2];
+    memcpy(pair, data + row, sizeof(pair));
+    if (pair[0] == motion && pair[1] == sequence)
+      return row;
+  }
+  return 0;
+}
+
 /* MD1 has five short attacks. A second SEQ exists only on the rows
  * selected twice by the original dispatcher. Resolve by both offsets:
  * mode, HP and meter can all change while the clip remains bound. */

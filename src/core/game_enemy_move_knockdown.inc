@@ -1547,6 +1547,8 @@ static int registered_transform_flip(const gh_enemy202_move *s,const uint8_t *p)
  * invocation itself before resuming it, without rolling a second time. */
 static int registered_md2_flip_retry(const gh_enemy202_move *s,const uint8_t *p)
 {
+ if (registered_md2_rise_counter(s, p, 0))
+   return 1;
  const gh_enemy_entry *e=s->runtime.entry;
  const gh_actor_motion_call *c=&s->substate67_motion;
  const gh_actor_motion *m=s->runtime.motion;

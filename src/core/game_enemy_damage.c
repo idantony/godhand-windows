@@ -1193,6 +1193,22 @@ static size_t md2_getup_row(const gh_enemy_actor *enemy)
 static int arena_motion_sample(const gh_actor_motion *,const uint8_t *,size_t,unsigned,unsigned,unsigned);
 static int arena_motion_sample_flags(const gh_actor_motion *,const uint8_t *,size_t,unsigned,unsigned,unsigned,unsigned);
 
+/* 257D80 has already sampled the get-up. A grounded counter uses
+ * that sample before 2740D8 can select the next motion's mirror. */
+int gh_enemy_md2_issued_getup(const gh_enemy_actor *enemy)
+{
+  if (!enemy || !enemy->entry.object.view.bytes || enemy->entry.object.view.size < 0x17c4 ||
+      !owned_reaction_invocation(enemy))
+    return 0;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const size_t row = md2_getup_row(enemy);
+  if (!row || p[0x17c3] > 1 || (word(p + 0x16d0) & 0x80e020u) || (word(p + 0x16d4) & 0x180040u) ||
+      !(m->sequence_time >= 0 && m->sequence_time < m->motion.frames))
+    return 0;
+  return arena_motion_sample_flags(m, p, row, 10, 2u * p[0x17c3], 2, row == 0xb0c ? 8 : 0x208);
+}
+
 /* 257AC4 can issue any of the three get-ups. The grounded Give12
  * and 253DE8 both see the same completed sample, even after 20B630
  * selects 0701 and before the fall replaces the get-up. */
@@ -1204,18 +1220,9 @@ int gh_enemy_md2_grounded_getup(const gh_enemy_actor *enemy,unsigned rank)
          gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b)) ||
         (rank == 2 && enemy->entry.b.work->room == 0x105) ||
         (rank == 5 && gh_enemy_entry_model_is_r101_md2_carrier(&enemy->entry.initialize.model.model))) ||
-      !enemy->entry.b.init || enemy->entry.b.init->heat[0x10] || !owned_reaction_invocation(enemy))
+      !enemy->entry.b.init || enemy->entry.b.init->heat[0x10] || !gh_enemy_md2_issued_getup(enemy))
     return 0;
-  const uint8_t *p = enemy->entry.object.view.bytes;
-  const gh_actor_motion *m = &enemy->motion.motion;
-  const size_t row = md2_getup_row(enemy);
-  if (!row || !p || enemy->entry.object.view.size < 0x17c4 || (word(p + 0x16d0) & 0x80e020u) ||
-      (word(p + 0x16d4) & 0x180040u) || !(m->sequence_time >= 0 && m->sequence_time < m->motion.frames))
-    return 0;
-  /* 257D80 retains the issued mirror on both EM02 placements.
-  * The rank-five carrier remains limited to its unmirrored rise. */
-  const unsigned mirror = rank == 5 ? 0u : 2u * p[0x17c3];
-  return mirror <= 2 && arena_motion_sample_flags(m, p, row, 10, mirror, 2, row == 0xb0c ? 8 : 0x208);
+  return rank != 5 || !enemy->entry.object.view.bytes[0x17c3];
 }
 
 
@@ -6063,6 +6070,32 @@ const gh_md2_attack_track *gh_md2_attack_pair(const uint8_t *resource, size_t si
       return &gh_md2_attacks[i];
   }
   return NULL;
+}
+
+/* 231AC0 and 232500 also use the two-column attack format.
+ * prior is zero after the interrupt has already changed the action.
+ * Keep the reverse strike outside 21A538's selectable short attacks. */
+const gh_md2_attack_track *gh_md2_issued_strike(const gh_actor_motion *m, uint32_t prior)
+{
+  static const gh_md2_attack_track reverse = {0x8fc, 61, 4};
+  if (!m || !m->sequence_valid || !m->b.resource)
+    return NULL;
+  const uint8_t *data = m->b.resource;
+  const size_t bytes = m->b.resource_bytes;
+  if (m->blend_frames == 3 && (!prior || prior == 0x14400u)) {
+    const size_t row = reverse.row;
+    if (bytes < row + 12 || m->motion.offset != word(data + row) || m->motion.frames != reverse.frames ||
+        (m->sequence_offset != word(data + row + 4) && m->sequence_offset != word(data + row + 8)) ||
+        m->sequence_offset > bytes || bytes - m->sequence_offset < 4 ||
+        memcmp(data + m->sequence_offset, "SEQ\0", 4))
+      return NULL;
+    return &reverse;
+  }
+  const gh_md2_attack_track *t = gh_md2_attack_pair(data, bytes, m->motion.offset, m->sequence_offset);
+  return t && t->frames == m->motion.frames && m->blend_frames == 10 &&
+                 (!prior || prior == 0x11500u || (prior == 0x14500u && t->row == 0x8f0))
+             ? t
+             : NULL;
 }
 
 /* Give07 can exhaust an enemy turning on 830 or starting 93C or 8CC.
@@ -13328,8 +13361,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int refunded19 = call->phase == 5 && !call->reacted && call->effect == 0x19 && effect == 0x19 &&
                            call->counter.owner == &enemy->entry && call->counter.phase == 2 &&
                            word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8) && p[0x17bf] < 3;
+    const int recovered_rise = call->phase == 5 && !call->reacted && call->effect == effect &&
+                                !call->counter.owner && word(p + 0x2f4) == 0x1401u;
     const int opening_skill=rank==1&&source==player&&opening_skill_take(enemy,player,effect,
-        refunded19 ? OPENING_REFUND : call->phase < 3 ? OPENING_NEW :
+        (refunded19 || recovered_rise) ? OPENING_REFUND : call->phase < 3 ? OPENING_NEW :
         call->phase == 5 && call->reacted ? OPENING_REACTION : OPENING_PAID);
     const int back_circle=back_circle_contact(enemy,player,effect)||(opening_skill&&effect==0xf);
     const int twin_command=(effect==0x22||effect==0x1c)&&r103_boss_player_strike_target(enemy,p);
@@ -14675,6 +14710,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if (call->phase == 3) {
         const uint16_t flags = half(p + 0x3ac);
         const uint32_t behavior = word(p + 0x16d0), status = word(p + 0x16d4);
+        if (opening_skill && (flags & 8u) && unarmed_ground_rise(enemy, p, effect))
+          return grounded_hit(&enemy->entry, call, rank, effect, 0, frontier);
         if (opening_skill && !half(p + 0x54a)) {
           const int airborne = (flags & 4u) != 0;
           if (!gh_enemy_hit_reaction(enemy->entry.b.boot_elf, enemy->entry.b.boot_elf_bytes, effect, p,

@@ -327,6 +327,110 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
   const gh_title_player_view *source=NULL;
   CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
     death_half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12);
+  /* Keep the published source, target and issued get-up. Substitute
+   * the Give19 fields to exercise both exits of 20B630. The back-facing
+   * case is intentional. 20B05C only checks angles for a guard. */
+  for (unsigned success = 0; success < 2; ++success)
+    for (unsigned bad = 0; bad < 6; ++bad) {
+      memcpy(actor, expected_actor, actor_bytes);
+      *motion = bound_motion;
+      memcpy(body->bytes + 0x44, &(uint32_t){0x19000a}, 4);
+      memcpy(body->bytes + 0x4c, &(uint32_t){10}, 4);
+      const unsigned maximum = death_half(actor + 0x548);
+      CHECK(maximum > 22);
+      const unsigned balance = maximum - 12;
+      memcpy(actor + 0x54a, &(uint16_t){(uint16_t)balance}, 2);
+      memcpy(actor + 0x17ac, &(uint32_t){maximum}, 4);
+      memcpy(actor + 0x16d0, &(uint32_t){0x04200002}, 4);
+      memcpy(actor + 0x16d4, &(uint32_t){0x08000000}, 4);
+      memcpy(actor + 0x3ac, &(uint16_t){profile ? 0x208 : 8}, 2);
+      memcpy(actor + 0x760, &(float){1.8f}, 4);
+      memset(actor + 0x54c, 0, 4);
+      memset(actor + 0x770, 0, 4);
+      memset(actor + 0x1740, 0, 4);
+      memset(actor + 0x1734, 0, 4);
+      memset(actor + 0x17cc, 0, 4);
+      memset(actor + 0x17ca, 0, 2);
+      memset(actor + 0x17a4, 0, 8);
+      actor[0x1866] = 7;
+      memset(init->heat + 4, 0, 4);
+      init->heat[0x10] = 0;
+      gh_game_mt expected;
+      uint32_t draw;
+      for (unsigned seed = 0;; ++seed) {
+        CHECK(seed < 512);
+        gh_game_mt_seed_0030f2b0(&init->random, seed);
+        expected = init->random;
+        CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+        if (((draw & 7u) == 0) == success)
+          break;
+      }
+      const gh_game_mt before = init->random;
+      if (bad == 1)
+        ++motion->original_call.candidate_offset;
+      if (bad == 2)
+        motion->original_call.release_previous = 0;
+      if (bad == 3)
+        actor[0x17ac]--;
+      if (bad == 4)
+        body->bytes[0x4c]++;
+      if (bad == 5)
+        actor[0x3ac] ^= 0x10;
+      gh_enemy202_hit_call hit = {0};
+      uint32_t pc = 0;
+      status = gh_enemy202_hit_0020a178(&hit, enemy, &player->view, 1, &pc);
+      if (bad) {
+        CHECK(status && !hit.phase && death_half(actor + 0x54a) == balance && !word(init->heat + 4) &&
+              !memcmp(&before, &init->random, sizeof(before)));
+        continue;
+      }
+      if (status)
+        fprintf(stderr, "MD2 ground strike row%zX flags%X side%u pc%X phase%u\n", row,
+                death_half(actor + 0x3ac), mirror, pc, hit.phase);
+      CHECK(!status && hit.phase == 5 && hit.reacted == !success && word(actor + 0x17ac) == balance &&
+            word(actor + 0x17b4) == 10 && word(actor + 0x17a4) == 10 && word(actor + 0x17a8) == 10 &&
+            word(actor + 0x2f4) == (success ? 0x1401u : 0x10d01u) &&
+            death_half(actor + 0x54a) == (success ? balance : balance - 10) &&
+            word(actor + 0x54c) == (success ? 0x40a00000u : 0x40400000u) &&
+            actor[0x1866] == (success ? 0 : 7) && !memcmp(&expected, &init->random, sizeof(expected)) &&
+            !memcmp(motion, &bound_motion, sizeof(bound_motion)));
+      CHECK(!gh_enemy202_hit_0020a178(&hit, enemy, &player->view, 1, &pc) && word(actor + 0x17a4) == 10 &&
+            !memcmp(&expected, &init->random, sizeof(expected)));
+      if (success && !mirror) {
+        /* The retained get-up issues a new flip exactly once. Select from
+     * the old SEQ200, then keep the pair even if release is suspended. */
+        const size_t flip_row = profile ? 0xb2c : 0xb34;
+        CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+        gh_enemy202_move flip = {.stage = 8, .damage = hit};
+        const unsigned attempts = probe.attempts;
+        memset(actor + 0x570, 0, 8);
+        probe.reject = 1;
+        for (unsigned retry = 0; retry < 2; retry++) {
+          status = gh_enemy202_move_00208be0(&flip, enemy, &player->view, elf, elf_size);
+          if (flip.frontier != 0x306200)
+            fprintf(stderr, "Ground flip row%zX retry%u pc%X phase%u stage%u\n", row, retry, flip.frontier,
+                    flip.state1_phase, flip.substate67_stage);
+          CHECK(status && flip.frontier == 0x306200 && probe.attempts == attempts + 1 + retry &&
+                flip.substate67_motion.active && !flip.substate67_motion.complete &&
+                flip.substate67_motion.motion_offset == word(saved_resource.bytes + flip_row) &&
+                flip.substate67_motion.candidate_offset == word(saved_resource.bytes + flip_row + 4) &&
+                flip.substate67_motion.flags == 2u * (draw & 1u) &&
+                !memcmp(&expected, &init->random, sizeof(expected)));
+        }
+        probe.reject = 0;
+        CHECK(gh_enemy202_move_00208be0(&flip, enemy, &player->view, elf, elf_size) &&
+              flip.frontier == 0x157c18 && flip.substate67_motion.complete &&
+              word(actor + 0x2f4) == 0x11401 &&
+              motion->motion.offset == word(saved_resource.bytes + flip_row) &&
+              death_half(actor + 0x54a) == balance && !memcmp(&expected, &init->random, sizeof(expected)));
+      }
+      if (!success) {
+        CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+        CHECK(!gh_enemy202_hit_stun_0028ed28(enemy, &pc) && word(actor + 0x5b4) == (15u << (draw & 1u)) &&
+              !memcmp(&expected, &init->random, sizeof(expected)));
+      }
+    }
+  memcpy(body->bytes, saved_body, body->size);
   for(unsigned arm=0;arm<4;++arm)for(unsigned bad=0;bad<8;++bad){
    memcpy(actor,expected_actor,actor_bytes);*motion=bound_motion;
    const unsigned initial=arm==3?17:5;

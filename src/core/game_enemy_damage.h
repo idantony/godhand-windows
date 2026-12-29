@@ -165,6 +165,7 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *);
 typedef struct {uint16_t row,frames,intervals;} gh_md2_attack_track;
 extern const gh_md2_attack_track gh_md2_attacks[8];
 const gh_md2_attack_track *gh_md2_attack_pair(const uint8_t *resource, size_t size, size_t motion, size_t sequence);
+const gh_md2_attack_track *gh_md2_issued_strike(const gh_actor_motion *motion, uint32_t prior);
 int gh_enemy_md2_heat_reaction(const gh_enemy_actor *,const gh_title_player_view *player);
 int gh_enemy_em0a_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_r101_em0f_kick_post(const gh_enemy_actor *,const gh_title_player_view *);

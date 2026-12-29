@@ -3,6 +3,7 @@
 #include "game_enemy_actor.h"
 
 int gh_enemy_r105_md2_interrupted_melee(const gh_enemy_actor *);
+int gh_enemy_md2_issued_getup(const gh_enemy_actor *);
 int gh_enemy_md2_grounded_getup(const gh_enemy_actor *,unsigned rank);
 /* Validate the retained 930 Take after the Move timer sweep. */
 int gh_enemy_r102_md4_square_recoil(const gh_enemy_actor *,const gh_title_player_view *);

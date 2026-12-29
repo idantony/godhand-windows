@@ -897,6 +897,8 @@ static int registered_em0a_heavy_recoil(const gh_enemy202_move *s,const uint8_t 
     return s->wait_resource.owner&&same_wait_resource(s,&s->enemy->entry)&&
         (!s->pending_ai_pc||s->pending_ai_pc==0x24f638);
  }
+ if (!p[0x2f6] && word(p + 0x17b4) == 25)
+   return registered_unarmed_launch(s, p);
  if(!p[0x2f6])return word(p+0x17b4)==20?
     (s->damage.effect==0x2f&&gh_enemy_registered_charge_body_take(s->enemy)):
     gh_enemy_registered_roulette_shockwave_take(s->enemy);

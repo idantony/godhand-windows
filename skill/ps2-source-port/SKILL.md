@@ -439,6 +439,14 @@ motion and sequence pair, HP and the next RNG state. Check the following
 update too. A validator for a fresh bind should reject a retained clip.
 Use the existing continuation path for that clip.
 
+For an attack that interrupts another action, separate the AI's selection
+rules from the animation already issued. Share the resource-pair decoder
+across damage, movement and playback. Apply a facing or timer condition
+only to the original branch that reads it. Exercise both sides of expiry
+and pause the transition during release of the old animation. Verify the
+retry accepts the same owner and arguments, rejects a replacement and
+does not repeat a debit, refund, sound or random draw.
+
 Before adding a room or placement check, find the original read that
 controls the branch. Keep scenario conditions in the script that owns
 them. In a shared service prefer the registered owner, issued resource

@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_R702_NATIVE_H
 #define GH_GAME_ACTOR_MOTION_R702_NATIVE_H
 #include "game_actor_motion.h"
+#include "game_enemy_recovery_rows.h"
 #include "game_enemy_placement_flags.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
@@ -250,9 +251,8 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
     /*43AC7C/43AF0C map20D to23BC30/23C9F8, the real MD2 tables. */
     if ((state == 0x6b00 || state == 0x6c00) && phase <= 1 && !variant && blend == 10 && p[0x17c3] <= 1 &&
         flags == 2u * p[0x17c3])
-      for (unsigned row = 0xb84; row < (state == 0x6c00 ? 0xbb4u : 0xbccu); row += 8)
-        if (gh_r702_pair(b, motion, sequence, row))
-          return 1;
+      if (gh_md2_wait_pair(b->resource, b->resource_bytes, motion, sequence, state == 0x6c00))
+        return 1;
     if (state == 0 && !variant && phase <= 3 && blend == 10)
       return gh_r702_pair(b, motion, sequence, 0x828) || gh_r702_pair(b, motion, sequence, 0x830);
     if (phase <= 1) {

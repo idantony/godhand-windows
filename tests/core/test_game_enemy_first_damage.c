@@ -4,6 +4,7 @@
 #include "game_camera_projection.h"
 #include "game_enemy_ems.h"
 #include "game_enemy_hit_reaction.h"
+#include "game_enemy_recovery_rows.h"
 #include "game_enemy_finalize.h"
 #include "game_enemy_solids.h"
 #include "game_enemy_motion.h"
@@ -161,6 +162,17 @@ static int check_enemy_hit_dispatch(const uint8_t *elf, size_t elf_size)
     const uint32_t target = gh_enemy_live_target(elf, elf_size, effect);
     CHECK(gh_enemy_standing_action(target, effect, standing[i].dependency, 0x01030701u,
                                    standing[i].sequence, standing[i].stunned) == standing[i].expected);
+  }
+  /* Exercise the shared row reader with distinct synthetic offsets.
+   * Six pairs belong to both waits, the final three to 6B only. */
+  uint8_t waits[0xbcc] = {0};
+  for (uint32_t row = 0xb84; row < sizeof(waits); row += 8) {
+    const uint32_t pair[] = {row + 16, row + 20};
+    memcpy(waits + row, pair, sizeof(pair));
+    CHECK(gh_md2_wait_pair(waits, sizeof(waits), pair[0], pair[1], 0) == row);
+    CHECK(gh_md2_wait_pair(waits, sizeof(waits), pair[0], pair[1], 1) == (row < 0xbb4 ? row : 0));
+    CHECK(!gh_md2_wait_pair(waits, sizeof(waits), pair[0], pair[1] - 8, 0));
+    CHECK(!gh_md2_wait_pair(waits, sizeof(waits) - 1, pair[0], pair[1], 0));
   }
   /* A Give selects one of the original grounded labels. The target,
    * not the sender, decides whether to retain, turn, restart or fall through. */

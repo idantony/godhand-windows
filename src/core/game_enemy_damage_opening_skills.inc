@@ -75,14 +75,13 @@ static int unarmed_strike_interrupt(const gh_actor_motion *m, const uint8_t *p, 
   const unsigned seq = half(p + 0x3ac);
   if (dependency != 0x20a && unarmed_standing_sample(m, p, reacted))
     return 1;
-  if ((!reacted && word(p + 0x2f4) != 0x11500u) || word(p + 0x16d0) != 0x04200002u ||
+  if ((!reacted && dependency != 0x20a && word(p + 0x2f4) != 0x11500u) ||
+      word(p + 0x16d0) != 0x04200002u ||
       (word(p + 0x16d4) != 0x08000400u && (!reacted || word(p + 0x16d4) != 0x08000000u)) || (seq & 0x12cu))
     return 0;
   if (dependency == 0x20a) {
-    const gh_md2_attack_track *track =
-        gh_md2_attack_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset);
-    return track && m->sequence_valid && m->motion.frames == track->frames && m->blend_frames == 10 &&
-           m->flags == 2u * p[0x17c3] && completed_interval_mask(m, p, track->intervals, seq);
+    const gh_md2_attack_track *track = gh_md2_issued_strike(m, reacted ? 0 : word(p + 0x2f4));
+    return track && m->flags == 2u * p[0x17c3] && completed_interval_mask(m, p, track->intervals, seq);
   }
   return !(seq & ~0x8d0u) &&
          (dependency == 0x200 ? md0_strike_sample(m, p, seq) : md1_strike_sample(m, p, seq));
@@ -103,6 +102,42 @@ static int unarmed_rise_interrupt(const gh_actor_motion *m, const uint8_t *p, in
         m->sequence_offset == word(m->b.resource + row + 4))
       return completed_interval_mask(m, p, -1, seq);
   return 0;
+}
+
+/* Match 257D80's issued pair after 257AC4 has already selected the
+ * get-up. A later hit must never repeat the row selection or its draw. */
+static int unarmed_ground_rise(const gh_enemy_actor *enemy, const uint8_t *p, unsigned effect)
+{
+  const gh_enemy_entry *entry = &enemy->entry;
+  const unsigned seq = half(p + 0x3ac);
+  if (!isfinite(number(p + 0x17cc)) || !gh_enemy_md2_issued_getup(enemy))
+    return 0;
+  /* A live recoil retains the whole get-up, including its current
+   * phase. A successful counter instead returns through 20B6F0. */
+  uint32_t action;
+  return gh_enemy_ground_action(entry->b.boot_elf, entry->b.boot_elf_bytes, effect, word(p + 0x564),
+                                half(p + 0x54a), word(p + 0x2f4), seq, &action) == GH_GROUND_RECOIL;
+}
+
+/* 20B02C selects the facing and timer check before any standing or
+ * depleted dispatch. Qualify the issued guard, not the spawn's AI mode. */
+static int unarmed_guard_interrupt(const gh_enemy_actor *enemy, const uint8_t *p, unsigned effect)
+{
+  const gh_enemy_entry *e = &enemy->entry;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const float timer = number(p + 0x173c);
+  if (word(p + 0x16d0) != 0x04202402u || word(p + 0x16d4) != 0x08000000u || !isfinite(timer) ||
+      number(p + 0x760) >= 1.5707964f ||
+      gh_enemy_switch_target(e->b.boot_elf, e->b.boot_elf_bytes, 0x430e20, 0x53, effect - 3u, 0x20b05c) !=
+          0x20b05c)
+    return 0;
+  /* An expired timer refunds the debit without a probe or a 7C cue. */
+  if (e->request.dependency_kind == 0x20a)
+    return timer <= 0 && arena_motion_sample(m, p, 0xb74, 3, 0, 0);
+  return timer > 0 && !word(p + 0x16c4) &&
+         (e->request.dependency_kind == 0x200
+              ? arena_motion_sample_flags(m, p, 0x39c, 3, 2u * p[0x17c3], 1, 0xc0)
+              : registered_em03_guard_sample(enemy, p));
 }
 
 /* Single-hit and refunded ledgers are distinct on both models. */
@@ -151,38 +186,56 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
   if (p[0x1650] != e->request.appearance || !gh_enemy_behavior_selectors(e, selectors) ||
       memcmp(p + 0x17b9, selectors + 1, 5) ||
       (effect == 8 && (!isfinite(number(p + 0x1740)) || !isfinite(number(p + 0x17cc)))) ||
-      !isfinite(number(p + 0x760)) || number(p + 0x760) > 1.5707964f || !isfinite(number(p + 0x5a8)) ||
+      !isfinite(number(p + 0x760)) || !isfinite(number(p + 0x5a8)) ||
       !(number(p + 0x1734) <= 0) || !(number(p + 0x1740) <= 0) || !(number(p + 0x17cc) <= 0))
     return 0;
   const unsigned state = word(p + 0x2f4), hp = half(p + 0x54a), saved = word(p + 0x17ac),
                  paid = word(p + 0x17b4);
-  const int depleted = !md0 && effect == 0x19 && stage != OPENING_REFUND &&
+  const int depleted = stage != OPENING_REFUND &&
                        (stage < OPENING_PAID ? hp && hp <= damage : !hp) && !e->b.init->heat[0x10] &&
                        !word(player->bytes + 0x5fc) && !(half(p + 0x3ac) & 0x12cu) &&
-                       !(word(p + 0x16d0) & 0x806020u) && !(word(p + 0x16d4) & 0x180040u);
+                       !(word(p + 0x16d0) & 0x806020u) && !(word(p + 0x16d4) & 0x180040u) &&
+                       gh_enemy_hit_action(e->b.boot_elf, e->b.boot_elf_bytes, effect, p, 0);
   if ((!hp && !depleted) || hp > half(p + 0x548))
     return 0;
   /* An active strike can overlap the same actor again once 54C has
      * expired. 20A524 refreshes 17AC immediately before 28FB88. */
   const unsigned maximum = half(p + 0x548);
   const int reacted = stage == OPENING_REACTION;
+  const int ground = md2 && (state == 0x10d01u || (stage == OPENING_REFUND && state == 0x1401u)) &&
+                     unarmed_ground_rise(enemy, p, effect);
   const int rise = !md2 && unarmed_rise_interrupt(m, p, reacted);
+  /* The wait and front hurt clips survive the frame reset of bit
+   * 04000000. A hit can arrive before the first AI update sets bit 2. */
+  const uint32_t live_behavior = word(p + 0x16d0) & ~0x04000002u;
+  const int wait = md2 && (reacted || state == 0x16b00u || state == 0x16c00u) &&
+                   (live_behavior == 0x00200400u || (reacted && live_behavior == 0x00200000u)) &&
+                   word(p + 0x16d4) == 0x08000000u && !half(p + 0x3ac) && m->blend_frames == 10 &&
+                   m->flags == 2u * p[0x17c3] && completed_interval_mask(m, p, -1, 0) &&
+                   gh_md2_wait_pair(m->b.resource, m->b.resource_bytes, m->motion.offset,
+                                    m->sequence_offset, !reacted && state == 0x16c00u);
   const int attack = unarmed_strike_interrupt(m, p, dependency, reacted);
   /* A fresh Give can land during a previous hurt clip after the
    * immunity timer expires. Authenticate the issued pair instead of
    * expecting the previous attack action or the previous power. */
-  const int flinch = md2 && (reacted || state == 0x10101u) && word(p + 0x16d0) == 0x04200002u &&
+  const int flinch = md2 && (reacted || state == 0x10101u) && live_behavior == 0x00200000u &&
                      word(p + 0x16d4) == 0x08000000u && md2_front_recoil_sample(m, p);
-  if (md2 && !attack && !flinch)
+  const int guard = effect == 0x19 && !word(player->bytes + 0x5fc) &&
+                    unarmed_guard_interrupt(enemy, p, effect);
+  if (md2 && !attack && !flinch && !ground && !guard && !wait)
     return 0;
-  /* 20B140 performs the selector probe even when 20CC1C will
-   * decline this effect. The pending 7C cue already owns the refund. */
-  const int guard = !word(p + 0x16c4) && effect == 0x19 && word(p + 0x16d0) == 0x04202402u && word(p + 0x16d4) == 0x08000000u &&
-                    (md0 ? arena_motion_sample_flags(m, p, 0x39c, 3, 2u * p[0x17c3], 1, 0xc0) :
-                           registered_em03_guard_sample(enemy, p)) && number(p + 0x173c) > 0 &&
-                    !word(player->bytes + 0x5fc);
-  if (stage == OPENING_REFUND)
-    return guard && state == 0x01006900u && paid == damage && hp == saved && saved > damage;
+  if (stage == OPENING_REFUND) {
+    if (hp != saved || paid != damage || saved <= damage)
+      return 0;
+    /* The sound can pause after the HP refund but before the guard
+     * clears its cue. Ground recovery commits these fields together. */
+    if (ground)
+      return state == 0x1401u && word(p + 0x54c) == 0x40a00000u && !p[0x1866] &&
+             word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8);
+    return guard && state == 0x01006900u && number(p + 0x173c) > 0;
+  }
+  if (guard && reacted)
+    return number(p + 0x173c) <= 0 && state == 0x6f00u && paid == damage && saved == hp && saved > damage;
   if (guard && state == 0x01016900u && stage < OPENING_PAID)
     return hp > damage && paid == damage && saved == hp;
   /* 20A524 replaces the previous balance just before 28FB88. A
@@ -196,11 +249,15 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
     } else {
       const int fresh = hp == maximum && !saved && !paid;
       const int refunded = paid && saved == hp && word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8);
-      if (!fresh && !refunded && !gh_enemy_paid_hit(p, paid))
+      /* 20B1E8 restores HP but leaves the queued sound fields alone. */
+      const int deflected = wait && saved == hp && paid && word(p + 0x17c4) == 1 && half(p + 0x17c8) == 0x2a;
+      if (!fresh && !refunded && !deflected && !gh_enemy_paid_hit(p, paid))
         return 0;
     }
   } else if (!gh_enemy_paid_hit(p, damage))
     return 0;
+  if (ground)
+    return !depleted;
   if (stage == OPENING_REACTION && state != (depleted ? gh_enemy_hit_action(e->b.boot_elf, e->b.boot_elf_bytes, effect, p, 0)
                                              : effect == 0x19  ? 0x101u
                                              : effect == 8   ? 0x801u
@@ -213,7 +270,7 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
     return 1;
   if (md0 && effect == 0x19)
     return 0; /* Dedicated critical and lethal launch ledger. */
-  if (attack || flinch)
+  if (attack || flinch || wait)
     return 1;
   if (md0)
     return 0;

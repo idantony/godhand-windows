@@ -1,14 +1,16 @@
 #ifndef GH_GAME_ACTOR_MOTION_R500_EM0E_WAIT_H
 #define GH_GAME_ACTOR_MOTION_R500_EM0E_WAIT_H
 #include "game_actor_motion_r500_em0e.h"
+#include "game_enemy_recovery_rows.h"
 #include "game_actor_motion_call.h"
 static inline unsigned gh_r500_em0e_wait_pair(const gh_actor_motion_bindings *b, size_t mot, size_t seq)
 {
   if (!gh_r500_em0e_resource(b))
     return 0;
   const unsigned dep = gh_r500_word(b->model->root.bytes + 0x564), md2 = dep == 0x20a || dep == 0x245;
-  const unsigned begin = md2 ? 0xb84 : 0x3c4, end = md2 ? 0xbcc : 0x3f4;
-  for (unsigned row = begin; row < end; row += 8)
+  if (md2)
+    return gh_md2_wait_pair(b->resource, b->resource_bytes, mot, seq, 0);
+  for (unsigned row = 0x3c4; row < 0x3f4; row += 8)
     if (mot == gh_r500_word(b->resource + row) && seq == gh_r500_word(b->resource + row + 4))
       return row;
   return 0;

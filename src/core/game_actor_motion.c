@@ -321,14 +321,18 @@ static int registered_em00_recoil_resource(const gh_actor_motion_bindings *b)
  const uint8_t *p=b->model->root.bytes;
  if(half(p+0x2f4)!=0x0301||p[0x2f6]>3||p[0x2f7]||
     !registered_unarmed_resource(b,0x200,0,0x570))return 0;
+ /* 20C49C and the depleted 20BC2C leaf both launch 0301. Keep
+  * 24F638's motion and effects on the same clamped payment. */
+ if (gh_enemy_paid_hit(p, 25) && half(p + 0x54a) < 0x8000 &&
+     gh_enemy_entry_model_is_default_counter(b->model) &&
+     gh_enemy_entry_model_has_registered_resource(b->model))
+   return 1;
  if(!half(p+0x54a))return rd(p+0x17b4)==80||
     (rd(p+0x17b4)==5&&rd(p+0x17ac)&&rd(p+0x17ac)<=5&&b->work&&b->work->room==0x101&&
      p[0x1650]==6&&gh_actor_motion_registered_md0_wave_counter(b));
  /* The live charge enters 24F638 with its registered body Take. Its
   * callbacks use this receiver's MD0 and the same default 548..568 rows. */
- return live_charge_receiver(b) ||
-        ((int16_t)half(p+0x54a)>0 && gh_enemy_paid_hit(p, 25) &&
-         gh_enemy_entry_model_is_default_counter(b->model) && gh_enemy_entry_model_has_registered_resource(b->model));
+ return live_charge_receiver(b);
 }
 
 int gh_actor_motion_registered_em00_recoil(const gh_actor_motion_bindings *b)
@@ -907,7 +911,9 @@ int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *b)
  const int exhausted=b->work&&(b->work->room==0x105||b->work->room==0x101)&&rd(p+0x17b4)==5&&p[0x17c3]<=1&&
     !half(p+0x54a)&&rd(p+0x17ac)>0&&rd(p+0x17ac)<=5&&!rd(p+0x6ec)&&
     !rd(p+0x6f0)&&!rd(p+0x700)&&!rd(p+0x704);
- return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7]&&(rd(p+0x17b4)==80||exhausted);
+ const int launch = gh_enemy_paid_hit(p, 25) && gh_actor_motion_registered_em0a_resource(b) &&
+                    gh_enemy_entry_model_has_registered_resource(b->model);
+ return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7]&&(rd(p+0x17b4)==80||exhausted||launch);
 }
 
 int gh_actor_motion_registered_em0a_resource(const gh_actor_motion_bindings *b)
@@ -1321,14 +1327,21 @@ static int registered_default_flip_motion(const gh_actor_motion_bindings *b,
    const size_t row = half(p + 0x3ac) & 0x200u ? 0xb2c : 0xb34;
    return motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4);
  }
- if((b->work->room==0x103||(b->work->room==0x105&&gh_actor_motion_registered_em0a_resource(b)&&
-     gh_enemy_entry_model_has_registered_resource(b->model)))&&
-    rd(p+0x564)==0x20a&&rd(p+0x2f4)==0x1401u&&
-    gh_effect_registered_em0a_charge_owner(b->model,&entry->object.view)){
-  const size_t row=half(p+0x3ac)&0x200u?0xb2c:0xb34;
-  return p[0x17c3]==1&&b->work==entry->b.work&&b->resource==entry->resource.bytes&&
-     b->resource_bytes==entry->resource.file_extent&&span(b->resource_bytes,row,8)&&
-     motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+ /* A refunded MD2 counter can replace a grounded get-up in any room.
+  * Keep the earlier standing-counter paths separate. */
+ const int md2_refund = b->model->root.size >= 0x17c4 && rd(p + 0x564) == 0x20a &&
+                        rd(p + 0x2f4) == 0x1401u && (half(p + 0x3ac) & 8u) && half(p + 0x54a) &&
+                        rd(p + 0x17ac) == half(p + 0x54a) && rd(p + 0x17b4) &&
+                        rd(p + 0x17b4) < rd(p + 0x17ac);
+ if ((b->work->room == 0x103 ||
+      ((b->work->room == 0x105 || md2_refund) && gh_actor_motion_registered_em0a_resource(b) &&
+       gh_enemy_entry_model_has_registered_resource(b->model))) &&
+     rd(p + 0x564) == 0x20a && rd(p + 0x2f4) == 0x1401u &&
+     gh_effect_registered_em0a_charge_owner(b->model, &entry->object.view)) {
+   const size_t row = half(p + 0x3ac) & 0x200u ? 0xb2c : 0xb34;
+   return p[0x17c3] == 1 && b->work == entry->b.work && b->resource == entry->resource.bytes &&
+          b->resource_bytes == entry->resource.file_extent && span(b->resource_bytes, row, 8) &&
+          motion == rd(b->resource + row) && candidate == rd(b->resource + row + 4);
  }
  const size_t row=half(p+0x3ac)&0x200u?0x618u:0x620u;
  if(p[0x17c3]==1&&!p[0x2f6]&&(half(p+0x3ac)&8u)&&gh_actor_motion_arena_landing_flip(b))
@@ -1710,11 +1723,7 @@ static int registered_em0a_movement_motion(const gh_actor_motion_bindings *b,siz
  /* 23C344 / 23D134 use the same 276468 mirror bit on the MD2
   * recovery tables. Only 6B has the last three pairs. */
  if(!arena&&blend==10&&(rd(p+0x2f4)==0x6b00||rd(p+0x2f4)==0x6c00)&&!rd(p+0x6ec)){
-  const size_t end=p[0x2f5]==0x6c?0xbb4:0xbcc;
-  if(b->resource_bytes<end)return 0;
-  for(size_t row=0xb84;row<end;row+=8)
-   if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
-  return 0;
+  return gh_md2_wait_pair(b->resource, b->resource_bytes, motion, candidate, p[0x2f5] == 0x6c) != 0;
  }
  /* 21375C reads mirror through 276468. 213814 and 213AD0 use the
   * same 840/844 pair as 218C48 with blend 10 and raw t1 zero. */

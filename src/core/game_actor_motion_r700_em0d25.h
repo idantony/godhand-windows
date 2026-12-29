@@ -1,6 +1,7 @@
 #ifndef GH_R700_EM0D25_H
 #define GH_R700_EM0D25_H
 #include "game_actor_motion_r702_native.h"
+#include "game_enemy_recovery_rows.h"
 #include "game_actor_motion_r700_em0d_resource.h"
 /*2276B0's five actually issued calls survive selector publication in
  *the shared209B28 tail. This receipt does not authorize a new C1 call. */
@@ -31,10 +32,7 @@ static inline unsigned gh_r700_em0d_wait_row(const gh_actor_motion *m)
       m->motion.bytes != m->b.resource || m->motion.size != m->b.resource_bytes ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, m->flags, 1, 0))
     return 0;
-  for (unsigned row = 0xb84; row < 0xbcc; row += 8)
-    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, row))
-      return row;
-  return 0;
+  return gh_md2_wait_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset, 0);
 }
 static inline int gh_r700_em0d_wait_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                                uint32_t start, unsigned blend, uint16_t flags)
@@ -46,10 +44,7 @@ static inline int gh_r700_em0d_wait_parameters(const gh_actor_motion_bindings *b
   if ((state != 0x6b00 && state != 0x6c00) || p[0x2f6] > 1 || p[0x2f7] || p[0x17c3] > 1 ||
       flags != 2u * p[0x17c3])
     return 0;
-  for (unsigned row = 0xb84; row < (state == 0x6c00 ? 0xbb4u : 0xbccu); row += 8)
-    if (gh_r702_pair(b, mot, seq, row))
-      return 1;
-  return 0;
+  return gh_md2_wait_pair(b->resource, b->resource_bytes, mot, seq, state == 0x6c00) != 0;
 }
 static inline int gh_r700_em0d25_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                             uint32_t start, unsigned blend, uint16_t flags)

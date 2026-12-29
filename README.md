@@ -12,12 +12,14 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
-**Grounded hit reactions now share the original dispatch tables.**
-Player attacks, transformed attacks and scenery impacts use the same
-recovery and reaction rules. A failed recovery can leave a fall in progress
-when two animation intervals overlap. The tests cover both the random
-draw and the retained motion. Two opening replays now pass the scenery
-impact and stop at later player hits. Guard and get-up interrupts remain open.
+**Hit reactions now follow the active animation and original dispatch tables.**
+Player attacks, transformed attacks and scenery impacts share the recovery
+rules. An interrupted get-up can keep playing after a failed counter roll.
+An expired guard restores the lost HP without drawing for a counter.
+The damage and movement code use the same motion and sequence pairs.
+Tests interrupt the transition, resume it and check both HP and the next
+random draw. Longer opening replays still stop on a wall impact and a
+rear hit.
 
 **Enemy setup reads the original behavior and attack power tables.**
 The six behavior choices use the active enemy type after a model exchange.
@@ -912,11 +914,11 @@ substantial verified milestones.
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
 
-**倒地受击现在共用原版判定表。**
-玩家攻击、变身攻击和场景物件碰撞共用起身反击和受击判定。两个动画区间重叠时，
-反击失败仍可能沿用正在播放的倒地动作。测试同时检查随机数和动作进度。
-两条开场回放已通过场景物件碰撞，随后停在玩家再次命中敌人时。
-防御和起身期间的受击仍有缺口。
+**受击反应现在按正在播放的动作和原版分派表判定。**
+玩家攻击、变身攻击和场景物件碰撞共用起身反击规则。反击判定失败时，
+敌人可以接着播放原来的起身动作。防御计时结束后，格挡会恢复刚扣的血量，
+不再抽取反击随机数。受击与移动共用动作和序列表，测试会在动作切换中途暂停，
+恢复后检查血量和下一次随机数。延长的开场回放仍会在撞墙和背后受击时中断。
 
 **敌人初始化现在读取原版行为表和攻击威力表。**
 模型置换后，游戏按当前敌人类型选择六项行为，受击时沿用这套规则。
