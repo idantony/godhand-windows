@@ -607,6 +607,90 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
     puts(
         "PASS R104 B04 real getup sample0->1 Give12 brace: paid12, unchanged C1, zero counter MT, four preflight rejects");
   }
+  /* Real registered R104 B44 sample19, after repeated kicks raised rank.
+   * Force a successful low-bit counter roll: zero saved HP must still win. */
+  const unsigned promoted[] = {2, 3, 5};
+  for (unsigned ri = 0; ri < sizeof(promoted) / sizeof(promoted[0]); ++ri) {
+    const unsigned rank = promoted[ri];
+    memcpy(p, saved, n);
+    *m = old;
+    e->resource = resource;
+    memcpy(init->heat, heat, 24);
+    init->heat[0x10] = 0;
+    wr(player->bytes + 0x2f4, 0x10b00);
+    wr(player->bytes + 0x5e8, 29);
+    wr(player->bytes + 0x5fc, 0);
+    wr(player->bytes + 0x15f4, 0x520);
+    r104_wall_put_half(player->bytes + 0x2fe, 0x100);
+    wr(p + 0x2f4, 0x10102);
+    r104_wall_put_half(p + 0x548, 1000);
+    r104_wall_put_half(p + 0x54a, 0);
+    wr(p + 0x16d0, 0x24200002);
+    wr(p + 0x16d4, 0x08001000);
+    wr(p + 0x770, 0);
+    wr(p + 0x54c, 0);
+    wr(p + 0x1734, 0);
+    wr(p + 0x1740, 0);
+    wr(p + 0x17cc, 0);
+    wr(p + 0x17ac, 0);
+    wr(p + 0x17b4, 12);
+    r104_wall_put_half(p + 0x17ca, 0);
+    p[0x17c3] = 0;
+    p[0x17b9] = p[0x17ba] = p[0x17bc] = p[0x17bd] = 2;
+    p[0x17bb] = p[0x17bf] = 1;
+    wr(body->bytes + 0x40, 0);
+    wr(body->bytes + 0x44, 0x0012000a);
+    wr(body->bytes + 0x4c, 12);
+    wr(body->bytes + 0x60, 3);
+    *source = (gh_title_player_view *)player;
+    C(rd(p + 0x564) == 0x250 && rd(resource.bytes + 0xb44) == 0x1aa840 &&
+      rd(resource.bytes + 0xb48) == 0x1ac600);
+    gh_actor_motion_call bind = {0};
+    uint32_t pc = 0, draw = 0;
+    int ended = 0;
+    C(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, rd(resource.bytes + 0xb44),
+                                                     rd(resource.bytes + 0xb48), 0, 5, 0, 0) &&
+      !gh_actor_motion_call_step_002a8578(&bind) && bind.complete);
+    wr(p + 0x430, 0x41980000);
+    wr(p + 0x3a8, 0x3f800000);
+    wr(p + 0x444, 0x3f800000);
+    C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !ended &&
+      m->motion.frames == 61 && m->sequence_time == 19 && r104_wall_short(p + 0x3ac) == 0x208);
+    gh_game_mt_seed_0030f2b0(&init->random, 2);
+    gh_game_mt expected = init->random;
+    C(!gh_game_mt_next_0030f348(&expected, &draw) && draw == 0x6f9d5ca8u);
+    if (rank >= 3)
+      C(!gh_game_mt_next_0030f348(&expected, &draw));
+    const gh_game_mt before_rng = init->random;
+    const gh_actor_motion issued = *m;
+    uint8_t before_heat[24];
+    memcpy(before_heat, init->heat, 24);
+    for (unsigned bad = 0; bad < 4; bad++) {
+      if (bad == 0)
+        wr(p + 0x17ac, 1);
+      if (bad == 1)
+        wr(body->bytes + 0x4c, 13);
+      if (bad == 2)
+        ++m->original_call.candidate_offset;
+      memcpy(before, p, n);
+      gh_enemy202_hit_call denied = {0};
+      C(gh_enemy202_hit_0020a178(&denied, enemy, player, bad == 3 ? 4 : rank, &pc) && pc == 0x20a178 &&
+        !denied.phase && !memcmp(before, p, n) && !memcmp(before_heat, init->heat, 24) &&
+        !memcmp(&before_rng, &init->random, sizeof(before_rng)));
+      wr(p + 0x17ac, 0);
+      wr(body->bytes + 0x4c, 12);
+      *m = issued;
+    }
+    gh_enemy202_hit_call hit = {0};
+    C(!gh_enemy202_hit_0020a178(&hit, enemy, player, rank, &pc) && !pc && hit.phase == 5 && hit.reacted &&
+      rd(p + 0x2f4) == 0x701 && !r104_wall_short(p + 0x54a) && !rd(p + 0x17ac) && rd(p + 0x17b4) == 12 &&
+      r104_wall_short(p + 0x17ca) == 10 && !memcmp(&expected, &init->random, sizeof(expected)) &&
+      m->motion.offset == issued.motion.offset && m->sequence_offset == issued.sequence_offset);
+    memcpy(before, p, n);
+    C(!gh_enemy202_hit_0020a178(&hit, enemy, player, rank, &pc) && !memcmp(before, p, n) &&
+      !memcmp(&expected, &init->random, sizeof(expected)));
+  }
+  puts("PASS R104 B44 sample 19 ranks 2/3/5, one or two MT draws, no revival, 0701, rejects and retry");
   puts("PASS R104 real critical skill10/4 -> paid8, slow/chain samples, saturation, retry and wrong C1");
   memcpy(p, saved, n);
   *m = old;

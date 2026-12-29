@@ -14016,6 +14016,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                                    word(p + 0x16d0) == 0x24200002u && word(p + 0x16d4) == 0x08001400u &&
                                    gh_actor_motion_r104_wall_call(&enemy->motion.motion, 10) &&
                                    r104_square_track(&enemy->motion.motion, p, R104_GRAB);
+    /* After the grab window closes, 1A58 still owns the pose. Status
+     * 400 and the brace have cleared. The remaining SEQ0 is distinct
+     * from the opening windup and carries ordinary Give12. */
+    const int r104_grab_recovery =
+        triangle && source == player && word(p + 0x2f4) == 0x14b00u && word(p + 0x16d0) == 0x24200002u &&
+        word(p + 0x16d4) == 0x08001000u && !half(p + 0x3ac) && !half(p + 0x17ca) && half(p + 0x54a) > 12 &&
+        word(body->bytes + 0x44) == 0x0012000au && word(player->bytes + 0x2f4) == 0x10b00u &&
+        enemy->motion.motion.motion.frames == 73 && enemy->motion.motion.sequence_time > 41.0f &&
+        gh_actor_motion_r104_wall_call(&enemy->motion.motion, 10) &&
+        r104_square_track(&enemy->motion.motion, p, R104_GRAB);
     /* An already published kick survives PL00 entering its own hit
      * reaction. Let the live 15 sequence determine 20A4CC's multiplier. */
     const int r104_melee_kick =
@@ -14031,10 +14041,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           (word(player->bytes + 0x2f4) == 0x10101u || word(player->bytes + 0x2f4) == 0x10601u))) &&
         gh_actor_motion_r104_wall_call(&enemy->motion.motion, 10) &&
         r104_square_track(&enemy->motion.motion, p, R104_MELEE);
+    /* 211DE4's own idle may already have selected21 phase0 before
+     * the next Move binds226450. Take reads the still-issued18F0/18F4,
+     * not the prospective attack's19B4/19B8 or superarmor. */
     const int r104_advance_release =
-        triangle && word(p + 0x2f4) == 0x1500u && !half(p + 0x3ac) && word(p + 0x16d0) == 0x24200402u &&
-        word(p + 0x16d4) == 0x08001000u && gh_actor_motion_r104_wall_call(&enemy->motion.motion, 10) &&
-        arena_motion_sample_flags(&enemy->motion.motion, p, 0x18f0, 10, 0, 0, 0);
+        triangle &&
+        (word(p + 0x2f4) == 0x1500u ||
+         (word(p + 0x2f4) == 0x2100u && half(p + 0x54a) > 12 && source == player &&
+          word(body->bytes + 0x44) == 0x0012000au && word(player->bytes + 0x2f4) == 0x10b00u)) &&
+        !half(p + 0x3ac) && word(p + 0x16d0) == 0x24200402u && word(p + 0x16d4) == 0x08001000u &&
+        r104_issued_idle(&enemy->motion.motion, p);
     const int r104_ranged_release = triangle && word(p + 0x2f4) == 0x12300u && !half(p + 0x3ac) &&
                                     word(p + 0x16d0) == 0x24200002u && word(p + 0x16d4) == 0x08001000u &&
                                     gh_actor_motion_r104_wall_call(&enemy->motion.motion, 10) &&
@@ -14060,20 +14076,24 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         registered_player_take(enemy, body, player, 0x203) &&
         (call->phase ? word(p + 0x17ac) > 12 : half(p + 0x54a) > 12) &&
         r104_kick_fall_sample(enemy, p, 0x218);
-    const int r104_corpse =
-        triangle && rank == 1 && source == player && r104_corpse_kick_sample(enemy, p, player);
-    const int r104_retap =
-        triangle && rank == 1 && source == player && r104_airborne_retap(enemy, p, player);
+    /* Successive landed kicks still award rank points after zero HP.
+     * heat_category maps the successive brackets to 1, 2, 3 and 5.
+     * Keep the original 20B630 draws, including the second roll at
+     * rank 3 and above. Zero saved HP prevents a successful recovery. */
+    const int r104_repeat = triangle && source == player &&
+                            (rank == 1 || ((rank == 2 || rank == 3 || rank == 5) && !word(p + 0x17ac)));
+    const int r104_corpse = r104_repeat && r104_corpse_kick_sample(enemy, p, player);
+    const int r104_retap = r104_repeat && r104_airborne_retap(enemy, p, player);
     const int r104_triangle =
         triangle && r104_em03_damage_receiver(enemy, p) &&
         (r104_retap || r104_landing || r104_corpse || r104_getup_kick || r104_sweep_kick ||
-         r104_melee_kick || r104_advance_release || r104_ranged_release || r104_grab_critical ||
+         r104_melee_kick || r104_advance_release || r104_ranged_release || r104_grab_critical || r104_grab_recovery ||
          r104_turn_is_exposed(p) ||
          (!p[0x2f7] && ((half(p + 0x2f4) == 0x1a00 && p[0x2f6] == 5) || r104_triangle_recoil || falling ||
                         em03_combo || fast_melee || idle_move || grab_windup || angry_grab_windup ||
                         brace_windup || reverse_recovery))) &&
-        word(player->bytes + 0x5e8) == 29 && word(body->bytes + 0x4c) == 12 && rank == 1 &&
-        !body->state->heat[0x10];
+        word(player->bytes + 0x5e8) == 29 && word(body->bytes + 0x4c) == 12 &&
+        (rank == 1 || r104_corpse || r104_retap) && !body->state->heat[0x10];
     const int boss_recovery=r205_square||r104_combo19||r202_square||r104_recovery||r104_ordinary||r104_triangle||em27_punch;
     const int r200_em1a=triangle&&r200_em1a_triangle(enemy,p)&&word(body->bytes+0x4c)==12&&
         half(body->bytes+0x44)==0xa&&rank==1&&word(player->bytes+0x2f4)==0x00010b00u&&
@@ -15868,7 +15888,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                  * dep250 through447260 ->274310 (short timer), then7C,
                  * and only afterward20D358 resets17BF with its MT draw. */
                 const int r104_chain_kick_counter =
-                    r104_triangle && source == player && (r104_unamplified_chain(enemy, p) || r104_ended_wait) &&
+                    r104_triangle && source == player &&
+                    (r104_unamplified_chain(enemy, p) || r104_ended_wait || r104_advance_release || r104_grab_recovery) &&
                     half(p + 0x54a) && word(p + 0x17b4) == 12 && word(body->bytes + 0x4c) == 12 &&
                     word(p + 0x17ac) == half(p + 0x54a) + 12u && word(p + 0x17ac) <= half(p + 0x548);
                 const int r104_counter = r104_chain_kick_counter || r104_chain_counter || r104_combo19 ||

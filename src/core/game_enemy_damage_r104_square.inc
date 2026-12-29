@@ -118,6 +118,15 @@ static int r104_recoil_square_take(const gh_enemy_actor *enemy, const uint8_t *p
          word(body->bytes + 0x4c) == 3 && half(body->bytes + 0x44) == 100 &&
          word(source->bytes + 0x2f4) == 0x10b00u && !word(source->bytes + 0x5e8);
 }
+/* 211DE4's idle can still own the sampled pose when the selector has
+ * already chosen an attack. Bind the current clip independently of the
+ * next action and leave each Take's damage and counter rules to its caller. */
+static int r104_issued_idle(const gh_actor_motion *m, const uint8_t *p)
+{
+  return m->motion.frames == 91 && gh_actor_motion_r104_wall_call(m, 10) &&
+         arena_motion_sample_pair(m, p, 0x18f0, 0x18f4, 10, 2u * p[0x17c3], 0, 0);
+}
+
 /* Original R104203/250 Give19 from PL00's equipped37. The shared
  * 20C288 table reaches20C484 at rank1; the incoming21DEF4 C1 survives
  * the debit, stun and271810 calls until Move binds its own9D0/9D8. */
@@ -142,9 +151,8 @@ static int r104_combo19_take(const gh_enemy_actor *enemy, const gh_title_player_
   if (flags & 0x12cu)
     return 0;
   const int sample = r104_square_track(m, p, R104_MELEE);
-  const int approach = m->blend_frames == 10 && m->motion.frames == 91 && word(p + 0x16d0) == 0x24200402u &&
-                       word(p + 0x16d4) == 0x08001000u &&
-                       arena_motion_sample_flags(m, p, 0x18f0, 10, 0, 0, 0);
+  const int approach = !p[0x17c3] && word(p + 0x16d0) == 0x24200402u &&
+                       word(p + 0x16d4) == 0x08001000u && r104_issued_idle(m, p);
   if (!approach && (word(p + 0x16d0) != 0x24200002u ||
                     word(p + 0x16d4) != (m->blend_frames == 2 ? 0x08001000u : 0x08001400u)))
     return 0;
@@ -262,9 +270,7 @@ static int r104_idle_square_sample(const gh_enemy_actor *enemy, const uint8_t *p
     return 0;
   if (debit_ready && word(p + 0x17ac) != hp)
     return 0;
-  const gh_actor_motion *m = &enemy->motion.motion;
-  return m->motion.frames == 91 && gh_actor_motion_r104_wall_call(m, 10) &&
-         arena_motion_sample_pair(m, p, 0x18f0, 0x18f4, 10, 2u * p[0x17c3], 0, 0);
+  return r104_issued_idle(&enemy->motion.motion, p);
 }
 
 static int r104_light_square_action(uint32_t state)
