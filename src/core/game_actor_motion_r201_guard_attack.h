@@ -12,14 +12,23 @@ static inline int gh_r201_guard_attack_resource(const gh_actor_motion_bindings *
   const gh_enemy_entry *e = b->model->enemy_entry;
   return e->request.entry_number == 4 || e->request.entry_number == 5;
 }
-static inline unsigned gh_r201_guard_attack_pair(const gh_actor_motion_bindings *b, size_t mot, size_t seq)
+/* Both pending and completed calls use the same published model.
+ * Validate the frame count only after the motion has been opened. */
+static inline unsigned gh_r201_guard_track(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                           const gh_motion_view *opened)
 {
   if (!gh_r201_guard_attack_resource(b))
     return 0;
-  if (b->model->enemy_entry->request.entry_number != 4)
-    return gh_md0_attack_row(b->resource, b->resource_bytes, mot, seq, GH_MD0_SHORT);
-  const gh_md1_attack_row *row = gh_md1_attack_pair(b->resource, b->resource_bytes, mot, seq);
-  return row ? row->row : 0;
+  if (b->model->enemy_entry->request.entry_number == 4) {
+    const gh_md1_attack_row *track = gh_md1_attack_pair(b->resource, b->resource_bytes, mot, seq);
+    return track && (!opened || track->frames == opened->frames) ? track->row : 0;
+  }
+  const gh_em27_short_attack *track = gh_em27_short_pair(b->resource, b->resource_bytes, mot, seq, NULL);
+  return track && (!opened || track->frames == opened->frames) ? track->row : 0;
+}
+static inline unsigned gh_r201_guard_attack_pair(const gh_actor_motion_bindings *b, size_t mot, size_t seq)
+{
+  return gh_r201_guard_track(b, mot, seq, NULL);
 }
 static inline int gh_r201_guard_attack_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                                   uint32_t start, unsigned blend, uint16_t flags)
@@ -38,13 +47,6 @@ static inline unsigned gh_r201_guard_attack_row(const gh_actor_motion *m)
       m->blend_frames != 10 || (m->flags & ~2u) ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
     return 0;
-  if (m->b.model->enemy_entry->request.entry_number == 4) {
-    const gh_md1_attack_row *track =
-        gh_md1_attack_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset);
-    return track && track->frames == m->motion.frames ? track->row : 0;
-  }
-  const gh_em27_short_attack *track =
-      gh_em27_short_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset, NULL);
-  return track && track->frames == m->motion.frames ? track->row : 0;
+  return gh_r201_guard_track(&m->b, m->motion.offset, m->sequence_offset, &m->motion);
 }
 #endif

@@ -1506,9 +1506,11 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
     word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
     !enemy->timers.room_weapon_stage&&arena_motion_sample(m,p,0x5e0,5,3,4);
  /* 20B798 restarts 0701 without restoring the credited HP. This
-  * clip remains installed until 253DE8 replaces it. */
+  * clip remains installed until 253DE8 replaces it. A completed 380/388
+  * sample can have lost the pursuit bit before another Give arrives. */
  if(flags==0x208&&(word(p+0x16d0)==0x24200102u||delayed_unarmed_pursuit(enemy,p,0x24200002u)||
-    unarmed_street_fall(enemy,p,0x04200002u))&&word(p+0x16d4)==0x08000000u&&
+    (unarmed_fall(enemy,p,0x04200002u) && !enemy->entry.request.dependency_flags &&
+     gh_enemy_entry_model_is_default_counter(m->b.model)))&&word(p+0x16d4)==0x08000000u&&
     !half(p+0x54a)&&word(p+0x17b4)==12&&word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548))
     return (word(p+0x2f4)==0x10102||(word(p+0x2f4)==0x701&&!word(p+0x17ac)))&&
         !enemy->timers.room_weapon_stage&&default_landed_sample(m,p);

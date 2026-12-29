@@ -62,7 +62,9 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
    gh_actor_motion_bindings stale=*binding;stale.resource_bytes--;
    CHECK(!gh_actor_motion_parameters_supported(&stale,mt,seq,0x40000000,2,2*mirror));
   }
-  for(unsigned level=1;level<=2;level++)for(size_t row=0x370;row<=0x388;row+=8){
+  for(unsigned level=1;level<=2;level++)for(size_t row=0x370;row<=0x388;row+=8)
+  for(unsigned pursuing=0;pursuing<=1;pursuing++){
+   if(!pursuing&&row<0x380)continue;
    memcpy(p,saved,sizeof(saved));enemy->motion.motion=motion;
    model->blend_globals=blend;model->motion_owner=motion_owner;
    for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+i*0x220,0x220);
@@ -71,7 +73,7 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
    gh_actor_motion *m=&enemy->motion.motion;
    memcpy(pl+0x5e8,&(uint32_t){29},4);memset(init->heat+4,0,4);init->heat[0x10]=0;
    memcpy(p+0x2f4,&(uint32_t){0x0102},4);memset(p+0x54a,0,6);
-   memcpy(p+0x16d0,&(uint32_t){0x24200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+   memcpy(p+0x16d0,&(uint32_t){pursuing?0x24200002:0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
    memcpy(p+0x1644,&(uint32_t){0x04000000},4);memset(p+0x17a4,0,12);
    memcpy(p+0x17b4,&(uint32_t){12},4);memset(p+0x770,0,4);memset(p+0x1734,0,4);
    memset(p+0x1740,0,4);memset(p+0x6ec,0,4);p[0x17c3]=0;
@@ -79,13 +81,14 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&land,m,&m->b,
      word(resource.bytes+row),word(resource.bytes+row+4),0,5,0,1)&&
      !gh_actor_motion_call_step_002a8578(&land)&&land.complete);
-   p[0x2f6]=1;memcpy(p+0x430,&(float){16},4);memcpy(p+0x444,&(float){1},4);
+   const float sample=pursuing?16:15;
+   p[0x2f6]=1;memcpy(p+0x430,&sample,4);memcpy(p+0x444,&(float){1},4);
    memcpy(p+0x3a8,&(float){1},4);int ended;
    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
-     death_half(p+0x3ac)==(row>=0x380?0x208:8)&&m->sequence_time==16&&word(p+0x430)==0x41880000);
+     death_half(p+0x3ac)==(row>=0x380?0x208:8)&&m->sequence_time==sample&&word(p+0x430)==(pursuing?0x41880000u:0x41800000u));
    const gh_actor_motion issued=*m;uint8_t landed[sizeof(saved)],before[sizeof(saved)];
    memcpy(landed,p,sizeof(landed));
-   for(unsigned bad=10;;--bad){
+   for(unsigned bad=pursuing?10:13;;--bad){
     *m=issued;memcpy(p,landed,sizeof(landed));init->random=random;
     memcpy(body->bytes+0x46,&(uint16_t){0x12},2);memcpy(body->bytes+0x4c,&(uint32_t){bad==1?11:12},4);
     if(bad==2)m->original_call.release_previous=0;
@@ -93,12 +96,22 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
     if(bad==4)m->original_call.candidate_offset++;
     if(bad==5)m->b.borrowed_resource_handle=1;
     if(bad==6)p[0x3ad]^=2;
-    if(bad==7)p[0x16d3]^=0x20;
+    /* SEQ208 permits both pursuit states. A different behavior bit,
+     * a live weapon or a stale resource must reject before debit. */
+    if (bad == 7)
+      p[0x16d3] ^= row < 0x380 ? 0x20 : 0x04;
+    if (bad == 11)
+      p[0x6f0] = 1;
+    if (bad == 12)
+      p[0x708] = 1;
+    if (bad == 13)
+      ++enemy->entry.resource.source.generation;
     if(bad==10)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+(row^8u)+4);
     gh_title_player_view copy=player->view;
     memcpy(before,p,sizeof(before));gh_game_mt expected=random;uint32_t draw;
     gh_enemy202_hit_call hit={0};
     gh_actor_motion_status rc=gh_enemy202_hit_0020a178(&hit,enemy,bad==8?&copy:&player->view,bad==9?3:level,&pc);
+    if(bad==13)enemy->entry.resource=resource;
     if(bad){
      CHECK(rc&&pc&&!hit.phase&&!memcmp(p,before,sizeof(before))&&!memcmp(&init->random,&expected,sizeof(expected)));
      continue;

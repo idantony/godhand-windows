@@ -117,12 +117,18 @@ two units of stock on first contact and no second charge on retry. Complete
 enemy reactions and Windows gameplay for every command remain unverified.
 
 **Eight MD2 attacks share a single motion table.** Selection, interruption
-and trail creation now follow the animation and sequence that were actually
-issued. Native checks exercise all six trails in R100 and R105 through drawing
-and expiry. A hidden, muted Windows replay followed the opening fight through
-three enemy retirements. All 3,870 updates matched the CPU replay on 12 fields.
-The replay presented 1,071 frames, with drawing skipped outside selected windows.
-It does not establish a complete playthrough or show all six trails in combat.
+and trail creation follow the animation and sequence that were actually issued.
+Native tests cover drawing and expiry for all six trails in R100 and R105.
+MD0 motion, hits and sound also use a shared attack lookup. An unarmed MD4
+enemy hit again while down can resume its reaction without regaining health
+or counting twice, even outside R101.
+
+A hidden, muted Windows replay using scripted controller inputs reached the
+fifth defeat and the next reinforcements in the opening fight. All 5,798
+updates matched the CPU replay on 12 fields. The Windows run presented 1,124
+frames and skipped 4,507 draws. A longer CPU run recorded a sixth defeat
+before the player died. These checks cover part of the fight. A complete
+playthrough and all six trails in live combat still need verification.
 
 **Enemy deaths and scenery use a shared item lottery.** Each caller keeps
 its original final choice rules. Retrying item creation after four continues
@@ -1054,10 +1060,14 @@ Windows 版与原生 CPU 测试版在 2,100 个更新周期中的 12 项状态�
 仍需验证。
 
 **8 种 MD2 攻击已共用一张动作表。** 出招、受击中断和特效创建都按实际发出的动作和序列处理。
-原生测试在 R100、R105 两个房间分别验证了全部 6 种拖尾的绘制和自然回收。
-Windows 后台静音回放中，开场战斗的 3 名敌人先后退场。3,870 次更新的 12 项状态
-均与 CPU 回放一致。测试跳过了部分绘制，实际呈现 1,071 帧。完整通关和全部拖尾在实战中
-的表现仍需验证。
+原生测试在 R100、R105 分别验证了全部 6 种拖尾的绘制和自然回收。MD0 的动作、命中和声音也已
+共用一套攻击查询。徒手 MD4 敌人倒地后再次受击，能继续播放受击动作，血量保持为零，
+击杀只结算一次。这条逻辑已可在 R101 以外使用。
+
+Windows 后台静音回放通过脚本输入手柄操作，在开场战斗中击败了 5 名敌人，下一批增援进场。
+5,798 次更新的 12 项状态均与 CPU 回放一致。Windows 实际呈现 1,124 帧，跳过 4,507 次绘制。
+延长的 CPU 回放记录到第 6 次击杀，随后玩家阵亡。这些测试只覆盖了部分开场战斗，
+完整通关和全部拖尾在实战中的表现仍需验证。
 
 **敌人死亡和场景物件共用一套掉落抽取逻辑。** 各入口保留原版最后一步的选择规则。
 续关达到四次后，物品创建中断再试会保留已选物品和随机数状态。站立死亡动作由
