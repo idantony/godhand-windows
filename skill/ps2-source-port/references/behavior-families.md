@@ -135,6 +135,73 @@ root effect and handoff in the full caller. At a landing, establish
 whether the random draw occurs before the HP test by comparing the
 complete generator state, including a lethal contact.
 
+## Keep the previous sample through a state change
+
+When unrelated actions all stop in one terrain, audio or effect helper,
+read the original helper and its immediate caller before adding another
+case. List the fields the helper actually consumes. Look one call earlier
+for a write to the next action. A selector for a future animation can
+already be visible while the current invocation still owns the frame.
+
+* Validate the live actor, resource generation, model, actual motion and
+  sequence, start, blend, flags, release mode and published interval. Let
+  the issuer select the row once. Do not ask the consumer to predict the
+  row from a later action or a later equipment state.
+* Distinguish a fresh bind from the first sequence sample. If an earlier
+  mask survives until the new producer runs, validate that transition
+  separately. Check the producer's stored time and window on a sampled
+  clip. Test a wrong pair on the same model and a stale source at the
+  same address.
+* Some final body updates run after the manager unlinks an actor. Check
+  the release cursor, mark consumption and the surviving object registry
+  and file generation. This grants the remaining work of that update
+  only. It cannot issue a new reference.
+* Keep a paused ray, sound or effect at its current cursor. Cause a
+  failure in the next operation and verify earlier work stays committed.
+
+For equipment, distinguish the initial request, the current attachment
+and the detached object. A normal wait draw can happen before a held
+weapon overrides its result. A row excluded by an unarmed draw may be
+the correct equipped row. Confirm the attachment and the raw resource
+pair together. Check what the original branches on at detach. A special
+break routine may depend on the parent while the landing sound depends
+on the item. Carry the stable source identity across the handoff without
+keeping a pointer to an actor that can retire. Exercise both authentic
+factories and a mismatched object or generation.
+
+## Separate proof of the caller from the shared action
+
+When a replay gets through damage but stops in recovery at the next
+attack choice, compare the callers before adding another admission rule.
+Read the original table and its delay slots. Identify the entries that
+share a branch, the candidate rows in **draw order**, the number of
+draws and any callback before the bind. A single fixed candidate can
+mean zero draws. A held weapon can override a random choice **after**
+the draw. Those two paths can show the same pose and still leave
+different random states.
+
+* Validate the issued motion, live resource generation, contact debit
+  and sampled sequence once at the transfer into the shared selector.
+  A later re-entry must own the same call, even if the contact expired.
+* Resolve current attachment, detached factory and room object separately.
+  Record the slot and the resolved object kind in failure traces. A
+  nonempty stale slot is an error. Check the current slot again when
+  the next action is chosen because a drop may already have occurred.
+* Classify selectors by their original targets. Test a shared target
+  with two independently registered actors, then change one ownership
+  or timing fact. Verify that rejection precedes the next draw or cue.
+* A switch containing many entries says little about game coverage.
+  Report matched ordinary replay records separately from assisted
+  exploration. Use the latter to locate the next shared service.
+
+When focused checks spend more time waiting for links than executing,
+overlap verified links with **one ordered test consumer**. Require a
+current-build executable identity before launch and disjoint targets.
+Join writers before final reporting, preserve the first failure and
+check the requested order. Keep device tests serial. Measure the wait
+from the first ready executable to the first test, separately from the
+total time including compilation and host load.
+
 ## Avoid compiling an entire fixture for each test wrapper
 
 Look for C tests that temporarily rename `main` and include a larger test

@@ -14,6 +14,17 @@ The native Windows renderer also shows the R605 and R704 introductions.
 
 [Build and run](#build-and-run) · [Verification notes](docs/PROGRESS.md)
 
+**Enemies use the original front-hit selector.**
+The 127 entries in the original table lead to 15 branches. Some pick a
+motion at random, others use a fixed one. A weapon still in hand can
+override the result after the draw. The port checks the issued motion
+again when recovery leads to another attack. Two weapon types now share
+attachment, drop and pickup code while retaining their own landing sounds.
+Guard entry and exit read two separate tables. A dropped weapon no
+longer counts as equipped when deciding how to counterattack.
+Branches that require an unsupported child action still stop there.
+This covers the selector. Full encounters remain under test.
+
 **A prop hit now carries through to the landing.**
 The reaction, sound and impact use the same record of the hit, even after
 the prop disappears. Four original tables select the two motions, speed
@@ -1047,6 +1058,14 @@ substantial verified milestones.
 Windows 图形版也已显示 R605、R704 的登场过场。
 
 [构建与运行](#构建与运行) · [验证记录](docs/PROGRESS.md)
+
+**敌人按原版分派表选择正面受击动作。**
+原表的 127 个入口指向 15 段逻辑。有的随机选动作，有的使用固定动作。
+如果武器还在手上，原版会在抽取后覆盖结果。恢复后准备还击时，
+程序会再次核对实际播放的动作。两种武器共用挂接、掉落和捡回流程，
+各自保留原来的落地音效。格挡起手和收招分别读表，反击时已掉落的武器
+不再算作手持装备。需要驱动尚未移植的关联对象时，程序仍会停下。
+这里覆盖的是动作选择逻辑，完整遭遇战仍在验证。
 
 **物件击倒敌人后，同一次命中的信息会保留到落地。**
 即使物件已经消失，受击反应、声音和特效仍能使用当时记录的碰撞信息。
