@@ -26,6 +26,14 @@ class ScenarioChecks(unittest.TestCase):
         self.assertEqual(self.diff("e->entry_number == 9", "half(p+0X640) != 12u"),
                          [(("+0x640", "!=", 12), 1, [1]), (("entry_number", "==", 9), -1, [])])
 
+    def test_inventory_counts_repeated_sites_and_skips_empty_files(self):
+        sources = [("a.c", "if (a.room == 1 || b.room == 1) {}"),
+                   ("b.inc", "half(p + 0x640) != 11 && a.entry_number == 4"),
+                   ("c.h", "/* a.room == 1 */")]
+        counts, files = runpy.run_path(str(SCRIPT))["inventory"](iter(sources), {"room", "entry_number"}, {0x640})
+        self.assertEqual(counts, {"room": 2, "entry_number": 1, "+0x640": 1})
+        self.assertEqual(files, {"a.c": 2, "b.inc": 2})
+
     def test_multiple_lines_and_dynamic_values(self):
         new = "/* one\n two */\n p->room\n != 2;\n a.room == b.room"
         self.assertEqual(self.diff("", new), [(("room", "!=", 2), 1, [3])])

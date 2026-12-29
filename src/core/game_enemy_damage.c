@@ -7853,14 +7853,7 @@ static int late_square_take(const gh_enemy_actor *enemy, const gh_title_player_v
  * post-impact and during recoil. The committed hit can outlive its input. */
 static int md0_combo19_owner(const gh_enemy_actor *enemy,const gh_title_player_view *player)
 {
-  if (!unarmed_skill_owner(enemy, player, 0x200, 0x19, 10))
-    return 0;
-  const gh_enemy_entry *e = &enemy->entry;
-  const uint8_t *p = e->object.view.bytes;
-  return gh_enemy_placement_flags_match(e->request.flags, word(p + 0x1644)) &&
-         word(p + 0x1648) == e->request.dependency_kind &&
-         word(p + 0x164c) == e->request.dependency_flags && !word(p + 0x6e4) && !word(p + 0x6e8) &&
-         !word(p + 0x6f0) && p[0x17c3] <= 1;
+  return unarmed_skill_owner(enemy, player, 0x200, 0x19, 10) && md0_skill_binding(enemy);
 }
 
 /* The flight can strike a wall after the original Give has expired.
@@ -7894,14 +7887,7 @@ static int registered_md0_combo19(const gh_enemy_actor *enemy,const gh_title_pla
       !isfinite(number(p + 0x5a8)) || !isfinite(number(p + 0x17cc)) || number(p + 0x17cc) > 0)
     return 0;
   const unsigned flags = half(p + 0x3ac), side = 2u * p[0x17c3];
-  /* 21A538 selects a row; 21F658 chooses the sequence. The original
-   * pair survives the timer pass, HP debit and reaction mode switch. */
-  unsigned variant;
-  const gh_em27_short_attack *row = gh_em27_short_pair(m->b.resource, m->b.resource_bytes, m->motion.offset,
-                                                       m->sequence_offset, &variant);
-  const int attack15 =
-      row && m->motion.frames == row->frames &&
-      arena_motion_sample_pair(m, p, row->row, row->row + 4 + 4 * variant, 10, side, row->intervals, flags);
+  const int attack15 = md0_strike_sample(m, p, flags);
   const int attack4b = arena_motion_sample_pair(m, p, 0x50c, 0x510, 10, side, 4, flags) ||
                        arena_motion_sample_pair(m, p, 0x50c, 0x514, 10, side, 4, flags);
   const int front = arena_motion_sample_pair(m, p, 0x2e0, 0x2e4, 2, side, 1, flags) ||
@@ -7922,7 +7908,7 @@ static int registered_md0_combo19(const gh_enemy_actor *enemy,const gh_title_pla
    * The debit has not happened yet. A Move must still prove the loss. */
   if (stage == OPENING_DEBIT)
     return front && before == hp;
-  return paid_unarmed_hit(p, debit);
+  return gh_enemy_paid_hit(p, debit);
 }
 
 /* The Move consumes the already paid Give, not a fresh player attack.
@@ -7945,6 +7931,16 @@ static int md0_flight_sample(const gh_actor_motion *m, const uint8_t *p)
          arena_motion_sample_pair(m, p, 0x568, 0x56c, 5, side, 2, flags);
 }
 
+/* From the first post-Take Move up to the bind, the outgoing C1
+ * owns this hit. After the bind, Motion validates its own issued pair. */
+int gh_enemy_unarmed_launch_entry(const gh_enemy_actor *enemy, const gh_title_player_view *player,
+                                  unsigned effect)
+{
+  return enemy && enemy->entry.object.view.bytes && enemy->entry.object.view.size >= 0x1944 &&
+         word(enemy->entry.object.view.bytes + 0x2f4) == 0x301 &&
+         opening_skill_take(enemy, player, effect, OPENING_REACTION);
+}
+
 int gh_enemy_md0_combo19_recoil(const gh_enemy_actor *enemy, const gh_title_player_view *player)
 {
   if(!md0_combo19_owner(enemy,player))return 0;
@@ -7953,10 +7949,11 @@ int gh_enemy_md0_combo19_recoil(const gh_enemy_actor *enemy, const gh_title_play
   const unsigned debit = word(p + 0x17b4);
   const unsigned action = half(p + 0x2f4), side = 2u * p[0x17c3], flags = half(p + 0x3ac);
   if ((debit != 10 && debit != 20) ||
-      !paid_unarmed_hit(p, debit) || p[0x2f7] || (action != 0x101 && action != 0x301) ||
+      !gh_enemy_paid_hit(p, debit) || p[0x2f7] || (action != 0x101 && action != 0x301) ||
       p[0x2f6] > 3)
     return 0;
-  if (!p[0x2f6] && registered_md0_combo19(enemy, player, OPENING_REACTION))
+  if (!p[0x2f6] && (registered_md0_combo19(enemy, player, OPENING_REACTION) ||
+                     opening_skill_take(enemy, player, 0x19, OPENING_REACTION)))
     return 1;
   if (action == 0x101)
     return arena_motion_sample_pair(m, p, 0x2e0, 0x2e4, 2, side, 1, flags) ||
@@ -8784,21 +8781,17 @@ static int md1_airborne_collision(const gh_enemy_actor *enemy,int committed)
         e->request.dependency_flags || !gh_enemy_entry_model_is_default_counter(recipient->b.model) ||
         !registered_interrupted_clip(e, recipient) || hp > half(p + 0x548) || word(p + 0x6ec) ||
         enemy->timers.held || enemy->timers.loose || enemy->timers.room_weapon_handle || p[0x17bc] != 1 ||
-        p[0x17bd] != 1 || word(p + 0x16d0) != 0x04200002u)
+        p[0x17bd] != 1)
       return 0;
     /* 20A3D8 checks life before payment. The same packet can exhaust HP.
      * 20BB80 then selects death instead of the live 20C784 reaction. */
-    if (committed ? (!paid_unarmed_hit(p, 10) || state != (hp ? 0x1101u : 2u) ||
+    if (committed ? (!gh_enemy_paid_hit(p, 10) || state != (hp ? 0x1101u : 2u) ||
                      word(p + 0x54c) != 0x41700000u)
                   : !hp)
       return 0;
-    const gh_md1_attack_row *row = gh_md1_attack_pair(recipient->b.resource, recipient->b.resource_bytes,
-                                                      recipient->motion.offset, recipient->sequence_offset);
-    const int swing = (committed || state == 0x11500u) && word(p + 0x16d4) == 0x08000400u && row &&
-                      recipient->motion.frames == row->frames && !(flags & ~0x8d0u) &&
-                      arena_motion_sample_pair(recipient, p, row->row, row->sequence, 10, recipient->flags,
-                                               row->intervals, flags);
-    const int front = (committed || state == 0x10101u) && word(p + 0x16d4) == 0x08000000u &&
+    const int swing = unarmed_strike_interrupt(recipient, p, 0, committed);
+    const int front = (committed || state == 0x10101u) && word(p + 0x16d0) == 0x04200002u &&
+                      word(p + 0x16d4) == 0x08000000u &&
                       front_recoil_pair_flags(recipient, p, 0x784, flags, recipient->flags);
     if (!swing && !front)
       return 0;
@@ -11650,7 +11643,7 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
     const uint8_t *p=entry->object.view.bytes;
     const uint32_t saved=word(p+0x17ac),state=word(p+0x2f4);
     const int md1=entry->request.dependency_kind==0x203;
-    if(md1&&rank==1&&half(body->bytes+0x46)==0x19)
+    if (rank == 1 && half(body->bytes + 0x46) == 0x19)
       return opening_skill_take(enemy,player,0x19,resumed?OPENING_REFUND:OPENING_PAID)&&
           (resumed||(word(p+0x2f4)&~0x01000000u)==0x16900u);
     if(r103_md0_native_guard_square(enemy,body,player,rank,resumed)||
@@ -12154,7 +12147,7 @@ static int transform_strike_sample(const gh_enemy_entry *e,int retained)
      * Only a retained, paid knockdown can still own that opening call. */
     if (word(p + 0x16d4) != 0x08100400u &&
         !(retained && word(p + 0x16d4) == 0x08100000u && word(p + 0x2f4) == 0x701 &&
-          (half(p + 0x3ac) & 0x100u) && paid_unarmed_hit(p, 24)))
+          (half(p + 0x3ac) & 0x100u) && gh_enemy_paid_hit(p, 24)))
       return 0;
     /* At rank five 21E760 uses +8 except for 1C28. Its sole +4
      * sequence first exposes a standing counter, then sets 0x24
@@ -12233,7 +12226,7 @@ int gh_enemy_transform_critical_fall(const gh_actor_model *model)
   const gh_enemy_entry *e = model->enemy_entry;
   const uint8_t *p = model->root.bytes;
   return word(p + 0x2f4) == 0x701 && (half(p + 0x3ac) & 0x100u) && half(p + 0x54a) &&
-         paid_unarmed_hit(p, 24) &&
+         gh_enemy_paid_hit(p, 24) &&
          (gh_enemy_transform_takeoff_hit(model) || transform_strike_sample(e, 1));
 }
 
@@ -13347,7 +13340,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                            call->counter.owner == &enemy->entry && call->counter.phase == 2 &&
                            word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8) && p[0x17bf] < 3;
     const int opening_skill=rank==1&&source==player&&opening_skill_take(enemy,player,effect,
-        refunded19?OPENING_REFUND:call->phase<3?OPENING_NEW:OPENING_PAID);
+        refunded19 ? OPENING_REFUND : call->phase < 3 ? OPENING_NEW :
+        call->phase == 5 && call->reacted ? OPENING_REACTION : OPENING_PAID);
     const int back_circle=back_circle_contact(enemy,player,effect)||(opening_skill&&effect==0xf);
     const int twin_command=(effect==0x22||effect==0x1c)&&r103_boss_player_strike_target(enemy,p);
     const int standing_take=(twin_command?(rank==3||rank==5):rank==1)&&(effect==0x19||effect==0x22||effect==0x1c)&&
@@ -14269,7 +14263,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int r200_em1a=triangle&&r200_em1a_triangle(enemy,p)&&word(body->bytes+0x4c)==12&&
         half(body->bytes+0x44)==0xa&&rank==1&&word(player->bytes+0x2f4)==0x00010b00u&&
         (word(p+0x2f4)==0x00010900u||word(p+0x2f4)==0x00010101u);
-    const int counter_selector = (r201_wave_square && dependency == 0x200) || md0_combo19 || r400_square ||
+    const int counter_selector = (opening_skill && p[0x17b9]) ||
+                                 (r201_wave_square && dependency == 0x200) || md0_combo19 || r400_square ||
                                  opening_200 || (ordinary_punch && dependency == 0x200) || boss_strike ||
                                  r200_em1a;
     const int arena_em0a=triangle&&r103_arena_em0a(enemy,p);
@@ -14691,9 +14686,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if (call->phase == 3) {
         const uint16_t flags = half(p + 0x3ac);
         const uint32_t behavior = word(p + 0x16d0), status = word(p + 0x16d4);
-        if (opening_skill && flags == 4 && !half(p + 0x54a) && !word(p + 0x17ac)) {
-          if (!gh_enemy_air_reaction(enemy->entry.b.boot_elf, enemy->entry.b.boot_elf_bytes, effect, p))
-            return stop(frontier, 0x20b9c0);
+        if (opening_skill && !half(p + 0x54a)) {
+          const int airborne = (flags & 4u) != 0;
+          if (!gh_enemy_hit_reaction(enemy->entry.b.boot_elf, enemy->entry.b.boot_elf_bytes, effect, p,
+                                     airborne))
+            return stop(frontier, airborne ? 0x20b9c0 : 0x20bb40);
           call->reacted = 1;
           call->phase = 5;
           return GH_ACTOR_MOTION_OK;
@@ -16596,7 +16593,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          (r400_wait_square_take(enemy,em0b_source,1)||
          ((word(p+0x564)==0x208||word(p+0x564)==0x21c)&&(partner_square_take(enemy,em0b_source,1)||r203_partner_air_square(enemy,em0b_source,1))))));
     if (!isfinite(timer) ||
-        (!em71_post && !street_post && !partner && !em0b && !catapult && !grenade && !shockwave &&
+        (!opening_skill && !em71_post && !street_post && !partner && !em0b && !catapult && !grenade && !shockwave &&
          !r202_punch && !r104_punch && !r200_punch && !r804_weak_post &&
          !(effect == 7 && (r204_armed_last_square(enemy, p) || r204_rest_last_square(enemy, p))) &&
          !r105_square && !balcony_square && !body_collateral &&
@@ -17159,7 +17156,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
                             half(p + 0x17ca) == 10 && registered_player_take(enemy, body, player, 0x270) &&
                             half(body->bytes + 0x44) == 100 &&
                             gh_r301_em71_square4_predecessor(&enemy->motion.motion);
-    if ((!em71_impact && !street_post && !partner && !em0b && !r105_square && !balcony_square &&
+    const int skill_impact = call->reacted && call->effect == take_effect &&
+                             opening_skill_take(enemy, player, take_effect, OPENING_REACTION);
+    if ((!skill_impact && !em71_impact && !street_post && !partner && !em0b && !r105_square && !balcony_square &&
          !charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult &&
          !exhausted_impact && !r202_punch && !r104_punch && !r200_punch &&
          !(take_effect == 7 && !call->effect &&

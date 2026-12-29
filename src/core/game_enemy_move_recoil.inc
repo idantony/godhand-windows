@@ -57,7 +57,15 @@ static int registered_unarmed_launch(const gh_enemy202_move *s, const uint8_t *p
     return gh_actor_motion_bound_md1_wall(m);
   if (md1 && p[0x2f6])
     return gh_actor_motion_bound_md1_recoil(m);
-  if (s->damage.phase != 12 || !s->damage.reacted || s->damage.effect != 0x19)
+  if (p[0x2f6] && half(p + 0x2f4) == 0x301 && word(p + 0x17b4) == 25 &&
+      gh_actor_motion_bound_em00_recoil(m))
+    return 1;
+  if (s->damage.phase != 12 || !s->damage.reacted)
+    return 0;
+  if ((s->damage.effect == 0x0f || (md1 && word(p + 0x17ac) && s->damage.effect == 0x19)) &&
+      s->runtime.hitareas == &s->enemy->hitareas && s->runtime.timers == &s->enemy->timers)
+    return gh_enemy_unarmed_launch_entry(s->enemy, s->player, s->damage.effect);
+  if (s->damage.effect != 0x19)
     return 0;
   if (!md1)
     return gh_enemy_md0_combo19_recoil(s->enemy, s->player);
@@ -1395,12 +1403,19 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
             GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
         if(status)return stop(s,pc?pc:0x157c18,status);
         if(p[0x2f6]==3&&ended){
-            const gh_actor_motion_status recovery=(wake||west||exhausted||(late19&&
-                !(positive_hp(p)&&gh_r700_live_recoil19(&motion->b)))||(em03&&!positive_hp(p)))?
-                select_death_after_landing(s,p):choose_after_knockdown_00274fe8(s,p);
-            if(recovery)return recovery;
-            s->state1_phase=TAIL;
-            return state1_recoil_tail(s,p);
+          /* 2505EC reads signed HP for every admitted landing. Only a
+             * survivor goes to 274E98/274FE8. 220..223 bypass 25FE30. */
+          if (!positive_hp(p) && word(p + 0x564) - 0x220u < 4u) {
+            enemy_decision(p, 2, 2, 0);
+            s->state1_phase = TAIL;
+            return state1_recoil_tail(s, p);
+          }
+          const gh_actor_motion_status recovery =
+              positive_hp(p) ? choose_after_knockdown_00274fe8(s, p) : select_death_after_landing(s, p);
+          if (recovery)
+            return recovery;
+          s->state1_phase = TAIL;
+          return state1_recoil_tail(s, p);
         }
         if(p[0x2f6]==1&&ended)p[0x2f6]=2;
         fenv_t env;
@@ -1426,7 +1441,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
             return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
         /* 24F638 also selects death when the phase-three ground marker
          * opens before the motion completes. */
-        if((wake||em03||exhausted||late19)&&p[0x2f6]==3&&!positive_hp(p)&&(half(p+0x3ac)&0x10u)){
+        if (p[0x2f6] == 3 && !positive_hp(p) && (half(p + 0x3ac) & 0x10u)) {
             const gh_actor_motion_status status=select_death_after_landing(s,p);
             if(status)return status;
             s->state1_phase=TAIL;

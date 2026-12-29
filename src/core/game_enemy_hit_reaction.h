@@ -2,6 +2,15 @@
 #define GH_GAME_ENEMY_HIT_REACTION_H
 #include "../assets/elf_file_span.h"
 
+/* The raw amount survives saturation at zero. A retried Take and its
+ * following Move must agree on the same pre-hit balance and debit. */
+static inline int gh_enemy_paid_hit(const uint8_t *p, unsigned power)
+{
+  const unsigned before = gh_elf_le32(p + 0x17ac);
+  return before && before <= gh_elf_le16(p + 0x548) && power && gh_elf_le32(p + 0x17b4) == power &&
+         gh_elf_le16(p + 0x54a) == (before > power ? before - power : 0u);
+}
+
 /* Original switch tables contain labels, not callable functions. A missing
  * segment differs from an out-of-range selector taking the default arm. */
 static inline uint32_t gh_enemy_switch_target(const void *elf, size_t size, uint32_t table, unsigned count,

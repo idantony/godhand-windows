@@ -622,7 +622,8 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   {0x102,0x202,0,25,0},{0x102,0x203,0,26,0},{0x101,0x200,6,22,0},
   {0x101,0x200,6,23,0},{0x101,0x203,6,32,0},{0x101,0x200,6,25,0},
   {0x102,0x200,0,16,0x10000000u},{0x102,0x200,0,7,0},
-  {0x102,0x200,1,3,0},{0x102,0x200,0,4,0}
+  {0x102,0x200,1,3,0},{0x102,0x200,0,4,0},
+  {0x100,0x203,0,19,0x04000000u}
  };
  for(unsigned d=0;d<sizeof(cases)/sizeof(*cases);++d){
   gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&heap));
@@ -654,6 +655,18 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   const gh_title_player_view player={.bytes=player_raw,.size=sizeof(player_raw),.alias_f0=player_raw+0xf0};
   uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,model->root.bytes,sizeof(baseline));
   const gh_object_view original_resource=enemy->entry.resource;
+  if (request.dependency_kind == 0x203 && request.entry_number == 19) {
+    /* A different room alone used to reject the fall and the emitter.
+     * Keep registry corruption as an independent negative in both. */
+    for (unsigned context = 0; context < 2; ++context) {
+      work.room = context ? 0x101 : 0x100;
+      registered_om307_fall_entry(elf, elf_bytes, enemy, &work, &ik, baseline);
+      registered_om307_fall_root_queue(elf, elf_bytes, enemy, &work, baseline);
+    }
+    work.room = 0x100;
+    registered_om307_hp0_landing(elf, elf_bytes, enemy, &work, baseline);
+    goto cleanup;
+  }
   if(request.appearance==6){
    if(request.entry_number==25){
     r101_linked_partner_row(elf,elf_bytes,enemy,&player,&ik,0xb0,4);

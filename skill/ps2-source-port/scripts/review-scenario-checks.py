@@ -1,4 +1,4 @@
-"""Review changed C source for new room and placement checks in a Git commit.
+"""Review changes to room and placement checks or inventory a single revision.
 
 This is a prompt for source review. Some original scripts really do branch on
 these fields. Counts alone cannot distinguish them from replay-specific code.
@@ -10,6 +10,7 @@ import re
 import subprocess
 from pathlib import PurePosixPath
 
+EXTENSIONS = (".h", ".c", ".inc", ".cpp", ".hpp")
 IGNORE = re.compile(r'''//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*' ''', re.S | re.X)
 NUMBER = r"(?:0[xX][0-9a-fA-F]+|[0-9]+)[uUlL]*\b"
 MEMBER = r"(?:->|\.)\s*(?P<field>[a-zA-Z_]\w*)"
@@ -54,23 +55,72 @@ def git(*args):
     return subprocess.check_output(["git", *args])
 
 
+def sources_at(revision, paths):
+    """Stream tracked source blobs without checkout or one Git process per file."""
+    rows = git("ls-tree", "-rz", revision, "--", *paths).split(b"\0")
+    with subprocess.Popen(["git", "cat-file", "--batch"], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE) as proc:
+        for row in filter(None, rows):
+            meta, raw = row.split(b"\t", 1)
+            mode, kind, oid = meta.split()
+            path = raw.decode("utf-8", errors="replace")
+            if kind != b"blob" or not mode.startswith(b"100") or PurePosixPath(path).suffix not in EXTENSIONS:
+                continue
+            proc.stdin.write(oid + b"\n")
+            proc.stdin.flush()
+            header = proc.stdout.readline().split()
+            if len(header) != 3 or header[:2] != [oid, kind]:
+                raise RuntimeError(f"Unexpected blob header for {path}")
+            size = int(header[2])
+            data = proc.stdout.read(size)
+            if len(data) != size or proc.stdout.read(1) != b"\n":
+                raise RuntimeError(f"Incomplete blob for {path}")
+            yield path, data.decode(errors="replace")
+        proc.stdin.close()
+        if proc.wait():
+            raise RuntimeError("git cat-file failed")
+
+
+def inventory(sources, fields, offsets):
+    counts = collections.Counter()
+    files = collections.Counter()
+    for path, source in sources:
+        for (name, _, _), _line in checks(source, fields, offsets):
+            counts[name] += 1
+            files[path] += 1
+    return counts, files
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base", help="earlier commit, e.g. HEAD~1")
-    parser.add_argument("head", nargs="?", default="HEAD")
+    parser.add_argument("head", nargs="?")
+    parser.add_argument("--inventory", action="store_true", help="rank files in the base revision by direct checks")
+    parser.add_argument("--top", type=int, default=12, help="maximum rows in the inventory")
     parser.add_argument("--path", action="append", help="Git path filter, repeatable (default src)")
     parser.add_argument("--field", action="append", help="member name (default room and entry_number)")
     parser.add_argument("--offset", action="append", type=integer, help="offset used by a scalar reader")
     args = parser.parse_args()
     fields = set(args.field or ("room", "entry_number"))
     offsets = set(args.offset or ())
+    if args.inventory:
+        if args.head or args.top < 1:
+            parser.error("inventory requires one revision and a positive row limit")
+        revision = git("rev-parse", "--verify", "--end-of-options", args.base + "^{commit}").strip().decode()
+        counts, files = inventory(sources_at(revision, args.path or ["src"]), fields, offsets)
+        print(f"{revision[:12]} direct literal checks {sum(counts.values())} in {len(files)} files")
+        for name, total in sorted(counts.items()):
+            print(f"{name} {total}")
+        for path, count in sorted(files.items(), key=lambda pair: (-pair[1], pair[0]))[:args.top]:
+            print(f"{count:6d} {path}")
+        return
     base, head = [git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").strip().decode()
-                  for ref in (args.base, args.head)]
+                  for ref in (args.base, args.head or "HEAD")]
     diff = git("diff", "--no-ext-diff", "--no-renames", "--name-status", "-z", base, head, "--",
                *(args.path or ["src"])).decode("utf-8").split("\0")
     added = removed = 0
     for status, path in zip(diff[::2], diff[1::2]):
-        if PurePosixPath(path).suffix not in (".h", ".c", ".inc", ".cpp", ".hpp"):
+        if PurePosixPath(path).suffix not in EXTENSIONS:
             continue
         before = "" if status == "A" else git("show", f"{base}:{path}").decode(errors="replace")
         after = "" if status == "D" else git("show", f"{head}:{path}").decode(errors="replace")

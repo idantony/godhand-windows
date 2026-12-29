@@ -12,6 +12,16 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**Unarmed enemies now share damage and landing rules.**
+A new strike can have a different power from the previous hit. The game
+checks the current balance, charges once and uses the remaining HP when
+a heavy landing ends or its ground marker fires. A hidden, muted Windows
+replay matched 3,100 CPU state samples. It presented all 205 ticks in the
+two selected combat intervals and skipped drawing 1,992 ticks elsewhere.
+Other input sequences still stop on an unsupported attack or object hit.
+This replay checked game state and presentation, without comparing pixels
+or audio.
+
 **Standing hits now use shared reaction and wall checks.**
 Eight paths now consult the original tables to choose a standing reaction
 and decide whether to check for a wall. Combat tests cover light and
@@ -887,6 +897,10 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**徒手敌人现在共用扣血和落地规则。**
+前后两击的威力可以不同。每次命中按当前血量扣一次伤害，击飞落地时按剩余血量决定死亡或起身。
+隐藏静音的 Windows 回放与 CPU 回放的 3,100 次状态采样一致。两段选定的战斗共 205 帧，均已实际呈现，其他区间共跳过了 1,992 帧绘制。其他输入仍可能停在尚未支持的攻击或物件命中。这次核对了运行状态和画面呈现记录，未比较像素或音频。
 
 **站立受击现在共用动作选择和墙面检测。**
 8 处受击流程已改为查询原版数据表，决定受击动作和是否检测墙面。战斗测试覆盖普通命中、暴击、倒地和动作切换中断后的重试。其他攻击和反击分支仍待恢复。

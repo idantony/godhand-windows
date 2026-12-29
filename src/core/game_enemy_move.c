@@ -3762,7 +3762,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
           gh_enemy203_is_r104_entry(&s->runtime.entry->request,work->room))||
          (half(p+0x3ae)==1&&recoil_ground_sample(s)&&
           (word(p+0x17b4)==80||gh_actor_motion_bound_md2_exhaustion(s->runtime.motion)||
-           (word(p+0x17b4)==5&&gh_actor_motion_bound_em00_recoil(s->runtime.motion)))));
+           ((word(p+0x17b4)==5 || word(p+0x17b4)==25) && gh_actor_motion_bound_em00_recoil(s->runtime.motion)) ||
+           (gh_opening_recoil_resource(&s->runtime.motion->b) && gh_actor_motion_bound_md1_recoil(s->runtime.motion)))));
     /* The native MD4 row114C owns this same CORE58:66 trail.
      * Authenticate its actual normal/high C1 before consuming the queue. */
     const uint8_t *r600_md4_fx = NULL;

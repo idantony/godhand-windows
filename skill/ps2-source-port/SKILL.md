@@ -429,6 +429,14 @@ from the repository root after a commit. Set repeated `--field` and
 `--offset` options to the title's known placement fields and scalar
 reader offsets. Review new direct comparisons. The scan ignores comments
 and strings but cannot detect aliases or prove a condition is unnecessary.
+For a project-wide review, run the same script with `HEAD --inventory`
+and the same field and offset options. It streams committed source from
+Git. Prioritize a shared decision used by several failing paths. In a hit
+pipeline, check whether damage, movement, effects and sound are independently
+inferring the previous balance. Validate the issued contact once, distinguish
+a new debit from a retry or refund, and test both mixed-power hits and
+a final hit that clamps HP to zero. Verify the original branch on HP before
+adding an actor-specific death or get-up rule.
 
 For an interrupted attack, group clips by the code and side effects they
 reach. Test each distinct outcome, including the default arm. Use a small

@@ -33,16 +33,67 @@ static int unarmed_standing_sample(const gh_actor_motion *m, const uint8_t *p, i
          m->flags == 2u * p[0x17c3] && completed_interval_mask(m, p, -1, 0);
 }
 
-/* The raw amount survives saturation at zero. A retried Take and its
- * following Move must agree on the same pre-hit balance and debit. */
-static int paid_unarmed_hit(const uint8_t *p, unsigned power)
+static int md0_skill_binding(const gh_enemy_actor *enemy)
 {
-  const unsigned before = word(p + 0x17ac);
-  return before && before <= half(p + 0x548) && power && word(p + 0x17b4) == power &&
-         half(p + 0x54a) == (before > power ? before - power : 0u);
+  const gh_enemy_entry *e = &enemy->entry;
+  const uint8_t *p = e->object.view.bytes;
+  return gh_enemy_placement_flags_match(e->request.flags, word(p + 0x1644)) &&
+         word(p + 0x1648) == e->request.dependency_kind &&
+         word(p + 0x164c) == e->request.dependency_flags && !word(p + 0x6e4) && !word(p + 0x6e8) &&
+         !word(p + 0x6f0) && p[0x17c3] <= 1;
 }
 
-/* MD1 has distinct single-hit and refunded ledgers. */
+static int md0_strike_sample(const gh_actor_motion *m, const uint8_t *p, unsigned flags)
+{
+  const unsigned side = 2u * p[0x17c3];
+  /* 21A538 selects a row; 21F658 chooses the sequence. The original
+   * pair survives the timer pass, HP debit and reaction mode switch. */
+  unsigned variant;
+  const gh_em27_short_attack *row = gh_em27_short_pair(m->b.resource, m->b.resource_bytes, m->motion.offset,
+                                                       m->sequence_offset, &variant);
+  return row && m->motion.frames == row->frames &&
+         arena_motion_sample_pair(m, p, row->row, row->row + 4 + 4 * variant, 10, side, row->intervals,
+                                  flags);
+}
+
+static int md1_strike_sample(const gh_actor_motion *m, const uint8_t *p, unsigned flags)
+{
+  const gh_md1_attack_row *row =
+      gh_md1_attack_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset);
+  return row && m->motion.frames == row->frames &&
+         arena_motion_sample_pair(m, p, row->row, row->sequence, 10, m->flags, row->intervals, flags);
+}
+
+/* PL00 and an airborne body interrupt the same issued standing or
+ * short-attack sample. Only the original strike carries nonzero SEQ. */
+static int unarmed_strike_interrupt(const gh_actor_motion *m, const uint8_t *p, int md0, int reacted)
+{
+  const unsigned seq = half(p + 0x3ac);
+  const unsigned state = word(p + 0x2f4);
+  return unarmed_standing_sample(m, p, reacted) ||
+         ((reacted || state == 0x11500u) && word(p + 0x16d0) == 0x04200002u &&
+          (word(p + 0x16d4) == 0x08000400u || (reacted && word(p + 0x16d4) == 0x08000000u)) &&
+          !(seq & ~0x8d0u) && (md0 ? md0_strike_sample(m, p, seq) : md1_strike_sample(m, p, seq)));
+}
+
+/* 257948 can choose any of the three get-up pairs. Only the current
+ * standing interval may enter this path. The earlier grounded and
+ * airborne intervals are dispatched separately. */
+static int unarmed_rise_interrupt(const gh_actor_motion *m, const uint8_t *p, int reacted)
+{
+  const unsigned seq = half(p + 0x3ac);
+  if ((!reacted && word(p + 0x2f4) != 0x10d01u) || (seq & ~0x10u) || word(p + 0x16d0) != 0x04200002u ||
+      word(p + 0x16d4) != 0x08000000u || m->blend_frames != 10 || m->flags != 2u * p[0x17c3] ||
+      m->b.resource_bytes < 0x370)
+    return 0;
+  for (size_t row = 0x358; row <= 0x368; row += 8)
+    if (m->motion.offset == word(m->b.resource + row) &&
+        m->sequence_offset == word(m->b.resource + row + 4))
+      return completed_interval_mask(m, p, -1, seq);
+  return 0;
+}
+
+/* Single-hit and refunded ledgers are distinct on both models. */
 enum opening_skill_stage { OPENING_NEW, OPENING_DEBIT, OPENING_PAID, OPENING_REACTION, OPENING_REFUND };
 static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player_view *player,
                               unsigned effect, enum opening_skill_stage stage)
@@ -74,64 +125,73 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
       return 0;
     return stage != OPENING_REACTION || word(actor + 0x2f4) == action;
   }
-  if (!unarmed_skill_owner(enemy, player, 0x203, effect, damage))
+  const int md0 = e->request.dependency_kind == 0x200;
+  if (!unarmed_skill_owner(enemy, player, md0 ? 0x200 : 0x203, effect, damage) ||
+      (md0 && !md0_skill_binding(enemy)))
     return 0;
   const gh_actor_motion *m = &enemy->motion.motion;
   const uint8_t *p = enemy->entry.object.view.bytes;
-  if (p[0x1650] || word(p + 0x16c4) || p[0x17b9] || p[0x17ba] != 1 || p[0x17bb] != 1 || p[0x17bc] != 1 ||
+  if (p[0x1650] || word(p + 0x16c4) || p[0x17b9] != md0 || p[0x17ba] != 1 || p[0x17bb] != 1 || p[0x17bc] != 1 ||
       p[0x17bd] != 1 || (effect == 8 && (!isfinite(number(p + 0x1740)) || !isfinite(number(p + 0x17cc)))) ||
       !isfinite(number(p + 0x760)) || number(p + 0x760) > 1.5707964f || !isfinite(number(p + 0x5a8)) ||
       !(number(p + 0x1734) <= 0) || !(number(p + 0x1740) <= 0) || !(number(p + 0x17cc) <= 0))
     return 0;
   const unsigned state = word(p + 0x2f4), hp = half(p + 0x54a), saved = word(p + 0x17ac),
                  paid = word(p + 0x17b4);
-  if (!hp || hp > half(p + 0x548))
+  const int depleted = !md0 && effect == 0x19 && stage != OPENING_REFUND &&
+                       (stage < OPENING_PAID ? hp && hp <= damage : !hp) && !e->b.init->heat[0x10] &&
+                       !word(player->bytes + 0x5fc) && !(half(p + 0x3ac) & 0x12cu) &&
+                       !(word(p + 0x16d0) & 0x806020u) && !(word(p + 0x16d4) & 0x180040u);
+  if ((!hp && !depleted) || hp > half(p + 0x548))
     return 0;
   /* An active strike can overlap the same actor again once 54C has
      * expired. 20A524 refreshes 17AC immediately before 28FB88. */
   const unsigned maximum = half(p + 0x548);
-  const unsigned seq = half(p + 0x3ac);
-  const gh_md1_attack_row *issued =
-      gh_md1_attack_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset);
-  const int attack =
-      ((effect == 0x19 || effect == 0x2d) && unarmed_standing_sample(m,p,stage == OPENING_REACTION)) ||
-      (issued && m->motion.frames == issued->frames && word(p + 0x16d0) == 0x04200002u &&
-      word(p + 0x16d4) == 0x08000400u && (stage == OPENING_REACTION || state == 0x11500u) &&
-      !(seq & ~0x8d0u) &&
-      arena_motion_sample_pair(m, p, issued->row, issued->sequence, 10, m->flags, issued->intervals, seq));
-  /* 20A524 replaces the last loss with the current HP before the
-   * next debit. A light strike can precede the directional hit. */
-  const int after_light = attack && effect == 0x2d && paid == 3;
+  const int reacted = stage == OPENING_REACTION;
+  const int rise = unarmed_rise_interrupt(m, p, reacted);
+  const int attack = unarmed_strike_interrupt(m, p, md0, reacted);
   /* 20B140 performs the selector probe even when 20CC1C will
    * decline this effect. The pending 7C cue already owns the refund. */
   const int guard = effect == 0x19 && word(p + 0x16d0) == 0x04202402u && word(p + 0x16d4) == 0x08000000u &&
-                    registered_em03_guard_sample(enemy, p) && number(p + 0x173c) > 0 &&
+                    (md0 ? arena_motion_sample_flags(m, p, 0x39c, 3, 2u * p[0x17c3], 1, 0xc0) :
+                           registered_em03_guard_sample(enemy, p)) && number(p + 0x173c) > 0 &&
                     !word(player->bytes + 0x5fc);
   if (stage == OPENING_REFUND)
     return guard && state == 0x01006900u && paid == damage && hp == saved && saved > damage;
   if (guard && state == 0x01016900u && stage < OPENING_PAID)
     return hp > damage && paid == damage && saved == hp;
-  /* A blocked 19 has 17AC == live HP and retains its incoming
-   * power. The next real strike may interrupt the following 21A538. */
-  if (attack && effect == 0x19 && stage < OPENING_PAID && hp < maximum && saved == hp && paid == damage)
-    return hp > damage && word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8);
+  /* 20A524 replaces the previous balance just before 28FB88. A
+   * previous debit or guard refund need not match the incoming power. */
   if (stage < OPENING_PAID) {
-    if (hp <= damage)
+    if (hp <= damage && !depleted)
       return 0;
-    if (hp == maximum) {
-      if (paid || saved != (stage == OPENING_DEBIT ? hp : 0))
+    if (stage == OPENING_DEBIT) {
+      if (saved != hp)
         return 0;
-    } else if ((!after_light && paid != damage) || saved != (stage == OPENING_DEBIT ? hp : hp + paid) || hp + paid > maximum)
-      return 0;
-  } else if (saved != hp + damage || saved > maximum || paid != damage)
+    } else {
+      const int fresh = hp == maximum && !saved && !paid;
+      const int refunded = paid && saved == hp && word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8);
+      if (!fresh && !refunded && !gh_enemy_paid_hit(p, paid))
+        return 0;
+    }
+  } else if (!gh_enemy_paid_hit(p, damage))
     return 0;
-  if (stage == OPENING_REACTION && state != (effect == 0x19  ? 0x101u
+  if (stage == OPENING_REACTION && state != (depleted ? gh_enemy_hit_action(e->b.boot_elf, e->b.boot_elf_bytes, effect, p, 0)
+                                             : effect == 0x19  ? 0x101u
                                              : effect == 8   ? 0x801u
                                              : effect == 0xf ? 0x301u
                                                              : 1u))
     return 0;
   if (guard && (state==0x16900u||state==0x01016900u) && stage!=OPENING_REACTION)
      return 1;
+  if (rise)
+    return 1;
+  if (md0 && effect == 0x19)
+    return 0; /* Dedicated critical and lethal launch ledger. */
+  if (attack)
+    return 1;
+  if (md0)
+    return 0;
   if (m->blend_frames == 2) {
     if ((word(p + 0x16d0) != 0x04000002u &&
          !((effect == 0x2d || effect == 0x19) && word(p + 0x16d0) == 0x04200002u)) ||
@@ -145,11 +205,6 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
     }
     return 0;
   }
-  if(attack&&(effect==0x2d||effect==0x19))return 1;
-  if ((stage < OPENING_PAID ? hp : saved) != maximum)
-    return 0;
-  if (attack && (effect == 8 || effect == 0xf))
-    return 1;
   if (effect == 0xf)
     return 0;
   if (effect == 8 && (stage == OPENING_REACTION || state == 0x10000u) && word(p + 0x16d0) == 0x04000402u &&

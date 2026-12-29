@@ -6030,7 +6030,14 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
    const unsigned states[] = {0x101, 1, 0x801, 0x301};
    const unsigned effect = effects[kind], power = powers[kind];
    const unsigned row = openings[sample].row;
-   for (unsigned trial = 0; trial < (effect == 8 ? 29u : 13u); ++trial) {
+   const unsigned prior_trial = effect == 8 ? 29u : 13u;
+   for (unsigned trial = 0; trial <= prior_trial + 1 + (effect == 0x19); ++trial) {
+     /* Start each new strike with a different paid power. A stale
+      * balance must fail before either the debit or the random draw. */
+     const int prior = trial >= prior_trial;
+     const int fatal = trial == prior_trial + 2;
+     const unsigned previous_power = effect == 0x19 ? 2 : 10;
+     const unsigned balance = fatal ? power - 1u : prior ? 74u - previous_power : 74u;
      for (unsigned j = 0; j < model->part_count; ++j)
        memcpy(model->parts[j].bytes, parts + j * 0x220, 0x220);
      memcpy(e, saved, enemy->entry.object.view.size);
@@ -6105,7 +6112,16 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
      gh_enemy202_hit_call call = {0};
      /* 20DB80 thresholds. Exercise both sides of every cutoff with
       * real MT streams after CAC8 and D140 have consumed their draws. */
-     const int lottery = trial >= 13;
+     const int lottery = trial >= 13 && !prior;
+     if (prior) {
+       memcpy(e + 0x54a, &(uint16_t){(uint16_t)balance}, 2);
+       memcpy(e + 0x17ac,
+              &(uint32_t){fatal                  ? balance + previous_power
+                          : trial == prior_trial ? 74u
+                                                 : 73u},
+              4);
+       memcpy(e + 0x17b4, &previous_power, 4);
+     }
      const int escape = lottery && ((trial - 13) & 1u);
      if (lottery) {
        const unsigned bucket = (trial - 13) / 2u;
@@ -6127,7 +6143,21 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
      const gh_game_mt before = init->random;
      const uint32_t gauge = word(init->heat + 4);
      const gh_actor_motion_status hit = gh_enemy202_hit_0020a178(&call, enemy, &player->view, 1, &pc);
-     if (lottery) {
+     if (fatal) {
+       /* 20BB40 precedes every live selector. A resumed Take must keep
+        * both the clamped debit and the untouched random stream. */
+       for (unsigned attempt = 0; attempt < 2; ++attempt) {
+         if (attempt)
+           CHECK(!gh_enemy202_hit_0020a178(&call, enemy, &player->view, 1, &pc));
+         CHECK(!hit && !pc && call.phase == 5 && call.reacted && call.effect == effect);
+         CHECK(word(e + 0x2f4) == 0x301 && !death_half(e + 0x54a) && word(e + 0x17ac) == balance &&
+               gh_enemy_paid_hit(e, power) && !memcmp(&before, &init->random, sizeof(before)));
+       }
+       CHECK(gh_enemy_unarmed_launch_entry(enemy, &player->view, effect));
+       e[0x17b4]++;
+       CHECK(!gh_enemy_unarmed_launch_entry(enemy, &player->view, effect));
+       e[0x17b4]--;
+     } else if (lottery) {
        gh_game_mt expected = before;
        uint32_t draw;
        for (unsigned j = 0; j < 3; ++j)
@@ -6139,12 +6169,12 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
              word(e + 0x54c) == (escape ? 0x40000000u : 0x40400000u));
        if (escape)
          CHECK(!e[0x1867] && word(e + 0x17c4) == UINT32_MAX && !death_half(e + 0x17c8));
-     } else if (!trial) {
+     } else if (!trial || trial == prior_trial) {
        if (hit)
          fprintf(stderr, "opening Give%x failure pc%08x phase%u\n", effect, pc, call.phase);
        CHECK(!hit && !pc && call.phase == 5 && call.reacted && call.effect == effect);
-       CHECK(word(e + 0x2f4) == states[kind] && word(e + 0x17ac) == 74 &&
-             word(e + 0x17b4) == power && death_half(e + 0x54a) == 74 - power &&
+       CHECK(word(e + 0x2f4) == states[kind] && word(e + 0x17ac) == balance &&
+             word(e + 0x17b4) == power && death_half(e + 0x54a) == balance - power &&
              word(e + 0x54c) == (effect == 0x0f ? 0x41200000u : 0x40400000u));
        /* 20CAC8 consumes one selector draw. Give19 and Give08 advance the
      * D140 threshold, then roll the variable stun at 208E48. */
@@ -6164,14 +6194,15 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
          CHECK(word(init->heat + 4) == gauge);
      } else
        CHECK(hit == GH_ACTOR_MOTION_UNSUPPORTED && pc == 0x20a178 && !call.phase && !call.reacted &&
-             death_half(e + 0x54a) == (trial == 10 ? power : 74) && !word(e + 0x54c) && !death_half(e + 0x17ca) &&
+             death_half(e + 0x54a) == (trial == 10 ? power : balance) && !word(e + 0x54c) && !death_half(e + 0x17ca) &&
              word(init->heat + 4) == gauge && !memcmp(&before, &init->random, sizeof(before)));
    }
  }
  memcpy(init->heat, before_heat, sizeof(before_heat));
  init->random = rng;
  model->script = before_script;
- puts("PASS opening Give19/2D/08/0F paid HP/reactions and post-Take MT/stun; stale motion, ledger, publisher, lethal and armed rejected");
+ puts(
+     "PASS opening Give19/2D/08/0F fresh, mixed-power and exhausted HP/reactions and post-Take MT/stun; stale motion, ledger, publisher, lethal and armed rejected");
  /* A fresh Give19 during the issued7C4 guard refreshes17AC to54,
   * then refunds the new debit. It must never resurrect the old64HP. */
  for (unsigned trial = 0; trial < 10; ++trial) {
@@ -7073,6 +7104,23 @@ static int check_registered_em00_counter(gh_enemy_ems *owner,gh_disc *disc,const
     birth = enemy->entry.resource.source;
     birth.owner = NULL;
     CHECK(!gh_md0_wall_source_live(model, handle, &birth));
+    /* The standing death motion is selected before the mirror is
+     * applied. A valid clip alone cannot authorize a crossed SEQ. */
+    memcpy(e + 0x2f4, &(uint32_t){2}, 4);
+    memset(e + 0x54a, 0, 2);
+    for (unsigned mirror = 0; mirror < 2; ++mirror) {
+      e[0x17c3] = (uint8_t)mirror;
+      for (unsigned which = 0; which < 2; ++which) {
+        const uint8_t *table = enemy->entry.resource.bytes + 0x338;
+        const uint32_t mot = word(table + 8 * which), seq = word(table + 8 * which + 4);
+        const uint32_t other = word(table + 8 * (1u - which) + 4);
+        CHECK(gh_actor_motion_parameters_supported(&m->b, mot, seq, 0, 5, 2 * mirror));
+        CHECK(!gh_actor_motion_parameters_supported(&m->b, mot, other, 0, 5, 2 * mirror));
+        CHECK(!gh_actor_motion_parameters_supported(&m->b, mot, seq, 0, 5, 2 * (1u - mirror)));
+        CHECK(!gh_actor_motion_parameters_supported(&m->b, mot, seq, 0, 2, 2 * mirror));
+        CHECK(!gh_actor_motion_parameters_supported(&m->b, mot, seq, 0x3f800000, 5, 2 * mirror));
+      }
+    }
     const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c};
     for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
       for (unsigned variant = 0; variant < 2; variant++) {

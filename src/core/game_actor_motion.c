@@ -149,6 +149,7 @@
 #include "game_enemy_model.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_damage.h"
+#include "game_enemy_hit_reaction.h"
 #include "game_enemy_row2.h"
 #include "game_actor_motion_r500_em0e.h"
 #include "game_actor_motion_r500_em0e_wait.h"
@@ -325,7 +326,9 @@ static int registered_em00_recoil_resource(const gh_actor_motion_bindings *b)
      p[0x1650]==6&&gh_actor_motion_registered_md0_wave_counter(b));
  /* The live charge enters 24F638 with its registered body Take. Its
   * callbacks use this receiver's MD0 and the same default 548..568 rows. */
- return live_charge_receiver(b);
+ return live_charge_receiver(b) ||
+        ((int16_t)half(p+0x54a)>0 && gh_enemy_paid_hit(p, 25) &&
+         gh_enemy_entry_model_is_default_counter(b->model) && gh_enemy_entry_model_has_registered_resource(b->model));
 }
 
 int gh_actor_motion_registered_em00_recoil(const gh_actor_motion_bindings *b)
@@ -656,7 +659,7 @@ static int opening_launch_actor(const gh_actor_motion_bindings *b)
     return 0;
   const uint8_t *p = b->model->root.bytes;
   const unsigned hp = half(p + 0x54a);
-  return hp && hp < 0x8000 && rd(p + 0x17ac) == half(p + 0x548);
+  return hp && hp < 0x8000 && rd(p + 0x17ac) <= half(p + 0x548);
 }
 
 /* 20DC5C restored HP. This remains the same real enemy and resource
@@ -682,17 +685,16 @@ int gh_opening_recoil_resource(const gh_actor_motion_bindings *b)
   /* 20BAD4 can relaunch a spent MD1. The current hit already saved
    * zero before setting 0301, while the previous damage stays paid. */
   if (!hp) {
-    if (before || power != 10 || rd(p + 0x17a4) < power || rd(p + 0x17a8) < power)
+    if (power != 10 || (before ? !gh_enemy_paid_hit(p, power)
+                              : (rd(p + 0x17a4) < power || rd(p + 0x17a8) < power)))
       return 0;
     return (action == 0x301 && !p[0x2f7] && p[0x2f6] <= 3) ||
            (action == 0x401 && p[0x2f7] <= 1 && p[0x2f6] >= 2 && p[0x2f6] <= 5 && !rd(p + 0x6f4) &&
             ((const uint8_t *)b->work)[0x5b1] <= 8);
   }
-  if (before != half(p + 0x548))
-    return 0;
   return ((action == 0x401 && power == 25 && rd(p + 0x17ac) == hp + 35u && p[0x2f7] <= 1 &&
            !rd(p + 0x6f4) && p[0x2f6] >= 2 && p[0x2f6] <= 5 && ((const uint8_t *)b->work)[0x5b1] <= 1) ||
-          (!p[0x2f7] && rd(p + 0x17ac) == hp + power &&
+          (!p[0x2f7] && gh_enemy_paid_hit(p, power) &&
            ((action == 0x801 && power == 6 && p[0x2f6] <= 5) ||
             (action == 0x301 && power == 25 && p[0x2f6] <= 3))));
 }
@@ -1165,15 +1167,22 @@ unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
 /* 255EB0 passes276468's original mirror2 to its two clips;254E48/E50
  * and25F07C retain it for the HP0 landing/death. 1575FC stores it independently of a3.
  * Admit these actual rows on the same native EM02/MD owner only. */
-static int west_leap_mirror_start(const gh_actor_motion_bindings *b,size_t motion,
+static int md1_fall_mirror_start(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(flags!=2||start||!b||!b->model||!b->resource||!b->work)return 0;
  const gh_actor_model *m=b->model;const gh_title_player_view *v=&m->root;const uint8_t *p=v->bytes;
- if(m->native_identity!=m||m->work!=b->work||b->work->room!=0x100||!p||v->size<0x17c4||
+ if(m->native_identity!=m||m->work!=b->work||!p||v->size<0x17c4||
     v->original_vtable214!=0x4479c8||rd(p+0x214)!=0x4479c8||half(p+0x2fe)!=0x202||
-    rd(p+0x564)!=0x203||half(p+0x640)!=19||p[0x1650]||rd(p+0x16c4)||
+    rd(p+0x564)!=0x203||p[0x1650]||rd(p+0x16c4)||
     p[0x2f7]||!p[0x17c3])return 0;
+ /* The registered actor owns the MD selection, even after moving
+  * between rooms. A detached model has only its original local binding. */
+ if (m->enemy_entry) {
+   if (!gh_opening_unarmed_md1(b))
+     return 0;
+ } else if (b->work->room != 0x100 || half(p + 0x640) != 19)
+   return 0;
  const unsigned state=half(p+0x2f4);
  size_t row=SIZE_MAX;
  if(state==0x0a01)row=p[0x2f6]==0&&blend==3?0x628:p[0x2f6]==2&&!blend?0x630:SIZE_MAX;
@@ -1186,6 +1195,7 @@ static int west_leap_mirror_start(const gh_actor_motion_bindings *b,size_t motio
  }
  if(row==SIZE_MAX||!span(b->resource_bytes,row,8)||motion!=rd(b->resource+row)||
     candidate!=rd(b->resource+row+4))return 0;
+ if (m->enemy_entry) return 1;
  gh_bundle_entry md;
  /* 2DDEA0 selects MD occurrence1 for original kind202/dependency203.
   * Enemy bundles also permit their authored empty directory entries. */
@@ -3063,6 +3073,23 @@ static int r703_em1f_attack_parameters(const gh_actor_motion_bindings *b, size_t
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
 size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
+  /* 25E790 binds one of two standing-death pairs before 25EC50.
+   * A mirrored unarmed MD0 or MD1 has the same rows as its opposite
+   * facing. Match the selected resource, start, blend and mirror. */
+  if (b && b->model && b->model->root.bytes && b->model->root.size > 0x17c3 &&
+      rd(b->model->root.bytes + 0x2f4) == 2 && !half(b->model->root.bytes + 0x54a) &&
+      gh_enemy_entry_model_is_default_counter(b->model) &&
+      gh_enemy_entry_model_has_registered_resource(b->model) && !b->borrowed_resource_owner &&
+      !b->borrowed_resource_entry && !b->borrowed_resource_pools && !b->borrowed_resource_handle &&
+      !b->borrowed_resource_snapshot_known &&
+      (registered_unarmed_resource(b, 0x200, 0, 0x348) ||
+       registered_unarmed_resource(b, 0x203, 1, 0x348))) {
+    const uint8_t *p = b->model->root.bytes;
+    if (motion == rd(b->resource + 0x338) || motion == rd(b->resource + 0x340))
+      return !start && blend == 5 && flags == 2u * p[0x17c3] &&
+             ((motion == rd(b->resource + 0x338) && candidate == rd(b->resource + 0x33c)) ||
+              (motion == rd(b->resource + 0x340) && candidate == rd(b->resource + 0x344)));
+  }
   if(b&&gh_om359_registered_owner(b->model,NULL))
     return gh_om359_parameters(b,motion,candidate,start,blend,flags);
   /* An unmirrored call has the same paired MOT/SEQ requirement as
@@ -4197,7 +4224,7 @@ if(gh_r500_em0e_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&
     (rd(root+0x2f4)==0x6b00||rd(root+0x2f4)==0x6c00)&&root[0x17c3]&&registered_transform_recovery_row(b,motion,candidate))
   return 1;
- int leap=west_leap_mirror_start(b,motion,candidate,start,blend,flags);
+ int leap=md1_fall_mirror_start(b,motion,candidate,start,blend,flags);
  if(flags==2&&!start&&gh_actor_motion_registered_em0a_fall(b)){
   const uint8_t *p=b->model->root.bytes;
   const size_t row=!p[0x2f6]&&blend==3?0xb4c:p[0x2f6]==2&&!blend?0xb54:SIZE_MAX;

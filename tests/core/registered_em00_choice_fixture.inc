@@ -120,6 +120,10 @@ static void registered_em00_choice_case(const uint8_t *elf,size_t elf_bytes,
   (void)gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
   C(move.substate67_stage==stage&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
+ /* A model retains blend_globals across successive calls. Give both
+  * the approach and every attack the same live IK context. */
+ gh_motion_ik_globals ik = {0};
+ C(!gh_motion_ik_globals_from_elf(&ik, elf, elf_bytes));
  /*Original213710 C0/C4 approach counterpart for this same MD0 owner. */
  {
   uint8_t *raw=model->root.bytes;memcpy(raw,baseline,sizeof(baseline));
@@ -127,7 +131,6 @@ static void registered_em00_choice_case(const uint8_t *elf,size_t elf_bytes,
   enemy->entry.request=request;enemy->entry.resource=actual_resource;enemy->entry.published=1;
   word_at(raw+0x2f4,0x600);word_at(raw+0x548,0x004a004a);word_at(raw+0x618,0x42200000);
   word_at(raw+0x570,7);word_at(raw+0x574,2);word_at(raw+0x6ec,0);raw[0x17c3]=0;
-  gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_bytes));
   landing_release_probe release={.actor=&model->root,.reject=1};
   enemy->motion.motion=(gh_actor_motion){.b={.model=model,.work=&work,.resource=resource,
     .resource_bytes=actual_resource.file_extent,.ik_globals=&ik,.effect=landing_release,.context=&release},.bound=1,.complete=1};
@@ -182,7 +185,6 @@ static void registered_em00_choice_case(const uint8_t *elf,size_t elf_bytes,
   const uint32_t distance=range==0?0x40000000:range==1?0x40400000:0x40a00000;
   word_at(raw+0x618,distance);word_at(raw+0x760,0);word_at(raw+0x570,7);word_at(raw+0x574,2);
   for(unsigned h=1;h<5;h++){enemy->hitareas.created[h]=1;enemy->hitareas.units[h].fallback=1;}
-  gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_bytes));
   landing_release_probe release={.actor=&model->root,.reject=1};
   enemy->motion.motion=(gh_actor_motion){.b={.model=model,.work=&work,.resource=resource,
     .resource_bytes=actual_resource.file_extent,.ik_globals=&ik,.effect=landing_release,.context=&release},.bound=1,.complete=1};
