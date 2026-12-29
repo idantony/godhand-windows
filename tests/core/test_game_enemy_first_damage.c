@@ -7221,6 +7221,7 @@ static int check_registered_em00_counter(gh_enemy_ems *owner,gh_disc *disc,const
  memcpy(saved_body,body->bytes,sizeof(saved_body));memcpy(saved_heat,init->heat,sizeof(saved_heat));
  for(unsigned j=0;j<5;++j)memcpy(saved_give[j],give[j].bytes,0x50);
  const gh_game_mt saved_random=init->random;
+ const gh_actor_motion guard_source_motion=enemy->motion.motion;
  const gh_motion_sound_consumer sound=enemy->motion.motion.b.sound;void *sound_context=enemy->motion.motion.b.sound_context;
  const uint8_t *boot=enemy->entry.b.boot_elf;const size_t boot_size=enemy->entry.b.boot_elf_bytes;
  enemy->entry.b.boot_elf=elf;enemy->entry.b.boot_elf_bytes=elf_size;
@@ -7437,6 +7438,89 @@ static int check_registered_em00_counter(gh_enemy_ems *owner,gh_disc *disc,const
     CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&death_half(e+0x54a)==40&&
       word(e+0x2f4)==0x6f00&&!memcmp(&expected,&init->random,sizeof(expected)));
    }
+   /* Published Give12 and registered MD0/39C: sound controls only the
+    * pending boundary. Preserve selector-one and original rank RNG. */
+   if (dependency == 0x200)
+     for (unsigned approach = 0; approach < 2; ++approach)
+       for (unsigned rank = 1; rank <= 5; ++rank) {
+         memcpy(e, saved, enemy->entry.object.view.size);
+         memcpy(p, saved_player, player->view.size);
+         memcpy(body->bytes, published, sizeof(published));
+         memcpy(init->heat, saved_heat, sizeof(saved_heat));
+         init->heat[0x10] = 0;
+         enemy->entry.b.boot_elf = elf;
+         enemy->entry.b.work->room = old_room;
+         model->native_identity = identity;
+         /* Earlier helpers leave temporary sound callbacks; retain the real
+     * entry motion and its live release provider for every bind. */
+         enemy->motion.motion = guard_source_motion;
+         gh_actor_motion *guard = &enemy->motion.motion;
+         const uint8_t *row = enemy->entry.resource.bytes + 0x39c;
+         gh_actor_motion_call bind = {0};
+         CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind, guard, &guard->b, word(row),
+                                                              word(row + 4), 0, 3, 0, 1) &&
+               !gh_actor_motion_call_step_002a8578(&bind));
+         guard->sequence_time = 23;
+         guard->sequence_window = guard->step_dt = 1;
+         memcpy(e + 0x41c, &(float){23}, 4);
+         memcpy(e + 0x430, &(float){24}, 4);
+         memcpy(e + 0x2f4, &(uint32_t){0x16900}, 4);
+         memcpy(e + 0x548, &(uint32_t){(50u << 16) | 74u}, 4);
+         memcpy(e + 0x3ac, &(uint16_t){0xc0}, 2);
+         memset(e + 0x54c, 0, 4);
+         memcpy(e + 0x16d0, &(uint32_t){0x24202402u | (approach ? 0x200u : 0)}, 4);
+         memcpy(e + 0x16d4, &(uint32_t){0x08000000}, 4);
+         memset(e + 0x770, 0, 4);
+         memset(e + 0x1734, 0, 4);
+         memset(e + 0x1740, 0, 4);
+         memset(e + 0x17cc, 0, 4);
+         memset(e + 0x17b9, 1, 5);
+         e[0x17bf] = 2;
+         e[0x17c3] = 0;
+         memcpy(e + 0x17c4, &(uint32_t){1}, 4);
+         memcpy(e + 0x17c8, &(uint32_t){0x000a2468}, 4);
+         memcpy(e + 0x173c, &(float){7}, 4);
+         memset(e + 0x760, 0, 4);
+         memset(e + 0x104, 0, 4);
+         memcpy(enemy->entry.object.view.alias_f0, (float[3]){0, 0, 0}, 12);
+         memcpy(player->view.alias_f0, (float[3]){0, 0, 1}, 12);
+         memcpy(p + 0x5e8, &(uint32_t){29}, 4);
+         memset(p + 0x5fc, 0, 4);
+         CHECK(death_half(body->bytes + 0x46) == 0x12 && word(body->bytes + 0x4c) == 12);
+         gh_game_mt_seed_0030f2b0(&init->random, 123);
+         gh_game_mt expected = init->random;
+         uint32_t draw, timer = 0x40e00000;
+         CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+         if (rank >= 3) {
+           CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+           if (gh_frame_unit_bits_0030f518_word(draw) <= 0x3f000000u)
+             timer = 0;
+         }
+         opening_counter_sound cue = {.model = model, .actor = &enemy->entry.object.view};
+         guard->b.sound = opening_counter_cue;
+         guard->b.sound_context = &cue;
+         gh_enemy202_hit_call call = {0};
+         CHECK(gh_enemy202_hit_0020a178(&call, enemy, &player->view, rank, &pc) ==
+                   GH_ACTOR_MOTION_UNSUPPORTED &&
+               pc == 0x2cba48 && cue.attempts == 1 && !call.reacted && call.effect == 0x12 &&
+               word(e + 0x2f4) == 0x01006900 && death_half(e + 0x54a) == 50 && word(e + 0x17ac) == 50 &&
+               word(e + 0x17b4) == 12 && word(e + 0x173c) == timer &&
+               !memcmp(&expected, &init->random, sizeof(expected)));
+         guard->original_call.candidate_offset += 4;
+         CHECK(gh_enemy202_hit_0020a178(&call, enemy, &player->view, rank, &pc) ==
+                   GH_ACTOR_MOTION_UNSUPPORTED &&
+               pc == 0x274238 && cue.attempts == 1 && death_half(e + 0x54a) == 50 &&
+               word(e + 0x17ac) == 50 && !memcmp(&expected, &init->random, sizeof(expected)));
+         guard->original_call.candidate_offset -= 4;
+         CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+         CHECK(!gh_enemy202_hit_0020a178(&call, enemy, &player->view, rank, &pc) && !pc &&
+               call.phase == 5 && !call.reacted && cue.attempts == 2 && death_half(e + 0x54a) == 50 &&
+               word(e + 0x173c) == timer && e[0x17bf] == draw % 3u && word(e + 0x17c4) == UINT32_MAX &&
+               !death_half(e + 0x17c8) && !memcmp(&expected, &init->random, sizeof(expected)));
+         CHECK(!gh_enemy202_hit_0020a178(&call, enemy, &player->view, rank, &pc) && cue.attempts == 2 &&
+               death_half(e + 0x54a) == 50 && !memcmp(&expected, &init->random, sizeof(expected)));
+       }
+   enemy->motion.motion = guard_source_motion;
    enemy->entry.b.boot_elf=elf;enemy->entry.b.work->room=old_room;model->native_identity=identity;
    puts("PASS registered MD0/MD1 original nonpositive counter recovery: real Give12 ledger, dynamic-source angle, HP refund once, no MT/cue/reset; positive/NaN timer/rear/status/owner/Heat guarded and ELF/source-change retry preserved");
   }

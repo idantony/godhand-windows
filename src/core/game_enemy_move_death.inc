@@ -789,6 +789,14 @@ static int r702_take19_authored_currency(const gh_enemy202_move *s, const uint8_
 }
 
 static int stage8_retained_death(const gh_enemy202_move *, const uint8_t *);
+
+/* Both the lottery and the retained currency check use the same motion
+ * owner. An ordinary corpse can have a selected item without a motion. */
+static int retained_r506_currency_owner(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s && s->enemy && s->runtime.motion && gh_r506_native_resource(&s->runtime.motion->b) &&
+         s->enemy->entry.request.entry_number == 3 && r702_take19_death_owner(s, p);
+}
 /*25B30C invokes273D30 before publishing0202v1. R401's true
  *FFFF no-item value can take either the currency arm or292650's
  *original lottery. Retain only the completed lethal2374 ownC1. */
@@ -840,9 +848,7 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
                      r202_death_owner(s, s->enemy->entry.object.view.bytes) ||
                      r704_death_owner(s, s->enemy->entry.object.view.bytes) ||
                      r804_weak_square_death_owner(s, s->enemy->entry.object.view.bytes) ||
-                     (s->runtime.motion && gh_r506_native_resource(&s->runtime.motion->b) &&
-                      s->enemy->entry.request.entry_number == 3 &&
-                      r702_take19_death_owner(s, s->enemy->entry.object.view.bytes)))) {
+                     retained_r506_currency_owner(s, s->enemy->entry.object.view.bytes))) {
       const uint8_t *p = s->enemy->entry.object.view.bytes;
       if (word(p + 0x2f4) == 0x50202u && (word(p + 0x16d4) & 0x101002u) == 0x1002u &&
           (word(p + 0x560) == 0xffff ||
@@ -1139,8 +1145,7 @@ int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
  const int leader = stage8_retained_death(s, p) ||
                     (late19_death_owner(s, p) && (word(p + 0x16d4) & 0x1000u)) || late_death_owner(s, p) ||
                     r302_death_owner(s, p) || r704_death_owner(s,p) ||
-                    (gh_r506_native_resource(&s->runtime.motion->b)&&
-                     e->request.entry_number==3&&r702_take19_death_owner(s,p)) ||
+                    retained_r506_currency_owner(s, p) ||
                     (e->b.work->room == 0x202 && r202_death_owner(s, p));
  return word(p+0x2f4)==(retained||leader?0x50202u:0x0202u)&&
     !half(p+0x54a)&&(word(p+0x16d4)&2u)&&word(p+0x560)==0xffff&&

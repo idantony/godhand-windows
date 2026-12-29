@@ -2085,8 +2085,10 @@ static int card_air_owner(const gh_enemy202_move *s,const uint8_t *p)
  * the mirror draw and authenticate the new pair on every resumed call. */
 static int transform_air_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+    /* 20DA18's completed refund and2557F8's lift/landing do not
+     * depend on the initial standing/wait appearance flags. The real
+     * transform registry already validates the authored request. */
     if(!registered_devil_resource(s)||s->runtime.entry->object.view.bytes!=p||
-       (s->runtime.entry->request.flags!=0x01000000u&&s->runtime.entry->request.flags!=0x02000000u)||
        word(p+0x1644)!=s->runtime.entry->request.flags||word(p+0x564)!=0x220||
        !s->runtime.hitareas||!s->runtime.bindings||!s->runtime.bindings->canonical_rate||
        !positive_hp(p)||p[0x17c3]>1||s->runtime.motion->b.resource_bytes<0x1d18||

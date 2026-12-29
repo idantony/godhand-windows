@@ -141,7 +141,7 @@ static int registered_breakup_wall(const gh_enemy_actor *enemy, const gh_enemy20
 /* 20B528 tests the completed SEQ before choosing a grounded
  * counter or the air table. Both consume the same registered box.
  * The previous strike can have a different power from Give53. */
-static int registered_om307_fall_retake(const gh_enemy_actor *enemy, const gh_enemy202_hit_call *call)
+static int registered_breakup_fall(const gh_enemy_actor *enemy, const gh_enemy202_hit_call *call)
 {
   if (!enemy)
     return 0;
@@ -161,19 +161,27 @@ static int registered_om307_fall_retake(const gh_enemy_actor *enemy, const gh_en
       !(number(p + 0x1740) <= 0) || !(number(p + 0x1734) <= 0) || !isfinite(number(p + 0x770)) ||
       !isfinite(number(p + 0x1740)) || !isfinite(number(p + 0x1734)))
     return 0;
+  /* 20B528 reads the issued SEQ, not the attacker that started
+   * the fall. 253F04/254080 may still be playing 5E0/5E8 with a
+   * paid player hit when the prop's new Give53 becomes active. */
+  const unsigned behavior = word(p + 0x16d0);
+  const int falling = seq == 4 && (dependency == 0x200 || dependency == 0x203) &&
+                      (behavior & ~0x20000200u) == 0x04201002u && unarmed_reaction(enemy, p) &&
+                      gh_enemy_entry_model_is_default_counter(m->b.model) && m->flags == 2u * p[0x17c3] &&
+                      default_falling_sample(enemy, p);
   if (landing) {
     const unsigned side = 2u * p[0x17c3];
     if (md2 || exhausted || (seq & 0x124u) || word(p + 0x16d0) != 0x04201002u || word(p + 0x6ec) ||
         enemy->timers.held || enemy->timers.room_weapon_handle || !unarmed_landing_sample(m, p, side, seq))
       return 0;
-  } else {
+  } else if (!falling) {
     const unsigned row = md2 ? 0xb54 : 0x630;
     if (word(p + 0x16d0) != (md2 && exhausted ? 0x04210082u : 0x04210002u) ||
         (seq != 4 && (md2 || seq || m->sequence_time != 0)) ||
         !arena_motion_sample_flags(m, p, row, 0, 2u * p[0x17c3], 1, seq) || word(p + 0x17b4) != 10)
       return 0;
   }
-  const unsigned initial = landing ? 0x30301u : 0x30a01u;
+  const unsigned initial = landing ? 0x30301u : falling ? 0x10701u : 0x30a01u;
   if (!call->phase)
     return word(p + 0x2f4) == initial && !word(p + 0x54c) &&
            paid_scenery_hit(enemy, p, word(p + 0x17b4));
@@ -259,7 +267,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
      * power is independent of the current Give53 and its own HP debit. */
     const int wall_take = om_default_counter && rank == 1 && registered_breakup_wall(enemy, call);
     const int om_fall_retake =
-        wall_take || (breakup && rank == 1 && registered_om307_fall_retake(enemy, call));
+        wall_take || (breakup && rank == 1 && registered_breakup_fall(enemy, call));
     /* SAME registered zero-power scenery source proof used by the existing
      * impact service; the current counter branch is certified separately. */
     const int scenery_counter_source=enemy&&effect==0x2e&&

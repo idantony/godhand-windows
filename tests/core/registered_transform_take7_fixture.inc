@@ -522,7 +522,7 @@ static gh_actor_motion_status transform_air_cue(void *opaque,const gh_motion_sou
  *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 
-static void transform_air_checks(gh_enemy_move_actor runtime,const gh_title_player_view *player)
+static void transform_air_checks_once(gh_enemy_move_actor runtime,const gh_title_player_view *player)
 {
  gh_enemy_entry *e=runtime.entry;gh_game_init_state *init=e->b.init;
  gh_actor_model *model=&e->initialize.model.model;uint8_t *a=e->object.view.bytes;
@@ -536,6 +536,19 @@ static void transform_air_checks(gh_enemy_move_actor runtime,const gh_title_play
  TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,player,e->b.boot_elf,e->b.boot_elf_bytes)&&
     move.frontier==0x24c0f0&&!move.state1_phase&&!calls&&!memcmp(&next,&init->random,sizeof(next)));
  lift.original_call.candidate_offset--;
+ /* A different appearance does not excuse a mismatched raw receipt
+  * or an illegal registered request. Both stop before the mirror MT. */
+ const uint32_t native_flags = word(a + 0x1644), dependency_flags = e->request.dependency_flags;
+ tf_put(a + 0x1644, native_flags ^ 1u);
+ TM_CHECK(gh_enemy_devil_move_00208be0(&move, &runtime, player, e->b.boot_elf, e->b.boot_elf_bytes) &&
+          move.frontier == 0x24c0f0 && !move.state1_phase && !calls &&
+          !memcmp(&next, &init->random, sizeof(next)));
+ tf_put(a + 0x1644, native_flags);
+ e->request.dependency_flags = dependency_flags ^ 1u;
+ TM_CHECK(gh_enemy_devil_move_00208be0(&move, &runtime, player, e->b.boot_elf, e->b.boot_elf_bytes) &&
+          move.frontier == 0x24c0f0 && !move.state1_phase && !calls &&
+          !memcmp(&next, &init->random, sizeof(next)));
+ e->request.dependency_flags = dependency_flags;
  TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
  for(unsigned retry=0;retry<2;retry++){
   int rc=gh_enemy_devil_move_00208be0(&move,&runtime,player,e->b.boot_elf,e->b.boot_elf_bytes);
@@ -564,6 +577,29 @@ static void transform_air_checks(gh_enemy_move_actor runtime,const gh_title_play
      !memcmp(&next,&init->random,sizeof(next)));
  }
  model->motion_owner=old;init->random=saved;memcpy(a,before,sizeof(before));
+}
+
+/* This is a callee-input invariance check on the existing real registered
+ * resource and completed Give12 refund. It does not claim to replay a new
+ * constructor:00400000 is the original opening child request, while the
+ * surrounding fixture supplies the alternate waiting child. */
+static void transform_air_checks(gh_enemy_move_actor runtime, const gh_title_player_view *player)
+{
+  gh_enemy_entry *e = runtime.entry;
+  uint8_t *p = e->object.view.bytes;
+  const uint32_t flags = e->request.flags, native_flags = word(p + 0x1644);
+  const uint16_t room = e->b.work->room;
+  transform_air_checks_once(runtime, player);
+  e->request.flags = 0x00400000u;
+  e->b.work->room = 0x100;
+  tf_put(p + 0x1644, e->request.flags);
+  TM_CHECK(gh_enemy_entry_has_registered_transform_resource(e));
+  transform_air_checks_once(runtime, player);
+  e->request.flags = flags;
+  e->b.work->room = room;
+  tf_put(p + 0x1644, native_flags);
+  puts(
+      "PASS shared2557F8 real fall refund across standing/wait appearance inputs, bad request/appearance and epoch refusals, cue retry and exact mirror MT");
 }
 
 static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
