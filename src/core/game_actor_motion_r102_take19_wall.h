@@ -13,9 +13,31 @@ static inline unsigned gh_r102_wall_half(const uint8_t *p)
 {
   return p[0] + 256u * p[1];
 }
+/* A queued voice or emitter can outlive the motion. Validate the same
+ * registered model and issuing resource generation without consulting
+ * the current action, the room or a particular archive's length. */
+static inline int gh_md0_wall_source_live(const gh_actor_model *m, uint32_t handle,
+                                          const gh_object_source_witness *birth)
+{
+  if (!m || !m->work || !m->enemy_entry || !handle || !birth || !birth->owner)
+    return 0;
+  const gh_enemy_entry *e = m->enemy_entry;
+  const gh_object_source_witness *now = &e->resource.source;
+  return m == &e->initialize.model.model && e->handle == handle && e->b.work == m->work &&
+         e->request.object_kind == 0x202 && e->request.dependency_kind == 0x200 &&
+         !e->request.dependency_flags && !e->initialize.model.occurrence &&
+         (gh_enemy_entry_model_has_registered_resource(m) || gh_enemy_entry_model_has_marked_resource(m)) &&
+         e->resource.bytes && e->resource.file_extent >= 0x5b0u && birth->owner == now->owner &&
+         birth->owner_identity == now->owner_identity && birth->generation == now->generation &&
+         birth->bytes == now->bytes && birth->size == now->size && birth->kind == now->kind &&
+         !gh_game_objects_validate_source(birth->owner, birth, e->resource.bytes, e->resource.file_extent);
+}
+/* The default MD0 wall table is selected by the model, independently
+ * of the room. The retained Take and resource generation bind both
+ * halves of the wall response even when the hit area has been reused. */
 static inline int gh_r102_take19_receipt_resource(const gh_actor_motion_bindings *b, int paid)
 {
-  if (!b || !b->model || !b->model->enemy_entry || !b->work || b->work->room != 0x102 ||
+  if (!b || !b->model || !b->model->enemy_entry || !b->work ||
       b->model->work != b->work || !gh_enemy_entry_model_has_registered_resource(b->model) ||
       !gh_enemy_entry_model_is_default_counter(b->model) || b->borrowed_resource_owner ||
       b->borrowed_resource_entry || b->borrowed_resource_pools || b->borrowed_resource_handle ||
@@ -24,19 +46,13 @@ static inline int gh_r102_take19_receipt_resource(const gh_actor_motion_bindings
   const gh_enemy_entry *e = b->model->enemy_entry;
   const gh_enemy_actor *enemy = (const gh_enemy_actor *)e;
   const uint8_t *p = b->model->root.bytes;
-  const gh_object_source_witness *r = &enemy->r102_wall19.resource, *now = &e->resource.source;
+  const gh_object_source_witness *r = &enemy->r102_wall19.resource;
   if (!p || b->model->root.size < 0x1944 || enemy->r102_wall19.valid != (paid ? 2 : 1) ||
-      e != &enemy->entry || b->model != &e->initialize.model.model ||
-      b->model->motion_owner != &enemy->motion.motion || e->request.object_kind != 0x202 ||
-      e->request.dependency_kind != 0x200 || e->request.dependency_flags ||
-      e->initialize.model.occurrence || e->handle != enemy->r102_wall19.handle ||
+      b->model->motion_owner != &enemy->motion.motion ||
+      !gh_md0_wall_source_live(b->model, enemy->r102_wall19.handle, r) ||
       e->request.flags != enemy->r102_wall19.request_flags ||
       gh_r102_wall_half(p + 0x640) != e->request.entry_number || p[0x1650] != e->request.appearance ||
-      b->resource != e->resource.bytes || b->resource_bytes != 4681920u ||
-      b->resource_bytes != e->resource.file_extent || !r->owner || r->owner != now->owner ||
-      r->owner_identity != now->owner_identity || r->generation != now->generation ||
-      r->bytes != now->bytes || r->size != now->size || r->kind != now->kind ||
-      gh_game_objects_validate_source(r->owner, r, e->resource.bytes, e->resource.file_extent) ||
+      b->resource != e->resource.bytes || b->resource_bytes != e->resource.file_extent ||
       !enemy->r102_wall19.source || enemy->r102_wall19.source->bytes != enemy->r102_wall19.source_bytes ||
       enemy->r102_wall19.stage > 8 ||
       enemy->r102_wall19.debit != (paid ? 0 : gh_r700_wall_debit(enemy->r102_wall19.stage)) ||

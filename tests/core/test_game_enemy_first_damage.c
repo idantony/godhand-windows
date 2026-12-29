@@ -3,6 +3,7 @@
 #include "game_camera.h"
 #include "game_camera_projection.h"
 #include "game_enemy_ems.h"
+#include "game_enemy_hit_reaction.h"
 #include "game_enemy_finalize.h"
 #include "game_enemy_solids.h"
 #include "game_enemy_motion.h"
@@ -17,6 +18,7 @@
 #include "game_enemy_retire.h"
 #include "game_object_live_trans.h"
 #include "game_enemy_damage.h"
+#include "game_actor_motion_r102_take19_wall.h"
 #include "game_enemy_r704.h"
 #include "game_enemy_move.h"
 #include "game_enemy_request.h"
@@ -80,6 +82,59 @@ static uint32_t word(const uint8_t *bytes)
 }
 
 #include "devil_scene_jump_binding_fixture.inc"
+
+static int check_enemy_hit_dispatch(const uint8_t *elf, size_t elf_size)
+{
+  /* Representative targets from the supplied boot image's 0x4314c0 table. */
+  static const struct {
+    unsigned effect;
+    uint32_t state;
+  } cases[] = {{0x19, 0x301},      {0x53, 0xa01}, {0x2e, 0x01000801}, {0x12, 0x701},
+               {0x11, 0x01000701}, {0x0d, 0x401}, {0x54, 0x1301},     {0x55, 0x02000301}};
+  uint8_t actor[0x550], before[sizeof(actor)];
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    memset(actor, 0xa5, sizeof(actor));
+    CHECK(gh_enemy_air_reaction(elf, elf_size, cases[i].effect, actor) == 1);
+    CHECK(word(actor + 0x2f4) == cases[i].state);
+    if (cases[i].effect == 0x54)
+      CHECK(!actor[0x54a] && !actor[0x54b]);
+    else
+      CHECK(actor[0x54a] == 0xa5 && actor[0x54b] == 0xa5);
+  }
+  for (unsigned effect = 0x11; effect <= 0x12; ++effect) {
+    memset(actor, 0xa5, sizeof(actor));
+    memcpy(actor + 0x2f4, &(uint16_t){0x701}, 2);
+    memcpy(actor + 0x3ac, &(uint16_t){4}, 2);
+    memcpy(before, actor, sizeof(actor));
+    CHECK(gh_enemy_air_reaction(elf, elf_size, effect, actor) == 1);
+    CHECK(!memcmp(actor, before, sizeof(actor)));
+  }
+  for (unsigned grounded = 0; grounded < 2; ++grounded) {
+    memset(actor, 0, sizeof(actor));
+    actor[0x3ac] = grounded ? 8 : 0;
+    CHECK(gh_enemy_depleted_reaction(elf, elf_size, 0x2e, actor));
+    CHECK(word(actor + 0x2f4) == (grounded ? 0x102u : 2u));
+  }
+  memset(actor, 0, sizeof(actor));
+  CHECK(gh_enemy_depleted_reaction(elf, elf_size, 0x19, actor) && word(actor + 0x2f4) == 0x301);
+  CHECK(gh_enemy_depleted_reaction(elf, elf_size, 0x53, actor) && word(actor + 0x2f4) == 0xa01);
+  /* Exercise table decoding without reproducing the dispatch table. */
+  for (unsigned effect = 1; effect <= 85; ++effect) {
+    memset(actor, 0, sizeof(actor));
+    CHECK(gh_enemy_air_reaction(elf, elf_size, effect, actor) == 1);
+    memset(actor, 0, sizeof(actor));
+    CHECK(gh_enemy_depleted_reaction(elf, elf_size, effect, actor) == 1);
+  }
+  for (unsigned effect = 1; effect <= 85; ++effect) {
+    memset(actor, 0xa5, sizeof(actor));
+    memcpy(before, actor, sizeof(actor));
+    CHECK(!gh_enemy_air_reaction(elf, 0, effect, actor));
+    CHECK(!memcmp(actor, before, sizeof(actor)));
+    CHECK(!gh_enemy_depleted_reaction(elf, 16, effect, actor));
+    CHECK(!memcmp(actor, before, sizeof(actor)));
+  }
+  return 0;
+}
 
 static int check_devil_armored_take_post(void)
 {
@@ -6953,6 +7008,20 @@ static int check_registered_em00_counter(gh_enemy_ems *owner,gh_disc *disc,const
     CHECK(parts);
     for (unsigned j = 0; j < model->part_count; j++)
       memcpy(parts + j * 0x220, model->parts[j].bytes, 0x220);
+    /* The same issuer must remain valid for deferred sound and FX.
+     * A recycled handle, stale generation or truncated view cannot substitute. */
+    const uint32_t handle = enemy->entry.handle;
+    gh_object_source_witness birth = enemy->entry.resource.source;
+    CHECK(gh_md0_wall_source_live(model, handle, &birth));
+    CHECK(!gh_md0_wall_source_live(model, handle + 1u, &birth));
+    birth.generation++;
+    CHECK(!gh_md0_wall_source_live(model, handle, &birth));
+    birth = enemy->entry.resource.source;
+    birth.size--;
+    CHECK(!gh_md0_wall_source_live(model, handle, &birth));
+    birth = enemy->entry.resource.source;
+    birth.owner = NULL;
+    CHECK(!gh_md0_wall_source_live(model, handle, &birth));
     const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c};
     for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
       for (unsigned variant = 0; variant < 2; variant++) {
@@ -7462,6 +7531,19 @@ static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundl
     !memcmp(&expected,&init->random,sizeof(expected)));
   }
  }
+ /* Expose just the original depleted-hit table. The no-guard path
+  * must still work with all geometry and angle data inaccessible. */
+ enum { header_size = 52 + 32, table_size = 0x55 * 4 };
+ uint8_t table_elf[header_size + table_size] = {0};
+ const uint8_t *depleted = gh_elf_file_span(elf, elf_size, 0x431620, table_size);
+ CHECK(depleted);
+ memcpy(table_elf, elf, 52);
+ memcpy(table_elf + 28, &(uint32_t){52}, 4);
+ memcpy(table_elf + 42, (const uint16_t[]){32, 1}, 4);
+ memcpy(table_elf + 52, (const uint32_t[]){1, header_size, 0x431620, 0, table_size, table_size, 4, 4}, 32);
+ memcpy(table_elf + header_size, depleted, table_size);
+ CHECK(gh_elf_file_span(table_elf, sizeof(table_elf), 0x431620, table_size) == table_elf + header_size);
+ CHECK(!gh_elf_file_span(table_elf, sizeof(table_elf), 0x2da038, 4));
  /* Actual2512 uses a NEW Give53 request during phase3 of A01. The
   * original death table precedes CAC8, even with17BC=1 and a live timer. */
  for(unsigned test=0;test<18;++test){
@@ -7484,8 +7566,8 @@ static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundl
   memcpy(e+0x16e8,&(uint32_t){77},4);memset(e+0x16ec,0,4);
   memset(init->heat,0,sizeof(init->heat));memset(p+0x5fc,0,4);
   gh_game_mt_seed_0030f2b0(&init->random,12);gh_game_mt expected=init->random;
-  /* No geometry helper is reached in the no2000/HP0 table arm. */
-  enemy->entry.b.boot_elf=NULL;enemy->entry.b.boot_elf_bytes=0;
+  enemy->entry.b.boot_elf=table_elf;
+  enemy->entry.b.boot_elf_bytes=sizeof(table_elf);
   if(test==5)e[0x2f6]=2;if(test==6)e[0x2f7]=1;
   if(test==7)memcpy(e+0x16d0,&(uint32_t){0x04200002},4);
   if(test==8)memcpy(e+0x3ac,&(uint16_t){4},2);
@@ -10895,6 +10977,7 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     size_t elf_size=(size_t)gh_disc_boot_elf_size(disc);
     uint8_t *elf=malloc(elf_size);
     CHECK(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_size));
+    CHECK(!check_enemy_hit_dispatch(elf,elf_size));
 
     profile[1]=first_damage_profile_clock();
     gh_heap *heap;

@@ -12,10 +12,12 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
-**The opening fight now uses shared attack tables for two enemy models.**
-A critical hit against the second attacker now deals 20 damage and
-triggers knockdown. One repeat-input test still stops when that enemy
-hits another fighter on the way down.
+**The opening fight now handles a launch, a body collision and hits from breaking scenery.**
+In a native CPU replay, a critical strike dealt 20 damage. The launched
+enemy hit another fighter, slammed into a wall and took damage from a
+breaking plank. The replay still stops when a follow-up hits a downed
+enemy at zero HP. Airborne and zero-HP reactions share native action
+handlers selected by two tables in the user's game data.
 
 **Start now loads the pause menu data during the opening fight.**
 The native CPU test completed the fade, loaded the interface and photo,
@@ -873,8 +875,9 @@ substantial verified milestones.
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
 
-**开场战斗的两类敌人已共用命中校验，攻击动作按原版资源表识别。**
-第二名敌人受到暴击后会扣 20 点血并倒地。一条连续出招回放仍会在他撞到同伴时中断。
+**开场战斗已能连续处理击飞、敌人互撞和场景破坏造成的伤害。**
+一次原生 CPU 回放中，暴击扣了 20 点血。敌人被击飞后撞到同伴，接着撞墙，又被破碎的木板击中。
+回放仍会在玩家追击倒地且血量已归零的敌人时中断。空中受击和血量耗尽后的反应共用一组原生动作处理函数，由用户游戏数据中的两张原版表选择。
 
 **开场战斗中按 Start 已能加载暂停菜单数据。** 原生 CPU 测试完成淡出，读取了界面和照片，
 并初始化了量表和技能列表。目前停在菜单首次更新，尚未显示菜单，也不能操作或返回战斗。

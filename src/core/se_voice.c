@@ -4641,7 +4641,8 @@ static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
     return r700_em24_0d_voice_live(v) && data == v->sequence_resource && bytes == 5777856u &&
            gh_audio_startup_ready(s->registry, 0, 0, 0);
   if (v->sequence_r102_wall)
-    return r102_wall_sequence_live(v) && data == v->sequence_resource && bytes == 4681920u;
+    return r102_wall_sequence_live(v) && data == v->sequence_resource &&
+           bytes == v->model->enemy_entry->resource.file_extent;
   if (v->registered_r700_player37)
     return r700_player37_voice_live(s, v, data, bytes);
   if(v->registered_r204_3b7_armed)return r204_3b7_armed_live(v)&&data==v->finite_resource&&bytes==v->finite_resource_bytes;
@@ -6197,17 +6198,9 @@ static int r400_strike_voice(const struct voice *v, const gh_sequence_sound_proo
  *registered object until their normal voice/effect quiescence. */
 static int r102_wall_sequence_live(const struct voice *v)
 {
-  const gh_actor_model *m = v->model;
-  if (!v->sequence_r102_wall || !v->source_owner || v->part_index != -1 || !v->finite_source_known ||
-      !v->r102_wall_handle || !m || !m->enemy_entry || !m->work || m->work->room != 0x102)
-    return 0;
-  const gh_enemy_entry *e = m->enemy_entry;
-  return m == &e->initialize.model.model && e->handle == v->r102_wall_handle && e->b.work == m->work &&
-         e->request.object_kind == 0x202 && e->request.dependency_kind == 0x200 &&
-         !e->request.dependency_flags && !e->initialize.model.occurrence &&
-         (gh_enemy_entry_model_has_registered_resource(m) || gh_enemy_entry_model_has_marked_resource(m)) &&
-         e->resource.bytes == v->sequence_resource && e->resource.file_extent == 4681920u &&
-         same_finite_source(&e->resource.source, &v->finite_source);
+  return v->sequence_r102_wall && v->source_owner && v->part_index == -1 && v->finite_source_known &&
+         gh_md0_wall_source_live(v->model, v->r102_wall_handle, &v->finite_source) &&
+         v->model->enemy_entry->resource.bytes == v->sequence_resource;
 }
 static int late_wall_sequence_live(const struct voice *v)
 {

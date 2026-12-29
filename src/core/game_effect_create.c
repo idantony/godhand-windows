@@ -9636,22 +9636,12 @@ static int r102_wall_root_issued(const gh_effect_emitter_view *v)
 {
   if (!v || !v->model || !v->model->enemy_entry || !v->actor ||
       v->actor != &v->model->enemy_entry->object.view || v->model->root.bytes != v->actor->bytes ||
-      v->model->part_count != 30 ||
-      (!gh_enemy_entry_model_has_registered_resource(v->model) &&
-       !gh_enemy_entry_model_has_marked_resource(v->model)))
+      v->model->part_count != 30)
     return 0;
-  const gh_enemy_entry *e = v->model->enemy_entry;
   const emitter_metadata *m = emitter_creator_record(v);
-  if (!m || m->arena_md2_recoil != 5 || m->model != v->model || m->actor != v->actor ||
-      m->selector != v->selector || !m->r102_wall_handle || m->r102_wall_handle != e->handle ||
-      e->request.object_kind != 0x202 || e->request.dependency_kind != 0x200 ||
-      e->request.dependency_flags || e->initialize.model.occurrence || e->resource.file_extent != 4681920u)
-    return 0;
-  const gh_object_source_witness *a = &m->recoil_source, *b = &e->resource.source;
-  return a->owner && a->owner == b->owner && a->owner_identity == b->owner_identity &&
-         a->generation == b->generation && a->bytes == b->bytes && a->size == b->size &&
-         a->kind == b->kind &&
-         !gh_game_objects_validate_source(a->owner, a, e->resource.bytes, e->resource.file_extent);
+  return m && m->arena_md2_recoil == 5 && m->model == v->model && m->actor == v->actor &&
+         m->selector == v->selector &&
+         gh_md0_wall_source_live(v->model, m->r102_wall_handle, &m->recoil_source);
 }
 static int r702_wall_root_issued(const gh_effect_emitter_view *v)
 {

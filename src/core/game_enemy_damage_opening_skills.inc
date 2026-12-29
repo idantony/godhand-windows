@@ -98,8 +98,7 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
       return arena_motion_sample(m, p, 0x774, 2, 0, 0) || arena_motion_sample(m, p, 0x77c, 2, 0, 0);
     if (effect == 0x19 && (stage == OPENING_REACTION || state == 0x10101u)) {
       const unsigned flags = half(p + 0x3ac);
-      return !(flags & ~0x10u) && (arena_motion_sample(m, p, 0x784, 2, 1, flags) ||
-                                   arena_motion_sample(m, p, 0x78c, 2, 1, flags));
+      return front_recoil_pair(m,p,0x784,flags);
     }
     return 0;
   }

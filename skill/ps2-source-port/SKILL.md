@@ -406,6 +406,20 @@ unchanged while a transition owns input. Check the actual fade counter
 and any intermediate menu before trying another route. A stopped frame
 can expose an unrelated sound or actor update after the action succeeded.
 
+For a switch with many selectors, recover the range check, index bias,
+default branch and any recovery or guard calls that run before the jump.
+Use `scripts/group-dispatch-targets.py BOOT.ELF ADDRESS COUNT --first 1`
+for absolute little-endian ELF32 tables. If reading an embedded ELF, pass
+the verified file offset and length via `--image-offset` and `--image-bytes`.
+Group selectors by destination. Compare stores, fall-through and delay slots
+across related tables. Reuse equivalent writes, including paths that preserve
+an in-progress animation. Keep player, NPC and environmental source checks
+at the point of contact. Read the original selector data from the supplied
+image and dispatch only to reviewed native branches. Exercise every index
+in a small table test, then replay representative contacts with live owners.
+The optional `--cases` check compares literal labels only. It cannot verify
+the behavior of those branches or whether a real collision reaches them.
+
 For an interrupted attack, test every related clip that shares the dispatch.
 Keep the sampled sequence time and the next animation clock separate. A rate
 event can advance the clock by a fractional frame. Bind the same attachment

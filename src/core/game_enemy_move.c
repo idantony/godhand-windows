@@ -2774,14 +2774,14 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     return 0;
 }
 
-static int r100_stamp19_om307_reaction(const gh_enemy_entry *,const uint8_t *);
+static int md1_breakup_reaction(const gh_enemy_entry *,const uint8_t *);
 #include "game_actor_motion_r700_throw.h"
 #include "game_actor_motion_r700_warning.h"
 static int r700_warning_owner(const gh_enemy202_move *,const uint8_t *);
 static int r700_warning_issued_sample(const gh_enemy202_move *,const uint8_t *);
 static int registered_em0a_om307_fall(const gh_enemy202_move *,const uint8_t *);
-static int r100_stamp20_om307_owner(const gh_enemy202_move *,const uint8_t *);
-static int r100_stamp20_om307_reaction(const gh_enemy202_move *,const uint8_t *);
+static int md0_breakup_owner(const gh_enemy202_move *,const uint8_t *);
+static int md0_breakup_reaction(const gh_enemy202_move *,const uint8_t *);
 
 static int registered_em27_resource_owner(const gh_enemy202_move *,const uint8_t *);
 static int bound_attack_pair(const gh_enemy202_move *, const uint16_t *, size_t);
@@ -3268,7 +3268,7 @@ static int r100_om307_md1_owner(const gh_enemy202_move *s,const uint8_t *p)
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_motion *motion=s->runtime.motion;
     if (!s->enemy || entry != &s->enemy->entry || motion != &s->enemy->motion.motion ||
-        !r100_stamp19_om307_reaction(entry, p) || !entry->published)
+        !md1_breakup_reaction(entry, p) || !entry->published)
       return 0;
     /* 255EB0 also passes the living actor into 254450. Require its
      * actual Give53 debit and keep the zero-HP death branch separate. */
@@ -3408,7 +3408,7 @@ static int r100_om307_landing_sequence(const gh_enemy202_move *s,const uint8_t *
   /* The MD0 and MD1 counters share 5C0. After 274FE8 selects a
      * new mode, 26EB20 still sees the final sample in this Move. */
   const int md0 =
-      s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && r100_stamp20_om307_owner(s, p) &&
+      s->dispatch_pc == 0x24c0f0 && s->pending_ai_pc == 0x254450 && md0_breakup_owner(s, p) &&
       (word(p + 0x2f4) == 0x30801u ||
        (p[0x436] && positive_hp(p) && (word(p + 0x2f4) == 0x1401u || word(p + 0x2f4) == 0xd01u))) &&
       completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]);
@@ -3436,7 +3436,7 @@ static int r100_om307_fall_root_effect(const gh_enemy202_move *s,const uint8_t *
     const size_t row=registered?0xb54:0x630;
     if(!s->enemy||entry!=&s->enemy->entry||motion!=&s->enemy->motion.motion||
        s->pending_ai_pc!=0x255eb0||s->state1_phase!=18||s->substate67_stage!=9||
-       (!registered&&!r100_stamp19_om307_reaction(entry,p)&&!r100_stamp20_om307_reaction(s,p))||word(p+0x2f4)!=0x00030a01u||
+       (!registered&&!md1_breakup_reaction(entry,p)&&!md0_breakup_reaction(s,p))||word(p+0x2f4)!=0x00030a01u||
        !entry->published||!motion->bound||!motion->complete||!motion->sequence_valid)return 0;
     const gh_object_view *resource=&entry->resource;
     const gh_actor_model *model=&entry->initialize.model.model;

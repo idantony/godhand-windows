@@ -109,36 +109,22 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             __LINE__,call,entry,body,source,player,rank);
     /* A 302 A-box can remain published through a 630 retake.
      * Validate its source without switching the receiver to MD2's B54. */
-    const int issued_om307 = effect == 0x53 && registered_em0a_om307_contact(enemy, body, source);
-    const int registered_om307 =
-        issued_om307 && !(r100_stamp19(enemy, p) && (word(p + 0x16d0) == 0x04210002u || word(p + 0x16d0) == 0x04201002u));
-    const int om307 = effect == 0x53 && (issued_om307 || r100_om307_contact(enemy, body, source));
-    /* R100's original stamp19 MD1 and stamp20 MD0 both retain the
-     * default counter selector. Their registered A-box source is identical;
-     *20CAC8 draws once for17BC==1 before Give53 selects20C9A8/A01. */
-    const int om_default_counter = registered_om307 &&
-                                   ((r100_stamp20(enemy, p) && entry->request.dependency_kind == 0x200) ||
-                                    (r100_stamp19(enemy, p) && entry->request.dependency_kind == 0x203)) &&
+    const int issued_om307 = effect == 0x53 && registered_breakup_contact(enemy, body, source);
+    const int om_default_counter = issued_om307 &&
                                    gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model);
-    /* A wall impact can break the adjacent OM307. Its A box reaches
-     * 20B9B0 on the wall's 578 SEQ4 before the next Move. Check the
-     * original strike and wall loss on entry, the new Give53 debit on retry. */
-    const int wall_take =
-        issued_om307 && rank == 1 && r100_stamp19(enemy, p) && entry->request.dependency_kind == 0x203 &&
-        word(p + 0x16d0) == 0x04201002u && word(p + 0x16d4) == 0x08000000u && p[0x17bc] == 1 &&
-        p[0x17bd] == 1 && p[0x17c3] <= 1 && !enemy->timers.held && !enemy->timers.room_weapon_handle &&
-        !word(p + 0x6ec) && !word(p + 0x16c4) && owned_reaction_invocation(enemy) &&
-        arena_motion_sample_flags(&enemy->motion.motion, p, 0x578, 3, 2u * p[0x17c3], 1, 4) &&
-        (call->phase == 0 ? (word(p + 0x2f4) == 0x30401u && !word(p + 0x54c) && half(p + 0x54a) > 10 &&
-                             word(p + 0x17b4) == 25 && word(p + 0x17ac) == half(p + 0x548) &&
-                             word(p + 0x17ac) == half(p + 0x54a) + 35u)
-                          : (call->phase <= 12 && call->effect == 0x53 && word(p + 0x54c) == 0x40400000u &&
-                             word(p + 0x17b4) == 10 && word(p + 0x17ac) == half(p + 0x54a) + 10u &&
-                             word(p + 0x17ac) + 35u == half(p + 0x548) &&
-                             (call->phase < 5 ? word(p + 0x2f4) == 0x30401u
-                                              : call->reacted && word(p + 0x2f4) == 0xa01u)));
+    const int om307 = issued_om307;
+    /* A guarding MD1 takes the counter path. Retry retains the same
+     * producer even after the counter changes the receiver's action. */
+    const int registered_om307 =
+        issued_om307 && !(entry->request.dependency_kind == 0x203 &&
+                          (word(p + 0x16d0) == 0x04210002u || word(p + 0x16d0) == 0x04201002u ||
+                           word(p + 0x16d0) == 0x04202402u));
+    /* A wall impact can break adjacent scenery. Its A box reaches
+     * 20B9B0 on the wall SEQ4 before the next Move. The old strike's
+     * power is independent of the current Give53 and its own HP debit. */
+    const int wall_take = om_default_counter && rank == 1 && registered_breakup_wall(enemy, call);
     const int om_fall_retake =
-        wall_take || (om307 && rank == 1 && registered_om307_fall_retake(enemy, call, registered_om307));
+        wall_take || (om307 && rank == 1 && registered_om307_fall_retake(enemy, call, entry->request.dependency_kind == 0x20a));
     /* SAME registered zero-power scenery source proof used by the existing
      * impact service; the current counter branch is certified separately. */
     const int scenery_counter_source=enemy&&effect==0x2e&&
@@ -167,7 +153,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         (word(p + 0x16d4) == 0x08000000u || (om_default_counter && word(p + 0x16d4) == 0x08000400u)) &&
         (!half(p + 0x3ac) ||
          (om_default_counter &&
-          (half(p + 0x3ac) == 0x50u || (r100_stamp19(enemy, p) && half(p + 0x3ac) == 0x80u)))) &&
+          (half(p + 0x3ac) == 0x50u || (entry->request.dependency_kind == 0x203 && half(p + 0x3ac) == 0x80u)))) &&
         number(p + 0x1740) <= 0 && number(p + 0x1734) <= 0 && number(p + 0x770) <= 0 &&
         gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
     const int om_registered_lethal_done=registered_om307&&call->phase>=5&&call->phase<=12&&call->reacted&&
@@ -222,7 +208,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int catapult = r200_catapult_contact(enemy,body,source);
     const int md1_recoil=source_kind==0x202&&entry->b.work&&entry->b.work->room==0x101&&
         entry->request.dependency_kind==0x200;
-    const int counter_recoil=source_kind==0x202&&entry->b.work&&entry->b.work->room==0x105&&
+    const int counter_recoil=source_kind==0x202&&entry->request.object_kind==0x202&&
         entry->request.dependency_kind==0x203;
     const int body_source=enemy&&effect==0x2e&&source!=player&&!entry->b.init->heat[0x10]&&
         player&&player->bytes&&player->size>=0x600&&!word(player->bytes+0x5fc);
@@ -308,7 +294,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int devil_recoil=!enemy&&r100_devils_stamp10_recoil(entry,body,source)&&
         (call->phase||(!receiver_state&&p[0x2f6]==1&&!p[0x2f7]&&rank==5));
     const uint32_t source_vtable =
-        om307                                                                                    ? 0x423608u
+        om307                                                                                    ? source->original_vtable214
         : catapult                                                                               ? 0x428c20u
         : grenade                                                                                ? 0x4282f0u
         : barrel                                                                                 ? 0x423e48u
@@ -570,34 +556,21 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             if(recovered){call->reacted=0;call->phase=5;return GH_ACTOR_MOTION_OK;}
         }
 
-        if ((r206_body || r700_wave_body) && (flags & 0x24u)) {
-          /* 20B960 sees SEQ24,20DA18's Give2E arm returns false;
-             * 4314C0[2E-1] ->20B9F0 is the default0801/variant1.
-             * It precedes20CAC8, so this arm consumes no counter draw. */
-          p[0x2f4] = 1;
-          p[0x2f5] = 8;
-          p[0x2f6] = 0;
-          p[0x2f7] = 1;
+        /* Give2E and Give53 decline 20DA18 before a random draw. */
+        if (((r206_body || r700_wave_body) && (flags & 0x24u)) || (om_fall_retake && (flags & 4u))) {
+          if (!gh_enemy_air_reaction(entry->b.boot_elf, entry->b.boot_elf_bytes, effect, p))
+            return stop(frontier, 0x20b9c0);
           call->reacted = 1;
           call->phase = 5;
           return GH_ACTOR_MOTION_OK;
-        }
-
-        if(om_fall_retake&&(flags&4u)){
-            /* 20B9B0 -> 20DA18 sees saved HP zero at 20DA68 or
-             * Give53 -> 432568 -> 20DC50. Both return zero without
-             * drawing. SEQ4 then takes 431608 -> 20BAE0 (A01). */
-            p[0x2f4]=1;p[0x2f5]=0x0a;p[0x2f6]=p[0x2f7]=0;
-            call->reacted=1;call->phase=5;return GH_ACTOR_MOTION_OK;
         }
 
         /* Dead 2E uses20BB80; Give53 table431768 ->20BC88 instead
          * returns A01, before BCE8 and all ordinary counter probes. */
         const int dead=!half(p+0x54a);
         if(power&&dead&&!explosive&&!catapult){
-            p[0x2f4]=om307?1:2;
-            p[0x2f5]=om307?0x0a:(flags&8u)?1:0;
-            p[0x2f6]=p[0x2f7]=0;
+            if (!gh_enemy_depleted_reaction(entry->b.boot_elf, entry->b.boot_elf_bytes, effect, p))
+              return stop(frontier, 0x20bb54);
             call->reacted=1;
             call->phase=5;
             return GH_ACTOR_MOTION_OK;

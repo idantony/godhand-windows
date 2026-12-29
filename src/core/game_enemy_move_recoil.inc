@@ -373,7 +373,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
     const int west_scope=work->room==0x100&&word(p+0x564)==0x203&&half(p+0x640)==19;
     const int registered_landing=registered_em0a_landing(s,p);
     const int west_landing=(west_scope&&r100_om307_landing_owner(s,p))||
-        (r100_stamp20_om307_reaction(s,p)&&half(p+0x2f4)==0x801);
+        (md0_breakup_reaction(s,p)&&half(p+0x2f4)==0x801);
     const int em71_air=r301_em71_square4_owner(s,p);
     const int body_air=r700_body_air_owner(s,p);
     const int em24_air=r700_grenade_air_owner(s,p);
@@ -801,17 +801,11 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
               const unsigned debit = gh_r700_wall_debit(st);
               if (st > 8 || !debit || half(p + 0x54a) != (wall_before > debit ? wall_before - debit : 0))
                 return stop(s, 0x28fb88, GH_ACTOR_MOTION_UNSUPPORTED);
-              enemy->r102_wall19.resource = enemy->entry.resource.source;
-              enemy->r102_wall19.source = s->player;
-              enemy->r102_wall19.source_bytes = s->player->bytes;
-              enemy->r102_wall19.handle = enemy->entry.handle;
-              enemy->r102_wall19.request_flags = enemy->entry.request.flags;
-              enemy->r102_wall19.before = wall_before;
+              /* Birth validated the Take before the wall debit. Preserve
+               * its original issuer and balance through the second hit. */
               enemy->r102_wall19.after = half(p + 0x54a);
               enemy->r102_wall19.debit = debit;
               enemy->r102_wall19.stage = (uint8_t)st;
-              enemy->r102_wall19.saved = word(p + 0x17ac);
-              enemy->r102_wall19.power = word(p + 0x17b4);
               enemy->r102_wall19.valid = 1;
             }
             if (wave) {
@@ -1870,20 +1864,18 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
     return state1_recoil_tail(s,p);
 }
 
-static int r100_stamp19_om307_reaction(const gh_enemy_entry *entry,const uint8_t *p)
+static int md1_breakup_reaction(const gh_enemy_entry *entry,const uint8_t *p)
 {
-    return entry&&entry->b.work&&entry->b.work->room==0x100&&
-        entry->request.object_kind==0x202&&entry->request.dependency_kind==0x203&&
-        entry->request.entry_number==19&&!entry->request.appearance&&
-        entry->object.view.bytes==p&&entry->object.view.size>=0x1944&&
-        entry->object.view.original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&
-        half(p+0x2fe)==0x202&&word(p+0x564)==0x203&&half(p+0x640)==19&&
-        !p[0x1650]&&!word(p+0x16c4)&&(positive_hp(p)||!half(p+0x54a))&&word(p+0x17b4)==10;
+  return entry && entry->b.work && entry->request.dependency_kind == 0x203 &&
+         !entry->request.dependency_flags && entry->object.view.bytes == p &&
+         gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model) &&
+         entry->request.object_kind == 0x202 && entry->initialize.model.occurrence == 1 &&
+         !word(p + 0x16c4) && (positive_hp(p) || !half(p + 0x54a)) && word(p + 0x17b4) == 10;
 }
 
 /* Original dep200 is below255EB0's20A table range:628/630 and
- *254450's default5C0, independently of stamp19's MD1 occurrence. */
-static int r100_stamp20_om307_owner(const gh_enemy202_move *s, const uint8_t *p)
+ *254450's default5C0, independently of the MD1 occurrence. */
+static int md0_breakup_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || !p || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers)
@@ -1893,10 +1885,9 @@ static int r100_stamp20_om307_owner(const gh_enemy202_move *s, const uint8_t *p)
   const gh_actor_model *model = &e->initialize.model.model;
   const gh_object_view *r = &e->resource;
   const unsigned hp = half(p + 0x54a), before = word(p + 0x17ac);
-  if (!e->b.work || e->b.work->room != 0x100 || e->request.object_kind != 0x202 ||
-      e->request.dependency_kind != 0x200 || e->request.entry_number != 20 || e->request.appearance ||
+  if (!e->b.work || e->request.object_kind != 0x202 || e->request.dependency_kind != 0x200 ||
       e->request.dependency_flags || e->initialize.model.occurrence || e->object.view.bytes != p ||
-      word(p + 0x564) != 0x200 || half(p + 0x640) != 20 || half(p + 0x2fe) != 0x202 || p[0x1650] ||
+      e->object.view.size < 0x1944 ||
       !gh_enemy_entry_model_is_default_counter(model) ||
       !gh_enemy_entry_model_has_registered_resource(model) || !e->published || m->b.model != model ||
       m->b.resource != r->bytes || m->b.resource_bytes != r->file_extent ||
@@ -1908,9 +1899,9 @@ static int r100_stamp20_om307_owner(const gh_enemy202_move *s, const uint8_t *p)
   return 1;
 }
 
-static int r100_stamp20_om307_reaction(const gh_enemy202_move *s, const uint8_t *p)
+static int md0_breakup_reaction(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (!r100_stamp20_om307_owner(s, p))
+  if (!md0_breakup_owner(s, p))
     return 0;
   const gh_enemy_entry *e = s->runtime.entry;
   const gh_actor_motion *m = s->runtime.motion;
@@ -2514,7 +2505,7 @@ static gh_actor_motion_status advance_om307_fall_00255eb0(gh_enemy202_move *s,ui
     const gh_boot_work *work=enemy->entry.b.work;
     uint32_t pc=0;
     const int registered_fall=registered_em0a_om307_fall(s,p);
-    if(!registered_fall&&!r100_stamp19_om307_reaction(&enemy->entry,p)&&!r100_stamp20_om307_reaction(s,p))
+    if(!registered_fall&&!md1_breakup_reaction(&enemy->entry,p)&&!md0_breakup_reaction(s,p))
         return stop(s,0x255eb0,GH_ACTOR_MOTION_UNSUPPORTED);
     put(p+0x16d0,word(p+0x16d0)|0x10000u);
     if(s->state1_phase==START){
@@ -3413,13 +3404,13 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int west_recoil=r100_west_em00_patrol(work,p)&&!positive_hp(p)&&word(p+0x17b4)==80&&
             ((p[0x2f5]==3&&p[0x2f6]<=3&&!p[0x2f7])||
              (p[0x2f5]==4&&p[0x2f6]>=2&&p[0x2f6]<=5&&p[0x2f7]<2));
-        const int om307_fall = (r100_stamp19_om307_reaction(entry, p) ||
-                                r100_stamp20_om307_reaction(s, p) || registered_em0a_om307_fall(s, p)) &&
+        const int om307_fall = (md1_breakup_reaction(entry, p) ||
+                                md0_breakup_reaction(s, p) || registered_em0a_om307_fall(s, p)) &&
                                p[0x2f5] == 0x0a && p[0x2f6] <= 3 && !p[0x2f7];
         const int om307_landing =
-            (r100_stamp20_om307_reaction(s, p) && half(p + 0x2f4) == 0x801) ||
+            (md0_breakup_reaction(s, p) && half(p + 0x2f4) == 0x801) ||
             registered_em0a_landing(s, p) ||
-            (r100_stamp19_om307_reaction(entry, p) && half(p + 0x2f4) == 0x0801 &&
+            (md1_breakup_reaction(entry, p) && half(p + 0x2f4) == 0x0801 &&
              (!half(p + 0x54a) ||
               (word(p + 0x17ac) == half(p + 0x54a) + 10u && p[0x17c3] <= 1 &&
                completed_registered_motion_call(s, 0, p[0x2f6] == 2 ? 0 : 3, 2u * p[0x17c3]) &&
