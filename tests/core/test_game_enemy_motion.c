@@ -1437,6 +1437,40 @@ static void placed_md2_slide(const uint8_t *elf,size_t elf_bytes,
 #include "registered_em00_escape_counter_fixture.inc"
 #include "registered_em00_getup_fixture.inc"
 #include "registered_em00_choice_fixture.inc"
+static void check_attack_tracking(uint8_t *elf, size_t size)
+{
+  const uint8_t *table = gh_elf_file_span(elf, size, 0x437520, 5 * 4);
+  static const unsigned scaled[] = {24, 25, 28, 28, 32};
+  static const int modes[] = {FE_TONEAREST, FE_TOWARDZERO, FE_UPWARD, FE_DOWNWARD};
+  fenv_t saved;
+  C(table && !fegetenv(&saved));
+  for (unsigned mode = 0; mode < 4; ++mode) {
+    C(!fesetround(modes[mode]));
+    for (unsigned heat = 1; heat <= 5; ++heat) {
+      for (unsigned dependency = 0x241; dependency <= 0x245; ++dependency) {
+        uint32_t frames = UINT32_MAX;
+        C(!gh_enemy_attack_tracking_0021f5a0(elf, size, dependency, heat, 32, &frames));
+        C(frames == ((dependency == 0x241 || dependency == 0x245) ? scaled[heat - 1] : 32));
+        C(fegetround() == modes[mode]);
+      }
+    }
+  }
+  C(!fesetenv(&saved));
+  uint32_t frames = UINT32_MAX;
+  C(gh_enemy_attack_tracking_0021f5a0(NULL, 0, 0x242, 1, 80, &frames));
+  C(gh_enemy_attack_tracking_0021f5a0(elf, size, 0x203, 0, 15, &frames));
+  C(gh_enemy_attack_tracking_0021f5a0(elf, size, 0x203, 6, 15, &frames));
+  C(gh_enemy_attack_tracking_0021f5a0(elf, size, 0x203, 1, UINT32_MAX, &frames));
+  /* Swap only the dispatch word in the test's private ELF buffer. */
+  uint8_t *first = elf + (table - elf);
+  const uint32_t target = read_word(first);
+  word_at(first, 0);
+  C(gh_enemy_attack_tracking_0021f5a0(elf, size, 0x203, 1, 32, &frames) && frames == UINT32_MAX);
+  word_at(first, read_word(table + 16));
+  C(!gh_enemy_attack_tracking_0021f5a0(elf, size, 0x203, 1, 32, &frames) && frames == 32);
+  word_at(first, target);
+}
+
 static void check_counter_duration(const uint8_t *elf,size_t size)
 {
  const uint8_t *ground=gh_elf_file_span(elf,size,0x430fb0,123*4);
@@ -1529,7 +1563,14 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  }
  C(fegetround()==modes[mode]);}C(!fesetround(FE_TONEAREST));
  raw[0x186b]=1;saved[0x1f]=0;uint32_t newgame=0x4000000;memcpy(saved+0x14,&newgame,4);hp=(gh_enemy_hp){0};C(gh_enemy_hp_initialize_00202b88(&hp,&tail,GH_EM_NUMERIC_EXACT)==GH_ACTOR_MODEL_UNSUPPORTED&&hp.hp==148);newgame=0;memcpy(saved+0x14,&newgame,4);
- size_t en=(size_t)gh_disc_boot_elf_size(d);C(en);uint8_t*elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));check_counter_duration(elf,en);gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,en));
+ size_t en = (size_t)gh_disc_boot_elf_size(d);
+ C(en);
+ uint8_t *elf = malloc(en);
+ C(elf && !gh_disc_read_boot_elf(d, 0, elf, en));
+ check_attack_tracking(elf, en);
+ check_counter_duration(elf, en);
+ gh_motion_ik_globals ik = {0};
+ C(!gh_motion_ik_globals_from_elf(&ik, elf, en));
  west_triangle_entry(elf,(size_t)en);
   west_opening_counter_entry(elf,(size_t)en,em,m);
   west_stamp8_square_front(elf,(size_t)en,em,m,&bundle);

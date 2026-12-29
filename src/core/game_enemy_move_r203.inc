@@ -790,8 +790,7 @@ static gh_actor_motion_status r203_select_melee_0021d8d0(gh_enemy202_move *s,uin
     if(status)return status;
     if(close)s->runtime.entry->b.init->random=random;
     p[0x1864]=0;
-    put(p+0x5f0,ticks);put(p+0x5f4,(uint32_t)timed);put(p+0x5fc,0);
-    put(p+0x604,0);put(p+0x608,0x3f800000);put(p+0x60c,0);
+    set_melee_tracking(p, ticks, (uint32_t)timed, 0, 0x3f800000);
     r203_give_parameters(p,timed?10:20,close?(timed?0x37:0x3e):0x3c);
     s->reaction_resource_offset=close?(timed?0x1dfc:0x1db4):0x1e08;
     s->substate67_phase=(uint8_t)(heat==5?8:4);

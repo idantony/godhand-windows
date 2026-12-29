@@ -43,6 +43,10 @@ typedef struct {
     uint8_t power,shape,kind,tracking,timed;
     uint32_t speed_bits;
 } gh_enemy_attack_selection;
+/* 21F5A0 follows row selection. The caller supplies the active
+ * dependency, which may differ from the one owning the model. */
+gh_actor_motion_status gh_enemy_attack_tracking_0021f5a0(const void *elf, size_t bytes, uint32_t dependency,
+                                                         unsigned heat, uint32_t base, uint32_t *ticks);
 gh_actor_motion_status gh_enemy_attack_select_0021a654(gh_game_mt *,gh_frame_random *,
     uint32_t dependency,unsigned heat,unsigned rank,uint32_t distance_bits,
     gh_enemy_attack_selection *,uint32_t *frontier);

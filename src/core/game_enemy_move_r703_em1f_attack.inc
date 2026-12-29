@@ -89,20 +89,9 @@ static gh_actor_motion_status r703_em1f_select_attack(gh_enemy202_move *s, uint8
       break;
     }
   }
-  static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
-  fenv_t env;
-  if (!set_round(&env, FE_TOWARDZERO))
-    return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-  const uint32_t tracking = (uint32_t)mul((float)ticks, factors[heat]);
-  if (fesetenv(&env))
-    return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-  put(p + 0x5f0, tracking);
-  put(p + 0x5f4, 0);
-  put(p + 0x5fc, 0);
-  put(p + 0x604, 0);
-  put(p + 0x608, 0x3f800000u);
-  put(p + 0x60c, 0);
-  p[0x1864] = 0;
+  gh_actor_motion_status tracking_status = start_melee_tracking(s, p, heat, ticks, 0, 0, 0x3f800000u);
+  if (tracking_status)
+    return tracking_status;
   s->reaction_resource_offset = (uint16_t)row;
   s->substate67_phase = heat == 5 ? 8 : 4;
   return GH_ACTOR_MOTION_OK;

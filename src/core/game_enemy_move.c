@@ -13760,6 +13760,72 @@ static const em65_melee_row em65_melee[6] = {
 };
 static const em65_melee_row em65_second_37dc = {0x37dc, 120, 0x39, 0x3e};
 
+/* 21F5A0..21F654. The table selects a scale, then 21F610 tests
+ * the current runtime kind before multiplying the original frame count. */
+gh_actor_motion_status gh_enemy_attack_tracking_0021f5a0(const void *elf, size_t bytes, uint32_t dependency,
+                                                         unsigned heat, uint32_t base, uint32_t *ticks)
+{
+  if (!ticks || base > INT32_MAX || !heat || heat > 5)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  const uint8_t *table = elf_span(elf, bytes, 0x437520, 5 * 4);
+  if (!table)
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  float scale;
+  switch (word(table + 4 * (heat - 1))) {
+  case 0x21f5dc:
+    scale = 0.75f;
+    break;
+  case 0x21f5ec:
+    scale = 0.8f;
+    break;
+  case 0x21f600:
+    scale = 0.9f;
+    break;
+  case 0x21f60c:
+    scale = 1.0f;
+    break;
+  default:
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+  if (dependency >= 0x242 && dependency <= 0x244)
+    scale = 1.0f;
+  fenv_t env;
+  if (!set_round(&env, FE_TOWARDZERO))
+    return GH_ACTOR_MOTION_CALLEE;
+  const uint32_t value = (uint32_t)mul((float)base, scale);
+  if (fesetenv(&env))
+    return GH_ACTOR_MOTION_CALLEE;
+  *ticks = value;
+  return GH_ACTOR_MOTION_OK;
+}
+
+/* The ordinary melee selectors share this layout. Leave the wide
+ * attack flag, yaw and contact index to the original caller. */
+static void set_melee_tracking(uint8_t *p, uint32_t ticks, uint32_t timed, uint32_t brace_bits,
+                               uint32_t speed_bits)
+{
+  put(p + 0x5f0, ticks);
+  put(p + 0x5f4, timed);
+  put(p + 0x5fc, 0);
+  put(p + 0x604, brace_bits);
+  put(p + 0x608, speed_bits);
+  put(p + 0x60c, 0);
+}
+
+static gh_actor_motion_status start_melee_tracking(gh_enemy202_move *s, uint8_t *p, unsigned heat,
+                                                   uint32_t base, uint32_t timed, uint32_t brace_bits,
+                                                   uint32_t speed_bits)
+{
+  uint32_t ticks;
+  const gh_actor_motion_status status =
+      gh_enemy_attack_tracking_0021f5a0(s->elf, s->elf_bytes, word(p + 0x564), heat, base, &ticks);
+  if (status)
+    return stop(s, 0x21f648, status);
+  set_melee_tracking(p, ticks, timed, brace_bits, speed_bits);
+  p[0x1864] = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
 static void stamp19_attack_parameters(uint8_t *p,unsigned power,unsigned shape,unsigned kind)
 {
     for(unsigned offset=0x1870;offset<=0x1884;offset+=0x14){

@@ -764,8 +764,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         const int close=distance<=4.0f;
         /* Both authored 0220 branches select a fixed motion without an MT draw. */
         p[0x1864]=0;
-        put(p+0x5f0,tracking[heat]);put(p+0x5f4,0);put(p+0x5fc,0);
-        put(p+0x604,0);put(p+0x608,0x3f800000u);put(p+0x60c,0);
+        set_melee_tracking(p, tracking[heat], 0, 0, 0x3f800000u);
         if(street_melee){
             /* 4371CC -> 21E760. One draw per attack, after fixing
              * the side from the actor's behavior word. */
@@ -837,20 +836,10 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         put(p + off + 12, distance < 9.0f && row != 0x2318 ? 0 : UINT32_MAX);
         put_half(p + off + 16, distance < 9.0f && row != 0x2318 ? 0xf5 : 0);
       }
-      static const float factor[] = {0, .75f, .8f, .9f, .9f, 1};
-      fenv_t env;
-      if (!set_round(&env, FE_TOWARDZERO))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      const uint32_t tracking = (uint32_t)mul(15.0f, factor[heat]);
-      if (fesetenv(&env))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      put(p + 0x5f0, tracking);
-      put(p + 0x5f4, 0);
-      put(p + 0x5fc, 0);
-      put(p + 0x604, 0x420c0000u);
-      put(p + 0x608, 0x3f800000u);
-      put(p + 0x60c, 0);
-      p[0x1864] = 0;
+      gh_actor_motion_status tracking_status =
+          start_melee_tracking(s, p, heat, 15, 0, 0x420c0000u, 0x3f800000u);
+      if (tracking_status)
+        return tracking_status;
       s->reaction_resource_offset = (uint16_t)row;
       s->substate67_phase = heat == 5 && row != 0x2310 ? 8 : 4;
       s->substate67_stage = OPEN_ATTACK;
@@ -876,20 +865,10 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         put(p + 0x1888, em65_second_37dc.power);
         put(p + 0x188c, em65_second_37dc.effect);
       }
-      static const float factor[] = {0, .75f, .8f, .9f, .9f, 1};
-      fenv_t env;
-      if (!set_round(&env, FE_TOWARDZERO))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      const uint32_t ticks = (uint32_t)mul(15.0f, factor[heat]);
-      if (fesetenv(&env))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      put(p + 0x5f0, ticks);
-      put(p + 0x5f4, 0);
-      put(p + 0x5fc, 0);
-      put(p + 0x604, 0x41f00000u);
-      put(p + 0x608, 0x3f800000u);
-      put(p + 0x60c, 0);
-      p[0x1864] = 0;
+      gh_actor_motion_status tracking_status =
+          start_melee_tracking(s, p, heat, 15, 0, 0x41f00000u, 0x3f800000u);
+      if (tracking_status)
+        return tracking_status;
       s->reaction_resource_offset = row->motion;
       /*Original normal37D0 intentionally uses37D4 at every heat. */
       s->substate67_phase = heat == 5 && (alternate || pick != 1) ? 8 : 4;
@@ -912,20 +891,9 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
       put_half(p + 0x1880, 0xf0);
       put(p + 0x1890, 0);
       put_half(p + 0x1894, 0xf0);
-      static const float factor[] = {0, .75f, .8f, .9f, .9f, 1};
-      fenv_t env;
-      if (!set_round(&env, FE_TOWARDZERO))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      const unsigned tracking = (unsigned)mul(15, factor[heat]);
-      if (fesetenv(&env))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      put(p + 0x5f0, tracking);
-      put(p + 0x5f4, 0);
-      put(p + 0x5fc, 0);
-      put(p + 0x604, 0);
-      put(p + 0x608, 0x3f800000u);
-      put(p + 0x60c, 0);
-      p[0x1864] = 0;
+      gh_actor_motion_status tracking_status = start_melee_tracking(s, p, heat, 15, 0, 0, 0x3f800000u);
+      if (tracking_status)
+        return tracking_status;
       s->reaction_resource_offset = (uint16_t)row;
       s->substate67_phase = heat == 5 ? 8 : 4;
       s->substate67_stage = OPEN_ATTACK;
@@ -993,20 +961,9 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         }
       }
       stamp19_attack_parameters(p, power, mode, effect);
-      static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
-      fenv_t env;
-      if (!set_round(&env, FE_TOWARDZERO))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      const uint32_t tracking = (uint32_t)mul((float)ticks, factors[heat]);
-      if (fesetenv(&env))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      put(p + 0x5f0, tracking);
-      put(p + 0x5f4, 0);
-      put(p + 0x5fc, 0);
-      put(p + 0x604, 0);
-      put(p + 0x608, 0x3f800000u);
-      put(p + 0x60c, 0);
-      p[0x1864] = 0;
+      gh_actor_motion_status tracking_status = start_melee_tracking(s, p, heat, ticks, 0, 0, 0x3f800000u);
+      if (tracking_status)
+        return tracking_status;
       s->reaction_resource_offset = (uint16_t)row;
       s->substate67_phase = (uint8_t)delta;
       s->substate67_stage = OPEN_ATTACK;
@@ -1024,20 +981,10 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         put(p + off + 12, hand ? 0 : UINT32_MAX);
         put_half(p + off + 16, hand ? 0xff : 0);
       }
-      static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
-      fenv_t env;
-      if (!set_round(&env, FE_TOWARDZERO))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      const uint32_t ticks = (uint32_t)mul(hand ? 20.0f : 60.0f, factors[heat]);
-      if (fesetenv(&env))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      put(p + 0x5f0, ticks);
-      put(p + 0x5f4, 0);
-      put(p + 0x5fc, 0);
-      put(p + 0x604, 0);
-      put(p + 0x608, 0x3f800000u);
-      put(p + 0x60c, 0);
-      p[0x1864] = 0;
+      gh_actor_motion_status tracking_status =
+          start_melee_tracking(s, p, heat, hand ? 20 : 60, 0, 0, 0x3f800000u);
+      if (tracking_status)
+        return tracking_status;
       s->reaction_resource_offset = p[0x2f7] ? 0x18d0 : hand ? 0x18c4 : 0x1610;
       s->substate67_phase = heat == 5 ? 8 : 4;
       s->substate67_stage = OPEN_ATTACK;
@@ -1101,13 +1048,11 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         }
       } else
         put(p + 0x604, 0);
-      static const float factors[] = {0, .75f, .8f, .9f, .9f, 1.0f};
-      fenv_t env;
-      if (!set_round(&env, FE_TOWARDZERO))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      const uint32_t scaled = (uint32_t)mul((float)ticks, factors[heat]);
-      if (fesetenv(&env))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
+      uint32_t scaled;
+      gh_actor_motion_status scale_status =
+          gh_enemy_attack_tracking_0021f5a0(s->elf, s->elf_bytes, word(p + 0x564), heat, ticks, &scaled);
+      if (scale_status)
+        return stop(s, 0x21f648, scale_status);
       put(p + 0x5f0, scaled);
       put(p + 0x5f4, 0);
       put(p + 0x5fc, 0);
@@ -1138,8 +1083,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             stamp19_attack_parameters(p,5,3,0x37);
         }
         static const uint8_t tracking[]={0,37,40,45,45,50};
-        put(p+0x5f0,tracking[heat]);put(p+0x5f4,0);put(p+0x5fc,0);
-        put(p+0x604,0);put(p+0x608,0x3f800000u);put(p+0x60c,0);p[0x1864]=0;
+        set_melee_tracking(p, tracking[heat], 0, 0, 0x3f800000u);p[0x1864]=0;
         s->substate67_stage=OPEN_ATTACK;
     }
     if(s->substate67_stage==SELECT_ATTACK&&em56){
@@ -1151,8 +1095,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         s->substate67_phase=(word(p+0x16d4)&0x04000000u)?8:4;
         stamp19_attack_parameters(p,40,choice==4&&heat>=3?0x11:0,choice==4&&heat>=3?0x4e:0x3e);
         if(choice==3||choice==5)put(p+0x1878,0x37);
-        put(p+0x5f0,15);put(p+0x5f4,0);put(p+0x5fc,0);
-        put(p+0x604,0);put(p+0x608,0x3f800000u);put(p+0x60c,0);p[0x1864]=0;
+        set_melee_tracking(p, 15, 0, 0, 0x3f800000u);p[0x1864]=0;
         s->substate67_stage=OPEN_ATTACK;
     }
     if (s->substate67_stage == SELECT_ATTACK && r602_reverse) {
@@ -1213,20 +1156,10 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         return stop(s, 0x31cfe0, GH_ACTOR_MOTION_CALLEE);
       const unsigned row = (draw & 1u) ? 0x328c : 0x32b8;
       stamp19_attack_parameters(p, 80, (draw & 1u) ? 0x33 : 0x36, 0x3e);
-      static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
-      fenv_t env;
-      if (!set_round(&env, FE_TOWARDZERO))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      const uint32_t tracking = (uint32_t)mul(15.0f, factors[heat]);
-      if (fesetenv(&env))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      put(p + 0x5f0, tracking);
-      put(p + 0x5f4, 0);
-      put(p + 0x5fc, 0);
-      put(p + 0x604, 0x41f00000u);
-      put(p + 0x608, 0x3f800000u);
-      put(p + 0x60c, 0);
-      p[0x1864] = 0;
+      gh_actor_motion_status tracking_status =
+          start_melee_tracking(s, p, heat, 15, 0, 0x41f00000u, 0x3f800000u);
+      if (tracking_status)
+        return tracking_status;
       s->reaction_resource_offset = (uint16_t)row;
       s->substate67_phase = heat == 5 ? 8 : 4;
       s->substate67_stage = OPEN_ATTACK;
@@ -1249,20 +1182,9 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         put(p + off + 12, 0);
         put_half(p + off + 16, 0xf0);
       }
-      static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
-      fenv_t env;
-      if (!set_round(&env, FE_TOWARDZERO))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      const uint32_t ticks = (uint32_t)mul(15.0f, factors[heat]);
-      if (fesetenv(&env))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      put(p + 0x5f0, ticks);
-      put(p + 0x5f4, 0);
-      put(p + 0x5fc, 0);
-      put(p + 0x604, 0);
-      put(p + 0x608, 0x3f800000u);
-      put(p + 0x60c, 0);
-      p[0x1864] = 0;
+      gh_actor_motion_status tracking_status = start_melee_tracking(s, p, heat, 15, 0, 0, 0x3f800000u);
+      if (tracking_status)
+        return tracking_status;
       s->reaction_resource_offset = (uint16_t)row;
       s->substate67_phase = heat == 5 ? 8 : 4;
       s->substate67_stage = OPEN_ATTACK;
@@ -1281,23 +1203,13 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         put(p + off + 12, 0);
         put_half(p + off + 16, 0xf0);
       }
-      static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
-      fenv_t env;
-      if (!set_round(&env, FE_TOWARDZERO))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      const uint32_t tracking = (uint32_t)mul(choice == 0   ? 50.0f
-                                              : choice == 1 ? 20.0f
-                                                            : 60.0f,
-                                              factors[heat]);
-      if (fesetenv(&env))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      put(p + 0x5f0, tracking);
-      put(p + 0x5f4, choice == 0);
-      put(p + 0x5fc, 0);
-      put(p + 0x604, 0);
-      put(p + 0x608, 0x3f800000u);
-      put(p + 0x60c, 0);
-      p[0x1864] = 0;
+      gh_actor_motion_status tracking_status = start_melee_tracking(s, p, heat,
+                                                                    choice == 0   ? 50
+                                                                    : choice == 1 ? 20
+                                                                                  : 60,
+                                                                    choice == 0, 0, 0x3f800000u);
+      if (tracking_status)
+        return tracking_status;
       s->reaction_resource_offset = (uint16_t)row;
       s->substate67_phase = heat == 5 ? 8 : 4;
       s->substate67_stage = OPEN_ATTACK;
@@ -1307,12 +1219,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         const unsigned heat=heat_category(s);
         static const uint8_t tracking[]={0,11,12,13,13,15};
         if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-        put(p+0x5f0,tracking[heat]);
-        put(p+0x5f4,0);
-        put(p+0x5fc,0);
-        put(p+0x604,0);
-        put(p+0x608,0x3f800000u);
-        put(p+0x60c,0);
+        set_melee_tracking(p, tracking[heat], 0, 0, 0x3f800000u);
         p[0x1864]=0;
         stamp19_attack_parameters(p,2,2,0x37);
         s->reaction_resource_offset=0xdb0;
@@ -1361,20 +1268,9 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
           timed = (draw & 1) != 0;
         }
       }
-      static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
-      fenv_t env;
-      if (!set_round(&env, FE_TOWARDZERO))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      const uint32_t tracking = (uint32_t)mul(15.0f, factors[heat]);
-      if (fesetenv(&env))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      put(p + 0x5f0, tracking);
-      put(p + 0x5f4, timed);
-      put(p + 0x5fc, 0);
-      put(p + 0x604, 0);
-      put(p + 0x608, 0x3f800000u);
-      put(p + 0x60c, 0);
-      p[0x1864] = 0;
+      gh_actor_motion_status tracking_status = start_melee_tracking(s, p, heat, 15, timed, 0, 0x3f800000u);
+      if (tracking_status)
+        return tracking_status;
       stamp19_attack_parameters(p, power, shape, kind);
       put(p + 0x187c, (uint32_t)target);
       put_half(p + 0x1880, cue);
@@ -1403,20 +1299,9 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         }
       }
       stamp19_attack_parameters(p, power, shape, kind);
-      static const float factors[] = {0, .75f, .8f, .9f, .9f, 1};
-      fenv_t env;
-      if (!set_round(&env, FE_TOWARDZERO))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      const uint32_t tracking = (uint32_t)mul((float)ticks, factors[heat]);
-      if (fesetenv(&env))
-        return stop(s, 0x21f648, GH_ACTOR_MOTION_CALLEE);
-      put(p + 0x5f0, tracking);
-      put(p + 0x5f4, 0);
-      put(p + 0x5fc, 0);
-      put(p + 0x604, 0);
-      put(p + 0x608, 0x3f800000);
-      put(p + 0x60c, 0);
-      p[0x1864] = 0;
+      gh_actor_motion_status tracking_status = start_melee_tracking(s, p, heat, ticks, 0, 0, 0x3f800000);
+      if (tracking_status)
+        return tracking_status;
       s->reaction_resource_offset = (uint16_t)row;
       s->substate67_stage = OPEN_ATTACK;
     }
@@ -1693,14 +1578,10 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             tracking = 50;
           }
         }
-        static const float factors[]={0,.75f,.8f,.9f,.9f,1};
-        fenv_t env;
-        if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x21f648,GH_ACTOR_MOTION_CALLEE);
-        const uint32_t track_frames=(uint32_t)mul((float)tracking,factors[heat]);
-        if(fesetenv(&env))return stop(s,0x21f648,GH_ACTOR_MOTION_CALLEE);
-        put(p+0x5f0,track_frames);
-        put(p+0x5f4,timed);put(p+0x5fc,0);put(p+0x604,0);put(p+0x608,speed);put(p+0x60c,0);
-        p[0x1864]=0;
+        gh_actor_motion_status tracking_status =
+            start_melee_tracking(s, p, heat, tracking, timed, 0, speed);
+        if (tracking_status)
+          return tracking_status;
         stamp19_attack_parameters(p,power,shape,kind);
         if (em42_melee && dependency == 0x244 && row == 0x3684) {
           /*21B8E0 ->2609F8: only the second Give changes shape/kind. */
