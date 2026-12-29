@@ -63,15 +63,16 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call, c
       !enemy && call->effect == 0x27 && gh_enemy_transform_shockwave_take(entry, body, player);
   const int ground19 =
       !enemy && call->effect == 0x19 && registered_transform_ground19_contact(entry, body, player);
-  const int devil = !enemy && (dependency == 0x220 || street_kick || ground19) &&
+  const int breakup=!enemy&&call->effect==0x53&&gh_enemy_transform_breakup_paid(call,entry,body);
+  const int devil = !enemy && (dependency == 0x220 || street_kick || ground19 || breakup) &&
                     half(p + 0x2fe) == 0x220 && half(p + 0x640) == 0xff &&
-                    (own_wave || inactive_transform || street_kick || ground19 ||
+                    (breakup || own_wave || inactive_transform || street_kick || ground19 ||
                      registered_transform_triangle(entry, body, player) ||
                      (call->effect == 0x2e && registered_transform_scenery(entry, body, player)) ||
                      ((call->effect == 0x12 || call->effect == 0x2e || heat_wave) && entry->b.work &&
                       entry->b.work->room == 0x100));
   const int thrown_box = call->effect == 0x36 && thrown_prop_take(enemy, body);
-  if (manager_active && !heat_wave && !own_wave) {
+  if (manager_active && !heat_wave && !own_wave && !breakup) {
     if (!enemy && !devil)
       return stop(frontier, 0x271810);
     const gh_title_player_view *source = NULL;
@@ -104,7 +105,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call, c
   const int amplified_triangle =
       enemy && call->effect == 0x12 && r100_amplified_triangle_receiver(enemy, p);
   const int armored_devil = devil && amplified && !manager_active &&
-                            (call->effect == 0x2e || transform_critical_kick(entry, call, body, player));
+                            (breakup || call->effect == 0x2e || transform_critical_kick(entry, call, body, player));
   const int native_wake2a =
       enemy && call->effect == 0x2a && call->reacted &&
       (r103_em03_wake_fatal(enemy,player,0x2a,(int32_t)word(body->bytes+0x4c)) ||

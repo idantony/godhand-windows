@@ -4191,8 +4191,13 @@ static gh_effect_status devil_draw_packet(void *context,const gh_effect_trans_pa
     return GH_EFFECT_OK;
 }
 
-static int check_devil_manager_retirement(gh_enemy_ems *,const gh_enemy_actor *,const gh_enemy_request *,const gh_effect_create_bindings *,const gh_enemy_actor_bindings *,gh_se_voice_engine *,gh_sound_control *,const void *,size_t,gh_heap *,const gh_title_player_view *,const gh_scene_nearcheck *);
-static int check_registered_transform_player_take(gh_enemy_ems *,const gh_enemy_ems_live *,const gh_enemy_actor_bindings *,const void *,size_t);
+static int check_devil_manager_retirement(gh_disc *, gh_enemy_ems *, const gh_enemy_actor *,
+                                          const gh_enemy_request *, const gh_effect_create_bindings *,
+                                          const gh_enemy_actor_bindings *, gh_se_voice_engine *,
+                                          gh_sound_control *, const void *, size_t, gh_heap *,
+                                          const gh_title_player_view *, const gh_scene_nearcheck *);
+static int check_registered_transform_player_take(gh_disc *, gh_enemy_ems *, const gh_enemy_ems_live *,
+                                                  const gh_enemy_actor_bindings *, const void *, size_t);
 typedef struct {
     gh_game_title_player *player;
     gh_sound_control sound;
@@ -6348,8 +6353,13 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
        if (!kind || effect == 8)
          CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
        CHECK(!memcmp(&expected, &init->random, sizeof(expected)) && e[0x17bf] == (effect == 8 || !kind));
+       if(effect==0x2d){
+         memcpy(e+0x5b4,&(uint32_t){100005u},4);memcpy(e+0x5b8,&(uint32_t){0x3f800000u},4);
+       }
        const uint32_t prior_stun = word(e + 0x5b4);
+       const uint32_t prior_decay = word(e + 0x5b8);
        CHECK(!gh_enemy202_hit_stun_0028ed28(enemy, &pc) && !pc);
+       if(effect==0x2d)CHECK(word(e+0x5b8)==prior_decay);
        if (effect != 0x2d)
          CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
        CHECK(!memcmp(&expected, &init->random, sizeof(expected)));
@@ -10408,7 +10418,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         *devil_effects=(gh_game_effects){0};
         memset(devil_esp,0,0x100180);memset(devil_emitters,0,0x26060);
         CHECK(!gh_game_effects_initialize_00305a68(devil_effects,devil_esp,0x100180,devil_emitters,0x26060,core,core_bytes,room_bundle));
-        CHECK(!check_devil_manager_retirement(owner,dying,child,&spawn,b,voices,&control,elf,elf_size,heap,&player.view,navigation));
+        CHECK(!check_devil_manager_retirement(disc,owner,dying,child,&spawn,b,voices,&control,elf,elf_size,heap,&player.view,navigation));
         *live_entry=saved_entry;
         free(devil_emitters);free(devil_esp);free(devil_effects);free(core);
         puts("PASS stamp8 original 25FE30 spawn retry, genuine 0220 publication and parent Move");
@@ -10708,7 +10718,7 @@ static int check_devil_grab_hold(gh_enemy_ems *owner,const gh_enemy_ems_live *li
  puts("PASS real EM20 236C60 hold, native motion through6C, three sound retries, 15 follow deltas and unchanged HP/MT");
  return 0;
 }
-static int check_devil_manager_retirement(gh_enemy_ems *owner,const gh_enemy_actor *parent,const gh_enemy_request *request,
+static int check_devil_manager_retirement(gh_disc *disc,gh_enemy_ems *owner,const gh_enemy_actor *parent,const gh_enemy_request *request,
  const gh_effect_create_bindings *effects,const gh_enemy_actor_bindings *b,gh_se_voice_engine *voices,gh_sound_control *control,
  const void *elf,size_t elf_size,gh_heap *heap,const gh_title_player_view *player,const gh_scene_nearcheck *navigation)
 {
@@ -10720,7 +10730,7 @@ static int check_devil_manager_retirement(gh_enemy_ems *owner,const gh_enemy_act
  gh_game_title_player *actor=init->enemy_actors[slot];uint32_t handle;gh_enemy_ems_live live;
  CHECK(actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&handle&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.devil);
  gh_enemy_actor_bindings take_bindings=*b;take_bindings.spawn_effect=effects;
- CHECK(!check_registered_transform_player_take(owner,&live,&take_bindings,elf,elf_size));
+ CHECK(!check_registered_transform_player_take(disc,owner,&live,&take_bindings,elf,elf_size));
  const unsigned parts=live.model->parts_allocated,nodes=live.model->script.mesh_count;
  CHECK(!check_devil_grab_opening(owner,&live,effects,b,player,navigation,elf,elf_size));
  CHECK(!check_devil_grab_hold(owner,&live,effects,b,player,navigation,elf,elf_size));

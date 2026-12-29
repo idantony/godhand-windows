@@ -1066,7 +1066,13 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
 #include "r302_em52_attack_voice_fixture.inc"
 #include "r302_em52_fixture.inc"
 #include "stage78_r805_r701_fixture.inc"
-int main(int argc, char **argv)
+/* Some focused tests include these helpers and supply their own main.
+ * Keep the renamed entry local so its unrelated room tests do not have
+ * to be generated and optimized in every translation unit. */
+#ifdef main
+static inline
+#endif
+    int main(int argc, char **argv)
 {
   C(argc == 2);
   gh_disc *disc;

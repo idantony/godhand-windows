@@ -229,14 +229,29 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             __LINE__,call,entry,body,source,player,rank);
     /* A 302 A-box can remain published through a 630 retake.
      * Validate its source without switching the receiver to MD2's B54. */
-    const int issued_om307 = effect == 0x53 && registered_breakup_contact(enemy, body, source);
-    const int om_default_counter = issued_om307 &&
-                                   gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model);
-    const int om307 = issued_om307;
+    const int breakup = effect == 0x53 && breakup_contact(entry, enemy, body, source);
+    const int child_breakup = breakup && !enemy;
+    if (child_breakup) {
+      if (call->phase)
+        return gh_enemy_transform_breakup_paid(call, entry, body) ? GH_ACTOR_MOTION_OK
+                                                                  : stop(frontier, 0x20a178);
+      /* 20A340 clears the retained critical before the 4309F0 lookup.
+       * Restrict admission to the recovered standing lethal branch. */
+      const uint16_t sequence = half(p + 0x3ac);
+      const unsigned damage =
+          breakup_power_0020a574(body, half(p + 0x17ca) ? sequence & ~0x100u : sequence);
+      if (!rank || rank > 5 || !(word(p + 0x16d4) & 0x100000u) || (word(p + 0x16d4) & 0x80040u) ||
+          (word(p + 0x16d0) & 0x84f020u) || (sequence & 0x2cu) || !half(p + 0x54a) ||
+          half(p + 0x54a) > damage || number(p + 0x1740) > 0 || number(p + 0x1734) > 0 ||
+          entry->b.init->heat[0x10] || word(player->bytes + 0x5fc))
+        return stop(frontier, 0x20a178);
+    }
+    const int om_default_counter =
+        breakup && gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model);
     /* A guarding MD1 takes the counter path. Retry retains the same
      * producer even after the counter changes the receiver's action. */
     const int registered_om307 =
-        issued_om307 && !(entry->request.dependency_kind == 0x203 &&
+        breakup && enemy && !(entry->request.dependency_kind == 0x203 &&
                           (word(p + 0x16d0) == 0x04210002u || word(p + 0x16d0) == 0x04201002u ||
                            word(p + 0x16d0) == 0x04202402u));
     /* A wall impact can break adjacent scenery. Its A box reaches
@@ -244,7 +259,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
      * power is independent of the current Give53 and its own HP debit. */
     const int wall_take = om_default_counter && rank == 1 && registered_breakup_wall(enemy, call);
     const int om_fall_retake =
-        wall_take || (om307 && rank == 1 && registered_om307_fall_retake(enemy, call));
+        wall_take || (breakup && rank == 1 && registered_om307_fall_retake(enemy, call));
     /* SAME registered zero-power scenery source proof used by the existing
      * impact service; the current counter branch is certified separately. */
     const int scenery_counter_source=enemy&&effect==0x2e&&
@@ -281,7 +296,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         word(p+0x17ac)>0&&word(p+0x17ac)<=power&&word(p+0x17b4)==10&&
         word(p+0x54c)==0x40400000u&&(om_behavior==0x04200082u||om_behavior==0x04210002u||(om_default_counter&&om_behavior==0x04200002u))&&
         gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
-    if(effect==0x53&&(!om307||(rank!=1&&(!om_a01_dead_take||rank!=2))||entry->b.init->heat[0x10]||
+    if(effect==0x53&&!child_breakup&&(!breakup||(rank!=1&&(!om_a01_dead_take||rank!=2))||entry->b.init->heat[0x10]||
        !player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
        (!om_counter&&!om_a01_dead_take&&!registered_om307&&!om_fall_retake)||
        (!registered_om307&&word(p+0x16d4)!=0x08000000u)||
@@ -305,7 +320,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             "\"stun_timer_bits\":%u,\"saved_hp\":%u,\"counter17bc\":%u,\"pressure17bd\":%u,"
             "\"pending_bank\":%u,\"pending_program\":%u,\"take_timer\":%u,\"player_state\":%u,"
             "\"rng_index\":%u,\"rng_block\":%u}\n",
-            word((const uint8_t *)entry->b.work+0x210),call->phase,(unsigned)om307,effect,power,
+            word((const uint8_t *)entry->b.work+0x210),call->phase,(unsigned)breakup,effect,power,
             word(body->bytes+0x40),half(body->bytes+0x44),word(body->bytes+0x60),
             (unsigned)owner_status,qa_owner==actor,(unsigned)source_status,source==player,source==qa_source,
             source->size,source_kind,source->original_vtable214,word(source->bytes+0x214),word(source->bytes+0x2f4),
@@ -414,17 +429,17 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int devil_recoil=!enemy&&r100_devils_stamp10_recoil(entry,body,source)&&
         (call->phase||(!receiver_state&&p[0x2f6]==1&&!p[0x2f7]&&rank==5));
     const uint32_t source_vtable =
-        om307                                                                                    ? source->original_vtable214
+        breakup                                                                                    ? source->original_vtable214
         : catapult                                                                               ? 0x428c20u
         : grenade                                                                                ? 0x4282f0u
         : barrel                                                                                 ? 0x423e48u
         : source_kind == 0x202 || arena_counter || r206_body || r702_dead_fall || r700_wave_body ? 0x4479c8u
         : devil_contact ? 0x4290c8u
                         : scenery_hit_vtable(source_kind);
-    if ((effect != 0x2e && !charge_body && !explosive && !catapult && !om307) || !source_vtable ||
+    if ((effect != 0x2e && !charge_body && !explosive && !catapult && !breakup) || !source_vtable ||
         source->original_vtable214 != source_vtable || word(source->bytes + 0x214) != source_vtable ||
         actor->original_vtable214 != 0x4479c8 || word(p + 0x214) != 0x4479c8 ||
-        (!devil_scenery && !devil_recoil &&
+        (!devil_scenery && !devil_recoil && !child_breakup &&
          (!enemy ||
           (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult && !r206_body && !r702_dead_fall &&
            !r700_wave_body && !grenade && !r403_contact) ||
@@ -439,7 +454,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             !registered_em0a_body_take(enemy,0x2e)&&!charge_body&&!protected_body&&!side_bump&&!standing_body&&!body_recoil)))
             return guarded_damage_stop(frontier,0x20a178,"environment_hit.body_source",
                 __func__,__LINE__,call,entry,body,source,player,rank);
-    } else if (power && !r206_body && !r702_dead_fall && !r700_wave_body && !arena_counter && !explosive && !catapult && !devil_contact && !om307) {
+    } else if (power && !r206_body && !r702_dead_fall && !r700_wave_body && !arena_counter && !explosive && !catapult && !devil_contact && !breakup) {
         return stop(frontier, 0x20a178);
     }
 
@@ -461,7 +476,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         }
         put_half(p + 0x3ac, flags);
         put_half(p + 0x17ca, 10);
-        if (!om307&&(hp <= 0 || (behavior & 0x1000u))) {
+        if (!breakup&&(hp <= 0 || (behavior & 0x1000u))) {
             call->phase = 5;
             return GH_ACTOR_MOTION_OK;
         }
@@ -470,9 +485,11 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             put(p + 0x16d0, behavior);
         }
         begin_damage_debit(enemy, p);
-        /* The non-player branch of 28FB88 subtracts the original Give power. */
-        put_half(p + 0x54a, (uint16_t)((uint32_t)hp>power?(uint32_t)hp-power:0));
-        finish_damage_debit(enemy, p, power);
+        /* 4309F0 dispatches 53 to 20A574. 2E/2F/30/52 go straight
+         * to 20A578. Keep the issued power even when HP clamps to zero. */
+        const uint32_t debit = breakup ? breakup_power_0020a574(body, flags) : power;
+        put_half(p + 0x54a, (uint16_t)((uint32_t)hp > debit ? (uint32_t)hp - debit : 0));
+        finish_damage_debit(enemy, p, debit);
         if((r702_body||r803_body)&&!half(p+0x54a))r702_body_capture(enemy,source);
         if(r700_wave_body)r702_body_capture(enemy,source);
         if (grenade && entry->b.work->room == 0x700) {
@@ -497,13 +514,13 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         }
         put(p + 0x1940, 0xbd4ccccd);
         /* Give53:430CE8 ->20A758 retains the default3 written at20A708. */
-        put(p + 0x54c, om307 ? 0x40400000u : 0x41700000u);
+        put(p + 0x54c, breakup ? 0x40400000u : 0x41700000u);
         put(p + 0x16dc, 0);
         call->phase = 1;
     }
     if (call->phase == 1) {
         /* 20A768 skips pressure when the newly saved pre-hit HP is0. */
-        if ((!om307||word(p+0x17ac))&&
+        if ((!breakup||word(p+0x17ac))&&
             ((p[0x17bd] == 1 && rank >= 3) || (p[0x17bd] == 2 && rank >= 2))) {
             uint32_t points = word(p + 0x16e8);
             /* 20A7FC compares the committed Give power in s3 with ten. */
@@ -552,7 +569,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         if(status)return status;
     }
     if(call->phase==WEST_COUNTER_SOUND||call->phase==WEST_COUNTER_RESET){
-        if(!om307&&!scenery_counter_source)return stop(frontier,0x20a178);
+        if(!breakup&&!scenery_counter_source)return stop(frontier,0x20a178);
         return finish_west_counter(call,enemy,frontier);
     }
     if (call->phase == 2) {
@@ -576,7 +593,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }
-        if((om307||scenery_counter)&&(behavior&0x2000u)){
+        if((breakup||scenery_counter)&&(behavior&0x2000u)){
             /* 430ECC/430F60 ->20B05C tests the actual OM source, not PL00. */
             const float facing=number(p+0x760),timer=number(p+0x173c);
             float from[3],to[3],angle;
@@ -642,7 +659,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
           native_body_guard_return = fabsf(angle) > 1.5707964f || !(facing < 1.5707964f);
         }
         if ((status & (grounded_barrel?0x180040u:0x80040u)) ||
-            (behavior & ((om307||scenery_counter||r102_rear_body||native_body_guard_return)?0x804020u:0x806020u)) ||
+            (behavior & ((breakup||scenery_counter||r102_rear_body||native_body_guard_return)?0x804020u:0x806020u)) ||
             (flags & (grounded?0x24u:om_fall_retake?0x28u:(r206_body||r700_wave_body)?0x8u:0x2cu)) || early_reaction){
 #ifdef GH_NATIVE_STARTUP_QA
             if(enemy&&effect==0x2e&&source_kind==0x303){
@@ -675,6 +692,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             return result;
         }
 
+        if(child_breakup&&exhausted_fade_0020b91c(call,p))return GH_ACTOR_MOTION_OK;
         /* Give2E and Give53 decline 20DA18 before a random draw. */
         if (((r206_body || r700_wave_body) && (flags & 0x24u)) || (om_fall_retake && (flags & 4u))) {
           if (!gh_enemy_air_reaction(entry->b.boot_elf, entry->b.boot_elf_bytes, effect, p))
@@ -710,7 +728,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         /* Live kind52 selects 20C74C, the variant2 knockdown. */
         /* Give2F -> 431838 -> 20C790. The first 431CD0 slot
          * (dependency 20A) points to 20C7BC, not the default 20C7C8. */
-        p[0x2f5] = charge_body && !arena_charge ? 3 : om307 ? 0x0a : (effect == 0x52 || grenade) ? 8 : 0x11;
+        p[0x2f5] = charge_body && !arena_charge ? 3 : breakup ? 0x0a : (effect == 0x52 || grenade) ? 8 : 0x11;
         p[0x2f6] = 0;
         p[0x2f7] = (effect == 0x52 || grenade) ? 2 : 0;
         call->reacted = 1;

@@ -285,6 +285,19 @@ static void check_second_contact(uint32_t power,unsigned parity,unsigned hp,int 
     CHECK(!memcmp(&mt,&f->init.random,sizeof(mt)));
     CHECK(!gh_enemy202_hit_stun_0028ed28(&f->enemy,&frontier));
     CHECK(word(f->actor+0x5b4)==5 && !memcmp(&mt,&f->init.random,sizeof(mt)));
+    /* Exercise28ED28 on the same genuine fixed Give07. ADDU wraps
+     * before the signed lower clamp and the100000 upper clamp. */
+    const uint32_t stun_inputs[] = {99996u, 0x7fffffffu, 0xfffffffdu, 0xfffffff0u};
+    const uint32_t stun_expected[] = {100000u, 0u, 2u, 0u};
+    for (unsigned bound = 0; bound < 4; bound++) {
+      put(f->actor + 0x5b4, stun_inputs[bound]);
+      put(f->actor + 0x5b8, 0x3f800000u);
+      CHECK(!gh_enemy202_hit_stun_0028ed28(&f->enemy, &frontier) &&
+            word(f->actor + 0x5b4) == stun_expected[bound] && word(f->actor + 0x5b8) == 0x42b40000u &&
+            !memcmp(&mt, &f->init.random, sizeof(mt)));
+    }
+    put(f->actor + 0x5b4, 5u);
+    put(f->actor + 0x5b8, 0x42b40000u);
     f->enemy.entry.object.view.alias_f0=f->actor+0xb0;put(f->actor+0xbc,0x3f800000);
     put(f->enemy.hitareas.units[0].bytes+0x20,0x3f800000);
     call.phase=9;

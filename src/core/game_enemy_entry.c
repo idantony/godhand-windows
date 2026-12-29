@@ -622,53 +622,49 @@ int gh_enemy_entry_model_is_r101_ema3(const gh_actor_model *model)
  return r101_ema3_model(model,0);
 }
 
-/* 290770 removes the manager slot before the last 1C2378 and 284A90.
- * A marked actor can keep its existing offer but cannot issue another. */
-int gh_enemy_entry_r101_offer_attached(const gh_actor_model *model,uint32_t handle,uint32_t item)
-{
- return model&&model->enemy_entry&&item&&model->root.size>=0x15c8&&
-    model->enemy_entry->handle==handle&&r101_ema3_model(model,!model->enemy_entry->published)&&
-    word(model->root.bytes,0x560)==0x3c8&&word(model->root.bytes,0x15c4)==item;
-}
-
-/* 28645C reads the item chosen by Init. Only the observed 3C8
- * branch has the same direct attach and award as the opening room. */
-int gh_enemy_entry_r101_offer_owner(const gh_actor_model *model,uint32_t handle)
-{
- return gh_enemy_entry_model_is_r101_ema3(model)&&model->root.size>=0x15c8&&
-    model->enemy_entry->handle==handle&&word(model->root.bytes,0x560)==0x3c8;
-}
-
-/* Shared28645C, exact authored A4 owner; existing attached items retain
- * the source after manager unlink until the original destructor detaches them. */
-static int later_offer_model(const gh_actor_model *model, uint32_t handle)
+/* 286454 reads the reward already selected by 285588 or overwritten by
+ * the room script.  A retained attachment survives manager unlink, but
+ * a new offer must still have a published owner and a live F8/FC cue. */
+static int heavy_offer_model(const gh_actor_model *model, uint32_t handle)
 {
   if (!model || !model->enemy_entry || !model->work || model->root.size < 0x15c8)
     return 0;
   const gh_enemy_entry *e = model->enemy_entry;
   const gh_object_view *r = &e->resource;
-  /* R606 REL setup assigns the real EMA2 stamp14 its green3D0.
-   * Same28645C/1C2280 attachment, without admitting other EMA2 actors. */
-  const int r606 = model->work->room == 0x606 && e->request.object_kind == 0x2a2 &&
-                   e->request.dependency_kind == 0x2a2 && e->request.entry_number == 14 &&
-                   !e->request.appearance && !e->request.flags && !e->request.dependency_flags;
-  const unsigned kind = r606 ? 0x2a2u : 0x2a4u;
-  if (e->handle != handle || e->request.object_kind != kind ||
-      !gh_enemy2a2_is_later_entry(&e->request, model->work->room) ||
-      !registered_heavy_model(model, kind, !e->published) || r->kind != kind || !r->file_extent_known ||
-      (r606 && r->file_extent != 778784u) || r->file_extent > r->size || r->file_extent < 0x100 ||
-      gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent))
+  const unsigned kind = e->request.object_kind;
+  if (e->handle != handle || !registered_heavy_model(model, kind, !e->published))
     return 0;
   const uint32_t chosen = word(model->root.bytes, 0x560);
-  if (r606?chosen!=0x3d0:(chosen != 0x3c1 && chosen != 0x3c8 && chosen != 0x3d0 && chosen != 0x3d1))
+  if (chosen != 0x3c1 && chosen != 0x3c8 && chosen != 0x3d0 && chosen != 0x3d1 && chosen != 0x3d8)
     return 0;
+  if (kind == 0x2a3)
+    return r101_ema3_model(model, !e->published);
+  if (kind != 0x2a2 && kind != 0x2a4)
+    return 0;
+  if (kind == 0x2a4 && !gh_enemy2a2_is_later_entry(&e->request, model->work->room))
+    return 0;
+  /* REL owns the fixed green reward here, unlike the Init lottery. */
+  if (model->work->room == 0x606 &&
+      (kind != 0x2a2 || !gh_enemy2a2_is_later_entry(&e->request, model->work->room) ||
+       e->request.entry_number != 14 || r->file_extent != 778784u || chosen != 0x3d0))
+    return 0;
+  const gh_game_objects *holder = e->resource_from_room ? e->b.room_objects : e->b.global_objects;
+  unsigned occurrence;
   gh_bundle_entry md;
-  return !gh_enemy_bundle_find(r->bytes, r->file_extent, "MD", 0, &md) && model->script.bytes == md.bytes &&
-         model->script.size == md.size;
+  return r->kind == kind && r->file_extent >= 0x100 && holder && r->source.owner == holder &&
+         !gh_game_objects_validate_source(holder, &r->source, r->bytes, r->file_extent) &&
+         !gh_enemy_model_occurrence_002ddea0(kind, e->request.dependency_kind, &occurrence) &&
+         !gh_enemy_bundle_find(r->bytes, r->file_extent, "MD", occurrence, &md) &&
+         model->script.bytes == md.bytes && model->script.size == md.size;
 }
-int gh_enemy_entry_later_offer_owner(const gh_actor_model *model, uint32_t handle)
+int gh_enemy_entry_offer_carrier(const gh_actor_model *model, uint32_t handle)
 {
-  if (!later_offer_model(model, handle) || !model->enemy_entry->published)
+  return heavy_offer_model(model, handle) && model->enemy_entry->published;
+}
+
+int gh_enemy_entry_offer_ready(const gh_actor_model *model, uint32_t handle)
+{
+  if (!gh_enemy_entry_offer_carrier(model, handle))
     return 0;
   const uint8_t *p = model->root.bytes;
   const gh_object_view *r = &model->enemy_entry->resource;
@@ -687,9 +683,9 @@ int gh_enemy_entry_later_offer_owner(const gh_actor_model *model, uint32_t handl
          c->motion_offset == word(r->bytes, 0xf8) && c->candidate_offset == word(r->bytes, 0xfc) &&
          m->motion.offset == c->motion_offset && m->sequence_offset == c->candidate_offset;
 }
-int gh_enemy_entry_later_offer_attached(const gh_actor_model *model, uint32_t handle, uint32_t item)
+int gh_enemy_entry_offer_attached(const gh_actor_model *model, uint32_t handle, uint32_t item)
 {
-  return item && later_offer_model(model, handle) && word(model->root.bytes, 0x15c4) == item;
+  return item && heavy_offer_model(model, handle) && word(model->root.bytes, 0x15c4) == item;
 }
 
 int gh_enemy_entry_is_released_formation(const gh_enemy_entry *entry)

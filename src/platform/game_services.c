@@ -18895,8 +18895,6 @@ static gh_object_step_status om_spawn_dropped_item_002923e8(gh_game_services*s,g
  const gh_title_player_view*source,uint16_t kind,int reset_pity,uint32_t*pc)
 {if(!source||!source->alias_f0)return GH_OBJSTEP_ARGUMENT;return om_spawn_positioned_item_002923e8(s,drop,(const float*)source->alias_f0,kind,reset_pity,pc);}
 
-/* 28645C uses the explicit 03C8 class from cEmA2's original Init draw.
- * 1C2280 then attaches it to the live owner, followed by the placement mark. */
 /* 2923E8 and 290770 still have a published model. The mode 3 callbacks
  * below run after unpublication and must accept the same rooms. */
 static int registered_devil_retirement_room(uint16_t room)
@@ -18953,18 +18951,14 @@ static gh_actor_motion_status heavy_offer_item_0028645c(void *context,gh_om_box_
  const gh_room_state *room=&s->room_state;
  const uint8_t *p=actor->bytes;
  const unsigned stamp=p&&actor->size>=0x644?u32(p+0x640)&0xffffu:0xffffu;
- const int opening=s->b.work->room==0x100&&stamp==6;
- const int street=s->b.work->room==0x101&&owner->work==s->b.work&&
-    gh_enemy_entry_r101_offer_owner(owner,handle)&&u32(p+0x2f4)==0x90000&&
-    (u32(p+0x3ac)&1u)&&!u32(p+0x15c4);
- const int later = owner->work == s->b.work && gh_enemy_entry_later_offer_owner(owner, handle);
- const uint16_t chosen = later ? (uint16_t)u32(p + 0x560) : 0x3c8;
- if ((!opening && !street && !later) || !actor->alias_f0 || !handle ||
-     actor->original_vtable214 != 0x448ca0 || u32(p + 0x560) != chosen || !room->active ||
+ if (owner->work != s->b.work || !gh_enemy_entry_offer_ready(owner, handle) ||
+     !actor->alias_f0 || !room->active ||
      room->size < 12u || 12u + 24u * room->active[8] > room->size) {
    *frontier = 0x2923e8;
    return GH_ACTOR_MOTION_UNSUPPORTED;
  }
+ /* 28645C never draws again on a pending 2923E8. */
+ const uint16_t chosen = (uint16_t)u32(p + 0x560);
  const gh_object_step_status status=om_spawn_dropped_item_002923e8(s,drop,actor,chosen,0,frontier);
  gh_om_object *item=drop->create.object;
  if(status&&(drop->stage!=4||item))

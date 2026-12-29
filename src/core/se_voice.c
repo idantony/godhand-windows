@@ -11112,7 +11112,7 @@ static int default_critical_birth(const struct voice *v)
   const gh_enemy202_move *s = e ? e->reaction_move : NULL;
   const gh_motion_sound_request *q = v ? (const gh_motion_sound_request *)v->request_key : NULL;
   if (!e || !m || !s || !q || !v->direct_request || !v->source_owner || v->part_index != -1 ||
-      v->requested_bank || (v->requested_program != 1 && v->requested_program != 0x121) || !s->enemy ||
+      v->requested_bank || (v->requested_program != 1 && v->requested_program != 0x121) ||
       !gh_enemy_critical_sound_owner(s,e,m,q)||m->b.model!=model||q->program!=v->requested_program||
       q->part || q->other_actor || q->argument7 || q->argument8 || q->sequence_owner ||
       q->sequence_record_index || q->sequence_surface)
@@ -11121,6 +11121,7 @@ static int default_critical_birth(const struct voice *v)
     if (q->sequence_record[i])
       return 0;
   const uint8_t *p = model->root.bytes;
+  if (!s->enemy) return s->damage.effect==0x53;
   if (!s->damage.effect)
     return h(p + 0x2f4) == 2 && (h(p + 0x3ac) & 0x100u) && !p[0x2f6] && !p[0x2f7] && h(p + 0x17ca) == 10 &&
            w(p + 0x54c) == 0x40400000u && w(p + 0x17a4) >= w(p + 0x17b4) && w(p + 0x17a8) >= w(p + 0x17b4);

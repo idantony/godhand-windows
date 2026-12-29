@@ -92,16 +92,13 @@ gh_actor_motion_status gh_enemy_detach_offer_001c2370(const gh_actor_model *carr
 {
     if(!frontier)return GH_ACTOR_MOTION_ARGUMENT;
     *frontier=0x1c2370;
-    const int opening=gh_enemy_entry_model_is_registered_heavy(carrier)&&carrier->root.size>=0x15c8&&
-        carrier->work->room==0x100&&word(carrier->root.bytes+0x560)==0x3c8;
-    const int later=carrier&&carrier->enemy_entry&&carrier->root.bytes&&carrier->root.size>=0x15c8&&
-        gh_enemy_entry_later_offer_attached(carrier,carrier->enemy_entry->handle,word(carrier->root.bytes+0x15c4));
-    if(!opening&&!later&&!(carrier&&carrier->enemy_entry&&carrier->root.bytes&&carrier->root.size>=0x15c8&&
-       (gh_enemy_entry_r101_offer_owner(carrier,carrier->enemy_entry->handle)||
-        gh_enemy_entry_r101_offer_attached(carrier,carrier->enemy_entry->handle,word(carrier->root.bytes+0x15c4)))))
+    if (!carrier || !carrier->enemy_entry || !carrier->root.bytes || carrier->root.size < 0x15c8)
         return GH_ACTOR_MOTION_UNSUPPORTED;
-    uint8_t *p=carrier->root.bytes;
-    const uint32_t handle=word(p+0x15c4);
+    uint8_t *p = carrier->root.bytes;
+    const uint32_t handle = word(p + 0x15c4), owner = carrier->enemy_entry->handle;
+    if (!(handle ? gh_enemy_entry_offer_attached(carrier, owner, handle)
+                 : gh_enemy_entry_offer_carrier(carrier, owner)))
+      return GH_ACTOR_MOTION_UNSUPPORTED;
     if(!handle){*frontier=0;return GH_ACTOR_MOTION_OK;}
     const gh_room_pools *pools=carrier->pools;
     if(!pools->objects||pools->object_slots>pools->object_capacity)return GH_ACTOR_MOTION_UNSUPPORTED;
@@ -117,7 +114,8 @@ gh_actor_motion_status gh_enemy_detach_offer_001c2370(const gh_actor_model *carr
         size_t slot=0;
         while(slot<factory->count&&factory->objects+slot!=item)++slot;
         if(slot==factory->count||!item->registered||item->handle!=handle||!item->runtime_created||
-           (later?(item->runtime_kind!=word(p+0x560)||!gh_om_runtime_item_resource(item)):item->runtime_kind!=0x3c8)||
+           item->runtime_kind!=word(p+0x560)||
+           (factory->bindings.initializer && (item->item_factory != factory || !gh_om_runtime_item_resource(item)))||
            !item->view.bytes||item->view.size<0x690||!item->initialization)
             return GH_ACTOR_MOTION_UNSUPPORTED;
         gh_om_init_state *init=item->initialization;

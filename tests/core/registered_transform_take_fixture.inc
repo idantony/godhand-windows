@@ -336,12 +336,280 @@ static int registered_transform_strike(gh_enemy_ems *owner,const gh_enemy_ems_li
  return 0;
 }
 
-static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_enemy_ems_live *live,
- const gh_enemy_actor_bindings *b,const void *elf,size_t elf_size)
+#include "game_om346.h"
+#include "game_enemy_critical_sound.h"
+/* A real placed R100 OM346 supplies its authored Give53 box. Only the
+ * geometric overlap and receiver input fields are controlled; publication,
+ * owner registration and the entire Take entry stay native. */
+static int registered_transform_breakup(gh_disc *disc, gh_enemy_ems *owner, const gh_enemy_ems_live *live,
+                                        const gh_enemy_actor_bindings *b, const void *elf, size_t elf_size)
 {
- CHECK(!registered_transform_strike(owner,live,b,elf,elf_size,1));
- CHECK(!registered_transform_strike(owner,live,b,elf,elf_size,0));
- CHECK(!registered_transform_strike(owner,live,b,elf,elf_size,2));
- puts("PASS extra EMS220 Give3E via real collision,40/60 and room400 consumer64->48+16: original HP/score once, 20/22 refusals x2, full MT and fixture restored");
- return 0;
+  gh_enemy_entry *entry = live->devil_entry;
+  gh_game_init_state *init = b->entry.init;
+  /* The EMS fixture preloads its DATs and supplies only sound hooks in
+  * entry.resources. Its real caller owns the ISO; an optional DVD loader
+  * is neither the resource registry nor a prerequisite for that fixture. */
+  CHECK(entry && live->devil_hitareas && entry->b.init == b->entry.init && entry->b.work == b->entry.work &&
+        entry->b.pools == b->entry.pools);
+  CHECK(gh_enemy_entry_has_registered_transform_resource(entry));
+  CHECK(disc && b->entry.work && b->entry.work->room == 0x100);
+  gh_hitarea_object *body = &live->devil_hitareas->units[0];
+  uint8_t *a = entry->object.view.bytes;
+  uint8_t *saved = malloc(entry->object.view.size), *takes = malloc(256 * 0x70);
+  CHECK(saved && takes && body->index >= 160 && body->size == 0x70);
+  memcpy(saved, a, entry->object.view.size);
+  uint8_t *take_base = body->bytes - (body->index - 160) * 0x70;
+  uint8_t present[256];
+  uint32_t cooldowns[256];
+  gh_title_player_view *sources[256];
+  gh_player_give_record producers[256];
+  for (unsigned i = 0; i < 256; i++) {
+    gh_title_player_view *receiver_view = init->hitarea_native->actors[160 + i];
+    present[i] = receiver_view != NULL;
+    cooldowns[i] = receiver_view && receiver_view->bytes && receiver_view->size >= 0x550
+                       ? word(receiver_view->bytes + 0x54c)
+                       : 0;
+    memcpy(takes + i * 0x70, take_base + i * 0x70, 0x70);
+    sources[i] = init->hitarea_native->last_hit_actors[160 + i];
+    producers[i] = init->hitarea_native->player_give[i];
+  }
+  uint32_t *masks[672], mask_values[672];
+  unsigned mask_count = 0, pc = 0;
+  for (unsigned i = 0; i < 672; i++) {
+    gh_native_hitarea_node *node = init->hitarea_native->nodes + i;
+    if (!node->associated || node->object.group != 1)
+      continue;
+    CHECK(mask_count < 672 && !gh_collision_pair_shape_mode_pointer(&node->shape, masks + mask_count));
+    mask_values[mask_count] = *masks[mask_count];
+    ++mask_count;
+  }
+  for (unsigned i = 0; i < 672; i++) {
+    gh_native_hitarea_node *node = init->hitarea_native->nodes + i;
+    if (node->associated && node->object.group == 1)
+      CHECK(!gh_hitarea_object_set_active_001fd668(&node->object, 0, &pc));
+  }
+  const gh_game_mt random = init->random;
+  uint8_t heat[sizeof(init->heat)];
+  memcpy(heat, init->heat, sizeof(heat));
+  const uint32_t clock = word((uint8_t *)b->entry.work + 0x210),
+                 pause_word = word(init->object_pool + 0xacd0);
+  const uint32_t ac = word((uint8_t *)b->entry.work + 0xac), b0 = word((uint8_t *)b->entry.work + 0xb0);
+  size_t room_bytes, object_bytes;
+  uint8_t *room_data = load(disc, "st1/r100.dat", &room_bytes),
+          *object_data = load(disc, "om/om46.dat", &object_bytes);
+  gh_bundle room_bundle;
+  CHECK(!gh_bundle_open(room_data, room_bytes, &room_bundle));
+  gh_game_prepare *prepare = calloc(1, sizeof(*prepare));
+  gh_room_state room = {0};
+  CHECK(prepare && !gh_room_state_select_002bebc8(prepare, 0x100, 0, &room));
+  gh_stage_slots slots = {0};
+  gh_game_objects *objects = NULL;
+  int original = 0;
+  CHECK(!gh_game_objects_create(&slots, 0, &objects) && !gh_stage_slots_reset(&slots, NULL) &&
+        !gh_game_objects_add_pinned_001fece0(objects, 0x346, object_data, object_bytes, &original) &&
+        original && !gh_game_objects_set_file_extent(objects, 0x346, object_data, object_bytes));
+  gh_game_title_player player = {0};
+  uint8_t raw[GH_TITLE_PLAYER_BYTES] = {0};
+  CHECK(!gh_title_player_construct_00107e40(raw, sizeof(raw), &player.view));
+  memcpy(raw + 0x2fe, &(uint16_t){0x100}, 2);
+  gh_scene_dynamic_owner dynamic = {0};
+  gh_om_door_shared shared = {0};
+  CHECK(!gh_scene_dynamic_bind(&dynamic, b->actors, b->entry.packet_heap) &&
+        !gh_om_door_shared_from_elf(&shared, elf, elf_size));
+  const gh_om_initializer_bindings initializer = {.work = b->entry.work,
+                                                  .packet_heap = b->entry.packet_heap,
+                                                  .fog_rgb = b->entry.fog_rgb,
+                                                  .init = init,
+                                                  .shapes = &b->shapes,
+                                                  .dynamic = &dynamic,
+                                                  .door_shared = &shared,
+                                                  .player = &player.view};
+  uint8_t serial = 0;
+  gh_object_resource_bindings resources = {0};
+  const gh_om_factory_bindings bindings = {.pools = b->entry.pools,
+                                           .work = b->entry.work,
+                                           .room_state = &room,
+                                           .objects = objects,
+                                           .room_objects = b->entry.room_objects,
+                                           .factory_serial = &serial,
+                                           .resources = &resources,
+                                           .initializer = &initializer};
+  gh_om_factory factory = {0};
+  gh_bundle_entry oms;
+  gh_om_scene_placements placements = {0};
+  gh_om_placement_record row = {0};
+  CHECK(!gh_om_factory_bind(&factory, &bindings, 1) && !gh_bundle_find(&room_bundle, "OMS", 0, &oms) &&
+        gh_om_scene_bind_001c3cb8(&placements, &oms, &original) == GH_PLACE_UNSUPPORTED);
+  for (unsigned i = 0; i < placements.count; i++) {
+    CHECK(!gh_om_scene_record_at(&placements, i, &row));
+    if (row.type == 0x346)
+      break;
+  }
+  CHECK(row.type == 0x346 && !gh_om_factory_create_record(&factory, &row, &original) && original &&
+        factory.count == 1);
+  gh_om_object *om = factory.objects;
+  gh_om346_state *state = (gh_om346_state *)om->initialization;
+  CHECK(om->registered && state && state->stage == 8 && state->a_created && state->box_a.group == 1 &&
+        death_half(state->box_a.bytes + 0x46) == 0x53 && word(state->box_a.bytes + 0x4c) == 10);
+  /* Arrange the receiving actor before collision publication, not only
+  * before Take. 1FCF20 skips cooling or suspended targets. This fresh
+  * EMS body also needs its native shape transform refreshed before its
+  * center can be used to position the real OM346 anchor. */
+  CHECK(!gh_enemy_ems_set_actor_suspend_00275308(owner, init, &entry->object, 0, &pc));
+  memcpy(a + 0x2f4, &(uint32_t){0x11500}, 4);
+  memcpy(a + 0x54a, &(uint16_t){6}, 2);
+  memset(a + 0x54c, 0, 4);
+  memcpy(a + 0x3ac, &(uint16_t){0x940}, 2);
+  memset(a + 0x17ca, 0, 2);
+  CHECK(!(word(a + 0x250) & 0x8000u) && !word(a + 0x54c) &&
+        !gh_hitarea_object_set_active_001fd668(body, 1, &pc) &&
+        !gh_collision_pairs_step_002b9d58(b->shapes.pairs, GH_STATIC_BINARY32_REFERENCE, &pc));
+  const uint8_t *node, *center;
+  gh_collision_pair_shape receiver;
+  CHECK(!gh_hitarea_node_at(body, 0, &node, &receiver) &&
+        !gh_collision_pair_shape_position(&receiver, &center));
+  const unsigned anchor = shared.ranges346[4];
+  CHECK(anchor < state->common.model.part_count);
+  uint8_t *matrix = state->common.model.parts[anchor].bytes + 0x80;
+  memset(matrix, 0, 64);
+  for (unsigned i = 0; i < 4; i++)
+    memcpy(matrix + i * 20, &(float){1}, 4);
+  memcpy(matrix + 0x30, center, 12);
+  memcpy(om->view.bytes + 0x2f4, &(uint32_t){0x102}, 4);
+  CHECK(!gh_hitarea_object_set_active_001fd668(body, 1, &pc) &&
+        !gh_hitarea_object_set_active_001fd668(&state->box_a, 1, &pc) &&
+        !gh_collision_pairs_step_002b9d58(b->shapes.pairs, GH_STATIC_BINARY32_REFERENCE, &pc));
+  uint32_t pause[2];
+  CHECK(!gh_hitarea_pause_words_from_elf(elf, elf_size, pause));
+  const gh_hitarea_frame_bindings lb = {.tables = b->actors,
+                                        .boot_elf = elf,
+                                        .boot_elf_size = elf_size,
+                                        .current_player = &player.view,
+                                        .player_pause_words = pause};
+  gh_hitarea_frame ledger = {0};
+  memset((uint8_t *)b->entry.work + 0xac, 0, 4);
+  memset((uint8_t *)b->entry.work + 0xb0, 0, 4);
+  CHECK(!gh_frame_counter_advance(b->entry.work) &&
+        !gh_hitarea_frame_resume_bound_001fdfd8(init, b->entry.work, 1, GH_STATIC_BINARY32_REFERENCE,
+                                                &ledger, &lb, &pc));
+  const gh_title_player_view *source = NULL;
+  CHECK(!gh_hitarea_object_last_hit_actor(body, &source) && source == &om->view &&
+        word(body->bytes + 0x40) == UINT32_MAX && !death_half(body->bytes + 0x44) &&
+        death_half(body->bytes + 0x46) == 0x53 && word(body->bytes + 0x4c) == 10 &&
+        word(body->bytes + 0x60) == 3);
+  for (unsigned timed = 0; timed < 2; timed++) {
+    memcpy(a, saved, entry->object.view.size);
+    CHECK(!gh_enemy_ems_set_actor_suspend_00275308(owner, init, &entry->object, 0, &pc));
+    memset(init->heat, 0, sizeof(init->heat));
+    memcpy(a + 0x2f4, &(uint32_t){0x11500}, 4);
+    memcpy(a + 0x54a, &(uint16_t){6}, 2);
+    memset(a + 0x54c, 0, 4);
+    memset(a + 0x770, 0, 4);
+    memset(a + 0x1734, 0, 4);
+    memset(a + 0x1740, 0, 4);
+    memcpy(a + 0x3ac, &(uint16_t){0x940}, 2);
+    memcpy(a + 0x17ca, &(uint16_t){timed}, 2);
+    uint8_t *before = malloc(entry->object.view.size);
+    CHECK(before);
+    memcpy(before, a, entry->object.view.size);
+    const gh_game_mt prior = init->random;
+    uint8_t prior_heat[sizeof(init->heat)];
+    memcpy(prior_heat, init->heat, sizeof(prior_heat));
+    for (unsigned bad = 0; bad < 2; bad++) {
+      gh_enemy202_hit_call refused = {0};
+      if (!bad)
+        om->registered = 0;
+      else
+        init->hitarea_native->last_hit_actors[body->index] = NULL;
+      for (unsigned retry = 0; retry < 2; retry++)
+        CHECK(gh_enemy_devil_hit_0020a178(&refused, entry, live->devil_hitareas, b->actors, &player.view, 1,
+                                          &pc) == GH_ACTOR_MOTION_UNSUPPORTED &&
+              pc == 0x20a178 && !refused.phase && !memcmp(before, a, entry->object.view.size) &&
+              !memcmp(&prior, &init->random, sizeof(prior)) &&
+              !memcmp(prior_heat, init->heat, sizeof(prior_heat)));
+      om->registered = 1;
+      init->hitarea_native->last_hit_actors[body->index] = &om->view;
+    }
+    gh_enemy202_hit_call hit = {0};
+    const int status =
+        gh_enemy_devil_hit_0020a178(&hit, entry, live->devil_hitareas, b->actors, &player.view, 1, &pc);
+    if (status)
+      fprintf(stderr, "OM346 transform Give53 timed%u status%d pc%X phase%u hp%u\n", timed, status, pc,
+              hit.phase, death_half(a + 0x54a));
+    CHECK(!status && !pc && hit.phase == 5 && hit.reacted && hit.effect == 0x53 && !death_half(a + 0x54a) &&
+          word(a + 0x2f4) == 0x202 && word(a + 0x17ac) == 6 && word(a + 0x17b4) == (timed ? 10u : 20u) &&
+          !memcmp(&prior, &init->random, sizeof(prior)) &&
+          !memcmp(prior_heat, init->heat, sizeof(prior_heat)));
+    memcpy(before, a, entry->object.view.size);
+    for (unsigned retry = 0; retry < 2; retry++)
+      CHECK(!gh_enemy_devil_hit_0020a178(&hit, entry, live->devil_hitareas, b->actors, &player.view, 1,
+                                         &pc) &&
+            hit.phase == 5 && !memcmp(before, a, entry->object.view.size) &&
+            !memcmp(&prior, &init->random, sizeof(prior)) &&
+            !memcmp(prior_heat, init->heat, sizeof(prior_heat)));
+    /* Both synchronous cues belong to the charged Take. The recorder
+   * must still reject an unrelated request or a retired producer. */
+    gh_enemy202_move move = {
+        .stage = 2,
+        .damage = hit,
+        .player = &player.view,
+        .runtime = {
+            .entry = entry, .bindings = b, .hitareas = live->devil_hitareas, .motion = live->devil_motion}};
+    gh_motion_sound_request cue = {.model = &entry->initialize.model.model, .actor = &entry->object.view};
+    for (unsigned i = 0; i < 2; i++) {
+      move.damage.phase = i ? 62 : 17;
+      cue.program = i ? 0x121 : 1;
+      CHECK(gh_enemy_critical_sound_owner(&move, entry, live->devil_motion, &cue) == !timed);
+      cue.program = i ? 1 : 0x121;
+      CHECK(!gh_enemy_critical_sound_owner(&move, entry, live->devil_motion, &cue));
+      cue.program = i ? 0x121 : 1;
+      om->registered = 0;
+      CHECK(!gh_enemy_critical_sound_owner(&move, entry, live->devil_motion, &cue));
+      om->registered = 1;
+    }
+    CHECK(!memcmp(before, a, entry->object.view.size) && !memcmp(&prior, &init->random, sizeof(prior)));
+    free(before);
+  }
+  CHECK(!gh_om_factory_release(&factory) && !gh_scene_dynamic_release(&dynamic));
+  gh_game_objects_destroy(objects);
+  free(object_data);
+  free(room_data);
+  free(prepare);
+  for (unsigned i = 0; i < mask_count; i++)
+    *masks[i] = mask_values[i];
+  for (unsigned i = 0; i < 256; i++)
+    if (present[i]) {
+      memcpy(take_base + i * 0x70, takes + i * 0x70, 0x70);
+      init->hitarea_native->last_hit_actors[160 + i] = sources[i];
+      init->hitarea_native->player_give[i] = producers[i];
+      gh_title_player_view *receiver_view = init->hitarea_native->actors[160 + i];
+      if (receiver_view && receiver_view->bytes && receiver_view->size >= 0x550)
+        memcpy(receiver_view->bytes + 0x54c, cooldowns + i, 4);
+    }
+  memcpy(a, saved, entry->object.view.size);
+  memcpy(init->heat, heat, sizeof(heat));
+  init->random = random;
+  memcpy((uint8_t *)b->entry.work + 0x210, &clock, 4);
+  memcpy((uint8_t *)b->entry.work + 0xac, &ac, 4);
+  memcpy((uint8_t *)b->entry.work + 0xb0, &b0, 4);
+  memcpy(init->object_pool + 0xacd0, &pause_word, 4);
+  free(saved);
+  free(takes);
+  puts(
+      "PASS registered transform real OM346 Give53 collision, HP6 to0, SEQ940 power20/10, rejected unregistered/source ledger and idempotent Take");
+  return 0;
+}
+
+static int check_registered_transform_player_take(gh_disc *disc, gh_enemy_ems *owner,
+                                                  const gh_enemy_ems_live *live,
+                                                  const gh_enemy_actor_bindings *b, const void *elf,
+                                                  size_t elf_size)
+{
+  CHECK(!registered_transform_breakup(disc, owner, live, b, elf, elf_size));
+  CHECK(!registered_transform_strike(owner, live, b, elf, elf_size, 1));
+  CHECK(!registered_transform_strike(owner, live, b, elf, elf_size, 0));
+  CHECK(!registered_transform_strike(owner, live, b, elf, elf_size, 2));
+  puts(
+      "PASS extra EMS220 Give3E via real collision,40/60 and room400 consumer64->48+16: original HP/score once, 20/22 refusals x2, full MT and fixture restored");
+  return 0;
 }

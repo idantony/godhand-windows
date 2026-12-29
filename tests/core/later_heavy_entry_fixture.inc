@@ -753,7 +753,7 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
       C(!gh_actor_motion_call_open_parameters_002a8578(&offer_call, &hp->motion, &mb, word(heavy + 0xf8),
                                                        word(heavy + 0xfc), 0, 10, 0, 1) &&
         !gh_actor_motion_call_step_002a8578(&offer_call));
-      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]));
+      C(!gh_enemy_entry_offer_ready(live[k].model, handles[k]));
       unsigned sample;
       for (sample = 0; sample < 64 && !(word(p + 0x3ac) & 1u); sample++) {
         int ended;
@@ -762,31 +762,31 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
       fprintf(
           stderr,
           "EMA4 offer birth kind%X steps%u owner%d MTsame%d state%X seqflags%X time%f clip%zX seq%zX call%u release%u blend%u\n",
-          later_heavy_offer_kind, sample, gh_enemy_entry_later_offer_owner(live[k].model, handles[k]),
+          later_heavy_offer_kind, sample, gh_enemy_entry_offer_ready(live[k].model, handles[k]),
           !memcmp(&move_mt, &init->random, sizeof(move_mt)), word(p + 0x2f4), word(p + 0x3ac),
           hp->motion.sequence_time, hp->motion.motion.offset, hp->motion.sequence_offset,
           hp->motion.original_call.complete, hp->motion.original_call.release_previous,
           hp->motion.original_call.blend_frames);
       C(sample == 34 && hp->motion.sequence_time == 33.0f &&
-        gh_enemy_entry_later_offer_owner(live[k].model, handles[k]) &&
+        gh_enemy_entry_offer_ready(live[k].model, handles[k]) &&
         !memcmp(&move_mt, &init->random, sizeof(move_mt)));
-      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k] + 1));
+      C(!gh_enemy_entry_offer_ready(live[k].model, handles[k] + 1));
       hp->motion.original_call.candidate_offset++;
-      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]));
+      C(!gh_enemy_entry_offer_ready(live[k].model, handles[k]));
       hp->motion.original_call.candidate_offset--;
       const uint32_t borrow = hp->motion.b.borrowed_resource_handle;
       hp->motion.b.borrowed_resource_handle = handles[k];
-      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]));
+      C(!gh_enemy_entry_offer_ready(live[k].model, handles[k]));
       hp->motion.b.borrowed_resource_handle = borrow;
       const gh_object_view resource = entry->resource;
       ((gh_enemy_entry *)entry)->resource.source.generation++;
-      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]));
+      C(!gh_enemy_entry_offer_ready(live[k].model, handles[k]));
       ((gh_enemy_entry *)entry)->resource = resource;
       const uint8_t *script = live[k].model->script.bytes;
       live[k].model->script.bytes++;
-      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]));
+      C(!gh_enemy_entry_offer_ready(live[k].model, handles[k]));
       live[k].model->script.bytes = script;
-      C(gh_enemy_entry_later_offer_owner(live[k].model, handles[k]));
+      C(gh_enemy_entry_offer_ready(live[k].model, handles[k]));
       C(!gh_actor_model_update_hierarchy_00149eb8(live[k].model, GH_STATIC_BINARY32_REFERENCE));
       char item_path[24];
       snprintf(item_path, sizeof(item_path), "om/om%02x.dat", later_heavy_offer_kind & 255u);
@@ -830,10 +830,10 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
       offered->view.bytes[0x2f6] = 2;
       offered->initialization->item_attachment_owner = live[k].model;
       put(p + 0x15c4, offered->handle);
-      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]) &&
-        gh_enemy_entry_later_offer_attached(live[k].model, handles[k], offered->handle) &&
-        !gh_enemy_entry_later_offer_attached(live[k].model, handles[k] + 1, offered->handle) &&
-        !gh_enemy_entry_later_offer_attached(live[k].model, handles[k], offered->handle + 1) &&
+      C(!gh_enemy_entry_offer_ready(live[k].model, handles[k]) &&
+        gh_enemy_entry_offer_attached(live[k].model, handles[k], offered->handle) &&
+        !gh_enemy_entry_offer_attached(live[k].model, handles[k] + 1, offered->handle) &&
+        !gh_enemy_entry_offer_attached(live[k].model, handles[k], offered->handle + 1) &&
         !gh_om_r101_item_follow_001c2378(offered->initialization));
       r206_ems_retire_context resolver_context = {.owner = owner};
       gh_om_frame_state item_frame = {0};
@@ -950,8 +950,8 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
       C(!borrowed && cleanup_ticks == 3);
     }
     if (offered) {
-      C(!gh_enemy_entry_later_offer_owner(live[k].model, handles[k]) &&
-        gh_enemy_entry_later_offer_attached(live[k].model, handles[k], offered->handle));
+      C(!gh_enemy_entry_offer_ready(live[k].model, handles[k]) &&
+        gh_enemy_entry_offer_attached(live[k].model, handles[k], offered->handle));
     }
     r206_ems_retire_context context = {.owner = owner,
                                        .bindings = {.effects = effects, .dynamic = retire_dynamic,

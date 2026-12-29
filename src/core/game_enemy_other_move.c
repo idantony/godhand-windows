@@ -876,11 +876,11 @@ static gh_actor_motion_status heavy_idle_00285f78(gh_enemy_other_move *s,
                GH_ROOM_OBJECT_OM,s->offer_factory,&object)||!object)
                 return stop(s,0x1c2490,GH_ACTOR_MOTION_UNSUPPORTED);
             const gh_om_object *item=object;
-            const int later=gh_enemy_entry_later_offer_attached(&prefix->model.model,s->actor_handle,held)&&
-                item->runtime_kind==word(p+0x560)&&gh_om_runtime_item_resource(item);
-            if(!item->runtime_created||(!later&&(prefix->request.object_kind==0x2a4||item->runtime_kind!=0x3c8))||!item->view.bytes||
-               item->view.size<0x690)
-                return stop(s,0x286044,GH_ACTOR_MOTION_UNSUPPORTED);
+            if (!gh_enemy_entry_offer_attached(&prefix->model.model, s->actor_handle, held) ||
+                item->handle != held || item->runtime_kind != word(p + 0x560) ||
+                item->item_factory != s->offer_factory || !gh_om_runtime_item_resource(item) ||
+                !item->view.bytes || item->view.size < 0x690)
+              return stop(s, 0x286044, GH_ACTOR_MOTION_UNSUPPORTED);
             /* 1C2490 tests the item collection flag. 28FB08 re-marks the
              * same placement that the original direct spawn already set. */
             if(item->view.bytes[0x660])put(p+0x15c4,0);

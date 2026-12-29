@@ -33,6 +33,7 @@
 #include "registered_em27_room363.h"
 #include "registered_exchanged_pickup.h"
 #include "game_enemy_move.h"
+#include "game_enemy_critical_sound.h"
 #include "game_effect_create.h"
 #include "native_frontier_summary.h"
 #include "game_enemy_row2.h"
@@ -9579,25 +9580,31 @@ static int breakup_give53(const gh_hitarea_object *box)
          word(box->bytes + 0x44) == 0x00530000u && word(box->bytes + 0x4c) == 10;
 }
 
-static int registered_breakup_contact(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
-                                      const gh_title_player_view *source)
+static int breakup_contact(const gh_enemy_entry *entry, const gh_enemy_actor *enemy,
+                           const gh_hitarea_object *body, const gh_title_player_view *source)
 {
-  if (!enemy || !source || !breakup_give53(body) || body->size < 0x64)
+  if (!entry || !source || !breakup_give53(body) || body->size < 0x64)
     return 0;
-  const gh_enemy_entry *entry = &enemy->entry;
   const gh_actor_model *model = &entry->initialize.model.model;
   gh_title_player_view *target = NULL;
   const gh_title_player_view *published = NULL;
   const unsigned dependency = entry->request.dependency_kind;
-  if (!gh_enemy_entry_model_is_registered(model) || entry->request.object_kind != 0x202 ||
-      word(model->root.bytes + 0x564) != dependency ||
-      (dependency == 0x203 && word(model->root.bytes + 0x16c4)) ||
-      (dependency != 0x20a &&
-       !((dependency == 0x200 || dependency == 0x203) && !entry->request.dependency_flags &&
-         gh_enemy_entry_model_is_default_counter(model))) ||
-      enemy->motion.motion.b.model != model || enemy->motion.motion.b.resource != entry->resource.bytes ||
-      entry->resource.kind != 0x202 || !entry->resource.file_extent_known ||
-      entry->resource.file_extent > entry->resource.size || body->fallback || body->group != 2 ||
+  /* The same group-1 box can strike an EMS actor or a child published
+   * by transformation. Only the receiver's registration differs. */
+  if (!enemy) {
+    if (!gh_enemy_entry_has_registered_transform_resource(entry))
+      return 0;
+  } else if (entry != &enemy->entry || !gh_enemy_entry_model_is_registered(model) ||
+             entry->request.object_kind != 0x202 || word(model->root.bytes + 0x564) != dependency ||
+             (dependency == 0x203 && word(model->root.bytes + 0x16c4)) ||
+             (dependency != 0x20a &&
+              !((dependency == 0x200 || dependency == 0x203) && !entry->request.dependency_flags &&
+                gh_enemy_entry_model_is_default_counter(model))) ||
+             enemy->motion.motion.b.model != model ||
+             enemy->motion.motion.b.resource != entry->resource.bytes || entry->resource.kind != 0x202 ||
+             !entry->resource.file_extent_known || entry->resource.file_extent > entry->resource.size)
+    return 0;
+  if (body->fallback || body->group != 2 ||
       body->state != entry->b.init || gh_hitarea_object_actor(body, &target) ||
       target != &entry->object.view || gh_hitarea_object_last_hit_actor(body, &published) ||
       published != source || word(body->bytes + 0x60) != 3)
@@ -9638,6 +9645,46 @@ static int registered_breakup_contact(const gh_enemy_actor *enemy, const gh_hita
            !gh_hitarea_object_actor(box, &producer) && producer == source;
   }
   return 0;
+}
+
+static int registered_breakup_contact(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
+                                      const gh_title_player_view *source)
+{
+  return enemy && breakup_contact(&enemy->entry, enemy, body, source);
+}
+
+/* 20B91C precedes the air and depleted-reaction tables. A transformed
+ * actor that exhausted its HP takes the same 0202 fade for every caller. */
+static int exhausted_fade_0020b91c(gh_enemy202_hit_call *call, uint8_t *p)
+{
+  if (half(p + 0x54a) || !(word(p + 0x16d4) & 0x100000u))
+    return 0;
+  put(p + 0x2f4, 0x0202u);
+  call->reacted = 1;
+  call->phase = 5;
+  return 1;
+}
+
+/* 4309F0[53-1C] selects 20A574. Both the initial debit and
+ * subsequent consumers use the effective flags after 20A340. */
+static uint32_t breakup_power_0020a574(const gh_hitarea_object *body, uint16_t flags)
+{
+  return word(body->bytes + 0x4c) << ((flags & 0x100u) != 0);
+}
+
+int gh_enemy_transform_breakup_paid(const gh_enemy202_hit_call *call, const gh_enemy_entry *entry,
+                                    const gh_hitarea_object *body)
+{
+  const gh_title_player_view *source = NULL;
+  if (!call || !entry || !call->reacted || call->effect != 0x53 || call->phase < 5 ||
+      (call->phase > 10 && call->phase != 17 && call->phase != 61 && call->phase != 62) || !body ||
+      gh_hitarea_object_last_hit_actor(body, &source) || !breakup_contact(entry, NULL, body, source))
+    return 0;
+  const uint8_t *p = entry->object.view.bytes;
+  const unsigned power = breakup_power_0020a574(body, half(p + 0x3ac));
+  return !half(p + 0x54a) && word(p + 0x2f4) == 0x202u && (word(p + 0x16d4) & 0x100000u) &&
+         word(p + 0x17ac) > 0 && word(p + 0x17ac) <= power && word(p + 0x17b4) == power &&
+         word(p + 0x54c) == 0x40400000u;
 }
 
 enum { WEST_COUNTER_SOUND = 33, WEST_COUNTER_RESET, DEFAULT_COUNTER_CALLEE = 54 };
@@ -12557,13 +12604,8 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         const gh_actor_motion_status status=finish_pressure_0026ecd0(call,normal_enemy,rank,DEVIL_DIRECT_COUNTER,frontier);
         if(status)return status;
     }
-    /* 20B91C..20B948 selects 02/02 before any live counter or wall
-     * probe for this own220 receiver, including a clamped overkill. */
-    if(call->phase==DEVIL_DIRECT_COUNTER&&(triangle||ground19)&&!half(p+0x54a)&&(word(p+0x16d4)&0x100000u)){
-        put(p+0x2f4,0x0202u);
-        call->reacted=1;call->phase=5;
+    if(call->phase==DEVIL_DIRECT_COUNTER&&(triangle||ground19)&&exhausted_fade_0020b91c(call,p))
         return GH_ACTOR_MOTION_OK;
-    }
     if(call->phase==DEVIL_DIRECT_COUNTER&&call->effect==0x2a){
         /* 20D138 returns0. The2A entries of20D398/CD00/D140 return0
          * before their ordinary12 fields. CAC8 mode1 alone draws first;
@@ -12918,7 +12960,7 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     if(effect==0x2a&&registered_transform_inactive_2a(entry,body,player))
         return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
     const int opening=entry->b.work->room==0x100;
-    if(effect==0x2e&&(opening||registered_transform_scenery(entry,body,player)))
+    if(effect==0x53||(effect==0x2e&&(opening||registered_transform_scenery(entry,body,player))))
         return environment_hit(call,entry,body,NULL,source,player,rank,frontier);
     /* Active PL00 row10 wave: Give2A/5, with original t0=1 at 20A5C0.
      * A cooling request retains 20A2F4's side-effect-free early return. */
@@ -16414,6 +16456,46 @@ unsigned gh_enemy_stun_base_00208e08(uint32_t dependency,int variable)
     }
 }
 
+/* Shared 208E84/208F30 tail after the caller authenticated the contact
+ * and selected its original base/mode. Variable contacts draw before the
+ * timer test. 208F4C skips 28ED28 altogether for a zero increment. */
+static gh_actor_motion_status accumulate_hit_stun_00208e84(const gh_enemy_entry *entry, unsigned increment,
+                                                           int variable, int amplified,
+                                                           uint32_t *reported_draw,
+                                                           unsigned *reported_increment, uint32_t *frontier)
+{
+  uint8_t *p = entry->object.view.bytes;
+  uint32_t draw = 0;
+  if (variable) {
+    if (gh_game_mt_next_0030f348(&entry->b.init->random, &draw))
+      return stop(frontier, 0x31cfe0);
+    increment <<= draw & 1u;
+  }
+  const float timer = number(p + 0x17cc);
+  const unsigned selected = increment;
+  if (timer <= 0 && increment && !(increment & 0x80000000u)) {
+    if (amplified)
+      increment *= 3u;
+    /* 28ED2C is ADDU32; clamp the wrapped result as signed, then
+         * clamp to100000. Avoid host signed overflow/conversion rules. */
+    uint32_t sum = word(p + 0x5b4) + increment;
+    if (sum & 0x80000000u)
+      sum = 0;
+    if (sum > 100000u)
+      sum = 100000u;
+    put(p + 0x5b4, sum);
+    if (increment && !(increment & 0x80000000u))
+      put(p + 0x5b8, 0x42b40000u);
+  }
+  /* Preserve the existing QA report of the selected amplified amount,
+     * including when17CC suppresses the actual update. */
+  if (reported_draw)
+    *reported_draw = draw;
+  if (reported_increment)
+    *reported_increment = selected * (amplified ? 3u : 1u);
+  return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint32_t *frontier) {
     if (!frontier) return GH_ACTOR_MOTION_ARGUMENT;
     *frontier = 0;
@@ -16593,21 +16675,9 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     /* 42FFF0[2D-2] keeps the zero increment. 08, 0F and 19 reach 208E48. */
     const int variable=(opening_skill&&effect!=0x2d)||body_collateral||ceramic||triangle||standing||effect==0x52||
         grenade||heat_contact||shockwave||back_circle||om307;
-    unsigned increment=opening_skill&&effect==0x2d?0:gh_enemy_stun_base_00208e08(word(p+0x564),variable);
-    if (variable) {
-        uint32_t random;
-        if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &random))
-            return stop(frontier, 0x31cfe0);
-        increment <<= random & 1u;
-    }
-    /* 208F58 triples the selected stun increment for the same hit marker. */
-    if (amplified) increment *= 3;
-    if (timer <= 0) {
-        const int32_t sum = (int32_t)(word(p + 0x5b4) + increment);
-        put(p + 0x5b4, sum < 0 ? 0u : sum > 100000 ? 100000u : (uint32_t)sum);
-        put(p + 0x5b8, 0x42b40000);
-    }
-    return GH_ACTOR_MOTION_OK;
+    const unsigned increment=opening_skill&&effect==0x2d?0:
+        gh_enemy_stun_base_00208e08(word(p+0x564),variable);
+    return accumulate_hit_stun_00208e84(&enemy->entry,increment,variable,amplified,NULL,NULL,frontier);
 }
 
 
@@ -17255,10 +17325,16 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
        !registered_transform_inactive_2a(entry,&hitareas->units[0],player))
         return stop(frontier,0x208be0);
     const int amplified=!!(half(p+0x3ac)&0x100u);
-    const int environmental_contact=call->effect==0x2e&&entry->b.work&&
-        word(p+0x564)==0x220&&half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&
-        (entry->b.work->room==0x100||(hitareas->created[0]&&
-         registered_transform_scenery(entry,&hitareas->units[0],player)));
+    const int breakup = call->effect == 0x53 && hitareas->created[0] &&
+                        gh_enemy_transform_breakup_paid(call, entry, &hitareas->units[0]);
+    if (call->effect == 0x53 && !breakup)
+      return stop(frontier, 0x208be0);
+    const int environmental_contact =
+        breakup ||
+        (call->effect == 0x2e && entry->b.work && word(p + 0x564) == 0x220 && half(p + 0x2fe) == 0x220 &&
+         half(p + 0x640) == 0xff &&
+         (entry->b.work->room == 0x100 ||
+          (hitareas->created[0] && registered_transform_scenery(entry, &hitareas->units[0], player))));
     if(call->effect==0x2e&&!environmental_contact)return stop(frontier,0x208be0);
     const int armored_contact=amplified&&(environmental_contact||
         transform_critical_kick(entry,call,&hitareas->units[0],player));
@@ -17287,20 +17363,14 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
             const uint32_t qa_stun=word(p+0x5b4);
 #endif
             uint32_t draw=0;
-            if(!transform_punch&&gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31cfe0);
-            /* Give12/27/2A/2E ->208E48, dep0220 table430320 ->208E80.
-             * Effect2E minus2 is44, inside 208DE0's unsigned52-entry range.
-             * Both ordinary and seq100 contacts draw before the timer test;
-             * Give03 alone selects the separate 208E98 probability branch. */
-            /* Give7 ->430004/208E08, dep220 ->430130/208E40 is
-             * fixed5, before the common amplified multiplier; no MT. */
-            unsigned increment=gh_enemy_stun_base_00208e08(word(p+0x564),!transform_punch)<<(draw&1u);
-            if(amplified)increment*=3;
-            if(timer<=0){
-                const int32_t sum=(int32_t)(word(p+0x5b4)+increment);
-                put(p+0x5b4,sum<0?0u:sum>100000?100000u:(uint32_t)sum);
-                put(p+0x5b8,0x42b40000u);
-            }
+            unsigned increment = 0;
+            /* Keep the existing admitted fixed Give07 and variable
+             * contacts; both consume the same original208F30 tail. */
+            gh_actor_motion_status status = accumulate_hit_stun_00208e84(
+                entry, gh_enemy_stun_base_00208e08(word(p + 0x564), !transform_punch), !transform_punch,
+                amplified, &draw, &increment, frontier);
+            if (status)
+              return status;
 #ifdef GH_NATIVE_STARTUP_QA
             if(entry->b.work&&entry->b.work->room==0x100){
                 const gh_hitarea_object *body=&hitareas->units[0];
