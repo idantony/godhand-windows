@@ -327,6 +327,77 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
   const gh_title_player_view *source=NULL;
   CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
     death_half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12);
+  /* Reuse the registered body and the original sequence data. The
+   * poses are test inputs. A stale candidate must not spend the hit. */
+  if (!profile) {
+    static const struct {
+      uint32_t action, behavior;
+      unsigned offset, blend, flags, sequence, lock, power;
+      float time;
+    } impacts[] = {{0x30101, 0x04200002, 0x9f0, 2, 0x40, 0, 0, 10, 3},
+                   {0x14b00, 0x04a00002, 0xc5c, 10, 0, 0x800, 0, 10, 14},
+                   {0x14b00, 0x04a00002, 0xc5c, 10, 0, 0x900, 3, 10, 26},
+                   {0x11500, 0x04200002, 0x918, 10, 0, 0x900, 0, 20, 21},
+                   {0x14b00, 0x04a00002, 0xc5c, 10, 0, 0x800, 7, 10, 14}};
+    for (unsigned i = 0; i < sizeof(impacts) / sizeof(*impacts); ++i) {
+      memcpy(actor, expected_actor, actor_bytes);
+      *motion = bound_motion;
+      const uint8_t *pair = saved_resource.bytes + impacts[i].offset;
+      CHECK(!gh_motion_open_mtb3(saved_resource.bytes, saved_resource.file_extent, word(pair),
+                                 &motion->motion));
+      motion->original_call.motion_offset = motion->motion.offset;
+      motion->sequence_offset = word(pair + 4);
+      motion->original_call.candidate_offset = motion->sequence_offset;
+      motion->original_call.blend_frames = motion->blend_frames = impacts[i].blend;
+      motion->original_call.flags = motion->flags = (uint16_t)(impacts[i].flags | (mirror * 2));
+      motion->sequence_time = impacts[i].time;
+      motion->sequence_window = 1;
+      const int lethal = i == 4;
+      const uint16_t previous = lethal ? 8 : death_half(actor + 0x548);
+      const unsigned after = previous > impacts[i].power ? previous - impacts[i].power : 0;
+      memcpy(actor + 0x54a, &previous, 2);
+      memcpy(actor + 0x2f4, &impacts[i].action, 4);
+      memcpy(actor + 0x41c, &motion->sequence_time, 4);
+      memcpy(actor + 0x16d0, &impacts[i].behavior, 4);
+      memcpy(actor + 0x16d4, &(uint32_t){i ? 0x08000400 : 0x08000000}, 4);
+      memcpy(actor + 0x3ac, &(uint16_t){(uint16_t)impacts[i].sequence}, 2);
+      memcpy(actor + 0x17ca, &(uint16_t){(uint16_t)impacts[i].lock}, 2);
+      memset(actor + 0x17a4, 0, 0x14);
+      if (lethal) {
+        memcpy(actor + 0x17ac, &(uint32_t){18}, 4);
+        memcpy(actor + 0x17b4, &(uint32_t){10}, 4);
+      }
+      memset(actor + 0x54c, 0, 4);
+      memset(actor + 0x770, 0, 4);
+      memset(actor + 0x1740, 0, 4);
+      memset(actor + 0x1734, 0, 4);
+      memset(actor + 0x17cc, 0, 4);
+      memset(init->heat + 4, 0, 4);
+      init->heat[0x10] = 0;
+      memcpy(body->bytes + 0x44, &(uint32_t){0x19000a}, 4);
+      memcpy(body->bytes + 0x4c, &(uint32_t){10}, 4);
+      gh_enemy202_hit_call hit = {0};
+      uint32_t pc = 0;
+      const gh_game_mt before = init->random;
+      ++motion->original_call.candidate_offset;
+      CHECK(gh_enemy202_hit_0020a178(&hit, enemy, &player->view, 1, &pc) && !hit.phase &&
+            death_half(actor + 0x54a) == previous && !memcmp(&before, &init->random, sizeof(before)));
+      --motion->original_call.candidate_offset;
+      status = gh_enemy202_hit_0020a178(&hit, enemy, &player->view, 1, &pc);
+      if (status)
+        fprintf(stderr, "MD2 impact %u side%u pc%X phase%u hp%u\n", i, mirror, pc, hit.phase,
+                death_half(actor + 0x54a));
+      CHECK(!status && hit.phase == 5 && word(actor + 0x17ac) == previous &&
+            word(actor + 0x17b4) == impacts[i].power && death_half(actor + 0x54a) == after);
+      CHECK(word(actor + 0x2f4) == (lethal ? 0x301u : impacts[i].action == 0x14b00 ? 0x14b00u : 0x101u));
+      CHECK(!gh_enemy202_hit_0020a178(&hit, enemy, &player->view, 1, &pc) &&
+            death_half(actor + 0x54a) == after);
+      if (impacts[i].power == 20)
+        CHECK(!gh_enemy202_hit_stun_0028ed28(enemy, &pc) && death_half(actor + 0x54a) == after);
+      if (lethal)
+        CHECK(gh_enemy_unarmed_skill_entry(enemy, &player->view, 0x19, 0x301));
+    }
+  }
   /* Keep the published source, target and issued get-up. Substitute
    * the Give19 fields to exercise both exits of 20B630. The back-facing
    * case is intentional. 20B05C only checks angles for a guard. */

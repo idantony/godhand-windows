@@ -7622,6 +7622,8 @@ static int registered_em0a_locomotion_owner(const gh_enemy202_move *s,const uint
   return room != 0x200 && room != 0x204;
 }
 
+static int registered_md2_strong_contact(const gh_enemy202_move *,const uint8_t *);
+static int registered_md2_rear_motion(const gh_enemy202_move *,const uint8_t *);
 static int registered_em0a_front_reaction(const gh_enemy202_move *,const uint8_t *);
 static int registered_r700_em0d_hurt(const gh_enemy202_move *,const uint8_t *);
 

@@ -25,8 +25,14 @@ The current enemy type, impact side and recovery phase select the motion
 and sequence. This fixes a lookup that used another enemy's animation.
 A muted Windows test matched all 3,440 recorded CPU states and presented
 all 110 selected ticks around the impact. The test skipped drawing 2,427
-other ticks. Longer opening replays still stop at a rear hit and at
-subsequent player attacks.
+other ticks. A subsequent hit now accounts for both the original damage
+and the extra HP lost on impact.
+
+**Follow-up hits now recognize an active rear reaction or grab.**
+An enemy can keep a grab in progress after taking a hit. A lethal hit
+instead follows the original knockdown table. The same timing check
+governs double damage during attacks and grabs. Longer opening replays
+still encounter unsupported combat states.
 
 **Enemy setup reads the original behavior and attack power tables.**
 The six behavior choices use the active enemy type after a model exchange.
@@ -930,7 +936,11 @@ Windows 图形版也已显示 R605、R704 的登场过场。
 **撞墙和落地动作现在共用原版四张动画表。**
 游戏按敌人当前类型、撞墙方向和恢复阶段选择动作与序列，修复了误用另一种敌人动画的问题。
 静音 Windows 测试与 CPU 回放的 3,440 次状态采样全部一致，撞墙前后选定的 110 帧全部呈现。
-这次测试跳过了其他区间的 2,427 帧绘制。更长的开场回放仍会在背后受击和后续玩家攻击时中断。
+这次测试跳过了其他区间的 2,427 帧绘制。下一击会同时核对上次攻击和撞墙造成的两笔伤害。
+
+**连续命中时可以识别敌人正在播放的背后受击和抓取动作。**
+抓取中的敌人挨打后可以继续抓取。致命一击则按原版倒地表处理。普通攻击与抓取共用
+双倍伤害的计时判定。更长的开场回放仍会遇到尚未支持的战斗状态。
 
 **敌人初始化现在读取原版行为表和攻击威力表。**
 模型置换后，游戏按当前敌人类型选择六项行为，受击时沿用这套规则。

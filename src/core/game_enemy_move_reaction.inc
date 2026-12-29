@@ -188,11 +188,13 @@ static gh_actor_motion_status triangle_zero_wait(gh_enemy202_move *s,uint8_t *p)
     return GH_ACTOR_MOTION_OK;
 }
 
-static int arena_md2_rear_dispatch(const gh_enemy202_move *s)
+static int md2_rear_dispatch(const gh_enemy202_move *s)
 {
  const uint8_t *steps=elf_span(s->elf,s->elf_bytes,0x43dfc8,8);
- const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e318,4);
- return steps&&word(steps)==0x24e6f4&&word(steps+4)==0x24eb58&&leaf&&word(leaf)==0x24e75c;
+ const uint8_t *p = s->runtime.entry->object.view.bytes;
+ const unsigned leaf =
+     gh_enemy_switch_target(s->elf, s->elf_bytes, 0x43e2f0, 0x7f, word(p + 0x564) - 0x200u, 0);
+ return steps && word(steps) == 0x24e6f4 && word(steps + 4) == 0x24eb58 && leaf == 0x24e75c;
 }
 
 static int registered_md2_square_input(const gh_enemy202_move *,const uint8_t *,int);
@@ -215,7 +217,7 @@ static int arena_md2_hit_reaction(const gh_enemy202_move *s,const uint8_t *p)
     /* Once 24E980 has replaced the incoming motion, both the doubled
      * Square and the unamplified Triangle retain the same 9F0 C1. */
     const unsigned power=word(p+0x17b4);
-    if(!arena_md2_rear_dispatch(s)||row!=0x9f0||(power!=6&&power!=12)||
+    if(!md2_rear_dispatch(s)||row!=0x9f0||(power!=6&&power!=12)||
        word(p+0x17ac)!=half(p+0x54a)+power||
        (s->state1_phase>=30&&s->state1_phase<=32&&word(p+0x2f4)!=0x20101u)||
        ((continuation||s->state1_phase==33)&&word(p+0x2f4)!=0x30101u))return 0;
@@ -300,6 +302,41 @@ static int registered_md2_square_front(const gh_enemy202_move *s,const uint8_t *
 /* The registered EM0A front leaf at43E0D8 uses the existing9D0/9D8
  * rows. Admit a new contact only after the original source-angle test; later
  * frames retain authority through the actually bound model/resource/row. */
+/* At 24DB6C the incoming attack still owns C1. Validate the Take
+ * without preselecting a direction. After the angle test only the
+ * pending or issued 24E75C call can own a rear response. */
+static int registered_md2_strong_contact(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s->enemy && s->runtime.entry == &s->enemy->entry &&
+         s->runtime.motion == &s->enemy->motion.motion && s->runtime.hitareas == &s->enemy->hitareas &&
+         p == s->runtime.entry->object.view.bytes && word(p + 0x2f4) == 0x101 && word(p + 0x564) == 0x20a &&
+         positive_hp(p) && s->damage.phase == 12 && s->damage.reacted && md2_rear_dispatch(s) &&
+         gh_enemy_unarmed_skill_entry(s->enemy, s->player, s->damage.effect, 0x101);
+}
+
+static int registered_md2_rear_motion(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
+  const int tail = s->state1_phase == 17 || s->state1_phase == 18;
+  if (!s->enemy || e != &s->enemy->entry || m != &s->enemy->motion.motion || p != e->object.view.bytes ||
+      !positive_hp(p) || p[0x17c3] > 1 || word(p + 0x6ec) ||
+      (!gh_enemy_paid_hit(p, 10) && !gh_enemy_paid_hit(p, 20)) ||
+      !gh_actor_motion_registered_em0a_resource(&m->b) ||
+      !gh_enemy_entry_model_has_registered_resource(m->b.model) || invalid_registered_motion_witness(s) ||
+      !md2_rear_dispatch(s))
+    return 0;
+  const unsigned flags = 0x40u | (2u * p[0x17c3]);
+  if (s->state1_phase >= 7 &&
+      (s->pending_ai_pc != 0x24da80 || s->reaction_resource_offset != 0x9f0 || !same_wait_resource(s, e)))
+    return 0;
+  if (s->state1_phase == 30)
+    return word(p + 0x2f4) == 0x20101 && gh_actor_motion_matches_pending_enemy_call(
+                                             e, &s->substate67_motion, m, 0x9f0, 0x9f4, 0, 2, flags, 1);
+  const unsigned state = s->state1_phase == 31 || s->state1_phase == 32 ? 0x20101 : 0x30101;
+  return (tail || word(p + 0x2f4) == state) && gh_enemy_md2_issued_rear(s->enemy);
+}
+
 static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -829,10 +866,13 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
             if(native_rear||owner->request.dependency_kind==0x20f||
                gh_r103_md0_strong_paid(&motion->b))s->reaction_resource_offset=offset;
             if(gh_r700_em0d_hurt_paid(&motion->b)){offset=gh_r700_em24_recovery_binding(&motion->b)?0x16a8u:0x9f0u;s->reaction_resource_offset=offset;}
-            if(r103_arena_em0a(owner)){
-                if(!arena_md2_rear_dispatch(s))return stop(s,0x24e75c,GH_ACTOR_MOTION_UNSUPPORTED);
-                offset=0x9f0;
-                s->reaction_resource_offset=offset;
+            if (r103_arena_em0a(owner) ||
+                (s->reaction_resource_offset == 0x9f0 &&
+                 gh_actor_motion_registered_em0a_resource(&motion->b) && same_wait_resource(s, owner))) {
+              if (!md2_rear_dispatch(s))
+                return stop(s, 0x24e75c, GH_ACTOR_MOTION_UNSUPPORTED);
+              offset = 0x9f0;
+              s->reaction_resource_offset = offset;
             }
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<offset+8||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
@@ -1901,7 +1941,9 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int arena_em0a=r103_arena_em0a(owner);
     const int gate_em0a_reaction=triangle&&r102_gate_em0a(work,p);
     const int gate_rear=gate_em0a_reaction&&r102_gate_rear_reaction(s,p);
-    const int em0a_reaction=gate_em0a_reaction||(triangle&&arena_em0a)||
+    const int strong_md2 = triangle && s->state1_phase == 6 && registered_md2_strong_contact(s, p);
+    const int ongoing_md2 = triangle && registered_md2_rear_motion(s, p);
+    const int em0a_reaction=strong_md2||ongoing_md2||gate_em0a_reaction||(triangle&&arena_em0a)||
         (triangle&&(registered_em0a_front_reaction(s,p)||registered_r700_em0d_hurt(s,p)));
     const int side_heat_finish=triangle&&(s->enemy&&r101_arena_airborne(s->enemy))&&
         ((dependency==0x200&&stamp==0x18)||(dependency==0x203&&stamp==0x28))&&
@@ -1967,8 +2009,8 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int interrupted_md2=triangle&&arena_em0a&&s->state1_phase==6&&!p[0x2f6]&&
         !s->reaction_resource_offset&&arena_md2_recovery_actor(s,p,0x9f8)&&
         !invalid_registered_motion_witness(s)&&s->runtime.hitareas==&s->enemy->hitareas&&
-        arena_md2_rear_dispatch(s)&&gh_enemy_r103_md2_triangle_rear_move(s->enemy,s->player);
-    const int md2_rear=interrupted_md2||(triangle&&arena_em0a&&
+        md2_rear_dispatch(s)&&gh_enemy_r103_md2_triangle_rear_move(s->enemy,s->player);
+    const int md2_rear=strong_md2||ongoing_md2||interrupted_md2||(triangle&&arena_em0a&&
         ((s->state1_phase==6&&((!p[0x2f6]&&half(p+0x3ac)==0x900)||p[0x2f6]==3))||s->state1_phase>=30)&&
         arena_md2_hit_reaction(s,p));
     if(triangle&&arena_em0a&&s->state1_phase>=30&&!md2_rear)
@@ -2016,7 +2058,10 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
                         s->state1_phase=19;
                         return stop(s,triangle?entry:0x24d0f0,GH_ACTOR_MOTION_UNSUPPORTED);
                     }
-                    if(interrupted_md2)s->wait_resource=owner->resource.source;
+                    if (interrupted_md2 || strong_md2) {
+                      s->wait_resource = owner->resource.source;
+                      s->reaction_resource_offset = 0x9f0;
+                    }
                     s->state1_phase=30;
                     goto rear_reaction;
                 }

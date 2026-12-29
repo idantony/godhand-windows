@@ -57,12 +57,14 @@ static int registered_unarmed_launch(const gh_enemy202_move *s, const uint8_t *p
     return gh_actor_motion_bound_md1_wall(m);
   if (md1 && p[0x2f6])
     return gh_actor_motion_bound_md1_recoil(m);
-  if (p[0x2f6] && half(p + 0x2f4) == 0x301 && word(p + 0x17b4) == 25 &&
-      gh_actor_motion_bound_em00_recoil(m))
+  if (p[0x2f6] && half(p + 0x2f4) == 0x301 && gh_enemy_unarmed_launch_paid(p) &&
+      (gh_actor_motion_bound_md2_recoil(m) || (word(p + 0x17b4) == 25 && gh_actor_motion_bound_em00_recoil(m))))
     return 1;
   if (s->damage.phase != 12 || !s->damage.reacted)
     return 0;
-  if ((s->damage.effect == 0x0f || (md1 && word(p + 0x17ac) && s->damage.effect == 0x19)) &&
+  const int depleted_md2 = word(p + 0x564) == 0x20a && !half(p + 0x54a) &&
+                           gh_enemy_unarmed_launch_paid(p) && gh_actor_motion_registered_em0a_resource(&m->b);
+  if ((s->damage.effect == 0x0f || ((md1 || depleted_md2) && word(p + 0x17ac) && s->damage.effect == 0x19)) &&
       s->runtime.hitareas == &s->enemy->hitareas && s->runtime.timers == &s->enemy->timers)
     return gh_enemy_unarmed_skill_entry(s->enemy, s->player, s->damage.effect, 0x301);
   if (s->damage.effect != 0x19)
@@ -901,8 +903,8 @@ static int registered_em0a_heavy_recoil(const gh_enemy202_move *s,const uint8_t 
     return s->wait_resource.owner&&same_wait_resource(s,&s->enemy->entry)&&
         (!s->pending_ai_pc||s->pending_ai_pc==0x24f638);
  }
- if (!p[0x2f6] && word(p + 0x17b4) == 25)
-   return registered_unarmed_launch(s, p);
+ if (gh_enemy_unarmed_launch_paid(p) && gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b))
+   return p[0x2f6] ? gh_actor_motion_bound_md2_recoil(s->runtime.motion) : registered_unarmed_launch(s, p);
  if(!p[0x2f6])return word(p+0x17b4)==20?
     (s->damage.effect==0x2f&&gh_enemy_registered_charge_body_take(s->enemy)):
     gh_enemy_registered_roulette_shockwave_take(s->enemy);
@@ -3477,6 +3479,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
               registered_md2_knockdown(s, p) || registered_default_square_reaction(s, p) ||
               registered_em00_shockwave_recoil(s, p) || registered_em0a_heavy_recoil(s, p) ||
               native_front_take || native_rear_take || registered_em0a_front_reaction(s, p) ||
+              registered_md2_strong_contact(s, p) || registered_md2_rear_motion(s, p) ||
               stamp8_square || om307_fall || om307_landing || west_recoil ||
               registered_arena_wall_motion(s, p) || registered_r104_wall_motion(s, p) || devil || r104 ||
               r200_shockwave || r101_box || r101_wave || scenery || gate_guard_stun || gate_em0a_reaction ||

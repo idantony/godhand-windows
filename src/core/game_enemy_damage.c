@@ -8185,8 +8185,9 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
               twin_evade_receiver(view->bytes)&&twin_evade_strike(enemy,player)) &&
             !triangle_take_supported(enemy, view->bytes, half(body->bytes + 0x46)) &&
             !back_circle_contact(enemy,player,half(body->bytes+0x46)) &&
-            !((uint32_t)power==word(body->bytes+0x4c)&&
-              opening_skill_take(enemy,player,half(body->bytes+0x46),OPENING_DEBIT)) &&
+            !((uint32_t)power == opening_skill_power(view->bytes, half(body->bytes + 0x46),
+                                                     word(body->bytes + 0x4c), OPENING_DEBIT) &&
+              opening_skill_take(enemy, player, half(body->bytes + 0x46), OPENING_DEBIT)) &&
             !(half(body->bytes+0x46)==0x19&&power==((half(view->bytes+0x3ac)&0x100u)?20:10)&&
               registered_em03_attached19(enemy,player,ATTACHED19_INPUT))&&
             !(half(body->bytes+0x46)==0x19&&
@@ -11389,6 +11390,9 @@ static gh_actor_motion_status finish_kind_one_counter(gh_enemy202_hit_call *call
     const gh_enemy_entry *entry,unsigned rank,counter_domain domain,uint32_t *frontier)
 {
     const gh_actor_motion *motion=entry->initialize.model.model.motion_owner;
+    if (domain == COUNTER_ORDINARY && rank == 1 && call->effect == 0x19 &&
+        entry->request.dependency_kind == 0x20a && motion && gh_actor_motion_registered_em0a_resource(&motion->b))
+        domain = COUNTER_PAID_SKILL;
     if(domain==COUNTER_ORDINARY&&(room363_guard_cue(&entry->initialize.model.model,rank)||
        gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model)||
        gh_enemy_entry_model_is_r103_balcony(&entry->initialize.model.model)||
@@ -14594,7 +14598,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              (dependency == 0x256 && gh_em56_attack_take_active(&enemy->motion.motion) &&
               (gh_em56_raised_swing(&enemy->motion.motion) ||
                gh_em56_ground_contact_clip(&enemy->motion.motion))));
-        const int verified_motion = r103_wake_fatal || street_square ||
+        const int verified_motion = (opening_skill && unarmed_amplified_interval(enemy, p, 0)) ||
+            r103_wake_fatal || street_square ||
             gh_enemy_r103_md2_jump_square(enemy,player,0)||
             (effect==7&&r205_square&&gh_r205_carrier_combat_sample(&enemy->motion.motion)&&(half(p+0x3ac)&0x100u))||
             r204_armed || em56_wake || late_amplified || md0_combo19 || r104_combo19 || r400_square || selector3_square || partner_square ||
@@ -15384,7 +15389,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             !p[0x17c3]&&half(p+0x3ac)==flags&&
             issued_motion_interval(&enemy->motion.motion,p,0xc5c,north_grab?0xc64:0xc60,10,0,4,
                 flags|(call->cleared_amplification?0x100u:0));
-        const int md2_braced=(md2_square||md2_grab)&&(behavior&0x882000u)==0x800000u&&
+        const int braced_skill = opening_skill && unarmed_braced_grab(enemy, p, effect, 0);
+        const int md2_braced=(md2_square||md2_grab||braced_skill)&&(behavior&0x882000u)==0x800000u&&
             !(flags&0x12cu)&&!(status&0x04080040u);
         if ((md2_contact==R103_MD2_BRACED||md2_braced||(r102_stamp2_punch(enemy,p,effect)&&(behavior&0x882000u)==0x800000u)||
              (arena_em0a&&(behavior&0x800000u))) &&
@@ -15443,7 +15449,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                  * the selector 1 draw. Give07/12 fail at 20CC08.
                  * At ranks 1/2, 274238 retains 173C and the 7C cue
                  * precedes the single reset draw at 20B1C0. */
-                const gh_actor_motion_status roll=guard_timer_roll(body->state,p,rank,!em27_guard,frontier);
+                const gh_actor_motion_status roll=guard_timer_roll(body->state,p,rank,
+                    opening_skill && dependency == 0x20a ? p[0x17bc] == 1 : !em27_guard,frontier);
                 if(roll)return roll;
                 restore_counter_hp(p);
                 if(ordinary_guard){
@@ -16606,7 +16613,8 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          !triangle && !heat_contact && !back_circle && !standing && !room_unarmed_punch(enemy, p, effect) &&
          !em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
          !r102_at0b_em02_punch(enemy, p, effect)) ||
-        (amplified && !street_post && !(r202_punch && word(p + 0x564) == 0x256 && word(p + 0x17b4) == 6) &&
+        (amplified && !(opening_skill && effect == 0x19 && word(p + 0x17b4) == 20) &&
+         !street_post && !(r202_punch && word(p + 0x564) == 0x256 && word(p + 0x17b4) == 6) &&
          !partner && !attached19 && !ceramic && !grenade && !shockwave && !heat_contact && !back_circle &&
          !boss_square && !r104_punch && !r200_amplified_square &&
          !(effect == 7 && r204_armed_last_square(enemy, p)) && !r101_key_carrier_punch(enemy, p, effect) &&

@@ -18,6 +18,14 @@ static inline int gh_enemy_paid_hit(const uint8_t *p, unsigned power)
   return gh_enemy_paid_hit_with_extra(p, power, 0);
 }
 
+/* 20BB40 sends a depleted Give19 to the same 24F638 launch as
+ * Give0F. Its nominal power survives saturation and the C1 handoff. */
+static inline int gh_enemy_unarmed_launch_paid(const uint8_t *p)
+{
+  return gh_enemy_paid_hit(p, 25) ||
+         (!gh_elf_le16(p + 0x54a) && (gh_enemy_paid_hit(p, 10) || gh_enemy_paid_hit(p, 20)));
+}
+
 /* Original switch tables contain labels, not callable functions. A missing
  * segment differs from an out-of-range selector taking the default arm. */
 static inline uint32_t gh_enemy_switch_target(const void *elf, size_t size, uint32_t table, unsigned count,

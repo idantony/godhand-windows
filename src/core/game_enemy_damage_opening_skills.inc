@@ -1,3 +1,26 @@
+/* 24E75C issues one pair for either mirror. Move may still be
+ * advancing the sample, while a new Take needs a completed interval. */
+int gh_enemy_md2_issued_rear(const gh_enemy_actor *enemy)
+{
+  if (!enemy || !enemy->entry.object.view.bytes || enemy->entry.object.view.size < 0x17c4)
+    return 0;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  return (m->flags & 0x40u) && p[0x17c3] <= 1 && m->flags == (0x40u | 2u * p[0x17c3]) &&
+         m->blend_frames == 2 && gh_actor_motion_registered_em0a_resource(&m->b) &&
+         gh_enemy_entry_model_has_registered_resource(m->b.model) &&
+         gh_actor_motion_matches_enemy_call(&enemy->entry, m, 0x42, 1, 0) &&
+         m->motion.offset == word(m->b.resource + 0x9f0) &&
+         m->sequence_offset == word(m->b.resource + 0x9f4);
+}
+
+static int md2_rear_recoil_sample(const gh_enemy_actor *enemy, const uint8_t *p)
+{
+  const gh_actor_motion *m = &enemy->motion.motion;
+  return gh_enemy_md2_issued_rear(enemy) && m->sequence_time >= 0 && m->sequence_time < m->motion.frames &&
+         completed_interval_mask(m, p, -1, 0);
+}
+
 /* Ordinary unarmed CEm00 receivers share the PL00 Take, registration,
  * ownership and resource rules. The selected model determines the attack
  * table and selectors. Spawn indices are identity data, not dispatch keys. */
@@ -16,7 +39,7 @@ static int unarmed_skill_owner(const gh_enemy_actor *enemy, const gh_title_playe
       word(p + 0x6ec) || enemy->timers.held || enemy->timers.loose || enemy->timers.room_weapon_handle ||
       !(dependency == 0x20a ? gh_actor_motion_registered_em0a_resource(&m->b)
                             : gh_enemy_entry_model_is_default_counter(m->b.model)) ||
-      !registered_interrupted_clip(e, m))
+      (!registered_interrupted_clip(e, m) && !(dependency == 0x20a && md2_rear_recoil_sample(enemy, p))))
     return 0;
   /* The registered model checks the pool slot, occurrence, live stamp,
    * vtable, MD bytes and dependency against the original request. */
@@ -133,7 +156,7 @@ static int unarmed_guard_interrupt(const gh_enemy_actor *enemy, const uint8_t *p
     return 0;
   /* An expired timer refunds the debit without a probe or a 7C cue. */
   if (e->request.dependency_kind == 0x20a)
-    return timer <= 0 && arena_motion_sample(m, p, 0xb74, 3, 0, 0);
+    return (timer <= 0 || !p[0x17bc]) && arena_motion_sample(m, p, 0xb74, 3, 0, 0);
   return timer > 0 && !word(p + 0x16c4) &&
          (e->request.dependency_kind == 0x200
               ? arena_motion_sample_flags(m, p, 0x39c, 3, 2u * p[0x17c3], 1, 0xc0)
@@ -154,12 +177,57 @@ static int committed_wall_hit(const gh_enemy_actor *enemy, const uint8_t *p, uns
          enemy->wall_hit.after == half(p + 0x54a) && gh_enemy_paid_hit_with_extra(p, power, extra);
 }
 
+/* 20A4CC reads the interval after 17CA may have cleared its
+ * amplification bit. Validate the authored interval separately from
+ * the effective power. Both a strike and a grab can author this bit. */
+static int unarmed_amplified_interval(const gh_enemy_actor *enemy, const uint8_t *p, int reacted)
+{
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const unsigned seq = half(p + 0x3ac);
+  if ((seq != 0x900 && !(seq == 0x800 && half(p + 0x17ca) == 10)) || p[0x17c3] > 1 ||
+      (word(p + 0x16d4) != 0x08000400u && (!reacted || word(p + 0x16d4) != 0x08000000u)) ||
+      m->flags != 2u * p[0x17c3])
+    return 0;
+  const unsigned behavior = word(p + 0x16d0) & ~0x04000000u;
+  const unsigned state = reacted ? 0 : word(p + 0x2f4);
+  if ((!state || state == 0x14b00) && (behavior == 0x00a00002u || behavior == 0x00200002u) &&
+      issued_motion_interval(m, p, 0xc5c, 0xc60, 10, m->flags, 4, 0x900))
+    return 1;
+  const gh_md2_attack_track *track = gh_md2_issued_strike(m, state);
+  return behavior == 0x00200002u && track && completed_interval_mask(m, p, track->intervals, 0x900);
+}
+
+/* 23566C publishes the grab pair. With the brace still active and
+ * Heat off, 20AF20 takes the 20B390 recoil path and retains that call. */
+static int unarmed_braced_grab(const gh_enemy_actor *enemy, const uint8_t *p, unsigned effect, int reacted)
+{
+  const gh_actor_motion *m = &enemy->motion.motion;
+  const unsigned flags = half(p + 0x3ac);
+  if (effect != 0x19 || enemy->entry.b.init->heat[0x10] || (!reacted && word(p + 0x2f4) != 0x14b00) ||
+      (word(p + 0x16d0) & ~0x04000000u) != 0x00a00002u ||
+      (word(p + 0x16d4) != 0x08000400u && (!reacted || word(p + 0x16d4) != 0x08000000u)) ||
+      (flags & ~0x800u) || p[0x17c3] > 1)
+    return 0;
+  return arena_motion_sample_flags(m, p, 0xc5c, 10, 2u * p[0x17c3], 4, flags) ||
+         unarmed_amplified_interval(enemy, p, reacted);
+}
+
 /* Single-hit and refunded ledgers are distinct on both models. */
 enum opening_skill_stage { OPENING_NEW, OPENING_DEBIT, OPENING_PAID, OPENING_REACTION, OPENING_REFUND };
+/* 20A4CC doubles the published amount only if the effective bit
+ * survives 17CA. By the debit stage the original has updated both. */
+static unsigned opening_skill_power(const uint8_t *p, unsigned effect, unsigned base,
+                                    enum opening_skill_stage stage)
+{
+  return effect == 0x19 && (half(p + 0x3ac) & 0x100u) && (stage != OPENING_NEW || !half(p + 0x17ca))
+             ? base * 2u
+             : base;
+}
+
 static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player_view *player,
                               unsigned effect, enum opening_skill_stage stage)
 {
-  const unsigned damage = effect == 0x2d   ? 2
+  unsigned damage = effect == 0x2d   ? 2
                           : effect == 0x19 ? 10
                           : effect == 8    ? 6
                           : effect == 0xf  ? 25
@@ -205,10 +273,20 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
     return 0;
   const unsigned state = word(p + 0x2f4), hp = half(p + 0x54a), saved = word(p + 0x17ac),
                  paid = word(p + 0x17b4);
+  const int pressure = md2 && effect == 0x19 && !e->b.init->heat[0x10] && !word(player->bytes + 0x5fc) &&
+                       unarmed_amplified_interval(enemy, p, stage == OPENING_REACTION);
+  if (pressure)
+    damage = opening_skill_power(p, effect, damage, stage);
+  if (pressure && (stage < OPENING_PAID ? hp <= damage : !hp))
+    return 0;
+  const int brace = md2 && !word(player->bytes + 0x5fc) &&
+                    unarmed_braced_grab(enemy, p, effect, stage == OPENING_REACTION);
+  /* 20B390 tests HP before deflecting a braced hit. A lethal grab
+   * interruption continues into the normal depleted table. */
   const int depleted = stage != OPENING_REFUND &&
                        (stage < OPENING_PAID ? hp && hp <= damage : !hp) && !e->b.init->heat[0x10] &&
                        !word(player->bytes + 0x5fc) && !(half(p + 0x3ac) & 0x12cu) &&
-                       !(word(p + 0x16d0) & 0x806020u) && !(word(p + 0x16d4) & 0x180040u) &&
+                       !(word(p + 0x16d0) & (brace ? 0x6020u : 0x806020u)) && !(word(p + 0x16d4) & 0x180040u) &&
                        gh_enemy_hit_action(e->b.boot_elf, e->b.boot_elf_bytes, effect, p, 0);
   if ((!hp && !depleted) || hp > half(p + 0x548))
     return 0;
@@ -228,15 +306,16 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
                    m->flags == 2u * p[0x17c3] && completed_interval_mask(m, p, -1, 0) &&
                    gh_md2_wait_pair(m->b.resource, m->b.resource_bytes, m->motion.offset,
                                     m->sequence_offset, !reacted && state == 0x16c00u);
-  const int attack = unarmed_strike_interrupt(m, p, dependency, reacted);
+  const int attack = pressure || unarmed_strike_interrupt(m, p, dependency, reacted);
   /* A fresh Give can land during a previous hurt clip after the
    * immunity timer expires. Authenticate the issued pair instead of
    * expecting the previous attack action or the previous power. */
-  const int flinch = md2 && (reacted || state == 0x10101u) && live_behavior == 0x00200000u &&
-                     word(p + 0x16d4) == 0x08000000u && md2_front_recoil_sample(m, p);
+  const int flinch = md2 && live_behavior == 0x00200000u && word(p + 0x16d4) == 0x08000000u &&
+                     (((reacted || state == 0x10101u) && md2_front_recoil_sample(m, p)) ||
+                      ((reacted || state == 0x30101u) && md2_rear_recoil_sample(enemy, p)));
   const int guard = effect == 0x19 && !word(player->bytes + 0x5fc) &&
                     unarmed_guard_interrupt(enemy, p, effect);
-  if (md2 && !attack && !flinch && !ground && !guard && !wait)
+  if (md2 && !attack && !flinch && !ground && !guard && !wait && !brace)
     return 0;
   if (stage == OPENING_REFUND) {
     if (hp != saved || paid != damage || saved <= damage)
@@ -273,6 +352,8 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
     return 0;
   if (ground)
     return !depleted;
+  if (brace && !depleted)
+    return state == 0x14b00;
   if (stage == OPENING_REACTION && state != (depleted ? gh_enemy_hit_action(e->b.boot_elf, e->b.boot_elf_bytes, effect, p, 0)
                                              : effect == 0x19  ? 0x101u
                                              : effect == 8   ? 0x801u
@@ -285,7 +366,7 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
     return 1;
   if (md0 && effect == 0x19)
     return 0; /* Dedicated critical and lethal launch ledger. */
-  if (attack || flinch || wait)
+  if (attack || flinch || wait || brace)
     return 1;
   if (md0)
     return 0;

@@ -912,7 +912,7 @@ int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *b)
  const int exhausted=b->work&&(b->work->room==0x105||b->work->room==0x101)&&rd(p+0x17b4)==5&&p[0x17c3]<=1&&
     !half(p+0x54a)&&rd(p+0x17ac)>0&&rd(p+0x17ac)<=5&&!rd(p+0x6ec)&&
     !rd(p+0x6f0)&&!rd(p+0x700)&&!rd(p+0x704);
- const int launch = gh_enemy_paid_hit(p, 25) && gh_actor_motion_registered_em0a_resource(b) &&
+ const int launch = gh_enemy_unarmed_launch_paid(p) && gh_actor_motion_registered_em0a_resource(b) &&
                     gh_enemy_entry_model_has_registered_resource(b->model);
  return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7]&&(rd(p+0x17b4)==80||exhausted||launch);
 }

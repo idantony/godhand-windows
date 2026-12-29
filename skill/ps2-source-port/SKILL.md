@@ -2174,7 +2174,11 @@ below, at and above each edge using the original precision. In God Hand,
 gh_actor_sequence_interval_mask uses the stored sequence_time and
 sequence_window. The inclusive authored interval and the half-open window
 starting at its first sample can both contribute. Rounding the time or
-deriving it again from the display frame can change the result.
+deriving it again from the display frame can change the result. If the hit
+handler can clear an interval bit, check the authored mask at the stored
+time and the effective mask at the debit separately. Replay the same hit
+with the cooldown active and expired. Verify the stun update and next
+motion consume the paid amount exactly once.
 
 For random drops, record the defeated owner, draw, item identity and
 position at spawn in a diagnostic build. Vary only the controller route.
