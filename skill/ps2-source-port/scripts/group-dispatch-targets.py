@@ -1,4 +1,21 @@
-"""Group PS2 switch selectors by target before porting a family of actions."""
+"""Group PS2 switch selectors by target before porting a family of actions.
+
+The positional table defines the selector domain (--first and count).
+--with-table adds columns with that same domain. Repeat --with-range to
+add columns with independent FIRST/COUNT and an executable DEFAULT_PC.
+Columns retain that order. Each added range has its own default.
+Every declared table and default is validated, even outside the main domain.
+
+The four 255EB0 decisions use two different lower bounds.
+  group-dispatch-targets.py SLUS_215.03 0x441840 0x75 --first 0x205
+    --with-range 0x441be0 0x205 0x75 0x25648c
+    --with-range 0x441a20 0x20a 0x70 0x256454
+    --with-range 0x441dc0 0x20a 0x70 0x256838
+  (Join these lines into one command.)
+
+Defaults describe original branches. Verify the caller's unsigned index
+arithmetic and default jump independently in the original ELF.
+"""
 import argparse
 from pathlib import Path
 import re
@@ -38,26 +55,49 @@ def group_targets(image: bytes, address: int, count: int, first: int = 1,
         image, [address], count, first, stride).items()}
 
 
-def group_parallel_targets(image, addresses, count, first=1, stride=4):
-    """Group one selector domain by ordered destinations across all its tables."""
+def table_targets(image, locate, address, count, stride):
+    """Validate one whole file-backed table using the shared ELF locator."""
+    if count < 1 or count > len(image) // 4 or stride < 4 or stride % 4:
+        raise ValueError("invalid table stride or count")
+    if address < 0 or address % 4:
+        raise ValueError("invalid table address")
+    base = locate(address, stride * (count - 1) + 4)
+    targets = tuple(struct.unpack_from("<I", image, base + i * stride)[0] for i in range(count))
+    for index, target in enumerate(targets):
+        if target % 4:
+            raise ValueError(f"unaligned target for table index {index:#x} at {address:#x}")
+        locate(target, 4, executable=True)
+    return targets
+
+
+def group_parallel_targets(image, addresses, count, first=1, stride=4, ranges=()):
+    """Group the main selector domain by same-domain and independent-range columns.
+
+    Each extra range is (address, first, count, default_pc). Selectors below
+    FIRST or at/above FIRST+COUNT use DEFAULT_PC. The index never wraps.
+    """
     if not addresses:
         raise ValueError("at least one switch table is required")
     locate = file_lookup(image)
-    if count < 1 or count > len(image) // 4 or stride < 4 or stride % 4:
-        raise ValueError("invalid table stride or count")
-    bases = []
-    for address in addresses:
-        if address < 0 or address % 4:
-            raise ValueError("invalid table address")
-        bases.append(locate(address, stride * (count - 1) + 4))
+    columns = [table_targets(image, locate, address, count, stride) for address in addresses]
+    extra = []
+    for spec in ranges:
+        if len(spec) != 4:
+            raise ValueError("range requires address, first, count and default PC")
+        address, start, length, default = spec
+        if not isinstance(start, int) or start < 0 or start >= 2**32 or length < 1 or start + length > 2**32:
+            raise ValueError("invalid range selector domain")
+        if not isinstance(default, int) or default < 0 or default % 4:
+            raise ValueError("invalid range default PC")
+        locate(default, 4, executable=True)
+        extra.append((start, table_targets(image, locate, address, length, stride), default))
     groups = {}
     for index in range(count):
-        targets = tuple(struct.unpack_from("<I", image, base + index * stride)[0] for base in bases)
-        for address, target in zip(addresses, targets):
-            if target % 4:
-                raise ValueError(f"unaligned target for index {first + index:#x} at {address:#x}")
-            locate(target, 4, executable=True)
-        groups.setdefault(targets, []).append(first + index)
+        selector = first + index
+        targets = tuple(column[index] for column in columns)
+        targets += tuple(column[selector - start] if 0 <= selector - start < len(column) else default
+                         for start, column, default in extra)
+        groups.setdefault(targets, []).append(selector)
     return groups
 
 
@@ -102,7 +142,7 @@ def number(value):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("elf", type=Path)
     parser.add_argument("address", type=number, help="virtual address of the first table word")
     parser.add_argument("count", type=number)
@@ -110,6 +150,9 @@ def main():
     parser.add_argument("--stride", type=number, default=4, help="bytes between pointers")
     parser.add_argument("--with-table", type=number, action="append", default=[],
                         help="group by this additional parallel table too (same index and stride, repeatable)")
+    parser.add_argument("--with-range", type=number, nargs=4, action="append", default=[],
+                        metavar=("ADDRESS", "FIRST", "COUNT", "DEFAULT_PC"),
+                        help="add an independent selector range with executable default PC (repeatable)")
     parser.add_argument("--compare-words", type=number, help="compare handler prefixes through jr ra and delay slot")
     parser.add_argument("--cases", type=Path, help="compare with literal case labels in one native switch")
     parser.add_argument("--image-offset", type=number, default=0, help="ELF byte offset inside a local image")
@@ -126,12 +169,12 @@ def main():
             data = stream.read(size)
         if len(data) != size:
             raise ValueError("truncated ELF file")
-        if args.with_table:
+        if args.with_table or args.with_range:
             if args.compare_words is not None or args.cases:
                 raise ValueError("--compare-words and --cases operate on one table at a time")
             tables = [args.address, *args.with_table]
-            aligned = group_parallel_targets(data, tables, args.count, args.first, args.stride)
-            print(f"{args.count} selectors, {len(tables)} tables, {len(aligned)} distinct target groups")
+            aligned = group_parallel_targets(data, tables, args.count, args.first, args.stride, args.with_range)
+            print(f"{args.count} selectors, {len(tables) + len(args.with_range)} tables, {len(aligned)} distinct target groups")
             for targets, indices in sorted(aligned.items(), key=lambda item: (-len(item[1]), item[0])):
                 columns = " ".join(f"{pc:#010x}" for pc in targets)
                 print(f"{columns}  {len(indices):4d}  {' '.join(map(hex, indices))}")

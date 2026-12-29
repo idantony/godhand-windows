@@ -105,6 +105,36 @@ the actor really traversed to locate a return path. Keep temporary assists
 and route choices outside game logic, and report assisted and ordinary
 runs separately.
 
+## Carry a completed hit into animation and sound
+
+Separate the collision lifetime from the reaction lifetime. At the debit,
+authenticate the actual supplier, box, receiver and resource generation.
+Keep the numeric contact point separate from the source's world position.
+The effect may use the first while the turn faces the second. Preserve
+the selected power, HP before and after subtraction, any later refund,
+and the flags used at each decision. Publish the result only when its
+producer completes. Never retain a borrowed collision pointer across a
+yield. In particular, zero HP before and after subtraction does not prove
+a hit. Check the actor's completed debit and invalidate it on the next one.
+
+Test both sides of the handoff. Retiring the supplier before contact must
+fail. Retiring it after the debit and overwriting the packet should give
+the same actor bytes, effect position and generator state wherever the
+original no longer reads that supplier. Test an interrupted cue, stale
+receiver handle, changed resource generation and a second call to the
+completed step. A retry must not award points or draw again.
+
+For a multi-stage animation, find the index bias, unsigned limit and
+default target independently for each table. Include the initial clip,
+second clip, velocity adjustment and landing decision. Group by the
+tuple of original branch targets. Equal animation rows can have different
+cue or velocity obligations. Check crossed rows, repeated rows, missing
+segments and out-of-range defaults with one isolated selector test on
+the user's local executable. Then verify the original binding, sampling,
+root effect and handoff in the full caller. At a landing, establish
+whether the random draw occurs before the HP test by comparing the
+complete generator state, including a lethal contact.
+
 ## Avoid compiling an entire fixture for each test wrapper
 
 Look for C tests that temporarily rename `main` and include a larger test

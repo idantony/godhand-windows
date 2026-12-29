@@ -1,5 +1,8 @@
 import runpy
 import struct
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -88,6 +91,63 @@ class GroupTargetsTests(unittest.TestCase):
             with self.subTest(length=len(image)):
                 with self.assertRaises(ValueError):
                     group_targets(image, 0x2000, 1)
+
+    def test_independent_range_boundaries_and_defaults(self):
+        data = elf((0x1000,) * 6 + (0x1004, 0x1008))
+        self.assertEqual(group_parallel_targets(data, [0x2000], 6, first=0x20,
+                         ranges=[(0x2018, 0x22, 2, 0x1010)]), {
+            (0x1000, 0x1010): [0x20, 0x21, 0x24, 0x25],
+            (0x1000, 0x1004): [0x22], (0x1000, 0x1008): [0x23],
+        })
+
+    def test_multiple_ranges_and_parallel_columns(self):
+        data = elf((0x1000,) * 4 + (0x1004, 0x1008, 0x100c, 0x1010))
+        self.assertEqual(group_parallel_targets(data, [0x2000, 0x2000], 4, first=0x20,
+                         ranges=[(0x2010, 0x20, 2, 0x1014), (0x2018, 0x22, 2, 0x1018)]), {
+            (0x1000, 0x1000, 0x1004, 0x1018): [0x20],
+            (0x1000, 0x1000, 0x1008, 0x1018): [0x21],
+            (0x1000, 0x1000, 0x1014, 0x100c): [0x22],
+            (0x1000, 0x1000, 0x1014, 0x1010): [0x23],
+        })
+
+    def test_invalid_or_missing_defaults_even_when_not_selected(self):
+        for default in (None, -4, 0x1001, 0x1040, 0x2000, 0x3000):
+            with self.subTest(default=default):
+                with self.assertRaises(ValueError):
+                    group_parallel_targets(elf(), [0x2000], 1,
+                                           ranges=[(0x2000, 1, 1, default)])
+        with self.assertRaises(ValueError):
+            group_parallel_targets(elf(), [0x2000], 1, ranges=[(0x2000, 1, 1)])
+
+    def test_range_tables_and_selector_bounds_are_validated(self):
+        for spec in ((0x2001, 1, 1, 0x1000), (0x201c, 1, 2, 0x1000),
+                     (0x3000, 1, 1, 0x1000), (0x2000, -1, 1, 0x1000),
+                     (0x2000, 0xffffffff, 2, 0x1000), (0x2000, 1, 0, 0x1000)):
+            with self.subTest(spec=spec):
+                with self.assertRaises(ValueError):
+                    group_parallel_targets(elf(), [0x2000], 1, ranges=[spec])
+        # Validate even overlay entries outside the requested selector domain.
+        data = elf((0x1000, 0x3000))
+        with self.assertRaises(ValueError):
+            group_parallel_targets(data, [0x2000], 1, ranges=[(0x2004, 99, 1, 0x1000)])
+
+    def test_cli_range_columns_and_missing_arguments(self):
+        # Keep generated files inside this independent skill mirror.
+        with tempfile.TemporaryDirectory(dir=script.parent.parent) as directory:
+            path = Path(directory) / "synthetic.elf"
+            path.write_bytes(elf((0x1000, 0x1004, 0x1000, 0x1000, 0x1008, 0x100c)))
+            command = [sys.executable, "-B", str(script), str(path), "0x2000", "3", "--first", "0x20"]
+            result = subprocess.run(command + ["--with-table", "0x2000", "--with-range",
+                                    "0x2010", "0x21", "2", "0x1010"],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("3 selectors, 3 tables, 3 distinct target groups", result.stdout)
+            self.assertIn("0x00001000 0x00001000 0x00001010", result.stdout)
+            for options in (["--with-range", "0x2010", "0x21", "2"],
+                            ["--with-range", "0x2010", "0x21", "2", "0x2000"],
+                            ["--with-range", "0x2010", "0x21", "2", "0x1010", "--compare-words", "4"]):
+                rejected = subprocess.run(command + options, capture_output=True, text=True)
+                self.assertEqual(rejected.returncode, 2, rejected.stdout)
 
     def test_invalid_count(self):
         for count in (0, -1):

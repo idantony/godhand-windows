@@ -464,8 +464,12 @@ for absolute little-endian ELF32 tables. If reading an embedded ELF, pass
 the verified file offset and length via `--image-offset` and `--image-bytes`.
 Group selectors by destination. If two or more switches read the same live
 index, confirm the lower bound, count, order and stride in each caller. Pass
-one `--with-table ADDRESS` per additional switch to group by the entire
-ordered set of targets. Check both directions against the actual resource
+one `--with-table ADDRESS` per additional switch with the same lower bound
+and count. For a different domain, use
+`--with-range ADDRESS FIRST COUNT DEFAULT_PC` for each switch. Supply
+the original branch destination for out-of-range selectors. Verify the
+offset and count independently at each site, then group the ordered
+targets. Check both directions against the actual resource
 loads. Some pairs reverse their order, or read a second flag. Swap one table
 entry in a private test and then both to verify mismatches, table ownership
 and the issued motion on return. Keep actor registration and equipment

@@ -14,6 +14,13 @@ The native Windows renderer also shows the R605 and R704 introductions.
 
 [Build and run](#build-and-run) · [Verification notes](docs/PROGRESS.md)
 
+**A prop hit now carries through to the landing.**
+The reaction, sound and impact use the same record of the hit, even after
+the prop disappears. Four original tables select the two motions, speed
+and landing behavior. Their 117 indices form 13 distinct combinations of
+branch targets. This checks the selection logic. Full gameplay with every
+enemy still needs verification.
+
 **Breakable props and enemy rewards now use the original owners.**
 An impact from a broken prop can finish a transformed enemy. The hit
 uses the prop's damage, the current sequence and the original cooldown
@@ -1040,6 +1047,11 @@ substantial verified milestones.
 Windows 图形版也已显示 R605、R704 的登场过场。
 
 [构建与运行](#构建与运行) · [验证记录](docs/PROGRESS.md)
+
+**物件击倒敌人后，同一次命中的信息会保留到落地。**
+即使物件已经消失，受击反应、声音和特效仍能使用当时记录的碰撞信息。
+两段动作、速度和落地行为由原版四张表选择。117 个索引对应 13 种分支组合。
+这里验证了选择规则，各类敌人的完整实战表现仍需检查。
 
 **场景物件的伤害和敌人递出的奖励现在都能追溯到原对象。**
 物件破碎时的撞击可以击败变身敌人。伤害取自真实碰撞，是否翻倍取决于
