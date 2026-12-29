@@ -11534,6 +11534,9 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
     const uint8_t *p=entry->object.view.bytes;
     const uint32_t saved=word(p+0x17ac),state=word(p+0x2f4);
     const int md1=entry->request.dependency_kind==0x203;
+    if(md1&&rank==1&&half(body->bytes+0x46)==0x19)
+      return opening_skill_take(enemy,player,0x19,resumed?OPENING_REFUND:OPENING_PAID)&&
+          (resumed||(word(p+0x2f4)&~0x01000000u)==0x16900u);
     if(r103_md0_native_guard_square(enemy,body,player,rank,resumed)||
        r103_md1_native_guard_take(enemy,body,player,rank,resumed))return 1;
     if(word(p+0x564)==0x227&&half(body->bytes+0x46)==7){
@@ -13021,7 +13024,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if(call->phase==MD2_GUARD_CUE||call->phase==ORDINARY_GUARD_CUE){
         const int ordinary=call->phase==ORDINARY_GUARD_CUE;
         if(!(ordinary?ordinary_guard_take(enemy,body,player,rank,1):arena_md2_guard_take(enemy,body,player,rank,1))||
-           call->reacted||call->effect!=(half(body->bytes+0x46)==0x12?0x12:0)||
+           call->reacted||call->effect!=(half(body->bytes+0x46)==7?0:half(body->bytes+0x46))||
            call->counter.owner!=&enemy->entry||call->counter.phase!=1||
            call->counter.sound.model!=&enemy->entry.initialize.model.model||
            call->counter.sound.actor!=&enemy->entry.object.view||
@@ -13213,8 +13216,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (!call->phase&&(half(p+0x54a)<=10||number(p+0x1734)>0||number(p+0x1740)>0))||
         (call->phase==3&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+10u||
          word(p+0x17b4)!=10))))return stop(frontier,0x20a178);
+    /* After 274238 the Take has completed with the HP restored. Rechecking
+     * a finished call must neither reissue the cue nor spend another draw. */
+    const int refunded19 = call->phase == 5 && !call->reacted && call->effect == 0x19 && effect == 0x19 &&
+                           call->counter.owner == &enemy->entry && call->counter.phase == 2 &&
+                           word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8) && p[0x17bf] < 3;
     const int opening_skill=rank==1&&source==player&&opening_skill_take(enemy,player,effect,
-        call->phase<3?OPENING_NEW:OPENING_PAID);
+        refunded19?OPENING_REFUND:call->phase<3?OPENING_NEW:OPENING_PAID);
     const int back_circle=back_circle_contact(enemy,player,effect)||(opening_skill&&effect==0xf);
     const int twin_command=(effect==0x22||effect==0x1c)&&r103_boss_player_strike_target(enemy,p);
     const int standing_take=(twin_command?(rank==3||rank==5):rank==1)&&(effect==0x19||effect==0x22||effect==0x1c)&&
@@ -15283,7 +15291,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 word(p+0x17ac),rank,word(p+0x760),word(p+0x173c),p[0x17bc],flags,behavior,status,
                 body->state->heat[0x10],word(player->bytes+0x5fc),body->state->random.index);
 #endif
-        const int ordinary_guard=(effect==0x12||em27_guard||(dependency==0x203&&effect==7&&rank==2)||
+        const int ordinary_guard=((opening_skill&&effect==0x19)||effect==0x12||em27_guard||(dependency==0x203&&effect==7&&rank==2)||
             (effect==7&&(r103_first_wave_em00(enemy)||r103_arena_punch_target(enemy,0x203))))&&
             ordinary_guard_take(enemy,body,player,rank,0);
         if(attached_guard&&!ordinary_guard)return stop(frontier,0x20b05c);
@@ -15310,7 +15318,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 return stop(frontier,0x20b05c);
             if(timer>0){
                 if(ordinary_guard&&(call->counter.phase||call->counter.owner||call->counter.sound.model||
-                   call->effect!=(effect==7?0:0x12)||call->reacted))return stop(frontier,0x20b1b0);
+                   call->effect!=(effect==7?0:effect)||call->reacted))return stop(frontier,0x20b1b0);
                 /* 20CB08 sends selector 2 directly to 20CB2C, skipping
                  * the selector 1 draw. Give07/12 fail at 20CC08.
                  * At ranks 1/2, 274238 retains 173C and the 7C cue

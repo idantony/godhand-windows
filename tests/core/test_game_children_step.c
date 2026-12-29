@@ -46,7 +46,32 @@ static void test_original_open(void)
    memcpy(before,view,size);old_work=work;memcpy(old_player,bytes,sizeof(bytes));
    C(!gh_game_children_open_00160020(s,&work,&player,0,0,0,&started,&frontier)&&!started);
    C(!memcmp(before,view,size)&&!memcmp(&work,&old_work,sizeof(work))&&!memcmp(bytes,old_player,sizeof(bytes)));
-   C(gh_game_children_move_001601d8(s,&work,&frontier)==GH_CHILD_UNSUPPORTED&&frontier==0x1601d8);
+   C(gh_game_children_move_001601d8(s, &work, &frontier) == GH_CHILD_UNSUPPORTED && frontier == 0x307208);
+   gh_screen_fade fade = {0};
+   const gh_screen_fade_context ctx = {512, 1824, 0, 0};
+   for (unsigned i = 0; i < 9; i++) {
+     gh_game_child_view child;
+     C(!gh_game_child_at(s, i, &child));
+     memset((uint8_t *)child.bytes + 0x5a, 0x55, 4);
+   }
+   for (unsigned i = 0; i <= 15; i++) {
+     gh_fade_draw draw = {0};
+     C(!gh_game_children_move_with_fade_001601d8(s, &work, &fade, &ctx, NULL, NULL, &frontier));
+     C(!frontier && view[0x50] == 1 && view[0xed4] == 1 && fade.state == 11 && fade.count == i &&
+       fade.time == 15);
+     for (unsigned j = 0; j < 9; j++) {
+       gh_game_child_view child;
+       C(!gh_game_child_at(s, j, &child) && !w(child.bytes + 0x5a));
+     }
+     C(!gh_screen_fade_step_00307388(&fade, &ctx, &draw) && draw.visible &&
+       draw.rgba == ((i * 255u / 15u) << 24));
+   }
+   C(!gh_game_children_move_with_fade_001601d8(s, &work, &fade, &ctx, NULL, NULL, &frontier));
+   C(!frontier && view[0x50] == 2 && !view[0xed4] && fade.state == 15);
+   C(gh_game_children_move_with_fade_001601d8(s, &work, &fade, &ctx, NULL, NULL, &frontier) ==
+         GH_CHILD_UNSUPPORTED &&
+     frontier == 0x164f30);
+   C(view[0x50] == 2 && w(view + 0xee0) == 0x1234567 && w(view + 0xee4) == 0x7654321);
   }
   gh_game_children_destroy(s);
  }
@@ -72,7 +97,10 @@ int main(void){
  put(p,0x48,0);C(gh_game_children_active_00161288(s,&active)==GH_CHILD_OK&&active&&active->kind==0&&active->bytes==p+0x60);
  gh_id_base*base;C(gh_game_children_id_base(s,0x60,&base)==GH_CHILD_OK&&active->native_base==base);
  half(p,0x50,1);p[0x60+0x58]=1;memcpy(before,p,size);C(gh_game_children_move_001601d8(s,&work,&frontier)==GH_CHILD_OK&&!memcmp(before,p,size));p[0x60+0x58]=0;
- C(gh_game_children_move_001601d8(s,&work,&frontier)==GH_CHILD_UNSUPPORTED&&frontier==0x1601d8);
+ C(gh_game_children_move_001601d8(s, &work, &frontier) == GH_CHILD_UNSUPPORTED && frontier == 0x307208);
+ p[0xedc] = 1;
+ C(!gh_game_children_move_001601d8(s, &work, &frontier) && !frontier && p[0x50] == 2 && !p[0xed4]);
+ p[0xedc] = 0;
  half(p,0x50,5);put((uint8_t*)&work,0x5dc,0x100000);C(gh_game_children_move_001601d8(s,&work,&frontier)==GH_CHILD_OK);put((uint8_t*)&work,0x5dc,0);
  C(gh_game_children_move_001601d8(s,&work,&frontier)==GH_CHILD_UNSUPPORTED&&frontier==0x1601d8);
  put(p,0x48,0xffffffff);half(p,0x50,2);C(gh_game_children_move_001601d8(s,&work,&frontier)==GH_CHILD_OK&&p[0x50]==3);C(gh_game_children_move_001601d8(s,&work,&frontier)==GH_CHILD_OK&&p[0x50]==4);

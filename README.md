@@ -12,6 +12,13 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **The Windows build renders the opening fight and accepts controller input.**
 The native Windows renderer also shows the R605 and R704 introductions.
 
+**Start now loads the pause menu data during the opening fight.**
+The native CPU test completed the fade, loaded the interface and photo,
+and initialized the gauges and skill list. It stopped at the first menu
+update. Drawing, navigation and returning to combat still need work.
+Repeated strikes now cover a guard that refunds the latest hit. A critical
+hit against the second attacker remains unresolved.
+
 **Two more opening attacks now carry through to enemy recovery.**
 Native CPU replays tested a launch and a wall slam at two input timings
 each. The enemy got up and acted again on all four runs. Two diagnostic
@@ -861,6 +868,10 @@ substantial verified milestones.
 
 **Windows 版能渲染开场战斗并响应手柄输入。**
 Windows 图形版也已显示 R605、R704 的登场过场。
+
+**开场战斗中按 Start 已能加载暂停菜单数据。** 原生 CPU 测试完成淡出，读取了界面和照片，
+并初始化了量表和技能列表。目前停在菜单首次更新，尚未显示菜单，也不能操作或返回战斗。
+连续攻击已覆盖敌人格挡后返还本次伤害的情况。打中第二名敌人的暴击仍待处理。
 
 **开场战斗又有两招能完整走到敌人起身。** 原生 CPU 版分别用两个出招时机验证了
 击飞和撞墙，敌人落地后能重新行动。另两组诊断回放强制触发空中脱身，验证了后续转向和攻击。

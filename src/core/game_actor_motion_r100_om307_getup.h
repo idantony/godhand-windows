@@ -46,10 +46,13 @@ static inline int gh_r100_om307_getup_binding(const gh_actor_motion_bindings *b)
     return 0;
   const unsigned hp = gh_r100_om307_half(p + 0x54a), before = gh_r100_om307_word(p + 0x17ac);
   const unsigned damage = gh_r100_om307_word(p + 0x17b4);
-  if (damage != 10 && !(damage == 6 && e->request.entry_number == 19 &&
+  /* 2722A0's wall collision costs another 10 without replacing
+   * 20A524's original pre-launch health or the retained 25 power. */
+  const unsigned loss = damage == 25 ? 35u : damage;
+  if (damage != 10 && !((damage == 6 || damage == 25) && e->request.entry_number == 19 &&
                         before == gh_r100_om307_half(p + 0x548) && !gh_r100_om307_word(p + 0x708)))
     return 0;
-  return hp && hp < 0x8000u && before == hp + damage && before <= gh_r100_om307_half(p + 0x548) &&
+  return hp && hp < 0x8000u && before == hp + loss && before <= gh_r100_om307_half(p + 0x548) &&
          gh_r100_om307_word(p + 0x17a4) >= damage && gh_r100_om307_word(p + 0x17a8) >= damage;
 }
 /*442430[203-202]=257A04, even with no held object: MD1 uses7A4/7AC.

@@ -1,6 +1,7 @@
 #include "game_subscreen_save.h"
 #include "game_cockpit.h"
 #include "game_door.h"
+#include "game_stage.h"
 #include "game_scene_exit.h"
 #include "id_jobs.h"
 #include "audio_startup.h"
@@ -159,7 +160,6 @@ int main(int argc,char **argv)
     gh_render_draw_env env;
     C(elf&&gh_disc_read_boot_elf(disc,0,elf,elf_size)==GH_DISC_OK);
     C(gh_render_draw_env_from_elf(&env,elf,elf_size)==GH_RENDER_STEP_OK);
-    free(elf);
     draw_fixture draw={.map=&b,.base=view.base,.env=&env};
     work.system_flags|=0x80000000;
     C(gh_game_children_draw_with_save_map_00160b90(children,&work,&env,cover,trans,&draw,&frontier)==GH_CHILD_OK&&!frontier);
@@ -263,6 +263,86 @@ int main(int argc,char **argv)
     }
     C(gh_game_cockpit_destroy(cockpit)==GH_ID_OK);
 #undef TICK
+    /* On the same runtime, start the actual kind0 child. Abort once while
+     * each independent DVD job is pending, then observe a full Init. */
+    player.view.initial_memory = GH_TITLE_MEMORY_PROVIDED_BYTES;
+    C(!gh_disc_find(disc, "etc/core.bin", &file) && !gh_disc_entry_at(disc, file, &entry));
+    uint8_t *core = malloc((size_t)entry.size);
+    C(core && !gh_disc_read(disc, file, 0, core, (size_t)entry.size));
+    gh_stage_case1 *stage = calloc(1, sizeof(*stage));
+    C(stage);
+    stage->core_bin = core;
+    stage->core_bin_bytes = (size_t)entry.size;
+    b.stage = stage;
+    b.boot_elf = elf;
+    b.boot_elf_bytes = elf_size;
+    uint8_t pause_heat[0x18] = {0};
+    memcpy(pause_heat, (float[2]){120.0f, 60.0f}, 8);
+    b.heat = pause_heat;
+    b.cockpit = NULL;
+    const size_t before_pause = gh_heap_used(heap);
+    for (unsigned trial = 0; trial < 3; trial++) {
+      C(!gh_game_children_initialize_0015fd98(children));
+      work = (gh_boot_work){.language = 1, .room = 0x100};
+      set(&work, 0x5e0, 0x120);
+      memcpy(player_bytes + 0x548, (uint16_t[2]){100, 75}, 4);
+      memcpy(save_bytes + 0x80, &(uint32_t){100}, 4);
+      memset(save_bytes + 0x1c, 0, 2);
+      save_bytes[0x156] = 2;
+      save_bytes[0xa8] = 1;
+      save_bytes[0xa9] = 0;
+      C(!gh_game_children_open_00160020(children, &work, &player, 0, 0, 1, &started, &frontier) && started);
+      C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier) && state[0x50] == 2);
+      C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier) && !frontier);
+      const uint8_t *p = state + 0x60;
+      uint32_t first = word(p + 0x54);
+      C(first && gh_dvd_check(&dvd, first) && !manager->pair[4].bound && !word(p + 0x50));
+      C(word(p + 0x68) == word((uint8_t *)&work + 0x5d8) && word(p + 0x6c) == 0x02000120);
+      C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier) &&
+        word(p + 0x54) == first);
+      if (trial) {
+        C(!gh_dvd_pump(&dvd));
+        C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier) && !frontier);
+        uint32_t photo = word(p + 0x29c);
+        C(photo && photo != first && gh_dvd_check(&dvd, photo) && !word(p + 0x298));
+        C(manager->pair[4].bound && state[0x50] == 2);
+        gh_id_base *secondary, *common, *main_base, *last;
+        C(!gh_game_children_id_base(children, 0x60, &main_base) && main_base->initialized);
+        C(!gh_game_children_id_base(children, 0x160, &secondary) && secondary->hide);
+        C(!gh_game_children_id_base(children, 0x1e0, &common) && common->initialized);
+        C(!gh_game_children_id_base(children, 0x290, &last) && last->hide);
+        gh_id_entry *life, *meter, *dice, *spare, *origin;
+        C(!gh_id_base_get_work_002aa410(runtime, secondary, 6, &life, NULL) && life->scale_x == .75f);
+        C(!gh_id_base_get_work_002aa410(runtime, secondary, 7, &meter, NULL) && meter->scale_x == .5f);
+        C(!gh_id_base_get_work_002aa410(runtime, common, 0, &dice, NULL) && !(dice->flags & 0x08000000u));
+        C(!gh_id_base_get_work_002aa410(runtime, common, 1, &spare, NULL) && (spare->flags & 0x08000000u));
+        C(!gh_id_base_get_work_002aa410(runtime, secondary, 0, &origin, NULL));
+        float y = origin->pos_y;
+        C(!gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier) &&
+          origin->pos_y == y && word(p + 0x29c) == photo);
+        if (trial == 2) {
+          C(!gh_dvd_pump(&dvd));
+          C(gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier) ==
+                GH_CHILD_UNSUPPORTED &&
+            frontier == 0x165638 && stage->skills.image && stage->skills.count > 0);
+          gh_id_entry *message;
+          C(!gh_id_base_get_work_002aa410(runtime, main_base, 22, &message, NULL) &&
+            message->message == 0x2005);
+          C(word((uint8_t *)&work + 0x5e0) == 0xfe200120 && state[0x50] == 2);
+          const void *skills = stage->skills.image;
+          C(gh_game_children_bound_move_001601d8(children, &b, NULL, NULL, &frontier) ==
+                GH_CHILD_UNSUPPORTED &&
+            frontier == 0x165638 && origin->pos_y == y && skills == stage->skills.image);
+        }
+      }
+      C(!gh_game_children_pause_dispose(children) && !gh_game_children_pause_dispose(children));
+      C(!manager->pair[4].bound && gh_heap_used(heap) == before_pause && !gh_dvd_check(&dvd, first));
+    }
+    gh_stage_skills_clear(&stage->skills);
+    free(stage);
+    free(core);
+    free(elf);
+    puts("PASS USA pause two DVD reads, real gauges, skill table and partial-init shutdown");
     C(gh_task_threads_destroy(threads)==GH_THREAD_OK);
     gh_game_children_destroy(children);
     gh_audio_registry_destroy(audio.registry);

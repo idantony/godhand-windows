@@ -423,7 +423,8 @@ static gh_save_map_bindings scene_save_map_bindings(gh_startup_host *h,const gh_
         .save=s->root->save,.dvd=&h->dvd,.subscreen_heap=h->heap,.manager=h->id_global,
         .id_runtime=h->id_runtime,.font=&h->font,.packed=s->root->packed,.language=s->root->language,
         .fade=&h->fade,.fade_context=host_fade_context(h),.sound=scene_save_map_sound,.sound_context=h,
-        .cockpit=s->cockpit,.heat=h->game_init.heat};
+        .cockpit=s->cockpit,.heat=h->game_init.heat,.boot_elf=h->boot_reference,
+        .boot_elf_bytes=h->boot_reference_bytes,.stage=&h->game_stage};
 }
 static gh_door_status scene_save_map_scenario_end(void *context,uint32_t address,uint32_t *frontier)
 {
@@ -1700,7 +1701,11 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
         if(!e&&map.active){
             const gh_save_map_bindings bindings=scene_save_map_bindings(h,&s);
             e=gh_game_children_save_map_move_001601d8(h->game_children,&bindings,frontier);
-        }else if(!e)e=gh_game_children_move_with_cover_001601d8(h->game_children,&h->work,scene_menu_cover,h,frontier);
+        } else if (!e) {
+          const gh_save_map_bindings bindings = scene_save_map_bindings(h, &s);
+          e = gh_game_children_bound_move_001601d8(h->game_children, &bindings, scene_menu_cover, h,
+                                                   frontier);
+        }
         return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
     }else if(address==0x2c5470){
         gh_object_step_status e=gh_game_object_step_forward_scroll_002c5470(&h->object_step,s.pools,&h->work,frontier);
@@ -4596,6 +4601,7 @@ gh_host_error gh_startup_host_destroy(gh_startup_host *h)
     if(gh_event_actor_create_abort(&h->event_actor_create)!=GH_EVENT_OK)return GH_HOST_THREADS;
     if(gh_event_actor_extra_abort(&h->event_actor_extra)!=GH_EVENT_OK)return GH_HOST_ASSET;
     if(gh_event_actor_roster_abort(&h->event_actor_roster)!=GH_EVENT_OK)return GH_HOST_ASSET;
+    if(h->game_children&&gh_game_children_pause_dispose(h->game_children)!=GH_CHILD_OK)return GH_HOST_ASSET;
     if(h->services){
         gh_save_map_view map;
         if(h->game_children&&gh_game_children_save_map_view(h->game_children,&map)==GH_CHILD_OK&&map.active){

@@ -5,6 +5,7 @@
 #include "id_base.h"
 #include "boot.h"
 #include "game_render_steps.h"
+#include "screen_fade.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -57,6 +58,11 @@ typedef gh_child_status (*gh_child_cover_submit)(void *,const gh_child_cover_qua
 gh_child_status gh_game_children_depth_clear_002c7850(gh_child_cover_submit,void *,uint32_t *frontier);
 gh_child_status gh_game_children_move_with_cover_001601d8(gh_game_children *,gh_boot_work *,
     gh_child_cover_submit,void *,uint32_t *frontier);
+/* Original manager opening fade; the scene owns/pumps the fade. Unbound
+ * active child methods retain their concrete original entry frontier. */
+gh_child_status gh_game_children_move_with_fade_001601d8(gh_game_children *, gh_boot_work *,
+                                                         gh_screen_fade *, const gh_screen_fade_context *,
+                                                         gh_child_cover_submit, void *, uint32_t *frontier);
 gh_child_status gh_game_children_cover_00160d50(const gh_game_children *,gh_render_draw_env *,gh_child_cover_submit,void *,uint32_t *frontier);
 /* Actual160B90: Work58C/sign and5DC/100000gates; unconditionalcover THEN
  * sharedDrawInit/bank7depth1 THENselectedchild/state/drawgates. Unknownactive

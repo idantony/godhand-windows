@@ -4,11 +4,31 @@
 #include "game_prepare.h"
 #include "game_subscreen_save.h"
 #include "id_jobs.h"
+#include <fenv.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include "game_player_frame.h"
+#include "game_stage.h"
 _Static_assert(offsetof(gh_boot_work,system_flags)==0x58c,"747A2C Work58C");
 struct gh_game_children {uint8_t bytes[0xf18];const void *room_jump;
  gh_game_child_view pairs[9];gh_id_base bases[18];uint32_t count;
+ /* Native ownership for161500/164FB0. Never write a host pointer into
+  * the child's original+50 DVD-data field. */
+ gh_r207_allocation pause_asset;
+ gh_dvd_jobs *pause_dvd;
+ gh_heap *pause_heap;
+ gh_id_state *pause_manager;
+ gh_id_pair pause_pair;
+ uint32_t pause_job;
+ size_t pause_asset_size;
+ uint8_t pause_bound, pause_local;
+ gh_id_runtime *pause_runtime;
+ gh_r207_allocation pause_photo;
+ uint32_t pause_photo_job;
+ uint8_t pause_init_phase;
+ gh_id_entry *pause_main_entries[31], *pause_secondary_entries[10];
+ gh_id_entry *pause_common_entries[19], *pause_last_entries[6];
  gh_r207_allocation save_map_asset;
  gh_id_entry *save_map_entries[28];
  uint32_t save_map_job;
@@ -115,34 +135,119 @@ gh_child_status gh_game_children_depth_clear_002c7850(gh_child_cover_submit subm
 
 gh_child_status gh_game_children_move_with_cover_001601d8(gh_game_children*s,gh_boot_work*work,
  gh_child_cover_submit submit,void *context,uint32_t*f){
- const gh_game_child_view*active=NULL;if(f)*f=0;if(!s||!work)return GH_CHILD_ARGUMENT;
- uint8_t*raw=(uint8_t*)work,*p=s->bytes;
- /* ActualLW747A2C = Work+58C, distinctfromflags584/systemflags5D8. */
- if(work->system_flags&0x80000000u)return GH_CHILD_OK;
- gh_child_status e=gh_game_children_active_00161288(s,&active);if(e)return e;
- if(active&&active->bytes[0x58])return GH_CHILD_OK;
- uint16_t state=r16(p+0x50);
- switch(state){
- case 0:break;
- case 2:if(active)return child_stop(f,0x1601d8,GH_CHILD_UNSUPPORTED);w16(p,0x50,3);break;
- case 3:w16(p,0x50,4);break;
- case 5:
-  if(!(r32(raw+0x5dc)&0x100000u)&&active)return child_stop(f,0x1601d8,GH_CHILD_UNSUPPORTED);
-  break;
- case 7:
-  if(r32(p+0x4c)==0xb)work->flags|=0x8000;
-  if(active)return child_stop(f,0x1601d8,GH_CHILD_UNSUPPORTED);
-  w32(p,0x48,r32(p+0x4c));break;
- case 9:
-  if(active)return child_stop(f,0x1601d8,GH_CHILD_UNSUPPORTED);
-  w32(raw,0x5e0,r32(p+0xee4));w32(p,0x48,UINT32_MAX);w16(p,0x50,0x15);break;
- default:
-  if(state<0x16)return child_stop(f,0x1601d8,GH_CHILD_UNSUPPORTED);
-  break; /* actualout-of-range state also visits160C48 */
- }
- e=gh_game_children_alpha_step_00160c48(s,f);if(e)return e;
- if(work->flags&0x20000u)return gh_game_children_depth_clear_002c7850(submit,context,f);
- return GH_CHILD_OK;
+  return gh_game_children_move_with_fade_001601d8(s, work, NULL, NULL, submit, context, f);
+}
+
+gh_child_status gh_game_children_move_with_fade_001601d8(gh_game_children *s, gh_boot_work *work,
+                                                         gh_screen_fade *fade,
+                                                         const gh_screen_fade_context *fade_context,
+                                                         gh_child_cover_submit submit, void *context,
+                                                         uint32_t *f)
+{
+  gh_save_map_bindings scene = {.work = work, .fade = fade_context ? fade : NULL};
+  if (fade_context)
+    scene.fade_context = *fade_context;
+  return gh_game_children_bound_move_001601d8(s, &scene, submit, context, f);
+}
+
+gh_child_status gh_game_children_bound_move_001601d8(gh_game_children *s, const gh_save_map_bindings *b,
+                                                     gh_child_cover_submit submit, void *context,
+                                                     uint32_t *f)
+{
+  gh_boot_work *work = b ? b->work : NULL;
+  gh_screen_fade *fade = b ? b->fade : NULL;
+  const gh_screen_fade_context *fade_context = b ? &b->fade_context : NULL;
+  const gh_game_child_view *active = NULL;
+  if (f)
+    *f = 0;
+  if (!s || !work)
+    return GH_CHILD_ARGUMENT;
+  uint8_t *raw = (uint8_t *)work, *p = s->bytes;
+  /* ActualLW747A2C = Work+58C, distinctfromflags584/systemflags5D8. */
+  if (work->system_flags & 0x80000000u)
+    return GH_CHILD_OK;
+  gh_child_status e = gh_game_children_active_00161288(s, &active);
+  if (e)
+    return e;
+  if (active && active->bytes[0x58])
+    return GH_CHILD_OK;
+  uint16_t state = r16(p + 0x50);
+  switch (state) {
+  case 0:
+    break;
+  case 1:
+    /* Actual160248..1602C0 repeats these stores while the fade is pending. */
+    w32(raw, 0x5d8, r32(raw + 0x5d8) | 0xf8040000u);
+    w32(raw, 0x5e4, r32(raw + 0x5e4) | 0x08000000u);
+    for (unsigned i = 0; i < s->count; i++) {
+      uint8_t *child = p + s->pairs[i].original_offset;
+      memset(child + 0x5a, 0, 4);
+    }
+    if (p[0xedc] & 1u) {
+      p[0xed4] = 0;
+      w16(p, 0x50, 2);
+      break;
+    }
+    /* 1602DC..160330: Start arg0 waits for fade state bit2. Do not
+   * advance the fade here: the outer scene draws/ticks it exactly once. */
+    if (!p[0xed4]) {
+      if (!fade || !fade_context)
+        return child_stop(f, 0x307208, GH_CHILD_UNSUPPORTED);
+      if (gh_screen_fade_start_00307208(fade, fade_context, 0, 10, 0, 0, 0xff000000u, 15))
+        return child_stop(f, 0x307208, GH_CHILD_UNSUPPORTED);
+      p[0xed4]++;
+    }
+    if (!fade)
+      return child_stop(f, 0x307718, GH_CHILD_UNSUPPORTED);
+    if (gh_screen_fade_status_00307718(fade) & 4u) {
+      p[0xed4] = 0;
+      w16(p, 0x50, 2);
+    }
+    break;
+  case 2:
+    /* 160388..1603A8 calls Init before the first Move. A suspended
+   * resource read must not advance state or run the trailing alpha step. */
+    if (active) {
+      if (active->kind)
+        return child_stop(f, 0x1601d8, GH_CHILD_UNSUPPORTED);
+      if (!b->id_runtime)
+        return child_stop(f, 0x164f30, GH_CHILD_UNSUPPORTED);
+      return gh_game_children_pause_init_00164f30(s, b, f);
+    }
+    w16(p, 0x50, 3);
+    break;
+  case 3:
+    w16(p, 0x50, 4);
+    break;
+  case 5:
+    if (!(r32(raw + 0x5dc) & 0x100000u) && active)
+      return child_stop(f, 0x1601d8, GH_CHILD_UNSUPPORTED);
+    break;
+  case 7:
+    if (r32(p + 0x4c) == 0xb)
+      work->flags |= 0x8000;
+    if (active)
+      return child_stop(f, 0x1601d8, GH_CHILD_UNSUPPORTED);
+    w32(p, 0x48, r32(p + 0x4c));
+    break;
+  case 9:
+    if (active)
+      return child_stop(f, 0x1601d8, GH_CHILD_UNSUPPORTED);
+    w32(raw, 0x5e0, r32(p + 0xee4));
+    w32(p, 0x48, UINT32_MAX);
+    w16(p, 0x50, 0x15);
+    break;
+  default:
+    if (state < 0x16)
+      return child_stop(f, 0x1601d8, GH_CHILD_UNSUPPORTED);
+    break; /* actualout-of-range state also visits160C48 */
+  }
+  e = gh_game_children_alpha_step_00160c48(s, f);
+  if (e)
+    return e;
+  if (work->flags & 0x20000u)
+    return gh_game_children_depth_clear_002c7850(submit, context, f);
+  return GH_CHILD_OK;
 }
 
 gh_child_status gh_game_children_cover_00160d50(const gh_game_children*s,gh_render_draw_env*env,gh_child_cover_submit submit,void*context,uint32_t*f){
@@ -256,6 +361,390 @@ gh_child_status gh_game_children_save_map_open_00160020(gh_game_children *s,
     const gh_save_map_bindings *b,int *started,uint32_t *frontier)
 {
     return gh_game_children_save_map_open_variant_00160020(s,b,2,started,frontier);
+}
+
+/* Actual161500 ->2ACFA8 ->200CB0/201160, then164FB0 ->2ACCF8.
+ * The localized IDD is a complete resource, not an additive overlay: the
+ * matched2ACFA8 chooses US when present and otherwise the base filename.
+ * The caller retains164F30's prior1615D0/bank1:12 initialization ordering.
+ * Outer scene pumps DVD; waiting here never claims the child Init finished. */
+gh_child_status gh_game_children_pause_resource_00161500(gh_game_children *s, const gh_save_map_bindings *b,
+                                                         int *ready, uint32_t *frontier)
+{
+  if (frontier)
+    *frontier = 0;
+  if (!s || !b || !ready || !b->work)
+    return GH_CHILD_ARGUMENT;
+  *ready = 0;
+  if (!b->dvd || !b->dvd->disc || !b->subscreen_heap || !b->manager || b->work->language != 1)
+    return child_stop(frontier, 0x161500, GH_CHILD_UNSUPPORTED);
+  if (s->count != 9 || r32(s->bytes + 0x48) != 0 || r16(s->bytes + 0x50) != 2)
+    return child_stop(frontier, 0x164f30, GH_CHILD_UNSUPPORTED);
+  if (s->pause_job &&
+      (s->pause_dvd != b->dvd || s->pause_heap != b->subscreen_heap || s->pause_manager != b->manager))
+    return child_stop(frontier, 0x161500, GH_CHILD_UNSUPPORTED);
+  if (!s->pause_job) {
+    if (b->manager->pair[4].bound)
+      return child_stop(frontier, 0x2accf8, GH_CHILD_UNSUPPORTED);
+    size_t index;
+    gh_disc_error error = gh_disc_find(b->dvd->disc, "id/local/US/idsubscrmenu_US.idd", &index);
+    if (error != GH_DISC_OK && error != GH_DISC_NOT_FOUND)
+      return child_stop(frontier, 0x2acfa8, GH_CHILD_UNSUPPORTED);
+    s->pause_local = error == GH_DISC_OK;
+    const char *path = s->pause_local ? "id/local/US/idsubscrmenu_US.idd" : "id/idsubscrmenu.idd";
+    gh_disc_entry file;
+    if ((!s->pause_local && gh_disc_find(b->dvd->disc, path, &index) != GH_DISC_OK) ||
+        gh_disc_entry_at(b->dvd->disc, index, &file) != GH_DISC_OK || !file.size || file.size > SIZE_MAX)
+      return child_stop(frontier, 0x200cb0, GH_CHILD_UNSUPPORTED);
+    s->pause_job = gh_dvd_read_alloc(b->dvd, path, &s->pause_asset, b->subscreen_heap, 0, 0, 0, 0);
+    if (!s->pause_job)
+      return child_stop(frontier, 0x200cb0,
+                        b->dvd->last_error == GH_DVD_MEMORY ? GH_CHILD_MEMORY : GH_CHILD_UNSUPPORTED);
+    s->pause_asset_size = (size_t)file.size;
+    s->pause_dvd = b->dvd;
+    s->pause_heap = b->subscreen_heap;
+    s->pause_manager = b->manager;
+    /* Retain the guest-width job ID, but keep its data pointer native. */
+    w32(s->bytes + 0x60, 0x54, s->pause_job);
+    return GH_CHILD_OK;
+  }
+  if (gh_dvd_check(b->dvd, s->pause_job))
+    return GH_CHILD_OK;
+  if ((b->dvd->failed_id == s->pause_job && b->dvd->last_error == GH_DVD_IO) || !s->pause_asset.pointer ||
+      !s->pause_asset_size)
+    return child_stop(frontier, 0x201160, GH_CHILD_UNSUPPORTED);
+  if (!s->pause_bound) {
+    if (b->manager->pair[4].bound)
+      return child_stop(frontier, 0x2accf8, GH_CHILD_UNSUPPORTED);
+    const gh_bundle_entry data = {.bytes = s->pause_asset.pointer, .size = s->pause_asset_size};
+    /* Restore the unbound pair if2ACCF8 rejects either table, so malformed
+         * data cannot leave a partially published bank4. */
+    gh_id_pair old = b->manager->pair[4];
+    if (gh_id_set_data_002accf8(b->manager, 4, &data) != GH_MENU_OK) {
+      b->manager->pair[4] = old;
+      return child_stop(frontier, 0x2accf8, GH_CHILD_UNSUPPORTED);
+    }
+    s->pause_pair = b->manager->pair[4];
+    s->pause_bound = 1;
+  }
+  const gh_id_pair *pair = &b->manager->pair[4];
+  if (!pair->bound || pair->data.bytes != s->pause_pair.data.bytes ||
+      pair->data.size != s->pause_pair.data.size ||
+      pair->texture_data.bytes != s->pause_pair.texture_data.bytes ||
+      pair->texture_data.size != s->pause_pair.texture_data.size)
+    return child_stop(frontier, 0x2accf8, GH_CHILD_UNSUPPORTED);
+  *ready = 1;
+  return GH_CHILD_OK;
+}
+
+/* Actual164F30 through the delay-slot store16514C. Native pointers stay
+ * in sidecars; the four original cache ranges contain no truncated pointers. */
+static gh_child_status pause_cache(gh_game_children *s, const gh_save_map_bindings *b, unsigned base_index,
+                                   gh_id_entry **out, unsigned count, int restore, uint32_t *frontier)
+{
+  gh_id_base *base = &s->bases[base_index];
+  for (unsigned i = 0; i < count; i++) {
+    int fallback = 0;
+    gh_id_entry *entry;
+    if (gh_id_base_get_work_002aa410(b->id_runtime, base, (int)i, &entry, &fallback) != GH_ID_OK ||
+        fallback)
+      return child_stop(frontier, 0x2aa410, GH_CHILD_UNSUPPORTED);
+    if (restore && gh_id_entry_restore_source_002aa2d0(base, entry) != GH_ID_OK)
+      return child_stop(frontier, 0x2aa2d0, GH_CHILD_UNSUPPORTED);
+    out[i] = entry;
+  }
+  return GH_CHILD_OK;
+}
+gh_child_status gh_game_children_pause_init_00164f30(gh_game_children *s, const gh_save_map_bindings *b,
+                                                     uint32_t *frontier)
+{
+  if (frontier)
+    *frontier = 0;
+  if (!s || !b || !b->work)
+    return GH_CHILD_ARGUMENT;
+  if (s->count != 9 || r32(s->bytes + 0x48) != 0 || r16(s->bytes + 0x50) != 2)
+    return child_stop(frontier, 0x164f30, GH_CHILD_UNSUPPORTED);
+  if (!b->id_runtime)
+    return child_stop(frontier, 0x2a9ea0, GH_CHILD_UNSUPPORTED);
+  uint8_t *p = s->bytes + 0x60;
+  int original = 0;
+  gh_id_base *main = &s->bases[0], *secondary = &s->bases[1], *common = &s->bases[2], *last = &s->bases[3];
+  if (s->pause_init_phase &&
+      (s->pause_runtime != b->id_runtime ||
+       (s->pause_job &&
+        (s->pause_dvd != b->dvd || s->pause_heap != b->subscreen_heap || s->pause_manager != b->manager))))
+    return child_stop(frontier, 0x164f30, GH_CHILD_UNSUPPORTED);
+  if (!s->pause_init_phase) {
+    s->pause_runtime = b->id_runtime;
+    w32(p, 0x68, r32((const uint8_t *)b->work + 0x5d8));
+    w32(p, 0x6c, r32((const uint8_t *)b->work + 0x5e0));
+    s->pause_init_phase = 1;
+  }
+  if (s->pause_init_phase == 1) {
+    if (gh_id_base_initialize_002a9ea0(b->id_runtime, common, 1, 12, NULL, NULL, &original) != GH_ID_OK ||
+        original != 1)
+      return child_stop(frontier, common->first_unported ? common->first_unported : 0x2a9ea0,
+                        GH_CHILD_UNSUPPORTED);
+    s->pause_init_phase = 2;
+  }
+  if (s->pause_init_phase == 2) {
+    if (gh_id_base_restart_anim(common, NULL, NULL) != GH_ID_OK)
+      return child_stop(frontier, common->first_unported ? common->first_unported : 0x2abbe8,
+                        GH_CHILD_UNSUPPORTED);
+    s->pause_init_phase = 3;
+  }
+  if (s->pause_init_phase == 3) {
+    int ready = 0;
+    gh_child_status e = gh_game_children_pause_resource_00161500(s, b, &ready, frontier);
+    if (e || !ready)
+      return e;
+    s->pause_init_phase = 4;
+  }
+  gh_id_base *ordered[] = {main, secondary, last};
+  while (s->pause_init_phase >= 4 && s->pause_init_phase < 7) {
+    unsigned i = s->pause_init_phase - 4;
+    gh_id_base *base = ordered[i];
+    if (gh_id_base_initialize_002a9ea0(b->id_runtime, base, 4, (int)i, NULL, NULL, &original) != GH_ID_OK ||
+        original != 1)
+      return child_stop(frontier, base->first_unported ? base->first_unported : 0x2a9ea0,
+                        GH_CHILD_UNSUPPORTED);
+    s->pause_init_phase++;
+  }
+  if (s->pause_init_phase == 7) {
+    if (gh_packed_message_bind(main, b->manager, b->font, b->packed, b->language, b->work->language, 4, 3,
+                               &original) != GH_ID_OK ||
+        original != 1)
+      return child_stop(frontier, 0x2a9f30, GH_CHILD_UNSUPPORTED);
+    s->pause_init_phase = 8;
+  }
+  while (s->pause_init_phase >= 8 && s->pause_init_phase < 11) {
+    unsigned i = s->pause_init_phase - 8;
+    gh_id_base *base = ordered[i];
+    if (gh_id_base_restart_anim(base, NULL, NULL) != GH_ID_OK)
+      return child_stop(frontier, base->first_unported ? base->first_unported : 0x2abbe8,
+                        GH_CHILD_UNSUPPORTED);
+    if (i)
+      base->hide = 1;
+    s->pause_init_phase++;
+  }
+  if (s->pause_init_phase == 11) {
+    w32(p, 0x60, 0);
+    gh_child_status e = pause_cache(s, b, 0, s->pause_main_entries, 31, 0, frontier);
+    if (e)
+      return e;
+    e = pause_cache(s, b, 1, s->pause_secondary_entries, 10, 1, frontier);
+    if (e)
+      return e;
+    e = pause_cache(s, b, 2, s->pause_common_entries, 19, 1, frontier);
+    if (e)
+      return e;
+    e = pause_cache(s, b, 3, s->pause_last_entries, 6, 1, frontier);
+    if (e)
+      return e;
+    for (unsigned i = 1; i <= 4; i++)
+      s->pause_secondary_entries[i]->flags |= UINT32_C(0x08000000);
+    s->pause_init_phase = 12;
+  }
+  if (s->pause_init_phase == 12) {
+    /* 1FA010 uses the canonical mutable save; its level-four result is
+         * folded to three, level-five to four, then converted to zero-based. */
+    if (!b->save.bytes || b->save.size < GH_CORE_SAVE_BYTES)
+      return child_stop(frontier, 0x1fa010, GH_CHILD_UNSUPPORTED);
+    if (!b->player || !b->player->view.bytes || b->player->view.size < 0x54c)
+      return child_stop(frontier, 0x2db6b0, GH_CHILD_UNSUPPORTED);
+    int16_t hp;
+    uint32_t pc = 0;
+    if (gh_title_player_read_vitality(&b->player->view, &hp, &pc) != GH_PLAYER_OK)
+      return child_stop(frontier, pc ? pc : 0x1651a8, GH_CHILD_UNSUPPORTED);
+    int16_t maximum = (int16_t)r16(b->player->view.bytes + 0x548);
+    if (maximum <= 0)
+      return child_stop(frontier, 0x1651cc, GH_CHILD_UNSUPPORTED);
+    if (!b->heat)
+      return child_stop(frontier, 0x2a9c98, GH_CHILD_UNSUPPORTED);
+    float heatmax, heatcurrent;
+    memcpy(&heatmax, b->heat, 4);
+    memcpy(&heatcurrent, b->heat + 4, 4);
+    if (!isfinite(heatmax) || heatmax < 0 || !isfinite(heatcurrent))
+      return child_stop(frontier, 0x2a9c98, GH_CHILD_UNSUPPORTED);
+    int32_t save_maximum = (int32_t)r32(b->save.bytes + 0x80);
+    /* Existing cockpit numeric domain for exact integer->binary32. */
+    if (save_maximum < -16777216 || save_maximum > 16777216)
+      return child_stop(frontier, 0x1fac80, GH_CHILD_UNSUPPORTED);
+    unsigned level;
+    if (gh_core_save_game_level_001fa010(b->save, b->boot_elf, b->boot_elf_bytes, &level) || !level ||
+        level > 5)
+      return child_stop(frontier, 0x1fa010, GH_CHILD_UNSUPPORTED);
+    if (level == 4)
+      level = 3;
+    else if (level == 5)
+      level = 4;
+    level--;
+    fenv_t env;
+    if (feholdexcept(&env))
+      return child_stop(frontier, 0x1651cc, GH_CHILD_UNSUPPORTED);
+    if (fesetround(FE_TONEAREST)) {
+      (void)fesetenv(&env);
+      return child_stop(frontier, 0x1651cc, GH_CHILD_UNSUPPORTED);
+    }
+    volatile float hp_ratio = (float)hp / (float)maximum;
+    volatile float heat_ratio = heatmax == 0 ? 0.0f : heatcurrent / heatmax;
+    volatile float life_delta = (float)save_maximum - 100.0f;
+    volatile float life_fraction = life_delta / 260.0f;
+    float life_multiplier;
+    uint32_t bits = 0x40266666u;
+    memcpy(&life_multiplier, &bits, 4);
+    volatile float life_product = life_fraction * life_multiplier;
+    volatile float life_scale = life_product + 1.0f;
+    volatile float heat_delta = heatmax - 120.0f;
+    volatile float heat_fraction = heat_delta / 150.0f;
+    volatile float heat_product = heat_fraction * 1.25f;
+    volatile float heat_scale = heat_product + 1.0f;
+    volatile float secondary_y = s->pause_secondary_entries[0]->pos_y - 60.0f;
+    volatile float common_y = s->pause_common_entries[6]->pos_y - 60.0f;
+    volatile float last_y = s->pause_last_entries[0]->pos_y - 60.0f;
+    int numeric_ok = isfinite(hp_ratio) && isfinite(heat_ratio) && isfinite(life_scale) &&
+                     isfinite(heat_scale) && isfinite(secondary_y) && isfinite(common_y) &&
+                     isfinite(last_y);
+    if (fesetenv(&env) || !numeric_ok)
+      return child_stop(frontier, 0x1651cc, GH_CHILD_UNSUPPORTED);
+    gh_id_entry **secondary = s->pause_secondary_entries, **last = s->pause_last_entries;
+    secondary[level + 1]->flags &= ~UINT32_C(0x08000000);
+    secondary[6]->scale_x = hp_ratio;
+    secondary[7]->scale_x = heat_ratio;
+    if (b->heat[0x10]) {
+      secondary[8]->flags &= ~UINT32_C(0x08000000);
+      secondary[8]->scale_x = heat_ratio;
+    } else {
+      float full_threshold;
+      bits = 0x3f7ff972u;
+      memcpy(&full_threshold, &bits, 4);
+      if (heat_ratio > full_threshold)
+        secondary[8]->flags &= ~UINT32_C(0x08000000);
+      else
+        secondary[7]->color_base = heatcurrent >= 240.0f   ? 0x80808080u
+                                   : heatcurrent >= 120.0f ? 0x804e6060u
+                                                           : 0x80744042u;
+    }
+    for (unsigned i = 2; i <= 4; i++)
+      last[i]->flags |= UINT32_C(0x08000000);
+    if (level == 3) {
+      last[1]->flags &= ~UINT32_C(0x08000000);
+      last[5]->flags |= UINT32_C(0x08000000);
+      if (hp_ratio < .8f)
+        last[2]->flags &= ~UINT32_C(0x08000000);
+      if (hp_ratio < .5f)
+        last[3]->flags &= ~UINT32_C(0x08000000);
+      if (hp_ratio < .25f)
+        last[4]->flags &= ~UINT32_C(0x08000000);
+    } else {
+      /* Original entry+84 is its integer seed, not f80 or message90. */
+      last[5]->seed = level + 1;
+      last[5]->flags &= ~UINT32_C(0x08000000);
+      last[1]->flags |= UINT32_C(0x08000000);
+    }
+    unsigned owned = 0, capacity = b->save.bytes[0x156];
+    /* 1FABB0 runs BEFORE 1FAEE0 may force capacity to six. */
+    for (unsigned i = 0; i < 6 && i < capacity; i++)
+      if (b->save.bytes[0xa8 + i])
+        owned++;
+    for (unsigned i = 0; i < 6; i++) {
+      if (i < owned)
+        s->pause_common_entries[i]->flags &= ~UINT32_C(0x08000000);
+      else
+        s->pause_common_entries[i]->flags |= UINT32_C(0x08000000);
+      if (r32((const uint8_t *)b->work + 0x598) & 0x08000000u)
+        b->save.bytes[0x156] = 6;
+      capacity = b->save.bytes[0x156];
+      if (i < capacity)
+        s->pause_common_entries[i + 7]->flags &= ~UINT32_C(0x08000000);
+      else
+        s->pause_common_entries[i + 7]->flags |= UINT32_C(0x08000000);
+    }
+    secondary[0]->pos_y = secondary_y;
+    s->pause_common_entries[6]->pos_y = common_y;
+    last[0]->pos_y = last_y;
+    secondary[5]->scale_x = life_scale;
+    secondary[9]->scale_x = heat_scale;
+    w32(p, 0x298, 0);
+    s->pause_init_phase = 13;
+  }
+  /* 166540 uses a second DVD allocation, separate from the ID data.
+     * A pending read retains the completed gauges and the same native owner. */
+  if (s->pause_init_phase == 13) {
+    if (!s->pause_photo_job) {
+      s->pause_photo_job = gh_dvd_read_alloc(b->dvd, "id/photo/orivia_tex001.tm2", &s->pause_photo,
+                                             b->subscreen_heap, 0, 0, 0, 0);
+      if (!s->pause_photo_job)
+        return child_stop(frontier, 0x200cb0,
+                          b->dvd->last_error == GH_DVD_MEMORY ? GH_CHILD_MEMORY : GH_CHILD_UNSUPPORTED);
+      w32(p, 0x29c, s->pause_photo_job);
+      return GH_CHILD_OK;
+    }
+    if (gh_dvd_check(b->dvd, s->pause_photo_job))
+      return GH_CHILD_OK;
+    if (b->dvd->failed_id == s->pause_photo_job || !s->pause_photo.pointer)
+      return child_stop(frontier, 0x201160, GH_CHILD_UNSUPPORTED);
+    p[0x2a2] = p[0x2a0] = p[0x2a1] = 0;
+    s->pause_main_entries[22]->message = 0x2005;
+    s->pause_main_entries[19]->seed = 0;
+    uint8_t *work = (uint8_t *)b->work;
+    w32(work, 0x5e0, r32(work + 0x5e0) | UINT32_C(0xfe200000));
+    s->pause_init_phase = 14;
+  }
+  if (s->pause_init_phase == 14) {
+    if (!b->stage || gh_stage_skills_initialize(&b->stage->skills, b->stage->core_bin,
+                                                b->stage->core_bin_bytes, b->work, b->save) != GH_STAGE_OK)
+      return child_stop(frontier, 0x2c8ef8, GH_CHILD_UNSUPPORTED);
+    s->pause_init_phase = 15;
+  }
+  /* Init returned. 1603A4 calls the child's first Move on this same tick. */
+  return child_stop(frontier, 0x165638, GH_CHILD_UNSUPPORTED);
+}
+
+/* Native shutdown, including a cancelled DVD or partially constructed
+ * menu. In-game vtable Quit is a separate call. Unwind in pool LIFO order. */
+gh_child_status gh_game_children_pause_dispose(gh_game_children *s)
+{
+  if (!s)
+    return GH_CHILD_ARGUMENT;
+  if (!s->pause_init_phase && !s->pause_job)
+    return GH_CHILD_OK;
+  if (s->pause_photo_job && gh_dvd_check(s->pause_dvd, s->pause_photo_job) &&
+      !gh_dvd_cancel(s->pause_dvd, s->pause_photo_job))
+    return GH_CHILD_UNSUPPORTED;
+  if (s->pause_photo.pointer && gh_heap_release(s->pause_heap, s->pause_photo) != GH_MEM_OK)
+    return GH_CHILD_MEMORY;
+  s->pause_photo = (gh_r207_allocation){0};
+  s->pause_photo_job = 0;
+  if (s->pause_job && gh_dvd_check(s->pause_dvd, s->pause_job) &&
+      !gh_dvd_cancel(s->pause_dvd, s->pause_job))
+    return GH_CHILD_UNSUPPORTED;
+  if (s->pause_bound) {
+    const gh_id_pair *pair = &s->pause_manager->pair[4];
+    if (!pair->bound || pair->data.bytes != s->pause_pair.data.bytes ||
+        pair->texture_data.bytes != s->pause_pair.texture_data.bytes)
+      return GH_CHILD_UNSUPPORTED;
+  }
+  const unsigned order[] = {3, 1, 0, 2};
+  for (unsigned i = 0; i < 4; i++) {
+    gh_id_base *base = &s->bases[order[i]];
+    int released, reclaimed;
+    if (base->entries &&
+        gh_id_base_release_002aa078(s->pause_runtime, base, &released, &reclaimed) != GH_ID_OK)
+      return GH_CHILD_UNSUPPORTED;
+  }
+  if (s->pause_bound) {
+    s->pause_manager->pair[4] = (gh_id_pair){0};
+    s->pause_bound = 0;
+  }
+  if (s->pause_asset.pointer && gh_heap_release(s->pause_heap, s->pause_asset) != GH_MEM_OK)
+    return GH_CHILD_MEMORY;
+  s->pause_asset = (gh_r207_allocation){0};
+  s->pause_pair = (gh_id_pair){0};
+  s->pause_job = 0;
+  s->pause_runtime = NULL;
+  s->pause_init_phase = 0;
+  return GH_CHILD_OK;
 }
 
 static gh_child_status save_map_resource(gh_game_children *s,const gh_save_map_bindings *b,

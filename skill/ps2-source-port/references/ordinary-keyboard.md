@@ -274,3 +274,26 @@ and reject the same slot after it has been recycled.
 落空的种子，核对抽数、血量、冷却和动作。诊断版可以强制触发罕见分支，
 单独记录程序哈希和结果，正式版再用原输入跑一遍。特效和声音在创建时
 核对来源，换动作后仍应继续，槽位回收后要拒绝旧引用。
+
+### Testing a pause menu during play / 战斗中的暂停菜单测试
+
+Send Start through the normal input device. Record the fade, resource
+requests, initialization, first menu update, first visible draw, input
+and return to play separately. A fully opaque fade can hide a missing
+draw or a failed load.
+
+When an original blocking read becomes asynchronous, suspend the caller
+at that read. Let the outer scene advance the fade and pump I/O once.
+Poll twice without pumping, cancel each read in a separate run, then
+verify that a normal run still works. Check the job ID, backing bytes,
+runtime owner and heap use. Ensure a retry cannot move a gauge twice,
+spend another random draw or replace a live resource. Keep native
+pointers outside 32-bit game fields. Check the real menu IDs and reject
+a shared fallback before editing any entry.
+
+用正常输入按 Start，分别记录淡出、资源读取、初始化、首次更新、首次绘制、
+输入和返回游戏。全黑时也可能已经完成淡出，但菜单尚未显示。
+把原来的阻塞读取接成异步时，外层每帧只推进一次淡出和读取。暂停推进后
+连续轮询两次，再分别在每个读取点取消，最后检查正常加载。核对任务编号、
+资源归属和堆用量，防止重入时重复偏移界面、消耗随机数或替换有效资源。
+原生指针单独存放，修改界面元素前先排除共用的后备条目。

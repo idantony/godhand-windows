@@ -32,7 +32,13 @@ typedef struct {
     void *sound_context;
     struct gh_game_cockpit *cockpit;
     const uint8_t *heat;
+    const void *boot_elf;
+    size_t boot_elf_bytes;
+    struct gh_stage_case1 *stage;
 } gh_save_map_bindings;
+gh_child_status gh_game_children_bound_move_001601d8(gh_game_children *,const gh_save_map_bindings *,
+    gh_child_cover_submit,void *context,uint32_t *frontier);
+gh_child_status gh_game_children_pause_dispose(gh_game_children *);
 typedef struct {
     gh_id_base *base;
     uint16_t chapter_message,selected,target,exit_kind;
@@ -53,6 +59,15 @@ gh_child_status gh_game_children_save_map_route_quads(const gh_game_children *,
 gh_child_status gh_game_children_open_00160020(gh_game_children *,gh_boot_work *,
  gh_game_title_player *,unsigned kind,uint8_t selection,uint8_t argument,
  int *started,uint32_t *frontier);
+
+/* Pause164F30's DVD resource/bank4 phase only. On ready, the caller must
+ * continue the original child wrappers/packed text at164FBC; no Move or
+ * manager state is acknowledged here. Uses the existing shared bindings. */
+gh_child_status gh_game_children_pause_resource_00161500(gh_game_children *, const gh_save_map_bindings *,
+                                                         int *ready, uint32_t *frontier);
+/* A pending DVD read returns OK. Keep state 2 until the first Move returns. */
+gh_child_status gh_game_children_pause_init_00164f30(gh_game_children *, const gh_save_map_bindings *,
+                                                     uint32_t *frontier);
 
 gh_child_status gh_game_children_save_map_open_variant_00160020(gh_game_children *,
     const gh_save_map_bindings *,unsigned variant,int *started,uint32_t *frontier);

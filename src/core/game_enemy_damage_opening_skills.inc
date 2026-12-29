@@ -2,7 +2,7 @@
  * belong to the interrupted actor and remain bound until Move accepts
  * the reaction. Validate the incoming, debit and paid ledgers separately.
  * The published Take survives a change in the player's selected skill. */
-enum opening_skill_stage { OPENING_NEW, OPENING_DEBIT, OPENING_PAID, OPENING_REACTION };
+enum opening_skill_stage { OPENING_NEW, OPENING_DEBIT, OPENING_PAID, OPENING_REACTION, OPENING_REFUND };
 static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player_view *player,
                               unsigned effect, enum opening_skill_stage stage)
 {
@@ -38,13 +38,34 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
   /* An active strike can overlap the same actor again once 54C has
      * expired. 20A524 refreshes 17AC immediately before 28FB88. */
   const unsigned maximum = half(p + 0x548);
+  const unsigned seq = half(p + 0x3ac);
+  const int attack = word(p + 0x16d0) == 0x04200002u && word(p + 0x16d4) == 0x08000400u &&
+                     (stage == OPENING_REACTION || state == 0x11500u) && !(seq & ~0x8d0u) &&
+                     (arena_motion_sample_flags(m, p, 0x6a4, 10, m->flags, 5, seq) ||
+                      arena_motion_sample_flags(m, p, 0x6b0, 10, m->flags, 6, seq));
+  /* 20A524 replaces the last loss with the current HP before the
+   * next debit. A light strike can precede the directional hit. */
+  const int after_light = attack && effect == 0x2d && paid == 3;
+  /* 20B140 performs the selector probe even when 20CC1C will
+   * decline this effect. The pending 7C cue already owns the refund. */
+  const int guard = effect == 0x19 && word(p + 0x16d0) == 0x04202402u && word(p + 0x16d4) == 0x08000000u &&
+                    registered_em03_guard_sample(enemy, p) && number(p + 0x173c) > 0 &&
+                    !word(player->bytes + 0x5fc);
+  if (stage == OPENING_REFUND)
+    return guard && state == 0x01006900u && paid == damage && hp == saved && saved > damage;
+  if (guard && state == 0x01016900u && stage < OPENING_PAID)
+    return hp > damage && paid == damage && saved == hp;
+  /* A blocked 19 has 17AC == live HP and retains its incoming
+   * power. The next real strike may interrupt the following 21A538. */
+  if (attack && effect == 0x19 && stage < OPENING_PAID && hp < maximum && saved == hp && paid == damage)
+    return hp > damage && word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8);
   if (stage < OPENING_PAID) {
     if (hp <= damage)
       return 0;
     if (hp == maximum) {
       if (paid || saved != (stage == OPENING_DEBIT ? hp : 0))
         return 0;
-    } else if (paid != damage || saved != (stage == OPENING_DEBIT ? hp : hp + paid) || hp + paid > maximum)
+    } else if ((!after_light && paid != damage) || saved != (stage == OPENING_DEBIT ? hp : hp + paid) || hp + paid > maximum)
       return 0;
   } else if (saved != hp + damage || saved > maximum || paid != damage)
     return 0;
@@ -53,9 +74,12 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
                                              : effect == 0xf ? 0x301u
                                                              : 1u))
     return 0;
+  if (guard && (state==0x16900u||state==0x01016900u) && stage!=OPENING_REACTION)
+     return 1;
   if (m->blend_frames == 2) {
-    if (word(p + 0x16d0) != 0x04000002u || word(p + 0x16d4) != 0x08000000u || paid != damage ||
-        (stage < OPENING_PAID ? hp : saved) >= maximum)
+    if ((word(p + 0x16d0) != 0x04000002u &&
+         !((effect == 0x2d || effect == 0x19) && word(p + 0x16d0) == 0x04200002u)) ||
+        word(p + 0x16d4) != 0x08000000u || paid != damage || (stage < OPENING_PAID ? hp : saved) >= maximum)
       return 0;
     if (effect == 0x2d && (stage == OPENING_REACTION || state == 0x10001u))
       return arena_motion_sample(m, p, 0x774, 2, 0, 0) || arena_motion_sample(m, p, 0x77c, 2, 0, 0);
@@ -66,11 +90,19 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
     }
     return 0;
   }
+  if(attack&&(effect==0x2d||effect==0x19))return 1;
   if ((stage < OPENING_PAID ? hp : saved) != maximum)
     return 0;
+  if (attack && (effect == 8 || effect == 0xf))
+    return 1;
   if (effect == 0xf)
-    return (stage == OPENING_REACTION || state == 0x11500u) && word(p + 0x16d0) == 0x04200002u &&
-           word(p + 0x16d4) == 0x08000400u && arena_motion_sample(m, p, 0x6b0, 10, 6, 0x80);
+    return 0;
+  if (effect == 8 && (stage == OPENING_REACTION || state == 0x10000u) && word(p + 0x16d0) == 0x04000402u &&
+      word(p + 0x16d4) == 0x08000000u && arena_motion_sample_flags(m, p, 0x648, 10, m->flags, 0, 0))
+    return 1;
+  if (effect == 8 && (stage == OPENING_REACTION || state == 0x14b00u) && word(p + 0x16d0) == 0x04200002u &&
+      word(p + 0x16d4) == 0x08000400u && arena_motion_sample_flags(m, p, 0x7cc, 10, m->flags, 2, 0))
+    return 1;
   return (stage == OPENING_REACTION || state == 0x16b00u) && word(p + 0x16d0) == 0x04008400u &&
          word(p + 0x16d4) == 0x08000000u && arena_motion_sample(m, p, 0x3cc, 10, 0, 0);
 }

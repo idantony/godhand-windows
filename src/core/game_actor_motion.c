@@ -1443,7 +1443,9 @@ static int registered_arena_md1_parameters(const gh_actor_motion_bindings *b, si
    * owners issue the same mirrored locomotion and attack rows from EM02. */
   const int opening =
       b && b->work && b->work->room == 0x100 && flags == 2 && gh_opening_unarmed_md1(b) &&
-      (half(b->model->root.bytes + 0x2f4) <= 0x900 || half(b->model->root.bytes + 0x2f4) == 0x1500);
+      (half(b->model->root.bytes + 0x2f4) <= 0x900 || half(b->model->root.bytes + 0x2f4) == 0x1500 ||
+       half(b->model->root.bytes+0x2f4)==0x4b00||
+       half(b->model->root.bytes+0x2f4)==0x6b00||half(b->model->root.bytes+0x2f4)==0x6c00);
   if ((!opening && !registered_arena_md1_resource(b)) ||
       !gh_enemy_entry_model_has_registered_resource(b->model) || b->model->root.size <= 0x17c3 || start)
     return 0;
@@ -1490,6 +1492,9 @@ static int registered_arena_md1_parameters(const gh_actor_motion_bindings *b, si
         }
         return 0;
       }
+    } else if (opening&&state==0x4b00&&!variant&&phase<=1) {
+      /* 23566C opens the approach with the current facing. */
+      row=0x7cc;
     } else if (state == 0x1500 && !variant && phase <= 1) {
       /*21A538's unarmed MD1 close/far set; rank5 uses the alternate
     * SEQ only on6A4/6DC/6F4. Selection stays with21A538. */

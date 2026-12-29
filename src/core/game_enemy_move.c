@@ -3340,9 +3340,12 @@ static int r100_om307_getup_owner(const gh_enemy202_move *s, const uint8_t *p, i
                                                              row + 4, 0, flip ? 3 : 10, 2u * p[0x17c3], 1);
   }
   const gh_actor_motion *m = s->runtime.motion;
-  return p[0x436] && m->motion.frames == 29 && m->sequence_time == 28.0f &&
-         word(p + 0x430) == bits(28.0f) && completed_interval_sample(m, p, 2) &&
-         completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) && bound_recovery_row(s, 0x5c0);
+  const int wall = word(p + 0x17b4) == 25;
+  const unsigned frames = wall ? 11u : 29u;
+  return p[0x436] && m->motion.frames == frames && m->sequence_time == (float)(frames - 1) &&
+         word(p + 0x430) == bits(m->sequence_time) && completed_interval_sample(m, p, 2) &&
+         completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
+         bound_recovery_row(s, wall ? 0x584 : 0x5c0);
 }
 
 static int r100_om307_landing_owner(const gh_enemy202_move *s,const uint8_t *p)

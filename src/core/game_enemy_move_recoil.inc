@@ -2186,9 +2186,21 @@ static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
     }
     if(word(p+0x564)==0x203){
         if(!attached_air_owner(s,p))return 0;
-        if(!p[0x2f6]&&gh_opening_escape_resource(&s->runtime.motion->b))
-           return !p[0x436]&&!half(p+0x3ac)&&completed_registered_motion_call(s,0,10,0)&&
-               bound_recovery_row(s,0x3cc);
+        if (!p[0x2f6] && gh_opening_escape_resource(&s->runtime.motion->b)) {
+          /* 20DCBC has replaced the action, but the issued clip and
+            * its last sampled flags survive until the escape binds. */
+          const gh_actor_motion *m = s->runtime.motion;
+          const unsigned seq = half(p + 0x3ac);
+          if (p[0x436] || !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]))
+            return 0;
+          if (!seq && (bound_recovery_row(s, 0x3cc) || bound_recovery_row(s, 0x648)))
+            return completed_interval_sample(m, p, 0);
+          if (!seq && bound_recovery_row(s, 0x7cc))
+            return completed_interval_sample(m, p, 2);
+          return !(seq & ~0x8d0u) &&
+                 ((bound_recovery_row(s, 0x6a4) && completed_interval_sample(m, p, 5)) ||
+                  (bound_recovery_row(s, 0x6b0) && completed_interval_sample(m, p, 6)));
+        }
         if(p[0x2f6])return gh_actor_motion_bound_em00_air_recovery(s->runtime.motion);
         const gh_actor_motion *m=s->runtime.motion;
         float next;
