@@ -416,7 +416,7 @@ static int r700_wave_wall_getup_source(const gh_enemy202_move *s, const uint8_t 
          gh_r700_em26_take19_resource(&s->runtime.motion->b) &&
          registered_stage6_owner_mirror(s, p, p[0x17c3]) && registered_own_motion_resource(s) &&
          !invalid_registered_motion_witness(s) && positive_hp(p) && p[0x17c3] <= 1 && !p[0x2f7] &&
-         s->enemy->r700_wall19.valid && gh_enemy_late_boss_19_retained(s->enemy, s->player) &&
+         s->enemy->wall_hit.valid && gh_enemy_late_boss_19_retained(s->enemy, s->player) &&
          !word(p + 0x6ec) && !word(p + 0x6f0) && !s->runtime.timers->held && !s->runtime.timers->loose &&
          !s->runtime.timers->room_weapon_handle && !s->runtime.timers->room_weapon_factory;
 }
@@ -444,7 +444,7 @@ static int r700_em0d_wall_getup_source(const gh_enemy202_move *s, const uint8_t 
          s->runtime.motion == &s->enemy->motion.motion && p == s->runtime.entry->object.view.bytes &&
          gh_r700_em0d25_owner(&s->runtime.motion->b) && registered_stage6_owner_mirror(s, p, p[0x17c3]) &&
          registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) && positive_hp(p) &&
-         p[0x17c3] <= 1 && s->enemy->r700_wall19.valid &&
+         p[0x17c3] <= 1 && s->enemy->wall_hit.valid &&
          gh_enemy_late_boss_19_retained(s->enemy, s->player) && !word(p + 0x6ec) && !word(p + 0x6f0) &&
          !word(p + 0x700) && !word(p + 0x704) && !s->runtime.timers->held && !s->runtime.timers->loose &&
          !s->runtime.timers->room_weapon_handle && !s->runtime.timers->room_weapon_factory;

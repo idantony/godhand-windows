@@ -773,9 +773,13 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
                 gh_actor_motion_r104_wave_wall_contact(s->runtime.motion);
             const int west=enemy&&r100_west_em00_patrol(enemy->entry.b.work,p)&&
                 half(p+0x2f4)==0x0301&&!positive_hp(p)&&word(p+0x17b4)==80;
-            const int em0a=enemy&&(enemy->entry.b.work->room==0x100||
-                (enemy->entry.b.work->room==0x101&&(p[0x2f6]==1||p[0x2f6]==2)&&
-                 gh_actor_motion_bound_md2_exhaustion(s->runtime.motion)))&&registered_em0a_heavy_recoil(s,p);
+            const int em0a =
+                enemy &&
+                (enemy->entry.b.work->room == 0x100 ||
+                 ((p[0x2f6] == 1 || p[0x2f6] == 2) && gh_actor_motion_bound_md2_recoil(s->runtime.motion) &&
+                  (word(p + 0x17b4) == 25 ||
+                   (word(p + 0x17b4) == 5 && enemy->entry.b.work->room == 0x101)))) &&
+                registered_em0a_heavy_recoil(s, p);
             const int live_default=enemy&&(positive_hp(p)||(word(p+0x17b4)==5&&
                 gh_actor_motion_bound_em00_recoil(s->runtime.motion)))&&s->runtime.entry==&enemy->entry&&
                 s->runtime.motion==&enemy->motion.motion&&enemy->entry.object.view.bytes==p&&
@@ -806,7 +810,7 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
                 s->runtime.motion == &enemy->motion.motion && enemy->entry.object.view.bytes == p &&
                 gh_r700_live_recoil19(&s->runtime.motion->b) && half(p + 0x2f4) == 0x301 &&
                 (p[0x2f6] == 1 || p[0x2f6] == 2) && gh_r702_19_bound_recoil(s->runtime.motion) &&
-                gh_enemy_late_boss_19_retained(enemy, s->player) && !enemy->r700_wall19.valid;
+                gh_enemy_late_boss_19_retained(enemy, s->player) && !enemy->wall_hit.valid;
             const int late = enemy && s->pending_ai_pc == 0x24f638 && s->runtime.entry == &enemy->entry &&
                              s->runtime.motion == &enemy->motion.motion &&
                              enemy->entry.object.view.bytes == p && half(p + 0x2f4) == 0x301 &&
@@ -840,15 +844,15 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
               enemy->r102_wall19.stage = (uint8_t)st;
               enemy->r102_wall19.valid = 1;
             }
-            if (wave) {
+            if (wave || em0a || opening_md1 || live_default) {
               const unsigned st = ((const uint8_t *)enemy->entry.b.work)[0x5b1];
               if (st > 8)
                 return stop(s, 0x28fb88, GH_ACTOR_MOTION_UNSUPPORTED);
-              enemy->r700_wall19.before = wall_before;
-              enemy->r700_wall19.after = half(p + 0x54a);
-              enemy->r700_wall19.debit = gh_enemy_wall_debit(st);
-              enemy->r700_wall19.stage = (uint8_t)st;
-              enemy->r700_wall19.valid = 1;
+              enemy->wall_hit.before = wall_before;
+              enemy->wall_hit.after = half(p + 0x54a);
+              enemy->wall_hit.debit = gh_enemy_wall_debit(st);
+              enemy->wall_hit.stage = (uint8_t)st;
+              enemy->wall_hit.valid = 1;
             }
             p[0x2f4]=1;
             p[0x2f5]=4;
@@ -1624,7 +1628,7 @@ static int registered_r702_take19_wall(const gh_enemy202_move *s, const uint8_t 
                                                       2u * p[0x17c3], 1);
   }
   if (p[0x2f6] == 2) {
-    if(gh_r700_live_recoil19(&m->b)&&!s->enemy->r700_wall19.valid)return 0;
+    if(gh_r700_live_recoil19(&m->b)&&!s->enemy->wall_hit.valid)return 0;
     if(gh_r700_em26_take19_resource(&m->b))
       return  completed_registered_motion_call(s,0,2,2u*p[0x17c3]) &&
              (bound_recovery_row(s,0xe3c)||bound_recovery_row(s,0xe44)||bound_recovery_row(s,0xe4c));

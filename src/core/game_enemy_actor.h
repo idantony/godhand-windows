@@ -39,8 +39,9 @@ typedef struct gh_enemy_actor {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_
    uint32_t before, power;
    uint8_t valid;
  } late19;
- /* Committed272134 wall debit; the original Take19 ledger is immutable. */
- struct {uint32_t before,after,debit;uint8_t stage,valid;} r700_wall19;
+ /* 272134 makes a second debit without replacing the original hit.
+  * Both amounts belong to this actor until the next Take. */
+ struct {uint32_t before,after,debit;uint8_t stage,valid;} wall_hit;
  /* Original272134 debit after an authenticated R102 Take19 recoil. */
  struct {
    gh_object_source_witness resource;

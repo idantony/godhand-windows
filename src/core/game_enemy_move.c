@@ -2860,7 +2860,7 @@ static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_
  const int entering=half(p+0x2f4)==0x0d01&&!p[0x2f7]&&p[0x2f6]<=1;
  const int returning=s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257948;
  return (entering&&!p[0x2f6]&&(registered_md2_fall_row(s,p)||registered_slide_getup(s,p)||
-    gh_actor_motion_md2_wall_landing(motion)))||
+    gh_actor_motion_md2_getup_landing(motion)))||
     ((entering||returning)&&(bound_recovery_row(s,0xb04)||
       bound_recovery_row(s,0xb0c)||bound_recovery_row(s,0xb14)));
 }
@@ -3237,7 +3237,7 @@ static int registered_em0a_getup(const gh_enemy202_move *s,const uint8_t *p)
  if (!p[0x2f6] && s->runtime.motion->complete &&
      (registered_md2_fall_row(s, p) || registered_slide_getup(s, p) ||
       (word(p + 0x17b4) == 10 && bound_recovery_row(s, 0xa70)) ||
-      gh_actor_motion_md2_wall_landing(s->runtime.motion)))
+      gh_actor_motion_md2_getup_landing(s->runtime.motion)))
    return 1;
  for(size_t row=0xb04;row<=0xb14;row+=8)
   if(bound_recovery_row(s,row)||recovery_call_has_row(s,row))return 1;
@@ -3792,7 +3792,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         (((word(p+0x17b4)==80||registered_r104_critical19_recoil(s,p))&&
           gh_enemy203_is_r104_entry(&s->runtime.entry->request,work->room))||
          (half(p+0x3ae)==1&&recoil_ground_sample(s)&&
-          (word(p+0x17b4)==80||gh_actor_motion_bound_md2_exhaustion(s->runtime.motion)||
+          (word(p+0x17b4)==80||gh_actor_motion_bound_md2_recoil(s->runtime.motion)||
            ((word(p+0x17b4)==5 || word(p+0x17b4)==25) && gh_actor_motion_bound_em00_recoil(s->runtime.motion)) ||
            (gh_opening_recoil_resource(&s->runtime.motion->b) && gh_actor_motion_bound_md1_recoil(s->runtime.motion)))));
     /* The native MD4 row114C owns this same CORE58:66 trail.

@@ -137,14 +137,7 @@ int gh_enemy_late_boss_19_retained(const gh_enemy_actor *enemy, const gh_title_p
     const unsigned hp = half(p + 0x54a);
     return (power == 10 || power == 20) && before > 0 && before <= half(p + 0x548) &&
            (hp == (before > power ? before - power : 0) ||
-            (enemy->r700_wall19.valid && enemy->r700_wall19.stage <= 8 &&
-             enemy->r700_wall19.before == (before > power ? before - power : 0) &&
-             enemy->r700_wall19.debit ==
-                 gh_enemy_wall_debit(enemy->r700_wall19.stage) &&
-             enemy->r700_wall19.after == (enemy->r700_wall19.before > enemy->r700_wall19.debit
-                                              ? enemy->r700_wall19.before - enemy->r700_wall19.debit
-                                              : 0) &&
-             hp == enemy->r700_wall19.after)) &&
+            committed_wall_hit(enemy, p, power)) &&
            word(p + 0x17ac) == before && word(p + 0x17b4) == power && word(p + 0x17a4) >= power &&
            word(p + 0x17a8) >= power;
   }
@@ -258,7 +251,7 @@ static gh_actor_motion_status gh_late_boss_hit19(gh_enemy202_hit_call *call, gh_
     enemy->late19.before = word(p + 0x17ac);
     enemy->late19.power = power;
     enemy->late19.valid = 1;
-    enemy->r700_wall19.valid = 0;
+    enemy->wall_hit.valid = 0;
     put(p + 0x2f4, 0x0301u);
     call->reacted = 1;
     call->phase = 5;

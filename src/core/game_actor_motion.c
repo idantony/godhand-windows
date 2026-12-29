@@ -981,6 +981,21 @@ int gh_actor_motion_md2_wall_landing(const gh_actor_motion *m)
          (bound_resource_rows(m, 0xa38, 0xa38) || bound_resource_rows(m, 0xa58, 0xa58));
 }
 
+/* 250654 and 251A40 both reach 274FE8. Once it selects a get-up
+ * the landing is still bound but the flight selector no longer exists. */
+int gh_actor_motion_md2_getup_landing(const gh_actor_motion *m)
+{
+  if (!m || !gh_actor_motion_registered_em0a_resource(&m->b))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  if (rd(p + 0x2f4) != 0xd01 || !half(p + 0x54a) || p[0x17c3] > 1)
+    return 0;
+  if (m->blend_frames == 3)
+    return gh_actor_motion_md2_wall_landing(m);
+  return gh_enemy_entry_model_has_registered_resource(m->b.model) && gh_enemy_paid_hit(p, 25) &&
+         bound_zero_start_call(m, 5) && m->flags == 2u * p[0x17c3] && bound_resource_rows(m, 0xa10, 0xa20);
+}
+
 /* 443170[20A-205] -> 259C08 chooses B2C/B34 using the *prior* SEQ200.
  * Both flips later publish SEQ10. Verify the completed sample at +41C,
  * not the next time at +430 or a guessed choice from the new flags. */
@@ -1041,7 +1056,7 @@ int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *b)
  if(legacy)return 1;
  if (state == 0xd01 && !p[0x2f6] && !p[0x2f7] && hp && b->model->motion_owner &&
      b->model->motion_owner->b.model == b->model &&
-     gh_actor_motion_md2_wall_landing(b->model->motion_owner))
+     gh_actor_motion_md2_getup_landing(b->model->motion_owner))
    return 1;
  /* 2566C8 enters selector08 with HP0 as well: 254D58 binds A70 before
   * 254F04 first tests HP for death. Retain the genuine B54/A70 owner
@@ -2342,13 +2357,21 @@ int gh_actor_motion_bound_em27_wall(const gh_actor_motion *m)
  return m&&gh_actor_motion_em27_wall_resource(&m->b)&&bound_north_wall_call(m);
 }
 
+/* 24F638 changes from a two-frame flight blend to a five-frame
+ * landing blend. Both use the same mirror and published owner. */
+int gh_actor_motion_bound_md2_recoil(const gh_actor_motion *m)
+{
+  if (!m || !gh_actor_motion_registered_em0a_recoil(&m->b))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  const int landed = p[0x2f6] == 3;
+  return p[0x2f6] && bound_zero_start_call(m, landed ? 5 : 2) && m->flags == 2u * p[0x17c3] &&
+         bound_resource_rows(m, landed ? 0xa10 : 0x9f8, landed ? 0xa20 : 0xa08);
+}
+
 int gh_actor_motion_bound_md2_exhaustion(const gh_actor_motion *m)
 {
- if(!m||!gh_actor_motion_registered_em0a_recoil(&m->b))return 0;
- const uint8_t *p=m->b.model->root.bytes;
- const int landed=p[0x2f6]==3;
- return rd(p+0x17b4)==5&&p[0x2f6]&&bound_zero_start_call(m,landed?5:2)&&
-    m->flags==2u*p[0x17c3]&&bound_resource_rows(m,landed?0xa10:0x9f8,landed?0xa20:0xa08);
+  return gh_actor_motion_bound_md2_recoil(m) && rd(m->b.model->root.bytes + 0x17b4) == 5;
 }
 
 int gh_actor_motion_bound_md1_recoil(const gh_actor_motion *m)

@@ -1602,7 +1602,7 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
         enemy->late19.before = word(p + 0x17ac);
         enemy->late19.power = word(p + 0x17b4);
         enemy->late19.valid = 1;
-        enemy->r700_wall19.valid = 0;
+        enemy->wall_hit.valid = 0;
       }
       put(p + 0x2f4, launched ? 0x301u : 0x101u);
       call->reacted = 1;

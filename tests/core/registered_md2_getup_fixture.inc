@@ -330,15 +330,27 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
   /* Keep the published source, target and issued get-up. Substitute
    * the Give19 fields to exercise both exits of 20B630. The back-facing
    * case is intentional. 20B05C only checks angles for a guard. */
+  uint8_t saved_wall[sizeof(enemy->wall_hit)];
+  memcpy(saved_wall, &enemy->wall_hit, sizeof(saved_wall));
   for (unsigned success = 0; success < 2; ++success)
-    for (unsigned bad = 0; bad < 6; ++bad) {
+    for (unsigned bad = 0; bad < (success ? 6u : 11u); ++bad) {
+      memcpy(&enemy->wall_hit, saved_wall, sizeof(saved_wall));
       memcpy(actor, expected_actor, actor_bytes);
       *motion = bound_motion;
       memcpy(body->bytes + 0x44, &(uint32_t){0x19000a}, 4);
       memcpy(body->bytes + 0x4c, &(uint32_t){10}, 4);
       const unsigned maximum = death_half(actor + 0x548);
       CHECK(maximum > 22);
-      const unsigned balance = maximum - 12;
+      const unsigned balance = maximum - 12 - (bad >= 6 ? 10 : 0);
+      if (bad >= 6) {
+        /* A completed wall impact leaves the original power intact.
+         * Matching arithmetic alone must not authorize the next strike. */
+        enemy->wall_hit.before = maximum - 12 + (bad == 7);
+        enemy->wall_hit.after = balance + (bad == 8);
+        enemy->wall_hit.stage = bad == 9 ? 2 : 0;
+        enemy->wall_hit.debit = 10;
+        enemy->wall_hit.valid = bad != 6;
+      }
       memcpy(actor + 0x54a, &(uint16_t){(uint16_t)balance}, 2);
       memcpy(actor + 0x17ac, &(uint32_t){maximum}, 4);
       memcpy(actor + 0x16d0, &(uint32_t){0x04200002}, 4);
@@ -379,7 +391,7 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
       gh_enemy202_hit_call hit = {0};
       uint32_t pc = 0;
       status = gh_enemy202_hit_0020a178(&hit, enemy, &player->view, 1, &pc);
-      if (bad) {
+      if (bad && bad != 10) {
         CHECK(status && !hit.phase && death_half(actor + 0x54a) == balance && !word(init->heat + 4) &&
               !memcmp(&before, &init->random, sizeof(before)));
         continue;
@@ -387,7 +399,8 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
       if (status)
         fprintf(stderr, "MD2 ground strike row%zX flags%X side%u pc%X phase%u\n", row,
                 death_half(actor + 0x3ac), mirror, pc, hit.phase);
-      CHECK(!status && hit.phase == 5 && hit.reacted == !success && word(actor + 0x17ac) == balance &&
+      CHECK(!status && !enemy->wall_hit.valid && hit.phase == 5 && hit.reacted == !success &&
+            word(actor + 0x17ac) == balance &&
             word(actor + 0x17b4) == 10 && word(actor + 0x17a4) == 10 && word(actor + 0x17a8) == 10 &&
             word(actor + 0x2f4) == (success ? 0x1401u : 0x10d01u) &&
             death_half(actor + 0x54a) == (success ? balance : balance - 10) &&
@@ -430,6 +443,7 @@ static int check_registered_md2_getup(gh_enemy_actor *enemy,
               !memcmp(&expected, &init->random, sizeof(expected)));
       }
     }
+  memcpy(&enemy->wall_hit, saved_wall, sizeof(saved_wall));
   memcpy(body->bytes, saved_body, body->size);
   for(unsigned arm=0;arm<4;++arm)for(unsigned bad=0;bad<8;++bad){
    memcpy(actor,expected_actor,actor_bytes);*motion=bound_motion;

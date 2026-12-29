@@ -14621,6 +14621,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         call->phase = amplified_power_ready;
     }
     if (call->phase == 2 || call->phase == amplified_power_ready) {
+        enemy->wall_hit.valid = 0;
         put(p + 0x17ac, half(p + 0x54a));
         uint32_t power_bits = word(body->bytes + 0x4c);
         if (call->phase == amplified_power_ready) {

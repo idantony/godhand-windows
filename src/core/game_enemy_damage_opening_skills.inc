@@ -140,6 +140,20 @@ static int unarmed_guard_interrupt(const gh_enemy_actor *enemy, const uint8_t *p
               : registered_em03_guard_sample(enemy, p));
 }
 
+#include "game_enemy_r700_wall_debit.h"
+
+/* A later Take can arrive after the wall animation and get-up have
+ * finished. The current motion authorizes the new contact. Only a real
+ * 272134 debit can explain the prior balance. */
+static int committed_wall_hit(const gh_enemy_actor *enemy, const uint8_t *p, unsigned power)
+{
+  const unsigned before = word(p + 0x17ac);
+  const unsigned extra = gh_enemy_wall_debit(enemy->wall_hit.stage);
+  return enemy->wall_hit.valid && extra && enemy->wall_hit.debit == extra &&
+         enemy->wall_hit.before == (before > power ? before - power : 0) &&
+         enemy->wall_hit.after == half(p + 0x54a) && gh_enemy_paid_hit_with_extra(p, power, extra);
+}
+
 /* Single-hit and refunded ledgers are distinct on both models. */
 enum opening_skill_stage { OPENING_NEW, OPENING_DEBIT, OPENING_PAID, OPENING_REACTION, OPENING_REFUND };
 static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player_view *player,
@@ -251,7 +265,8 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
       const int refunded = paid && saved == hp && word(p + 0x17c4) == UINT32_MAX && !half(p + 0x17c8);
       /* 20B1E8 restores HP but leaves the queued sound fields alone. */
       const int deflected = wait && saved == hp && paid && word(p + 0x17c4) == 1 && half(p + 0x17c8) == 0x2a;
-      if (!fresh && !refunded && !deflected && !gh_enemy_paid_hit(p, paid))
+      if (!fresh && !refunded && !deflected && !gh_enemy_paid_hit(p, paid) &&
+          !committed_wall_hit(enemy, p, paid))
         return 0;
     }
   } else if (!gh_enemy_paid_hit(p, damage))
