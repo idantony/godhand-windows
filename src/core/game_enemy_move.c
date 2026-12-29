@@ -393,13 +393,20 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
     const gh_actor_motion *death_motion=s->runtime.motion;
     const gh_actor_model *death_model=entry?&entry->initialize.model.model:NULL;
     const gh_actor_motion_invocation *death_call=death_motion?&death_motion->original_call:NULL;
-    fprintf(stderr,"QA_ENEMY_STOP {\"file\":\"%s\",\"line\":%u,"
+    const gh_enemy_timers *qa_timers=s->runtime.timers;
+    const gh_enemy_weapon_init *qa_hand=qa_timers?gh_enemy_timers_held_weapon(qa_timers):NULL;
+    const gh_enemy_weapon_init *qa_floor=qa_timers?gh_enemy_timers_loose_weapon_runtime(qa_timers):NULL;
+    fprintf(
+        stderr,
+        "QA_ENEMY_STOP {\"file\":\"%s\",\"line\":%u,"
         "\"pc\":\"%08X\",\"status\":%u,\"stage\":%u,\"ai_pc\":\"%08X\","
         "\"room\":%u,\"stamp\":%u,\"dependency\":%u,\"runtime_dependency\":%u,"
         "\"state\":%u,\"phase\":%u,\"variant\":%u,\"resource_row\":%u,"
         "\"effect_cursor\":%u,\"death_phase\":%u,\"death_fade_phase\":%u,\"drop_kind\":%u,"
         "\"hp\":%u,\"flags16d0\":%u,\"flags16d4\":%u,"
         "\"move_context\":{\"stage\":%u,\"known\":%u,\"home_mode\":%u,\"timer_bits\":%u,\"distance_bits\":%u},"
+        "\"equipment_context\":{\"known\":%u,\"held\":%u,\"held_kind\":%u,\"loose\":%u,"
+        "\"loose_kind\":%u,\"room_handle\":%u,\"drop_stage\":%u,\"reaction_phase\":%u},"
         "\"decision_context\":{\"known\":%u,\"pair_request_5a5\":%u,\"pair_signal_5a2\":%u,"
         "\"inhibit_5b5\":%u,\"grab_53c\":%u,\"evade_53d\":%u},"
         "\"death_context\":{\"manager_known\":%u,\"manager53e\":%u,\"raw1644\":%u,\"sequence_flags\":%u,\"sample430\":%u,"
@@ -407,35 +414,42 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
         "\"registered\":%u,\"default_counter\":%u,\"parts_ready\":%u,\"part_count\":%u,\"resource_extent\":%zu,"
         "\"resource_same\":%u,\"bound\":%u,\"complete\":%u,\"sequence_valid\":%u,\"motion_offset\":%zu,\"sequence_offset\":%zu,"
         "\"call_complete\":%u,\"call_same_owner\":%u,\"call_motion\":%zu,\"call_candidate\":%zu,\"call_start\":%u,\"call_blend\":%u,\"call_flags\":%u,\"call_release\":%u}}\n",
-        file,source_line,pc,(unsigned)e,s->stage,s->pending_ai_pc,
-        entry&&entry->b.work?entry->b.work->room:0,entry?entry->request.entry_number:0,
-        entry?entry->request.dependency_kind:0,p?word(p+0x564):0,
-        p?half(p+0x2f4):0,p?p[0x2f6]:0,p?p[0x2f7]:0,
-        s->reaction_resource_offset,s->death_effect_cursor,
-        (unsigned)s->death_phase,(unsigned)s->death_fade_phase,(unsigned)s->death_item,p?half(p+0x54a):0,
-        p&&view->size>=0x16d8?word(p+0x16d0):0,p&&view->size>=0x16d8?word(p+0x16d4):0,
-        (unsigned)s->substate67_stage,(unsigned)(p&&view->size>=0x16c8),
-        p&&view->size>=0x16c8?word(p+0x16c4):0,p&&view->size>=0x16c8?word(p+0x16c0):0,
-        p&&view->size>=0x16c8?word(p+0x618):0,
-        (unsigned)!!manager,manager?manager[0x5a5]:0,manager?manager[0x5a2]:0,
-        manager?manager[0x5b5]:0,manager?manager[0x53c]:0,manager?manager[0x53d]:0,
-        !!(entry&&entry->b.init),entry&&entry->b.init?entry->b.init->enemies[0x53e]:0,
-        p&&view->size>=0x1648?word(p+0x1644):0,p&&view->size>=0x3ae?half(p+0x3ac):0,
-        p&&view->size>=0x434?word(p+0x430):0,
-        p&&view->size>=0x17b0?word(p+0x17ac):0,p&&view->size>=0x17b8?word(p+0x17b4):0,
-        p&&view->size>=0x420?word(p+0x41c):0,p&&view->size>=0x437?p[0x436]:0,
-        gh_enemy_entry_model_is_registered(death_model),
-        gh_enemy_entry_model_is_default_counter(death_model),death_model?death_model->parts_ready:0,
-        death_model?death_model->part_count:0,entry?entry->resource.file_extent:0,
-        !!(entry&&death_motion&&death_motion->b.model==death_model&&death_motion->b.resource==entry->resource.bytes&&
-            death_motion->b.resource_bytes==entry->resource.file_extent),
-        death_motion?death_motion->bound:0,death_motion?death_motion->complete:0,death_motion?death_motion->sequence_valid:0,
-        death_motion?death_motion->motion.offset:0,death_motion?death_motion->sequence_offset:0,
-        death_call?death_call->complete:0,!!(entry&&death_call&&death_call->model==death_model&&death_call->work==entry->b.work&&
-            death_call->resource==entry->resource.bytes&&death_call->resource_bytes==entry->resource.file_extent),
-        death_call?death_call->motion_offset:0,death_call?death_call->candidate_offset:0,
-        death_call?death_call->start_frame_bits:0,death_call?death_call->blend_frames:0,
-        death_call?death_call->flags:0,death_call?death_call->release_previous:0);
+        file, source_line, pc, (unsigned)e, s->stage, s->pending_ai_pc,
+        entry && entry->b.work ? entry->b.work->room : 0, entry ? entry->request.entry_number : 0,
+        entry ? entry->request.dependency_kind : 0, p ? word(p + 0x564) : 0, p ? half(p + 0x2f4) : 0,
+        p ? p[0x2f6] : 0, p ? p[0x2f7] : 0, s->reaction_resource_offset, s->death_effect_cursor,
+        (unsigned)s->death_phase, (unsigned)s->death_fade_phase, (unsigned)s->death_item,
+        p ? half(p + 0x54a) : 0, p && view->size >= 0x16d8 ? word(p + 0x16d0) : 0,
+        p && view->size >= 0x16d8 ? word(p + 0x16d4) : 0, (unsigned)s->substate67_stage,
+        (unsigned)(p && view->size >= 0x16c8), p && view->size >= 0x16c8 ? word(p + 0x16c4) : 0,
+        p && view->size >= 0x16c8 ? word(p + 0x16c0) : 0, p && view->size >= 0x16c8 ? word(p + 0x618) : 0,
+        (unsigned)!!qa_timers, (unsigned)!!(qa_timers && qa_timers->held),
+        qa_hand && qa_hand->weapon ? (unsigned)qa_hand->weapon->kind : 0,
+        (unsigned)!!(qa_timers && qa_timers->loose),
+        qa_floor && qa_floor->weapon ? (unsigned)qa_floor->weapon->kind : 0,
+        qa_timers ? qa_timers->room_weapon_handle : 0,
+        qa_timers ? (unsigned)qa_timers->room_weapon_drop_stage : 0, (unsigned)s->state1_phase,
+        (unsigned)!!manager, manager ? manager[0x5a5] : 0, manager ? manager[0x5a2] : 0,
+        manager ? manager[0x5b5] : 0, manager ? manager[0x53c] : 0, manager ? manager[0x53d] : 0,
+        !!(entry && entry->b.init), entry && entry->b.init ? entry->b.init->enemies[0x53e] : 0,
+        p && view->size >= 0x1648 ? word(p + 0x1644) : 0, p && view->size >= 0x3ae ? half(p + 0x3ac) : 0,
+        p && view->size >= 0x434 ? word(p + 0x430) : 0, p && view->size >= 0x17b0 ? word(p + 0x17ac) : 0,
+        p && view->size >= 0x17b8 ? word(p + 0x17b4) : 0, p && view->size >= 0x420 ? word(p + 0x41c) : 0,
+        p && view->size >= 0x437 ? p[0x436] : 0, gh_enemy_entry_model_is_registered(death_model),
+        gh_enemy_entry_model_is_default_counter(death_model), death_model ? death_model->parts_ready : 0,
+        death_model ? death_model->part_count : 0, entry ? entry->resource.file_extent : 0,
+        !!(entry && death_motion && death_motion->b.model == death_model &&
+           death_motion->b.resource == entry->resource.bytes &&
+           death_motion->b.resource_bytes == entry->resource.file_extent),
+        death_motion ? death_motion->bound : 0, death_motion ? death_motion->complete : 0,
+        death_motion ? death_motion->sequence_valid : 0, death_motion ? death_motion->motion.offset : 0,
+        death_motion ? death_motion->sequence_offset : 0, death_call ? death_call->complete : 0,
+        !!(entry && death_call && death_call->model == death_model && death_call->work == entry->b.work &&
+           death_call->resource == entry->resource.bytes &&
+           death_call->resource_bytes == entry->resource.file_extent),
+        death_call ? death_call->motion_offset : 0, death_call ? death_call->candidate_offset : 0,
+        death_call ? death_call->start_frame_bits : 0, death_call ? death_call->blend_frames : 0,
+        death_call ? death_call->flags : 0, death_call ? death_call->release_previous : 0);
     if(pc==0x234d30&&entry&&p&&view->size>=0x186b&&
        entry->resource.bytes&&entry->resource.size>=0x7d8){
         const gh_actor_model *model=&entry->initialize.model.model;
@@ -13858,10 +13872,11 @@ static int registered_em02_after_drop(const gh_enemy202_move *s,const uint8_t *p
        !s->runtime.timers->loose||s->runtime.timers->held||s->runtime.timers->room_weapon_handle||
        s->runtime.timers->room_weapon_factory||s->runtime.timers->room_weapon_stage||s->runtime.timers->room_weapon_drop_stage||
        !registered_canonical_em02_grab_owner(s,p)||
-       !gh_registered_em02_loose363(s->runtime.entry,gh_enemy_timers_loose_weapon_runtime(s->runtime.timers))||
+       !gh_registered_em02_loose(s->runtime.entry,gh_enemy_timers_loose_weapon_runtime(s->runtime.timers))||
        !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model))return 0;
     const gh_enemy_weapon_init *child=gh_enemy_timers_loose_weapon_runtime(s->runtime.timers);
-    return child&&gh_ems363_live(child->model.pools,child->weapon,child->weapon->handle,&child->model);
+    return child && gh_ems_dropped_live(child->model.pools, child->weapon, child->weapon->handle,
+                                        &child->model, child->weapon->kind);
 }
 
 /* The pursuit selectors choose the same 21A538 and 223470 rows for

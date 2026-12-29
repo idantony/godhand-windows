@@ -269,6 +269,8 @@ static gh_r100_script_status roof_tail_break(void *context, const gh_r100_om_vie
 #include "r100_at8_pursuit_fixture.inc"
 
 #include "r103_roulette_command7_fixture.inc"
+#include "md4_hand_weapon_fixture.inc"
+
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -1188,6 +1190,7 @@ int main(int argc,char **argv)
      * attachment. Stop at the first pose dependency after the entry call. */
     gh_enemy_ems_live live16;
     CHECK(!gh_enemy_ems_live_at(owner,stamp16_handle,&live16)&&live16.enemy202);
+    CHECK(!check_md4_hand_weapon(live16.enemy202, 0x362));
     for(unsigned which=0;which<2;++which){
         gh_enemy_actor *actor=which?live17.enemy202:live16.enemy202;
         const unsigned row=which?0x40c:0x44c;

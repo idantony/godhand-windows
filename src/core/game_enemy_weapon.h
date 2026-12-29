@@ -33,6 +33,9 @@ typedef struct {
     uint8_t r205_368_drop_issued;
     uint8_t r301_368_drop_issued; /* Actual EMS8 native26B1E8/1CF4A8 only. */
     uint8_t r204_3b7_drop_issued; /* Issued by the real R204 26B1E8/1CF4A8. */
+    /* 26B228 releases the parent before ground effects and pickup.
+     * Keep the issuing dependency, never a pointer to a retired actor. */
+    uint16_t loose_source_dependency;
     uint32_t loose_source_handle; /* EMS owner before 26B228 clears +6EC */
     const gh_actor_model *loose_model; /* published only after 1CF4A8 */
 } gh_enemy_weapon;

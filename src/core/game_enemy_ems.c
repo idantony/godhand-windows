@@ -1843,15 +1843,15 @@ gh_actor_motion_status gh_enemy_ems_pickup_0026ab20(gh_enemy_ems *owner,gh_enemy
     weapon.physical_row>=EMS_ROWS||receiver.physical_row>=EMS_ROWS)return GH_ACTOR_MOTION_UNSUPPORTED;
  ems_entry *row=owner->entries+weapon.physical_row;
  ems_entry *target=owner->entries+receiver.physical_row;
- /* MD4 only reclaims its own exact live loose363. Keep361's original
+ /* MD4 only reclaims its own exact live hand weapon. Keep361's original
   * cross-identity/retired-row transfer contract below unchanged. */
- if (weapon.weapon->weapon && weapon.weapon->weapon->kind == 0x363) {
+ if (weapon.weapon->weapon && gh_em02_hand_weapon(weapon.weapon->weapon->kind)) {
    if (row != target || target->enemy202 != actor || target->retiring_weapon.loose ||
        target->retiring_weapon.held || (target->other_move.stage && !target->other_move.original_returned))
      return GH_ACTOR_MOTION_UNSUPPORTED;
    if (!to->held) {
      if (gh_enemy_timers_loose_weapon_runtime_at(to, handle) != weapon.weapon ||
-         !gh_registered_em02_loose363(&actor->entry, weapon.weapon))
+         !gh_registered_em02_loose(&actor->entry, weapon.weapon))
        return GH_ACTOR_MOTION_UNSUPPORTED;
    } else if (gh_enemy_timers_held_weapon_runtime_at(to, handle) != weapon.weapon)
      return GH_ACTOR_MOTION_BUSY;

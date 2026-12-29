@@ -2599,9 +2599,7 @@ gh_actor_motion_status gh_enemy363_ground_move_001c9860(gh_enemy_other_move *s,
     gh_enemy_weapon *w=actor?actor->weapon:NULL;
     if(!s||!w||!runtime||runtime->scene_tables!=actor->actors||!actor->actors||
        runtime->init!=w->bindings.init||actor->parent||actor->parent_model||
-       (w->kind!=0x363&&!gh_ems_dropped_live(w->bindings.pools,w,w->handle,&actor->model,0x361)&&
-        !gh_ems_dropped_live(w->bindings.pools,w,w->handle,&actor->model,0x368)&&
-        !gh_ems_dropped_live(w->bindings.pools,w,w->handle,&actor->model,0x3b7))||
+       (w->kind!=0x363&&!gh_ems_dropped_live(w->bindings.pools,w,w->handle,&actor->model,w->kind))||
        actor->model.external_parent||actor->model.external_owner||!actor->model.ready||
        actor->model.native_identity!=&actor->model||actor->model.root.bytes!=w->object.view.bytes||
        !w->object.view.bytes||w->object.view.size!=GH_ENEMY_WEAPON_363_BYTES||

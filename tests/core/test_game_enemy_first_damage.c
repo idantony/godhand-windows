@@ -8109,6 +8109,8 @@ static int check_r102_seven_amplified(const gh_enemy_actor_bindings *bindings,
  return 0;
 }
 
+#include "md4_hand_weapon_fixture.inc"
+
 static int check_equipped_approach(gh_enemy_ems *owner,gh_enemy_actor *enemy,const gh_title_player_view *player,
  const gh_scene_nearcheck *navigation,const gh_object_opacity_environment *opacity,
  const uint8_t *elf,size_t elf_size)
@@ -8125,6 +8127,7 @@ static int check_equipped_approach(gh_enemy_ems *owner,gh_enemy_actor *enemy,con
  uint8_t *parts=malloc(part_bytes*model->part_count);
  CHECK(before&&paused&&parts&&held&&held->parent==&entry->object.view&&held->parent_model==model&&
        held->weapon&&held->weapon->kind==0x363&&entry->request.dependency_kind==0x202);
+ CHECK(!check_md4_hand_weapon(enemy, 0x363));
  memcpy(before,p,bytes);
  for(unsigned i=0;i<model->part_count;++i)memcpy(parts+i*part_bytes,model->parts[i].bytes,part_bytes);
  memcpy(p+0x2f4,&(uint32_t){0x500},4);

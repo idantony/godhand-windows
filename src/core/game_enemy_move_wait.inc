@@ -154,15 +154,13 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
      * random row with 3E4 after the exchanged actor's second swing. */
     const int exchanged_6c=substate6c&&em27_recovery&&room_weapon&&r102_armed_em27(enemy,p)&&
         registered_exchanged_pickup_owner(s,p)&&p[0x17c3]<=1;
-    /* The original EM02 6C with OM363 starts resource row 3E4. */
-    const int r100_armed_6c=substate6c&&enemy&&r100_armed_em02(enemy,p)&&held&&held->weapon&&
-        held->weapon->kind==0x363;
-    /* 43AC50 / 43AEE0 select 23B9EC / 23C6A4 for EM02. After the
-     * ordinary draw 23C308 / 23D0F4 test +6EC and override with row 3E4. */
-    const int attached_362=enemy&&held&&!room_weapon&&!p[0x2f7]&&!p[0x17c3]&&
-        !p[0x1650]&&runtime->entry->initialize.model.occurrence==4&&
-        registered_motion(runtime)&&registered_own_motion_resource(s)&&
-        gh_registered_em02_attachment(runtime->entry,held,0x362);
+    /* 43AC50 / 43AEE0 use the ordinary draws. At 23C308 and 23D0F4
+     * the current right hand overrides the result, even after pickup. */
+    const int md4_armed =
+        enemy && runtime->entry == &enemy->entry && runtime->motion == &enemy->motion.motion &&
+        runtime->timers == &enemy->timers && !room_weapon && !runtime->timers->loose && !p[0x2f7] &&
+        !p[0x17c3] && runtime->entry->initialize.model.occurrence == 4 && registered_motion(runtime) &&
+        registered_own_motion_resource(s) && gh_registered_em02_held(runtime->entry, held);
     const int r702_armed_6c=r702_armed_owner(s,p)&&!p[0x2f7]&&p[0x17c3]<=1;
     const int arena_em0a=substate6c&&r103_arena_em0a(runtime->entry)&&!p[0x2f7];
     const int boss=substate6c&&r103_arena_boss(runtime->entry)&&!p[0x2f7];
@@ -254,8 +252,8 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         fixed_17f8 || r206_recovery || r203_partner || r203_em0b || em52_wait || devil || r200_recovery ||
         r205_368 || r204_carrier || r101_held || r101_em0f || r101_side_unarmed_6c || r101_em00_recovery ||
         r101_em02_6b || r101_em03_recovery || r105 || r102_em00_6b || r102_em03_6b || em50_recovery ||
-        em27_recovery || r102_em00_6c || r102_armed_6c || r102_area11_6c || r100_armed_6c ||
-        r702_armed_6c || attached_362 || gate_em0a || west_em0a || arena || west_step ||
+        em27_recovery || r102_em00_6c || r102_armed_6c || r102_area11_6c ||
+        r702_armed_6c || md4_armed || gate_em0a || west_em0a || arena || west_step ||
         formation_em00_6c ||
         (work->room == 0x100 && ((opening_actor && !p[0x1650]) || common_6b || stamp8_6c));
     const int shared_recovery=!known_recovery_variant&&registered_em02_em03_6b_recovery(s,p);
@@ -380,13 +378,13 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         }else if(substate6c){
             s->reaction_resource_offset=default_6c_rows[random%DEFAULT_6C_COUNT];
             /* 23D100 selects the weapon row after the default draw. */
-            if (p[0x2f7] || r200_em29 || r101_held || r102_armed_6c || exchanged_6c || r100_armed_6c || r702_armed_6c ||
-                r205_368 || attached_362 || r204_md0_armed)
+            if (p[0x2f7] || r200_em29 || r101_held || r102_armed_6c || exchanged_6c || r702_armed_6c ||
+                r205_368 || md4_armed || r204_md0_armed)
               s->reaction_resource_offset = 0x3e4;
         }else{
             /* 23C308 overrides the default MT-selected resource when the
              * actor has a weapon. The default dispatch still draws once. */
-            s->reaction_resource_offset = (r205_368 || r200_em29 || r101_held || attached_362 ||
+            s->reaction_resource_offset = (r205_368 || r200_em29 || r101_held || md4_armed ||
                                            r204_carrier || r702_armed_6c || r204_md0_armed)
                                               ? 0x3e4
                                               : default_6b_row(random);
@@ -396,7 +394,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     if(s->substate67_stage==START_MOTION){
         if(registered_devil&&s->reaction_resource_offset!=0x1d68&&s->reaction_resource_offset!=0x1d70)
             return stop(s,0x23c168,GH_ACTOR_MOTION_UNSUPPORTED);
-        if ((!r205_368 && !r200_em29 && !r101_held && !r100_armed_6c && !r702_armed_6c && !attached_362 && !r204_carrier && !r204_md0_armed &&
+        if ((!r205_368 && !r200_em29 && !r101_held && !r702_armed_6c && !md4_armed && !r204_carrier && !r204_md0_armed &&
              (word(p + 0x6ec) || (held && !r400_wait && !shield_wait &&
                                   !(r200_recovery && held->weapon && held->weapon->kind == 0x366)))) ||
             (room_weapon && !r102_armed_6c && !exchanged_6c))

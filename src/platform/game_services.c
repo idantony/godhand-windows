@@ -19907,6 +19907,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
    } else if (entry == 0x1c9860 && enemy.weapon) {
      /*3BDE94 ->1CF140 runs on the frame after the original fade reaches0. */
      if ((gh_r804_broken362_model(enemy.model)||
+          gh_ems_dropped_owner(enemy.model,&enemy.actor->view,0x362)||
           gh_ems_dropped_owner(enemy.model,&enemy.actor->view,0x368)||
           gh_ems_dropped_owner(enemy.model,&enemy.actor->view,0x3b7)) &&
          u32(enemy.actor->view.bytes + 0x2f4) == 1) {

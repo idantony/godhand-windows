@@ -385,10 +385,10 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
  const int equipped=entry->request.dependency_kind==0x202&&enemy->timers.held;
  const int dropped=entry->request.dependency_kind==0x202&&enemy->timers.loose;
  if(dropped&&(equipped||room_weapon||enemy->timers.room_weapon_drop_stage||
-    !gh_registered_em02_loose363(entry,gh_enemy_timers_loose_weapon_runtime(&enemy->timers))||
+    !gh_registered_em02_loose(entry,gh_enemy_timers_loose_weapon_runtime(&enemy->timers))||
     !gh_enemy_entry_model_has_registered_resource(model)))return 0;
  if(equipped&&(room_weapon||enemy->timers.room_weapon_drop_stage||
-    !gh_registered_em02_held363(entry,held)||!gh_enemy_entry_model_has_registered_resource(model)))return 0;
+    !gh_registered_em02_held(entry,held)||!gh_enemy_entry_model_has_registered_resource(model)))return 0;
  if(!ordinary_counter_model(model)||model->root.bytes!=actor||
     (entry->request.dependency_kind!=0x200&&entry->request.dependency_kind!=0x202&&entry->request.dependency_kind!=0x203)||entry->request.dependency_flags||
     (entry->request.dependency_kind==0x202&&!equipped&&(amplified||room_weapon||

@@ -14297,9 +14297,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      ((!bank && (program == 0x115 || program == 0x11e) &&
        (h(model->root.bytes + 0x2fe) == 0x363 || h(model->root.bytes + 0x2fe) == 0x361 ||
         (h(model->root.bytes + 0x2fe) == 0x368 && gh_ems_dropped_owner(model, &model->root, 0x368)))) ||
+      (!bank && program == 0x116 && h(model->root.bytes + 0x2fe) == 0x362 &&
+       gh_ems_dropped_owner(model, &model->root, 0x362)) ||
       (bank == 2 && program == 0x27 && h(model->root.bytes + 0x2fe) == 0x3b7 &&
        gh_ems_dropped_owner(model, &model->root, 0x3b7)))) {
    const unsigned kind = bank == 2          ? 0x3b7
+                         : program == 0x116 ? 0x362
                          : program == 0x115 ? (h(model->root.bytes + 0x2fe) == 0x368 ? 0x368 : 0x361)
                                             : 0x363;
    if (origin || part != -1 || h(model->root.bytes + 0x2fe) != kind)

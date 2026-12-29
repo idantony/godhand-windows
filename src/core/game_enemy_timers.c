@@ -296,7 +296,14 @@ gh_actor_motion_status gh_enemy_timers_pickup_loose(gh_enemy_timers *s, gh_enemy
                       !s->loose;
  if (!reclaim && !transfer)
    return GH_ACTOR_MOTION_UNSUPPORTED;
- const unsigned kind = reclaim ? 0x363 : 0x361;
+ /* A resumed 26AB20 already moved the exact factory to the held list. */
+ const gh_enemy_weapon_init *candidate =
+     s->held ? registered_weapon(s) : gh_enemy_timers_loose_weapon_runtime_at(source, handle);
+ if (!candidate || !candidate->weapon)
+   return GH_ACTOR_MOTION_UNSUPPORTED;
+ const unsigned kind = candidate->weapon->kind;
+ if (reclaim ? !gh_em02_hand_weapon(kind) : kind != 0x361)
+   return GH_ACTOR_MOTION_UNSUPPORTED;
  if(!s->held){
     gh_enemy_weapon_init *item=gh_enemy_timers_loose_weapon_runtime_at(source,handle);
     if(!item||source->held||source->room_weapon_drop_stage||word(p,0x6ec)||item->attach_stage!=5||
@@ -307,7 +314,7 @@ gh_actor_motion_status gh_enemy_timers_pickup_loose(gh_enemy_timers *s, gh_enemy
     if (reclaim) {
       gh_object_view resource;
       if (!entry->handle || word(p, 0x6f0) || !s->loose || s->loose->next_factory ||
-          item != &s->loose->init || !gh_registered_em02_loose363(entry, item) ||
+          item != &s->loose->init || !gh_registered_em02_loose(entry, item) ||
           item->weapon->loose_source_handle != entry->handle || item->weapon->loose_model != &item->model ||
           !gh_registered_equipment_resource(item->weapon, &resource) || resource.kind != kind)
         return GH_ACTOR_MOTION_UNSUPPORTED;
@@ -315,7 +322,7 @@ gh_actor_motion_status gh_enemy_timers_pickup_loose(gh_enemy_timers *s, gh_enemy
     gh_actor_motion_status moved=gh_enemy_timers_transfer_loose_factory(source,s,handle);
     if(moved)return moved;
     s->held->actors=actors;s->held->scroll=scroll;
-    item->weapon->loose_source_handle=0;item->weapon->loose_model=NULL;
+    item->weapon->loose_source_handle=0;item->weapon->loose_source_dependency=0;item->weapon->loose_model=NULL;
     item->parent=&entry->object.view;item->parent_model=parent;
     item->actors=actors;item->scroll=scroll;item->attach_stage=1;
  }
@@ -439,10 +446,10 @@ gh_actor_motion_status gh_enemy_timers_drop_equipped_0026b1e8(gh_enemy_timers *s
                       gh_enemy_entry_model_requests_weapon(&enemy->initialize.model.model, 0x368);
  const gh_actor_motion *r204_motion=enemy->initialize.model.model.motion_owner;
  const int r204_3b7=kind==0x3b7&&r204_motion&&gh_r204_3b7_death_resource(&r204_motion->b);
- /* 26B208 bypasses dep279. Both registered 202/363 and 203/361
+ /* 26B208 bypasses dep279. Both MD4 hand weapons and 203/361
   * call 1CF4A8 before the write to +6EC in 26B228. */
  if(!init||s->loose||s->room_weapon_handle||s->room_weapon_factory||s->room_weapon_stage||
-    s->room_weapon_drop_stage>3||(kind!=0x361&&kind!=0x363&&!r200_368&&!r205_368&&!r301_368&&!r204_3b7)||
+    s->room_weapon_drop_stage>3||(kind!=0x361&&!gh_em02_hand_weapon(kind)&&!r200_368&&!r205_368&&!r301_368&&!r204_3b7)||
     !actors||init->actors!=actors||init->attach_stage!=5||
     init->parent!=&enemy->object.view||init->parent_model!=&enemy->initialize.model.model||
     !enemy->object.view.alias_f0||!gh_enemy_entry_model_has_registered_resource(init->parent_model)||
@@ -471,6 +478,7 @@ gh_actor_motion_status gh_enemy_timers_drop_equipped_0026b1e8(gh_enemy_timers *s
  init->parent=NULL;init->parent_model=NULL;
  /* Retain the exact resolved extent for deferred landing sound/EST. */
  factory->resource=resource;factory->loose_model=model;factory->loose_source_handle=enemy->handle;
+ factory->loose_source_dependency=(uint16_t)word(enemy->object.view.bytes,0x564);
  if(r200_368)factory->r200_368_drop_issued=1;
  if(r205_368)factory->r205_368_drop_issued=1;
  if(r301_368)factory->r301_368_drop_issued=1;
@@ -597,19 +605,7 @@ gh_actor_motion_status gh_enemy_timers_with_weapon_00205ae4(gh_enemy_timers*s,
   if(word(p,0x6ec)||word(p,0x6f0))return GH_ACTOR_MOTION_BUSY;
   unsigned items=word(p,0x1644)&255u;
   if(items){
-   uint16_t kind=0;
-   if(e->request.object_kind==0x202){
-    if(items==1&&e->request.dependency_kind==0x203&&e->request.appearance==0&&
-       (e->request.entry_number==2||(e->b.work->room==0x101&&e->request.entry_number==13)))
-     kind=0x361;
-    else if(items==1&&e->b.work->room==0x102&&e->request.dependency_kind==0x200&&
-       e->request.entry_number==0x0a&&e->request.appearance==9)
-     kind=0x361; /* Original 205B00 and 205B10 pass OM0361 for bit 1. */
-    else if(items==2&&e->request.dependency_kind==0x202&&e->request.entry_number==16&&e->request.appearance==0)
-     kind=0x362;
-    else if(items==4&&e->request.dependency_kind==0x202&&e->request.entry_number==18&&e->request.appearance==9)
-     kind=0x363;
-   }
+   uint16_t kind = (uint16_t)gh_em02_spawn_hand(e, items);
    if(items==1&&gh_enemy_entry_model_requests_weapon(&e->initialize.model.model,0x361))
     kind=0x361; /* Original205B00/205B10, same native OM361 attachment. */
    if(items==4&&gh_enemy_entry_model_requests_weapon(&e->initialize.model.model,0x363))

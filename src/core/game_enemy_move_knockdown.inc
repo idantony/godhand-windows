@@ -544,7 +544,7 @@ static int registered_combo_fall(const gh_enemy202_move *s, const uint8_t *p)
       (t->room_weapon_drop_stage && s->state1_phase != 18))
     return 0;
   const int attached =
-      md4 ? t->held && !t->loose && gh_registered_em02_held363(entry, gh_enemy_timers_held_weapon(t))
+      md4 ? t->held && !t->loose && gh_registered_em02_held(entry, gh_enemy_timers_held_weapon(t))
           : registered_md1_attached(entry, t);
   if (s->state1_phase == 18)
     return attached ||
@@ -552,7 +552,7 @@ static int registered_combo_fall(const gh_enemy202_move *s, const uint8_t *p)
   if (!attached) {
     const gh_enemy_weapon_init *loose = gh_enemy_timers_loose_weapon_runtime(t);
     if (t->held ||
-        !(md4 ? gh_registered_em02_loose363(entry, loose) : gh_registered_em03_loose361(entry, loose)))
+        !(md4 ? gh_registered_em02_loose(entry, loose) : gh_registered_em03_loose361(entry, loose)))
       return 0;
   }
   if (!p[0x2f6] && s->state1_phase <= 6)

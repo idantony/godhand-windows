@@ -94,16 +94,44 @@ static inline int gh_registered_equipped_deflect(const gh_enemy_entry *entry,
     !b->borrowed_resource_handle&&!b->borrowed_resource_snapshot_known&&
     gh_actor_motion_bound_deflect(motion,0x3bc);
 }
+/* 26B1E8 branches on the parent dependency. MD4 uses the same
+ * attachment and detach operations for both of its hand weapons. */
+static inline int gh_em02_hand_weapon(unsigned kind)
+{
+  return kind == 0x362 || kind == 0x363;
+}
+/* 205AE4 tests the low-byte equipment flags in original priority
+ * order. These are the three supported single right-hand requests.
+ * Read the live +1644 byte, which can differ from the original flags.
+ * Multiple simultaneous flags require additional original effects. */
+static inline unsigned gh_em02_spawn_hand(const gh_enemy_entry *entry, unsigned items)
+{
+  if (!entry || entry->request.object_kind != 0x202 || !entry->object.view.bytes ||
+      entry->object.view.size < 0x1648 || entry->object.view.bytes[0x1644] != items)
+    return 0;
+  const unsigned dependency = entry->request.dependency_kind;
+  if (items == 1 && (dependency == 0x200 || dependency == 0x203))
+    return 0x361;
+  if (dependency == 0x202 && (items == 2 || items == 4))
+    return items == 2 ? 0x362 : 0x363;
+  return 0;
+}
 static inline int gh_registered_em02_attachment(const gh_enemy_entry *entry,
  const gh_enemy_weapon_init *held,unsigned expected)
 {
- return (expected==0x362||expected==0x363)&&gh_registered_equipment_owner(entry,held,expected)&&
+ return gh_em02_hand_weapon(expected)&&gh_registered_equipment_owner(entry,held,expected)&&
     entry->request.object_kind==0x202&&gh_pickup_word(entry->object.view.bytes+0x564)==0x202&&
     entry->request.dependency_kind==0x202;
 }
-static inline int gh_registered_em02_held363(const gh_enemy_entry *entry,const gh_enemy_weapon_init *held)
+static inline int gh_registered_em02_held(const gh_enemy_entry *entry, const gh_enemy_weapon_init *held)
 {
- return gh_registered_em02_attachment(entry,held,0x363);
+  if (!held || !held->weapon)
+    return 0;
+  const gh_enemy_weapon *f = held->weapon;
+  return gh_registered_em02_attachment(entry, held, f->kind) && !f->loose_model &&
+         !f->loose_source_handle && !f->r804_break_stage && f->object.view.size >= 0x300 &&
+         f->object.view.bytes && (gh_pickup_word(f->object.view.bytes + 0x2fc) >> 16) == f->kind &&
+         gh_registered_equipment_resource(f, &(gh_object_view){0});
 }
 /* 2C85BC/2A8608 read the very same +6EC actor as 21FD50. A live
  * sequence lends its view only while sampling. EST instead retains
@@ -150,15 +178,22 @@ static inline int gh_registered_em02_swing362(const gh_actor_model *parent,
 }
 /* 26B228 only ends the +6EC attachment. The same published EMS factory
  * still supplies the independent 1C9860 receiver after the drop. */
-static inline int gh_registered_em02_loose363(const gh_enemy_entry *entry,const gh_enemy_weapon_init *loose)
+static inline int gh_registered_em02_loose(const gh_enemy_entry *entry,const gh_enemy_weapon_init *loose)
 {
- return entry&&loose&&loose->weapon&&loose->weapon->kind==0x363&&loose->attach_stage==5&&
+ return entry&&loose&&loose->weapon&&gh_em02_hand_weapon(loose->weapon->kind)&&loose->attach_stage==5&&
+    loose->weapon->loose_model==&loose->model&&loose->weapon->loose_source_handle==entry->handle&&
+    !loose->weapon->r804_break_stage&&loose->weapon->loose_source_dependency==0x202&&
     !loose->parent&&!loose->parent_model&&!loose->model.external_parent&&!loose->model.external_owner&&
     loose->model.ready&&loose->model.root.bytes==loose->weapon->object.view.bytes&&
     loose->weapon->bindings.pools==entry->b.pools&&loose->weapon->bindings.work==entry->b.work&&
     entry->request.object_kind==0x202&&entry->request.dependency_kind==0x202&&
     entry->object.view.bytes&&entry->object.view.size>=0x6f0&&
     gh_pickup_word(entry->object.view.bytes+0x564)==0x202&&!gh_pickup_word(entry->object.view.bytes+0x6ec);
+}
+static inline int gh_registered_em02_loose363(const gh_enemy_entry *entry,
+                                              const gh_enemy_weapon_init *loose)
+{
+  return gh_registered_em02_loose(entry, loose) && loose->weapon->kind == 0x363;
 }
 /* Native source certificate for the original279 detached362 fade. */
 static inline const gh_enemy_weapon *gh_r804_broken362_factory(const gh_actor_model *m)
@@ -202,7 +237,9 @@ static inline int gh_ems_weapon_live(const gh_room_pools *pools,const gh_enemy_w
  if(!pools||!item||!handle||!model||
     gh_room_object_lookup(pools,handle,GH_ROOM_OBJECT_ENEMY_WEAPON,item,&object)||
     object!=&item->object||item->handle!=handle||item->kind!=kind||(kind!=0x363&&kind!=0x361&&
-      !(kind==0x362&&gh_r804_broken362_factory(model)==item)&&
+      !(kind==0x362&&((!item->r804_break_stage&&item->loose_source_dependency==0x202&&
+                        item->loose_source_handle&&item->loose_model==model)||
+                       gh_r804_broken362_factory(model)==item))&&
       !(kind==0x368&&gh_r200_dropped368_factory(item,model))&&
       !(kind==0x3b7&&gh_r204_dropped3b7_factory(item,model)))||
     item->bindings.pools!=pools||!item->resource_owner||
