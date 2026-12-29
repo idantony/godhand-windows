@@ -53,6 +53,16 @@ gh_actor_motion_status gh_enemy_pending_choice_002709a4(const void *elf, size_t 
                                                         gh_game_mt *random, gh_enemy_pending_choice *out,
                                                         uint32_t *frontier);
 
+/* 25E874 selects a directory row after the owner has been verified.
+ * 25E908 plays a cue before C1. 25EA24 releases effect 1 in mode 2. */
+typedef struct {
+  uint16_t row;
+  uint8_t opening_voice, release_effect, companion;
+} gh_enemy_death_choice;
+gh_actor_motion_status gh_enemy_death_choice_0025e874(const void *elf, size_t bytes, uint32_t dependency,
+                                                      uint32_t route, size_t extent, gh_game_mt *random,
+                                                      gh_enemy_death_choice *out, uint32_t *frontier);
+
 /* 21F5A0 follows row selection. The caller supplies the active
  * dependency, which may differ from the one owning the model. */
 gh_actor_motion_status gh_enemy_attack_tracking_0021f5a0(const void *elf, size_t bytes, uint32_t dependency,

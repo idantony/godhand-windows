@@ -48,13 +48,7 @@ int gh_enemy_r303_em78_key_drop(const gh_enemy202_move *s, const gh_enemy_actor 
 }
 int gh_enemy_r303_em78_death_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
 {
-  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
-  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
-  return s && q && r303_em78_square_death_owner(s, m->root.bytes) && s->stage == 8 &&
-         s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25e790 && s->death_phase == 4 &&
-         gh_r303_em78_square_death_bound(m->motion_owner) && q == &s->reaction_sound && q->model == m &&
-         q->actor == &e->object.view && q->bank == 1 &&
-         q->program == (int16_t)(half(m->root.bytes + 0x424) + 8u) && !q->other_actor && !q->part &&
-         !q->argument7 && !q->argument8 && !q->sequence_owner && !q->sequence_record_index &&
-         !q->sequence_surface && !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
+  const gh_enemy202_move *s = standing_death_voice(m, q);
+  return s && r303_em78_square_death_owner(s, m->root.bytes) &&
+         gh_r303_em78_square_death_bound(m->motion_owner);
 }

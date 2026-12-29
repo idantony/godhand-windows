@@ -2,6 +2,7 @@
 #define GH_R300_MD2_SQUARE_DEATH_H
 #include "game_actor_motion.h"
 #include "game_enemy_actor.h"
+#include "game_actor_motion_standing_death.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_model.h"
 #include "game_enemy_row2.h"
@@ -75,37 +76,24 @@ static inline int gh_r300_md2_square_death_resource(const gh_actor_motion_bindin
          before <= gh_r300_d2_half(p + 0x548) && p[0x17c3] <= 1 && p[0x2f4] == 2 &&
          (p[0x2f5] == 0 || p[0x2f5] == 2) && !p[0x2f7];
 }
+static inline const gh_standing_death_pair *gh_r300_md2_square_death_pair(const gh_actor_motion_bindings *b)
+{
+  if (!gh_r300_md2_square_death_resource(b))
+    return NULL;
+  return gh_r300_d2_word(b->model->root.bytes + 0x564) == 0x21e ? &gh_death_1338 : &gh_death_acc;
+}
 static inline unsigned gh_r300_md2_square_death_row(const gh_actor_motion *m)
 {
-  if (!m || !gh_r300_md2_square_death_resource(&m->b))
-    return 0;
-  const int shield = gh_r300_d2_word(m->b.model->root.bytes + 0x564) == 0x21e;
-  const unsigned rows[2] = {shield ? 0x1338 : 0xacc, shield ? 0x1340 : 0xad4},
-                 frames[2] = {shield ? 55 : 56, shield ? 36 : 61};
-  for (unsigned n = 0; n < 2; n++)
-    if (m->motion.offset == gh_r300_d2_word(m->b.resource + rows[n]) &&
-        m->sequence_offset == gh_r300_d2_word(m->b.resource + rows[n] + 4) && m->motion.frames == frames[n])
-      return rows[n];
-  return 0;
+  return m ? gh_standing_death_row(&m->b, gh_r300_md2_square_death_pair(&m->b), m->motion.offset,
+                                    m->sequence_offset, m) : 0;
 }
-static inline int gh_r300_md2_square_death_parameters(const gh_actor_motion_bindings *b, size_t mot,
-                                                      size_t seq, uint32_t start, uint32_t blend,
-                                                      uint16_t flags)
+static inline int gh_r300_md2_square_death_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
+                                  uint32_t start, uint32_t blend, uint16_t flags)
 {
-  if (!gh_r300_md2_square_death_resource(b) || start || blend != 5 ||
-      flags != 2u * b->model->root.bytes[0x17c3])
-    return 0;
-  if (gh_r300_d2_word(b->model->root.bytes + 0x564) == 0x21e)
-    return (mot == gh_r300_d2_word(b->resource + 0x1338) && seq == gh_r300_d2_word(b->resource + 0x133c)) ||
-           (mot == gh_r300_d2_word(b->resource + 0x1340) && seq == gh_r300_d2_word(b->resource + 0x1344));
-  return (mot == gh_r300_d2_word(b->resource + 0xacc) && seq == gh_r300_d2_word(b->resource + 0xad0)) ||
-         (mot == gh_r300_d2_word(b->resource + 0xad4) && seq == gh_r300_d2_word(b->resource + 0xad8));
+  return gh_standing_death_parameters(b, gh_r300_md2_square_death_pair(b), mot, seq, start, blend, flags);
 }
 static inline int gh_r300_md2_square_death_bound(const gh_actor_motion *m)
 {
-  return m && m->bound && m->complete && m->sequence_valid && gh_r300_md2_square_death_row(m) &&
-         gh_r300_md2_square_death_parameters(&m->b, m->motion.offset, m->sequence_offset,
-                                             m->start_frame_bits, m->blend_frames, m->flags) &&
-         gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0);
+  return m && gh_standing_death_bound(m, gh_r300_md2_square_death_pair(&m->b));
 }
 #endif

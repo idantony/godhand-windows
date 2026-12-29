@@ -1439,6 +1439,66 @@ static void placed_md2_slide(const uint8_t *elf,size_t elf_bytes,
 #include "registered_em00_choice_fixture.inc"
 /* Branch boundaries come from 2709A4..270BF8. The reference consumes
  * only the expected RNG draws, including the different busy checks. */
+static void check_death_choice(uint8_t *elf, size_t bytes)
+{
+  /* One representative per original target, both sides of the flag
+   * branch and out-of-range defaults. Verify the stream as well as the row. */
+  static const struct {
+    uint16_t dependency, even, odd;
+    uint8_t voice, effect, companion, route;
+  } cases[] = {{0x204, 0x338, 0x340, 0, 0, 0, 0},   {0x27a, 0x338, 0x340, 0, 0, 0, 0},
+               {0x256, 0x338, 0x340, 0, 0, 0, 0},   {0x279, 0xad4, 0xacc, 0, 0, 0, 0},
+               {0x251, 0xad4, 0xacc, 1, 0, 0, 0},   {0x260, 0x31a4, 0x31a4, 0, 0, 0, 0},
+               {0x264, 0x33b0, 0x33b0, 0, 0, 1, 0}, {0x264, 0x33a8, 0x33a8, 0, 0, 1, 1},
+               {0x265, 0x3988, 0x3988, 0, 1, 0, 0}, {0x205, 0x1760, 0x1768, 0, 0, 0, 0},
+               {0x21f, 0x1760, 0x1768, 0, 0, 0, 0}, {0x20f, 0xf14, 0xf0c, 0, 0, 0, 0},
+               {0x21e, 0x1338, 0x1340, 0, 0, 0, 0}};
+  uint32_t pc = 0, draw;
+  gh_game_mt stream = {0}, expected;
+  gh_enemy_death_choice result = {0};
+  unsigned seen = 0;
+  for (unsigned seed = 1; seed < 32 && seen != 3; ++seed) {
+    gh_game_mt_seed_0030f2b0(&stream, seed);
+    expected = stream;
+    C(!gh_game_mt_next_0030f348(&expected, &draw));
+    const unsigned bit = draw & 1u;
+    if (seen & (1u << bit))
+      continue;
+    seen |= 1u << bit;
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; ++i) {
+      const uint32_t route = cases[i].route ? 0x10000000u : 0;
+      size_t extent = 8u + (cases[i].even > cases[i].odd ? cases[i].even : cases[i].odd);
+      gh_game_mt mt = stream;
+      result.row = 0xffff;
+      C(gh_enemy_death_choice_0025e874(elf, bytes, cases[i].dependency, route, extent - 1, &mt, &result,
+                                       &pc) == GH_ACTOR_MOTION_BOUNDS);
+      C(result.row == 0xffff && pc == 0x25e790 && !memcmp(&mt, &stream, sizeof mt));
+      C(!gh_enemy_death_choice_0025e874(elf, bytes, cases[i].dependency, route, extent, &mt, &result, &pc));
+      C(!pc && result.row == (bit ? cases[i].odd : cases[i].even));
+      C(result.opening_voice == cases[i].voice && result.release_effect == cases[i].effect &&
+        result.companion == cases[i].companion);
+      C(!memcmp(&mt, cases[i].effect || cases[i].companion ? &stream : &expected, sizeof mt));
+    }
+  }
+  C(seen == 3);
+  const uint8_t *rows = gh_elf_file_span(elf, bytes, 0x443ac0, 0x75 * 4);
+  C(rows);
+  uint8_t *entry = elf + (rows - elf);
+  const uint32_t saved = read_word(entry);
+  expected = stream;
+  word_at(entry, 0x25ea24);
+  C(!gh_enemy_death_choice_0025e874(elf, bytes, 0x205, 0, 0x3990, &stream, &result, &pc));
+  C(result.row == 0x3988 && result.release_effect && !memcmp(&stream, &expected, sizeof stream));
+  word_at(entry, 0);
+  C(gh_enemy_death_choice_0025e874(elf, bytes, 0x205, 0, 0x3990, &stream, &result, &pc) ==
+    GH_ACTOR_MOTION_UNSUPPORTED);
+  C(pc == 0x25e898 && !memcmp(&stream, &expected, sizeof stream));
+  word_at(entry, saved);
+  C(gh_enemy_death_choice_0025e874(elf, 0, 0x205, 0, 0x3990, &stream, &result, &pc) ==
+    GH_ACTOR_MOTION_BOUNDS);
+  C(pc == 0x25e894 && !memcmp(&stream, &expected, sizeof stream));
+}
+
 static void check_rear_choice(uint8_t *elf, size_t bytes)
 {
   gh_enemy_actor *actor = calloc(1, sizeof *actor);
@@ -1752,6 +1812,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  uint8_t *elf = malloc(en);
  C(elf && !gh_disc_read_boot_elf(d, 0, elf, en));
  check_attack_tracking(elf, en);
+ check_death_choice(elf,en);
  check_rear_choice(elf,en);
  check_pending_choice(elf,en);
  check_counter_duration(elf, en);

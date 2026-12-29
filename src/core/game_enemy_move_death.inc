@@ -1,3 +1,21 @@
+/* Direct voice at the end of 25E790. Only a synchronous request can
+ * borrow reaction_move. Sequence events and submitted voices have their
+ * own owners. Each caller still checks its motion and resource receipt. */
+static const gh_enemy202_move *standing_death_voice(const gh_actor_model *model,
+                                                    const gh_motion_sound_request *q)
+{
+  const gh_enemy_entry *entry = model ? model->enemy_entry : NULL;
+  const gh_enemy202_move *s = entry ? entry->reaction_move : NULL;
+  if (!s || s->stage != 8 || s->dispatch_pc != 0x25e600 || s->pending_ai_pc != 0x25e790 ||
+      s->death_phase != 4 || q != &s->reaction_sound || q->model != model ||
+      q->actor != &entry->object.view || !model->root.bytes || model->root.size < 0x426 || q->bank != 1 ||
+      q->program != (int16_t)(half(model->root.bytes + 0x424) + 8u) || q->other_actor || q->part ||
+      q->argument7 || q->argument8 || q->sequence_owner || q->sequence_record_index ||
+      q->sequence_surface || memcmp(q->sequence_record, (const uint8_t[12]){0}, 12))
+    return NULL;
+  return s;
+}
+
 #include "game_enemy_move_r101_md3_square_death.inc"
 #include "game_enemy_move_r303_em78_square_death.inc"
 #include "game_enemy_move_r804_weak_square_death.inc"
@@ -53,27 +71,15 @@ static int r300_md4_square_death_owner(const gh_enemy202_move *s, const uint8_t 
 }
 int gh_enemy_r300_md4_death_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
 {
-  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
-  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
-  return s && q && r300_md4_square_death_owner(s, m->root.bytes) && s->stage == 8 &&
-         s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25e790 && s->death_phase == 4 &&
-         gh_r300_md4_square_death_bound(m->motion_owner) && q == &s->reaction_sound && q->model == m &&
-         q->actor == &e->object.view && q->bank == 1 &&
-         q->program == (int16_t)(half(m->root.bytes + 0x424) + 8u) && !q->other_actor && !q->part &&
-         !q->argument7 && !q->argument8 && !q->sequence_owner && !q->sequence_record_index &&
-         !q->sequence_surface && !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
+  const gh_enemy202_move *s = standing_death_voice(m, q);
+  return s && r300_md4_square_death_owner(s, m->root.bytes) &&
+         gh_r300_md4_square_death_bound(m->motion_owner);
 }
 int gh_enemy_r300_md2_death_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
 {
-  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
-  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
-  return s && q && r300_md2_square_death_owner(s, m->root.bytes) && s->stage == 8 &&
-         s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25e790 && s->death_phase == 4 &&
-         gh_r300_md2_square_death_bound(m->motion_owner) && q == &s->reaction_sound && q->model == m &&
-         q->actor == &e->object.view && q->bank == 1 &&
-         q->program == (int16_t)(half(m->root.bytes + 0x424) + 8u) && !q->other_actor && !q->part &&
-         !q->argument7 && !q->argument8 && !q->sequence_owner && !q->sequence_record_index &&
-         !q->sequence_surface && !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
+  const gh_enemy202_move *s = standing_death_voice(m, q);
+  return s && r300_md2_square_death_owner(s, m->root.bytes) &&
+         gh_r300_md2_square_death_bound(m->motion_owner);
 }
 
 #include "game_actor_motion_r702_lethal19_death.h"
@@ -326,14 +332,9 @@ static int r703_square_death_owner(const gh_enemy202_move *s, const uint8_t *p)
 }
 int gh_enemy_r703_square_death_sound_request(const gh_actor_model *m, const gh_motion_sound_request *q)
 {
-  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
-  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
-  return s && q && r703_square_death_owner(s, m->root.bytes) && gh_r703_square_death_row(m->motion_owner) &&
-         s->stage == 8 && s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25e790 &&
-         s->death_phase == 4 && q == &s->reaction_sound && q->model == m && q->actor == &e->object.view &&
-         q->bank == 1 && q->program == (int16_t)(half(m->root.bytes + 0x424) + 8u) && !q->other_actor &&
-         !q->part && !q->argument7 && !q->argument8 && !q->sequence_owner && !q->sequence_record_index &&
-         !q->sequence_surface && !memcmp(q->sequence_record, (const uint8_t[12]){0}, 12);
+  const gh_enemy202_move *s = standing_death_voice(m, q);
+  return s && r703_square_death_owner(s, m->root.bytes) &&
+         gh_r703_square_death_row(m->motion_owner);
 }
 static int late19_death_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
@@ -2532,6 +2533,76 @@ static int r103_short_square_death_entry(const gh_enemy202_move *s, const uint8_
          row->frames == m->motion.frames && completed_interval_sample(m, p, row->intervals);
 }
 
+/* 443AC0 maps the live dependency to the standing death animation.
+ * Columns are the even and odd MT results. 25E97C still draws, though
+ * both rows are identical. Only 25E9B0 and 25EA24 bypass the draw. */
+gh_actor_motion_status gh_enemy_death_choice_0025e874(const void *elf, size_t bytes, uint32_t dependency,
+                                                      uint32_t route, size_t extent, gh_game_mt *random,
+                                                      gh_enemy_death_choice *out, uint32_t *frontier)
+{
+  if (!random || !out || !frontier)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  *frontier = 0;
+  uint32_t target;
+  if (!dependency_target(elf, bytes, dependency, 0x205, 0x75, 0x443ac0, 0x25e8a0, &target)) {
+    *frontier = 0x25e894;
+    return GH_ACTOR_MOTION_BOUNDS;
+  }
+  unsigned even, odd;
+  gh_enemy_death_choice choice = {0};
+  switch (target) {
+  case 0x25e8a0:
+    even = 0x338;
+    odd = 0x340;
+    break;
+  case 0x25e8d4:
+  case 0x25e908:
+    even = 0xad4;
+    odd = 0xacc;
+    choice.opening_voice = target == 0x25e908;
+    break;
+  case 0x25e97c:
+    even = odd = 0x31a4;
+    break;
+  case 0x25e9b0:
+    even = odd = (route & 0x10000000u) ? 0x33a8 : 0x33b0;
+    choice.companion = 1;
+    break;
+  case 0x25ea24:
+    even = odd = 0x3988;
+    choice.release_effect = 1;
+    break;
+  case 0x25ea54:
+  case 0x25ea88:
+    even = 0x1760;
+    odd = 0x1768;
+    break;
+  case 0x25eabc:
+    even = 0xf14;
+    odd = 0xf0c;
+    break;
+  case 0x25eaf0:
+    even = 0x1338;
+    odd = 0x1340;
+    break;
+  default:
+    *frontier = 0x25e898;
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+  if (extent < (even > odd ? even : odd) + 8u) {
+    *frontier = 0x25e790;
+    return GH_ACTOR_MOTION_BOUNDS;
+  }
+  uint32_t draw = 0;
+  if (!choice.companion && !choice.release_effect && gh_game_mt_next_0030f348(random, &draw)) {
+    *frontier = 0x31cfe0;
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+  choice.row = (draw & 1u) ? odd : even;
+  *out = choice;
+  return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -2707,28 +2778,6 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
     const int arena_md2=r103_arena_em0a(entry);
     if(s->death_phase>=2&&s->death_phase<=7&&arena_md2&&
        !arena_md2_standing_death_retry(s,p))return stop(s,0x25e790,GH_ACTOR_MOTION_UNSUPPORTED);
-    if (s->death_phase == 1 && gh_r704_hold_death_binding(&motion->b) && !p[0x2f6]) {
-      /*443AC0[265-205]=25EA24: exact3988, release1:2, no MT. */
-      gh_actor_motion_status status = death_effect(s, 1, 2);
-      if (status)
-        return status;
-      s->reaction_resource_offset = 0x3988;
-      s->death_phase = 2;
-    }
-    if(s->death_phase==1){
-        if(late_death_owner(s,p)&&!p[0x2f6]){
-            const unsigned dep=word(p+0x564);uint32_t draw=0;
-            /* 25E97C consumes its draw although both arms name31A4. */
-            if(dep!=0x264&&gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
-                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            s->reaction_resource_offset=dep==0x256?((draw&1u)?0x340:0x338):
-                dep==0x250?((draw&1u)?0xacc:0xad4):dep==0x260?0x31a4:
-                ((word(p+0x16d4)&0x10000000u)?0x33a8:0x33b0);
-            s->death_phase=dep==0x250?12:2;
-            /* The optional EM64 companion call precedes C1. */
-
-        }
-    }
     if(s->death_phase==1){
         if(arena_md2){
             if(!registered_em0a_death_owner(s,p))return stop(s,0x25e790,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -2738,49 +2787,27 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         if(p[0x2f6]>1){s->substate67_stage=5;s->death_phase=9;return advance_state0_tail(s,p);}
         if(p[0x2f6])s->death_phase=5;
         else{
-            const gh_object_view *resource=&entry->resource;
-            const int r202=r202_death_owner(s,p);
-            const int r104=gh_enemy203_is_r104_entry(&entry->request,work->room);
-            /*443AC0[20C-205] ->25E8D4: the same ACC/AD4 branch,
-             * with the two real AT6 actors' paid Square provenance. */
-            const int gate_em0a = gh_r301_em0c_square_death_paid(&motion->b) ||
-                                  (late19_death_owner(s, p) && word(p + 0x564) == 0x279) || r104 || r202 ||
-                                  arena_md2 || r102_gate_em0a(work, p) ||
-                                  registered_em0a_death_owner(s, p) || r203_em0b_square_response(s, p);
-            /* Retain the already authenticated body-hit death source before
-             * its original C1 is eventually released by25F1F0. */
-            if (r702_body_death_owner(s, p))
-              s->wait_resource = entry->resource.source;
-            /*443AC0[21A-205]=25EAF0: one original low-bit draw,
-             * 0 ->1338, 1 ->1340. Do not use the MD0 338/340 pair. */
-            const size_t partner = (gh_r200_em1a_square_dead(&motion->b) ||
-                (word(p+0x564)==0x21e && r300_md2_square_death_owner(s,p))) ? 0x1338u
-                                   : r702_body_death_owner(s, p) ? gh_r702_body_death_base(&motion->b)
-                                   : (late19_death_owner(s, p) && word(p + 0x564) == 0x21f) ? 0x1760
-                                   : (r400_death_owner(s, p) || r302_death_owner(s, p))     ? 0x1338
-                                   : r202_escort_death_owner(s, p)                          ? 0x1760
-                                   : r203_partner_death(s, p) ? (word(p + 0x564) == 0x208 ? 0x1760 : 0x1338)
-                                                              : 0;
-            const size_t required=partner?partner+16:gate_em0a?0xadc:0x348;
-            if(!resource->file_extent_known||resource->file_extent<required||
-               resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
-                return stop(s,0x25e790,GH_ACTOR_MOTION_BOUNDS);
-            uint32_t draw;
-            if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
-                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* 443AC0[dependency-205] selects 25E8D4 for 020A..020E. */
-            if(partner)s->reaction_resource_offset=(r702_body_death_owner(s,p)&&(gh_r702_md2_binding(&motion->b)||
-                (gh_r506_native_resource(&motion->b)&&word(p+0x564)==0x20e)))?
-                ((draw&1u)?0xaccu:0xad4u):partner+8u*(draw&1u);
-            else if(gate_em0a)s->reaction_resource_offset=(draw&1u)?0xacc:0xad4;
-            else if (r101_md3_square_death_owner(s, p)||em70_team_death_owner(s,p)) {
-              const uint8_t *leaf = elf_span(s->elf, s->elf_bytes, 0x443ac0u + 4u * (word(p+0x564) - 0x205u), 4);
-              if (!leaf || word(leaf) != 0x25eabc)
-                return stop(s, 0x25e790, GH_ACTOR_MOTION_UNSUPPORTED);
-              s->reaction_resource_offset = (draw & 1u) ? 0xf0c : 0xf14;
-            } else
-              s->reaction_resource_offset = (draw & 1u) ? 0x340 : 0x338;
-            s->death_phase=(r202||r104)?12:2;
+          const gh_object_view *resource = &entry->resource;
+          if (!resource->file_extent_known || resource->file_extent > resource->size || !resource->bytes ||
+              motion->b.resource != resource->bytes)
+            return stop(s, 0x25e790, GH_ACTOR_MOTION_BOUNDS);
+          if (r702_body_death_owner(s, p))
+            s->wait_resource = resource->source;
+          gh_enemy_death_choice choice;
+          gh_actor_motion_status status =
+              gh_enemy_death_choice_0025e874(s->elf, s->elf_bytes, word(p + 0x564), word(p + 0x16d4),
+                                             resource->file_extent, &entry->b.init->random, &choice, &pc);
+          if (status)
+            return stop(s, pc, status);
+          if (choice.release_effect) {
+            status = death_effect(s, 1, 2);
+            if (status)
+              return status;
+          }
+          if (choice.companion && word(p + 0x740))
+            return stop(s, 0x27dcd0, GH_ACTOR_MOTION_UNSUPPORTED);
+          s->reaction_resource_offset = choice.row;
+          s->death_phase = choice.opening_voice ? 12 : 2;
         }
     }
     if(s->death_phase==12){
@@ -2788,8 +2815,6 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         if(status)return status;
         s->death_phase=2;
     }
-    if(s->death_phase==2&&late_death_owner(s,p)&&word(p+0x564)==0x264&&word(p+0x740))
-        return stop(s,0x27dcd0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->death_phase==2){
         if(!s->substate67_motion.active){
             const uint8_t *row=entry->resource.bytes+s->reaction_resource_offset;
