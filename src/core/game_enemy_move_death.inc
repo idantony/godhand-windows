@@ -491,7 +491,6 @@ enum {
     DEATH_DROP_FALLBACK_DRAW = 12,
     DEATH_DROP_FALLBACK_SPAWN = 13,
     DEATH_DROP_FALLBACK_NEARBY = 14,
-    DEATH_DROP_FALLBACK_CONTINUES = 15,
     DEATH_DROP_AUTHORED = 16,
     DEATH_DROP_DEVIL_COUNTED = 17,
     DEATH_TRANSFORM_BURST = 18,
@@ -887,58 +886,24 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
         (word(actor->bytes+0x16d4)&0x101002u)==2u;
 }
 
-/* 292650 chooses the original item after the pity threshold succeeds. */
-static gh_actor_motion_status fallback_death_item_00292650(gh_enemy202_move *s)
-{
-    gh_enemy_actor *enemy=s->enemy;
-    gh_game_init_state *init=enemy->b.entry.init;
-    const gh_core_save_view save=enemy->b.entry.save;
-    if(init->random.index>624||!save.bytes||save.size<GH_CORE_SAVE_BYTES)
-        return stop(s,0x31d000,GH_ACTOR_MOTION_UNSUPPORTED);
-    uint32_t draw;
-    if(gh_game_mt_next_0030f348(&init->random,&draw))
-        return stop(s,0x31d000,GH_ACTOR_MOTION_UNSUPPORTED);
-    float probability=number(gh_frame_unit_bits_0030f518_word(draw));
-    unsigned kind=probability>=.9f?0x3df:probability>=.85f?0x3e2:probability>=.5f?0x3e0:0x3c1;
-    if(kind==0x3c1||kind==0x3e0){
-        if(gh_game_mt_next_0030f348(&init->random,&draw))
-            return stop(s,0x31d000,GH_ACTOR_MOTION_UNSUPPORTED);
-        probability=number(gh_frame_unit_bits_0030f518_word(draw));
-        if(kind==0x3e0)kind=probability>=.95f?0x3de:probability>=.75f?0x3e1:0x3e0;
-        else {
-            kind=probability>=.95f?0x3d0:probability>=.85f?0x3d1:probability>=.55f?0x3c8:0x3c1;
-            if(kind==0x3d0&&heat_category(s)>2){
-                if(gh_game_mt_next_0030f348(&init->random,&draw))
-                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(draw&1u)kind=0x3d1;
-            }
-        }
-    }
-    s->death_item=(uint16_t)kind;
-    return GH_ACTOR_MOTION_OK;
-}
+#include "game_item_lottery.h"
 
-static gh_actor_motion_status finish_death_item_00292804(gh_enemy202_move *s,unsigned kind)
+static gh_actor_motion_status finish_death_item_00292804(gh_enemy202_move *s, uint16_t kind)
 {
-    gh_game_init_state *init=s->enemy->b.entry.init;
-    const gh_core_save_view save=s->enemy->b.entry.save;
-    uint32_t draw;
-    if(init->continue_count>=4&&save.bytes[0x1f]!=2){
-        s->death_fade_phase=DEATH_DROP_FALLBACK_CONTINUES;return stop(s,0x292828,GH_ACTOR_MOTION_UNSUPPORTED);
-    }
-    if(gh_game_mt_next_0030f348(&init->random,&draw))
-        return stop(s,0x31d000,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(number(gh_frame_unit_bits_0030f518_word(draw))>=.75f)
-        kind=word(s->enemy->entry.object.view.bytes+0x560)==0x9c1?0x3c3:0x3c4;
-    if(word(init->enemies+0x5a8)==kind){
-        if(gh_game_mt_next_0030f348(&init->random,&draw))
-            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        kind=(draw&1u)?0x3c1:0x3c8;
-    }
-    s->death_item=(uint16_t)kind;
-    s->death_drop.selected_kind=(uint16_t)kind;
-    s->death_fade_phase=DEATH_DROP_FALLBACK_SPAWN;
-    return GH_ACTOR_MOTION_OK;
+  gh_game_init_state *init = s->enemy->b.entry.init;
+  const gh_core_save_view save = s->enemy->b.entry.save;
+  if (!save.bytes || save.size < GH_CORE_SAVE_BYTES)
+    return stop(s, 0x1fa678, GH_ACTOR_MOTION_UNSUPPORTED);
+  /* 273EA0 passes a3=1. FFFF and 9C1 are unchanged by 292048. */
+  const uint32_t original = word(s->enemy->entry.object.view.bytes + 0x560);
+  const uint32_t pc =
+      gh_drop_finish_00292804(&init->random, GH_DROP_ENEMY, original, (uint16_t)init->continue_count,
+                              save.bytes[0x1f], word(init->enemies + 0x5a8), &kind);
+  if (pc)
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
+  s->death_item = s->death_drop.selected_kind = kind;
+  s->death_fade_phase = DEATH_DROP_FALLBACK_SPAWN;
+  return GH_ACTOR_MOTION_OK;
 }
 
 static int r100_opening_death_drop(const gh_boot_work *work,const uint8_t *actor)
@@ -1218,7 +1183,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
 {
     gh_game_init_state *init=s->enemy->b.entry.init;
     if (s->death_fade_phase >= DEATH_DROP_FALLBACK_DRAW &&
-        s->death_fade_phase <= DEATH_DROP_FALLBACK_CONTINUES &&
+        s->death_fade_phase <= DEATH_DROP_FALLBACK_NEARBY &&
         (s->death_drop_registered || r702_take19_death_owner(s,p) || r202_escort_drop_domain(s) || registered_md2_drop_domain(s) ||
          r101_md3_drop_domain(s) ||
          gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model))) {
@@ -1292,28 +1257,13 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
          * item-code FFFF stays FFFF through 292048. */
         if(word(p+0x560)!=0xffff)return stop(s,0x292048,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_core_save_view save=s->enemy->b.entry.save;
-        const unsigned rank=heat_category(s);
-        const uint32_t pity=word(init->enemies+0x534);
-        if(!save.bytes||save.size<GH_CORE_SAVE_BYTES||!rank||rank>5||pity>INT32_MAX/10)
+        if(!save.bytes||save.size<GH_CORE_SAVE_BYTES)
             return stop(s,0x292498,GH_ACTOR_MOTION_UNSUPPORTED);
-        static const float factors[]={1,.9f,.8f,.8f,.65f};
-        const unsigned difficulty=save.bytes[0x1f];
-        const unsigned modulus=difficulty!=2&&(difficulty==0||init->continue_count>=4)?40:50;
-        fenv_t env;
-        if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x292498,GH_ACTOR_MOTION_CALLEE);
-        volatile float scaled=mul((float)(pity*10u),factors[rank-1]);
-        if(fesetenv(&env)||!isfinite(scaled)||scaled<0||scaled>=2147483648.0f)
-            return stop(s,0x292498,GH_ACTOR_MOTION_UNSUPPORTED);
-        uint32_t draw;
-        if(gh_game_mt_next_0030f348(&init->random,&draw))
-            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if((uint32_t)scaled<draw%modulus){
-            put(init->enemies+0x534,pity+1);
-            s->death_fade_phase=DEATH_DROP_CURRENCY_DRAW;
-        }else{
-            put(init->enemies+0x534,0);
-            s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
-        }
+        int success;
+        const uint32_t pc = gh_drop_pity_00292498(init, heat_category(s), save.bytes[0x1f], &success);
+        if (pc)
+          return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
+        s->death_fade_phase = success ? DEATH_DROP_FALLBACK_DRAW : DEATH_DROP_CURRENCY_DRAW;
     }
     if(s->death_fade_phase==DEATH_DROP_CURRENCY_DRAW){
         uint32_t draw;
@@ -1324,12 +1274,16 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
     }
     if(s->death_fade_phase==DEATH_DROP_FALLBACK_DRAW){
         if(!fallback_drop_owner(s,p))return stop(s,0x292650,GH_ACTOR_MOTION_UNSUPPORTED);
-        const gh_actor_motion_status status=fallback_death_item_00292650(s);
-        if(status)return status;
+        const gh_core_save_view save = s->enemy->b.entry.save;
+        if (init->random.index > 624 || !save.bytes || save.size < GH_CORE_SAVE_BYTES)
+          return stop(s, 0x31d000, GH_ACTOR_MOTION_UNSUPPORTED);
+        const uint32_t pc = gh_drop_choice_00292650(&init->random, heat_category(s), &s->death_item);
+        if (pc)
+          return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
         s->death_fade_phase=DEATH_DROP_FALLBACK_NEARBY;
     }
     if(s->death_fade_phase==DEATH_DROP_FALLBACK_NEARBY){
-        unsigned kind=s->death_item;
+        uint16_t kind=s->death_item;
         if(kind==0x3df){
             if(!registered_default_drop_owner(s)&&!r102_em00_stamp3(s->enemy->b.entry.work,p)&&
                !r101_arena_em27(s->enemy->b.entry.work,p))
@@ -1344,17 +1298,14 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
             const gh_player_target_status status=gh_death_drop_target_00291010(&s->targets,init,origin,&nearby,&pc);
             if(status)return stop(s,pc?pc:0x291010,GH_ACTOR_MOTION_UNSUPPORTED);
             if(!nearby.handle){
-                uint32_t draw;
-                if(gh_game_mt_next_0030f348(&init->random,&draw))
-                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                kind=(draw&1u)?0x3e0:0x3c8;
-                s->death_item=(uint16_t)kind;
+                pc=gh_drop_alternate(&init->random,0x3e0,&kind);
+                if(pc)return stop(s,pc,GH_ACTOR_MOTION_UNSUPPORTED);
+                s->death_item=kind;
             }
         }
         const gh_actor_motion_status status=finish_death_item_00292804(s,kind);
         if(status)return status;
     }
-    if(s->death_fade_phase==DEATH_DROP_FALLBACK_CONTINUES)return stop(s,0x292828,GH_ACTOR_MOTION_UNSUPPORTED);
     const int authored=s->death_fade_phase==DEATH_DROP_AUTHORED;
     if(authored||s->death_fade_phase==DEATH_DROP_CURRENCY||s->death_fade_phase==DEATH_DROP_FALLBACK_SPAWN){
         if(!s->death_item)return stop(s,0x31d000,GH_ACTOR_MOTION_UNSUPPORTED);

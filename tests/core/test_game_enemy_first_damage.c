@@ -1421,6 +1421,35 @@ static int check_registered_parent_drop_retry(gh_enemy_actor *enemy,
   * motion or real retirement can mutate the surrounding fixture. */
  memcpy(actor+0x6f4,&(uint32_t){1},4);
  memcpy(init->enemies+0x534,&(uint32_t){10},4);memset(init->enemies+0x5a8,0,4);
+ /* Original 292828 replaces an ordinary enemy drop after four
+  * continues. Seed 13 reaches 3E0, then rolls .8594 and .8243 for
+  * the replacement. Both factory attempts must retain the fifth draw. */
+ {
+   init->continue_count = 4;
+   save.bytes[0x1f] = 1;
+   gh_game_mt_seed_0030f2b0(&init->random, 13);
+   gh_game_mt after = init->random;
+   uint32_t draw;
+   for (unsigned i = 0; i < 5; ++i)
+     CHECK(!gh_game_mt_next_0030f348(&after, &draw));
+   registered_drop_probe resumed = {.owner = enemy};
+   gh_enemy202_move drop = {.stage = 8,
+                            .death_phase = 1,
+                            .dispatch_pc = 0x25e600,
+                            .pending_ai_pc = 0x25f1f0,
+                            .death_fade_phase = 4,
+                            .death_item_spawn = registered_drop_pause,
+                            .death_item_context = &resumed};
+   CHECK(!gh_enemy202_move_bind_room_state(&drop, room));
+   for (unsigned n = 1; n <= 2; ++n) {
+     CHECK(gh_enemy202_move_00208be0(&drop, enemy, player, elf, elf_size) == GH_ACTOR_MOTION_UNSUPPORTED);
+     CHECK(drop.frontier == 0x30fa98 && resumed.calls == n && resumed.kind == 0x3c8 && !row[0x14]);
+     CHECK(gh_enemy202_move_has_selected_fallback_drop(&drop, enemy, 0x3c8));
+     CHECK(!memcmp(&after, &init->random, sizeof after));
+   }
+   memcpy(actor + 0x16d4, &(uint32_t){0}, 4);
+   memcpy(init->enemies + 0x534, &(uint32_t){10}, 4);
+ }
  init->continue_count=0;save.bytes[0x1f]=2;
  gh_game_mt expected;unsigned seed;
  for(seed=0;seed<10000;++seed){uint32_t draw,bits;float choice,finish;

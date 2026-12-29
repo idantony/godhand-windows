@@ -1894,6 +1894,8 @@ int gh_om_box_lottery_owner(const gh_om_frame_state *s)
     !gh_room_object_lookup(s->factory->bindings.pools,o->handle,GH_ROOM_OBJECT_OM,s->factory,&actual)&&actual==o;
 }
 
+#include "game_item_lottery.h"
+
 /* 292650 continues the parameter-zero lottery after the pity gate. */
 static gh_object_step_status gong_drop_choice_00292650(
     gh_om_frame_state *s,unsigned rank,unsigned difficulty,uint32_t *frontier)
@@ -1902,29 +1904,15 @@ static gh_object_step_status gong_drop_choice_00292650(
  gh_game_mt random=init->random;
  uint16_t kind=s->box_item_drop.selected_kind;
  if(!s->box_lottery_phase){
-  const float primary=fragment_random(&random,1);
-  if(primary>=.9f){
+  uint32_t pc=gh_drop_choice_00292650(&random,rank,&kind);
+  if(pc)return fail(s,pc,frontier,GH_OBJSTEP_CALLEE);
+  if(kind==0x3df){
    if((!gh_om_box_lottery_owner(s)&&!registered_om309_drop_owner(s))||!s->object->view.alias_f0)
     return fail(s,0x291010,frontier,GH_OBJSTEP_UNSUPPORTED);
-   /* 2927DC can pause in the typed query. The pity and primary draws have
-    * already happened; retain that original continuation before entering it. */
+   /* Commit the primary choice before the resumable nearby query. */
    init->random=random;
-   s->box_item_drop.selected_kind=kind=0x3df;
+   s->box_item_drop.selected_kind=kind;
    s->box_lottery_phase=1;
-  }else if(primary>=.85f){
-   kind=0x3e2;
-  }else if(primary>=.5f){
-   const float secondary=fragment_random(&random,1);
-   kind=secondary>=.95f?0x3de:secondary>=.75f?0x3e1:0x3e0;
-  }else{
-   const float secondary=fragment_random(&random,1);
-   kind=secondary>=.95f?0x3d0:secondary>=.85f?0x3d1:secondary>=.55f?0x3c8:0x3c1;
-   if(kind==0x3d0&&rank>=3){
-    uint32_t draw;
-    if(gh_game_mt_next_0030f348(&random,&draw))
-     return fail(s,0x31cfe0,frontier,GH_OBJSTEP_CALLEE);
-    if(draw&1u)kind=0x3d1;
-   }
   }
  }
  if(s->box_lottery_phase==1){
@@ -1941,26 +1929,13 @@ static gh_object_step_status gong_drop_choice_00292650(
   if(status)return fail(s,pc?pc:0x291010,frontier,GH_OBJSTEP_UNSUPPORTED);
   kind=0x3df;
   if(!nearby.handle){
-   uint32_t draw;
-   if(gh_game_mt_next_0030f348(&random,&draw))return fail(s,0x31cfe0,frontier,GH_OBJSTEP_CALLEE);
-   kind=(draw&1u)?0x3e0:0x3c8;
+   pc=gh_drop_alternate(&random,0x3e0,&kind);
+   if(pc)return fail(s,pc,frontier,GH_OBJSTEP_CALLEE);
   }
  }
- const float final=fragment_random(&random,1);
- if(init->continue_count>=4&&difficulty!=2){
-  if(final>=.8f){
-   const float recovery=fragment_random(&random,1);
-   kind=recovery>=.95f?0x3d0:recovery>=.85f?0x3d1:recovery>=.55f?0x3c8:0x3c1;
-  }
- }else if(final>=.8f){
-  kind=final>=.95f?0x3d8:0x3d7;
- }
- if(word(init->enemies+0x5a8)==kind){
-  uint32_t draw;
-  if(gh_game_mt_next_0030f348(&random,&draw))
-   return fail(s,0x31cfe0,frontier,GH_OBJSTEP_CALLEE);
-  kind=(draw&1u)?0x3c1:0x3c8;
- }
+ const uint32_t result=gh_drop_finish_00292804(&random,GH_DROP_SCENERY,0xffff,
+     (uint16_t)init->continue_count,difficulty,word(init->enemies+0x5a8),&kind);
+ if(result)return fail(s,result,frontier,GH_OBJSTEP_CALLEE);
 #ifdef GH_NATIVE_STARTUP_QA
  const unsigned room=s->factory->bindings.work->room;
  if(room==0x100||room==0x101||room==0x102||room==0x103)
@@ -1986,26 +1961,20 @@ static gh_object_step_status fragment30a_drop_002923e8(gh_om_frame_state *s,uint
  const unsigned rank=score<1000?1:score<3000?2:score<4000?3:5;
  const unsigned difficulty=initializer->save.bytes[0x1f];
  if(s->special_phase==12)return gong_drop_choice_00292650(s,rank,difficulty,f);
- const uint32_t modulus=difficulty!=2&&(!difficulty||init->continue_count>=4)?40u:50u;
- const uint32_t pity=word(init->enemies+0x534);
- if(pity>INT32_MAX/10u)return fail(s,0x292498,f,GH_OBJSTEP_UNSUPPORTED);
- static const float factor[]={0,1,.9f,.8f,.8f,.65f};
- const float threshold=mul((float)(pity*10u),factor[rank]);
- if(!isfinite(threshold)||threshold>=2147483648.0f||init->random.index>624)
-  return fail(s,0x292498,f,GH_OBJSTEP_UNSUPPORTED);
- uint32_t draw;
- if(gh_game_mt_next_0030f348(&init->random,&draw))
-  return fail(s,0x31cfe0,f,GH_OBJSTEP_CALLEE);
- if((uint32_t)threshold<draw%modulus){
-  put(init->enemies+0x534,pity+1);
-  if(gh_game_mt_next_0030f348(&init->random,&draw))
-   return fail(s,0x31cfe0,f,GH_OBJSTEP_CALLEE);
-  if(draw&3u)return GH_OBJSTEP_OK;
-  /* Original param4=0 selects runtime item 3D6 on this branch. */
-  s->special_phase=7;
-  return GH_OBJSTEP_OK;
+ int success;
+ const uint32_t pc = gh_drop_pity_00292498(init, rank, difficulty, &success);
+ if (pc)
+   return fail(s, pc, f, pc == 0x31cfe0 ? GH_OBJSTEP_CALLEE : GH_OBJSTEP_UNSUPPORTED);
+ if (!success) {
+   uint32_t draw;
+   if (gh_game_mt_next_0030f348(&init->random, &draw))
+     return fail(s, 0x31cfe0, f, GH_OBJSTEP_CALLEE);
+   if (draw & 3u)
+     return GH_OBJSTEP_OK;
+   /* Original param4=0 selects runtime item 3D6 on this branch. */
+   s->special_phase = 7;
+   return GH_OBJSTEP_OK;
  }
- put(init->enemies+0x534,0);
  if((initializer->work->room==0x104&&s->object->source.type==0x332)||
     registered_om309_drop_owner(s)||gh_om_box_lottery_owner(s)){
   s->special_phase=12;
