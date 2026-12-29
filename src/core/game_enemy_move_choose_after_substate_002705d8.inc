@@ -863,8 +863,8 @@ static int issued_melee_end_0021f8b8(const gh_enemy202_move *s, const uint8_t *p
   const size_t row = key.motion_row, seq = key.sequence_row;
   if (!s->enemy || s->runtime.timers != &s->enemy->timers || s->runtime.entry != &s->enemy->entry ||
       s->runtime.entry->object.view.bytes != p || !s->state71_exit || word(p + 0x2f4) != 0x11500u ||
-      p[0x17c3] > 1 || p[0x1864] > 1 || !positive_hp(p) || word(p + 0x6ec) || s->runtime.timers->held ||
-      s->runtime.timers->loose || gh_enemy_timers_weapon_kind(s->runtime.timers) || !row ||
+      p[0x17c3] > 1 || p[0x1864] > 1 || !positive_hp(p) || !registered_empty_hand(s,p) ||
+      gh_enemy_timers_weapon_kind(s->runtime.timers) || !row ||
       key.dependency != word(p + 0x564) || (seq != row + 4 && seq != row + 8) ||
       !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) || !registered_own_motion_resource(s))
     return 0;

@@ -5549,6 +5549,7 @@ static int r507_em42_owner(const gh_enemy202_move *s, const uint8_t *p)
          !s->enemy->timers.held && !s->enemy->timers.loose && !s->enemy->timers.room_weapon_handle &&
          !s->enemy->timers.room_weapon_factory && !s->enemy->timers.room_weapon_stage;
 }
+static int registered_empty_hand(const gh_enemy202_move *, const uint8_t *);
 #include "game_enemy_move_choose_after_substate_002705d8.inc"
 
 static gh_actor_motion_status advance_fade_opacity(gh_enemy202_move *s,uint8_t *p,int state_zero)
@@ -7273,12 +7274,24 @@ static int registered_md1_walk_owner(const gh_enemy202_move *s,const uint8_t *p,
         registered_own_motion_resource(s);
 }
 
+/* Once 21F658 has issued a pair, the registration and the pair
+ * outlive the mode that selected them. A detached weapon is still
+ * checked against the live dropped object by registered_empty_hand. */
+static int registered_melee_binding(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s->enemy || s->runtime.motion != &s->enemy->motion.motion || !registered_empty_hand(s, p) ||
+      !registered_own_motion_resource(s) || !registered_canonical_em02_grab_owner(s, p))
+    return 0;
+  const unsigned md = s->runtime.entry->initialize.model.occurrence;
+  return (word(p + 0x564) == 0x202 && md == 4) || (word(p + 0x564) == 0x203 && md == 1);
+}
+
 /* 24D55C consumes +608 as a countdown. Only the issued call retains
  * the randomized frame across 262AA8 and the following 21A538. */
 static int registered_md1_rear_square(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(!positive_hp(p)||word(p+0x17b4)!=3||word(p+0x17ac)!=half(p+0x54a)+3u||
-       word(p+0x17ac)>half(p+0x548)||!registered_md1_walk_owner(s,p,0))return 0;
+       word(p+0x17ac)>half(p+0x548)||word(p+0x564)!=0x203||!registered_melee_binding(s,p))return 0;
     const gh_actor_motion_invocation *call=&s->runtime.motion->original_call;
     return (!call->start_frame_bits||call->start_frame_bits==0x41200000u)&&
         (call->flags==0x40||call->flags==0x42)&&bound_recovery_row(s,0x540)&&
@@ -7300,17 +7313,9 @@ static int bound_md1_front_pair(const gh_enemy202_move *s,const uint8_t *p)
 
 static int registered_pursuit_owner(const gh_enemy202_move *, const uint8_t *, uint32_t);
 
-/* 24DA80 -> 262AA8 -> 21A538 retains the same front recoil pair
- * through approach and pursuit. The installed C1 identifies the
- * predecessor. The home mode does not change the melee family. */
-static int registered_melee_owner(const gh_enemy202_move *s, const uint8_t *p)
-{
-  return registered_md1_walk_owner(s, p, 0) || registered_pursuit_owner(s, p, 2);
-}
-
 static int registered_md1_front_pair(const gh_enemy202_move *s,const uint8_t *p)
 {
-    return registered_melee_owner(s,p) && bound_md1_front_pair(s,p);
+    return registered_melee_binding(s,p) && bound_md1_front_pair(s,p);
 }
 
 static int registered_md1_idle_walk(const gh_enemy202_move *s,const uint8_t *p,int binding,int choosing)
@@ -13870,7 +13875,7 @@ static int registered_em02_after_drop(const gh_enemy202_move *s,const uint8_t *p
        !s->runtime.timers->loose||s->runtime.timers->held||s->runtime.timers->room_weapon_handle||
        s->runtime.timers->room_weapon_factory||s->runtime.timers->room_weapon_stage||s->runtime.timers->room_weapon_drop_stage||
        !registered_canonical_em02_grab_owner(s,p)||
-       !gh_registered_em02_loose(s->runtime.entry,gh_enemy_timers_loose_weapon_runtime(s->runtime.timers))||
+       !gh_enemy_recovery_hand(s->runtime.entry,s->runtime.timers)||
        !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model))return 0;
     const gh_enemy_weapon_init *child=gh_enemy_timers_loose_weapon_runtime(s->runtime.timers);
     return child && gh_ems_dropped_live(child->model.pools, child->weapon, child->weapon->handle,
@@ -13970,9 +13975,9 @@ static int registered_em02_counter_exit(const gh_enemy202_move *s,const uint8_t 
 {
     const gh_actor_motion *m=s->runtime.motion;
     if(!positive_hp(p)||p[0x17c3]>1)return 0;
-    const int md1=registered_md1_walk_owner(s,p,0);
-    if(md1&&gh_actor_motion_bound_deflect(m,0x3bc))return default_deflect_window(m,p);
-    return (md1||arena_unarmed_pair_owner(s,p,1)||unarmed_md4_counter_owner(s,p))&&
+    const int ordinary=registered_melee_binding(s,p);
+    if(ordinary&&word(p+0x564)==0x203&&gh_actor_motion_bound_deflect(m,0x3bc))return default_deflect_window(m,p);
+    return (ordinary||arena_unarmed_pair_owner(s,p,1))&&
         completed_registered_motion_call(s,0x40000000u,2,2u*p[0x17c3])&&bound_recovery_row(s,0x3ac)&&
         ((half(p+0x3ac)==0x10&&m->sequence_time>=10&&m->sequence_time<=18)||
          (p[0x436]&&m->sequence_time>=m->motion.frames-1))&&
@@ -13988,7 +13993,7 @@ static int registered_unarmed_guard_exit(const gh_enemy202_move *s,const uint8_t
     const unsigned mode=word(p+0x16c4);
     return !half(p+0x3ac)&&number(word(p+0x173c))<=0&&number(word(p+0x600))<=0&&
         positive_hp(p)&&(arena_capture?mode==2&&p[0x17c3]<=1&&arena_unarmed_pair_owner(s,p,1):
-           (mode<=1&&registered_md1_walk_owner(s,p,mode))||unarmed_md4_counter_owner(s,p))&&
+           registered_melee_binding(s,p))&&
         completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x7c4)&&
         m->sequence_time>=0&&m->sequence_time<m->motion.frames&&!memcmp(p+0x41c,&m->sequence_time,4);
 }
@@ -14014,8 +14019,7 @@ static int registered_md1_melee_window(const gh_enemy202_move *s,const uint8_t *
   const int r500 = gh_r500_em0e_attack_row(s->runtime.motion) != 0;
   if (s->pending_ai_pc != 0x21a538 || !(half(p + 0x3ac) & 0x10u) || p[0x1864] ||
       (r500 ? p[0x17c3] > 1 : p[0x17c3] != 0) ||
-      (!r500 && !registered_melee_owner(s, p) && !md1_home_ready(s, p)) ||
-      (!r500 && !bound_unarmed_melee_pair(s)))
+      (!r500 && (!registered_melee_binding(s,p) || !bound_unarmed_melee_pair(s))))
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
   uint16_t count, observed;
@@ -14033,38 +14037,43 @@ static int registered_md1_melee_followup(const gh_enemy202_move *s,const uint8_t
 
 static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t *p,int post_sample)
 {
-    if(s->pending_ai_pc!=0x21a538||!s->enemy)return 0;
-    /* An MD1 leaving mode-zero approach and a disarmed MD1 use the
-     * same 21A538 selector and 21F658 release. Neither consumes a draw
-     * on the continuation of an already installed attack. */
-    if(!registered_em02_after_drop(s,p)){
-        const int home=md1_home_ready(s,p);
-        if(!home&&!registered_melee_owner(s,p)&&
-           !unarmed_md4_counter_owner(s,p))return 0;
-        /* 211C08, 213EA8 and 2147D0 can also select 1500 through
-         * 262AA8. Validate the preceding pair before releasing it. */
-        if(home&&!s->substate67_stage&&!p[0x2f6]&&!bound_em02_idle_pair(s,2u*p[0x17c3])&&
-           !registered_md1_melee_window(s,p))return 0;
-        if(!home&&!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)&&
-           !registered_md1_front_pair(s,p)&&!registered_md1_rear_square(s,p)&&
-           !(unarmed_md4_counter_owner(s,p)&&bound_md1_front_pair(s,p))&&
-           !registered_em02_counter_exit(s,p)&&!registered_unarmed_guard_exit(s,p,0)&&
-           /* 262AA8 can select another 1500 while the old C1 remains bound. */
-           !(word(p+0x2f4)==0x1500&&registered_md1_melee_window(s,p))){
-            /* 2147D0 can hand either sidestep to 262AA8. The issued
-             * 66C/674 pair is retained across a denied 21F658 release. */
-            const int sidestep=bound_pursuit_sidestep(s);
-            if(!sidestep&&!completed_registered_motion_call(s,0,10,0))return 0;
-            /* 211C08, 2130C8 and 213EA8 retain the issued walk until
-             * 21F658. 213710's 660 was checked by bound_md1_approach. */
-            if(!sidestep&&(!registered_melee_owner(s,p)||
-               !(bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650)||
-                 bound_recovery_row(s,0x658))))return 0;
-        }
-    }
-    if(post_sample)return 1;
-    if(half(p+0x2f4)!=0x1500||p[0x2f6]>1||p[0x2f7]||p[0x17c3])return 0;
-    return !p[0x2f6]||bound_unarmed_melee_pair(s);
+  if (s->pending_ai_pc != 0x21a538 || !registered_melee_binding(s, p))
+    return 0;
+  /* A queued 262AA8 owns its sample check. Preserve the original
+     * call boundary so an invalidated C1 can resume there. */
+  if (post_sample)
+    return s->substate67_stage == MELEE_FOLLOWUP_STAGE || bound_unarmed_melee_pair(s);
+  if (half(p + 0x2f4) != 0x1500 || p[0x2f6] > 1 || p[0x2f7] || p[0x17c3])
+    return 0;
+  if (p[0x2f6])
+    return bound_unarmed_melee_pair(s);
+
+  /* On a denied 21F658 release the pending pair is authoritative,
+     * even if the old owner already changed rank or patrol mode. */
+  if (s->substate67_motion.active) {
+    const gh_melee_directory *key = &s->substate67_motion.melee;
+    const unsigned row = key->motion_row, seq = key->sequence_row;
+    if (!row || key->dependency != word(p + 0x564) || row != s->reaction_resource_offset ||
+        (seq != row + 4 && seq != row + 8) || !gh_md1_attack_at(row, gh_md1_attack_family(key->dependency)))
+      return 0;
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
+                                                      s->runtime.motion, row, seq, 0, 10, 0, 1);
+  }
+  if (s->substate67_stage || s->runtime.timers->loose)
+    return 1;
+
+  /* Only the first selection consumes the predecessor. */
+  if (registered_md1_melee_window(s, p))
+    return 1;
+  /* 262AF8 can redirect an initial selection back home. This
+     * applies only to the predecessor, never a pending release. */
+  if (word(p + 0x564) == 0x203 && word(p + 0x16c4) > 2)
+    return md1_home_ready(s, p) && bound_em02_idle_pair(s, 0);
+  return bound_md1_approach(s) || bound_md1_front_pair(s, p) || registered_md1_rear_square(s, p) ||
+         registered_em02_counter_exit(s, p) || registered_unarmed_guard_exit(s, p, 0) ||
+         bound_pursuit_sidestep(s) ||
+         (completed_registered_motion_call(s, 0, 10, 0) &&
+          (bound_recovery_row(s, 0x648) || bound_recovery_row(s, 0x650) || bound_recovery_row(s, 0x658)));
 }
 
 static int bound_attack_pair(const gh_enemy202_move *,const uint16_t *,size_t);

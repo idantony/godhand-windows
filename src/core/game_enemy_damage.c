@@ -12009,8 +12009,13 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
             (rank==1||(rank==2&&registered_em27_contact_owner(enemy,p)))&&r105_guard_kick(enemy,body,player,resumed?rank:0)))&&
             word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
             half(p+0x54a)==(resumed?saved:saved>12?saved-12:0);
+    /* 20AF18 reads the guard bit; 20B05C tests the direction and
+     * 20B128 tests the timer. Either initial variant of 23AFD8 can
+     * own the same 7C4 sample. A suspended 20B18C always restarted
+     * the guard, so require the published restart on that path. */
+    const int guard_phase = resumed ? state == 0x01006900u : (state & ~0x01000000u) == 0x16900u;
     if(entry->request.dependency_kind==0x202)
-        return rank==1&&(resumed?state==0x01006900u:(state&~0x01000000u)==0x16900u)&&
+        return rank==1&&guard_phase&&
             p[0x17bc]==1&&p[0x17bd]==1&&word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
             half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&
             md4_guard_sample(enemy,p)&&(!resumed||number(p+0x173c)>0)&&
@@ -12028,8 +12033,7 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
                          !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
                          !enemy->timers.room_weapon_stage;
     const int kick_guard = bare_md1 && rank >= 1 && rank <= 5 && half(body->bytes + 0x46) == 0x12 &&
-                           (word(p + 0x16d0) & ~0x20000100u) == 0x04202402u &&
-                           state == (resumed ? 0x01006900u : 0x01016900u);
+                           (word(p + 0x16d0) & ~0x20000100u) == 0x04202402u && guard_phase;
     /* The 3A4 exit and Give07 have independent sample contracts. */
     const int guard_md1 = bare_md1 && rank == 2 && (word(p + 0x16d0) & ~0x100u) == 0x04202402u;
     /* A second Square on 7C4 takes the same selector-one probe as a
@@ -12037,7 +12041,7 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
      * guard and the debited or refunded ledger across the 7C cue. */
     if(half(body->bytes+0x46)==7){
         const unsigned power=word(body->bytes+0x4c);
-        return guard_md1&&state==(resumed?0x01006900u:0x01016900u)&&
+        return guard_md1&&guard_phase&&
             p[0x17bc]==1&&p[0x17bd]==1&&word(p+0x16d4)==0x08000000u&&
             !word(p+0x6ec)&&(!resumed||number(p+0x173c)>0)&&
             square_combo_packet(body)&&registered_player_take(enemy,body,player,0x202)&&!word(player->bytes+0x5fc)&&
@@ -12068,7 +12072,7 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         arena_motion_sample(&enemy->motion.motion,p,0x3a4,10,0,0);
     const int arena_guard = !placed && rank==1 && behavior==0x04202402u;
     return (kick_guard||guard_md1||placed_guard||exit_guard||arena_guard)&&
-        (resumed?state==0x01006900u:exit_guard||(state&~0x01000000u)==0x00016900u)&&
+        (guard_phase||(!resumed&&exit_guard))&&
         word(p+0x16d4)==0x08000000u&&
         p[0x1650]==entry->request.appearance&&isfinite(number(p+0x173c))&&
         (!resumed||number(p+0x173c)>0||((kick_guard||placed_guard)&&rank>=3&&!word(p+0x173c)))&&

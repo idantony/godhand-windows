@@ -1512,8 +1512,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
              * effect release retries this call without sampling heat again. */
             if (s->pending_ai_pc == 0x21a538 && !devil && word(p + 0x2f4) == 0x1500 &&
                 (seq == row + 4 || seq == row + 8) && row && seq <= UINT16_MAX && runtime->timers &&
-                registered_motion(runtime) && registered_own_motion_resource(s) && !word(p + 0x6ec) &&
-                !runtime->timers->held && !runtime->timers->loose &&
+                registered_motion(runtime) && registered_own_motion_resource(s) && registered_empty_hand(s,p) &&
                 !gh_enemy_timers_weapon_kind(runtime->timers))
               s->substate67_motion.melee = (gh_melee_directory){dependency, (uint16_t)row, (uint16_t)seq};
         }

@@ -138,7 +138,9 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
   memset(b->entry.save.bytes+0x1c,0,2);
  }
  static const unsigned attack[]={0x6a4,0x6a4,0x6b0,0x69c,0x69c,0x69c};
- for(unsigned mode=0;mode<=2;mode+=2)for(unsigned n=0;n<(mode?6u:11u);n++){
+ /* The same authored guard, recoil and attack rows are valid in
+  * approach and pursuit. Exercise both owners through the release. */
+ for(unsigned mode=0;mode<=2;mode+=2)for(unsigned n=0;n<11;n++){
   const unsigned guard=n==8,rear=n>=9,i=(guard||rear)?1:n%6,front=n==6||n==7;
   put(a+0x16c4,mode);
   gh_actor_motion_call approach={0};
@@ -205,6 +207,15 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
     release.pause=1;a[0x570]=65;a[0x571]=1;put(a+0x574,2);
     C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&move.frontier==0x306200&&
       !move.substate67_motion.complete&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    /* Reject a mismatched pending release without another selection. */
+    if (mode && (front || guard || rear)) {
+      gh_melee_directory *issued = &move.substate67_motion.melee;
+      C(issued->dependency == word(a + 0x564) && issued->motion_row == attack[i]);
+      ++issued->sequence_row;
+      C(gh_enemy202_move_00208be0(&move, enemy, &player, elf, elfBytes) && move.frontier == 0x21a538 &&
+        !move.substate67_motion.complete && !memcmp(&expected, &b->entry.init->random, sizeof(expected)));
+      --issued->sequence_row;
+    }
     release.pause=0;
    }
    const int result=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
