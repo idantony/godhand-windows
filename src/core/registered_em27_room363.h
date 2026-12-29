@@ -136,16 +136,21 @@ static inline int gh_registered_em02_held(const gh_enemy_entry *entry, const gh_
 /* 2C85BC/2A8608 read the very same +6EC actor as 21FD50. A live
  * sequence lends its view only while sampling. EST instead retains
  * the external parent and its validated part link. */
-static inline int gh_registered_em02_swing362(const gh_actor_model *parent,
- const gh_title_player_view *view,const gh_actor_model *child)
+static inline int gh_registered_em03_owner361(const gh_enemy_entry *entry);
+static inline int gh_registered_hand_swing(const gh_actor_model *parent,
+ const gh_title_player_view *view,const gh_actor_model *child,unsigned kind)
 {
-  if (!view || !view->bytes || view->size < 0x300 || (gh_pickup_word(view->bytes + 0x2fc) >> 16) != 0x362 ||
-      !gh_enemy_entry_model_has_registered_resource(parent) ||
-      !((parent->enemy_entry->request.dependency_kind == 0x202 &&
-         !parent->enemy_entry->request.dependency_flags &&
-         parent->enemy_entry->initialize.model.occurrence == 4) ||
-        (parent->motion_owner && gh_r804_side4a_pair(parent->motion_owner))) ||
-      gh_pickup_word(parent->root.bytes + 0x6ec))
+  if (!view || !view->bytes || view->size < 0x300 || (gh_pickup_word(view->bytes + 0x2fc) >> 16) != kind ||
+      !gh_enemy_entry_model_has_registered_resource(parent) || gh_pickup_word(parent->root.bytes + 0x6ec))
+    return 0;
+  if (kind == 0x361) {
+    if (!gh_registered_em03_owner361(parent->enemy_entry) ||
+        !gh_actor_motion_matches_enemy_call(parent->enemy_entry, parent->motion_owner, 2, 1, 0))
+      return 0;
+  } else if (kind != 0x362 || !((parent->enemy_entry->request.dependency_kind == 0x202 &&
+                                 !parent->enemy_entry->request.dependency_flags &&
+                                 parent->enemy_entry->initialize.model.occurrence == 4) ||
+                                (parent->motion_owner && gh_r804_side4a_pair(parent->motion_owner))))
     return 0;
   const gh_room_pools *pools = parent->pools;
   if (!pools || !pools->initialized || !pools->objects || pools->object_slots > pools->object_capacity)
@@ -167,7 +172,7 @@ static inline int gh_registered_em02_swing362(const gh_actor_model *parent,
     if (binding->object != &item->object || &item->object.view != view)
       continue;
     gh_object_view r;
-    return item->kind == 0x362 && item->handle && item->handle == binding->handle && !item->loose_model &&
+    return item->kind == kind && item->handle && item->handle == binding->handle && !item->loose_model &&
            item->bindings.work == parent->work && item->bindings.pools == pools && item->resource_owner &&
            !gh_game_objects_find(item->resource_owner, item->kind, &r) && r.file_extent_known &&
            r.bytes == item->resource.bytes && r.size == item->resource.size && r.file_extent <= r.size &&
@@ -175,6 +180,11 @@ static inline int gh_registered_em02_swing362(const gh_actor_model *parent,
                                             r.file_extent);
   }
  return 0;
+}
+static inline int gh_registered_em02_swing362(const gh_actor_model *parent,
+                                              const gh_title_player_view *view, const gh_actor_model *child)
+{
+  return gh_registered_hand_swing(parent, view, child, 0x362);
 }
 /* 26B228 only ends the +6EC attachment. The same published EMS factory
  * still supplies the independent 1C9860 receiver after the drop. */
@@ -419,9 +429,9 @@ static inline int gh_om363_issued_motion(const gh_actor_model *model)
  return 1;
 }
 
-/* 23387C writes identical Give rows on the two sides. A 474 sweep
- * publishes 3B/60 and 4A4 publishes 3A/40, both with cue 142. */
-static inline int gh_om363_sweep_give_matches(const gh_actor_model *model,unsigned kind)
+/* 23387C writes identical Give rows on both sides. The weapon
+ * chooses the cue. The movement row chooses 3B/60 or 3A/40. */
+static inline int gh_armed_sweep_give_matches(const gh_actor_model *model,unsigned kind,unsigned cue)
 {
  if((kind!=0x3a&&kind!=0x3b)||!gh_om363_issued_motion(model)||model->root.size<0x1896)return 0;
  const gh_actor_motion *m=model->motion_owner;
@@ -433,11 +443,16 @@ static inline int gh_om363_sweep_give_matches(const gh_actor_model *model,unsign
  for(unsigned i=0;i<2;i++){
     const uint8_t *row=p+0x1870+0x14*i;
     if(gh_pickup_word(row)!=0x12||gh_pickup_word(row+4)!=(kind==0x3b?60u:40u)||
-       gh_pickup_word(row+8)!=kind||gh_pickup_word(row+12)||row[16]!=0x42||row[17]!=1)return 0;
+       gh_pickup_word(row+8)!=kind||gh_pickup_word(row+12)||
+       (row[16]|((unsigned)row[17]<<8))!=cue)return 0;
  }
  return 1;
 }
 
+static inline int gh_om363_sweep_give_matches(const gh_actor_model *model, unsigned kind)
+{
+  return gh_armed_sweep_give_matches(model, kind, 0x142);
+}
 static inline int gh_om363_combo_motion_matches(const gh_actor_model *model)
 {
  if(!gh_om363_issued_motion(model))return 0;

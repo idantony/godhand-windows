@@ -357,54 +357,29 @@ static int enemy_local_cue_profile(const struct voice *v, int16_t bank, int16_t 
     if (program == 0x10 && dependency != 0x227) {
       if (root->size < 0x642 || !v->model->work || v->part_index != -1)
         return 0;
-      const unsigned stamp = h(root->bytes + 0x640), room = v->model->work->room;
-      const int r100 =
-          room == 0x100 && ((stamp == 19 && dependency == 0x203) || (stamp == 20 && dependency == 0x200));
-      /* The west EM00 recovery requests its loaded dependency bank. */
-      const int r100_west_em00 = room == 0x100 && bank == 8 && v->requested_bank == bank &&
-                                 dependency == 0x200 && stamp == 10 && root->size > 0x1650 &&
-                                 actor[0x1650] == 5 && w(actor + 0x2f4) == 0x00016c00u;
-      /* Actual tick8768 uses the same original EM00 local10 row on stamp31. */
-      const int r100_west_patrol_em00 =
-          room == 0x100 && bank == 8 && v->requested_bank == bank && dependency == 0x200 && stamp == 31 &&
-          root->size >= 0x16d8 && h(actor + 0x2fe) == 0x202 && !actor[0x1650] && !w(actor + 0x16c4) &&
-          w(actor + 0x2f4) == 0x00016c00u && w(actor + 0x16d4) == 0x08000000u && w(p + 8) == 0x255u &&
-          w(p + 12) == 0x00200000u;
-      /* Armed EM02's original 3E4 motion directly requests local row 10. */
-      const int r100_armed_em02 = room == 0x100 && dependency == 0x202 && stamp == 18 &&
-                                  root->size > 0x1650 && root->bytes[0x1650] == 9 &&
-                                  h(root->bytes + 0x2f4) == 0x6c00 && root->bytes[0x2f6] == 1;
-      /* R101's held weapon overrides the EM02 motion to SEQ2092C0,
-    * which selects the existing EM03 program10 at sample7. */
-      const int r101 =
-          room == 0x101 && root->size > 0x1650 &&
-          ((stamp == 13 && dependency == 0x203 && !root->bytes[0x1650]) ||
-           (stamp == 12 && dependency == 0x200 && root->bytes[0x1650] == 4 &&
-            h(root->bytes + 0x2f4) == 0x6c00 && root->bytes[0x2f6] == 1 && !root->bytes[0x2f7]));
-      /* Both observed R102 EM00 state 6C motions use the same SES slot 12. */
-      const int r102 =
-          room == 0x102 && dependency == 0x200 && root->size > 0x1650 &&
-          ((stamp == 11 && root->bytes[0x1650] == 5) || (stamp == 3 && root->bytes[0x1650] == 1));
-      /* AT0B stamp 7 uses local program 10 during the original 6C move. */
-      const int r102_at0b = room == 0x102 && stamp == 7 && dependency == 0x200 && root->size >= 0x16c8 &&
-                            !root->bytes[0x1650] && w(root->bytes + 0x16c4) == 2 &&
-                            h(root->bytes + 0x2f4) == 0x6c00 && root->bytes[0x2f6] == 1;
-      const int r105_em00 = room == 0x105 && bank == 1 && v->requested_bank == bank &&
-                            dependency == 0x200 && !stamp && root->size == 0x1980 &&
-                            h(actor + 0x2fe) == 0x202 && !actor[0x1650] && w(actor + 0x2f4) == 0x00016c00u;
-      const int r105_em03 = room == 0x105 && bank == 7 && v->requested_bank == bank &&
-                            dependency == 0x203 && stamp == 1 && root->size == 0x1980 &&
-                            h(actor + 0x2fe) == 0x202 && !actor[0x1650] && w(actor + 0x2f4) == 0x00016c00u;
-      const int west_wave = room == 0x100 && root->size >= 0x16c8 && !root->bytes[0x1650] &&
-                            ((dependency == 0x203 && stamp == 30 && w(root->bytes + 0x16c4) == 2) ||
-                             (dependency == 0x202 && stamp == 32 && !w(root->bytes + 0x16c4))) &&
-                            h(root->bytes + 0x2f4) == 0x6c00 && root->bytes[0x2f6] == 1;
-      const int captured_recovery = v->sequence_default_recovery &&
-                                    dependency == v->sequence_recovery_dependency &&
-                                    v->requested_bank == bank;
-      if (!captured_recovery && !r100 && !r100_west_em00 && !r100_west_patrol_em00 && !r100_armed_em02 &&
-          !west_wave && !r101 && !r102 && !r102_at0b && !r105_em00 && !r105_em03 &&
-          !r103_em00_voice_actor(v) && !arena_em03)
+      /* The same marker is used by every ordinary 3E4 recovery.
+       * A room or placement number cannot authenticate a stale voice. */
+      const int captured = v->sequence_default_recovery && dependency == v->sequence_recovery_dependency &&
+                           v->requested_bank == bank;
+      /* A model-only attached request has no sequence owner. It cannot
+       * stand in for a registered actor whose captured record went stale. */
+      const unsigned stamp = h(actor + 0x640);
+      const int legacy_pair = (stamp == 19 && dependency == 0x203) || (stamp == 20 && dependency == 0x200);
+      const int direct_em00 = dependency == 0x200 && bank == 8 && v->requested_bank == bank &&
+                              root->size > 0x1650 && w(actor + 0x2f4) == 0x16c00 &&
+                              ((stamp == 10 && actor[0x1650] == 5) ||
+                               (stamp == 31 && root->size >= 0x16d8 && h(actor + 0x2fe) == 0x202 &&
+                                !actor[0x1650] && !w(actor + 0x16c4) && w(actor + 0x16d4) == 0x08000000u &&
+                                w(p + 8) == 0x255u && w(p + 12) == 0x00200000u));
+      /* A model-only actor can also be bound directly to EM00.SES
+       * as logical bank 1, without a remap or motion owner. */
+      const int local_em00 =
+          dependency == 0x200 && bank == 1 && v->requested_bank == bank && v->model->bound &&
+          v->model->parts_ready && v->model->native_identity == v->model && root->size == 0x1980 &&
+          !actor[0x1650] && w(actor + 0x2f4) == 0x16c00 && w(p + 8) == 0x255u && w(p + 12) == 0x00200000u;
+      const int attached = !v->model->enemy_entry && !v->model->motion_owner &&
+                           (local_em00 || (v->model->work->room == 0x100 && (legacy_pair || direct_em00)));
+      if (!captured && !attached && !r103_em00_voice_actor(v) && !arena_em03)
         return 0;
     }
   } else if (v->combat_profile && v->sequence_default_recovery && v->requested_bank == bank &&

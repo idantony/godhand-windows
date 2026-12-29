@@ -224,6 +224,49 @@ const gh_actor_model *gh_enemy_ems_r103_default_deflect_model(
 
 static int actor_registered(const gh_enemy_ems *,const ems_entry *);
 
+/* 109B18 resolves the live hand after the first cue. This can be a
+ * scene object or an EMS weapon. A released object is no longer held. */
+int gh_enemy_ems_take_uses_blade(const gh_enemy_ems *owner, const gh_title_player_view *view,
+                                 const gh_boot_work *work)
+{
+  if (!work || !view || !view->bytes || view->size < 0x710 || object_word(view->bytes + 0x4ac) != 0x42c7f0)
+    return 0;
+  const gh_enemy_actor *enemy = entered_take_actor(owner, view, object_word(view->bytes + 0x2fc) >> 16);
+  if (!enemy || enemy->entry.b.work != work)
+    return 0;
+  const gh_actor_model *parent = &enemy->entry.initialize.model.model;
+  const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(&enemy->timers);
+  const gh_om_object *room = gh_enemy_timers_room_weapon(&enemy->timers);
+  if (held && !room && held->weapon) {
+    const unsigned kind = held->weapon->kind;
+    return (kind == 0x363 || kind == 0x3b7) && gh_registered_equipment_owner(&enemy->entry, held, kind) &&
+           gh_registered_equipment_resource(held->weapon, &(gh_object_view){0});
+  }
+  return !held && room && room->runtime_kind == 0x363 &&
+         room->initialization->model.external_parent == parent && room->initialization->model.work == work;
+}
+
+const gh_actor_model *gh_enemy_ems_held_sweep_take_model(const gh_enemy_ems *owner,
+                                                         const gh_title_player_view *view, unsigned kind,
+                                                         unsigned cue)
+{
+  const gh_enemy_actor *enemy = entered_take_actor(owner, view, 0x202);
+  if (!enemy || cue < 0x140 || cue > 0x142)
+    return NULL;
+  const gh_actor_model *model = &enemy->entry.initialize.model.model;
+  const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(&enemy->timers);
+  const unsigned weapon = 0x361 + (cue - 0x140);
+  if (weapon == 0x361 ? !gh_registered_em03_owner361(&enemy->entry) ||
+                            !gh_registered_equipment_owner(&enemy->entry, held, weapon)
+                      : !gh_registered_em02_attachment(&enemy->entry, held, weapon))
+    return NULL;
+  return gh_registered_equipment_resource(held->weapon, &(gh_object_view){0}) &&
+                 gh_actor_motion_matches_enemy_call(&enemy->entry, &enemy->motion.motion, 2, 1, 0) &&
+                 gh_armed_sweep_give_matches(model, kind, cue)
+             ? model
+             : NULL;
+}
+
 const gh_actor_model *gh_enemy_ems_om363_sweep_take_model(const gh_enemy_ems *owner,
     const gh_title_player_view *view,unsigned kind)
 {
@@ -253,7 +296,7 @@ const gh_actor_model *gh_enemy_ems_armed_combo_take_model(const gh_enemy_ems *ow
     * the consumer must not replace scaled Take power with authored20/40. */
    const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
    gh_object_view weapon_resource;
-   if(cue!=0x111||!enemy->entry.b.work||enemy->entry.b.work->room!=0x101||
+   if(cue!=0x111||!gh_registered_em03_owner361(&enemy->entry)||
       enemy->entry.initialize.model.occurrence!=1||!actor_registered(owner,row)||
       enemy->entry.request.object_kind!=0x202||enemy->entry.request.dependency_flags||
       object_word(view->bytes+0x6f0)||object_word(view->bytes+0x708)||

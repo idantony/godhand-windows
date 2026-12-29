@@ -15,9 +15,15 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     const unsigned profile=word(p+params);
     gh_enemy_actor *enemy=s->enemy;
     gh_enemy_move_actor *runtime=&s->runtime;
-    const int r101_weapon_swing=(profile==0x12||profile==0x13)&&
-        (s->pending_ai_pc==0x233738||s->pending_ai_pc==0x21fd50)&&
-        runtime->entry->b.work->room==0x101&&word(p+0x564)==0x203&&half(p+0x640)==13;
+    /* 260B30 consumes the active Give. Validate its published clip
+     * and the actual hand, also for a direct call outside Move. */
+    const int md1_weapon_swing =
+        registered_armed_md1(s, p) && equipped_resource_matches(s) && p[0x17c3] <= 1 &&
+        gh_actor_motion_matches_enemy_call(runtime->entry, runtime->motion, 2, 1, 0) &&
+        ((s->pending_ai_pc == 0x21fd50 &&
+          gh_armed_combo_give_matches(runtime->motion->b.model, word(p + params + 8), 0x111)) ||
+         (s->pending_ai_pc == 0x233738 &&
+          gh_armed_sweep_give_matches(runtime->motion->b.model, word(p + params + 8), 0x140)));
     const int r102_weapon_swing=enemy&&(r102_armed_em00(enemy,p)||
         (r102_armed_em27(enemy,p)&&(s->pending_ai_pc==0x21fd50||
          (s->pending_ai_pc==0x233738&&gh_om363_sweep_give_matches(
@@ -95,7 +101,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         word(p + 0x2f4) == 0x14700u && !p[0x17c3] && profile == 0x13 && cue == 0x111 &&
         word(p + params + 4) == 60 && word(p + params + 8) == 0x3b && !word(p + params + 12) &&
         !memcmp(p + 0x1870, p + 0x1884, 18) && completed_interval_sample(runtime->motion, p, 4);
-    const int weapon_swing = r301_368_sweep || r100_weapon_swing || r101_weapon_swing ||
+    const int weapon_swing = r301_368_sweep || r100_weapon_swing || md1_weapon_swing ||
                              r102_weapon_swing || r702_weapon_swing || r702_weapon_sweep ||
                              r804_side_weapon || r204_combination || r204_exchange;
     const int opening_em0a=runtime->entry->b.work->room==0x100&&word(p+0x564)==0x20a&&

@@ -854,8 +854,9 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
        (!bound_recovery_row(s,0x474)&&!bound_recovery_row(s,0x4a4))))
         return stop(s,0x233c90,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r102=!combination&&(r102_armed_em00(enemy,p)||exchanged);
-    const int r101=enemy->b.entry.work->room==0x101&&word(p+0x564)==0x203&&
-        half(p+0x640)==13&&!p[0x1650];
+    /* 2337CC uses the kind of the live attachment. Bind the MD1 hand
+     * through the same typed owner used when recovering from a drop. */
+    const int held_md1=registered_armed_md1(s,p);
     /* The R204 EM05 group owns the original right-hand 3B7. Its
      * registration helper verifies the placement, MD occurrence and attachment. */
     const int r204_3b7 = gh_enemy_r204_3b7_group_model(motion->b.model) &&
@@ -863,7 +864,7 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
                           (!combination && s->pending_ai_pc == 0x233738 && half(p + 0x2f4) == 0x4700));
     const unsigned equipped = r204_3b7
                                   ? 0x3b7
-                                  : (registered_em02_equipped_owner(s, p) && equipped_resource_matches(s)
+                                  : ((held_md1 || registered_em02_equipped_owner(s, p)) && equipped_resource_matches(s)
                                          ? gh_enemy_timers_weapon_kind(&enemy->timers)
                                          : 0);
     const gh_title_player_view *weapon=NULL;
@@ -874,9 +875,9 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
             weapon=&held->view;
             weapon_model=&held->initialization->model;
         }
-    }else if(r101||equipped){
+    }else if(equipped){
         const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
-        if(held&&held->weapon&&held->weapon->kind==(r101?0x361:equipped)){
+        if(held&&held->weapon&&held->weapon->kind==equipped){
             weapon=&held->weapon->object.view;
             weapon_model=&held->model;
         }

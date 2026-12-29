@@ -1410,7 +1410,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
     !(c->request.bank==1&&c->request.index==0xa&&gh_om359_control_effect_request(b->model,c))){
   const int16_t room=weapon_swing_room(c->request.actor,c->attachment_selector);
   if(!room||!weapon_effect_model(b->model,c->request.actor,c->attachment_selector)||
-     (room==REGISTERED_R702_OM361_SWING?b->work->room!=0x702:(room!=REGISTERED_EM02_SWING&&b->work->room!=room))||!b->model||b->model->work!=b->work||
+     (room==REGISTERED_R702_OM361_SWING?b->work->room!=0x702:
+       (room!=REGISTERED_EM02_SWING&&room!=REGISTERED_EM03_SWING&&b->work->room!=room))||!b->model||b->model->work!=b->work||
      !b->model->parts_ready||b->model->root.bytes!=c->request.actor->bytes||
      c->count!=weapon_est_count(room,c->request.index))
    return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);

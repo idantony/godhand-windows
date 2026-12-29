@@ -1697,7 +1697,7 @@ static int r607_3b7_swing_birth(const gh_actor_model *parent, unsigned index)
   return state == 0x1600 && ((phase == 4 && row == 0x4cc && (index == 0x7c || index == 0x81)) ||
                              (phase == 6 && row == 0x4e0 && (index == 0x7d || index == 0x82)));
 }
-enum { REGISTERED_EM02_SWING=-1, REGISTERED_R702_OM361_SWING=-2 };
+enum { REGISTERED_EM02_SWING=-1, REGISTERED_R702_OM361_SWING=-2, REGISTERED_EM03_SWING=-3 };
 static int16_t weapon_swing_room(const gh_title_player_view *weapon,
  const gh_title_player_view *selector)
 {
@@ -1740,8 +1740,9 @@ static int16_t weapon_swing_room(const gh_title_player_view *weapon,
     return REGISTERED_EM02_SWING;
   if (kind == 0x363 && dependency == 0x202 && stamp == 18 && appearance == 9)
     return 0x100;
-  if (kind == 0x361 && dependency == 0x203 && stamp == 13 && !appearance)
-    return 0x101;
+  /* Family routing only: typed owner/resource admission is below. */
+  if (kind == 0x361 && dependency == 0x203 && !w(selector->bytes + 0x6ec))
+    return REGISTERED_EM03_SWING;
   if (kind == 0x363 && dependency == 0x200 && stamp == 3 && appearance == 1)
     return 0x102;
   if (kind == 0x363 && dependency == 0x227 && selector->size >= 0x16c8 &&
@@ -1786,6 +1787,35 @@ static int weapon_effect_model(const gh_actor_model *child,const gh_title_player
            gh_registered_equipment_owner(parent->enemy_entry, held, 0x3b7) &&
            &held->weapon->object.view == weapon &&
            gh_registered_equipment_resource(held->weapon, &resource);
+  }
+  if (weapon_swing_room(weapon, selector) == REGISTERED_EM03_SWING) {
+    const gh_actor_model *parent = child ? child->external_parent : NULL;
+    const gh_enemy_weapon_init *held = child ? child->external_owner : NULL;
+    /* Direct effect calls can own an initialized weapon before it
+     * has an external parent. Verify the exact factory view and
+     * resource. A stale attachment cannot fall back to this path. */
+    if (child && !parent && !held && child->native_identity == child &&
+        child->root.bytes == weapon->bytes && child->bound && child->parts_ready && child->pools &&
+        child->pools->initialized && child->pools->objects &&
+        child->pools->object_slots <= child->pools->object_capacity) {
+      for (size_t i = 0; i < child->pools->object_slots; ++i) {
+        const gh_room_object_binding *link = child->pools->objects + i;
+        if (link->kind != GH_ROOM_OBJECT_ENEMY_WEAPON || !link->owner)
+          continue;
+        const gh_enemy_weapon *item = link->owner;
+        if (link->object != &item->object || &item->object.view != weapon)
+          continue;
+        return item->kind == 0x361 && !item->loose_model && item->handle && link->handle == item->handle &&
+               item->bindings.work == child->work && item->bindings.pools == child->pools &&
+               gh_registered_equipment_resource(item, &(gh_object_view){0});
+      }
+      return 0;
+    }
+    return parent && parent->root.bytes == selector->bytes && held && &held->model == child &&
+           gh_registered_hand_swing(parent, weapon, child, 0x361) &&
+           gh_registered_equipment_owner(parent->enemy_entry, held, 0x361) &&
+           &held->weapon->object.view == weapon &&
+           gh_registered_equipment_resource(held->weapon, &(gh_object_view){0});
   }
   if (weapon_swing_room(weapon, selector) == REGISTERED_R702_OM361_SWING) {
     const gh_actor_model *parent = child ? child->external_parent : NULL;
@@ -7386,7 +7416,8 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
  /*Capture the real issued3B7 while26AB20 still owns the hand link.
   *26B228 may drop it before this emitter's next ESP allocation. */
  if (c->attachment_selector && b->model &&
-     (weapon_swing_room(c->request.actor, c->attachment_selector) == 0x204 ||
+     (weapon_swing_room(c->request.actor, c->attachment_selector) == REGISTERED_EM03_SWING ||
+      weapon_swing_room(c->request.actor, c->attachment_selector) == 0x204 ||
       (weapon_swing_room(c->request.actor,c->attachment_selector)==0x607&&c->request.bank==0x58&&
        r607_3b7_swing_birth(b->model->external_parent,c->request.index)) ||
       (weapon_swing_room(c->request.actor,c->attachment_selector)==0x301&&c->request.bank==0x58&&
@@ -8744,12 +8775,15 @@ static int r601_shield_emitter_bound(const gh_effect_emitter_view *v)
 
 /*The EST belongs to the issued weapon, not the later living hand/C1.
  *Resolve the captured ENEMY_WEAPON registration before reading its resource. */
-static int r204_issued_3b7_swing_emitter(const gh_effect_emitter_view *v)
+static int registered_issued_weapon_swing_emitter(const gh_effect_emitter_view *v)
 {
   const emitter_metadata *issued = v ? emitter_creator_record(v) : NULL;
+  const unsigned kind = issued ? issued->r204_swing_source.kind : 0;
   if (!issued || !issued->initialized || !issued->r204_swing_factory || !issued->r204_swing_handle ||
       !v->model || v->model != issued->r204_swing_model || issued->model != v->model || !v->model->work ||
-      (v->model->work->room != 0x204 && v->model->work->room != 0x301 && v->model->work->room != 0x607) ||
+      (kind != 0x361 &&
+        !((kind == 0x368 && v->model->work->room == 0x301) ||
+          (kind == 0x3b7 && (v->model->work->room == 0x204 || v->model->work->room == 0x607)))) ||
       !v->model->pools || !v->payload || v->payload_size != 0x260 || !v->record.bytes ||
       v->record.size != 0x2f0 || v->model->part_count <= 3 || v->part != v->model->parts + 3 ||
       w(v->payload + 0x110) || (w(v->payload + 0x18c) & 65535u) != 0x58)
@@ -8759,12 +8793,12 @@ static int r204_issued_3b7_swing_emitter(const gh_effect_emitter_view *v)
   if (gh_room_object_lookup(v->model->pools, issued->r204_swing_handle, GH_ROOM_OBJECT_ENEMY_WEAPON,
                             factory, &object) ||
       object != &factory->object || factory->handle != issued->r204_swing_handle ||
-      factory->kind != (v->model->work->room==0x301?0x368:0x3b7) || factory->bindings.pools != v->model->pools ||
+      factory->kind != kind || factory->bindings.pools != v->model->pools ||
       factory->bindings.work != v->model->work || v->actor != &factory->object.view ||
       v->model->root.bytes != v->actor->bytes || v->model->native_identity != v->model ||
       !v->model->bound || !v->model->ready || !v->model->parts_ready ||
       v->actor->original_vtable214 != 0x42aa98 ||
-      h(v->actor->bytes + 0x2fe) != (v->model->work->room==0x301?0x368:0x3b7))
+      h(v->actor->bytes + 0x2fe) != kind)
     return 0;
   if (!v->model->external_parent &&
       (v->model->external_owner || factory->loose_model != v->model || !factory->loose_source_handle))
@@ -8778,23 +8812,24 @@ static int r204_issued_3b7_swing_emitter(const gh_effect_emitter_view *v)
       a->size != now->size)
     return 0;
   const unsigned index = w(v->payload + 0x18c) >> 16;
-  if(v->model->work->room==0x301&&index!=0x79&&index!=0x7e&&index!=0x7c&&index!=0x81&&index!=0x7d&&index!=0x82)return 0;
-  if((v->model->work->room==0x204||v->model->work->room==0x607)&&(index==0x79||index==0x7e))return 0;
+  if(kind==0x368&&index!=0x79&&index!=0x7e&&index!=0x7c&&index!=0x81&&index!=0x7d&&index!=0x82)return 0;
+  if(kind!=0x368&&(index==0x79||index==0x7e))return 0;
   for (unsigned i = 0; i < r101_weapon_est_count(index); i++)
-    if(v->model->work->room==0x301?r301_368_est_row(index,v->record.bytes,i):
+    if(kind==0x368?r301_368_est_row(index,v->record.bytes,i):
        r101_weapon_est_row(index,v->record.bytes,i))
       return 1;
   return 0;
 }
 int gh_effect_r101_weapon_emitter_is_bound(const gh_effect_emitter_view *v)
 {
- if(r204_issued_3b7_swing_emitter(v))return 1;
+ if(registered_issued_weapon_swing_emitter(v))return 1;
  if(r506_37a_fx_emitter(v))return 1;
  if(r601_shield_emitter_bound(v))return 1;
  if(!v)return 0;
  const int16_t room=weapon_swing_room(v->actor,v->selector);
  if(!room||!v->model||!v->model->work||
-    (room==REGISTERED_R702_OM361_SWING?v->model->work->room!=0x702:(room!=REGISTERED_EM02_SWING&&v->model->work->room!=room))||
+    (room==REGISTERED_R702_OM361_SWING?v->model->work->room!=0x702:
+      (room!=REGISTERED_EM02_SWING&&room!=REGISTERED_EM03_SWING&&v->model->work->room!=room))||
     v->model->root.bytes!=v->actor->bytes||
     v->model->part_count<=3||v->part!=v->model->parts+3||
     !v->payload||v->payload_size!=0x260||

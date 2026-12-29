@@ -80,6 +80,6 @@ static int r603_recovery_voice(const struct voice *v, const gh_sequence_sound_pr
        ((s->pending_ai_pc != 0x23c620 || s->substate67_phase != 0x6c) || h(p + 0x2f4) != 0x6c00)))
     return 0;
   return p[0x2f6] == 1 && !p[0x2f7] && !p[0x17c3] && !h(p + 0x424) && (h(p + 0x3ac) & 3u) &&
-         !w(p + 0x5f0) && gh_actor_motion_matches_enemy_call(e, m, 0, 0, 0) && m->blend_frames == 10 &&
+         !w(p + 0x5f0) && gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) && m->blend_frames == 10 &&
          !m->flags && m->motion.offset == w(r + row) && m->sequence_offset == w(r + row + 4);
 }

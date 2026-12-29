@@ -419,6 +419,39 @@ static gh_player_frame_status damage_score_001fa280(gh_game_player_frame *s,int 
 #include "game_player_r700_projectile_sound.inc"
 #include "game_player_r204_3b7_take.inc"
 #include "game_player_r301_368_combo_sound.inc"
+/* 109A80 is synchronous. Capture the committed hit while the source,
+ * receiver and attached weapon are live. The voice need not keep the
+ * attacker's animation alive for the duration of the sample. */
+int gh_player_held_hit_sound_request(const gh_actor_model *model, const gh_motion_sound_request *q)
+{
+  const gh_game_player_frame *s = r700_projectile_sound_frame;
+  if (!s || !s->bound || !model || q != &s->damage_sound_request || s->damage_stage != 6)
+    return 0;
+  const gh_player_frame_bindings *b = &s->b;
+  if (!b->player || !b->init || !b->work || !b->enemies || model != b->model || model->work != b->work ||
+      model->native_identity != model || !model->bound || !model->parts_ready ||
+      model->root.bytes != b->player->view.bytes || model->root.size < 0x1610 || !b->take_binding_known ||
+      !b->take_object || b->take_object->fallback || b->take_object->state != b->init ||
+      b->take_object->size < 0x64 || b->take_object->group != 2 || q->model != model ||
+      q->actor != &b->player->view || q->bank || q->other_actor || q->part || q->argument7 ||
+      q->argument8 || q->sequence_owner || q->sequence_surface || q->sequence_record_index ||
+      (q->program != 0x111 && q->program != 0x140))
+    return 0;
+  const uint8_t *t = b->take_object->bytes;
+  const unsigned kind = s->pending_damage_kind;
+  gh_title_player_view *receiver = NULL;
+  const gh_title_player_view *source = NULL;
+  if (!t || w(t + 0x40) || half(t + 0x44) != (uint16_t)q->program || half(t + 0x46) != kind ||
+      w(t + 0x60) != 3 || s->pending_damage <= 0 || w(t + 0x4c) != (unsigned)s->pending_damage ||
+      w(model->root.bytes + 0x160c) || gh_hitarea_object_actor(b->take_object, &receiver) ||
+      receiver != q->actor || gh_hitarea_object_last_hit_actor(b->take_object, &source) || !source)
+    return 0;
+  const gh_actor_model *owner =
+      q->program == 0x140 ? gh_enemy_ems_held_sweep_take_model(b->enemies, source, kind, q->program)
+                          : gh_enemy_ems_armed_combo_take_model(b->enemies, source, kind, q->program);
+  return owner && owner->work == b->work && owner->enemy_entry->b.init == b->init;
+}
+
 static gh_player_frame_status hurt_sound_with_bank(gh_game_player_frame *s,int16_t program,
  int16_t bank,const gh_title_player_view *bank_actor)
 {
@@ -2565,13 +2598,17 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const int em0a_wide=em0a_story&&dependency==0x20a&&half(source->bytes+0x2f4)==0x4500&&
      source->bytes[0x2f6]==1&&!override_bank&&cue==0xf6&&s->pending_damage_kind==0x42&&
      w(take+0x4c)==20&&s->pending_damage==15&&residual==5;
-   const int r101_slash=cue==0x140&&
-     ((s->pending_damage_kind==0x3b&&s->pending_damage==60)||
-      (s->pending_damage_kind==0x3a&&s->pending_damage==40));
-   /* The OM361 combination is authenticated by registered_armed16
-    * below, including its scaled committed Take. Keep the separate slash. */
-   const int r101_weapon=b->work->room==0x101&&dependency==0x203&&stamp==13&&
-     source->size>0x1650&&!source->bytes[0x1650]&&!override_bank&&r101_slash;
+   const gh_actor_model *held_sweep =
+       source_kind == 0x202 && !override_bank && cue >= 0x140 && cue <= 0x142 && w(take + 0x60) == 3 &&
+               half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
+               !residual && s->pending_damage == (int32_t)take_power
+           ? gh_enemy_ems_held_sweep_take_model(b->enemies, source, s->pending_damage_kind, cue)
+           : NULL;
+   gh_title_player_view *sweep_player = NULL;
+   const int held_weapon = held_sweep && held_sweep->work == b->work &&
+                           held_sweep->enemy_entry->b.init == b->init && b->take_object->state == b->init &&
+                           !gh_hitarea_object_actor(b->take_object, &sweep_player) &&
+                           sweep_player == &b->player->view;
    /* 233738 publishes the same two OM363 Take rows for these armed cEm00 actors. */
    const int single_om363=b->work->room==0x100&&dependency==0x202&&stamp==18?9:
      b->work->room==0x102&&dependency==0x200&&stamp==3?1:0;
@@ -2615,7 +2652,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    if (override_bank != UINT32_MAX && !em60_charge_take && !native276_take && !r702_md2_take &&
        !r702_weapon_take && !stage78_melee_take && !r203_melee && !devil_combo && !registered_em20_take &&
        !registered_em0a_take && !boss_melee && !em0a_override && !arena_slide && !arena_em0a_f6 &&
-       !em0a_wide && !west_em0a_face_kick && !r101_weapon && !armed47 && !armed16 && !em50_strike &&
+       !em0a_wide && !west_em0a_face_kick && !held_weapon && !armed47 && !armed16 && !em50_strike &&
        !r200_em0c && !mixed_take && !em1f_take && !em79_take && !r704_take)
      return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
    const int stamp8_attack=b->work->room==0x100&&dependency==0x200&&stamp==8&&
@@ -2869,7 +2906,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        !registered_deflect && !registered_em0a_take && !ordinary_unarmed_take && !ordinary_unarmed_fall &&
        !r101_em0f_short && !r101_wide_strike && !r101_side_em02_fall && !r200_short && !r200_em0c &&
        !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take && !r101_short &&
-       !r101_weapon && !armed47 && !armed16 && !r102_short_hit && !original_em27_short_hit &&
+       !held_weapon && !armed47 && !armed16 && !r102_short_hit && !original_em27_short_hit &&
        !registered_em20_take && !devil_combo && !area11_fall && !r105_short_hit && !r105_combo_hit &&
        !original_em27_combo_hit && !em50_strike && !em03_fall && !arena_hit && !capture_take &&
        !em14_sphere && !em0a_override && !em0a_kick && !em0a_reverse && !em0a_wide && !west_em0a_timed &&
@@ -2900,15 +2937,12 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    return fail(s,0x2cba48,GH_PLAYER_FRAME_UNSUPPORTED);
   gh_player_frame_status status=hurt_sound_with_bank(s,(int16_t)program,override_bank==1?1:0,bank_actor);
   if(status)return status;
-  const gh_title_player_view *r204_source = NULL;
-  const gh_actor_model *r204_model = NULL;
-  if (b->work->room == 0x204 && !gh_hitarea_object_last_hit_actor(b->take_object, &r204_source) &&
-      r204_source)
-    r204_model = gh_enemy_ems_cem00_take_model(b->enemies, r204_source);
-  /*109B24 explicitly accepts3B7 alongside363 for the second CORE137. */
-  const int sword = ((b->work->room == 0x100 || b->work->room == 0x102) &&
-                     (s->pending_damage_kind == 0x3a || s->pending_damage_kind == 0x3b)) ||
-                    r204_3b7_player_take(s, r204_model, r204_source);
+  /* 109ADC..109B58 checks the source's current +6EC, including
+   * after the first cue suspended. 361 and 362 do not emit CORE137. */
+  const gh_title_player_view *source = NULL;
+  const int sword = (s->pending_damage_kind == 0x3a || s->pending_damage_kind == 0x3b) &&
+                    !gh_hitarea_object_last_hit_actor(b->take_object, &source) &&
+                    gh_enemy_ems_take_uses_blade(b->enemies, source, b->work);
   s->damage_stage=sword?15:8;
  }
  if(s->damage_stage==15){

@@ -1921,9 +1921,7 @@ static int r105_stunned_ground(const gh_enemy_actor *enemy,const uint8_t *p,int 
     exchanged_stunned_ground_sample(enemy,p,post);
 }
 
-static int default_landed_sample_flags(const gh_actor_motion *,const uint8_t *,unsigned);
-
-static int exchange_landed_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+static int issued_landing_sample(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  /* 25EDF4 chooses the pair by the sampled SEQ and one random bit.
   * The mirror comes from 17C3 independently of the row choice. */
@@ -2110,7 +2108,7 @@ int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
     if(balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p)||balcony_heat_recoil_finish(enemy,p))return 1;
     if(!word(p+0x17ac)&&word(p+0x17b4)==12&&p[0x17b8]==2&&!p[0x622]&&
        !word(p+0x6ec)&&!word(p+0x708)&&!word(p+0x6f0)&&
-       street_card_owner(&enemy->entry.initialize.model.model)&&exchange_landed_sample(enemy,p))return 1;
+       street_card_owner(&enemy->entry.initialize.model.model)&&issued_landing_sample(enemy,p))return 1;
     /* 20B798 may restart 0701 on the first lethal Take of a get-up. */
     if(word(p+0x17b4)==12&&word(p+0x17ac)&&word(p+0x17ac)<=12&&
        word(p+0x17ac)<=half(p+0x548)&&p[0x17c3]<=1&&
@@ -2129,7 +2127,7 @@ int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
        owned_reaction_invocation(enemy)&&(word(p+0x17ac)?
         (md0_grab_windup(&enemy->motion.motion,p)||md0_attack_tail_144(&enemy->motion.motion,p)||
          (p[0x17c3]<=1&&front_recoil_pair_flags(&enemy->motion.motion,p,0x2e0,half(p+0x3ac),2u*p[0x17c3]))):
-        exchange_landed_sample(enemy,p));
+        issued_landing_sample(enemy,p));
  return gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x564)==0x227&&
     word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
     word(p+0x17ac)<=half(p+0x548)&&((word(p+0x2f4)==0x701&&unarmed_em27_leap_loss(enemy,p))||
@@ -4039,6 +4037,8 @@ static int equipped_critical_fall(const gh_enemy_actor *enemy, const uint8_t *p)
   return m->blend_frames == 2 && registered_attached_combo_sample(entry, m, p, 0);
 }
 
+static int registered_md4_death_take(const gh_enemy_actor *, const uint8_t *, const gh_title_player_view *);
+
 /* 2090C4 ticks both timers after the hit and before the first
  * 24C0F0 call. The retained Take must still name the actual player. */
 int gh_enemy_attached_combo_knockdown(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -4059,16 +4059,12 @@ int gh_enemy_attached_combo_knockdown(const gh_enemy_actor *enemy,const gh_title
     if(enemy->motion.motion.blend_frames!=5)return equipped_critical_fall(enemy,p);
     return dep==0x203&&registered_em03_attached_triangle(enemy,p);
  }
- /* 25E630 has already dropped the attachment when 20DA18
-  * interrupts a landing. Authenticate the issued 25EDF4 row and
-  * the actual zero-to-zero packet. Do not roll for a second drop. */
- if (dep == 0x202 && !word(p + 0x17ac)) {
-   const gh_enemy_timers *t = &enemy->timers;
-   return !t->held && t->loose && word(p + 0x17b4) == 12 &&
-          registered_default_contact_profile(enemy, p, 0x12, 0) && word(p + 0x16d0) == 0x04200102u &&
-          word(p + 0x16d4) == 0x08000000u && owned_reaction_invocation(enemy) &&
-          default_landed_sample_flags(&enemy->motion.motion, p, 2u * p[0x17c3]);
- }
+ /* 20B798 retains the landed C1 until 253DE8 replaces it.
+  * 20A524 has now saved zero. Do not roll for another detach. */
+ if (dep == 0x202 && !word(p + 0x17ac))
+   return enemy->timers.loose && word(p + 0x17b4) == 12 &&
+          registered_default_contact_profile(enemy, p, 0x12, 0) &&
+          registered_md4_death_take(enemy, p, player);
  /* 20BBB0 also reaches this Move on a lethal 24DA80 retake. Keep
   * attached_clamped_hit's pre-timer (10) witness exclusive to Take. */
  return gh_enemy_paid_hit(p,12)&&
@@ -4268,7 +4264,7 @@ static int em00_heat_sample(const gh_enemy_actor *enemy,const uint8_t *p,uint16_
   * follow-up. 20B630 still consumes a draw before 20B6A0 declines. */
  if(!hp&&(behavior==0x04200002u||side)&&half(p+0x3ac)==0x208&&p[0x17c3]<=1&&
     word(p+0x17b4)==12&&prior<=24&&prior<=half(p+0x548)&&
-    default_landed_sample_flags(m,p,2u*p[0x17c3]))
+    issued_landing_sample(enemy,p))
     return action==0x10102u||(action==0x701u&&!prior);
  /* 26EC60 and 2311A8 share this Heat Give12. Until the next bind
   * the leader retains 1B8 and the recipient its own 1C0. */
@@ -4517,7 +4513,7 @@ static int arena_landed_kick(const gh_enemy_actor *enemy,const uint8_t *p,const 
         m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
         arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,2u*p[0x17c3],3,0x218);
  return word(p+0x2f4)==(move?0x701u:0x10102u)&&(md1_ground||md0_ground||word(p+0x16d0)==(md0?0x24200102u:0x04200102u))&&
-    half(p+0x3ac)==0x208&&default_landed_sample_flags(m,p,2u*p[0x17c3]);
+    half(p+0x3ac)==0x208&&issued_landing_sample(enemy,p);
 }
 
 static int rank_two_default_death_sample(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -4539,7 +4535,7 @@ static int rank_two_default_death_sample(const gh_enemy_actor *enemy,const gh_ti
     word(p+0x17b4)==12&&word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&
     half(p+0x3ac)==0x208&&
     registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
-    p[0x17c3]<=1&&default_landed_sample_flags(m,p,2u*p[0x17c3]);
+    issued_landing_sample(enemy,p);
 }
 
 /* 224498 chooses 95C/964 at rank 3 with C0, start 0 and blend 3. Its
@@ -5536,20 +5532,25 @@ static int registered_md4_death_take(const gh_enemy_actor *enemy,const uint8_t *
  const gh_title_player_view *player)
 {
  const gh_enemy_entry *e=&enemy->entry;
- const gh_actor_motion *m=&enemy->motion.motion;
- return e->request.dependency_kind==0x202&&!e->request.dependency_flags&&
-    e->initialize.model.occurrence==4&&word(p+0x564)==0x202&&
-    word(p+0x2f4)==0x00010102u&&!half(p+0x54a)&&
-    (word(p+0x16d0)==0x24200002u||
-     (half(p+0x3ac)==0x208&&gh_enemy_md4_interrupted_sample(enemy)))&&
-    word(p+0x16d4)==0x08000000u&&
-    !word(p+0x6ec)&&!gh_enemy_timers_held_weapon(&enemy->timers)&&
-    !gh_enemy_timers_room_weapon(&enemy->timers)&&
-    gh_enemy_entry_model_is_default_counter(&e->initialize.model.model)&&
-    gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)&&
-    registered_triangle_take(enemy,p)&&
-    registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
-    owned_reaction_invocation(enemy)&&default_landed_sample(m,p);
+ const unsigned action = word(p + 0x2f4);
+ if (e->request.dependency_kind != 0x202 || e->request.dependency_flags ||
+     e->initialize.model.occurrence != 4 || word(p + 0x564) != 0x202 || half(p + 0x54a) ||
+     word(p + 0x16d4) != 0x08000000u || word(p + 0x6ec) || enemy->timers.held ||
+     !gh_enemy_recovery_hand(e, &enemy->timers) ||
+     !gh_enemy_entry_model_is_default_counter(&e->initialize.model.model) ||
+     !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model) ||
+     !registered_triangle_take(enemy, p) ||
+     !registered_player_ledger(enemy, &enemy->hitareas.units[0], player))
+   return 0;
+ /* 25EDF4 dispatches by SEQ200 and mirror. Pursuit and turn bits
+  * are independent of the issued pair and the dropped weapon. */
+ if (enemy->timers.loose)
+   return (action == 0x10102u || (action == 0x701 && !word(p + 0x17ac))) &&
+          (word(p + 0x16d0) & ~0x20000300u) == 0x04200002u && issued_landing_sample(enemy, p);
+ return action == 0x10102u &&
+        (word(p + 0x16d0) == 0x24200002u ||
+         (half(p + 0x3ac) == 0x208 && gh_enemy_md4_interrupted_sample(enemy))) &&
+        owned_reaction_invocation(enemy) && default_landed_sample(&enemy->motion.motion, p);
 }
 
 /* 20B798 restarts 0701 from the outgoing rise. A continuing
@@ -14026,7 +14027,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int landed_em27=(repeated_kick||(dead_kick&&gh_enemy_entry_has_exchange_item(&enemy->entry)))&&
         word(p+0x2f4)==0x10102&&word(p+0x17b4)==12&&
         word(p+0x17ac)<=12&&!body->state->heat[0x10]&&!p[0x622]&&!word(p+0x6ec)&&
-        exchange_landed_sample(enemy,p);
+        issued_landing_sample(enemy,p);
     /* 20B988 retains a lethal 0701 when another published Give12 arrives
      * on the falling interval. 20A5DC then snapshots the clamped HP. */
     const int lethal_follow=((repeated_kick&&half(p+0x3ac)==4)||(dead_kick&&gh_enemy_entry_has_exchange_item(&enemy->entry)))&&

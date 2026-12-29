@@ -123,13 +123,8 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
     enemy->entry.request=original;
     attachment=gh_enemy_timers_held_weapon_runtime(&enemy->timers);
     CHECK(attachment&&attachment->attach_stage==5&&attachment->weapon->kind==0x361);
-    if(armed_md1){
-      /* Same registered MD1 constructor as the real R10113 placement;
-       * the production certificate contains no per-stamp exception. */
-      bindings->entry.work->room=0x101;enemy->entry.request.entry_number=13;
-      enemy->entry.request.appearance=0;enemy->entry.request.flags=1;
-      memcpy(p+0x640,&(uint16_t){13},2);p[0x1650]=0;
-    }
+    /* The original registered owner keeps its placement through Give,
+     * scaled Take and both player retries. */
   }
   for (unsigned i = 0; i < 64; ++i) {
     gh_game_title_player *other = init->enemy_actors[i];

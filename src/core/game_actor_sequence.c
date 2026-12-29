@@ -411,8 +411,13 @@ static int normalize_weapon_swing_program(gh_actor_motion *s,unsigned program)
   return 1;
  }
  if((program==0x111||program==0x113)&&kind==0x361&&r702_held_swing361(s,weapon))return 1;
- return (program==0x113||program==0x111)&&s->b.work->room==0x101&&dependency==0x203&&
-        h(p+0x640)==13&&!p[0x1650]&&kind==0x361;
+ /* 44C970[0] and 44CAD0[0] normalize the two sound families
+  * to CORE113 and CORE111 for the registered OM361. */
+ if (kind != 0x361 || (p[0x2f5] != 0x16 && p[0x2f5] != 0x47) ||
+     !gh_registered_hand_swing(s->b.model, weapon, NULL, kind))
+   return 0;
+ s->pending_sound.program = (int16_t)((program == 0x113 || program == 0x114) ? 0x113 : 0x111);
+ return 1;
 }
 static gh_actor_motion_status normalize(gh_actor_motion*s,uint32_t*f){uint8_t*p=s->b.model->root.bytes;gh_motion_sound_request*q=&s->pending_sound;unsigned program=(uint16_t)q->program,id=h(p+0x2fe);if(s->sequence_pending==1){if(id==0x100){if(program==0x4a||program==0x1e||program==0x46){static const unsigned run[4]={0x4b,0x57,0x54,0x4e};q->sequence_surface=w(p+0x474);q->program=(int16_t)surface(q->sequence_surface,program==0x4a?run:player_walk_surface,program);s->sequence_costume_override=(uint8_t)(program==0x4a?0x0b:0x09);s->sequence_pending=2;}else if(program==0x113||program==0x114||program==0x111||program==0x112||program==0x11d)return fail(f,0x3a5678,GH_ACTOR_MOTION_UNSUPPORTED);else s->sequence_pending=3;}else if(id>=0x200&&id<=0x2ff){if(program==0xaa||program==0xae){q->sequence_surface=w(p+0x474);q->program=(int16_t)surface(q->sequence_surface,program==0xaa?enemy_walk_surface:enemy_run_surface,program);if(local_footstep(w(p+0x564))){q->bank=1;q->program=(int16_t)((h(p+0x424)+0x11)&0xffff);}}else if((program==0x111||program==0x112||program==0x113||program==0x114||program==0x11d)&&!normalize_weapon_swing_program(s,program))return fail(f,0x3a5678,GH_ACTOR_MOTION_UNSUPPORTED);s->sequence_pending=3;}else s->sequence_pending=3;}
  if(s->sequence_pending==2){if(!s->b.save_binding_known)return fail(f,0x1fc0a8,GH_ACTOR_MOTION_UNSUPPORTED);unsigned costume=0;if(s->b.save.bytes){if(s->b.save.size<=0xae)return fail(f,0x1fc0a8,GH_ACTOR_MOTION_BOUNDS);costume=s->b.save.bytes[0xae];}if(costume==4||costume==5)q->program=(int16_t)(0x100|s->sequence_costume_override);s->sequence_pending=3;}

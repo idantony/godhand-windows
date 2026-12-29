@@ -11,6 +11,8 @@
 #include "game_enemy_front_reaction.h"
 #include "game_enemy_guard_motion.h"
 #include "game_enemy_attack_choice.h"
+#include "game_enemy_stun_choice.h"
+#include "game_enemy_wait_choice.h"
 #include "game_enemy_damage.h"
 #include "disc.h"
 #include <stdlib.h>
@@ -515,7 +517,7 @@ static void west_om307_death_rows(gh_enemy_actor *enemy,gh_game_init_state *init
   do{gh_game_mt_seed_0030f2b0(&expected,seed++);C(!gh_game_mt_next_0030f348(&expected,&draw));}
    while((draw&1u)!=choice);
   const unsigned selected=back*2u+(choice?0u:1u);
-  for(unsigned trial=0;trial<=(mirror&&back&&choice?12u:0u);++trial){
+  for(unsigned trial=0;trial<=(mirror&&back&&choice?13u:1u);++trial){
    memcpy(raw,baseline,GH_EM202_BYTES);work->room=0x100;model->script=script;model->native_identity=model;
    enemy->entry.request=request;enemy->entry.resource=resource;enemy->entry.published=1;
    enemy->entry.object.view.original_vtable214=0x4479c8;
@@ -546,13 +548,17 @@ static void west_om307_death_rows(gh_enemy_actor *enemy,gh_game_init_state *init
     case 10:model->native_identity=NULL;break;
     case 11:enemy->entry.resource.file_extent_known=0;break;
     case 12:enemy->entry.request.entry_number=18;break;
+    case 13:enemy->motion.motion.b.resource++;break;
    }
    gh_enemy202_move move={.stage=8,.dispatch_pc=0x25e600};
    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK);
-   if(trial){
-    C(!move.substate67_motion.active&&!release.attempts&&!voice.attempts&&
-      !memcmp(&before,&init->random,sizeof(before)));
-    continue;
+   /* 25EDC8 reads +564, then 25EDF4 tests SEQ200. Changing just
+    * the room number leaves the same registered actor and issued pair.
+    * Require the full release, cue and retry sequence in both rooms. */
+   if (trial > 1) {
+     C(!move.substate67_motion.active && !release.attempts && !voice.attempts &&
+       !memcmp(&before, &init->random, sizeof(before)));
+     continue;
    }
    gh_actor_motion_call *call=&move.substate67_motion;
    if(move.frontier!=0x306200)fprintf(stderr,"death row%03X mirror%u pc%08X phase%u\n",rows[selected],mirror,move.frontier,move.death_phase);
@@ -588,7 +594,8 @@ static void west_om307_death_rows(gh_enemy_actor *enemy,gh_game_init_state *init
  }
  model->script=script;model->native_identity=model;enemy->entry.resource=resource;enemy->entry.request=request;
  enemy->entry.published=1;work->room=0x100;
- puts("PASS stamp19 original25ED00: real MD1/four EM02 default rows, one selectionMT, flags0/2 start0 blend5 C1, oldSEQ skip/570 release retry, local1+8 voice retry, same-call sample and12 exclusions without reward/credit");
+ puts(
+     "PASS stamp19 original25ED00: real MD1/four EM02 default rows, one selectionMT, flags0/2 start0 blend5 C1, oldSEQ skip/570 release retry, local1+8 voice retry, same-call sample across two room values and 12 exclusions without reward/credit");
 }
 static void registered_om307_hp0_landing(const uint8_t *elf, size_t elf_bytes, gh_enemy_actor *enemy,
                                          gh_boot_work *work, const uint8_t *baseline)
@@ -1531,6 +1538,80 @@ static void check_death_choice(uint8_t *elf, size_t bytes)
   C(pc == 0x25e894 && !memcmp(&stream, &expected, sizeof stream));
 }
 
+/* Compare the shared selector to the paired loads in each original
+ * branch. The test reads instruction fields only from the user's ELF. */
+static void check_stun_choice(uint8_t *elf, size_t bytes)
+{
+  gh_enemy_stun_choice out;
+  for (unsigned phase = 0; phase <= 8; phase += 8) {
+    const unsigned count = phase ? 125 : 122, first = phase ? 0x202 : 0x205;
+    const uint8_t *table = gh_elf_file_span(elf, bytes, phase ? 0x442860 : 0x442670, 4 * count);
+    C(table);
+    for (unsigned i = 0; i < count; ++i) {
+      const uint32_t pc = read_word(table + 4 * i);
+      const uint8_t *block = gh_elf_file_span(elf, bytes, pc, 16);
+      C(block && read_word(block) == 0x8e020304);
+      const int companion = read_word(block + 4) == 0x8e070744;
+      const uint32_t a = read_word(block + (companion ? 8 : 4));
+      const uint32_t b = read_word(block + (!companion && read_word(block + 8) >> 16 == 0x8c44 ? 8 : 12));
+      C(a >> 16 == 0x8c43 && b >> 16 == 0x8c44 && (b & 0xffff) == (a & 0xffff) + 4);
+      C(gh_enemy_stun_choice_002581d0(elf, bytes, first + i, phase, &out));
+      C(out.row == (a & 0xffff) && out.companion == (unsigned)companion);
+    }
+    C(gh_enemy_stun_choice_002581d0(NULL, 0, first - 1, phase, &out) && out.row == (phase ? 0x98 : 0x5f0));
+    C(gh_enemy_stun_choice_002581d0(NULL, 0, first + count, phase, &out) &&
+      out.row == (phase ? 0x98 : 0x5f0));
+    uint8_t *slot = elf + (table - elf);
+    const uint32_t saved = read_word(slot);
+    word_at(slot, phase ? 0x25896c : 0x25821c);
+    C(gh_enemy_stun_choice_002581d0(elf, bytes, first, phase, &out) && out.row == (phase ? 0x3724 : 0xadc));
+    word_at(slot, phase ? 0x25897c : 0x258200);
+    C(!gh_enemy_stun_choice_002581d0(elf, bytes, first, phase, &out) &&
+      out.row == (phase ? 0x3724 : 0xadc));
+    word_at(slot, saved);
+    C(!gh_enemy_stun_choice_002581d0(elf, 0, first, phase, &out));
+  }
+  C(!gh_enemy_stun_choice_002581d0(elf, bytes, 0x200, 1, &out));
+}
+
+/* Exercise both original 125-entry dispatch tables against the real ELF. */
+static void check_wait_choice(uint8_t *elf, size_t bytes)
+{
+  gh_enemy_wait_plan plan;
+  for (unsigned six_c = 0; six_c < 2; ++six_c) {
+    const uint8_t *table = gh_elf_file_span(elf, bytes, six_c ? 0x43aee0 : 0x43ac50, 125 * 4);
+    C(table);
+    for (unsigned i = 0; i < 125; ++i) {
+      C(read_word(table + 4 * i));
+      const unsigned dep = 0x202 + i;
+      C(gh_enemy_wait_plan_for(elf, bytes, dep, six_c, 0, 0, &plan));
+      if (dep != 0x214 && dep != 0x215)
+        C(gh_enemy_wait_plan_for(elf, bytes, dep, six_c, 1, 0, &plan));
+    }
+  }
+  /* BA7C and C778 first draw uses the low bit, with a second draw only for odd. */
+  for (unsigned six_c = 0; six_c < 2; ++six_c) {
+    C(gh_enemy_wait_plan_for(elf, bytes, 0x204, six_c, 0, 0, &plan));
+    C(gh_enemy_wait_pick(&plan, 0, 4) == 0x2b4);
+    C(gh_enemy_wait_pick(&plan, 1, 0) == 0x3c4);
+    C(gh_enemy_wait_pick(&plan, 1, 1) == 0x3cc);
+  }
+  C(gh_enemy_wait_plan_for(elf, bytes, 0x202, 1, 0, 0, &plan));
+  C(gh_enemy_wait_pick(&plan, 4, 0) == 0x3e4);
+  C(gh_enemy_wait_pick(&plan, 5, 0) == 0x3ec);
+  C(gh_enemy_wait_plan_for(elf, bytes, 0x244, 1, 0, 0, &plan));
+  C(gh_enemy_wait_pick(&plan, 0, 0) == 0x36b8 && plan.seq_delta == 8);
+  C(gh_enemy_wait_plan_for(elf, bytes, 0x256, 1, 0, 0, &plan));
+  C(gh_enemy_wait_pick(&plan, 0, 0) == 0x2afc);
+  C(gh_enemy_wait_pick(&plan, 1, 0) == 0x2b04);
+  C(gh_enemy_wait_pick(&plan, 2, 0) == 0x2be4);
+  C(gh_enemy_wait_plan_for(elf, bytes, 0x265, 1, 0, 0, &plan));
+  C(gh_enemy_wait_pick(&plan, 0, 0) == 0x3768);
+  C(gh_enemy_wait_pick(&plan, 1, 0) == 0x372c);
+  C(gh_enemy_wait_plan_for(elf, bytes, 0x265, 1, 0, 0x20000000, &plan));
+  C(gh_enemy_wait_pick(&plan, 0, 0) == 0x3770);
+}
+
 static void check_rear_choice(uint8_t *elf, size_t bytes)
 {
   gh_enemy_actor *actor = calloc(1, sizeof *actor);
@@ -1949,6 +2030,8 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  check_turn_switches(elf, en);
  check_attack_tracking(elf, en);
  check_death_choice(elf,en);
+ check_stun_choice(elf,en);
+ check_wait_choice(elf,en);
  check_rear_choice(elf,en);
  check_pending_choice(elf,en);
  check_counter_duration(elf, en);

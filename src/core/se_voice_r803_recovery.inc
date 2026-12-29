@@ -48,7 +48,7 @@ static int r803_recovery_voice(const struct voice *v, const gh_sequence_sound_pr
   const unsigned state = h(p + 0x2f4);
   if (!m || (state != 0x6b00 && state != 0x6c00) || p[0x2f6] != 1 || p[0x2f7] || p[0x17c3] > 1 ||
       h(p + 0x424) || m->blend_frames != 10 || m->flags != 2u * p[0x17c3] ||
-      !gh_actor_motion_matches_enemy_call(e, m, 2, which ? 1 : 0, 0))
+      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0))
     return 0;
   if (o)
     return !v->direct_request && program == 16 && o->model == model && o->resource == r &&

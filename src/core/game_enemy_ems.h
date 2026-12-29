@@ -99,6 +99,8 @@ const gh_actor_model *gh_enemy_ems_r806_deflect_model(const gh_enemy_ems *,const
 /* 23D860 own MD0 or MD1 motion on the entered R103 deflect source. */
 const gh_actor_model *gh_enemy_ems_r103_default_deflect_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Active 221DD0/221E10 source with its registered equipment or exchanged room object. */
+int gh_enemy_ems_take_uses_blade(const gh_enemy_ems *,const gh_title_player_view *,const gh_boot_work *);
+const gh_actor_model *gh_enemy_ems_held_sweep_take_model(const gh_enemy_ems *,const gh_title_player_view *,unsigned kind,unsigned cue);
 const gh_actor_model *gh_enemy_ems_om363_sweep_take_model(const gh_enemy_ems *,const gh_title_player_view *,unsigned kind);
 const gh_actor_model *gh_enemy_ems_armed_combo_take_model(const gh_enemy_ems *,const gh_title_player_view *,unsigned kind,unsigned cue);
 /* Published EM20 source in the extra EMS entry, including after parent retirement. */

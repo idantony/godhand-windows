@@ -143,10 +143,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     /* Original 6C dispatch uses default 23C6A4 for the R105 trio:
      * EM00 unsigned underflow, EM03 entry 43AEE4, EM27 entry 43AF74. */
     const int r105=r105_opening_enemy(work,p);
-    const int r101_held=work->room==0x101&&dependency==0x203&&stamp==13&&!p[0x1650];
     const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(runtime->timers);
-    if(r101_held&&(!held||!held->weapon||held->weapon->kind!=0x361||word(p+0x6ec)))
-        return stop(s,0x23c308,GH_ACTOR_MOTION_UNSUPPORTED);
     const gh_om_object *room_weapon=gh_enemy_timers_room_weapon(runtime->timers);
     const int r102_armed_6c=substate6c&&work->room==0x102&&dependency==0x200&&
         stamp==3&&p[0x1650]==1&&room_weapon&&room_weapon->runtime_kind==0x363;
@@ -156,11 +153,16 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         registered_exchanged_pickup_owner(s,p)&&p[0x17c3]<=1;
     /* 43AC50 / 43AEE0 use the ordinary draws. At 23C308 and 23D0F4
      * the current right hand overrides the result, even after pickup. */
-    const int md4_armed =
-        enemy && runtime->entry == &enemy->entry && runtime->motion == &enemy->motion.motion &&
-        runtime->timers == &enemy->timers && !room_weapon && !runtime->timers->loose && !p[0x2f7] &&
-        !p[0x17c3] && runtime->entry->initialize.model.occurrence == 4 && registered_motion(runtime) &&
-        registered_own_motion_resource(s) && gh_registered_em02_held(runtime->entry, held);
+    const int equipped = enemy && runtime->entry == &enemy->entry &&
+                         runtime->motion == &enemy->motion.motion && runtime->timers == &enemy->timers &&
+                         held && !room_weapon && !p[0x2f7] && p[0x17c3] <= 1 &&
+                         registered_motion(runtime) && registered_own_motion_resource(s) &&
+                         gh_enemy_recovery_hand(runtime->entry, runtime->timers);
+    /* If a typed hand went stale, a matching placement is insufficient.
+     * Reject before the default draw, including on retry. */
+    if (enemy && runtime->entry->request.object_kind == 0x202 &&
+        (dependency == 0x202 || dependency == 0x203) && runtime->timers->held && !equipped)
+      return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
     const int r702_armed_6c=r702_armed_owner(s,p)&&!p[0x2f7]&&p[0x17c3]<=1;
     const int arena_em0a=substate6c&&r103_arena_em0a(runtime->entry)&&!p[0x2f7];
     const int boss=substate6c&&r103_arena_boss(runtime->entry)&&!p[0x2f7];
@@ -225,8 +227,6 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
           ((word(p + 0x16d4) & 0x20000000u)
                ? bound_recovery_row(s, 0x3770)
                : (bound_recovery_row(s, 0x372c) || (substate6c && bound_recovery_row(s, 0x3768))))));
-    if (r704_wait && word(p + 0x744))
-      return stop(s, 0x27ea50, GH_ACTOR_MOTION_UNSUPPORTED);
     const int r400_wait=registered_r400_wait(s,p);
     /* 43AC50/43AEE0 map the street guard's runtime 245 to
      * 23BC30/23C9F8 (nine/six rows), and 22F to 23BBF4/23C998. */
@@ -240,7 +240,6 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         registered_r203_shield_wait(s, p) || (street_wait && (dependency == 0x22f || dependency == 0x21e));
     const int late_wait=late_boss_wait_owner(s,p);
     const int r700_native_wait=r700_native_boss_wait_owner(s,p);
-    if(late_wait&&dependency==0x264&&word(p+0x740))return stop(s,0x27daf0,GH_ACTOR_MOTION_UNSUPPORTED);
     /* 23BE70/23CCD0: runtime 205 has a fixed pair, no MT. */
     const int fixed_17f8=r202_escort_wait(s,p) || (street_wait && dependency==0x205);
     const int street_default=street_wait && (dependency==0x200 || dependency==0x22b);
@@ -250,10 +249,10 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int known_recovery_variant =
         r500_wait || street_default || r700_native_wait || r303_em78_wait || r204_md0_wait || r704_wait || later_recovery || late_wait ||
         fixed_17f8 || r206_recovery || r203_partner || r203_em0b || em52_wait || devil || r200_recovery ||
-        r205_368 || r204_carrier || r101_held || r101_em0f || r101_side_unarmed_6c || r101_em00_recovery ||
+        r205_368 || r204_carrier || r101_em0f || r101_side_unarmed_6c || r101_em00_recovery ||
         r101_em02_6b || r101_em03_recovery || r105 || r102_em00_6b || r102_em03_6b || em50_recovery ||
         em27_recovery || r102_em00_6c || r102_armed_6c || r102_area11_6c ||
-        r702_armed_6c || md4_armed || gate_em0a || west_em0a || arena || west_step ||
+        r702_armed_6c || equipped || gate_em0a || west_em0a || arena || west_step ||
         formation_em00_6c ||
         (work->room == 0x100 && ((opening_actor && !p[0x1650]) || common_6b || stamp8_6c));
     const int shared_recovery=!known_recovery_variant&&registered_em02_em03_6b_recovery(s,p);
@@ -273,53 +272,38 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         if(!p[0x2f6])p[0x1864]=0;
         s->substate67_stage=p[0x2f6]?TURN_TO_PLAYER:SELECT_MOTION;
     }
+    const int armed = r205_368 || r200_em29 || equipped || r204_carrier || r702_armed_6c ||
+                      r204_md0_armed || r102_armed_6c || exchanged_6c;
+    gh_enemy_wait_plan plan = {0};
+    if (s->substate67_stage == SELECT_MOTION || s->substate67_stage == START_MOTION) {
+      if (!gh_enemy_wait_plan_for(s->elf, s->elf_bytes, dependency, substate6c, p[0x2f7], word(p + 0x16d4),
+                                  &plan))
+        return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
+      /* Preserve the child service boundary, before advancing either generator. */
+      if (plan.child_slot && word(p + plan.child_slot))
+        return stop(s,
+                    plan.child_slot == 0x740   ? 0x27daf0
+                    : plan.child_slot == 0x744 ? 0x27ea50
+                                               : 0x281278,
+                    GH_ACTOR_MOTION_UNSUPPORTED);
+      if (plan.child_slot == 0x748 && (word(p + 0x74c) || word(p + 0x750)))
+        return stop(s, 0x283188, GH_ACTOR_MOTION_UNSUPPORTED);
+      const gh_object_view *resource = &runtime->entry->resource;
+      if (!resource->bytes || !resource->file_extent_known ||
+          resource->file_extent < gh_enemy_wait_extent(&plan) || (armed && resource->file_extent < 0x3ec) ||
+          resource->file_extent > resource->size || motion->b.resource != resource->bytes)
+        return stop(s,
+                    gate_em0a    ? (substate6c ? 0x23c9f8 : 0x23bc70)
+                    : substate6c ? 0x23c6a4
+                                 : 0x23ba2c,
+                    GH_ACTOR_MOTION_BOUNDS);
+    }
     if(s->substate67_stage==SELECT_MOTION){
-        const gh_object_view *resource=&runtime->entry->resource;
-        unsigned fixed_row =
-            r700_native_wait ? 0x23e8
-            : r704_wait      ? ((word(p + 0x16d4) & 0x20000000u) ? 0x3770 : 0x372c)
-            : later_recovery && (dependency == 0x242 || dependency == 0x243 || dependency == 0x206 ||
-                                 (dependency >= 0x270 && dependency <= 0x274) || dependency == 0x207 ||
-                                 dependency == 0x211 || dependency == 0x226 || dependency == 0x20f)
-                ? later_recovery_row(dependency, substate6c, 0)
-                : 0;
-        const size_t required =
-            r303_em78_wait ? 0x20a4
-            : fixed_row        ? fixed_row + 8
-            : later_recovery ? ((dependency==0x20c||dependency==0x24f) ? 0x1fa8 : dependency == 0x279 ? 0x20a4
-                                : dependency == 0x224 ? 0x18ec
-                                : dependency == 0x209 ? 0x3504
-                                : dependency == 0x21f ? 0x35c8
-                                : dependency == 0x20e                                       ? 0x2fd4
-                                : (dependency == 0x213 || dependency == 0x217)            ? 0x2fb4
-                                : later_recovery_row(dependency, substate6c, 0) == 0x13f0 ? 0x13f8
-                                                                                          : 0x3f4)
-            : (r400_wait || shield_wait)                              ? 0x13f8
-            : late_wait                                               ? (dependency == 0x264   ? 0x33c0u
-                                                                         : dependency == 0x260 ? 0x31e4u
-                                                                                               : 0x2becu)
-            : fixed_17f8                                               ? 0x1800
-            : r203_partner                                            ? 0x1ea8
-            : r203_em0b                                               ? 0x1e5c
-            : em52_wait                                               ? 0x24fc
-            : (r200_recovery || r206_recovery) && dependency == 0x20c ? 0x1fa8
-            : r200_recovery && dependency == 0x21a                    ? 0x13f8
-            : devil                                                   ? 0x1d78
-            : boss                                                    ? 0x1aa0
-            : em50_recovery                                           ? 0x1a48
-            : r101_em0f                                               ? 0xf9c
-            : (gate_em0a || arena_em0a || west_em0a || md2_wait)      ? (substate6c ? 0xbb4 : 0xbcc)
-                                                                      : 0x3f4;
-        if(!resource->bytes||!resource->file_extent_known||resource->file_extent<required||
-            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
-            return stop(s,gate_em0a?(substate6c?0x23c9f8:0x23bc70):substate6c?0x23c6a4:0x23ba2c,
-                        GH_ACTOR_MOTION_BOUNDS);
         if(exchanged_6c&&(!gh_registered_em27_room363_attack_motion(motion->b.model)||
            !bound_recovery_row(s,0x4e0)||!card_attack_ended(motion,p,65,0x10)))
             return stop(s,0x23d0f4,GH_ACTOR_MOTION_UNSUPPORTED);
-        /*Original23CF00: alternate uses3770 without a draw; only
-         *normal6C consumes one shared31CEF8 frame byte (not MT). */
-        if (r704_wait && substate6c && !(word(p + 0x16d4) & 0x20000000u)) {
+        uint32_t first = 0, second = 0;
+        if (plan.frame_byte) {
           gh_frame_random *frame = s->grab_frame_random ? s->grab_frame_random : motion->b.sequence_random;
           uint8_t choice;
           if (!frame ||
@@ -327,89 +311,46 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                s->grab_frame_random != motion->b.sequence_random) ||
               gh_frame_random_byte_0031cef8(frame, &choice))
             return stop(s, 0x31cef8, GH_ACTOR_MOTION_UNSUPPORTED);
-          fixed_row = (choice & 1u) ? 0x372c : 0x3768;
+          first = choice;
+        } else if (plan.count > 1) {
+          gh_game_mt *random = &runtime->entry->b.init->random;
+          if (gh_game_mt_next_0030f348(random, &first) ||
+              (plan.gate && (first & 1u) && gh_game_mt_next_0030f348(random, &second)))
+            return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
         }
-        uint32_t random=0;
-        if (!fixed_row && !(late_wait && dependency == 0x264) && !boss && !r203_partner && !fixed_17f8 &&
-            !em52_wait && !r101_em0f && gh_game_mt_next_0030f348(&runtime->entry->b.init->random, &random))
-          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-        /* 23BD38/23CB04: one real31CFE0 draw, four authored pairs. */
-        if(r303_em78_wait)s->reaction_resource_offset=(uint16_t)(0x2084+8u*(random&3u));
-        else if(r704_wait||r700_native_wait)s->reaction_resource_offset=(uint16_t)fixed_row;
-        else if(later_recovery)s->reaction_resource_offset=(uint16_t)later_recovery_row(dependency,substate6c,random);
-        else if(r400_wait||shield_wait){s->reaction_resource_offset=(uint16_t)((random&1u)?0x13e8:0x13f0);}
-        else if(late_wait){
-            /* EM60, 23BFB0/23CE38. Both tables use two low bits of one draw. */
-            s->reaction_resource_offset=dependency==0x264?0x33b8:
-                dependency==0x260?0x31c4+8u*(random&3u):
-                substate6c?(random%3u==2?0x2be4:0x2afc+8u*(random%3u)):0x2afc+8u*(random&1u);
-        }else if(fixed_17f8){
-            s->reaction_resource_offset=0x17f8;
-        }else if(r203_partner){
-            s->reaction_resource_offset=0x1ea0;
-        }else if(em52_wait){
-            /* Both 23BC20 and 23C9E8 use 24F4/24F8 without a draw. */
-            s->reaction_resource_offset=0x24f4;
-        }else if(boss){
-            /* EM14 and EM15 share the fixed unarmed 23C92C table entry. */
-            s->reaction_resource_offset=0x1a98;
-        }else if(em50_recovery){
-            /* Dependencies 0250 and 0251 use the same unsigned three-way draw
-             * at 23BF50 for 6B and 23CDB0 for 6C. */
-            s->reaction_resource_offset=(uint16_t)(0x1a30+8*(random%3u));
-        }else if(r203_em0b){
-            /* 23BDA0 and 23CC00 both use one low-bit draw. */
-            s->reaction_resource_offset=(uint16_t)(0x1e4c+8*(random&1u));
-        }else if((r200_recovery||r206_recovery)&&dependency==0x20c){
-            /* 43AC78 -> 23BDD8 draws the low bit once. */
-            s->reaction_resource_offset=(uint16_t)(0x1f98+8*(random&1u));
-        }else if(r200_recovery&&dependency==0x21a){
-            /* 23BBF4 and 23C998 both draw once and reverse the row order. */
-            s->reaction_resource_offset=(uint16_t)((random&1u)?0x13e8:0x13f0);
-        }else if(r101_em0f){
-            /* Original dependency 020F uses the fixed F94/F98 pair. */
-            s->reaction_resource_offset=0xf94;
-        }else if(gate_em0a||arena_em0a||west_em0a||md2_wait){
-            const unsigned count=substate6c?6u:9u;
-            s->reaction_resource_offset=(uint16_t)(0xb84+8*(random%count));
-        }else if(devil){
-            /* 43AF58 -> 23CFF0 shares 23C168's low-bit pair. */
-            s->reaction_resource_offset=(uint16_t)((random&1u)?0x1d68:0x1d70);
-        }else if(substate6c){
-            s->reaction_resource_offset=default_6c_rows[random%DEFAULT_6C_COUNT];
-            /* 23D100 selects the weapon row after the default draw. */
-            if (p[0x2f7] || r200_em29 || r101_held || r102_armed_6c || exchanged_6c || r702_armed_6c ||
-                r205_368 || md4_armed || r204_md0_armed)
-              s->reaction_resource_offset = 0x3e4;
-        }else{
-            /* 23C308 overrides the default MT-selected resource when the
-             * actor has a weapon. The default dispatch still draws once. */
-            s->reaction_resource_offset = (r205_368 || r200_em29 || r101_held || md4_armed ||
-                                           r204_carrier || r702_armed_6c || r204_md0_armed)
-                                              ? 0x3e4
-                                              : default_6b_row(random);
-        }
+        /* Both 23C308 and 23D100 replace the pair only after selection. */
+        s->reaction_resource_offset=(uint16_t)(armed?0x3e4:gh_enemy_wait_pick(&plan,first,second));
         s->substate67_stage=START_MOTION;
     }
     if(s->substate67_stage==START_MOTION){
-        if(registered_devil&&s->reaction_resource_offset!=0x1d68&&s->reaction_resource_offset!=0x1d70)
-            return stop(s,0x23c168,GH_ACTOR_MOTION_UNSUPPORTED);
-        if ((!r205_368 && !r200_em29 && !r101_held && !r702_armed_6c && !md4_armed && !r204_carrier && !r204_md0_armed &&
-             (word(p + 0x6ec) || (held && !r400_wait && !shield_wait &&
-                                  !(r200_recovery && held->weapon && held->weapon->kind == 0x366)))) ||
-            (room_weapon && !r102_armed_6c && !exchanged_6c))
+      const unsigned selected = s->reaction_resource_offset;
+      int valid = armed ? selected == 0x3e4 : plan.gate && selected == 0x2b4;
+      for (unsigned i = 0; !armed && !valid && i < plan.count; ++i)
+        valid = selected == gh_enemy_wait_pick(&plan, plan.gate ? 1 : i, i);
+      if (!valid)
+        return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (registered_devil && s->reaction_resource_offset != 0x1d68 &&
+          s->reaction_resource_offset != 0x1d70)
+        return stop(s, 0x23c168, GH_ACTOR_MOTION_UNSUPPORTED);
+      if ((!r205_368 && !r200_em29 && !r702_armed_6c && !equipped && !r204_carrier && !r204_md0_armed &&
+           (word(p + 0x6ec) || (held && !r400_wait && !shield_wait &&
+                                !(r200_recovery && held->weapon && held->weapon->kind == 0x366)))) ||
+          (room_weapon && !r102_armed_6c && !exchanged_6c))
+        return stop(s, substate6c ? 0x23d0f4 : 0x23c308, GH_ACTOR_MOTION_UNSUPPORTED);
+      gh_actor_motion_call *call = &s->substate67_motion;
+      if (exchanged_6c || equipped) {
+        const gh_object_view *r = &runtime->entry->resource;
+        if (s->reaction_resource_offset != 0x3e4 || r->file_extent < 0x3ec ||
+            (call->active &&
+             (call->current != motion || call->complete || !call->release_previous ||
+              call->motion_offset != word(r->bytes + 0x3e4) ||
+              call->candidate_offset != word(r->bytes + 0x3e8) || call->start_frame_bits ||
+              call->blend_frames != 10 || call->flags != 2u * p[0x17c3] ||
+              call->next.model != motion->b.model || call->next.work != work ||
+              call->next.resource != r->bytes || call->next.resource_bytes != r->file_extent ||
+              !own_motion_resource(&call->next))))
           return stop(s, substate6c ? 0x23d0f4 : 0x23c308, GH_ACTOR_MOTION_UNSUPPORTED);
-        gh_actor_motion_call *call=&s->substate67_motion;
-        if(exchanged_6c){
-            const gh_object_view *r=&runtime->entry->resource;
-            if(s->reaction_resource_offset!=0x3e4||r->file_extent<0x3ec||
-               (call->active&&(call->current!=motion||call->complete||!call->release_previous||
-                call->motion_offset!=word(r->bytes+0x3e4)||call->candidate_offset!=word(r->bytes+0x3e8)||
-                call->start_frame_bits||call->blend_frames!=10||call->flags!=2u*p[0x17c3]||
-                call->next.model!=motion->b.model||call->next.work!=work||call->next.resource!=r->bytes||
-                call->next.resource_bytes!=r->file_extent||!own_motion_resource(&call->next))))
-                return stop(s,0x23d0f4,GH_ACTOR_MOTION_UNSUPPORTED);
-        }
+      }
         if(md2_wait){
             const size_t row=s->reaction_resource_offset;
             const gh_object_view *r=&runtime->entry->resource;
@@ -423,39 +364,12 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         if(!call->active){
             const uint8_t *row=runtime->entry->resource.bytes+s->reaction_resource_offset;
             gh_actor_motion_status status = gh_actor_motion_call_open_parameters_002a8578(
-                call, motion, &motion->b, word(row),
-                word(row + (later_recovery && !substate6c && p[0x2f7] == 1 &&
-                                    gh_r301_em70_after_shot_row(&motion->b) == s->reaction_resource_offset
-                                ? 8
-                                : 4)),
-                0, 10, p[0x17c3] ? 2 : 0,
-                /* Arena EM03 and the twins (43AF28/2C -> 23C92C) reach
-                 * 23D134 with t1=0. 2A85B8 releases the old SEQ. */
-                /* 23C348 and23D13C both pass t1=0 for dep0250/0251. */
-                /* EM11's 23C348 and 23D138 also pass t1=0. The old SEQ
-                 * must be released before installing F94 in both wait states. */
-                /*23C348 and23D138 both pass raw t1=0 for every
-                 * R506 EM13 recovery: run the actual old-SEQ release. */
-                /* Original20F's23C344/348 and23D134/138 pass t1=0.
-                 * R101's older special-case boolean must not suppress the
-                 * same native old-SEQ release proved by the fixedF94 row. */
-                /*23D134's native21A call passes raw t1=0 as well. */
-                r500_wait || gh_r301_em0c_jump_resource(&motion->b) || gh_r301_em71_wait_resource(&motion->b) || r205_plain_wait || r200_em29 ||
-                    (r200_recovery && (dependency == 0x21a ||
-                                       ((dependency == 0x200 && gh_r200_creep05_resource(&motion->b)) ||
-                                        (dependency == 0x202 && gh_r200_square_resource(&motion->b))))) ||
-                    (work->room == 0x101 && r101_arena_em0f(enemy)) ||
-                    (later_recovery && gh_r506_native_resource(&motion->b)) ||
-                    (later_recovery && dependency == 0x211 && gh_r605_em11_resource(&motion->b)) ||
-                    r700_native_wait || r303_em78_wait || r204_md0_wait || r704_wait ||
-                    (!(later_recovery &&
-                       gh_enemy_mixed_is_cem00_entry(&runtime->entry->request, work->room)) &&
-                     (em50_recovery || boss || (arena && r103_arena_em03(runtime->entry)) || unarmed_em00 ||
-                      em0c_6c || devil || md2_wait || exchanged_6c ||
-                      !(r200_recovery || r204_carrier || common_6b || r101_em00_recovery || r101_em02_6b ||
-                        r101_em0f || r101_side_unarmed_6c || r101_em03_recovery || r102_em00_6b ||
-                        r102_em03_6b || em50_recovery || em27_recovery || gate_em0a || r105 || stamp8_6c ||
-                        r102_em00_6c || r102_armed_6c || r102_area11_6c || arena || west_step))));
+                call, motion, &motion->b, word(row), word(row + (armed ? 4 : plan.seq_delta)), 0, 10,
+                p[0x17c3] ? 2 : 0,
+                /* 23C348 and 23D138 both clear t1 in the delay slot.
+                 * 2A85B0 therefore releases the previous SEQ for every
+                 * 6B/6C caller. Keep that release resumable in the call. */
+                1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

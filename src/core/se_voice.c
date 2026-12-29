@@ -159,7 +159,7 @@ struct voice {
  uint8_t registered_r103_md2_jump_air;uint32_t r103_md2_jump_handle;gh_object_view r103_md2_jump_resource;
  uint8_t registered_em0b_projectile,em0b_projectile_detached;gh_object_view em0b_projectile_resource;
  uint8_t registered_r801_projectile_hit,r801_projectile_hit_detached;gh_object_view r801_projectile_hit_resource;
- uint8_t registered_r700_36a_hit,r700_36a_hit_detached;uint8_t registered_r700_player_111;gh_object_view r700_36a_hit_resource;
+ uint8_t registered_r700_36a_hit,r700_36a_hit_detached;uint8_t registered_r700_player_111,registered_held_hit;gh_object_view r700_36a_hit_resource;
  uint8_t registered_r301_368_player111;gh_object_view r301_368_player111_resource;
  uint8_t registered_r204_fire;gh_object_view r204_fire_resource;
  uint8_t registered_r202_dagger;gh_object_view r202_dagger_resource;
@@ -1644,8 +1644,6 @@ static int r103_paired_attack_voice_profile(const struct voice *v,int16_t bank,i
       w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
 }
 
-/* Resolve the live dependency bank for recovery cues and SEQ program 10. */
-/* The default recovery family carries the same fixed local cue in its own row3E4. */
 /* The EM04 MD0 uses the five unarmed 6C rows. Check local 0A/0B
  * against the originating row, including the second record on 3D4. */
 static int balcony_recovery_record(const gh_sequence_sound_proof *proof)
@@ -1666,6 +1664,8 @@ static int balcony_recovery_record(const gh_sequence_sound_proof *proof)
  return 0;
 }
 
+/* 23C308 and 23D0F4 can both select row 3E4. Capture its record
+ * before release, while the originating C1 and its bank are still live. */
 static int default_recovery_record(const gh_sequence_sound_proof *proof)
 {
  if(balcony_recovery_record(proof))return 1;
@@ -2983,6 +2983,13 @@ static int r301_368_player111_live(const struct voice *v)
          r->file_extent == 5085312u && r->size >= r->file_extent &&
          !gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent);
 }
+static int registered_361_sequence(const struct voice *v)
+{
+  const gh_actor_motion *m = v->model ? v->model->motion_owner : NULL;
+  return !v->direct_request && m &&
+         gh_registered_hand_swing(v->model, m->sequence_held_weapon, NULL, 0x361) &&
+         (v->model->root.bytes[0x2f5] == 0x47 || v->model->root.bytes[0x2f5] == 0x16);
+}
 static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t bank,
  int16_t program,const uint8_t *p,const uint8_t *sample)
 {
@@ -3011,8 +3018,9 @@ static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t 
       (v->model->work->room==0x700||v->model->work->room==0x401) &&
       v->model->native_identity==v->model && v->model->bound &&
       v->model->ready && v->model->parts_ready && w(actor->bytes+0x214)==0x41d220;
-  if (v->model->work->room != 0x101 && !(gene && v->model->work->room == 0x203 && program == 0x111) &&
-      !r702_player && !r700_projectile &&
+  const int combo = program == 0x111 && registered_361_sequence(v);
+  if (!combo && !(gene && v->direct_request && v->registered_held_hit) && v->model->work->room != 0x101 &&
+      !(gene && v->model->work->room == 0x203 && program == 0x111) && !r702_player && !r700_projectile &&
       !(gene && program == 0x111 && v->direct_request && v->model->work->room == 0x301 &&
         v->model->native_identity == v->model && v->model->bound && v->model->ready &&
         v->model->parts_ready && r301_368_player111_live(v)))
@@ -3020,7 +3028,7 @@ static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t 
   const int armed_sequence=program==0x111&&actor->original_vtable214==0x4479c8&&
      actor->size>0x1650&&h(actor->bytes+0x2fe)==0x202&&w(actor->bytes+0x564)==0x203&&
      h(actor->bytes+0x640)==13&&!actor->bytes[0x1650];
-  if(!gene&&!armed_sequence)return 0;
+  if(!gene&&!armed_sequence&&!combo)return 0;
  }else if(!v->combat_profile)return 0;
  const int follow_up=program==0x111;
  return w(p)==((uint32_t)program<<16)&&w(p+4)==(follow_up?0x04060084u:0x040600a5u)&&
@@ -3226,7 +3234,7 @@ static int weapon_swing_profile(const struct voice *v,int16_t bank,int16_t progr
      !actor->bytes[0x1650]&&program==0x113;
   const int r102=v->model->work->room==0x102&&dependency==0x200&&stamp==3&&actor->bytes[0x1650]==1;
   const int r100=v->model->work->room==0x100&&dependency==0x202&&stamp==18&&actor->bytes[0x1650]==9;
-  if(!r100&&!r101&&!r102&&!exchanged)return 0;
+  if(!r100&&!r101&&!r102&&!exchanged&&!(program==0x113 && registered_361_sequence(v)))return 0;
  }else if(!v->combat_profile)return 0;
  if(w(p)!=((uint32_t)program<<16)||w(p+12)!=0x00200000u||w(p+20)!=0x005a0040u||
     w(p+28)!=0x00060000u||w(p+40)!=0xffff||w(p+44))return 0;
@@ -14161,6 +14169,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  /* PL00's cannon controller also issues CORE111. Only the live
   * combo receipt grants this additional source. The other producers
   * retain their own validation in the ordinary request path. */
+ const int held_hit=!origin && !bank && part==-1 && (program==0x111||program==0x140) &&
+     gh_player_held_hit_sound_request(model,(const gh_motion_sound_request *)key);
  const int r700_player111_site = !origin && !bank && program == 0x111 && model->work &&
                                  (model->work->room == 0x700 || model->work->room == 0x401) &&
                                  model->root.original_vtable214 == 0x41d220 &&
@@ -14492,6 +14502,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    }
   if(late_death_birth){v->registered_late_death=1;v->late_death_resource=model->enemy_entry->resource;}
   if(dagger_impact){v->registered_r202_dagger=1;v->object_factory=dagger_factory;v->object_handle=dagger_impact->handle;v->r202_dagger_resource=dagger_impact->resource;}
+  if(held_hit)v->registered_held_hit=1;
   if(r700_player111)v->registered_r700_player_111=1;
   if(r301_player111){v->registered_r301_368_player111=1;v->r301_368_player111_resource=r301_player111_resource;}
   if(r700_36a_hit){v->info.bank=bank;v->info.program=program;v->registered_r700_36a_hit=1;
@@ -14955,27 +14966,28 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    if(v->sequence_core_ae||v->sequence_core_aa||v->sequence_core_a0||v->sequence_core_attack||v->sequence_core_turn||v->sequence_landing_impact)
     v->sequence_resource=origin->resource;
   }
-  if(resolved_origin&&part==-1&&origin&&program==origin->source_program&&default_recovery_record(origin)&&
-     gh_enemy_entry_model_is_registered(model)&&
-     ((h(model->root.bytes+0x2fe)==0x202&&(w(model->root.bytes+0x564)==0x200||
-       w(model->root.bytes+0x564)==0x202||w(model->root.bytes+0x564)==0x203))||
-       gh_enemy_entry_model_is_r103_balcony(model)||
-       (w(model->root.bytes+0x564)==0x202&&gh_enemy_entry_model_requests_weapon(model,0x3b7)))&&
-     (w(model->root.bytes+0x2f4)==0x00016c00u||
-      /* The MD4 6B override opens the same original 3E4 and frame-7 cue. */
-      (w(model->root.bytes+0x2f4)==0x00016b00u&&w(model->root.bytes+0x564)==0x202&&
-       model->enemy_entry->initialize.model.occurrence==4&&
-       gh_enemy_entry_model_has_registered_resource(model)&&
-       origin->resource==model->enemy_entry->resource.bytes&&
-       origin->resource_bytes==model->enemy_entry->resource.file_extent))){
-   int32_t slot=-1;
-   const gh_enemy_se_banks *banks=model->enemy_entry->b.banks;
-   if(gh_enemy_se_banks_uses_registry(banks,s->registry)&&
-      !gh_enemy_se_resolve_002cb418(banks,w(model->root.bytes+0x564),&slot)&&slot==bank){
-    v->sequence_default_recovery=1;
-    v->sequence_recovery_dependency=w(model->root.bytes+0x564);
-    v->sequence_resource=origin->resource;
-   }
+  if (resolved_origin && part == -1 && origin && program == origin->source_program &&
+      default_recovery_record(origin) && gh_enemy_entry_model_is_registered(model) &&
+      ((h(model->root.bytes + 0x2fe) == 0x202 &&
+        (w(model->root.bytes + 0x564) == 0x200 || w(model->root.bytes + 0x564) == 0x202 ||
+         w(model->root.bytes + 0x564) == 0x203)) ||
+       gh_enemy_entry_model_is_r103_balcony(model) ||
+       (w(model->root.bytes + 0x564) == 0x202 && gh_enemy_entry_model_requests_weapon(model, 0x3b7))) &&
+      (w(model->root.bytes + 0x2f4) == 0x00016c00u ||
+       (w(model->root.bytes + 0x2f4) == 0x00016b00u && gh_enemy_entry_model_is_default_counter(model) &&
+        gh_enemy_entry_model_has_registered_resource(model) &&
+        origin->resource == model->enemy_entry->resource.bytes &&
+        origin->resource_bytes == model->enemy_entry->resource.file_extent && model->motion_owner &&
+        model->motion_owner->blend_frames == 10 &&
+        gh_actor_motion_matches_enemy_call(model->enemy_entry, model->motion_owner, 2, 1, 0)))) {
+    int32_t slot = -1;
+    const gh_enemy_se_banks *banks = model->enemy_entry->b.banks;
+    if (gh_enemy_se_banks_uses_registry(banks, s->registry) &&
+        !gh_enemy_se_resolve_002cb418(banks, w(model->root.bytes + 0x564), &slot) && slot == bank) {
+      v->sequence_default_recovery = 1;
+      v->sequence_recovery_dependency = w(model->root.bytes + 0x564);
+      v->sequence_resource = origin->resource;
+    }
   }
   if(resolved_origin&&origin&&part==-1&&origin->source_bank==1&&!origin->source_flags&&
      origin->source_program>=4&&origin->source_program<=7&&origin->variations<=2&&

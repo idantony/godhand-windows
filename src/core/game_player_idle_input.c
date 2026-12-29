@@ -1,5 +1,6 @@
 #include "game_action_button_set.h"
 #include "game_player_idle_input.h"
+#include "game_player_pickup.h"
 #include "game_scene_at_geometry.h"
 #include "game_player_idle_target.h"
 #include "game_player_square_input.h"
@@ -166,14 +167,18 @@ gh_player_frame_status gh_game_player_pickup_prompt_002dbd40(
  const gh_title_player_view *weapon=&target->view;
  if(!weapon->bytes||weapon->size<0x666)return GH_PLAYER_FRAME_ARGUMENT;
  const int raised=weapon->bytes[0x665]!=0;
- /* Grounded OM361, OM363 and OM368 arrive through the same pickup query.
-  * 2DBD40 selects priority by proximity, independent of the room and kind. */
- const unsigned kind=h(weapon->bytes+0x2fe);
- if((kind!=0x361&&kind!=0x363&&kind!=0x368)||
-    weapon->original_vtable214!=0x42aa98||w(weapon->bytes+0x214)!=0x42aa98||
-    !weapon->bytes[0x664]){
-  *frontier=raised?0x2dbfb0:0x2dbd40;
-  return GH_PLAYER_FRAME_UNSUPPORTED;
+ /* The idle, body and square callers pass the same 12A610 result.
+  * Recheck the original branch and live availability before publishing. */
+ const gh_pickup_branch branch =
+     gh_player_pickup_kind_0012a610(&bindings->targets, h(weapon->bytes + 0x2fe));
+ if (branch == GH_PICKUP_UNKNOWN) {
+   *frontier = 0x12a6d4;
+   return GH_PLAYER_FRAME_UNSUPPORTED;
+ }
+ if (branch != GH_PICKUP_TEST || weapon->original_vtable214 != 0x42aa98 ||
+     w(weapon->bytes + 0x214) != 0x42aa98 || !weapon->bytes[0x664]) {
+   *frontier = raised ? 0x2dbfb0 : 0x2dbd40;
+   return GH_PLAYER_FRAME_UNSUPPORTED;
  }
  /* 2DBFB0 uses the same 2DB7E0 proximity test, but action23 and 2DC078. */
  return player_action_prompt(bindings,target,raised?0x2dbfb0:0x2dbd40,

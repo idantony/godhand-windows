@@ -8783,6 +8783,15 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             word(actor+0x2f4)==0x00000100);
         CHECK((gh_enemy_timers_held_weapon(&entry->timers)!=NULL)==(i==0));
     }
+    /* Both wait calls set t1=zero in the JAL delay slot. The callee
+     * branches past 2A84A8 only for nonzero t1. Check the caller and
+     * callee words from the actual boot image before testing the actors. */
+    const uint8_t *wait6b = gh_elf_file_span(elf, elf_size, 0x23c344, 8);
+    const uint8_t *wait6c = gh_elf_file_span(elf, elf_size, 0x23d134, 8);
+    const uint8_t *wait_release = gh_elf_file_span(elf, elf_size, 0x2a85b0, 12);
+    CHECK(wait6b && wait6c && wait_release && word(wait6b) == 0x0c0aa15e && word(wait6b + 4) == 0x482d &&
+          !memcmp(wait6b, wait6c, 8) && word(wait_release) == 0x15200003 &&
+          word(wait_release + 8) == 0x0c0aa12a);
     for(unsigned stamp=3;stamp<=5;stamp++){
         gh_game_title_player *scene_enemy=NULL;
         uint32_t scene_handle=0;
@@ -8808,7 +8817,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         const unsigned rows[]={0x3c4,0x3cc,0x3d4,0x3dc,0x3ec};
         CHECK(frame.reaction_resource_offset==rows[draw%5]&&frame.substate67_motion.motion_offset==
               word(entry->entry.resource.bytes+rows[draw%5])&&
-              frame.substate67_motion.release_previous==(word(actor+0x564)==0x200));
+              frame.substate67_motion.release_previous==1);
         CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
         memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
         CHECK(!verify_registered_square_lethal(b,entry,&player,tail.give_objects,&ledger,&lb,room,elf,elf_size,navigation,&opacity));

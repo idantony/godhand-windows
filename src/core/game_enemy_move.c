@@ -124,9 +124,11 @@
 #include "game_enemy_ems.h"
 #include "game_enemy_recovery_rows.h"
 #include "game_enemy_hit_reaction.h"
+#include "game_enemy_wait_choice.h"
 #include "game_enemy_front_reaction.h"
 #include "game_enemy_guard_motion.h"
 #include "game_enemy_attack_choice.h"
+#include "game_enemy_stun_choice.h"
 #include "game_enemy_prop_fall.h"
 #include "game_effect_attack.h"
 #include "game_actor_motion_arena_boss.h"
@@ -3430,10 +3432,15 @@ static int r100_om307_landing_owner(const gh_enemy202_move *s,const uint8_t *p)
     return s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x254450&&r100_om307_md1_owner(s,p);
 }
 
-static int r100_om307_knockdown_death_owner(const gh_enemy202_move *s,const uint8_t *p)
+/* A lethal prop or heavy impact can go directly to 25ED00 without
+ * an ordinary actor C1. Check the same producer at dispatch and bind. */
+static int prone_impact_death(const gh_enemy202_move *s, const uint8_t *p)
 {
-    return s->dispatch_pc==0x25e600&&s->pending_ai_pc==0x25ed00&&
-        half(p+0x2f4)==0x0102&&p[0x2f6]<=1&&!p[0x2f7]&&!half(p+0x54a)&&r100_om307_md1_owner(s,p);
+  if (s->dispatch_pc != 0x25e600 || half(p + 0x2f4) != 0x0102 || p[0x2f6] > 1 || p[0x2f7] ||
+      half(p + 0x54a))
+    return 0;
+  return (word(p + 0x17b4) == 80 && r100_west_em00_patrol(s->runtime.entry->b.work, p)) ||
+         r100_om307_md1_owner(s, p);
 }
 
 /* The original 254450 motion may still own its last part-zero effect
@@ -5267,72 +5274,6 @@ static inline int gh_r607_lighter_resource(const gh_actor_motion_bindings *);
 /* 43AC50/43AEE0 are keyed by the live dependency. A fixed EM42 or
  * EM06 pair consumes no random draw. Both 6B and 6C retain their call
  * through the original root-motion and sound tail after 2705D8. */
-static unsigned later_recovery_row(unsigned dep, int six_c, unsigned draw)
-{
-  /* 43AC50/43AEE0 selects 23BDD8/23CC38 for EM0C and EM4F. */
-  if(dep==0x20c||dep==0x24f)return 0x1f98+8*(draw&1u);
-  /* Original23BB2C/C838 and23BE10/CC70, one genuine MT per call. */
-  if (dep == 0x213 || dep == 0x217)
-    return (draw & 1u) ? 0x2fa4 : 0x2fac;
-  if (dep == 0x20e)
-    return 0x2fbc + 8u * (draw % 3u);
-  /* 43AC50/43AEE0[21F-202]:23BF24/23CD84, exactly one low-bit draw. */
-  if (dep == 0x21f)
-    return (draw & 1u) ? 0x35c0 : 0x34fc;
-  /*43AC6C/43AEFC ->23BEF8/23CD58, one MT low bit. */
-  if (dep == 0x209)
-    return (draw & 1u) ? 0x34f4 : 0x34fc;
-  /*23BE80/23CCE0: one low-bit MT choice, no fixed-pair shortcut. */
-  if (dep == 0x224)
-    return (draw & 1u) ? 0x18dc : 0x18e4;
-  /* 23BD38 and 23CB98 use the low two bits of one draw. */
-  if (dep == 0x279)
-    return 0x2084 + 8u * (draw & 3u);
-  if (dep == 0x207)
-    return 0x17f8;
-  /*23C090/23CF90: fixed row, no MT.*/
-  if(dep==0x211||dep==0x226||dep==0x20f)return 0xf94;
-  if (dep == 0x21d || dep == 0x22e)
-    return (draw & 1u) ? 0x13e8 : 0x13f0;
-
-  /* Actual23C0A0..23C164/23CFA0..23CFEC: fixed, zero MT. */
-  if (dep >= 0x270 && dep <= 0x274) {
-    static const unsigned rows[] = {0x2224, 0x2248, 0x2230, 0x2254, 0x223c};
-    return rows[dep - 0x270];
-  }
-
-  switch (dep) {
-  /* Actual ELF43AC50/43AEE0[23A-202] equal EM02 defaults. */
-  case 0x23a:
-    return six_c ? default_6c_rows[draw % DEFAULT_6C_COUNT] : default_6b_row(draw);
-  case 0x242:
-  case 0x243:
-    return 0x36b8;
-  case 0x206:
-    return 0x1890;
-  case 0x21a:
-  case 0x21b:
-  case 0x22c:
-  case 0x22d:
-  case 0x225:
-  case 0x24d:
-  case 0x248:
-  case 0x24c:
-    return draw & 1u ? 0x13e8 : 0x13f0;
-  case 0x200:
-  case 0x201:
-  case 0x228:
-  case 0x202:
-  case 0x216:
-  case 0x203:
-  case 0x229:
-  case 0x22a:
-  case 0x24b:
-    return six_c ? default_6c_rows[draw % DEFAULT_6C_COUNT] : default_6b_row(draw);
-  default:
-    return 0;
-  }
-}
 static int r700_registered_walk_mirror(const gh_enemy202_move *,const uint8_t *);
 static int later_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
@@ -5364,8 +5305,9 @@ static int later_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
       s->enemy->timers.room_weapon_factory || s->enemy->timers.room_weapon_stage)
     return 0;
   const unsigned dep = word(p + 0x564);
+  gh_enemy_wait_plan plan;
   if ((dep == 0x200 && !gh_r201_wave456_resource(&s->runtime.motion->b)) ||
-      !later_recovery_row(dep, six_c, 0))
+      !gh_enemy_wait_plan_for(s->elf,s->elf_bytes,dep,six_c,p[0x2f7],word(p+0x16d4),&plan))
     return 0;
   if (deck) {
     if (!p[0x2f6] && !s->substate67_stage)
@@ -5448,15 +5390,16 @@ static int later_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
              s->runtime.motion->motion.frames == 14 && p[0x436] && positive_hp(p);
     return 1;
   }
-  if ((!resumed && p[0x2f6] != 1) || !registered_motion_invocation(s,0,10,2u*p[0x17c3],1,
-      dep!=0x211&&!gh_r506_native_resource(&s->runtime.motion->b)&&!gh_r301_em0c_jump_resource(&s->runtime.motion->b)&&
-      gh_enemy_mixed_is_cem00_entry(&e->request,e->b.work->room)?0:1))
+  if ((!resumed && p[0x2f6] != 1) || !registered_motion_invocation(s,0,10,2u*p[0x17c3],1,1) ||
+      e->resource.file_extent < gh_enemy_wait_extent(&plan))
     return 0;
-  if (after_shot)
-    return s->runtime.motion->motion.offset==word(e->resource.bytes+after_shot) &&
-           s->runtime.motion->sequence_offset==word(e->resource.bytes+after_shot+8);
-  for (unsigned i = 0; i < DEFAULT_6C_COUNT; ++i)
-    if (bound_recovery_row(s, later_recovery_row(dep, six_c, i)))
+  if (plan.seq_delta == 8)
+    return s->runtime.motion->motion.offset == word(e->resource.bytes + plan.base) &&
+           s->runtime.motion->sequence_offset == word(e->resource.bytes + plan.base + 8);
+  if (plan.gate && bound_recovery_row(s, 0x2b4))
+    return 1;
+  for (unsigned i = 0; i < plan.count; ++i)
+    if (bound_recovery_row(s, gh_enemy_wait_pick(&plan, plan.gate ? 1 : i, i)))
       return 1;
   return 0;
 }
@@ -14161,6 +14104,15 @@ static int registered_md2_long_kick(const gh_enemy202_move *s,const uint8_t *p)
 
 #include "game_enemy_move_r700_native15_give.inc"
 
+static int registered_armed_md1(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_enemy_actor *enemy = s->enemy;
+  return enemy && word(p + 0x564) == 0x203 && s->runtime.entry == &enemy->entry &&
+         s->runtime.motion == &enemy->motion.motion && s->runtime.timers == &enemy->timers &&
+         enemy->entry.object.view.bytes == p && enemy->timers.held && registered_motion(&s->runtime) &&
+         registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) &&
+         gh_enemy_recovery_hand(&enemy->entry, &enemy->timers);
+}
 #include "game_enemy_move_attack_area_00260b30.inc"
 
 /* Original EM00 selector 16 with an attached OM363, phases 2 through 7. */

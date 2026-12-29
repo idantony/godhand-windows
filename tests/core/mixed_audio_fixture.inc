@@ -104,7 +104,7 @@ static void mixed_audio_case(r400_wake_rig *r, const gh_actor_motion_bindings *b
       break;
   }
 }
-static int mixed_audio_cue(r400_wake_rig*r,const gh_actor_motion_bindings*b,unsigned row,unsigned state,unsigned release,const uint8_t*elf,size_t elf_bytes)
+static int mixed_audio_cue(r400_wake_rig*r,const gh_actor_motion_bindings*b,unsigned row,unsigned state,const uint8_t*elf,size_t elf_bytes)
 {
   gh_enemy_actor *a = r->actor;
   uint8_t *p = a->entry.object.view.bytes;
@@ -113,7 +113,7 @@ static int mixed_audio_cue(r400_wake_rig*r,const gh_actor_motion_bindings*b,unsi
   gh_actor_motion_call c = {0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&c, &a->motion.motion, b, word(b->resource + row),
                                                    word(b->resource + row + 4), 0, 10, 2u * p[0x17c3],
-                                                   (int)release) &&
+                                                   1) &&
     !gh_actor_motion_call_step_002a8578(&c) && c.complete);
   p[0x2f6] = 1;
   unsigned frame = 0;
@@ -322,7 +322,7 @@ static void verify_mixed_audio(gh_disc*disc,gh_enemy_actor*a,const uint8_t*elf,s
         C(a->motion.motion.original_call.release_previous);
         cases++;
         MIXED_RESTORE();
-        cases += (unsigned)mixed_audio_cue(&rig, &b, row, state, 1, elf, elf_bytes);
+        cases += (unsigned)mixed_audio_cue(&rig, &b, row, state, elf, elf_bytes);
       }
     if (dep == 0x20e) {
       static const unsigned rows[] = {0x830, 0x838, 0x840, 0x85c, 0x864},
@@ -349,7 +349,7 @@ static void verify_mixed_audio(gh_disc*disc,gh_enemy_actor*a,const uint8_t*elf,s
       for (unsigned draw = 0; draw < 4; draw++) {
         MIXED_RESTORE();
         gh_game_mt_seed_0030f2b0(&a->entry.b.init->random, draw);
-        cases += (unsigned)mixed_audio_cue(&rig, &b, recovery[dep - 0x270], six_c ? 0x6c00 : 0x6b00, 0, elf,
+        cases += (unsigned)mixed_audio_cue(&rig, &b, recovery[dep - 0x270], six_c ? 0x6c00 : 0x6b00, elf,
                                            elf_bytes);
       }
   } else if (dep == 0x244) {
@@ -398,10 +398,10 @@ static void verify_mixed_audio(gh_disc*disc,gh_enemy_actor*a,const uint8_t*elf,s
       for (unsigned i = 0; i < 2; i++) {
         const unsigned row = 0x13e8 + 8 * i, state = six_c ? 0x6c00 : 0x6b00;
         MIXED_RESTORE();
-        mixed_audio_case(&rig, &b, row, state, 10, dep == 0x21c ? 1 : 0, 0, 100);
+        mixed_audio_case(&rig, &b, row, state, 10, 1, 0, 100);
         cases++;
         MIXED_RESTORE();
-        cases += (unsigned)mixed_audio_cue(&rig, &b, row, state, dep == 0x21c ? 1 : 0, elf, elf_bytes);
+        cases += (unsigned)mixed_audio_cue(&rig, &b, row, state, elf, elf_bytes);
       }
   }
   if (room == 0x603) {

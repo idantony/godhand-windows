@@ -1,4 +1,5 @@
 #include "game_player_targets.h"
+#include "game_player_pickup.h"
 #include "game_om359.h"
 #include "game_om31f.h"
 #include "game_om35ef.h"
@@ -139,7 +140,25 @@ static gh_player_target_status object_target_position(const gh_player_target_bin
     fail(frontier,call_pc==0x124e68?0x2a93a8:0x2a9458,GH_PLAYER_TARGET_ARGUMENT);
 }
 static float distance(const float*a,const float*b){float x=sub(a[0],b[0]),y=sub(a[1],b[1]),z=sub(a[2],b[2]);return add(add(mul(x,x),mul(y,y)),mul(z,z));}
-static int pickup_kind(unsigned id){switch(id){case 0x361:case 0x362:case 0x363:case 0x368:case 0x36d:case 0x375:case 0x377:case 0x378:case 0x379:case 0x37b:case 0x380:case 0x390:case 0x3a8:case 0x3a9:case 0x3aa:case 0x3ab:case 0x3ad:case 0x3ae:case 0x3af:case 0x3b4:case 0x3b7:return 1;default:return 0;}}
+/* 12A6B4 indexes the 87-entry jump table before 1D07E0 reads
+ * availability. A skipped item is different from an unknown branch. */
+gh_pickup_branch gh_player_pickup_kind_0012a610(const gh_player_target_bindings *b, unsigned kind)
+{
+  if (kind < 0x361 || kind - 0x361 >= 0x57)
+    return GH_PICKUP_SKIP;
+  const uint8_t *slot = elf_span(b->elf, b->elf_bytes, 0x41cec0u + 4u * (kind - 0x361), 4);
+  if (!slot)
+    return GH_PICKUP_UNKNOWN;
+  switch (w(slot)) {
+  case 0x12a6dc:
+    return GH_PICKUP_TEST;
+  case 0x12a8a4:
+    return GH_PICKUP_SKIP;
+  default:
+    return GH_PICKUP_UNKNOWN;
+  }
+}
+
 static gh_player_target_status query(const gh_player_target_bindings*b,int kind,gh_player_target*out,uint32_t*f){const gh_room_vector*v=NULL;if(!b->pools||gh_room_registry_view(b->pools,0x754c58,&v)||!v||v->count>v->capacity||(v->count&&!v->allocation.pointer))return fail(f,0x129cc8,GH_PLAYER_TARGET_ARGUMENT);gh_player_target selected={0};if(!v->count){*out=selected;return GH_PLAYER_TARGET_OK;}if(!b->resolve)return fail(f,kind==0?0x12a610:kind==1?0x12b328:0x129cc8,GH_PLAYER_TARGET_UNSUPPORTED);float origin[4],matrix[16],local[3]={0,0,kind==1?.8f:0},player_point[3],table[19];for(unsigned k=0;k<16;k++){matrix[k]=number(w(b->player->bytes+0x80+k*4));if(!isfinite(matrix[k]))return fail(f,0x30a2b0,GH_PLAYER_TARGET_NUMERIC);}if(!point(b->player,player_point))return fail(f,0x2db6b0,GH_PLAYER_TARGET_ARGUMENT);if(gh_scene_at_apply_world_001508d8(matrix,local,origin))return fail(f,0x30a2b0,GH_PLAYER_TARGET_NUMERIC);int have_constants=0;float nearest=2.25f;
  for(uint32_t i=0;i<v->count;i++){uint32_t handle=w((const uint8_t*)v->allocation.pointer+i*4);gh_title_player_view candidate={0};gh_player_target_status e=b->resolve(b->context,handle,&candidate,f);if(e)return e;if(!candidate.bytes||candidate.size<0x300)return fail(f,kind==0?0x12a610:kind==1?0x12b328:0x129cc8,GH_PLAYER_TARGET_ARGUMENT);uint32_t flags=w(candidate.bytes+0x250);if(flags&0x80008000u)continue;unsigned id=half(candidate.bytes+0x2fe);if(id<0x300||id>=0x500)continue;
   if(kind==2){
@@ -172,7 +191,22 @@ static gh_player_target_status query(const gh_player_target_bindings*b,int kind,
    }
    continue;
   }
-  if(kind==0){if(!pickup_kind(id))continue;if(candidate.size<0x666)return fail(f,0x1d07e0,GH_PLAYER_TARGET_ARGUMENT);if(!candidate.bytes[0x664])continue;}else {if(candidate.size<0x5b4)return fail(f,0x1b79d0,GH_PLAYER_TARGET_ARGUMENT);if(!(w(candidate.bytes+0x5b0)&8)||b->player->bytes[0x2f4]!=0)continue;}
+  if (kind == 0) {
+    const gh_pickup_branch branch = gh_player_pickup_kind_0012a610(b, id);
+    if (branch == GH_PICKUP_SKIP)
+      continue;
+    if (branch != GH_PICKUP_TEST)
+      return fail(f, 0x12a6d4, GH_PLAYER_TARGET_UNSUPPORTED);
+    if (candidate.size < 0x666)
+      return fail(f, 0x1d07e0, GH_PLAYER_TARGET_ARGUMENT);
+    if (!candidate.bytes[0x664])
+      continue;
+  } else {
+    if (candidate.size < 0x5b4)
+      return fail(f, 0x1b79d0, GH_PLAYER_TARGET_ARGUMENT);
+    if (!(w(candidate.bytes + 0x5b0) & 8) || b->player->bytes[0x2f4] != 0)
+      continue;
+  }
   float target[3];if(!point(&candidate,target))return fail(f,0x1f7eb0,GH_PLAYER_TARGET_ARGUMENT);float squared=distance(origin,target);if(!isfinite(squared))return fail(f,0x1f7eb0,GH_PLAYER_TARGET_NUMERIC);if(squared>(kind==0?4:nearest))continue;float height=kind==0?sub(target[1],player_point[1]):fabsf(sub(player_point[1],target[1]));int lifted=kind==0&&candidate.bytes[0x665];if(lifted)height=sub(height,1);if(kind==0?(height>1.7f||height<-.5f):(height>.5f))continue;
   if(kind==1||lifted){if(!have_constants){if(!constants(b->elf,b->elf_bytes,table))return fail(f,0x3a1648,GH_PLAYER_TARGET_ARGUMENT);have_constants=1;}float delta;e=angle(table,player_point,target,number(w(b->player->bytes+0x104)),number(0x40490fdb),1,&delta);if(e)return fail(f,0x2da038,e);if(fabsf(delta)>(kind==0?number(0x3f060a92):number(0x3f860a92)))continue;}
   if(!b->actors)return fail(f,0x131e10,GH_PLAYER_TARGET_ARGUMENT);gh_scene_ray_request ray={.mask=7,.flags=kind==0?0x18:0x10};if(kind==0)memcpy(ray.from,player_point,12);else memcpy(ray.from,b->player->bytes+0x490,12);memcpy(ray.to,target,12);ray.from[1]=add(ray.from[1],.5f);ray.to[1]=add(ray.to[1],.5f);ray.from[3]=ray.to[3]=1;int hit;gh_scene_ray_status r=gh_scene_ray_query_00131e10(b->actors,&ray,&hit,f);if(r)return r==GH_RAY_UNSUPPORTED?GH_PLAYER_TARGET_UNSUPPORTED:GH_PLAYER_TARGET_CALLEE;if(hit)continue;selected=(gh_player_target){handle,candidate};if(kind==0){*out=selected;return GH_PLAYER_TARGET_OK;}nearest=squared;
