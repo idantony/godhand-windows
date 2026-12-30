@@ -4,6 +4,9 @@ The positional table defines the selector domain (--first and count).
 --with-table adds columns with that same domain. Repeat --with-range to
 add columns with independent FIRST/COUNT and an executable DEFAULT_PC.
 Columns retain that order. Each added range has its own default.
+Use --prefix K to rank shared decisions by the first K columns and show
+the distinct continuations below each one. --family-of S narrows this to
+the group containing selector S. The complete set is checked either way.
 Every declared table and default is validated, even outside the main domain.
 
 The four 255EB0 decisions use two different lower bounds.
@@ -99,6 +102,21 @@ def group_parallel_targets(image, addresses, count, first=1, stride=4, ranges=()
                          for start, column, default in extra)
         groups.setdefault(targets, []).append(selector)
     return groups
+
+
+def prefix_families(groups, width, selector=None):
+    """Keep later differences visible when grouping by earlier decisions."""
+    families = {}
+    for targets, indices in groups.items():
+        if not 0 < width < len(targets):
+            raise ValueError("--prefix must leave at least one continuation column")
+        families.setdefault(targets[:width], {})[targets[width:]] = indices
+    if selector is not None:
+        for key, rows in families.items():
+            if any(selector in indices for indices in rows.values()):
+                return [(key, rows)]
+        raise ValueError("--family-of must be in the main selector domain")
+    return sorted(families.items(), key=lambda item: (-sum(map(len, item[1].values())), item[0]))
 
 
 def similar_handlers(image, targets, limit):
@@ -265,6 +283,10 @@ def main():
     parser.add_argument("--with-range", type=number, nargs=4, action="append", default=[],
                         metavar=("ADDRESS", "FIRST", "COUNT", "DEFAULT_PC"),
                         help="add an independent selector range with executable default PC (repeatable)")
+    parser.add_argument("--prefix", type=number, metavar="K",
+                        help="group by the first K tables and list the remaining variants")
+    parser.add_argument("--family-of", type=number, metavar="S",
+                        help="show the shared prefix for selector S (defaults to one table)")
     parser.add_argument("--call-paths", type=number, nargs=2, metavar=("BEGIN", "END"),
                         help="group straight-line arms by JALs up to a common exit (exclusive)")
     parser.add_argument("--convergent-branches", action="store_true",
@@ -274,6 +296,10 @@ def main():
     parser.add_argument("--image-offset", type=number, default=0, help="ELF byte offset inside a local image")
     parser.add_argument("--image-bytes", type=number, help="exact embedded ELF file size")
     args = parser.parse_args()
+    if args.family_of is not None and args.prefix is None:
+        args.prefix = 1
+    if args.prefix is not None and not (args.with_table or args.with_range):
+        parser.error("--prefix and --family-of require multiple tables")
     if args.convergent_branches and not args.call_paths:
         parser.error("--convergent-branches requires --call-paths")
     if args.image_offset < 0 or args.image_offset and args.image_bytes is None:
@@ -295,6 +321,15 @@ def main():
             tables = [args.address, *args.with_table]
             aligned = group_parallel_targets(data, tables, args.count, args.first, args.stride, args.with_range)
             print(f"{args.count} selectors, {len(tables) + len(args.with_range)} tables, {len(aligned)} distinct target groups")
+            if args.prefix is not None:
+                for head, variants in prefix_families(aligned, args.prefix, args.family_of):
+                    columns = " ".join(f"{pc:#010x}" for pc in head)
+                    total = sum(map(len, variants.values()))
+                    print(f"Prefix {columns}  {total} selectors, {len(variants)} continuations")
+                    for tail, indices in sorted(variants.items(), key=lambda item: (-len(item[1]), item[0])):
+                        suffix = " ".join(f"{pc:#010x}" for pc in tail)
+                        print(f"  {suffix}  {len(indices):4d}  {' '.join(map(hex, indices))}")
+                return 0
             for targets, indices in sorted(aligned.items(), key=lambda item: (-len(item[1]), item[0])):
                 columns = " ".join(f"{pc:#010x}" for pc in targets)
                 print(f"{columns}  {len(indices):4d}  {' '.join(map(hex, indices))}")

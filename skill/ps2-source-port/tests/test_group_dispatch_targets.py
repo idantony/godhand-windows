@@ -30,7 +30,35 @@ similar_handlers = runpy.run_path(str(script))["similar_handlers"]
 group_parallel_targets = runpy.run_path(str(script))["group_parallel_targets"]
 
 
+prefix_families = runpy.run_path(str(script))["prefix_families"]
+
+
 class GroupTargetsTests(unittest.TestCase):
+    def test_shared_prefix_preserves_later_choices_and_defaults(self):
+        data = elf((0x1000, 0x1004, 0x1000, 0x1000, 0x1008, 0x100c, 0x1010, 0x1014))
+        aligned = group_parallel_targets(data, [0x2000], 4, first=0x20, ranges=[
+            (0x2010, 0x21, 1, 0x1008), (0x2018, 0x22, 2, 0x1010)])
+        families = prefix_families(aligned, 2)
+        self.assertEqual(families[0], ((0x1000, 0x1008), {(0x1010,): [0x20, 0x22], (0x1014,): [0x23]}))
+        self.assertEqual(prefix_families(aligned, 2, 0x23), families[:1])
+        with self.assertRaises(ValueError):
+            prefix_families(aligned, 1, 0x24)
+        for bad in (-1, 0, 3):
+            with self.assertRaises(ValueError):
+                prefix_families(aligned, bad)
+
+    def test_family_cli_reports_only_the_requested_prefix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "demo.elf"
+            path.write_bytes(elf((0x1000, 0x1004, 0x1000, 0x1010, 0x1010, 0x1014)))
+            args = [sys.executable, "-B", str(script), str(path), "0x2000", "3", "--first", "0",
+                    "--with-table", "0x200c", "--family-of", "0"]
+            result = subprocess.run(args, check=True, capture_output=True, text=True)
+            self.assertIn("Prefix 0x00001000  2 selectors, 2 continuations", result.stdout)
+            self.assertNotIn("Prefix 0x00001004", result.stdout)
+            self.assertIn("0x00001014", result.stdout)
+            self.assertNotEqual(subprocess.run(args + ["--prefix", "2"], capture_output=True).returncode, 0)
+
     def test_grouping_uses_each_direction_in_order(self):
         data = elf((0x1000, 0x1000, 0x1004, 0x1000, 0x1004, 0x1000, 0x1000, 0x1004))
         self.assertEqual(group_parallel_targets(data, [0x2000, 0x2010], 4, first=0x20), {

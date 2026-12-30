@@ -5,6 +5,41 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="shared-chase"></a>
+## Chase, attack selection and scene regions / 追击、选招与场景区域
+
+An unarmed chase uses the active enemy type to select a motion and its event
+sequence. A stride ending can trigger a decision before movement. After
+movement, a second decision can occur when squared distance exceeds 9.
+Both use the same animation sample, even if the first decision changes the
+action. Tests exercise a live stride, a wrap, mirrored playback, an incorrect
+sequence and a stale playback position.
+
+空手追击按敌人当前类型选择动作与事件序列。一轮动画结束时，敌人可能在
+移动前先选一次动作。移动后，如果距离平方大于 9，还可能再选一次。即使
+第一次已经改变动作，两次判断也共用刚刚播放的动画采样。测试覆盖播放中、
+循环结束、镜像动作、序列错配和播放位置过期。
+
+The facing and close-range tables identify ten enemy types that share a
+decision. Two more tables determine whether to draw again and how to act
+at range. Tests use the original tables and check the grab threshold, exact
+random draws and cooldowns. A paired attack starts the shared cooldown with
+no personal lock. A normal close strike also starts the personal lock.
+
+朝向和近战表共同确定了 10 种共用选招逻辑的敌人。另两张表决定是否再次
+抽取随机数，以及拉开距离后的动作。测试读取原版表，核对抓取阈值、随机数
+消耗和冷却时间。配合攻击只启动队伍冷却，普通近战还会启动个人冷却。
+
+Player input and enemy decisions share the scene's ordered regions. Jump
+and hazard checks retain the original room and enemy exceptions. Tests use
+controlled regions on registered actors and check that a retry preserves
+the chosen motion and random stream. These are component checks. They do
+not establish that an entire encounter or chapter is playable.
+
+玩家输入和敌人决策共用场景区域查询，保留原版对跳跃区、危险区及特定
+敌人的例外规则。测试为已登记的角色设置受控区域，核对重试时的动作和
+随机数状态。这些检查只覆盖相应逻辑，整场战斗和章节仍需连续实机验证。
+
 <a id="shared-recovery"></a>
 ## Shared recovery and radial effects / 共用收招与环形特效
 

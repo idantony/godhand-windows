@@ -12,6 +12,36 @@ comparisons, calls to room-named helpers and how many different room prefixes
 they use. Read the original branch before merging any paths. An original
 scene script can legitimately depend on location.
 
+## Group decisions before editing a caller
+
+Start with one failing selector. If several tables decide what happens, put
+the common gates first and the parameters or later choices last. Use
+`scripts/group-dispatch-targets.py` with `--prefix K --family-of S`. K counts
+leading tables and S is the selector. The report ranks the shared prefixes
+when S is omitted. All tables are still validated, including defaults.
+
+For example, these local US game tables choose the close attack, facing gate,
+extra random draw and far action. The columns are arranged for analysis.
+Keep the runtime call order from the original executable.
+
+```text
+python -B scripts/group-dispatch-targets.py SLUS_215.03 0x444770 0x7f --first 0x200 --with-range 0x444330 0x208 0x77 0x263584 --with-range 0x4449b0 0x204 0x47 0x263ec8 --with-range 0x444bd0 0x205 0x7a 0x268034 --prefix 2 --family-of 0x200
+```
+
+The first label alone groups twelve selectors. Adding the facing gate leaves
+ten with three different continuations. Inspect comparisons inside the shared
+body too. Some variants read heading or a timer before the final table. A
+successful grab skips a second draw. Model those differences as parameters
+of the common routine. In tests, compare exact stream position and fields
+written by the caller, including arguments set in branch delay slots.
+
+For a motion that can trigger the same selector twice, test the initial
+decision at the exact distance threshold, then just past it. Authenticate
+the previous sample and the published next time even when the first decision
+has already changed the action. A nonzero loop counter alone can describe
+the previous stride. Keep map-specific checks only where the original
+function actually reads that map or the data belongs to its live owner.
+
 ## Find the decision
 
 1. Follow the original call to its first shared branch. Record the actual
