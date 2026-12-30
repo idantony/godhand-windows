@@ -2876,6 +2876,7 @@ static int r400_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
 }
 /* R803's published CEM00 MD1, original runtime22C (request21A),
  * takes235444 and the distinct235BC0 success dispatch. */
+static unsigned equipped_selector_hand(const gh_enemy202_move *, const uint8_t *);
 static int registered_own_motion_resource(const gh_enemy202_move *);
 static int r803_em2c_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
@@ -4483,7 +4484,6 @@ static unsigned em42_walk_row(const gh_enemy202_move *,const uint8_t *);
 static int registered_creep_return(const gh_enemy202_move *, const uint8_t *);
 static int registered_creep_attack(const gh_enemy202_move *, const uint8_t *);
 static int r204_3b7_approach_owner(const gh_enemy202_move *,const uint8_t *,int);
-static int r204_3b7_idle_choice(const gh_enemy202_move *s,const uint8_t *p);
 static int r204_rest_choice(const gh_enemy202_move *,const uint8_t *);
 static int r206_initial_idle(const gh_enemy202_move *, const uint8_t *);
 static int r206_initial_step(const gh_enemy202_move *, const uint8_t *);
@@ -5185,6 +5185,7 @@ static int stage_turn_sample(const gh_enemy202_move *s, const uint8_t *p)
   unsigned variant;
   return stage_turn_owner(s, p, &variant) && !enemy_turn_rows(s, p, variant, &rows) &&
          registered_motion_invocation(s, 0, 5, 2u * p[0x17c3], 1,
+                                      equipped_selector_hand(s,p) ||
                                       gh_r600_reinforcement_binding(&s->runtime.motion->b) ||
                                           gh_r702_plain_binding(&s->runtime.motion->b) ||
                                           word(p + 0x564) != 0x201) &&
@@ -6525,54 +6526,31 @@ static int r205_carrier_step_end(const gh_enemy202_move *s, const uint8_t *p)
   return s->substate67_stage == 106 && p[0x2f6] == 1 && p[0x2f7] < 2 && r205_carrier_step(s, p) &&
          r702_issued_attack_ended_sample(s->runtime.motion, p);
 }
-static unsigned r205_carrier_choice_source(const gh_enemy202_move *s, const uint8_t *p)
+/* The unarmed carrier keeps its own locomotion rows. Equipped callers
+ * use the same +6EC selector as other registered enemies. */
+static int unarmed_carrier_choice(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (s && s->substate67_stage == 109 && p[0x2f6] == 1 && r205_carrier_step(s, p) &&
-      completed_interval_sample(s->runtime.motion, p, 0))
-    return word(p + 0x564) == 0x229 ? 2 : 1;
-  if (!s || !s->enemy || !s->runtime.motion || s->runtime.entry != &s->enemy->entry ||
+  if (!s || !s->enemy || s->enemy->timers.held || word(p + 0x564) == 0x229)
+    return 0;
+  if (s->substate67_stage == 109 && p[0x2f6] == 1 && r205_carrier_step(s, p))
+    return completed_interval_sample(s->runtime.motion, p, 0);
+  if (!s->runtime.motion || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
-      s->runtime.entry->object.view.bytes != p ||
-      (!gh_r205_carrier_resource(&s->runtime.motion->b)&&!gh_r301_cannon_armed_resource(&s->runtime.motion->b)) ||
+      s->runtime.entry->object.view.bytes != p || !gh_r205_carrier_resource(&s->runtime.motion->b) ||
       !registered_motion(&s->runtime) || !registered_own_motion_resource(s) ||
       invalid_registered_motion_witness(s) || !positive_hp(p) || p[0x17c3] > 1 || p[0x2f7] ||
-      word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x708) || s->enemy->timers.loose ||
-      s->enemy->timers.room_weapon_handle || s->enemy->timers.room_weapon_factory ||
-      s->enemy->timers.room_weapon_stage || s->runtime.motion->step_stage ||
-      s->runtime.motion->sequence_stage || s->runtime.motion->sequence_pending ||
+      word(p + 0x6e4) || word(p + 0x6e8) || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x708) ||
+      s->enemy->timers.loose || s->enemy->timers.room_weapon_handle ||
+      s->enemy->timers.room_weapon_factory || s->enemy->timers.room_weapon_stage ||
       !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) ||
       !completed_interval_sample(s->runtime.motion, p, 0))
     return 0;
-  const unsigned armed = word(p + 0x564) == 0x229;
-  if (armed) {
-    if (!gh_r205_carrier_368(&s->runtime.motion->b)&&!gh_r301_cannon_armed_resource(&s->runtime.motion->b))
-      return 0;
-  } else if (s->enemy->timers.held || word(p + 0x6e4) || word(p + 0x6e8))
-    return 0;
-  unsigned row = 0;
-  if (s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && !half(p + 0x2f4) && p[0x2f6] <= 3) {
-    row = p[0x2f6] >= 2 ? (armed ? 0x454 : 0xb0) : (armed ? 0x44c : 0x98);
-    /* 212634 clears phase before entering the same range selector. */
-    if (!p[0x2f6] && (bound_recovery_row(s, armed ? 0x454 : 0xb0)))
-      return armed ? 2u : 1u;
-  } else if (s->pending_ai_pc == 0x213710 && s->substate67_stage == 79 && half(p + 0x2f4) == 0x600 &&
-             p[0x2f6] == 1)
-    row = armed ? 0x4b8 : 0xc0;
-  else if (s->pending_ai_pc == 0x2130c8 && s->substate67_stage == 188 && half(p + 0x2f4) == 0x500 &&
-           p[0x2f6] == 1)
-    row = armed ? 0x454 : 0xb0;
-  return row && bound_recovery_row(s, row) ? (armed ? 2u : 1u) : 0;
-}
-
-static int r200_em29_368_idle_choice(const gh_enemy202_move *s, const uint8_t *p)
-{
-  return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
-         s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
-         s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && !half(p + 0x2f4) &&
-         (p[0x2f6] == 1 || p[0x2f6] == 3) && !p[0x2f7] && positive_hp(p) &&
-         !invalid_registered_motion_witness(s) && gh_r200_em29_368_wait_bound(s->runtime.motion) &&
-         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
-         !s->runtime.motion->sequence_pending;
+  if (s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && !half(p + 0x2f4) && p[0x2f6] <= 3)
+    return bound_recovery_row(s, p[0x2f6] >= 2 ? 0xb0 : 0x98) || (!p[0x2f6] && bound_recovery_row(s, 0xb0));
+  if (s->pending_ai_pc == 0x213710 && s->substate67_stage == 79 && word(p + 0x2f4) == 0x10600)
+    return bound_recovery_row(s, 0xc0);
+  return s->pending_ai_pc == 0x2130c8 && s->substate67_stage == 188 && word(p + 0x2f4) == 0x10500 &&
+         bound_recovery_row(s, 0xb0);
 }
 #include "game_enemy_move_r301_em0c_choice.inc"
 
@@ -6628,6 +6606,7 @@ static int registered_guard_choice(const gh_enemy202_move *s, const uint8_t *p)
 
 static int registered_front_choice(const gh_enemy202_move *, const uint8_t *);
 static int registered_armed_md1(const gh_enemy202_move *,const uint8_t *);
+static const gh_om_object *scene_weapon_in_hand(const gh_enemy_actor *enemy);
 static int paired_getup_choice(const gh_enemy202_move *, const uint8_t *);
 /* All 262AA8 callers share the decision order, including the periodic
  * pickup and the rear-facing probe. The verified caller only supplies
@@ -9100,7 +9079,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                      (mixed_attack_selector(s, p) || em42_attack_owner(s, p) ||
                       r402_md0_attack_owner(s, p))) ||
                     stage4_md0_idle_choice(s, p) || (s->substate67_stage == 109 && stage4_md0_step(s, p)) ||
-                    em71_idle || r702_idle || r204_3b7_idle_choice(s, p) || r204_rest_choice(s, p) ||
+                    em71_idle || r702_idle || gh_enemy_equipped_locomotion_choice(s, p) || r204_rest_choice(s, p) ||
                     registered_r400_choice(s, p) || late_boss_choice_owner(s, p) ||
                     r202_escort_choice_owner(s, p) || r604_idle_owner(s, p) ||
                     (r600_initial && (dependency == 0x201 || dependency == 0x21a) &&
@@ -9120,8 +9099,8 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                     (distance > 144.0f && r100_at2_released_em02(actor_state->entry, p)) ||
                     (r200 &&
                      (distance > 144.0f || (dependency == 0x200 && gh_r200_creep05_resource(&motion->b)) ||
-                      dependency == 0x202 || dependency == 0x21a || r200_em29_368_idle_choice(s, p) ||
-                      r205_carrier_choice_source(s, p) || r200_at07_goto_choice(s, p) || carrier28 ||
+                      dependency == 0x202 || dependency == 0x21a ||
+                      unarmed_carrier_choice(s, p) || r200_at07_goto_choice(s, p) || carrier28 ||
                       (dependency == 0x201 && (stamp == 6 || stamp == 7)) ||
                       (dependency == 0x20c && stamp == 12))) ||
                     ordinary_approach_range(s, p, distance) ||
@@ -9516,6 +9495,7 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
                 motion,&motion->b,word(resource->bytes+offset),word(resource->bytes+offset+4),
                 /*2146C4 raw t1=0 also releases the R702 unarmed201 turn. */
                 0,5,p[0x17c3]?2:0,gh_r600_reinforcement_binding(&motion->b)||gh_r702_plain_binding(&motion->b)||
+                    equipped_selector_hand(s,p) ||
                     (!r104&&word(p+0x564)!=0x201&&word(p+0x564)!=0x252&&!gh_r500_em0e_resource(&motion->b)));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
@@ -13204,33 +13184,6 @@ static int r204_rest_choice(const gh_enemy202_move *s, const uint8_t *p)
                                                               : 0x98) &&
          completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
          completed_interval_sample(s->runtime.motion, p, 0);
-}
-static int r204_3b7_idle_choice(const gh_enemy202_move *s, const uint8_t *p)
-{
-  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.entry->object.view.bytes != p ||
-      s->runtime.motion != &s->enemy->motion.motion ||
-      !gh_enemy_r204_3b7_group_model(s->runtime.motion->b.model))
-    return 0;
-  if (s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 109)
-    return word(p + 0x2f4) == 0x10900u && (bound_recovery_row(s, 0x464) || bound_recovery_row(s, 0x46c)) &&
-           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-           completed_interval_sample(s->runtime.motion, p, 0);
-  if (s->pending_ai_pc == 0x214298 && (s->substate67_stage == 56 || s->substate67_stage == 52 ||
-                                       s->substate67_stage == 59 || s->substate67_stage == 61)) {
-    const unsigned row = word(p + 0x564) == 0x202 ? 0x67c : 0xdc;
-    return word(p + 0x2f4) == 0x10800 && (bound_recovery_row(s, row) || bound_recovery_row(s, row + 8)) &&
-           s->runtime.motion->motion.frames == 11 &&
-           completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
-           completed_interval_sample(s->runtime.motion, p, 0);
-  }
-  return s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 &&
-         (((word(p + 0x2f4) == 0x10000 || word(p + 0x2f4) == 0x20000) && bound_recovery_row(s, 0x44c) &&
-           s->runtime.motion->motion.frames == 101) ||
-          ((word(p + 0x2f4) == 0x30000 || !word(p + 0x2f4)) && bound_recovery_row(s, 0x454) &&
-           s->runtime.motion->motion.frames == 77 && completed_interval_sample(s->runtime.motion, p, 0) &&
-           !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
-           !s->runtime.motion->sequence_pending)) &&
-         completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]);
 }
 static int r204_3b7_approach_owner(const gh_enemy202_move *s, const uint8_t *p, int post)
 {

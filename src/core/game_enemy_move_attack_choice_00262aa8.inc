@@ -13,7 +13,7 @@ typedef enum {
   CHOICE_CHASE_WRAP
 } choice_stride;
 
-static choice_stride issued_choice_stride(const gh_enemy202_move *s, const uint8_t *p)
+static choice_stride issued_stride_for_hand(const gh_enemy202_move *s, const uint8_t *p, unsigned hand)
 {
   const unsigned pc = s->pending_ai_pc, stage = s->substate67_stage;
   if (!((pc == 0x211c08 && stage == 46) || (pc == 0x213710 && stage == 79) ||
@@ -27,14 +27,16 @@ static choice_stride issued_choice_stride(const gh_enemy202_move *s, const uint8
   const unsigned dep = word(p + 0x564), action = half(p + 0x2f4), phase = p[0x2f6], variant = p[0x2f7];
   if (pc == 0x211c08) {
     const int turn = phase == 3 || phase == 0;
-    if (action || variant || phase > 3 || !bound_recovery_row(s, gh_enemy_home_row(dep, turn, 0, 0)))
+    if (action || variant || phase > 3 || !bound_recovery_row(s, gh_enemy_home_row(dep, turn, 0, hand != 0)))
       return CHOICE_NO_STRIDE;
     return turn ? CHOICE_TURN : CHOICE_IDLE;
   }
   if (pc == 0x213710) {
     /* The lighter replaces the ordinary stride. A shield on the
      * opposite hand does not change the approach clip. */
-    const size_t row = dep == 0x201 && gh_enemy_timers_weapon_kind(s->runtime.timers) == 0x3b7
+    /* 213A58 loads 4B8 for the right hand. Only 3B7 replaces it at 213A80. */
+    const size_t row = hand ? (hand == 0x3b7 ? 0x4f4 : 0x4b8)
+                       : dep == 0x201 && gh_enemy_timers_weapon_kind(s->runtime.timers) == 0x3b7
                            ? 0x4f4
                            : gh_enemy_stride_row(dep, 0x600);
     if (!row || variant || !bound_recovery_row(s, row))
@@ -45,7 +47,7 @@ static choice_stride issued_choice_stride(const gh_enemy202_move *s, const uint8
       return CHOICE_APPROACH_EXIT;
     return CHOICE_NO_STRIDE;
   }
-  const unsigned row = gh_enemy_chase_motion_row_00213ea8(dep);
+  const unsigned row = hand ? 0x45c : gh_enemy_chase_motion_row_00213ea8(dep);
   if (!row || !bound_recovery_row(s, row))
     return CHOICE_NO_STRIDE;
   if (action == 0x700 && phase == 1 && variant <= 1)
@@ -62,6 +64,74 @@ static choice_stride issued_choice_stride(const gh_enemy202_move *s, const uint8
       completed_interval_sample(m, p, 1))
     return CHOICE_CHASE_WRAP;
   return CHOICE_NO_STRIDE;
+}
+
+static choice_stride issued_choice_stride(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return issued_stride_for_hand(s, p, 0);
+}
+
+/* Authenticate the native counterpart of +6EC separately from the caller.
+ * Left-hand shields, dropped weapons and scene pickups have other owners. */
+static unsigned equipped_selector_hand(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !p || !s->enemy || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.timers != &s->enemy->timers || s->runtime.motion != &s->enemy->motion.motion ||
+      s->runtime.entry->object.view.bytes != p || s->runtime.entry->object.view.size < 0x1865)
+    return 0;
+  const gh_enemy_timers *t = s->runtime.timers;
+  if (!t->held || t->loose || t->room_weapon_factory || t->room_weapon_handle || t->room_weapon_stage ||
+      t->room_weapon_drop_stage || word(p + 0x6ec) || word(p + 0x6f0) || word(p + 0x708) ||
+      !positive_hp(p) || p[0x17c3] > 1)
+    return 0;
+  const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(t);
+  if (!held || !held->weapon)
+    return 0;
+  const gh_enemy_weapon *weapon = held->weapon;
+  const unsigned kind = weapon->kind;
+  const gh_enemy_entry *entry = s->runtime.entry;
+  const uint8_t *part = NULL;
+  if ((kind != 0x361 && !gh_em02_hand_weapon(kind) && kind != 0x368 && kind != 0x3b7) ||
+      !gh_registered_equipment_owner(entry, held, kind) ||
+      (weapon->resource_owner != entry->b.room_objects &&
+       weapon->resource_owner != entry->b.global_objects) ||
+      !gh_registered_held_resource(weapon) ||
+      held->model.external_parent_index != (p[0x17c3] ? 10u : 16u) ||
+      gh_actor_model_external_parent_at(&held->model, 0, &part) || !part ||
+      invalid_registered_motion_witness(s) || !registered_motion(&s->runtime) ||
+      !registered_own_motion_resource(s))
+    return 0;
+  return kind;
+}
+
+int gh_enemy_equipped_locomotion_choice(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const unsigned hand = equipped_selector_hand(s, p);
+  int ended;
+  if (!hand || !gh_actor_motion_completed_sample(s->runtime.motion, &ended) ||
+      !completed_interval_track(s->runtime.motion, p, NULL, 0))
+    return 0;
+  const unsigned stage = s->substate67_stage;
+  switch (s->pending_ai_pc) {
+  case 0x2130c8: /* 2133A8 */
+    return stage == 188 && word(p + 0x2f4) == 0x10500 &&
+           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x454);
+  case 0x214298: {
+    /* The turn reads the dependency tables even when the hand is occupied. */
+    gh_enemy_turn_rows rows;
+    if ((stage != 52 && stage != 56 && stage != 59 && stage != 61) || half(p + 0x2f4) != 0x800 ||
+        p[0x2f6] != 1 || p[0x2f7] > 1 || enemy_turn_rows(s, p, p[0x2f7], &rows))
+      return 0;
+    return completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
+           (bound_recovery_row(s, rows.negative) || bound_recovery_row(s, rows.positive));
+  }
+  case 0x2147d0: /* 214BA0 uses the issued side, including variant 2. */
+    return stage == 109 && half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 2 &&
+           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+           (bound_recovery_row(s, 0x464) || bound_recovery_row(s, 0x46c));
+  default:
+    return issued_stride_for_hand(s, p, hand) != CHOICE_NO_STRIDE;
+  }
 }
 
 /* The same issued call is used again after a declined 262AA8.
@@ -134,7 +204,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     }
     const choice_stride stride=issued_choice_stride(s,p);
     /* A completed caller is sufficient to enter the same 262AA8 probes. */
-    if (registered_front_choice(s, p) || registered_guard_choice(s, p) ||
+    if (gh_enemy_equipped_locomotion_choice(s, p) ||
+        registered_front_choice(s, p) || registered_guard_choice(s, p) ||
         paired_getup_choice(s, p) ||
         r301_em0c_choice_owner(s,p) || reinforcement_home_choice(s,p,stride) ||
         reinforcement_approach_choice(s,p,stride) || r302_reinforcement_creep_choice(s,p) ||
@@ -264,7 +335,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int r200_em0c=dependency==0x20c&&stamp==12;
     const int r200_em00=dependency==0x200&&gh_r200_creep05_resource(&s->runtime.motion->b);
     if(stage2&&(distance>144.0f||r200_em00||dependency==0x202||dependency==0x21a||
-       r200_at06||r200_em0c||r200_carrier||r205_carrier_choice_source(s,p)||r200_em29_368_idle_choice(s,p)||r200_at07_goto_choice(s,p))){
+       r200_at06||r200_em0c||r200_carrier||unarmed_carrier_choice(s,p)||r200_at07_goto_choice(s,p))){
         if(distance>144.0f)return attack_choice_ordinary_far(s,p,distance,face,chosen);
         return attack_choice_common(s,p,distance,chosen);
     }
@@ -446,9 +517,9 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         r303_em78_idle_choice(s, p) || registered_r302_em52_owner(&s->runtime) ||
         r103_arena_boss(&enemy->entry) ||
         (word(p + 0x564) != 0x21c &&
-         ((s->substate67_stage == 79 && (r206_approach_sample(s, p) || r204_3b7_approach_owner(s, p, 1))) ||
+         ((s->substate67_stage == 79 && r206_approach_sample(s, p)) ||
           registered_creep_attack(s, p))) ||
-        r204_3b7_idle_choice(s, p) || (word(p + 0x564) == 0x200 && r204_rest_choice(s, p)) ||
+        (word(p + 0x564) == 0x200 && r204_rest_choice(s, p)) ||
         r206_initial_idle(s, p) || (s->substate67_stage == 109 && r206_initial_step(s, p)) ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
          (registered_wide_002326a0(s, p) || mixed_attack_selector(s, p) || em42_attack_owner(s, p) ||

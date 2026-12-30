@@ -123,15 +123,17 @@ static inline int gh_registered_em02_attachment(const gh_enemy_entry *entry,
     entry->request.object_kind==0x202&&gh_pickup_word(entry->object.view.bytes+0x564)==0x202&&
     entry->request.dependency_kind==0x202;
 }
+static inline int gh_registered_held_resource(const gh_enemy_weapon *f)
+{
+  return f && !f->loose_model && !f->loose_source_handle && !f->r804_break_stage &&
+         f->object.view.size >= 0x300 && f->object.view.bytes &&
+         (gh_pickup_word(f->object.view.bytes + 0x2fc) >> 16) == f->kind &&
+         gh_registered_equipment_resource(f, &(gh_object_view){0});
+}
 static inline int gh_registered_em02_held(const gh_enemy_entry *entry, const gh_enemy_weapon_init *held)
 {
-  if (!held || !held->weapon)
-    return 0;
-  const gh_enemy_weapon *f = held->weapon;
-  return gh_registered_em02_attachment(entry, held, f->kind) && !f->loose_model &&
-         !f->loose_source_handle && !f->r804_break_stage && f->object.view.size >= 0x300 &&
-         f->object.view.bytes && (gh_pickup_word(f->object.view.bytes + 0x2fc) >> 16) == f->kind &&
-         gh_registered_equipment_resource(f, &(gh_object_view){0});
+  return held && held->weapon && gh_registered_em02_attachment(entry, held, held->weapon->kind) &&
+         gh_registered_held_resource(held->weapon);
 }
 /* 2C85BC/2A8608 read the very same +6EC actor as 21FD50. A live
  * sequence lends its view only while sampling. EST instead retains

@@ -6,6 +6,8 @@
 #include "game_effect_release.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_move.h"
+#include "game_actor_motion_call.h"
+#include "game_actor_motion_ik.h"
 #include <math.h>
 #include "game_camera_envelope.h"
 #include "game_world_light.h"
@@ -920,6 +922,102 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
       .emitters=emit,.emitter_bytes=0x26060};
    gh_enemy_weapon_init *runtime=gh_enemy_timers_held_weapon_runtime(&batch[i].enemy202->timers);
    C(runtime==held);
+   /* Check the same 3B7 attachment at idle and during approach.
+    * Keep its registered EMS placement intact while changing only Work.room. */
+   for (unsigned approach = 0; approach <= 1; approach++) {
+     const unsigned row = approach ? 0x4f4 : 0x44c;
+     gh_enemy_actor *armed = batch[i].enemy202;
+     gh_actor_motion *motion = &armed->motion.motion;
+     gh_actor_model *model = batch[i].model;
+     uint8_t *p = actor->view.bytes;
+     uint8_t *saved = malloc(actor->view.size), *parts = malloc(model->part_count * 0x220);
+     C(saved && parts);
+     memcpy(saved, p, actor->view.size);
+     for (unsigned j = 0; j < model->part_count; j++)
+       memcpy(parts + j * 0x220, model->parts[j].bytes, 0x220);
+     const gh_actor_motion old_motion = *motion;
+     const gh_actor_model old_model = *model;
+     const gh_object_view weapon_resource = runtime->weapon->resource;
+     const unsigned original_room = work.room;
+     const gh_game_mt before_choice = init->random;
+     C(motion->b.ik_globals && motion->b.ik_globals->initialized && motion->b.ik_globals == armed->b.ik);
+     const unsigned mirror = p[0x17c3];
+     C(mirror <= 1);
+     /* Keep the same registered objects through the bind and the full sample.
+     * A location change must not change the selected weapon animation. */
+     work.room = 0x408;
+     const uint8_t *r = e->resource.bytes;
+     gh_actor_motion_call idle = {0};
+     C(!gh_actor_motion_call_open_parameters_002a8578(
+           &idle, motion, &motion->b, word(r + row), word(r + row + 4), 0, 10, (uint16_t)(2 * mirror), 1) &&
+       !gh_actor_motion_call_step_002a8578(&idle) && idle.complete);
+     put(p + 0x430, 0);
+     put(p + 0x5a8, 0x3f800000);
+     int ended = 0;
+     const gh_actor_motion_status sampled =
+         gh_actor_motion_step_00157c18(motion, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc);
+     if (sampled)
+       fprintf(stderr, "Armed idle sample status%d pc%X\n", sampled, pc);
+     C(!sampled && !ended && gh_actor_motion_completed_sample(motion, &ended));
+     put(p + 0x2f4, approach ? 0x10600u : 0x10000u);
+     gh_enemy202_move choice = {
+         .enemy = armed,
+         .runtime = {e, &armed->b, &armed->nodes, &armed->hitareas, motion, &armed->timers},
+         .pending_ai_pc = approach ? 0x213710 : 0x211c08,
+         .substate67_stage = approach ? 79 : 46};
+     C(gh_enemy_equipped_locomotion_choice(&choice, p));
+     work.room = original_room;
+     C(gh_enemy_equipped_locomotion_choice(&choice, p));
+     gh_enemy_entry copied_entry = *e;
+     choice.runtime.entry = &copied_entry;
+     C(!gh_enemy_equipped_locomotion_choice(&choice, p));
+     choice.runtime.entry = e;
+     motion->sequence_pending = 1;
+     C(!gh_enemy_equipped_locomotion_choice(&choice, p));
+     motion->sequence_pending = 0;
+     const uint32_t sample = word(p + 0x41c);
+     put(p + 0x41c, sample ^ 1u);
+     C(!gh_enemy_equipped_locomotion_choice(&choice, p));
+     put(p + 0x41c, sample);
+     choice.substate67_stage = 45;
+     C(!gh_enemy_equipped_locomotion_choice(&choice, p));
+     choice.substate67_stage = approach ? 79 : 46;
+     const uint32_t next_sample = word(p + 0x430);
+     put(p + 0x430, next_sample ^ 1u);
+     C(!gh_enemy_equipped_locomotion_choice(&choice, p));
+     put(p + 0x430, next_sample);
+     const unsigned hand_part = runtime->model.external_parent_index;
+     runtime->model.external_parent_index = mirror ? 16u : 10u;
+     C(!gh_enemy_equipped_locomotion_choice(&choice, p));
+     runtime->model.external_parent_index = hand_part;
+     C(!runtime->weapon->loose_source_handle && !runtime->weapon->loose_model);
+     runtime->weapon->loose_source_handle = e->handle;
+     C(!gh_enemy_equipped_locomotion_choice(&choice, p));
+     runtime->weapon->loose_source_handle = 0;
+     runtime->weapon->loose_model = &runtime->model;
+     C(!gh_enemy_equipped_locomotion_choice(&choice, p));
+     runtime->weapon->loose_model = NULL;
+     runtime->weapon->resource.source.generation++;
+     C(!gh_enemy_equipped_locomotion_choice(&choice, p));
+     runtime->weapon->resource = weapon_resource;
+     motion->original_call.candidate_offset++;
+     C(!gh_enemy_equipped_locomotion_choice(&choice, p));
+     motion->original_call.candidate_offset--;
+     C(gh_enemy_equipped_locomotion_choice(&choice, p) &&
+       !memcmp(&before_choice, &init->random, sizeof(before_choice)));
+     memcpy(p, saved, actor->view.size);
+     for (unsigned j = 0; j < model->part_count; j++)
+       memcpy(model->parts[j].bytes, parts + j * 0x220, 0x220);
+     *model = old_model;
+     *motion = old_motion;
+     work.room = original_room;
+     C(!memcmp(p, saved, actor->view.size) &&
+       !memcmp(weapon_before, runtime->weapon->object.view.bytes, sizeof(weapon_before)) &&
+       !memcmp(&before_choice, &init->random, sizeof(before_choice)));
+     printf("PASS equipped selector 3B7 row%X room-independent, stale samples and owners rejected\n", row);
+     free(parts);
+     free(saved);
+   }
    for(unsigned step=0;step<2;step++){
     gh_enemy_other_move move={0};
     C(!gh_enemy363_move_001c9860(&move,runtime,stage2_release_weapon_effect,&release)&&

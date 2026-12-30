@@ -163,8 +163,8 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
     const int md1=weapon_kind==0x361 && registered_armed_md1(s,p);
     /* Dependency 0200 underflows the armed table at 263698 and
          * selects the same default range at 2636FC. */
-    const int r102 =
-        weapon_kind == 0x363 && dependency == 0x200 && gh_enemy_timers_room_weapon(&enemy->timers);
+    const int pickup =
+        weapon_kind == 0x363 && dependency == 0x200 && scene_weapon_in_hand(enemy);
     const int exchanged =
         weapon_kind == 0x363 && dependency == 0x227 && registered_exchanged_pickup_owner(s, p) &&
         r102_armed_em27(enemy, p) &&
@@ -200,18 +200,8 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
          gh_registered_em27_room363_attack_motion(&enemy->entry.initialize.model.model));
     const int evade_armed = weapon_kind == 0x361 && dependency == 0x228 && s->substate67_stage == 244 &&
                             r702_armed_evade_call(s, p);
-    if (!(weapon_kind == 0x368 && (r501_deck_idle_choice(s, p) || r200_em29_368_idle_choice(s, p) ||
-                                   r205_carrier_choice_source(s, p) == 2)) &&
-        !md1 && !r102 && !exchanged && !evade_armed &&
-        !(weapon_kind == 0x3b7 &&
-          ((s->substate67_stage == 79 && r204_3b7_approach_owner(s, p, 1)) || r204_3b7_idle_choice(s, p) ||
-           (dependency == 0x201 && gh_r607_lighter_resource(&s->runtime.motion->b) && positive_hp(p) &&
-            registered_own_motion_resource(s) && !s->runtime.timers->loose &&
-            ((half(p + 0x2f4) == 0x800 && p[0x2f6] == 1 && p[0x2f7] <= 1 && stage_turn_choice(s, p)) ||
-             (s->substate67_stage == 46 && r702_idle_choice_owner(s, p)) ||
-             (s->pending_ai_pc == 0x213710 && s->substate67_stage == 79 && word(p + 0x2f4) == 0x10600 &&
-              r607_lighter_wall_owner(s, p) && bound_recovery_row(s, 0x4f4) &&
-              completed_registered_motion_call(s, 0, 10, 0)))))) &&
+    if (!gh_enemy_equipped_locomotion_choice(s, p) &&
+        !md1 && !pickup && !exchanged && !evade_armed &&
         !registered_em02_equipped_choice(s, p) && !registered_front_choice(s, p) && !registered_guard_choice(s,p) && !paired_getup_choice(s,p))
       return stop(s, 0x263560, GH_ACTOR_MOTION_UNSUPPORTED);
     /* 263698 unsigned underflow and out-of-range both use 2636FC.
