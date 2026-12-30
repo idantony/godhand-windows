@@ -143,6 +143,14 @@ static inline int gh_r702_plain_binding(const gh_actor_motion_bindings *b)
          !gh_r702_word(p + 0x6e8) && !gh_r702_word(p + 0x6ec) && !gh_r702_word(p + 0x6f0) &&
          !gh_r702_word(p + 0x708);
 }
+/* 437980 starts at 200. Both 201 and its texture exchange 228
+ * bind the same 174 pair. Their timers and Give rows differ. */
+static inline int gh_r702_plain_combo_pair(const gh_actor_motion_bindings *b, size_t motion,
+                                           size_t sequence)
+{
+  return gh_r702_plain_binding(b) && motion == gh_r702_word(b->resource + 0x174) &&
+         (sequence == gh_r702_word(b->resource + 0x178) || sequence == gh_r702_word(b->resource + 0x17c));
+}
 static inline int gh_r702_armed_binding(const gh_actor_motion_bindings *b)
 {
   if (!gh_r702_native_binding(b))
@@ -292,10 +300,9 @@ static inline int gh_r702_native_parameters(const gh_actor_motion_bindings *b, s
     if (gh_md0_attack_row(b->resource, b->resource_bytes, motion, sequence, GH_MD0_MELEE))
       return 1;
   }
-  /* 21FF40/221718: plain201 uses the native MD0 combo, release1. */
-  if (gh_r702_plain_binding(b) && state == 0x1600 && phase <= 1 && !variant && blend == 10)
-    return motion == gh_r702_word(b->resource + 0x138) &&
-           (sequence == gh_r702_word(b->resource + 0x13c) || sequence == gh_r702_word(b->resource + 0x140));
+  if (state == 0x1600 && phase <= 1 && !variant && blend == 10 &&
+      gh_r702_plain_combo_pair(b,motion,sequence))
+    return 1;
   if (gh_r702_armed_binding(b)) {
     /*23D0F4: default draw precedes the real +6EC weapon override. */
     if((state==0x6b00||state==0x6c00)&&phase<=1&&!variant&&blend==10)

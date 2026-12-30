@@ -220,6 +220,20 @@ gh_actor_motion_status gh_enemy_devil_wake_00212c08(gh_enemy202_move *);
 
 /* Actual260B30 Give update using this invocation's borrowed actor/model/
  * hitareas. Alias profile admission authenticates the original entry owner. */
+/* 21FEF8 chooses clip, tracking duration and both Give rows together.
+ * Motion and sequence are offsets into this actor's own resource. */
+typedef struct {
+  unsigned power, shape, kind;
+  int bank;
+  unsigned cue;
+} gh_combo_hit;
+typedef struct {
+  unsigned motion, sequence, ticks;
+  gh_combo_hit hit[2];
+} gh_combo_opening;
+int gh_enemy_combo_opening_0021fef8(const void *elf, size_t bytes, unsigned runtime_kind, unsigned heat,
+                                    gh_game_mt *random, gh_combo_opening *out);
+
 /* 222448 and the original 437F90 runtime switch. On failure both
  * the generator and the caller's output remain unchanged. */
 int gh_enemy_combo_repetitions_00222448(const void *elf, size_t bytes, unsigned runtime_kind, unsigned heat,

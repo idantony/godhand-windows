@@ -1277,13 +1277,17 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int r804_side4a_end = s->pending_ai_pc == 0x2349f8 && s->substate67_stage == 216 &&
                                 mode == 0x4a00 && p[0x2f6] == 1 && !p[0x2f7] && s->state71_exit &&
                                 gh_r804_side4a_pair(return_motion);
-    const int registered_unarmed_return=s->pending_ai_pc==0x21fd50&&s->substate67_stage==205&&mode==0x1600&&
-        p[0x2f6]==1&&registered_unarmed16_owner(s,p)&&p[0x1864]<=1&&
-        return_motion->motion.offset==word(return_resource->bytes+0x138)&&
-        (return_motion->sequence_offset==word(return_resource->bytes+0x13c)||
-         return_motion->sequence_offset==word(return_resource->bytes+0x140))&&
-        (return_motion->original_call.flags==0||return_motion->original_call.flags==2)&&
-        completed_registered_motion_call(s,0,10,return_motion->original_call.flags);
+    const int registered_unarmed_return =
+        s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 205 && mode == 0x1600 && p[0x2f6] == 1 &&
+        registered_unarmed16_owner(s, p) && p[0x1864] <= 1 &&
+        (gh_r702_plain_combo_pair(&return_motion->b, return_motion->motion.offset,
+                                  return_motion->sequence_offset) ||
+         (!gh_r702_plain_binding(&return_motion->b) &&
+          return_motion->motion.offset == word(return_resource->bytes + 0x138) &&
+          (return_motion->sequence_offset == word(return_resource->bytes + 0x13c) ||
+           return_motion->sequence_offset == word(return_resource->bytes + 0x140)))) &&
+        (return_motion->original_call.flags == 0 || return_motion->original_call.flags == 2) &&
+        completed_registered_motion_call(s, 0, 10, return_motion->original_call.flags);
     const int r702_armed_sweep_return = s->pending_ai_pc == 0x233738 && s->substate67_stage == 186 &&
                                         s->state71_exit && mode == 0x4700 && p[0x2f6] == 1 && !p[0x2f7] &&
                                         (r702_armed_owner(s, p)||gh_r301_armed47_bound(return_motion)||

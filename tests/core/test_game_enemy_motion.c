@@ -24,6 +24,128 @@ static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e
 static void word_at(void *p,uint32_t word){memcpy(p,&word,sizeof(word));}
 static uint32_t read_word(const void *p){uint32_t value;memcpy(&value,p,sizeof(value));return value;}
 
+/* 21FEF8 dispatches through the original 437980 table. Resource offsets
+ * select the motion and sequence; 2609E0/9F8 bind the two hit records. */
+static void check_combo_opening(const uint8_t *elf, size_t bytes)
+{
+  const uint8_t *table = gh_elf_file_span(elf, bytes, 0x437980, 127 * 4);
+  C(table && read_word(table) == 0x21ff40);
+  static const struct {
+    unsigned kind, leaf;
+  } cases[] = {{0x200, 0x21ff40}, {0x204, 0x220130}, {0x22a, 0x2204e8},
+               {0x250, 0x220e0c}, {0x260, 0x220e88}, {0x23b, 0x21ffb0},
+               {0x20c, 0x220dcc}, {0x218, 0x221480}, {0x23a, 0x2201a0}};
+  for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    unsigned kind = cases[i].kind;
+    C(read_word(table + 4 * (kind - 0x200)) == cases[i].leaf);
+    for (unsigned heat = 1; heat <= 5; heat += 4)
+      for (unsigned seed = 1; seed <= 8; seed++) {
+        gh_game_mt actual;
+        gh_game_mt_seed_0030f2b0(&actual, seed);
+        if (seed & 1)
+          for (unsigned j = 0; j < 623; j++) {
+            uint32_t d;
+            C(!gh_game_mt_next_0030f348(&actual, &d));
+          }
+        gh_game_mt expected = actual;
+        uint32_t draw = 0;
+        unsigned motion = 0, seq = 0, ticks = 0;
+        gh_combo_hit a = {5, 0, 61, -1, 0}, b = {10, 0, 55, -1, 0};
+        if (kind == 0x200) {
+          motion = 0x138;
+          seq = heat == 5 ? 0x140 : 0x13c;
+          ticks = 50;
+        } else if (kind == 0x204) {
+          motion = 0x1ec;
+          seq = 0x1f4;
+          ticks = 100;
+          a = (gh_combo_hit){10, 9, 55, -1, 0};
+          b = (gh_combo_hit){10, 8, 55, -1, 0};
+        } else if (kind == 0x23b || kind == 0x20c) {
+          motion = kind == 0x23b ? 0x138 : 0x1f00;
+          seq = motion + 4;
+          ticks = 50;
+          if (kind == 0x20c)
+            a = b = (gh_combo_hit){5, 0, 61, 0, 0xf0};
+        } else if (kind == 0x218 || kind == 0x23a) {
+          C(!gh_game_mt_next_0030f348(&expected, &draw));
+          const unsigned n = draw & 3u;
+          static const unsigned rows[][4] = {{0x138, 0x6c4, 0x168, 0x700},
+                                             {0x3b60, 0x3b6c, 0x3b78, 0x3b84}};
+          static const unsigned durations[][4] = {{50, 50, 60, 75}, {75, 80, 110, 95}};
+          motion = rows[kind == 0x218][n];
+          ticks = durations[kind == 0x218][n];
+          seq = heat == 5 ? (motion == 0x700 ? 0x6cc : motion + 8) : motion + 4;
+          if (kind == 0x218)
+            a = b = (gh_combo_hit){30, 0, 55, -1, 0};
+          else {
+            if (n == 1 || n == 3)
+              b.kind = 62;
+            if (n == 2)
+              b.shape = 9;
+            if (n == 3)
+              a = (gh_combo_hit){10, 0, 55, -1, 0};
+          }
+        } else if (kind == 0x22a) {
+          C(!gh_game_mt_next_0030f348(&expected, &draw));
+          if (draw & 1) {
+            motion = 0x6c4;
+            seq = heat == 5 ? 0x6cc : 0x6c8;
+            ticks = 50;
+          } else {
+            motion = 0x700;
+            seq = heat == 5 ? 0x6cc : 0x704;
+            ticks = 75;
+            a = (gh_combo_hit){10, 0, 55, -1, 0};
+          }
+          b = (gh_combo_hit){10, 0, 62, -1, 0};
+        } else {
+          motion = 0x19bc;
+          seq = kind == 0x250 ? 0x19c4 : 0x19c0;
+          ticks = 70;
+          if (heat >= 2) {
+            C(!gh_game_mt_next_0030f348(&expected, &draw));
+            if (draw & 1)
+              seq = kind == 0x250 ? 0x19c0 : 0x19c4;
+          }
+          a = (gh_combo_hit){kind == 0x250 ? 30u : 60u, 0, 61, 1, 40};
+          b = (gh_combo_hit){kind == 0x250 ? 40u : 80u, 0, 62, 1, 40};
+        }
+        gh_combo_opening out = {0};
+        C(gh_enemy_combo_opening_0021fef8(elf, bytes, kind, heat, &actual, &out) == 1);
+        C(out.motion == motion && out.sequence == seq && out.ticks == ticks);
+        const gh_combo_hit hits[] = {a, b};
+        for (unsigned h = 0; h < 2; h++)
+          C(out.hit[h].power == hits[h].power && out.hit[h].shape == hits[h].shape &&
+            out.hit[h].kind == hits[h].kind && out.hit[h].bank == hits[h].bank &&
+            out.hit[h].cue == hits[h].cue);
+        C(!memcmp(&actual, &expected, sizeof(actual)));
+      }
+  }
+  gh_game_mt mt;
+  gh_game_mt_seed_0030f2b0(&mt, 17);
+  const gh_game_mt before = mt;
+  gh_combo_opening out, untouched;
+  memset(&out, 0xa5, sizeof(out));
+  memcpy(&untouched, &out, sizeof(out));
+  const size_t cut = (size_t)(table - elf) + 127 * 4 - 1;
+  C(!gh_enemy_combo_opening_0021fef8(elf, cut, 0x22a, 5, &mt, &out) && !memcmp(&mt, &before, sizeof(mt)) &&
+    !memcmp(&out, &untouched, sizeof(out)));
+  C(!gh_enemy_combo_opening_0021fef8(elf, bytes, 0x21c, 5, &mt, &out) &&
+    !memcmp(&mt, &before, sizeof(mt)) && !memcmp(&out, &untouched, sizeof(out)));
+  C(!gh_enemy_combo_opening_0021fef8(NULL, bytes, 0x22a, 5, &mt, &out) &&
+    !memcmp(&mt, &before, sizeof(mt)) && !memcmp(&out, &untouched, sizeof(out)));
+  C(!gh_enemy_combo_opening_0021fef8(elf, bytes, 0x22a, 5, NULL, &out) &&
+    !memcmp(&out, &untouched, sizeof(out)));
+  C(!gh_enemy_combo_opening_0021fef8(elf, bytes, 0x22a, 5, &mt, NULL) && !memcmp(&mt, &before, sizeof(mt)));
+  /* The unsigned bounds check selects 21FF40 outside the switch. */
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x27f, 5, &mt, &out) && out.motion == 0x138 &&
+    out.sequence == 0x140 && !memcmp(&mt, &before, sizeof(mt)));
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x201, 1, &mt, &out) && out.motion == 0x174 &&
+    out.sequence == 0x178 && out.ticks == 60 && out.hit[0].power == 5 && out.hit[1].power == 5 &&
+    out.hit[1].kind == 0x3d);
+}
+
 /* Original 222448: common heat draw precedes all five 437F90 leaves.
  * Check the real table and complete MT state, including a twist boundary. */
 static void check_combo_repetitions(const uint8_t *elf, size_t bytes)
@@ -2142,6 +2264,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  C(en);
  uint8_t *elf = malloc(en);
  C(elf && !gh_disc_read_boot_elf(d, 0, elf, en));
+ check_combo_opening(elf, en);
  check_combo_repetitions(elf, en);
  check_destination_switch(elf, en);
  check_turn_switches(elf, en);

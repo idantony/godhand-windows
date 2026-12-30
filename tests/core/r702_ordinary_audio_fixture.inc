@@ -1,3 +1,5 @@
+#include "game_actor_motion_r702_native.h"
+
 /* Genuine R702 EMS/native EM1E model, original locomotion and recovery C1s. */
 static gh_voice_status r702_audio_request(r400_wake_rig *r, const gh_motion_sound_request *q,
                                           uint32_t *handle)
@@ -17,8 +19,12 @@ static gh_actor_motion_status r702_audio_voice(void *opaque, const gh_motion_sou
   gh_sequence_sound_proof normalized = {0};
   const int mapped = q->bank == 0 && q->sequence_owner &&
                      gh_actor_motion_sequence_sound_proof(q, &normalized) && normalized.bank == 1;
-  const int entrance_core = 0;
-  if (q->bank != 1 && !mapped && !entrance_core)
+  const int combo_core = q->sequence_owner && q->bank == 0 && normalized.source_program != 0xaa &&
+                         word(r->actor->entry.object.view.bytes + 0x2f4) == 0x11600 &&
+                         normalized.resource &&
+                         gh_r702_plain_combo_pair(&q->sequence_owner->b, q->sequence_owner->motion.offset,
+                                                  q->sequence_owner->sequence_offset);
+  if (q->bank != 1 && !mapped && !combo_core)
     return GH_ACTOR_MOTION_OK; /* Unrelated CORE cues are outside this local PCM fixture. */
   const int direct = !q->sequence_owner;
   gh_actor_motion *m = &r->actor->motion.motion;
@@ -26,8 +32,7 @@ static gh_actor_motion_status r702_audio_voice(void *opaque, const gh_motion_sou
   const unsigned draws = r->draws;
   const size_t candidate = m->original_call.candidate_offset;
   const uint64_t generation = r->actor->entry.resource.source.generation;
-  const int legacy_direct = entrance_core;
-  for (unsigned bad = 0; bad < (legacy_direct ? 0u : 2u); bad++) {
+  for (unsigned bad = 0; bad < 2; bad++) {
     if (!bad)
       m->original_call.candidate_offset++;
     else
@@ -60,11 +65,9 @@ static gh_actor_motion_status r702_audio_voice(void *opaque, const gh_motion_sou
     !gh_audio_sample_at(r->audio, info.bank, (int16_t)(descriptor[4] | (unsigned)descriptor[5] << 8),
                         &sample, &tail) &&
     info.rate == word(sample.data + 4));
-  if (!legacy_direct) {
-    r->actor->entry.resource.source.generation++;
-    C(gh_se_voice_update(r->voices) != GH_VOICE_OK);
-    r->actor->entry.resource.source.generation--;
-  }
+  r->actor->entry.resource.source.generation++;
+  C(gh_se_voice_update(r->voices) != GH_VOICE_OK);
+  r->actor->entry.resource.source.generation--;
   uint8_t *p = r->actor->entry.object.view.bytes;
   const uint32_t state = word(p + 0x2f4);
   put(p + 0x2f4, 0);
@@ -110,7 +113,7 @@ static void r702_audio_case(r400_wake_rig *r, const gh_actor_motion_bindings *b,
 static void verify_r702_audio_run(gh_disc *disc, gh_enemy_actor *a)
 {
   const unsigned room = a->entry.b.work->room, dep = word(a->entry.object.view.bytes + 0x564);
-  C(room == 0x702 && (dep == 0x20d || dep == 0x224 || dep == 0x225 || dep == 0x228 || dep == 0x24d));
+  C(room == 0x702 && (dep == 0x201 || dep == 0x20d || dep == 0x224 || dep == 0x225 || dep == 0x228 || dep == 0x24d));
   gh_enemy_actor *old = malloc(sizeof(*old));
   uint8_t *p = a->entry.object.view.bytes, *raw = malloc(a->entry.object.view.size);
   C(old && raw);
@@ -202,7 +205,8 @@ static void verify_r702_audio_run(gh_disc *disc, gh_enemy_actor *a)
         C(rig.pcm > before);
       }
   } else {
-    const unsigned first = dep == 0x228 ? 0x3c4 : 0x13e8, last = dep == 0x228 ? 0x3ec : 0x13f0;
+    const int em01=a->entry.request.dependency_kind==0x201;
+    const unsigned first = em01 ? 0x3c4 : 0x13e8, last = em01 ? 0x3ec : 0x13f0;
     for (unsigned six_c = 0; six_c < 2; six_c++)
       for (unsigned row = first; row <= last; row += 8) {
         if (!six_c && row == 0x3e4)
@@ -229,7 +233,17 @@ static void verify_r702_audio_run(gh_disc *disc, gh_enemy_actor *a)
         C(rig.pcm > before);
       }
   }
-  if (dep == 0x228 && !(a->entry.request.flags & 1u)) {
+  if (a->entry.request.dependency_kind == 0x201) {
+    C(gh_r702_plain_binding(&b));
+    for (unsigned hot = 0; hot < 2; hot++) {
+      *a = *old;
+      memcpy(p, raw, a->entry.object.view.size);
+      a->entry.b.banks = rig.banks;
+      a->b.entry.banks = rig.banks;
+      const unsigned before = rig.pcm;
+      r702_audio_case(&rig, &b, 0x174, 0x11600, 10, 1, hot, 125);
+      C(rig.pcm - before == 14);
+    }
     static const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc};
     for (unsigned hot = 0; hot < 2; hot++)
       for (unsigned i = 0; i < 9; i++) {
@@ -256,6 +270,38 @@ static void verify_r702_audio_run(gh_disc *disc, gh_enemy_actor *a)
       "PASS R702 real EMS%u dep%X original C1 local PCM, C1/generation rejection, native deferred output and balanced bank owner\n",
       a->entry.request.entry_number, dep);
 }
+/* Plain EM1E uses 201 or 228. Both bind 174/178 or 174/17C,
+ * with the latter sequence at heat5. The 138/13C pair is a different row. */
+static void verify_r702_plain_combo(gh_enemy_actor *a)
+{
+  gh_actor_motion_bindings *b = &a->motion.motion.b;
+  uint8_t *p = a->entry.object.view.bytes;
+  C(a->entry.request.dependency_kind == 0x201 &&
+    word(p + 0x564) == (a->entry.request.dependency_flags & 1u ? 0x228u : 0x201u) &&
+    a->entry.initialize.model.occurrence == 2 && gh_r702_plain_binding(b));
+  const uint32_t state = word(p + 0x2f4);
+  const uint8_t phase = p[0x2f6], variant = p[0x2f7], mirror = p[0x17c3];
+  put(p + 0x2f4, 0x1600);
+  p[0x2f6] = p[0x2f7] = p[0x17c3] = 0;
+  const size_t motion = word(b->resource + 0x174), seq = word(b->resource + 0x178),
+               hot = word(b->resource + 0x17c), other = word(b->resource + 0x138),
+               other_seq = word(b->resource + 0x13c);
+  C(gh_r702_plain_combo_pair(b, motion, seq) && gh_r702_plain_combo_pair(b, motion, hot));
+  C(gh_r702_native_parameters(b, motion, seq, 0, 10, 0) &&
+    gh_r702_native_parameters(b, motion, hot, 0, 10, 0));
+  C(!gh_r702_plain_combo_pair(b, other, other_seq) &&
+    !gh_r702_native_parameters(b, other, other_seq, 0, 10, 0));
+  C(!gh_r702_native_parameters(b, motion, seq, 0, 3, 0) &&
+    !gh_r702_native_parameters(b, motion, seq, 0, 10, 2));
+  gh_actor_motion_bindings foreign = *b;
+  foreign.resource++;
+  C(!gh_r702_plain_combo_pair(&foreign, motion, seq));
+  put(p + 0x2f4, state);
+  p[0x2f6] = phase;
+  p[0x2f7] = variant;
+  p[0x17c3] = mirror;
+}
+
 static void verify_r702_audio_fixture(gh_disc *disc, const uint8_t *elf, size_t elf_bytes, unsigned room_id,
                                       unsigned kind, unsigned stamp)
 {
@@ -382,6 +428,8 @@ static void verify_r702_audio_fixture(gh_disc *disc, const uint8_t *elf, size_t 
     fprintf(stderr, "Entry R%X e%d pc%X stage%u\n", room_id, entered, native_enemy.frontier,
             native_enemy.stage);
   C(!entered && actor && native_enemy.stage == 13);
+  if(request.dependency_kind==0x201)
+    verify_r702_plain_combo(&native_enemy);
   verify_r702_audio_run(disc, &native_enemy);
   C(!gh_enemy_actor_shutdown_native(&native_enemy));
   C(!gh_scene_actors_reset_0012e800(&actors) && !gh_collision_scroll_mutation_release(&scroll) &&

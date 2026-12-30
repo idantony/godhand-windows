@@ -229,6 +229,7 @@ struct voice {
  uint8_t r301_step_detached;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_em0a_strike,sequence_em0a_recovery,sequence_local_slide;
+ uint8_t sequence_own_core;
  uint8_t sequence_heavy_turn,sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
  uint8_t registered_r408_ema3_death;uint32_t r408_ema3_death_handle;
  uint8_t sequence_player_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
@@ -6125,114 +6126,7 @@ static int r203_shield_wait_voice(const struct voice*v,const gh_sequence_sound_p
     c->motion.offset==w(r+0x13f0)&&c->sequence_offset==w(r+0x13f4);
 }
 
-/* EM48 program zero and its single alternate share a pitch range. */
-static int r400_square_voice(const struct voice *v, const gh_sequence_sound_proof *origin,
-                             const uint8_t *sample)
-{
-  const gh_actor_model *m = v->model;
-  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
-  if (origin || !e || !m->work || m->work->room != 0x400 || e->request.object_kind != 0x210 ||
-      e->request.entry_number || e->request.dependency_kind != 0x248 ||
-      e->initialize.model.occurrence != 1 || m != &e->initialize.model.model ||
-      !gh_enemy_entry_model_has_registered_resource(m) || !v->direct_request || !v->source_owner ||
-      v->part_index != -1 || v->variants != 1 || v->requested_program || v->requested_bank <= 0 ||
-      v->requested_bank != v->info.bank ||
-      (!v->registered_finite_voice &&
-       !gh_enemy_r400_square_sound_request(m, (const gh_motion_sound_request *)v->request_key)))
-    return 0;
-  const unsigned selected = (uint16_t)v->info.program;
-  const uint8_t *p = v->descriptor;
-  static const uint32_t offsets[] = {0x4590, 0x4f40};
-  if (selected >= 2 || w(p) != ((selected << 16) | (uint16_t)v->info.bank) ||
-      w(p + 4) != 0x02280000u + selected || w(p + 8) != 0x255 || w(p + 12) != 0x00200000u ||
-      w(p + 16) != 0x007f007fu || w(p + 20) != 0x005a0040u || w(p + 24) != 0x00c8ff38u ||
-      w(p + 28) != 0x10000 || w(p + 32) != (selected ? 0x10045u : 0x10145u) || w(p + 36) != 0x400u ||
-      w(p + 40) != 0xffffu || w(p + 44))
-    return 0;
-  return !sample || (w(sample) == offsets[selected] && w(sample + 4) == 11025u &&
-                     w(sample + 8) == 0x5fcb80ffu && !w(sample + 12));
-}
-
-/* EM48 strikes and both grab distances share local 4. The near grab
- * places another cue between local 6 and local 4, the far grab does not. */
-static int r400_strike_voice(const struct voice *v, const gh_sequence_sound_proof *origin,
-                             const uint8_t *sample)
-{
-  const gh_actor_model *m = v->model;
-  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
-  if (!e || !m->work || m->work->room != 0x400 || m != &e->initialize.model.model ||
-      !gh_enemy_stage4_is_cem00_entry(&e->request, 0x400) || e->request.object_kind != 0x210 ||
-      e->initialize.model.occurrence != 1 || !gh_enemy_entry_model_has_registered_resource(m) ||
-      m->root.bytes != e->object.view.bytes || m->root.size < 0x186c || v->direct_request ||
-      !v->source_owner || v->part_index != -1 || v->requested_bank <= 0 ||
-      v->requested_bank != v->info.bank)
-    return 0;
-  const int grab = v->requested_program == 6;
-  if (grab ? (v->variants || v->info.program != 6)
-           : (v->requested_program != 4 || v->variants != 1 || v->info.program < 4 || v->info.program > 5))
-    return 0;
-  const uint8_t *p = m->root.bytes;
-  int32_t key = 0;
-  unsigned model;
-  if (!gh_enemy_r400_em10_model(&e->request, w(p + 0x564), &model) ||
-      model != e->initialize.model.occurrence || !e->b.banks ||
-      gh_enemy_se_normalize_002cb3a8(e->b.banks, (int32_t)w(p + 0x564), &key) || key != 0x248 ||
-      h(p + 0x640) != e->request.entry_number || p[0x1650] || p[0x1651] != e->request.entry_number ||
-      w(p + 0x1644) != e->request.flags || w(p + 0x1648) != e->request.dependency_kind ||
-      w(p + 0x164c) != e->request.dependency_flags)
-    return 0;
-  if (origin) {
-    const gh_actor_motion *c = m->motion_owner;
-    const gh_object_view *r = &e->resource;
-    if (!c || !c->bound || !c->complete || !c->sequence_valid || c->b.model != m ||
-        c->b.resource != r->bytes || c->b.resource_bytes != r->file_extent || r->file_extent < 0x1170 ||
-        c->motion.bytes != r->bytes || p[0x17c3] > 1 ||
-        c->flags != 2u * p[0x17c3] || !gh_actor_motion_matches_enemy_call(e, c, 2, 1, 0) ||
-        v->request_key != &c->pending_sound || origin->model != m || origin->resource != r->bytes ||
-        origin->sequence_offset != c->sequence_offset || origin->source_bank != 1 ||
-        origin->source_program != v->requested_program || origin->source_flags || origin->variations ||
-        origin->record_index > 2)
-      return 0;
-    const unsigned rows[] = {0x1134, 0x114c, 0x1158, 0x1164, 0x1460, 0x1494};
-    const uint8_t frames[] = {10, 12, 6, 14, 25, 2};
-    unsigned frame = 0;
-    for (unsigned i = 0; i < 6; i++) {
-      size_t row = rows[i];
-      /* 2326A0 reuses just 1134 and 1158 from the normal melee set. */
-      const int wide = w(p + 0x2f4) == 0x14500u && (row == 0x1134 || row == 0x1158);
-      if (r->file_extent < row + 12 || (!wide && w(p + 0x2f4) != (i < 4    ? 0x11500u
-                                                                  : i == 4 ? 0x14b00u
-                                                                           : 0x1014b00u)))
-        continue;
-      if (c->motion.offset != w(r->bytes + row) ||
-          (c->sequence_offset != w(r->bytes + row + 4) && c->sequence_offset != w(r->bytes + row + 8)))
-        continue;
-      if (grab)
-        frame = i >= 4 && !origin->record_index ? (i == 4 ? 1 : 21) : 0;
-      else if (i >= 4)
-        frame = origin->record_index == (i == 4 ? 2u : 1u) ? frames[i] : 0;
-      else
-        frame = !origin->record_index ? frames[i] : i == 3 && origin->record_index == 1 ? 30 : 0;
-    }
-    if (!frame || memcmp(c->pending_sound.sequence_record,
-                         (const uint8_t[]){(uint8_t)frame, 0, (uint8_t)v->requested_program, 0, 0, 0, 0, 0,
-                                           1, 0, 0, 0},
-                         12))
-      return 0;
-  } else if (!v->registered_finite_voice)
-    return 0;
-  const uint8_t *desc = v->descriptor;
-  const unsigned id = v->info.program - 4;
-  static const uint32_t offsets[] = {0x2560, 0x3070, 0x38c0};
-  if (w(desc) != (((4u + id) << 16) | (uint16_t)v->info.bank) || w(desc + 4) != 0x022a0003u + id ||
-      w(desc + 8) != 0x250 || w(desc + 12) != 0x00200000u || w(desc + 16) != 0x007f007fu ||
-      w(desc + 20) != 0x005a0040u || w(desc + 24) != 0x00c8ff38u || w(desc + 28) != 0x60000u ||
-      w(desc + 32) != (id ? 0x10085u : 0x10185u) || w(desc + 36) != 0x400u || w(desc + 40) != 0xffffu ||
-      w(desc + 44))
-    return 0;
-  return !sample || (w(sample) == offsets[id] && w(sample + 4) == 11025u && w(sample + 8) == 0x5fcb80ffu &&
-                     !w(sample + 12));
-}
+#include "se_voice_r400_combat.inc"
 #include "se_voice_r701_arrival.inc"
 #include "se_voice_r402_md0.inc"
 #include "se_voice_r402_recovery.inc"
@@ -6343,6 +6237,22 @@ static int r101_em0f64_sequence_voice(const struct voice *v)
 #include "se_voice_r804_locomotion.inc"
 #include "se_voice_r702_arrival.inc"
 #include "se_voice_r702_ordinary.inc"
+#include "game_actor_motion_r701_melee.h"
+
+/* gh_actor_motion_sequence_sound_proof already checked the pending
+ * record byte-for-byte in its registered SEQ. Keep the authored timing,
+ * the pre-remap bank (AA can resolve to local 17), and the issued clip.
+ * Never select another SEQ from the actor's current Heat at playback. */
+static int issued_melee_cue(const gh_actor_motion *m, const gh_sequence_sound_proof *o, unsigned program,
+                            unsigned bank)
+{
+  const uint8_t *record = m->pending_sound.sequence_record;
+  const float frame = (float)h(record);
+  return o && o->record_index == m->sequence_index && !o->source_flags && !o->variations &&
+         o->source_program == program && o->source_bank == bank && h(record + 2) == program &&
+         !w(record + 4) && (w(record + 8) & ~0x8000u) == bank && frame <= m->sequence_time &&
+         m->sequence_time < frame + m->sequence_window;
+}
 #include "se_voice_r702_md2_melee.inc"
 #include "se_voice_r700_em24_0d.inc"
 #include "se_voice_r702_em24_melee.inc"
@@ -15052,6 +14962,18 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    }
    if(v->sequence_core_ae||v->sequence_core_aa||v->sequence_core_a0||v->sequence_core_attack||v->sequence_core_turn||v->sequence_landing_impact)
     v->sequence_resource=origin->resource;
+   /* Fixed CORE descriptors also outlive the C1 which requested them.
+    * Retain the issuing resource epoch for own, registered enemy clips.
+    * Borrowed and detached voices have independent lifetime contracts. */
+   if ((v->sequence_core_attack || v->sequence_core_turn) && part == -1 &&
+       gh_enemy_entry_model_is_registered(model) &&
+       model->enemy_entry->resource.bytes == origin->resource &&
+       model->enemy_entry->resource.file_extent == origin->resource_bytes && model->motion_owner &&
+       !model->motion_owner->b.borrowed_resource_owner) {
+     v->sequence_own_core = 1;
+     v->finite_source = model->enemy_entry->resource.source;
+     v->finite_source_known = 1;
+   }
   }
   if (resolved_origin && part == -1 && origin && program == origin->source_program &&
       default_recovery_record(origin) && gh_enemy_entry_model_is_registered(model) &&
@@ -16667,6 +16589,11 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
   return unsupported(s,0x2ce588);
  if(v->registered_recoil_sequence&&v->info.pending&&!registered_recoil_sequence(s,v))
   return unsupported(s,0x2ce588);
+ if (v->sequence_own_core && v->info.pending && v->model &&
+     (!v->finite_source_known || !gh_enemy_entry_model_is_registered(v->model) ||
+      v->sequence_resource != v->model->enemy_entry->resource.bytes ||
+      !same_finite_source(&v->finite_source, &v->model->enemy_entry->resource.source)))
+   return unsupported(s, 0x2ce588);
  if(v->registered_finite_voice&&v->info.pending&&!registered_finite_voice_profile(s,v,NULL))
   return unsupported(s,0x2ce588);
  /* Actual detach captures the position and releases the model after PCM is

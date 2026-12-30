@@ -298,7 +298,6 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
      * dep215 falls through 21FF40 (138, default second hit at 220FF8). */
     const int twin=registered_arena_boss_owner(s,p)&&!p[0x2f7]&&p[0x17c3]<=1&&
         !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers);
-    const int boss=twin&&dependency==0x214;
     const int shield_combo=r203_held_shield(s,p)&&positive_hp(p)&&!p[0x2f7]&&p[0x17c3]<=1;
     if(shield_combo&&p[0x2f6]&&!gh_r203_shield_combo_pair(motion))return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
     const int north=r100_west_em00_patrol(work,p)&&!p[0x2f7];
@@ -345,27 +344,11 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
                 put(p + 0x5f0, 55);
               put(p + 0x5f8, single ? 0 : 1);
               put(p + 0x604, 0x42200000u);
-            } else {
-              put(p + 0x5f0, em79_combo ? 100 : r104 ? 70 : 50);
-              stamp19_attack_parameters(p, em79_combo ? 10 : r104 ? 30 : 5, 0, em79_combo ? 0x37 : 0x3d);
-              put(p + 0x1888, r104 ? 40 : 10);
-              put(p + 0x188c, (em79_combo || r104 || west_6c4 || (r205_combo&&dependency==0x229)) ? 0x3e : 0x37);
-              if (r104) {
-                const unsigned heat=heat_category(s);
-                uint32_t draw=0;
-                if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(heat>1&&gh_game_mt_next_0030f348(&enemy->b.entry.init->random,&draw))
-                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                /* Original dep0250 selects 19C0 on bit one, otherwise 19C4. */
-                s->substate67_phase=(draw&1u)?4:8;
-                put(p+0x187c,1);
-                put_half(p+0x1880,0x28);
-                put(p+0x1890,1);
-                put_half(p+0x1894,0x28);
-              }
-              if (r205_combo) {
-                put(p + 0x5f0, dependency == 0x228 ? 90u : 50u);
-                put(p + 0x1884, dependency == 0x228 ? 8u : 0u);
+            } else if (r300_combo || em1f_combo || shield_combo) {
+              /* 2206D8 dispatches on the other hand and distance. */
+              if (shield_combo) {
+                put(p + 0x5f0, 50);
+                write_attack_pair(p, (gh_combo_hit){5, 0, 0x3d, -1, 0}, (gh_combo_hit){10, 0, 0x37, -1, 0});
               }
               if (r300_combo) {
                 const unsigned heat = heat_category(s);
@@ -398,10 +381,6 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
               put(p + 0x1890, 0);
               put_half(p + 0x1894, 0xf0);
             }
-            if(boss){
-                put(p+0x1890,0);
-                put_half(p+0x1894,0xf6);
-            }
             if (shield_combo) {
               const unsigned heat = heat_category(s);
               if (!heat)
@@ -424,26 +403,18 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
                 put_half(p + 0x1894, 0xf5);
               }
             }
-            if (deck_combo) {
+            } else {
+              gh_combo_opening opening;
               const unsigned heat = heat_category(s);
-              if (!heat || heat > 5)
+              if (!heat)
                 return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
-              unsigned row = dependency == 0x24b ? 0x724 : 0x6c4;
-              if (dependency == 0x22a) {
-                uint32_t draw;
-                if (gh_game_mt_next_0030f348(&enemy->b.entry.init->random, &draw))
-                  return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-                if (!(draw & 1u))
-                  row = 0x700;
-              }
-              s->reaction_resource_offset = row;
-              s->substate67_phase = heat == 5 ? 8 : 4;
-              put(p + 0x5f0, row == 0x700 ? 75 : 50);
-              if (row == 0x700) {
-                put(p + 0x1874, 10);
-                put(p + 0x1878, 0x37);
-              }
-            }
+              if (!gh_enemy_combo_opening_0021fef8(s->elf, s->elf_bytes, dependency, heat,
+                                                   &enemy->entry.b.init->random, &opening))
+                return stop(s, 0x21ff30, GH_ACTOR_MOTION_UNSUPPORTED);
+              s->reaction_resource_offset = opening.motion;
+              s->substate67_phase = opening.sequence == opening.motion + 4 ? 4 : 8;
+              put(p + 0x5f0, opening.ticks);
+              write_attack_pair(p, opening.hit[0], opening.hit[1]);
             }
             put(p+0x5fc,0);
             s->substate67_stage=MOTION;
@@ -455,20 +426,11 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
         if(!call->active){
             const unsigned heat=heat_category(s);
             if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-            const size_t row = (r300_combo||deck_combo||native16) ? s->reaction_resource_offset
-                               : em79_combo                   ? 0x2024
-                               : (em1f_combo || shield_combo) ? s->reaction_resource_offset
-                               : r104                         ? 0x19bc
-                               : boss                         ? 0x1b24
-                               : r205_combo                   ? (dependency==0x228?0x174:0x6c4)
-                               : west_6c4                     ? 0x6c4
-                                                              : 0x138;
-            const size_t sequence =
-                deck_combo ? (row == 0x700 && s->substate67_phase == 8 ? 0x6cc : row + s->substate67_phase)
-                           : row + ((r300_combo || native16 || em1f_combo || r104) ? s->substate67_phase
-                                    : heat == 5          ? 8
-                                                         : 4);
+            const size_t row=s->reaction_resource_offset;
+            const size_t seq_delta=shield_combo?(heat==5?8:4):s->substate67_phase;
+            const size_t sequence=row==0x700&&seq_delta==8?0x6cc:row+seq_delta;
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+12||
+               !row||(seq_delta!=4&&seq_delta!=8)||resource->file_extent<sequence+4||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x21ff40,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
@@ -890,10 +852,7 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
             /* 221D7C, 221E10, 221E94 select by the attached object's kind. */
             const uint16_t cue=equipped==0x362?0x112:
                 (scene||equipped==0x363||equipped==0x3b7)?0x11d:0x111;
-            put(p+0x1870,0x13);put(p+0x1874,20);put(p+0x1878,0x3a);
-            put(p+0x187c,0);put_half(p+0x1880,cue);
-            put(p+0x1884,0x12);put(p+0x1888,40);put(p+0x188c,0x3b);
-            put(p+0x1890,0);put_half(p+0x1894,cue);
+            write_attack_pair(p,(gh_combo_hit){20,0x13,0x3a,0,cue},(gh_combo_hit){40,0x12,0x3b,0,cue});
             put(p+0x5fc,0);
             s->reaction_resource_offset=0x4c0;
             s->substate67_stage=ARMED_MOTION;
@@ -948,26 +907,14 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
         else if (row == 0x498 && equipped == 0x368 && gh_r301_cannon_armed_resource(&motion->b)) {
           /*233830:2609A8(power60,shape19,effect3B,bank0,program111).*/
           put(p + 0x5f0, 20);
-          for (unsigned offset = 0x1870; offset <= 0x1884; offset += 0x14) {
-            put(p + offset, 0x13);
-            put(p + offset + 4, 60);
-            put(p + offset + 8, 0x3b);
-            put(p + offset + 12, 0);
-            put_half(p + offset + 16, 0x111);
-          }
+          const gh_combo_hit hit={60,0x13,0x3b,0,0x111};
+          write_attack_pair(p,hit,hit);
           s->substate67_stage = ARMED_EFFECT;
         } else {
           put(p + 0x5f0, 20);
-          for (unsigned offset = 0x1870; offset <= 0x1884; offset += 0x14) {
-            put(p + offset, 0x12);
-            put(p + offset + 4, row == 0x474 ? 60 : 40);
-            put(p + offset + 8, row == 0x474 ? 0x3b : 0x3a);
-            put(p + offset + 12, 0);
-            put_half(p + offset + 16, equipped == 0x361    ? 0x140
-                                      : equipped == 0x362  ? 0x141
-                                      : (equipped || scene) ? 0x142
-                                                           : 0x140);
-          }
+          const unsigned cue=equipped==0x361?0x140:equipped==0x362?0x141:0x142;
+          const gh_combo_hit hit={row==0x474?60:40,0x12,row==0x474?0x3b:0x3a,0,cue};
+          write_attack_pair(p,hit,hit);
           s->substate67_stage = ARMED_EFFECT;
         }
     }

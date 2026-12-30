@@ -86,39 +86,14 @@ static int r702_em24_melee_voice(const struct voice *v, const gh_sequence_sound_
       o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
       o->source_flags || o->variations || o->bank != (core ? 0 : 1) || o->program != v->requested_program)
     return 0;
-  const unsigned source = base == 17 ? 0xaa : base;
-  const uint8_t *record = m->pending_sound.sequence_record;
-  if (o->source_program != source || o->source_bank != ((base == 17 || core) ? 0 : 1) ||
-      h(record + 2) != source || w(record + 4))
+  if (!issued_melee_cue(m, o, base == 17 ? 0xaa : base, base == 17 || core ? 0 : 1))
     return 0;
-  static const struct {
-    uint16_t row, frame;
-    uint8_t index, program, hot;
-    uint32_t tail;
-  } records[] = {
-      {0x1624,1,1,4,0,1},{0x1634,2,0,6,0,1},
-      {0x15f8, 9, 0, 4, 0, 1},         {0x15f8, 15, 1, 0x83, 0, 0},    {0x15f8, 9, 0, 4, 1, 1},
-      {0x15f8, 15, 1, 0x83, 1, 0},     {0x1604, 13, 0, 6, 0, 1},       {0x1604, 15, 1, 0x84, 0, 0},
-      {0x1604, 11, 0, 4, 1, 1},        {0x1604, 15, 1, 0x84, 1, 0},    {0x518, 5, 0, 0x8d, 0, 0},
-      {0x518, 2, 1, 4, 0, 1},          {0x518, 25, 2, 6, 0, 1},        {0x518, 29, 3, 0x1d, 0, 0},
-      {0x518, 61, 4, 0x8d, 0, 0},      {0x50c, 6, 0, 6, 0, 1},         {0x50c, 20, 1, 0x8d, 0, 0},
-      {0x50c, 6, 0, 6, 1, 1},          {0x50c, 20, 1, 0x8d, 1, 0},     {0x1610, 2, 0, 0x6, 0, 0x1u},
-      {0x1610, 19, 1, 0x4, 0, 0x1u},   {0x1610, 39, 2, 0x4, 0, 0x1u},  {0x1610, 59, 3, 0x4, 0, 0x1u},
-      {0x1610, 6, 4, 0x8d, 0, 0x0u},   {0x1610, 19, 5, 0x83, 0, 0x0u}, {0x1610, 40, 6, 0x83, 0, 0x0u},
-      {0x1610, 60, 7, 0x83, 0, 0x0u},  {0x1610, 30, 8, 0x8d, 0, 0x0u}, {0x1610, 50, 9, 0x8d, 0, 0x0u},
-      {0x1610, 72, 16, 0x8d, 0, 0x0u}, {0x1610, 2, 0, 0x6, 1, 0x1u},   {0x1610, 19, 1, 0x4, 1, 0x1u},
-      {0x1610, 39, 2, 0x4, 1, 0x1u},   {0x1610, 59, 3, 0x4, 1, 0x1u},  {0x1610, 6, 4, 0x8d, 1, 0x0u},
-      {0x1610, 19, 5, 0x83, 1, 0x0u},  {0x1610, 40, 6, 0x83, 1, 0x0u}, {0x1610, 60, 7, 0x83, 1, 0x0u},
-      {0x1610, 30, 8, 0x8d, 1, 0x0u},  {0x1610, 50, 9, 0x8d, 1, 0x0u}, {0x1610, 72, 16, 0x8d, 1, 0x0u},
-      {0x18c4, 5, 0, 0x8d, 0, 0x0u},   {0x18c4, 13, 1, 0x82, 0, 0x0u}, {0x18c4, 13, 2, 0x4, 0, 0x1u},
-      {0x18c4, 44, 3, 0x8d, 0, 0x0u},  {0x18c4, 5, 0, 0x8d, 1, 0x0u},  {0x18c4, 13, 1, 0x82, 1, 0x0u},
-      {0x18c4, 13, 2, 0x4, 1, 0x1u},   {0x18c4, 44, 3, 0x8d, 1, 0x0u}, {0x18d0, 3, 0, 0x4, 0, 0x1u},
-      {0x18d0, 7, 1, 0x82, 0, 0x0u},   {0x18d0, 3, 0, 0x4, 1, 0x1u},   {0x18d0, 7, 1, 0x82, 1, 0x0u}};
-  for (unsigned i = 0; i < sizeof(records) / sizeof(*records); i++)
-    if (records[i].program == source && records[i].index == o->record_index &&
-        records[i].frame == h(record) && records[i].tail == w(record + 8) &&
-        m->motion.offset == w(r + records[i].row) &&
-        m->sequence_offset == w(r + records[i].row + 4 + 4 * records[i].hot))
-      return 1;
-  return 0;
+  const size_t clip = m->motion.offset, seq = m->sequence_offset;
+  if (combo)
+    return 1; /* gh_r202_escort_combo checked the issued phase and its pair. */
+  if (jump)
+    return gh_r700_em24_0c_parameters(&m->b, clip, seq, 0, m->blend_frames, m->flags);
+  if (!gh_r702_em24_binding(&m->b) && !hold)
+    return gh_r701_melee_parameters(&m->b, clip, seq, 0, m->blend_frames, m->flags);
+  return gh_r702_native_parameters(&m->b, clip, seq, 0, m->blend_frames, m->flags);
 }

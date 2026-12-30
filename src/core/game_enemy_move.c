@@ -13812,15 +13812,27 @@ static gh_actor_motion_status start_melee_tracking(gh_enemy202_move *s, uint8_t 
   return GH_ACTOR_MOTION_OK;
 }
 
+/* 2609A8 publishes both halves. 2609E0 and 2609F8 publish one
+ * each. Cue is a halfword, the remaining two bytes are not ours. */
+static void write_attack_hit(uint8_t *row, gh_combo_hit hit)
+{
+  put(row, hit.shape);
+  put(row + 4, hit.power);
+  put(row + 8, hit.kind);
+  put(row + 12, (uint32_t)hit.bank);
+  put_half(row + 16, (uint16_t)hit.cue);
+}
+
+static void write_attack_pair(uint8_t *p, gh_combo_hit first, gh_combo_hit second)
+{
+  write_attack_hit(p + 0x1870, first);
+  write_attack_hit(p + 0x1884, second);
+}
+
 static void stamp19_attack_parameters(uint8_t *p,unsigned power,unsigned shape,unsigned kind)
 {
-    for(unsigned offset=0x1870;offset<=0x1884;offset+=0x14){
-        put(p+offset,shape);
-        put(p+offset+4,power);
-        put(p+offset+8,kind);
-        put(p+offset+12,UINT32_MAX);
-        put_half(p+offset+16,0);
-    }
+    const gh_combo_hit hit={power,shape,kind,-1,0};
+    write_attack_pair(p,hit,hit);
 }
 
 static int r102_armed_em27(const gh_enemy_actor *enemy,const uint8_t *p)
@@ -14159,6 +14171,137 @@ static int registered_armed_md1(const gh_enemy202_move *s, const uint8_t *p)
 }
 #include "game_enemy_move_attack_area_00260b30.inc"
 
+/* 437980 selects code, not a room or spawn. The common 2609E0 and
+ * 2609F8 calls write one side each. 2609A8 writes the same hit twice.
+ * A switch target that needs an attached shield or another state
+ * machine does not inherit the default branch. */
+int gh_enemy_combo_opening_0021fef8(const void *elf, size_t bytes, unsigned runtime_kind, unsigned heat,
+                                    gh_game_mt *random, gh_combo_opening *out)
+{
+  uint32_t target, draw = 0;
+  if (!out || !random || !heat || heat > 5 ||
+      !dependency_target(elf, bytes, runtime_kind, 0x200, 0x7f, 0x437980, 0x21ff40, &target))
+    return 0;
+  gh_combo_opening opening = {
+      .motion = 0x138, .ticks = 50, .hit = {{5, 0, 0x3d, -1, 0}, {10, 0, 0x37, -1, 0}}};
+  gh_combo_hit *first = &opening.hit[0], *second = &opening.hit[1];
+  /* 2201A0 shares three existing configurations. Its fourth is
+     * the same 700 variant as the alternate arm of 2204E8. */
+  const int four_way = target == 0x2201a0;
+  if (four_way) {
+    static const uint32_t presets[] = {0x21ff40, 0x220408, 0x2200c0, 0x2204e8};
+    if (gh_game_mt_next_0030f348(random, &draw))
+      return 0;
+    target = presets[draw & 3u];
+  }
+  switch (target) {
+  case 0x21ff40:
+    break;
+  case 0x21ffb0:
+    opening.sequence = 0x13c;
+    break;
+  case 0x220dcc:
+    opening.motion = 0x1f00;
+    opening.sequence = 0x1f04;
+    *first = *second = (gh_combo_hit){5, 0, 0x3d, 0, 0xf0};
+    break;
+  case 0x221480: {
+    static const uint8_t tracking[] = {75, 80, 110, 95};
+    if (gh_game_mt_next_0030f348(random, &draw))
+      return 0;
+    opening.motion = 0x3b60 + 12 * (draw & 3u);
+    opening.ticks = tracking[draw & 3u];
+    *first = *second = (gh_combo_hit){30, 0, 0x37, -1, 0};
+    break;
+  }
+  case 0x21fffc:
+  case 0x221620:
+    opening.motion = target == 0x21fffc ? 0x174 : 0x3c38;
+    if (target == 0x21fffc)
+      opening.ticks = 60;
+    else
+      *first = (gh_combo_hit){30, 0, 0x37, -1, 0};
+    *second = *first;
+    break;
+  case 0x220050:
+  case 0x2200c0:
+    opening.motion = target == 0x220050 ? 0x174 : 0x168;
+    opening.ticks = target == 0x220050 ? 90 : 60;
+    second->shape = target == 0x220050 ? 8 : 9;
+    break;
+  case 0x220130:
+    opening.motion = 0x1ec;
+    opening.sequence = 0x1f4;
+    opening.ticks = 100;
+    *first = (gh_combo_hit){10, 9, 0x37, -1, 0};
+    second->shape = 8;
+    break;
+  case 0x220388:
+    opening.motion = 0x1b24;
+    second->bank = 0;
+    second->cue = 0xf6;
+    break;
+  case 0x220408:
+  case 0x220478:
+  case 0x2204e8:
+  case 0x2205d4:
+  case 0x220f1c:
+  case 0x22100c:
+  case 0x221684:
+    opening.motion = 0x6c4;
+    second->kind = 0x3e;
+    if (target == 0x2204e8) {
+      if (!four_way && gh_game_mt_next_0030f348(random, &draw))
+        return 0;
+      if (four_way || !(draw & 1u)) {
+        opening.motion = 0x700;
+        /* 220590 reuses the alternate 6C4 sequence. */
+        if (heat == 5)
+          opening.sequence = 0x6cc;
+        opening.ticks = 75;
+        *first = (gh_combo_hit){10, 0, 0x37, -1, 0};
+      }
+    } else if (target == 0x2205d4)
+      opening.motion = 0x724;
+    else if (target == 0x220f1c || target == 0x22100c) {
+      opening.motion = 0x15e4;
+      if (target == 0x22100c) {
+        first->bank = second->bank = 0;
+        first->cue = second->cue = 0xf0;
+      }
+    } else if (target == 0x221684) {
+      opening.motion = 0x2024;
+      opening.ticks = 100;
+      *first = (gh_combo_hit){10, 0, 0x37, -1, 0};
+    }
+    break;
+  case 0x220e0c:
+  case 0x220e88: {
+    const int heavy = target == 0x220e88;
+    if (heat > 1 && gh_game_mt_next_0030f348(random, &draw))
+      return 0;
+    opening.motion = 0x19bc;
+    opening.sequence = ((draw & 1u) != 0) == heavy ? 0x19c4 : 0x19c0;
+    opening.ticks = 70;
+    *first = (gh_combo_hit){heavy ? 60 : 30, 0, 0x3d, 1, 0x28};
+    *second = (gh_combo_hit){heavy ? 80 : 40, 0, 0x3e, 1, 0x28};
+    break;
+  }
+  case 0x220f8c:
+    opening.motion = 0x3a64;
+    first->kind = 0x37;
+    second->shape = 3;
+    second->kind = 0x3c;
+    break;
+  default:
+    return 0;
+  }
+  if (!opening.sequence)
+    opening.sequence = opening.motion + (heat == 5 ? 8 : 4);
+  *out = opening;
+  return 1;
+}
+
 /* 222448 always computes the rank bonus first. The switch may discard
  * that value, but never refunds the random draw that produced it. */
 int gh_enemy_combo_repetitions_00222448(const void *elf, size_t bytes, unsigned runtime_kind, unsigned heat,
@@ -14382,8 +14525,8 @@ static int registered_em27_resource_owner(const gh_enemy202_move *s,const uint8_
     resource->file_extent<=resource->size&&s->runtime.motion->b.resource_bytes==resource->file_extent;
 }
 
-/* Original201 underflows437750 and437980 into21FF40. Keep the
- * actual MD0 chase receipt until138 is bound, then retain that C1. */
+/* The entry chase and the issued 21FFFC/220050 combo are separate calls.
+ * Revalidate a pending call against the selected sequence even if heat changes. */
 static int r702_plain_combo16_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
@@ -14400,14 +14543,12 @@ static int r702_plain_combo16_owner(const gh_enemy202_move *s, const uint8_t *p)
   const unsigned stage = s->substate67_stage;
   if ((stage >= 5 && stage <= 38) || p[0x2f6])
     return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-           m->motion.offset == word(m->b.resource + 0x138) &&
-           (m->sequence_offset == word(m->b.resource + 0x13c) ||
-            m->sequence_offset == word(m->b.resource + 0x140));
+           gh_r702_plain_combo_pair(&m->b,m->motion.offset,m->sequence_offset);
   if (half(p + 0x2f4) != 0x1600 || (stage && stage != 200))
     return 0;
   if (stage == 200 && s->substate67_motion.active && !s->substate67_motion.complete)
-    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, 0x138,
-                                                      heat_category(s) == 5 ? 0x140 : 0x13c, 0, 10,
+    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, 0x174,
+                                                      s->substate67_phase == 8 ? 0x17c : 0x178, 0, 10,
                                                       2u * p[0x17c3], 1);
   return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
          (bound_recovery_row(s, 0xb8) || bound_recovery_row(s, 0xc0)) && !m->step_stage &&
