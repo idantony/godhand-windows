@@ -474,3 +474,40 @@ and the reloaded file by content. Record the actual input and asynchronous
 movie and sound timing once. Reuse it for fast comparisons. Never extend a
 recorded-input claim into a generated suffix or claim a victory from a
 bounded fight.
+
+### Compile a shared implementation once during preview
+
+When C tests include the same implementation directly, measure cold compile
+time separately from test execution. Use `scripts/fixture-batches.py` for a
+reviewed group of drivers in one directory. Keep an ordinary independent
+build for integration. A preview has its own evidence and temporary files.
+
+1. Compare compiler flags and the full link command. Expand response files
+   and call `link_signature(arguments, fixture_object, output)`. Group by
+   compiler flags, signature and common implementation. A different audio
+   adapter or changed path mapping requires a separate group.
+2. Pass `render` a list of `(label, relative_path, source_text, signature)`
+   with both compiler and linker identities in the signature. List reviewed
+   local names in `names` and helpers that share their name with a data
+   member in `functions`. Only use the latter for definitions and direct
+   calls. Check header guards, file-local declarations and macro scope.
+3. Stage the returned source at the first driver's location in the preview
+   overlay. Compile and link once. Launch a fresh process per case with the
+   label before its usual arguments. The generated dispatcher removes the
+   label before entering the test. Compare exit codes and raw output with
+   independent runs on the same inputs. Split a group if compatibility or
+   equivalence is uncertain. Keep recording and hardware test policies intact.
+
+Example for two reviewed drivers whose local helper `running()` coexists
+with a field named `running` in the implementation.
+
+```python
+helpers = runpy.run_path(str(scripts / "fixture-batches.py"))
+identity = (tuple(compile_flags), helpers["link_signature"](link_args, obj, exe))
+# Check the second driver's identity independently before rendering.
+assert identity == other_identity
+text = helpers["render"](
+    [("first", first_path, first_source, identity),
+     ("second", second_path, second_source, other_identity)],
+    names=("load", "check", "loader"), functions=("running",))
+```
