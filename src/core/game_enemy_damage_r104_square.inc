@@ -54,6 +54,16 @@ static int r104_front_clip(const gh_actor_motion *m, const uint8_t *p)
           (m->motion.frames == 91 &&
            arena_motion_sample_pair(m, p, 0x9d8, 0x9dc, 2, 2u * p[0x17c3], 0, 0)));
 }
+/* The opening wait can be interrupted before 26314C enables the
+ * attack selector. The next light or heavy recoil still owns its C1.
+ * These two fields change together. Neither is the superarmor bit. */
+static int r104_recoil_mode(const uint8_t *p)
+{
+  const unsigned behavior = word(p + 0x16d0), status = word(p + 0x16d4);
+  return (behavior == 0x24000002u && status == 0x1000u) ||
+         (behavior == 0x24200002u && status == 0x08001000u);
+}
+
 static int r104_front_take_call(const gh_enemy_actor *enemy, const uint8_t *p)
 {
   return r104_front_take_sample(enemy, p, 0);
@@ -70,8 +80,7 @@ static int r104_front_take_sample(const gh_enemy_actor *enemy, const uint8_t *p,
    * Only the issued action can set the next move's brace. */
   const unsigned next = word(p + 0x2f4);
   const int prebind = !replacement && (next == 0x2100u || next == 0x4500u);
-  return (recoil || prebind || replaced) && word(p + 0x16d0) == 0x24200002u &&
-         word(p + 0x16d4) == 0x08001000u && r104_front_clip(m, p);
+  return (recoil || prebind || replaced) && r104_recoil_mode(p) && r104_front_clip(m,p);
 }
 /* Entry and paid consumers keep the prior debit. Only the actual28FB88
  * consumer may use20A524's intervening17AC=currentHP snapshot. */
@@ -143,9 +152,18 @@ static int r104_released_ranged_sample(const gh_actor_motion *m, const uint8_t *
 static int r104_issued_attack_sample(const gh_enemy_actor *, const uint8_t *);
 static int r104_critical_melee_sample(const gh_enemy_actor *, const uint8_t *, int give19);
 
+/* 23BF50 and 23CDB0 bind the same wait table. 20A178 does not
+ * reject a wait for the 8000 behavior bit. Validate the live call and
+ * its sampled SEQ independently of the subsequent HP branch. */
+static int r104_wait_action(uint32_t state)
+{
+  return state == 0x16b00u || state == 0x16c00u;
+}
+
 static int r104_attack_window(const gh_actor_motion *m, const uint8_t *p)
 {
-  return !(word(p + 0x16d0) & 0xe020u) && !(word(p + 0x16d4) & 0x04080040u) && p[0x17b9] == 2 &&
+  const unsigned blocked=r104_wait_action(word(p+0x2f4))?0x6020u:0xe020u;
+  return !(word(p + 0x16d0) & blocked) && !(word(p + 0x16d4) & 0x04080040u) && p[0x17b9] == 2 &&
          p[0x17ba] == 2 && p[0x17bb] == 1 && p[0x17bc] == 2 && p[0x17bd] == 2 &&
          isfinite(number(p + 0x1740)) && number(p + 0x1740) <= 0 && isfinite(number(p + 0x1734)) &&
          number(p + 0x1734) <= 0 && m->sequence_time >= 0 && m->sequence_time < m->motion.frames;
@@ -442,11 +460,19 @@ static int r104_idle_square_sample(const gh_enemy_actor *enemy, const uint8_t *p
   return r104_issued_idle(&enemy->motion.motion, p);
 }
 
+/* The close draw in the dep250 attack table publishes one of these two selectors
+ * before either 21A538 or 21FD50 binds a new motion. Both the guard
+ * and light recoil can still receive a hit on the outgoing sample. */
+static int r104_pending_melee(uint32_t state)
+{
+  return state == 0x1500u || state == 0x1600u;
+}
+
 static int r104_light_square_action(uint32_t state)
 {
   /* 24CEC8 recovery can already have selected evade, short attack
    * or follow-up before that action binds its own clip. */
-  return state == 0x10001u || state == 0x01000a00u || state == 0x1500u || state == 0x1600u;
+  return state == 0x10001u || state == 0x01000a00u || r104_pending_melee(state);
 }
 
 /* 24C658 selects the light front recoil with one draw. 24CEC8 can
@@ -455,8 +481,8 @@ static int r104_light_square_action(uint32_t state)
 static int r104_light_square_sample(const gh_actor_motion *m, const uint8_t *p, int debit_ready)
 {
   const unsigned state = word(p + 0x2f4), seq = half(p + 0x3ac), mirror = 2u * p[0x17c3];
-  if ((!r104_light_square_action(state) && state != 2) || word(p + 0x16d0) != 0x24200002u ||
-      word(p + 0x16d4) != 0x08001000u || !gh_actor_motion_r104_wall_call(m, 2))
+  if ((!r104_light_square_action(state) && state != 2) || !r104_recoil_mode(p) ||
+      !gh_actor_motion_r104_wall_call(m, 2))
     return 0;
   const unsigned hp = half(p + 0x54a), saved = word(p + 0x17ac), power = word(p + 0x17b4);
   if ((power != 3 && power != 4 && power != 6) ||
@@ -722,6 +748,7 @@ static int r104_issued_attack_sample(const gh_enemy_actor *enemy, const uint8_t 
       return 0;
     track = R104_RANGED;
     break;
+  case 0x16b00:
   case 0x16c00: /* 23CDB0 selects the same three pairs as 23BF50. */
     if (seq || (behavior & 0x800400u) != 0x400u || (status & 0x100400u))
       return 0;
@@ -762,7 +789,7 @@ static int r104_guard_contact(const gh_enemy_actor *enemy, const uint8_t *p, uin
         half(p + 0x54a) > half(p + 0x548) || word(p + 0x17ac) != half(p + 0x54a))
       return 0;
   } else if ((state & ~0x01000000u) != 0x16900u &&
-             !((effect == 7 || effect == 0x19) && state == 0x1500 && number(p + 0x173c) <= 0)) {
+             !((effect == 7 || effect == 0x19) && r104_pending_melee(state) && number(p + 0x173c) <= 0)) {
     return 0;
   }
   if (word(p + 0x16d0) != 0x24202402u || word(p + 0x16d4) != 0x08001000u ||

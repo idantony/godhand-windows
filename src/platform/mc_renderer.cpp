@@ -416,7 +416,8 @@ static bool packed_label(const gh_id_render_view *view, const gh_id_draw_job *jo
 }
 
 static gh_id_error queue_text_groups(gh_mc_renderer *r,const gh_id_render_view *view,
-    const gh_id_draw_job *job,uint16_t chapter_message,gh_ui_ot_tag *tags,size_t capacity,size_t *count)
+    const gh_id_draw_job *job,uint16_t chapter_message,gh_ui_ot_tag *tags,size_t capacity,size_t *count,
+    bool scene_label)
 {
     if(!view->font||!view->menu)return GH_ID_ARGUMENT;
     gh_id_text_result result={};
@@ -432,9 +433,13 @@ static gh_id_error queue_text_groups(gh_mc_renderer *r,const gh_id_render_view *
     const bool chapter_map=view->base->resource_number==7&&job->consumer_address==0x2ab0b8;
     const bool cannon=view->base->resource_number==0x18&&job->entry->message>=0x1002&&
         job->entry->message<=0x1004&&job->consumer_address==0x2ab0b8;
-    const bool entry_z=(!tutorial && !chapter_map && packed_label(view,job)) ||
-        cannon||cockpit_prompt(view,job)||results_unlock_message(view,job)||
-        (dograce_native_panel(view,job)&&job->entry->kind==2&&job->consumer_address==0x2ab0b8);
+    /* 2AEAD0 only selects the string. The caller determines whether the
+     * packed label belongs to scene Trans or an independent card surface.
+     * Do not infer a scene depth plane from a shared 3xxx menu resource. */
+    const bool entry_z =
+        (!tutorial && !chapter_map && scene_label) || cannon || cockpit_prompt(view, job) ||
+        results_unlock_message(view, job) ||
+        (dograce_native_panel(view, job) && job->entry->kind == 2 && job->consumer_address == 0x2ab0b8);
     const uint32_t font_bank=(tutorial||entry_z)?(view->base->mode==6?job->entry->b8d:view->base->mode):6;
     if(font_bank>=10)return GH_ID_UNSUPPORTED;
     try {
@@ -500,25 +505,21 @@ static gh_id_error queue_view_groups(gh_mc_renderer*r,const gh_id_render_view*vi
     if(!r||!r->begun||!view||!view->base||!view->manager||!job||!job->entry||!count)return GH_ID_ARGUMENT;
     if(r->flushing||r->queue_failed||r->status.jobs)return GH_ID_BUSY;
     if(null_texture(view,job->entry)){*count=0;return GH_ID_OK;}
-    if(cockpit_prompt(view,job)||results_unlock_message(view,job)||
-       (dograce_native_panel(view,job)&&job->entry->kind==2&&job->consumer_address==0x2ab0b8))
-        return queue_text_groups(r,view,job,0,tags,capacity,count);
-    /* Original 2AB11C selects base mode/entry bank and depth5;
-     * 2AB154 supplies entry h8e as the font Z. Reuse the resident font
-     * atlas and depth-preserving native glyph consumer for room labels. */
-    if (job->entry->kind == 2 && view->base->resource_number == 0x18 && job->entry->message >= 0x1002 &&
-        job->entry->message <= 0x1004 && job->consumer_address == 0x2ab0b8)
-      return queue_text_groups(r, view, job, 0, tags, capacity, count);
-    if(job->entry->kind==2&&view->base->resource_number==11&&
-       (job->entry->message==0x20a4||job->entry->message==0x20a5))
-        return queue_text_groups(r,view,job,0,tags,capacity,count);
-    /* Direct labels and 9401 insertions both use the scene depth plane.
-     * Only the text decoder consumes the chapter number, on an insertion. */
-    if (scene_messages && packed_label(view, job))
-      return queue_text_groups(r, view, job, chapter_message, tags, capacity, count);
-    if(job->entry->kind==2&&view->base->id==25&&view->base->resource_number==1&&
-       job->entry->source_index==3&&job->consumer_address==0x2ab0b8)
-        return queue_text_groups(r,view,job,0,tags,capacity,count);
+    /* Packed text may appear on both surfaces. Select its depth policy
+     * here, before the shared font and icon packet builder. */
+    const bool scene_label = scene_messages && packed_label(view, job);
+    const auto *base = view->base;
+    const auto *label = job->entry;
+    const bool text = label->kind == 2 && job->consumer_address == 0x2ab0b8;
+    const bool cannon =
+        text && base->resource_number == 0x18 && label->message >= 0x1002 && label->message <= 0x1004;
+    const bool card_prompt = label->kind == 2 && base->resource_number == 11 &&
+                             (label->message == 0x20a4 || label->message == 0x20a5);
+    const bool recovery = text && base->resource_number == 1 && base->id == 25 && label->source_index == 3;
+    if (scene_label || card_prompt || recovery || cannon || cockpit_prompt(view, job) ||
+        results_unlock_message(view, job) || (text && dograce_native_panel(view, job)))
+      return queue_text_groups(r, view, job, scene_label ? chapter_message : 0, tags, capacity, count,
+                               scene_label);
     if(job->entry->kind!=1){if(!capacity)return GH_ID_CAPACITY;if(!tags)return GH_ID_ARGUMENT;gh_ui_ot_tag tag;gh_id_error e=gh_mc_renderer_queue_view(r,view,job,&tag);if(e)return e;tags[0]=tag;*count=1;return GH_ID_OK;}
     gh_id_texture_quad digits[10];size_t n=0;gh_id_error e=gh_id_number_prepare(view->manager,view->base,job->entry,digits,10,&n,&r->status.frontier);if(e)return e;
     if(n>capacity||n>8192-r->queued.size())return GH_ID_CAPACITY;if(n&&!tags)return GH_ID_ARGUMENT;

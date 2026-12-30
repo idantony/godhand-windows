@@ -203,6 +203,59 @@ static void check_tex1_three_states(const std::vector<unsigned char>&elf,Fixture
  C(gh_mc_renderer_queued_tex1_write(probe,id_tag.index,&value)==-1&&value==UINT64_C(0x123456789abcdef0));
  gh_mc_renderer_destroy(probe);
 }
+/* The same real card prompt (two icons and text) can be resolved on
+ * the standalone load surface or in the scene ordering table. */
+static void check_packed_menu_depth(Fixture &q, const char *iso, const gh_bundle &language)
+{
+  gh_disc *disc = nullptr;
+  size_t index;
+  gh_disc_entry file;
+  C(!gh_disc_open(iso, &disc) && !gh_disc_find(disc, "id/local/US/idsavecore_US.idd", &index) &&
+    !gh_disc_entry_at(disc, index, &file));
+  std::vector<unsigned char> data((size_t)file.size);
+  C(!gh_disc_read(disc, index, 0, data.data(), data.size()));
+  gh_disc_close(disc);
+  auto manager = std::make_unique<gh_id_state>();
+  auto fonts = std::make_unique<gh_font_state>();
+  gh_bundle_entry idd = {};
+  gh_id_runtime *runtime = nullptr;
+  C(!gh_id_find_language_data(&language, &idd) && !gh_id_system_init_002acc70(manager.get(), &idd) &&
+    !gh_font_initialize(fonts.get(), &language, 1));
+  idd.bytes = data.data();
+  idd.size = data.size();
+  C(!gh_id_set_data_002accf8(manager.get(), 11, &idd) && !gh_id_runtime_create(manager.get(), 1, &runtime));
+  gh_id_base base = {};
+  gh_packed_message_state packed = {};
+  int original = 0, reclaimed = 0;
+  C(!gh_id_base_initialize_002a9ea0(runtime, &base, 11, 0, nullptr, nullptr, &original) && original == 1);
+  C(!gh_packed_message_bind(&base, manager.get(), fonts.get(), &packed, &language, 1, 11, 1, &original) &&
+    original == 1);
+  gh_id_entry *entry = nullptr;
+  C(!gh_id_base_get_work_002aa410(runtime, &base, 2, &entry, nullptr) && entry->source_index == 20);
+  entry->message = 0x20a4;
+  entry->draw_x = 40;
+  entry->draw_y = 47;
+  entry->draw_scale_x = entry->draw_scale_y = .7f;
+  gh_id_render_view view = {fonts.get(), q.view.menu, manager.get(), &base, &packed};
+  const gh_id_draw_job job = {20, entry, 0x2ab0b8};
+  for (bool scene : {false, true}) {
+    gh_mc_renderer_begin(q.r);
+    gh_ui_ot_tag tags[3];
+    size_t count = 0;
+    C(!(scene ? gh_mc_renderer_queue_view_groups_at_z(q.r, &view, &job, tags, 3, &count, 1234)
+              : gh_mc_renderer_queue_view_groups(q.r, &view, &job, tags, 3, &count)));
+    C(count == 3 && tags[0].depth == (scene ? 5 : 2) && tags[1].depth == 5 && tags[2].depth == 5);
+    const size_t order[] = {tags[0].index, tags[1].index, tags[2].index};
+    int depth = -1;
+    C(!gh_mc_renderer_queued_message_depth(q.r, order, 3, &depth) && depth == (int)scene);
+    if (!scene)
+      C(!gh_mc_renderer_flush_queued(q.r, order, count, 0x123456));
+  }
+  gh_mc_renderer_begin(q.r);
+  C(!gh_id_base_release_002aa078(runtime, &base, &original, &reclaimed) && !gh_id_runtime_destroy(runtime));
+  std::puts("PASS real save prompt with icons on both card and scene surfaces");
+}
+
 int main(int argc,char**argv){
  C(argc==2||argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t i;gh_disc_entry de;C(!gh_disc_find(d,"etc/core_usa.bin",&i)&&!gh_disc_entry_at(d,i,&de));std::vector<unsigned char>lang((size_t)de.size);C(!gh_disc_read(d,i,0,lang.data(),lang.size()));std::vector<unsigned char>elf((size_t)gh_disc_boot_elf_size(d));C(!gh_disc_read_boot_elf(d,0,elf.data(),elf.size()));gh_disc_close(d);
  auto manager=std::make_unique<gh_id_state>();gh_bundle language;gh_bundle_entry idd;C(!gh_bundle_open(lang.data(),lang.size(),&language)&&!gh_id_find_language_data(&language,&idd)&&!gh_id_system_init_002acc70(manager.get(),&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(manager.get(),1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));
@@ -255,5 +308,6 @@ int main(int argc,char**argv){
  for(size_t k=0;k<expected.size();k+=4){expected[k]=0x30;expected[k+1]=0x20;expected[k+2]=0x10;expected[k+3]=0;}for(int k=2;k>=0;k--)numeric_pixels+=number_oracle(expected,quads[k],tex);pixels=gh_mc_renderer_pixels(q.r,&size);C(!std::memcmp(expected.data(),pixels,size));
  check_rect_groups(elf,q);
  check_depth_rect_groups(elf,q);
+ check_packed_menu_depth(q,argv[1],language);
  gh_mc_renderer_destroy(q.r);C(!gh_game_cockpit_destroy(c)&&!gh_id_runtime_destroy(runtime));std::printf("PASS actualR020 49IDcalls+fan+Cover+Fade sorted%zu nativegroups (%zu NULLreturns), actualGPUfan/Fade; zero/cover-discard+material-rejection; numeric0/103GPU %zu samples exactCPU/pluralatomic\n",q.groups.size(),52-q.groups.size(),numeric_pixels);return 0;
 }

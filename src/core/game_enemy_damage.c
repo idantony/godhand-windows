@@ -14304,7 +14304,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         r104_punch &&
         ((half(p + 0x2f4) == 0x1500 && p[0x2f6] == 1 && r104_ordinary_punch_probes(enemy, p)) ||
          ((p[0x2f5] == 0x23 || word(p+0x2f4) == 0x12100u) && !r104_attack_braced(p)) ||
-         p[0x2f5] == 0x6c ||
+         r104_wait_action(word(p+0x2f4)) ||
          r104_light_square_action(word(p + 0x2f4)) || r104_rear_evade_square_sample(enemy, p) ||
          r104_idle_square_sample(enemy,p,0) ||
          /* The live1A58 grab loses superarmor before its SEQ800 window ends. */
@@ -15914,8 +15914,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                                  p[0x2f7] == 1 && word(p + 0x17ac) == half(p + 0x54a) + 3u &&
                                  word(p + 0x17ac) <= half(p + 0x548);
         const int recover =
-            (expired_guard || (r104_guard && word(p+0x2f4)==0x1500u) ||
-             ((boss_recover || em0a_recover || side_recover || r200_recover || r104_guard) && half(p + 0x2f4) == 0x6900 &&
+            (expired_guard || r104_guard ||
+             ((boss_recover || em0a_recover || side_recover || r200_recover) && half(p + 0x2f4) == 0x6900 &&
               (p[0x2f6] == 1 || boss_guard_exit || r200_recover))) &&
             /* 20AF18 tests bit2000, including the guard-to-grab handoff.
              * 20B128 selects20B1E8 without CAC8 or a new cue. */
