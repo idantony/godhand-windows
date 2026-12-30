@@ -609,15 +609,15 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
     const int registered_melee=r500_em0e_attack_owner(s,p,post_sample)||registered_em02_unarmed_melee(s,p,post_sample)||
         r501_em16_attack_owner(s,p,post_sample);
-    /* A mode-one destination alone cannot authorize a stale 3AC. */
-    if(!registered_melee&&s->pending_ai_pc==0x21a538&&!s->substate67_stage&&
-       word(p+0x2f4)==0x1500&&unarmed_md4_counter_owner(s,p)&&bound_recovery_row(s,0x3ac))
-        return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int unarmed_attack=registered_melee||(s->pending_ai_pc==0x21a538&&
-        (dependency==0x202||dependency==0x203)&&half(p+0x2f4)==0x1500&&
-        p[0x2f6]<=1&&!p[0x2f7]&&!p[0x17c3]&&registered_unarmed_destination_owner(s,p));
+    /* 21A538 calls the same chooser for both standard unarmed
+     * directories. A destination or spawn record cannot prove an
+     * action once the actor is registered with its native model. */
+    const int standard = gh_md1_attack_family(dependency) == GH_MD1_STANDARD;
     const int released_attack=s->enemy&&registered_released_formation_owner(s,p)&&
         s->pending_ai_pc==0x21a538&&half(p+0x2f4)==0x1500&&p[0x2f6]<=1&&!p[0x2f7];
+    if (s->pending_ai_pc == 0x21a538 && standard && !registered_melee && !released_attack &&
+        gh_enemy_entry_model_is_default_counter(&runtime->entry->initialize.model.model))
+      return stop(s, 0x21a538, GH_ACTOR_MOTION_UNSUPPORTED);
     const int registered_devil=registered_devil_resource(s);
     const int devil222=dependency==0x222&&registered_devil&&gh_r301_devil222_resource(&motion->b);
     const int street_melee=dependency==0x221&&registered_devil&&gh_enemy_entry_r101_devil_matches(runtime->entry,p);
@@ -639,12 +639,10 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         (s->pending_ai_pc == 0x232500 && !wide_kick && !r104_wide && !em03_45 && !wide_2326a0) ||
         (!r600_em01_attack && !r602_reverse && !r803_reverse && !r700_reverse44 && !r701_em2a && !em08_em60 &&
          !r202_escort && !em0b && !em52 && !em56 && !r702_wide && !canonical_attack && !md2_attack &&
-         !unarmed_attack && !released_attack && !r101 && !r102 && !r105 && !r200 && !r400_melee &&
+         !registered_melee && !released_attack && !r101 && !r102 && !r105 && !r200 && !r400_melee &&
          !r203_shield15 && !arena && !arena_em0a && !arena_em27 && !em0f && !boss && !devil && !r104 &&
-         !r104_wide && !em03_45 && !wide_2326a0 && !west_patrol && !r100_at2_formation(work, p) &&
-         !r100_at2_enemy(work, p) && !r100_at3_enemy(work, p) &&
-         (work->room != 0x100 ||
-          (!em00_family && !em0a && (dependency != 0x203 || half(p + 0x640) != 19)))) ||
+         !r104_wide && !em03_45 && !wide_2326a0 && !west_patrol &&
+         (work->room != 0x100 || (!em00_family && !em0a))) ||
         (!r302_attack && !r205_carrier_attack && !r205_carrier_post && !canonical_post_sample &&
          !r803_reverse && !r203_shield15 && !r200_em1a && !wide_2326a0 &&
          (word(p + 0x6ec) || gh_enemy_timers_weapon_kind(runtime->timers))))
@@ -875,7 +873,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
       s->substate67_phase = heat == 5 ? 8 : 4;
       s->substate67_stage = OPEN_ATTACK;
     }
-    if (s->substate67_stage == SELECT_ATTACK && (r701_em2a || unarmed_attack) &&
+    if (s->substate67_stage == SELECT_ATTACK && (r701_em2a || registered_melee || (released_attack && standard)) &&
         gh_md1_attack_family(dependency) != GH_MD1_NONE) {
       const unsigned heat = heat_category(s);
       gh_enemy_attack_selection strike;
@@ -1724,7 +1722,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 r702_wide || r203_shield15 || em08_em60 || r202_escort || (em0b && r203_melee_pair(s, p)) ||
                 (em52 && registered_r302_em52_attack_pair(s, p)) || canonical_attack || registered_melee ||
                 long_em27 || arena_melee || registered_em27_attack_sample(s, p) ||
-                r100_at3_enemy(work, p) || opening || west_em0a || west_patrol_em00;
+                opening || west_em0a || west_patrol_em00;
             if ((timed &&
                  ((!r303_attack && !r805_attack && !default_attack && !em0a && !em0b && !group_21ba1c && !r200_em0c) ||
                   timed != 1)) ||

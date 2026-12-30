@@ -10,6 +10,8 @@ extern "C" {
  * Retain the same request and phase through a pending attached cue. */
 gh_actor_motion_status gh_enemy_pressure_cues_0026ed68(gh_enemy_actor *,unsigned rank,
     gh_motion_sound_request *,uint8_t *phase,uint32_t *frontier);
+/* Match the completed native Take to this actor's live balance and resource generation. */
+int gh_enemy_current_take_debit(const gh_enemy_actor *, const uint8_t *, unsigned power);
 int gh_enemy_r104_fatal_critical(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_r104_fatal_kick(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_r104_corpse_rekick(const gh_enemy_actor *,const gh_title_player_view *);

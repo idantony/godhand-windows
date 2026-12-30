@@ -57,90 +57,68 @@ static int north_lethal_fall(const gh_enemy202_move *s,const uint8_t *p)
          !word(p+0x17ac)&&(s->state1_phase>=7?registered_default_fall_call(s,p):north_restarted_fall(s,p)));
 }
 
-/* Original 253DE8 and 254450 use the same lethal landing selection. */
-static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uint8_t *p)
+/* 253DE8 has finished its Take by the time the landing is sampled.
+ * Match the actual debit, item and issued fall. A fresh hit at zero HP
+ * may have zero saved HP, so the HP difference alone cannot certify it. */
+static int issued_md2_landing(const gh_enemy202_move *s, const uint8_t *p)
 {
-    unsigned substate=2;
-    const int exhausted=md2_exhaustion_landed(s,p);
-    const int take19_landed=registered_take19_landing(s,p);
-    const int wall_landed = registered_take19_wall_transform(s, p);
-    /* 254F64/25500C reach25FE30 for the same own MD3 EBC.
-     * 25FE98 consumes the manager wait BEFORE testing dep/transform;
-     * 25FEA8 tests raw1644 bit08000000, not00800000.
-     * If no transform bit200 remains,25FED0 also returns false.
-     * The caller commits death substate1 for either false result. */
-    if (s->enemy && s->pending_ai_pc == 0x254450 && !s->pending_transform_resource &&
-        s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
-        half(p + 0x2f4) == 0x801 && p[0x2f6] == 3 && (p[0x2f7] == 1 || p[0x2f7] == 2) && !half(p + 0x54a) &&
-        !(word(p + 0x16d4) & 0x1100000u) && !(word(p + 0x1644) & 0x08000000u) &&
-        ((take19_landed && gh_r301_em70_square_air_row(s->runtime.motion)==0xebc) ||
-         (word(p + 0x17b4) == 3 && gh_r101_md3_square_air_row(s->runtime.motion) == 0xebc) ||
-         (p[0x2f7] == 2 && word(p + 0x17b4) == 50 && word(p + 0x17ac) > 0 && word(p + 0x17ac) <= 50 &&
-          gh_r101_em0f_getup_resource(&s->runtime.motion->b) && bound_recovery_row(s, 0xebc) &&
-          completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]))) &&
-        !invalid_registered_motion_witness(s)) {
-      const int waiting = gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init);
-      if (waiting || !(word(p + 0x16d0) & 0x200u)) {
-        enemy_decision(p, 2, 1, 0);
-        return GH_ACTOR_MOTION_OK;
-      }
-    }
+  if (!registered_md2_knockdown(s, p) || p[0x17c3] > 1)
+    return 0;
+  const gh_enemy_actor *actor = s->enemy;
+  /* 25FEB0 returns before selecting a child. A still-bound fall can
+   * spend this wait even when no previous Take is retained. A factory
+   * retry owns the earlier decision, never the wait it just set to 7. */
+  if (!s->pending_transform_resource &&
+      gh_enemy_transform_wait_blocks(actor->entry.b.init, word(p + 0x16d4), word(p + 0x1644)))
+    return 1;
+  if (!completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) ||
+      !completed_fall_sample(s->runtime.motion, p))
+    return 0;
+  return gh_enemy_current_take_debit(actor, p, word(p + 0x17b4)) &&
+         actor->take_debit.item == word(p + 0x560);
+}
 
-    /* 25FE98 consumes one wait before testing the dependent kind or
-     * transformation bit. The original caller resumes at death substate 1. */
-    if (take19_landed && !s->pending_transform_resource && !(word(p + 0x16d4) & 0x1100000u) &&
-        !(word(p + 0x1644) & 0x800000u) && gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init)) {
-      enemy_decision(p, 2, 1, 0);
-      return GH_ACTOR_MOTION_OK;
-    }
-    /* 254264 and 254308 both enter 25FE30. A nonzero manager wait
-     * returns zero at 25FEB0 before transform choice or factory work.
-     * The caller advances to phase 14 before the next suspendible step. */
-    if (s->pending_ai_pc == 0x2508d8 && !s->pending_transform_resource && half(p + 0x2f4) == 0x401 &&
-        p[0x2f6] == 5 && !half(p + 0x54a) && !(word(p + 0x16d4) & 0x1100000u) &&
-        !(word(p + 0x1644) & 0x8000000u) &&
-        (registered_late19_wall(s, p) || registered_r702_take19_wall(s,p)) &&
-        gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init)) {
-      enemy_decision(p, 2, 1, 0);
-      return GH_ACTOR_MOTION_OK;
-    }
-    if(s->pending_ai_pc==0x253de8&&!s->pending_transform_resource&&
-       !(word(p+0x16d4)&0x1100000u)&&!(word(p+0x1644)&0x800000u)&&
-       !half(p+0x54a)&&p[0x2f6]==1&&
-       /* 25FE98 has no dependency test. The issued 5E0/5E8 owns
-        * a lethal MD0/MD1 landing after its Give packet has expired. */
-       (registered_em0f_fall(s,p)||registered_md2_knockdown(s,p)||registered_combo_fall(s,p)||registered_room363_fall(s,p)||
-        (s->wait_resource.owner&&(registered_unarmed_fall(s,p)||north_lethal_fall(s,p)))||
-        (registered_default_zero_hp_fall(s,p)&&registered_default_fall_call(s,p)))&&
-       gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init)){
-        enemy_decision(p,2,1,0);
-        return GH_ACTOR_MOTION_OK;
-    }
-    if(s->pending_transform_resource||((s->pending_ai_pc==0x253de8||exhausted||wall_landed||take19_landed)&&
-       !(word(p+0x16d4)&0x100000u)&&!(word(p+0x1644)&0x800000u)&&(word(p+0x16d0)&0x200u))){
-        int selected;
-        const gh_actor_motion_status status=registered_transform(s,p,0x01000000,&selected);
-        if(status)return status;
-        substate=selected?2:1;
-        s->pending_transform_resource=0;
-        s->transform_submit_stage=0;
-    }else if(!(word(p+0x16d4)&0x100000u)){
-        if(word(p+0x1644)&0x800000u)substate=3;
-        else {
-            uint8_t *manager=s->enemy->entry.b.init->enemies;
-            const gh_boot_work *work=s->enemy->entry.b.work;
-            const int west=r100_at2_formation(work,p)||r100_at2_enemy(work,p)||
-                (r100_west_em00_patrol(work,p)&&word(p+0x17b4)==80);
-            if((word(p+0x16d4)&0x1000000u)||(word(p+0x16d0)&0x200u)||(manager[0x53e]&&!west)){
-                return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
-            }
-            /* 294998 calls 2949C8 before the ordinary no-transform bit test. */
-            (void)gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init);
-            substate=1;
-        }
-    }
+/* Original 253DE8 and 254450 use the same lethal landing selection. */
+static gh_actor_motion_status finish_lethal_landing(gh_enemy202_move *s, uint8_t *p, int air)
+{
+  unsigned substate = 2;
+  if (!s->pending_transform_resource && (word(p + 0x16d4) & 0x100000u)) {
+    substate = 2;
+  } else if (!s->pending_transform_resource && (word(p + 0x1644) & 0x800000u)) {
+    substate = 3;
+  } else if (s->pending_transform_resource || (word(p + 0x16d4) & 0x1000000u) ||
+             (word(p + 0x16d0) & 0x200u) || s->enemy->entry.b.init->enemies[0x53e]) {
+    /* These callers have already authenticated the incoming C1. Retain
+       * the actual landing, not the attack packet that expired in flight. */
+    const int fall =
+        s->pending_ai_pc == 0x253de8 && p[0x2f6] == 1 && !half(p + 0x54a) &&
+        (registered_em0f_fall(s, p) || issued_md2_landing(s, p) || registered_combo_fall(s, p) ||
+         registered_room363_fall(s, p) ||
+         (s->wait_resource.owner && (registered_unarmed_fall(s, p) || north_lethal_fall(s, p))) ||
+         (registered_default_zero_hp_fall(s, p) && registered_default_fall_call(s, p)));
+    const int wall = s->pending_ai_pc == 0x2508d8 && half(p + 0x2f4) == 0x401 && p[0x2f6] == 5 &&
+                     !half(p + 0x54a) &&
+                     (registered_late19_wall(s, p) || registered_r702_take19_wall(s, p) ||
+                      registered_take19_wall_transform(s, p));
+    if (!fall && !air && !wall && !registered_take19_landing(s, p) && !md2_exhaustion_landed(s, p))
+      return stop(s, 0x25fe30, GH_ACTOR_MOTION_UNSUPPORTED);
+    int selected;
+    const gh_actor_motion_status status = registered_transform(s, p, 0x01000000, &selected);
+    if (status)
+      return status;
+    substate = selected ? 2 : 1;
+    s->pending_transform_resource = 0;
+    s->transform_submit_stage = 0;
+  } else {
+    substate = 1;
+  }
     enemy_decision(p,2,substate,0);
     return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s, uint8_t *p)
+{
+  return finish_lethal_landing(s, p, 0);
 }
 
 /* 274E98 and 274150 both return zero in the rooms using this profile. */
@@ -1322,22 +1300,18 @@ static gh_actor_motion_status advance_em00_escape_counter_0025bcc0(gh_enemy202_m
                 s->substate67_stage=5;
                 return advance_state0_tail(s,p);
             }
-            /* 25BF18 passes 01000000 and ignores 25FE30's return.
-             * Consume 294998 once, before quota and factory selection.
-             * A suspended factory retains both its draw and its request. */
-            if(s->pending_transform_resource||(word(p+0x16d4)&0x1000000u)||
-               (word(p+0x16d0)&0x200u)||enemy->entry.b.init->enemies[0x53e]){
-                if((word(p+0x16d4)&0x1000000u)||word(p+0x564)!=0x200||
-                   word(p+0x2f4)!=0x1011d01||!registered_em00_escape_counter_motion(s))
-                    return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(s->pending_transform_resource||
-                   !gh_enemy_manager_consume_wait_00294998(enemy->entry.b.init)){
-                    int selected;
-                    const gh_actor_motion_status status=registered_transform(s,p,0x01000000,&selected);
-                    if(status)return status;
-                    s->pending_transform_resource=0;
-                    s->transform_submit_stage=0;
-                }
+            /* 25BF18 ignores the return, but pays the same manager wait. */
+            if (s->pending_transform_resource || (word(p + 0x16d4) & 0x1000000u) ||
+                (word(p + 0x16d0) & 0x200u) || enemy->entry.b.init->enemies[0x53e]) {
+              if (word(p + 0x564) != 0x200 || word(p + 0x2f4) != 0x1011d01 ||
+                  !registered_em00_escape_counter_motion(s))
+                return stop(s, 0x25fe30, GH_ACTOR_MOTION_UNSUPPORTED);
+              int selected;
+              const gh_actor_motion_status status = registered_transform(s, p, 0x01000000, &selected);
+              if (status)
+                return status;
+              s->pending_transform_resource = 0;
+              s->transform_submit_stage = 0;
             }
             enemy_decision(p,2,2,0);
             s->substate67_stage=ROTATE;

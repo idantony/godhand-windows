@@ -107,7 +107,13 @@ static void registered_em00_escape_counter_rows(const uint8_t *elf,size_t elf_by
      (void)gh_enemy202_move_00208be0(&choose,enemy,player,elf,elf_bytes);
      C(entry->b.init->enemies[0x53e]==(bad?4:3)&&!choose.pending_transform_resource&&
        !memcmp(&random,&entry->b.init->random,sizeof(random)));
-     if(bad)C(choose.frontier==0x25fe30||choose.frontier==0x25bcc0||choose.frontier==0x24c0f0);
+     if (bad == 2) {
+       /* 25FE8C jumps to the ready list even with a pending wait.
+        * This fixture has no ready transform, so 25BF18 still commits
+        * its death substate without changing the wait or the MT. */
+       C(read_word(raw + 0x2f4) == 0x202 && choose.substate67_stage != 236);
+     } else if (bad)
+       C(choose.frontier == 0x25fe30 || choose.frontier == 0x25bcc0 || choose.frontier == 0x24c0f0);
      else C(read_word(raw+0x2f4)==0x202&&choose.substate67_stage!=236);
     }
     entry->b.init->enemies[0x53e]=delay;memcpy(raw,paused,sizeof(paused));enemy->motion.motion=bound;

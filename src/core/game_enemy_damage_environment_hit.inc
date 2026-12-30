@@ -26,15 +26,17 @@ static void finish_damage_debit(gh_enemy_actor *enemy, uint8_t *p, uint32_t powe
   enemy->take_debit.total = word(p + 0x17a4);
   enemy->take_debit.chain = word(p + 0x17a8);
   enemy->take_debit.effect = 0;
+  enemy->take_debit.item = word(p + 0x560);
   enemy->take_debit.valid = 1;
 }
 
 /* A completed debit can outlive the Take cursor and the original
  * collision. Match it to this actor's live ledger, including a zero
  * to zero debit where the HP difference carries no information. */
-static int current_take_debit(const gh_enemy_actor *enemy, const uint8_t *p, unsigned power)
+int gh_enemy_current_take_debit(const gh_enemy_actor *enemy, const uint8_t *p, unsigned power)
 {
   return enemy && p && enemy->take_debit.valid && enemy->entry.object.view.bytes == p &&
+         enemy->entry.object.view.size >= 0x17b8 &&
          enemy->take_debit.handle == enemy->entry.handle &&
          enemy->take_debit.owner_identity == enemy->entry.resource.source.owner_identity &&
          enemy->take_debit.generation == enemy->entry.resource.source.generation &&
@@ -47,12 +49,12 @@ static int paid_scenery_hit(const gh_enemy_actor *enemy, const uint8_t *p, unsig
 {
   if (word(p + 0x17ac))
     return gh_enemy_paid_hit(p, power);
-  return !half(p + 0x54a) && current_take_debit(enemy, p, power);
+  return !half(p + 0x54a) && gh_enemy_current_take_debit(enemy, p, power);
 }
 
 int gh_enemy_retains_take(const gh_enemy_actor *enemy, const uint8_t *p, unsigned effect, unsigned power)
 {
-  return effect && current_take_debit(enemy, p, power) && enemy->take_debit.effect == effect &&
+  return effect && gh_enemy_current_take_debit(enemy, p, power) && enemy->take_debit.effect == effect &&
          paid_scenery_hit(enemy, p, power);
 }
 

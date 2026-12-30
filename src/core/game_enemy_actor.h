@@ -46,6 +46,7 @@ typedef struct gh_enemy_actor {gh_enemy_entry entry;gh_enemy_entry_tail tail;gh_
    uint32_t handle, before, after, power, total, chain;
    uint16_t effect;
    uint8_t valid;
+   uint32_t item; /* Item carried at the committed hit, before the death drop. */
  } take_debit;
  /* 272134 makes a second debit without replacing the original hit.
   * Both amounts belong to this actor until the next Take. */

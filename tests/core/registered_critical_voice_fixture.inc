@@ -1,7 +1,7 @@
 #include "game_actor_motion_arena_md2.h"
 #include "game_enemy_critical_sound.h"
 
-static unsigned core01_issue_components;
+static unsigned core01_issue_components, heat_issue_components;
 typedef struct {
   gh_se_voice_engine *voices;
   gh_enemy_actor *enemy;
@@ -10,23 +10,24 @@ typedef struct {
   linked_voice_random random;
   uint32_t handle;
   unsigned calls;
+  int program;
 } core01_issue_fixture;
 static gh_actor_motion_status core01_issue_consumer(void *opaque, const gh_motion_sound_request *q,
                                                     uint32_t *handle, uint32_t *frontier)
 {
   core01_issue_fixture *f = opaque;
   gh_enemy_entry *e = &f->enemy->entry;
-  CHECK(gh_enemy_core01_sound_issued(q->model, q) && e->reaction_move == f->move);
+  CHECK(gh_enemy_take_cue_issued(q->model, q) && e->reaction_move == f->move);
   gh_motion_sound_request copied = *q;
-  CHECK(!gh_enemy_core01_sound_issued(q->model, &copied));
+  CHECK(!gh_enemy_take_cue_issued(q->model, &copied));
   copied.argument7 = 1;
-  CHECK(!gh_enemy_core01_sound_context(f->move, e, &f->enemy->motion.motion, &copied));
+  CHECK(!gh_enemy_take_cue_context(f->move, e, &f->enemy->motion.motion, &copied));
   copied = *q;
   copied.sequence_record[0] = 1;
-  CHECK(!gh_enemy_core01_sound_context(f->move, e, &f->enemy->motion.motion, &copied));
+  CHECK(!gh_enemy_take_cue_context(f->move, e, &f->enemy->motion.motion, &copied));
   copied = *q;
-  copied.program = 0x121;
-  CHECK(!gh_enemy_core01_sound_context(f->move, e, &f->enemy->motion.motion, &copied));
+  copied.program = f->program == 1 ? 0x121 : 1;
+  CHECK(!gh_enemy_take_cue_context(f->move, e, &f->enemy->motion.motion, &copied));
   /* Test the actual voice admission as well as the receipt helper. This
   * paid actor still matches legacy profiles, but a different request
   * address cannot borrow the active direct271D5C issue. */
@@ -34,32 +35,32 @@ static gh_actor_motion_status core01_issue_consumer(void *opaque, const gh_motio
   for (unsigned retry = 0; retry < 2; retry++) {
     uint32_t refused = 0;
     CHECK(gh_se_voice_request_attached_sequence_resolved(
-              f->voices, f->enemy, &copied, q->model, -1, 0, 1, 0, 0, linked_voice_probe, &f->environment,
+              f->voices, f->enemy, &copied, q->model, -1, 0, f->program, 0, 0, linked_voice_probe, &f->environment,
               linked_voice_draw, &f->random, &refused, &copied, NULL) == GH_VOICE_UNSUPPORTED &&
           !refused && !q->model->sound_borrowers && !f->random.calls && e->reaction_move == f->move &&
-          f->move->issued_core01 == q && gh_enemy_core01_sound_issued(q->model, q));
+          f->move->issued_take_cue == q && gh_enemy_take_cue_issued(q->model, q));
   }
   f->move->damage.phase = 18;
-  CHECK(!gh_enemy_core01_sound_issued(q->model, q));
-  f->move->damage.phase = 17;
+  CHECK(!gh_enemy_take_cue_issued(q->model, q));
+  f->move->damage.phase = f->program == 1 ? 17 : 62;
   const uint32_t power = f->enemy->take_debit.power;
   f->enemy->take_debit.power++;
-  CHECK(!gh_enemy_core01_sound_issued(q->model, q));
+  CHECK(!gh_enemy_take_cue_issued(q->model, q));
   uint32_t refused = 0;
   CHECK(gh_se_voice_request_attached_sequence_resolved(
-            f->voices, f->enemy, q, q->model, -1, 0, 1, 0, 0, linked_voice_probe, &f->environment,
+            f->voices, f->enemy, q, q->model, -1, 0, f->program, 0, 0, linked_voice_probe, &f->environment,
             linked_voice_draw, &f->random, &refused, q, NULL) == GH_VOICE_UNSUPPORTED &&
         !refused && !q->model->sound_borrowers && !f->random.calls);
   f->enemy->take_debit.power = power;
   e->resource.source.generation++;
-  CHECK(!gh_enemy_core01_sound_issued(q->model, q));
+  CHECK(!gh_enemy_take_cue_issued(q->model, q));
   e->resource.source.generation--;
   if (++f->calls == 1) {
     *frontier = 0x2cba48;
     return GH_ACTOR_MOTION_BUSY;
   }
   const gh_voice_status z = gh_se_voice_request_attached_sequence_resolved(
-      f->voices, f->enemy, q, q->model, -1, 0, 1, 0, 0, linked_voice_probe, &f->environment,
+      f->voices, f->enemy, q, q->model, -1, 0, f->program, 0, 0, linked_voice_probe, &f->environment,
       linked_voice_draw, &f->random, handle, q, NULL);
   if (!z)
     f->handle = *handle;
@@ -70,7 +71,7 @@ static gh_actor_motion_status core01_issue_consumer(void *opaque, const gh_motio
  * the surrounding fixture. Stage17 is the explicit original271D5C input;
  * the actual production helper, not this test, publishes and clears the
  * temporary capability. This does not claim a complete Move replay. */
-static int check_core01_issued_component(gh_enemy_actor *enemy, gh_se_voice_engine *voices)
+static int check_core01_issued_component(gh_enemy_actor *enemy, gh_se_voice_engine *voices, int heat)
 {
   gh_enemy_entry *e = &enemy->entry;
   gh_actor_motion *m = &enemy->motion.motion;
@@ -89,24 +90,51 @@ static int check_core01_issued_component(gh_enemy_actor *enemy, gh_se_voice_engi
   move->damage.phase = 17;
   move->damage.reacted = 1;
   const gh_motion_sound_request q = {
-      .model = m->b.model, .actor = &e->object.view, .bank = 0, .program = 1};
-  if (!gh_enemy_core01_sound_context(move, e, m, &q)) {
+      .model = m->b.model, .actor = &e->object.view, .bank = 0, .program = heat ? 0x121 : 1};
+  if (heat) {
+    move->damage.phase = 62;
+    move->damage.impact.heat_after_critical = 1;
+    move->damage.impact.bank = 0;
+    move->damage.impact.index = 0x40;
+  }
+  if (!gh_enemy_take_cue_context(move, e, m, &q)) {
     free(move);
     return 0;
   }
   const gh_motion_sound_consumer previous = m->b.sound;
   void *previous_context = m->b.sound_context;
   const gh_game_mt random = e->b.init->random;
-  core01_issue_fixture f = {.voices = voices, .enemy = enemy, .move = move};
+  core01_issue_fixture f = {.voices = voices, .enemy = enemy, .move = move, .program = heat ? 0x121 : 1};
   m->b.sound = core01_issue_consumer;
   m->b.sound_context = &f;
-  CHECK(gh_enemy_core01_sound_00271d5c(move) == GH_ACTOR_MOTION_BUSY && f.calls == 1 && !e->reaction_move &&
-        !move->issued_core01 && !m->b.model->sound_borrowers);
-  CHECK(!gh_enemy_core01_sound_00271d5c(move) && f.calls == 2 && f.handle && !e->reaction_move &&
-        !move->issued_core01 && !f.random.calls && !memcmp(&random, &e->b.init->random, sizeof(random)));
+  if (heat) {
+    for (unsigned bad = 0; bad < 4; ++bad) {
+      if (bad == 0)
+        move->damage.phase = 61;
+      if (bad == 1)
+        move->damage.impact.heat_after_critical = 0;
+      if (bad == 2)
+        move->damage.impact.bank = 1;
+      if (bad == 3)
+        move->damage.impact.index = 0x12;
+      CHECK(gh_enemy_heat_sound_00271df4(move) && !f.calls && !move->issued_take_cue && !e->reaction_move &&
+            !m->b.model->sound_borrowers);
+      move->damage.phase = 62;
+      move->damage.impact.heat_after_critical = 1;
+      move->damage.impact.bank = 0;
+      move->damage.impact.index = 0x40;
+    }
+  }
+  gh_actor_motion_status (*issue)(gh_enemy202_move *) =
+      heat ? gh_enemy_heat_sound_00271df4 : gh_enemy_core01_sound_00271d5c;
+  CHECK(issue(move) == GH_ACTOR_MOTION_BUSY && f.calls == 1 && !e->reaction_move &&
+        !move->issued_take_cue && !m->b.model->sound_borrowers);
+  CHECK(!issue(move) && f.calls == 2 && f.handle && !e->reaction_move && !move->issued_take_cue &&
+        !gh_enemy_take_cue_issued(m->b.model, &q) && !f.random.calls &&
+        !memcmp(&random, &e->b.init->random, sizeof(random)));
   gh_se_voice_info info;
   CHECK(!gh_se_voice_query(voices, f.handle, &info) && info.pending && !info.native_voice &&
-        info.sample_slot == 26 && info.rate == 48000);
+        info.sample_slot == (heat ? 147u : 26u) && info.rate == (heat ? 20000u : 48000u));
   uint32_t state;
   uint16_t flags;
   memcpy(&state, e->object.view.bytes + 0x2f4, 4);
@@ -124,9 +152,12 @@ static int check_core01_issued_component(gh_enemy_actor *enemy, gh_se_voice_engi
   m->b.sound = previous;
   m->b.sound_context = previous_context;
   free(move);
-  ++core01_issue_components;
-  puts(
-      "PASS shared271D5C real Take debit, exact transient request,6 guards,callee retry unwind,CORE01 AFD26 and source-generation retry after state change");
+  if (heat)
+    ++heat_issue_components;
+  else
+    ++core01_issue_components;
+  puts(heat ? "PASS shared271DF4 CORE121 sample147/20000, exact request, debit/generation guards and retry"
+            : "PASS shared271D5C CORE01 sample26/48000, debit/generation guards and retry");
   return 1;
 }
 
@@ -170,7 +201,8 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
         !gh_se_voice_bind_external_adx(voices,disc,&control,elf,elf_size));
     linked_voice_environment env={0};linked_voice_random random={0};uint32_t handle=0;
     gh_se_voice_info info;
-    (void)check_core01_issued_component(enemy,voices);
+    (void)check_core01_issued_component(enemy,voices,0);
+    (void)check_core01_issued_component(enemy,voices,1);
     if(lethal_fall){
         const int pursuit=enemy->entry.request.appearance==5;
         for(unsigned bad=0;bad<(pursuit?7u:4u);bad++){

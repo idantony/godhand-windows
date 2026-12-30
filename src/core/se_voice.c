@@ -63,6 +63,7 @@
 #include "game_enemy_damage.h"
 #include "game_enemy_md2_take.h"
 #include "game_enemy_critical_sound.h"
+#include "game_enemy_hit_reaction.h"
 #include "game_effect_create.h"
 #include "game_effect_attack.h"
 #include "enemy_se_banks.h"
@@ -190,10 +191,8 @@ struct voice {
      registered_card_air;
  gh_object_view parry_resource;
  uint8_t registered_critical;gh_object_view critical_resource;
- uint8_t registered_r104_critical;uint32_t r104_critical_handle;
- uint8_t registered_r103_md1_critical;uint32_t r103_md1_critical_handle;
- uint8_t registered_core01_issue;uint32_t core01_issue_handle;
- uint8_t registered_r200_critical;uint32_t r200_critical_handle;
+ uint8_t registered_take_cue;
+ uint32_t critical_handle;
  gh_object_view item_spawn_resource;
  uint32_t roulette_item_handle;
  size_t default_knockdown_resource_bytes;
@@ -8503,11 +8502,12 @@ static int registered_transform_step_origin(const struct voice *v,const gh_seque
     v->request_key!=&motion->pending_sound||
     o->resource!=m->enemy_entry->resource.bytes||o->resource_bytes!=m->enemy_entry->resource.file_extent||
     motion->sequence_offset!=o->sequence_offset)return 0;
- /*43DE00/04 ->24D374 retains EM20's own540/544. The rear
-  * Square has four literal COREAA records, distinct from the scenery
-  * and one-record callers below. Capture once, retain its source epoch. */
- if (!landed && w(m->root.bytes + 0x2f4) == 0x30001u &&
-     (w(m->root.bytes + 0x564) == 0x220 || w(m->root.bytes + 0x564) == 0x221)) {
+ /* 43DE00..08 -> 24D374 and 43E370..78 -> 24E918 retain
+  * EM20's same own540/544. Both rear Square01 and rear kick0101
+  * play these four literal COREAA records in phase3. The exact native
+  * C1, resource epoch and literal records below certify either caller. */
+ if (!landed && (w(m->root.bytes + 0x2f4) == 0x30001u || w(m->root.bytes + 0x2f4) == 0x30101u) &&
+     w(m->root.bytes + 0x564) >= 0x220 && w(m->root.bytes + 0x564) <= 0x222) {
    static const uint8_t records[4][12] = {{10, 0, 0xaa, 0, 0, 0, 0, 0, 0, 0, 0, 0},
                                           {17, 0, 0xaa, 0, 0, 0, 0, 0, 0, 0, 0, 0},
                                           {33, 0, 0xaa, 0, 0, 0, 0, 0, 0, 0, 0, 0},
@@ -8516,8 +8516,8 @@ static int registered_transform_step_origin(const struct voice *v,const gh_seque
    const gh_actor_motion_invocation *c = &motion->original_call;
    if (o->record_index >= 4 || o->resource_bytes < 0x548 || o->sequence_offset > o->resource_bytes - 0x58 ||
        h(p + 0x2fe) != 0x220 || h(p + 0x640) != 0xff || p[0x17c3] > 1 || p[0x2f7] || !h(p + 0x54a) ||
-       (w(p + 0x17b4) != 3 && w(p + 0x17b4) != 4) || w(p + 0x17ac) != h(p + 0x54a) + w(p + 0x17b4) ||
-       w(p + 0x17ac) > h(p + 0x548) || w(p + 0x6ec) || motion->motion.offset != w(o->resource + 0x540) ||
+       !gh_enemy_paid_hit(p, w(p + 0x17b4)) || w(p + 0x6ec) ||
+       motion->motion.offset != w(o->resource + 0x540) ||
        o->sequence_offset != w(o->resource + 0x544) || !motion->bound || !motion->complete ||
        !motion->sequence_valid || motion->b.model != m || motion->b.work != m->work ||
        motion->b.resource != o->resource || motion->b.resource_bytes != o->resource_bytes ||
@@ -11346,7 +11346,8 @@ static int registered_critical_birth(const struct voice *v)
  if(!v->direct_request||!v->source_owner||v->part_index!=-1||v->requested_bank||
     (v->requested_program!=1&&v->requested_program!=0x121)||
     !gh_enemy_entry_model_has_registered_resource(m))return 0;
- if(v->requested_program==1&&gh_enemy_core01_sound_issued(m,v->request_key))return 1;
+ if (gh_enemy_take_cue_issued(m, v->request_key))
+   return m->enemy_entry->reaction_move->issued_take_cue->program == v->requested_program;
  if (r204_3b7_square_critical_birth(v) || r200_real_square_critical_birth(v) ||
      r103_md1_paid_square_critical_birth(v) || default_critical_birth(v) ||
      r700_native_take19_critical_birth(v) || registered_r104_critical(v) ||
@@ -11435,10 +11436,7 @@ static int registered_critical_live(const struct voice *v)
 {
  const gh_actor_model *m=v->model;
  if(!v->registered_critical||!gh_enemy_entry_model_has_registered_resource(m))return 0;
- if(v->registered_core01_issue&&m->enemy_entry->handle!=v->core01_issue_handle)return 0;
- if(v->registered_r103_md1_critical&&m->enemy_entry->handle!=v->r103_md1_critical_handle)return 0;
- if(v->registered_r200_critical&&m->enemy_entry->handle!=v->r200_critical_handle)return 0;
- if(v->registered_r104_critical&&m->enemy_entry->handle!=v->r104_critical_handle)return 0;
+ if (m->enemy_entry->handle != v->critical_handle) return 0;
  const gh_object_view *r=&m->enemy_entry->resource,*saved=&v->critical_resource;
  return r->bytes==saved->bytes&&r->file_extent==saved->file_extent&&
     same_finite_source(&r->source,&saved->source);
@@ -11454,7 +11452,7 @@ static int core01_descriptor_profile(const struct voice *v)
 }
 static int core_critical_sequence(const struct voice *v)
 {
- if(v->registered_core01_issue)return registered_critical_live(v)&&core01_descriptor_profile(v);
+ if(v->registered_take_cue && v->requested_program == 1)return registered_critical_live(v)&&core01_descriptor_profile(v);
  const uint8_t *p=v->descriptor;
  const gh_actor_model *model=v->model;
  if(!v->source_owner||!model||!model->work||!model->root.bytes||
@@ -13865,20 +13863,17 @@ static int retained_long_grab_death_proof(const gh_se_voice_engine *s,const void
 static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*owner,const void*key,gh_actor_model*model,int32_t part,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe probe,void*probe_context,gh_se_attached_random random,void*random_context,uint32_t*handle,const gh_sequence_sound_proof *origin,int resolved_origin,const gh_om_item_heat_benefit *roulette,const char **disposition){
  if(!owner||!key||!model||!probe||model->native_identity!=model||!model->bound||!model->parts_ready||!model->root.bytes||model->root.size<0x5ac||part < -1||(part>=0&&(uint32_t)part>=model->part_count))return GH_VOICE_ARGUMENT;
  if(flags||delay)return unsupported(s,0x2cdff0);
- /* A claimed synchronous271D5C must not fall back to a legacy actor
-  * profile when its paid Take or exact published request was changed. */
- const gh_enemy_entry *core01_entry = model->enemy_entry;
- const gh_enemy202_move *core01_move = core01_entry ? core01_entry->reaction_move : NULL;
- if (core01_move && core01_move->issued_core01) {
-   /* While this direct CORE01 is being issued, a copied key must not
-   * escape to an older room/state profile. Other banks/programs and
-   * independent SEQ-origin requests retain their existing contracts. */
-   if (core01_move->issued_core01 == key) {
-     if (origin || part != -1 || bank || program != 1 || !gh_enemy_core01_sound_issued(model, key))
-       return unsupported(s, 0x2cbf78);
-   } else if (!origin && !bank && program == 1) {
+ /* The exact request exists only during the synchronous call. A copy
+  * or stale debit cannot fall through to an unrelated PCM caller. */
+ const gh_enemy_entry *take_entry = model->enemy_entry;
+ const gh_enemy202_move *take_move = take_entry ? take_entry->reaction_move : NULL;
+ const gh_motion_sound_request *issued = take_move ? take_move->issued_take_cue : NULL;
+ const int take_cue = issued && issued == key;
+ if (take_cue) {
+   if (origin || part != -1 || bank || program != issued->program || !gh_enemy_take_cue_issued(model, key))
      return unsupported(s, 0x2cbf78);
-   }
+ } else if (issued && !origin && !bank && (program == 1 || program == 0x121)) {
+   return unsupported(s, 0x2cbf78);
  }
  /* This recovered direct prop call cannot borrow another owner, part,
   * SEQ source or stale resource to enter the shared duplicate/PCM path. */
@@ -13988,7 +13983,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        gh_enemy_se_resolve_002cb418(model->enemy_entry->b.banks, 0x26a, &actual) || actual != bank)
      return unsupported(s, 0x2cbf78);
  }
- if(!gh_enemy_core01_sound_issued(model,key)){
+ if (!take_cue) {
  if(index==64&&!origin&&!bank&&(program==1||program==0x121)&&
     gh_enemy_entry_model_is_r103_balcony(model)&&model->root.size>0x17b7&&
     w(model->root.bytes+0x17b4)==6){
@@ -14218,7 +14213,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      !gh_om3bb_fire_voice_issued(model,program,key)))return unsupported(s,0x2cbf78);
  /* CORE121 also has a generic PCM path. A new direct 271DF4 request
   * after the lethal 271D5C must retain the same validated damage. */
- if(index==64&&!origin&&!bank&&program==0x121&&model->work&&model->work->room==0x100&&
+ if(!take_cue&&index==64&&!origin&&!bank&&program==0x121&&model->work&&model->work->room==0x100&&
     model->root.size>=0x17b8&&model->enemy_entry&&model->enemy_entry->request.object_kind==0x202&&
     (model->enemy_entry->request.dependency_kind==0x200||model->enemy_entry->request.dependency_kind==0x203)&&
     w(model->root.bytes+0x2f4)==0x0701&&!h(model->root.bytes+0x54a)&&(h(model->root.bytes+0x3ac)&0x100u)&&
@@ -14629,13 +14624,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }
   if(!origin&&registered_critical_birth(v)){
    v->registered_critical=1;v->critical_resource=model->enemy_entry->resource;
-   if(program==1&&gh_enemy_core01_sound_issued(model,key)){
-    v->registered_core01_issue=1;v->core01_issue_handle=model->enemy_entry->handle;
-   }
-   if(registered_r104_critical(v)){v->registered_r104_critical=1;v->r104_critical_handle=model->enemy_entry->handle;}
-   if(r200_real_square_critical_birth(v)){v->registered_r200_critical=1;v->r200_critical_handle=model->enemy_entry->handle;}
-   if(r103_md1_paid_square_critical_birth(v)){v->registered_r103_md1_critical=1;v->r103_md1_critical_handle=model->enemy_entry->handle;}
-
+   v->critical_handle = model->enemy_entry->handle;
+   v->registered_take_cue = take_cue;
    if(program==0x121)v->registered_amplified_direct=1;
   }
   if(!origin&&!bank&&program==0x7c&&part==-1&&

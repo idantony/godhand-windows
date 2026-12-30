@@ -68,9 +68,9 @@ static int check_r103_md1_critical(gh_enemy_ems *owner,gh_game_init_state *init,
  hit.phase=9;
  CHECK(!gh_enemy202_impact_00271810(&hit,enemy,&player.view,&pc)&&hit.phase==10&&
   hit.impact.bank==0x58&&hit.impact.index==0x12&&hit.impact.heat_after_critical);
- const unsigned core01_before=core01_issue_components;
+ const unsigned core01_before=core01_issue_components, heat_before=heat_issue_components;
  CHECK(!arena_critical_voice(enemy,disc,entry->b.boot_elf,entry->b.boot_elf_bytes));
- CHECK(core01_issue_components==core01_before+1);
+ CHECK(core01_issue_components==core01_before+1 && heat_issue_components==heat_before+1);
  /* The follow-up's amplified samples end at 27, two frames before
   * the original 6A4 window. Drive the actual SEQ through both edges. */
  memcpy(p+0x2f4,&(uint32_t){0x1800},4);

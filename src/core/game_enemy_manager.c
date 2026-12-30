@@ -14,7 +14,7 @@ gh_init_status gh_enemy_manager_speed_rate_00292f50(const gh_game_init_state*s,c
 }
 static int index_of(const gh_game_init_state*s,const void*p){if(!p)return -1;for(unsigned i=0;i<64;i++)if(p==s->enemies+i*20)return (int)i;return -2;}
 
-gh_init_status gh_enemy_manager_count_dependency_002919c0(const gh_game_init_state *s,uint32_t dep,uint32_t *out)
+static gh_init_status count_dependencies(const gh_game_init_state *s,uint32_t first,uint32_t last_dep,uint32_t *out)
 {
  if(!s||!out)return GH_INIT_ARGUMENT;
  const int top=index_of(s,s->enemy_top),last=index_of(s,s->enemy_last);
@@ -31,7 +31,8 @@ gh_init_status gh_enemy_manager_count_dependency_002919c0(const gh_game_init_sta
   const gh_game_title_player *actor=s->enemy_actors[i];
   if(actor){
    if(!actor->view.bytes||actor->view.size<0x568)return GH_INIT_BOUNDS;
-   if(word(actor->view.bytes,0x564)==dep)++matches;
+   const uint32_t dep = word(actor->view.bytes,0x564);
+   if (first <= dep && dep <= last_dep) ++matches;
   }
   previous=cursor;
   cursor=s->enemy_next[i]==UINT8_MAX?-1:s->enemy_next[i];
@@ -39,6 +40,63 @@ gh_init_status gh_enemy_manager_count_dependency_002919c0(const gh_game_init_sta
  if(previous!=last||nodes!=word(s->enemies,0x508))return GH_INIT_LINKS;
  *out=matches;
  return GH_INIT_OK;
+}
+
+gh_init_status gh_enemy_manager_count_dependency_002919c0(const gh_game_init_state *s, uint32_t dep,
+                                                          uint32_t *out)
+{
+  return count_dependencies(s, dep, dep, out);
+}
+
+int gh_enemy_transform_wait_blocks(const gh_game_init_state *s, uint32_t flags16d4, uint32_t flags1644)
+{
+  return s && s->enemies[0x53e] && !(flags16d4 & 0x01000000u) && !(flags1644 & 0x08000000u);
+}
+
+/* 25FE70..25FF60. These conditions belong to the manager, regardless
+ * of which attack, fall or death brought the actor here. A forced
+ * caller bypasses the quota but still visits 294998. */
+gh_init_status gh_enemy_manager_can_transform_0025fe30(gh_game_init_state *s, unsigned rank, uint32_t dep,
+                                                       uint32_t flags16d0, uint32_t flags16d4,
+                                                       uint32_t flags1644, int forced, int *eligible)
+{
+  if (!s || !eligible || !rank || rank > 5)
+    return GH_INIT_ARGUMENT;
+  int allow = 1;
+  if (!(flags16d4 & 0x01000000u)) {
+    const uint8_t wait = s->enemies[0x53e];
+    const int waiting = gh_enemy_transform_wait_blocks(s, flags16d4, flags1644);
+    (void)gh_enemy_manager_consume_wait_00294998(s);
+    if (waiting) {
+      allow = 0;
+    } else if (!forced) {
+      if ((dep >= 0x220 && dep <= 0x223) || !(flags16d0 & 0x200u)) {
+        allow = 0;
+      } else {
+        /* Four consecutive 2919C0 reads share an immutable list. */
+        uint32_t live;
+        gh_init_status status = count_dependencies(s, 0x220, 0x223, &live);
+        if (status) {
+          s->enemies[0x53e] = wait;
+          return status;
+        }
+        allow = live < (rank > 2 ? 2u : 1u);
+      }
+    }
+  }
+  *eligible = allow;
+  return GH_INIT_OK;
+}
+
+/* 26004C already drew once, even when an early chapter fixes the result. */
+uint32_t gh_enemy_transform_kind_00260054(uint16_t room, unsigned rank, uint32_t draw)
+{
+  if (room == 0x100)
+    return 0x220;
+  if (room > 0x100 && room < 0x106)
+    return rank == 5 ? 0x221 : 0x220;
+  const uint32_t dep = 0x220u + draw % 3u;
+  return (room >> 8) < 3 && dep == 0x222 ? 0x221 : dep;
 }
 
 int gh_enemy_manager_consume_wait_00294998(gh_game_init_state *s)

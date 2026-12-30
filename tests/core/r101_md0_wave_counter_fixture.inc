@@ -726,13 +726,19 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
   const uint8_t wait=init->enemies[0x53e];init->enemies[0x53e]=0;
   memcpy(score,&(uint16_t){4000},2);
   gh_enemy202_move landing={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x253de8,.state1_phase=13};
-  for(unsigned fault=0;fault<3;fault++){
+  C(enemy->take_debit.valid && enemy->take_debit.item==word(p+0x560));
+  for(unsigned fault=0;fault<6;fault++){
    gh_enemy202_move bad=landing;
    if(!fault)put(p+0x17ac,13);
    if(fault==1)put(p+0x560,0);
    if(fault==2)m->original_call.release_previous=0;
+   if(fault==3)put(p+0x560,0xffff);
+   if(fault==4)enemy->take_debit.generation++;
+   if(fault==5)enemy->take_debit.item++;
    C(gh_enemy202_move_00208be0(&bad,enemy,&player,elf,elf_bytes)&&
      !init->enemies[0x53e]&&!memcmp(&expected,&init->random,sizeof(expected)));
+   if(fault==4)enemy->take_debit.generation--;
+   if(fault==5)enemy->take_debit.item--;
    put(p+0x17ac,4);put(p+0x560,0x3e3);m->original_call.release_previous=1;
   }
   C(!gh_game_mt_next_0030f348(&expected,&draw));

@@ -1989,14 +1989,20 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
     return advance_state0_tail(s,p);
 }
 
-/* R100 stamp8 25FA18, including the forced child creation and caller's
- * second Take disable. The child spawn callback owns 2905D0's native result. */
-static gh_actor_motion_status stamp8_transform_death_0025fa18(gh_enemy202_move *s,uint8_t *p)
+/* 25FB20 passes a2=1 and ignores the return. Both transform
+ * animations use the same factory. The alternate camera tail is a
+ * separate caller path selected by the original 443EA0 table. */
+static gh_actor_motion_status transform_death_0025fa18(gh_enemy202_move *s, uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
     gh_enemy_entry *entry=&enemy->entry;
     gh_actor_motion *motion=&enemy->motion.motion;
-    uint8_t *manager=enemy->b.entry.init->enemies;
+    const uint32_t dep = word(p + 0x564);
+    if (!p[0x2f6] && dep >= 0x21a && dep <= 0x25a) {
+      const uint8_t *row = elf_span(s->elf, s->elf_bytes, 0x443ea0 + (dep - 0x21a) * 4, 4);
+      if (!row || word(row) != 0x25faa0)
+        return stop(s, row && word(row) == 0x25fa98 ? 0x25fb90 : 0x25fa70, GH_ACTOR_MOTION_UNSUPPORTED);
+    }
     if(s->death_phase==1){
         if(!s->player)return stop(s,0x2db6b0,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x54c,0x40400000);
@@ -2020,32 +2026,17 @@ static gh_actor_motion_status stamp8_transform_death_0025fa18(gh_enemy202_move *
         put_half(p+0x3ac,half(p+0x3ac)&~0x200u);
         s->death_phase=2;
     }
-    if(s->death_phase==2){
-        if(!(word(p+0x16d4)&0x1000000u)&&manager[0x53e])
-            return stop(s,0x294998,GH_ACTOR_MOTION_UNSUPPORTED);
-        uint32_t frontier=0,kind;
-        if(gh_enemy_transform_ready_kind_0025ff90(entry->b.room_objects,
-            &entry->b.resources,&kind,&frontier))
-            return stop(s,frontier,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(kind!=0x220)return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
-        const gh_actor_motion_status status=prepare_fixed_220_request(s,p,0x400000);
-        if(status)return status;
-        s->death_phase=3;
-    }
     uint32_t pc=0;
-    if(s->death_phase==3){
-        if(!s->devil_spawn)return stop(s,0x2905d0,GH_ACTOR_MOTION_UNSUPPORTED);
-        gh_actor_motion_status status=s->devil_spawn(s->devil_spawn_context,enemy,
-            &s->death_transform_request,&pc);
-        if(status)return stop(s,pc?pc:0x2905d0,status);
-        s->death_phase=4;
-    }
-    if(s->death_phase==4){
-        if(!enemy->hitareas.created[0]||
-           gh_hitarea_object_set_active_001fd668(&enemy->hitareas.units[0],0,&pc))
-            return stop(s,pc?pc:0x1fd668,GH_ACTOR_MOTION_UNSUPPORTED);
-        put(p+0x16d0,word(p+0x16d0)&~0x200u);
-        s->death_phase=5;
+    if (s->death_phase >= 2 && s->death_phase <= 4) {
+      int selected;
+      const gh_actor_motion_status status = transform_0025fe30(s, p, 0x400000, 1, &selected);
+      if (status) {
+        s->death_phase = (uint8_t)(2 + s->transform_submit_stage);
+        return status;
+      }
+      s->pending_transform_resource = 0;
+      s->transform_submit_stage = 0;
+      s->death_phase = 5;
     }
     if(s->death_phase==5){
         if(gh_hitarea_object_set_active_001fd668(&enemy->hitareas.units[0],0,&pc))
@@ -2623,8 +2614,8 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
     if(s->wait_resource.owner&&s->death_phase<=7&&s->wait_resource.kind==0x204&&
        (!r103_arena_em0a(entry)||s->pending_ai_pc!=0x25e790))
         return stop(s,0x25e790,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(s->pending_ai_pc==0x25fa18&&half(p+0x640)==8)
-        return stamp8_transform_death_0025fa18(s,p);
+    if(s->pending_ai_pc==0x25fa18)
+        return transform_death_0025fa18(s,p);
     if(s->pending_ai_pc==0x25f1f0)return death_fade_0025f1f0(s,p);
     if(s->pending_ai_pc==0x25ed00)return advance_knockdown_death_0025ed00(s,p);
     if(s->pending_ai_pc!=0x25e790)return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -2680,31 +2671,24 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         s->death_phase=3;
     }
     if(s->death_phase==3){
-        /* 25FE30's first valid bounded branch: ordinary spawn flags and
-         * dependency203 without the transform-on-death bit. 294998 has
-         * no decrement when the shared manager byte is zero. */
-        if(!s->pending_transform_resource&&!(word(p+0x16d4)&0x1000000u)&&
-           !(word(p+0x1644)&0x800000u)&&entry->b.init->enemies[0x53e]&&
-           (registered_default_death_owner(s,p)||r400_death_owner(s,p)||registered_native_death_transform(s,p))&&
-           gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)){
-            /* 25FE98 -> 294998 decrements the nonzero signed byte, then
-             * 25FEA8/B0 returns0 before flags200, quota or any MT draw.
-             * Keep this committed across a suspended death sound. */
-            --entry->b.init->enemies[0x53e];
-        }else if(s->pending_transform_resource||(!(word(p+0x1644)&0x800000u)&&(word(p+0x16d0)&0x200u))){
-            int selected;
-            gh_actor_motion_status status=registered_transform(s,p,0,&selected);
-            if(status)return status;
-            if(selected){
-                status=disable_transform_take(s);
-                if(status)return status;
-            }
-            s->pending_transform_resource=0;
-            s->transform_submit_stage=0;
-        }else if(!(word(p+0x1644)&0x800000u)&&
-           ((word(p+0x16d4)&0x1000000u)||(word(p+0x16d0)&0x200u)||
-            entry->b.init->enemies[0x53e]))
-            return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
+      if (s->pending_transform_resource ||
+          (!(word(p + 0x1644) & 0x800000u) &&
+           ((word(p + 0x16d4) & 0x1000000u) || (word(p + 0x16d0) & 0x200u) ||
+            entry->b.init->enemies[0x53e]))) {
+        if ((!registered_default_death_owner(s, p) && !r400_death_owner(s, p) &&
+             !registered_native_death_transform(s, p)) ||
+            !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model))
+          return stop(s, 0x25fe30, GH_ACTOR_MOTION_UNSUPPORTED);
+        int selected;
+        gh_actor_motion_status status = registered_transform(s, p, 0, &selected);
+        if (status)
+          return status;
+        /* 25EB70 repeats the Take disable after a successful transform. */
+        if (selected && (status = disable_transform_take(s)) != GH_ACTOR_MOTION_OK)
+          return status;
+        s->pending_transform_resource = 0;
+        s->transform_submit_stage = 0;
+      }
         s->death_phase=4;
     }
     if(s->death_phase==4&&(gh_enemy203_is_r104_entry(&entry->request,work->room)||

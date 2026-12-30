@@ -428,6 +428,17 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
     const int opening_air=west_scope&&gh_opening_recoil_resource(&motion->b)&&half(p+0x2f4)==0x801;
     const int default_air = opening_air || em27_air || blast_air || twin_air || em56_air || catapult_air;
     if(west_scope&&!west_landing&&!opening_air)return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
+    /* FLOOR_BIND and FLOOR_DEATH use the same directory selection.
+     * The latter sees a completed actor-owned C1, often a frame after
+     * the launch packet was released. */
+    const int room_air = work->room == 0x200 && word(p + 0x564) == 0x21a;
+    const int family_12d8 = partner21c || room_air;
+    const unsigned floor_row = (west_landing || default_air)       ? 0x5c0
+                               : (em24_air || partner208)          ? 0x1718
+                               : family_12d8                       ? 0x12e0
+                               : (grenade || body_air || em71_air) ? 0xebc
+                                                                   : 0xa70;
+    const int release_floor = registered_landing || catapult_air || work->room != 0x200;
     if(s->state1_phase==START){
         if(west_landing||registered_landing){
             if(half(p+0x2f4)!=0x0801||p[0x2f7]||p[0x2f6]<2||p[0x2f6]>(registered_landing?5:3))
@@ -485,7 +496,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
     if(s->state1_phase==OPEN_MOTION){
         gh_actor_motion_call *call=&s->substate67_motion;
         const gh_object_view *resource=&enemy->entry.resource;
-        const int r200=work->room==0x200&&word(p+0x564)==0x21a;
+        const int r200=room_air;
         const unsigned offset=(em24_air||partner208)?0x1710:partner21c?0x12d8:default_air?0x5b8:(body_air||em71_air)?0xeb4:grenade?0xeac:r200?0x12d8:0xa68;
         if(!resource->bytes||!resource->file_extent_known||resource->file_extent<offset+8||
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
@@ -619,15 +630,11 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
             put(p+0x600,0x3f800000u);
             s->state1_phase=FLOOR_DEFAULT_DRAW;
         }else{
-            const int r200=work->room==0x200&&word(p+0x564)==0x21a;
-            s->reaction_resource_offset =
-                (em24_air||partner208) ? (p[0x2f6] == 2 ? 0x1718 : 0x1720)
-                : partner21c ? (p[0x2f6] == 2 ? 0x12e0 : 0x12e8)
-                : default_air ? 0x5c8
-                : r200        ? (p[0x2f6] == 2 ? 0x12e0 : 0x12e8)
-                              : (p[0x2f6] == 2 ? ((grenade || body_air || em71_air) ? 0xebc : 0xa70) : 0xa78);
+            s->reaction_resource_offset = p[0x2f6] == 2 ? floor_row
+                : (em24_air || partner208) ? 0x1720
+                : partner21c ? 0x12e8 : default_air ? 0x5c8 : family_12d8 ? 0x12e8 : 0xa78;
             if (p[0x2f6] == 2)
-              put(p + 0x600, (em24_air || r200 || grenade || body_air || em71_air || partner_air) ? 0x3f800000u : 0x3fc00000u);
+              put(p + 0x600, (em24_air || room_air || grenade || body_air || em71_air || partner_air) ? 0x3f800000u : 0x3fc00000u);
             s->state1_phase=FLOOR_BIND;
         }
     }
@@ -637,7 +644,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
         if(!west_landing&&!default_air)return stop(s,0x254d1c,GH_ACTOR_MOTION_UNSUPPORTED);
         if(gh_game_mt_next_0030f348(&init->random,&draw))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->reaction_resource_offset=0x5c0;
+        s->reaction_resource_offset=floor_row;
         s->state1_phase=FLOOR_BIND;
     }
     if(s->state1_phase==FLOOR_BIND){
@@ -648,7 +655,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,0x254e34,GH_ACTOR_MOTION_BOUNDS);
         if(!call->active){
-            const int release_previous=registered_landing||catapult_air||work->room!=0x200;
+            const int release_previous=release_floor;
             gh_actor_motion_status result=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),0,3,p[0x17c3]?2:0,release_previous);
 #ifdef GH_NATIVE_STARTUP_QA
@@ -721,10 +728,18 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
         s->substate67_stage=5;
     }
     if(s->state1_phase==FLOOR_DEATH){
-        const gh_actor_motion_status result=select_death_after_landing(s,p);
-        if(result)return result;
-        s->substate67_stage=5;
-        s->state1_phase=FLOOR_DONE;
+      /* 254EB0 follows animation end, 254F48 follows the SEQ landing
+         * marker. A floor C1 on its own is not a completed landing. */
+      const int issued = (p[0x436] || (half(p + 0x3ac) & 0x10u)) && half(p + 0x2f4) == 0x801 &&
+                         p[0x2f6] == 3 && !half(p + 0x54a) && p[0x17c3] <= 1 &&
+                         !invalid_registered_motion_witness(s) && bound_recovery_row(s, floor_row) &&
+                         registered_motion_invocation(s, 0, 3, 2u * p[0x17c3], 1, release_floor) &&
+                         completed_interval_track(motion, p, NULL, 0);
+      const gh_actor_motion_status result = finish_lethal_landing(s, p, issued);
+      if (result)
+        return result;
+      s->substate67_stage = 5;
+      s->state1_phase = FLOOR_DONE;
     }
     return advance_state0_tail(s,p);
 }
@@ -3119,10 +3134,14 @@ static gh_actor_motion_status advance_landed_wave_00259548(gh_enemy202_move *s,u
     if(s->state1_phase==FINISH){
         if(word(p+0x1644)&0x800000u)enemy_decision(p,2,3,0);
         else{
-            if((word(p+0x16d4)&0x1000000u)||(word(p+0x16d0)&0x200u))
-                return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
-            (void)gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init);
-            enemy_decision(p,2,2,0);
+          /* 259A48, like 25BF20, ignores the transform result. */
+          int selected;
+          const gh_actor_motion_status status = registered_transform(s, p, 0x01000000, &selected);
+          if (status)
+            return status;
+          s->pending_transform_resource = 0;
+          s->transform_submit_stage = 0;
+          enemy_decision(p, 2, 2, 0);
         }
         s->state1_phase=TAIL;
     }

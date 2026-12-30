@@ -14062,6 +14062,27 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
   if (s->substate67_stage || s->runtime.timers->loose)
     return 1;
 
+  /* 203B3C's original constructor pair can still be installed when
+   * the near selector first chooses15. Constructor begin has no runtime
+   * call receipt: prove its retained native initializer and actual pair,
+   * rather than accepting an arbitrary mode-one destination. */
+  if (word(p + 0x16c4) == 1) {
+    const gh_enemy_actor *a = s->enemy;
+    const gh_actor_motion *m = s->runtime.motion;
+    const gh_object_view *r = &s->runtime.entry->resource;
+    const gh_actor_motion_invocation *c = &m->original_call;
+    if (a->motion.stage == 4 && a->motion.hp == &a->hp && r->file_extent >= 0x404 && m->bound &&
+        m->complete && m->sequence_valid && m->b.model == &a->entry.initialize.model.model &&
+        m->b.model->motion_owner == m && m->b.work == a->entry.b.work && m->b.resource == r->bytes &&
+        m->b.resource_bytes == r->file_extent && m->motion.bytes == r->bytes &&
+        m->motion.size == r->file_extent && a->motion.motion_offset == word(r->bytes + 0x3fc) &&
+        a->motion.sequence_offset == word(r->bytes + 0x400) &&
+        m->motion.offset == a->motion.motion_offset && m->sequence_offset == a->motion.sequence_offset &&
+        !m->start_frame_bits && !m->blend_frames && !m->flags && !c->complete && !c->model && !c->work &&
+        !c->resource && !c->resource_bytes && !c->motion_offset && !c->candidate_offset &&
+        !c->start_frame_bits && !c->blend_frames && !c->flags && !c->release_previous)
+      return 1;
+  }
   /* Only the first selection consumes the predecessor. */
   if (registered_md1_melee_window(s, p))
     return 1;
@@ -17880,14 +17901,12 @@ static gh_actor_motion_status create_hit_impact(gh_enemy202_move *s,const gh_ene
     return GH_ACTOR_MOTION_OK;
 }
 
-static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_motion_sound_request *request)
+/* Scenery, transformed actors and older producers have their own
+ * contact records. Only consult them when there is no shared receipt. */
+static int alternate_hit_sound_owner(const gh_enemy202_move *s, const gh_motion_sound_request *request)
 {
     const gh_actor_motion *motion=s->runtime.motion;
-    if(!motion->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
-    uint32_t handle,pc=0;
-    /* 271D5C is synchronous. Publish its exact Take19 producer only for
-     * this invocation; a prepared voice captures its own resource epoch. */
-    gh_enemy_entry *entry = s->runtime.entry;
+    gh_enemy_entry *entry=s->runtime.entry;
     const int later_critical =
         request && !request->bank && entry &&
         ((request->program == 1 && s->damage.phase == 17) ||
@@ -17938,36 +17957,60 @@ static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s,const gh_moti
                            s->stage == 2 && s->damage.phase == 11 && request == &s->hit_sound &&
                            entry == &s->enemy->entry && request->bank == 1 && request->program == 0x2a &&
                            entry->request.entry_number == 1 && entry->request.dependency_kind == 0x245;
-    const int shared_core01=gh_enemy_core01_sound_context(s,entry,motion,request);
-    const int critical = shared_core01 || street_hit || later_critical || direct_critical ||
-                         r200_critical || paid_critical || r204_rest_sound;
-    const gh_enemy202_move *previous = entry ? entry->reaction_move : NULL;
-    if (critical && previous && previous != s)
-      return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
-    const gh_motion_sound_request *previous_core01=s->issued_core01;
-    if(shared_core01&&previous_core01&&previous_core01!=request)
-      return stop(s,0x2cba48,GH_ACTOR_MOTION_BUSY);
-    if (critical)
-      entry->reaction_move = s;
-    if(shared_core01)s->issued_core01=request;
-    gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,request,&handle,&pc);
-    s->issued_core01=previous_core01;
-    if(critical)entry->reaction_move=previous;
-    return status?stop(s,pc?pc:0x2cba48,status):GH_ACTOR_MOTION_OK;
+    return street_hit || later_critical || direct_critical || r200_critical || paid_critical ||
+           r204_rest_sound;
 }
 
-/* Original271D5C, kept separate from271DF4's CORE121 cue. */
-gh_actor_motion_status gh_enemy_core01_sound_00271d5c(gh_enemy202_move *s)
+static gh_actor_motion_status submit_hit_sound(gh_enemy202_move *s, const gh_motion_sound_request *request,
+                                               int shared_cue)
+{
+  const gh_actor_motion *motion = s->runtime.motion;
+  if (!motion->b.sound)
+    return stop(s, 0x2cba48, GH_ACTOR_MOTION_UNSUPPORTED);
+  uint32_t handle, pc = 0;
+  /* The active Take owns both synchronous calls. Prepared voices keep
+     * the resource generation, never this stack request. */
+  gh_enemy_entry *entry = s->runtime.entry;
+  const int critical = shared_cue || alternate_hit_sound_owner(s, request);
+  const gh_enemy202_move *previous = entry ? entry->reaction_move : NULL;
+  if (critical && previous && previous != s)
+    return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
+  const gh_motion_sound_request *previous_cue = s->issued_take_cue;
+  if (shared_cue && previous_cue && previous_cue != request)
+    return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
+  if (critical)
+    entry->reaction_move = s;
+  if (shared_cue)
+    s->issued_take_cue = request;
+  gh_actor_motion_status status = motion->b.sound(motion->b.sound_context, request, &handle, &pc);
+  s->issued_take_cue = previous_cue;
+  if (critical)
+    entry->reaction_move = previous;
+  return status ? stop(s, pc ? pc : 0x2cba48, status) : GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status submit_take_cue(gh_enemy202_move *s, int program, uint32_t pc)
 {
   if (!s || !s->runtime.entry || !s->runtime.motion)
     return GH_ACTOR_MOTION_ARGUMENT;
   const gh_motion_sound_request cue = {.model = s->runtime.motion->b.model,
                                        .actor = &s->runtime.entry->object.view,
                                        .bank = 0,
-                                       .program = 1};
-  if (!gh_enemy_core01_sound_context(s, s->runtime.entry, s->runtime.motion, &cue))
-    return stop(s, 0x271d5c, GH_ACTOR_MOTION_UNSUPPORTED);
-  return submit_hit_sound(s, &cue);
+                                       .program = program};
+  const int shared = gh_enemy_take_cue_context(s, s->runtime.entry, s->runtime.motion, &cue);
+  if (pc && !shared)
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
+  return submit_hit_sound(s, &cue, shared);
+}
+
+gh_actor_motion_status gh_enemy_core01_sound_00271d5c(gh_enemy202_move *s)
+{
+  return submit_take_cue(s, 1, 0x271d5c);
+}
+
+gh_actor_motion_status gh_enemy_heat_sound_00271df4(gh_enemy202_move *s)
+{
+  return submit_take_cue(s, 0x121, 0x271df4);
 }
 
 static gh_actor_motion_status play_hit_sound(gh_enemy202_move *s, gh_actor_model *model)
@@ -17994,7 +18037,7 @@ static gh_actor_motion_status play_hit_sound(gh_enemy202_move *s, gh_actor_model
         s->hit_sound=(gh_motion_sound_request){.model=model,.actor=view,
             .bank=(int16_t)bank,.program=(int16_t)program};
     }
-    return submit_hit_sound(s,&s->hit_sound);
+    return submit_hit_sound(s,&s->hit_sound,0);
 }
 
 static gh_actor_motion_status enemy_move(gh_enemy202_move *s,gh_enemy_actor *enemy,
@@ -18141,16 +18184,13 @@ static gh_actor_motion_status enemy_move(gh_enemy202_move *s,gh_enemy_actor *ene
                 }
                 if(s->damage.phase==61){
                     /* 271DF4 follows the boosted world impact and precedes the Take's own sound. */
-                    const gh_motion_sound_request cue={.model=model,.actor=view,.bank=0,.program=0x121};
-                    status=submit_hit_sound(s,&cue);
+                    status=submit_take_cue(s,0x121,0);
                     if(status)return status;
                     s->damage.phase=11;
                 }
                 if(s->damage.phase==17){
                     /* 271D5C is a separate original cue before the ledger hit sound. */
-                    const gh_motion_sound_request cue={.model=model,.actor=view,.bank=0,.program=1};
-                    status=gh_enemy_core01_sound_context(s,rt->entry,s->runtime.motion,&cue)?
-                        gh_enemy_core01_sound_00271d5c(s):submit_hit_sound(s,&cue);
+                    status=submit_take_cue(s,1,0);
                     if(status)return status;
                     if(s->damage.impact.heat_after_critical){
                         s->impact_create=(gh_effect_create_call){0};
@@ -18162,8 +18202,7 @@ static gh_actor_motion_status enemy_move(gh_enemy202_move *s,gh_enemy_actor *ene
                 if(s->damage.phase==62){
                     status=create_hit_impact(s,rt);
                     if(status)return status;
-                    const gh_motion_sound_request cue={.model=model,.actor=view,.bank=0,.program=0x121};
-                    status=submit_hit_sound(s,&cue);
+                    status=submit_take_cue(s,0x121,0);
                     if(status)return status;
                     s->damage.phase=11;
                 }
