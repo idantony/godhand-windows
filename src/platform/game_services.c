@@ -4490,9 +4490,21 @@ gh_action_step_status gh_game_services_r605_gate_action(void *context,uint32_t e
  if(slot>=0)w32(scene.bytes+0x58+(size_t)slot*8,unit.handle);*pc=0;return GH_ACTION_STEP_OK;
 }
 
-/* Original2C2078 is a default type1 action, not a room policy. A
- * recovered special-room resolver below remains authoritative; this path
- * covers only otherwise-unhandled default units with their live owners. */
+/* Original 2C2078 acts on the linked AT object. A script override
+ * can be installed in the manager independently of the raw fields. */
+static int room_default_jump_link(gh_game_services *s, gh_at_native_unit unit)
+{
+  if (!s || !s->b.work || !s->module.bound || s->module.room != (uint16_t)s->b.work->room ||
+      !s->module.input.allocation.pointer || !s->module.input.file_bytes ||
+      !gh_scene_at_unit_linked(&s->scene_at, s->module.room, unit))
+    return 0;
+  const uint8_t *p = unit.bytes;
+  uint32_t callback, argument;
+  return (p[0x34] & 1) && p[0x35] == 1 && p[0x39] == 4 && p[0x3a] == 0x20 && p[0x3b] == 8 &&
+         !u32(p + 0x3c) && !u32(p + 0x40) && !u32(p + 0x70) && !u32(p + 0x74) && !p[0x7a] &&
+         !gh_scene_at_door_func(&s->scene_at, unit, &callback, &argument) && !callback && !argument;
+}
+
 static gh_scene_at_status room_registered_default_jump_unit(gh_game_services *s, const void *identity,
                                                             gh_at_native_unit *out, uint32_t *frontier)
 {
@@ -4517,17 +4529,13 @@ static gh_scene_at_status room_registered_default_jump_unit(gh_game_services *s,
     if (++count > limit)
       return GH_AT_BOUNDS;
     if (unit.bytes == identity) {
-      if (!gh_scene_at_unit_linked(&s->scene_at, s->module.room, unit))
+      if (!room_default_jump_link(s, unit))
         return GH_AT_UNSUPPORTED;
-      const uint8_t *p = unit.bytes;
-      uint32_t callback, argument;
-      if (unit.size != 0x9c || !(p[0x34] & 1) || p[0x35] != 1 || p[0x39] != 4 || p[0x3a] != 0x20 ||
-          p[0x3b] != 8 || u32(p + 0x3c) || u32(p + 0x40) || u32(p + 0x70) || u32(p + 0x74) || p[0x7a] ||
-          gh_scene_at_door_func(&s->scene_at, unit, &callback, &argument) || callback || argument ||
-          p[0x79] >= u32(jump.bytes) || p[0x79] >= (jump.size - 4) / 20)
+      const unsigned index = unit.bytes[0x79];
+      if (index >= u32(jump.bytes) || index >= (jump.size - 4) / 20)
         return GH_AT_UNSUPPORTED;
-      /* 2C20A8/B0 pass these two bytes unchanged to2004C8. The
-    * door routine validates the real destination and kind independently. */
+      /* 2C20A8/B0 pass the index and kind unchanged to 2004C8.
+       * The door routine validates the destination and kind. */
       *out = unit;
       *frontier = 0;
       return GH_AT_OK;
@@ -4628,57 +4636,51 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const
    *unit=candidate;*frontier=0;return GH_AT_OK;
   }return GH_AT_UNSUPPORTED;
  }
- if(exit_index>=0){
-  switch(room){
-  case 0x608:if(services->r608_stage!=12||!services->r608_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x601:if(services->r601_stage!=9||!services->r601_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x604:if(services->r604_stage!=18||!services->r604_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x607:if(services->r607_stage!=8||!services->r607_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x505:if(services->r505_stage!=6||!services->r505_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x503:if(services->r503_stage!=5||!services->r503_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x509:if(services->side_encounter_stage!=2||!services->side_encounter_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x802:if(services->side_encounter_stage!=2||!services->side_encounter_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x605:if(services->side_boss_stage!=2||(!services->side_boss_work.pointer&&!services->side_boss_message_area.bytes)||!services->room_state.active||services->room_state.size<8||!(u32(services->room_state.active+4)&0x40000000u))return GH_AT_UNSUPPORTED;break;
-  case 0x803:case 0x805:case 0x804:if(services->side_boss_stage!=2||(!services->side_boss_work.pointer&&!services->side_boss_message_area.bytes))return GH_AT_UNSUPPORTED;break;
-  case 0x506:
-   if(services->r506_stage!=3||!services->r506_work.pointer||!services->room_state.active||
-      services->room_state.size<8||!(u32(services->room_state.active+4)&0x80000000u))return GH_AT_UNSUPPORTED;
-   break;
-  case 0x507:if(services->r507_stage!=7||!services->r507_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x508:if(services->r508_stage!=2||!services->r508_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x500:if(services->r500_stage!=4||!services->r500_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x400:if(!services->r400_initialized||!services->r400_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x402:if(services->r402_stage!=5||!services->r402_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x403:case 0x406:case 0x407:
-   if(services->factory_encounter_stage!=2||!services->factory_encounter_work.pointer)return GH_AT_UNSUPPORTED;
-   break;
-  case 0x405:
-    if (services->r405_stage != 8 || !services->r405_work.pointer || !services->room_state.active ||
-        services->room_state.size < 8 || !(u32(services->room_state.active + 4) & 0x10000000u))
-      return GH_AT_UNSUPPORTED;
-    break;
-  case 0x404:if(services->r404_init_stage!=23||!services->r404_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x408:if(services->r408_stage!=3||!services->r408_work.pointer)return GH_AT_UNSUPPORTED;break;
-  case 0x409:if(services->r409_stage!=18||!services->r409_work.pointer)return GH_AT_UNSUPPORTED;break;
-  default:return GH_AT_UNSUPPORTED;
-  }
-  index=(uint8_t)exit_index;
- }else if(room==0x200||room==0x204||room==0x300){
-  if(!services->room_state.active||services->room_state.size<8)return GH_AT_UNSUPPORTED;
-  /* R204 JMP1 is an ordinary exit. JMP2 and R200 JMP3 change areas in place. */
-  index=0;
-  if(room==0x204&&identity&&!gh_scene_at_get_jump_002c2ae0(&services->scene_at,1,unit)&&
-     unit->bytes==identity)index=1;
-  for(size_t i=0;i<sizeof(stage2_gates)/sizeof(stage2_gates[0]);++i){
-   const stage2_gate *gate=&stage2_gates[i];
-   if(gate->room!=room||(!identity&&gate->jump!=(room==0x204?2:room==0x300?1:3)))continue;
-   if((u32(services->room_state.active+4)&gate->flag)&&
-      !gh_scene_at_get_jump_002c2ae0(&services->scene_at,gate->jump,unit)&&
-      (!identity||unit->bytes==identity)){index=gate->jump;break;}
-  }
-  if(!index)return GH_AT_UNSUPPORTED;
- }else if(room!=0x101&&room!=0x102&&room!=0x103&&room!=0x201&&room!=0x203&&room!=0x206&&room!=0x303&&room!=0x304&&room!=0x305)
-  return room_registered_default_jump_unit(services,identity,unit,frontier);
+ if (exit_index >= 0) {
+   /* The room scripts release these gates through persistent flags.
+    * R600 and R606 have their own key paths above. */
+   const uint32_t lock = room == 0x405   ? 0x10000000u
+                         : room == 0x506 ? 0x80000000u
+                         : room == 0x605 ? 0x40000000u
+                                         : 0;
+   if (lock && (!services->room_state.active || services->room_state.size < 8 ||
+                !(u32(services->room_state.active + 4) & lock)))
+     return GH_AT_UNSUPPORTED;
+   if (services->b.loop)
+     return room_registered_default_jump_unit(services, identity, unit, frontier);
+
+   /* A standalone room module can offer its published exit before a
+    * game loop owns a room pack. It cannot infer a second destination. */
+   if (!identity || gh_scene_at_get_jump_002c2ae0(&services->scene_at, exit_index, unit) ||
+       identity != unit->bytes || !room_default_jump_link(services, *unit) ||
+       unit->bytes[0x79] != exit_index || unit->bytes[0x5e] != !!gh_room_side_boss_message(room))
+     return GH_AT_UNSUPPORTED;
+   *frontier = 0;
+   return GH_AT_OK;
+ } else if (room == 0x200 || room == 0x204 || room == 0x300) {
+   if (!services->room_state.active || services->room_state.size < 8)
+     return GH_AT_UNSUPPORTED;
+   /* R204 JMP1 is an ordinary exit. JMP2 and R200 JMP3 change areas in place. */
+   index = 0;
+   if (room == 0x204 && identity && !gh_scene_at_get_jump_002c2ae0(&services->scene_at, 1, unit) &&
+       unit->bytes == identity)
+     index = 1;
+   for (size_t i = 0; i < sizeof(stage2_gates) / sizeof(stage2_gates[0]); ++i) {
+     const stage2_gate *gate = &stage2_gates[i];
+     if (gate->room != room || (!identity && gate->jump != (room == 0x204 ? 2 : room == 0x300 ? 1 : 3)))
+       continue;
+     if ((u32(services->room_state.active + 4) & gate->flag) &&
+         !gh_scene_at_get_jump_002c2ae0(&services->scene_at, gate->jump, unit) &&
+         (!identity || unit->bytes == identity)) {
+       index = gate->jump;
+       break;
+     }
+   }
+   if (!index)
+     return GH_AT_UNSUPPORTED;
+ } else if (room != 0x101 && room != 0x102 && room != 0x103 && room != 0x201 && room != 0x203 &&
+            room != 0x206 && room != 0x303 && room != 0x304 && room != 0x305)
+   return room_registered_default_jump_unit(services, identity, unit, frontier);
  const uint8_t kind=(room==0x103||gh_room_side_boss_message(room))?1:0;
  gh_scene_at_status status=gh_scene_at_get_jump_002c2ae0(&services->scene_at,index,unit);
  /* 2C20A8 takes the jump number from the triggering unit. R102 has
@@ -4697,17 +4699,6 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const
     bytes[0x3a]!=0x20||bytes[0x3b]!=8||u32(bytes+0x3c)||u32(bytes+0x40)||
     bytes[0x5e]!=kind||u32(bytes+0x70)||u32(bytes+0x74)||bytes[0x79]!=index||bytes[0x7a])
   return GH_AT_UNSUPPORTED;
- if(exit_index>=0){
-  /* Stage 4 uses generated units. Stage 5 uses authored SCA ids. */
-  const unsigned id = room == 0x505 ? 2
-                      : (room == 0x405 || room == 0x605 || gh_room_side_boss_message(room) ||
-                         room == 0x802 || room == 0x508 || room == 0x509 || room == 0x503)
-                          ? 0
-                      : (room == 0x500 || room == 0x506 || room == 0x507) ? 1
-                                                                          : 0xffff;
-  if(!(bytes[0x34]&1)||((unsigned)bytes[0x36]|((unsigned)bytes[0x37]<<8))!=id)
-   return GH_AT_UNSUPPORTED;
- }
  if(room==0x304&&(!services->r304_work.pointer||services->r304_init_stage!=8||
       !(bytes[0x34]&1)||bytes!=identity||(index==2&&(bytes[0x36]!=1||bytes[0x37]))))
    return GH_AT_UNSUPPORTED;

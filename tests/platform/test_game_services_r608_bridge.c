@@ -138,8 +138,7 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
   for(unsigned j=0;j<4;j++)for(unsigned k=0;k<2;k++){const float expected_value=room_r608_float_number(floats[f]->view.alias_f0+8*k)+room_r608_float_number((uint8_t*)s->r608_work.pointer+0x14+8*j+4*k);C(!memcmp(u.bytes+0x14+8*j+4*k,&expected_value,4));}}
  gh_at_native_unit jump,checked;C(!gh_scene_at_get_jump_002c2ae0(&s->scene_at,1,&jump)&&jump.bytes&&!room_action_jump_unit(s,jump.bytes,&checked,&pc)&&checked.bytes==jump.bytes);
  gh_scene_at_task_request q={jump,jump.bytes[0x39],jump.bytes[0x3a],0x2c2078,0,2};gh_game_action_buttons_reset_001f72c0(&s->action_buttons);C(!gh_game_services_stage2_action_offer(s,&q,&pc));uint8_t copy[0x9c];memcpy(copy,jump.bytes,sizeof(copy));q.unit.bytes=copy;C(gh_game_services_stage2_action_offer(s,&q,&pc)==GH_AT_UNSUPPORTED);
- /* The common offer no longer has a second room list. R608's existing
-  * special resolver remains authoritative, including its enabled guard. */
+ /* A standalone module can offer its linked exit before Main3. */
  q.unit = jump;
  gh_game_action_buttons_reset_001f72c0(&s->action_buttons);
  C(!gh_game_services_r103_action_offer(s, &q, &pc) && !pc &&
@@ -161,6 +160,47 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
    C(!room_registered_default_jump_unit(s, jump.bytes, &checked, &pc) && checked.bytes == jump.bytes &&
      !pc);
    C(room_registered_default_jump_unit(s, copy, &checked, &pc) == GH_AT_UNSUPPORTED);
+   C(room_action_jump_unit(s, copy, &checked, &pc) == GH_AT_UNSUPPORTED);
+   /* Neither a generated SCA id nor a cached task stage supplies
+    * 2C20A8's two arguments. The linked AT unit and JMP bundle do. */
+   const uint16_t id = (jump.bytes[0x36] | jump.bytes[0x37] << 8);
+   const uint8_t saved_index = jump.bytes[0x79];
+   const unsigned stage = s->r608_stage;
+   s->r608_stage = 0;
+   jump.bytes[0x36] ^= 0x20;
+   C(!room_action_jump_unit(s, jump.bytes, &checked, &pc) && !pc && checked.bytes == jump.bytes);
+   gh_bundle_entry jumps;
+   C(!gh_bundle_find(&room, "JMP", 0, &jumps) && jumps.size >= 44);
+   const uint32_t count = u32(jumps.bytes);
+   C(count >= 2 && saved_index == 1);
+   jump.bytes[0x79] = 0;
+   C(!room_action_jump_unit(s, jump.bytes, &checked, &pc) && checked.bytes == jump.bytes &&
+     checked.bytes[0x79] == 0);
+   /* Invoke the same callback as the prompt. The original work lock
+    * blocks the room change after setting the used bit. */
+   gh_game_door_bindings bindings = {.work = &work};
+   const uint32_t used = u32(jump.bytes + 0x50);
+   gh_boot_work saved_work = work;
+   w32((uint8_t *)&work + 0x584, u32((uint8_t *)&work + 0x584) | 8u);
+   w32(jump.bytes + 0x50, used & ~0x02000000u);
+   C(!gh_game_services_room_jump_action(s, &bindings, jump.bytes, &pc) && !pc &&
+     (u32(jump.bytes + 0x50) & 0x02000000u));
+   work = saved_work;
+   w32(jump.bytes + 0x50, used);
+   jump.bytes[0x79] = saved_index;
+   /* Count and physical extent are independent bounds. Keep the ISO
+    * bytes intact by editing only the loaded copy and restoring it. */
+   uint8_t *header = raw + (jumps.bytes - raw);
+   w32(header, 1);
+   C(room_action_jump_unit(s, jump.bytes, &checked, &pc) == GH_AT_UNSUPPORTED);
+   w32(header, 0x100);
+   jump.bytes[0x79] = 0xff;
+   C(room_action_jump_unit(s, jump.bytes, &checked, &pc) == GH_AT_UNSUPPORTED);
+   w32(header, count);
+   jump.bytes[0x79] = saved_index;
+   jump.bytes[0x36] ^= 0x20;
+   C((jump.bytes[0x36] | jump.bytes[0x37] << 8) == id);
+   s->r608_stage = stage;
    for (unsigned bad = 0; bad < 7; ++bad) {
      const uint8_t enabled = jump.bytes[0x34], kind = jump.bytes[0x35], tail = jump.bytes[0x7a];
      const uint32_t callback = u32(jump.bytes + 0x3c);
@@ -180,6 +220,7 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
      if (bad == 6)
        active_loop.game_state[0] = 3;
      C(room_registered_default_jump_unit(s, jump.bytes, &checked, &pc) == GH_AT_UNSUPPORTED);
+     C(room_action_jump_unit(s, jump.bytes, &checked, &pc) == GH_AT_UNSUPPORTED);
      jump.bytes[0x34] = enabled;
      jump.bytes[0x35] = kind;
      jump.bytes[0x7a] = tail;
