@@ -1263,16 +1263,8 @@ static gh_actor_motion_status advance_em00_escape_counter_0025bcc0(gh_enemy202_m
             s->substate67_stage=ROTATE;
         }
     }
-    if(s->substate67_stage==ROTATE){
-        if(gh_player_root_rotation_0014f9f0(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=TRANSLATE;
-    }
-    if(s->substate67_stage==TRANSLATE){
-        if(gh_player_root_translation_0014f928(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=TAIL;
-    }
+    if (gh_player_root_step(actor, work, &s->substate67_stage, ROTATE, TRANSLATE, TAIL, &pc))
+      return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->substate67_stage==TAIL){
         const int16_t remaining=(int16_t)half(p+0x56a);
         if(remaining)put_half(p+0x56a,(uint16_t)(remaining-1));
@@ -2167,16 +2159,8 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
         (void)ended;
         s->state1_phase=ROTATE;
     }
-    if(s->state1_phase==ROTATE){
-        if(gh_player_root_rotation_0014f9f0(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->state1_phase=TRANSLATE;
-    }
-    if(s->state1_phase==TRANSLATE){
-        if(gh_player_root_translation_0014f928(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->state1_phase=TAIL;
-    }
+    if (gh_player_root_step(actor, work, &s->state1_phase, ROTATE, TRANSLATE, TAIL, &pc))
+      return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==TAIL){
         if(p[0x2f6]==1&&number(word(p+0x17cc))<=0.0f)p[0x2f6]=8;
         if(p[0x2f6]==9){

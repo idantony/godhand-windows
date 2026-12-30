@@ -23,6 +23,36 @@ gh_player_delta_status gh_player_root_rotation_scaled_0014f9f0(const gh_title_pl
 
 gh_player_delta_status gh_player_root_translation_scaled_0014f928(const gh_title_player_view*v,const gh_boot_work*w,float scale,gh_static_transform_policy p,uint32_t*f){return call(v,w,p,f,0,scale);}
 
+gh_player_delta_status gh_player_root_step(const gh_title_player_view *actor, const gh_boot_work *work,
+                                           uint8_t *stage, uint8_t rotate, uint8_t translate, uint8_t next,
+                                           uint32_t *frontier)
+{
+  if (!stage || !frontier || rotate == translate)
+    return GH_PLAYER_DELTA_ARGUMENT;
+  if (*stage == rotate) {
+    const gh_player_delta_status status =
+        gh_player_root_rotation_0014f9f0(actor, work, GH_STATIC_BINARY32_REFERENCE, frontier);
+    if (status) {
+      if (!*frontier)
+        *frontier = 0x14f9f0;
+      return status;
+    }
+    /* A retry of the translation must not apply the angle twice. */
+    *stage = translate;
+  }
+  if (*stage == translate) {
+    const gh_player_delta_status status =
+        gh_player_root_translation_0014f928(actor, work, GH_STATIC_BINARY32_REFERENCE, frontier);
+    if (status) {
+      if (!*frontier)
+        *frontier = 0x14f928;
+      return status;
+    }
+    *stage = next;
+  }
+  return GH_PLAYER_DELTA_OK;
+}
+
 gh_player_delta_status gh_player_root_heading_translation_0014fa60(const gh_title_player_view *v,
                                                                    const gh_boot_work *w, float heading,
                                                                    float scale,

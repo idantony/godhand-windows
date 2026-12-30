@@ -75,18 +75,9 @@ static gh_actor_motion_status advance_r403_shield_wait_00241908(gh_enemy202_move
       return stop(s, pc ? pc : 0x157c18, z);
     s->substate67_stage = ROTATE;
   }
-  if (s->substate67_stage == ROTATE) {
-    if (gh_player_root_rotation_0014f9f0(&a->entry.object.view, a->entry.b.work,
-                                         GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = TRANSLATE;
-  }
-  if (s->substate67_stage == TRANSLATE) {
-    if (gh_player_root_translation_0014f928(&a->entry.object.view, a->entry.b.work,
-                                            GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = WAIT;
-  }
+  if ((s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
+      gh_player_root_step(&a->entry.object.view, a->entry.b.work, &s->substate67_stage, ROTATE, TRANSLATE, WAIT, &pc))
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
   if (s->substate67_stage == WAIT) {
     int wake = !!(word(p + 0x16d0) & 0x20000000u);
     if (p[0x2f6] == 1) {

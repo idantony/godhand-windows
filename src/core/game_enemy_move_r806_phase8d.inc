@@ -34,7 +34,8 @@ static gh_actor_motion_status advance_r806_phase8d_002461f0(gh_enemy202_move*s,u
  if(s->substate67_stage==TURN){float target[3];if(!position(s->player,target))return stop(s,0x2db6b0,GH_ACTOR_MOTION_BOUNDS);gh_actor_motion_status x=turn_toward_point_002a7498(s,p,target,number(0x3e490fdb));if(x)return x;s->substate67_stage=SAMPLE;}
  if(s->substate67_stage==SAMPLE){int ended=0;gh_actor_motion_status x=gh_actor_motion_step_00157c18(m,*s->enemy->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);if(x)return stop(s,pc?pc:0x157c18,x);s->substate67_stage=(ended||(half(p+0x3ac)&0x10u))?CHOOSE:ROTATE;}
  if(s->substate67_stage==CHOOSE){gh_actor_motion_status x=choose_after_substate_002705d8(s,p);if(x)return x;s->substate67_stage=ROTATE;}
- if(s->substate67_stage==ROTATE){if(gh_player_root_rotation_0014f9f0(&s->runtime.entry->object.view,s->runtime.entry->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=TRANSLATE;}
- if(s->substate67_stage==TRANSLATE){if(gh_player_root_translation_0014f928(&s->runtime.entry->object.view,s->runtime.entry->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=5;}
+ if ((s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
+     gh_player_root_step(&s->runtime.entry->object.view, s->runtime.entry->b.work, &s->substate67_stage, ROTATE, TRANSLATE, 5, &pc))
+   return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
  return advance_state0_tail(s,p);
 }

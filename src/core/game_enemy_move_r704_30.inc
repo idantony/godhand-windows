@@ -111,16 +111,9 @@ static gh_actor_motion_status advance_r704_30_00229d08(gh_enemy202_move *s, uint
       return status;
     s->substate67_stage = 234;
   }
-  if (s->substate67_stage == 234) {
-    if (gh_player_root_rotation_0014f9f0(&e->object.view, e->b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = 235;
-  }
-  if (s->substate67_stage == 235) {
-    if (gh_player_root_translation_0014f928(&e->object.view, e->b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = 236;
-  }
+  if ((s->substate67_stage == 234 || s->substate67_stage == 235) &&
+      gh_player_root_step(&e->object.view, e->b.work, &s->substate67_stage, 234, 235, 236, &pc))
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
   if (s->substate67_stage == 236) {
     if (phase == 3 || phase == 2) {
       status = gh_enemy_attack_area_00260b30(s);

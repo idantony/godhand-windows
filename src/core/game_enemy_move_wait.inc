@@ -434,16 +434,8 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s, uint
       return status;
     s->substate67_stage = ROOT_ROTATION;
   }
-  if (s->substate67_stage == ROOT_ROTATION) {
-    if (gh_player_root_rotation_0014f9f0(actor, work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = ROOT_TRANSLATION;
-  }
-  if (s->substate67_stage == ROOT_TRANSLATION) {
-    if (gh_player_root_translation_0014f928(actor, work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = CUE;
-  }
+  if (gh_player_root_step(actor, work, &s->substate67_stage, ROOT_ROTATION, ROOT_TRANSLATION, CUE, &pc))
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
   if (s->substate67_stage == CUE) {
     if ((half(p + 0x3ac) & 3u) && word(p + 0x5f0)) {
       put(p + 0x5f0, 0);

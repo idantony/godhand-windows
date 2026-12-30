@@ -146,17 +146,8 @@ static gh_actor_motion_status advance_r301_dash3f_0022e6a0(gh_enemy202_move *s, 
       enemy_decision(p, 0, 0x38, 1);
     s->substate67_stage = ROTATE;
   }
-  if (s->substate67_stage == ROTATE) {
-    if (gh_player_root_rotation_0014f9f0(&a->entry.object.view, a->entry.b.work,
-                                         GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = TRANSLATE;
-  }
-  if (s->substate67_stage == TRANSLATE) {
-    if (gh_player_root_translation_0014f928(&a->entry.object.view, a->entry.b.work,
-                                            GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = 5;
-  }
+  if ((s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
+      gh_player_root_step(&a->entry.object.view, a->entry.b.work, &s->substate67_stage, ROTATE, TRANSLATE, 5, &pc))
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
   return advance_state0_tail(s, p);
 }

@@ -176,16 +176,9 @@ static gh_actor_motion_status advance_r703_phase4_00245e24(gh_enemy202_move *s, 
     /* Original245FF0 returns into the common root/Give tail even on end. */
     s->substate67_stage = ROTATE;
   }
-  if (s->substate67_stage == ROTATE) {
-    if (gh_player_root_rotation_0014f9f0(actor, e->b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = TRANSLATE;
-  }
-  if (s->substate67_stage == TRANSLATE) {
-    if (gh_player_root_translation_0014f928(actor, e->b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = GIVE;
-  }
+  if ((s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
+      gh_player_root_step(actor, e->b.work, &s->substate67_stage, ROTATE, TRANSLATE, GIVE, &pc))
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
   if (s->substate67_stage != GIVE)
     return stop(s, 0x245f70, GH_ACTOR_MOTION_UNSUPPORTED);
   /* Phase4 never stamps new Give parameters:260B30 consumes the real

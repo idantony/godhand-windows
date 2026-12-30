@@ -49,6 +49,157 @@ static gh_player_frame_status command7_checked_step(gh_game_player_frame *frame,
  gh_player_frame_status status=gh_game_player_frame_00108ab0(frame,bindings);
  C(fegetround()==mode&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO&&!fesetenv(&saved));return status;
 }
+/* Original115F60/1160A0 share the placed-motion prefix and camera loop.
+ * Use the existing real PL00 owner supplied by the enclosing ISO fixture. */
+typedef struct {
+  const uint8_t *resource;
+  size_t bytes;
+  unsigned row, block, ended;
+  unsigned binds, cameras, samples, exits;
+} placed_frame_probe;
+static gh_player_init_status placed_frame_begin(void *opaque, const gh_player_motion_request *r,
+                                                uint32_t *pc)
+{
+  placed_frame_probe *p = opaque;
+  ++p->binds;
+  C(r->resource == p->resource && r->resource_bytes == p->bytes &&
+    r->motion_offset == w(p->resource + p->row) &&
+    r->sequence_candidate_offset == w(p->resource + p->row + 4) && !r->start_frame_bits &&
+    !r->blend_frames && !r->flags && r->release_previous_sequence == 1);
+  *pc = 0x2a8578;
+  return p->block == 1 ? GH_PLAYER_INIT_UNSUPPORTED : GH_PLAYER_INIT_OK;
+}
+static gh_player_frame_status placed_frame_camera(void *opaque, const gh_actor_model *model, uint32_t *pc)
+{
+  placed_frame_probe *p = opaque;
+  ++p->cameras;
+  C(model && model->root.bytes);
+  *pc = 0x124ec0;
+  return p->block == 2 ? GH_PLAYER_FRAME_UNSUPPORTED : GH_PLAYER_FRAME_OK;
+}
+static gh_player_frame_status placed_frame_sample(void *opaque, const gh_player_motion_request *r,
+                                                  int *ended, uint32_t *pc)
+{
+  placed_frame_probe *p = opaque;
+  ++p->samples;
+  C(p->cameras && !p->exits && r->rate);
+  *pc = 0x157c18;
+  if (p->block == 3)
+    return GH_PLAYER_FRAME_UNSUPPORTED;
+  *ended = p->ended;
+  return GH_PLAYER_FRAME_OK;
+}
+static gh_player_frame_status placed_frame_exit(void *opaque, const gh_player_frame_bindings *b,
+                                                uint32_t *pc)
+{
+  placed_frame_probe *p = opaque;
+  ++p->exits;
+  C(p->samples && b->player && (w(b->player->view.bytes + 0x15f4) & 2u));
+  *pc = 0x124f60;
+  if (p->block == 4)
+    return GH_PLAYER_FRAME_UNSUPPORTED;
+  /* Actual124F60 clears camera ownership inside the service. */
+  put(b->player->view.bytes + 0x15f4, w(b->player->view.bytes + 0x15f4) & ~2u);
+  *pc = 0;
+  return GH_PLAYER_FRAME_OK;
+}
+static void check_placed_script_frame(gh_game_title_player *player, gh_actor_model *model,
+                                      gh_game_init_state *init, gh_boot_work *work, gh_core_save_view save,
+                                      const uint8_t *resource, size_t bytes, const uint8_t *elf,
+                                      size_t elf_size)
+{
+  uint8_t raw[GH_TITLE_PLAYER_BYTES], old_alias[12];
+  gh_boot_work old_work = *work;
+  memcpy(raw, player->view.bytes, sizeof(raw));
+  memcpy(old_alias, player->view.alias_f0, 12);
+  const gh_game_mt random = init->random;
+  uint8_t *p = player->view.bytes;
+  float rate = 1;
+  for (unsigned action = 0x34; action <= 0x35; action++)
+    for (unsigned initial = 0; initial < 2; initial++) {
+      memcpy(p, raw, sizeof(raw));
+      memcpy(player->view.alias_f0, old_alias, 12);
+      *work = old_work;
+      placed_frame_probe probe = {.resource = resource,
+                                  .bytes = bytes,
+                                  .row = action == 0x34 ? 0x8b8 : 0x954,
+                                  .block = initial ? 2 : 1,
+                                  .ended = 1};
+      C(bytes >= probe.row + 8);
+      gh_player_frame_bindings b = {.player = player,
+                                    .model = model,
+                                    .init = init,
+                                    .work = work,
+                                    .save = save,
+                                    .resource = resource,
+                                    .resource_bytes = bytes,
+                                    .rate = &rate,
+                                    .elf = elf,
+                                    .elf_bytes = elf_size,
+                                    .initialize_motion = placed_frame_begin,
+                                    .advance_motion = placed_frame_sample,
+                                    .motion_context = &probe,
+                                    .grab_camera = placed_frame_camera,
+                                    .damage_camera_exit = placed_frame_exit,
+                                    .damage_context = &probe};
+      put(p + 0x2f4, (action << 8) | (initial << 16));
+      put(p + 0x15f4, 0);
+      put(p + 0x660, 0x41200000);
+      put(p + 0x668, 0x41f00000);
+      put(p + 0x670, 0x3f000000);
+      put(player->view.alias_f0, 0x3f800000);
+      put(player->view.alias_f0 + 4, 0x40e00000);
+      put(player->view.alias_f0 + 8, 0x40000000);
+      put(p + 0x104, 0);
+      memset(p + 0x330, 0, 16);
+      memset(p + 0x360, 0, 16);
+      put(p + 0x364, 0x3e800000);
+      memset(p + 0x1644, 0xa5, 20);
+      p[0x5e0] = p[0x5e2] = 9;
+      put(p + 0x640, 123);
+      p[0x648] = 7;
+      put((uint8_t *)work + 0x5e4, 0);
+      gh_game_player_frame frame = {.b = b, .bound = 1, .stage = 14, .state_entry = 0x10b6b0};
+      C(command7_checked_step(&frame, &b) == GH_PLAYER_FRAME_UNSUPPORTED &&
+        frame.state_entry == (action == 0x34 ? 0x115f60u : 0x1160a0u) &&
+        frame.frontier == (initial ? 0x124ec0u : 0x2a8578u) && w(p + 0x54c) == 0x40a00000);
+      if (!initial) {
+        C(probe.binds == 1 && !probe.cameras && !p[0x2f6] && !w(p + 0x640) && !p[0x648] && !p[0x5e0] &&
+          !p[0x5e2]);
+        for (unsigned i = 0; i < 5; i++)
+          C(!w(p + 0x1644 + i * 4));
+        C(w(player->view.alias_f0) == 0x41200000 && w(player->view.alias_f0 + 4) == 0x40e00000 &&
+          w(player->view.alias_f0 + 8) == 0x41f00000 && !memcmp(p + 0x490, player->view.alias_f0, 12) &&
+          w(p + 0x104) == 0x3f000000);
+        /* A suspended bind must not replay placement from a subsequently changed destination. */
+        put(p + 0x660, 0x42b40000);
+        probe.block = 2;
+        C(command7_checked_step(&frame, &b) == GH_PLAYER_FRAME_UNSUPPORTED && frame.frontier == 0x124ec0 &&
+          probe.binds == 2 && probe.cameras == 1 && p[0x2f6] == 1 &&
+          w(player->view.alias_f0) == 0x41200000);
+      } else
+        C(!probe.binds && probe.cameras == 1 && p[0x2f6] == 1 && w(p + 0x640) == 123 && p[0x648] == 7);
+      probe.block = 3;
+      C(command7_checked_step(&frame, &b) == GH_PLAYER_FRAME_UNSUPPORTED && frame.frontier == 0x157c18 &&
+        probe.cameras == 2 && probe.samples == 1 && (w(p + 0x15f4) & 2u));
+      probe.block = 4;
+      C(command7_checked_step(&frame, &b) == GH_PLAYER_FRAME_UNSUPPORTED && frame.frontier == 0x124f60 &&
+        probe.cameras == 2 && probe.samples == 2 && probe.exits == 1 && p[0x2f5] == action &&
+        p[0x2f6] == 1);
+      probe.block = 0;
+      C(command7_checked_step(&frame, &b) == GH_PLAYER_FRAME_UNSUPPORTED && frame.frontier == 0x1fd610 &&
+        frame.stage == 16 && probe.cameras == 2 && probe.samples == 2 && probe.exits == 2 &&
+        !w(p + 0x2f4) && !(w(p + 0x15f4) & 2u) && w(p + 0x104) == (initial ? 0x3e800000u : 0x3f400000u) &&
+        !memcmp(&random, &init->random, sizeof(random)));
+      C(command7_checked_step(&frame, &b) == GH_PLAYER_FRAME_UNSUPPORTED && frame.frontier == 0x1fd610 &&
+        probe.cameras == 2 && probe.samples == 2 && probe.exits == 2 &&
+        probe.binds == (initial ? 0u : 2u) && !w(p + 0x2f4));
+    }
+  memcpy(p, raw, sizeof(raw));
+  memcpy(player->view.alias_f0, old_alias, 12);
+  *work = old_work;
+}
+
 static void check_command7_frame(gh_game_title_player *player,gh_actor_model *model,gh_game_init_state *init,
  gh_boot_work *work,gh_core_save_view save,const uint8_t *resource,size_t bytes,gh_hitarea_object give[5],
  const uint8_t *elf,size_t elf_size,gh_hitarea_object *target,gh_collision_pairs *pairs)

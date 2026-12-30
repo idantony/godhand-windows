@@ -122,18 +122,9 @@ static gh_actor_motion_status advance_r603_attack(gh_enemy202_move *s, uint8_t *
       return z;
     s->substate67_stage = ROTATE;
   }
-  if (s->substate67_stage == ROTATE) {
-    if (gh_player_root_rotation_0014f9f0(&e->entry.object.view, e->entry.b.work,
-                                         GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = TRANSLATE;
-  }
-  if (s->substate67_stage == TRANSLATE) {
-    if (gh_player_root_translation_0014f928(&e->entry.object.view, e->entry.b.work,
-                                            GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = MARKERS;
-  }
+  if ((s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
+      gh_player_root_step(&e->entry.object.view, e->entry.b.work, &s->substate67_stage, ROTATE, TRANSLATE, MARKERS, &pc))
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
   if (s->substate67_stage == MARKERS) {
     if (far) {
       if (number(word(p + 0x600)) > 0)

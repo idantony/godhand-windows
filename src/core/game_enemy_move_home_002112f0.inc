@@ -205,16 +205,8 @@ static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uin
         if(status)return stop(s,pc?pc:0x157c18,status);
         s->substate67_stage=s->substate67_stage==82?83:87;
     }
-    if(s->substate67_stage==83){
-        if(gh_player_root_rotation_0014f9f0(view,work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=84;
-    }
-    if(s->substate67_stage==84){
-        if(gh_player_root_translation_0014f928(view,work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=87;
-    }
+    if (gh_player_root_step(view, work, &s->substate67_stage, 83, 84, 87, &pc))
+      return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->substate67_stage==87){
         float actor[3],target[3],turn;
         if(!position(view,actor)||!position(s->player,target)||

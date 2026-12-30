@@ -270,16 +270,9 @@ static gh_actor_motion_status advance_r704_throw31_0022a258(gh_enemy202_move *s,
       return rc;
     s->substate67_stage = ROTATE;
   }
-  if (s->substate67_stage == ROTATE) {
-    if (gh_player_root_rotation_0014f9f0(&e->object.view, e->b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = TRANSLATE;
-  }
-  if (s->substate67_stage == TRANSLATE) {
-    if (gh_player_root_translation_0014f928(&e->object.view, e->b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = SHOT0;
-  }
+  if ((s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
+      gh_player_root_step(&e->object.view, e->b.work, &s->substate67_stage, ROTATE, TRANSLATE, SHOT0, &pc))
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
   for (unsigned i = 0; i < 2; i++)
     if (s->substate67_stage == (i ? SHOT1 : SHOT0)) {
       const unsigned latch = i ? 0x5f4 : 0x5f0;
@@ -405,16 +398,9 @@ static gh_actor_motion_status advance_r704_return9f_00248fe0(gh_enemy202_move *s
       return st;
     s->substate67_stage = ROTATE;
   }
-  if (s->substate67_stage == ROTATE) {
-    if (gh_player_root_rotation_0014f9f0(&e->object.view, e->b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = TRANSLATE;
-  }
-  if (s->substate67_stage == TRANSLATE) {
-    if (gh_player_root_translation_0014f928(&e->object.view, e->b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = DONE;
-  }
+  if ((s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
+      gh_player_root_step(&e->object.view, e->b.work, &s->substate67_stage, ROTATE, TRANSLATE, DONE, &pc))
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
   s->substate67_stage = 5;
   return advance_state0_tail(s, p);
 }

@@ -1116,16 +1116,9 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
         if(status)return status;
         s->state1_phase=chosen?17:38;
     }
-    if(s->state1_phase==38){
-        if(gh_player_root_rotation_0014f9f0(&owner->object.view,owner->b.work,
-            GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->state1_phase=39;
-    }
-    if(s->state1_phase==39){
-        if(gh_player_root_translation_0014f928(&owner->object.view,owner->b.work,
-            GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->state1_phase=40;
-    }
+    if ((s->state1_phase == 38 || s->state1_phase == 39) &&
+        gh_player_root_step(&owner->object.view, owner->b.work, &s->state1_phase, 38, 39, 40, &pc))
+      return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==40){
         const float timer=number(word(p+0x604)),rate=number(word(p+0x5a8));
         if(!isfinite(timer)||!isfinite(rate))return stop(s,0x24ed38,GH_ACTOR_MOTION_UNSUPPORTED);

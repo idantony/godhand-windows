@@ -1203,16 +1203,9 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         return stop(s, 0x2507b4, GH_ACTOR_MOTION_CALLEE);
       s->state1_phase = AIR_ROTATE;
     }
-    if (s->state1_phase == AIR_ROTATE) {
-      if (gh_player_root_rotation_0014f9f0(actor, entry->b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
-        return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
-      s->state1_phase = AIR_TRANSLATE;
-    }
-    if (s->state1_phase == AIR_TRANSLATE) {
-      if (gh_player_root_translation_0014f928(actor, entry->b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
-        return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
-      s->state1_phase = AIR_GIVE;
-    }
+    if ((s->state1_phase == AIR_ROTATE || s->state1_phase == AIR_TRANSLATE) &&
+        gh_player_root_step(actor, entry->b.work, &s->state1_phase, AIR_ROTATE, AIR_TRANSLATE, AIR_GIVE, &pc))
+      return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if (s->state1_phase == AIR_GIVE) {
       put(p + 0x54c, 0x40400000u);
       const gh_actor_motion_status st = body_give_00262750(s, p, 0);

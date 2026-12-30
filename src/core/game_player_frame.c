@@ -6703,10 +6703,32 @@ static gh_player_frame_status heat_transition_00114120_001142e0(gh_game_player_f
  return GH_PLAYER_FRAME_OK;
 }
 
-/* 111010: both ordinary and alternate rear-prompt strikes share this
- * invocation. Every yielding native callee commits its prefix once. */
-static gh_player_frame_status rear_prompt_strike_00111010(gh_game_player_frame *s)
+/* These PL00 callbacks bind once, track the camera during sampling, then
+ * release it on the last frame before moving the root. Only the rear strike
+ * scores, publishes Give shapes and consumes input. Dispatch by original
+ * callback so the same script works with any scene that requested it. */
+typedef struct {
+  uint32_t entry;
+  uint16_t row, alternate;
+  enum { REAR_STRIKE, PLACE_XZ } kind;
+} camera_action;
+
+static const camera_action *camera_action_for(uint32_t entry)
 {
+  static const camera_action actions[] = {
+      {0x111010, 0x494, 0x4bc, REAR_STRIKE},
+      {0x115f60, 0x8b8, 0, PLACE_XZ},
+      {0x1160a0, 0x954, 0, PLACE_XZ},
+  };
+  for (size_t i = 0; i < sizeof(actions) / sizeof(actions[0]); ++i)
+    if (actions[i].entry == entry)
+      return &actions[i];
+  return NULL;
+}
+
+static gh_player_frame_status camera_action_step(gh_game_player_frame *s, const camera_action *action)
+{
+  const int strike = action->kind == REAR_STRIKE;
   enum {
     BIND = 1,
     SCORE,
@@ -6728,31 +6750,43 @@ static gh_player_frame_status rear_prompt_strike_00111010(gh_game_player_frame *
   if (!b->model || b->model->root.bytes != p || b->model->root.size != actor->size ||
       b->model->enemy_entry || !b->model->ready || half(p + 0x2fe) != 0x100 ||
       actor->original_vtable214 != 0x41d220 || w(p + 0x214) != 0x41d220)
-    return fail(s, 0x111010, GH_PLAYER_FRAME_ARGUMENT);
+    return fail(s, action->entry, GH_PLAYER_FRAME_ARGUMENT);
   if (!s->hurt_phase) {
-    /* 111034 is before the phase switch, including the phase>1 tail. */
-    put(p + 0x54c, 0x40400000u);
+    /* Each callback writes its cooldown even when the phase is above 1. */
+    put(p + 0x54c, strike ? 0x40400000u : 0x40a00000u);
     if (p[0x2f6] > 1)
-      s->hurt_phase = GIVE;
+      s->hurt_phase = strike ? GIVE : DONE;
     else if (p[0x2f6])
       s->hurt_phase = CAMERA;
     else {
-      const unsigned alternate = p[0x2f7] != 0;
-      const unsigned row = alternate ? 0x4bc : 0x494;
+      const unsigned alternate = action->alternate && p[0x2f7];
+      const unsigned row = alternate ? action->alternate : action->row;
+      if (!strike && !actor->alias_f0)
+        return fail(s, action->entry, GH_PLAYER_FRAME_ARGUMENT);
       if (!b->resource || b->resource_bytes < row + 8 || !b->initialize_motion || !b->rate)
         return fail(s, 0x2a8578, GH_PLAYER_FRAME_UNSUPPORTED);
       sh(p + 0x5e0, 0);
       sh(p + 0x5e2, 0);
+      if (!strike)
+        history_clear(p);
       p[0x648] = 0;
-      put(p + 0x640, 0); /*124E58, before the two Give setters.*/
-      for (unsigned side = 0; side < 2; side++) {
-        put(p + 0x1668 + 4 * side, 50);
-        put(p + 0x1660 + 4 * side, alternate ? 38 : 37);
-        put(p + 0x1670 + 4 * side, 29);
-        put(p + 0x1678 + 4 * side, 0);
-        sh(p + 0x1680 + 2 * side, 291);
+      put(p + 0x640, 0); /*124E58*/
+      if (strike) {
+        for (unsigned side = 0; side < 2; side++) {
+          put(p + 0x1668 + 4 * side, 50);
+          put(p + 0x1660 + 4 * side, alternate ? 38 : 37);
+          put(p + 0x1670 + 4 * side, 29);
+          put(p + 0x1678 + 4 * side, 0);
+          sh(p + 0x1680 + 2 * side, 291);
+        }
+        p[0x1684] = 0;
+      } else {
+        /* 115FB4 / 1160F4: keep the current height, including in +490. */
+        put(actor->alias_f0, w(p + 0x660));
+        put(actor->alias_f0 + 8, w(p + 0x668));
+        memmove(p + 0x490, actor->alias_f0, 12);
+        put(p + 0x104, w(p + 0x670));
       }
-      p[0x1684] = 0;
       s->pending_motion = (gh_player_motion_request){.player = b->player,
                                                      .model = b->model,
                                                      .work = b->work,
@@ -6771,7 +6805,12 @@ static gh_player_frame_status rear_prompt_strike_00111010(gh_game_player_frame *
       return fail(s, pc ? pc : 0x2a8578,
                   status == GH_PLAYER_INIT_UNSUPPORTED ? GH_PLAYER_FRAME_UNSUPPORTED
                                                        : GH_PLAYER_FRAME_CALLEE);
-    s->hurt_phase = SCORE;
+    if (strike)
+      s->hurt_phase = SCORE;
+    else {
+      ++p[0x2f6];
+      s->hurt_phase = CAMERA;
+    }
   }
   if (s->hurt_phase == SCORE) {
     const gh_player_frame_status status = damage_score_001fa280(s, -100);
@@ -6815,16 +6854,9 @@ static gh_player_frame_status rear_prompt_strike_00111010(gh_game_player_frame *
     memset(p + 0x2f4, 0, 4);
     s->hurt_phase = ROTATE;
   }
-  if (s->hurt_phase == ROTATE) {
-    if (gh_player_root_rotation_0014f9f0(actor, b->work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return fail(s, pc ? pc : 0x14f9f0, GH_PLAYER_FRAME_UNSUPPORTED);
-    s->hurt_phase = TRANSLATE;
-  }
-  if (s->hurt_phase == TRANSLATE) {
-    if (gh_player_root_translation_0014f928(actor, b->work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return fail(s, pc ? pc : 0x14f928, GH_PLAYER_FRAME_UNSUPPORTED);
-    s->hurt_phase = GIVE;
-  }
+  if (gh_player_root_step(actor, b->work, &s->hurt_phase, ROTATE, TRANSLATE,
+                          strike ? GIVE : DONE, &pc))
+    return fail(s, pc, GH_PLAYER_FRAME_UNSUPPORTED);
   if (s->hurt_phase == GIVE) {
     const gh_hitarea_status status = gh_player_attack_hitarea_0010a438(actor, b->give_objects, &pc);
     if (status)
@@ -7352,7 +7384,15 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   if(status)return status;
   s->stage=16;
  }
- if(s->stage==15&&s->state_entry==0x111010){const gh_player_frame_status status=rear_prompt_strike_00111010(s);if(status)return status;s->stage=16;}
+ if (s->stage == 15) {
+   const camera_action *action = camera_action_for(s->state_entry);
+   if (action) {
+     const gh_player_frame_status status = camera_action_step(s, action);
+     if (status)
+       return status;
+     s->stage = 16;
+   }
+ }
  if(s->stage==15&&s->state_entry==0x110e98){gh_player_frame_status e=throw_box_00110e98(s);if(e)return e;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x115310){gh_player_frame_status e=interact_00115310(s);if(e)return e;s->stage=16;}
  const gh_player_reel_attack *reel=s->stage==15?gh_player_reel_attack_for(s->state_entry):NULL;

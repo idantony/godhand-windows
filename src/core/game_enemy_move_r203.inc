@@ -457,8 +457,9 @@ static gh_actor_motion_status advance_r203_arrival_wait_00241500(gh_enemy202_mov
   put(p+0x16d0,word(p+0x16d0)|0x30000u);put(p+0x54c,0x40400000);p[0x617]=1;int ended;
   gh_actor_motion_status e=gh_actor_motion_step_00157c18(m,*a->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);if(e)return stop(s,pc?pc:0x157c18,e);s->substate67_stage=ROTATE;
  }
- if(s->substate67_stage==ROTATE){if(gh_player_root_rotation_0014f9f0(&a->entry.object.view,a->entry.b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=TRANSLATE;}
- if(s->substate67_stage==TRANSLATE){if(gh_player_root_translation_0014f928(&a->entry.object.view,a->entry.b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=WAIT;}
+ if ((s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
+     gh_player_root_step(&a->entry.object.view, a->entry.b.work, &s->substate67_stage, ROTATE, TRANSLATE, WAIT, &pc))
+   return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
  if(s->substate67_stage==WAIT){
   if(p[0x2f6]==1){int wake=!!(word(p+0x16d0)&0x20000000u);gh_game_title_player*peer=a->entry.b.init->enemy_r203_boss[word(p+0x564)==0x208?1:0];
    if(!peer)wake=1;else{const gh_room_pools*pools=a->entry.b.pools;const gh_enemy_entry*e=NULL;
@@ -866,8 +867,9 @@ static gh_actor_motion_status advance_r203_far_attack_00225e30(gh_enemy202_move*
   if(status)return stop(s,pc?pc:0x157c18,status);
   s->state71_exit=(uint8_t)(ended!=0);s->substate67_stage=ended?CHOOSE:ROTATE;}
  if(s->substate67_stage==CHOOSE){gh_actor_motion_status status=choose_after_substate_002705d8(s,p);if(status)return status;s->substate67_stage=ROTATE;}
- if(s->substate67_stage==ROTATE){if(gh_player_root_rotation_0014f9f0(&e->entry.object.view,e->entry.b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=TRANSLATE;}
- if(s->substate67_stage==TRANSLATE){if(gh_player_root_translation_0014f928(&e->entry.object.view,e->entry.b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=GIVE;}
+ if ((s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
+     gh_player_root_step(&e->entry.object.view, e->entry.b.work, &s->substate67_stage, ROTATE, TRANSLATE, GIVE, &pc))
+   return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
  if(s->substate67_stage==GIVE){if(half(p+0x3ac)&1u){gh_actor_motion_status status=gh_enemy_attack_area_00260b30(s);if(status)return status;}
   if((half(p+0x3ac)&2u)&&!word(p+0x5f8)){put(p+0x5f8,1);s->substate67_stage=PROJECTILE;}else s->substate67_stage=MARKERS;}
  /* 26BEF0(4,0) creates the EM0B projectile. Other implemented projectile

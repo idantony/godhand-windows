@@ -230,16 +230,9 @@ static gh_actor_motion_status advance_r700_native39_0022bd10(gh_enemy202_move *s
       return st;
     s->substate67_stage = N39_ROTATE;
   }
-  if (s->substate67_stage == N39_ROTATE) {
-    if (gh_player_root_rotation_0014f9f0(&a->entry.object.view, work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = N39_TRANSLATE;
-  }
-  if (s->substate67_stage == N39_TRANSLATE) {
-    if (gh_player_root_translation_0014f928(&a->entry.object.view, work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = N39_FLAGS;
-  }
+  if ((s->substate67_stage == N39_ROTATE || s->substate67_stage == N39_TRANSLATE) &&
+      gh_player_root_step(&a->entry.object.view, work, &s->substate67_stage, N39_ROTATE, N39_TRANSLATE, N39_FLAGS, &pc))
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
   if (s->substate67_stage == N39_FLAGS) {
     if (half(p + 0x3ac) & 3u)
       put(p + 0x5fc, 1);

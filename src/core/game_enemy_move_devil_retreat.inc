@@ -380,16 +380,8 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
             s->substate67_stage=ROTATE;
         }
     }
-    if(s->substate67_stage==LAND_GRAB_ROTATE){
-        if(gh_player_root_rotation_0014f9f0(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=LAND_GRAB_TRANSLATE;
-    }
-    if(s->substate67_stage==LAND_GRAB_TRANSLATE){
-        if(gh_player_root_translation_0014f928(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=5;
-    }
+    if (gh_player_root_step(actor, work, &s->substate67_stage, LAND_GRAB_ROTATE, LAND_GRAB_TRANSLATE, 5, &pc))
+      return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->substate67_stage==LEAP_TIMER){
         fenv_t env;
         if(!set_round(&env,FE_TOWARDZERO))

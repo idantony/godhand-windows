@@ -1786,16 +1786,8 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
             s->death_phase=9;
         }else s->death_phase=6;
     }
-    if(s->death_phase==6){
-        if(gh_player_root_rotation_0014f9f0(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->death_phase=7;
-    }
-    if(s->death_phase==7){
-        if(gh_player_root_translation_0014f928(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->death_phase=9;
-    }
+    if (gh_player_root_step(actor, work, &s->death_phase, 6, 7, 9, &pc))
+      return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage)s->substate67_stage=5;
     return advance_state0_tail(s,p);
 }

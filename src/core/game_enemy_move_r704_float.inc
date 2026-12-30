@@ -199,16 +199,9 @@ static gh_actor_motion_status advance_r704_float_00248058(gh_enemy202_move *s, u
       return stop(s, pc ? pc : 0x157c18, status);
     s->substate67_stage = 236;
   }
-  if (s->substate67_stage == 236) {
-    if (gh_player_root_rotation_0014f9f0(&e->object.view, e->b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = 237;
-  }
-  if (s->substate67_stage == 237) {
-    if (gh_player_root_translation_0014f928(&e->object.view, e->b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = 238;
-  }
+  if ((s->substate67_stage == 236 || s->substate67_stage == 237) &&
+      gh_player_root_step(&e->object.view, e->b.work, &s->substate67_stage, 236, 237, 238, &pc))
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
   if (s->substate67_stage == 238) {
     if (s->substate67_phase == 1 || s->substate67_phase == 5) {
       fenv_t fp;

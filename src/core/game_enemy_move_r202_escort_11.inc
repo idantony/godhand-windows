@@ -59,8 +59,9 @@ static gh_actor_motion_status advance_escort_00217560(gh_enemy202_move*s,uint8_t
  }
  if(s->substate67_stage==SAMPLE){int ended=0;gh_actor_motion_status rc=gh_actor_motion_step_00157c18(m,*r->bindings->canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);if(rc)return stop(s,pc?pc:0x157c18,rc);s->substate67_stage=ended?CHOOSE:ROTATE;}
  if(s->substate67_stage==CHOOSE){gh_actor_motion_status rc=choose_after_substate_002705d8(s,p);if(rc)return rc;s->substate67_stage=ROTATE;}
- if(s->substate67_stage==ROTATE){if(gh_player_root_rotation_0014f9f0(a,r->entry->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=TRANSLATE;}
- if(s->substate67_stage==TRANSLATE){if(gh_player_root_translation_0014f928(a,r->entry->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=MARKS;}
+ if ((s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
+     gh_player_root_step(a, r->entry->b.work, &s->substate67_stage, ROTATE, TRANSLATE, MARKS, &pc))
+   return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
  if(s->substate67_stage==MARKS){
   if(clip==1&&(half(p+0x3ac)&0x10u)){float angle;gh_actor_motion_status rc=escort11_player_angle(s,&angle);if(rc)return rc;if(ordered_abs(angle)<number(0x3f060a92))p[0x2f6]=2;}
   if(clip==3&&(half(p+0x3ac)&3u)&&!p[0x1864]){p[0x1864]=1;s->dagger[0]=(gh_om_r202_dagger_call){.part=10};s->dagger[1]=(gh_om_r202_dagger_call){.part=16};s->substate67_stage=SHOT0;}

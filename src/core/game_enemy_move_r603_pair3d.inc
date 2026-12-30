@@ -215,16 +215,9 @@ static gh_actor_motion_status advance_r603_pair3d_0022d938(gh_enemy202_move *s, 
       return status;
     s->substate67_stage = D_ROT;
   }
-  if (s->substate67_stage == D_ROT) {
-    if (gh_player_root_rotation_0014f9f0(root, a->entry.b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = D_TRANS;
-  }
-  if (s->substate67_stage == D_TRANS) {
-    if (gh_player_root_translation_0014f928(root, a->entry.b.work, GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = D_TIMER;
-  }
+  if ((s->substate67_stage == D_ROT || s->substate67_stage == D_TRANS) &&
+      gh_player_root_step(root, a->entry.b.work, &s->substate67_stage, D_ROT, D_TRANS, D_TIMER, &pc))
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
   if (s->substate67_stage == D_TIMER) {
     if (half(p + 0x2f4) == 0x3d00 && (p[0x2f6] == 5 || p[0x2f6] == 6 || p[0x2f6] == 7)) {
       if (p[0x2f6] == 7) {

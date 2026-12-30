@@ -50,16 +50,9 @@ static gh_actor_motion_status advance_r103_boss_idle_002426a0(gh_enemy202_move *
         if(s->substate67_phase>=2&&ended)p[0x2f6]=0;
         s->substate67_stage=ROOT_ROTATION;
     }
-    if(s->substate67_stage==ROOT_ROTATION){
-        if(gh_player_root_rotation_0014f9f0(&entry->object.view,entry->b.work,
-            GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=ROOT_TRANSLATION;
-    }
-    if(s->substate67_stage==ROOT_TRANSLATION){
-        if(gh_player_root_translation_0014f928(&entry->object.view,entry->b.work,
-            GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=FINISH;
-    }
+    if ((s->substate67_stage == ROOT_ROTATION || s->substate67_stage == ROOT_TRANSLATION) &&
+        gh_player_root_step(&entry->object.view, entry->b.work, &s->substate67_stage, ROOT_ROTATION, ROOT_TRANSLATION, FINISH, &pc))
+      return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->substate67_stage==FINISH){
         if(s->substate67_phase<2){
             if(number(word(p+0x16c0))>0){
@@ -501,16 +494,9 @@ static gh_actor_motion_status advance_boss_pincer(gh_enemy202_move *s,uint8_t *p
         if(status)return stop(s,pc?pc:0x157c18,status);
         s->substate67_stage=ROTATE;
     }
-    if(s->substate67_stage==ROTATE){
-        if(gh_player_root_rotation_0014f9f0(actor,entry->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=TRANSLATE;
-    }
-    if(s->substate67_stage==TRANSLATE){
-        if(gh_player_root_translation_0014f928(actor,entry->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=HOLD_TIMERS;
-    }
+    if ((s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
+        gh_player_root_step(actor, entry->b.work, &s->substate67_stage, ROTATE, TRANSLATE, HOLD_TIMERS, &pc))
+      return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->substate67_stage==HOLD_TIMERS){
         const unsigned phase=p[0x2f6];
         if(!peer&&phase==5)s->substate67_stage=CANCEL;

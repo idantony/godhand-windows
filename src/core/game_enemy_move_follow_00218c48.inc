@@ -497,16 +497,8 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         if(status)return stop(s,pc?pc:0x157c18,status);
         s->substate67_stage=97;
     }
-    if(s->substate67_stage==97){
-        if(gh_player_root_rotation_0014f9f0(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=98;
-    }
-    if(s->substate67_stage==98){
-        if(gh_player_root_translation_0014f928(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=99;
-    }
+    if (gh_player_root_step(actor, work, &s->substate67_stage, 97, 98, 99, &pc))
+      return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->substate67_stage==99){
         float origin[3],home[3];
         memcpy(home,p+0x16b0,12);

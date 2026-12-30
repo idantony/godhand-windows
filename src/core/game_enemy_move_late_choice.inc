@@ -359,18 +359,9 @@ static gh_actor_motion_status advance_r700_native_buff_002457d0(gh_enemy202_move
       return st;
     s->substate67_stage = 233;
   }
-  if (s->substate67_stage == 233) {
-    if (gh_player_root_rotation_0014f9f0(&a->entry.object.view, a->b.entry.work,
-                                         GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = 234;
-  }
-  if (s->substate67_stage == 234) {
-    if (gh_player_root_translation_0014f928(&a->entry.object.view, a->b.entry.work,
-                                            GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = 5;
-  }
+  if ((s->substate67_stage == 233 || s->substate67_stage == 234) &&
+      gh_player_root_step(&a->entry.object.view, a->b.entry.work, &s->substate67_stage, 233, 234, 5, &pc))
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
   return advance_state0_tail(s, p);
 }
 /* 262AA8 receives these own-resource idle C1 calls from211C08. */

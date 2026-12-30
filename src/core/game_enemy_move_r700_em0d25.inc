@@ -161,18 +161,9 @@ static gh_actor_motion_status advance_r700_em0d25_002276b0(gh_enemy202_move *s, 
     }
     s->substate67_stage = ROTATE;
   }
-  if (s->substate67_stage == ROTATE) {
-    if (gh_player_root_rotation_0014f9f0(&a->entry.object.view, a->entry.b.work,
-                                         GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f9f0, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = TRANSLATE;
-  }
-  if (s->substate67_stage == TRANSLATE) {
-    if (gh_player_root_translation_0014f928(&a->entry.object.view, a->entry.b.work,
-                                            GH_STATIC_BINARY32_REFERENCE, &pc))
-      return stop(s, pc ? pc : 0x14f928, GH_ACTOR_MOTION_UNSUPPORTED);
-    s->substate67_stage = MARKERS;
-  }
+  if ((s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
+      gh_player_root_step(&a->entry.object.view, a->entry.b.work, &s->substate67_stage, ROTATE, TRANSLATE, MARKERS, &pc))
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
   if (s->substate67_stage == MARKERS || s->substate67_stage == FIRE) {
     if (s->substate67_stage == MARKERS && (phase == 3 || phase == 9) && (half(p + 0x3ac) & 1u) &&
         word(p + 0x5f0)) {

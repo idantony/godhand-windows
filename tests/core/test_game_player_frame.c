@@ -1,4 +1,5 @@
 #include "game_player_frame.h"
+#include "game_player_root_delta.h"
 #include "game_roulette.h"
 #include "../../src/assets/elf_file_span.h"
 #include "game_player_idle_input.h"
@@ -182,33 +183,58 @@ static void test_grab_native_release(const char *iso,const uint8_t *elf,size_t e
   }
  }
  C(old_seq);const unsigned sound_count=pl[old_seq+0xe]|(unsigned)pl[old_seq+0xf]<<8;
- for(unsigned target=0;target<6;++target){
-  gh_heap *heap;C(!gh_heap_create(16*1024*1024,&heap));gh_room_pools pools={0};
-  C(!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));
-  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0},attacker_raw[GH_EM202_BYTES]={0};
-  gh_game_title_player player={0};gh_title_player_view attacker={0};
-  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view)&&
-    !gh_enemy202_construct_00201fa0(attacker_raw,sizeof(attacker_raw),&attacker));
-  put(raw+0x2fc,0x01000000);put(raw+0x2f4,0x00012b00);raw[0x570]=raw[0x571]=255;
-  gh_boot_work work={.room=0x100};gh_actor_model model={0};int original;
-  C(gh_actor_model_initialize_00149738(&model,&player.view,&work,&pools,&md,&tm,0,0,
-    GH_STATIC_BINARY32_REFERENCE,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&model.parts_ready);
-  gh_game_effects *effects=calloc(1,sizeof(*effects));
-  uint8_t *esp=calloc(1,0x100180),*emitters=calloc(1,0x26060);C(effects&&esp&&emitters);
-  C(!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emitters,0x26060,core,cn,&room));
-  gh_game_init_state *init=calloc(1,sizeof(*init));C(init);gh_game_mt_seed_0030f2b0(&init->random,123);
-  const gh_effect_create_request request={.bank=0,.index=0x39,.actor=&player.view,.mode=0,.selector=-1};
-  gh_effect_create_call create={0};
-  const gh_effect_create_bindings eb={.storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,
-   .emitters=emitters,.emitter_bytes=0x26060},.work=&work,.model=&model,.random=&init->random};
-  C(!gh_effect_create_begin(&create,&request)&&!gh_game_effect_create_00306528(&create,&eb));
-  unsigned live=0;
-  for(unsigned slot=0;slot<256;++slot){gh_effect_emitter_view v;
-   if(!gh_effect_create_emitter_at(effects,slot,&v)&&v.initialized){
-    C(gh_effect_player_attachment_emitter_is_bound(&v)&&!w(v.payload+0x110)&&
-      !(w(v.payload+0x114)&0x40000000u));++live;
-   }
-  }C(live);
+ static const struct {
+   uint32_t state;
+   unsigned row;
+ } camera_clips[] = {{0x1700, 0x494}, {0x01001700, 0x4bc}, {0x3400, 0x8b8}, {0x3500, 0x954}};
+ for (unsigned target = 0; target < 4 + sizeof(camera_clips) / sizeof(camera_clips[0]); ++target) {
+   gh_heap *heap;
+   C(!gh_heap_create(16 * 1024 * 1024, &heap));
+   gh_room_pools pools = {0};
+   C(!gh_game_room_pools_initialize_002a5d80(&pools, &room, heap));
+   uint8_t raw[GH_TITLE_PLAYER_BYTES] = {0}, attacker_raw[GH_EM202_BYTES] = {0};
+   gh_game_title_player player = {0};
+   gh_title_player_view attacker = {0};
+   C(!gh_title_player_construct_00107e40(raw, sizeof(raw), &player.view) &&
+     !gh_enemy202_construct_00201fa0(attacker_raw, sizeof(attacker_raw), &attacker));
+   put(raw + 0x2fc, 0x01000000);
+   put(raw + 0x2f4, 0x00012b00);
+   raw[0x570] = raw[0x571] = 255;
+   gh_boot_work work = {.room = 0x100};
+   gh_actor_model model = {0};
+   int original;
+   C(gh_actor_model_initialize_00149738(&model, &player.view, &work, &pools, &md, &tm, 0, 0,
+                                        GH_STATIC_BINARY32_REFERENCE,
+                                        &original) == GH_ACTOR_MODEL_UNSUPPORTED &&
+     model.parts_ready);
+   gh_game_effects *effects = calloc(1, sizeof(*effects));
+   uint8_t *esp = calloc(1, 0x100180), *emitters = calloc(1, 0x26060);
+   C(effects && esp && emitters);
+   C(!gh_game_effects_initialize_00305a68(effects, esp, 0x100180, emitters, 0x26060, core, cn, &room));
+   gh_game_init_state *init = calloc(1, sizeof(*init));
+   C(init);
+   gh_game_mt_seed_0030f2b0(&init->random, 123);
+   const gh_effect_create_request request = {
+       .bank = 0, .index = 0x39, .actor = &player.view, .mode = 0, .selector = -1};
+   gh_effect_create_call create = {0};
+   const gh_effect_create_bindings eb = {.storage = {.effects = effects,
+                                                     .esp = esp,
+                                                     .esp_bytes = 0x100180,
+                                                     .emitters = emitters,
+                                                     .emitter_bytes = 0x26060},
+                                         .work = &work,
+                                         .model = &model,
+                                         .random = &init->random};
+   C(!gh_effect_create_begin(&create, &request) && !gh_game_effect_create_00306528(&create, &eb));
+   unsigned live = 0;
+   for (unsigned slot = 0; slot < 256; ++slot) {
+     gh_effect_emitter_view v;
+     if (!gh_effect_create_emitter_at(effects, slot, &v) && v.initialized) {
+       C(gh_effect_player_attachment_emitter_is_bound(&v) && !w(v.payload + 0x110) &&
+         !(w(v.payload + 0x114) & 0x40000000u));
+       ++live;
+     }
+   }C(live);
   gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_size));
   grab_release_probe probe={.effects={.effects=effects,.esp=esp,.esp_bytes=0x100180,
    .emitters=emitters,.emitter_bytes=0x26060,.actor_match=gh_effect_create_actor_match,.context=effects}};
@@ -230,8 +256,9 @@ static void test_grab_native_release(const char *iso,const uint8_t *elf,size_t e
    .resource=devil,.resource_bytes=dn,.motion_offset=w(devil+0x1da0),
    .sequence_candidate_offset=w(devil+0x1da4),.release_previous_sequence=1};
   if (target >= 4) {
-    const unsigned row = target == 4 ? 0x494 : 0x4bc;
-    put(raw + 0x2f4, target == 4 ? 0x1700u : 0x01001700u);
+    const unsigned row = camera_clips[target - 4].row;
+    C(pn >= row + 8);
+    put(raw + 0x2f4, camera_clips[target - 4].state);
     devil_request.resource = pl;
     devil_request.resource_bytes = pn;
     devil_request.motion_offset = w(pl + row);
@@ -264,7 +291,7 @@ static void test_grab_native_release(const char *iso,const uint8_t *elf,size_t e
   else C(!grab_release_begin(&probe,&devil_request,&pc));
   C(probe.call.complete&&probe.motion.complete&&probe.motion.sequence_valid&&
     probe.motion.b.resource==(target<2?em:target>=4?pl:devil)&&
-    probe.motion.sequence_offset==w((target<2?em:target>=4?pl:devil)+(target<2?0x524:target==4?0x498:target==5?0x4c0:0x1da4)));
+    probe.motion.sequence_offset==w((target<2?em:target>=4?pl:devil)+(target<2?0x524:target>=4?camera_clips[target-4].row+4:0x1da4)));
   stopped=0;for(unsigned slot=0;slot<256;++slot){gh_effect_emitter_view v;
    if(!gh_effect_create_emitter_at(effects,slot,&v)&&v.initialized)
     stopped+=(unsigned)!!(w(v.payload+0x114)&0x40000000u);
@@ -1032,38 +1059,216 @@ static void check_hurt_buffered_evade(const void *elf,size_t elf_bytes)
  puts("PASS hurt buffered evade through 11AAA0: state 0600 before right-stick input, 698 bypassed, 6A0 and unknown ownership retained");
 }
 
-int main(int argc,char**argv){C(argc==2||argc==3);FILE*f=fopen(argv[1],"rb");C(f&&!fseek(f,0,SEEK_END));long bytes=ftell(f);C(bytes>52&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)bytes);C(elf&&fread(elf,1,(size_t)bytes,f)==(size_t)bytes);fclose(f);
-check_hurt_buffered_evade(elf,(size_t)bytes);
-check_hurt_door_input(elf,(size_t)bytes);
-test_shot_evade(elf,(size_t)bytes);
-check_fall_clip_rows(elf,(size_t)bytes);
-check_rise_attack_bind(elf,(size_t)bytes);
-check_r101_dying_dispatch(elf,(size_t)bytes);
-check_r101_short_death(elf,(size_t)bytes);
-check_short_grab_death(elf,(size_t)bytes);
-check_paired_grab_death(elf,(size_t)bytes);
-check_retained_fall(elf,(size_t)bytes,18,92,0,1);
-check_retained_fall(elf,(size_t)bytes,9,96,0,1);
-check_retained_fall(elf,(size_t)bytes,18,100,1,1);
-check_retained_fall(elf,(size_t)bytes,18,100,0,0);
-gh_game_init_state*init=malloc(sizeof(*init));C(init);gh_game_init_state_initialize(init);gh_game_pl_camera camera={0};C(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));init->active_camera=&init->camera;uint8_t raw[GH_TITLE_PLAYER_BYTES],save[GH_CORE_SAVE_BYTES]={0},scenario[0x120]={0};gh_game_title_player player={0};gh_boot_work work={0};gh_player_frame_bindings bindings={.player=&player,.work=&work,.init=init,.camera=&camera,.save={save,sizeof(save)},.scenario={scenario,sizeof(scenario),NULL},.current_player=&player.view,.elf=elf,.elf_bytes=(size_t)bytes,.numeric_policy=GH_CAMERA_NATIVE_BINARY32_REFERENCE};
- const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};for(unsigned m=0;m<4;m++){memset(raw,0,sizeof(raw));C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));memset(&work,0,sizeof(work));work.room=0x100;uint8_t*workbytes=(uint8_t*)&work;workbytes[0x1f1]=127;workbytes[0x1f2]=128;put(workbytes+8,0x90);put(raw+0x5f8,1);put(raw+0x5f4,0xabcdef12);put(raw+0x5fc,2);put(raw+0x15d0,0xbf000000);raw[0x648]=1;put(raw+0x640,0x12345678);raw[0x1600]=255;uint16_t half=0x8000;memcpy(raw+0x1616,&half,2);C(!fesetround(modes[m]));feclearexcept(FE_ALL_EXCEPT);feraiseexcept(FE_DIVBYZERO);int flags=fetestexcept(FE_ALL_EXCEPT);gh_game_player_frame frame={0};C(gh_game_player_frame_00108ab0(&frame,&bindings)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x306528&&frame.stage==9&&frame.heat_stage==5&&fegetround()==modes[m]&&fetestexcept(FE_ALL_EXCEPT)==flags);C(w(raw+0x60c)==0x467c0400&&w(raw+0x604)==0&&raw[0x61c]==1&&raw[0x61d]==1&&raw[0x61f]==1&&raw[0x61e]==1&&raw[0x620]==1&&w(raw+0x610)==0x3fc90fdb&&raw[0x628]==10&&raw[0x621]==3&&raw[0x622]==3&&w(raw+0x600)==0x3f800000&&w(raw+0x5f8)==0&&w(raw+0x5f4)==0xabcdef12&&w(raw+0x5fc)==1&&w(raw+0x15d0)==0xbfc00000&&raw[0x1600]==254&&w(raw+0x640)==0&&raw[0x648]==0&&w(raw+0x1644)==2&&w(raw+0x1658)==15);memcpy(&half,raw+0x1616,2);C(half==0x7fff);uint8_t snapshot[GH_TITLE_PLAYER_BYTES];memcpy(snapshot,raw,sizeof(raw));memset(workbytes+0x1f0,0,4);put(workbytes+8,0);C(gh_game_player_frame_00108ab0(&frame,&bindings)==GH_PLAYER_FRAME_UNSUPPORTED&&!memcmp(snapshot,raw,sizeof(raw)));gh_player_frame_bindings foreign=bindings;gh_boot_work other=work;foreign.work=&other;C(gh_game_player_frame_00108ab0(&frame,&foreign)==GH_PLAYER_FRAME_BUSY);}
- C(!fesetround(FE_TONEAREST));gh_game_player_frame frame={0};put((uint8_t*)&work+0x5d8,0x80000000);uint8_t before[GH_TITLE_PLAYER_BYTES];memcpy(before,raw,sizeof(raw));C(!gh_game_player_frame_00108ab0(&frame,&bindings)&&!frame.bound&&!memcmp(before,raw,sizeof(raw)));put((uint8_t*)&work+0x5d8,0);put(init->object_pool+0xacd0,1);C(!gh_game_player_frame_00108ab0(&frame,&bindings)&&!frame.bound&&!memcmp(before,raw,sizeof(raw)));put(init->object_pool+0xacd0,0);
- memset(raw,0,sizeof(raw));C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));put(raw+0x5fc,1);raw[0x621]=7;C(gh_game_player_frame_00108ab0(&frame,&bindings)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.stage==3&&frame.frontier==0x306200&&w(raw+0x5fc)==0&&raw[0x621]==6);C(gh_game_player_frame_00108ab0(&frame,&bindings)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x306200&&raw[0x621]==6);
- /* Actual Heat ordinary no-effect branch, stage multiplier fallback and
+static void check_root_resume(void)
+{
+  enum { ROTATE = 3, TRANSLATE = 9, NEXT = 27 };
+  uint8_t p[0x400] = {0}, phase = ROTATE;
+  gh_title_player_view view = {.bytes = p, .size = sizeof(p)};
+  gh_boot_work work = {0};
+  uint32_t pc = 0;
+  put(p + 0x364, 0x7fc00000u);
+  C(gh_player_root_step(&view, &work, &phase, ROTATE, TRANSLATE, NEXT, &pc) == GH_PLAYER_DELTA_NUMERIC &&
+    pc == 0x14f9f0 && phase == ROTATE && !w(p + 0x104));
+  put(p + 0x364, 0x3f000000);
+  put(p + 0x110, 0x3f800000);
+  put(p + 0x330, 0x3f800000);
+  C(gh_player_root_step(&view, &work, &phase, ROTATE, TRANSLATE, NEXT, &pc) == GH_PLAYER_DELTA_ARGUMENT &&
+    pc == 0x14f928 && phase == TRANSLATE && w(p + 0x104) == 0x3f000000);
+  view.alias_f0 = p + 0x80;
+  C(!gh_player_root_step(&view, &work, &phase, ROTATE, TRANSLATE, NEXT, &pc) && !pc && phase == NEXT &&
+    w(p + 0x104) == 0x3f000000 && w(view.alias_f0));
+  uint8_t done[sizeof(p)];
+  memcpy(done, p, sizeof(p));
+  C(!gh_player_root_step(&view, &work, &phase, ROTATE, TRANSLATE, NEXT, &pc) &&
+    !memcmp(done, p, sizeof(p)) && phase == NEXT);
+}
+int main(int argc, char **argv)
+{
+  C(argc == 2 || argc == 3);
+  check_root_resume();
+  FILE *f = fopen(argv[1], "rb");
+  C(f && !fseek(f, 0, SEEK_END));
+  long bytes = ftell(f);
+  C(bytes > 52 && !fseek(f, 0, SEEK_SET));
+  uint8_t *elf = malloc((size_t)bytes);
+  C(elf && fread(elf, 1, (size_t)bytes, f) == (size_t)bytes);
+  fclose(f);
+  check_hurt_buffered_evade(elf, (size_t)bytes);
+  check_hurt_door_input(elf, (size_t)bytes);
+  test_shot_evade(elf, (size_t)bytes);
+  check_fall_clip_rows(elf, (size_t)bytes);
+  check_rise_attack_bind(elf, (size_t)bytes);
+  check_r101_dying_dispatch(elf, (size_t)bytes);
+  check_r101_short_death(elf, (size_t)bytes);
+  check_short_grab_death(elf, (size_t)bytes);
+  check_paired_grab_death(elf, (size_t)bytes);
+  check_retained_fall(elf, (size_t)bytes, 18, 92, 0, 1);
+  check_retained_fall(elf, (size_t)bytes, 9, 96, 0, 1);
+  check_retained_fall(elf, (size_t)bytes, 18, 100, 1, 1);
+  check_retained_fall(elf, (size_t)bytes, 18, 100, 0, 0);
+  gh_game_init_state *init = malloc(sizeof(*init));
+  C(init);
+  gh_game_init_state_initialize(init);
+  gh_game_pl_camera camera = {0};
+  C(!gh_game_camera_construct_pl_00139bc8(&camera, &init->camera, GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+  init->active_camera = &init->camera;
+  uint8_t raw[GH_TITLE_PLAYER_BYTES], save[GH_CORE_SAVE_BYTES] = {0}, scenario[0x120] = {0};
+  gh_game_title_player player = {0};
+  gh_boot_work work = {0};
+  gh_player_frame_bindings bindings = {.player = &player,
+                                       .work = &work,
+                                       .init = init,
+                                       .camera = &camera,
+                                       .save = {save, sizeof(save)},
+                                       .scenario = {scenario, sizeof(scenario), NULL},
+                                       .current_player = &player.view,
+                                       .elf = elf,
+                                       .elf_bytes = (size_t)bytes,
+                                       .numeric_policy = GH_CAMERA_NATIVE_BINARY32_REFERENCE};
+  const int modes[] = {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO};
+  for (unsigned m = 0; m < 4; m++) {
+    memset(raw, 0, sizeof(raw));
+    C(!gh_title_player_construct_00107e40(raw, sizeof(raw), &player.view));
+    memset(&work, 0, sizeof(work));
+    work.room = 0x100;
+    uint8_t *workbytes = (uint8_t *)&work;
+    workbytes[0x1f1] = 127;
+    workbytes[0x1f2] = 128;
+    put(workbytes + 8, 0x90);
+    put(raw + 0x5f8, 1);
+    put(raw + 0x5f4, 0xabcdef12);
+    put(raw + 0x5fc, 2);
+    put(raw + 0x15d0, 0xbf000000);
+    raw[0x648] = 1;
+    put(raw + 0x640, 0x12345678);
+    raw[0x1600] = 255;
+    uint16_t half = 0x8000;
+    memcpy(raw + 0x1616, &half, 2);
+    C(!fesetround(modes[m]));
+    feclearexcept(FE_ALL_EXCEPT);
+    feraiseexcept(FE_DIVBYZERO);
+    int flags = fetestexcept(FE_ALL_EXCEPT);
+    gh_game_player_frame frame = {0};
+    C(gh_game_player_frame_00108ab0(&frame, &bindings) == GH_PLAYER_FRAME_UNSUPPORTED &&
+      frame.frontier == 0x306528 && frame.stage == 9 && frame.heat_stage == 5 && fegetround() == modes[m] &&
+      fetestexcept(FE_ALL_EXCEPT) == flags);
+    C(w(raw + 0x60c) == 0x467c0400 && w(raw + 0x604) == 0 && raw[0x61c] == 1 && raw[0x61d] == 1 &&
+      raw[0x61f] == 1 && raw[0x61e] == 1 && raw[0x620] == 1 && w(raw + 0x610) == 0x3fc90fdb &&
+      raw[0x628] == 10 && raw[0x621] == 3 && raw[0x622] == 3 && w(raw + 0x600) == 0x3f800000 &&
+      w(raw + 0x5f8) == 0 && w(raw + 0x5f4) == 0xabcdef12 && w(raw + 0x5fc) == 1 &&
+      w(raw + 0x15d0) == 0xbfc00000 && raw[0x1600] == 254 && w(raw + 0x640) == 0 && raw[0x648] == 0 &&
+      w(raw + 0x1644) == 2 && w(raw + 0x1658) == 15);
+    memcpy(&half, raw + 0x1616, 2);
+    C(half == 0x7fff);
+    uint8_t snapshot[GH_TITLE_PLAYER_BYTES];
+    memcpy(snapshot, raw, sizeof(raw));
+    memset(workbytes + 0x1f0, 0, 4);
+    put(workbytes + 8, 0);
+    C(gh_game_player_frame_00108ab0(&frame, &bindings) == GH_PLAYER_FRAME_UNSUPPORTED &&
+      !memcmp(snapshot, raw, sizeof(raw)));
+    gh_player_frame_bindings foreign = bindings;
+    gh_boot_work other = work;
+    foreign.work = &other;
+    C(gh_game_player_frame_00108ab0(&frame, &foreign) == GH_PLAYER_FRAME_BUSY);
+  }
+  C(!fesetround(FE_TONEAREST));
+  gh_game_player_frame frame = {0};
+  put((uint8_t *)&work + 0x5d8, 0x80000000);
+  uint8_t before[GH_TITLE_PLAYER_BYTES];
+  memcpy(before, raw, sizeof(raw));
+  C(!gh_game_player_frame_00108ab0(&frame, &bindings) && !frame.bound && !memcmp(before, raw, sizeof(raw)));
+  put((uint8_t *)&work + 0x5d8, 0);
+  put(init->object_pool + 0xacd0, 1);
+  C(!gh_game_player_frame_00108ab0(&frame, &bindings) && !frame.bound && !memcmp(before, raw, sizeof(raw)));
+  put(init->object_pool + 0xacd0, 0);
+  memset(raw, 0, sizeof(raw));
+  C(!gh_title_player_construct_00107e40(raw, sizeof(raw), &player.view));
+  put(raw + 0x5fc, 1);
+  raw[0x621] = 7;
+  C(gh_game_player_frame_00108ab0(&frame, &bindings) == GH_PLAYER_FRAME_UNSUPPORTED && frame.stage == 3 &&
+    frame.frontier == 0x306200 && w(raw + 0x5fc) == 0 && raw[0x621] == 6);
+  C(gh_game_player_frame_00108ab0(&frame, &bindings) == GH_PLAYER_FRAME_UNSUPPORTED &&
+    frame.frontier == 0x306200 && raw[0x621] == 6);
+  /* Actual Heat ordinary no-effect branch, stage multiplier fallback and
   *158288 scalar sign. Full frame remains strict at next109928 consumer. */
- memset(raw,0,sizeof(raw));C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));memset(&work,0,sizeof(work));work.room=0x100;scenario[0x14]=1;init->enemies[0x5b4]=8;uint16_t phase=3;memcpy(raw+0x5f2,&phase,2);phase=4;memcpy(raw+0x434,&phase,2);memset(&frame,0,sizeof(frame));C(gh_game_player_frame_00108ab0(&frame,&bindings)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x2c2490&&frame.stage==10&&frame.heat_stage==7&&w(raw+0x600)==0x4019999a&&w(raw+0x444)==0xbf800000&&w(raw+0x5dc)==0x3f800000&&w(raw+0x5a8)==0x3f800000);scenario[0x14]=0;
- /* Real heat drain/ratio classification, ready gate avoids effect when
+  memset(raw, 0, sizeof(raw));
+  C(!gh_title_player_construct_00107e40(raw, sizeof(raw), &player.view));
+  memset(&work, 0, sizeof(work));
+  work.room = 0x100;
+  scenario[0x14] = 1;
+  init->enemies[0x5b4] = 8;
+  uint16_t phase = 3;
+  memcpy(raw + 0x5f2, &phase, 2);
+  phase = 4;
+  memcpy(raw + 0x434, &phase, 2);
+  memset(&frame, 0, sizeof(frame));
+  C(gh_game_player_frame_00108ab0(&frame, &bindings) == GH_PLAYER_FRAME_UNSUPPORTED &&
+    frame.frontier == 0x2c2490 && frame.stage == 10 && frame.heat_stage == 7 &&
+    w(raw + 0x600) == 0x4019999a && w(raw + 0x444) == 0xbf800000 && w(raw + 0x5dc) == 0x3f800000 &&
+    w(raw + 0x5a8) == 0x3f800000);
+  scenario[0x14] = 0;
+  /* Real heat drain/ratio classification, ready gate avoids effect when
   *phase already1. No generic success provider is supplied. */
- memset(raw,0,sizeof(raw));C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));put(raw+0x15f4,0x20);phase=1;memcpy(raw+0x5f2,&phase,2);put(init->heat,0x42c80000);put(init->heat+4,0x42a00000);put(init->heat+8,0);put(init->heat+12,0x41200000);init->heat[0x10]=1;memset(&frame,0,sizeof(frame));C(gh_game_player_frame_00108ab0(&frame,&bindings)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x2c2490&&w(init->heat+4)<0x42a00000&&w(init->heat+0x14)==1&&w(raw+0x444)==0x3f800000);init->heat[0x10]=0; /* Real history has five slots, press10 clears before enqueue2; simultaneous
+  memset(raw, 0, sizeof(raw));
+  C(!gh_title_player_construct_00107e40(raw, sizeof(raw), &player.view));
+  put(raw + 0x15f4, 0x20);
+  phase = 1;
+  memcpy(raw + 0x5f2, &phase, 2);
+  put(init->heat, 0x42c80000);
+  put(init->heat + 4, 0x42a00000);
+  put(init->heat + 8, 0);
+  put(init->heat + 12, 0x41200000);
+  init->heat[0x10] = 1;
+  memset(&frame, 0, sizeof(frame));
+  C(gh_game_player_frame_00108ab0(&frame, &bindings) == GH_PLAYER_FRAME_UNSUPPORTED &&
+    frame.frontier == 0x2c2490 && w(init->heat + 4) < 0x42a00000 && w(init->heat + 0x14) == 1 &&
+    w(raw + 0x444) == 0x3f800000);
+  init->heat[0x10] = 0; /* Real history has five slots, press10 clears before enqueue2; simultaneous
   *80+10 follows10, no invented edge/repeat event processing. */
- memset(raw+0x1644,0,24);put((uint8_t*)&work+8,0x80);for(unsigned i=0;i<7;i++)C(!gh_game_player_button_history_00126820(&player.view,&work));for(unsigned i=0;i<5;i++)C(w(raw+0x1644+i*4)==1);put((uint8_t*)&work+8,0x90);C(!gh_game_player_button_history_00126820(&player.view,&work)&&w(raw+0x1644)==2&&!w(raw+0x1648));put((uint8_t*)&work+8,0);for(unsigned i=0;i<15;i++)C(!gh_game_player_button_history_00126820(&player.view,&work));C(w(raw+0x1644)==2&&!w(raw+0x1658));C(!gh_game_player_button_history_00126820(&player.view,&work)&&!w(raw+0x1644));
- /* Shared exact-operation polynomial against independent longdouble atan2
+  memset(raw + 0x1644, 0, 24);
+  put((uint8_t *)&work + 8, 0x80);
+  for (unsigned i = 0; i < 7; i++)
+    C(!gh_game_player_button_history_00126820(&player.view, &work));
+  for (unsigned i = 0; i < 5; i++)
+    C(w(raw + 0x1644 + i * 4) == 1);
+  put((uint8_t *)&work + 8, 0x90);
+  C(!gh_game_player_button_history_00126820(&player.view, &work) && w(raw + 0x1644) == 2 &&
+    !w(raw + 0x1648));
+  put((uint8_t *)&work + 8, 0);
+  for (unsigned i = 0; i < 15; i++)
+    C(!gh_game_player_button_history_00126820(&player.view, &work));
+  C(w(raw + 0x1644) == 2 && !w(raw + 0x1658));
+  C(!gh_game_player_button_history_00126820(&player.view, &work) && !w(raw + 0x1644));
+  /* Shared exact-operation polynomial against independent longdouble atan2
   * for all signed pad pairs. This checks domain/quadrants, not EEbit identity. */
- test_roulette_rows(elf,(size_t)bytes);
- test_r103_roulette_owner(elf,(size_t)bytes);
- if(argc==3)test_grab_native_release(argv[2],elf,(size_t)bytes);
- test_west31_grab_follow(elf,(size_t)bytes);
- test_retired_escape_phase1(elf,(size_t)bytes);
- test_om307_player_take(elf,(size_t)bytes,argc==3?argv[2]:NULL);
- long double max_error=0;for(int x=-128;x<=127;x++)for(int y=-128;y<=127;y++){float angle;uint32_t pc;C(!gh_game_angle_001f8180((float)x,(float)y,&angle,GH_CAMERA_NATIVE_BINARY32_REFERENCE,&pc));long double expected=(x||y)?atan2l((long double)x,(long double)y):0,error=fabsl((long double)angle-expected);if(error>max_error)max_error=error;C(error<.000002L);}float untouched=17;uint32_t pc;C(gh_game_angle_001f8180(NAN,1,&untouched,GH_CAMERA_NATIVE_BINARY32_REFERENCE,&pc)==GH_CAMERA_NUMERIC&&untouched==17&&pc==0x1f8180);free(init);free(elf);printf("PASS original108AB0 prefix/history/gates/timers/resume/4FEnv;65536signedpadangle oracle max%.9g; exact frontier306528\n",(double)max_error);return 0;}
+  test_roulette_rows(elf, (size_t)bytes);
+  test_r103_roulette_owner(elf, (size_t)bytes);
+  if (argc == 3)
+    test_grab_native_release(argv[2], elf, (size_t)bytes);
+  test_west31_grab_follow(elf, (size_t)bytes);
+  test_retired_escape_phase1(elf, (size_t)bytes);
+  test_om307_player_take(elf, (size_t)bytes, argc == 3 ? argv[2] : NULL);
+  long double max_error = 0;
+  for (int x = -128; x <= 127; x++)
+    for (int y = -128; y <= 127; y++) {
+      float angle;
+      uint32_t pc;
+      C(!gh_game_angle_001f8180((float)x, (float)y, &angle, GH_CAMERA_NATIVE_BINARY32_REFERENCE, &pc));
+      long double expected = (x || y) ? atan2l((long double)x, (long double)y) : 0,
+                  error = fabsl((long double)angle - expected);
+      if (error > max_error)
+        max_error = error;
+      C(error < .000002L);
+    }
+  float untouched = 17;
+  uint32_t pc;
+  C(gh_game_angle_001f8180(NAN, 1, &untouched, GH_CAMERA_NATIVE_BINARY32_REFERENCE, &pc) ==
+        GH_CAMERA_NUMERIC &&
+    untouched == 17 && pc == 0x1f8180);
+  free(init);
+  free(elf);
+  printf(
+      "PASS original108AB0 prefix/history/gates/timers/resume/4FEnv;65536signedpadangle oracle max%.9g; exact frontier306528\n",
+      (double)max_error);
+  return 0;
+}

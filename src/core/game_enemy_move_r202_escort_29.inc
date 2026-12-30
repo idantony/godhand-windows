@@ -61,8 +61,9 @@ static gh_actor_motion_status advance_escort_002282b8(gh_enemy202_move*s,uint8_t
  }
  if(s->substate67_stage==SAMPLE){int ended=0;rc=gh_actor_motion_step_00157c18(m,*r->bindings->canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);if(rc)return stop(s,pc?pc:0x157c18,rc);s->substate67_stage=ended?CHOOSE:ROTATE;}
  if(s->substate67_stage==CHOOSE){rc=choose_after_substate_002705d8(s,p);if(rc)return rc;s->substate67_stage=ROTATE;}
- if(s->substate67_stage==ROTATE){if(gh_player_root_rotation_0014f9f0(a,r->entry->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=TRANSLATE;}
- if(s->substate67_stage==TRANSLATE){if(gh_player_root_translation_0014f928(a,r->entry->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);s->substate67_stage=GIVE;}
+ if ((s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
+     gh_player_root_step(a, r->entry->b.work, &s->substate67_stage, ROTATE, TRANSLATE, GIVE, &pc))
+   return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
  if(s->substate67_stage==GIVE){if(!p[0x1864]){rc=gh_enemy_attack_area_00260b30(s);if(rc)return rc;}if(half(p+0x3ac)&3u)put(p+0x5fc,1);if(word(p+0x5fc))put(p+0x16d4,word(p+0x16d4)&~0x400u);s->substate67_stage=5;}
  return advance_state0_tail(s,p);
 }
