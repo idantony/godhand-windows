@@ -11,6 +11,7 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_enemy_placement_flags.h"
 #include "game_enemy_sidestep.h"
+#include "../assets/elf_file_span.h"
 #include "game_effect_r103_stun.h"
 #include "game_actor_motion_r103_md1_stun.h"
 #include "game_actor_motion_r103_md0_stun.h"
@@ -15092,18 +15093,30 @@ gh_actor_motion_status gh_enemy_unarmed_attack_select_0021b1c8(gh_game_mt *mt, u
   return GH_ACTOR_MOTION_OK;
 }
 
-/* 4371E4/E8 ->21A654; 437350 alternate table distinguishes 227/228.
- * Work on borrowed stream snapshots: a missing 31CEF8 binding leaves both
- * streams and the caller result unchanged, so repairing it cannot redraw MT. */
-gh_actor_motion_status gh_enemy_attack_select_0021a654(gh_game_mt *mt,gh_frame_random *frame,
-    uint32_t dependency,unsigned heat,unsigned rank,uint32_t distance_bits,
-    gh_enemy_attack_selection *out,uint32_t *frontier)
+/* 21A628 and 21A87C use different unsigned bounds and defaults. The
+ * native arms below read the dispatch words from this game's ELF.
+ * Commit both random streams only after all selected rows resolve. */
+static uint32_t melee_table_target(const uint8_t *elf, size_t bytes, uint32_t address)
+{
+  const uint8_t *p = gh_elf_file_span(elf, bytes, address, 4);
+  return p ? gh_elf_le32(p) : 0;
+}
+
+gh_actor_motion_status gh_enemy_attack_select_0021a654(const uint8_t *elf, size_t bytes, gh_game_mt *mt,
+                                                       gh_frame_random *frame, uint32_t dependency,
+                                                       unsigned heat, unsigned rank, uint32_t distance_bits,
+                                                       gh_enemy_attack_selection *out, uint32_t *frontier)
 {
     if(!frontier)return GH_ACTOR_MOTION_ARGUMENT;
     *frontier=0;
-    if(!mt||!out||mt->index>625||(dependency!=0x201&&dependency!=0x227&&dependency!=0x228)||
+    if(!mt||!out||mt->index>625||
        heat<1||heat>5||!isfinite(number(distance_bits))){
         *frontier=0x21a654;return GH_ACTOR_MOTION_ARGUMENT;
+    }
+    const unsigned primary = dependency - 0x202u;
+    if (primary < 0x7du && melee_table_target(elf, bytes, 0x437150u + 4u * primary) != 0x21a654u) {
+      *frontier = 0x21a628;
+      return GH_ACTOR_MOTION_UNSUPPORTED;
     }
     gh_game_mt next=*mt;
     gh_frame_random byte_stream=frame?*frame:(gh_frame_random){0};
@@ -15113,32 +15126,92 @@ gh_actor_motion_status gh_enemy_attack_select_0021a654(gh_game_mt *mt,gh_frame_r
     if(heat==1)result.row=draw&1u?0x1ac:0x150;
     else if(draw%3u==0){result.row=0x12c;result.power=15;}
     else result.row=draw%3u==1?0x150:0x1ac;
+    /* 21A7F0 runs before the independent alternate draw. */
+    if (dependency == 0x214) {
+      if (gh_game_mt_next_0030f348(&next, &draw))
+        return GH_ACTOR_MOTION_ARGUMENT;
+      if (draw & 1u) {
+        result.row = 0x1b18;
+        result.shape = 0x11;
+        result.kind = 0x4e;
+        result.power = 20;
+      }
+    }
     if(gh_game_mt_next_0030f348(&next,&draw))return GH_ACTOR_MOTION_ARGUMENT;
     int used_byte_stream=0;
     if(draw&1u){
-        result.tracking=30;
-        if(dependency==0x227){
-            if(rank>=5){result.row=0x21c;result.power=20;}
-        }else{
-            /* 21A908 selects 22C even below rank5. */
-            result.row=0x22c;result.power=20;
-            if(rank>=5){
-                uint8_t byte;
-                if(!frame||gh_frame_random_byte_0031cef8(&byte_stream,&byte)){
-                    *frontier=0x31cef8;return GH_ACTOR_MOTION_ARGUMENT;
-                }
-                used_byte_stream=1;
-                if(byte&1u){
-                    if(gh_game_mt_next_0030f348(&next,&draw))return GH_ACTOR_MOTION_ARGUMENT;
-                    result.row=draw&1u?0x21c:0x1fc;
-                    result.shape=draw&1u?0:7;
-                }
-            }
+      result.tracking = 30;
+      const unsigned index = dependency - 0x200u;
+      const uint32_t path =
+          index < 0x3bu ? melee_table_target(elf, bytes, 0x437350u + index * 4u) : 0x21ac0cu;
+      switch (path) {
+      case 0x21ac0c:
+        break;
+      case 0x21a8a4:
+        if (rank >= 5) {
+          result.row = 0x21c;
+          result.power = 20;
+          result.shape = 0;
+          result.kind = 0x37;
         }
+        break;
+      case 0x21a908:
+        result.shape = 0;
+        result.kind = 0x37;
+        /* 21A908 selects 22C even below rank5. */
+        result.row = 0x22c;
+        result.power = 20;
+        if (rank >= 5) {
+          uint8_t byte;
+          if (!frame || gh_frame_random_byte_0031cef8(&byte_stream, &byte)) {
+            *frontier = 0x31cef8;
+            return GH_ACTOR_MOTION_ARGUMENT;
+          }
+          used_byte_stream = 1;
+          if (byte & 1u) {
+            if (gh_game_mt_next_0030f348(&next, &draw))
+              return GH_ACTOR_MOTION_ARGUMENT;
+            result.row = draw & 1u ? 0x21c : 0x1fc;
+            result.shape = draw & 1u ? 0 : 7;
+          }
+        }
+
+        break;
+      case 0x21aa28:
+        if (gh_game_mt_next_0030f348(&next, &draw))
+          return GH_ACTOR_MOTION_ARGUMENT;
+        result.power = 20;
+        result.shape = 0;
+        result.kind = 0x37;
+        switch (melee_table_target(elf, bytes, 0x437440u + 4u * (draw % 5u))) {
+        case 0x21aa68:
+          result.row = 0x1dc;
+          result.shape = 2;
+          break;
+        case 0x21aabc:
+          result.row = 0x1fc;
+          result.shape = 7;
+          break;
+        case 0x21ab10:
+          result.row = 0x20c;
+          break;
+        case 0x21ab64:
+          result.row = 0x21c;
+          break;
+        case 0x21abb8:
+          result.row = 0x22c;
+          break;
+        default:
+          *frontier = 0x21aa60;
+          return GH_ACTOR_MOTION_UNSUPPORTED;
+        }
+        break;
+      default:*frontier=0x21a89c;return GH_ACTOR_MOTION_UNSUPPORTED;
+      }
     }
     const float distance=number(distance_bits);
     if(distance>number(0x4038f5c3)){
-        result.row=0x144;result.power=20;result.shape=1;
+        result.row=0x144;result.power=20;result.shape=1;result.kind=0x37;
     }
     if(distance>4.0f){
         if(gh_game_mt_next_0030f348(&next,&draw))return GH_ACTOR_MOTION_ARGUMENT;

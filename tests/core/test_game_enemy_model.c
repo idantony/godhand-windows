@@ -25,7 +25,50 @@ static uint32_t original_word(const uint8_t *elf,size_t bytes,uint32_t address)
  }
  C(0);return 0;
 }
-static void verify_original_default_heat_dispatch(gh_disc *disc)
+/* Hold the seed, rank and distance fixed. Only the dispatch entry changes.
+ * Seed zero takes the alternate and (for 214) the preceding special draw. */
+static void check_default_family(const uint8_t *elf, size_t bytes)
+{
+  static const struct {
+    uint16_t dep, rank, row;
+    uint8_t shape, kind, draws;
+    uint32_t distance;
+  } cases[] = {{0x200, 5, 0x21c, 0, 0x37, 2, 0x4038f5c3},     {0x201, 4, 0x22c, 0, 0x37, 2, 0x4038f5c3},
+               {0x22b, 5, 0x150, 0, 0x37, 2, 0x4038f5c3},     {0x240, 5, 0x150, 0, 0x37, 2, 0x4038f5c3},
+               {0x214, 5, 0x1b18, 0x11, 0x4e, 3, 0x4038f5c3}, {0x214, 5, 0x144, 1, 0x37, 3, 0x4038f5c4}};
+  for (unsigned i = 0; i < sizeof(cases) / sizeof(*cases); ++i) {
+    gh_game_mt mt, expected;
+    gh_game_mt_seed_0030f2b0(&mt, 0);
+    expected = mt;
+    gh_enemy_attack_selection got;
+    uint32_t pc, draw;
+    C(!gh_enemy_attack_select_0021a654(elf, bytes, &mt, NULL, cases[i].dep, 1, cases[i].rank,
+                                       cases[i].distance, &got, &pc));
+    for (unsigned j = 0; j < cases[i].draws; ++j)
+      C(!gh_game_mt_next_0030f348(&expected, &draw));
+    C(!pc && got.row == cases[i].row && got.power == 20 && got.shape == cases[i].shape &&
+      got.kind == cases[i].kind && got.tracking == 30 && !got.timed && got.speed_bits == 0x3f800000 &&
+      !memcmp(&mt, &expected, sizeof(mt)));
+  }
+  /* Alternate 21AA28 is indexed by the third draw, never by placement. */
+  static const uint16_t rows[] = {0x1dc, 0x1fc, 0x20c, 0x21c, 0x22c};
+  static const uint8_t shape[] = {2, 7, 0, 0, 0};
+  static const unsigned seeds[] = {11, 2, 10, 0, 1};
+  for (unsigned pick = 0; pick < 5; ++pick) {
+    gh_game_mt mt, expected;
+    uint32_t draw, pc;
+    gh_game_mt_seed_0030f2b0(&mt, seeds[pick]);
+    expected = mt;
+    C(!gh_game_mt_next_0030f348(&expected, &draw) && !gh_game_mt_next_0030f348(&expected, &draw) &&
+      (draw & 1u));
+    C(!gh_game_mt_next_0030f348(&expected, &draw) && draw % 5u == pick);
+    gh_enemy_attack_selection got;
+    C(!gh_enemy_attack_select_0021a654(elf, bytes, &mt, NULL, 0x23a, 5, 5, 0x40000000, &got, &pc) && !pc);
+    C(got.row == rows[pick] && got.shape == shape[pick] && got.power == 20 && got.kind == 0x37 &&
+      got.tracking == 30 && !memcmp(&mt, &expected, sizeof(mt)));
+  }
+}
+static uint8_t *verify_original_default_heat_dispatch(gh_disc *disc)
 {
  size_t bytes=(size_t)gh_disc_boot_elf_size(disc);uint8_t *elf=malloc(bytes);
  C(elf&&!gh_disc_read_boot_elf(disc,0,elf,bytes));
@@ -49,9 +92,10 @@ static void verify_original_default_heat_dispatch(gh_disc *disc)
   uint32_t destination=heat==1?0x21a684:((int32_t)heat<=0?0x21a680:heat<6?0x21a6ec:0x21a680);
   C(destination==(heat==1?0x21a684u:0x21a6ecu));
  }
- free(elf);
+ check_default_family(elf,bytes);
+ return elf;
 }
-static void verify_r105_recovered_selection(const gh_enemy_model *model,const gh_title_player_view *actor,
+static void verify_r105_recovered_selection(const uint8_t *elf,size_t bytes,const gh_enemy_model *model,const gh_title_player_view *actor,
  const gh_object_view *resource,gh_room_pools *pools)
 {
  C(read32(actor->bytes+0x564)==0x227&&model->model.ready&&model->occurrence==0);
@@ -63,7 +107,7 @@ static void verify_r105_recovered_selection(const gh_enemy_model *model,const gh
    const struct vector *v=&vectors[i];if(v->dep!=0x227)continue;
    gh_game_mt random,reference;gh_game_mt_seed_0030f2b0(&random,v->seed);reference=random;
    gh_enemy_attack_selection selected;uint32_t frontier;
-   C(!gh_enemy_attack_select_0021a654(&random,NULL,read32(actor->bytes+0x564),v->heat,v->rank,v->dist,&selected,&frontier));
+   C(!gh_enemy_attack_select_0021a654(elf,bytes,&random,NULL,read32(actor->bytes+0x564),v->heat,v->rank,v->dist,&selected,&frontier));
    C(selected.row==v->row&&selected.power==v->power&&selected.shape==v->shape&&selected.kind==v->kind&&
       selected.tracking==v->tracking&&selected.timed==v->timed&&selected.speed_bits==v->speed);
    for(unsigned n=0;n<v->draws;n++){uint32_t ignored;C(!gh_game_mt_next_0030f348(&reference,&ignored));}
@@ -109,7 +153,7 @@ static void sparse_directory(void)
  C(gh_enemy_bundle_find(b,END-1,"MD",0,&item)==GH_BUNDLE_BOUNDS);
 }
 int main(int argc,char**argv){sparse_directory();C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));const uint8_t*expectedMD=em+762752,*expectedTM3=em+673536;
- verify_original_default_heat_dispatch(d);
+ uint8_t *elf=verify_original_default_heat_dispatch(d);
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));gh_object_view resource={0};resource.bytes=em;resource.size=m;resource.kind=0x202;resource.file_extent=m;resource.file_extent_known=1;
  const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};uint32_t fog=0;for(unsigned mode=0;mode<4;mode++){
  _Alignas(16)uint8_t bytes[GH_EM202_BYTES]={0};gh_title_player_view root;C(!gh_enemy202_construct_00201fa0(bytes,sizeof(bytes),&root));uint16_t kind=0x202;memcpy(bytes+0x2fe,&kind,2);w(bytes,0x564,0x20a);gh_boot_work work={0};gh_enemy_model owner={0};int original=0;C(!fesetround(modes[mode]));
@@ -150,7 +194,8 @@ int main(int argc,char**argv){sparse_directory();C(argc==2);gh_disc*d;C(!gh_disc
  uint32_t used=pools.blocks[0].used_count;
  C(!gh_enemy_model_initialize_00208268(&model,&exchanged,&resource,&r105,&pools,heap,&fog,
      GH_STATIC_BINARY32_REFERENCE,&initialized)&&initialized&&pools.blocks[0].used_count==used);
- verify_r105_recovered_selection(&model,&exchanged,&resource,&pools);
+ verify_r105_recovered_selection(elf,(size_t)gh_disc_boot_elf_size(d),&model,&exchanged,&resource,&pools);
+ free(elf);
  C(!gh_enemy_model_release_prefix(&model)&&!pools.blocks[0].used_count&&!pools.blocks[1].used_count);
  puts("PASS actual R105 EM202/227 TXE theme exchange, name table, malformed-index rejection and retry");
  /* Actual EM01: authored200/201/202, TXE0/1/2, runtime227/228/229. */

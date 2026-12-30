@@ -6,7 +6,65 @@
 #include <string.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 #include "r200_attack15_vectors.h"
+
+/* A file-backed PT_LOAD keeps this test independent of a disc. Only
+ * explicitly mapped branches can succeed. */
+static uint8_t dispatch_elf[0x400];
+static void dispatch_word(uint32_t address, uint32_t value)
+{
+  const size_t offset = 0x80u + address - 0x437150u;
+  C(offset <= sizeof(dispatch_elf) - 4);
+  memcpy(dispatch_elf + offset, &value, 4);
+}
+static void init_dispatch(void)
+{
+  memcpy(dispatch_elf, "\177ELF\1\1", 6);
+  dispatch_elf[18] = 8;
+  dispatch_elf[28] = 52;
+  dispatch_elf[42] = 32;
+  dispatch_elf[44] = 1;
+  const uint32_t ph[] = {1, 0x80, 0x437150, 0, sizeof(dispatch_elf) - 0x80};
+  memcpy(dispatch_elf + 52, ph, sizeof(ph));
+  dispatch_word(0x4371e4, 0x21a654);
+  dispatch_word(0x4371e8, 0x21a654);
+  dispatch_word(0x437350 + 4, 0x21a908);
+  dispatch_word(0x437350 + 4 * 0x27, 0x21a8a4);
+  dispatch_word(0x437350 + 4 * 0x28, 0x21a908);
+}
 #include "recovery_26f120_fixture.inc"
+static void check_default_dispatch_failure(void)
+{
+  gh_game_mt mt, before;
+  uint32_t pc;
+  gh_enemy_attack_selection got, prior;
+  memset(&got, 0x5a, sizeof(got));
+  memcpy(&prior, &got, sizeof(got));
+  gh_game_mt_seed_0030f2b0(&mt, 0);
+  before = mt;
+  /* Seed zero takes the alternate. A missing primary, alternate or
+   * five-way entry must leave the borrowed stream and result untouched. */
+  for (unsigned i = 0; i < 3; i++) {
+    if (i == 1)
+      dispatch_word(0x437150 + 4 * (0x23a - 0x202), 0x21a654);
+    if (i == 2)
+      dispatch_word(0x437350 + 4 * 0x3a, 0x21aa28);
+    C(gh_enemy_attack_select_0021a654(dispatch_elf, sizeof(dispatch_elf), &mt, NULL, 0x23a, 1, 5, 0, &got,
+                                      &pc) == GH_ACTOR_MOTION_UNSUPPORTED);
+    C(pc == (i == 0 ? 0x21a628u : i == 1 ? 0x21a89cu : 0x21aa60u));
+    C(!memcmp(&before, &mt, sizeof(mt)) && !memcmp(&got, &prior, sizeof(got)));
+  }
+  /* Change the alternate target alone. A dependency whitelist cannot
+   * distinguish these two calls. */
+  dispatch_word(0x437350, 0x21ac0c);
+  C(!gh_enemy_attack_select_0021a654(dispatch_elf, sizeof(dispatch_elf), &mt, NULL, 0x200, 1, 5, 0, &got,
+                                     &pc) &&
+    got.row == 0x150);
+  mt = before;
+  dispatch_word(0x437350, 0x21a8a4);
+  C(!gh_enemy_attack_select_0021a654(dispatch_elf, sizeof(dispatch_elf), &mt, NULL, 0x200, 1, 5, 0, &got,
+                                     &pc) &&
+    got.row == 0x21c);
+}
 static void matches(const gh_enemy_attack_selection *s,const struct vector *v)
 {
  C(s->row==v->row&&s->power==v->power&&s->shape==v->shape&&s->kind==v->kind&&
@@ -23,7 +81,7 @@ static void em27_distance_draw_boundary(void)
             uint32_t frontier = 0, ignored;
             gh_game_mt_seed_0030f2b0(&mt, seed);
             expected = mt;
-            C(!gh_enemy_attack_select_0021a654(&mt, NULL, 0x227, 1, 4,
+            C(!gh_enemy_attack_select_0021a654(dispatch_elf,sizeof(dispatch_elf),&mt, NULL, 0x227, 1, 4,
                                                distances[i], &result, &frontier));
             C(!frontier);
             /* Base + alternate; far adds far-row + EM27 variant. */
@@ -197,6 +255,8 @@ static void boss_pair_draw_boundary(void)
 }
 int main(void)
 {
+ init_dispatch();
+ check_default_dispatch_failure();
  boss_pair_draw_boundary();
  issued_sequence_columns();
  charge_sequence_rows();
@@ -212,7 +272,7 @@ int main(void)
    gh_game_mt mt,reference;gh_game_mt_seed_0030f2b0(&mt,v->seed);reference=mt;
    gh_frame_random frame={.auxiliary_word=v->aux,.lcg={.word=0x76543210},.policy=GH_FRAME_CHOP_REFERENCE};
    gh_enemy_attack_selection result={0};uint32_t pc=0xffffffff;
-   C(!gh_enemy_attack_select_0021a654(&mt,&frame,v->dep,v->heat,v->rank,v->dist,&result,&pc)&&!pc);
+   C(!gh_enemy_attack_select_0021a654(dispatch_elf,sizeof(dispatch_elf),&mt,&frame,v->dep,v->heat,v->rank,v->dist,&result,&pc)&&!pc);
    matches(&result,v);
    /*201 underflow and2284371E8 share21A654. Their437354/4373F0
     * alternate entries both point21A908, so reuse the original228 vectors. */
@@ -223,7 +283,7 @@ int main(void)
          .auxiliary_word = v->aux, .lcg = {.word = 0x76543210}, .policy = GH_FRAME_CHOP_REFERENCE};
      gh_enemy_attack_selection pr = {0};
      uint32_t pp = 0xffffffffu;
-     C(!gh_enemy_attack_select_0021a654(&plain, &pf, 0x201, v->heat, v->rank, v->dist, &pr, &pp) && !pp);
+     C(!gh_enemy_attack_select_0021a654(dispatch_elf,sizeof(dispatch_elf),&plain, &pf, 0x201, v->heat, v->rank, v->dist, &pr, &pp) && !pp);
      matches(&pr, v);
      C(!memcmp(&plain, &mt, sizeof(mt)) && pf.auxiliary_word == v->final_aux && pf.lcg.word == 0x76543210);
      if (v->byte_draws) {
@@ -231,7 +291,7 @@ int main(void)
        const gh_game_mt before_mt = plain;
        memset(&pr, 0xa5, sizeof(pr));
        const gh_enemy_attack_selection before_result = pr;
-       C(gh_enemy_attack_select_0021a654(&plain, NULL, 0x201, v->heat, v->rank, v->dist, &pr, &pp) ==
+       C(gh_enemy_attack_select_0021a654(dispatch_elf,sizeof(dispatch_elf),&plain, NULL, 0x201, v->heat, v->rank, v->dist, &pr, &pp) ==
              GH_ACTOR_MOTION_ARGUMENT &&
          pp == 0x31cef8);
        C(!memcmp(&plain, &before_mt, sizeof(plain)) && !memcmp(&pr, &before_result, sizeof(pr)));
@@ -245,13 +305,17 @@ int main(void)
     gh_game_mt_seed_0030f2b0(&mt,v->seed);reference=mt;
     frame.auxiliary_word=v->aux;gh_frame_random before_frame=frame;
     memset(&result,0xa5,sizeof(result));gh_enemy_attack_selection before=result;
-    C(gh_enemy_attack_select_0021a654(&mt,NULL,v->dep,v->heat,v->rank,v->dist,&result,&pc)==GH_ACTOR_MOTION_ARGUMENT&&pc==0x31cef8);
+    C(gh_enemy_attack_select_0021a654(dispatch_elf, sizeof(dispatch_elf), &mt, NULL, v->dep, v->heat,
+                                      v->rank, v->dist, &result, &pc) == GH_ACTOR_MOTION_ARGUMENT &&
+      pc == 0x31cef8);
     C(!memcmp(&mt,&reference,sizeof(mt))&&!memcmp(&result,&before,sizeof(result)));
     frame.policy=0;gh_frame_random invalid_frame=frame;
-    C(gh_enemy_attack_select_0021a654(&mt,&frame,v->dep,v->heat,v->rank,v->dist,&result,&pc)==GH_ACTOR_MOTION_ARGUMENT&&pc==0x31cef8);
+    C(gh_enemy_attack_select_0021a654(dispatch_elf, sizeof(dispatch_elf), &mt, &frame, v->dep, v->heat,
+                                      v->rank, v->dist, &result, &pc) == GH_ACTOR_MOTION_ARGUMENT &&
+      pc == 0x31cef8);
     C(!memcmp(&mt,&reference,sizeof(mt))&&!memcmp(&frame,&invalid_frame,sizeof(frame))&&!memcmp(&result,&before,sizeof(result)));
     frame=before_frame;
-    C(!gh_enemy_attack_select_0021a654(&mt,&frame,v->dep,v->heat,v->rank,v->dist,&result,&pc)&&!pc);
+    C(!gh_enemy_attack_select_0021a654(dispatch_elf,sizeof(dispatch_elf),&mt,&frame,v->dep,v->heat,v->rank,v->dist,&result,&pc)&&!pc);
     matches(&result,v);C(frame.auxiliary_word==v->final_aux);retries++;
    }
   }

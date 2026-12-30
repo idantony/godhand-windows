@@ -35,7 +35,8 @@ gh_actor_motion_status gh_enemy_boss_pair_thrust_0022fae0(gh_game_mt *,unsigned 
 int gh_enemy_charge_sequence_00224090(unsigned dependency,unsigned phase,unsigned heat,
     size_t *motion_word,size_t *sequence_word);
 
-/* Original 21A654 selection for exchanged default-family dependencies.
+/* Original 21A654 selection. The active dependency indexes 437150, then
+ * 437350 on the alternate path. The optional five-way draw uses 437440.
  * This leaf selects rows/parameters only; live callers authenticate the entry
  * and retain the actual model/resource before admitting attack execution. */
 typedef struct {
@@ -70,7 +71,7 @@ gh_actor_motion_status gh_enemy_death_choice_0025e874(const void *elf, size_t by
  * dependency, which may differ from the one owning the model. */
 gh_actor_motion_status gh_enemy_attack_tracking_0021f5a0(const void *elf, size_t bytes, uint32_t dependency,
                                                          unsigned heat, uint32_t base, uint32_t *ticks);
-gh_actor_motion_status gh_enemy_attack_select_0021a654(gh_game_mt *,gh_frame_random *,
+gh_actor_motion_status gh_enemy_attack_select_0021a654(const uint8_t *elf, size_t bytes, gh_game_mt *,gh_frame_random *,
     uint32_t dependency,unsigned heat,unsigned rank,uint32_t distance_bits,
     gh_enemy_attack_selection *,uint32_t *frontier);
 

@@ -524,7 +524,6 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int em27=dependency==0x227&&(r200_alias||r105||east_em27||r101_scenery_enemy(work,p)||arena_em27);
     const int em00_family=dependency==0x200||em27||(gh_r702_plain_binding(&motion->b)&&registered_unarmed_em00_choice_owner(s,p));
     const int boss=r103_arena_boss(runtime->entry);
-    const int em14=boss&&dependency==0x214;
     const int em0f=((s->enemy&&r101_arena_em0f(s->enemy))||r700_em0f_attack_owner(s,p))&&s->pending_ai_pc==0x21a538&&!p[0x2f7];
     const int r104=(s->pending_ai_pc==0x21a538&&p[0x2f5]==0x15&&!p[0x2f7]&&
         gh_enemy203_is_r104_entry(&runtime->entry->request,work->room))||r202_melee_owner(s,p,0x15);
@@ -535,7 +534,6 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int default_attack = r302_attack==1 || r300_carrier_attack_owner(s, p) ||
                                (r205_carrier_attack && dependency == 0x228) || r600_em01_attack ||
                                r402_melee || em00_family || boss || r200_wave || r200_alias;
-    const int recovered_selector=(r205_carrier_attack&&dependency==0x228)||r200_em0c||r200_alias||em27||gh_r702_plain_binding(&motion->b);
     const int arena_em0a=r103_arena_em0a(runtime->entry);
     const int legacy_em0a=(dependency==0x20a&&!half(p+0x640)&&p[0x1650]==3)||gate_em0a||arena_em0a;
     const int md2_attack=r300_245_attack_owner(s,p)||
@@ -1216,24 +1214,18 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         const float distance=number(word(p+0x618));
         if(!heat||!isfinite(distance))return stop(s,0x21b1c8,GH_ACTOR_MOTION_UNSUPPORTED);
         if(r104&&heat!=1)return stop(s,0x21def4,GH_ACTOR_MOTION_UNSUPPORTED);
-        gh_enemy_attack_selection alias_choice={0};
-        if(recovered_selector){
-          /*31CEF8 is the same global frame-byte stream used by235910. */
-          gh_frame_random *frame = s->grab_frame_random ? s->grab_frame_random : motion->b.sequence_random;
-          if (s->grab_frame_random && motion->b.sequence_random &&
-              s->grab_frame_random != motion->b.sequence_random)
-            return stop(s, 0x31cef8, GH_ACTOR_MOTION_ARGUMENT);
-          gh_actor_motion_status status =
-              r200_em0c ? gh_enemy_em0c_attack_select_0021da24(&init->random, &alias_choice, &pc)
-                        : gh_enemy_attack_select_0021a654(&init->random, frame, dependency, heat, p[0x186b],
-                                                          word(p + 0x618), &alias_choice, &pc);
-          if (status)
-            return stop(s, pc ? pc : 0x21a654, status);
-        }
+        /* Run only the winning selector. The special, mixed and wide
+         * families own their draws, including the zero-draw distant 279.
+         * A default attack never consumes a preparatory MT value here. */
+        const int em79 = em42_melee && dependency == 0x279;
+        const int mixed_pick =
+            mixed_melee && (dependency == 0x20e || (!group_21ba1c && work->room != 0x803));
+        const int parity_pick = r205_carrier_attack && dependency == 0x229;
+        const int table_pick = !mixed_pick && !em42_melee && !parity_pick &&
+                               (r200_em0c || (default_attack && !r104 && !em0a && !group_21ba1c));
         uint32_t random=0;
-        const int em79=em42_melee&&dependency==0x279;
         const int em79_far=em79&&!(number(word(p+0x618))<6.25f);
-        if (!recovered_selector && !em79_far &&
+        if (!table_pick && !em79_far &&
             !(mixed_melee && (work->room == 0x506 || work->room == 0x501) && dependency != 0x20e) &&
             gh_game_mt_next_0030f348(&init->random, &random))
           return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1308,7 +1300,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             row = (random & 1u) ? 0x3604 : 0x365c;
             tracking = (random & 1u) ? 55 : 80;
           }
-        } else if (r205_carrier_attack && dependency == 0x229) {
+        } else if (parity_pick) {
           /*21B4DC: one original parity draw, no MD1 modulo-three.*/
           if (distance < number(0x4038f5c3u)) {
             row = (random & 1u) ? 0x730 : 0x6f4;
@@ -1322,16 +1314,31 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             row = 0x6dc;
           if (row == 0x69c)
             sequence_delta = 4;
-        } else if (recovered_selector) {
-          row = alias_choice.row;
+        } else if (table_pick) {
+          gh_enemy_attack_selection selected;
+          gh_frame_random *frame = s->grab_frame_random ? s->grab_frame_random : motion->b.sequence_random;
+          /* Only 21A970 consumes the frame-byte stream. Conflicting
+           * owners are unavailable there, without invalidating a draw
+           * from the independent MT stream on any other path. */
+          if (s->grab_frame_random && motion->b.sequence_random &&
+              s->grab_frame_random != motion->b.sequence_random)
+            frame = NULL;
+          gh_actor_motion_status selected_status =
+              r200_em0c
+                  ? gh_enemy_em0c_attack_select_0021da24(&init->random, &selected, &pc)
+                  : gh_enemy_attack_select_0021a654(s->elf, s->elf_bytes, &init->random, frame, dependency,
+                                                    heat, p[0x186b], word(p + 0x618), &selected, &pc);
+          if (selected_status)
+            return stop(s, pc ? pc : 0x21a654, selected_status);
+          row = selected.row;
           if (dependency == 0x227 && row == 0x6b8)
             sequence_delta = 8;
-          power = alias_choice.power;
-          shape = alias_choice.shape;
-          kind = alias_choice.kind;
-          tracking = alias_choice.tracking;
-          timed = alias_choice.timed;
-          speed = alias_choice.speed_bits;
+          power = selected.power;
+          shape = selected.shape;
+          kind = selected.kind;
+          tracking = selected.tracking;
+          timed = selected.timed;
+          speed = selected.speed_bits;
           if (r200_em0c) {
             target = 0;
             cue = 0xf0;
@@ -1388,53 +1395,6 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             row = 0x114c + 12 * (random % 3u);
             timed = 1;
             tracking = 50;
-          }
-        } else if (default_attack) {
-          /* 21A654 uses the shared resource rows, then applies
-             * the independent alternate and distance decisions at 21A860. */
-          if (heat == 1)
-            row = (random & 1u) ? 0x1ac : 0x150;
-          else if (choice == 0) {
-            row = 0x12c;
-            power = 15;
-          } else
-            row = choice == 1 ? 0x150 : 0x1ac;
-          if (em14) {
-            uint32_t special;
-            if (gh_game_mt_next_0030f348(&init->random, &special))
-              return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-            if (special & 1u) {
-              row = 0x1b18;
-              shape = 0x11;
-              kind = 0x4e;
-              power = 20;
-            }
-          }
-          uint32_t alternate;
-          if (gh_game_mt_next_0030f348(&init->random, &alternate))
-            return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-          if (alternate & 1u) {
-            tracking = 30;
-            /*240 exceeds21A880's [200,23B) switch: tracking30 only. */
-            if (!r402_melee && !boss && p[0x186b] >= 5) {
-              row = 0x21c;
-              power = 20;
-            }
-          }
-          if (distance > number(0x4038f5c3u)) {
-            row = 0x144;
-            shape = 1;
-            kind = 0x37;
-            power = 20;
-          }
-          if (distance > 4.0f) {
-            uint32_t far_draw;
-            if (gh_game_mt_next_0030f348(&init->random, &far_draw))
-              return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-            row = (far_draw & 1u) ? 0x18c : 0x19c;
-            timed = !(far_draw & 1u);
-            shape = 0;
-            power = timed ? 15 : 20;
           }
         } else {
           const int close = distance < number(0x4038f5c3u);
@@ -1501,7 +1461,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 /* Both 21F658 (blend 10) and 232090 (reverse, blend 3)
                  * clear raw t1, so 2A85B8 releases the previous SEQ. */
                 s->pending_ai_pc==0x21a538||reverse||wide_kick||wide_2326a0||west_patrol||
-                recovered_selector||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));
+                (em00_family&&!r105&&!arena&&!r101&&!arena_em27));
             if(status)return stop(s,s->substate67_motion.frontier?s->substate67_motion.frontier:0x2a8578,status);
             /* Record the selector's actual directory keys once. A suspended
              * effect release retries this call without sampling heat again. */
