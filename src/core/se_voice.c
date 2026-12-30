@@ -57,6 +57,7 @@
 #include "game_actor_motion_r701_walk.h"
 #include "game_actor_motion_r701_em26.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_heavy_reaction.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_r704.h"
 #include "game_actor_motion_r703_sidestep.h"
@@ -2069,32 +2070,22 @@ static int ema2_death_cue_profile(const struct voice *v,int16_t bank,int16_t pro
     w(sample+8)==0x5fcb80ff&&!w(sample+12));
 }
 
-/* Original A8 reaction288660/2887D0 and scripted288178 use the
- * dependency2A2/2A3/2A6 SES alias. Keep real owned C1 and native source generation. */
-static int ema8_reaction_cue_profile(const struct voice *v, int16_t bank, int16_t program, const uint8_t *p,
-                                     const uint8_t *sample)
+/* 288660 and 2887D0 share local 5C. 288178's 5F is separately
+ * limited to A8. Resolve the actual bank before checking its PCM. */
+static int heavy_reaction_cue_profile(const struct voice *v, int16_t bank, int16_t program,
+                                      const uint8_t *p, const uint8_t *sample)
 {
   const gh_actor_model *model = v->model;
-  if (!v->source_owner || (bank < 1 || bank == 2 || bank == 3) || v->requested_bank != bank ||
+  if (!v->source_owner || bank < 1 || bank == 2 || bank == 3 || v->requested_bank != bank ||
       v->requested_program != program || (program != 0x5c && program != 0x5f) || v->part_index != -1 ||
-      !model || !model->work || !model->root.bytes || model->root.size < 0x1610 || !model->enemy_entry ||
-      !gh_enemy_entry_model_is_registered_heavy(model))
+      !model || !gh_heavy_reaction_source(model))
     return 0;
   const gh_enemy_entry *e = model->enemy_entry;
   const gh_object_view *r = &e->resource;
   const gh_actor_motion *m = model->motion_owner;
   const uint8_t *a = model->root.bytes;
-  if (e->request.object_kind != 0x2a8 || r->kind != 0x2a8 || h(a + 0x2fe) != 0x2a8 ||
-      !gh_enemy2a2_is_later_entry(&e->request, model->work->room) ||
-      w(a + 0x564) != e->request.dependency_kind || h(a + 0x640) != e->request.entry_number ||
-      a[0x1561] != e->request.entry_number || w(a + 0x1554) != e->request.flags ||
-      w(a + 0x1558) != e->request.dependency_kind || w(a + 0x155c) != e->request.dependency_flags ||
-      !r->file_extent_known || r->file_extent < 0xc0 || r->file_extent > r->size ||
-      gh_game_objects_validate_source(r->source.owner, &r->source, r->bytes, r->file_extent) || !m ||
-      !m->bound || !m->complete || !m->sequence_valid || m->b.model != model || m->b.resource != r->bytes ||
-      m->b.resource_bytes != r->file_extent || m->b.borrowed_resource_owner ||
-      m->b.borrowed_resource_entry || m->b.borrowed_resource_handle || m->b.borrowed_resource_pools ||
-      m->b.borrowed_resource_snapshot_known)
+  if (!m->bound || !m->complete || !m->sequence_valid ||
+      (program == 0x5f && (e->request.object_kind != 0x2a8 || r->file_extent < 0xc0)))
     return 0;
   const gh_actor_motion_invocation *c = &m->original_call;
   if (!c->complete || !c->release_previous || c->model != model || c->resource != r->bytes ||
@@ -10321,7 +10312,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
      (r606_ema2_recovery_voice(candidate,NULL,descriptor.data)||
       ema2_home_cue_profile(candidate,bank,program,p,descriptor.data))||
      ema2_death_cue_profile(candidate,bank,program,p,descriptor.data)||
-     ema8_reaction_cue_profile(candidate,bank,program,p,descriptor.data)))||
+     heavy_reaction_cue_profile(candidate,bank,program,p,descriptor.data)))||
     (adsr2==0x5fc0&&(r102_ema2_poison_profile(candidate,bank,program,p,descriptor.data)||
      (r204_ema2_voice(candidate,bank,program,p,descriptor.data)&&r204_internal_bank(s->registry))));
  /* The loop bit also requires the physical ADPCM repeat markers and stable

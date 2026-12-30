@@ -281,7 +281,6 @@ static int r302_reinforcement_jump_equipment(const gh_enemy202_move *, const uin
 static int r403_em06_home_owner(const gh_enemy202_move *,const uint8_t *);
 static int r403_em06_follow_owner(const gh_enemy202_move *, const uint8_t *);
 static unsigned r302_reinforcement_attack_owner(const gh_enemy202_move *, const uint8_t *);
-static int r302_reinforcement_approach_owner(const gh_enemy202_move *, const uint8_t *, int);
 static int r408_bridge_approach_owner(const gh_enemy202_move *,const uint8_t *,int);
 static int r302_reinforcement_creep_owner(const gh_enemy202_move *, const uint8_t *, int);
 static int r302_reinforcement_creep_choice(const gh_enemy202_move *,const uint8_t *);
@@ -4958,7 +4957,6 @@ static int r203_arrival_owner(const gh_enemy202_move *,const uint8_t *);
 static int r203_held_shield(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield_grab_owner(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield_grab_return(const gh_enemy202_move *,const uint8_t *);
-static int r203_shield_approach_return(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield_guard_return(const gh_enemy202_move *,const uint8_t *);
 static int r302_shield48_owner(const gh_enemy202_move *,const uint8_t *);
 static int r203_shield48_return(const gh_enemy202_move *,const uint8_t *);
@@ -8492,21 +8490,6 @@ static int r700_wave_idle_owner(const gh_enemy202_move *s, const uint8_t *p)
   const unsigned row = bound_recovery_row(s, 0xf34) ? 0xf34 : bound_recovery_row(s, 0xf3c) ? 0xf3c : 0;
   return row && card_attack_ended(m, p, row == 0xf34 ? 46u : 33u, 0) &&
          completed_interval_sample(m, p, row == 0xf34 ? 2u : 1u);
-}
-static int r302_reinforcement_approach_owner(const gh_enemy202_move *s, const uint8_t *p, int post)
-{
-  if (!s || !r302_reinforcement_jump_equipment(s, p) || s->pending_ai_pc != 0x213710 ||
-      half(p + 0x2f4) != 0x600 || p[0x2f6] > 1 || p[0x2f7])
-    return 0;
-  const gh_actor_motion *m = s->runtime.motion;
-  const gh_actor_motion_call *c = &s->substate67_motion;
-  const unsigned row = s->runtime.entry->request.entry_number == 2 ? 0x10c0 : 0xc0;
-  if (c->active && !c->complete)
-    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, m, row, row + 4, 0, 10,
-                                                      2u * p[0x17c3], 1);
-  if (gh_r302_reinforcement_approach_row(m))
-    return 1;
-  return !post && !p[0x2f6] && gh_r302_reinforcement_home_row(m);
 }
 static int r302_reinforcement_creep_owner(const gh_enemy202_move *s, const uint8_t *p, int post)
 {

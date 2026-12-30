@@ -1,6 +1,7 @@
 #include "game_enemy_other_move.h"
 #include "game_effect_shield_wait.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_heavy_reaction.h"
 #include "game_enemy_row2.h"
 #include "game_actor_motion_r203_shield48.h"
 #include "game_om382.h"
@@ -428,31 +429,20 @@ static gh_actor_motion_status heavy_poison_or_fire_wait(gh_enemy_other_move *s,
     return GH_ACTOR_MOTION_OK;
 }
 
-/* The A8 placements use the same448C68 reaction table, with their own MD0/1/2. */
 static int heavy_registered_reaction_owner(const gh_enemy2a2_init *pfx)
 {
-  const gh_actor_motion_bindings *b = &pfx->motion.b;
-  if (!pfx->bindings.work || !pfx->root || !pfx->root->bytes)
-    return 0;
-  const uint16_t room = pfx->bindings.work->room;
-  const int ema8 = pfx->request.object_kind == 0x2a8 && gh_enemy2a2_is_later_entry(&pfx->request, room);
-  const int ema3 =
-      (gh_enemy2a2_is_r205_entry(&pfx->request, room) || gh_enemy2a2_is_r408_entry(&pfx->request, room)) &&
-      pfx->root->size >= 0x1610 && half(pfx->root->bytes + 0x2fe) == 0x2a3 &&
-      pfx->root->bytes[0x1560] == pfx->request.appearance &&
-      pfx->root->bytes[0x1561] == pfx->request.entry_number && pfx->root->original_vtable214 == 0x448ca0 &&
-      pfx->resource.kind == 0x2a3 && pfx->resource.file_extent_known &&
-      pfx->resource.file_extent <= pfx->resource.size && b->model == &pfx->model.model &&
-      b->resource == pfx->resource.bytes && b->resource_bytes == pfx->resource.file_extent &&
-      b->work == pfx->bindings.work;
-  return (ema8 || ema3) && pfx->root->size >= 0x1610 &&
-         half(pfx->root->bytes + 0x640) == pfx->request.entry_number &&
-         word(pfx->root->bytes + 0x564) == pfx->request.dependency_kind &&
-         gh_enemy_entry_model_is_registered_heavy(&pfx->model.model) && !b->borrowed_resource_owner &&
-         !b->borrowed_resource_entry && !b->borrowed_resource_handle &&
+  const gh_actor_model *m = &pfx->model.model;
+  const gh_enemy_entry *e = m->enemy_entry;
+  return e && pfx->root == &e->object.view && pfx->bindings.work == e->b.work &&
+         m->motion_owner == &pfx->motion && gh_enemy_request_equal(&pfx->request, &e->request) &&
+         pfx->resource.bytes == e->resource.bytes && pfx->resource.kind == e->resource.kind &&
+         pfx->resource.file_extent_known && pfx->resource.file_extent == e->resource.file_extent &&
+         pfx->resource.file_extent <= pfx->resource.size &&
+         pfx->resource.source.owner == e->resource.source.owner && gh_heavy_reaction_source(m) &&
          !gh_game_objects_validate_source(pfx->resource.source.owner, &pfx->resource.source,
                                           pfx->resource.bytes, pfx->resource.file_extent);
 }
+
 static gh_actor_motion_status heavy_reaction_opacity(gh_enemy_other_move *s, gh_enemy2a2_init *pfx)
 {
   uint32_t pc = 0;
@@ -582,9 +572,7 @@ static gh_actor_motion_status heavy_light_reaction_00288660(gh_enemy_other_move 
   return GH_ACTOR_MOTION_OK;
 }
 
-/* State 1 descriptor 3C03E8 -> 288570, substate 1 descriptor
- * 448C70 -> 2887D0. The 288F00 hit enters variant 1 for the
- * R100 stamp 6 and R102 stamp 14 EMA2 placements. */
+/* 448C70: disable collision before choosing the knockdown. */
 static gh_actor_motion_status heavy_reaction_002887d0(gh_enemy_other_move *s,
     gh_enemy2a2_virtual_init *actor)
 {
@@ -593,21 +581,7 @@ static gh_actor_motion_status heavy_reaction_002887d0(gh_enemy_other_move *s,
     uint8_t *p=root->bytes;
     uint32_t pc=0;
     if(s->stage==5){
-        const uint16_t room=prefix->bindings.work->room,stamp=half(p+0x640);
-        const int opening_reaction=room==0x100&&stamp==6;
-        const int r102_reaction=room==0x102&&stamp==14&&
-            gh_enemy2a2_is_r102_entry(&prefix->request);
-        const int street_reaction=room==0x304&&stamp==prefix->request.entry_number&&
-            gh_enemy2a2_is_stage3_entry(&prefix->request,room);
-        const int later_reaction =
-            (room == 0x606 || room == 0x701) && prefix->request.object_kind == 0x2a2 &&
-            stamp == prefix->request.entry_number && gh_enemy2a2_is_later_entry(&prefix->request, room) &&
-            gh_enemy_entry_model_is_registered_heavy(&prefix->model.model) &&
-            !gh_game_objects_validate_source(prefix->resource.source.owner, &prefix->resource.source,
-                                             prefix->resource.bytes, prefix->resource.file_extent);
-        const int registered_reaction=heavy_registered_reaction_owner(prefix);
-        if ((!registered_reaction&&word(p + 0x564) != 0x2a2) || p[0x2f5] != 1 ||
-            (!opening_reaction && !r102_reaction && !street_reaction && !later_reaction&&!registered_reaction))
+        if(!heavy_registered_reaction_owner(prefix) || p[0x2f5]!=1)
           return stop(s, 0x288570, GH_ACTOR_MOTION_UNSUPPORTED);
         s->stage=HEAVY_REACTION_SOLID;
     }
@@ -673,7 +647,7 @@ static gh_actor_motion_status heavy_reaction_002887d0(gh_enemy_other_move *s,
         if(status)return status;
         s->stage=12;
     }
-    if(s->stage==12&&heavy_registered_reaction_owner(prefix))s->stage=HEAVY_REACTION_OPACITY;
+    if(s->stage==12)s->stage=HEAVY_REACTION_OPACITY;
     if(s->stage==HEAVY_REACTION_OPACITY)return heavy_reaction_opacity(s,prefix);
     return GH_ACTOR_MOTION_OK;
 }
@@ -2152,6 +2126,12 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
         put(p+0x600,word(p+0x600)&0x7fffffffu);
         s->stage=5;
     }
+    /* 2885AC clamps out-of-range reaction indices to the light arm. */
+    if (s->stage == 5 && p[0x2f4] == 1 && p[0x2f5] >= 2) {
+      if (!heavy_registered_reaction_owner(&actor->prefix))
+        return stop(s, 0x288570, GH_ACTOR_MOTION_UNSUPPORTED);
+      p[0x2f5] = 0;
+    }
     if ((s->stage == 5 && !p[0x2f4] && p[0x2f5] == 7 &&
          gh_enemy2a2_is_r408_entry(&actor->prefix.request, work->room)) ||
         (s->stage >= R408_SW_BIND && s->stage <= R408_SW_TIMER)) {
@@ -2163,8 +2143,7 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
       gh_actor_motion_status status = heavy_death(s, actor);
       if (status)
         return status;
-    } else if ((s->stage == 5 && p[0x2f4] == 1 && p[0x2f5] == 0 &&
-                heavy_registered_reaction_owner(&actor->prefix)) ||
+    } else if ((s->stage == 5 && p[0x2f4] == 1 && p[0x2f5] == 0) ||
                (s->stage >= HEAVY_LIGHT_SELECT && s->stage <= HEAVY_LIGHT_OPACITY)) {
       gh_actor_motion_status status = heavy_light_reaction_00288660(s, actor);
       if (status)

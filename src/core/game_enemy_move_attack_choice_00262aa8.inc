@@ -177,16 +177,6 @@ static int reinforcement_home_choice(const gh_enemy202_move *s, const uint8_t *p
           (r302_reinforcement_jump_equipment(s, p) && gh_r302_reinforcement_home_row(s->runtime.motion)));
 }
 
-static int reinforcement_approach_choice(const gh_enemy202_move *s, const uint8_t *p, choice_stride stride)
-{
-  if (stride != CHOICE_APPROACH && stride != CHOICE_APPROACH_EXIT)
-    return 0;
-  return ((stride == CHOICE_APPROACH && r302_reinforcement_jump_equipment(s, p) &&
-           gh_actor_motion_matches_enemy_call(s->runtime.entry, s->runtime.motion, 2, 1, 0)) ||
-          (r408_bridge_follower_owner(s, p) && s->runtime.motion->motion.frames == 36)) &&
-         completed_interval_sample(s->runtime.motion, p, 0);
-}
-
 static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,int *chosen)
 {
     if(invalid_registered_motion_witness(s))return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -225,7 +215,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         registered_front_choice(s, p) || registered_guard_choice(s, p) ||
         paired_getup_choice(s, p) ||
         r301_em0c_choice_owner(s,p) || reinforcement_home_choice(s,p,stride) ||
-        reinforcement_approach_choice(s,p,stride) || r302_reinforcement_creep_choice(s,p) ||
+        r302_reinforcement_creep_choice(s,p) ||
         r302_reinforcement_step_choice(s,p)) {
       if (!isfinite(distance) || distance < 0 || !isfinite(face))
         return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -241,12 +231,6 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
                                   !s->runtime.timers->held && !s->runtime.timers->loose && positive_hp(p) &&
                                   (word(p + 0x564) == 0x201 || word(p + 0x564) == 0x21a) &&
                                   gh_r600_initial_resource_state(&s->runtime.motion->b, 0);
-    const int approach_201 =
-        (stride == CHOICE_APPROACH || stride == CHOICE_APPROACH_EXIT) && word(p + 0x564) == 0x201 &&
-        positive_hp(p) && !p[0x17c3] &&
-        ((stride == CHOICE_APPROACH && gh_r607_lighter_resource(&s->runtime.motion->b) &&
-          registered_stage6_owner(s, p)) ||
-         (r600_reinforcement_owner(s, p) && gh_r600_reinforcement_binding(&s->runtime.motion->b)));
     const int ordinary=em00&&
         (distance<=144.0f||!(word(p+0x16d0)&0x200000u));
     const int r101_box=r101_scenery_enemy(enemy->b.entry.work,p);
@@ -481,8 +465,6 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         r205_carrier_attack_followup(s, p) || r201_guard_attack_followup(s, p) ||
         r303_em78_attack_owner(s, p, 1) || r602_em64_attack_owner(s, p, 1) ||
         original_em65_attack_owner(s, p, 1) ||
-        (s->substate67_stage == 79 &&
-         (r303_em78_approach_owner(s, p, 1) || r301_em0c_approach_owner(s, p, 1))) ||
         (s->substate67_stage == 109 && r301_em0c_step_owner(s, p, 1)) || r703_em1f_choice_owner(s, p) ||
         (s->pending_ai_pc == 0x2130c8 && s->substate67_stage == 188 &&
          r301_em0c_creep_turn_owner(s, p, 0x500, 1)) ||
@@ -533,9 +515,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         street_stride_choice(s,p,stride) || r300_default_turn_call(s, p) ||
         r303_em78_idle_choice(s, p) || registered_r302_em52_owner(&s->runtime) ||
         r103_arena_boss(&enemy->entry) ||
-        (word(p + 0x564) != 0x21c &&
-         ((s->substate67_stage == 79 && r206_approach_sample(s, p)) ||
-          registered_creep_attack(s, p))) ||
+        (word(p + 0x564) != 0x21c && registered_creep_attack(s, p)) ||
         (word(p + 0x564) == 0x200 && r204_rest_choice(s, p)) ||
         r206_initial_idle(s, p) || (s->substate67_stage == 109 && r206_initial_step(s, p)) ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
@@ -543,7 +523,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
           r402_md0_attack_owner(s, p))) ||
         (s->pending_ai_pc == 0x21a538 && registered_md1_melee_window(s, p) &&
          gh_r500_em0e_attack_row(s->runtime.motion)) ||
-        r500_em0e_idle_choice(s, p) || (s->substate67_stage == 79 && r500_em0e_approach_owner(s, p)) ||
+        r500_em0e_idle_choice(s, p) ||
         r408_bridge_combat_idle(s, p) || stage4_md0_idle_choice(s, p) ||
         (s->substate67_stage == 109 && stage4_md0_step(s, p)) ||
         r701_em2a_evade_call(s, p) || r702_armed_evade_call(s, p) || r702_plain_evade_call(s, p) ||
@@ -553,7 +533,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (word(p + 0x564) != 0x21c && stage_turn_choice(s, p)) || ordinary_approach_range(s, p, distance) ||
         (s->pending_ai_pc == 0x234d30 && s->substate67_stage == GRAB_FOLLOWUP_STAGE &&
          gh_r602_em64_grab_row(s->runtime.motion) && completed_interval_sample(s->runtime.motion, p, 2)) ||
-        approach_201 || r600_initial_idle || ordinary ||
+        r600_initial_idle || ordinary ||
         r101_em02_stamp5(room, p) || r101_em03_stamp0(room, p) || r101_box || r101_arena_em0f(enemy) ||
         r100_formation ||
         ((area11_em02 || gate_reinforcement || east_em27 || r101_gate || side_em02_em03 || arena_em27) &&
@@ -627,9 +607,9 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         registered_md2_followup_sample(s, p) || registered_em0a_locomotion_choice(s, p) ||
         (s->pending_ai_pc == 0x24da80 && p[0x2f6] == 1 && registered_em0a_locomotion_owner(s, p) &&
          registered_em0a_front_reaction(s, p) && completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]));
-    /* 262AA8 also runs after 213710 enters the near bands. Only a
-     * completed 435500[6,26] walk can reach them from the balcony. */
-    const int partner_stride=(stride==CHOICE_APPROACH||stride==CHOICE_CHASE)&&r203_arrival_owner(s,p);
+    /* The sampled 213710 path enters attack_choice_common directly.
+     * Keep the separate issued chase admission for the arrival owner. */
+    const int partner_stride=stride==CHOICE_CHASE&&r203_arrival_owner(s,p);
     const int stage7_chase=chasing &&
         (gh_r702_native_binding(&s->runtime.motion->b) || gh_r701_walk_binding(&s->runtime.motion->b)) &&
         registered_stage6_owner(s,p) && !(enemy->entry.request.flags&1u) &&
@@ -645,7 +625,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
                      (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x208) ||
                      r202_escort_choice_owner(s, p) || registered_r203_attack_choice(s, p) ||
                      (dependency == 0x21c && r203_held_shield(s, p) && registered_creep_attack(s, p)) ||
-                     (s->substate67_stage == 79 && r203_shield_approach_return(s, p)) || partner_stride || stage7_chase;
+                     partner_stride || stage7_chase;
     if(!em0b&&((dependency!=0x20a&&!gh_r702_md2_binding(&s->runtime.motion->b))||(room!=0x100&&!gate_em0a&&!arena_em0a&&!md2_owner)))
         return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->substate67_stage==52||s->substate67_stage==61)return stop(s,0x273c38,GH_ACTOR_MOTION_UNSUPPORTED);
