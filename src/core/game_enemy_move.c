@@ -149,6 +149,7 @@
 #include "game_om_initialize.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_unarmed_motion.h"
+#include "game_enemy_idle_plan.h"
 #include "game_actor_motion_r500_em0e.h"
 #include "game_actor_motion_r500_em0e_wait.h"
 #include "game_actor_motion_r500_em0e_attack.h"
@@ -8622,14 +8623,9 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
         late->dependency==dependency&&s->enemy&&
         actor_state->entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
         half(p+0x640)==late->stamp&&gh_enemy_entry_model_has_registered_resource(&actor_state->entry->initialize.model.model);
-    const int em78_idle = dependency == 0x278 && s->enemy && actor_state->entry == &s->enemy->entry &&
-                          motion == &s->enemy->motion.motion && registered_r303_em78_owner(actor_state) &&
-                          gh_enemy_r303_em78_wait_model(motion->b.model) &&
-                          !gh_enemy_timers_held_weapon(actor_state->timers) &&
-                          !gh_enemy_timers_room_weapon(actor_state->timers) && !half(p + 0x2f4) &&
-                          p[0x2f6] <= 3;
-    const int em79_idle=dependency==0x279&&s->enemy&&actor_state->entry==&s->enemy->entry&&
-        motion==&s->enemy->motion.motion&&gh_r804_entry_binding(&motion->b);
+    const int em78_idle = dependency == 0x278 && registered_r303_em78_owner(actor_state) &&
+                          gh_enemy_r303_em78_wait_model(motion->b.model);
+    const int em79_idle = dependency == 0x279 && gh_r804_entry_binding(&motion->b);
     const int em71_idle=dependency==0x271&&r301_em71_idle_owner(s,p);
     const int em50_idle=r104_boss||r202_boss||(late_idle&&dependency==0x250);
     const int r604_idle=r604_idle_owner(s,p);
@@ -8647,8 +8643,6 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
         r200 && room_work->room == 0x205 && s->enemy && actor_state->entry == &s->enemy->entry &&
         motion == &s->enemy->motion.motion && actor_state->timers == &s->enemy->timers &&
         gh_r205_carrier_resource(&motion->b);
-    const int carrier29 = gh_r200_em29_368_resource(&motion->b) ||
-                          (lever_carrier && dependency == 0x229 && gh_r205_carrier_368(&motion->b));
     const int carrier28 =
         (lever_carrier && dependency==0x228 && !actor_state->timers->held) ||
         (r200 && dependency == 0x228 && room_work->room == 0x200 &&
@@ -8657,19 +8651,6 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
         actor_state->entry->request.entry_number == 0xb &&
         gh_enemy_entry_model_has_registered_resource(&actor_state->entry->initialize.model.model));
     const unsigned weapon=gh_enemy_timers_weapon_kind(actor_state->timers);
-    const int r400_idle=registered_r400_wake_owner(s,p);
-    const int stage4_md3 =
-        s->enemy && actor_state->entry == &s->enemy->entry && dependency == 0x21d &&
-        actor_state->entry->request.object_kind == 0x20a && room_work->room == 0x408 &&
-        gh_enemy_stage4_is_cem00_entry(&actor_state->entry->request, room_work->room) &&
-        gh_enemy_entry_model_has_registered_resource(&actor_state->entry->initialize.model.model) &&
-        actor_state->entry->initialize.model.occurrence == 3;
-    const int stage4_379 =
-        s->enemy && actor_state->entry == &s->enemy->entry &&
-        gh_enemy_entry_model_requests_weapon(&actor_state->entry->initialize.model.model, 0x379) &&
-        gh_registered_equipment_owner(actor_state->entry, gh_enemy_timers_held_weapon(actor_state->timers),
-                                      0x379);
-
     const int r700_idle=r700_wave_idle_owner(s,p);
     const int em24_idle=gh_r700_em24_recovery_binding(&motion->b) && !half(p+0x2f4) &&
         p[0x2f6]<=3 && !p[0x2f7] && p[0x17c3]<=1 && !weapon &&
@@ -8684,17 +8665,17 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
          gh_enemy_stage8_is_cem00_entry(&actor_state->entry->request, room_work->room) ||
          gh_enemy_mixed_is_cem00_entry(&actor_state->entry->request, room_work->room)) &&
         (registered_stage6_owner(s, p) || r700_idle || em24_idle || r205_em1a_move_owner(s, p));
-    const int street_idle =
-        (room_work->room == 0x300 || r304_em05_owner(s,p)) && r300_street_owner(s, p) &&
-        r300_home_equipment(s) && !word(p + 0x6ec);
-    const int r302_home = r302_reinforcement_jump_equipment(s,p);
-    const int r403_home = r403_em06_home_owner(s,p);
-    /* Left-hand shields use +6F0, independent of the +6EC attack pair. */
-    unsigned held = (r403_home || street_idle || r302_home || r200 || r400_idle || gh_r501_deck_native_binding(&motion->b) ||
-                     (gh_r205_em1a_resource(&motion->b) && r200_em1a_independent_shield(s, p))) &&
-                            weapon == 0x366
-                        ? 0
-                        : weapon;
+    /* 211EE4 and 212518 override only the right hand. Native +6EC
+     * is represented by a registered weapon, +6F0 by the left shield. */
+    const gh_enemy_timers *timers = actor_state->timers;
+    const int scene =
+        timers->room_weapon_handle || timers->room_weapon_stage || timers->room_weapon_factory;
+    if ((timers->held && (!weapon || scene ||
+                          !gh_registered_equipment_owner(actor_state->entry,
+                                                         gh_enemy_timers_held_weapon(timers), weapon))) ||
+        (scene && (!s->enemy || !scene_weapon_in_hand(s->enemy))))
+      return stop(s, 0x211c08, GH_ACTOR_MOTION_UNSUPPORTED);
+    unsigned held = weapon == 0x366 ? 0 : weapon;
     uint32_t pc=0;
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
@@ -8710,213 +8691,83 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
         }
     }
     if(s->substate67_stage==40||s->substate67_stage==47){
-        const int turning=s->substate67_stage==47;
-        size_t offset;
-        /* 434C70/434E70/435070 select the same MD1 and MD2 pairs as
-         * the home path for all five resolved R500 dependencies. */
-        const int idle500 =
-            s->enemy && gh_r500_em0e_resource(&motion->b) && actor_state->entry == &s->enemy->entry &&
-            actor_state->timers == &s->enemy->timers && motion == &s->enemy->motion.motion && !held &&
-            !word(p + 0x6f0) && !word(p + 0x738) && !s->enemy->timers.held && !s->enemy->timers.loose &&
-            !gh_enemy_timers_room_weapon(&s->enemy->timers) && registered_own_motion_resource(s) &&
-            !invalid_registered_motion_witness(s);
-        if (idle500 || r403_home || street_idle || r702_idle || r302_home)
-          offset = gh_enemy_home_row(dependency, 0, 1, 0);
-        else switch(dependency){
-        case 0x271:
-            if(!em71_idle||held)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            offset=0xcf8;break;
-        case 0x227:
-            if(!r105_exchanged_enemy(room_work,p)&&
-               !r101_scenery_enemy(room_work,p)&&!r101_gate_exchanged_enemy(room_work,p)&&
-               !r102_east_em27(room_work,p)&&!r101_arena_em27(room_work,p)&&!r103_balcony_movement(s,p)&&
-               !r204_far_exchange(s,p)&&!registered_em27_default_placement(s,p)&&!gh_r200_at07_goto_binding(&motion->b))
-                return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* EM27 uses the default original clip pair. */
-            offset=0x98;
-            break;
-        case 0x228:
-            if(!carrier28)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* fall through */
-        case 0x201:
-            if(!r200&&!r600_initial)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* 211CBC is the underflow path for the ordinary stage-two cEm01. */
-            offset=0x98;break;
-        case 0x204:if(!r604_idle||held)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);offset=0x98;break;
-        case 0x200:offset=0x98;break;
-        case 0x229:
-            if(!carrier29)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            offset=0x648;break;
-        case 0x202:case 0x203:offset=0x648;break;
-        case 0x205:
-            /* 434C70[3] / 434E70[3] / 435070[3] share 208's idle and turn. */
-            if(held||(!r202_escort_owner(s,p)&&!r206_landed_em05(s,p)))return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            offset=0x1560;
-            break;
-        case 0x208:case 0x21c:
-            /* 434C70[6,26] reuse the app12 waiting clips after landing. */
-            if(held||!r203_arrival_owner(s,p))return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            offset=dependency==0x208?0x1560:0x10a8;
-            break;
-        case 0x20b:
-            /* 434C70[9] and 434E70[9] share EM0A's idle and turn clips. */
-            if(!room_work||room_work->room!=0x203||!s->enemy||held||
-               !gh_enemy_stage2_is_cem00_entry(&s->enemy->entry.request,room_work->room)||
-               s->enemy->entry.request.dependency_kind!=dependency||
-               !gh_enemy_entry_model_has_registered_resource(&actor_state->entry->initialize.model.model))
-                return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* fall through */
-        case 0x20a:offset=0x828;break;
-        case 0x20c:
-            if(!r200)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            offset=0x1eac;
-            break;
-        case 0x248:case 0x24c:case 0x21d:case 0x22c:
-            if((!r400_idle&&!stage4_md3)||held)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            offset=0x10a8;break;
-        case 0x21a:
-          if(r600_initial){offset=0x10a8;break;}
-          /* The other native EM1A placements use the same 211CFC idle.
-             * Exclude the TXE variants whose runtime dependency differs. */
-          if (p[0x2f7] || (!(r200 && (!half(p + 0x640) ||
-                                      (room_work->room == 0x200 &&
-                                       actor_state->entry->request.dependency_kind == 0x21a &&
-                                       actor_state->entry->request.entry_number == half(p + 0x640) &&
-                                       !actor_state->entry->request.dependency_flags &&
-                                       gh_enemy_entry_model_has_registered_resource(
-                                           &actor_state->entry->initialize.model.model)))) &&
-                           !r206_shield_owner(s, p)))
-            return stop(s, 0x211c08, GH_ACTOR_MOTION_UNSUPPORTED);
-          offset = 0x10a8;
-          break;
-        case 0x20f:
-            if(!s->enemy||!r101_arena_em0f(s->enemy))
-                return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            offset=0xd18;
-            break;
-        case 0x214:case 0x215:
-            if(!r103_arena_boss(actor_state->entry))return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            offset=0x10a8;
-            break;
-        case 0x240:case 0x24a:case 0x249:case 0x24e:
-            /* 434C70 dispatches on the live post-exchange dependency. */
-            if((held&&!stage4_379)||!s->enemy||actor_state->entry->request.object_kind!=0x20a||
-               !gh_enemy_stage4_is_cem00_entry(&actor_state->entry->request,room_work->room)||
-               !gh_enemy_entry_model_has_registered_resource(&actor_state->entry->initialize.model.model))
-                return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            offset=dependency==0x240||dependency==0x24a?0x98:0x10a8;
-            break;
-        /* 434C70[220..222 - 202] shares the original 211EB0 idle pair. */
-        case 0x220:case 0x221:case 0x222:offset=0x1bc0;break;
-        /*434C70[275-202] is the same211ED0 native2274/2278 leaf.
-         * The exact placement above excludes the still-waiting stamp2. */
-        case 0x275:
-        case 0x276: /*434C70 ->211ED0: native2274/2278, same strict late owner.*/
-        case 0x256:case 0x260:case 0x264:
-            /* 434C70 selects the entry rows. EM60 goes to 211DF4. */
-            if(!late_idle||held)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            offset=late->first;
-            break;
-        case 0x252:
-            if(held||!registered_r302_em52_owner(actor_state))return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            offset=0x24ec; /* 434C70 -> 211D1C */
-            break;
-        case 0x278:
-          if (!em78_idle)
-            return stop(s, 0x211c08, GH_ACTOR_MOTION_UNSUPPORTED);
-          offset = 0x1fb0;
-          break;
-        case 0x279:
-          if (!em79_idle)
-            return stop(s, 0x211c08, GH_ACTOR_MOTION_UNSUPPORTED);
-          if (!turning && (word(p + 0x6ec) || held)) {
-            gh_actor_motion_status z = gh_enemy_timers_break_r804_362_001d0818(
-                actor_state->timers, actor_state->entry, motion->b.sound, motion->b.sound_context, &pc);
-            if (z)
-              return stop(s, pc ? pc : 0x1d0818, z);
-            held = 0; /*26B21C ended the native attachment. */
-          }
-          offset = 0x1fb0;
-          break;
-        case 0x250:case 0x251:
-            if(!em50_idle||held)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
-            offset=0x18f0;
-            break;
-        default:return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
+      const int turning = s->substate67_stage == 47;
+      gh_enemy_entry *entry = actor_state->entry;
+      const gh_object_view *resource = &entry->resource;
+      gh_actor_motion_call *call = &s->substate67_motion;
+      /* 211C08 shares one dispatcher across ordinary enemies, transformed
+         * models and bosses. Check the live owner before any service or MT. */
+      if (!registered_motion(actor_state) || invalid_registered_motion_witness(s) ||
+          entry->object.view.bytes != p || p[0x17c3] > 1 || motion->b.model->motion_owner != motion ||
+          !gh_enemy_entry_model_has_registered_resource(motion->b.model) ||
+          motion->b.borrowed_resource_snapshot_known ||
+          (s->enemy && actor_state->timers != &s->enemy->timers) ||
+          (dependency == 0x278 && (!em78_idle || weapon)) || (dependency == 0x279 && !em79_idle) ||
+          (dependency == 0x271 && !em71_idle) || (dependency == 0x228 && !carrier28 && !r702_idle) ||
+          ((dependency == 0x250 || dependency == 0x251) && !em50_idle && !r702_idle) ||
+          (late && !late_idle && !r702_idle))
+        return stop(s, 0x211c08, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (!call->active && !s->substate67_phase) {
+        /* 212204 computes the signed turn before either direction table.
+           * A pending release retains that choice even if the target moves. */
+        float turn = 0;
+        if (turning) {
+          float actor[3], target[3];
+          if (!position(&entry->object.view, actor) || !position(s->player, target) ||
+              gh_player_target_angle_002da038(s->elf, s->elf_bytes, actor, target, number(word(p + 0x104)),
+                                              number(0x40490fdb), &turn, &pc))
+            return stop(s, pc ? pc : 0x2da038, GH_ACTOR_MOTION_UNSUPPORTED);
         }
-        if(turning){
-            int idle_negative=1;
-            const int em02_turn=dependency==0x202||dependency==0x203||carrier29;
-            const int em0f_turn=s->enemy&&r101_arena_em0f(s->enemy);
-            const int r408_home=s->runtime.motion&&r408_bridge_follower_owner(s,p)&&
-                gh_r408_bridge_em0a_resource(&s->runtime.motion->b)&&!word(p+0x16c4);
-            const int boss_turn = r400_idle || stage4_md3 || stage4_379 ||
-                                  r103_arena_boss(actor_state->entry) || dependency == 0x252 ||
-                                  dependency == 0x21c; /* 434E70 -> 21228C */
-            if (!idle500 && !street_idle && !r702_idle && !r302_home && dependency != 0x205 && dependency != 0x208 && dependency != 0x20a &&
-                dependency != 0x20b && dependency != 0x200 && !em02_turn && !devil && dependency != 0x227 &&
-                !boss_turn && !em50_idle && !em79_idle && !em78_idle && !em71_idle && !late_idle && !r604_idle && !em0f_turn &&
-                !carrier28 && !r408_home && !(r600_initial && (dependency == 0x201 || dependency == 0x21a)) &&
-                !(r200 && (dependency == 0x201 || dependency == 0x20c || dependency == 0x21a)))
-              return stop(s, 0x2120e8, GH_ACTOR_MOTION_UNSUPPORTED);
-            if(!s->substate67_motion.active){
-                float actor[3],target[3],turn;
-                if(!position(&actor_state->entry->object.view,actor)||!position(s->player,target)||
-                    gh_player_target_angle_002da038(s->elf,s->elf_bytes,actor,target,
-                        number(word(p+0x104)),number(0x40490fdb),&turn,&pc))
-                    return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-                if (em71_idle || r700_idle || gh_r201_solo_resource(&motion->b))
-                  idle_negative = turn < 0;
-            } else if (em71_idle || r700_idle || gh_r201_solo_resource(&motion->b)) {
-              const gh_actor_motion_call *c = &s->substate67_motion;
-              const uint8_t *r = actor_state->entry->resource.bytes;
-              if (c->motion_offset == word(r + 0xd18) && c->candidate_offset == word(r + 0xd1c))
-                idle_negative = 1;
-              else if (c->motion_offset == word(r + 0xd20) && c->candidate_offset == word(r + 0xd24))
-                idle_negative = 0;
-              else
-                return stop(s, 0x212510, GH_ACTOR_MOTION_UNSUPPORTED);
-            }
-            /*434E70 is negative;435070 is nonnegative for this native wave. */
-            offset = em71_idle ? (idle_negative ? 0xd18 : 0xd20)
-                     : (em78_idle || em79_idle) ? 0x1fb8
-                     : (idle500 || r403_home || r702_idle || street_idle || r302_home)
-                         ? gh_enemy_home_row(
-                               dependency, 1,
-                               (r700_idle || gh_r201_solo_resource(&motion->b)) ? idle_negative : 1, 0)
-                     : dependency == 0x256 ? 0x25dc
-                     : dependency == 0x260 ? 0x3040
-                     : dependency == 0x264 ? 0x3274
-                     : (dependency == 0x275 || dependency == 0x276) ? 0x227c /*434E70/435070 ->212504*/
-                     : dependency == 0x200 || dependency == 0x201 || dependency == 0x227 || carrier28 ||
-                             r604_idle || r408_home
-                         ? 0xb0
-                     : em02_turn                                    ? 0x650
-                     : devil                                        ? 0x1bc8
-                     : (dependency == 0x205 || dependency == 0x208) ? 0x1568
-                     : em50_idle                                    ? 0x18f8
-                     : (boss_turn || dependency == 0x21a)           ? 0x10b0
-                     : dependency == 0x20c                          ? 0x1eb4
-                     : em0f_turn                                    ? 0xd20
-                                                                    : 0x830;
+        s->substate67_phase = turn < 0 ? 2 : 1;
+      }
+      gh_enemy_idle_plan plan;
+      gh_actor_motion_status dispatch = gh_enemy_idle_plan_00211c08(
+          s->elf, s->elf_bytes, dependency, turning, s->substate67_phase == 2, word(p + 0x16d4), &plan);
+      if (dispatch)
+        return stop(s, turning ? 0x212214 : 0x211c84, dispatch);
+      if (plan.service == GH_ENEMY_IDLE_SERVICE_279 && dependency == 0x279 && (word(p + 0x6ec) || held)) {
+        gh_actor_motion_status z = gh_enemy_timers_break_r804_362_001d0818(
+            actor_state->timers, entry, motion->b.sound, motion->b.sound_context, &pc);
+        if (z)
+          return stop(s, pc ? pc : 0x1d0818, z);
+        held = 0;
+      }
+      if (plan.service == GH_ENEMY_IDLE_SERVICE_265_IDLE ||
+          plan.service == GH_ENEMY_IDLE_SERVICE_265_TURN) {
+        if (!turning && s->substate67_phase < 3) {
+          uint32_t draw;
+          if (gh_game_mt_next_0030f348(&entry->b.init->random, &draw))
+            return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+          s->substate67_phase = (uint8_t)(3 + (draw & 1));
         }
-        if(word(p+0x6ec))return stop(s,turning?0x21251c:0x211ee8,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(held)offset=turning?0x454:0x44c;
-        const gh_object_view *resource=&actor_state->entry->resource;
-        gh_actor_motion_call *call=&s->substate67_motion;
-        if(!call->active){
-            if(!resource->bytes||!resource->file_extent_known||
-                resource->file_extent<offset+8||resource->file_extent>resource->size)
-                return stop(s,0x211ee8,GH_ACTOR_MOTION_BOUNDS);
-            gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
-                motion,&motion->b,word(resource->bytes+offset),word(resource->bytes+offset+4),
-                0,10,p[0x17c3]?2:0,1);
-            if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        if (word(p + 0x744))
+          return stop(s, 0x27ea50, GH_ACTOR_MOTION_UNSUPPORTED);
+        if (!turning && s->substate67_phase == 3) {
+          plan.motion += 8;
+          plan.sequence += 8;
         }
-        gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
-        if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
-        ++p[0x2f6];
-        s->substate67_stage=turning?48:41;
+      }
+      if (word(p + 0x6ec))
+        return stop(s, turning ? 0x21251c : 0x211ee8, GH_ACTOR_MOTION_UNSUPPORTED);
+      const unsigned offset = held ? (turning ? 0x454 : 0x44c) : plan.motion;
+      const unsigned seq = held ? offset + 4 : plan.sequence;
+      if (!resource->bytes || !resource->file_extent_known || resource->file_extent < offset + 8 ||
+          resource->file_extent > resource->size)
+        return stop(s, 0x211ee8, GH_ACTOR_MOTION_BOUNDS);
+      if (!call->active) {
+        gh_actor_motion_status status = gh_actor_motion_call_open_parameters_002a8578(
+            call, motion, &motion->b, word(resource->bytes + offset), word(resource->bytes + seq), 0, 10,
+            2u * p[0x17c3], 1);
+        if (status)
+          return stop(s, call->frontier ? call->frontier : 0x2a8578, status);
+      } else if (!gh_actor_motion_matches_pending_enemy_call(entry, call, motion, offset, seq, 0, 10,
+                                                             2u * p[0x17c3], 1))
+        return stop(s, 0x2a8578, GH_ACTOR_MOTION_UNSUPPORTED);
+      gh_actor_motion_status status = gh_actor_motion_call_step_002a8578(call);
+      if (status)
+        return stop(s, call->frontier ? call->frontier : 0x2a8578, status);
+      ++p[0x2f6];
+      s->substate67_stage = turning ? 48 : 41;
     }
     if(s->substate67_stage>=48&&s->substate67_stage<=50){
         float actor[3],target[3],turn;

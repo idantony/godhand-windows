@@ -402,10 +402,20 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
  put(a+0x16ec,0);put(a+0x17cc,0);put(a+0x16c8,0x41a00000);
  memcpy(a+0x16a0,to,16);memcpy(a+0x1660,from,16);memcpy(a+0x1690,to,16);
  gh_enemy202_move far_idle={.stage=10,.pending_ai_pc=0x211c08};
+ /* An orphaned scene handle cannot authorize a weapon override or a
+  * fallback idle. Reject before replacing the current walk. */
  enemy->timers.room_weapon_handle=1;
+ for (int retry = 0; retry < 2; ++retry)
+   C(gh_enemy202_move_00208be0(&far_idle, enemy, &player, elf, elfBytes) && far_idle.frontier == 0x211c08 &&
+     !far_idle.substate67_stage && !word(a + 0x2f4) && !far_idle.substate67_motion.active &&
+     m->motion.offset == word(m->b.resource + 0x650) &&
+     !memcmp(&expected, &b->entry.init->random, sizeof(expected)));
+ enemy->timers.room_weapon_handle = 0;
+ /* Stop after the sample at the selector's own distance check. */
+ put(a + 0x618, 0x7fc00000);
  C(gh_enemy202_move_00208be0(&far_idle,enemy,&player,elf,elfBytes)&&far_idle.frontier==0x262aa8&&
    far_idle.substate67_stage==46&&word(a+0x2f4)==0x10000&&far_idle.substate67_motion.complete);
- enemy->timers.room_weapon_handle=0;
+ put(a+0x618,0x4342ce8a);
  /* At 262AA8 the completed idle C1 must retain its own issued pair.
   * A different valid SEQ in the same resource is not the idle receipt. */
  {

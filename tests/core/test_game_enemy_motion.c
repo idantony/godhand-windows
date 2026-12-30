@@ -1,4 +1,5 @@
 #include "game_enemy_turn.h"
+#include "game_enemy_idle_plan.h"
 #include "game_enemy_destination.h"
 #include "game_enemy_motion.h"
 #include "elf_file_span.h"
@@ -45,6 +46,56 @@ static void dodge_refund(uint8_t *p, unsigned mode, unsigned variant, int cooldo
   if (cooldown)
     word_at(p + 0x54c, 0x40000000);
 }
+/* Exercise original tables, including signed underflow/default and effect leaves. */
+static void check_idle_plan(const uint8_t *elf, size_t bytes)
+{
+  gh_enemy_idle_plan plan, before;
+  for (unsigned turn = 0; turn < 2; ++turn)
+    for (unsigned negative = 0; negative < 2; ++negative)
+      for (unsigned dep = 0x200; dep <= 0x27f; ++dep)
+        C(!gh_enemy_idle_plan_00211c08(elf, bytes, dep, turn, negative, 0, &plan) && plan.motion &&
+          plan.sequence == plan.motion + 4);
+  C(!gh_enemy_idle_plan_00211c08(elf, bytes, 0x20f, 1, 1, 0, &plan) && plan.motion == 0xd18);
+  C(!gh_enemy_idle_plan_00211c08(elf, bytes, 0x20f, 1, 0, 0, &plan) && plan.motion == 0xd20);
+  C(!gh_enemy_idle_plan_00211c08(elf, bytes, 0x211, 0, 0, 0, &plan) && plan.motion == 0x244c);
+  C(!gh_enemy_idle_plan_00211c08(elf, bytes, 0x278, 0, 0, 0, &plan) && plan.motion == 0x1fb0 &&
+    plan.service == GH_ENEMY_IDLE_SERVICE_279);
+  C(!gh_enemy_idle_plan_00211c08(elf, bytes, 0x265, 0, 0, 0, &plan) && plan.motion == 0x3724 &&
+    plan.service == GH_ENEMY_IDLE_SERVICE_265_IDLE);
+  C(!gh_enemy_idle_plan_00211c08(elf, bytes, 0x265, 1, 1, 0, &plan) && plan.motion == 0x3734 &&
+    plan.service == GH_ENEMY_IDLE_SERVICE_265_TURN);
+  C(!gh_enemy_idle_plan_00211c08(elf, bytes, 0x21f, 0, 0, 0, &plan) && plan.motion == 0x3418);
+  C(!gh_enemy_idle_plan_00211c08(elf, bytes, 0x21f, 0, 0, 0x100000, &plan) && plan.motion == 0x350c &&
+    plan.sequence == 0x3510);
+  C(!gh_enemy_idle_plan_00211c08(elf, bytes, UINT32_MAX, 1, 0, 0, &plan) && plan.motion == 0xb0);
+  before = plan;
+  C(gh_enemy_idle_plan_00211c08(elf, bytes, 0x202, 0, 0, 0, NULL) == GH_ACTOR_MOTION_ARGUMENT);
+  C(gh_enemy_idle_plan_00211c08(elf, bytes, 0x202, 2, 0, 0, &plan) == GH_ACTOR_MOTION_ARGUMENT &&
+    !memcmp(&before, &plan, sizeof(plan)));
+  C(gh_enemy_idle_plan_00211c08(elf, 0, 0x202, 0, 0, 0, &plan) == GH_ACTOR_MOTION_BOUNDS &&
+    !memcmp(&before, &plan, sizeof(plan)));
+  uint8_t *copy = malloc(bytes);
+  C(copy);
+  memcpy(copy, elf, bytes);
+  for (unsigned table = 0; table < 3; ++table) {
+    const unsigned address = table == 0 ? 0x434c70 : table == 1 ? 0x434e70 : 0x435070;
+    const uint8_t *span = gh_elf_file_span(copy, bytes, address, 125 * 4);
+    C(span);
+    const size_t offset = (size_t)(span - copy);
+    const uint32_t saved = read_word(copy + offset);
+    word_at(copy + offset, 0x211cbd);
+    C(gh_enemy_idle_plan_00211c08(copy, bytes, 0x202, table != 0, table == 1, 0, &plan) ==
+          GH_ACTOR_MOTION_UNSUPPORTED &&
+      !memcmp(&before, &plan, sizeof(plan)));
+    word_at(copy + offset, saved);
+    C(gh_enemy_idle_plan_00211c08(copy, offset + 125 * 4 - 1, 0x202, table != 0, table == 1, 0, &plan) ==
+          GH_ACTOR_MOTION_BOUNDS &&
+      !memcmp(&before, &plan, sizeof(plan)));
+  }
+  C(!memcmp(copy, elf, bytes));
+  free(copy);
+}
+
 static void check_dodge(const uint8_t *elf, size_t bytes)
 {
   const uint8_t *table = gh_elf_file_span(elf, bytes, 0x4322c0, 0x55 * 4);
@@ -3090,6 +3141,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  check_wait_choice(elf,en);
  check_rear_choice(elf,en);
  check_pending_choice(elf,en);
+ check_idle_plan(elf, (size_t)en);
  check_counter_duration(elf, en);
  gh_motion_ik_globals ik = {0};
  C(!gh_motion_ik_globals_from_elf(&ik, elf, en));
