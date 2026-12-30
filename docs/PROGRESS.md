@@ -5,6 +5,39 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="movement-dispatch"></a>
+## Enemy movement / 敌人移动
+
+- In the R104 test, the enemy finishes action 66, chooses action 13 and
+  starts walking on its next update through the original method table.
+  The test checks both animation offsets, the release of the previous
+  sequence and the random draw used by the pose update.
+- Destination modes 0, 1, 2, 3, 6 and 7 use three tables. The native code
+  shares the turn, motion sample, root movement and arrival checks. Modes
+  2 and 3 can request a line-of-sight check. The return-home mode keeps
+  its own arrival action. Entries that need a sound or a linked object
+  still require those services.
+- Approaching the player uses a separate table at 435500. Its 125 entries
+  lead to 24 distinct handlers. Nineteen load an adjacent animation and
+  event sequence. The rest use flags, distance or voice cues. Timeout
+  transitions now depend on the live enemy type. The tests match the
+  direct loads against the original instructions, check the order of
+  equipment overrides and reject stale actors and sequences before
+  sampling. They cover selected encounters. Full campaign play and all
+  linked-object and sound paths remain unverified.
+
+- R104 的测试中，敌人完成动作 66，选中动作 13，在下一次更新时经原版方法表
+  开始走动。测试核对了动画与事件序列的偏移、旧序列的释放，以及姿态更新消耗
+  的随机数。
+- 目的地模式 0、1、2、3、6、7 使用三张表，共用转向、动画采样、根节点移动和
+  到达判断。模式 2 和 3 可以检查视线，返回原位时有独立的到达动作。涉及声音
+  或联动物件的分支仍依赖相应服务。
+- 接近玩家时，原版使用 435500 表。125 个表项指向 24 段逻辑，其中 19 段直接
+  读取相邻的动画和事件序列，其余根据标记、距离或语音请求处理。超时换招按
+  当前敌人类型决定。测试逐组对照原版读取指令，检查装备覆盖顺序，并验证
+  失效角色和旧序列会在采样前被拒绝。验证覆盖了部分战斗，完整通关、联动物件
+  及声音仍需继续验证。
+
 <a id="enemy-motion-tables"></a>
 ## Enemy motion tables / 敌人动作表
 

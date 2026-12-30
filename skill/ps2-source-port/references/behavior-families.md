@@ -104,6 +104,58 @@ the temporary opening call and keep only the issued invocation on the
 actor. Sample to the real final frame before testing the next decision.
 Keep the original call even when its input timer has expired.
 
+## Check whether a shared handler reads a proposed condition
+
+Use `scripts/list-mips-field-uses.py` to compare the field operands in
+two routines. The range ends before the address given to `--end`.
+Supply a local executable and repeat `--offset` to inspect more fields.
+
+```sh
+python scripts/list-mips-field-uses.py "$ELF" --start 0x213710 --end 0x213ea4 --offset 0x16c4
+python scripts/list-mips-field-uses.py "$ELF" --start 0x218c48 --end 0x21a218 --offset 0x16c4
+```
+
+In this build the first range has no direct access at that displacement.
+The second contains 14 loads based on r17. Follow the register from the
+entry argument, then check aliases, callers and callees before deciding
+what the field means. An absent immediate alone proves no equivalence.
+
+In the approach routine 213768 reads the live dependency. A test had
+incorrectly required failure for destination mode 3. Check that case as
+a positive transition and retain a separate stale resource test. Give
+isolated tests the same owner link and placement snapshot that a real
+spawn publishes. Restore them after the call to isolate other tests.
+Keep multipart state and equipment attachment checks before playback.
+
+## Test the handoff between actions
+
+Start with one complete actor, its live attachments, the game camera and
+the normal pose and collision services. Stop a real animation at its last
+sample. Let the selector write the next action, finish the movement update
+and dispatch the next update from the original action table. Compare the
+issued motion and event sequence with the original directory. A test that
+injects the second function address would miss a bad transition.
+
+For example, a successful 23A950 selection of action 13 reached 218C48
+through 20FA64. A placement check then rejected the next movement.
+Separating movement setup from the continuation let several modes use
+the same original actor and directory. Read 436690 before selecting a
+dependency table. Check 436F00 separately for arrival and preserve the
+near-player test at 21A0CC. An active weapon overrides the selected
+animation only after the native selection has consumed its normal draws.
+
+Count random draws at their actual owner. In this example the chooser
+needed no draw, but the actor's cloth spring used one in the same update.
+Use an isolated retry at the decision to detect double sampling, followed
+by a complete frame with its pose effects. Validate the previous clip
+before release. An unrelated animation may bind while the visible action
+byte is unchanged, so keep the issuing pair check at the call site.
+
+Use representative actors with different directory layouts, including
+a stale attachment and a suspended release. A bounded comparison of all
+distinct table leaves is cheap. Reserve long routes and device-based
+suites for integration, and report their scope separately.
+
 ## Group conditional calls by their return paths
 
     python -B scripts/group-direct-callers.py SLUS_215.03 0x2705d8 --guarded-by 0x157c18 --sites 3

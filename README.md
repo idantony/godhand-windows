@@ -16,6 +16,11 @@ The native Windows renderer also shows the R605 and R704 introductions.
 
 ### Current status
 
+- **Enemy movement** · Six destination modes share three original tables.
+  A separate table selects the approach animation. A right-hand weapon
+  can replace the animation and its event sequence together. A shield in
+  the other hand keeps the original pair.
+  [Movement tests and limits](docs/PROGRESS.md#movement-dispatch)
 - **Knockdowns and turns** · Two original tables select the fall animation
   and any extra voice. Enemies keep the selected get-up animation as their
   stun timer expires. Turning uses the registered model's animation pair.
@@ -117,6 +122,9 @@ Windows 图形版也已显示 R605、R704 的登场过场。
 
 ### 当前进度
 
+- **敌人移动** · 六种目的地移动模式共用三张原版表。接近玩家时，另一张表
+  按当前敌人类型选动作。右手武器会同时替换动画和事件序列，左手盾牌保留原配对。
+  [移动验证与限制](docs/PROGRESS.md#movement-dispatch)
 - **倒地与转向** · 两张原版表决定倒地动作和额外语音。眩晕计时结束时，
   敌人会继续播放已选的起身动作。转向按当前模型的动作和事件序列配对。
   拾取、恢复和两种攻击共用动画结束后的选招流程。
