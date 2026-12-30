@@ -13,5 +13,7 @@
         put_half(p + off + 16, 0xff);
       }
         set_melee_tracking(p, ticks, 0, 0, 0x3f800000);p[0x1864]=0;
-        s->reaction_resource_offset=0x15dc;s->substate67_stage=OPEN_ATTACK;
+        s->reaction_resource_offset=0x15dc;
+        s->substate67_phase=4;
+        s->substate67_stage=OPEN_ATTACK;
     }

@@ -25,6 +25,21 @@ static inline unsigned gh_md2_wait_pair(const uint8_t *data, size_t bytes, size_
   return 0;
 }
 
+/* 21F634 passes the already selected SEQ to 2A8578. The low nibble
+ * retains the word offset in bytes. EM52 keeps effect flags above it. */
+static inline unsigned gh_melee_sequence_word(unsigned row, unsigned phase)
+{
+  const unsigned delta = phase & 15u;
+  if (!row || (row & 3u) || (delta != 4 && delta != 8 && delta != 12) || row > UINT16_MAX - delta)
+    return 0;
+  return row + delta;
+}
+
+static inline unsigned gh_melee_heat_column(unsigned heat)
+{
+  return heat == 5 ? 8 : 4;
+}
+
 /* 437150 dispatches on the runtime dependency. 21B1C8 and 21B5C4
  * share the near and far strikes. Only 216 can replace a far choice
  * with 6D0 at 21B470. The resource belongs to the actor, not this table. */
@@ -76,7 +91,7 @@ static inline const gh_md1_attack_row *gh_md1_attack_at(size_t row, gh_md1_attac
 
 static inline unsigned gh_md1_sequence_delta(const gh_md1_attack_row *t, unsigned heat)
 {
-  return t && t->columns == 2 && heat == 5 ? 8 : 4;
+  return t && t->columns == 2 ? gh_melee_heat_column(heat) : 4;
 }
 
 /* An issued call retains its actual SEQ even when Heat changes. Filter

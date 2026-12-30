@@ -112,6 +112,20 @@ static void unarmed_selector(void)
   C(!memcmp(&mt, &initial, sizeof(mt)) && !memcmp(&out, &prior, sizeof(out)));
 }
 
+static void issued_sequence_columns(void)
+{
+  /* A later Heat change cannot replace the column handed to 21F658.
+   * EM52 uses the high bits for the effect group. EM79 can select +12. */
+  const unsigned cold = gh_melee_heat_column(1), hot = gh_melee_heat_column(5);
+  C(gh_melee_sequence_word(0x8e4, cold) == 0x8e8);
+  C(gh_melee_sequence_word(0x8e4, hot) == 0x8ec);
+  C(gh_melee_sequence_word(0x257c, 0x60 | cold) == 0x2580);
+  C(gh_melee_sequence_word(0x908, 12) == 0x914);
+  C(!gh_melee_sequence_word(0x8e4, 0x40) && !gh_melee_sequence_word(0x8e4, 0xff));
+  C(!gh_melee_sequence_word(0, 4) && !gh_melee_sequence_word(0x8e5, 4));
+  C(!gh_melee_sequence_word(0xfff8, 8));
+}
+
 static void charge_sequence_rows(void)
 {
  /* User ELF: 2241B4/2241D0, 438440 jump table, 224420, 2248D8. */
@@ -184,6 +198,7 @@ static void boss_pair_draw_boundary(void)
 int main(void)
 {
  boss_pair_draw_boundary();
+ issued_sequence_columns();
  charge_sequence_rows();
  recovery_26f120_fixture();
  em27_distance_draw_boundary();
