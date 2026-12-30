@@ -16328,11 +16328,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * It still takes the earlier selector-one CAC8 draw. */
         if (opening_skill && (effect == 0x2d || effect == 0x0f))
           goto d140_finished;
-        if (opening_skill || front_counter ||
-            (rank == 1 && source == player && isfinite(number(p + 0x760)) &&
-             number(p + 0x760) <= 1.5707964f && isfinite(number(p + 0x17cc)) &&
-             registered_default_contact_profile(enemy, p, effect, 1) &&
-             ordinary_counter_model(&enemy->entry.initialize.model.model))) {
+        /* CD00 has already validated the issued sample where required.
+         * Keep the same D140 invocation across a suspended 274238 sound.
+         * Rank changes the threshold and timer in the original tables. */
+        const int ordinary_pressure =
+            source == player && isfinite(number(p + 0x760)) && isfinite(number(p + 0x17cc)) &&
+            registered_default_contact_profile(enemy, p, effect, 1) &&
+            (rank == 1 ||
+             (rank >= 2 && rank <= 5 && registered_counter_debit(enemy, body, player, effect)));
+        if (opening_skill || front_counter || ordinary_pressure) {
           int selected = 0;
           const gh_actor_motion_status counter_result =
               original_d140_step(call, enemy, body, player, rank, &selected, frontier);

@@ -37,7 +37,7 @@ static int check_r103_opening_md0_counter_rank2(gh_enemy_ems *owner, gh_game_ini
    * action is pending on the issued idle pair. Keep the true factory and
    * room registration; mode is ordinary actor data, not authorization. */
   for (unsigned pending = 0; pending < 2; pending++)
-    for (unsigned outcome = 0; outcome < 2; outcome++)
+    for (unsigned outcome = 0; outcome < 3; outcome++)
       for (unsigned fault = 0; fault < 4; fault++) {
         memcpy(e, saved, actor->view.size);
         memcpy(body->bytes, packet, sizeof(packet));
@@ -85,7 +85,7 @@ static int check_r103_opening_md0_counter_rank2(gh_enemy_ems *owner, gh_game_ini
         memset(e + 0x17ca, 0, 2);
         memset(e + 0x16e8, 0, 8);
         memset(e + 0x17b9, 1, 5);
-        e[0x17bf] = 1;
+        e[0x17bf] = outcome == 2 ? 100 : 1;
         e[0x17c1] = 0;
         memcpy(e + 0x760, &(float){0.1f}, 4);
         memcpy(e + 0x5a8, &(float){1}, 4);
@@ -102,9 +102,22 @@ static int check_r103_opening_md0_counter_rank2(gh_enemy_ems *owner, gh_game_ini
           gh_game_mt_seed_0030f2b0(&init->random, seed);
           expected = init->random;
           CHECK(!gh_game_mt_next_0030f348(&expected, &draw) && !gh_game_mt_next_0030f348(&expected, &draw));
-          if (((draw & 31u) == 3u) == outcome)
-            break;
+          if (((draw & 31u) == 3u) != (outcome == 1))
+            continue;
+          if (outcome == 2) {
+            /* CD00 declined. Pressure threshold, selection, then the
+             * rank-two 27428C timer. No reset draw until the cue returns. */
+            CHECK(!gh_game_mt_next_0030f348(&expected, &draw) &&
+                  !gh_game_mt_next_0030f348(&expected, &draw));
+            if (draw & 3u)
+              continue;
+            CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+          }
+          break;
         }
+        r103_md1_retake_sound sound = {init, live.model, expected, 0, 1};
+        m->b.sound = r103_md1_retake_cue;
+        m->b.sound_context = &sound;
         const gh_game_mt initial = init->random;
         if (fault == 1)
           entry->resource.source.generation++;
@@ -120,7 +133,37 @@ static int check_r103_opening_md0_counter_rank2(gh_enemy_ems *owner, gh_game_ini
           memcpy(after, e, actor->view.size);
           CHECK(gh_enemy202_hit_0020a178(&call, enemy, &player.view, 2, &pc) &&
                 !memcmp(after, e, actor->view.size) && !memcmp(&initial, &init->random, sizeof(initial)));
+        } else if (outcome == 2) {
+          CHECK(status && pc == 0x2cba48 && sound.calls == 1 && enemy->d140_invocation &&
+                call.counter.phase == 1 && call.counter.owner == entry && call.counter.rank == 2 &&
+                word(e + 0x2f4) == 0x01006900 && (word(e + 0x54a) & 0xffffu) == before_hp &&
+                word(e + 0x173c) >= 0x41f00000 && word(e + 0x173c) < 0x42080000 && e[0x17bf] == 100 &&
+                !memcmp(&expected, &init->random, sizeof(expected)));
+          memcpy(after, e, actor->view.size);
+          gh_enemy202_hit_call copy = call;
+          CHECK(gh_enemy202_hit_0020a178(&copy, enemy, &player.view, 2, &pc) && pc == 0x20d140);
+          CHECK(gh_enemy202_hit_0020a178(&call, enemy, &player.view, 3, &pc) && pc == 0x20d140);
+          ++entry->resource.source.generation;
+          CHECK(gh_enemy202_hit_0020a178(&call, enemy, &player.view, 2, &pc) && pc == 0x20d140);
+          entry->resource = resource;
+          ++m->original_call.candidate_offset;
+          CHECK(gh_enemy202_hit_0020a178(&call, enemy, &player.view, 2, &pc) && pc == 0x20d140);
+          ++m->sequence_offset;
+          CHECK(gh_enemy202_hit_0020a178(&call, enemy, &player.view, 2, &pc) && pc == 0x20d140);
+          --m->sequence_offset;
+          --m->original_call.candidate_offset;
+          CHECK(sound.calls == 1 && !memcmp(after, e, actor->view.size) &&
+                !memcmp(&expected, &init->random, sizeof(expected)));
+          sound.blocked = 0;
+          const uint32_t timer = word(e + 0x173c);
+          CHECK(!gh_enemy202_hit_0020a178(&call, enemy, &player.view, 2, &pc) && !pc &&
+                !enemy->d140_invocation && call.phase == 5 && sound.calls == 2 &&
+                !gh_game_mt_next_0030f348(&expected, &draw) && e[0x17bf] == draw % 3 &&
+                word(e + 0x17c4) == UINT32_MAX && !(word(e + 0x17c8) & 0xffffu) &&
+                (word(e + 0x54a) & 0xffffu) == before_hp && word(e + 0x173c) == timer &&
+                !memcmp(&expected, &init->random, sizeof(expected)));
         } else {
+          CHECK(!sound.calls && !enemy->d140_invocation);
           if (!outcome)
             CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
           if (status)
@@ -150,6 +193,6 @@ static int check_r103_opening_md0_counter_rank2(gh_enemy_ems *owner, gh_game_ini
   free(parts);
   free(after);
   puts(
-      "PASS registered MD0 rank2 Give07: native98 and mode1 pending15 sample10 power4 HP16, originalCD00 counter/no-counter fullMT and HP, stale generation/resource/issuedSEQ refusals, stable retries");
+      "PASS registered MD0 rank2 Give07: native98 and mode1 pending15 sample10 power4 HP16, originalCD00 and D140 counter/decline, retained CORE7C, full MT and HP, stale generation/resource/issuedSEQ refusals, stable retries");
   return 0;
 }

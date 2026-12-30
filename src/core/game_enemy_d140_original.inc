@@ -16,6 +16,7 @@ struct gh_enemy_d140_invocation {
     const uint8_t *actor_bytes;
     gh_hitarea_object body_identity;
     gh_object_view resource;
+    gh_actor_motion_invocation issued;
     uint32_t handle;
     gh_task_record32 record;
     gh_task_manager manager;
@@ -133,16 +134,16 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
             r103_boss_player_strike_target(enemy,p)?COUNTER_BOSS_FRONT:
             r103_arena_em0a(enemy,p)?COUNTER_MD2_FRONT:COUNTER_ORDINARY;
         if(domain!=COUNTER_ORDINARY&&domain!=COUNTER_R803_FRONT&&!arena_front_counter_take(enemy,body,player,domain))return stop(frontier,0x20d140);
-        const int em24 = domain == COUNTER_ORDINARY && rank >= 1 && rank <= 5 &&
-                         gh_r700_em24_recovery_binding(&enemy->motion.motion.b);
-        const int em56 = domain == COUNTER_ORDINARY && rank >= 1 && rank <= 5 &&
-                          em56_counter_source(&enemy->entry.initialize.model.model);
+        /* D140 and 274238 read the same rank. For an ordinary Take it
+         * selects a pressure threshold and a timer, never the caller. */
+        const int valid_rank = domain == COUNTER_ORDINARY ? rank >= 1 && rank <= 5
+                                                          : rank == (domain == COUNTER_MD2_FRONT ? 2u : 1u);
         /* The original D140 uses +17BB independently of the default
          * counter profile at +17B9. Require the issued, already paid
          * contact here. 274238 still checks its own cue ownership. */
         const int paid_skill = domain == COUNTER_ORDINARY && rank == 1 &&
                                opening_skill_take(enemy, player, half(body->bytes + 0x46), OPENING_PAID);
-        if ((!em24 && !em56 && rank != (domain == COUNTER_MD2_FRONT ? 2u : 1u)) || !body || body->size > 0x70 ||
+        if (!valid_rank || body->size > 0x70 ||
             call->counter.owner || call->counter.phase ||
             (domain == COUNTER_ORDINARY && !paid_skill && !ordinary_counter_model(&enemy->entry.initialize.model.model)) ||
             enemy->entry.b.init->random.index > 624)
@@ -176,6 +177,15 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
         s->enemy=enemy;s->call=call;s->body=body;s->body_identity=*body;
         s->player=player;s->player_bytes=player->bytes;s->rank=rank;
         s->resource=enemy->entry.resource;s->handle=enemy->entry.handle;
+        /* The interrupted motion remains bound through 274238. Keep
+         * the issued pair, even when 6900 has replaced the actor mode.
+         * Some calls precede the first binding and have no such pair. */
+        const gh_actor_motion *m = &enemy->motion.motion;
+        const gh_actor_motion_invocation *issued = &m->original_call;
+        if (s->domain == COUNTER_ORDINARY && issued->complete &&
+            gh_actor_motion_matches_enemy_call(&enemy->entry, m, issued->flags, issued->release_previous,
+                                               issued->start_frame_bits))
+          s->issued = *issued;
         s->manager=(gh_task_manager){.records=&s->record,.capacity=1,.count=1,.current_index=-1};
         int32_t slot=-1;
         if(gh_task_threads_create(&s->manager,&s->threads)){
@@ -191,34 +201,47 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
         }
     }else{
         const gh_object_view *r=&enemy->entry.resource;
-        if(s->cancelled||s->call!=call||call->phase!=55||s->enemy!=enemy||s->body!=body||
-           s->player!=player||s->player_bytes!=player->bytes||rank!=s->rank||
-           s->handle!=enemy->entry.handle||s->actor_size!=enemy->entry.object.view.size||
-           s->actor_bytes!=enemy->entry.object.view.bytes||
-           s->body_identity.bytes!=body->bytes||s->body_identity.state!=body->state||
-           s->body_identity.serial!=body->serial||s->body_identity.generation!=body->generation||
-           s->body_identity.size!=body->size||s->body_identity.index!=body->index||
-           s->body_identity.group!=body->group||s->body_identity.fallback!=body->fallback||
-           s->resource.bytes!=r->bytes||s->resource.size!=r->size||s->resource.kind!=r->kind||
-           s->resource.file_extent!=r->file_extent||s->resource.file_extent_known!=r->file_extent_known||
-           s->resource.source.owner!=r->source.owner||
-           s->resource.source.owner_identity!=r->source.owner_identity||
-           s->resource.source.generation!=r->source.generation||
-           (s->resource.source.owner&&gh_game_objects_validate_source(s->resource.source.owner,
-               &s->resource.source,s->resource.bytes,s->resource.file_extent))||
-           !(s->domain==COUNTER_R803_FRONT?r803_front_native_retake_source(&enemy->entry.initialize.model.model):
-             s->domain==COUNTER_PAID_SKILL ?
-               (gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b) &&
-                registered_interrupted_clip(&enemy->entry,&enemy->motion.motion)) :
-             s->domain!=COUNTER_ORDINARY?arena_front_counter_clip(enemy,s->domain):
-             ordinary_counter_model(&enemy->entry.initialize.model.model))||
-           !gh_task_threads_manager(s->threads)||
-           (!s->completed&&(memcmp(s->take,body->bytes,body->size)||
-              memcmp(s->counter,&call->counter,sizeof(s->counter))||
-              ((!s->entered||s->domain!=COUNTER_ORDINARY)&&
-               (memcmp(s->actor_prefix,enemy->entry.object.view.bytes,s->actor_size)||
-                memcmp(&s->paused_random,&enemy->entry.b.init->random,sizeof(s->paused_random)))))))
-            return stop(frontier,0x20d140);
+        const gh_actor_motion *m = &enemy->motion.motion;
+        if (s->cancelled || s->call != call || call->phase != 55 || s->enemy != enemy || s->body != body ||
+            s->player != player || s->player_bytes != player->bytes || rank != s->rank ||
+            s->handle != enemy->entry.handle || s->actor_size != enemy->entry.object.view.size ||
+            s->actor_bytes != enemy->entry.object.view.bytes ||
+            (s->issued.complete &&
+             (s->issued.motion_offset != m->motion.offset ||
+              s->issued.candidate_offset != m->sequence_offset || s->issued.flags != m->flags ||
+              s->issued.blend_frames != m->blend_frames ||
+              !gh_actor_motion_matches_enemy_call(&enemy->entry, m, s->issued.flags,
+                                                  s->issued.release_previous,
+                                                  s->issued.start_frame_bits))) ||
+            s->body_identity.bytes != body->bytes || s->body_identity.state != body->state ||
+            s->body_identity.serial != body->serial || s->body_identity.generation != body->generation ||
+            s->body_identity.size != body->size || s->body_identity.index != body->index ||
+            s->body_identity.group != body->group || s->body_identity.fallback != body->fallback ||
+            s->resource.bytes != r->bytes || s->resource.size != r->size || s->resource.kind != r->kind ||
+            s->resource.file_extent != r->file_extent ||
+            s->resource.file_extent_known != r->file_extent_known ||
+            s->resource.source.owner != r->source.owner ||
+            s->resource.source.owner_identity != r->source.owner_identity ||
+            s->resource.source.generation != r->source.generation ||
+            (s->resource.source.owner &&
+             gh_game_objects_validate_source(s->resource.source.owner, &s->resource.source,
+                                             s->resource.bytes, s->resource.file_extent)) ||
+            !(s->domain == COUNTER_R803_FRONT
+                  ? r803_front_native_retake_source(&enemy->entry.initialize.model.model)
+              : s->domain == COUNTER_PAID_SKILL
+                  ? (gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b) &&
+                     registered_interrupted_clip(&enemy->entry, &enemy->motion.motion))
+              : s->domain != COUNTER_ORDINARY
+                  ? arena_front_counter_clip(enemy, s->domain)
+                  : ordinary_counter_model(&enemy->entry.initialize.model.model)) ||
+            !gh_task_threads_manager(s->threads) ||
+            (!s->completed &&
+             (memcmp(s->take, body->bytes, body->size) ||
+              memcmp(s->counter, &call->counter, sizeof(s->counter)) ||
+              ((!s->entered || s->domain != COUNTER_ORDINARY) &&
+               (memcmp(s->actor_prefix, enemy->entry.object.view.bytes, s->actor_size) ||
+                memcmp(&s->paused_random, &enemy->entry.b.init->random, sizeof(s->paused_random)))))))
+          return stop(frontier, 0x20d140);
     }
     if(!s->completed){
         gh_task_threads *parent=gh_task_threads_current();

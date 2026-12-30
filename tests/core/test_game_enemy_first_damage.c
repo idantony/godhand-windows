@@ -5962,13 +5962,15 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
    }
    if(test>=4&&test!=4&&test!=7&&test!=15){CHECK(status&&!call.phase&&!cue.attempts&&!memcmp(&before,&init->random,sizeof(before)));continue;}
    if(test==2){
-    CHECK(status&&pc==0x2cba48&&call.phase==33&&cue.attempts==1&&word(e+0x2f4)==0x01006900&&
+    CHECK(status&&pc==0x2cba48&&enemy->d140_invocation&&call.counter.phase==1&&
+      call.counter.owner==&enemy->entry&&call.counter.rank==2&&cue.attempts==1&&word(e+0x2f4)==0x01006900&&
       death_half(e+0x54a)==before_hp&&word(e+0x173c)>=0x41f00000&&word(e+0x173c)<0x42080000&&
       word(e+0x17c4)==1&&death_half(e+0x17c8)==0x2468&&e[0x17bf]==100&&
       !memcmp(&states[4],&init->random,sizeof(before)));
     const uint32_t timer=word(e+0x173c);uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
     CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&!pc&&call.phase==5&&!call.reacted&&
-      cue.attempts==2&&death_half(e+0x54a)==before_hp&&word(e+0x173c)==timer&&word(e+0x17c4)==UINT32_MAX&&
+      !enemy->d140_invocation&&cue.attempts==2&&death_half(e+0x54a)==before_hp&&
+      word(e+0x173c)==timer&&word(e+0x17c4)==UINT32_MAX&&
       !death_half(e+0x17c8)&&e[0x17bf]==draw[5]%3u&&!memcmp(heat,init->heat,sizeof(heat))&&
       !memcmp(&states[5],&init->random,sizeof(before)));
    }else{
