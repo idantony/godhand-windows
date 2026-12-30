@@ -200,6 +200,36 @@ int main(int argc,char **argv)
  CHECK(!gh_actor_attached_sound_abort(&source)&&!second_model->sound_borrowers&&
        !gh_se_voice_active_nodes(voices)&&!gh_se_voice_attached_reservations(voices));
  gh_se_voice_destroy(voices);
+
+ /* The program selects the sample from this room bank. Repack the
+  * sample start by one ADPCM block and change the authored gain.
+  * Keep the previous original-data and duplicate checks independent. */
+ size_t ses_size;
+ uint8_t *ses = read_disc(disc, "se/r100.ses", &ses_size);
+ gh_sound_bank bank;
+ CHECK(!gh_sound_bank_open(ses, ses_size, &bank) && bank.sections[0].size >= 8 &&
+       bank.sections[2].size >= 32);
+ uint32_t table, offset;
+ memcpy(&table, bank.sections[0].data + 4, 4);
+ CHECK((size_t)table + 4 * 48 <= bank.sections[0].size);
+ uint8_t *row = ses + (bank.sections[0].data - ses) + table + 3 * 48;
+ uint8_t *sample = ses + (bank.sections[2].data - ses) + 16;
+ memcpy(&offset, sample, 4);
+ CHECK(offset == 0x19750 && row[16] == 90 && row[18] == 90);
+ offset += 16;
+ memcpy(sample, &offset, 4);
+ row[16] = row[18] = 80;
+ CHECK(!gh_audio_commit_room_se(registry, work.room, ses, ses_size, disc, &scene.bank2));
+ free(ses);
+ CHECK(!gh_se_voice_create(registry, (gh_audio_output *)&unused_output, &mix, &voices));
+ bindings.voices = voices;
+ source = (gh_actor_attached_sound){0};
+ CHECK(!gh_actor_attached_sound_bind(&source, &bindings));
+ CHECK(!gh_actor_attached_sound_motion(&source, &request, &handle, &frontier) && handle && !frontier);
+ CHECK(!gh_se_voice_query(voices, handle, &info) && info.pending && info.position_mode == 2 &&
+       info.sample_slot == 1 && info.rate == 14000 && info.attached_model == model);
+ CHECK(!gh_actor_attached_sound_abort(&source) && !model->sound_borrowers);
+ gh_se_voice_destroy(voices);
  CHECK(!gh_om_factory_release(&factory)&&!gh_game_object_pool_release_001fdfa8(init,&frontier));
  CHECK(!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables));
  CHECK(!gh_collision_pairs_release(&pairs)&&!gh_task_threads_destroy(threads));

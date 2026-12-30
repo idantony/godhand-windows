@@ -10258,14 +10258,28 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  }
  if(door){
   const unsigned kind=h(candidate->model->root.bytes+0x2fe);
-  uint32_t sample_offset=(kind==0x300 && candidate->model->work && candidate->model->work->room==0x701)?0x13810u:0x19750u;
-  if(r300_door_voice_owner(candidate->model))sample_offset=0;
-  if(kind==0x313)sample_offset=0x1e00u;
-  if(kind==0x331||kind==0x333)sample_offset=0x1b4e0u;
-  if(r507_door_voice_owner(candidate->model))sample_offset=0;
-  if(kind==0x40a)sample_offset=program==0x83?0:0x102c0;
-  if(w(descriptor.data)!=sample_offset||w(descriptor.data+4)!=(kind==0x40a?16000u:14000u)||
-     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12))return PCM_UNSUPPORTED();
+  /* 1BC598 and 1BC670 request the same normalized room program.
+   * The R301 hatch uses a different layout and sample rate. */
+  if (!candidate->room_token.owner || kind == 0x40a) {
+    uint32_t offset = kind == 0x300 && candidate->model->work && candidate->model->work->room == 0x701
+                          ? 0x13810u
+                          : 0x19750u;
+    if (r300_door_voice_owner(candidate->model) || r507_door_voice_owner(candidate->model))
+      offset = 0;
+    if (kind == 0x313)
+      offset = 0x1e00u;
+    if (kind == 0x331 || kind == 0x333)
+      offset = 0x1b4e0u;
+    if (kind == 0x40a)
+      offset = program == 0x83 ? 0 : 0x102c0;
+    if (w(descriptor.data) != offset)
+      return PCM_UNSUPPORTED();
+  } else if (memcmp(p, candidate->descriptor, sizeof(candidate->descriptor))) {
+    return PCM_UNSUPPORTED();
+  }
+  if (w(descriptor.data + 4) != (kind == 0x40a ? 16000u : 14000u) ||
+      w(descriptor.data + 8) != 0x5fc080ffu || w(descriptor.data + 12))
+    return PCM_UNSUPPORTED();
  }
  const int devil_rise=r100_devil_rise_cue(candidate,bank,program,p,NULL);
  if(devil_rise&&!r100_devil_rise_cue(candidate,bank,program,p,descriptor.data))
@@ -12953,6 +12967,20 @@ static int r301_hatch_voice(const struct voice *v)
                                                  : 0) &&
          !w(d + 44);
 }
+/* 374CB8 returned a normalized row from this exact bank. A current
+ * generation permits a different slot or stereo gain, without letting
+ * a pending object switch to a newly loaded room or program. */
+static int live_room_program(const struct voice *v)
+{
+  uint8_t row[48];
+  return v->room_token.owner && v->room_token.bank == 2 && v->model && v->model->work &&
+         v->model->work->room == v->room_origin && v->requested_bank == 2 && v->info.bank == 2 &&
+         v->info.program == v->requested_program &&
+         gh_audio_token_complete(v->room_token.owner, v->room_token) &&
+         !gh_audio_get_program(v->room_token.owner, 2, v->info.program, 0, row) &&
+         !memcmp(row, v->descriptor, sizeof(row));
+}
+
 static int scene_door_open_profile(const struct voice *v)
 {
  if(v->requested_bank==2&&v->requested_program>=0x82&&v->requested_program<=0x84)return r301_hatch_voice(v);
@@ -12983,13 +13011,21 @@ static int scene_door_open_profile(const struct voice *v)
    return 0;
  const int r300=v->direct_request&&r300_door_voice_owner(v->model);
  const int r507=v->direct_request&&r507_door_voice_owner(v->model);
- const uint32_t gain=r102?0x00640064u:(r101||r300||r507)?0x007f007fu:0x005a005au;
- return (kind==0x300||r101||r102||r300||r507)&&v->part_index==-1&&
-    v->requested_bank==2&&v->requested_program==3&&v->info.bank==2&&v->info.program==3&&
-    w(p)==0x00030002u&&w(p+4)==0x02170001u&&w(p+8)==(r701?0x150u:0x250u)&&
-    w(p+12)==0x00200000u&&w(p+16)==gain&&w(p+20)==0x005a0040u&&
-    w(p+24)==0x0080ff00u&&w(p+28)==0x00070000u&&w(p+32)==0x000a0004u&&
-    w(p+36)==0x00000300u&&w(p+40)==0xffffu&&!w(p+44);
+ if (!(kind == 0x300 || r101 || r102 || r300 || r507) || v->part_index != -1 || v->requested_bank != 2 ||
+     v->requested_program != 3 || v->info.bank != 2 || v->info.program != 3)
+   return 0;
+ if (v->room_token.owner) {
+   if (!live_room_program(v) || h(p + 16) > 127 || h(p + 16) != h(p + 18))
+     return 0;
+ } else {
+   const unsigned gain = r102 ? 100 : (r101 || r300 || r507) ? 127 : 90;
+   if (h(p + 4) != 1 || h(p + 16) != gain || h(p + 18) != gain)
+     return 0;
+ }
+ return w(p) == 0x00030002u && h(p + 6) == 0x217 && w(p + 8) == (r701 ? 0x150u : 0x250u) &&
+        w(p + 12) == 0x00200000u && w(p + 20) == 0x005a0040u && w(p + 24) == 0x0080ff00u &&
+        w(p + 28) == 0x00070000u && w(p + 32) == 0x000a0004u && w(p + 36) == 0x00000300u &&
+        w(p + 40) == 0xffffu && !w(p + 44);
 }
 
 /* Room props submit their authored positional SES cue. */
@@ -13072,10 +13108,7 @@ static int break_program_0217(const struct voice *v, unsigned slot, unsigned gai
    * Use the actual SES slot and supported parameters. Bare registry
    * callers without a room binding still need the exact authored row. */
   if (v->room_token.owner) {
-    uint8_t row[48];
-    if (!gh_audio_token_complete(v->room_token.owner, v->room_token) ||
-        gh_audio_get_program(v->room_token.owner, 2, v->info.program, 0, row) ||
-        memcmp(row, p, sizeof(row)))
+    if (!live_room_program(v))
       return 0;
     slot = h(p + 4);
     gain = h(p + 16);

@@ -21,8 +21,12 @@ int main(int argc,char**argv){gh_disc*d;gh_audio_registry*r;gh_sound_control con
  CHECK(gh_task_threads_start(t,2,load,&c,0,&slot)==GH_THREAD_OK);
  while(!c.returned&&visits<12){CHECK(gh_tasks_run_matching_002d52a0(&m).status==GH_TASK_OK);
   if(!visits){CHECK(scene.job&&scene.loading.pointer&&!scene.ready&&gh_heap_used(h)>0);CHECK(gh_audio_bank_views(r,2,&prog,&sys,&samples,&afd)==GH_AUDIO_NOT_FOUND);CHECK(gh_sound_scene_release_loading(&scene,&dvd,h)==GH_SOUND_SCENE_BUSY);}
+  /* Changing the caller's current room after issue must not relabel
+   * the outstanding R020 read as a different room bank. */
+  if (!visits) w.room = 0x100;
   CHECK(gh_dvd_pump(&dvd)==GH_DVD_OK);visits++;
  }
+ w.room = 0x20;
  CHECK(c.returned&&c.status==GH_SOUND_SCENE_OK&&visits==3&&scene.ready&&!scene.loading.pointer&&gh_heap_used(h)==0);
  CHECK(scene.control==&control&&scene.registry==r&&gh_audio_token_complete(r,scene.bank2));
  gh_audio_token live = {0};
