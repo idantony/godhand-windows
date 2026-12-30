@@ -6774,7 +6774,7 @@ static int registered_local_direct_birth(const struct voice *v)
   if (h(actor + 0x640) != e->request.entry_number || actor[0x1651] != e->request.entry_number ||
       actor[0x1650] != e->request.appearance)
     return 0;
-  if (s->pending_ai_pc == 0x213710)
+  if (s->pending_ai_pc == 0x213710 || s->pending_ai_pc == 0x2130c8)
     return gh_enemy_approach_sound_request(model, q);
   if (s->substate67_stage != 109 || (s->pending_ai_pc != 0x23b968 && s->pending_ai_pc != 0x23c620) ||
       !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->blend_frames != 10 ||

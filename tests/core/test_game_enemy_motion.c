@@ -1,5 +1,6 @@
 #include "game_enemy_turn.h"
 #include "game_enemy_idle_plan.h"
+#include "game_enemy_stride_plan.h"
 #include "game_enemy_destination.h"
 #include "game_enemy_motion.h"
 #include "elf_file_span.h"
@@ -46,6 +47,109 @@ static void dodge_refund(uint8_t *p, unsigned mode, unsigned variant, int cooldo
   if (cooldown)
     word_at(p + 0x54c, 0x40000000);
 }
+static void check_stride_tail(void)
+{
+  static const struct {
+    unsigned dep, mask;
+  } marks[] = {{0x200, 0x400}, {0x20e, 0x400}, {0x20f, 0},     {0x210, 0},     {0x211, 0},
+               {0x212, 0x400}, {0x225, 0x400}, {0x226, 0},     {0x227, 0x400}, {0x26f, 0x400},
+               {0x270, 0},     {0x274, 0},     {0x275, 0x400}, {0, 0x400},     {~0u, 0x400}};
+  for (unsigned i = 0; i < sizeof(marks) / sizeof(*marks); i++)
+    C(gh_enemy_stride_marks(marks[i].dep) == marks[i].mask);
+  /* Independent original rank groups: heat1,2,3,4,5; rank0..6. */
+  static const float limits[5][7] = {{2.25f, 16, 16, 49, 49, 49, 121},
+                                     {2.25f, 2.25f, 16, 49, 49, 49, 121},
+                                     {2.25f, 2.25f, 2.25f, 49, 49, 49, 121},
+                                     {2.25f, 2.25f, 2.25f, 49, 49, 49, 121},
+                                     {2.25f, 2.25f, 2.25f, 49, 49, 49, 121}};
+  for (unsigned heat = 1; heat <= 5; heat++)
+    for (unsigned rank = 0; rank <= 6; rank++) {
+      const float ordinary = limits[heat - 1][rank];
+      C(gh_enemy_stride_limit(0x202, rank, heat) == ordinary);
+      C(gh_enemy_stride_limit(0x265, rank, heat) == (ordinary == 16 ? 1.0f : ordinary));
+      C(gh_enemy_stride_limit(0x264, rank, heat) == 64.0f);
+    }
+  C(gh_enemy_stride_limit(0x202, 1, 0) == 16 && gh_enemy_stride_limit(0x202, 1, 6) == 16);
+  C(gh_enemy_stride_limit(0x265, 1, 0) == 1 && gh_enemy_stride_limit(0x265, 1, 6) == 1);
+  C(gh_enemy_stride_limit(0x202, ~0u, 1) == 121 && gh_enemy_stride_limit(0x264, ~0u, 5) == 64);
+  C(gh_enemy_stride_escape(0x250, 64) == 6 && gh_enemy_stride_escape(0x251, 64) == 6);
+  C(gh_enemy_stride_escape(0x250, nextafterf(64, INFINITY)) == 0xb &&
+    gh_enemy_stride_escape(0x251, nextafterf(64, INFINITY)) == 0xb);
+  C(gh_enemy_stride_escape(0x24f, 100) == 6 && gh_enemy_stride_escape(0x252, 100) == 6);
+}
+
+/* 4352E0 has pure double-load leaves plus linked/voice services. Compare
+ * against original instructions rather than duplicating the production map. */
+static void check_stride_plan(const uint8_t *elf, size_t bytes)
+{
+  check_stride_tail();
+  gh_enemy_stride_plan plan, before, chosen;
+  const uint8_t *table = gh_elf_file_span(elf, bytes, 0x4352e0, 125 * 4);
+  C(table);
+  unsigned pure = 0, services = 0;
+  for (unsigned i = 0; i < 125; i++) {
+    const unsigned pc = read_word(table + 4 * i);
+    C(!gh_enemy_stride_plan_002130c8(elf, bytes, 0x202 + i, 64, &plan));
+    if (pc == 0x213288) {
+      C(plan.service == GH_ENEMY_STRIDE_SERVICE_LINKED_265 && plan.motion == 0x3734 &&
+        plan.sequence == 0x3738 && !plan.choose_variant && plan.linked_selector == 4);
+      services++;
+      continue;
+    }
+    if (pc == 0x213320) {
+      C(plan.service == GH_ENEMY_STRIDE_SERVICE_VOICE && plan.motion == 0x1bc8 && plan.sequence == 0x1bcc &&
+        plan.cue_offset == 10 && !plan.choose_variant);
+      services++;
+      continue;
+    }
+    const uint8_t *leaf = gh_elf_file_span(elf, bytes, pc, 16);
+    C(leaf);
+    const uint32_t mot = read_word(leaf + 4),
+                   seq = read_word(leaf + (read_word(leaf + 8) >> 26 == 35 ? 8 : 12));
+    C(read_word(leaf) == 0x8e220304 && (mot & 0xffff0000) == 0x8c430000 &&
+      (seq & 0xffff0000) == 0x8c440000 && plan.motion == (mot & 0xffff) &&
+      plan.sequence == (seq & 0xffff) && plan.service == GH_ENEMY_STRIDE_SERVICE_NONE &&
+      !plan.choose_variant);
+    pure++;
+  }
+  C(pure == 121 && services == 4);
+  static const unsigned deps[] = {0x200, 0x211, 0x26a, 0x270, 0x223, 0x275, UINT32_MAX};
+  static const unsigned rows[] = {0xb0, 0xd00, 0x3d34, 0xd00, 0x2d48, 0x227c, 0xb0};
+  for (unsigned i = 0; i < sizeof(deps) / sizeof(deps[0]); i++)
+    C(!gh_enemy_stride_plan_002130c8(elf, bytes, deps[i], 0, &plan) && plan.motion == rows[i] &&
+      plan.sequence == rows[i] + 4 && plan.service == GH_ENEMY_STRIDE_SERVICE_NONE);
+  C(!gh_enemy_stride_plan_002130c8(elf, bytes, 0x265, 64, &plan) && !plan.choose_variant);
+  before = plan;
+  chosen = plan;
+  C(gh_enemy_stride_plan_select_002130c8(&plan, 1, &chosen) != GH_ACTOR_MOTION_OK &&
+    !memcmp(&before, &chosen, sizeof(chosen)));
+  C(!gh_enemy_stride_plan_002130c8(elf, bytes, 0x265, nextafterf(64, INFINITY), &plan) &&
+    plan.choose_variant);
+  C(!gh_enemy_stride_plan_select_002130c8(&plan, 0, &chosen) && chosen.sequence == 0x3738 &&
+    chosen.linked_selector == 4);
+  C(!gh_enemy_stride_plan_select_002130c8(&plan, 1, &chosen) && chosen.sequence == 0x373c &&
+    chosen.linked_selector == 5);
+  before = chosen;
+  C(gh_enemy_stride_plan_select_002130c8(&plan, 2, &chosen) != GH_ACTOR_MOTION_OK &&
+    !memcmp(&before, &chosen, sizeof(chosen)));
+  C(gh_enemy_stride_plan_002130c8(elf, bytes, 0x202, 0, NULL) == GH_ACTOR_MOTION_ARGUMENT);
+  C(gh_enemy_stride_plan_002130c8(elf, 0, 0x202, 0, &chosen) == GH_ACTOR_MOTION_BOUNDS &&
+    !memcmp(&before, &chosen, sizeof(chosen)));
+  uint8_t *copy = malloc(bytes);
+  C(copy);
+  memcpy(copy, elf, bytes);
+  const size_t offset = (size_t)(table - elf);
+  const uint32_t saved = read_word(copy + offset);
+  word_at(copy + offset, 0x2131ac);
+  C(gh_enemy_stride_plan_002130c8(copy, bytes, 0x202, 0, &chosen) == GH_ACTOR_MOTION_UNSUPPORTED &&
+    !memcmp(&before, &chosen, sizeof(chosen)));
+  word_at(copy + offset, saved);
+  C(gh_enemy_stride_plan_002130c8(copy, offset + 125 * 4 - 1, 0x202, 0, &chosen) ==
+        GH_ACTOR_MOTION_BOUNDS &&
+    !memcmp(&before, &chosen, sizeof(chosen)));
+  free(copy);
+}
+
 /* Exercise original tables, including signed underflow/default and effect leaves. */
 static void check_idle_plan(const uint8_t *elf, size_t bytes)
 {
@@ -3142,6 +3246,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  check_rear_choice(elf,en);
  check_pending_choice(elf,en);
  check_idle_plan(elf, (size_t)en);
+ check_stride_plan(elf, (size_t)en);
  check_counter_duration(elf, en);
  gh_motion_ik_globals ik = {0};
  C(!gh_motion_ik_globals_from_elf(&ik, elf, en));

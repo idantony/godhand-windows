@@ -70,7 +70,7 @@ static int check_em0a_turn_choice(const gh_enemy_actor_bindings *bindings,
         CHECK(!gh_actor_motion_call_open_parameters_002a8578(&open,motion,&motion->b,
             word(res->bytes+row),word(res->bytes+row+4),0,10,2,1));
         CHECK(!gh_actor_motion_call_step_002a8578(&open)&&motion->sequence_valid);
-        if (sites[i].pc == 0x213710 || sites[i].pc == 0x211c08)
+        if (sites[i].pc == 0x213710 || sites[i].pc == 0x211c08 || sites[i].pc == 0x2130c8)
           CHECK(sample_approach_before_choice(motion));
         const gh_game_mt before=b.entry.init->random;
         gh_enemy202_move frame={.stage=10,.dispatch_pc=0x20f3c0,

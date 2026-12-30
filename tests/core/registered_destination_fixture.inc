@@ -690,6 +690,128 @@ static void registered_md0_landing_flip(const uint8_t *elf,size_t elf_bytes,gh_e
    e->request.entry_number,read_word(p+0x564),power,hp);
 }
 
+/* R100 stamp18 is a real MD4 factory actor, outside the old R101 arena
+ * slow-walk admission. Exercise the actual Move binder, not the plan alone. */
+static void registered_plain_slow_stride(const uint8_t *elf, size_t elf_bytes, gh_enemy_actor *enemy,
+                                         const gh_title_player_view *player, const gh_motion_ik_globals *ik,
+                                         const uint8_t *baseline)
+{
+  gh_enemy_entry *e = &enemy->entry;
+  gh_actor_model *model = &e->initialize.model.model;
+  gh_actor_motion *m = &enemy->motion.motion;
+  uint8_t *p = model->root.bytes;
+  const gh_boot_work saved_work = *e->b.work;
+  const gh_enemy_entry_bindings saved_entry = e->b, saved_actor = enemy->b.entry;
+  const gh_actor_motion saved_motion = *m;
+  const gh_actor_motion *saved_owner = model->motion_owner;
+  gh_enemy_actor *saved_actor_owner = e->actor_owner;
+  const uint16_t saved_room = e->entry_room;
+  const gh_enemy_timers saved_timers = enemy->timers;
+  const gh_game_mt saved_random = e->b.init->random;
+  const float *saved_rate = enemy->b.canonical_rate;
+  const uint32_t player_hp = read_word(player->bytes + 0x548);
+  C(e->b.work->room == 0x100 && e->request.dependency_kind == 0x202 && e->request.appearance == 9 &&
+    e->request.entry_number == 18 && e->initialize.model.occurrence == 4);
+  memcpy(p, baseline, GH_EM202_BYTES);
+  e->actor_owner = enemy;
+  e->entry_room = (uint16_t)e->b.work->room;
+  e->b.boot_elf = elf;
+  e->b.boot_elf_bytes = elf_bytes;
+  enemy->b.entry = e->b;
+  word_at(player->bytes + 0x548, 0x00640064);
+  landing_release_probe release = {.actor = &model->root};
+  *m = (gh_actor_motion){.bound = 1,
+                         .complete = 1,
+                         .b = {.model = model,
+                               .work = e->b.work,
+                               .resource = e->resource.bytes,
+                               .resource_bytes = e->resource.file_extent,
+                               .ik_globals = ik,
+                               .effect = landing_release,
+                               .context = &release}};
+  model->motion_owner = m;
+  word_at(p + 0x570, 7);
+  word_at(p + 0x574, 2);
+  word_at(p + 0x548, 0x004a004a);
+  word_at(p + 0x5a8, 0x3f800000);
+  p[0x17c3] = 0;
+  gh_actor_motion_call idle = {0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&idle, m, &m->b, read_word(e->resource.bytes + 0x648),
+                                                   read_word(e->resource.bytes + 0x64c), 0, 10, 0, 1) &&
+    !gh_actor_motion_call_step_002a8578(&idle) && idle.complete);
+  word_at(p + 0x2f4, 0x500);
+  word_at(p + 0x16c4, 0);
+  word_at(p + 0x16c0, 0);
+  word_at(p + 0x570, 7);
+  word_at(p + 0x574, 2);
+  word_at(p + 0x618, 0x42200000);
+  word_at(p + 0x6ec, 0);
+  word_at(p + 0x6f0, 0);
+  word_at(p + 0x1644, e->request.flags);
+  word_at(p + 0x1648, e->request.dependency_kind);
+  word_at(p + 0x164c, e->request.dependency_flags);
+  p[0x1650] = e->request.appearance;
+  release = (landing_release_probe){.actor = &model->root, .reject = 1};
+  gh_game_mt_seed_0030f2b0(&e->b.init->random, 123);
+  const gh_game_mt before = e->b.init->random;
+  gh_enemy202_move move = {.stage = 10, .pending_ai_pc = 0x2130c8};
+  C(gh_enemy202_move_00208be0(&move, enemy, player, elf, elf_bytes) != GH_ACTOR_MOTION_OK &&
+    move.frontier == 0x306200 && move.substate67_stage == 180 && release.attempts == 1 &&
+    !memcmp(&before, &e->b.init->random, sizeof(before)));
+  C(move.substate67_motion.active && move.substate67_motion.pending &&
+    move.substate67_motion.motion_offset == read_word(e->resource.bytes + 0x650) &&
+    move.substate67_motion.candidate_offset == read_word(e->resource.bytes + 0x654) &&
+    move.substate67_motion.release_previous && !move.substate67_motion.start_frame_bits &&
+    move.substate67_motion.blend_frames == 10 && !move.substate67_motion.flags);
+  const gh_enemy202_move paused = move;
+  uint8_t raw[GH_EM202_BYTES];
+  memcpy(raw, p, sizeof(raw));
+  for (unsigned bad = 0; bad < 3; bad++) {
+    move = paused;
+    if (bad == 0)
+      p[0x17c3] = 1;
+    if (bad == 1)
+      move.substate67_motion.candidate_offset += 4;
+    if (bad == 2)
+      enemy->timers.room_weapon_handle = 7;
+    uint8_t denied_raw[GH_EM202_BYTES];
+    memcpy(denied_raw, p, sizeof(denied_raw));
+    C(gh_enemy202_move_00208be0(&move, enemy, player, elf, elf_bytes) != GH_ACTOR_MOTION_OK &&
+      move.frontier != 0x306200 && release.attempts == 1 && !memcmp(denied_raw, p, sizeof(denied_raw)) &&
+      !memcmp(&before, &e->b.init->random, sizeof(before)));
+    memcpy(p, raw, sizeof(raw));
+    enemy->timers = saved_timers;
+  }
+  move = paused;
+  release.reject = 0;
+  enemy->b.canonical_rate = NULL;
+  gh_game_mt after = before;
+  uint32_t draw;
+  C(!gh_game_mt_next_0030f348(&after, &draw));
+  for (unsigned retry = 0; retry < 2; retry++) {
+    C(gh_enemy202_move_00208be0(&move, enemy, player, elf, elf_bytes) != GH_ACTOR_MOTION_OK &&
+      move.frontier == 0x157c18 && move.substate67_motion.complete && release.attempts == 2 &&
+      m->motion.offset == read_word(e->resource.bytes + 0x650) &&
+      m->sequence_offset == read_word(e->resource.bytes + 0x654) && m->original_call.release_previous &&
+      m->original_call.blend_frames == 10 && !m->original_call.flags &&
+      read_word(p + 0x5f4) == 120 + draw % 60 && !memcmp(&after, &e->b.init->random, sizeof(after)));
+  }
+  memcpy(p, baseline, GH_EM202_BYTES);
+  *e->b.work = saved_work;
+  e->b = saved_entry;
+  enemy->b.entry = saved_actor;
+  e->actor_owner = saved_actor_owner;
+  e->entry_room = saved_room;
+  enemy->timers = saved_timers;
+  e->b.init->random = saved_random;
+  enemy->b.canonical_rate = saved_rate;
+  *m = saved_motion;
+  model->motion_owner = saved_owner;
+  word_at(player->bytes + 0x548, player_hp);
+  puts(
+      "PASS real R100 MD4 slow Move: table650/654, retained release, mirror/SEQ/stale hand refusals, one timer MT across retry");
+}
+
 static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
  const uint8_t *resource,size_t resource_bytes,const gh_bundle *room)
 {
@@ -734,6 +856,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   const gh_title_player_view player={.bytes=player_raw,.size=sizeof(player_raw),.alias_f0=player_raw+0xf0};
   uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,model->root.bytes,sizeof(baseline));
   const gh_object_view original_resource=enemy->entry.resource;
+  if(d==1)registered_plain_slow_stride(elf,elf_bytes,enemy,&player,&ik,baseline);
   if (request.dependency_kind == 0x203 && request.entry_number == 19) {
     /* A different room alone used to reject the fall and the emitter.
      * Keep registry corruption as an independent negative in both. */

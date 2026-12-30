@@ -1458,8 +1458,8 @@ int main(int argc,char **argv)
             memcpy(p+0x2f4,&calls[i].state,4);
             memcpy(p+0x618,&(float){56},4);memcpy(p+0x16c0,&(float){1},4);
             memcpy(p+0x16d8,&(uint32_t){0},4);
-            if (calls[i].pc == 0x211c08) {
-              /* Phase2 idle and phase3 turn both need the original
+            if (calls[i].pc == 0x211c08 || calls[i].pc == 0x2130c8) {
+              /* Idle, turn and slow walk all need the original
                * caller's completed157C18 sample. A finished C1 alone
                * must not authorize262AA8 or its escape decision. */
               int ended = 0;
@@ -1475,7 +1475,7 @@ int main(int argc,char **argv)
                     !memcmp(&unsampled, motion, sizeof(unsampled)) &&
                     !memcmp(&random, &init->random, sizeof(random)));
             }
-            if (calls[i].pc == 0x213710 || calls[i].pc == 0x211c08)
+            if (calls[i].pc == 0x213710 || calls[i].pc == 0x211c08 || calls[i].pc == 0x2130c8)
               CHECK(sample_approach_before_choice(motion));
             gh_enemy202_move move={.stage=10,.pending_ai_pc=calls[i].pc,.substate67_stage=calls[i].stage};
             uint8_t before[GH_EM202_BYTES];memcpy(before,p,sizeof(before));
