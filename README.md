@@ -16,6 +16,10 @@ The native Windows renderer also shows the R605 and R704 introductions.
 
 ### Current status
 
+- **Breakable objects** · Fourteen object types use the same four-state
+  dispatch. The original game data determines the active method. The port
+  shares hit timing, fragment motion and removal while preserving differences
+  in sound, mesh layers and item drops. [Evidence and limits](docs/PROGRESS.md#prop-methods)
 - **Combat** · Enemy attack selection, hit reactions and recovery now use shared
   rules from the original game. A hit retains its damage and source across
   callbacks. Rear punches and kicks can trigger footsteps on the same animation.
@@ -108,6 +112,9 @@ Windows 图形版也已显示 R605、R704 的登场过场。
 
 ### 当前进度
 
+- **可破坏物件** · 14 种物件共用一套四状态流程，按原版数据选取当前方法。
+  受击计时、碎片运动和移除逻辑共用，音效、模型层和掉落保留各自差异。
+  [验证范围与限制](docs/PROGRESS.md#prop-methods)
 - **战斗** · 敌人选招、受击和恢复共用原版规则。受击后续处理会保留伤害和来源。
   多个变身敌人可以同时存在。攻击范围按原版编号统一生成，防御判定依据实际
   发出的动作和采样区间。自带武器与场景拾取武器共用攻击流程，近战音效从

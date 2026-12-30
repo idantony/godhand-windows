@@ -5,6 +5,50 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="prop-methods"></a>
+## Breakable objects and equipment / 可破坏物件与武器
+
+Fourteen original Move routines differ in the location of their state table.
+The Windows port reads the descriptors from the loaded executable and uses
+native handlers. Across their 202-instruction break methods, four sites
+vary. They select the effect, sound program, fragment initializer and part
+limit. Mesh switching and vertical velocity vary independently in the
+initializer. Item selection still has its own continuations.
+
+- OM41A uses mesh layers and a 0.4 upward multiplier. A real placement
+  produced eight fragment records from 48 random draws. Retrying the
+  suspended collision call preserved the records and stream position.
+- OM325 calls bank 2, program 0. The previous implementation selected the
+  disabled program 2. A muted test verified the original R200 sample at
+  16 kHz, nonzero decoded audio, and a native voice with the expected
+  pitch-adjusted duration. OM419 requests program 2 on hit. The actual
+  R302 bank disables this row, so the audio service returns no handle.
+- The equipped attack selector checks the live right-hand attachment,
+  current movement and the sampled interval. Changing the room alone
+  no longer changes eligibility. Movement playback shares the same
+  open and step calls after interruption.
+
+The tests cover representative paths. Some object checks stop at the
+sound or collision service. Completion of every item drop and ordinary
+unassisted campaign play remain unverified.
+
+14 个原版 Move 函数只有状态表位置不同。Windows 版从加载的游戏文件读取方法表，
+用原生代码执行。破碎函数各有 202 条指令，只有四处不同，分别选择特效、音效、
+碎片初始化方法和部件上限。模型切换方式与碎片纵向速度可独立变化。掉落选择
+保留各自的后续处理。
+
+- OM41A 按模型层切换，纵向速度倍率为 0.4。实物测试用 48 次随机数生成了
+  8 块碎片，碰撞调用暂停后重试，碎片记录和随机数位置都没有变化。
+- OM325 破碎时原版调用 2 号音库的 0 号音效。旧实现误选了已禁用的 2 号。
+  静音测试确认 R200 的原始音频为 16 kHz，解码数据非零，原生播放长度符合
+  变调结果。OM419 则在受击时请求 2 号音效，实际 R302 音库禁用了这一项，
+  因此音频服务返回空句柄。
+- 持武器选招会检查右手实际装备、已发出的移动动作和采样区间。只改变房间号
+  不会改变选招资格。移动动画共用启动和中断后继续播放的逻辑。
+
+测试覆盖了代表性路径，部分物件只验证到音效或碰撞调用。全部掉落结果和无辅助
+完整通关仍待验证。
+
 <a id="prompt-dispatch"></a>
 ## Action prompts and borrowed motion / 动作提示和借用动画
 

@@ -12,6 +12,43 @@ comparisons, calls to room-named helpers and how many different room prefixes
 they use. Read the original branch before merging any paths. An original
 scene script can legitimately depend on location.
 
+## Compare implementations before adding another room
+
+Start from an observed failing function. Group candidate bodies in a local
+ELF, then inspect the table and callees behind the differences. These commands
+use the owner's local executable. The tools print only bounded summaries.
+
+```text
+python -B scripts/group-mips-routines.py SLUS_215.03 --contains 0x173cb0 --allow-jalr
+python -B scripts/group-mips-leaf-templates.py SLUS_215.03 --reference 0x173e60 --words 24 --same-offset 0x10,0x24,0x34,0x44
+```
+
+The first tool preserves direct call targets, branches, stores, register
+choices, stack accesses and delay slots. It can group different constants
+and non-stack load offsets, including values that affect behavior. With
+`--allow-jalr`, the register-indirect call remains exact and its byte offset
+is reported as unresolved. Validate its actual target for every table before
+sharing dispatch. Keep indirect jumps and unusual return sequences outside
+this search. The second tool searches a fixed window without assuming a
+prologue or a single return. Only the listed halfword loads and stores can
+change offsets. They must agree within each match.
+
+In this example 14 Move bodies each have one differing table address.
+Compare the called state handlers separately. Across 202 words in the
+break handler, four sites change. Trace the initializer too. One variant
+switches meshes by layer but uses the larger upward impulse of the
+node-switched family. Treat those properties as independent data.
+
+Use a single native implementation per operation. Keep the original
+order of writes and calls. Test one real instance of each independent
+difference and one mixed case. Suspend a provider after the last random
+draw and check that retry leaves the stream and fragment records intact.
+Read bank and program from their distinct argument registers, including
+the delay slot. Confirm the selected audio row with actual game data.
+A disabled neighboring row can make an incorrect caller appear to work.
+Keep the executable, extracted parameters tied to local assets and traces
+outside the public tree. Never execute a guest pointer in the port.
+
 ## Group decisions before editing a caller
 
 Start with one failing selector. If several tables decide what happens, put
