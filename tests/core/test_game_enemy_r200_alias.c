@@ -12,6 +12,9 @@
 #include "game_enemy_request.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_move.h"
+#include "game_actor_motion_step.h"
+#include "game_enemy_turn.h"
+#include "game_actor_sequence.h"
 #include <math.h>
 #include "game_camera_envelope.h"
 #include "game_world_light.h"
@@ -304,6 +307,106 @@ static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const g
    word(raw+0x160c),hp>>16,probe.sounds);
  printf("PASS genuine R200 Give%X/%u collision ledger, typed bank/cue/source negatives, HP commit and sound-failure retry after publication loss; callback seam only\n",second?0x3e:normal?0x37:0x3d,power);
 }
+/* Capture the real SEQ cue at the consumer boundary. Zero is the
+ * original no-free-voice result, so the test never opens an audio device. */
+static gh_actor_motion_status capture_turn_cue(void *context, const gh_motion_sound_request *request,
+                                               uint32_t *handle, uint32_t *pc)
+{
+  gh_sequence_sound_proof cue;
+  C(request->sequence_owner == context && gh_actor_motion_sequence_sound_proof(request, &cue));
+  *handle = *pc = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
+/* Continue a genuinely opened214298 call to its actual final sample.
+ * Each refusal reuses the same call receipt; no ended flag is fabricated. */
+static void verify_ordinary_turn_end(gh_enemy_ems_live *live, gh_enemy202_move *issued,
+                                     const gh_title_player_view *player, const uint8_t *elf,
+                                     size_t elfBytes)
+{
+  gh_enemy_actor *enemy = live->enemy202;
+  gh_actor_motion *motion = &enemy->motion.motion;
+  uint8_t *p = live->actor->view.bytes;
+  const size_t n = live->actor->view.size;
+  const gh_actor_model model = *live->model;
+  uint8_t *early = malloc(n), *ended_actor = malloc(n), *parts = malloc(model.part_count * 0x220u);
+  C(early && ended_actor && parts && model.part_count);
+  for (unsigned i = 0; i < model.part_count; ++i)
+    memcpy(parts + i * 0x220u, model.parts[i].bytes, 0x220);
+  memcpy(early, p, n);
+  const gh_actor_motion early_motion = *motion;
+  const gh_game_mt mt = enemy->entry.b.init->random;
+  C(issued->substate67_motion.complete && issued->substate67_motion.release_previous &&
+    !gh_actor_motion_ended_sample(motion) &&
+    gh_enemy_bound_turn_row(&motion->b, motion->motion.offset, motion->sequence_offset));
+  motion->b.sound = capture_turn_cue;
+  motion->b.sound_context = motion;
+  int ended = 0;
+  uint32_t pc = 0;
+  for (unsigned tick = 0; !ended && tick < motion->motion.frames + 3u; ++tick)
+    C(!gh_actor_motion_step_00157c18(motion, *enemy->b.canonical_rate, GH_STATIC_BINARY32_REFERENCE, &ended,
+                                     &pc));
+  C(ended && gh_actor_motion_ended_sample(motion) && !motion->step_stage && !motion->sequence_stage &&
+    !motion->sequence_pending && !memcmp(&mt, &enemy->entry.b.init->random, sizeof(mt)));
+  motion->b.sound = early_motion.b.sound;
+  motion->b.sound_context = early_motion.b.sound_context;
+  memcpy(ended_actor, p, n);
+  const gh_actor_motion final_motion = *motion;
+  const int slot = enemy->entry.slot;
+  gh_game_title_player *published = enemy->entry.b.init->enemy_actors[slot];
+  for (unsigned fault = 0; fault < 8; ++fault) {
+    memcpy(p, fault == 3 ? early : ended_actor, n);
+    *motion = fault == 3 ? early_motion : final_motion;
+    enemy->entry.b.init->random = mt;
+    enemy->entry.b.init->enemy_actors[slot] = published;
+    /* Force the original270668 escape branch, avoiding unrelated hazard,
+   * pathfinding or further attack decisions after admission. */
+    put(p + 0x16c0, 0x3f800000);
+    put(p + 0x1734, 0);
+    gh_enemy202_move resumed = *issued;
+    resumed.stage = 10;
+    resumed.pending_ai_pc = 0x214298;
+    resumed.substate67_stage = 60;
+    resumed.frontier = 0;
+    resumed.substate67_motion = (gh_actor_motion_call){0};
+    if (fault == 1)
+      motion->motion.offset ^= 4u;
+    if (fault == 2)
+      motion->sequence_offset ^= 4u;
+    if (fault == 4)
+      motion->sequence_pending = 1;
+    if (fault == 5)
+      motion->original_call.blend_frames = 6;
+    if (fault == 6)
+      enemy->entry.b.init->enemy_actors[slot] = NULL;
+    if (fault == 7)
+      motion->original_call.release_previous = 0;
+    const uint64_t actor_hash = hash(p, n);
+    const gh_actor_motion before = *motion;
+    const gh_actor_motion_status status = gh_enemy202_move_00208be0(&resumed, enemy, player, elf, elfBytes);
+    if (fault) {
+      C(status == GH_ACTOR_MOTION_UNSUPPORTED && resumed.frontier == 0x2705d8 &&
+        resumed.substate67_stage == 60 && hash(p, n) == actor_hash &&
+        !memcmp(&before, motion, sizeof(before)));
+    } else {
+      C(resumed.substate67_stage != 60 && resumed.frontier != 0x2705d8 && p[0x2f5] == 0x13);
+    }
+    C(!memcmp(&mt, &enemy->entry.b.init->random, sizeof(mt)));
+  }
+  enemy->entry.b.init->enemy_actors[slot] = published;
+  enemy->entry.b.init->random = mt;
+  memcpy(p, early, n);
+  *motion = early_motion;
+  *live->model = model;
+  for (unsigned i = 0; i < model.part_count; ++i)
+    memcpy(model.parts[i].bytes, parts + i * 0x220u, 0x220);
+  free(early);
+  free(ended_actor);
+  free(parts);
+  puts(
+      "PASS genuine214298 turn end to2705D8, original-table row/SEQ, early/pending sample, invocation and registry refusals without MT changes");
+}
+
 static void verify_registered_turn(gh_enemy_ems_live *live,const gh_bundle *room,const uint8_t *elf,size_t elfBytes,int sidestep)
 {
  gh_enemy_actor *enemy=live->enemy202;
@@ -362,6 +465,7 @@ static void verify_registered_turn(gh_enemy_ems_live *live,const gh_bundle *room
  gh_actor_motion after=enemy->motion.motion;mt=enemy->entry.b.init->random;
  C(!gh_actor_motion_call_step_002a8578(&move.substate67_motion));
  C(!memcmp(&after,&enemy->motion.motion,sizeof(after))&&!memcmp(&mt,&enemy->entry.b.init->random,sizeof(mt)));
+ if(!sidestep)verify_ordinary_turn_end(live,&move,&player,elf,elfBytes);
  /* Retry the original turn with a linked cylinder on the live position.
   * A missing transform must leave the original bind and MT intact. */
  gh_scene_at_manager at = {0};

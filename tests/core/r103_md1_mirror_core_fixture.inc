@@ -147,7 +147,9 @@ static void check_r103_md1_mirror_core(gh_disc *disc, gh_enemy_entry *entry)
   } reactions[] = {{1, 0x774, 2, 0, 0},
                    {0x101, 0x78c, 2, 0, 0},
                    {1, 0x540, 2, 0x41200000, 0x40},
-                   {0xd01, 0x360, 10, 0, 0}};
+                   {0xd01, 0x360, 10, 0, 0},
+                   {0xd01, 0x358, 10, 0, 0},
+                   {0xd01, 0x368, 10, 0, 0}};
   for (unsigned r = 0; r < sizeof(reactions) / sizeof(*reactions); r++)
     for (unsigned mirror = 0; mirror < 2; mirror++) {
       memcpy(p, saved, n);
@@ -168,6 +170,20 @@ static void check_r103_md1_mirror_core(gh_disc *disc, gh_enemy_entry *entry)
       const size_t mot = word(resource.bytes + reactions[r].row),
                    seq = word(resource.bytes + reactions[r].row + 4);
       const uint16_t flags = (uint16_t)(reactions[r].extra | 2 * mirror);
+      const unsigned row = reactions[r].row;
+      if (reactions[r].action == 0xd01) {
+        /* 257D34 decides before opening C1. Even with zero flags, the
+         * other valid row in this resource is not an equivalent bind. */
+        const unsigned other = row == 0x358 ? 0x368 : 0x358;
+        memcpy(p + 0x3ac, &(uint16_t){row == 0x360 ? 0x18 : 0x218}, 2);
+        memcpy(p + 0x17cc, &(uint32_t){0x7fc00000u}, 4);
+        C(!gh_actor_motion_parameters_supported(&b, mot, seq, 0, 10, flags));
+        memcpy(p + 0x17cc, &(float){row == 0x368 ? 0.0f : 1.0f}, 4);
+        C(!gh_actor_motion_parameters_supported(&b, word(resource.bytes + other),
+                                                word(resource.bytes + other + 4), 0, 10, flags));
+        C(!gh_actor_motion_parameters_supported(&b, mot, seq, 0, 5, flags));
+        C(!gh_actor_motion_parameters_supported(&b, mot, seq, 0, 10, flags ^ 2u));
+      }
       C(gh_actor_motion_parameters_supported(&b, mot, seq, reactions[r].start, reactions[r].blend, flags));
       C(!gh_actor_motion_parameters_supported(&b, mot, seq, reactions[r].start, reactions[r].blend,
                                               (uint16_t)(flags | 0x80)));
@@ -191,9 +207,25 @@ static void check_r103_md1_mirror_core(gh_disc *disc, gh_enemy_entry *entry)
         current.original_call.flags == flags && current.original_call.blend_frames == reactions[r].blend &&
         p[0x17c3] == mirror && ((unsigned)p[0x54a] | (unsigned)p[0x54b] << 8) == 50 &&
         !memcmp(&random, &entry->b.init->random, sizeof(random)));
+      if (reactions[r].action == 0xd01) {
+        /* The SEQ flags and timer now select a different row. Resuming
+         * must match the actual issued pair, including its release mode. */
+        p[0x2f6] = 1;
+        memcpy(p + 0x3ac, &(uint16_t){row == 0x360 ? 0x218 : 0x10}, 2);
+        memset(p + 0x17cc, 0, 4);
+        C(model->motion_owner == &current &&
+          gh_actor_motion_parameters_supported(&b, mot, seq, 0, 10, flags));
+        current.original_call.candidate_offset++;
+        C(!gh_actor_motion_parameters_supported(&b, mot, seq, 0, 10, flags));
+        current.original_call.candidate_offset--;
+        current.original_call.release_previous = 0;
+        C(!gh_actor_motion_parameters_supported(&b, mot, seq, 0, 10, flags));
+        current.original_call.release_previous = 1;
+        C(gh_actor_motion_parameters_supported(&b, mot, seq, 0, 10, flags));
+      }
     }
   puts(
-      "PASS real registered R103 MD1 front774/78C, rear540 start10+40, recovery360 C1 mirror0/1; foreign generation/unknownflags reject, unchangedHP/MT/17C3");
+      "PASS real registered R103 MD1 front774/78C, rear540 start10+40, recovery358/360/368 C1 mirror0/1; foreign generation/unknownflags reject, unchangedHP/MT/17C3");
   memcpy(p, saved, n);
   model->motion_owner = old_owner;
   model->blend_globals = old_blend;

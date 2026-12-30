@@ -120,6 +120,7 @@
 #include "game_actor_motion_r801_a45.h"
 #include "game_actor_motion_r801_aaab.h"
 #include "game_actor_motion_r202_melee.h"
+#include "game_enemy_fall.h"
 #include "game_enemy_recovery_rows.h"
 #include "game_enemy_high_attack.h"
 #include "game_enemy_home_rows.h"
@@ -1474,6 +1475,36 @@ unsigned gh_arena_md1_attack_intervals(const gh_actor_motion_bindings *b, size_t
   return registered_arena_md1_resource(b) ? md1_attack_intervals(b, motion, sequence) : 0;
 }
 
+/* Ordinary 257D34 get-up directory. Caller-specific identity and paid
+ * admission stay at the existing gates below. The first call selects one
+ * pair; phase one retains that exact issued C1 after 26F120 changes17CC.
+ * Equipped, MD2, EM56 and other alternate directories do not enter here. */
+static int ordinary_rise_parameters(const gh_actor_motion_bindings *b, size_t motion, size_t candidate,
+                                    uint32_t start, uint32_t blend, uint16_t flags, int release_previous)
+{
+  if (!b || !b->model || !b->model->root.bytes || b->model->root.size < 0x17d0 || !b->model->enemy_entry ||
+      !gh_enemy_entry_model_has_registered_resource(b->model))
+    return 0;
+  const gh_enemy_entry *entry = b->model->enemy_entry;
+  const gh_object_view *r = &entry->resource;
+  const uint8_t *p = b->model->root.bytes;
+  if (half(p + 0x2f4) != 0xd01 || p[0x2f6] > 1 || p[0x2f7] || p[0x17c3] > 1 || start || blend != 10 ||
+      flags != 2u * p[0x17c3] || !isfinite(scalar(p + 0x17cc)) || b->work != entry->b.work ||
+      b->resource != r->bytes || !r->file_extent_known || r->file_extent > r->size ||
+      b->resource_bytes != r->file_extent || b->borrowed_resource_owner || b->borrowed_resource_entry ||
+      b->borrowed_resource_pools || b->borrowed_resource_handle || b->borrowed_resource_snapshot_known)
+    return 0;
+  if (!p[0x2f6]) {
+    const unsigned row = gh_enemy_ordinary_rise_row(half(p + 0x3ac), scalar(p + 0x17cc));
+    return row && span(r->file_extent, row, 8) && motion == rd(r->bytes + row) &&
+           candidate == rd(r->bytes + row + 4);
+  }
+  const gh_actor_motion *m = b->model->motion_owner;
+  return gh_actor_motion_matches_enemy_call(entry, m, 2, release_previous, start) &&
+         m->motion.offset == motion && m->sequence_offset == candidate && m->blend_frames == blend &&
+         m->flags == flags && bound_resource_rows(m, 0x358, 0x368);
+}
+
 /* Shared original MD1 reaction C1 capability. Take/Move own the hit
  * ledger, row draw and phase transition;157568 consumes the registered
  * skeleton, issued pair and mirror. Do not require an obsolete attack
@@ -1502,16 +1533,17 @@ static int registered_arena_md1_reaction_parameters(const gh_actor_motion_bindin
   } else {
     if (start || flags != mirror)
       return 0;
-    if (action == 0x701 && variant <= 1 && phase <= 1 && blend == 5)
-      row = limit = (variant ^ p[0x17c3]) ? 0x5e8u : 0x5e0u;
-    else if (action == 0x901 && !variant && ((!phase && blend == 3) || (phase == 2 && !blend)))
+    if (action == 0x701 && variant <= 1 && phase <= 1 && blend == 5) {
+      const gh_enemy_entry *e = b->model->enemy_entry;
+      row = limit = gh_enemy_fall_row_00253de8(e->b.boot_elf, e->b.boot_elf_bytes, rd(p + 0x564), variant,
+                                               p[0x17c3], NULL);
+    } else if (action == 0x901 && !variant && ((!phase && blend == 3) || (phase == 2 && !blend)))
       row = limit = phase ? 0x5d8u : 0x5d0u;
     else if (action == 0xa01 && !variant && ((!phase && blend == 3) || (phase == 2 && !blend)))
       row = limit = phase ? 0x630u : 0x628u;
-    else if (action == 0xd01 && !variant && phase <= 1 && blend == 10) {
-      row = 0x358;
-      limit = 0x368;
-    } else if (action == 0x1401 && !variant && phase <= 1 && blend == 3)
+    else if (action == 0xd01 && !variant && phase <= 1 && blend == 10)
+      return ordinary_rise_parameters(b, motion, candidate, start, blend, flags, 1);
+    else if (action == 0x1401 && !variant && phase <= 1 && blend == 3)
       row = limit = (half(p + 0x3ac) & 0x200u) ? 0x618u : 0x620u;
     else if (action == 0x301 && variant <= 1 && ((!phase && blend == 2) || (phase == 2 && blend == 5))) {
       row = phase ? 0x560u : 0x548u;
@@ -2068,6 +2100,22 @@ static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion
  return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+(rank==5?8:4));
 }
 
+/* Validate the same links that 157568 will consume before a new
+ * mirrored call is allowed to release the previous animation. */
+static int motion_part_links_valid(const gh_actor_model *model)
+{
+  if (!model || !model->part_count || model->part_count > sizeof(model->parts) / sizeof(model->parts[0]) ||
+      model->part_count != model->parts_allocated)
+    return 0;
+  for (unsigned i = 0; i < model->part_count; ++i) {
+    const gh_actor_part *part = &model->parts[i];
+    if (!part->bytes || !part->alias_d0 ||
+        (!part->mirror_is_self && part->mirror >= 0 && (unsigned)part->mirror >= model->part_count))
+      return 0;
+  }
+  return 1;
+}
+
 /* 157568 and158328 consume the selected skeleton and mirror bit, not AI mode.
  * Keep this capability on registered own-resource MD0/MD1/MD2 skeletons;
  * original callers retain row/start/blend selection and SEQ consumers. */
@@ -2203,11 +2251,7 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
  /* The arena resource check already resolved the issued MD2 script. */
  if(!arena&&(gh_enemy_bundle_find(b->resource,b->resource_bytes,"MD",occurrence,&md)||
     md.bytes!=model->script.bytes||md.size!=model->script.size))return 0;
- for(unsigned i=0;i<model->part_count;++i){
-  const gh_actor_part *part=&model->parts[i];
-  if(!part->bytes||!part->alias_d0||(!part->mirror_is_self&&part->mirror>=0&&
-     (unsigned)part->mirror>=model->part_count))return 0;
- }
+ if(!motion_part_links_valid(model))return 0;
  gh_motion_view view;
  return !gh_motion_open_mtb3(b->resource,b->resource_bytes,motion,&view)&&
     (candidate==SIZE_MAX||span(b->resource_bytes,candidate,4));
@@ -3182,6 +3226,12 @@ static int r703_em1f_attack_parameters(const gh_actor_motion_bindings *b, size_t
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
 size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
+  /* An ordinary MD1 rise is a claimed call domain, not a successful
+   * optional backend. A bad row/receipt must not reach the zero-flag
+   * generic capability at the end of this function. */
+  if (b && b->model && b->model->root.bytes && b->model->root.size > 0x2f7 &&
+      half(b->model->root.bytes + 0x2f4) == 0xd01 && registered_arena_md1_resource(b))
+    return registered_arena_md1_reaction_parameters(b, motion, candidate, start, blend, flags);
   /* 214BD8 supplies a paired motion and sequence. For this owner a
    * different motion must not fall through to the zero-flag backend. */
   if (b && b->model && b->model->root.bytes && b->model->root.size >= 0x1978 &&
@@ -3215,7 +3265,8 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
           if (motion == rd(pair) || candidate == rd(pair + 4) ||
               (!plan.fixed_sequence && candidate == rd(pair + 8)))
             return !start && blend == 10 && flags == 2u * p[0x17c3] && p[0x2f7] == (label == 0x2354e4) &&
-                   gh_enemy_grab_pair(b->resource, b->resource_bytes, motion, candidate, plan);
+                   gh_enemy_grab_pair(b->resource, b->resource_bytes, motion, candidate, plan) &&
+                   (!flags || motion_part_links_valid(b->model));
         }
       }
     }
@@ -3319,9 +3370,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
              rd(b->resource + 0x664) == candidate;
     if (half(p + 0x2f4) == 0xd01 && !p[0x2f7] && p[0x2f6] <= 1 && rd(p + 0x17b4) == 20 &&
         rd(p + 0x17ac) == (uint32_t)half(p + 0x54a) + 20u) {
-      const size_t row = !(half(p + 0x3ac) & 0x200u) ? 0x360 : scalar(p + 0x17cc) > 0 ? 0x358 : 0x368;
-      return flags == 2u * p[0x17c3] && rd(b->resource + row) == motion &&
-             rd(b->resource + row + 4) == candidate;
+      return ordinary_rise_parameters(b, motion, candidate, start, blend, flags, 1);
     }
   }
   if (!start && blend == 3 && gh_r200_square_resource(b)) {
@@ -4268,8 +4317,9 @@ if(gh_r500_em0e_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (!start && blend == 5 && root && b->model->root.size > 0x17c3 && half(root + 0x2f4) == 0x701 &&
      root[0x2f6] <= 1 && root[0x2f7] <= 1 && root[0x17c3] <= 1 && flags == 2u * root[0x17c3] &&
      !rd(root + 0x6ec)) {
-   const size_t row = (root[0x2f7] ^ root[0x17c3]) ? 0x5e8u : 0x5e0u;
-   if (registered_transform_row(b, row, motion, candidate))
+   const gh_enemy_entry *e = b->model->enemy_entry;
+   const size_t row = e ? gh_enemy_fall_row_00253de8(e->b.boot_elf,e->b.boot_elf_bytes,rd(root+0x564),root[0x2f7],root[0x17c3],NULL) : 0;
+   if ((row == 0x5e0 || row == 0x5e8) && registered_transform_row(b, row, motion, candidate))
      return 1;
  }
  if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&root[0x17c3]==1&&
@@ -4366,11 +4416,10 @@ if(gh_r500_em0e_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(root&&b->model->root.size>=0x17d0&&rd(root+0x2f4)==0xd01&&
     gh_enemy_entry_model_is_r103_balcony(b->model)&&half(root+0x3ac)==0x218&&
     (rd(root+0x16d0)&0x80u)&&scalar(root+0x17cc)>0)
-    return !start&&blend==10&&root[0x17c3]<=1&&flags==2u*root[0x17c3]&&
-       !rd(root+0x6ec)&&registered_balcony_resource(b,0x360)&&isfinite(scalar(root+0x17cc))&&
+    return !rd(root+0x6ec)&&registered_balcony_resource(b,0x360)&&
        half(root+0x54a)&&rd(root+0x17b4)==12&&rd(root+0x17ac)==half(root+0x54a)+12u&&
        rd(root+0x17ac)<=half(root+0x548)&&
-       motion==rd(b->resource+0x358)&&candidate==rd(b->resource+0x35c);
+       ordinary_rise_parameters(b,motion,candidate,start,blend,flags,1);
  /* The activation pulse and both kicks can enter 24E980.
   * Validate the retained loss before generic bit 40 admission. */
  if(root&&b->model->root.size>0x17c3&&rd(root+0x2f4)==0x20101&&

@@ -125,6 +125,7 @@
 #include "game_actor_motion_r806_melee.h"
 #include "game_enemy_late_death.h"
 #include "game_enemy_ems.h"
+#include "game_enemy_fall.h"
 #include "game_enemy_recovery_rows.h"
 #include "game_enemy_high_attack.h"
 #include "game_enemy_hit_reaction.h"
@@ -9495,9 +9496,7 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+offset),word(resource->bytes+offset+4),
                 /*2146C4 raw t1=0 also releases the R702 unarmed201 turn. */
-                0,5,p[0x17c3]?2:0,gh_r600_reinforcement_binding(&motion->b)||gh_r702_plain_binding(&motion->b)||
-                    equipped_selector_hand(s,p) ||
-                    (!r104&&word(p+0x564)!=0x201&&word(p+0x564)!=0x252&&!gh_r500_em0e_resource(&motion->b)));
+                0,5,p[0x17c3]?2:0,turn_releases_previous(s,p));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

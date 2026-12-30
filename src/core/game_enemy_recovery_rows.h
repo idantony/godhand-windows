@@ -2,6 +2,16 @@
 #define GH_GAME_ENEMY_RECOVERY_ROWS_H
 #include <stdint.h>
 #include <string.h>
+#include <math.h>
+
+/* 257D34's preliminary unarmed get-up row. Special dispatches may
+ * replace this row before binding; an active C1 never reselects it. */
+static inline unsigned gh_enemy_ordinary_rise_row(unsigned sequence_flags, float timer)
+{
+  if (!isfinite(timer))
+    return 0;
+  return !(sequence_flags & 0x200u) ? 0x360u : timer > 0 ? 0x358u : 0x368u;
+}
 
 struct gh_actor_motion;
 /* 257E90 retains the issued pair after Take replaces the live state. */

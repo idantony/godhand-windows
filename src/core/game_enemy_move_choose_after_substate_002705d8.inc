@@ -915,6 +915,48 @@ static int issued_default_grab_end(const gh_enemy202_move *s, const uint8_t *p)
          r702_issued_attack_ended_sample(s->runtime.motion, p);
 }
 
+/* Use the same release policy at C1 issue and return. At the end of
+ * a multi-frame turn the temporary opening call no longer exists. */
+static int turn_releases_previous(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion_bindings *b = &s->enemy->motion.motion.b;
+  const gh_enemy_entry *entry = &s->enemy->entry;
+  const unsigned dep = word(p + 0x564);
+  return gh_r600_reinforcement_binding(b) || gh_r702_plain_binding(b) || equipped_selector_hand(s, p) ||
+         (dep != 0x201 && dep != 0x252 && !gh_r500_em0e_resource(b) &&
+          !gh_enemy203_is_r104_entry(&entry->request, entry->b.work->room));
+}
+
+/* Original214700 follows the completed214298 sample and a zero return
+ * from262AA8. Its own released turn directory is independent of placement.
+ * Release-skipping, equipped and borrowed-resource turns retain their callers. */
+static int ordinary_turn_end_call(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !p || !s->enemy || s->pending_ai_pc != 0x214298 || s->substate67_stage != 60)
+    return 0;
+  const gh_actor_motion *m = &s->enemy->motion.motion;
+  return turn_releases_previous(s, p) && !m->b.borrowed_resource_owner && !m->b.borrowed_resource_entry &&
+         !m->b.borrowed_resource_pools && !m->b.borrowed_resource_handle &&
+         !m->b.borrowed_resource_snapshot_known && !gh_enemy_timers_weapon_kind(&s->enemy->timers) &&
+         !word(p + 0x6ec);
+}
+
+static int issued_ordinary_turn_end(const gh_enemy202_move *s, const uint8_t *p)
+{
+  /* The card carrier's pending reaction still has its own continuation.
+   * Do not feed it through the zero-pending return. */
+  if (half(p + 0x2f4) != 0x800 || p[0x2f6] != 1 || p[0x2f7] > 1 || p[0x17c3] > 1 || p[0x1864] > 1 ||
+      (word(p + 0x564) == 0x227 && p[0x1864]) || s->runtime.entry != &s->enemy->entry ||
+      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
+      s->runtime.entry->object.view.bytes != p || !positive_hp(p) || !registered_empty_hand(s, p) ||
+      s->enemy->timers.loose || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s) || !completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]))
+    return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  return gh_enemy_bound_turn_row(&m->b, m->motion.offset, m->sequence_offset) &&
+         gh_actor_motion_ended_sample(m) && completed_interval_track(m, p, NULL, 0);
+}
+
 static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, uint8_t *p,
                                                           enemy_choice_source source)
 {
@@ -951,6 +993,11 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
     }
     if (s->substate67_stage == 106 && sidestep_choice_owner(s, p))
       return choose_action_00270668(s, p);
+    if (source == RETURN_OTHER && ordinary_turn_end_call(s, p)) {
+      if (!issued_ordinary_turn_end(s, p))
+        return stop(s, 0x2705d8, GH_ACTOR_MOTION_UNSUPPORTED);
+      return choose_action_00270668(s, p);
+    }
     const int melee = s->pending_ai_pc == 0x21a538;
     const int melee_return = melee && s->substate67_stage == 166;
     const int ended_melee = melee_return && s->state71_exit && word(p + 0x2f4) == 0x11500u;
@@ -1719,18 +1766,6 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
         gh_enemy_mixed_matches_runtime(&enemy->entry.request, 0x803, dependency) &&
         registered_stage6_owner(s, p) && completed_registered_motion_call(s, 0, 10, 0) &&
         bound_recovery_row(s, 0x35d4);
-    /*214700 returns an ended turn to the same2705D8 selector.
-     * The issued C1, native owner and end sample survive until that call. */
-    const int r203_turn_end =
-        dependency == 0x20b && s->pending_ai_pc == 0x214298 && s->substate67_stage == 60 && mode == 0x800 &&
-        p[0x2f6] == 1 && p[0x2f7] <= 1 && gh_actor_motion_r203_em0b_owner(&return_motion->b) &&
-        registered_motion(&s->runtime) && registered_own_motion_resource(s) && !word(p + 0x6ec) &&
-        !enemy->timers.held && !enemy->timers.loose && !enemy->timers.room_weapon_handle &&
-        p[0x17c3] <= 1 && completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
-        (bound_recovery_row(s, 0x85c) || bound_recovery_row(s, 0x864)) &&
-        return_motion->motion.frames == 31 && p[0x436] == 1 && !return_motion->step_stage &&
-        !return_motion->sequence_stage && !return_motion->sequence_pending &&
-        return_motion->sequence_time >= return_motion->motion.frames - 1;
     const int r203_step_end=dependency==0x20b&&s->pending_ai_pc==0x2147d0&&
         s->substate67_stage==106&&mode==0x900&&p[0x2f6]==1&&p[0x2f7]<2&&
         gh_actor_motion_r203_em0b_owner(&return_motion->b)&&
@@ -2008,7 +2043,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
           p[0x436] == 1 && return_motion->sequence_time >= return_motion->motion.frames - 1 &&
           completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3])) &&
         !r702_armed_creep_return && !r702_armed_step_return && !r702_armed_walk_return && !r203_step_end &&
-        !r203_turn_end && !mixed_walk_end &&
+        !mixed_walk_end &&
         !(s->substate67_stage == 106 && (r206_initial_step(s, p) || r203_shield_step(s, p))) &&
         !later_wait_end && !em08_attack_end && !em0b_attack_end && !r702_far59_end &&
         !r302_reinforcement_attack_end && !r403_follow_return && !exchanged_entry && !street_home &&
@@ -2108,11 +2143,6 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
           (s->pending_ai_pc == 0x214298 &&
            (s->substate67_stage == 56 || s->substate67_stage == 59 || s->substate67_stage == 61) &&
            r301_em0c_creep_turn_owner(s, p, 0x800, 1))) &&
-        /*2146F0's real262AA8 may return zero at the ended turn.
-         * The following214700 calls2705D8 at persistent stage60. */
-        !(s->pending_ai_pc == 0x214298 && s->substate67_stage == 60 && mode == 0x800 && p[0x2f6] == 1 &&
-          p[0x2f7] <= 1 && r301_em0c_creep_turn_owner(s, p, 0x800, 1) &&
-          card_attack_ended(return_motion, p, 31, 0) && completed_interval_sample(return_motion, p, 0)) &&
         !registered_walk_return_owner(s, p) &&
         !((original_em65_attack_owner(s, p, 1) ||
            (word(p + 0x2f4) == 0x11500u && r700_native15_owner(s, p, 1))) &&

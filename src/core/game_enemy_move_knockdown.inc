@@ -142,7 +142,9 @@ static int registered_transform_fall(const gh_enemy202_move *s,const uint8_t *p)
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
   const unsigned flags = 2u * p[0x17c3];
-  const unsigned row = (p[0x2f7] ^ p[0x17c3]) ? 0x5e8u : 0x5e0u;
+  const unsigned row = gh_enemy_fall_row_00253de8(s->elf,s->elf_bytes,word(p+0x564),p[0x2f7],p[0x17c3],NULL);
+  if (row != 0x5e0 && row != 0x5e8)
+    return 0;
   if (s->state1_phase == 7 && s->substate67_motion.active)
     return s->reaction_resource_offset == row &&
            gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, row,
@@ -272,9 +274,9 @@ static int registered_arena_md2_lethal_fall(const gh_enemy202_move *s,const uint
     !gh_effect_registered_em0a_charge_owner(m->b.model,&e->object.view)||
     invalid_registered_motion_witness(s)||!same_wait_resource(s,e))return 0;
  const uint8_t *descriptor=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
- const uint8_t *back=elf_span(s->elf,s->elf_bytes,0x4404f4,4);
+ int voice;
  if(!descriptor||half(descriptor)||half(descriptor+2)!=0xffff||word(descriptor+4)!=0x253de8||
-    !back||word(back)!=0x254090)return 0;
+    gh_enemy_fall_row_00253de8(s->elf,s->elf_bytes,word(p+0x564),0,1,&voice)!=0xac4||voice)return 0;
  /* Phase1 never re-reads the first Take. A later 20A524 may replace
   * 17AC with zero while the same AC4 keeps playing; its completed C1
   * remains the authority after binding, including the direct-cue retry. */
@@ -342,10 +344,10 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
           return 0;
     }
     const uint8_t *descriptor=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
-    const uint8_t *front=elf_span(s->elf,s->elf_bytes,0x440314,4);
-    const uint8_t *back=elf_span(s->elf,s->elf_bytes,0x4404f4,4);
+    int voice;
     if(!descriptor||half(descriptor)||half(descriptor+2)!=0xffff||word(descriptor+4)!=0x253de8||
-       !front||word(front)!=0x253f14||!back||word(back)!=0x254090)return 0;
+       gh_enemy_fall_row_00253de8(s->elf,s->elf_bytes,word(p+0x564),0,mirrored,&voice)!=
+       (mirrored?0xac4u:0xabcu)||voice)return 0;
     if(!p[0x2f6]){
         const gh_title_player_view *source=NULL;
         /* 28FB88 clamps HP at zero but preserves the full selected
@@ -562,9 +564,9 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
         (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
     const unsigned mirror=p[0x17c3],row=mirror?0x5e8:0x5e0;
-    const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,mirror?0x440568:0x440388,4);
-    if((half(p+0x2f4)!=0x701&&!selected)||p[0x2f6]>1||!leaf||
-       word(leaf)!=(mirror?0x254080:0x253f04)||entry->resource.file_extent<row+8u)return 0;
+    if((half(p+0x2f4)!=0x701&&!selected)||p[0x2f6]>1||
+       gh_enemy_fall_row_00253de8(s->elf,s->elf_bytes,word(p+0x564),0,mirror,NULL)!=row||
+       entry->resource.file_extent<row+8u)return 0;
     if(selected||p[0x2f6])return registered_default_fall_call(s,p);
     if(s->state1_phase>=7&&s->state1_phase<=16){
         const float timer=number(word(p+0x17cc));
@@ -681,9 +683,8 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
        !(gh_twin_live_fall_damage(p)||gh_twin_lethal_fall_damage(p)))return 0;
     const unsigned mirror=p[0x17c3],row=mirror?0x5e8:0x5e0,flags=mirror?2:0;
     const uint8_t *desc=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
-    const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,(mirror?0x44051c:0x44033c)+4u*stamp,4);
     if(!desc||half(desc)||half(desc+2)!=0xffff||word(desc+4)!=0x253de8||
-       !leaf||word(leaf)!=(mirror?0x254080:0x253f04))return 0;
+       gh_enemy_fall_row_00253de8(s->elf,s->elf_bytes,word(p+0x564),0,mirror,NULL)!=row)return 0;
     if(p[0x2f6]||(s->state1_phase>=8&&s->state1_phase<=16))
         return bound_recovery_row(s,row)&&completed_registered_motion_call(s,0,5,flags);
     const gh_actor_motion_call *call=&s->substate67_motion;
@@ -936,12 +937,17 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
                 return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
             put(p+0x104,bits(angle));
         }
-        s->reaction_resource_offset=em65?0x3818:md3?(side?0xf04:0xefc):r103_arena_em0a(entry)||em03||registered?(side?0xac4:0xabc):
-            (side?0x5e8:0x5e0);
-        s->state1_phase=em03?17:7;
+        /* Decide once. Voice, release and effect retries resume after this
+         * lookup, even when both sides use the same animation. */
+        int voice;
+        s->reaction_resource_offset =
+            gh_enemy_fall_row_00253de8(s->elf, s->elf_bytes, word(p + 0x564), p[0x2f7], p[0x17c3], &voice);
+        if (!s->reaction_resource_offset)
+          return stop(s, side ? 0x254078 : 0x253efc, GH_ACTOR_MOTION_UNSUPPORTED);
+        s->state1_phase = voice ? 17 : 7;
     }
     if(s->state1_phase==17){
-        /* The original dep0250 jump-table branches submit a voice before the clip. */
+        /* 253F24 and 2540A0 issue a local voice before binding. */
         if(!motion->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_motion_sound_request request={.model=motion->b.model,.actor=actor,
             .bank=1,.program=(int16_t)(word(p+0x424)+0x23)};
@@ -1701,8 +1707,8 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
                t->room_weapon_stage||t->room_weapon_handle||t->room_weapon_factory))))
                 return stop(s,0x257d34,GH_ACTOR_MOTION_UNSUPPORTED);
             const float timer=number(word(p+0x17cc));
-            if(!isfinite(timer))return stop(s,0x26f1d8,GH_ACTOR_MOTION_UNSUPPORTED);
-            unsigned row=!(half(p+0x3ac)&0x200u)?0x360:timer>0?0x358:0x368;
+            unsigned row=gh_enemy_ordinary_rise_row(half(p+0x3ac),timer);
+            if(!row)return stop(s,0x26f1d8,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 257D30 replaces the preliminary row for a held +6EC object. */
             if(pickup)row=(half(p+0x3ac)&0x200u)?0x7a4:0x7ac;
              else if(om307_getup)row=gh_r100_om307_getup_row(&motion->b);

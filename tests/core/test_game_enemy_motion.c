@@ -10,6 +10,7 @@
 #include "game_enemy_move.h"
 #include "game_enemy_front_reaction.h"
 #include "game_enemy_guard_motion.h"
+#include "game_enemy_fall.h"
 #include "game_enemy_attack_choice.h"
 #include "game_enemy_stun_choice.h"
 #include "game_enemy_wait_choice.h"
@@ -2847,6 +2848,61 @@ static void check_counter_pressure(const uint8_t *elf, size_t bytes)
       "PASS original D140 real effect/rank tables, byte counter wrap/saturation, threshold edges, rear second draw and full MT/actor parity");
 }
 
+/* Representative 253DE8 paths from the supplied ELF's two dispatch
+ * tables; no room, placement, HP or live sound device is involved. */
+static void check_fall_dispatch(const uint8_t *elf, size_t bytes)
+{
+  static const struct {
+    uint32_t dependency, target[2];
+    unsigned row[2], voice;
+  } cases[] = {
+      {0x214, {0x253f04, 0x254080}, {0x5e0, 0x5e8}, 0}, {0x205, {0x253fbc, 0x254138}, {0x1750, 0x1758}, 0},
+      {0x20f, {0x253fac, 0x254128}, {0xefc, 0xf04}, 0}, {0x20a, {0x253f14, 0x254090}, {0xabc, 0xac4}, 0},
+      {0x260, {0x253f7c, 0x2540f8}, {0xabc, 0xac4}, 0}, {0x250, {0x253f24, 0x2540a0}, {0xabc, 0xac4}, 1},
+      {0x251, {0x253f24, 0x2540a0}, {0xabc, 0xac4}, 1}, {0x265, {0x253f9c, 0x254118}, {0x3818, 0x3818}, 0}};
+  for (unsigned i = 0; i < sizeof(cases) / sizeof(*cases); ++i) {
+    for (unsigned variant = 0; variant < 2; ++variant)
+      for (unsigned mirror = 0; mirror < 2; ++mirror) {
+        const unsigned side = variant ^ mirror;
+        const uint32_t table = side ? 0x4404e0u : 0x440300u;
+        const uint8_t *target = gh_elf_file_span(elf, bytes, table + 4 * (cases[i].dependency - 0x205u), 4);
+        C(target && gh_elf_le32(target) == cases[i].target[side]);
+        int voice = -1;
+        C(gh_enemy_fall_row_00253de8(elf, bytes, cases[i].dependency, variant, mirror, &voice) ==
+              cases[i].row[side] &&
+          voice == (int)cases[i].voice);
+      }
+  }
+  /* Unsigned index underflow and index117 both use the original default.
+   * They must still obey the mirror XOR and explicitly clear the voice. */
+  const uint32_t defaults[] = {0x200, 0x203, 0x27a};
+  for (unsigned i = 0; i < sizeof(defaults) / sizeof(*defaults); ++i)
+    for (unsigned mirror = 0; mirror < 2; ++mirror) {
+      int voice = -1;
+      C(gh_enemy_fall_row_00253de8(elf, bytes, defaults[i], 0, mirror, &voice) ==
+            (mirror ? 0x5e8u : 0x5e0u) &&
+        voice == 0);
+    }
+  int voice = -1;
+  C(!gh_enemy_fall_row_00253de8(elf, bytes, 0x214, 2, 0, &voice));
+  C(!gh_enemy_fall_row_00253de8(elf, bytes, 0x214, 0, 2, &voice));
+  C(!gh_enemy_fall_row_00253de8(elf, 0, 0x20a, 0, 0, &voice));
+  const uint8_t *whole = gh_elf_file_span(elf, bytes, 0x440300, 0x75u * 4);
+  C(whole);
+  C(!gh_enemy_fall_row_00253de8(elf, (size_t)(whole - elf) + 0x75u * 4 - 1, 0x20a, 0, 0, &voice));
+  uint8_t *copy = malloc(bytes);
+  C(copy);
+  for (unsigned side = 0; side < 2; ++side) {
+    memcpy(copy, elf, bytes);
+    uint8_t *target =
+        (uint8_t *)gh_elf_file_span(copy, bytes, (side ? 0x4404e0u : 0x440300u) + 4 * (0x20au - 0x205u), 4);
+    C(target);
+    word_at(target, 0xdeadbeecu);
+    C(!gh_enemy_fall_row_00253de8(copy, bytes, 0x20a, side, 0, &voice));
+  }
+  free(copy);
+}
+
 int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],argc==3?argv[2]:NULL);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));
  size_t core_n;uint8_t*core=load(d,"etc/core_usa.bin",&core_n);gh_bundle cb;gh_bundle_entry idd;C(!gh_bundle_open(core,core_n,&cb)&&!gh_id_find_language_data(&cb,&idd));gh_id_state*ids=calloc(1,sizeof(*ids));C(ids&&!gh_id_system_init_002acc70(ids,&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(ids,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));
@@ -2881,6 +2937,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  C(en);
  uint8_t *elf = malloc(en);
  C(elf && !gh_disc_read_boot_elf(d, 0, elf, en));
+ check_fall_dispatch(elf, en);
  check_combo_opening(elf, en);
  check_combo_repetitions(elf, en);
  check_pressure_and_wave_tables(elf, en);

@@ -284,8 +284,18 @@ static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
    !gh_actor_motion_parameters_supported(&m->b,mot,seq,0,3,2)&&
    !gh_actor_motion_parameters_supported(&m->b,mot,seq,0x3f800000,10,2)&&
    !gh_actor_motion_parameters_supported(&m->b,mot,seq,0,10,0x42));
-  if((melee||state==0x4b00||state==0x4500)&&word(r+row+4)!=word(r+row+8))
-   CHECK(!gh_actor_motion_parameters_supported(&m->b,mot,word(r+row+(high?4:8)),0,10,2));
+  if ((melee || state == 0x4b00 || state == 0x4500) && word(r + row + 4) != word(r + row + 8)) {
+    const size_t other_sequence = word(r + row + (high ? 4 : 8));
+    const gh_game_mt before_validation = init->random;
+    /* 2355A8 latches the ordinary SEQ in s1;2355B0..2355C0 can
+    * replace it for level5.235658 then passes that selected s1 to
+    * 2A8578. The playback capability accepts either authored grab
+    * column; the real selector/retry assertions below still require
+    * this invocation's exact rank-selected candidate. */
+    const int supported = gh_actor_motion_parameters_supported(&m->b, mot, other_sequence, 0, 10, 2);
+    CHECK(state == 0x4b00 ? supported : !supported);
+    CHECK(!memcmp(&before_validation, &init->random, sizeof(before_validation)));
+  }
   if((state&0xffffu)==0x0900&&state!=0x02000900){
    const size_t other=row==0x84c?0x854:0x84c;
    CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+other),word(r+other+4),0,10,2));
