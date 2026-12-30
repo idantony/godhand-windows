@@ -6,6 +6,7 @@
 #include "game_effect_release.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_move.h"
+#include "game_enemy_wait_choice.h"
 #include "game_actor_motion_call.h"
 #include "game_actor_motion_ik.h"
 #include <math.h>
@@ -1005,6 +1006,145 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
      motion->original_call.candidate_offset--;
      C(gh_enemy_equipped_locomotion_choice(&choice, p) &&
        !memcmp(&before_choice, &init->random, sizeof(before_choice)));
+     if (!approach && i == 1) {
+       gh_game_title_player wait_player = {0};
+       int present = 0;
+       C(!gh_game_player_construct_00312f00(&wait_player, &pools, &work, &present) && present);
+       put(wait_player.view.bytes + 0x548, 0x00640064);
+       memcpy(wait_player.view.alias_f0, actor->view.alias_f0, 12);
+       const float *saved_rate = armed->b.canonical_rate;
+       for (unsigned six_c = 0; six_c < 2; six_c++) {
+         const uint32_t wait_pc = six_c ? 0x23c620u : 0x23b968u;
+         put(p + 0x2f4, six_c ? 0x6c00u : 0x6b00u);
+         put(p + 0x16d4, 0);
+         put(p + 0x5a8, 0x3f800000);
+         gh_enemy_wait_plan plan = {0};
+         C(gh_enemy_wait_plan_for(elf, elf_bytes, word(p + 0x564), six_c, 0, word(p + 0x16d4), &plan) &&
+           !plan.frame_byte && !plan.child_slot);
+         gh_game_mt expected_random = init->random;
+         uint32_t first = 0, second = 0;
+         if (plan.count > 1) {
+           C(!gh_game_mt_next_0030f348(&expected_random, &first));
+           if (plan.gate && (first & 1u))
+             C(!gh_game_mt_next_0030f348(&expected_random, &second));
+         }
+         const gh_game_mt before_wait = init->random;
+         uint8_t *before_raw = malloc(actor->view.size);
+         C(before_raw);
+         memcpy(before_raw, p, actor->view.size);
+         const gh_actor_motion before_motion = *motion;
+         /* Every invalid native hand must stop before the table's draw. */
+         for (unsigned bad = 0; bad < 3; bad++) {
+           const unsigned attach = runtime->attach_stage;
+           gh_actor_model *parent = runtime->parent_model;
+           if (bad == 0)
+             runtime->weapon->resource.source.generation++;
+           if (bad == 1)
+             runtime->attach_stage = 4;
+           if (bad == 2)
+             runtime->parent_model = NULL;
+           gh_enemy202_move denied = {.stage = 10, .pending_ai_pc = wait_pc};
+           C(gh_enemy202_move_00208be0(&denied, armed, &wait_player.view, elf, elf_bytes) ==
+                 GH_ACTOR_MOTION_UNSUPPORTED &&
+             denied.frontier == wait_pc && !denied.substate67_motion.active &&
+             !memcmp(before_raw, p, actor->view.size) &&
+             !memcmp(&before_motion, motion, sizeof(before_motion)) &&
+             !memcmp(&before_wait, &init->random, sizeof(before_wait)));
+           runtime->weapon->resource = weapon_resource;
+           runtime->attach_stage = attach;
+           runtime->parent_model = parent;
+         }
+         armed->b.canonical_rate = NULL;
+         gh_enemy202_move wait = {.stage = 10, .pending_ai_pc = wait_pc};
+         C(gh_enemy202_move_00208be0(&wait, armed, &wait_player.view, elf, elf_bytes) ==
+               GH_ACTOR_MOTION_UNSUPPORTED &&
+           wait.frontier == 0x157c18 && wait.substate67_stage == 104 &&
+           wait.substate67_phase == (six_c ? 0x6cu : 0x6bu) && wait.reaction_resource_offset == 0x3e4 &&
+           wait.substate67_motion.complete && motion->original_call.complete &&
+           motion->original_call.release_previous && motion->motion.offset == word(r + 0x3e4) &&
+           motion->sequence_offset == word(r + 0x3e8) && !motion->start_frame_bits &&
+           motion->blend_frames == 10 && motion->flags == 2u * mirror && p[0x2f6] == 1 &&
+           !memcmp(&expected_random, &init->random, sizeof(expected_random)));
+         memcpy(before_raw, p, actor->view.size);
+         const gh_actor_motion paused = *motion;
+         for (unsigned retry = 0; retry < 2; retry++)
+           C(gh_enemy202_move_00208be0(&wait, armed, &wait_player.view, elf, elf_bytes) ==
+                 GH_ACTOR_MOTION_UNSUPPORTED &&
+             wait.frontier == 0x157c18 && wait.substate67_stage == 104 &&
+             !memcmp(before_raw, p, actor->view.size) && !memcmp(&paused, motion, sizeof(paused)) &&
+             !memcmp(&expected_random, &init->random, sizeof(expected_random)));
+         /* Recheck ownership on a pending call too; no extra selection occurs. */
+         runtime->weapon->resource.source.generation++;
+         C(gh_enemy202_move_00208be0(&wait, armed, &wait_player.view, elf, elf_bytes) ==
+               GH_ACTOR_MOTION_UNSUPPORTED &&
+           wait.frontier == wait_pc && !memcmp(before_raw, p, actor->view.size) &&
+           !memcmp(&paused, motion, sizeof(paused)) &&
+           !memcmp(&expected_random, &init->random, sizeof(expected_random)));
+         runtime->weapon->resource = weapon_resource;
+         armed->b.canonical_rate = saved_rate;
+         const uint32_t before_endpoint = word(p + 0x430);
+         (void)gh_enemy202_move_00208be0(&wait, armed, &wait_player.view, elf, elf_bytes);
+         int ended_wait = 0;
+         C(wait.substate67_stage != 104 && word(p + 0x430) != before_endpoint &&
+           gh_actor_motion_completed_sample(motion, &ended_wait) &&
+           motion->motion.offset == word(r + 0x3e4) && motion->sequence_offset == word(r + 0x3e8) &&
+           wait.substate67_phase == (six_c ? 0x6cu : 0x6bu));
+         /* Restore the isolated wait experiment before the next selector test. */
+         init->random = before_wait;
+         free(before_raw);
+       }
+       /* The preceding waits really issued 3E4. Start two new destinations
+        * from different original tables with the same attached lighter.
+        * Pause after 2193B0 and resume through the retained activation. */
+       for (unsigned pass = 0; pass < 2; ++pass) {
+         put(p + 0x2f4, 0x1300);
+         put(p + 0x16c4, pass ? 1 : 6);
+         put(p + 0x16c0, 0x42000000);
+         put(p + 0x5a8, 0x3f800000);
+         memcpy(p + 0x16a0, actor->view.alias_f0, 12);
+         memcpy(p + 0x16b0, actor->view.alias_f0, 12);
+         put(p + 0x104, 0);
+         armed->b.canonical_rate = NULL;
+         gh_enemy202_move walk = {.stage = 10, .pending_ai_pc = 0x20fa64};
+         const gh_actor_motion_status result =
+             gh_enemy202_move_00208be0(&walk, armed, &wait_player.view, elf, elf_bytes);
+         if (walk.frontier != 0x157c18)
+           fprintf(stderr, "Held destination pass%u rc%u pc%X ai%X stage%u state%X dep%X\n", pass, result,
+                   walk.frontier, walk.pending_ai_pc, walk.substate67_stage, word(p + 0x2f4),
+                   word(p + 0x564));
+         C(result == GH_ACTOR_MOTION_UNSUPPORTED && walk.frontier == 0x157c18 &&
+           walk.pending_ai_pc == 0x218c48 && walk.substate67_stage == 96 &&
+           walk.substate67_motion.complete && motion->original_call.complete &&
+           motion->original_call.release_previous && motion->motion.offset == word(r + 0x4f4) &&
+           motion->sequence_offset == word(r + 0x4f8) && motion->blend_frames == 10 &&
+           motion->flags == 2u * mirror && word(p + 0x5f0) == 90);
+         const gh_game_mt paused_random = init->random;
+         const uint32_t t = word(p + 0x430);
+         for (unsigned bad = 0; bad < 2; ++bad) {
+           if (bad)
+             motion->original_call.candidate_offset++;
+           else
+             runtime->weapon->resource.source.generation++;
+           C(gh_enemy202_move_00208be0(&walk, armed, &wait_player.view, elf, elf_bytes) ==
+                 GH_ACTOR_MOTION_UNSUPPORTED &&
+             walk.frontier == (bad ? 0x218c48u : 0x219360u) && walk.substate67_stage == 96 &&
+             word(p + 0x430) == t && !memcmp(&init->random, &paused_random, sizeof(paused_random)));
+           if (bad)
+             motion->original_call.candidate_offset--;
+           else
+             runtime->weapon->resource = weapon_resource;
+         }
+         armed->b.canonical_rate = saved_rate;
+         (void)gh_enemy202_move_00208be0(&walk, armed, &wait_player.view, elf, elf_bytes);
+         int ended_walk = 0;
+         C(walk.substate67_stage != 96 && word(p + 0x430) != t &&
+           gh_actor_motion_completed_sample(motion, &ended_walk) &&
+           motion->motion.offset == word(r + 0x4f4) && motion->sequence_offset == word(r + 0x4f8));
+       }
+       armed->b.canonical_rate = saved_rate;
+       C(!gh_game_title_player_release(&wait_player));
+       init->random = before_choice;
+     }
      memcpy(p, saved, actor->view.size);
      for (unsigned j = 0; j < model->part_count; j++)
        memcpy(model->parts[j].bytes, parts + j * 0x220, 0x220);

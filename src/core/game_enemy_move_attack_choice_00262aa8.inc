@@ -13,6 +13,23 @@ typedef enum {
   CHOICE_CHASE_WRAP
 } choice_stride;
 
+/* 213A58 and 219360 overwrite both directory loads. The lighter has
+ * its own stride. Left-hand shields never enter this override. */
+static unsigned right_hand_stride_row(unsigned kind)
+{
+  return kind == 0x3b7 ? 0x4f4 : 0x4b8;
+}
+
+/* Classify before authenticating. A broken right-hand attachment must
+ * not silently fall back to the unarmed row or a placement exception. */
+static int needs_right_hand_check(const gh_enemy_timers *t)
+{
+  if (!t->held)
+    return 0;
+  const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(t);
+  return !held || !held->weapon || held->weapon->kind != 0x366;
+}
+
 static choice_stride issued_stride_for_hand(const gh_enemy202_move *s, const uint8_t *p, unsigned hand)
 {
   const unsigned pc = s->pending_ai_pc, stage = s->substate67_stage;
@@ -35,7 +52,7 @@ static choice_stride issued_stride_for_hand(const gh_enemy202_move *s, const uin
     /* The lighter replaces the ordinary stride. A shield on the
      * opposite hand does not change the approach clip. */
     /* 213A58 loads 4B8 for the right hand. Only 3B7 replaces it at 213A80. */
-    const size_t row = hand ? (hand == 0x3b7 ? 0x4f4 : 0x4b8)
+    const size_t row = hand ? right_hand_stride_row(hand)
                        : dep == 0x201 && gh_enemy_timers_weapon_kind(s->runtime.timers) == 0x3b7
                            ? 0x4f4
                            : gh_enemy_stride_row(dep, 0x600);

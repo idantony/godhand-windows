@@ -222,6 +222,108 @@ static void check_r104_wall(gh_disc *disc,gh_enemy_actor *old,const gh_title_pla
  check_r104_square_dead(enemy,player,elf,en);
  check_r104_short_square(enemy,player);
  check_r104_live_square_table(enemy,player);
+ /* Full native actor: a real23A950 sample must choose, finish its common
+  * tail, and let the original mode table run the resulting next action.
+  * Escape is a finite chooser input, not a forced next action or PC. */
+ {
+   uint8_t *restore = malloc(bytes);
+   C(restore);
+   memcpy(restore, p, bytes);
+   const gh_actor_motion restore_motion = *m;
+   const gh_game_mt restore_mt = init->random;
+   const bridge restore_release = release;
+   memcpy(p, saved, bytes);
+   *m = original;
+   model->motion_owner = m;
+   wr(p + 0x2f4, 0x01006600);
+   p[0x17c3] = 0;
+   wr(p + 0x6ec, 0);
+   wr(p + 0x16d0, 0x24200002);
+   wr(p + 0x16d4, 0x08001000);
+   wr(p + 0x1704, 0);
+   wr(p + 0x738, 0);
+   wr(p + 0x16c0, 0x3f800000);
+   wr(p + 0x1734, 0);
+   wr(p + 0x5a8, 0x3f800000);
+   em03_66_sound_probe through_sound = {.model = model};
+   gh_actor_motion_bindings through_bind = original.b;
+   through_bind.effect = release_effect;
+   through_bind.context = &release;
+   through_bind.sound = em03_66_sound;
+   through_bind.sound_context = &through_sound;
+   gh_actor_motion_call opening = {0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&opening, m, &through_bind, rd(data + 0xc20),
+                                                    rd(data + 0xc24), 0, 3, 0, 1) &&
+     !gh_actor_motion_call_step_002a8578(&opening) && opening.complete);
+   p[0x2f6] = 1;
+   int ended = 0;
+   for (unsigned frame = 0; frame < 160 && !ended; ++frame) {
+     uint32_t sample_pc = 0;
+     C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &sample_pc));
+   }
+   C(ended && gh_actor_motion_ended_sample(m));
+   /* The selector consumes no MT here. The ordinary pose tail advances
+   * the cloth spring exactly once according to its live flags. */
+   gh_game_mt choice_mt = init->random;
+   r104_wall_spring_mt(&choice_mt, p);
+   const unsigned sounds = through_sound.calls;
+   const uint32_t endpoint = rd(p + 0x430);
+   gh_enemy202_move through = {.stage = 10,
+                               .pending_ai_pc = 0x23a950,
+                               .substate67_stage = 203,
+                               .impact_bindings = fx,
+                               .reaction_resource_offset = 0xc20,
+                               .substate67_phase = 4};
+   C(!gh_enemy202_move_bind_opacity(&through, &opacity) &&
+     !gh_enemy204_move_bind_springs(&through, &cloth, &pivot));
+   gh_actor_motion_status through_rc = gh_enemy202_move_00208be0(&through, enemy, player, elf, en);
+   if (through_rc || !through.original_returned)
+     fprintf(stderr, "R10466_THROUGH choose rc%u pc%X stage%u state%X body%u endpoint%X/%X\n", through_rc,
+             through.frontier, through.substate67_stage, rd(p + 0x2f4), enemy->hitareas.created[0],
+             rd(p + 0x430), endpoint);
+   C(!through_rc && through.original_returned && rd(p + 0x2f4) == 0x1300 && rd(p + 0x430) == endpoint &&
+     through_sound.calls == sounds && !memcmp(&choice_mt, &init->random, sizeof(choice_mt)));
+   /*20FA64 reads3BF1C8 from the ELF using the action actually chosen.
+   * This starts at the mode-dispatch seam, not a fabricated218C48 PC. */
+   gh_enemy202_move next = {.stage = 10, .pending_ai_pc = 0x20fa64, .impact_bindings = fx};
+   C(!gh_enemy202_move_bind_opacity(&next, &opacity) &&
+     !gh_enemy204_move_bind_springs(&next, &cloth, &pivot));
+   gh_actor_motion_status next_rc = gh_enemy202_move_00208be0(&next, enemy, player, elf, en);
+   if (next_rc || !next.original_returned)
+     fprintf(stderr, "R10466_THROUGH next rc%u pc%X ai%X stage%u state%X mode%u dep%X mot%zX seq%zX\n",
+             next_rc, next.frontier, next.pending_ai_pc, next.substate67_stage, rd(p + 0x2f4),
+             rd(p + 0x16c4), rd(p + 0x564), m->motion.offset, m->sequence_offset);
+   C(!next_rc && next.original_returned && m->motion.offset == rd(data + 0x1908) &&
+     m->sequence_offset == rd(data + 0x190c) && m->original_call.complete &&
+     m->original_call.release_previous && m->original_call.motion_offset == m->motion.offset &&
+     m->original_call.candidate_offset == m->sequence_offset && !m->original_call.start_frame_bits &&
+     m->original_call.blend_frames == 10 && !m->original_call.flags);
+   /* A later Move has no temporary binding. An unrelated sequence or
+   * release flag cannot stand in for the walk just issued by 2193B0. */
+   const gh_actor_motion_invocation walking = m->original_call;
+   const gh_game_mt after_walk = init->random;
+   const uint32_t state_after = rd(p + 0x2f4), mode_after = rd(p + 0x16c4);
+   for (unsigned bad = 0; bad < 2; ++bad) {
+     wr(p + 0x2f4, 0x11300);
+     wr(p + 0x16c4, 0);
+     if (bad)
+       m->original_call.release_previous = 0;
+     else
+       m->original_call.candidate_offset++;
+     gh_enemy202_move stale = {.stage = 10, .pending_ai_pc = 0x218c48, .impact_bindings = fx};
+     C(gh_enemy202_move_00208be0(&stale, enemy, player, elf, en) && stale.frontier == 0x218c48 &&
+       !stale.substate67_motion.active && !memcmp(&after_walk, &init->random, sizeof(after_walk)));
+     m->original_call = walking;
+   }
+   wr(p + 0x2f4, state_after);
+   wr(p + 0x16c4, mode_after);
+   memcpy(p, restore, bytes);
+   *m = restore_motion;
+   model->motion_owner = m;
+   init->random = restore_mt;
+   release = restore_release;
+   free(restore);
+ }
  free(saved);init->camera=saved_identity;init->active_camera=saved_camera;
  gh_actor_motion_call retire={0};
  C(!gh_actor_motion_call_open_release_002a84a8(&retire,m,release_effect,&release)&&

@@ -1,23 +1,3 @@
-/*23C6A4 still draws once for runtime201;23D104 then selects the real
- *held3B7 row3E4. Resume only the same own-C1 or exact pending call.*/
-static int r607_3b7_wait_owner(const gh_enemy202_move *s, const uint8_t *p)
-{
-  if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
-      s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
-      s->runtime.entry->object.view.bytes != p || !gh_r607_3b7_resource(&s->runtime.motion->b) ||
-      !positive_hp(p) || p[0x2f7] || !registered_motion(&s->runtime) ||
-      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s) ||
-      (s->pending_ai_pc != 0x23b968 && s->pending_ai_pc != 0x23c620))
-    return 0;
-  if (s->substate67_stage == 102 && s->substate67_motion.active && !s->substate67_motion.complete)
-    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
-                                                      s->runtime.motion, 0x3e4, 0x3e8, 0, 10, 0, 1);
-  if (s->substate67_stage >= 103)
-    return gh_r607_3b7_row(s->runtime.motion) == 0x3e4;
-  if (half(p + 0x2f4) != (s->pending_ai_pc == 0x23c620 ? 0x6c00 : 0x6b00) || p[0x2f6] > 1)
-    return 0;
-  return p[0x2f6] ? gh_r607_3b7_row(s->runtime.motion) == 0x3e4 : gh_r607_3b7_row(s->runtime.motion) != 0;
-}
 static int r500_em0e_wait_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
@@ -97,19 +77,22 @@ static int classify_wait_variant(gh_enemy202_move *s, uint8_t *p, int devil, wai
      * random row with 3E4 after the exchanged actor's second swing. */
   const int exchanged_6c = substate6c && em27_recovery && room_weapon && r102_armed_em27(enemy, p) &&
                            registered_exchanged_pickup_owner(s, p) && p[0x17c3] <= 1;
-  /* 43AC50 / 43AEE0 use the ordinary draws. At 23C308 and 23D0F4
-     * the current right hand overrides the result, even after pickup. */
-  const int equipped = enemy && runtime->entry == &enemy->entry &&
-                       runtime->motion == &enemy->motion.motion && runtime->timers == &enemy->timers &&
-                       held && !room_weapon && !p[0x2f7] && p[0x17c3] <= 1 && registered_motion(runtime) &&
-                       registered_own_motion_resource(s) &&
-                       gh_enemy_recovery_hand(runtime->entry, runtime->timers);
-  /* If a typed hand went stale, a matching placement is insufficient.
-     * Reject before the default draw, including on retry. */
-  if (enemy && runtime->entry->request.object_kind == 0x202 &&
-      (dependency == 0x202 || dependency == 0x203) && runtime->timers->held && !equipped)
-    return 0;
-  const int r702_armed_6c = r702_armed_owner(s, p) && !p[0x2f7] && p[0x17c3] <= 1;
+  /* 23C308 / 23D0F4. The right hand overrides the selected row after
+   * the normal draw. Check its attachment before either generator runs.
+   * Scene pickups and the left-hand shield use separate bindings. */
+  if (enemy && needs_right_hand_check(runtime->timers)) {
+    const unsigned stage = s->substate67_stage;
+    const int after = (stage >= 106 && stage <= 109) || (stage >= 5 && stage <= 38);
+    if (!equipped_selector_hand(s, p) ||
+        (!after && (half(p + 0x2f4) != (substate6c ? 0x6c00 : 0x6b00) || p[0x2f6] > 1 || p[0x2f7])))
+      return 0;
+    if ((after || stage >= 103 || p[0x2f6]) &&
+        (!completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) || !bound_recovery_row(s, 0x3e4)))
+      return 0;
+    s->substate67_phase = substate6c ? 0x6c : 0x6b;
+    out->override_hand = out->verify_hand = 1;
+    return 1;
+  }
   const int arena_em0a = substate6c && r103_arena_em0a(runtime->entry) && !p[0x2f7];
   const int boss = substate6c && r103_arena_boss(runtime->entry) && !p[0x2f7];
   const int arena = substate6c && (r103_arena_jumper(runtime->entry) || arena_em0a || boss);
@@ -124,22 +107,11 @@ static int classify_wait_variant(gh_enemy202_move *s, uint8_t *p, int devil, wai
                       runtime->entry->request.dependency_kind == 0x20c && actor->size >= 0x1869 &&
                       half(p + 0x2fe) == 0x201 && half(p + 0x2f4) == 0x6c00 && p[0x2f6] <= 1 && !p[0x2f7] &&
                       !p[0x17c3] && !word(p + 0x6ec) && !held && !room_weapon && registered_motion(runtime);
-  /* 43AC50[229-202] follows the default draw. At 23C308 the
-     * live right hand replaces the chosen pair with 3E4, as in R205. */
-  const int r301_368 = gh_r301_cannon_armed_resource(&motion->b);
-  const int r205_368 =
-      enemy && (gh_r205_carrier_368(&motion->b) || r301_368) && !p[0x2f7] && p[0x17c3] <= 1 &&
-      runtime->entry == &enemy->entry && runtime->motion == &enemy->motion.motion &&
-      runtime->timers == &enemy->timers && positive_hp(p) && registered_motion(runtime) &&
-      registered_own_motion_resource(s) && registered_stage6_owner(s, p) &&
-      (!p[0x2f6] ||
-       (completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x3e4)));
-  const int r200_em29 = gh_r200_em29_368_resource(&motion->b);
   const int r205_plain_wait = r205_em01_wait_owner(s, p) && !p[0x2f7];
   const int r205_recovery = (r205_em1a_move_owner(s, p) || r205_plain_wait) && !p[0x2f7];
   const int r200_recovery =
       r205_recovery ||
-      ((!substate6c || dependency == 0x21a || r200_wave || em0c_6c || r200_em29 ||
+      ((!substate6c || dependency == 0x21a || r200_wave || em0c_6c ||
         (((dependency == 0x200 && gh_r200_creep05_resource(&motion->b)) ||
           (dependency == 0x202 && !word(p + 0x6ec) && !word(p + 0x6f0) &&
            gh_r200_square_resource(&motion->b))) &&
@@ -147,12 +119,7 @@ static int classify_wait_variant(gh_enemy202_move *s, uint8_t *p, int devil, wai
          runtime->timers == &enemy->timers && !held && !room_weapon)) &&
        !p[0x2f7] && gh_enemy201_is_r200_entry(&runtime->entry->request, work->room));
   const int r303_em78_wait = r303_em78_wait_owner(s, p);
-  const int r204_md0_wait = registered_r204_md0_wait_owner(s, p) || r607_3b7_wait_owner(s, p);
-  const int r204_md0_armed = r204_md0_wait && held;
-  const int r204_carrier = !substate6c && dependency == 0x202 && work->room == 0x204 && !p[0x2f7] && held &&
-                           held->weapon && held->weapon->kind == 0x3b7 &&
-                           held->parent_model == motion->b.model &&
-                           gh_enemy_entry_model_requests_weapon(held->parent_model, 0x3b7);
+  const int r204_md0_wait = registered_r204_md0_wait_owner(s, p);
   const int em52_wait = dependency == 0x252 && registered_r302_em52_owner(runtime) && !p[0x2f7] &&
                         (!p[0x2f6] || bound_recovery_row(s, 0x24f4));
   /* 43AC68 and 43AEF8 select the fixed EM08 pair, with no MT draw. */
@@ -195,8 +162,8 @@ static int classify_wait_variant(gh_enemy202_move *s, uint8_t *p, int devil, wai
   const int known_recovery_variant =
       r500_wait || street_default || r700_native_wait || r303_em78_wait || r204_md0_wait || r704_wait ||
       later_recovery || late_wait || fixed_17f8 || r203_partner || r203_em0b ||
-      em52_wait || devil || r200_recovery || r205_368 || r204_carrier || r101_em0f || em50_recovery ||
-      exchanged_6c || r102_armed_6c || r702_armed_6c || equipped || gate_em0a || west_em0a || arena ||
+      em52_wait || devil || r200_recovery || r101_em0f || em50_recovery ||
+      exchanged_6c || r102_armed_6c || gate_em0a || west_em0a || arena ||
       west_step || scenery_recovery;
   const int md2_wait =
       (r500_wait && (dependency == 0x20a || dependency == 0x245)) ||
@@ -209,16 +176,14 @@ static int classify_wait_variant(gh_enemy202_move *s, uint8_t *p, int devil, wai
     s->substate67_phase = 0x6b;
   if (street_wait || md2_wait || r204_md0_wait || r303_em78_wait)
     s->substate67_phase = substate6c ? 0x6c : 0x6b;
-  if (r500_wait || r205_368 || r205_recovery || r704_wait || later_recovery || r400_wait || shield_wait)
+  if (r500_wait || r205_recovery || r704_wait || later_recovery || r400_wait || shield_wait)
     s->substate67_phase = substate6c ? 0x6c : 0x6b;
-  out->override_hand = r205_368 || r200_em29 || equipped || r204_carrier || r702_armed_6c ||
-                       r204_md0_armed || r102_armed_6c || exchanged_6c;
+  out->override_hand = r102_armed_6c || exchanged_6c;
   out->invalid_hand =
-      (!r205_368 && !r200_em29 && !r702_armed_6c && !equipped && !r204_carrier && !r204_md0_armed &&
-       (word(p + 0x6ec) || (held && !r400_wait && !shield_wait &&
-                            !(r200_recovery && held->weapon && held->weapon->kind == 0x366)))) ||
+      word(p + 0x6ec) || (held && !r400_wait && !shield_wait &&
+                         !(r200_recovery && held->weapon && held->weapon->kind == 0x366)) ||
       (room_weapon && !r102_armed_6c && !exchanged_6c);
-  out->verify_hand = exchanged_6c || equipped;
+  out->verify_hand = exchanged_6c;
   out->exchanged = exchanged_6c;
   out->gate = gate_em0a;
   out->md2 = md2_wait;
@@ -354,19 +319,11 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s, uint
     if (variant.invalid_hand)
       return stop(s, substate6c ? 0x23d0f4 : 0x23c308, GH_ACTOR_MOTION_UNSUPPORTED);
     gh_actor_motion_call *call = &s->substate67_motion;
-    if (variant.verify_hand) {
-      const gh_object_view *r = &runtime->entry->resource;
-      if (s->reaction_resource_offset != 0x3e4 || r->file_extent < 0x3ec ||
-          (call->active &&
-           (call->current != motion || call->complete || !call->release_previous ||
-            call->motion_offset != word(r->bytes + 0x3e4) ||
-            call->candidate_offset != word(r->bytes + 0x3e8) || call->start_frame_bits ||
-            call->blend_frames != 10 || call->flags != 2u * p[0x17c3] ||
-            call->next.model != motion->b.model || call->next.work != work ||
-            call->next.resource != r->bytes || call->next.resource_bytes != r->file_extent ||
-            !own_motion_resource(&call->next))))
-        return stop(s, substate6c ? 0x23d0f4 : 0x23c308, GH_ACTOR_MOTION_UNSUPPORTED);
-    }
+    if (variant.verify_hand &&
+        (selected != 0x3e4 || (call->active && !gh_actor_motion_matches_pending_enemy_call(
+                                                   runtime->entry, call, motion, selected, selected + 4, 0,
+                                                   10, 2u * p[0x17c3], 1))))
+      return stop(s, substate6c ? 0x23d0f4 : 0x23c308, GH_ACTOR_MOTION_UNSUPPORTED);
     if (variant.md2) {
       const size_t row = s->reaction_resource_offset;
       const gh_object_view *r = &runtime->entry->resource;

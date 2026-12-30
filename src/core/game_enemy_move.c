@@ -7025,6 +7025,18 @@ static int r200_em00_short_grab_owner(const gh_enemy202_move *s, const uint8_t *
          s->runtime.entry->object.view.bytes == p &&
          gh_r200_em00_short_grab_resource(&s->runtime.motion->b) && !invalid_registered_motion_witness(s);
 }
+/* An entry pose can precede the very first 2A8578 call. Once the
+ * actor has issued one, its model, resource and both offsets must still
+ * describe the same clip before the next action releases it. */
+static int can_release_own_clip(const gh_enemy_entry *e, const gh_actor_motion *m)
+{
+  if (!m->original_call.complete)
+    return m->bound && m->complete && !m->sequence_stage && !m->sequence_pending &&
+           !m->original_call.model && !m->original_call.resource;
+  return gh_actor_motion_matches_enemy_call(e, m, 0xffffu, m->original_call.release_previous,
+                                            m->start_frame_bits);
+}
+
 /* 234DE0, 234E24 and 234EF0 use the same own-resource path on every map.
  * A suspended release retains its selected SEQ. The previous clip can
  * still be bound until the new call completes. */
@@ -7056,17 +7068,7 @@ static int registered_grab_source(const gh_enemy202_move *s, const uint8_t *p, u
     if (s->substate67_stage && s->substate67_stage != 170)
       return 0;
     if (!call->active) {
-      /* A freshly initialized actor can still have its entry pose. It
-       * has not issued a 2A8578 call yet. Never require a grab receipt
-       * before the first grab. */
-      const gh_actor_motion *current = s->runtime.motion;
-      if (!current->original_call.complete)
-        return current->bound && current->complete && !current->sequence_stage &&
-               !current->sequence_pending && !current->original_call.model &&
-               !current->original_call.resource;
-      return gh_actor_motion_matches_enemy_call(&actor->entry, current, 0xffffu,
-                                                current->original_call.release_previous,
-                                                current->start_frame_bits);
+      return can_release_own_clip(&actor->entry, s->runtime.motion);
     }
     if (call->complete)
       return registered_grab_pair(s, target);

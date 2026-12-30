@@ -111,20 +111,286 @@ static int r403_em06_follow_owner(const gh_enemy202_move *s, const uint8_t *p)
   return completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) && bound_recovery_row(s, landing) &&
          m->motion.frames && card_attack_ended(m, p, m->motion.frames, half(p + 0x3ac));
 }
+/* Once the original walk has been issued, only the arrival dispatch,
+ * optional near-player ray and door tests distinguish these continuations. */
+typedef struct {
+  enum { WALK_HOME, WALK_WAIT, WALK_NEAR, WALK_CHOOSE, WALK_ROUTE, WALK_FORMATION } arrival;
+  int pickup, approach, check_door, direct;
+} walk_continuation;
+
+static gh_actor_motion_status finish_walk_002193c0(gh_enemy202_move *s, uint8_t *p, walk_continuation path)
+{
+  gh_enemy_actor *enemy = s->enemy;
+  gh_actor_motion *motion = s->runtime.motion;
+  gh_boot_work *work = enemy->b.entry.work;
+  const gh_title_player_view *actor = &enemy->entry.object.view;
+  const unsigned mode = word(p + 0x16c4);
+  uint32_t pc = 0;
+  if (s->substate67_stage == 95) {
+    float origin[3], target[3], angle;
+    memcpy(target, p + (mode == 12 ? 0x16b0 : 0x16a0), 12);
+    const float yaw = number(word(p + 0x104));
+    if (!position(actor, origin) || gh_player_target_angle_002da038(s->elf, s->elf_bytes, origin, target,
+                                                                    yaw, number(0x40490fdb), &angle, &pc))
+      return stop(s, pc ? pc : 0x2da038, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (ordered_abs(angle) > number(0x3fc90fdb)) {
+      enemy_decision(p, 0, 8, 1);
+      put(p + 0x16d4, word(p + 0x16d4) | 1u);
+    } else {
+      const float rate = number(word(p + 0x5a8));
+      const float work_rate = number(word((const uint8_t *)work + 0x55c));
+      fenv_t env;
+      if (!isfinite(rate) || !isfinite(work_rate) || !set_round(&env, FE_TOWARDZERO))
+        return stop(s, 0x2a7498, GH_ACTOR_MOTION_UNSUPPORTED);
+      const float cap = mul(mul(rate, number(0x3ec90fdb)), work_rate);
+      gh_player_target_status status =
+          gh_player_target_angle_002da038(s->elf, s->elf_bytes, origin, target, yaw, cap, &angle, &pc);
+      float next = status ? 0 : add(yaw, angle);
+      if (fesetenv(&env) || status)
+        return stop(s, pc ? pc : 0x2da038, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (gh_id_angle_reference_001f7d48(next, &next))
+        return stop(s, 0x1f7d48, GH_ACTOR_MOTION_UNSUPPORTED);
+      put(p + 0x104, bits(next));
+    }
+    s->substate67_stage = 96;
+  }
+  if (s->substate67_stage == 96) {
+    if (!enemy->b.canonical_rate)
+      return stop(s, 0x157c18, GH_ACTOR_MOTION_UNSUPPORTED);
+    int ended;
+    gh_actor_motion_status status = gh_actor_motion_step_00157c18(
+        motion, *enemy->b.canonical_rate, GH_STATIC_BINARY32_REFERENCE, &ended, &pc);
+    if (status)
+      return stop(s, pc ? pc : 0x157c18, status);
+    s->substate67_stage = 97;
+  }
+  if (gh_player_root_step(actor, work, &s->substate67_stage, 97, 98, 99, &pc))
+    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (s->substate67_stage == 99) {
+    float origin[3], home[3];
+    memcpy(home, p + 0x16b0, 12);
+    const float timer = number(word(p + 0x16c0));
+    if (!position(actor, origin) || !isfinite(home[0]) || !isfinite(home[1]) || !isfinite(home[2]) ||
+        !isfinite(timer))
+      return stop(s, 0x1f7eb0, GH_ACTOR_MOTION_UNSUPPORTED);
+    fenv_t env;
+    if (!set_round(&env, FE_TOWARDZERO))
+      return stop(s, 0x1f7eb0, GH_ACTOR_MOTION_UNSUPPORTED);
+    const int arrived = distance_xz(home, origin) < 1.0f && ordered_abs(sub(home[1], origin[1])) < 1.0f;
+    if (fesetenv(&env))
+      return stop(s, 0x1f7eb0, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (timer <= 0 || arrived) {
+      put(p + 0x16c0, 0);
+      if (path.pickup && timer > 0) {
+        enemy_decision(p, 0, 0x73, 0);
+        s->substate67_stage = 5;
+      } else if (path.arrival == WALK_WAIT) {
+        p[0x2f4] = 0;
+        p[0x2f5] = 0x13;
+        p[0x2f6] = 10;
+        s->substate67_stage = 5;
+      } else if (path.arrival == WALK_NEAR) {
+        put(p + 0x16d0, word(p + 0x16d0) & ~0x20000000u);
+        const gh_game_title_player *near = NULL;
+        gh_actor_motion_status z = gh_enemy_find_ema2_near_00292dc8(enemy->b.entry.init, actor, 3, s->elf,
+                                                                    s->elf_bytes, &near, &pc);
+        if (z)
+          return stop(s, pc ? pc : 0x292dc8, z);
+        if (near) {
+          enemy_decision(p, 0, 0x71, 1);
+          s->substate67_stage = 5;
+        } else {
+          put(p + 0x16d4, word(p + 0x16d4) | 1u);
+          s->substate67_stage = 104;
+        }
+      } else if (path.arrival == WALK_CHOOSE) {
+        put(p + 0x16d4, word(p + 0x16d4) | 1u);
+        s->substate67_stage = 104;
+      } else if (path.arrival == WALK_ROUTE) {
+        if (mode == 12) {
+          p[0x2f4] = 0;
+          p[0x2f5] = 0x13;
+          p[0x2f6] = 10;
+        } else {
+          put(p + 0x16d0, word(p + 0x16d0) & ~0x20000000u);
+          if (mode == 10)
+            p[0x1650] = 4;
+          enemy_decision(p, 0, mode == 10 ? 1 : 0x14, 0);
+        }
+        s->substate67_stage = 5;
+      } else {
+        if (path.arrival == WALK_FORMATION)
+          enemy_decision(p, 0, 0x66, 2);
+        else {
+          enemy_decision(p, 0, 3, 0);
+          put(p + 0x16d0, word(p + 0x16d0) & ~2u);
+        }
+        s->substate67_stage = 5;
+      }
+    } else
+      s->substate67_stage = path.approach ? 101 : 100;
+  }
+  if (s->substate67_stage == 101) {
+    const float distance = number(word(p + 0x618));
+    if (!isfinite(distance) || distance < 0)
+      return stop(s, 0x219eac, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (distance < 25) {
+      gh_scene_ray_request ray = {.mask = 7, .segmented = 1};
+      if (!position(actor, ray.from) || !position(s->player, ray.to))
+        return stop(s, 0x219ed0, GH_ACTOR_MOTION_UNSUPPORTED);
+      ray.from[3] = ray.to[3] = 1;
+      fenv_t env;
+      if (!set_round(&env, FE_TOWARDZERO))
+        return stop(s, 0x131e10, GH_ACTOR_MOTION_CALLEE);
+      ray.from[1] = add(ray.from[1], 0.5f);
+      ray.to[1] = add(ray.to[1], 0.5f);
+      if (fesetenv(&env))
+        return stop(s, 0x131e10, GH_ACTOR_MOTION_CALLEE);
+      int hit;
+      if (!enemy->b.actors || gh_scene_ray_query_00131e10(enemy->b.actors, &ray, &hit, &pc))
+        return stop(s, pc ? pc : 0x131e10, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (!hit) {
+        put(p + 0x16c0, 0);
+        put(p + 0x16d0, word(p + 0x16d0) | 2u);
+        put(p + 0x16d4, word(p + 0x16d4) | 1u);
+        s->substate67_stage = 102;
+      }
+    }
+    if (s->substate67_stage == 101)
+      s->substate67_stage = 100;
+  }
+  if (s->substate67_stage == 102 || s->substate67_stage == 104) {
+    const int arrived = s->substate67_stage == 104;
+    if (path.direct) {
+      int ended;
+      if ((!arrived && !path.approach) || (arrived && path.arrival != WALK_CHOOSE) || word(p + 0x16c0) ||
+          !(word(p + 0x16d4) & 1u) || !gh_actor_motion_completed_sample(motion, &ended))
+        return stop(s, 0x2705d8, GH_ACTOR_MOTION_UNSUPPORTED);
+    }
+    const gh_actor_motion_status status =
+        choose_after_motion_002705d8(s, p, path.direct ? RETURN_WALK : RETURN_OTHER);
+    if (status)
+      return status;
+    s->substate67_stage = arrived ? 5 : 100;
+  }
+  if (s->substate67_stage == 100) {
+    int selected;
+    gh_actor_motion_status status = enemy_door_ray_0024bb68(s, p, &selected);
+    if (status)
+      return status;
+    s->substate67_stage = !selected && path.check_door ? 103 : 5;
+  }
+  if (s->substate67_stage == 103) {
+    gh_actor_motion_status status = gh_enemy_door_jump_0024bda0(s, s->runtime.entry, s->elf, s->elf_bytes);
+    if (status)
+      return status;
+    s->substate67_stage = 5;
+  }
+  return advance_state0_tail(s, p);
+}
+
+/* 436690 chooses the directory before the current dependency selects the pair.
+ * Only a load-only leaf can proceed directly to the right-hand override. */
+static gh_actor_motion_status direct_walk_00218d04(gh_enemy202_move *s, uint8_t *p, unsigned mode,
+                                                   gh_enemy_walk_pair pair)
+{
+  const gh_enemy_actor *a = s->enemy;
+  const gh_enemy_entry *e = &a->entry;
+  gh_actor_motion *m = s->runtime.motion;
+  const uint8_t *r = e->resource.bytes;
+  /* Both directory loads are relative to this registered actor. */
+  if (s->runtime.entry != e || s->runtime.timers != &a->timers || m != &a->motion.motion ||
+      e->object.view.bytes != p || pair.motion + 4u > m->b.resource_bytes ||
+      pair.sequence + 4u > m->b.resource_bytes || invalid_registered_motion_witness(s))
+    return stop(s, 0x218c48, GH_ACTOR_MOTION_UNSUPPORTED);
+  /* 26E258 publishes a 60-tick escape from an issued action. Check
+   * its timer and completed source before touching the new walk flags.
+   * A paused sample resumes below and may have a sequence in progress. */
+  if (mode == 7 && !s->substate67_stage) {
+    const float remaining = number(word(p + 0x16c0));
+    if (!isfinite(remaining) || remaining < 0 || remaining > 60 || p[0x2f7] > 1 || m->step_stage ||
+        m->sequence_stage || m->sequence_pending || (!p[0x2f6] && !m->original_call.release_previous))
+      return stop(s, 0x218c48, GH_ACTOR_MOTION_UNSUPPORTED);
+  }
+  if ((!s->substate67_stage || s->substate67_stage == 94) && !p[0x2f6] && !s->substate67_motion.active &&
+      !can_release_own_clip(e, m))
+    return stop(s, 0x218c48, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (!s->substate67_stage || s->substate67_stage == 94) {
+    if (half(p + 0x2f4) != 0x1300 || p[0x2f7] > (mode == 7) || p[0x2f6] > 1 ||
+        (s->substate67_stage == 94 && p[0x2f6]))
+      return stop(s, 0x218ca8, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (!s->substate67_stage) {
+      put(p + 0x16d0, (word(p + 0x16d0) & ~0x8000u) | 0x400u);
+      s->substate67_stage = p[0x2f6] ? 95 : 94;
+    }
+  }
+  if (s->substate67_stage == 94) {
+    gh_actor_motion_call *call = &s->substate67_motion;
+    const unsigned flags = 2u * p[0x17c3];
+    if (call->active && !gh_actor_motion_matches_pending_enemy_call(e, call, m, pair.motion, pair.sequence,
+                                                                    0, 10, flags, 1))
+      return stop(s, 0x2193b0, GH_ACTOR_MOTION_UNSUPPORTED);
+    gh_actor_motion_status rc = bind_enemy_pair_002a8578(call, m, call->active ? NULL : r + pair.motion,
+                                                         pair.sequence - pair.motion, 0, 10, flags, 1);
+    if (rc)
+      return stop(s, call->frontier ? call->frontier : 0x2a8578, rc);
+    put(p + 0x5f0, 90);
+    p[0x2f6] = 1;
+    s->substate67_stage = 95;
+  }
+  /* 219434 can replace 1300 with a turn before the root/door tail.
+   * Its variant is unrelated to the issued walk. */
+  if ((m->original_call.flags & ~2u) ||
+      !completed_registered_motion_call(s, 0, 10, m->original_call.flags) ||
+      m->motion.offset != word(r + pair.motion) || m->sequence_offset != word(r + pair.sequence))
+    return stop(s, 0x218c48, GH_ACTOR_MOTION_UNSUPPORTED);
+  const walk_continuation path = {.arrival = mode == 6 ? WALK_HOME : WALK_CHOOSE,
+                                  /* 21A0CC tests the near-player ray for modes 2 and 3 only. */
+                                  .approach = mode == 2 || mode == 3,
+                                  .check_door = 1,
+                                  .direct = 1};
+  return finish_walk_002193c0(s, p, path);
+}
+
 static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
     gh_actor_motion *motion=&enemy->motion.motion;
     gh_boot_work *work=enemy->b.entry.work;
-    const gh_title_player_view *actor=&enemy->entry.object.view;
-    uint32_t pc=0;
     const uint32_t dependency=word(p+0x564);
+    const gh_title_player_view *actor = &enemy->entry.object.view;
     /*436660 dispatches phase10/11 before436690 reads home mode.
      * Scripted0/4 handoff retains this real98 wait; no rebind or timer reset. */
     if((r408_bridge_follower_owner(s,p)||r507_em42_owner(s,p))&&(p[0x2f6]==10||p[0x2f6]==11))
       return r408_bridge_arrival_wait(s,p);
     const unsigned stamp=half(p+0x640);
     const uint32_t mode=word(p+0x16c4);
+    /* Dispatch by the active actor and original directory. Transformed
+     * and borrowed models, partial entries, shields and scene pickups
+     * retain their own setup. The motion backend also serves unrelated callers
+     * while 1300 is visible, so enforce the walk pair at this call site. */
+    if ((mode < 4 || mode == 6 || mode == 7) && gh_enemy_actor_active(&enemy->entry) &&
+        own_motion_resource(&motion->b) && s->substate67_stage <= 104 &&
+        (s->substate67_stage || p[0x2f6] <= 1) &&
+        (gh_motion_hands_empty(enemy, p) || needs_right_hand_check(&enemy->timers))) {
+      gh_enemy_walk_pair pair;
+      const gh_actor_motion_status rc =
+          gh_enemy_destination_pair(s->elf, s->elf_bytes, dependency, mode, &pair);
+      if (rc == GH_ACTOR_MOTION_OK) {
+        if (gh_own_motion_actor(&motion->b) != enemy)
+          return stop(s, 0x218c48, GH_ACTOR_MOTION_UNSUPPORTED);
+        if (enemy->timers.held) {
+          const unsigned hand = equipped_selector_hand(s, p);
+          if (!hand)
+            return stop(s, 0x219360, GH_ACTOR_MOTION_UNSUPPORTED);
+          const unsigned row = right_hand_stride_row(hand);
+          pair = (gh_enemy_walk_pair){row, row + 4};
+        }
+        return direct_walk_00218d04(s, p, mode, pair);
+      }
+      if (rc != GH_ACTOR_MOTION_UNSUPPORTED)
+        return stop(s, 0x218d04, rc);
+    }
     /* A damaged exchanged identity must not fall back to the legacy200 gate. */
     if(mode==8&&enemy->entry.request.dependency_kind==0x200&&
        (enemy->entry.request.dependency_flags&1u)&&!registered_exchanged_pickup_owner(s,p))
@@ -424,7 +690,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         if (r101_armed)
           row = 0x4b8;
         if (r102)
-          row = held ? (held->weapon->kind == 0x3b7 ? 0x4f4 : 0x4b8) : word(p + 0x6ec) ? 0x4b8 : 0xd10;
+          row = held ? right_hand_stride_row(held->weapon->kind) : word(p + 0x6ec) ? 0x4b8 : 0xd10;
         /* 436774 dispatches EM27 to 218D5C and its C0/C8 pair. */
         if (east_em27_home || exchanged_route)
           row = 0xc0;
@@ -456,150 +722,19 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         p[0x2f6]=1;
         s->substate67_stage=95;
     }
-    if(s->substate67_stage==95){
-        float origin[3],target[3],angle;
-        memcpy(target,p+(mode==12?0x16b0:0x16a0),12);
-        const float yaw=number(word(p+0x104));
-        if(!position(actor,origin)||
-            gh_player_target_angle_002da038(s->elf,s->elf_bytes,origin,target,yaw,
-                number(0x40490fdb),&angle,&pc))
-            return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(ordered_abs(angle)>number(0x3fc90fdb)){
-            enemy_decision(p,0,8,1);
-            put(p+0x16d4,word(p+0x16d4)|1u);
-        }else{
-            const float rate=number(word(p+0x5a8));
-            const float work_rate=number(word((const uint8_t *)work+0x55c));
-            fenv_t env;
-            if(!isfinite(rate)||!isfinite(work_rate)||!set_round(&env,FE_TOWARDZERO))
-                return stop(s,0x2a7498,GH_ACTOR_MOTION_UNSUPPORTED);
-            const float cap=mul(mul(rate,number(0x3ec90fdb)),work_rate);
-            gh_player_target_status status=gh_player_target_angle_002da038(s->elf,s->elf_bytes,
-                origin,target,yaw,cap,&angle,&pc);
-            float next=status?0:add(yaw,angle);
-            if(fesetenv(&env)||status)return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(gh_id_angle_reference_001f7d48(next,&next))
-                return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
-            put(p+0x104,bits(next));
-        }
-        s->substate67_stage=96;
-    }
-    if(s->substate67_stage==96){
-        if(!enemy->b.canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
-        int ended;
-        gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,
-            *enemy->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
-        if(status)return stop(s,pc?pc:0x157c18,status);
-        s->substate67_stage=97;
-    }
-    if (gh_player_root_step(actor, work, &s->substate67_stage, 97, 98, 99, &pc))
-      return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
-    if(s->substate67_stage==99){
-        float origin[3],home[3];
-        memcpy(home,p+0x16b0,12);
-        const float timer=number(word(p+0x16c0));
-        if(!position(actor,origin)||!isfinite(home[0])||!isfinite(home[1])||
-            !isfinite(home[2])||!isfinite(timer))
-            return stop(s,0x1f7eb0,GH_ACTOR_MOTION_UNSUPPORTED);
-        fenv_t env;
-        if(!set_round(&env,FE_TOWARDZERO))
-            return stop(s,0x1f7eb0,GH_ACTOR_MOTION_UNSUPPORTED);
-        const int arrived=distance_xz(home,origin)<1.0f&&ordered_abs(sub(home[1],origin[1]))<1.0f;
-        if(fesetenv(&env))return stop(s,0x1f7eb0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(timer<=0||arrived){
-            put(p+0x16c0,0);
-            if(pickup_route&&timer>0){
-                enemy_decision(p,0,0x73,0);
-                s->substate67_stage=5;
-            } else if ((r408_follower || r507_walk) && mode == 4) {
-              p[0x2f4] = 0;
-              p[0x2f5] = 0x13;
-              p[0x2f6] = 10;
-              s->substate67_stage = 5;
-            } else if (r408_follower && mode == 15) {
-              put(p + 0x16d0, word(p + 0x16d0) & ~0x20000000u);
-              const gh_game_title_player *near = NULL;
-              gh_actor_motion_status z = gh_enemy_find_ema2_near_00292dc8(enemy->b.entry.init, actor, 3,
-                                                                          s->elf, s->elf_bytes, &near, &pc);
-              if (z)
-                return stop(s, pc ? pc : 0x292dc8, z);
-              if (near) {
-                enemy_decision(p, 0, 0x71, 1);
-                s->substate67_stage = 5;
-              } else {
-                put(p + 0x16d4, word(p + 0x16d4) | 1u);
-                s->substate67_stage = 104;
-              }
-            } else if ((r301_em70_walk && (mode == 0 || mode == 2)) ||
-                       ((r408_follower || r507_walk) && mode == 0) || approach || camera_walk || explosive_escape ||
-                       pickup_route || (r102 && mode == 0)) {
-              put(p + 0x16d4, word(p + 0x16d4) | 1u);
-              s->substate67_stage = 104;
-            } else if (r102) {
-              if (mode == 12) {
-                p[0x2f4] = 0;
-                p[0x2f5] = 0x13;
-                p[0x2f6] = 10;
-              } else {
-                put(p + 0x16d0, word(p + 0x16d0) & ~0x20000000u);
-                if (mode == 10)
-                  p[0x1650] = 4;
-                enemy_decision(p, 0, mode == 10 ? 1 : 0x14, 0);
-              }
-              s->substate67_stage = 5;
-            } else {
-              if (em0a_formation)
-                enemy_decision(p, 0, 0x66, 2);
-              else {
-                enemy_decision(p, 0, 3, 0);
-                put(p + 0x16d0, word(p + 0x16d0) & ~2u);
-              }
-              s->substate67_stage = 5;
-            }
-        }else s->substate67_stage=approach?101:100;
-    }
-    if(s->substate67_stage==101){
-        const float distance=number(word(p+0x618));
-        if(!isfinite(distance)||distance<0)return stop(s,0x219eac,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(distance<25){
-            gh_scene_ray_request ray={.mask=7,.segmented=1};
-            if(!position(actor,ray.from)||!position(s->player,ray.to))
-                return stop(s,0x219ed0,GH_ACTOR_MOTION_UNSUPPORTED);
-            ray.from[3]=ray.to[3]=1;
-            fenv_t env;
-            if(!set_round(&env,FE_TOWARDZERO))
-                return stop(s,0x131e10,GH_ACTOR_MOTION_CALLEE);
-            ray.from[1]=add(ray.from[1],0.5f);
-            ray.to[1]=add(ray.to[1],0.5f);
-            if(fesetenv(&env))return stop(s,0x131e10,GH_ACTOR_MOTION_CALLEE);
-            int hit;
-            if(!enemy->b.actors||gh_scene_ray_query_00131e10(enemy->b.actors,&ray,&hit,&pc))
-                return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(!hit){
-                put(p+0x16c0,0);
-                put(p+0x16d0,word(p+0x16d0)|2u);
-                put(p+0x16d4,word(p+0x16d4)|1u);
-                s->substate67_stage=102;
-            }
-        }
-        if(s->substate67_stage==101)s->substate67_stage=100;
-    }
-    if(s->substate67_stage==102||s->substate67_stage==104){
-        const int arrived=s->substate67_stage==104;
-        gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
-        if(status)return status;
-        s->substate67_stage=arrived?5:100;
-    }
-    if(s->substate67_stage==100){
-        int selected;
-        gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,&selected);
-        if(status)return status;
-        s->substate67_stage=!selected&&(registered_walk||r102_home||placed_home||pickup_route||approach||camera_walk||r102||r200_home||explosive_escape)?103:5;
-    }
-    if(s->substate67_stage==103){
-        gh_actor_motion_status status=gh_enemy_door_jump_0024bda0(s,s->runtime.entry,s->elf,s->elf_bytes);
-        if(status)return status;
-        s->substate67_stage=5;
-    }
-    return advance_state0_tail(s,p);
+    const int choose = (r301_em70_walk && (mode == 0 || mode == 2)) ||
+                       ((r408_follower || r507_walk) && mode == 0) || approach || camera_walk ||
+                       explosive_escape || pickup_route || (r102 && mode == 0);
+    const walk_continuation path = {.arrival = (r408_follower || r507_walk) && mode == 4 ? WALK_WAIT
+                                               : r408_follower && mode == 15             ? WALK_NEAR
+                                               : choose                                  ? WALK_CHOOSE
+                                               : r102                                    ? WALK_ROUTE
+                                               : em0a_formation                          ? WALK_FORMATION
+                                                                                         : WALK_HOME,
+                                    .pickup = pickup_route,
+                                    .approach = approach,
+                                    .check_door = registered_walk || r102_home || placed_home ||
+                                                  pickup_route || approach || camera_walk || r102 ||
+                                                  r200_home || explosive_escape};
+    return finish_walk_002193c0(s, p, path);
 }

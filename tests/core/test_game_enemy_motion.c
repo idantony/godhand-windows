@@ -2567,6 +2567,42 @@ static void check_destination_switch(uint8_t *elf, size_t size)
     }
   }
   C(special == 4);
+  /* Compare the loads once per distinct target in each of the other
+   * directories. An alias needs no separate gameplay scenario. */
+  for (unsigned mode = 1; mode <= 7; mode += 2) {
+    const unsigned base = mode == 7 ? 0x436ae0 : 0x4368e0;
+    const uint8_t *entries = gh_elf_file_span(elf, size, base, 125 * 4);
+    C(entries);
+    unsigned seen[125], count = 0;
+    for (unsigned i = 0; i < 125; ++i) {
+      const unsigned pc = read_word(entries + 4 * i);
+      unsigned slot = 0;
+      while (slot < count && seen[slot] != pc)
+        ++slot;
+      if (slot < count)
+        continue;
+      seen[count++] = pc;
+      pair = (gh_enemy_walk_pair){0xfeed, 0xbeef};
+      if (pc == 0x2190f0 || pc == 0x219248 || pc == 0x2192e8) {
+        C(gh_enemy_destination_pair(elf, size, i + 0x202, mode, &pair) == GH_ACTOR_MOTION_UNSUPPORTED);
+        C(pair.motion == 0xfeed && pair.sequence == 0xbeef);
+        continue;
+      }
+      const uint8_t *leaf = gh_elf_file_span(elf, size, pc, 16);
+      C(leaf && !gh_enemy_destination_pair(elf, size, i + 0x202, mode, &pair));
+      const unsigned mot = read_word(leaf + 4), seq = read_word(leaf + (pc == 0x21934c ? 8 : 12));
+      C((mot >> 16) == 0x8c43 && (seq >> 16) == 0x8c44);
+      C(pair.motion == (mot & 0xffffu) && pair.sequence == (seq & 0xffffu));
+    }
+    C(count == (mode == 7 ? 23u : 20u));
+    C(gh_enemy_destination_pair(elf, (size_t)(entries - elf) + 499, 0x202, mode, &pair) ==
+      GH_ACTOR_MOTION_BOUNDS);
+    uint8_t *cell = elf + (entries - elf);
+    const unsigned original = read_word(cell);
+    word_at(cell, original + 4);
+    C(gh_enemy_destination_pair(elf, size, 0x202, mode, &pair) == GH_ACTOR_MOTION_UNSUPPORTED);
+    word_at(cell, original);
+  }
   C(!gh_enemy_walk_00218d04(elf, size, 0x200, 0, 8, &pair) && pair.motion == 0xc0 && pair.sequence == 0xc4);
   C(gh_enemy_walk_00218d04(elf, size, 0x202, 0, 7, &pair) == GH_ACTOR_MOTION_UNSUPPORTED);
   C(gh_enemy_walk_00218d04(elf, (size_t)(table - elf) + 125 * 4 - 1, 0x202, 0, 8, &pair) ==

@@ -25,7 +25,7 @@ static inline int gh_motion_hands_empty(const gh_enemy_actor *actor, const uint8
 /* 2147D0 and 21A538 use the registered actor's own dependency after 2082C0.
  * Entry registration verifies the manager, original EMS request, active
  * dependency and model. Equipment has a separate right-hand override. */
-static inline const gh_enemy_actor *gh_unarmed_motion_actor(const gh_actor_motion_bindings *b)
+static inline const gh_enemy_actor *gh_own_motion_actor(const gh_actor_motion_bindings *b)
 {
   if (!b || !b->model || !b->model->enemy_entry || !b->model->root.bytes || b->model->root.size < 0x1978 ||
       b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
@@ -44,10 +44,13 @@ static inline const gh_enemy_actor *gh_unarmed_motion_actor(const gh_actor_motio
       !gh_enemy_entry_matches_spawn(e, b->work, e->b.init) ||
       !gh_enemy_entry_model_has_registered_resource(b->model))
     return NULL;
-  const gh_enemy_actor *actor = gh_enemy_actor_motion_owner(b->model);
-  if (!actor)
-    return NULL;
-  return gh_motion_hands_empty(actor, p) ? actor : NULL;
+  return gh_enemy_actor_motion_owner(b->model);
+}
+
+static inline const gh_enemy_actor *gh_unarmed_motion_actor(const gh_actor_motion_bindings *b)
+{
+  const gh_enemy_actor *actor = gh_own_motion_actor(b);
+  return actor && gh_motion_hands_empty(actor, b->model->root.bytes) ? actor : NULL;
 }
 
 #endif
