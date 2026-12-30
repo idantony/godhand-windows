@@ -17,6 +17,7 @@
 #include "game_enemy_guard_motion.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_damage.h"
+#include "game_player_heat.h"
 #include "game_enemy_hit_reaction.h"
 #include "game_enemy_dodge.h"
 #include "game_enemy_prop_fall.h"
@@ -1031,6 +1032,9 @@ static int registered_default_heat_owner(const gh_enemy_actor *enemy)
     !enemy->timers.held&&!enemy->timers.room_weapon_factory&&!enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_stage;
 }
 
+static int standing_player_owner(const gh_enemy_actor *,const gh_title_player_view *,unsigned);
+static int square_combo_packet(const gh_hitarea_object *);
+
 /* Published ordinary combo Take after its reaction commit, including active
  * Heat. The original271DA8 tests Heat/12C748 independently of skill/power.
  * Actual released room363 owner returns to mode0; mode2 is also unarmed. */
@@ -1041,21 +1045,15 @@ static int registered_heat_square_post(const gh_enemy_actor *enemy,
     !enemy->entry.b.work)return 0;
  const gh_enemy_entry *entry=&enemy->entry;const uint8_t *p=entry->object.view.bytes;
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
- const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
- const int ordinary=registered_default_heat_owner(enemy);
- const int exchanged=entry->b.work->room==0x102&&registered_em27_contact_owner(enemy,p)&&
-    half(p+0x640)==4&&!p[0x1650]&&(word(p+0x16c4)==0||word(p+0x16c4)==2);
- if((!ordinary&&!exchanged)||word(p+0x2f4)!=1||
-    !enemy->hitareas.created[0]||body->fallback||body->group!=2||body->state!=entry->b.init||
-    !body->bytes||body->size<0x64||gh_hitarea_object_actor(body,&owner)||owner!=&entry->object.view||
-    gh_hitarea_object_last_hit_actor(body,&source)||source!=player||
-    player->original_vtable214!=0x41d220||word(player->bytes+0x214)!=0x41d220||
-    half(player->bytes+0x2fe)!=0x100||word(player->bytes+0x5fc)||
-    entry->b.init->heat[0x10]!=1||!(word(player->bytes+0x15f4)&0x10u)||
-    word(body->bytes+0x40)||half(body->bytes+0x46)!=7||word(body->bytes+0x60)!=3||
-    (half(p+0x3ac)&0x100u))return 0;
- const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
- if(!(((power==3||power==4)&&program==100)||(power==6&&program==10)))return 0;
+ if (!p || word(p + 0x2f4) != 1 || !(word(player->bytes + 0x15f4) & 0x10u) ||
+     !registered_player_take_mode(enemy, body, player, entry->request.object_kind, 1) ||
+     !square_combo_packet(body) || (half(p + 0x3ac) & 0x100u))
+   return 0;
+ if (!standing_player_owner(enemy, player, 1) && !registered_default_heat_owner(enemy) &&
+     !(entry->b.work->room == 0x102 && registered_em27_contact_owner(enemy, p) && half(p + 0x640) == 4 &&
+       !p[0x1650] && (word(p + 0x16c4) == 0 || word(p + 0x16c4) == 2)))
+   return 0;
+ const unsigned power = word(body->bytes + 0x4c);
  int32_t damage=0;uint32_t frontier=0;
  if(prospective_player_power_0028fb88(p,player,entry->b.init,(int32_t)power,0,&damage,&frontier))return 0;
  const uint32_t previous=word(p+0x17ac);
@@ -1086,7 +1084,6 @@ int gh_enemy_em27_triangle_take(const gh_enemy_actor *enemy,const uint8_t *p)
             (word(p+0x2f4)==0x101u||word(p+0x2f4)==0x701u)?CARD_REACTION:CARD_INCOMING)));
 }
 
-static int square_combo_packet(const gh_hitarea_object *);
 
 /* The two deferred actors share the original EM27 damage selectors.
  * Keep the incoming Give on their actual EM04 body and require PL00 as
@@ -8317,8 +8314,8 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
     return take_player_power_0028fb88(view->bytes,player,body->state,power,ignore_heat,frontier);
 }
 
-static gh_actor_motion_status prospective_player_power_0028fb88(const uint8_t *actor,const gh_title_player_view *player,
-    const gh_game_init_state *init,int32_t power,int ignore_heat,int32_t *result,uint32_t *frontier)
+static gh_actor_motion_status scaled_player_power_0028fb88(const uint8_t *actor,const gh_title_player_view *player,
+    const gh_game_init_state *init,int32_t power,int heat,int32_t *result,uint32_t *frontier)
 {
     const uint32_t kind = word(actor + 0x564);
     /*28FD48 bypasses the half-power alias only for the primary615.
@@ -8337,7 +8334,7 @@ static gh_actor_motion_status prospective_player_power_0028fb88(const uint8_t *a
     volatile float multiplier = word(player->bytes + 0x5fc) ? 1.5f : 1.0f;
     /* Actual28FCB0 skips only Heat scaling when original t0 was nonzero;
      * the independent player5FC boost above remains in effect. */
-    if (!ignore_heat&&init->heat[0x10]) {
+    if (heat) {
         if (actor[0x622] == 1) multiplier = multiplier * 1.5f;
         else multiplier = multiplier + multiplier;
     }
@@ -8350,6 +8347,16 @@ static gh_actor_motion_status prospective_player_power_0028fb88(const uint8_t *a
     if (damage > 32000) damage = 32000;
     *result = damage;
     return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status prospective_player_power_0028fb88(const uint8_t *actor,
+                                                                const gh_title_player_view *player,
+                                                                const gh_game_init_state *init,
+                                                                int32_t power, int ignore_heat,
+                                                                int32_t *result, uint32_t *frontier)
+{
+  return scaled_player_power_0028fb88(actor, player, init, power, !ignore_heat && init->heat[0x10], result,
+                                      frontier);
 }
 
 static gh_actor_motion_status take_player_power_0028fb88(uint8_t *actor,const gh_title_player_view *player,
@@ -12328,23 +12335,92 @@ static int registered_transform_ground19_contact(const gh_enemy_entry *entry, co
          word(body->bytes + 0x4c) == 10;
 }
 
-/* EM20 owns a distinct native runtime and shares the original 208BE0 Take
- * entry for the live scenery or direct player body contacts. */
-/* The actual PL00 activation producer is shared by the two observed receivers.
- * This authenticates the retained Take, never manufactures a player source. */
+/* 114120 and 1142E0 publish the same row 10 Give. Match the issuing
+ * action against Heat once. The receiver owns the retained Take. */
+static int player_wave_source(const gh_enemy_entry *entry, const gh_hitarea_object *body,
+                              const gh_title_player_view *source, const gh_title_player_view *player,
+                              unsigned active)
+{
+  return entry->b.init && entry->b.work && active <= 1 && entry->b.init->heat[0x10] == active &&
+         source == player && gh_player_heat_actor(player) &&
+         word(player->bytes + 0x2f4) == (active ? 0x10800u : 0x10900u) &&
+         word(player->bytes + 0x15f4) == 0x10 && player->bytes[0x1684] == 1 && body && body->bytes &&
+         body->size >= 0x64 && word(body->bytes + 0x44) == 0x002a000au && !word(body->bytes + 0x40) &&
+         word(body->bytes + 0x4c) == 5 && word(body->bytes + 0x60) == 3;
+}
+
 static int activation_wave_source(const gh_enemy_entry *entry,const gh_hitarea_object *body,
     const gh_title_player_view *source,const gh_title_player_view *player)
 {
-    return entry->b.init&&entry->b.work&&entry->b.init->heat[0x10]==1&&
-        (entry->b.work->room==0x100||(entry->b.work->room==0x102&&
-         gh_enemy_entry_standing_transform(entry)&&registered_transform_contact(entry,body,player)))&&
-        source==player&&player->bytes&&player->size>0x1684&&
-        player->original_vtable214==0x41d220&&word(player->bytes+0x214)==0x41d220&&
-        half(player->bytes+0x2fe)==0x100&&word(player->bytes+0x2f4)==0x00010800u&&
-        word(player->bytes+0x15f4)==0x10&&player->bytes[0x1684]==1&&
-        body->bytes&&body->size>=0x64&&half(body->bytes+0x46)==0x2a&&
-        !word(body->bytes+0x40)&&half(body->bytes+0x44)==10&&
-        word(body->bytes+0x4c)==5&&word(body->bytes+0x60)==3;
+  return player_wave_source(entry, body, source, player, 1);
+}
+
+/* 431824 -> 20C8D8 selects the standing reaction by dependency. */
+uint32_t gh_enemy_wave_reaction_0020c8d8(unsigned dep)
+{
+  return gh_enemy_standing_action(0x20c8d8, 0x2a, dep, 0, 0, 0);
+}
+
+/* The issued motion, registered Take and original 2064FC selectors
+ * identify the receiver across actions and rooms. 20B394 lets Heat
+ * interrupt an otherwise braced actor. Armor, SEQ100, floor and air
+ * continue through the other reaction arms. */
+static int standing_player_owner(const gh_enemy_actor *enemy, const gh_title_player_view *player,
+                                 unsigned active)
+{
+  const gh_enemy_entry *e = &enemy->entry;
+  const uint8_t *p = e->object.view.bytes;
+  uint8_t selectors[6];
+  return p && e->object.view.size >= 0x1944 &&
+         registered_player_take_mode(enemy, &enemy->hitareas.units[0], player, e->request.object_kind,
+                                     active) &&
+         p[0x2f4] <= 1 && !(half(p + 0x2f4) == 0x1601 && p[0x2f6] < 4) && p[0x17bc] <= 2 &&
+         p[0x17bd] <= 2 && !(half(p + 0x3ac) & 0x12cu) &&
+         !(word(p + 0x16d0) & (active ? 0x4e020u : 0x84e020u)) && !(word(p + 0x16d4) & 0x041c0040u) &&
+         isfinite(number(p + 0x17cc)) && number(p + 0x17cc) <= 0 && unarmed_reaction(enemy, p) &&
+         word(p + 0x564) == e->request.dependency_kind && half(p + 0x2fe) == e->request.object_kind &&
+         registered_interrupted_clip(e, &enemy->motion.motion) &&
+         gh_actor_sequence_completed_mask(&enemy->motion.motion, p, -1, half(p + 0x3ac)) &&
+         gh_enemy_behavior_selectors(e, selectors) && !memcmp(p + 0x17b9, selectors + 1, 5);
+}
+
+static int standing_player_wave(const gh_enemy_actor *enemy, const gh_title_player_view *player)
+{
+  const gh_enemy_entry *e = &enemy->entry;
+  const uint8_t *p = e->object.view.bytes;
+  if (!e->b.init)
+    return 0;
+  const unsigned active = e->b.init->heat[0x10];
+  if (!player_wave_source(e, &enemy->hitareas.units[0], player, player, active) ||
+      !centered_heat_give(player) || !standing_player_owner(enemy, player, active) ||
+      (half(p + 0x3ac) & 3u) || (word(p + 0x16d0) & 0x800000u))
+    return 0;
+  /* 21F658 selects the SEQ column by Heat category. The mirror
+     * argument is independent and comes from the retained side. */
+  const gh_actor_motion *m = &enemy->motion.motion;
+  if (gh_actor_motion_registered_em0a_resource(&m->b) && gh_md2_issued_strike(m, 0)) {
+    if (p[0x17c3] > 1 || m->flags != 2u * p[0x17c3])
+      return 0;
+    /* A retained Give12 was charged before 1142E0 cleared Heat.
+         * Check that debit with its original multiplier. After 20A5DC
+         * the new Give2A ledger replaces it, including on sound retry. */
+    if (!active && word(p + 0x17b4) == 12) {
+      int32_t damage = 0;
+      uint32_t frontier = 0;
+      if (scaled_player_power_0028fb88(p, player, e->b.init, 12, 1, &damage, &frontier) || damage < 12 ||
+          !gh_enemy_paid_hit_with_extra(p, 12, (unsigned)damage - 12u))
+        return 0;
+    }
+  }
+  const unsigned hp = half(p + 0x54a);
+  return hp && hp <= half(p + 0x548) && hp < 0x8000;
+}
+
+static int paid_player_wave(const gh_enemy_actor *enemy, const gh_title_player_view *player)
+{
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  return standing_player_wave(enemy, player) && gh_enemy_paid_hit(p, 5) &&
+         word(p + 0x2f4) == gh_enemy_wave_reaction_0020c8d8(word(p + 0x564));
 }
 
 /* The rank-five child's 257E90 exit is still installed on the first
@@ -12385,9 +12461,7 @@ static int registered_transform_inactive_2a(const gh_enemy_entry *entry,
     if(word(body->bytes+0x4c)==10)
         return entry->request.dependency_kind==0x220&&word(player->bytes+0x15f4)==0x20&&
             wake_kick_packet(player,body,0x01010401u);
-    return word(player->bytes+0x2f4)==0x00010900u&&
-        word(player->bytes+0x15f4)==0x10&&player->bytes[0x1684]==1&&
-        half(body->bytes+0x46)==0x2a&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==5;
+    return player_wave_source(entry,body,player,player,0);
 }
 static int r100_stamp31_heat_receiver(const gh_enemy_entry *entry)
 {
@@ -12649,12 +12723,74 @@ static int registered_transform_hurt19_sample(const gh_enemy_entry *e, const gh_
          gh_actor_motion_matches_enemy_call(e, m, 0x42u, 1, 0) &&
          arena_motion_sample_flags(m, p, 0x540, 2, 0x40u | mirror, 1, sample);
 }
+/* 445B50: only the lower-threshold arm differs from the default.
+ * 26ECD0 compares signed points strictly after the timer-gated add. */
+int gh_enemy_pressure_crossed_0026ecd0(unsigned dep, unsigned room, int32_t points)
+{
+  if (dep == 0x256 && room == 0x406)
+    return 0;
+  switch (dep) {
+  case 0x250:
+  case 0x251:
+  case 0x252:
+  case 0x256:
+  case 0x260:
+  case 0x264:
+  case 0x265:
+  case 0x26a:
+  case 0x27e:
+    return points > 150;
+  default:
+    return points > 200;
+  }
+}
+
+/* 20A668..20A760 follows the same debit for an ordinary actor
+ * and a transformed receiver. Keep the interrupted voice queued. */
+static void finish_player_debit(gh_enemy_actor *enemy, uint8_t *p, unsigned power, uint32_t cooldown)
+{
+  finish_damage_debit(enemy, p, power);
+  put(p + 0x1940, 0xbd4ccccdu);
+  if (gh_enemy_queues_take_voice(word(p + 0x564))) {
+    put(p + 0x17c4, 1);
+    put_half(p + 0x17c8, 0x2a);
+  }
+  put(p + 0x54c, cooldown);
+  put(p + 0x16dc, 0);
+}
+
+/* 20A78C..20A81C gates only the addition on the timer. The signed
+ * threshold still applies. 220..223 commit without either sound.
+ * Return one if the caller must continue at the first sound. */
+static int take_pressure(const gh_enemy_entry *entry, unsigned rank)
+{
+  uint8_t *p = entry->object.view.bytes;
+  const unsigned dep = word(p + 0x564);
+  const int eligible = (p[0x17bd] == 1 && rank >= 3) || (p[0x17bd] == 2 && rank >= 2);
+  if (!eligible || (int32_t)word(p + 0x17ac) <= 0 || (dep >= 0x270 && dep <= 0x274))
+    return 0;
+  uint32_t points = word(p + 0x16e8);
+  if ((int32_t)word(p + 0x16ec) <= 0) {
+    points += (int32_t)word(p + 0x17b4) < 10 ? 5u : 20u;
+    put(p + 0x16e8, points);
+  }
+  if (!gh_enemy_pressure_crossed_0026ecd0(dep, entry->b.work->room, (int32_t)points))
+    return 0;
+  if (dep < 0x220 || dep > 0x223)
+    return 1;
+  put(p + 0x16ec, rank >= 3 ? 300u : 150u);
+  put(p + 0x16e8, 0);
+  put(p + 0x16dc, 0);
+  return 0;
+}
+
 static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const gh_enemy_entry *entry,
     const gh_hitarea_object *body,gh_enemy_actor *normal_enemy,gh_game_scene_tables *actors,
     const gh_title_player_view *source,const gh_title_player_view *player,unsigned rank,uint32_t *frontier)
 {
     uint8_t *p=entry->object.view.bytes;
     const uint16_t effect=half(body->bytes+0x46);
+    const int punch=normal_enemy&&effect==7&&entry->b.init->heat[0x10];
     /* R100's higher ranks retain their own 20A78C pressure path. */
     const int triangle=effect==0x12&&!normal_enemy&&
         (rank==1||entry->b.work->room!=0x100)&&registered_transform_triangle(entry,body,player);
@@ -12751,7 +12887,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         const int live_wave=!normal_enemy&&effect==0x2a&&hp>5&&
             activation_wave_source(entry,body,source,player)&&!word(player->bytes+0x5fc);
         if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(!grounded&&!airborne&&(flags&(triangle?0x2cu:0x12cu)))||
-           (behavior&0x840020u)||(status&((inactive_2a||live_wave||triangle||ground19)?0x080040u:0x180040u))||
+           (behavior&(punch?0x40020u:0x840020u))||(status&((inactive_2a||live_wave||triangle||ground19)?0x080040u:0x180040u))||
            /* Give2A's20C8D8 receiver arm does not inspect packed state.
             * A genuine exhaustion contact can interrupt the live1200 attack. */
            (inactive_2a&&(hp<=word(body->bytes+0x4c)||!rank||rank>5||
@@ -12759,14 +12895,14 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
             return stop(frontier,0x20a394);
         put_half(p+0x3ac,flags);
         put_half(p+0x17ca,10);
-        call->effect=effect;
+        call->effect=punch?0:effect;
         call->phase=1;
     }
     if(call->phase==1){
         /* Original430934 selects zero gain for2A and skips amp gain as well.
          * The native gain helper intentionally rejects zero; no gain is due. */
         if(call->effect!=0x2a){
-            gh_actor_motion_status status=gain_heat_002a9978(&entry->b,2.0f,frontier);
+            gh_actor_motion_status status=gain_heat_002a9978(&entry->b,gh_enemy_take_terms_0020a3f8(effect).heat,frontier);
             if(status)return status;
         }
         call->phase=2;
@@ -12787,15 +12923,12 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         gh_actor_motion_status status=take_player_power_0028fb88(p,player,entry->b.init,power,
             call->effect==0x2a,frontier);
         if(status)return status;
-        finish_damage_debit(normal_enemy, p, raw);
-        put(p+0x1940,0xbd4ccccdu);
-        put(p+0x54c,0x40400000u);
-        put(p+0x16dc,0);
+        finish_player_debit(normal_enemy,p,raw,0x40400000u);
         call->phase=3;
     }
     enum { DEVIL_DIRECT_COUNTER = 16 };
     if(call->phase==3){
-        if(!rank||rank>5||(call->effect!=0x2a&&!triangle&&p[0x17bd]!=1)){
+        if(!rank||rank>5||(call->effect!=0x2a&&!triangle&&!punch&&p[0x17bd]!=1)){
 #ifdef GH_NATIVE_STARTUP_QA
             fprintf(stderr,"QA_R100_DEVIL_DIRECT_GUARD {\"phase\":%u,\"rank\":%u,\"hp\":%u,"
                 "\"state\":%u,\"give\":%u,\"power\":%u,\"bank\":%u,\"program\":%u,"
@@ -12813,24 +12946,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
             return guarded_damage_stop(frontier,0x20a7e0,"direct_player_hit.rank_or_mode",
                 __func__,__LINE__,call,entry,body,source,player,rank);
         }
-        /* 20A78C..20A81C: ordinary rank3+ pressure is still added when
-         * 16EC is zero. 26ECD0's220..223 branch skips both voices; the
-         * original signed threshold is200, then timer300 and attack reset.
-         * Commit before counter probes so a late strict stop cannot add it twice. */
-        const int pressure_eligible=(p[0x17bd]==1&&rank>=3)||(p[0x17bd]==2&&rank>=2);
-        if((int32_t)word(p+0x17ac)>0&&pressure_eligible){
-            uint32_t points=word(p+0x16e8);
-            if((int32_t)word(p+0x16ec)<=0){
-                const int32_t power=(int32_t)word(p+0x17b4);
-                points+=power<10?5u:20u;
-                put(p+0x16e8,points);
-            }
-            if((int32_t)points>200){
-                if(normal_enemy)call->phase=PRESSURE_CORE_SOUND; /* Original26ECD0 dep200 voices. */
-                else {put(p+0x16ec,rank>=3?300u:150u);put(p+0x16e8,0);put(p+0x16dc,0);}
-            }
-        }
-        if(call->phase==3)call->phase=DEVIL_DIRECT_COUNTER;
+        call->phase=take_pressure(entry,rank)?PRESSURE_CORE_SOUND:DEVIL_DIRECT_COUNTER;
     }
     if(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND){
         const gh_actor_motion_status status=finish_pressure_0026ecd0(call,normal_enemy,rank,DEVIL_DIRECT_COUNTER,frontier);
@@ -12838,16 +12954,30 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
     }
     if(call->phase==DEVIL_DIRECT_COUNTER&&(triangle||ground19)&&exhausted_fade_0020b91c(call,p))
         return GH_ACTOR_MOTION_OK;
+    if (call->phase == DEVIL_DIRECT_COUNTER && punch) {
+      /* Heat declines CD00/D140. Keep the first CAC8 draw for
+         * selector one before the wall query can suspend the hit. */
+      int selected = 0;
+      gh_actor_motion_status status =
+          original_take_probes(call, entry, player, effect, rank, &selected, frontier);
+      if (status || selected)
+        return status;
+      call->phase = 4;
+    }
     if(call->phase==DEVIL_DIRECT_COUNTER&&call->effect==0x2a){
-        /* 20D138 returns0. The2A entries of20D398/CD00/D140 return0
-         * before their ordinary12 fields. CAC8 mode1 alone draws first;
-         * active Heat returns0 and exhaustion rejects 2A at 20CC20
-         * (only 17, 18 and 1B can proceed). Modes 0/2 draw nothing. */
-        if(p[0x17bc]==1){
-            uint32_t draw;
-            if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
-                return stop(frontier,0x31cfe0);
-        }
+      /* 20D398, CD00 and D140 reject Give2A. CAC8 can draw before
+         * checking Heat and the Give type. Commit that draw only once. */
+      if (p[0x17bc]) {
+        gh_game_mt pending = entry->b.init->random;
+        int selected;
+        const gh_actor_motion_status status =
+            original_cac8_step(call, entry, player, effect, rank, 0, &pending, &selected, frontier);
+        if (status)
+          return status;
+        entry->b.init->random = pending;
+        if (selected)
+          return GH_ACTOR_MOTION_OK;
+      }
         call->phase=4;
     }
     if(call->phase==DEVIL_DIRECT_COUNTER&&airborne){
@@ -12919,10 +13049,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
     if(call->phase==4){
         if (call->effect != 0x2a)
           return finish_standing_hit(call, entry, actors, effect, frontier);
-        /* 431824 selects 20C8D8. Dependency 220 goes directly to 0101. */
-        p[0x2f4]=1;
-        p[0x2f5]=1;
-        p[0x2f6]=p[0x2f7]=0;
+        put(p+0x2f4,gh_enemy_wave_reaction_0020c8d8(word(p+0x564)));
         call->reacted=1;
         call->phase=5;
     }
@@ -13071,16 +13198,12 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
         begin_damage_debit(NULL, p);
         gh_actor_motion_status status=take_player_power_0028fb88(p,player,entry->b.init,(int32_t)power,0,frontier);
         if(status)return status;
-        finish_damage_debit(NULL, p, power);
-        put(p+0x1940,0xbd4ccccdu);put(p+0x54c,0x40400000u);put(p+0x16dc,0);call->phase=4;
+        finish_player_debit(NULL,p,power,0x40400000u);
+        call->phase=4;
     }
     if(call->phase==4){
-        const int eligible=(p[0x17bd]==1&&rank>=3)||(p[0x17bd]==2&&rank>=2);
-        if(eligible){
-            uint32_t points=word(p+0x16e8);
-            if((int32_t)word(p+0x16ec)<=0){points+=word(p+0x17b4)<10?5u:20u;put(p+0x16e8,points);}
-            if((int32_t)points>200){put(p+0x16ec,rank>=3?300u:150u);put(p+0x16e8,0);put(p+0x16dc,0);}
-        }
+        /* Registered transforms use the silent 220..223 branch. */
+        if(take_pressure(entry,rank))return stop(frontier,0x26ecd0);
         /* At 20B138 an expired timer goes straight to 20B1E8. No CAC8
          * draw, no wall probe and no timer restart on the deflect arm. */
         if(recovering){
@@ -13200,7 +13323,8 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     /* On the street the activation can interrupt a registered 21F5A4
      * attack. The issued C1 and SEQ must match before Take overwrites it. */
     const int wave_retry=resume_wave||(!call->phase&&cooling);
-    const int heat_wave=effect==0x2a&&activation_wave_source(entry,body,source,player)&&
+    const int heat_wave=effect==0x2a&&(opening||registered_transform_contact(entry,body,player))&&
+        activation_wave_source(entry,body,source,player)&&
         !p[0x1650]&&!word(p+0x16c4)&&
         (opening?((rank==2&&(word(p+0x2f4)==0x00051200u||combo||wave_retry))||
                   (rank==1&&registered_transform_contact(entry,body,player)&&(fresh_wave||wave_retry))):
@@ -13534,6 +13658,35 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         return environment_hit(call, &enemy->entry, body, enemy, source, player, rank, frontier);
     if(effect==0x32||effect==0x36)return prop_hit(call,enemy,source,rank,frontier);
     if(effect==0x27)return roulette_shockwave_hit(call,enemy,source,rank,frontier);
+    if (effect == 7 && source == player && body->state->heat[0x10] == 1 && rank && rank <= 5 &&
+        player->size >= 0x15f8 && (word(player->bytes + 0x15f4) & 0x10u) && square_combo_packet(body) &&
+        !call->effect && standing_player_owner(enemy, player, 1)) {
+      const unsigned dep = word(p + 0x564), hp = half(p + 0x54a);
+      int32_t damage = 0;
+      const uint32_t target =
+          gh_enemy_live_target(enemy->entry.b.boot_elf, enemy->entry.b.boot_elf_bytes, 7);
+      if (gh_enemy_standing_action(target, 7, dep, word(p + 0x2f4), half(p + 0x3ac), 0) == 1 &&
+          !prospective_player_power_0028fb88(p, player, body->state, (int32_t)word(body->bytes + 0x4c), 0,
+                                             &damage, frontier) &&
+          damage > 0 && hp && hp <= half(p + 0x548) && hp < 0x8000 &&
+          (!call->phase ? (hp > (unsigned)damage)
+                        : (call->phase == 5 ? (call->reacted && registered_heat_square_post(enemy, player))
+                                            : (word(p + 0x17ac) == hp + (unsigned)damage &&
+                                               word(p + 0x17b4) == word(body->bytes + 0x4c)))))
+        return direct_player_hit(call, &enemy->entry, body, enemy, enemy->b.actors, source, player, rank,
+                                 frontier);
+    }
+    if (effect == 0x2a && source == player && standing_player_wave(enemy, player) &&
+        (call->phase ? call->effect == effect : half(p + 0x54a) > 5)) {
+      /* A suspended pressure cue resumes after debit. Revalidate its
+         * Take before allowing the same invocation to finish. */
+      if (!rank || rank > 5 || (call->phase && (!gh_enemy_paid_hit(p, 5) || !half(p + 0x54a))) ||
+          (call->phase == 5 &&
+           (!call->reacted || word(p + 0x2f4) != gh_enemy_wave_reaction_0020c8d8(word(p + 0x564)))))
+        return stop(frontier, 0x20a178);
+      return direct_player_hit(call, &enemy->entry, body, enemy, enemy->b.actors, source, player, rank,
+                               frontier);
+    }
     if(effect==0x2a&&rank==5&&r100_stamp31_heat_receiver(&enemy->entry)&&
        activation_wave_source(&enemy->entry,body,source,player)&&
        (word(p+0x2f4)==0x00011500u||(call->phase&&call->effect==0x2a)))
@@ -14937,8 +15090,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         memcpy(&power, &power_bits, sizeof(power));
         gh_actor_motion_status status = gh_enemy202_damage_0028fb88(enemy, player, power, frontier);
         if (status) return status;
-        finish_damage_debit(enemy, p, (uint32_t)power);
-        put(p + 0x1940, 0xbd4ccccd);
+        finish_player_debit(enemy,p,(uint32_t)power,terms.cooldown);
         /* Commit the actual doubled Give07 once, before the original live/dead split.
          * This is the same receipt storage used by the existing native amplified path. */
         if (power == 6 && effect == 7 && r205_square &&
@@ -14952,20 +15104,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           enemy->r200_square.paid = 6;
           enemy->r200_square.valid = 1;
         }
-        if (gh_enemy_queues_take_voice(dependency)) {
-            put(p + 0x17c4, 1);
-            put_half(p + 0x17c8, 0x2a);
-        }
-        put(p + 0x54c, terms.cooldown);
-        put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) */
         /* 20A7B8/20A7D0 converge at 20A7E4. Add pressure exactly once
          * before 26ECD0(actor,0) tests the default threshold of 200. */
         if(word(p+0x17ac)&&(((triangle||twin_command||approach_wake||east_square||opening_square_pressure||pressured_square||attached_punch||street_heat||street_expiry||md2_activation||arena_expiry||side_md2_expiry)&&p[0x17bd]==1&&rank>=3)||
                             ((selector_two_pressure||late_square||em56_wake)&&p[0x17bd]==2&&rank>=2))){
-            const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
-            const uint32_t total=word(p+0x16e8)+increase;
-            if(increase)put(p+0x16e8,total);
-            if((int32_t)total>200){
+            if(take_pressure(&enemy->entry,rank)){
                 if(!pressure_cue){call->phase=14;return stop(frontier,0x26ecd0);}
                 call->phase=PRESSURE_CORE_SOUND;
             }
@@ -14983,7 +15126,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* The front recoil can consume the last HP before the two
          * 26ECD0 voices. The retained Give still carries its full power. */
         const int twin_front_finish=twin_front_pressure&&call->effect==0x12&&gh_twin_lethal_fall_damage(p);
-        if(!pressure_cue||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
+        if(!pressure_cue||!gh_enemy_pressure_crossed_0026ecd0(dependency,enemy->entry.b.work->room,
+           (int32_t)word(p+0x16e8))||!word(p+0x17ac)||
            (balcony_critical_leap&&(!gh_enemy_r103_leap_pressure_voice(&enemy->entry.initialize.model.model)||
              call->effect!=0x12||call->reacted))||
            (exchange_rise&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+12u))||
@@ -15432,9 +15576,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                                    &cac8_selected, frontier);
             if (cac8_status || cac8_selected)
               return cac8_status;
-            p[0x2f4]=1;
-            p[0x2f5]=1;
-            p[0x2f6]=p[0x2f7]=0;
+            put(p+0x2f4,gh_enemy_wave_reaction_0020c8d8(dependency));
             call->reacted=1;
             call->phase=5;
             return GH_ACTOR_MOTION_OK;
@@ -16544,8 +16686,15 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
                            body->bytes && body->size >= 0x50 &&
                            !gh_hitarea_object_last_hit_actor(body, &source) && source && source->bytes &&
                            source->size >= 0x600;
+    const gh_title_player_view *punch_source = NULL;
+    if (effect == 7 && body->state && body->state->heat[0x10] && isfinite(timer) &&
+        !gh_hitarea_object_last_hit_actor(body, &punch_source) &&
+        standing_player_owner(enemy, punch_source, 1) && registered_heat_square_post(enemy, punch_source))
+      return accumulate_hit_stun_00208e84(&enemy->entry, gh_enemy_stun_base_00208e08(word(p + 0x564), 0), 0,
+                                          0, NULL, NULL, frontier);
     const int heat_contact=has_source&&
         ((effect==0x2a&&(gh_r702_wake2a_post(enemy,source)||em56_wake2a_post(enemy,source)))||
+         (effect==0x2a&&paid_player_wave(enemy,source))||
          r103_give2a_contact(enemy,source,effect,(int32_t)word(body->bytes+0x4c))||
          (r100_stamp31_heat_receiver(&enemy->entry)&&word(p+0x2f4)==0x0101&&word(p+0x17b4)==5&&
           activation_wave_source(&enemy->entry,body,source,source)));

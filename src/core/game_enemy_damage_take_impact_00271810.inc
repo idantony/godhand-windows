@@ -32,12 +32,14 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call, c
      * exhaustion instead reads costume and uses ordinaryCORE58:10.
      * 20A5E4 retains the published Give2A power, independent of the
      * final HP delta computed inside 28FB88. */
+  const int paid_wave=enemy&&call->effect==0x2a&&paid_player_wave(enemy,player);
   const int registered_heat =
       enemy && call->effect == 0x2a && body->size >= 0x64 && !manager_active &&
       !word(player->bytes + 0x5fc) &&
       (!(half(p + 0x3ac) & 0x100u) || wave4_attack_expiry(exhausted_model) ||
        r104_wake2a_short_contact(enemy, player, 0x2a, (int32_t)word(body->bytes + 0x4c))) &&
       (word(p + 0x2f4) == 0x0101u ||
+       paid_wave ||
        (word(p + 0x2f4) == 0x301u && north_fall_exhaustion(enemy, p, player)) ||
        gh_enemy_md0_exhaustion_reaction(enemy, player) ||
        (word(p + 0x2f4) == 0x301u && !half(p + 0x54a) &&
@@ -47,7 +49,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call, c
       !word(body->bytes + 0x40) && half(body->bytes + 0x44) == 10 && word(body->bytes + 0x60) == 3 &&
       !gh_hitarea_object_actor(body, &exhausted_owner) && exhausted_owner == actor &&
       !gh_hitarea_object_last_hit_actor(body, &exhausted_source) && exhausted_source == player &&
-      r103_give2a_contact(enemy, player, 0x2a, (int32_t)word(body->bytes + 0x4c)) &&
+      (paid_wave || r103_give2a_contact(enemy, player, 0x2a, (int32_t)word(body->bytes + 0x4c))) &&
       gh_enemy_entry_model_is_registered(exhausted_model) &&
       enemy->motion.motion.b.model == exhausted_model && exhausted_resource->file_extent_known &&
       exhausted_resource->file_extent <= exhausted_resource->size &&

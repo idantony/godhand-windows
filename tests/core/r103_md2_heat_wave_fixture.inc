@@ -6,7 +6,36 @@ static gh_actor_motion_status arena_landed_sound(void *context,const gh_motion_s
  CHECK(cue->actor==&probe->entry->object.view&&cue->model==&probe->entry->initialize.model.model&&
        cue->bank==1&&cue->program==(int16_t)word(cue->actor->bytes+0x424));
  if(!probe->calls++){*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
- *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
+ *handle = 1;
+ *pc = 0;
+ return GH_ACTOR_MOTION_OK;
+}
+
+typedef struct {
+  const gh_enemy_entry *entry;
+  unsigned calls[2];
+} arena_heat_pressure_probe;
+static gh_actor_motion_status arena_heat_pressure_sound(void *context, const gh_motion_sound_request *cue,
+                                                        uint32_t *handle, uint32_t *pc)
+{
+  arena_heat_pressure_probe *probe = context;
+  if (cue->sequence_owner) {
+    *handle = 0;
+    *pc = 0;
+    return GH_ACTOR_MOTION_OK;
+  }
+  CHECK(cue->actor == &probe->entry->object.view && cue->model == &probe->entry->initialize.model.model);
+  const unsigned local = cue->bank == 1;
+  CHECK((!local && !cue->bank && cue->program == 0xf7) ||
+        (local && cue->program == (int16_t)(word(cue->actor->bytes + 0x424) + 0x14u)));
+  CHECK(!local || probe->calls[0] == 2);
+  if (!probe->calls[local]++) {
+    *pc = 0x2cba48;
+    return GH_ACTOR_MOTION_CALLEE;
+  }
+  *handle = 1;
+  *pc = 0;
+  return GH_ACTOR_MOTION_OK;
 }
 
 /* Reuse the live MD2 attack sampled at frame nine by the counter test.
@@ -101,11 +130,42 @@ static int check_arena_md2_heat_wave(gh_enemy_actor *enemy,gh_title_player_view 
     if(landed)memcpy(p+0x17ac,&(uint32_t){25},4);
     else memcpy(p+0x16e8,&(uint32_t){196},4);
    }
+   /* A live attack and standing recoil share pressure. Floor and
+    * lethal hits still take their distinct reactions. */
+   const int pressure_case = trial == 8 && !lethal && !landed;
+   arena_heat_pressure_probe pressure = {.entry = &enemy->entry};
+   if (pressure_case) {
+     m->b.sound = arena_heat_pressure_sound;
+     m->b.sound_context = &pressure;
+   }
+   const uint32_t total = word(p + 0x17a4), recent = word(p + 0x17a8);
    gh_enemy202_hit_call hit={0};uint32_t pc=0;
    gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,3,&pc);
    if((!trial&&status)||(trial&&!status))
     fprintf(stderr,"MD2 wave expiry%u trial%u state%x pc%X phase%u status%u\n",expiry,trial,word(p+0x2f4),pc,hit.phase,status);
-   if(trial)CHECK(status&&!hit.phase&&(word(p+0x548)>>16)==left);
+   if (pressure_case) {
+     CHECK(status == GH_ACTOR_MOTION_CALLEE && pc == 0x2cba48 && pressure.calls[0] == 1 &&
+           !pressure.calls[1] && hit.pressure_sound.model == m->b.model && !hit.pressure_sound.bank &&
+           word(p + 0x17ac) == 28 && word(p + 0x17b4) == 5 && (word(p + 0x548) >> 16) == 23 &&
+           word(p + 0x17a4) == total + 5 && word(p + 0x17a8) == recent + 5 && word(p + 0x16e8) == 201 &&
+           !word(p + 0x16ec) && !memcmp(&before, &init->random, sizeof(before)));
+     CHECK(gh_enemy202_hit_0020a178(&hit, enemy, player, 3, &pc) == GH_ACTOR_MOTION_CALLEE &&
+           pc == 0x2cba48 && pressure.calls[0] == 2 && pressure.calls[1] == 1 &&
+           hit.pressure_sound.bank == 1 && word(p + 0x17ac) == 28 && (word(p + 0x548) >> 16) == 23 &&
+           word(p + 0x16e8) == 201 && !word(p + 0x16ec) && word(p + 0x17a4) == total + 5 &&
+           word(p + 0x17a8) == recent + 5 && !memcmp(&before, &init->random, sizeof(before)));
+     CHECK(!gh_enemy202_hit_0020a178(&hit, enemy, player, 3, &pc) && !pc && pressure.calls[0] == 2 &&
+           pressure.calls[1] == 2 && hit.phase == 5 && hit.reacted && hit.effect == 0x2a &&
+           word(p + 0x2f4) == 0x101 && word(p + 0x17ac) == 28 && (word(p + 0x548) >> 16) == 23 &&
+           word(p + 0x17b4) == 5 && !word(p + 0x16e8) && word(p + 0x16ec) == 300 && !word(p + 0x16dc) &&
+           word(p + 0x54c) == 0x40400000u && word(p + 0x17a4) == total + 5 &&
+           word(p + 0x17a8) == recent + 5);
+     CHECK(!gh_enemy202_hit_0020a178(&hit, enemy, player, 3, &pc) && pressure.calls[0] == 2 &&
+           pressure.calls[1] == 2 && (word(p + 0x548) >> 16) == 23 && word(p + 0x17ac) == 28 &&
+           !word(p + 0x16e8) && word(p + 0x16ec) == 300 && word(p + 0x17a4) == total + 5 &&
+           word(p + 0x17a8) == recent + 5);
+   } else if (trial)
+     CHECK(status && !hit.phase && (word(p + 0x548) >> 16) == left);
    else if(lethal){
     CHECK(!status&&hit.phase==5&&hit.reacted&&hit.effect==0x2a&&word(p+0x2f4)==0x301&&
       !(word(p+0x548)>>16)&&word(p+0x17ac)==left&&word(p+0x17b4)==5&&word(p+0x16e8)==105&&

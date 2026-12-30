@@ -6,6 +6,9 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+/* Pure original26ECD0 threshold and20C8D8 standing-wave selection. */
+int gh_enemy_pressure_crossed_0026ecd0(unsigned dependency, unsigned room, int32_t points);
+uint32_t gh_enemy_wave_reaction_0020c8d8(unsigned dependency);
 /* 26ED68..26EE28, shared by threshold crossings and forced taunts.
  * Retain the same request and phase through a pending attached cue. */
 gh_actor_motion_status gh_enemy_pressure_cues_0026ed68(gh_enemy_actor *,unsigned rank,

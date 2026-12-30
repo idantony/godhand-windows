@@ -426,6 +426,9 @@ static inline uint32_t gh_enemy_standing_action(uint32_t target, unsigned effect
 {
   const int strong = stunned || (sequence & 0x100u);
   const int exceptional = dependency == 0x226 || dependency - 0x20fu < 3u || dependency - 0x270u < 5u;
+  /* 431824 -> 20C8D8 shares the dependency split. */
+  if (target == 0x20c8d8 && effect == 0x2a)
+    return exceptional ? 0x301u : 0x101u;
   /* 20C288 calls 26F1D8 before testing SEQ100. The two inputs
    * affect the motion independently of the earlier power calculation.
    * For Give19 both 431950 arms select 20C484, and 431940 selects

@@ -1842,6 +1842,35 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
  *m=original_motion;live.model->motion_owner=old_owner;live.model->blend_globals=old_blend;
 }
 
+/* Both activation and exhaustion can cross 26ECD0 during an issued
+ * strike. Pause the first voice, then resume and repeat the finished call. */
+static void check_wave_pressure_retry(gh_enemy_actor *enemy, const gh_title_player_view *player,
+                                      const gh_game_mt *expected)
+{
+  gh_actor_motion *m = &enemy->motion.motion;
+  const gh_actor_motion_bindings saved = m->b;
+  const uint8_t *p = enemy->entry.object.view.bytes;
+  const unsigned hp = word(p + 0x548) >> 16;
+  const gh_game_mt *mt = &enemy->entry.b.init->random;
+  stamp9_6b_sound_probe voices = {.pause = 1};
+  m->b.sound = stamp9_6b_record_sound;
+  m->b.sound_context = &voices;
+  gh_enemy202_hit_call hit = {0};
+  uint32_t pc = 0;
+  C(hp > 5 && word(p + 0x16e8) == 196);
+  C(gh_enemy202_hit_0020a178(&hit, enemy, player, 5, &pc) && pc == 0x2cba48 && voices.calls == 1 &&
+    !voices.bank && voices.program == 0xf7 && word(p + 0x17ac) == hp && word(p + 0x17b4) == 5 &&
+    (word(p + 0x548) >> 16) == hp - 5 && word(p + 0x16e8) == 201);
+  voices.pause = 0;
+  for (unsigned repeat = 0; repeat < 2; repeat++)
+    C(!gh_enemy202_hit_0020a178(&hit, enemy, player, 5, &pc) && !pc && hit.phase == 5 && hit.reacted &&
+      voices.calls == 3 && voices.bank == 1 && (unsigned)voices.program == word(p + 0x424) + 0x14 &&
+      word(p + 0x2f4) == 0x101 && word(p + 0x17ac) == hp && (word(p + 0x548) >> 16) == hp - 5 &&
+      !word(p + 0x16e8) && word(p + 0x16ec) == 300 && !memcmp(mt, expected, sizeof(*expected)));
+  m->b.sound = saved.sound;
+  m->b.sound_context = saved.sound_context;
+}
+
 static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,
  gh_boot_work *work,const uint8_t *elf,size_t elf_bytes,unsigned stamp)
 {
@@ -2015,11 +2044,12 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
    if(fault==1)m->original_call.candidate_offset++;
    if(fault==5)p[0x17c3]=1;
    if(fault==6)raw[0x1684]=0;
+   if(fault==3){check_wave_pressure_retry(enemy,&player,&expected);continue;}
    gh_enemy202_hit_call hit={0};pc=0;
    const int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
    if(!!rc!=!!fault)fprintf(stderr,"MD2 exhaustion bad%u pc%X phase%u hp%u state%X\n",
      fault,pc,hit.phase,word(p+0x548)>>16,word(p+0x2f4));
-   if(fault)C(rc&&!hit.phase&&word(p+0x548)>>16==124&&word(p+0x16e8)==(fault==3?196u:100u));
+   if(fault)C(rc&&!hit.phase&&word(p+0x548)>>16==124&&word(p+0x16e8)==100);
    else{
     C(!rc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x101&&gh_enemy_heat_exhaustion_post(enemy,p,&player));
     C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&word(p+0x17ac)==124&&
@@ -2359,6 +2389,7 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   if(fault==3)p[0x17c3]=0;
   if(fault==4)put(p+0x16e8,196);
   put(raw+0x1674,fault==5?0:0x2a);put(take.bytes+0x4c,fault==6?6:5);
+  if(fault==4&&!critical&&!lethal){check_wave_pressure_retry(enemy,&player,&expected);continue;}
   gh_enemy202_hit_call hit={0};pc=0;
   int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
   if(!!rc!=!!fault)fprintf(stderr,"NORTH_HEAT crit%u lethal%u bad%u pc%X phase%u hp%u state%X\n",

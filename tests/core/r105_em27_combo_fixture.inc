@@ -602,16 +602,44 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    if(bad==1)put(pl+0x166c,10);
    if(bad==2){if(activation)put(a+0x560,0);else put(pl+0x1674,0);}
    if(bad==3)put(a+0x3ac,flags[frame]^0x100);
-   if(bad==4)put(a+0x2f4,md1_expiry||street_expiry?0x11600:0x11500);
+   if (bad == 4) {
+     if (md1_expiry)
+       put(a + 0x41c, word(a + 0x41c) ^ 1u);
+     else
+       put(a + 0x2f4, street_expiry ? 0x11600 : 0x11500);
+   }
    if(bad==5)m->original_call.candidate_offset+=4;
    C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,rank,&pc)&&!invalid.phase&&
      (word(a+0x548)>>16)==hp&&!word(a+0x16e8)&&!memcmp(&init->random,&expected,sizeof(expected)));
+   if(bad==4&&md1_expiry)memcpy(a+0x41c,&m->sequence_time,4);
    m->original_call.release_previous=1;put(pl+0x166c,5);put(pl+0x1674,0x2a);
    if(activation)put(a+0x560,expected_item);
    put(a+0x3ac,flags[frame]);put(a+0x2f4,action);m->original_call.candidate_offset=m->sequence_offset;
   }
   gh_enemy202_hit_call wave={0};
   if(md1_expiry||street_expiry)C(!gh_game_mt_next_0030f348(&expected,&draw));
+  if (md1_expiry) {
+    /* The action can change before Take consumes the completed sample.
+     * Compare the full result with the original action below. */
+    const size_t bytes = enemy->entry.object.view.size;
+    uint8_t *snapshot = malloc(bytes);
+    C(snapshot);
+    uint8_t debit[sizeof(enemy->take_debit)];
+    memcpy(debit, &enemy->take_debit, sizeof(debit));
+    const gh_game_mt before = init->random;
+    memcpy(snapshot, a, bytes);
+    put(a + 0x2f4, 0x11600);
+    gh_enemy202_hit_call other = {0};
+    for (unsigned retry = 0; retry < 2; ++retry)
+      C(!gh_enemy202_hit_0020a178(&other, enemy, &player, rank, &pc) && !pc && other.phase == 5 &&
+        other.reacted && other.effect == 0x2a && word(a + 0x2f4) == 0x101 && word(a + 0x17ac) == hp &&
+        (word(a + 0x548) >> 16) == hp - 5 && word(a + 0x17b4) == 5 && !word(a + 0x16e8) &&
+        !memcmp(&expected, &init->random, sizeof(expected)));
+    memcpy(a, snapshot, bytes);
+    free(snapshot);
+    memcpy(&enemy->take_debit, debit, sizeof(debit));
+    init->random = before;
+  }
   for(unsigned retry=0;retry<2;retry++){
    int rc=gh_enemy202_hit_0020a178(&wave,enemy,&player,rank,&pc);
    if(rc)fprintf(stderr,"wave row%X status%d pc%X phase%u\n",row,rc,pc,wave.phase);

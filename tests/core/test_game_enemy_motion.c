@@ -496,6 +496,84 @@ static void check_combo_opening(const uint8_t *elf, size_t bytes)
 
 /* Original 222448: common heat draw precedes all five 437F90 leaves.
  * Check the real table and complete MT state, including a twist boundary. */
+/* Restricted oracle for the actual20C8D8 leaf: its integer operations,
+ * branches and delay slots only. Unknown instructions fail the test. */
+static void wave_leaf_op(uint32_t ins, uint32_t r[32], unsigned dep, uint8_t state[4])
+{
+  unsigned op = ins >> 26, rs = (ins >> 21) & 31, rt = (ins >> 16) & 31;
+  int16_t imm = (int16_t)ins;
+  if (!ins)
+    return;
+  if (op == 9)
+    r[rt] = r[rs] + (uint32_t)(int32_t)imm;
+  else if (op == 10)
+    r[rt] = (int32_t)r[rs] < imm;
+  else if (op == 35) {
+    C(rs == 17 && imm == 0x564);
+    r[rt] = dep;
+  } else {
+    C(op == 40 && rs == 17 && imm >= 0x2f4 && imm <= 0x2f7);
+    state[imm - 0x2f4] = (uint8_t)r[rt];
+  }
+  r[0] = 0;
+}
+static uint32_t wave_leaf_elf(const uint8_t *elf, size_t bytes, unsigned dep)
+{
+  uint32_t r[32] = {0}, pc = 0x20c8d8;
+  uint8_t state[4] = {0xa5, 0xa5, 0xa5, 0xa5};
+  for (unsigned steps = 0; pc != 0x20caa0; ++steps) {
+    C(steps < 32 && pc >= 0x20c8d8 && pc < 0x20caa0);
+    const uint8_t *p = gh_elf_file_span(elf, bytes, pc, 8);
+    C(p);
+    uint32_t ins = read_word(p), op = ins >> 26, next = pc + 4;
+    if (op == 4 || op == 5) {
+      unsigned rs = (ins >> 21) & 31, rt = (ins >> 16) & 31;
+      int taken = (r[rs] == r[rt]) == (op == 4);
+      wave_leaf_op(read_word(p + 4), r, dep, state);
+      next = taken ? pc + 4 + 4 * (int32_t)(int16_t)ins : pc + 8;
+    } else
+      wave_leaf_op(ins, r, dep, state);
+    pc = next;
+  }
+  return read_word(state);
+}
+static void check_pressure_and_wave_tables(const uint8_t *elf, size_t bytes)
+{
+  const uint8_t *table = gh_elf_file_span(elf, bytes, 0x445b50, 47 * 4);
+  C(table);
+  const uint8_t *special = gh_elf_file_span(elf, bytes, 0x26ed20, 0x14);
+  C(special);
+  unsigned exception_dep = read_word(special) & 0xffff, exception_room = read_word(special + 0x10) & 0xffff;
+  C(exception_dep == 0x256 && exception_room == 0x406);
+  const unsigned rooms[] = {0x104, 0x406, 0xffff};
+  unsigned reduced = 0;
+  for (unsigned row = 0; row < 130; ++row) {
+    unsigned dep = row < 128 ? 0x200 + row : row == 128 ? 0 : UINT32_MAX;
+    unsigned threshold = 200;
+    if (dep >= 0x250 && dep <= 0x27e) {
+      uint32_t leaf = read_word(table + 4 * (dep - 0x250));
+      C(leaf == 0x26ed10 || leaf == 0x26ed18);
+      const uint8_t *p = gh_elf_file_span(elf, bytes, leaf + (leaf == 0x26ed10 ? 4 : 0), 4);
+      C(p);
+      uint32_t ins = read_word(p);
+      C((ins >> 26) == 9 && ((ins >> 21) & 31) == 0 && ((ins >> 16) & 31) == 7);
+      threshold = ins & 0xffff;
+      C(threshold == 150 || threshold == 200);
+      reduced += threshold == 150;
+    }
+    const int32_t points[] = {
+        INT32_MIN, -1, 0, (int32_t)threshold - 1, (int32_t)threshold, (int32_t)threshold + 1, INT32_MAX};
+    for (unsigned room = 0; room < sizeof(rooms) / sizeof(*rooms); ++room)
+      for (unsigned point = 0; point < sizeof(points) / sizeof(*points); ++point)
+        C(gh_enemy_pressure_crossed_0026ecd0(dep, rooms[room], points[point]) ==
+          (!(dep == exception_dep && rooms[room] == exception_room) && points[point] > (int32_t)threshold));
+    C(gh_enemy_wave_reaction_0020c8d8(dep) == wave_leaf_elf(elf, bytes, dep));
+  }
+  C(reduced == 9);
+  puts(
+      "PASS original445B50 thresholds/signed boundaries/256-R406 exception and20C8D8 branches with delay slots");
+}
+
 static void check_combo_repetitions(const uint8_t *elf, size_t bytes)
 {
   const uint8_t *table = gh_elf_file_span(elf, bytes, 0x437f90, 0x47 * 4);
@@ -2738,6 +2816,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  C(elf && !gh_disc_read_boot_elf(d, 0, elf, en));
  check_combo_opening(elf, en);
  check_combo_repetitions(elf, en);
+ check_pressure_and_wave_tables(elf, en);
  check_dodge(elf, en);
  check_destination_switch(elf, en);
  check_turn_switches(elf, en);
