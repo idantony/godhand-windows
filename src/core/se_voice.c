@@ -9218,7 +9218,12 @@ static uint32_t unbound_prop_sample(const struct voice *candidate, unsigned room
                                : room == 0x703 ? 0x2e20u
                                : room == 0x803 ? 0x86d0u
                                                : 0xe710u;
-  return room == 0x200 ? 0u : prop_sample;
+  /* R200's catapult uses its20k slot5; the registered OM325 break
+   * uses the independent16k slot0. Bound rooms resolve their own slot. */
+  return room == 0x200
+             ? (candidate->requested_program == 0 && gh_om325_break_factory(candidate->model) ? 0x11be0u
+                                                                                              : 0u)
+             : prop_sample;
 }
 static int om_rocker_profile(const struct voice *,int16_t,int16_t,const uint8_t *,const uint8_t *);
 
@@ -10237,7 +10242,9 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
                           h(p + 26) == 128 &&
                           !memcmp(p, candidate->descriptor, sizeof(candidate->descriptor));
    if ((!from_scene && w(descriptor.data) != unbound_prop_sample(candidate, prop_break_room)) ||
-       w(descriptor.data + 4) != (prop_break_room == 0x200 ? 20000u : 16000u) ||
+       /* Only the catapult's1A layout is20k, not every R200 prop. */
+       w(descriptor.data + 4) != (h(p + 6) == 0x217 && w(p + 8) == 0x250u &&
+                                  candidate->requested_program == 0x1a ? 20000u : 16000u) ||
        w(descriptor.data + 8) != 0x5fc080ffu || w(descriptor.data + 12))
      return PCM_UNSUPPORTED();
  }
@@ -13126,10 +13133,12 @@ static unsigned room_prop_break_profile(const struct voice *v)
     w(p+16)==0x00780078u&&w(p+20)==0x005a0040u&&w(p+24)==0x0080ff00u&&
     w(p+28)==0x00ff0000u&&w(p+32)==0x000a0004u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)?room:0;
  }
- /* 1BC748 requests room2:0 on the registered reused OM300 door.
-  * R701.SES0 is the original120/120 PCM slot0, not its OM301 slot2. */
- if (room == 0x701 && kind == 0x300 && v->direct_request && !v->variants && !v->requested_program &&
-     !v->info.program && gh_om_door_break_model_room(v->model, root) == 0x701) {
+ /* 1BC748's reused door and199590's OM325 break both issue root2:0.
+  * Each registered owner keeps its own actual scene slot/sample epoch.
+  * Without a room token, only the already measured raw banks are admitted. */
+ if (v->direct_request && !v->variants && !v->requested_program && !v->info.program &&
+     ((room == 0x701 && kind == 0x300 && gh_om_door_break_model_room(v->model, root) == 0x701) ||
+      (kind == 0x325 && gh_om325_break_factory(v->model) && (v->room_token.owner || room == 0x200)))) {
    return break_program_0217(v, 0, 120, -256, 4) ? room : 0;
  }
  /* 16FEA0/170188/170470 virtual C4 each issue root-attached R700.SES
@@ -13591,12 +13600,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      (part != -1 || origin || model->root.bytes[0x2f5] || !gh_om42e_r703_break_factory(model)))
    return unsupported(s, 0x2cbf78);
 
- /* Original199580/199594 requests R200.SES2:2 on OM325's root.
-  * That authored row is disabled: the normal374CB8 lookup below must
-  * return handle0 without a variant draw, PCM decode or finite voice.
-  * Authenticate the real producer without substituting another break row. */
- if (model->work && model->work->room == 0x200 && h(model->root.bytes + 0x2fe) == 0x325 && bank == 2 &&
-     program == 2 && (origin || part != -1 || !gh_om325_break_factory(model)))
+ /* 199580 loads bank2;199584 clears the program argument before
+  * JAL2CBA48 at199590. Authenticate the live root before descriptor/RNG
+  * work; the original2:0 is a16k PCM cue, not disabled2:2. */
+ if (model->work && h(model->root.bytes + 0x2fe) == 0x325 && bank == 2 && program == 0 &&
+     (origin || part != -1 || !gh_om325_break_factory(model)))
    return unsupported(s, 0x2cbf78);
  /* Authenticate this newly recovered caller before the shared variant draw. */
  if(program==4&&bank!=0&&bank!=2&&bank!=3&&model->enemy_entry&&model->work&&
@@ -14155,6 +14163,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->attached_room = model->work ? model->work->room : 0;
    if ((!bank && (program == 0x106 || program == 0x107) && h(model->root.bytes + 0x2fe) == 0x35d) ||
        (bank == 2 && (program == 0 || program == 2) && gh_om_r700_pillar_factory(model)) ||
+       (bank == 2 && program == 0 && gh_om325_break_factory(model)) ||
        (bank == 2 && program == 0xf &&
         (gh_om_r101_cylinder_break_factory(model, NULL) || gh_om301_r702_break_factory(model)))) {
      const gh_om_object *object = gh_om_registered_model_owner(model, &v->object_factory);

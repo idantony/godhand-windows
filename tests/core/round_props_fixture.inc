@@ -1,4 +1,100 @@
 /* Actual OL10/19/1A/1F/2E placements, including all eight R703 drums. */
+#include "frame_state.h"
+/* OL1A deliberately combines layer switching with the .4 upward profile.
+ * Use the last original placement immediately before physical retirement. */
+static gh_actor_motion_status prop_split_sound(void *opaque, const gh_motion_sound_request *r,
+                                               uint32_t *handle, uint32_t *pc)
+{
+  prop_break_probe *p = opaque;
+  const gh_actor_motion_status status = prop_break_sound(opaque, r, handle, pc);
+  if (p->sounds == 1)
+    return status;
+  *handle = 0;
+  *pc = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+static void check_ol1a_split(gh_om_factory *factory, gh_om_object *o, const gh_object_move_request *request,
+                             gh_boot_work *work, const gh_om_frame_runtime *runtime,
+                             const gh_object_opacity_environment *env, const uint8_t *elf, size_t elf_size)
+{
+  C(o->source.type == 0x41a);
+  gh_om303_state *owner = (gh_om303_state *)o->initialization;
+  gh_actor_model *model = &owner->common.model;
+  uint8_t *p = o->view.bytes;
+  C(model->part_count == 9 && owner->segments == p + 0x660);
+  gh_camera_envelope envelope = {0};
+  uint32_t pc = 0;
+  C(!gh_game_camera_envelope_from_elf(&envelope, elf, elf_size, &pc));
+  prop_break_probe probe = {.object = o, .model = model, .effect = 7, .program = 0};
+  gh_om_frame_runtime rt = *runtime;
+  rt.context = &probe;
+  rt.create_effect = prop_break_effect;
+  rt.break_sound = prop_split_sound;
+  rt.fragment_atan_coeff = envelope.atan_coeff;
+  const gh_game_mt before = runtime->init->random;
+  gh_game_mt expected = before;
+  fenv_t fenv;
+  C(!fegetenv(&fenv) && !fesetround(FE_TONEAREST));
+  uint32_t expected_y[8];
+  for (unsigned child = 0; child < 8; child++) {
+    uint32_t words[6];
+    for (unsigned draw = 0; draw < 6; draw++)
+      C(!gh_game_mt_next_0030f348(&expected, words + draw));
+    uint32_t bits = gh_frame_unit_bits_0030f518_word(words[1]);
+    float random_y;
+    memcpy(&random_y, &bits, 4);
+    volatile float scaled = random_y * .4f;
+    const uint32_t kick_bits = 0x3dcccccCu;
+    float kick;
+    memcpy(&kick, &kick_bits, 4);
+    volatile float velocity = kick + scaled;
+    const float result = velocity;
+    memcpy(expected_y + child, &result, 4);
+  }
+  memcpy(p + 0x2f4, &(uint32_t){2}, 4);
+  memset(p + 0x5c0, 0, 12);
+  gh_om_frame_state frame = {0};
+  C(!gh_om_frame_bind_runtime(&frame, &rt) && !gh_om_frame_bind_environment(&frame, env));
+  C(gh_om_frame_move(&frame, factory, request, work, GH_STATIC_BINARY32_REFERENCE, &pc) ==
+        GH_OBJSTEP_UNSUPPORTED &&
+    pc == 0x2cba48 && probe.effects == 1 && probe.sounds == 1 && !frame.complete &&
+    !memcmp(&before, &runtime->init->random, sizeof(before)));
+  /* Sound succeeds on retry; missing collision service stops after Spawn,
+  * before any per-fragment tick can alter its authored initial velocity. */
+  C(gh_om_frame_move(&frame, factory, request, work, GH_STATIC_BINARY32_REFERENCE, &pc) ==
+        GH_OBJSTEP_UNSUPPORTED &&
+    pc == 0x1331b8 && frame.special_phase == 4 && probe.effects == 1 && probe.sounds == 2 &&
+    !frame.complete && !memcmp(&expected, &runtime->init->random, sizeof(expected)));
+  unsigned layer0 = 0, layer40 = 0;
+  for (unsigned i = 0; i < model->script.mesh_count; i++) {
+    const gh_actor_node_packets *packet;
+    C(!gh_actor_model_packet_at(model, i, &packet));
+    if (packet->node[0x40c] == 0) {
+      C((w(packet->node + 0x380) & 0x2001u) == 0x2001u);
+      layer0++;
+    }
+    if (packet->node[0x40c] == 0x40) {
+      C((w(packet->node + 0x380) & 0x2001u) == 0x2000u);
+      layer40++;
+    }
+  }
+  C(layer0 && layer40);
+  uint8_t records[8 * 0x60];
+  memcpy(records, owner->segments + 0x60, sizeof(records));
+  for (unsigned i = 1; i < 9; i++) {
+    const uint8_t *record = owner->segments + i * 0x60;
+    C(record[0x54] == 1 && w(record + 0x4c) == 0x3f800000 && w(record + 0x24) == expected_y[i - 1] &&
+      (w(model->parts[i].bytes + 0x154) & 0x18u) == 0x18u);
+  }
+  C(gh_om_frame_move(&frame, factory, request, work, GH_STATIC_BINARY32_REFERENCE, &pc) ==
+        GH_OBJSTEP_UNSUPPORTED &&
+    pc == 0x1331b8 && probe.effects == 1 && probe.sounds == 2 &&
+    !memcmp(records, owner->segments + 0x60, sizeof(records)) &&
+    !memcmp(&expected, &runtime->init->random, sizeof(expected)));
+  C(!fesetenv(&fenv));
+  runtime->init->random = before;
+}
+
 static void check_round_props_room(gh_disc *disc,const uint8_t *elf,size_t elf_size,unsigned room_id,unsigned kind,unsigned expected)
 {
  char path[32];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);
@@ -66,25 +162,26 @@ static void check_round_props_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
    if(neg==0)o->resource.source.generation--;if(neg==1)o->view.bytes[0x214]^=1;if(neg==2)m->native_identity=m;if(neg==3)o->view.bytes[0x2fe]^=1;
   }
   if(!i){
-   const uint32_t *entries;static const uint32_t a[]={0,0x173e60,0x173ec0,0x1741e8},b[]={0,0x1793d0,0x179470,0x179798},c[]={0,0x17a180,0x17a1e0,0x17a508};static const uint32_t d[]={0,0x17ca90,0x17caf0,0x17ce18};static const uint32_t e[]={0,0x181c98,0x181cf8,0x182020};entries=kind==0x42e?e:kind==0x410?a:kind==0x41a?c:kind==0x41f?d:b;
    C(!o->view.bytes[0x2f4]);
    check_prop_hit_wait(&factory,o,&q,&work,&runtime,&env,0x654,kind==0x419);
    for(unsigned state=2;state<=3;state++){
     gh_om_frame_state denied={0};o->view.bytes[0x2f4]=(uint8_t)state;
     C(!gh_om_frame_bind_runtime(&denied,&runtime)&&!gh_om_frame_bind_environment(&denied,&env));
-    /* The fixture omits effect and sound callbacks. A real 42E must
-     * enter those callbacks only with a registered owner. */
-    uint32_t boundary = entries[state];
-    if (kind == 0x42e) {
-      C(gh_om42e_r703_break_factory(m) == (state >= 2 ? &factory : NULL));
-      if (state == 2)
-        boundary = 0x306838;
-      if (state == 3)
-        boundary = 0x2cbe18;
+    if (state == 2) {
+      if (kind == 0x42e)
+        C(gh_om42e_r703_break_factory(m) == &factory);
+      const unsigned effect = kind == 0x419 ? 0xcc : kind == 0x41a ? 7 : 0xcb;
+      const unsigned program = kind == 0x410   ? 0xf
+                               : kind == 0x419 ? 1
+                               : kind == 0x41f ? 0x2e
+                               : kind == 0x42e ? 6
+                                               : 0;
+      check_prop_break_prefix(&factory, o, &q, &work, &runtime, &env, effect, program);
+      continue;
     }
     C(gh_om_frame_move(&denied, &factory, &q, &work, GH_STATIC_BINARY32_REFERENCE, &frontier) ==
           GH_OBJSTEP_UNSUPPORTED &&
-      frontier == boundary && !denied.complete && denied.phase == 2);
+      frontier == 0x2cbe18u && !denied.complete && denied.phase == 2);
    }
    o->view.bytes[0x2f4]=0;
    const uint32_t saved=w(o->view.bytes+0x5b0),physics=saved|4u;memcpy(o->view.bytes+0x5b0,&physics,4);
@@ -98,6 +195,12 @@ static void check_round_props_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
    if(moved)fprintf(stderr,"R300 row%u tick%u Move%d pc%X phase%u special%u\n",rows[i],tick,moved,frontier,frame.phase,frame.special_phase);
    C(!moved&&frame.complete&&frame.phase==8&&!memcmp(&before,&hitstate->random,sizeof(before)));
   }
+ }
+ if (kind == 0x41a) {
+   gh_om_object *last = factory.objects + count - 1;
+   const gh_object_move_request split = {
+       .handle = last->handle, .original_entry = 0x179fd0, .actor = last->view};
+   check_ol1a_split(&factory, last, &split, &work, &runtime, &env, elf, elf_size);
  }
  gh_collision_scroll_mutation scroll={0};gh_om300_retire_bindings rb={.factory=&factory,.tables=&tables,.scroll=&scroll,.solids=&solids};
  for(unsigned i=0;i<count;i++){gh_om_object *o=factory.objects+i;const uint32_t flags=w(o->view.bytes+0x250)|0xa0000002u;memcpy(o->view.bytes+0x250,&flags,4);gh_om300_full_retirement retired={0};

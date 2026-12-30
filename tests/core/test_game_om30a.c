@@ -55,8 +55,6 @@ static void box_lottery(gh_om_factory *factory,gh_om_initializer_bindings *initi
   }
   if(trial==2)object->view.bytes[0x2fe]^=1; /* A mismatched live kind cannot use the lottery. */
   gh_game_mt_seed_0030f2b0(&init->random,seeds[trial]);gh_game_mt expected=init->random;uint32_t draw;
-  C(!gh_game_mt_next_0030f348(&expected,&draw)); /* Original 2925C0 pity draw. */
-  if(trial!=2)for(unsigned i=0;i<(ordinary?1u:trial==3?2u:3u);++i)C(!gh_game_mt_next_0030f348(&expected,&draw));
   lottery_probe probe={.factory=factory,.expected_kind=drops[trial],.reject_once=trial==3};
   if(trial==3){
    C(!gh_enemy202_construct_00201fa0(enemy_raw,sizeof(enemy_raw),&enemy.view));
@@ -72,12 +70,16 @@ static void box_lottery(gh_om_factory *factory,gh_om_initializer_bindings *initi
   gh_om_frame_state frame={.phase=1,.special_phase=6};C(!gh_om_frame_bind_runtime(&frame,&runtime));
   const gh_object_move_request request={.handle=object->handle,.original_entry=0x18c370,.actor=object->view};uint32_t frontier;
   C(gh_om_frame_move(&frame,factory,&request,initializer->work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED);
-  if(room==0x105&&trial==2){
+  /* A stale live kind is now rejected at the same pre-effect boundary in
+   * every room. It must not advance the pity counter or the random stream. */
+  if(trial==2){
    gh_game_mt untouched;gh_game_mt_seed_0030f2b0(&untouched,seeds[trial]);
    C(frontier==0x18c580&&!probe.calls&&w(init->enemies+0x534)==100&&
       !memcmp(&untouched,&init->random,sizeof(untouched)));
    continue;
   }
+  C(!gh_game_mt_next_0030f348(&expected,&draw)); /* Original 2925C0 pity draw. */
+  for(unsigned i=0;i<(ordinary?1u:trial==3?2u:3u);++i)C(!gh_game_mt_next_0030f348(&expected,&draw));
   if(trial==3){
    gh_game_mt prefix;gh_game_mt_seed_0030f2b0(&prefix,1);
    C(!gh_game_mt_next_0030f348(&prefix,&draw)&&!gh_game_mt_next_0030f348(&prefix,&draw));
@@ -85,10 +87,15 @@ static void box_lottery(gh_om_factory *factory,gh_om_initializer_bindings *initi
       !probe.calls&&!w(init->enemies+0x534)&&!memcmp(&prefix,&init->random,sizeof(prefix)));
    C(gh_om_frame_move(&frame,factory,&request,initializer->work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED);
   }
-  if(frontier!=(trial!=2?0x30fa98u:0x31d000u))fprintf(stderr,"lottery room%X trial%u frontier%X special%u selected%X calls%u rng%u expected%u pity%u state%X\n",room,trial,frontier,frame.special_phase,frame.box_item_drop.selected_kind,probe.calls,init->random.index,expected.index,w(init->enemies+0x534),w(object->view.bytes+0x2f4));
-  C(frontier==(trial!=2?0x30fa98u:0x31d000u)&&
-     !memcmp(&expected,&init->random,sizeof(expected))&&w(init->enemies+0x534)==(unsigned)ordinary);
-  if(trial!=2){
+  if (frontier != 0x30fa98u)
+    fprintf(
+        stderr,
+        "lottery room%X trial%u frontier%X special%u selected%X calls%u rng%u expected%u pity%u state%X\n",
+        room, trial, frontier, frame.special_phase, frame.box_item_drop.selected_kind, probe.calls,
+        init->random.index, expected.index, w(init->enemies + 0x534), w(object->view.bytes + 0x2f4));
+  C(frontier == 0x30fa98u && !memcmp(&expected, &init->random, sizeof(expected)) &&
+    w(init->enemies + 0x534) == (unsigned)ordinary);
+  {
    /* MT seed2 yields 6F9D5CA8 (pity), 2F618A0F, 06A319ED,
     * EE797648: original parameter0 final >=.8 selects3D7, not3C4. */
    C(frame.box_item_drop.selected_kind==probe.expected_kind&&probe.calls==1&&frame.special_phase==7);
@@ -96,13 +103,14 @@ static void box_lottery(gh_om_factory *factory,gh_om_initializer_bindings *initi
    gh_om_object copy=*object;frame.object=&copy;
    C(!gh_om_box_lottery_owner(&frame));
    frame.object=object;
+   object->view.bytes[0x2fe]^=1;C(!gh_om_box_lottery_owner(&frame));object->view.bytes[0x2fe]^=1;
    initializer->work->room=0x102;C(!gh_om_box_lottery_owner(&frame));initializer->work->room=(int16_t)room;
    frame.handle++;C(!gh_om_box_lottery_owner(&frame));frame.handle--;
    write_word(object->view.bytes+0x560,0x3d7);C(!gh_om_box_lottery_owner(&frame));
    write_word(object->view.bytes+0x560,0xffff);
    C(gh_om_frame_move(&frame,factory,&request,initializer->work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&
       frontier==0x30fa98&&probe.calls==2&&!memcmp(&expected,&init->random,sizeof(expected)));
-  }else C(!probe.calls);
+  }
   if(trial==3){
    C(!gh_room_object_unregister(factory->bindings.pools,enemy_handle,init));enemy_handle=0;
    *init=*old_init;

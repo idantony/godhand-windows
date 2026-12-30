@@ -485,9 +485,33 @@ static gh_om_init_state *common(const gh_om_frame_state *s)
              ? &((gh_om303_state *)o->initialization)->common
              : NULL;
 }
-static int prop_four_states(const gh_om_object *o)
+/* The original 202-word break handlers differ at only four instructions:
+ * effect index, room program, split call and fragment bound. Split methods
+ * switch either by layer or by node. Their child initializer determines
+ * the upward impulse independently (41A uses layers with the larger kick). */
+typedef struct {
+  uint16_t kind;
+  uint32_t move, split;
+  uint16_t effect, program;
+  uint8_t limit, by_layer;
+  float upward;
+} prop_methods;
+
+static const prop_methods *prop_methods_for(unsigned kind)
 {
-  return (simple(o) && o->source.type != 0x310) || (fragment_cylinders(o) && o->source.type != 0x308);
+  static const prop_methods methods[] = {
+      {0x410, 0x173cb0, 0x174448, 0xcb, 0xf, 6, 1, .2f},  {0x411, 0x174a78, 0x175220, 0x7, 0x0, 13, 0, .4f},
+      {0x419, 0x179220, 0x1799f8, 0xcc, 0x1, 6, 1, .2f},  {0x41a, 0x179fd0, 0x17a778, 0x7, 0x0, 9, 1, .4f},
+      {0x41f, 0x17c8e0, 0x17d078, 0xcb, 0x2e, 6, 1, .2f}, {0x42e, 0x181ae8, 0x182280, 0xcb, 0x6, 6, 1, .2f},
+      {0x301, 0x186c58, 0x1873f0, 0xcc, 0xf, 6, 1, .2f},  {0x309, 0x18b568, 0x18bd10, 0x7, 0x0, 9, 0, .4f},
+      {0x30a, 0x18c370, 0x18cb18, 0x7, 0x0, 9, 0, .4f},   {0x30b, 0x18d160, 0x18d8f8, 0xcb, 0xf, 6, 1, .2f},
+      {0x30c, 0x18df18, 0x18e6b0, 0xcc, 0xf, 6, 1, .2f},  {0x325, 0x199290, 0x199a38, 0x7, 0x0, 9, 0, .4f},
+      {0x332, 0x19c848, 0x19cfe0, 0xcc, 0x10, 6, 1, .2f}, {0x33f, 0x19f378, 0x19fb20, 0x7, 0x0, 13, 0, .4f},
+  };
+  for (size_t i = 0; i < sizeof(methods) / sizeof(methods[0]); ++i)
+    if (methods[i].kind == kind)
+      return methods + i;
+  return NULL;
 }
 
 /* Original member descriptors are {this adjustment / slot, function}.
@@ -744,7 +768,8 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
     (o->source.type==0x422&&gh_ol22_registered_owner(&o->initialization->model,NULL)!=o))return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  if(s->bound)return s->factory==f&&s->object==o&&s->handle==q->handle&&s->entry==q->original_entry?GH_OBJSTEP_OK:fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  const gh_om_fragment_profile *fragment=profile;
- uint32_t expected = o->source.type == 0x3ea ? 0x1be950u
+ const prop_methods *prop = prop_methods_for(o->source.type);
+ uint32_t expected = prop ? prop->move : o->source.type == 0x3ea ? 0x1be950u
                      : gh_om3b3_resource(o)  ? 0x1b4068u
                      : r501_runtime(o)       ? (o->runtime_kind == 0x3b2 ? 0x1b3800u : 0x1b7168u)
                      : (o->runtime_created && o->runtime_kind == 0x350) ? 0x1a5470
@@ -768,13 +793,11 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
                      : om_b5(o)                  ? (o->runtime_created ? 0x1b6968 : 0x1b5a58)
                      : fragment                  ? fragment->move
                      : o->source.type == 0x300   ? 0x186928
-                     : o->source.type == 0x301   ? 0x186c58
                      : o->source.type == 0x30f   ? 0x18f0a0
                      : o->source.type == 0x313   ? 0x191f30
                      : o->source.type == 0x431   ? 0x1834f0
                      : o->source.type == 0x330   ? 0x19c2b0
                      : o->source.type == 0x331   ? 0x19c518
-                     : (o->source.type == 0x332) ? 0x19c848
                      : o->source.type == 0x333   ? 0x19d538
                      : o->source.type == 0x355   ? 0x1a85b8
                      : o->source.type == 0x356   ? 0x1a8778
@@ -798,31 +821,19 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
                      : o->source.type == 0x31f ? 0x194480
                      : o->source.type == 0x320 ? 0x195e58
                      : o->source.type == 0x307 ? 0x1895d8
-                     : o->source.type == 0x30a ? 0x18c370
-                     : o->source.type == 0x411 ? 0x174a78
-                     : o->source.type == 0x410 ? 0x173cb0
-                     : o->source.type == 0x419 ? 0x179220
-                     : o->source.type == 0x41a ? 0x179fd0
-                     : o->source.type == 0x42e ? 0x181ae8
-                     : o->source.type == 0x41f ? 0x17c8e0
                      : o->source.type == 0x412 ? 0x175b58
                      : o->source.type == 0x413 ? 0x1771e0
                      : o->source.type == 0x310 ? 0x18f488
                      : o->source.type == 0x311 ? 0x190948
                      : o->source.type == 0x338 ? 0x19e150
                      : o->source.type == 0x339 ? 0x19e3d8
-                     : o->source.type == 0x33f ? 0x19f378
-                     : o->source.type == 0x309 ? 0x18b568
                      : o->source.type == 0x308 ? 0x18a870
-                     : o->source.type == 0x30b ? 0x18d160
-                     : o->source.type == 0x30c ? 0x18df18
                      : o->source.type == 0x30e ? 0x18ee38
                      : o->source.type == 0x406 ? 0x1706e0
                      : o->source.type == 0x407 ? 0x170970
                      : o->source.type == 0x408 ? 0x170c00
                      : o->source.type == 0x409 ? 0x170e90
                      : o->source.type == 0x324 ? 0x198f48
-                     : o->source.type == 0x325 ? 0x199290
                      : o->source.type == 0x326 ? 0x199f60
                      : o->source.type == 0x322 ? 0x1965f8
                      : o->source.type == 0x323 ? 0x197c20
@@ -1846,31 +1857,25 @@ static gh_object_step_status box_fragments_spawn(gh_om_frame_state *s,uint32_t *
   uint8_t *actor = s->object->view.bytes;
   uint32_t pc = 0;
   const int kind304 = s->object->source.type == 0x304;
-  const int kind33f = s->object->source.type == 0x33f;
-  const uint16_t kind = s->object->source.type;
-  const int r101_cylinder = kind == 0x30b || kind == 0x30c;
-  const int cylinder = kind == 0x332 || kind == 0x301 || r101_cylinder || ticket;
-  const unsigned first = kind304 ? 0 : 1, limit = ticket ? 8 : (kind304 || cylinder) ? 6 : kind33f ? 13 : 9;
-  const uint32_t entry = ticket                            ? 0x1b4f48
-                         : kind == 0x301                   ? 0x1873f0
-                         : kind304                         ? 0x188798
-                         : kind == 0x30b                   ? 0x18d8f8
-                         : kind == 0x30c                   ? 0x18e6b0
-                         : cylinder                        ? 0x19cfe0
-                         : kind33f                         ? 0x19fb20
-                         : s->object->source.type == 0x309 ? 0x18bd10
-                         : s->object->source.type == 0x325 ? 0x199a38
-                                                           : 0x18cb18;
+  const prop_methods *prop = prop_methods_for(s->object->source.type);
+  if (!ticket && !kind304 && !prop)
+    return fail(s, s->entry, f, GH_OBJSTEP_UNSUPPORTED);
+  const unsigned first = kind304 ? 0 : 1;
+  const unsigned limit = ticket ? 8 : kind304 ? 6 : prop->limit;
+  const int by_layer = ticket || (!kind304 && prop->by_layer);
+  const float upward = ticket ? .2f : kind304 ? .4f : prop->upward;
+  const uint32_t entry = ticket ? 0x1b4f48 : kind304 ? 0x188798 : prop->split;
   const unsigned count = model->part_count < limit ? model->part_count : limit;
   /* 188798, 18CB18 and 19FB20 share the mesh/part changes but have different
   * starting indices and record storage. */
   if (!model->part_count || model->part_count != actor[0x2b4] || model->script.mesh_count < 2 ||
       !s->runtime.fragment_atan_coeff || segments != actor + (kind304 ? 0x610 : 0x660) ||
+      s->object->view.size < (kind304 ? 0x610u : 0x660u) + 0x60u * count ||
       (!ticket && word(actor + (kind304 ? 0x604 : 0x650))))
     return fail(s, entry, f, GH_OBJSTEP_UNSUPPORTED);
   if (common->hitarea_created && gh_hitarea_object_set_active_001fd668(&common->hitarea, 0, &pc))
     return fail(s, pc ? pc : 0x1fd668, f, GH_OBJSTEP_CALLEE);
-  if (cylinder) {
+  if (by_layer) {
     /* 1B7280/1B7300 select the authored layer across the mesh list. */
     for (unsigned i = 0; i < model->script.mesh_count; i++) {
       const gh_actor_node_packets *packet;
@@ -1910,7 +1915,7 @@ static gh_object_step_status box_fragments_spawn(gh_om_frame_state *s,uint32_t *
   uint8_t *part=model->parts[i].bytes,*record=segments+(size_t)i*0x60;
   float velocity[3],spin[3];
   velocity[0]=add(kick[0],mul(fragment_random(random,0),.2f));
-  velocity[1]=add(kick[1],mul(fragment_random(random,1),cylinder?.2f:.4f));
+  velocity[1]=add(kick[1],mul(fragment_random(random,1),upward));
   velocity[2]=add(kick[2],mul(fragment_random(random,0),.2f));
   for(unsigned j=0;j<3;j++)spin[j]=mul(fragment_random(random,0),.1f);
   memcpy(record,position[i],12);
@@ -2090,6 +2095,109 @@ static int advance_box_lifetime(uint8_t *actor, uint8_t *timer)
   return 1;
 }
 
+/* Hold the same request across a suspended service. A retry after the
+ * sound or split call must not create another positioned effect. */
+static gh_object_step_status start_prop_break(gh_om_frame_state *s, const prop_methods *prop,
+                                              int positioned, uint32_t *f)
+{
+  gh_om_object *object = s->object;
+  gh_actor_model *model = &object->initialization->model;
+  uint32_t pc = 0;
+  if (!s->special_phase) {
+    if (positioned) {
+      if (!s->runtime.create_effect)
+        return fail(s, 0x306838, f, GH_OBJSTEP_UNSUPPORTED);
+      gh_effect_create_call *call = &s->activation_effect;
+      if (!call->active) {
+        const gh_effect_create_request request = {
+            .bank = 0, .index = prop->effect, .mode = -1, .selector = -1};
+        if (gh_effect_create_begin(call, &request))
+          return fail(s, 0x306838, f, GH_OBJSTEP_ARGUMENT);
+        memcpy(call->configuration_positioned_position, object->view.alias_f0, 12);
+        call->configuration_positioned = 1;
+      }
+      const gh_object_step_status status = s->runtime.create_effect(s->runtime.context, call, model, &pc);
+      if (status || !call->complete)
+        return fail(s, pc ? pc : 0x306838, f, status ? status : GH_OBJSTEP_CALLEE);
+    } else {
+      if (!s->runtime.break_effect)
+        return fail(s, 0x306838, f, GH_OBJSTEP_UNSUPPORTED);
+      uint32_t position[3];
+      memcpy(position, object->view.alias_f0, sizeof(position));
+      const gh_object_step_status status =
+          s->runtime.break_effect(s->runtime.context, model, position, 0, &pc);
+      if (status)
+        return fail(s, pc ? pc : 0x306838, f, status);
+    }
+    /* 1881F0 (304) uses program zero with its separate fragment layout. */
+    s->break_sound = (gh_motion_sound_request){
+        .model = model, .actor = &object->view, .bank = 2, .program = prop ? prop->program : 0};
+    s->special_phase = 1;
+  }
+  if (s->special_phase == 1) {
+    if (!s->runtime.break_sound)
+      return fail(s, 0x2cba48, f, GH_OBJSTEP_UNSUPPORTED);
+    uint32_t handle = 0;
+    const gh_actor_motion_status status =
+        s->runtime.break_sound(s->runtime.context, &s->break_sound, &handle, &pc);
+    if (status)
+      return fail(s, pc ? pc : 0x2cba48, f,
+                  status == GH_ACTOR_MOTION_UNSUPPORTED ? GH_OBJSTEP_UNSUPPORTED : GH_OBJSTEP_CALLEE);
+    s->special_phase = 2;
+  }
+  if (s->special_phase == 2) {
+    const gh_object_step_status status = box_fragments_spawn(s, f);
+    if (status)
+      return status;
+    s->special_phase = 3;
+  }
+  return GH_OBJSTEP_OK;
+}
+
+static gh_object_step_status tick_prop_break(gh_om_frame_state *s, const gh_boot_work *work,
+                                             const prop_methods *prop, uint32_t entry, uint32_t *f)
+{
+  uint8_t *actor = s->object->view.bytes;
+  if (s->special_phase != 8) {
+    if (!advance_box_lifetime(actor, actor + (prop ? 0x654 : 0x600)))
+      return fail(s, entry, f, GH_OBJSTEP_UNSUPPORTED);
+    s->special_phase = 8;
+  }
+  return fragment_tick(s, work, prop ? 1 : 0, prop ? prop->limit : 6, f);
+}
+
+/* Both 1B7908 continuations resume after the last committed call. */
+enum { PROP_DROPS_PENDING = 15 };
+static gh_object_step_status unlink_broken_prop(gh_om_frame_state *s, const gh_boot_work *work, uint32_t *f)
+{
+  gh_om_object *object = s->object;
+  uint8_t *p = object->view.bytes;
+  uint32_t pc = 0;
+  if (s->special_phase == 3) {
+    if (!(word(p + 0x5b8) & 0x200u) && !(word((const uint8_t *)work + 0x5e4) & 0x1000000u))
+      put(p + 0x5b8, word(p + 0x5b8) & ~0x40u);
+    const uint64_t key = (uint64_t)word(p + 0x53c) << 32 | word(p + 0x538);
+    if (gh_room_state_mark_object_broken_002becb0(s->factory->bindings.room_state, key))
+      return fail(s, 0x2becb0, f, GH_OBJSTEP_CALLEE);
+    s->special_phase = 4;
+  }
+  if (s->special_phase == 4) {
+    if (!s->runtime.break_collision)
+      return fail(s, 0x1331b8, f, GH_OBJSTEP_UNSUPPORTED);
+    const uint64_t key = (uint64_t)word(p + 0x544) << 32 | word(p + 0x540);
+    const gh_object_step_status status = s->runtime.break_collision(s->runtime.context, key, &pc);
+    if (status)
+      return fail(s, pc ? pc : 0x1331b8, f, status);
+    s->special_phase = 5;
+  }
+  if (s->special_phase == 5) {
+    if (gh_collision_solid_release_unit_001347e8(s->runtime.solids, &object->view, &pc))
+      return fail(s, pc ? pc : 0x1347e8, f, GH_OBJSTEP_CALLEE);
+    s->special_phase = PROP_DROPS_PENDING;
+  }
+  return GH_OBJSTEP_OK;
+}
+
 static gh_object_step_status box_break(gh_om_frame_state *s,
  const gh_boot_work *work,gh_static_transform_policy policy,uint32_t *f)
 {
@@ -2099,86 +2207,37 @@ static gh_object_step_status box_break(gh_om_frame_state *s,
  uint8_t *actor=object->view.bytes;
  uint32_t pc=0;
  const int kind304=object->source.type==0x304;
- const int kind33f=object->source.type==0x33f;
- const int r104_om332=work->room==0x104&&object->source.type==0x332&&
-     object->view.original_vtable214==0x425c78u;
- const int r101_cylinder=(object->source.type==0x30b||object->source.type==0x30c)&&
-     gh_om_r101_cylinder_break_factory(&owner->model,NULL)==s->factory;
- const int r702_om301=gh_om301_r702_break_factory(&owner->model)==s->factory;
- const int cylinder=r104_om332||r101_cylinder||r702_om301;
- const int kind309=object->source.type==0x309;
- const uint32_t entry=r702_om301?0x186e68:kind304?0x1881f0:object->source.type==0x30b?0x18d370:
-     object->source.type==0x30c?0x18e128:cylinder?0x19ca58:kind309?0x18b778:kind33f?0x19f588:0x18c580;
+ const prop_methods *prop=prop_methods_for(object->source.type);
+ const uint32_t entry=kind304?0x1881f0:state_entry(s,2);
  uint8_t *timer=actor+(kind304?0x600:0x654);
- const int arena_box=work->room==0x103&&
-    ((object->source.type==0x30a&&object->view.original_vtable214==0x4238d8)||
-     (kind33f&&object->view.original_vtable214==0x4267f8));
- const int placed_box=object->source.type==0x30a&&object->view.original_vtable214==0x4238d8&&
-    (work->room==0x100||(work->room==0x105&&work==s->factory->bindings.work&&
-     gh_om30a_break_factory(&owner->model)==s->factory));
- const int registered304=kind304&&gh_om304_break_factory(&owner->model)==s->factory;
- const int registered33f=kind33f&&gh_om33f_break_factory(&owner->model)==s->factory;
- if ((work->room != ((cylinder || kind309) ? 0x102 : 0x101) && !arena_box && !placed_box && !r104_om332 &&
-      !registered304 && !registered33f && !r101_cylinder && !r702_om301 &&
-      !(kind309 && gh_om309_break_factory(&owner->model) == s->factory)) ||
+ if ((kind304 && work->room != 0x101 && gh_om304_break_factory(&owner->model)!=s->factory) ||
+     (!kind304 && (!prop || !entry)) ||
      policy != GH_STATIC_BINARY32_REFERENCE || !s->runtime_bound || !s->runtime.init ||
      fragment->segments != actor + (kind304 ? 0x610 : 0x660) || !object->view.alias_f0)
    return fail(s, entry, f, GH_OBJSTEP_UNSUPPORTED);
  if(!actor[0x2f5]&&s->special_phase!=8){
-  if(!s->special_phase){
-   if(!s->runtime.break_effect)return fail(s,0x306838,f,GH_OBJSTEP_UNSUPPORTED);
-   uint32_t position[3];
-   memcpy(position,object->view.alias_f0,sizeof(position));
-   gh_object_step_status status=s->runtime.break_effect(s->runtime.context,&owner->model,position,0,&pc);
-   if(status)return fail(s,pc?pc:0x306838,f,status);
-   s->special_phase=1;
-  }
-  if(s->special_phase==1){
-   if(!s->runtime.break_sound)return fail(s,0x2cba48,f,GH_OBJSTEP_UNSUPPORTED);
-   s->break_sound=(gh_motion_sound_request){.model=&owner->model,.actor=&object->view,
-    .bank=2,.program=(r101_cylinder||r702_om301)?0xf:cylinder?0x10:0};
-   uint32_t handle=0;
-   gh_actor_motion_status status=s->runtime.break_sound(s->runtime.context,&s->break_sound,&handle,&pc);
-   if(status)return fail(s,pc?pc:0x2cba48,f,
-       status==GH_ACTOR_MOTION_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE);
-   s->special_phase=2;
-  }
-  if(s->special_phase==2){
-   gh_object_step_status status=box_fragments_spawn(s,f);
-   if(status)return status;
-   s->special_phase=3;
-  }
-  if(s->special_phase==3){
-   if(!(word(actor+0x5b8)&0x200u)&&!(word((const uint8_t *)work+0x5e4)&0x1000000u))
-    put(actor+0x5b8,word(actor+0x5b8)&~0x40u);
-   const uint64_t key=(uint64_t)word(actor+0x53c)<<32|word(actor+0x538);
-   if(gh_room_state_mark_object_broken_002becb0(s->factory->bindings.room_state,key))
-    return fail(s,0x2becb0,f,GH_OBJSTEP_CALLEE);
-   s->special_phase=4;
-  }
-  if(s->special_phase==4){
-   if(!s->runtime.break_collision)return fail(s,0x1331b8,f,GH_OBJSTEP_UNSUPPORTED);
-   const uint64_t key=(uint64_t)word(actor+0x544)<<32|word(actor+0x540);
-   gh_object_step_status status=s->runtime.break_collision(s->runtime.context,key,&pc);
-   if(status)return fail(s,pc?pc:0x1331b8,f,status);
-   s->special_phase=5;
-  }
-  if(s->special_phase==5){
-   if(gh_collision_solid_release_unit_001347e8(s->runtime.solids,&object->view,&pc))
-    return fail(s,pc?pc:0x1347e8,f,GH_OBJSTEP_CALLEE);
-   s->special_phase=6;
-  }
-  if(s->special_phase==6){
-   const uint32_t flags=word(actor+0x5b0);
-   const uint32_t item=word(actor+0x560);
-   if(!(flags&0x12u)&&item!=0x9c3u){
-    put(actor+0x5b0,flags|0x10u);
-    if(item!=0xffffu)s->special_phase=10;
-    /* 1B7A78 leaves an unconfigured 304 without random loot. */
-    if(item==0xffffu&&!kind304)s->special_phase=13; /* Retain the pending call after flag10 commits. */
+   const gh_object_step_status started = start_prop_break(s, prop, 0, f);
+   if (started)
+     return started;
+   const gh_object_step_status unlinked = unlink_broken_prop(s, work, f);
+   if (unlinked)
+     return unlinked;
+   if (s->special_phase == PROP_DROPS_PENDING)
+     s->special_phase = 6;
+   if (s->special_phase == 6) {
+     const uint32_t flags = word(actor + 0x5b0);
+     const uint32_t item = word(actor + 0x560);
+     if (!(flags & 0x12u) && item != 0x9c3u) {
+       put(actor + 0x5b0, flags | 0x10u);
+       if (item != 0xffffu)
+         s->special_phase = 10;
+       /* 1B7A78 leaves an unconfigured 304 without random loot. */
+       if (item == 0xffffu && !kind304)
+         s->special_phase = 13; /* Retain the pending call after flag10 commits. */
+     }
+     if (s->special_phase == 6)
+       s->special_phase = 11;
    }
-   if(s->special_phase==6)s->special_phase=11;
-  }
   if (s->special_phase == 10) {
     /* 1B7C10 passes the authored item directly to 2923E8. These
     * three R301 barrel items map unchanged at 292048. Only 3D0
@@ -2237,11 +2296,7 @@ static gh_object_step_status box_break(gh_om_frame_state *s,
   if(s->special_phase==9)return fail(s,0x31d000,f,GH_OBJSTEP_UNSUPPORTED);
   if(s->special_phase==10)return fail(s,0x292048,f,GH_OBJSTEP_UNSUPPORTED);
  }
- if(s->special_phase!=8){
-  if(!advance_box_lifetime(actor,timer))return fail(s,entry,f,GH_OBJSTEP_UNSUPPORTED);
-  s->special_phase=8;
- }
- return fragment_tick(s,work,kind304?0:1,(kind304||cylinder)?6:kind33f?13:9,f);
+ return tick_prop_break(s,work,prop,entry,f);
 }
 
 /* Original grouped fragments use the ranges loaded at Init. */
@@ -2550,24 +2605,9 @@ static gh_object_step_status om_break_room_object_001b7908(gh_om_frame_state *s,
  gh_om_object *object=s->object;
  uint8_t *p=object->view.bytes;
  uint32_t pc=0;
- if(s->special_phase==3){
-  if(!(word(p+0x5b8)&0x200u)&&!(word((const uint8_t *)work+0x5e4)&0x1000000u))
-   put(p+0x5b8,word(p+0x5b8)&~0x40u);
-  const uint64_t key=(uint64_t)word(p+0x53c)<<32|word(p+0x538);
-  if(gh_room_state_mark_object_broken_002becb0(s->factory->bindings.room_state,key))
-   return fail(s,0x2becb0,f,GH_OBJSTEP_CALLEE);
-  s->special_phase=4;
- }
- if(s->special_phase==4){
-  if(!s->runtime.break_collision)return fail(s,0x1331b8,f,GH_OBJSTEP_UNSUPPORTED);
-  const uint64_t key=(uint64_t)word(p+0x544)<<32|word(p+0x540);
-  const gh_object_step_status status=s->runtime.break_collision(s->runtime.context,key,&pc);
-  if(status)return fail(s,pc?pc:0x1331b8,f,status);
-  s->special_phase=5;
- }
- if(s->special_phase==5){
-  if(gh_collision_solid_release_unit_001347e8(s->runtime.solids,&object->view,&pc))
-   return fail(s,pc?pc:0x1347e8,f,GH_OBJSTEP_CALLEE);
+ const gh_object_step_status unlinked = unlink_broken_prop(s,work,f);
+ if(unlinked)return unlinked;
+ if(s->special_phase==PROP_DROPS_PENDING){
   const uint32_t flags=word(p+0x5b0),item=word(p+0x560);
   if (!(flags & 0x10u) && om3b3_drop_source(s)) {
     put(p + 0x5b0, flags | 0x10u);
@@ -2642,52 +2682,52 @@ static gh_object_step_status om_break_room_object_001b7908(gh_om_frame_state *s,
  * applies the original per-record matrix/rate/gravity operations. */
 #include "game_om3b3_move.inc"
 
-static gh_object_step_status om325_break_001994a0(gh_om_frame_state *s, const gh_boot_work *w,
-                                                  gh_static_transform_policy policy, uint32_t *f)
+/* Bind the operation to the live constructor, model and resource. The
+ * same original Move is valid when this prop is placed in another room. */
+static int prop_owner_live(const gh_om_frame_state *s,const prop_methods *prop,const gh_boot_work *work)
 {
-  gh_om309_state *owner = (gh_om309_state *)s->object->initialization;
-  gh_actor_model *m = owner ? &owner->common.model : NULL;
-  uint8_t *p = s->object->view.bytes;
-  uint32_t pc = 0;
-  if (!m || !s->object->view.alias_f0 || gh_om325_break_factory(m) != s->factory || !s->runtime_bound ||
-      !s->runtime.init || policy != GH_STATIC_BINARY32_REFERENCE || p[0x2f4] != 2 || p[0x2f5] > 3 ||
-      word(p + 0x560) != 0xffffu || !s->runtime.fragment_atan_coeff)
-    return fail(s, 0x1994a0, f, GH_OBJSTEP_UNSUPPORTED);
-  if (!p[0x2f5]) {
-    if (!s->special_phase) {
-      if (!s->runtime.break_effect)
-        return fail(s, 0x306838, f, GH_OBJSTEP_UNSUPPORTED);
-      uint32_t position[3];
-      memcpy(position, s->object->view.alias_f0, sizeof(position));
-      const gh_object_step_status result = s->runtime.break_effect(s->runtime.context, m, position, 0, &pc);
-      if (result)
-        return fail(s, pc ? pc : 0x306838, f, result);
-      s->break_sound =
-          (gh_motion_sound_request){.model = m, .actor = &s->object->view, .bank = 2, .program = 2};
-      s->special_phase = 1;
-    }
-    if (s->special_phase == 1) {
-      if (!s->runtime.break_sound)
-        return fail(s, 0x2cba48, f, GH_OBJSTEP_UNSUPPORTED);
-      uint32_t handle = 0;
-      const gh_actor_motion_status result =
-          s->runtime.break_sound(s->runtime.context, &s->break_sound, &handle, &pc);
-      if (result)
-        return fail(s, pc ? pc : 0x2cba48, f,
-                    result == GH_ACTOR_MOTION_UNSUPPORTED ? GH_OBJSTEP_UNSUPPORTED : GH_OBJSTEP_CALLEE);
-      s->special_phase = 2;
-    }
-    if (s->special_phase == 2) {
-      /* 199A38/1997E8 match the existing non-cylinder box split:
-    * mesh1 on, mesh0 off, children1..8 and six draws per child. */
-      const gh_object_step_status result = box_fragments_spawn(s, f);
-      if (result)
-        return result;
-      s->special_phase = 3;
-    }
-    const gh_object_step_status result = om_break_room_object_001b7908(s, w, f);
-    if (result)
-      return result;
+  const gh_om_object *o = s->object;
+  const gh_om303_state *owner = (const gh_om303_state *)o->initialization;
+  const gh_actor_model *m = &owner->common.model;
+  const gh_om_factory *factory = NULL;
+  const uint8_t *p = o->view.bytes;
+  const size_t size = 0x660u + 0x60u * prop->limit;
+  if (s->entry != prop->move || o->view.size != size || m->root.size != size || !p ||
+      word(p + 0x214) != o->view.original_vtable214 ||
+      m->root.original_vtable214 != o->view.original_vtable214 || half(p + 0x2fe) != prop->kind ||
+      !o->source.bytes || o->source.size < 64 ||
+      gh_om_record_type(o->source.bytes, o->source.version) != prop->kind || !o->view.alias_f0 ||
+      owner->stage != 5 || owner->segments != p + 0x660 || !m->parts_ready || !m->part_count ||
+      m->part_count != p[0x2b4] || m->part_count > prop->limit || m->work != work ||
+      m->script.mesh_count < 2 || gh_om_registered_model_owner(m, &factory) != o || factory != s->factory ||
+      !o->resource_manager ||
+      gh_game_objects_validate_source(o->resource_manager, &o->resource.source, o->resource.bytes,
+                                      o->resource.file_extent))
+    return 0;
+  const uintptr_t data = (uintptr_t)o->resource.bytes, script = (uintptr_t)m->script.bytes;
+  return script >= data && m->script.size <= o->resource.file_extent &&
+         script - data <= o->resource.file_extent - m->script.size;
+}
+
+/* These placed objects share the 1B7908 room ledger. Other boxes use
+ * their existing item-lottery continuation after the same split. */
+static gh_object_step_status placed_prop_break(gh_om_frame_state *s, const gh_boot_work *work,
+                                               gh_static_transform_policy policy, uint32_t *f)
+{
+  gh_om_object *o = s->object;
+  uint8_t *p = o->view.bytes;
+  const prop_methods *prop = prop_methods_for(o->source.type);
+  const uint32_t entry = state_entry(s, 2);
+  if (!prop || !entry || !s->runtime_bound || !s->runtime.init || policy != GH_STATIC_BINARY32_REFERENCE ||
+      p[0x2f5] > 3 || (o->source.type == 0x325 && word(p + 0x560) != 0xffffu))
+    return fail(s, entry ? entry : s->entry, f, GH_OBJSTEP_UNSUPPORTED);
+  if (!p[0x2f5] && s->special_phase != 8) {
+    gh_object_step_status status = start_prop_break(s, prop, o->source.type != 0x325, f);
+    if (status)
+      return status;
+    status = om_break_room_object_001b7908(s, work, f);
+    if (status)
+      return status;
     if (s->special_phase == 6) {
       sh(p + 0x654, 30);
       p[0x2f5] = 1;
@@ -2695,64 +2735,7 @@ static gh_object_step_status om325_break_001994a0(gh_om_frame_state *s, const gh
       s->special_phase = 7;
     }
   }
-  if (s->special_phase != 8) {
-    if (!advance_box_lifetime(p, p + 0x654))
-      return fail(s, 0x1994a0, f, GH_OBJSTEP_UNSUPPORTED);
-    s->special_phase = 8;
-  }
-  return fragment_tick_records(s, w, m, owner->segments, 1, 9, f);
-}
-
-/* OL10 original173EC0: positioned break, room SE, split,30+15 fade. */
-static gh_object_step_status om410_break_00173ec0(gh_om_frame_state*s,const gh_boot_work*w,gh_static_transform_policy policy,uint32_t*f)
-{
- gh_om303_state*owner=(gh_om303_state*)s->object->initialization;gh_actor_model*m=&owner->common.model;
- uint8_t*p=s->object->view.bytes;uint32_t pc=0;
- const int ol2e = gh_om42e_r703_break_factory(m) == s->factory;
- /*181CF8/182280 share OL10's exact five-child mesh/physics and30+15
-  * fade. Keep OL2F on its existing1C29D0 eight-piece implementation. */
- if ((!ol2e && gh_om410_r801_break_factory(m) != s->factory) || !s->runtime_bound || !s->runtime.init ||
-     policy != GH_STATIC_BINARY32_REFERENCE || p[0x2f4] != 2 || p[0x2f5] > 3)
-   return fail(s, ol2e ? 0x181cf8 : 0x173ec0, f, GH_OBJSTEP_UNSUPPORTED);
- if(!p[0x2f5]){
-  if(!s->special_phase){
-   if(!s->runtime.create_effect)return fail(s,0x306838,f,GH_OBJSTEP_UNSUPPORTED);
-   gh_effect_create_call*c=&s->activation_effect;
-   if(!c->active){const gh_effect_create_request q={.bank=0,.index=0xcb,.mode=-1,.selector=-1};
-    if(gh_effect_create_begin(c,&q))return fail(s,0x306838,f,GH_OBJSTEP_ARGUMENT);
-    memcpy(c->configuration_positioned_position,s->object->view.alias_f0,12);c->configuration_positioned=1;}
-   gh_object_step_status x=s->runtime.create_effect(s->runtime.context,c,m,&pc);if(x||!c->complete)return fail(s,pc?pc:0x306838,f,x?x:GH_OBJSTEP_CALLEE);
-   s->break_sound=(gh_motion_sound_request){.model=m,.actor=&s->object->view,.bank=2,.program=ol2e?6:0xf};s->special_phase=1;
-  }
-  if(s->special_phase==1){if(!s->runtime.break_sound)return fail(s,0x2cba48,f,GH_OBJSTEP_UNSUPPORTED);uint32_t handle=0;
-   gh_actor_motion_status x=s->runtime.break_sound(s->runtime.context,&s->break_sound,&handle,&pc);if(x)return fail(s,pc?pc:0x2cba48,f,GH_OBJSTEP_UNSUPPORTED);s->special_phase=2;}
-  if(s->special_phase==2){
-   if(owner->common.hitarea_created&&gh_hitarea_object_set_active_001fd668(&owner->common.hitarea,0,&pc))return fail(s,pc?pc:0x1fd668,f,GH_OBJSTEP_CALLEE);
-   for(unsigned i=0;i<m->script.mesh_count;++i){const gh_actor_node_packets*q;if(gh_actor_model_packet_at(m,i,&q))return fail(s,0x14b6f8,f,GH_OBJSTEP_CALLEE);
-    const uint8_t layer=q->node[0x40c];if(!layer)put(q->node+0x380,word(q->node+0x380)|0x2001u);else if(layer==0x40)put(q->node+0x380,(word(q->node+0x380)&~1u)|0x2000u);}
-   put(p+0x250,word(p+0x250)|0x10000u);
-   for(unsigned i=1;i<m->part_count;++i)put(m->parts[i].bytes+0x154,word(m->parts[i].bytes+0x154)&~0x18u);
-   if(gh_actor_model_update_hierarchy_00149eb8(m,policy))return fail(s,m->frontier?m->frontier:0x149eb8,f,GH_OBJSTEP_CALLEE);
-   float positions[6][3],angles[6][3];
-   for(unsigned i=1;i<m->part_count;++i){uint8_t*n=m->parts[i].bytes;memcpy(positions[i],n+0xb0,12);
-    if(!s->runtime.fragment_atan_coeff||gh_actor_matrix_extract_euler_00147c88((const float*)(const void*)(n+0x80),s->runtime.fragment_atan_coeff,angles[i],policy,&pc))return fail(s,pc?pc:0x147c88,f,GH_OBJSTEP_CALLEE);}
-   gh_game_mt random=s->runtime.init->random;
-   const float kick[3]={mul(number(p+0x5c0),.01f),add(mul(number(p+0x5c4),.01f),number((const uint8_t*)&(const uint32_t){0x3dcccccC})),mul(number(p+0x5c8),.01f)};
-   for(unsigned i=1;i<m->part_count;++i){uint8_t*r=owner->segments+i*0x60;float velocity[3],spin[3];
-    velocity[0]=add(kick[0],mul(fragment_random(&random,0),.2f));velocity[1]=add(kick[1],mul(fragment_random(&random,1),.2f));velocity[2]=add(kick[2],mul(fragment_random(&random,0),.2f));
-    for(unsigned k=0;k<3;++k)spin[k]=mul(fragment_random(&random,0),.1f);
-    put(m->parts[i].bytes+0x154,word(m->parts[i].bytes+0x154)|0x18u);memcpy(r,positions[i],12);memcpy(r+0x10,angles[i],12);memcpy(r+0x20,velocity,12);memcpy(r+0x30,spin,12);
-    static const float scale[3]={1,1,1};memcpy(r+0x40,scale,12);put(r+0x50,0);r[0x54]=1;put(r+0x58,0xbca3d70a);}
-   s->runtime.init->random=random;s->special_phase=3;
-  }
-  gh_object_step_status x=om_break_room_object_001b7908(s,w,f);if(x)return x;
-  if(s->special_phase==6){sh(p+0x654,30);p[0x2f5]=1;p[0x2f6]=p[0x2f7]=0;s->special_phase=7;}
- }
- if(p[0x2f5]==1||p[0x2f5]==2){const int remaining=(int16_t)(uint16_t)(half(p+0x654)-1u);sh(p+0x654,(uint16_t)remaining);
-  if(p[0x2f5]==2){const volatile float fade=(float)remaining/15.0f;const float alpha=fade;memcpy(p+0x24c,&alpha,4);}
-  if(remaining<=0){if(p[0x2f5]==1)sh(p+0x654,15);++p[0x2f5];p[0x2f6]=p[0x2f7]=0;}
- }else if(p[0x2f5]==3){p[0x2f4]=3;p[0x2f5]=p[0x2f6]=p[0x2f7]=0;}
- return fragment_tick_records(s,w,m,owner->segments,1,6,f);
+  return tick_prop_break(s, work, prop, entry, f);
 }
 
 /* 198560 and 1A1E34 split the moving anchor after the first pieces fall.
@@ -3147,7 +3130,7 @@ static gh_object_step_status prop_hit_wait(gh_om_frame_state *s, gh_om_init_stat
 {
   gh_title_player_view *view = &s->object->view;
   const uint32_t reaction = state_entry(s, 1);
-  if (!reaction || (prop_four_states(s->object) && reaction != s->entry + 0x1b0))
+  if (!reaction || (prop_methods_for(s->object->source.type) && reaction != s->entry + 0x1b0))
     return fail(s, s->entry, frontier, GH_OBJSTEP_UNSUPPORTED);
   if (reaction == 0x1793d0 && !view->bytes[0x2f5]) {
     if (!owner || !s->runtime_bound || !s->runtime.break_sound)
@@ -7248,6 +7231,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
      return fail(s, entry ? entry : s->entry, f, GH_OBJSTEP_UNSUPPORTED);
    }
   if(ol12_pair(s->object)&&p[0x2f4]>1){uint32_t entry=state_entry(s,p[0x2f4]);return fail(s,entry?entry:s->entry,f,GH_OBJSTEP_UNSUPPORTED);}
+  const prop_methods *prop=prop_methods_for(s->object->source.type);
   if(s->object->source.type==0x351){
    const unsigned state=p[0x2f4];
    static const uint32_t methods[]={0x1a62b8,0x1a6310,0x1a6550,0x1a6cd8};
@@ -7257,125 +7241,128 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
     s->special_phase=0;
    }else if(state)return fail(s,state<4?methods[state]:s->entry,f,GH_OBJSTEP_UNSUPPORTED);
    s->phase=3;
-  }else if(fragment_cylinders(s->object)){
-   const unsigned kind=s->object->source.type;
-   const unsigned phase=p[0x2f4];
-   if(kind!=0x308&&(word(p+0x5b0)&4u))
-    return fail(s,0x1c7e30,f,GH_OBJSTEP_UNSUPPORTED);
-   const int layered=(kind==0x332&&w->room==0x104&&
-       s->object->view.original_vtable214==0x425c78u);
-   if(phase==1){
-    gh_object_step_status status=prop_hit_wait(s,c,f);
-    if(status)return status;
-    s->phase=4;
-   }else if((kind==0x301&&gh_om301_r702_break_factory(&c->model)==s->factory)||
-      (layered&&(phase==2||phase==3||s->special_phase==8))||
-      ((kind==0x30b||kind==0x30c)&&(phase==2||phase==3)&&r101_cylinder_factory(&c->model,phase)==s->factory)){
-    /* 18E450 and 19CD80 both call cOmBase_dieCommon (1B79B0).
-     * Both vtables dispatch their +4C callback to the empty 14E928. */
-    gh_object_step_status status=(phase==2||s->special_phase==8)?box_break(s,w,policy,f):remove_object(s,f);
-    if(status)return status;
-    s->phase=4;
-   }else{
-     if (phase) {
-       const uint32_t pc = state_entry(s, phase);
-       return fail(s, pc ? pc : s->entry, f, GH_OBJSTEP_UNSUPPORTED);
-     }
-    s->phase=3;
-   }
-  }else if (p[0x2f4] == 1 && (fragments(s->object) || segments(s->object))) {
-   uint32_t entry = state_entry(s, 1);
-   uint32_t pc = 0;
-   gh_object_step_status status;
-   if (segments(s->object)) {
-    status = gh_om_segment_reaction(&s->object->view, entry, &pc);
-   } else if (s->object->source.type == 0x304) {
-    entry = 0x188190;
-    status = gh_om_reaction_00188190(&s->object->view, &pc);
-   } else {
-    entry = 0x1c2c40;
-    status = gh_om_reaction_001c2c40(&s->object->view, &pc);
-   }
-   if (status) return fail(s, pc ? pc : entry, f, status);
-   /* Damage belongs to the state-0 handler. Even a state-1 countdown
+  } else if (prop) {
+    const unsigned state = p[0x2f4];
+    if (word(p + 0x5b0) & 4u)
+      return fail(s, 0x1c7e30, f, GH_OBJSTEP_UNSUPPORTED);
+    if (state) {
+      const uint32_t entry = state_entry(s, state);
+      if (!entry || !prop_owner_live(s, prop, w))
+        return fail(s, entry ? entry : s->entry, f, GH_OBJSTEP_UNSUPPORTED);
+      gh_object_step_status status;
+      if (state == 1)
+        status = prop_hit_wait(s, c, f);
+      /* 1B79B0 uses an empty +4C method in all fourteen tables.
+       * The tick that sets state 3 must finish its last fragment pass. */
+      else if (state == 3 && s->special_phase != 8)
+        status = remove_object(s, f);
+      else if (ol10_19(s->object) || prop->kind == 0x411 || prop->kind == 0x325)
+        status = placed_prop_break(s, w, policy, f);
+      else
+        status = box_break(s, w, policy, f);
+      if (status)
+        return status;
+      s->phase = 4;
+    }
+  } else if (s->object->source.type == 0x308) {
+    if (p[0x2f4] == 1) {
+      gh_object_step_status status = prop_hit_wait(s, c, f);
+      if (status)
+        return status;
+      s->phase = 4;
+    } else if (p[0x2f4]) {
+      const uint32_t entry = state_entry(s, p[0x2f4]);
+      return fail(s, entry ? entry : s->entry, f, GH_OBJSTEP_UNSUPPORTED);
+    }
+  } else if (p[0x2f4] == 1 && (fragments(s->object) || segments(s->object))) {
+    uint32_t entry = state_entry(s, 1);
+    uint32_t pc = 0;
+    gh_object_step_status status;
+    if (segments(s->object)) {
+      status = gh_om_segment_reaction(&s->object->view, entry, &pc);
+    } else if (s->object->source.type == 0x304) {
+      entry = 0x188190;
+      status = gh_om_reaction_00188190(&s->object->view, &pc);
+    } else {
+      entry = 0x1c2c40;
+      status = gh_om_reaction_001c2c40(&s->object->view, &pc);
+    }
+    if (status)
+      return fail(s, pc ? pc : entry, f, status);
+    /* Damage belongs to the state-0 handler. Even a state-1 countdown
     * that clears 2F4 does not dispatch another state in this call. */
-   s->phase = 4;
-  } else if (plain(s->object) && p[0x2f4] && p[0x2f4] <= 3) {
-   gh_object_step_status status = GH_OBJSTEP_OK;
-   if (p[0x2f4] == 2) status = plain_break(s, w, policy, f);
-   else if (p[0x2f4] == 3) status = remove_object(s, f);
-   if (status) return status;
-   s->phase = 4;
-  } else if((s->object->source.type==0x30a||s->object->source.type==0x304||
-       (s->object->source.type==0x309)||
-       (s->object->source.type==0x33f&&gh_om33f_break_factory(&c->model)==s->factory))&&
-       (p[0x2f4]==2||p[0x2f4]==3||s->special_phase==8)){
-   /* 18C8A8, 188528 and 19F8B0 share 1B79B0 -> 312708, VT+4C empty. */
-   gh_object_step_status status=(p[0x2f4]==2||s->special_phase==8)?
-       box_break(s,w,policy,f):remove_object(s,f);
-   if(status)return status;
-   s->phase=4;
-  } else if(gh_om_fragment_effect_bank(s->object->source.type)&&p[0x2f4]==2){
-   /* OL00/02 +C4 ->16F608/16FBF8. Attached effect on bank 258/25A.
-    * Preserve the original call boundary until its real effect is restored. */
-   return fail(s,0x306528,f,GH_OBJSTEP_UNSUPPORTED);
-  } else if(((w->room==0x700&&s->object->source.type>=0x403&&s->object->source.type<=0x405)||
-       gh_om_is_core7_fragment(s->object->source.type)||gh_om_is_grave_fragment(s->object->source.type)||s->object->source.type==0x305)&&
-       (p[0x2f4]==2||p[0x2f4]==3||s->special_phase==8)){
-   gh_object_step_status status=(p[0x2f4]==2||s->special_phase==8)?fragment_break_001c2da0(s,w,policy,f):remove_object(s,f);
-   if(status)return status;
-   s->phase=4;
-  } else if(gh_om_plank_kind(s->object->source.type)&&w->room==0x100&&p[0x2f4]==2){
-   gh_object_step_status status=plank_break_001969d8_00198000(s,w,policy,f);
-   if(status)return status;
-   s->phase=4;
-  } else if(segments(s->object)&&w->room==0x100&&p[0x2f4]==3){
-   gh_object_step_status status=remove_object(s,f);
-   if(status)return status;
-   s->phase=4;
-  } else if(s->object->source.type==0x346&&w->room==0x100&&p[0x2f4]==2){
-   gh_object_step_status status=om346_break_001a17c8(s,w,policy,f);
-   if(status)return status;
-   s->phase=4;
-  } else if(s->object->source.type==0x307&&w->room==0x100&&p[0x2f4]&&p[0x2f4]<=3){
-   gh_object_step_status status=GH_OBJSTEP_OK;
-   if(p[0x2f4]==1)status=prop_hit_wait(s,c,f);
-   else if(p[0x2f4]==2)status=om307_break_00189818(s,w,policy,f);
-   else status=remove_object(s,f);
-   if(status)return status;
-   s->phase=4;
-  } else if (fragments(s->object) && p[0x2f4]) {
-   unsigned index = p[0x2f4];
-   uint32_t pc = s->object->source.type == 0x304
-                 ? (index == 2 ? 0x1881f0 : index == 3 ? 0x188528 : 0x187fe8)
-                 : (index == 2 ? 0x1c2da0 : index == 3 ? 0x1c3070 : 0x1c29d0);
-   return fail(s, pc, f, GH_OBJSTEP_UNSUPPORTED);
-  } else if (fragments(s->object)) {
-   s->phase = 3;
-  }
-  else if(s->object->source.type==0x310&&p[0x2f4]==1){
-   const gh_object_step_status status=om_rock(s,policy,f);
-   if(status)return status;
-   s->phase=4;
-  }
-  else if(prop_four_states(s->object)&&p[0x2f4]==1){
-   const gh_object_step_status status=prop_hit_wait(s,c,f);
-   if(status)return status;
-   s->phase=4;
-  } else if (s->object->source.type == 0x325 && p[0x2f4] >= 2 && p[0x2f4] <= 3) {
-    if (gh_om325_break_factory(&c->model) != s->factory)
-      return fail(s, p[0x2f4] == 2 ? 0x1994a0 : 0x1997c8, f, GH_OBJSTEP_UNSUPPORTED);
-    const gh_object_step_status result =
-        p[0x2f4] == 2 ? om325_break_001994a0(s, w, policy, f) : remove_object(s, f);
-    if (result)
-      return result;
     s->phase = 4;
-  } else if (((s->object->source.type == 0x410 && (w->room == 0x801 || w->room == 0x806))||
-              (s->object->source.type==0x42e&&gh_om42e_r703_break_factory(&c->model)==s->factory))&&
-             p[0x2f4] >= 2 && p[0x2f4] <= 3) {
-    gh_object_step_status x = p[0x2f4] == 2 ? om410_break_00173ec0(s, w, policy, f) : remove_object(s, f);
-    if (x)
-      return x;
+  } else if (plain(s->object) && p[0x2f4] && p[0x2f4] <= 3) {
+    gh_object_step_status status = GH_OBJSTEP_OK;
+    if (p[0x2f4] == 2)
+      status = plain_break(s, w, policy, f);
+    else if (p[0x2f4] == 3)
+      status = remove_object(s, f);
+    if (status)
+      return status;
+    s->phase = 4;
+  } else if (s->object->source.type == 0x304 && (p[0x2f4] == 2 || p[0x2f4] == 3 || s->special_phase == 8)) {
+    /* 188528 calls the same 1B79B0 removal routine. */
+    gh_object_step_status status =
+        (p[0x2f4] == 2 || s->special_phase == 8) ? box_break(s, w, policy, f) : remove_object(s, f);
+    if (status)
+      return status;
+    s->phase = 4;
+  } else if (gh_om_fragment_effect_bank(s->object->source.type) && p[0x2f4] == 2) {
+    /* OL00/02 +C4 ->16F608/16FBF8. Attached effect on bank 258/25A.
+    * Preserve the original call boundary until its real effect is restored. */
+    return fail(s, 0x306528, f, GH_OBJSTEP_UNSUPPORTED);
+  } else if (((w->room == 0x700 && s->object->source.type >= 0x403 && s->object->source.type <= 0x405) ||
+              gh_om_is_core7_fragment(s->object->source.type) ||
+              gh_om_is_grave_fragment(s->object->source.type) || s->object->source.type == 0x305) &&
+             (p[0x2f4] == 2 || p[0x2f4] == 3 || s->special_phase == 8)) {
+    gh_object_step_status status = (p[0x2f4] == 2 || s->special_phase == 8)
+                                       ? fragment_break_001c2da0(s, w, policy, f)
+                                       : remove_object(s, f);
+    if (status)
+      return status;
+    s->phase = 4;
+  } else if (gh_om_plank_kind(s->object->source.type) && w->room == 0x100 && p[0x2f4] == 2) {
+    gh_object_step_status status = plank_break_001969d8_00198000(s, w, policy, f);
+    if (status)
+      return status;
+    s->phase = 4;
+  } else if (segments(s->object) && w->room == 0x100 && p[0x2f4] == 3) {
+    gh_object_step_status status = remove_object(s, f);
+    if (status)
+      return status;
+    s->phase = 4;
+  } else if (s->object->source.type == 0x346 && w->room == 0x100 && p[0x2f4] == 2) {
+    gh_object_step_status status = om346_break_001a17c8(s, w, policy, f);
+    if (status)
+      return status;
+    s->phase = 4;
+  } else if (s->object->source.type == 0x307 && w->room == 0x100 && p[0x2f4] && p[0x2f4] <= 3) {
+    gh_object_step_status status = GH_OBJSTEP_OK;
+    if (p[0x2f4] == 1)
+      status = prop_hit_wait(s, c, f);
+    else if (p[0x2f4] == 2)
+      status = om307_break_00189818(s, w, policy, f);
+    else
+      status = remove_object(s, f);
+    if (status)
+      return status;
+    s->phase = 4;
+  } else if (fragments(s->object) && p[0x2f4]) {
+    unsigned index = p[0x2f4];
+    uint32_t pc = s->object->source.type == 0x304 ? (index == 2   ? 0x1881f0
+                                                     : index == 3 ? 0x188528
+                                                                  : 0x187fe8)
+                                                  : (index == 2   ? 0x1c2da0
+                                                     : index == 3 ? 0x1c3070
+                                                                  : 0x1c29d0);
+    return fail(s, pc, f, GH_OBJSTEP_UNSUPPORTED);
+  } else if (fragments(s->object)) {
+    s->phase = 3;
+  } else if (s->object->source.type == 0x310 && p[0x2f4] == 1) {
+    const gh_object_step_status status = om_rock(s, policy, f);
+    if (status)
+      return status;
     s->phase = 4;
   } else if (simple(s->object) || plain(s->object) || segments(s->object) ||
              s->object->source.type == 0x307) {

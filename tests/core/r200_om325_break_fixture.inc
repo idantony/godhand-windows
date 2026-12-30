@@ -39,7 +39,7 @@ static gh_actor_motion_status om325_sound(void *raw, const gh_motion_sound_reque
 {
   om325_probe *probe = raw;
   C(request->model == probe->model && request->actor->bytes == probe->model->root.bytes &&
-    request->bank == 2 && request->program == 2 && !request->part && !request->other_actor &&
+    request->bank == 2 && request->program == 0 && !request->part && !request->other_actor &&
     !request->sequence_owner);
   *handle = 0;
   if (++probe->sounds == 1) {
@@ -68,6 +68,10 @@ static gh_object_step_status om325_remove_sound(void *raw, gh_actor_model *model
 }
 static void check_r200_om325_break(gh_disc *disc, const uint8_t *elf, size_t elf_size, int device)
 {
+  /* Verify the producer's actual ABI arguments, not a guessed SEQ/program. */
+  C(om325_cue_elf_word(elf, elf_size, 0x199580) == 0x24050002u &&
+    om325_cue_elf_word(elf, elf_size, 0x199584) == 0x0000302du &&
+    om325_cue_elf_word(elf, elf_size, 0x199590) == (0x0c000000u | (0x2cba48u >> 2)));
   const unsigned room_id = 0x200, kind = 0x325;
   char path[32];
   snprintf(path, sizeof(path), "st%u/r%03x.dat", room_id >> 8, room_id);

@@ -84,6 +84,92 @@ static void check_prop_hit_wait(gh_om_factory *factory, gh_om_object *o, const g
   free(saved);
 }
 
+/* Stop at the real sound boundary: no fragment, RNG or drop is executed. */
+typedef struct {
+  gh_om_object *object;
+  gh_actor_model *model;
+  gh_effect_create_call *call;
+  unsigned effect, program, effects, sounds, block_effect;
+} prop_break_probe;
+static gh_object_step_status prop_break_effect(void *opaque, gh_effect_create_call *call,
+                                               const gh_actor_model *model, uint32_t *pc)
+{
+  prop_break_probe *p = opaque;
+  ++p->effects;
+  C(model == p->model && call->active && !call->complete && call->request.bank == 0 &&
+    call->request.index == p->effect && call->request.mode == -1 && call->request.selector == -1 &&
+    !call->request.actor && call->configuration_positioned &&
+    !memcmp(call->configuration_positioned_position, p->object->view.alias_f0, 12));
+  if (p->call)
+    C(p->call == call);
+  else
+    p->call = call;
+  *pc = 0x306838;
+  if (p->block_effect)
+    return GH_OBJSTEP_UNSUPPORTED;
+  call->complete = 1;
+  *pc = 0;
+  return GH_OBJSTEP_OK;
+}
+static gh_actor_motion_status prop_break_sound(void *opaque, const gh_motion_sound_request *r,
+                                               uint32_t *handle, uint32_t *pc)
+{
+  prop_break_probe *p = opaque;
+  ++p->sounds;
+  C(p->call && p->call->complete && r->model == p->model && r->actor == &p->object->view && r->bank == 2 &&
+    r->program == (int16_t)p->program && !r->other_actor && !r->part && !r->argument7 && !r->argument8 &&
+    !r->sequence_owner && !r->sequence_record_index && !r->sequence_surface);
+  for (unsigned i = 0; i < 12; i++)
+    C(!r->sequence_record[i]);
+  *handle = 0;
+  *pc = 0x2cba48;
+  return GH_ACTOR_MOTION_UNSUPPORTED;
+}
+static void check_prop_break_prefix(gh_om_factory *factory, gh_om_object *o,
+                                    const gh_object_move_request *q, gh_boot_work *work,
+                                    const gh_om_frame_runtime *runtime,
+                                    const gh_object_opacity_environment *env, unsigned effect,
+                                    unsigned program)
+{
+  uint8_t *saved = malloc(o->view.size);
+  C(saved);
+  memcpy(saved, o->view.bytes, o->view.size);
+  gh_actor_model *model = &o->initialization->model;
+  const gh_om_factory *registered = NULL;
+  C(gh_om_registered_model_owner(model, &registered) == o && registered == factory);
+  const gh_game_mt before = runtime->init->random;
+  uint32_t pc = 0;
+  memcpy(o->view.bytes + 0x2f4, &(uint32_t){2}, 4);
+  gh_om_frame_state frame = {0};
+  C(!gh_om_frame_bind_runtime(&frame, runtime) && !gh_om_frame_bind_environment(&frame, env));
+  for (unsigned retry = 0; retry < 2; retry++)
+    C(gh_om_frame_move(&frame, factory, q, work, GH_STATIC_BINARY32_REFERENCE, &pc) ==
+          GH_OBJSTEP_UNSUPPORTED &&
+      pc == 0x306838 && !frame.complete && frame.phase == 2 && w(o->view.bytes + 0x2f4) == 2 &&
+      !memcmp(&before, &runtime->init->random, sizeof(before)));
+  prop_break_probe probe = {
+      .object = o, .model = model, .effect = effect, .program = program, .block_effect = 1};
+  gh_om_frame_runtime rt = *runtime;
+  rt.context = &probe;
+  rt.create_effect = prop_break_effect;
+  rt.break_sound = prop_break_sound;
+  frame = (gh_om_frame_state){0};
+  C(!gh_om_frame_bind_runtime(&frame, &rt) && !gh_om_frame_bind_environment(&frame, env));
+  for (unsigned retry = 0; retry < 2; retry++)
+    C(gh_om_frame_move(&frame, factory, q, work, GH_STATIC_BINARY32_REFERENCE, &pc) ==
+          GH_OBJSTEP_UNSUPPORTED &&
+      pc == 0x306838 && !frame.complete && probe.effects == retry + 1 && !probe.sounds &&
+      w(o->view.bytes + 0x2f4) == 2);
+  probe.block_effect = 0;
+  for (unsigned retry = 0; retry < 2; retry++)
+    C(gh_om_frame_move(&frame, factory, q, work, GH_STATIC_BINARY32_REFERENCE, &pc) ==
+          GH_OBJSTEP_UNSUPPORTED &&
+      pc == 0x2cba48 && !frame.complete && probe.effects == 3 && probe.sounds == retry + 1 &&
+      w(o->view.bytes + 0x2f4) == 2 && !memcmp(&before, &runtime->init->random, sizeof(before)));
+  memcpy(o->view.bytes, saved, o->view.size);
+  free(saved);
+}
+
 static void check_stage3_ol11_room(gh_disc *disc,const uint8_t *elf,size_t elf_size,unsigned room_id,unsigned expected)
 {
  char path[32];snprintf(path,sizeof(path),"st3/r%03x.dat",room_id);
@@ -146,13 +232,18 @@ static void check_stage3_ol11_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
    if(neg==0)o->resource.source.generation--;if(neg==1)o->view.bytes[0x214]^=1;if(neg==2)m->native_identity=m;if(neg==3)o->view.bytes[0x2fe]^=1;
   }
   if(!i){
-   static const uint32_t entries[]={0,0x174c28,0x174c88,0x174fb0};
    C(!o->view.bytes[0x2f4]);
    check_prop_hit_wait(&factory,o,&q,&work,&runtime,&env,0x654,0);
    for(unsigned state=2;state<=3;state++){
     gh_om_frame_state denied={0};o->view.bytes[0x2f4]=(uint8_t)state;
     C(!gh_om_frame_bind_runtime(&denied,&runtime)&&!gh_om_frame_bind_environment(&denied,&env));
-    C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==entries[state]&&!denied.complete&&denied.phase==2);
+    if (state == 2) {
+      check_prop_break_prefix(&factory, o, &q, &work, &runtime, &env, 7, 0);
+      continue;
+    }
+    C(gh_om_frame_move(&denied, &factory, &q, &work, GH_STATIC_BINARY32_REFERENCE, &frontier) ==
+          GH_OBJSTEP_UNSUPPORTED &&
+      frontier == 0x2cbe18u && !denied.complete && denied.phase == 2);
    }
    o->view.bytes[0x2f4]=0;
    const uint32_t saved=w(o->view.bytes+0x5b0),physics=saved|4u;memcpy(o->view.bytes+0x5b0,&physics,4);
