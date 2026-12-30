@@ -4340,55 +4340,6 @@ static int em00_heat_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16
  return em00_heat_sample(enemy,p,effect,0);
 }
 
-/* 211F1C binds 98/9C throughout EM00 idle. The empty SEQ interval
- * table and the clear prefix of 21A654's 1AC both reach 20CE78 for
- * Give07. Check the completed sample, not the advanced +430 cursor. */
-static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_t *p,
-    uint16_t effect,uint32_t action,uint32_t behavior,uint32_t status)
-{
-    const int idle=(action==0x10000u||action==0x30000u)&&behavior==0x04200402u&&status==0x08000000u;
-    const int close=action==0x00011500u&&behavior==0x04200002u&&status==0x08000400u;
-    const int grab=action==0x00014b00u&&behavior==0x04200002u&&status==0x08000400u;
-    /* 235670 retains the authored 50C during its clear post-catch window.
-     * The regular R103 MD0 actor still reaches 20CE78 by dependency200;
-     * this is the same selector-one probe, not a new contact producer. */
-    const int r103_grab_tail =
-        enemy->entry.b.work && enemy->entry.b.work->room == 0x103 && action == 0x00014b00u &&
-        behavior == 0x04200002u && status == 0x08000000u && p[0x2f6] == 1 && p[0x17c3] <= 1 &&
-        !half(p + 0x3ac) && enemy->motion.motion.sequence_time >= 27 &&
-        enemy->motion.motion.sequence_time < 44 && enemy->motion.motion.motion.frames == 61 &&
-        arena_motion_sample_flags(&enemy->motion.motion, p, 0x50c, 10, 2u * p[0x17c3], 4, 0);
-    /* 20CE78 sees the completed MD0 sample during the R100 approach.
-     * Authenticate the bound clip and recompute its flag intervals. */
-    const int advancing=(((action==0x11500u||action==0x14b00u)&&behavior==0x24200202u&&status==0x08000400u)||
-        ((action==0x10000u||action==0x1500u||action==0x16c00u)&&behavior==0x24200602u&&status==0x08000000u))&&
-        r100_stamp8(enemy,p)&&word(p+0x16c4)==3;
-    const gh_actor_model *model=&enemy->entry.initialize.model.model;
-    const gh_actor_motion *m=&enemy->motion.motion;
-    if(effect==7&&enemy->entry.b.init&&enemy->entry.b.init->heat[0x10])
-        return em00_heat_contact(enemy,p,effect);
-    /* 20CE34 reaches20CE78 for dependency200, not the DAT holder kind.
-     * R103's native204/MD0 opening actors use the same 20CE78 selector1
-     * rank2 probe. ordinary_counter_model already authenticates that
-     * registered request/occurrence domain for the preceding Take; retain
-     * the exact published contact, completed C1 and sample checks here. */
-    if((!idle&&!close&&!grab&&!advancing&&!r103_grab_tail)||!registered_em00_square(enemy,p,effect)||
-       !ordinary_counter_model(model)||!gh_enemy_entry_model_has_registered_resource(model)||
-       !owned_reaction_invocation(enemy)||!(m->sequence_time>=0))return 0;
-    if(r103_grab_tail)return 1;
-    if(advancing)return gh_enemy_em00_approach_counter_sample(enemy,p);
-    /* 234DE0/235670 issues the same MD0 50C at start0/blend10.
-     * Give07 reaches 20CE78 during its clear and SEQ800 windup.
-     * Preserve the issued mirror and reject the critical catch interval. */
-    if(grab)return p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&md0_grab_windup(m,p);
-    /* Turning still owns B0/B4. The 144 swing can publish SEQ10
-     * alongside 40 after the active Give, before changing state. */
-    if(idle)return m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,action==0x30000u?0xb0:0x98,10,0,0);
-    if(half(p+0x3ac)==0x50)return !m->flags&&m->sequence_time<m->motion.frames&&
-        arena_motion_sample(m,p,0x144,10,5,0x50);
-    return em00_square_attack_sample(m,p,0);
-}
-
 /* 20CE78 can see the next action before its clip is bound. Verify
  * the live MD0 call and the published sample, not the pending action.
  * 20FBB8's appearance wait has no blend. Its Take reads the published
@@ -12828,16 +12779,22 @@ static void finish_player_debit(gh_enemy_actor *enemy, uint8_t *p, unsigned powe
   put(p + 0x16dc, 0);
 }
 
+static int pressure_eligible_0020a768(const uint8_t *p, unsigned rank)
+{
+  const unsigned dep = word(p + 0x564);
+  return (int32_t)word(p + 0x17ac) > 0 && !(dep >= 0x270 && dep <= 0x274) &&
+         ((p[0x17bd] == 1 && rank >= 3) || (p[0x17bd] == 2 && rank >= 2));
+}
+
 /* 20A78C..20A81C gates only the addition on the timer. The signed
  * threshold still applies. 220..223 commit without either sound.
  * Return one if the caller must continue at the first sound. */
 static int take_pressure(const gh_enemy_entry *entry, unsigned rank)
 {
   uint8_t *p = entry->object.view.bytes;
-  const unsigned dep = word(p + 0x564);
-  const int eligible = (p[0x17bd] == 1 && rank >= 3) || (p[0x17bd] == 2 && rank >= 2);
-  if (!eligible || (int32_t)word(p + 0x17ac) <= 0 || (dep >= 0x270 && dep <= 0x274))
+  if (!pressure_eligible_0020a768(p, rank))
     return 0;
+  const unsigned dep = word(p + 0x564);
   uint32_t points = word(p + 0x16e8);
   if ((int32_t)word(p + 0x16ec) <= 0) {
     points += (int32_t)word(p + 0x17b4) < 10 ? 5u : 20u;
@@ -14188,7 +14145,6 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int ordinary_punch = heated_swing||room_unarmed_punch(enemy,p,effect)||registered_em00_square_owner(enemy,p,effect)||
         registered_em02_combo_square(enemy,p,effect,rank,call->phase==3||call->phase==4);
     const int em0f_kick=dependency==0x20f&&triangle;
-    const int side_em0f=em0f_kick||(dependency==0x20f&&r101_side_arena_punch(enemy,p,effect));
     /* 20CC04 rejects Give12 without a selector-1 roll. 432304
      * selects 20D51C; 20D7B4 declines at rank one. 431EF4 and 432028
      * reach 20CEC4, sharing the original rank-one CD00 roll. */
@@ -14345,12 +14301,6 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int exchange_rise=(released_kick||gate_rise)&&exchanged_grounded_rise(enemy,p,0x10d01);
     /* 20A7B8 and 20A7D0 join at 20A7E4. The square probe still
      * uses 17B9 at 20CE78, independently of the pressure selector. */
-    const int east_square=rank==3&&effect==7&&source==player&&
-        enemy->entry.b.work&&enemy->entry.b.work->room==0x102&&half(p+0x640)==3&&p[0x1650]==1&&
-        (word(p+0x16c4)==8||!word(p+0x16c4))&&gh_actor_motion_registered_md0_wave_counter(&enemy->motion.motion.b)&&
-        registered_player_take(enemy,body,player,0x202)&&
-        square_combo_packet(body)&&registered_em00_square_probe(enemy,p,effect,
-            word(p+0x2f4),word(p+0x16d0),word(p+0x16d4));
     const int east_exchange=rank==3&&dependency==0x227&&p[0x17bd]==2&&
         r102_exchange_approach(enemy,p,body,player);
     /* 26B1E8 consumed the typed handle during the amplified knockdown.
@@ -14441,7 +14391,6 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * adding pressure for selector two at rank two, after doubling. */
     const int swing_square=effect==7&&source==player&&(rank==1||rank==2)&&
         exchanged_363_square(enemy,p,player,0);
-    const int room_swing=rank==2&&effect==7&&room363_ordinary_strike(enemy,p,body,player,0);
     /* EM04/MD0 keeps selector 2 after TXE0. Give07 and Give12 share
      * the 20A7D0 threshold and 20CEC4 low-four-bit draw. */
     /* R102 EMS04 is the registered200->227 exchange. During the
@@ -14454,12 +14403,6 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         square_combo_packet(body) && word(body->bytes + 0x4c) == 3 && word(p + 0x2f4) == 0x17300u &&
         word(p + 0x16d0) == 0x04200002u && word(p + 0x16d4) == 0x08000000u &&
         arena_motion_sample_flags(&enemy->motion.motion, p, 0x488, 3, enemy->motion.motion.flags, 1, 0);
-    const int selector_two_pressure =
-        r102_pickup_square || em0f_kick || equipped_kick_guard || east_exchange ||
-        (armed_guard && expired_em27) || room_swing || swing_square || balcony_strike || r105_pressure ||
-        (em27_guard && (rank == 3 || rank == 5)) || card_triangle || card_turn || card_exhaustion ||
-        em27_activation || (r105_exhaustion && dependency == 0x227) ||
-        (effect == 7 && registered_card_square_motion(enemy, p));
     /* 20DA18 rolls against saved HP even when Give12 clamped the
      * current HP to zero. Both EM04 exchanges use selector two. */
     const int exchange_fall=card_triangle&&word(p+0x2f4)==0x10701u&&half(p+0x3ac)==4&&
@@ -15064,6 +15007,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         call->phase = 1;
     }
     const gh_enemy_take_terms terms=gh_enemy_take_terms_0020a3f8(effect);
+    /* A resumed Give07 bypasses the debit above the pressure call.
+     * 20A608 saved the same power that 20A7FC tests. Reject a missing
+     * ledger before issuing any probes, without adding pressure twice. */
+    if (call->phase == 3 && effect == 7 && source == player && pressure_eligible_0020a768(p, rank)) {
+      const uint32_t paid = word(body->bytes + 0x4c)
+                            << ((half(p + 0x3ac) & 0x100u) ? terms.power_shift : 0);
+      if (!gh_enemy_paid_hit(p, paid))
+        return stop(frontier, 0x26ecd0);
+    }
     if (call->phase == 1) {
         if (half(p+0x54a) && terms.heat>0) {
             gh_actor_motion_status status=gain_heat_002a9978(&enemy->entry.b,terms.heat,frontier);
@@ -15164,14 +15116,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           enemy->r200_square.paid = 6;
           enemy->r200_square.valid = 1;
         }
-        /* 20A7B8/20A7D0 converge at 20A7E4. Add pressure exactly once
-         * before 26ECD0(actor,0) tests the default threshold of 200. */
-        if(word(p+0x17ac)&&(((triangle||twin_command||approach_wake||east_square||opening_square_pressure||pressured_square||attached_punch||street_heat||street_expiry||md2_activation||arena_expiry||side_md2_expiry)&&p[0x17bd]==1&&rank>=3)||
-                            ((selector_two_pressure||late_square||em56_wake)&&p[0x17bd]==2&&rank>=2))){
-            if(take_pressure(&enemy->entry,rank)){
-                if(!pressure_cue){call->phase=14;return stop(frontier,0x26ecd0);}
-                call->phase=PRESSURE_CORE_SOUND;
-            }
+        /* 20A768..20A81C tests the saved HP, live dependency, 17BD
+         * and rank once for every paid Take. A running timer suppresses
+         * the increment, but the original threshold is still checked. */
+        if (take_pressure(&enemy->entry, rank)) {
+          if (!pressure_cue) {
+            call->phase = 14;
+            return stop(frontier, 0x26ecd0);
+          }
+          call->phase = PRESSURE_CORE_SOUND;
         }
         if(call->phase!=PRESSURE_CORE_SOUND)call->phase=3;
         /* 430E84 -> 20B220 bypasses CAC8. The living table also selects
@@ -15783,8 +15736,6 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase = 5;
             return GH_ACTOR_MOTION_OK;
         }
-        if (!triangle && !east_square && !opening_square_pressure && !pressured_square && !attached_punch && !twin_command && p[0x17bd] == 1 && rank >= 3)
-            return stop(frontier, 0x26ecd0);
         /* 20B988 routes an active fall through 20DA18. Its saved HP
          * is zero here, so 20BA0C preserves 01/07 and returns one. */
         if(continued_fall&&!word(p+0x17ac)&&!(behavior&0x802000u)&&!(status&0x180040u)){
@@ -16221,7 +16172,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         uint8_t selectors[6];
         if (!gh_enemy_behavior_selectors(&enemy->entry, selectors))
           return stop(frontier, 0x2064fc);
-        if((em27_punch||side_em0f)&&p[0x17bd]==2&&rank>=2&&!selector_two_pressure)return stop(frontier,0x26ecd0);
+
         if (!rank ||
             p[0x17bd] != selectors[5] ||
             !half(p + 0x54a) || (flags & 0x2cu) ||

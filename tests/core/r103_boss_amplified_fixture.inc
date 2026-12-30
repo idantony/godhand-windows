@@ -201,12 +201,15 @@ static int registered_twin_heat_thrust(gh_enemy_ems *owner,gh_game_init_state *i
     memcpy(pre,p,n);gh_enemy202_hit_call wrong_rank={0};
     CHECK(gh_enemy202_hit_0020a178(&wrong_rank,enemy,&player,4,&pc)&&pc==0x20a4e8&&!wrong_rank.phase&&
        !memcmp(pre,p,n)&&!memcmp(entry_heat,init->heat,sizeof(entry_heat))&&!memcmp(&random,&init->random,sizeof(random)));
+    /* 20A608 stores the paid power. Both hits reach 20A7FC with
+     * selector one and rank five. Power below ten adds five. */
+    CHECK(!word(p+0x16e8)&&!word(p+0x16ec)&&p[0x17bd]==1);
     gh_enemy202_hit_call hit={0};
     CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&!pc&&hit.phase==5&&hit.reacted&&
        hit.effect==(stamp?0x12:0x2a)&&word(p+0x2f4)==(stamp?0x701u:0x101u)&&
        (word(p+0x548)>>16)==(stamp?580u:616u)&&word(p+0x17ac)==(stamp?616u:621u)&&
        word(p+0x17b4)==(stamp?24u:5u)&&(word(p+0x17ca)&0xffffu)==10&&
-       word(p+0x16e8)==(stamp?20u:0u)&&!word(p+0x16ec)&&!memcmp(&random,&init->random,sizeof(random)));
+       word(p+0x16e8)==(stamp?20u:5u)&&!word(p+0x16ec)&&!memcmp(&random,&init->random,sizeof(random)));
     if(stamp){
        const float next=24;
        CHECK(!check_twin_heat_impact(enemy,&player,hit,disc,elf,elf_size,next,616)&&
