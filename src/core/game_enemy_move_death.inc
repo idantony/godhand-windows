@@ -567,64 +567,6 @@ int gh_enemy_r205_carrier_retirement_owner(const gh_enemy202_move *s, const gh_e
          number(word(p + 0x24c)) == 0 && !a->timers.held;
 }
 
-static int registered_md2_drop_domain(const gh_enemy202_move *s)
-{
- if(s&&s->enemy&&r300_md2_square_death_owner(s,s->enemy->entry.object.view.bytes))return 1;
- return s->enemy&&s->runtime.entry==&s->enemy->entry&&
-    s->runtime.motion==&s->enemy->motion.motion&&
-    (s->runtime.entry->request.object_kind==0x202||
-     (s->runtime.entry->b.work&&r103_arena_em0a(s->runtime.entry)))&&
-    s->runtime.entry->request.dependency_kind==0x20a;
-}
-
-static int r101_md3_drop_domain(const gh_enemy202_move *s)
-{
-    return s->enemy&&s->runtime.entry==&s->enemy->entry&&
-        s->runtime.entry->request.dependency_kind==0x20f&&
-        s->runtime.entry->b.work&&s->runtime.entry->b.work->room==0x101;
-}
-
-static int arena_pair_drop_domain(const gh_enemy202_move *s)
-{
-    if(!s->enemy||s->enemy->entry.request.object_kind!=0x204)return 0;
-    const unsigned dependency=s->enemy->entry.request.dependency_kind;
-    return dependency==0x200||dependency==0x203;
-}
-
-/* 273D30's ordinary mode-one call uses the dying actor's F0 alias. Its
- * released clip is no longer a source of either the position or the item. */
-/* Like 25F1F0's currency branch, a successful pity roll keeps the R104
- * boss in phase 5. Keep the final call through item spawn. 25EBA4 uses
- * ACC/AD4 for standing death, while 25EE9C binds B44 on a SEQ200 fall. */
-static int r104_retained_fallback_drop(const gh_enemy202_move *s)
-{
-  if (!s->enemy || s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion)
-    return 0;
-  const gh_actor_motion *m = s->runtime.motion;
-  if (!gh_actor_motion_r104_wall_resource(&m->b) || m->b.resource_bytes < 0xadc ||
-      m->b.model != &s->enemy->entry.initialize.model.model)
-    return 0;
-  const uint8_t *p = m->b.model->root.bytes;
-  if (word(p + 0x2f4) != 0x50202u || half(p + 0x54a) || !p[0x436] ||
-      (word(p + 0x16d4) & 0x101002u) != 0x1002u || word(p + 0x560) != 0xffff)
-    return 0;
-  if (gh_actor_motion_r104_wall_call(m, 5))
-    return gh_actor_motion_r104_wall_row(m, 0xacc) || gh_actor_motion_r104_wall_row(m, 0xad4);
-  return half(p + 0x3ac) == 0x208 && m->motion.frames == 61 && bound_recovery_row(s, 0xb44) &&
-         (gh_r104_fatal_contact(p) || (!word(p + 0x17ac) && word(p + 0x17b4) == 12)) &&
-         m->blend_frames == 5 && m->flags == 2u * p[0x17c3] &&
-         gh_actor_motion_matches_enemy_call(&s->enemy->entry, m, 2, 0, 0);
-}
-
-/* EM05 uses the same ordinary25F1F0 ->2923E8 lottery. 2A8718 has
- * released the invocation before the draw; authenticate the retained real
- * 1760/1768 C1 and its registered ledger, not original_call.complete. */
-static int r202_escort_drop_domain(const gh_enemy202_move *s)
-{
-  const gh_enemy_entry *e = s->runtime.entry;
-  return e && e->b.work && e->b.work->room == 0x202 && e->request.dependency_kind == 0x205 &&
-         (e->request.entry_number == 1 || e->request.entry_number == 2);
-}
 /* 25F1F0 releases the call before the 2923E8 lottery. Retain the
  * terminal MD0/MD4 pair and the real 3B7 owner's paid-hit ledger. */
 static int r204_3b7_corpse(const gh_enemy202_move *s, unsigned phase)
@@ -654,11 +596,6 @@ static int r204_3b7_corpse(const gh_enemy202_move *s, unsigned phase)
          m->motion.offset == word(m->b.resource + row) &&
          m->sequence_offset == word(m->b.resource + row + 4);
 }
-static int r204_3b7_fallback_drop(const gh_enemy202_move *s)
-{
-  return r204_3b7_corpse(s, 0);
-}
-
 int gh_enemy_r201_pair_retirement_owner(const gh_enemy202_move *s, const gh_enemy_actor *a)
 {
   if (!s || !a || s->enemy != a || s->death_fade_phase != DEATH_FADE_RELEASE_ACTOR ||
@@ -713,30 +650,6 @@ int gh_enemy_r204_retirement_owner(const gh_enemy202_move *s, const gh_enemy_act
   return (word(p + 0x16d0) & 0x30000u) == 0x30000u && p[0x617] == 1 && isfinite(number(word(p + 0x600))) &&
          number(word(p + 0x600)) <= 0 && isfinite(number(word(p + 0x24c))) && number(word(p + 0x24c)) == 0;
 }
-static int r202_escort_fallback_drop(const gh_enemy202_move *s)
-{
-  const gh_enemy_actor *a = s->enemy;
-  const gh_actor_motion *m = s->runtime.motion;
-  if (!r202_escort_drop_domain(s) || !a || s->runtime.entry != &a->entry || m != &a->motion.motion ||
-      s->runtime.timers != &a->timers || !gh_r202_escort_bound_death(m) || a->timers.held ||
-      a->timers.loose || a->timers.room_weapon_factory || a->timers.room_weapon_handle ||
-      a->timers.room_weapon_stage || a->timers.room_weapon_drop_stage)
-    return 0;
-  const uint8_t *p = a->entry.object.view.bytes;
-  return a->entry.object.view.alias_f0 && word(p + 0x2f4) == 0x202u && word(p + 0x560) == 0xffff &&
-         (word(p + 0x16d4) & 0x101002u) == 2u && p[0x436] && p[0x531] == 0xff && (half(p + 0x62c) & 4u) &&
-         half(p + 0x570) == 0xffff && word(p + 0x574) == 2 && !m->original_call.complete;
-}
-
-static int r400_registered_fallback_drop(const gh_enemy202_move *s)
-{
-  return s && s->enemy && s->stage == 8 && s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25f1f0 &&
-         s->death_phase == 1 && s->runtime.entry == &s->enemy->entry &&
-         s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
-         gh_r400_dead_drop_owner(s->enemy);
-}
-/*25F1F0 has released the completed native death C1, before its
- * unchanged original lottery. Keep the producer receipt and exact EMS. */
 /*25FE30 success preserves the real landing C1 and publishes0202;
  *25F1F0 releases that C1 before292048. This is not a terminal death MOT.
  *REL's already assigned3E3 must still win over the older TXE9C1 bonus.*/
@@ -790,106 +703,68 @@ static int r702_take19_authored_currency(const gh_enemy202_move *s, const uint8_
 
 static int stage8_retained_death(const gh_enemy202_move *, const uint8_t *);
 
-/* Both the lottery and the retained currency check use the same motion
- * owner. An ordinary corpse can have a selected item without a motion. */
-static int retained_r506_currency_owner(const gh_enemy202_move *s, const uint8_t *p)
+/* Both calls to 273D30 must retain the registered enemy, motion, original
+ * item and resource generation until the pending creation finishes. */
+static int registered_death_drop_producer(const gh_enemy202_move *s)
 {
-  return s && s->enemy && s->runtime.motion && gh_r506_native_resource(&s->runtime.motion->b) &&
-         s->enemy->entry.request.entry_number == 3 && r702_take19_death_owner(s, p);
+  if (!s || !s->enemy || s->stage != 8 || s->death_drop_entry != &s->enemy->entry ||
+      s->runtime.entry != s->death_drop_entry || s->death_drop_motion != &s->enemy->motion.motion ||
+      s->runtime.motion != s->death_drop_motion || s->runtime.timers != &s->enemy->timers)
+    return 0;
+  const gh_enemy_entry *e = s->death_drop_entry;
+  const gh_actor_motion *m = s->death_drop_motion;
+  const uint8_t *p = s->death_drop_bytes;
+  if (!p || p != e->object.view.bytes || e->object.view.size < 0x17d0 || !e->object.view.alias_f0 ||
+      !e->b.work || !e->b.init || !gh_enemy_entry_matches_spawn(e, e->b.work, e->b.init) ||
+      m->b.model != &e->initialize.model.model || m->b.model->root.bytes != p ||
+      !registered_motion(&s->runtime) || !gh_enemy_entry_model_has_registered_resource(m->b.model) ||
+      m->b.resource_bytes != e->resource.file_extent || p[0x2f7] || half(p + 0x54a) ||
+      e->handle != s->death_drop_handle || e->resource.source.generation != s->death_drop_generation ||
+      word(p + 0x560) != s->death_drop_original)
+    return 0;
+  const gh_actor_motion_invocation *issued = &s->death_drop_call;
+  const gh_actor_motion_invocation *now = &m->original_call;
+  if (word(p + 0x430) != s->death_drop_sample || word(p + 0x2f4) != s->death_drop_state ||
+      word(p + 0x17ac) != s->death_drop_vital || word(p + 0x17b4) != s->death_drop_power ||
+      issued->complete != now->complete || issued->release_previous != now->release_previous ||
+      issued->model != now->model || issued->work != now->work || issued->resource != now->resource ||
+      issued->resource_bytes != now->resource_bytes || issued->motion_offset != now->motion_offset ||
+      issued->candidate_offset != now->candidate_offset || issued->flags != now->flags ||
+      issued->start_frame_bits != now->start_frame_bits || issued->blend_frames != now->blend_frames)
+    return 0;
+  /* 25B30C calls 273D30 at the last frame of the lethal attack, before
+     * writing 0202v1. The later 25F488 must not issue the same drop again. */
+  if (s->pending_ai_pc == 0x25b158)
+    return s->dispatch_pc == 0x24c0f0 && s->state1_phase == 202 && !s->death_phase &&
+           word(p + 0x2f4) == 0x11901u && r700_native19_owner(s, p) && card_attack_ended(m, p, 32, 0) &&
+           completed_interval_sample(m, p, 0);
+  if (s->dispatch_pc != 0x25e600 || s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 ||
+      half(p + 0x2f4) != 0x202)
+    return 0;
+  const unsigned flags = word(p + 0x16d4) & 0x101000u;
+  return (!p[0x2f6] && !flags) || (p[0x2f6] == 5 && flags == 0x1000u);
 }
-/*25B30C invokes273D30 before publishing0202v1. R401's true
- *FFFF no-item value can take either the currency arm or292650's
- *original lottery. Retain only the completed lethal2374 ownC1. */
-static int r401_native19_fallback_domain(const gh_enemy202_move *s, const uint8_t *p)
+static int registered_selected_death_drop(const gh_enemy202_move *s, unsigned kind)
 {
-  return s && s->enemy && p && s->stage == 8 && s->dispatch_pc == 0x24c0f0 &&
-         s->pending_ai_pc == 0x25b158 && s->state1_phase == 202 && s->death_phase == 0 &&
-         s->runtime.entry == &s->enemy->entry && s->runtime.motion == &s->enemy->motion.motion &&
-         s->runtime.timers == &s->enemy->timers && s->runtime.entry->b.work &&
-         s->runtime.entry->b.work->room == 0x401 && s->runtime.entry->request.object_kind == 0x275 &&
-         s->runtime.entry->request.dependency_kind == 0x275 && s->runtime.entry->object.view.bytes == p &&
-         word(p + 0x2f4) == 0x11901u && word(p + 0x560) == 0xffffu && (word(p + 0x16d4) & 2u) &&
-         r700_native19_owner(s, p) && card_attack_ended(s->runtime.motion, p, 32, 0) &&
-         completed_interval_sample(s->runtime.motion, p, 0);
+  if (!registered_death_drop_producer(s) || !(word(s->death_drop_bytes + 0x16d4) & 2u) ||
+      s->death_item != kind || (s->death_drop.selected_kind && s->death_drop.selected_kind != kind))
+    return 0;
+  if (s->death_fade_phase == DEATH_DROP_AUTHORED) {
+    const uint32_t mapped = gh_enemy_drop_item_00292048(s->death_drop_original);
+    if ((mapped == 0x3d0u ? (!s->death_drop_rank || s->death_drop_rank > 5) : s->death_drop_rank != 0) ||
+        mapped == 0x9c0u || mapped == 0x9c1u)
+      return 0;
+    const int draw = mapped == 0x3d0u && s->death_drop_rank >= 3;
+    const uint32_t chosen = draw && (s->death_drop_draw & 1u) ? 0x3d1u : mapped;
+    return s->death_drop_drawn == draw && s->death_drop_choice == chosen && kind == chosen;
+  }
+  return s->death_fade_phase == DEATH_DROP_CURRENCY && kind == 0x3c4 &&
+         gh_enemy_drop_item_00292048(s->death_drop_original) == 0xffffu;
 }
 static int registered_default_drop_owner(const gh_enemy202_move *s)
 {
-  if(s&&s->enemy&&r401_native19_fallback_domain(s,s->enemy->entry.object.view.bytes))return 1;
-  /* An ordinary0202 primary21F has no1000 bit. Its released corpse
-   * still runs292650 with exactly the same
-   * original lottery; retain its lethal source and released terminal C1. */
-  if (s && s->enemy && s->stage == 8 && s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25f1f0 &&
-      s->death_phase == 1 && s->runtime.entry == &s->enemy->entry &&
-      s->runtime.motion == &s->enemy->motion.motion && s->runtime.timers == &s->enemy->timers &&
-      s->runtime.entry->b.work && s->runtime.entry->b.work->room == 0x703 &&
-      s->runtime.entry->request.object_kind == 0x21f && s->runtime.entry->object.view.bytes &&
-      word(s->runtime.entry->object.view.bytes + 0x2f4) == 0x202u &&
-      (word(s->runtime.entry->object.view.bytes + 0x16d4) & 0x101002u) == 2u) {
-    const uint8_t *p = s->runtime.entry->object.view.bytes;
-    return p && s->runtime.entry->object.view.alias_f0 && word(p + 0x2f4) == 0x202u &&
-           (word(p + 0x16d4) & 0x101002u) == 2u && word(p + 0x560) == 0xffffu && late19_death_owner(s, p) &&
-           !s->runtime.motion->original_call.complete && p[0x531] == 0xff && (half(p + 0x62c) & 4u);
-  }
-
-  if (s && s->enemy && r702_take19_corpse(s, s->enemy->entry.object.view.bytes)) {
-    const gh_enemy_entry *e = &s->enemy->entry;
-    const uint8_t *p = e->object.view.bytes;
-    return word(p + 0x560) == 0xffffu || (e->exchange_item == 0x9c1 && gh_enemy_entry_has_exchange_item(e));
-  }
-    if(s->runtime.entry&&s->runtime.entry->b.work&&s->runtime.entry->b.work->room==0x400)
-        return r400_registered_fallback_drop(s);
-    if(r202_escort_drop_domain(s))return r202_escort_fallback_drop(s);
-    if(r204_3b7_fallback_drop(s)||r104_retained_fallback_drop(s))return 1;
-    /* R202 and late bosses retain their original model through the 273D30
-     * fallback draw. Verify the completed death and retained flag first. */
-    if (s->enemy && (stage8_retained_death(s, s->enemy->entry.object.view.bytes) ||
-                     late19_death_owner(s, s->enemy->entry.object.view.bytes) ||
-                     late_death_owner(s, s->enemy->entry.object.view.bytes) ||
-                     r202_death_owner(s, s->enemy->entry.object.view.bytes) ||
-                     r704_death_owner(s, s->enemy->entry.object.view.bytes) ||
-                     r804_weak_square_death_owner(s, s->enemy->entry.object.view.bytes) ||
-                     retained_r506_currency_owner(s, s->enemy->entry.object.view.bytes))) {
-      const uint8_t *p = s->enemy->entry.object.view.bytes;
-      if (word(p + 0x2f4) == 0x50202u && (word(p + 0x16d4) & 0x101002u) == 0x1002u &&
-          (word(p + 0x560) == 0xffff ||
-           /* Original9C1 sentinel skips292620's direct factory and
-            * rejoins292650's ordinary lottery on this retained corpse. */
-           (word(p + 0x560) == 0x9c1 && s->runtime.motion &&
-            gh_r803_native_take19_binding(&s->runtime.motion->b))) &&
-          p[0x436])
-        return 1;
-    }
-    /* Retained R302 uses the same273D30 fallback before REL observes phase6.
-     * Its1000 bit deliberately survives; ordinary corpse rules below do not. */
-    if(s->enemy&&s->runtime.entry==&s->enemy->entry&&r302_death_owner(s,s->enemy->entry.object.view.bytes)){
-        const uint8_t *p=s->enemy->entry.object.view.bytes;
-        if(word(p+0x2f4)==0x50202u&&(word(p+0x16d4)&0x101002u)==0x1002u&&
-           word(p+0x560)==0xffff&&p[0x436]&&gh_r302_bound_death(s->runtime.motion))return 1;
-    }
-    if(!s->enemy||s->runtime.entry!=&s->enemy->entry||
-       s->runtime.motion!=&s->enemy->motion.motion)return 0;
-    const gh_enemy_entry *entry=s->runtime.entry;
-    const gh_title_player_view *actor=&entry->object.view;
-    const gh_actor_model *model=&entry->initialize.model.model;
-    const int indirect=entry->exchange_item==0x9c1&&gh_enemy_entry_has_exchange_item(entry)&&
-        (gh_enemy_entry_model_is_r105_em27(model)||gh_enemy_entry_model_is_r103_balcony(model)||
-         gh_enemy_em27_unarmed_exchange(s->enemy)||
-         gh_enemy_entry_model_is_r101_wave4(model)||
-  (entry->b.work->room==0x101&&gh_enemy_entry_model_is_placed_em27(model)));
-    return (indirect||gh_enemy_entry_model_is_default_counter(model)||
-        (r101_md3_drop_domain(s)&&r101_arena_em0f(s->enemy)&&
-         gh_enemy202_is_r101_em0f_defeat(actor)&&entry->initialize.model.occurrence==3&&
-         entry->request.entry_number==half(actor->bytes+0x640))||
-        (arena_pair_drop_domain(s)&&arena_unarmed_pair_owner(s,actor->bytes,
-            entry->request.dependency_kind==0x203))||
-        (registered_md2_drop_domain(s)&&(entry->request.object_kind==0x204?
-            gh_effect_registered_em0a_charge_owner(model,actor):
-            (gh_r300_md2_square_death_resource(&s->runtime.motion->b)||
-             gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)))))&&
-        gh_enemy_entry_model_has_registered_resource(model)&&s->runtime.motion->b.model==model&&
-        actor->alias_f0&&half(actor->bytes+0x2f4)==0x0202&&!actor->bytes[0x2f6]&&
-        !actor->bytes[0x2f7]&&!half(actor->bytes+0x54a)&&(indirect||word(actor->bytes+0x560)==0xffff)&&
-        (word(actor->bytes+0x16d4)&0x101002u)==2u;
+    return registered_death_drop_producer(s) && (word(s->death_drop_bytes + 0x16d4) & 2u) &&
+           (gh_enemy_drop_item_00292048(s->death_drop_original) == 0xffffu || s->death_drop_original == 0x9c1u);
 }
 
 #include "game_item_lottery.h"
@@ -915,27 +790,11 @@ static gh_actor_motion_status finish_death_item_00292804(gh_enemy202_move *s, ui
 int gh_enemy202_move_has_selected_fallback_drop(const gh_enemy202_move *s,
     const gh_enemy_actor *enemy,uint16_t kind)
 {
-  return s && enemy && s->enemy == enemy && s->stage == 8 &&
-         (s->dispatch_pc == 0x25e600 || r401_native19_fallback_domain(s, enemy->entry.object.view.bytes)) &&
-         (s->pending_ai_pc == 0x25f1f0 ||
-          r401_native19_fallback_domain(s, enemy->entry.object.view.bytes)) &&
+  return s && enemy && s->enemy == enemy &&
          s->death_fade_phase == DEATH_DROP_FALLBACK_SPAWN && s->death_drop_registered &&
          s->death_item == kind && s->death_drop.selected_kind == kind && registered_default_drop_owner(s);
 }
 
-/* 292048 maps a direct 3C3 unchanged. A 9C1 can also produce 3C3
- * later at 2928F4, with its own registered fallback cursor. */
-static int exchanged_authored_currency(const gh_enemy_actor *enemy)
-{
- const gh_enemy_entry *e=&enemy->entry;
- const uint8_t *p=e->object.view.bytes;
- return p&&e->object.view.size>=0x16d8&&word(p+0x2f4)==0x0202&&
-    e->exchange_item==0x3c3&&gh_enemy_entry_has_exchange_item(e)&&
-    word(p+0x564)==0x227&&!half(p+0x54a)&&(word(p+0x16d4)&0x101002u)==2&&
-    (gh_enemy_em27_unarmed_exchange(enemy)||
-     (half(p+0x640)==2&&gh_enemy_entry_model_is_r105_em27(&e->initialize.model.model))||
-     gh_enemy_entry_model_is_r103_balcony(&e->initialize.model.model));
-}
 
 /* 443AC0 selects 25EA54 for EM08 and 25EAF0 for EM1C. The
  * finishing hit retains the walk or charge C1 until 25E790. */
@@ -984,13 +843,6 @@ static int r203_retained_boss(const gh_enemy202_move *s,const uint8_t *p)
     (bound_recovery_row(s,0xacc)||bound_recovery_row(s,0xad4));
 }
 
-/* R203 REL writes 3C4 - index to the three arrivals. Require the
- * specific identity assigned by the room, including on factory retry. */
-static int r203_retained_drop(const gh_enemy202_move *s,const uint8_t *p,unsigned kind)
-{
- return r203_retained_boss(s,p)&&p[0x2f6]==5&&(word(p+0x16d4)&2u)&&
-    kind==0x3c4u-half(p+0x640)&&word(p+0x560)==kind;
-}
 
 /*25FE30 can publish0202 before replacing EM11's E54/E5C landing C1.
  * Original25F260 selects retained phase5 by1000, without requesting F64.
@@ -1025,90 +877,10 @@ static int stage8_retained_death(const gh_enemy202_move *s, const uint8_t *p)
          (word(p + 0x16d4) & 0x101000u) == 0x1000u && r702_take19_death_owner(s, p) &&
          gh_r702_19_bound_death(s->runtime.motion);
 }
-/* R605 REL assigns OM3D2 before its battle wait. Preserve the native
- * EM11 lethal receipt and completed own death C1 through273D30. */
-static int r605_retained_reward(const gh_enemy202_move *s, const uint8_t *p, unsigned kind)
-{
-  return kind == 0x3d2 && p && word(p + 0x560) == kind && word(p + 0x2f4) == 0x50202u && !half(p + 0x54a) &&
-         (word(p + 0x16d4) & 2u) && gh_r605_em11_resource(&s->runtime.motion->b) &&
-         stage8_retained_death(s, p);
-}
-/* The two EM44 currency assignments survive the room's retained
- * death. 292048 maps their 3C3 directly, ahead of the pity draw. */
-static int r803_retained_currency(const gh_enemy202_move *s, const uint8_t *p)
-{
-  return s && s->enemy && s->runtime.motion && p && word(p + 0x560) == 0x3c3 &&
-         word(p + 0x2f4) == 0x50202u && !half(p + 0x54a) && (word(p + 0x16d4) & 2u) &&
-         gh_r803_native_take19_binding(&s->runtime.motion->b) && stage8_retained_death(s, p);
-}
-/* R802's TXE placement keeps the authored EM42 bank and runs as EM43. */
-static int r802_exchanged_currency(const gh_enemy202_move *s, const uint8_t *p)
-{
-  return p && word(p + 0x560) == 0x3c3 && word(p + 0x564) == 0x243 && r702_take19_corpse(s, p) &&
-         gh_r802_take19_binding(&s->runtime.motion->b);
-}
-/* R506 REL037C/038C overrides the first two native EM13 drops after
- * EV5C: stamp0=03C8, stamp1=03D7. 292048 maps both unchanged, before
- * the pity branch. Retained phase5 keeps the completed death C1 alive. */
-static int r506_retained_authored_drop(const gh_enemy202_move *s, const uint8_t *p, unsigned kind)
-{
-  if (!s || !s->enemy || !s->runtime.motion || !p || s->runtime.entry != &s->enemy->entry ||
-      s->runtime.motion != &s->enemy->motion.motion || !gh_r506_native_resource(&s->runtime.motion->b) ||
-      half(p + 0x640) > 2 ||
-      kind != (half(p + 0x640) == 2 ? 0x3d8u
-               : half(p + 0x640)    ? 0x3d7u
-                                    : 0x3c8u) ||
-      word(p + 0x560) != kind || word(p + 0x2f4) != 0x50202u || half(p + 0x54a) ||
-      (word(p + 0x16d4) & 0x101002u) != 0x1002u || !r702_take19_death_owner(s, p))
-    return 0;
-  return gh_r702_19_bound_death(s->runtime.motion) &&
-         gh_actor_motion_matches_enemy_call(&s->enemy->entry, s->runtime.motion, 2, 1, 0);
-}
-/* R301 assigns the leader 3D0 and the four other crew 3C1 on entry.
- * 25F900 leaves the marked corpse in its room slot after this single issue. */
-static int r301_crew_reward(const gh_enemy202_move *s, const uint8_t *p, unsigned kind)
-{
-  if (kind == 0x3c3 && s && s->runtime.motion && gh_r301_guard_death_resource(&s->runtime.motion->b) &&
-      gh_r200_em28_death_row(s->runtime.motion))
-    return s->death_phase == 1 && s->pending_ai_pc == 0x25f1f0 && word(p + 0x2f4) == 0x202 &&
-           (word(p + 0x16d4) & 0x101002) == 2 && word(p + 0x560) == kind && p[0x436] && p[0x531] == 0xff &&
-           (half(p + 0x62c) & 4) && !s->runtime.motion->original_call.complete &&
-           !s->runtime.timers->held && s->runtime.entry->exchange_item == kind &&
-           gh_enemy_entry_has_exchange_item(s->runtime.entry);
-  return em70_team_death_owner(s, p) && s->runtime.entry->b.work->room == 0x301 && s->death_phase == 1 &&
-         s->pending_ai_pc == 0x25f1f0 && word(p + 0x2f4) == 0x50202 &&
-         (word(p + 0x16d4) & 0x101002) == 0x1002 && word(p + 0x560) == kind &&
-         kind == (half(p + 0x640) ? 0x3c1u : 0x3d0u);
-}
 int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
     const gh_enemy_actor *enemy,uint16_t kind)
 {
- if(!s||!enemy||s->enemy!=enemy||s->runtime.entry!=&enemy->entry||
-    s->stage!=8||s->dispatch_pc!=0x25e600||s->pending_ai_pc!=0x25f1f0||
-    s->death_item!=kind||(s->death_drop.selected_kind&&s->death_drop.selected_kind!=kind))return 0;
- if(s->death_fade_phase==DEATH_DROP_AUTHORED&&r301_crew_reward(s,enemy->entry.object.view.bytes,kind))return 1;
- if(s->death_fade_phase==DEATH_DROP_AUTHORED&&!s->death_drop.selected_kind)
-   return r506_retained_authored_drop(s,enemy->entry.object.view.bytes,kind) ||
-           r605_retained_reward(s,enemy->entry.object.view.bytes,kind) ||
-          (kind == 0x3c3 && (exchanged_authored_currency(enemy) ||
-                             r803_retained_currency(s, enemy->entry.object.view.bytes) ||
-                             r802_exchanged_currency(s, enemy->entry.object.view.bytes))) ||
-          r203_retained_drop(s, enemy->entry.object.view.bytes, kind);
- if(s->death_fade_phase!=DEATH_DROP_CURRENCY||kind!=0x3c4)return 0;
- const gh_enemy_entry *e=&enemy->entry;const uint8_t *p=e->object.view.bytes;
- if(!p||e->object.view.size<0x16d8||!e->b.work)return 0;
- /* 25F1F0 keeps a defeated boss in phase 5 until the room outro.
-  * 2925EC selects exactly the same currency as for an ordinary corpse. */
- const int retained=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
- if(retained&&(!(word(p+0x16d4)&0x1000u)||word(p+0x564)!=0x250))return 0;
- const int leader = stage8_retained_death(s, p) ||
-                    (late19_death_owner(s, p) && (word(p + 0x16d4) & 0x1000u)) || late_death_owner(s, p) ||
-                    r302_death_owner(s, p) || r704_death_owner(s,p) ||
-                    retained_r506_currency_owner(s, p) ||
-                    (e->b.work->room == 0x202 && r202_death_owner(s, p));
- return word(p+0x2f4)==(retained||leader?0x50202u:0x0202u)&&
-    !half(p+0x54a)&&(word(p+0x16d4)&2u)&&word(p+0x560)==0xffff&&
-    gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model);
+    return s && enemy && s->enemy == enemy && registered_selected_death_drop(s, kind);
 }
 
 /* The service still resolves this exact live EMS and pending drop cursor. */
@@ -1146,6 +918,51 @@ int gh_enemy_r702_take19_retirement_owner(const gh_enemy202_move *s, const gh_en
 static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_game_init_state *init=s->enemy->b.entry.init;
+    if (s->death_fade_phase == DEATH_DROP_BEGIN) {
+      /* A second 273D30 after 25B30C has no pending item to deliver. */
+      if (word(p + 0x16d4) & 2u) {
+        s->death_fade_phase = DEATH_DROP_COMPLETE;
+        return GH_ACTOR_MOTION_OK;
+      }
+      if (!s->death_drop_entry) {
+        const gh_enemy_entry *entry = &s->enemy->entry;
+        s->death_drop_entry = entry;
+        s->death_drop_motion = s->runtime.motion;
+        s->death_drop_bytes = p;
+        s->death_drop_handle = entry->handle;
+        s->death_drop_generation = entry->resource.source.generation;
+        s->death_drop_original = word(p + 0x560);
+        s->death_drop_call = s->enemy->motion.motion.original_call;
+        s->death_drop_sample = word(p + 0x430);
+        s->death_drop_vital = word(p + 0x17ac);
+        s->death_drop_power = word(p + 0x17b4);
+        s->death_drop_state = word(p + 0x2f4);
+      }
+    }
+    if (!registered_death_drop_producer(s)) {
+      uint32_t pc;
+      switch (s->death_fade_phase) {
+      case DEATH_DROP_FALLBACK_DRAW:
+        pc = 0x292650;
+        break;
+      case DEATH_DROP_FALLBACK_NEARBY:
+        pc = 0x291010;
+        break;
+      case DEATH_DROP_FALLBACK_SPAWN:
+      case DEATH_DROP_AUTHORED:
+      case DEATH_DROP_CURRENCY:
+        pc = 0x30fa98;
+        break;
+      default:
+        pc = 0x292048;
+        break;
+      }
+      return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
+    }
+    if (s->death_drop_original == 0x9c0u)
+      return stop(s, 0x292c28, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (gh_enemy_drop_item_00292048(s->death_drop_original) > 0xffffu)
+      return stop(s, 0x292048, GH_ACTOR_MOTION_UNSUPPORTED);
     /* 292650, 291010 and 30FA98 can each suspend. The same registered
      * producer owns all three. A later frame must revalidate it before
      * using the retained choice, including when the owner was retired. */
@@ -1157,61 +974,37 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
         return stop(s, spawn ? 0x30fa98 : 0x291010, GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if(s->death_fade_phase==DEATH_DROP_BEGIN){
-        if(word(p+0x16d4)&2u){s->death_fade_phase=DEATH_DROP_COMPLETE;return GH_ACTOR_MOTION_OK;}
-        put(p+0x16d4,word(p+0x16d4)|2u);
-        const unsigned stamp=half(p+0x640);
-        const uint32_t item=word(p+0x560);
-        /* REL0E54 gives both bosses explicit drops in the 292048 identity range. */
-        const int r101_key_card=item==0x3e3&&s->enemy->b.entry.work->room==0x101&&
-            ((stamp==9&&word(p+0x564)==0x227&&p[0x1650]==4)||
-             (stamp==7&&word(p+0x564)==0x20a&&p[0x1650]==1));
-        /* Original 292620 skips the direct factory for the 9C1 sentinel.
-         * 292648 then continues to the ordinary 292650 draw. */
-        /* REL1578 writes an ordinary identity-mapped room key on stamps 0 and 11. */
-        const gh_enemy_entry *entry=&s->enemy->entry;
-        const int r200_key=item==0x3d9&&!p[0x1650]&&
-            gh_enemy201_is_r200_key_carrier(&entry->request,entry->b.work->room,stamp);
-        /* R300 REL EC8 assigns the authored room key to the suspended
-         * carrier. The released 204/1 uses the 22B texture exchange. */
-        const int r300_key =
-            item == 0x3d9 && entry->b.work->room == 0x300 && !stamp && !entry->request.entry_number &&
-            entry->request.object_kind == 0x20b && entry->request.dependency_kind == 0x204 &&
-            entry->request.dependency_flags == 1 &&
-            gh_enemy_stage3_is_cem00_entry(&entry->request, 0x300) && word(p + 0x564) == 0x22b &&
-            !half(p + 0x54a) && word(p + 0x2f4) == 0x202 && (word(p + 0x16d4) & 2u) &&
-            gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model);
-        if(item==0x9c1)
-            s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
-        else if (item == 0x9c2 && r700_native19_owner(s, p)) {
-          /* Original292048:9C2 maps to3DC before the actual factory. */
-          s->death_item = 0x3dc;
-          s->death_fade_phase = DEATH_DROP_AUTHORED;
-        } else if (r506_retained_authored_drop(s, p, item) || r605_retained_reward(s, p, item) ||
-                   (item==0x3d9&&r300_md4_square_death_owner(s,p)) ||
-                   r101_key_card || (item == 0x3e3 && r701_take19_key(s, p)) || r200_key || r300_key ||
-                   r303_em78_authored_key(s,p,item) ||r301_crew_reward(s,p,item)||
-                   (item == 0x3d9 && gh_r205_carrier_resource(&s->runtime.motion->b) &&
-                    gh_r200_em28_death_paid(&s->runtime.motion->b) &&
-                    gh_r200_em28_death_row(s->runtime.motion)) ||
-                   (item == 0x3d9 && (gh_enemy201_is_pair_carrier(&entry->request, entry->b.work->room,
-                                                                  stamp, p[0x1650], word(p + 0x564)) ||
-                                      (gh_r201_operator206_resource(&s->runtime.motion->b) &&
-                                       gh_r202_escort_bound_death(s->runtime.motion)))) ||
-                   r203_retained_drop(s, p, item) ||
-                   (item == 0x3c3 &&
-                    (r702_take19_authored_currency(s, p) || r802_exchanged_currency(s, p) ||
-                     r803_retained_currency(s, p) || r101_arena_em27(s->enemy->b.entry.work, p) ||
-                     exchanged_authored_currency(s->enemy))) ||
-                   (r103_arena_boss(&s->enemy->entry) && item == (stamp == 0 ? 0x3d1u : 0x3d7u))) {
-          s->death_item = (uint16_t)item;
-          s->death_fade_phase = DEATH_DROP_AUTHORED;
-        } else
-          s->death_fade_phase = DEATH_DROP_PITY;
+      const uint32_t item = s->death_drop_original;
+      const uint32_t mapped = gh_enemy_drop_item_00292048(item);
+      uint32_t chosen = mapped, draw = 0;
+      const unsigned rank = mapped == 0x3d0u ? heat_category(s) : 0;
+      if (mapped == 0x3d0u && (!rank || rank > 5))
+        return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
+      const int drawn = mapped == 0x3d0u && rank >= 3;
+      if (drawn) {
+        if (gh_game_mt_next_0030f348(&init->random, &draw))
+          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+        if (draw & 1u)
+          chosen = 0x3d1u;
+      }
+      /* Commit the 292478 draw once before the factory can suspend. */
+      s->death_drop_rank = (uint8_t)rank;
+      s->death_drop_drawn = (uint8_t)drawn;
+      s->death_drop_draw = draw;
+      s->death_drop_choice = (uint16_t)chosen;
+      put(p + 0x16d4, word(p + 0x16d4) | 2u);
+      if (item == 0x9c1u)
+        s->death_fade_phase = DEATH_DROP_FALLBACK_DRAW;
+      else if (mapped != 0xffffu) {
+        s->death_item = (uint16_t)chosen;
+        s->death_fade_phase = DEATH_DROP_AUTHORED;
+      } else
+        s->death_fade_phase = DEATH_DROP_PITY;
     }
     if(s->death_fade_phase==DEATH_DROP_PITY){
-        /* Actual dependency203 uses the default branch and original
-         * item-code FFFF stays FFFF through 292048. */
-        if(word(p+0x560)!=0xffff)return stop(s,0x292048,GH_ACTOR_MOTION_UNSUPPORTED);
+        /* Only a no-item result from 292048 enters this pity roll. */
+        if(gh_enemy_drop_item_00292048(word(p+0x560))!=0xffff)
+            return stop(s,0x292048,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_core_save_view save=s->enemy->b.entry.save;
         if(!save.bytes||save.size<GH_CORE_SAVE_BYTES)
             return stop(s,0x292498,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1261,6 +1054,9 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
         if(status)return status;
     }
     const int authored=s->death_fade_phase==DEATH_DROP_AUTHORED;
+    if ((authored || s->death_fade_phase == DEATH_DROP_CURRENCY) &&
+        !registered_selected_death_drop(s, s->death_item))
+        return stop(s, 0x292048, GH_ACTOR_MOTION_UNSUPPORTED);
     if(authored||s->death_fade_phase==DEATH_DROP_CURRENCY||s->death_fade_phase==DEATH_DROP_FALLBACK_SPAWN){
         if(!s->death_item)return stop(s,0x31d000,GH_ACTOR_MOTION_UNSUPPORTED);
         /* 31CFE0 can only select 3C4 here. Authored items were chosen

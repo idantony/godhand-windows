@@ -29,6 +29,7 @@ static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
 #include "game_dynamic_corners.h"
 #include "game_scene_dynamic_geometry.h"
+#include "door2_motion_checks.inc"
 static void check_ol_door2(gh_disc *disc,const uint8_t *elf,size_t elf_size,unsigned room_id,unsigned kind,unsigned expected)
 {
  char path[32];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);
@@ -97,23 +98,7 @@ static void check_ol_door2(gh_disc *disc,const uint8_t *elf,size_t elf_size,unsi
    if(neg==0)o->resource.source.generation--;if(neg==1)a[0x214]^=1;if(neg==2)m->native_identity=saved_identity;if(neg==3)a[0x2fe]^=1;if(neg==6)o->source.type^=1;
    if(a[0x774])C(!gh_om_door2_set_close_fix_001bdce8(o,&frontier));
   }
-  float original_pos[3],height;memcpy(original_pos,o->view.alias_f0,12);memcpy(&height,a+0x770,4);
-  int moving=-1;C(!gh_om_door2_is_moving_001bdd98(o,&moving,&frontier)&&!moving&&!gh_om_door2_set_height_001bdd88(o,height,&frontier));
-  C(!gh_om_door2_set_open_fix_001bdc48(o,&frontier)&&a[0x774]==1&&!w(a+0x2f4));
-  float y;memcpy(&y,o->view.alias_f0+4,4);C(y==original_pos[1]+height&&(w(a+0x5b8)&0x10)&&!memcmp(a+0x490,o->view.alias_f0,12));
-  uint8_t open[0x780];memcpy(open,a,sizeof(open));C(!gh_om_door2_set_open_fix_001bdc48(o,&frontier)&&!memcmp(open,a,sizeof(open)));
-  int isopen=0;C(!gh_om_door2_is_open_001bdd90(o,&isopen,&frontier)&&isopen==1);
-  C(!gh_om_door2_set_open_type_001bdda0(o,1,&frontier)&&w(a+0x778)==1&&a[0x774]==1);memcpy(&y,o->view.alias_f0+4,4);C(fabsf(y-(original_pos[1]-height))<.00001f);
-  C(!gh_om_door2_set_close_fix_001bdce8(o,&frontier)&&!a[0x774]);memcpy(&y,o->view.alias_f0+4,4);C(fabsf(y-original_pos[1])<.00001f);
-  C(!gh_om_door2_set_open_type_001bdda0(o,0,&frontier)&&!w(a+0x778));
-  /* Ordinary commands exercise original ingress, stopping before unported BA/Sub. */
-  C(!gh_om_door2_set_open_001bdbf8(o,&frontier)&&a[0x2f4]==1);
-  gh_om_frame_state blocked={0};C(!gh_om_frame_bind_runtime(&blocked,&runtime)&&!gh_om_frame_bind_environment(&blocked,&env));
-  C(gh_om_frame_move(&blocked,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x1bd780&&!blocked.complete);
-  C(!gh_om_door2_set_open_fix_001bdc48(o,&frontier)&&!gh_om_door2_set_close_001bdc20(o,&frontier)&&a[0x2f4]==2);
-  blocked=(gh_om_frame_state){0};C(!gh_om_frame_bind_runtime(&blocked,&runtime)&&!gh_om_frame_bind_environment(&blocked,&env));
-  C(gh_om_frame_move(&blocked,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x1bd8c8&&!blocked.complete);
-  C(!gh_om_door2_set_close_fix_001bdce8(o,&frontier)&&!w(a+0x2f4));
+  check_door2_motion(o,&factory,&q,&work,&runtime,&env);
   gh_om_frame_state frame={0};C(!gh_om_frame_bind_runtime(&frame,&runtime)&&!gh_om_frame_bind_environment(&frame,&env));
   for(unsigned tick=0;tick<3;tick++){
    if(tick)C(!gh_om_frame_next_call(&frame));gh_object_step_status moved=gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier);
@@ -141,7 +126,9 @@ static void check_ol_door2(gh_disc *disc,const uint8_t *elf,size_t elf_size,unsi
  C(!dynamic.allocation_count&&!pools.vectors[0].count&&!pools.vectors[3].count&&!gh_om_factory_release_retired(&factory)&&!gh_collision_scroll_mutation_release(&scroll)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables));
  C(!gh_game_object_pool_release_001fdfa8(hitstate,&frontier)&&!gh_collision_pairs_release(&pairs));free(hitstate);gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(file);free(raw);
- printf("PASS R%03X actual%u OL%02X Door2: ctor/Init/box,2retry,7owner-negative,fix/openType,2animation-frontier,3Move+world,retire retry/zeroheap\n",room_id,count,kind&255);
+ printf(
+     "PASS R%03X actual%u OL%02X Door2: ctor/Init/box,2retry,7owner-negative,fix/openType,open-audio/silent-close,3Move+world,retire retry/zeroheap\n",
+     room_id, count, kind & 255);
 }
 int main(int argc,char**argv){C(argc==3);C(!fesetround(FE_TONEAREST));gh_disc *disc;C(!gh_disc_open(argv[1],&disc));
  FILE*f=fopen(argv[2],"rb");C(f);C(!fseek(f,0,SEEK_END));long length=ftell(f);C(length>0&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)length);C(elf&&fread(elf,1,(size_t)length,f)==(size_t)length);fclose(f);

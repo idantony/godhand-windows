@@ -1554,6 +1554,148 @@ static gh_actor_motion_status registered_drop_pause(void *opaque,gh_om_box_item_
 
 /* Component initialization on a real registered actor. This is not a replay
  * input or a real child-factory success claim: the typed callback is a probe. */
+static gh_actor_motion_status mapped_drop_pause(void *opaque, gh_om_box_item_drop *drop,
+                                                const gh_enemy_actor *owner, uint16_t kind,
+                                                uint32_t *frontier)
+{
+  registered_drop_probe *probe = opaque;
+  CHECK(drop && owner == probe->owner);
+  ++probe->calls;
+  probe->kind = kind;
+  *frontier = 0x30fa98;
+  return GH_ACTOR_MOTION_UNSUPPORTED;
+}
+/* Capture a real producer before testing a corrupted or repeated spawn. */
+static int check_registered_mapped_drop(gh_enemy_actor *enemy, const gh_title_player_view *player,
+                                        const void *elf, size_t elf_size, const gh_room_state *room)
+{
+  static const struct {
+    uint32_t item, kind;
+  } cases[] = {{0x3c3, 0x3c3},
+               {0x8ff, 0x8ff},
+               {0x900, 0x3da},
+               {0x93f, 0x3da},
+               {0x940, 0x940},
+               {0x9c0, 0x9c0},
+               {0x9c1, 0x9c1},
+               {0x9c2, 0x3dc},
+               {0x9ff, 0x9ff},
+               {0xa00, 0x3db},
+               {0xaff, 0x3db},
+               {0xb00, 0xffff},
+               {0x80000000u, 0x80000000u},
+               {0xffffffffu, 0xffffffffu}};
+  for (unsigned i = 0; i < sizeof(cases) / sizeof(*cases); i++)
+    CHECK(gh_enemy_drop_item_00292048(cases[i].item) == cases[i].kind);
+  gh_enemy_entry *e = &enemy->entry;
+  gh_game_init_state *init = e->b.init;
+  const gh_core_save_view save = e->b.save;
+  uint8_t *p = e->object.view.bytes;
+  uint8_t *actor = malloc(e->object.view.size), *scene = malloc(room->size), *saved = malloc(save.size);
+  gh_game_init_state *initial = malloc(sizeof(*initial));
+  CHECK(actor && scene && saved && initial);
+  memcpy(actor, p, e->object.view.size);
+  memcpy(scene, room->active, room->size);
+  memcpy(saved, save.bytes, save.size);
+  *initial = *init;
+  const gh_actor_motion motion = enemy->motion.motion;
+  static const uint32_t original[] = {0x3c3, 0x900, 0x940, 0x3d0, 0x3d0, 0x3d0, 0x3d0, 0x3d0};
+  static const uint16_t selected[] = {0x3c3, 0x3da, 0x940, 0x3d0, 0x3d0, 0x3d1, 0x3d0, 0x3d1};
+  static const uint16_t heat[] = {0, 0, 0, 0, 1000, 3000, 4000, 4000};
+  static const unsigned rank[] = {0, 0, 0, 1, 2, 3, 5, 5};
+  for (unsigned i = 0; i < sizeof(original) / sizeof(*original); i++) {
+    memcpy(p, actor, e->object.view.size);
+    *init = *initial;
+    memcpy(room->active, scene, room->size);
+    memcpy(save.bytes, saved, save.size);
+    enemy->motion.motion = motion;
+    memcpy(p + 0x560, &original[i], 4);
+    if (i >= 3)
+      memcpy(save.bytes + 0x1c, &heat[i], 2);
+    /* First words 1791095845 and 1872583848 exercise both low bits. */
+    if (i >= 5)
+      gh_game_mt_seed_0030f2b0(&init->random, selected[i] == 0x3d1 ? 1u : 2u);
+    registered_drop_probe probe = {.owner = enemy};
+    gh_enemy202_move move = {.stage = 8,
+                             .death_phase = 1,
+                             .dispatch_pc = 0x25e600,
+                             .pending_ai_pc = 0x25f1f0,
+                             .death_fade_phase = 4,
+                             .death_item_spawn = mapped_drop_pause,
+                             .death_item_context = &probe};
+    CHECK(!gh_enemy202_move_bind_room_state(&move, room));
+    gh_game_mt mt = init->random;
+    uint32_t expected_draw = 0;
+    if (i >= 5)
+      CHECK(!gh_game_mt_next_0030f348(&mt, &expected_draw));
+    CHECK(gh_enemy202_move_00208be0(&move, enemy, player, elf, elf_size) == GH_ACTOR_MOTION_UNSUPPORTED &&
+          move.frontier == 0x30fa98 && probe.calls == 1 && probe.kind == selected[i] &&
+          move.death_item == selected[i] && move.death_drop_entry == e &&
+          move.death_drop_motion == &enemy->motion.motion && move.death_drop_bytes == p &&
+          move.death_drop_original == original[i] && !memcmp(&mt, &init->random, sizeof(mt)));
+    CHECK(move.death_drop_rank == rank[i] && move.death_drop_drawn == (i >= 5) &&
+          move.death_drop_draw == expected_draw && move.death_drop_choice == selected[i]);
+    if (i >= 3) {
+      const unsigned choice = move.death_drop_choice, drawn = move.death_drop_drawn;
+      move.death_drop_choice ^= 1u;
+      CHECK(gh_enemy202_move_00208be0(&move, enemy, player, elf, elf_size) == GH_ACTOR_MOTION_UNSUPPORTED &&
+            probe.calls == 1 && !memcmp(&mt, &init->random, sizeof(mt)));
+      move.death_drop_choice = choice;
+      move.death_drop_drawn ^= 1u;
+      CHECK(gh_enemy202_move_00208be0(&move, enemy, player, elf, elf_size) == GH_ACTOR_MOTION_UNSUPPORTED &&
+            probe.calls == 1 && !memcmp(&mt, &init->random, sizeof(mt)));
+      move.death_drop_drawn = drawn;
+    }
+    if (!i) {
+      CHECK(gh_enemy202_move_has_selected_currency_drop(&move, enemy, selected[i]));
+      gh_enemy202_move wrong = move;
+      wrong.runtime.entry = NULL;
+      CHECK(!gh_enemy202_move_has_selected_currency_drop(&wrong, enemy, selected[i]));
+      for (unsigned bad = 0; bad < 7; bad++) {
+        wrong = move;
+        if (bad == 0)
+          wrong.enemy = NULL;
+        if (bad == 1)
+          wrong.death_drop_entry = NULL;
+        if (bad == 2)
+          wrong.death_drop_motion = NULL;
+        if (bad == 3)
+          wrong.death_drop_bytes = NULL;
+        if (bad == 4)
+          wrong.death_drop_original = 0x3c4;
+        if (bad == 5)
+          wrong.death_fade_phase = 7;
+        if (bad == 6)
+          wrong.death_drop.selected_kind = 0x3c4;
+        CHECK(!gh_enemy202_move_has_selected_currency_drop(&wrong, enemy, selected[i]));
+      }
+      CHECK(!gh_enemy202_move_has_selected_currency_drop(&move, enemy, 0x3c4));
+    }
+    const uint64_t generation = e->resource.source.generation;
+    e->resource.source.generation++;
+    CHECK(gh_enemy202_move_00208be0(&move, enemy, player, elf, elf_size) == GH_ACTOR_MOTION_UNSUPPORTED &&
+          probe.calls == 1 && !memcmp(&mt, &init->random, sizeof(mt)));
+    e->resource.source.generation = generation;
+    memcpy(p + 0x560, &(uint32_t){0xffff}, 4);
+    CHECK(gh_enemy202_move_00208be0(&move, enemy, player, elf, elf_size) == GH_ACTOR_MOTION_UNSUPPORTED &&
+          probe.calls == 1 && !memcmp(&mt, &init->random, sizeof(mt)));
+    memcpy(p + 0x560, &original[i], 4);
+    CHECK(gh_enemy202_move_00208be0(&move, enemy, player, elf, elf_size) == GH_ACTOR_MOTION_UNSUPPORTED &&
+          move.frontier == 0x30fa98 && probe.calls == 2 && probe.kind == selected[i] &&
+          !memcmp(&mt, &init->random, sizeof(mt)));
+  }
+  memcpy(p, actor, e->object.view.size);
+  memcpy(room->active, scene, room->size);
+  memcpy(save.bytes, saved, save.size);
+  *init = *initial;
+  enemy->motion.motion = motion;
+  free(actor);
+  free(scene);
+  free(saved);
+  free(initial);
+  return 0;
+}
+
 static int check_registered_parent_drop_retry(gh_enemy_actor *enemy,
  const gh_title_player_view *player,const void *elf,size_t elf_size,const gh_room_state *room)
 {
@@ -1578,6 +1720,7 @@ static int check_registered_parent_drop_retry(gh_enemy_actor *enemy,
   * motion or real retirement can mutate the surrounding fixture. */
  memcpy(actor+0x6f4,&(uint32_t){1},4);
  memcpy(init->enemies+0x534,&(uint32_t){10},4);memset(init->enemies+0x5a8,0,4);
+ CHECK(!check_registered_mapped_drop(enemy,player,elf,elf_size,room));
  /* Original 292828 replaces an ordinary enemy drop after four
   * continues. Seed 13 reaches 3E0, then rolls .8594 and .8243 for
   * the replacement. Both factory attempts must retain the fifth draw. */

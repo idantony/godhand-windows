@@ -102,6 +102,14 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_3bb(gh_om_factory *,g
 gh_scene_placement_status gh_om_factory_initialize_runtime_3bd(gh_om_factory *,gh_om_object *);
 gh_scene_placement_status gh_om_factory_initialize_runtime_3be(gh_om_factory *,gh_om_object *);
 /* Gold carried by the three R101 placements in the original item award table. */
+/* Physical coin leaves; transformed-player sound remains2:C8. */
+typedef struct {
+  uint16_t value;
+  uint8_t program;
+} gh_om_currency_benefit;
+const gh_om_currency_benefit *gh_om_currency_benefit_001c0678(uint32_t kind);
+unsigned gh_om_runtime_currency_value(uint32_t kind);
+int gh_om_runtime_currency_item(const gh_om_object *);
 unsigned gh_om_placed_currency_value(int16_t room,uint32_t kind);
 /* Same cOmItem currency class, whether OMS-placed or restored by CreateObj.
  * Does not classify currency as an automatic field pickup. */
@@ -117,6 +125,8 @@ unsigned gh_om_roulette_orbs(uint32_t kind);
 int gh_om_item_factory_class(uint16_t kind);
 int gh_om_runtime_item_class(const gh_om_object *);
 int gh_om_runtime_item_resource(const gh_om_object *);
+/* Physical3DA/3DB shared Init, independently of encoded reward support. */
+int gh_om_runtime_casket_item(const gh_om_object *);
 int gh_om_r700_reward_casket_resource(const gh_om_object *);
 int gh_om_r700_reward_casket(const gh_om_object *);
 int gh_om_r204_reward_ticket(const gh_om_object *);

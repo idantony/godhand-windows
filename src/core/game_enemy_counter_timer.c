@@ -88,8 +88,8 @@ gh_actor_motion_status gh_enemy_counter_delay_00274238(gh_counter_timer_arm arm,
     return GH_ACTOR_MOTION_OK;
 }
 
-/* Move and the registered counter cue can commit the timer immediately.
- * 20D140 instead computes it on a staged stream with earlier draws. */
+/* The D140 caller has already committed the pressure draws. A failed
+ * timer lookup cannot consume the separate jitter draw. */
 gh_actor_motion_status gh_enemy_counter_duration_00274238(const gh_enemy_entry *entry,
     unsigned rank, uint32_t *frontier)
 {

@@ -11,84 +11,94 @@ static void bind(void*p,int32_t argument){bindtask*t=p;(void)argument;t->status=
 static uint32_t word(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
 static void check_restored_currency(void)
 {
- C(gh_om_runtime_field_item(0x3c2)&&gh_om_item_factory_class(0x3c2)&&
-   gh_om_runtime_pickup_supported(0x203,0x3c2)&&!gh_om_runtime_pickup_supported(0x202,0x3c2)&&
-   !gh_om_runtime_pickup_supported(0x102,0x3c2)&&!gh_om_runtime_pickup_supported(0x103,0x3c2));
- C(gh_om_runtime_pickup_supported(0x203,0x3c4)&&gh_om_runtime_pickup_supported(0x203,0x3c3)&&
-   gh_om_runtime_pickup_supported(0x202,0x3c4)&&!gh_om_runtime_pickup_supported(0x202,0x3c3)&&
-   gh_om_runtime_pickup_supported(0x201,0x3c4)&&!gh_om_runtime_pickup_supported(0x201,0x3c3)&&
-   !gh_om_runtime_pickup_supported(0x205,0x3c4));
- /* R704 phase 7 may select the same large drop at 2925EC. */
- C(gh_om_runtime_pickup_supported(0x704,0x3c4)&&!gh_om_runtime_pickup_supported(0x704,0x3c3)&&
-   !gh_om_runtime_pickup_supported(0x705,0x3c4));
- /* R801 can have a saved currency drop on return from R806. */
- C(gh_om_runtime_pickup_supported(0x801, 0x3c4) && !gh_om_runtime_pickup_supported(0x801, 0x3c3) &&
-   gh_om_runtime_pickup_supported(0x802, 0x3c4) && gh_om_runtime_pickup_supported(0x802, 0x3c3) &&
-   !gh_om_runtime_pickup_supported(0x802, 0x3c2) &&
-   !gh_om_runtime_pickup_supported(0x803, 0x3c2) && gh_om_runtime_pickup_supported(0x803, 0x3c3));
- C(gh_om_runtime_pickup_supported(0x400,0x3c4)&&
-   !gh_om_runtime_pickup_supported(0x400,0x3c3)&&
-   gh_om_runtime_pickup_supported(0x401,0x3c4)&&
-   !gh_om_runtime_pickup_supported(0x401,0x3c3)&&
-   !gh_om_runtime_pickup_supported(0x402,0x3c4));
- C(gh_om_runtime_pickup_supported(0x806,0x3c4)&&
-   !gh_om_runtime_pickup_supported(0x806,0x3c3)&&
-   gh_om_runtime_pickup_supported(0x805,0x3c4)&&
-   !gh_om_runtime_pickup_supported(0x805,0x3c3)&&
-   !gh_om_runtime_pickup_supported(0x807,0x3c4));
- C(gh_om_runtime_pickup_supported(0x802,0x3d8) && gh_om_runtime_pickup_supported(0x802,0x3df));
- C(!gh_om_runtime_pickup_supported(0x802,0x3d9) && !gh_om_runtime_pickup_supported(0x803,0x3df));
- C(gh_om_runtime_pickup_supported(0x102,0x3d8)&&gh_om_runtime_pickup_supported(0x103,0x3d8));
- C(!gh_om_runtime_pickup_supported(0x101,0x3d8)&&!gh_om_runtime_pickup_supported(0x103,0x3d9));
- C(gh_om_runtime_pickup_supported(0x105,0x3d8)&&!gh_om_runtime_pickup_supported(0x104,0x3d8)&&
-   !gh_om_runtime_pickup_supported(0x105,0x3d9));
- C(gh_om_runtime_pickup_supported(0x105,0x3df)&&!gh_om_runtime_pickup_supported(0x104,0x3df));
- C(gh_om_runtime_pickup_supported(0x103,0x3e0));
- C(gh_om_runtime_pickup_supported(0x101,0x3e0));
- C(gh_om_runtime_pickup_supported(0x102,0x3e0));
- C(gh_om_runtime_pickup_supported(0x102,0x3e1)&&gh_om_runtime_pickup_supported(0x103,0x3e1));
- C(gh_om_runtime_pickup_supported(0x100,0x3e2)&&gh_om_runtime_pickup_supported(0x102,0x3e2)&&
-   gh_om_runtime_pickup_supported(0x103,0x3e2)&&gh_om_runtime_pickup_supported(0x200,0x3e2));
- C(gh_om_runtime_pickup_supported(0x105,0x3e0)&&gh_om_runtime_pickup_supported(0x200,0x3e0));
- C(gh_om_roulette_orbs(0x3e0)==1&&gh_om_roulette_orbs(0x3e1)==2&&gh_om_roulette_orbs(0x3de)==3);
- C(!gh_om_roulette_orbs(0x3df)&&!gh_om_roulette_orbs(0x3e2)&&!gh_om_roulette_orbs(0x103e1));
- C(!gh_om_runtime_pickup_supported(0x101,0x3dd)&&!gh_om_runtime_pickup_supported(0x101,0x3e4));
- for(uint16_t kind=0x3d3;kind<=0x3d5;++kind){
-  /*316540 clears the full allocation before1C0068. The constructor
+  static const unsigned kinds[] = {0x3c2, 0x3c3, 0x3c4, 0x3d6, 0x3d7, 0x3d8};
+  static const unsigned values[] = {1000, 500, 200, 200, 1000, 2000};
+  static const unsigned programs[] = {0xdc, 0xde, 0xd4, 0xd4, 0xde, 0xdc};
+  for (unsigned i = 0; i < sizeof(kinds) / sizeof(kinds[0]); ++i) {
+    const unsigned kind = kinds[i], value = values[i];
+    const gh_om_currency_benefit *row = gh_om_currency_benefit_001c0678(kind);
+    C(row && row->value == value && row->program == programs[i]);
+    C(gh_om_runtime_currency_value(kind) == value && gh_om_runtime_pickup_supported(0x106, kind) &&
+      gh_om_runtime_pickup_supported(0x301, kind));
+    uint8_t actor[0x690] = {0};
+    gh_om_object fake = {0};
+    uint16_t k = (uint16_t)kind;
+    C(!gh_om_r101_item_construct_001c0068(actor, sizeof(actor), &fake.view));
+    memcpy(actor + 0x2fe, &k, 2);
+    fake.runtime_created = 1;
+    fake.runtime_kind = k;
+    fake.runtime_resource_id = 0xffff;
+    C(!gh_om_runtime_currency_item(&fake) && !gh_om_currency_item(&fake, 0x106));
+  }
+  C(!gh_om_runtime_currency_value(0x3c1) && !gh_om_currency_benefit_001c0678(0x3c5));
+  C(gh_om_runtime_pickup_supported(0x802, 0x3d8) && gh_om_runtime_pickup_supported(0x802, 0x3df));
+  C(!gh_om_runtime_pickup_supported(0x802, 0x3d9) && !gh_om_runtime_pickup_supported(0x803, 0x3df));
+  C(!gh_om_runtime_pickup_supported(0x103, 0x3d9) && !gh_om_runtime_pickup_supported(0x105, 0x3d9));
+  C(gh_om_runtime_pickup_supported(0x105, 0x3df) && !gh_om_runtime_pickup_supported(0x104, 0x3df));
+  C(gh_om_runtime_pickup_supported(0x103, 0x3e0));
+  C(gh_om_runtime_pickup_supported(0x101, 0x3e0));
+  C(gh_om_runtime_pickup_supported(0x102, 0x3e0));
+  C(gh_om_runtime_pickup_supported(0x102, 0x3e1) && gh_om_runtime_pickup_supported(0x103, 0x3e1));
+  C(gh_om_runtime_pickup_supported(0x100, 0x3e2) && gh_om_runtime_pickup_supported(0x102, 0x3e2) &&
+    gh_om_runtime_pickup_supported(0x103, 0x3e2) && gh_om_runtime_pickup_supported(0x200, 0x3e2));
+  C(gh_om_runtime_pickup_supported(0x105, 0x3e0) && gh_om_runtime_pickup_supported(0x200, 0x3e0));
+  C(gh_om_roulette_orbs(0x3e0) == 1 && gh_om_roulette_orbs(0x3e1) == 2 && gh_om_roulette_orbs(0x3de) == 3);
+  C(!gh_om_roulette_orbs(0x3df) && !gh_om_roulette_orbs(0x3e2) && !gh_om_roulette_orbs(0x103e1));
+  C(!gh_om_runtime_pickup_supported(0x101, 0x3dd) && !gh_om_runtime_pickup_supported(0x101, 0x3e4));
+  for (uint16_t kind = 0x3d3; kind <= 0x3d5; ++kind) {
+    /*316540 clears the full allocation before1C0068. The constructor
    * deliberately preserves untouched2F4/2F5; stack contents are not a factory. */
-  uint8_t actor[0x690]={0},save[GH_CORE_SAVE_BYTES]={0};
-  gh_om_object item={0};
-  C(!gh_om_r101_item_construct_001c0068(actor,sizeof(actor),&item.view));
-  memcpy(actor+0x2fe,&kind,2);
-  item.runtime_created=1;item.runtime_kind=kind;item.runtime_resource_id=0xffff;
-  C(gh_om_currency_item(&item,0x101));
-  C(!gh_om_currency_item(&item,0x102));
-  C(!gh_om_runtime_pickup_supported(0x101,kind));
-  item.runtime_resource_id=0;C(!gh_om_currency_item(&item,0x101));
-  item.runtime_resource_id=0xffff;item.source.bytes=actor;
-  C(!gh_om_currency_item(&item,0x101));item.source.bytes=NULL;
-  actor[0x2fe]^=1;C(!gh_om_currency_item(&item,0x101));actor[0x2fe]^=1;
-  item.view.original_vtable214^=1;C(!gh_om_currency_item(&item,0x101));item.view.original_vtable214^=1;
-  /* Derived identity survives the base destructor changing the live vtable. */
-  actor[0x214]^=1;C(gh_om_currency_item(&item,0x101));actor[0x214]^=1;
-  item.view.size=0x68f;C(!gh_om_currency_item(&item,0x101));item.view.size=sizeof(actor);
-  gh_boot_work work={0};work.room=0x101;
-  gh_om_initializer_bindings bindings={.work=&work,.save={save,sizeof(save)}};
-  gh_om_init_state init={.object=&item,.bindings=&bindings,.stage=4};
-  item.initialization=&init;
-  uint16_t room=0x101,serial=1;
-  memcpy(save+0x28a,&room,2);memcpy(save+0x290,&serial,2);
-  memcpy(actor+0x662,&serial,2);actor[0x2f6]=3;
-  item.runtime_resource_id=0;
-  C(gh_om_r101_item_collect_001c24e8(&init)==GH_PLACE_UNSUPPORTED);
-  C(save[0x28a]==1&&actor[0x2f6]==3);
-  item.runtime_resource_id=0xffff;
-  C(!gh_om_r101_item_collect_001c24e8(&init));
-  C(actor[0x2f6]==4&&actor[0x660]==1&&save[0x28a]==0xff&&save[0x28b]==0xff);
-  /* The same original OMS class retains its previous currency classification. */
-  item.runtime_created=0;item.source.type=kind;item.source.bytes=actor;
-  C(gh_om_currency_item(&item,0x101));
- }
+    uint8_t actor[0x690] = {0}, save[GH_CORE_SAVE_BYTES] = {0};
+    gh_om_object item = {0};
+    C(!gh_om_r101_item_construct_001c0068(actor, sizeof(actor), &item.view));
+    memcpy(actor + 0x2fe, &kind, 2);
+    item.runtime_created = 1;
+    item.runtime_kind = kind;
+    item.runtime_resource_id = 0xffff;
+    C(gh_om_currency_item(&item, 0x101));
+    C(!gh_om_currency_item(&item, 0x102));
+    C(!gh_om_runtime_pickup_supported(0x101, kind));
+    item.runtime_resource_id = 0;
+    C(!gh_om_currency_item(&item, 0x101));
+    item.runtime_resource_id = 0xffff;
+    item.source.bytes = actor;
+    C(!gh_om_currency_item(&item, 0x101));
+    item.source.bytes = NULL;
+    actor[0x2fe] ^= 1;
+    C(!gh_om_currency_item(&item, 0x101));
+    actor[0x2fe] ^= 1;
+    item.view.original_vtable214 ^= 1;
+    C(!gh_om_currency_item(&item, 0x101));
+    item.view.original_vtable214 ^= 1;
+    /* Derived identity survives the base destructor changing the live vtable. */
+    actor[0x214] ^= 1;
+    C(gh_om_currency_item(&item, 0x101));
+    actor[0x214] ^= 1;
+    item.view.size = 0x68f;
+    C(!gh_om_currency_item(&item, 0x101));
+    item.view.size = sizeof(actor);
+    gh_boot_work work = {0};
+    work.room = 0x101;
+    gh_om_initializer_bindings bindings = {.work = &work, .save = {save, sizeof(save)}};
+    gh_om_init_state init = {.object = &item, .bindings = &bindings, .stage = 4};
+    item.initialization = &init;
+    uint16_t room = 0x101, serial = 1;
+    memcpy(save + 0x28a, &room, 2);
+    memcpy(save + 0x290, &serial, 2);
+    memcpy(actor + 0x662, &serial, 2);
+    actor[0x2f6] = 3;
+    item.runtime_resource_id = 0;
+    C(gh_om_r101_item_collect_001c24e8(&init) == GH_PLACE_UNSUPPORTED);
+    C(save[0x28a] == 1 && actor[0x2f6] == 3);
+    item.runtime_resource_id = 0xffff;
+    C(!gh_om_r101_item_collect_001c24e8(&init));
+    C(actor[0x2f6] == 4 && actor[0x660] == 1 && save[0x28a] == 0xff && save[0x28b] == 0xff);
+    /* The same original OMS class retains its previous currency classification. */
+    item.runtime_created = 0;
+    item.source.type = kind;
+    item.source.bytes = actor;
+    C(gh_om_currency_item(&item, 0x101));
+  }
 }
 static void check_currency_placement(void)
 {

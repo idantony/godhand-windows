@@ -29,6 +29,22 @@ static int check_r103_pair_drop(gh_enemy_actor *enemy)
  gh_enemy202_move move={.enemy=enemy,.runtime={.entry=entry,.motion=m},.stage=8,.death_phase=1,.dispatch_pc=0x25e600,
    .pending_ai_pc=0x25f1f0,.death_fade_phase=13,.death_drop_registered=1,.death_item=selected};
  move.death_drop.selected_kind=selected;
+ /* This fixture starts at the consumer. A bare phase and kind cannot
+  * substitute for the captured source. The producer is exercised in
+  * check_registered_parent_drop_retry with an actual interrupted factory. */
+ CHECK(!gh_enemy202_move_has_selected_fallback_drop(&move, enemy, selected));
+ move.runtime.timers = &enemy->timers;
+ move.death_drop_entry = entry;
+ move.death_drop_motion = m;
+ move.death_drop_bytes = p;
+ move.death_drop_handle = entry->handle;
+ move.death_drop_generation = r.source.generation;
+ move.death_drop_original = word(p + 0x560);
+ move.death_drop_call = m->original_call;
+ move.death_drop_state = word(p + 0x2f4);
+ move.death_drop_sample = word(p + 0x430);
+ move.death_drop_vital = word(p + 0x17ac);
+ move.death_drop_power = word(p + 0x17b4);
  CHECK(gh_enemy202_move_has_selected_fallback_drop(&move,enemy,selected));
  CHECK(!gh_enemy202_move_has_selected_fallback_drop(&move,enemy,0x3e1));
  for(unsigned i=0;i<5;++i){

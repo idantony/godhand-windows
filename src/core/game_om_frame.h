@@ -35,6 +35,13 @@ typedef struct {
  gh_motion_sound_request sound;
  uint8_t stage;
  gh_om_item_heat_benefit heat_benefit;
+ /* Gold commits before the player cue. A blocked cue belongs to one
+  * already-credited item, even if a new object later uses its address. */
+ const gh_om_object *currency_owner;
+ const uint8_t *currency_save;
+ uint64_t currency_generation;
+ uint32_t currency_handle;
+ uint16_t currency_kind;
 } gh_om_item_pickup;
 typedef gh_object_step_status (*gh_om_pickup_award)(void *,gh_om_item_pickup *,
     const gh_title_player_view *,uint32_t *frontier);

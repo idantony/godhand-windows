@@ -193,6 +193,20 @@ typedef struct gh_enemy202_move {
     void *death_release_context;
     uint16_t death_item;
     uint8_t death_fade_phase,death_drop_registered;
+    /* Both death call sites retain the same 273D30 selection. */
+    uint64_t death_drop_generation;
+    uint32_t death_drop_handle;
+    const gh_enemy_entry *death_drop_entry;
+    const gh_actor_motion *death_drop_motion;
+    const uint8_t *death_drop_bytes;
+    uint32_t death_drop_original;
+    /* The terminal animation may already have released its C1. Retain the
+     * issued call and damage values as they were when 273D30 ran. */
+    gh_actor_motion_invocation death_drop_call;
+    uint32_t death_drop_sample, death_drop_vital, death_drop_power, death_drop_state;
+    uint32_t death_drop_draw;
+    uint16_t death_drop_choice;
+    uint8_t death_drop_rank, death_drop_drawn;
     gh_om_box_item_drop death_drop;
     gh_enemy_devil_item_drop devil_item_spawn;
     void *devil_item_context;
@@ -302,6 +316,17 @@ gh_actor_motion_status gh_enemy202_move_bind_player_grab(gh_enemy202_move *,gh_e
 /* Read-only evidence for 2923E8's already selected currency/fallback calls.
  * The service still authenticates its live EMS cursor and exact drop owner. */
 int gh_enemy202_move_has_selected_fallback_drop(const gh_enemy202_move *,const gh_enemy_actor *,uint16_t);
+/* 292048 uses signed SLTI, including its branch delay slots. */
+static inline uint32_t gh_enemy_drop_item_00292048(uint32_t item)
+{
+  if (item >= 0x80000000u || item < 0x900u)
+    return item;
+  if (item < 0x940u)
+    return 0x3dau;
+  if (item < 0xa00u)
+    return item == 0x9c2u ? 0x3dcu : item;
+  return item < 0xb00u ? 0x3dbu : 0xffffu;
+}
 int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *,const gh_enemy_actor *,uint16_t);
 int gh_enemy_r703_lethal19_retirement_owner(const gh_enemy202_move *,const gh_enemy_actor *);
 int gh_enemy_r703_square_death_sound_request(const gh_actor_model *,const gh_motion_sound_request *);

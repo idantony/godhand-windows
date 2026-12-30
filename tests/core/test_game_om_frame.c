@@ -127,7 +127,12 @@ static void runtime_pickup_room(gh_om_factory_bindings *binding,gh_om_initialize
  const size_t baseline=gh_heap_used(initializer->packet_heap);
  C(!gh_om_factory_bind(&factory,&b,4));gh_om_runtime_create create={0};gh_om_object *object=NULL;
  initializer->work->room=0x200;
- C(gh_om_factory_create_0030fa98(&factory,&create,kind,kind==0x3e0?0:0xffff,&object)==GH_PLACE_UNSUPPORTED&&!object&&factory.frontier==0x30fe68&&!factory.count);
+ /* Shared classes accept this room, but a drop still requires selector FFFF. */
+ const int shared = kind == 0x3e0 || kind == 0x3d8;
+ C(gh_om_factory_create_0030fa98(&factory, &create, kind, shared ? 0 : 0xffff, &object) ==
+       GH_PLACE_UNSUPPORTED &&
+   !object && !create.bound && factory.frontier == 0x30fe68 && !factory.count &&
+   gh_heap_used(initializer->packet_heap) == baseline);
  initializer->work->room=room;
  if(kind==0x3df&&room==0x103){
   /* 292990 passes the selected 3DF and selector FFFF to the
@@ -141,7 +146,7 @@ static void runtime_pickup_room(gh_om_factory_bindings *binding,gh_om_initialize
  C(!gh_om_factory_create_0030fa98(&factory,&create,kind,0xffff,&object)&&object->handle==handle&&*b.factory_serial==serial);
  int original;C(!gh_om_factory_initialize_runtime_item_001c0128(&factory,object,&original)&&original&&object->initialization->model.ready&&
      object->initialization->geometry.bytes&&object->initialization->texture.bytes&&h(save+0x28a)==room&&h(save+0x28c)==kind);
- C(gh_om_runtime_pickup_supported(room,kind)&&gh_om_runtime_pickup_supported(0x200,kind)==(kind==0x3e0)&&gh_om_runtime_pickup_supported(0x200,0x3d9));
+ C(gh_om_runtime_pickup_supported(room,kind)&&gh_om_runtime_pickup_supported(0x200,kind)==shared&&gh_om_runtime_pickup_supported(0x200,0x3d9));
  if((kind==0x3d8||kind==0x3df)&&room==0x103){
   C(object->runtime_kind==kind&&object->runtime_resource_id==UINT16_MAX&&object->item_kind==kind&&
     object->item_factory==&factory&&object->item_creator==0x316540&&object->item_constructor==0x1c0068&&

@@ -1271,6 +1271,31 @@ gh_scene_placement_status gh_om_factory_object_view(const gh_om_factory*f,uint32
  const gh_om_object*o=object;*out=o->view;return GH_PLACE_OK;
 }
 
+/* 429AC0 routes 3C2..4 to 1C1750..1C17D8 and 3D6..8 to 1C1588..1C1610.
+ * Each leaf passes its amount to 1C2408 and chooses CORE or transformed 2:C8. */
+const gh_om_currency_benefit *gh_om_currency_benefit_001c0678(uint32_t kind)
+{
+  static const gh_om_currency_benefit c2[] = {{1000, 0xdc}, {500, 0xde}, {200, 0xd4}};
+  static const gh_om_currency_benefit d6[] = {{200, 0xd4}, {1000, 0xde}, {2000, 0xdc}};
+  if (kind >= 0x3c2 && kind <= 0x3c4)
+    return c2 + (kind - 0x3c2);
+  return kind >= 0x3d6 && kind <= 0x3d8 ? d6 + (kind - 0x3d6) : NULL;
+}
+unsigned gh_om_runtime_currency_value(uint32_t kind)
+{
+  const gh_om_currency_benefit *row = gh_om_currency_benefit_001c0678(kind);
+  return row ? row->value : 0;
+}
+int gh_om_runtime_currency_item(const gh_om_object *o)
+{
+  if (!o || !gh_om_currency_benefit_001c0678(o->runtime_kind) || !gh_om_runtime_item_resource(o) ||
+      word(o->view.bytes + 0x4ac) != 0x4298b0)
+    return 0;
+  const gh_om_factory *f = o->item_factory;
+  return f->bindings.work && f->bindings.pools && f->bindings.initializer &&
+         f->bindings.initializer->work == f->bindings.work && o->view.alias_f0;
+}
+
 unsigned gh_om_placed_currency_value(int16_t room,uint32_t kind)
 {
  if(room!=0x101)return 0;
@@ -1287,6 +1312,8 @@ int gh_om_currency_item(const gh_om_object *o,int16_t room)
     o->view.original_vtable214!=0x429b88||o->view.original_kind4ac!=0x4298b0||
     word(o->view.bytes+0x4ac)!=0x4298b0)return 0;
  const uint32_t kind=o->runtime_created?o->runtime_kind:o->source.type;
+ if(o->runtime_created&&gh_om_runtime_currency_value(kind))
+  return gh_om_runtime_currency_item(o)&&o->item_factory->bindings.work->room==room;
  if(!gh_om_placed_currency_value(room,kind))return 0;
  uint16_t actual;memcpy(&actual,o->view.bytes+0x2fe,2);
  if(actual!=kind)return 0;
@@ -1326,7 +1353,7 @@ int gh_om_runtime_field_item(uint32_t kind)
  switch(kind){
  case 0x3c1: case 0x3c2: case 0x3c3: case 0x3c4: case 0x3c8:
  case 0x3d0: case 0x3d1: case 0x3d2: case 0x3d6: case 0x3d7: case 0x3d8: case 0x3d9:
- case 0x3dc:
+ case 0x3da: case 0x3db: case 0x3dc:
  case 0x3df: case 0x3e2: case 0x3e3:
   return 1;
  default:
@@ -1343,7 +1370,8 @@ int gh_om_item_factory_class(uint16_t kind)
          * D8/D9 use the same0x690 allocation, registered factory owner,
          * acquired DAT generation and429B88/4298B0 identity throughout
          * model initialization, position/save, pickup and retirement. */
-        kind == 0x3d8 || kind == 0x3d9 || kind == 0x3dc || kind == 0x3e2 || gh_om_roulette_orbs(kind);
+        kind == 0x3d8 || kind == 0x3d9 || kind == 0x3da || kind == 0x3db ||
+        kind == 0x3dc || kind == 0x3e2 || gh_om_roulette_orbs(kind);
 }
 
 int gh_om_runtime_item_class(const gh_om_object *o)
@@ -1379,6 +1407,13 @@ int gh_om_runtime_item_resource(const gh_om_object *o)
  }
  return !gh_game_objects_validate_source(o->resource_manager,&o->resource.source,
                                         o->resource.bytes,o->resource.file_extent);
+}
+
+/*4298C0[3DA/3DB-3BC] both select1C01D8. This proves only the
+ * shared physical Init profile, never the encoded reward's contents. */
+int gh_om_runtime_casket_item(const gh_om_object *o)
+{
+  return o && (o->runtime_kind == 0x3da || o->runtime_kind == 0x3db) && gh_om_runtime_item_resource(o);
 }
 
 static int r704_37e_view(const gh_object_view *r)
@@ -1560,28 +1595,15 @@ int gh_om_r700_reward_casket(const gh_om_object *o)
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
 {
  /* The currency sizes share a constructor. Track pickup coverage separately. */
+ /* New physical Init coverage does not certify encoded book rewards. */
+ if(kind==0x3da||kind==0x3db)return 0;
  if(kind==0x3dc)return room==0x700;
- if(kind==0x3c2)return room==0x203;
- if(kind==0x3c3)return (room>=0x101&&room<=0x103)||room==0x105||room==0x203||room==0x301||room==0x302||room==0x600||room==0x702||room==0x802||room==0x803;
- if(kind==0x3c4)
-   return (room >= 0x100 && room <= 0x105) || (room >= 0x201 && room <= 0x204) || room == 0x300 || room == 0x301 || room == 0x302 ||
-          room == 0x400 || room == 0x401 || room == 0x501 ||
-          /* 1FB4D8 moves uncollected deck drops through the connected rooms.
-           * 1FB330 restores the same serial with the common 316540 constructor. */
-          (room >= 0x503 && room <= 0x506) || room == 0x600 || room == 0x602 || room == 0x701 ||
-          room == 0x702 || room == 0x703 || room == 0x704 || room == 0x801 || room == 0x802 ||
-          room == 0x803 || room == 0x804 || room == 0x805 || room == 0x806;
- /* Class identity is independent of producer/pickup coverage.
-  * R506 REL0720 gives the second-wave stamp2 its authored D8 drop. */
- return ((kind != 0x3d8 && kind != 0x3d9) && gh_om_item_factory_class(kind)) ||
-        /* R802 fallback drops share the 316540 item producer with R702. */
-        /* R804's registered221 child reaches25F900/273D30 and the
-         * original lottery selected3D8. This is the same global316540 /
-         * 1C0068 cOmItem; producer receipt, DAT generation, native model,
-         * Init/pickup/save/sound and destructor remain independently checked. */
-        ((room == 0x100 || room == 0x102 || room == 0x103 || room == 0x105 || room == 0x506 ||
-          room == 0x702 || room == 0x802 || room == 0x804) &&
-         kind == 0x3d8) ||
+ /* Classification is room-independent; the object-level currency
+  * certificate and pickup producer still guard every actual benefit. */
+ if (gh_om_runtime_currency_value(kind))
+   return 1;
+ /* Class identity is independent of producer/pickup coverage. */
+ return (kind != 0x3d9 && gh_om_item_factory_class(kind)) ||
         /* 310D60/310D64 dispatch the authored R600 death drop03DF through
          * 312238 -> 316540 -> 1C0068, the same cOmItem as the covered rooms.
          * Keep its acquired DAT reference through initialization, pickup and
@@ -1721,7 +1743,10 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int parent35c=kind==0x35c&&room==0x201;
  const int r201_arm=kind==0x359&&room==0x201;
  const int projectile=kind==0x3be&&(transform_shot||room==0x100||room==0x103||room==0x104||room==0x200);
- const int item=gh_om_placed_currency_value(room,kind)||gh_om_runtime_pickup_supported(room,kind);
+ /* The encoded containers have the 316540 constructor independently of
+  * their contents. Other item families retain their script restrictions. */
+ const int item = ((kind == 0x3da || kind == 0x3db) && gh_om_item_factory_class(kind)) ||
+                  gh_om_placed_currency_value(room, kind) || gh_om_runtime_pickup_supported(room, kind);
  if (id != 0xffff || (kind != 0x3eb && !paper && !room_weapon && !r202_dagger && !r704_dart && !native373 &&
                       !native36a && !ev7b_36e && !em0f_throw && !mount && !catapult && !r204_fire &&
                       !child_b6 && !chihuahua && !falling350 && !r201_arm && !em11_child && !projectile &&
@@ -2444,7 +2469,8 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_item_001c0128(gh_om_f
  const int16_t room=f->bindings.work->room;
  const uint16_t kind=o->runtime_kind;
  if(gh_om_item_factory_class(kind)&&!gh_om_runtime_item_resource(o))return GH_PLACE_ARGUMENT;
- if(!gh_om_currency_item(o,room)&&!gh_om_runtime_pickup_supported(room,kind))
+ if(!gh_om_currency_item(o,room)&&!gh_om_runtime_pickup_supported(room,kind)&&
+    !gh_om_runtime_casket_item(o))
   return GH_PLACE_ARGUMENT;
  void *same=NULL;
  if(gh_room_object_lookup(f->bindings.pools,o->handle,GH_ROOM_OBJECT_OM,f,&same)||same!=o)return GH_PLACE_ARGUMENT;

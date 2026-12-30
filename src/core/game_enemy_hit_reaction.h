@@ -5,7 +5,7 @@
 #include <math.h>
 #include <string.h>
 
-static inline float gh_enemy_hit_float_0020cac8(const uint8_t *p)
+static inline float gh_enemy_hit_float(const uint8_t *p)
 {
   uint32_t bits = gh_elf_le32(p);
   float value;
@@ -43,7 +43,7 @@ static inline int gh_enemy_hit_roll_0020cac8(const void *elf, size_t elf_bytes, 
   }
   if (heat || player_power)
     return 1;
-  const float stagger = gh_enemy_hit_float_0020cac8(actor + 0x17cc);
+  const float stagger = gh_enemy_hit_float(actor + 0x17cc);
   if (!isfinite(stagger)) {
     *frontier = 0x26f1d8;
     return 0;
@@ -53,21 +53,21 @@ static inline int gh_enemy_hit_roll_0020cac8(const void *elf, size_t elf_bytes, 
   const unsigned flags = gh_elf_le16(actor + 0x3ac);
   if ((flags & 0x100u) || (int32_t)gh_elf_le32(actor + 0x17ac) <= 0)
     return 1;
-  const float face = gh_enemy_hit_float_0020cac8(actor + 0x760);
+  const float face = gh_enemy_hit_float(actor + 0x760);
   if (!isfinite(face)) {
     *frontier = 0x20cac8;
     return 0;
   }
   if (face > 2.35619449615478515625f)
     return 1;
-  const float rate = gh_enemy_hit_float_0020cac8(actor + 0x5a8);
+  const float rate = gh_enemy_hit_float(actor + 0x5a8);
   if (!isfinite(rate)) {
     *frontier = 0x20cac8;
     return 0;
   }
   if (rate < 1.0f)
     return 1;
-  const float block = gh_enemy_hit_float_0020cac8(actor + 0x1740);
+  const float block = gh_enemy_hit_float(actor + 0x1740);
   if (!isfinite(block)) {
     *frontier = 0x20cac8;
     return 0;
@@ -176,6 +176,61 @@ static inline uint32_t gh_enemy_switch_target(const void *elf, size_t size, uint
     return fallback;
   const uint8_t *rows = gh_elf_file_span(elf, size, table, count * sizeof(uint32_t));
   return rows ? gh_elf_le32(rows + 4 * index) : 0;
+}
+
+/* 20D140..20D31C. Both ordinary and retained callers pay the same
+ * pressure draws before dispatching a selected counter to 274238.
+ * D2C8 stores the low byte before clamping. D30C draws even from behind. */
+static inline uint32_t gh_enemy_pressure_0020d140(const void *elf, size_t size, uint8_t *p,
+                                                  const uint8_t *player, unsigned heat, unsigned effect,
+                                                  unsigned rank, gh_game_mt *mt, unsigned *threshold,
+                                                  int *selected)
+{
+  *threshold = 0;
+  *selected = 0;
+  if (gh_elf_le32(player + 0x5fc) || gh_enemy_hit_float(p + 0x1740) > 0)
+    return 0;
+  const unsigned flags = gh_elf_le16(p + 0x3ac);
+  if (flags & 0x2cu)
+    return 0;
+  const uint32_t take = gh_enemy_switch_target(elf, size, 0x432140, 0x55, effect - 1u, 0x20d380);
+  if (take == 0x20d380)
+    return 0;
+  if (take != 0x20d1dc)
+    return 0x20d1ac;
+  if (p[0x17bb] != 1 || heat || gh_enemy_hit_float(p + 0x17cc) > 0 || (flags & 0x100u) ||
+      (int32_t)gh_elf_le32(p + 0x17ac) <= 0)
+    return 0;
+  unsigned base;
+  switch (gh_enemy_switch_target(elf, size, 0x4322a0, 5, rank - 1u, 0x20d25c)) {
+  case 0x20d25c:
+    base = 5;
+    break;
+  case 0x20d270:
+    base = 4;
+    break;
+  case 0x20d284:
+    base = 3;
+    break;
+  case 0x20d298:
+    base = 2;
+    break;
+  default:
+    return 0x20d250;
+  }
+  uint32_t draw;
+  if (gh_game_mt_next_0030f348(mt, &draw))
+    return 0x31cfe0;
+  *threshold = base + (draw & 3u) - (p[0x17c1] ? 2u : 0u);
+  const uint8_t count = (uint8_t)(p[0x17bf] + 1u);
+  p[0x17bf] = count > 100 ? 100 : count;
+  if (p[0x17bf] < *threshold)
+    return 0;
+  const int rear = gh_enemy_hit_float(p + 0x760) > 1.5707964f;
+  if (gh_game_mt_next_0030f348(mt, &draw))
+    return 0x31cfe0;
+  *selected = !rear && !(draw & 3u);
+  return 0;
 }
 
 /* 20CE04 dispatches by Give effect twice. The exchanged actor's

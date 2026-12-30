@@ -12210,6 +12210,45 @@ static gh_actor_motion_status em56_live_square(gh_enemy202_hit_call *call, gh_en
   return finish_standing_hit(call, &enemy->entry, enemy->b.actors, half(body->bytes + 0x46), frontier);
 }
 
+/* At D324 the hit has already passed 20A178 and paid its debit.
+ * Match the live model and the published Give before refunding that debit.
+ * The player's current animation can already have changed at this point. */
+static int registered_counter_debit(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
+                                    const gh_title_player_view *player, unsigned effect)
+{
+  const gh_enemy_entry *entry = &enemy->entry;
+  const gh_actor_motion *motion = &enemy->motion.motion;
+  const gh_actor_model *model = &entry->initialize.model.model;
+  if (!registered_player_take(enemy, body, player, entry->request.object_kind) ||
+      !gh_enemy_entry_model_has_registered_resource(model) || model->motion_owner != motion ||
+      motion->b.resource != entry->resource.bytes ||
+      motion->b.resource_bytes != entry->resource.file_extent ||
+      entry->object.view.bytes[0x1650] != entry->request.appearance || half(body->bytes + 0x46) != effect ||
+      word(entry->object.view.bytes + 0x564) == 0x279) /* 274454 also needs 26B1E8. */
+    return 0;
+  const unsigned power = word(body->bytes + 0x4c);
+  const unsigned program = half(body->bytes + 0x44);
+  const uint8_t *actor = entry->object.view.bytes;
+  if (!gh_enemy_paid_hit(actor, power))
+    return 0;
+  /* An exchanged receiver keeps the mirrored recoil pair through the
+     * Take. Authenticate the issued side before replacing it with 6900. */
+  if (effect == 0x12 && word(actor + 0x564) == 0x227 && word(actor + 0x2f4) == 0x10101 &&
+      (actor[0x17c3] > 1 || !owned_reaction_invocation(enemy) ||
+       !front_recoil_pair_flags(motion, actor, 0x2e0, half(actor + 0x3ac), 2u * actor[0x17c3])))
+    return 0;
+  switch (effect) {
+  case 7:
+    return ((power == 3 || power == 4) && program == 100) || (power == 6 && program == 10);
+  case 0x12:
+    return power == 12 && program == 10;
+  case 0x19:
+    return power == gh_enemy_unarmed_base_power(effect) && program == 10;
+  default:
+    return 0;
+  }
+}
+
 /* 274238's default timer arm is shared by the native ordinary200..203
  * species. Bind it through the registered actor/model owner, independent of
  * room, placement number, current motion and the player's later combo skill.
@@ -16086,9 +16125,6 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           if (result || selected)
             return result;
         }
-        /* 20D218 returns before the counter RNG on the amplified effect-7 Take. */
-        /* Matched20D140: SEQ100 returns before rank/threshold RNG for every
-         * admitted receiver. Earlier CAC8/D398/CD00 probes retain their order. */
         /* Bind the certified published Take as well as its canonical owner.
          * Original C must not turn an unsupported/corrupted host contract
          * into a newly admitted caller merely because its model is valid. */
@@ -16116,172 +16152,77 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return GH_ACTOR_MOTION_OK;
           goto d140_finished;
         }
-        const int skip_counter = (flags & 0x100u) != 0;
-        if (p[0x17bb] && !skip_counter && !word(player->bytes + 0x5fc) && block <= 0 &&
-            !body->state->heat[0x10] && !(number(p + 0x17cc) > 0)) {
-            uint32_t random;
-            if (gh_game_mt_next_0030f348(&body->state->random, &random))
-                return stop(frontier, 0x31cfe0);
-            unsigned threshold = (random & 3) + (rank == 5 ? 2u : rank >= 3 ? 3u : rank == 2 ? 4u : 5u);
-            if (p[0x17c1]) threshold -= 2;
-            p[0x17bf]++;
-            if (p[0x17bf] > 100) p[0x17bf] = 100;
-            if (p[0x17bf] >= threshold) {
-                const int close_punch = md0_combo19 || r102_close_em00_punch(enemy, p, effect);
-                const int stamp2=r102_stamp2_punch(enemy,p,effect);
-                const int east_em00=ordinary_punch&&dependency==0x200&&enemy->entry.b.work->room==0x102&&
-                    half(p+0x640)==3&&p[0x1650]==1;
-                const int at0b_em02=r102_at0b_em02_punch(enemy,p,effect);
-                /* 20D348 uses variant 1 for the authored arena EM00/EM03,
-                 * with 274238's default timer class for both dependencies. */
-                const int key_carrier=r101_key_carrier_punch(enemy,p,effect);
-                /* The original frontal 20D348 branch uses the same dep0250 timer
-                 * for the ordinary Give07 in the turning clip and the grab windup. */
-                const int r104_turn_counter=r104_recovery&&word(p+0x2f4)==0x01010800u&&
-                    !half(p+0x3ac);
-                /* A second Give12 can cross the same D140 threshold on
-                 * the still-bound 24DD3C front reaction. D324 restores
-                 * this debit before 274238 chooses the guard timer. */
-                const int r104_front_counter = r104_triangle && r104_triangle_recoil &&
-                                               r104_front_take_call(enemy, p) && word(p + 0x17b4) == 12 &&
-                                               word(p + 0x17ac) == half(p + 0x54a) + 12u;
-                /* The same frontal D324 refund applies during the startup
-                 * of the 19BC combo. Keep 274238's original timer draw. */
-                const int r104_chain_counter = r104_recovery && r104_punch &&
-                                               (r104_unamplified_chain(enemy,p)||r104_suppressed_critical_sample(enemy,p)||
-                                                r104_front_take_call(enemy,p)) &&
-                                               r104_combo_give(enemy) &&
-                                               half(p + 0x54a) &&
-                                               word(p + 0x17b4) == word(body->bytes + 0x4c) &&
-                                               word(p + 0x17ac) == half(p + 0x54a) + word(p + 0x17b4);
-                /* 20D324/20D348 refunds the same Give12 during the
-                 * genuine19BC startup/recovery interval.274238 dispatches
-                 * dep250 through447260 ->274310 (short timer), then7C,
-                 * and only afterward20D358 resets17BF with its MT draw. */
-                const int r104_chain_kick_counter =
-                    r104_triangle && source == player &&
-                    (r104_unamplified_chain(enemy, p) || r104_ended_wait || r104_advance_release || r104_grab_recovery) &&
-                    half(p + 0x54a) && word(p + 0x17b4) == 12 && word(body->bytes + 0x4c) == 12 &&
-                    word(p + 0x17ac) == half(p + 0x54a) + 12u && word(p + 0x17ac) <= half(p + 0x548);
-                const int r104_counter = r104_chain_kick_counter || r104_chain_counter || r104_combo19 ||
-                                         r104_ordinary || (r104_triangle && grab_windup) ||
-                                         r104_turn_counter || r104_front_counter;
-                /* 447130[227 - 204] selects 27438C for the exchanged
-                 * actor as well. The live Give was checked before damage. */
-                const int recoil_kick=em27_kick&&word(p+0x2f4)==0x10101u&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
-                    gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
-                    registered_player_ledger(enemy,body,player)&&!word(p+0x6ec)&&
-                    word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17b4)==12&&
-                    owned_reaction_invocation(enemy)&&front_recoil_pair_flags(&enemy->motion.motion,p,
-                        0x2e0,kick_flags,enemy->motion.motion.flags);
-                const int balcony_counter=balcony_strike&&balcony_counter_source(enemy,player,effect,kick_flags);
-                const int em27_counter=east_exchange||room_swing||
-                    (street_unarmed_take&&source==player&&r102_unarmed_counter(enemy,p,player,0))||
-                    (card_triangle&&(attached_exchange_kick(enemy,p)||released_windup_counter(enemy,p,player,rank,0)))||
-                    r105_square||recoil_kick||(interrupted_kick&&kick_power==12)||
-                    balcony_counter||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101);
-                const int r200_em1a_counter=r200_em1a_square_take(enemy,p)&&!half(p+0x3ac)&&
-                    word(p+0x17b4)==3&&word(p+0x17ac)==half(p+0x54a)+3u;
-                const int synchronous_counter=r200_em1a_counter||r200_square||md0_combo19||stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||
-                    r101_side_arena_punch(enemy,p,effect)||em27_counter||r104_counter;
-                const int registered_counter=registered_default_counter_owner(enemy,body,player);
-                const int faces=number(p+0x760)<=1.5707964f;
-                /* 20D2F8 sets the face result; 20D30C still draws after the facing test has ruled out the counter. */
-                const int r104_rear_pressure=r104_recovery&&p[0x2f5]==8&&!faces;
-                uint32_t retry=UINT32_MAX;
-                gh_game_mt random_state = body->state->random;
-                if ((!at0b_em02||faces)&&gh_game_mt_next_0030f348(&random_state,&retry))
-                    return stop(frontier,0x31cfe0);
-                if(!(retry&3u)&&faces){
-                    /* 20D140 tests facing and the mandatory second draw before
-                     * calling 274238. An unavailable counter target must not
-                     * reject the ordinary Take when that call is not selected. */
-                    const int boss_punch=boss_square_counter&&opening_square_producer&&
-                        !word(body->bytes+0x40)&&word(body->bytes+0x60)==3;
-                    if(!triangle&&!evade&&!close_punch&&!synchronous_counter&&!r103_arena_punch_target(enemy,dependency)&&
-                       !r104_rear_pressure&&!opening_square_pressure&&!opening_square_melee_counter&&
-                       !registered_counter&&!boss_punch&&!md2_square){
-                        body->state->random=random_state;
+        unsigned threshold;
+        int chosen;
+        const uint32_t pressure_pc = gh_enemy_pressure_0020d140(
+            enemy->entry.b.boot_elf, enemy->entry.b.boot_elf_bytes, p, player->bytes,
+            body->state->heat[0x10], effect, rank, &body->state->random, &threshold, &chosen);
+        if (pressure_pc)
+          return stop(frontier, pressure_pc);
+        if (chosen) {
+          const int synchronous_counter =
+              r104_ordinary ||
+              (registered_counter_debit(enemy, body, player, effect) &&
+               (!balcony_strike || balcony_counter_source(enemy, player, effect, kick_flags)));
+          const int registered_counter = registered_default_counter_owner(enemy, body, player);
+          const int boss_punch = boss_square_counter && opening_square_producer &&
+                                 !word(body->bytes + 0x40) && word(body->bytes + 0x60) == 3;
+          if (!triangle && !evade && !synchronous_counter && !r103_arena_punch_target(enemy, dependency) &&
+              !opening_square_pressure && !opening_square_melee_counter && !registered_counter &&
+              !boss_punch && !md2_square) {
 #ifdef GH_NATIVE_STARTUP_QA
-                        fprintf(stderr,"QA_SQUARE_COUNTER_STOP {\"effect\":%u,\"power\":%u,"
-                            "\"bank\":%u,\"program\":%u,\"take_flags\":%u,\"source_is_player\":%u,"
-                            "\"player_state\":%u,\"player_skill\":%u,\"state\":%u,\"hp\":%u,"
-                            "\"rank\":%u,\"face_bits\":%u,\"flags16d0\":%u,\"flags16d4\":%u,"
-                            "\"sequence\":%u,\"counter_count\":%u,\"threshold\":%u,\"rng_index\":%u}\n",
-                            effect,word(body->bytes+0x4c),word(body->bytes+0x40),half(body->bytes+0x44),
-                            word(body->bytes+0x60),source==player,word(player->bytes+0x2f4),word(player->bytes+0x5e8),
-                            word(p+0x2f4),half(p+0x54a),rank,word(p+0x760),word(p+0x16d0),word(p+0x16d4),
-                            half(p+0x3ac),p[0x17bf],threshold,body->state->random.index);
+            fprintf(stderr,
+                    "QA_SQUARE_COUNTER_STOP {\"effect\":%u,\"power\":%u,"
+                    "\"bank\":%u,\"program\":%u,\"take_flags\":%u,\"source_is_player\":%u,"
+                    "\"player_state\":%u,\"player_skill\":%u,\"state\":%u,\"hp\":%u,"
+                    "\"rank\":%u,\"face_bits\":%u,\"flags16d0\":%u,\"flags16d4\":%u,"
+                    "\"sequence\":%u,\"counter_count\":%u,\"threshold\":%u,\"rng_index\":%u}\n",
+                    effect, word(body->bytes + 0x4c), word(body->bytes + 0x40), half(body->bytes + 0x44),
+                    word(body->bytes + 0x60), source == player, word(player->bytes + 0x2f4),
+                    word(player->bytes + 0x5e8), word(p + 0x2f4), half(p + 0x54a), rank, word(p + 0x760),
+                    word(p + 0x16d0), word(p + 0x16d4), half(p + 0x3ac), p[0x17bf], threshold,
+                    body->state->random.index);
 #endif
-                        call->phase = 6;
-                        return stop(frontier, 0x20d2a0);
-                    }
-                    /* 20D324 restores capped HP before 274238. Use the
-                     * same resumable 7C cue and final MT reset as 20B140. */
-                    if(arena_em0a||boss_strike||md2_square){
-                        body->state->random=random_state;
-                        restore_counter_hp(p);
-                        call->phase=EM0A_COUNTER_START;
-                        return em0a_counter_00274238(call,enemy,p,player,effect,rank,frontier);
-                    }
-                    /* The disc's 447130 entry for dependency 20A selects the
-                     * same default timer at 27428C. The existing Take binding
-                     * identifies both the player contact and the receiver. */
-                    const int queued_counter=(triangle&&(canonical_triangle||r100_west_em02_em03(enemy,p)||
-                        gh_enemy_em0a_triangle_take(enemy,p)))||opening_square_melee_counter||registered_counter;
-                    if(queued_counter&&rank==1&&gh_enemy_entry_model_is_default_counter(
-                        &enemy->entry.initialize.model.model)){
-                        body->state->random=random_state;
-                        restore_counter_hp(p);
-                        call->phase=DEFAULT_COUNTER_CALLEE;
-                        return finish_default_d140_counter(call,enemy,rank,frontier);
-                    }
-                    if(close_punch||synchronous_counter||queued_counter){
-                        /* Preserve 20D140's earlier pressure and retry draws on
-                         * the staged stream until the original commit point. */
-                        uint32_t duration=0;
-                        const int refresh_timer=!(word(p+0x16d0)&0x2000u);
-                        if(refresh_timer){
-                            const gh_counter_timer_arm arm=gh_enemy_counter_profile_00274238(
-                                enemy->entry.b.boot_elf, enemy->entry.b.boot_elf_bytes, word(p + 0x564));
-                            uint32_t pc;
-                            if(gh_enemy_counter_delay_00274238(arm,rank,&random_state,&duration,&pc))
-                                return stop(frontier,pc);
-                        }
-                        if(queued_counter||synchronous_counter){
-                            /* 20D348 passes variant 1. Both cue paths commit
-                             * once before sound, and draw the reset after it. */
-                            body->state->random=random_state;
-                            restore_counter_hp(p);
-                            if(refresh_timer)memcpy(p+0x173c,&duration,4);
-                            p[0x2f4]=p[0x2f6]=0;
-                            p[0x2f5]=0x69;
-                            p[0x2f7]=1;
-                            if(queued_counter){
-                                call->phase=WEST_COUNTER_SOUND;
-                                return finish_west_counter(call,enemy,frontier);
-                            }
-                            call->phase=stamp2_counter_cue;
-                        }else{
-                            uint32_t reset;
-                            if(gh_game_mt_next_0030f348(&random_state,&reset))return stop(frontier,0x31cfe0);
-                            body->state->random=random_state;
-                            counter_mode(p,0x69,0);
-                            if(refresh_timer)memcpy(p+0x173c,&duration,4);
-                            p[0x17bf]=(uint8_t)(reset%3u);
-                            call->phase=5;
-                            return GH_ACTOR_MOTION_OK;
-                        }
-                    }else{
-                        body->state->random=random_state;
-                        restore_counter_hp(p);
-                        call->phase=15;
-                        return guarded_damage_stop(frontier,0x274238,"gh_enemy202_hit.counter_owner",
-                            __func__,__LINE__,call,&enemy->entry,body,source,player,rank);
-                    }
-                }
-                body->state->random=random_state;
-            }
+            call->phase = 6;
+            return stop(frontier, 0x20d2a0);
+          }
+          /* 20D324 restores capped HP before 274238. Use the
+             * same resumable 7C cue and final MT reset as 20B140. */
+          restore_counter_hp(p);
+          if (arena_em0a || boss_strike || md2_square) {
+            call->phase = EM0A_COUNTER_START;
+            return em0a_counter_00274238(call, enemy, p, player, effect, rank, frontier);
+          }
+          /* The disc's 447130 entry for dependency 20A selects the
+             * same default timer at 27428C. The existing Take binding
+             * identifies both the player contact and the receiver. */
+          const int queued_counter = (triangle && (canonical_triangle || r100_west_em02_em03(enemy, p) ||
+                                                   gh_enemy_em0a_triangle_take(enemy, p))) ||
+                                     opening_square_melee_counter || registered_counter;
+          if (queued_counter && rank == 1 &&
+              gh_enemy_entry_model_is_default_counter(&enemy->entry.initialize.model.model)) {
+            call->phase = DEFAULT_COUNTER_CALLEE;
+            return finish_default_d140_counter(call, enemy, rank, frontier);
+          }
+          /* D348 passes variant 1. 27446C always issues CORE 7C,
+             * including close punches. The caller resets 17BF after it. */
+          if (!queued_counter && !synchronous_counter) {
+            call->phase = 15;
+            return guarded_damage_stop(frontier, 0x274238, "gh_enemy202_hit.counter_owner", __func__,
+                                       __LINE__, call, &enemy->entry, body, source, player, rank);
+          }
+          const gh_actor_motion_status timer =
+              gh_enemy_counter_duration_00274238(&enemy->entry, rank, frontier);
+          if (timer) {
+            call->phase = 15;
+            return timer;
+          }
+          put(p + 0x2f4, 0x01006900u);
+          if (queued_counter) {
+            call->phase = WEST_COUNTER_SOUND;
+            return finish_west_counter(call, enemy, frontier);
+          }
+          call->phase = stamp2_counter_cue;
         }
 d140_finished:
         if(call->phase==3)call->phase=4;

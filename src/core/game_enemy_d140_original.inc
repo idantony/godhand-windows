@@ -62,53 +62,12 @@ static void original_d140_counter(struct gh_enemy_d140_invocation *s)
     }
 }
 
-/* Preserve the original branch order, including the mandatory second draw
- * after the facing comparison. Callee and D140 suffix have separate owners. */
+/* Only the selected branch can suspend. A retry resumes at the cue
+ * without paying the pressure draws or crediting the same hit twice. */
 static int original_d140_body(struct gh_enemy_d140_invocation *s)
 {
     uint8_t *s0=s->enemy->entry.object.view.bytes;
-    unsigned short v1;
-    int lim,c,ok,t,n,q,w;
-    if(word(s->player->bytes+0x5fc)!=0)return 0;
-    if(0.0f<number(s0+0x1740))return 0;
-    v1=half(s0+0x3ac);
-    if((v1&8)!=0)goto ret0;
-    if((v1&0x20)!=0)goto ret0;
-    if((v1&4)!=0)goto ret0;
-    n=(int16_t)half(s->body->bytes+0x46);
-    switch(n){
-    case 1:case 2:case 3:case 4:case 7:case 8:case 12:case 14:
-    case 17:case 18:case 19:case 21:case 22:case 23:case 24:
-    case 25:case 26:case 27:case 43:break;
-    case 85:default:return 0;
-    }
-    t=s0[0x17bb];
-    if(t==0)goto ret0;
-    if(t!=1)goto ret0;
-    if(s->enemy->entry.b.init->heat[0x10]!=0)return 0;
-    if(number(s0+0x17cc)>0.0f)return 0;
-    if((half(s0+0x3ac)&0x100)!=0)return 0;
-    if((int32_t)word(s0+0x17ac)<=0)return 0;
-    switch(s->rank){
-    case 1:default:lim=(original_d140_draw(s)&3)+5;break;
-    case 2:lim=(original_d140_draw(s)&3)+4;break;
-    case 3:case 4:lim=(original_d140_draw(s)&3)+3;break;
-    case 5:lim=(original_d140_draw(s)&3)+2;break;
-    }
-    if(s->failed)return -1;
-    if(s0[0x17c1]!=0)lim=lim-2;
-    c=s0[0x17bf]+1;
-    s0[0x17bf]=(uint8_t)c;
-    if((unsigned char)c>=0x65)s0[0x17bf]=0x64;
-    if((unsigned)s0[0x17bf]<(unsigned)lim)return 0;
-    ok=1;
-    if(1.5707964f<number(s0+0x760))ok=0;
-    if((original_d140_draw(s)&3)!=0)ok=0;
-    if(s->failed)return -1;
-    if(ok==0)return 0;
-    q=(int32_t)word(s0+0x17ac);
-    w=(int16_t)half(s0+0x548);
-    put_half(s0+0x54a,(uint16_t)(q>=w?half(s0+0x548):q));
+    restore_counter_hp(s0);
     original_d140_counter(s);
     if(s->failed)return -1;
     put_half(s0+0x17c8,0);
@@ -117,8 +76,6 @@ static int original_d140_body(struct gh_enemy_d140_invocation *s)
     if(s->failed)return -1;
     s0[0x17bf]=(uint8_t)(reset%3u);
     return 1;
-ret0:
-    return 0;
 }
 
 static void original_d140_task(void *context,int32_t argument)
@@ -176,9 +133,6 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
             r103_boss_player_strike_target(enemy,p)?COUNTER_BOSS_FRONT:
             r103_arena_em0a(enemy,p)?COUNTER_MD2_FRONT:COUNTER_ORDINARY;
         if(domain!=COUNTER_ORDINARY&&domain!=COUNTER_R803_FRONT&&!arena_front_counter_take(enemy,body,player,domain))return stop(frontier,0x20d140);
-        /* Native registered EM24 retains the original five-rank D140
-         *body below, including its no-draw amplified return and rank
-         *thresholds5/4/3/3/2. Keep other established domains unchanged. */
         const int em24 = domain == COUNTER_ORDINARY && rank >= 1 && rank <= 5 &&
                          gh_r700_em24_recovery_binding(&enemy->motion.motion.b);
         const int em56 = domain == COUNTER_ORDINARY && rank >= 1 && rank <= 5 &&
@@ -193,6 +147,20 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
             (domain == COUNTER_ORDINARY && !paid_skill && !ordinary_counter_model(&enemy->entry.initialize.model.model)) ||
             enemy->entry.b.init->random.index > 624)
           return original_d140_unstarted_abort(call, enemy, frontier);
+        int chosen;
+        unsigned threshold;
+        const uint32_t pc = gh_enemy_pressure_0020d140(
+            enemy->entry.b.boot_elf, enemy->entry.b.boot_elf_bytes, enemy->entry.object.view.bytes,
+            player->bytes, enemy->entry.b.init->heat[0x10], half(body->bytes + 0x46), rank,
+            &enemy->entry.b.init->random, &threshold, &chosen);
+        if (pc) {
+          original_d140_unstarted_abort(call, enemy, frontier);
+          return stop(frontier, pc);
+        }
+        if (!chosen) {
+          call->phase = 3;
+          return GH_ACTOR_MOTION_OK;
+        }
         s=calloc(1,sizeof(*s));
         if(!s)return original_d140_unstarted_abort(call,enemy,frontier);
         /* D140 refunded HP before calling 274238. Preserve the paid

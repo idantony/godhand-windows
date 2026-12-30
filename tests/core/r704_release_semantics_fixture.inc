@@ -90,21 +90,11 @@ static void verify_r704_release_semantics(gh_enemy_actor *a, const uint8_t *elf,
   s->pending_ai_pc = 0x25f1f0;
   s->death_fade_phase = 7;
   s->death_item = 0x3c4;
-  C(gh_enemy202_move_has_selected_currency_drop(s, a, 0x3c4));
-  C(!gh_enemy202_move_has_selected_currency_drop(s, a, 0x3c3));
-  s->death_drop.selected_kind = 0x3c3;
+  /* A fabricated cursor cannot claim the real producer. */
   C(!gh_enemy202_move_has_selected_currency_drop(s, a, 0x3c4));
-  s->death_drop.selected_kind = 0;
-  s->death_fade_phase = 6;
-  C(!gh_enemy202_move_has_selected_currency_drop(s, a, 0x3c4));
-  s->death_fade_phase = 7;
-  m->original_call.release_previous = 0;
-  C(!gh_enemy202_move_has_selected_currency_drop(s, a, 0x3c4));
-  m->original_call.release_previous = 1;
   e->resource.source.generation++;
   C(!gh_enemy202_move_has_selected_currency_drop(s, a, 0x3c4));
   e->resource.source = source;
-  C(gh_enemy202_move_has_selected_currency_drop(s, a, 0x3c4));
   m->original_call = (gh_actor_motion_invocation){0};
   gh_actor_motion_call call = {.current = m,
                                .next = m->b,

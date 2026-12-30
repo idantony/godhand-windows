@@ -566,42 +566,61 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
     init->hitarea_native->last_hit_actors[body->index]=&player;
     unsigned counters=0,declines=0;
     uint8_t ready[0x1980];
-    for(unsigned rank=2;rank<=2;++rank)for(unsigned seed=1;seed<=128;++seed){
-        memcpy(p,saved,sizeof(saved));
-        memcpy(p+0x2f4,&(uint32_t){0x00014b00},4);
-        memcpy(p+0x548,&(uint16_t){621},2);memcpy(p+0x54a,&(uint16_t){438},2);
-        memcpy(p+0x17ac,&(uint32_t){441},4);
-        memcpy(p+0x16d0,&(uint32_t){0x04200002},4);
-        memcpy(p+0x16d4,&(uint32_t){0x08001400},4);
-        memcpy(p+0x3ac,&(uint16_t){0},2);
-        p[0x17bd]=1;p[0x17bc]=0;p[0x17ba]=2;p[0x17b9]=1;p[0x17bb]=1;
-        p[0x17bf]=p[0x17c1]=0;
-        memcpy(p+0x760,&(float){1},4);memcpy(p+0x5a8,&(float){1},4);
-        memcpy(p+0x17cc,&(float){0},4);memcpy(p+0x1740,&(float){0},4);
-        memcpy(body->bytes+0x46,&(uint16_t){7},2);
-        memcpy(body->bytes+0x4c,&(uint32_t){3},4);
-        memcpy(body->bytes+0x40,&(uint32_t){0},4);
-        memcpy(body->bytes+0x44,&(uint16_t){100},2);
-        memcpy(body->bytes+0x60,&(uint32_t){3},4);
-        init->heat[0x10]=0;
-        gh_game_mt_seed_0030f2b0(&init->random,seed);
-        gh_game_mt expected=init->random;uint32_t draw;
-        CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-        const int counter=(draw&31u)==3;
-        if(!counter)CHECK(!gh_game_mt_next_0030f348(&expected,&draw)); /* existingD140 */
-        memcpy(ready,p,sizeof(ready));
-        gh_enemy202_hit_call call={.phase=3,.effect=7};uint32_t pc=0;
-        const gh_actor_motion_status result=gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc);
-        if(result||pc||call.phase!=5)fprintf(stderr,"bossSquare stamp%u rank%u seed%u result%d pc%08x phase%u selector%u model%d\n",
-            stamp,rank,seed,result,pc,call.phase,p[0x17b9],gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model));
-        CHECK(!result&&!pc&&call.phase==5);
-        CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
-        CHECK((p[0x54a]|(unsigned)p[0x54b]<<8)==(counter?441:438));
-        CHECK(p[0x2f4]==(counter?0:1)&&p[0x2f5]==(counter?10:0)&&!p[0x2f6]&&!p[0x2f7]);
-        if(counter)++counters;else ++declines;
-        gh_game_mt after=init->random;
-        CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&
-            !memcmp(&after,&init->random,sizeof(after)));
+    /* The low five bits of the first word are 5 and 3 respectively:
+     * the first reaches D140, the second takes the earlier counter. */
+    const unsigned rank = 2, seeds[] = {1, 5};
+    for (unsigned sample = 0; sample < sizeof(seeds) / sizeof(seeds[0]); ++sample) {
+      const unsigned seed = seeds[sample];
+      memcpy(p, saved, sizeof(saved));
+      memcpy(p + 0x2f4, &(uint32_t){0x00014b00}, 4);
+      memcpy(p + 0x548, &(uint16_t){621}, 2);
+      memcpy(p + 0x54a, &(uint16_t){438}, 2);
+      memcpy(p + 0x17ac, &(uint32_t){441}, 4);
+      memcpy(p + 0x16d0, &(uint32_t){0x04200002}, 4);
+      memcpy(p + 0x16d4, &(uint32_t){0x08001400}, 4);
+      memcpy(p + 0x3ac, &(uint16_t){0}, 2);
+      p[0x17bd] = 1;
+      p[0x17bc] = 0;
+      p[0x17ba] = 2;
+      p[0x17b9] = 1;
+      p[0x17bb] = 1;
+      p[0x17bf] = p[0x17c1] = 0;
+      memcpy(p + 0x760, &(float){1}, 4);
+      memcpy(p + 0x5a8, &(float){1}, 4);
+      memcpy(p + 0x17cc, &(float){0}, 4);
+      memcpy(p + 0x1740, &(float){0}, 4);
+      memcpy(body->bytes + 0x46, &(uint16_t){7}, 2);
+      memcpy(body->bytes + 0x4c, &(uint32_t){3}, 4);
+      memcpy(body->bytes + 0x40, &(uint32_t){0}, 4);
+      memcpy(body->bytes + 0x44, &(uint16_t){100}, 2);
+      memcpy(body->bytes + 0x60, &(uint32_t){3}, 4);
+      init->heat[0x10] = 0;
+      gh_game_mt_seed_0030f2b0(&init->random, seed);
+      gh_game_mt expected = init->random;
+      uint32_t draw;
+      CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+      const int counter = (draw & 31u) == 3;
+      if (!counter)
+        CHECK(!gh_game_mt_next_0030f348(&expected, &draw)); /* existingD140 */
+      memcpy(ready, p, sizeof(ready));
+      gh_enemy202_hit_call call = {.phase = 3, .effect = 7};
+      uint32_t pc = 0;
+      const gh_actor_motion_status result = gh_enemy202_hit_0020a178(&call, enemy, &player, rank, &pc);
+      if (result || pc || call.phase != 5)
+        fprintf(stderr, "bossSquare stamp%u rank%u seed%u result%d pc%08x phase%u selector%u model%d\n",
+                stamp, rank, seed, result, pc, call.phase, p[0x17b9],
+                gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model));
+      CHECK(!result && !pc && call.phase == 5);
+      CHECK(!memcmp(&expected, &init->random, sizeof(expected)));
+      CHECK((p[0x54a] | (unsigned)p[0x54b] << 8) == (counter ? 441 : 438));
+      CHECK(p[0x2f4] == (counter ? 0 : 1) && p[0x2f5] == (counter ? 10 : 0) && !p[0x2f6] && !p[0x2f7]);
+      if (counter)
+        ++counters;
+      else
+        ++declines;
+      gh_game_mt after = init->random;
+      CHECK(!gh_enemy202_hit_0020a178(&call, enemy, &player, rank, &pc) &&
+            !memcmp(&after, &init->random, sizeof(after)));
     }
     CHECK(counters&&declines);
     const gh_actor_motion_bindings old_binding=enemy->motion.motion.b;
@@ -644,11 +663,13 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
         if(fault==7)memcpy(p+0x17ac,&(uint32_t){0},4);
         gh_game_mt_seed_0030f2b0(&init->random,7);
         gh_game_mt expected=init->random;uint32_t draw;
-        if(fault>=5)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+        /* D224 rejects a nonpositive saved HP before the pressure draw. */
+        const int pressure = fault==5 || fault==6;
+        if(pressure)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
         gh_enemy202_hit_call call={.phase=3,.effect=7};uint32_t pc=0;
         CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,2,&pc)&&!pc&&call.phase==5&&
             !memcmp(&expected,&init->random,sizeof(expected))&&
-            (p[0x54a]|(unsigned)p[0x54b]<<8)==438);
+            p[0x17bf]==pressure && (p[0x54a]|(unsigned)p[0x54b]<<8)==438);
     }
     /* Original Give2A rejects all three later counter kinds before their
      * selectors. Only CAC8 selector1 consumes its leading random bit. */
@@ -788,7 +809,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
     memcpy(p,saved,sizeof(saved));memcpy(body->bytes,saved_body,sizeof(saved_body));
     init->random=saved_random;init->heat[0x10]=saved_heat;
     init->hitarea_native->last_hit_actors[body->index]=last;
-    printf("PASS real registered boss%u Give07 selector1 rank2 x128seeds: counter%u/decline%u exactCD00-before-D140 MT, HP restore, idempotence\n",
+    printf("PASS real registered boss%u Give07 selector1 rank2 fixed hit and miss, counter%u/decline%u exactCD00-before-D140 MT, HP restore, idempotence\n",
         stamp,counters,declines);
     return 0;
 }

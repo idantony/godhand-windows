@@ -29,13 +29,6 @@ static inline void gh_enemy_counter_mode(uint8_t *actor, unsigned mode, int cool
   actor[0x2f4] = actor[0x2f6] = actor[0x2f7] = 0;
 }
 
-static inline float gh_enemy_dodge_float(const uint8_t *p)
-{
-  float v;
-  memcpy(&v, p, sizeof(v));
-  return v;
-}
-
 /* 20D548. Decide with a local stream. Only successful probes commit the
  * random draws, including the draws of a declined response. */
 static inline uint32_t gh_enemy_dodge_roll(unsigned selector, unsigned counter, unsigned effect,
@@ -122,7 +115,7 @@ static inline uint32_t gh_enemy_dodge_0020d398(const void *elf, size_t size, uin
   if (!p || !player || !mt || !selected)
     return 0x20d398;
   *selected = 0;
-  const float block = gh_enemy_dodge_float(p + 0x1740);
+  const float block = gh_enemy_hit_float(p + 0x1740);
   if (!isfinite(block))
     return 0x20d398;
   if (block > 0 || gh_elf_le32(player + 0x5fc))
@@ -133,13 +126,13 @@ static inline uint32_t gh_enemy_dodge_0020d398(const void *elf, size_t size, uin
   if (!(status & 0x40000u)) {
     if ((dep == 0x256 || dep == 0x27e) && gh_elf_le16(p + 0x2f4) == 0x7000)
       return 0;
-    const float face = gh_enemy_dodge_float(p + 0x760);
+    const float face = gh_enemy_hit_float(p + 0x760);
     if (!isfinite(face))
       return 0x20d398;
     if (face > 1.5707964f || (flags & 0x100u))
       return 0;
   }
-  const float stun = gh_enemy_dodge_float(p + 0x17cc);
+  const float stun = gh_enemy_hit_float(p + 0x17cc);
   if (!isfinite(stun))
     return 0x26f1d8;
   if (stun > 0 || (int32_t)gh_elf_le32(p + 0x17ac) <= 0 || (flags & 0x2cu) ||

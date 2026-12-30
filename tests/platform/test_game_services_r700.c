@@ -119,6 +119,271 @@ static void check_wave(gh_game_init_state *init)
   memcpy(free_slots + 16, slots, sizeof(slots));
 }
 
+/* Real native item factory, virtual Init and292644 payload protocol.
+ * This component has no audio adapter: FA honestly pauses AFTER Init/position. */
+static void check_positioned_caskets1069(gh_disc *disc, gh_game_services *owner)
+{
+  const uint8_t *table = gh_elf_file_span(owner->b.boot_elf, owner->b.boot_elf_bytes, 0x4298c0, 0x22 * 4);
+  C(table && u32(table + 4 * (0x3da - 0x3bc)) == 0x1c01d8 && u32(table + 4 * (0x3db - 0x3bc)) == 0x1c01d8 &&
+    u32(table + 4 * (0x3dc - 0x3bc)) == 0x1c01d8 && u32(table + 4 * (0x3dd - 0x3bc)) == 0x1c01d8 &&
+    u32(table + 4 * (0x3d0 - 0x3bc)) == 0x1c0270);
+  static const struct {
+    uint16_t kind;
+    uint32_t original;
+  } cases[] = {{0x3da, 0x900}, {0x3da, 0x905}, {0x3db, 0xa00}, {0x3dc, 0x9c2}};
+  for (unsigned i = 0; i < sizeof(cases) / sizeof(*cases); i++) {
+    char path[24];
+    snprintf(path, sizeof(path), "om/om%02x.dat", cases[i].kind & 255);
+    size_t bytes;
+    uint8_t *data = load(disc, path, &bytes);
+    if (cases[i].kind == 0x3da)
+      C(bytes == 18368);
+    gh_stage_slots slots = {0};
+    gh_game_objects *resources = NULL;
+    int added;
+    C(!gh_game_objects_create(&slots, 1, &resources) && !gh_stage_slots_reset(&slots, NULL) &&
+      !gh_game_objects_add_pinned_001fece0(resources, cases[i].kind, data, bytes, &added) && added &&
+      !gh_game_objects_set_file_extent(resources, cases[i].kind, data, bytes));
+    gh_game_services *probe = calloc(1, sizeof(*probe));
+    C(probe);
+    probe->b = owner->b;
+    probe->b.voices = NULL;
+    probe->title_player = owner->title_player;
+    uint8_t save[GH_CORE_SAVE_BYTES] = {0};
+    C(!gh_core_save_system_init((gh_core_save_view){save, sizeof(save)}));
+    probe->b.save = (gh_core_save_view){save, sizeof(save)};
+    uint32_t fog = 0x123456;
+    uint8_t serial = 0;
+    gh_om_initializer_bindings initializer = {.work = owner->b.work,
+                                              .packet_heap = owner->b.assets->heap,
+                                              .fog_rgb = &fog,
+                                              .init = owner->b.init,
+                                              .elf = owner->b.boot_elf,
+                                              .elf_bytes = owner->b.boot_elf_bytes,
+                                              .save = probe->b.save,
+                                              .room_state = &owner->room_state};
+    gh_object_resource_bindings unused = {0};
+    gh_om_factory_bindings bindings = {.pools = &owner->pools,
+                                       .work = owner->b.work,
+                                       .room_state = &owner->room_state,
+                                       .objects = resources,
+                                       .room_objects = resources,
+                                       .factory_serial = &serial,
+                                       .resources = &unused,
+                                       .initializer = &initializer};
+    C(!gh_om_factory_bind(&probe->om_factory, &bindings, 1));
+    gh_om_box_item_drop drop = {0};
+    drop.configured = 1;
+    const float position[4] = {3.25f, 2.0f, -1.5f, 1.0f};
+    uint32_t stop = 0;
+    /* A mismatched raw payload fails after the real factory, before virtualInit. */
+    C(om_spawn_positioned_item_002923e8(probe, &drop, position, cases[i].kind,
+                                        cases[i].kind == 0x3db ? 0x900 : 0xa00, 0,
+                                        &stop) == GH_OBJSTEP_UNSUPPORTED &&
+      stop == 0x292644 && drop.stage == 1);
+    gh_om_object *item = drop.create.object;
+    C(item && drop.create.complete && item->registered && item->runtime_kind == cases[i].kind &&
+      item->resource.kind == cases[i].kind && item->resource.file_extent == bytes &&
+      gh_om_runtime_item_resource(item));
+    if (cases[i].kind != 0x3dc)
+      C(gh_om_runtime_casket_item(item) &&
+        !gh_om_runtime_pickup_supported(owner->b.work->room, cases[i].kind));
+    const gh_om_factory *factory = item->item_factory;
+    gh_om_factory foreign = probe->om_factory;
+    item->item_factory = &foreign;
+    C(om_spawn_positioned_item_002923e8(probe, &drop, position, cases[i].kind, cases[i].original, 0,
+                                        &stop) == GH_OBJSTEP_UNSUPPORTED &&
+      stop == 0x292644);
+    item->item_factory = factory;
+    item->resource.source.generation++;
+    C(om_spawn_positioned_item_002923e8(probe, &drop, position, cases[i].kind, cases[i].original, 0,
+                                        &stop) == GH_OBJSTEP_UNSUPPORTED &&
+      stop == 0x292644);
+    item->resource.source.generation--;
+    const uint32_t vt = item->view.original_vtable214;
+    item->view.original_vtable214 ^= 1;
+    C(!gh_om_runtime_item_resource(item));
+    item->view.original_vtable214 = vt;
+    const uint16_t kind = item->runtime_kind;
+    item->runtime_kind ^= 1;
+    C(!gh_om_runtime_item_resource(item));
+    item->runtime_kind = kind;
+    if (cases[i].kind != 0x3dc) {
+      gh_boot_work wrong_work = *owner->b.work;
+      initializer.work = &wrong_work;
+      int initialized = 9;
+      C(gh_om_factory_initialize_runtime_item_001c0128(&probe->om_factory, item, &initialized) ==
+        GH_PLACE_ARGUMENT);
+      initializer.work = owner->b.work;
+    }
+    C(om_spawn_positioned_item_002923e8(probe, &drop, position, cases[i].kind, cases[i].original, 0,
+                                        &stop) == GH_OBJSTEP_UNSUPPORTED &&
+      stop == 0x2cba48 && drop.stage == 5 && item->initialization && item->initialization->stage == 4 &&
+      item->initialization->model.ready);
+    const uint8_t *p = item->view.bytes;
+    C(u32(p + 0x560) == cases[i].original && u32(p + 0x67c) == cases[i].original &&
+      u32(p + 0x110) == 0x3fc00000 && u32(p + 0x114) == 0x3fc00000 && u32(p + 0x118) == 0x3fc00000 &&
+      !u32(p + 0x670) && (u32(p + 0x5b8) & 8) && p[0x2f4] == 0);
+    const float placed[3] = {3.25f, 2.5f, -1.5f};
+    C(!memcmp(item->view.alias_f0, placed, sizeof(placed)));
+    const gh_game_mt mt = owner->b.init->random;
+    const uint16_t saved_serial = (uint16_t)u32(save + 0x288);
+    const uint32_t item_handle = item->handle;
+    C(om_spawn_positioned_item_002923e8(probe, &drop, position, cases[i].kind, cases[i].original, 0,
+                                        &stop) == GH_OBJSTEP_UNSUPPORTED &&
+      stop == 0x2cba48 && drop.stage == 5 && drop.create.object == item && item->handle == item_handle &&
+      serial == 1 && (uint16_t)u32(save + 0x288) == saved_serial &&
+      !memcmp(&mt, &owner->b.init->random, sizeof(mt)) &&
+      u32(item->view.bytes + 0x560) == cases[i].original &&
+      u32(item->view.bytes + 0x67c) == cases[i].original);
+    C(!gh_om_factory_release(&probe->om_factory));
+    gh_game_objects_destroy(resources);
+    free(data);
+    free(probe);
+  }
+  puts(
+      "PASS real DA/DB/DC factory and virtual Init, raw292644 payload/67C, fixed casket profile, bad owner/source/binding and honest FA retry");
+}
+
+/* Real currency instances and PL00 model; stop honestly at absent audio. */
+static void check_currency_awards1078(gh_disc *disc, gh_game_services *owner)
+{
+  static const struct {
+    uint16_t kind, program;
+    unsigned value, entry;
+  } cases[] = {{0x3c2, 0xdc, 1000, 0x1c1750}, {0x3c3, 0xde, 500, 0x1c1794},  {0x3c4, 0xd4, 200, 0x1c17d8},
+               {0x3d6, 0xd4, 200, 0x1c1588},  {0x3d7, 0xde, 1000, 0x1c15cc}, {0x3d8, 0xdc, 2000, 0x1c1610}};
+  const uint8_t *benefits =
+      gh_elf_file_span(owner->b.boot_elf, owner->b.boot_elf_bytes, 0x429ac0, 0x20 * 4);
+  C(benefits);
+  for (unsigned i = 0; i < sizeof(cases) / sizeof(*cases); ++i)
+    C(u32(benefits + 4 * (cases[i].kind - 0x3bc)) == cases[i].entry);
+  size_t pl_bytes;
+  uint8_t *pl = load(disc, "pl/pl00.dat", &pl_bytes);
+  gh_bundle player_bundle;
+  gh_bundle_entry md, tm;
+  C(!gh_bundle_open(pl, pl_bytes, &player_bundle) && !gh_bundle_find(&player_bundle, "MD", 0, &md) &&
+    !gh_bundle_find(&player_bundle, "TM3", 0, &tm));
+  uint8_t *player_saved = malloc(owner->title_player.view.size);
+  C(player_saved);
+  memcpy(player_saved, owner->title_player.view.bytes, owner->title_player.view.size);
+  for (unsigned i = 0; i < sizeof(cases) / sizeof(*cases); i++)
+    for (unsigned devil = 0; devil < 2; devil++) {
+      char path[24];
+      snprintf(path, sizeof(path), "om/om%02x.dat", cases[i].kind & 255);
+      size_t bytes;
+      uint8_t *data = load(disc, path, &bytes);
+      gh_stage_slots slots = {0};
+      gh_game_objects *resources = NULL;
+      int added;
+      C(!gh_game_objects_create(&slots, 1, &resources) && !gh_stage_slots_reset(&slots, NULL) &&
+        !gh_game_objects_add_pinned_001fece0(resources, cases[i].kind, data, bytes, &added) && added &&
+        !gh_game_objects_set_file_extent(resources, cases[i].kind, data, bytes));
+      gh_game_services *probe = calloc(1, sizeof(*probe));
+      C(probe);
+      probe->b = owner->b;
+      probe->b.voices = NULL;
+      probe->title_player = owner->title_player;
+      uint8_t save[GH_CORE_SAVE_BYTES] = {0};
+      C(!gh_core_save_system_init((gh_core_save_view){save, sizeof(save)}));
+      probe->b.save = (gh_core_save_view){save, sizeof(save)};
+      uint32_t fog = 0x123456;
+      uint8_t serial = 0;
+      gh_om_initializer_bindings initializer = {.work = owner->b.work,
+                                                .packet_heap = owner->b.assets->heap,
+                                                .fog_rgb = &fog,
+                                                .init = owner->b.init,
+                                                .elf = owner->b.boot_elf,
+                                                .elf_bytes = owner->b.boot_elf_bytes,
+                                                .save = probe->b.save,
+                                                .room_state = &owner->room_state};
+      gh_object_resource_bindings unused = {0};
+      gh_om_factory_bindings bindings = {.pools = &owner->pools,
+                                         .work = owner->b.work,
+                                         .room_state = &owner->room_state,
+                                         .objects = resources,
+                                         .room_objects = resources,
+                                         .factory_serial = &serial,
+                                         .resources = &unused,
+                                         .initializer = &initializer};
+      C(!gh_om_factory_bind(&probe->om_factory, &bindings, 2));
+      C(!gh_actor_model_bind_packet_inputs(&probe->player_model, owner->b.assets->heap, &fog));
+      int ready = 0;
+      C(!gh_actor_model_initialize_00149738(&probe->player_model, &probe->title_player.view, owner->b.work,
+                                            &owner->pools, &md, &tm, 0, 0, GH_STATIC_BINARY32_REFERENCE,
+                                            &ready) &&
+        ready && probe->player_model.ready && probe->player_model.native_identity == &probe->player_model);
+      uint8_t *player = probe->title_player.view.bytes;
+      w32(player + 0x15f4, (u32(player + 0x15f4) & ~0x1000u) | (devil ? 0x1000u : 0u));
+      gh_om_box_item_drop drops[2] = {{0}, {0}};
+      const float position[4] = {3.25f, 2.0f, -1.5f, 1.0f};
+      uint32_t stop = 0;
+      gh_om_object *items[2];
+      for (unsigned k = 0; k < 2; k++) {
+        C(om_spawn_positioned_item_002923e8(probe, &drops[k], position, cases[i].kind, cases[i].kind, 0,
+                                            &stop) == GH_OBJSTEP_UNSUPPORTED &&
+          stop == 0x2cba48 && drops[k].stage == 5);
+        items[k] = drops[k].create.object;
+        C(items[k] && items[k]->initialization->model.ready && gh_om_runtime_item_resource(items[k]) &&
+          items[k]->runtime_kind == cases[i].kind && items[k]->resource.kind == cases[i].kind &&
+          items[k]->resource.file_extent == bytes && items[k]->item_creator == 0x316540 &&
+          items[k]->item_constructor == 0x1c0068 && items[k]->item_factory == &probe->om_factory);
+        w32(items[k]->view.bytes + 0x2f4, 0x40000);
+        items[k]->view.bytes[0x660] = 1;
+      }
+      C(items[0] != items[1] && items[0]->handle != items[1]->handle);
+      gh_om_item_pickup pickup = {0};
+      const gh_game_mt random = owner->b.init->random;
+      const gh_om_factory *factory = items[0]->item_factory;
+      gh_om_factory other = probe->om_factory;
+      items[0]->item_factory = &other;
+      stop = 0;
+      C(om_item_award_001c2408(probe, &pickup, &items[0]->view, &stop) == GH_OBJSTEP_ARGUMENT &&
+        !pickup.stage && !u32(save + 0x20));
+      items[0]->item_factory = factory;
+      items[0]->resource.source.generation++;
+      stop = 0;
+      C(om_item_award_001c2408(probe, &pickup, &items[0]->view, &stop) == GH_OBJSTEP_ARGUMENT &&
+        !pickup.stage && !u32(save + 0x20));
+      items[0]->resource.source.generation--;
+      const uint32_t resource_kind = items[0]->resource.kind;
+      items[0]->resource.kind = cases[i].kind == 0x3d8 ? 0x3c4 : 0x3d8;
+      stop = 0;
+      C(om_item_award_001c2408(probe, &pickup, &items[0]->view, &stop) == GH_OBJSTEP_ARGUMENT &&
+        !pickup.stage && !u32(save + 0x20));
+      items[0]->resource.kind = resource_kind;
+      const unsigned value =
+          cases[i].value * ((u32((uint8_t *)owner->b.work + 0x59c) & 0x40000u) ? 2u : 1u);
+      C(om_item_award_001c2408(probe, &pickup, &items[0]->view, &stop) == GH_OBJSTEP_UNSUPPORTED &&
+        stop == 0x2cba48 && pickup.stage == 1 && u32(save + 0x20) == value &&
+        pickup.sound.model == &probe->player_model && pickup.sound.actor == &probe->title_player.view &&
+        pickup.sound.bank == (devil ? 2 : 0) && pickup.sound.program == (devil ? 200 : cases[i].program));
+      const gh_om_item_pickup pending = pickup;
+      items[0]->resource.source.generation++;
+      stop = 0;
+      C(om_item_award_001c2408(probe, &pickup, &items[0]->view, &stop) == GH_OBJSTEP_ARGUMENT &&
+        u32(save + 0x20) == value && !memcmp(&pickup, &pending, sizeof(pickup)));
+      items[0]->resource.source.generation--;
+      stop = 0;
+      C(om_item_award_001c2408(probe, &pickup, &items[1]->view, &stop) == GH_OBJSTEP_ARGUMENT &&
+        u32(save + 0x20) == value && !memcmp(&pickup, &pending, sizeof(pickup)));
+      stop = 0;
+      C(om_item_award_001c2408(probe, &pickup, &items[0]->view, &stop) == GH_OBJSTEP_UNSUPPORTED &&
+        stop == 0x2cba48 && pickup.stage == 1 && u32(save + 0x20) == value &&
+        !memcmp(&pickup, &pending, sizeof(pickup)) &&
+        !memcmp(&random, &owner->b.init->random, sizeof(random)));
+      C(!gh_om_factory_release(&probe->om_factory) && !gh_actor_model_release(&probe->player_model));
+      memcpy(owner->title_player.view.bytes, player_saved, owner->title_player.view.size);
+      gh_game_objects_destroy(resources);
+      free(data);
+      free(probe);
+    }
+  free(player_saved);
+  free(pl);
+  puts(
+      "PASS real C2/C3/C4/D8 platform awards1000/500/200/2000, normalDC/DE/D4/DC and devil2:C8, true316540 items, bad owner/resource, deferred source/peer rejection and no duplicate gold/MT");
+}
+
 static void check(gh_disc*d,const uint8_t*elf,size_t en,uint32_t flags)
 {
  s=calloc(1,sizeof(*s));C(s);size_t rn,ln;uint8_t*raw=load(d,"st7/r700.dat",&rn),*lang=load(d,"etc/core_usa.bin",&ln);uint64_t original_hash=hash(raw,rn);gh_bundle room,language;gh_bundle_entry idd;
@@ -147,7 +412,8 @@ static void check(gh_disc*d,const uint8_t*elf,size_t en,uint32_t flags)
  else{
   C(!e&&!pc&&s->r700_stage==53&&running()==((flags&0x40000000u)?1:2));used=gh_heap_used(heap);gh_game_mt ready=init->random;C(!room_r700_init(s,&pc)&&gh_heap_used(heap)==used&&!memcmp(&ready,&init->random,sizeof(ready)));
   if(!flags){const unsigned a=u32(s->room_state.active+0x1610),b=u32(s->room_state.active+0x1614);C(a<5&&b<5&&a!=b&&u32(s->room_state.active+0x1618)==(0xf8000000u&~(0x80000000u>>a)&~(0x80000000u>>b)));C(memcmp(&pre,&ready,sizeof(pre)));}
-  if(!flags){check_wave(init);check_arena();check_notice2470(&room,&language);}
+  if(!flags){check_wave(init);check_arena();check_notice2470(&room,&language);check_positioned_caskets1069(d,s);
+    check_currency_awards1078(d,s);}
   for(unsigned n=0;n<600;n++)C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!room_r700_move(s,&pc));
   if(!flags){C(s->r700_frontier==0x126770&&running()==2&&u32(s->room_state.active+4)==0x40000000u);C(!memcmp(&ready,&init->random,sizeof(ready)));}
   /* No player model is bound in this fixture. The retry now reaches PL00 reset. */

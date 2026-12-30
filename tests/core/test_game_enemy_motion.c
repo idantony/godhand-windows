@@ -147,6 +147,69 @@ static void check_dodge(const uint8_t *elf, size_t bytes)
     C(actual.index == special[i].draws && read_word(p + 0x2f4) == special[i].action &&
       selected == (special[i].action != 0x11500) && read_word(p + 0x548) >> 16 == (selected ? 100u : 40u));
   }
+  /* D3FC bypasses facing/SEQ100 when status40000 is set. At D964 the
+   * second draw tests .1: seed3 hits; seed1 misses and D99C still sets s1. */
+  for (unsigned hit = 0; hit < 2; hit++) {
+    uint8_t p[0x1980] = {0}, expected[sizeof(p)], player[0x600] = {0};
+    word_at(p + 0x548, 0x00280064);
+    word_at(p + 0x17ac, 80);
+    word_at(p + 0x564, 0x250);
+    word_at(p + 0x2f4, 0x03011500);
+    word_at(p + 0x16d4, 0x40000);
+    word_at(p + 0x760, 0x40000000);
+    word_at(p + 0x3ac, 0x100);
+    word_at(p + 0x54c, 0x3f400000);
+    word_at(p + 0x17c4, 77);
+    p[0x17c8] = 9;
+    p[0x17c9] = 6;
+    p[0x17ba] = 3;
+    memcpy(expected, p, sizeof(p));
+    gh_game_mt actual;
+    gh_game_mt_seed_0030f2b0(&actual, hit ? 3 : 1);
+    gh_game_mt wanted = actual;
+    const uint32_t integer = dodge_draw(&wanted), floating = dodge_draw(&wanted);
+    C(integer == (hit ? 0x8d01176au : 0x6ac1f425u) && (integer & 3u) != 0 &&
+      floating == (hit ? 0x121b0698u : 0xff4780ebu) &&
+      (gh_frame_unit_bits_0030f518_word(floating) < 0x3dcccccdu) == (int)hit);
+    if (hit)
+      word_at(expected + 0x2f4, 0xa00); /* no HP/cooldown/C4/C8 writes */
+    else
+      dodge_refund(expected, 0x70, 1, 1);
+    int selected = -1;
+    C(!gh_enemy_dodge_0020d398(elf, bytes, p, player, 0, 7, 2, &actual, &selected) && selected == 1 &&
+      !memcmp(p, expected, sizeof(p)) && !memcmp(&actual, &wanted, sizeof(actual)));
+  }
+  /* D64C/D758/D87C refund transformed HP, select12/variant1 and retain
+   * the existing cooldown. Cover both below-maximum and clamped snapshots. */
+  for (unsigned selector = 0; selector < 3; selector++)
+    for (unsigned clamped = 0; clamped < 2; clamped++) {
+      uint8_t p[0x1980] = {0}, expected[sizeof(p)], player[0x600] = {0};
+      word_at(p + 0x548, 0x00280064);
+      word_at(p + 0x17ac, clamped ? 120 : 80);
+      word_at(p + 0x564, selector == 1 ? 0x221 : selector == 2 ? 0x222 : 0x220);
+      word_at(p + 0x2f4, 0x03011500);
+      word_at(p + 0x54c, 0x3f400000);
+      word_at(p + 0x17c4, 77);
+      p[0x17c8] = 9;
+      p[0x17c9] = 6;
+      p[0x17ba] = (uint8_t)selector;
+      p[0x17b9] = 2;
+      memcpy(expected, p, sizeof(p));
+      dodge_refund(expected, 0x12, 1, 0);
+      gh_game_mt actual;
+      gh_game_mt_seed_0030f2b0(&actual, selector ? 3 : 7);
+      gh_game_mt wanted = actual;
+      if (selector)
+        C(dodge_draw(&wanted) == 0x8d01176au); /* initial integer miss */
+      const uint32_t floating = dodge_draw(&wanted);
+      C(floating == (selector ? 0x121b0698u : 0x1388f0afu) &&
+        gh_frame_unit_bits_0030f518_word(floating) < 0x3e4ccccdu);
+      int selected = -1;
+      C(!gh_enemy_dodge_0020d398(elf, bytes, p, player, 0, 0x2d, 2, &actual, &selected) && selected == 1 &&
+        !memcmp(p, expected, sizeof(p)) && !memcmp(&actual, &wanted, sizeof(actual)) &&
+        read_word(p + 0x54c) == 0x3f400000 && read_word(p + 0x17c4) == UINT32_MAX &&
+        !(read_word(p + 0x17c8) & 0xffffu));
+    }
   for (unsigned bad = 0; bad < 8; bad++) {
     uint8_t p[0x1980] = {0}, before[sizeof(p)], player[0x600] = {0};
     word_at(p + 0x548, 0x00280064);
@@ -2515,6 +2578,130 @@ static void check_counter_duration(const uint8_t *elf,size_t size)
  free(init);puts("PASS original274238 all 123 ELF branches and four timer profiles ranks1..5, held2000 no-op, exact full actor/MT and invalid parameter refusal");
 }
 
+/* D140 oracle stops at D31C: no refund, mode change or final reset draw. */
+static void check_counter_pressure(const uint8_t *elf, size_t bytes)
+{
+  const uint8_t *effects = gh_elf_file_span(elf, bytes, 0x432140, 85 * 4);
+  const uint8_t *ranks = gh_elf_file_span(elf, bytes, 0x4322a0, 5 * 4);
+  C(effects && ranks && read_word(effects + 6 * 4) == 0x20d1dc && read_word(effects + 4 * 4) == 0x20d380);
+  const uint32_t targets[] = {0x20d25c, 0x20d270, 0x20d284, 0x20d284, 0x20d298};
+  for (unsigned i = 0; i < 5; i++)
+    C(read_word(ranks + 4 * i) == targets[i]);
+  /* count101/254 saturate after increment;255 wraps before saturation.
+  * -2/-1 are immediately below/at the threshold, using the first real draw. */
+  static const struct {
+    unsigned rank, effect, selector, count, lower, seed, gate;
+    int rear, boundary;
+  } cases[] = {
+      {1, 7, 1, 100, 0, 1, 0, 0, 0},    {2, 7, 1, 100, 0, 2, 0, 0, 0},  {3, 7, 1, 100, 0, 3, 0, 0, 0},
+      {4, 7, 1, 100, 0, 7, 0, 0, 0},    {5, 7, 1, 100, 0, 11, 0, 0, 0}, {0, 7, 1, 100, 0, 3, 0, 0, 0},
+      {6, 7, 1, 100, 0, 3, 0, 0, 0},    {5, 7, 1, 100, 1, 3, 0, 1, 0},  {3, 7, 1, 0, 0, 3, 0, 0, -2},
+      {3, 7, 1, 0, 0, 3, 0, 0, -1},     {3, 7, 1, 99, 0, 3, 0, 0, 0},   {3, 7, 1, 100, 0, 3, 0, 0, 0},
+      {3, 7, 1, 254, 0, 3, 0, 0, 0},    {3, 7, 1, 255, 0, 3, 0, 0, 0},  {1, 7, 0, 100, 0, 3, 0, 0, 0},
+      {1, 7, 2, 100, 0, 3, 0, 0, 0},    {1, 5, 1, 100, 0, 3, 0, 0, 0},  {1, 0, 1, 100, 0, 3, 0, 0, 0},
+      {1, 0x56, 1, 100, 0, 3, 0, 0, 0}, {1, 7, 1, 100, 0, 3, 1, 0, 0},  {1, 7, 1, 100, 0, 3, 2, 0, 0},
+      {1, 7, 1, 100, 0, 3, 3, 0, 0},    {1, 7, 1, 100, 0, 3, 4, 0, 0},  {1, 7, 1, 100, 0, 3, 5, 0, 0},
+      {1, 7, 1, 100, 0, 3, 6, 0, 0},    {1, 7, 1, 100, 0, 3, 7, 0, 0}};
+  for (unsigned i = 0; i < sizeof(cases) / sizeof(*cases); i++) {
+    uint8_t p[0x1980] = {0}, expected[sizeof(p)], player[0x600] = {0};
+    word_at(p + 0x17ac, 80);
+    word_at(p + 0x760, cases[i].rear ? 0x40400000 : 0);
+    word_at(p + 0x2f4, 0x03011500);
+    word_at(p + 0x548, 0x00280064);
+    word_at(p + 0x17c4, 77);
+    p[0x17c8] = 9;
+    p[0x17bb] = (uint8_t)cases[i].selector;
+    p[0x17bf] = (uint8_t)cases[i].count;
+    p[0x17c1] = (uint8_t)cases[i].lower;
+    unsigned heat = 0;
+    switch (cases[i].gate) {
+    case 1:
+      word_at(player + 0x5fc, 1);
+      break;
+    case 2:
+      word_at(p + 0x1740, 0x3f800000);
+      break;
+    case 3:
+      p[0x3ac] = 8;
+      break;
+    case 4:
+      heat = 1;
+      break;
+    case 5:
+      word_at(p + 0x17cc, 0x3f800000);
+      break;
+    case 6:
+      p[0x3ad] = 1;
+      break;
+    case 7:
+      word_at(p + 0x17ac, 0);
+      break;
+    }
+    gh_game_mt actual, wanted;
+    gh_game_mt_seed_0030f2b0(&actual, cases[i].seed);
+    wanted = actual;
+    const unsigned rank = cases[i].rank, effect = cases[i].effect;
+    const unsigned base = rank == 2 ? 4 : rank == 3 || rank == 4 ? 3 : rank == 5 ? 2 : 5;
+    if (cases[i].boundary) {
+      gh_game_mt preview = actual;
+      uint32_t draw;
+      C(!gh_game_mt_next_0030f348(&preview, &draw));
+      p[0x17bf] = (uint8_t)(base + (draw & 3) + cases[i].boundary);
+    }
+    memcpy(expected, p, sizeof(p));
+    unsigned threshold = 99, want_threshold = 0;
+    int selected = 99, want_selected = 0;
+    if (!cases[i].gate && effect && effect <= 85 && read_word(effects + 4 * (effect - 1)) == 0x20d1dc &&
+        cases[i].selector == 1) {
+      uint32_t draw;
+      C(!gh_game_mt_next_0030f348(&wanted, &draw));
+      want_threshold = base + (draw & 3) - (cases[i].lower ? 2 : 0);
+      unsigned count = (uint8_t)(expected[0x17bf] + 1);
+      expected[0x17bf] = (uint8_t)(count > 100 ? 100 : count);
+      if (expected[0x17bf] >= want_threshold) {
+        C(!gh_game_mt_next_0030f348(&wanted, &draw));
+        want_selected = !cases[i].rear && !(draw & 3);
+      }
+    }
+    C(!gh_enemy_pressure_0020d140(elf, bytes, p, player, heat, effect, rank, &actual, &threshold,
+                                  &selected));
+    C(threshold == want_threshold && selected == want_selected && !memcmp(p, expected, sizeof(p)) &&
+      !memcmp(&actual, &wanted, sizeof(actual)));
+  }
+  /* Read tables only when the original execution reaches them. */
+  uint8_t p[0x1980] = {0}, old[sizeof(p)], player[0x600] = {0};
+  p[0x17bb] = 1;
+  word_at(p + 0x17ac, 80);
+  memcpy(old, p, sizeof(p));
+  gh_game_mt actual;
+  gh_game_mt_seed_0030f2b0(&actual, 3);
+  const gh_game_mt before = actual;
+  unsigned threshold = 99;
+  int selected = 99;
+  C(gh_enemy_pressure_0020d140(elf, 0, p, player, 0, 7, 1, &actual, &threshold, &selected) == 0x20d1ac &&
+    !threshold && !selected && !memcmp(p, old, sizeof(p)) && !memcmp(&actual, &before, sizeof(actual)));
+  threshold = selected = 99;
+  C(!gh_enemy_pressure_0020d140(elf, 0, p, player, 0, 0, 1, &actual, &threshold, &selected) && !threshold &&
+    !selected);
+  uint8_t *corrupt = malloc(bytes);
+  C(corrupt);
+  memcpy(corrupt, elf, bytes);
+  word_at(corrupt + (effects - elf) + 6 * 4, 0xdeadbeef);
+  threshold = selected = 99;
+  C(gh_enemy_pressure_0020d140(corrupt, bytes, p, player, 0, 7, 1, &actual, &threshold, &selected) ==
+        0x20d1ac &&
+    !threshold && !selected && !memcmp(&actual, &before, sizeof(actual)));
+  memcpy(corrupt, elf, bytes);
+  word_at(corrupt + (ranks - elf), 0xdeadbeef);
+  threshold = selected = 99;
+  C(gh_enemy_pressure_0020d140(corrupt, bytes, p, player, 0, 7, 1, &actual, &threshold, &selected) ==
+        0x20d250 &&
+    !threshold && !selected && !memcmp(p, old, sizeof(p)) && !memcmp(&actual, &before, sizeof(actual)));
+  free(corrupt);
+  puts(
+      "PASS original D140 real effect/rank tables, byte counter wrap/saturation, threshold edges, rear second draw and full MT/actor parity");
+}
+
 int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],argc==3?argv[2]:NULL);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));
  size_t core_n;uint8_t*core=load(d,"etc/core_usa.bin",&core_n);gh_bundle cb;gh_bundle_entry idd;C(!gh_bundle_open(core,core_n,&cb)&&!gh_id_find_language_data(&cb,&idd));gh_id_state*ids=calloc(1,sizeof(*ids));C(ids&&!gh_id_system_init_002acc70(ids,&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(ids,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));
@@ -2580,6 +2767,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
    !gh_enemy_guard_row(elf, (size_t)en, 0x250, 1).callback);
  C(gh_enemy_guard_row(elf, (size_t)en, 0x218, 0).callback == 0x26b1e8);
  C(!gh_enemy_guard_row(elf, 0, 0x202, 0).row && !gh_enemy_guard_row(elf, 0, 0x205, 1).row);
+ check_counter_pressure(elf,(size_t)en);
  west_triangle_entry(elf,(size_t)en);
   west_opening_counter_entry(elf,(size_t)en,em,m);
   west_stamp8_square_front(elf,(size_t)en,em,m,&bundle);

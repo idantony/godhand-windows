@@ -1047,14 +1047,15 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
    CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,3,&pc)&&!memcmp(before,e,bytes)&&
       !memcmp(&expected,&init->random,sizeof(expected)));
    memcpy(e+0x2f4,&(uint32_t){0x202},4);memcpy(e+0x16d4,&(uint32_t){0x08000002},4);
-   gh_enemy202_move fade={.enemy=enemy,.runtime={.entry=&enemy->entry},.stage=8,.dispatch_pc=0x25e600,
-     .pending_ai_pc=0x25f1f0,.death_fade_phase=16,.death_item=0x3c3};
-   CHECK(gh_enemy202_move_has_selected_currency_drop(&fade,enemy,0x3c3));
-   enemy->timers.room_weapon_handle=held;
-   CHECK(!gh_enemy202_move_has_selected_currency_drop(&fade,enemy,0x3c3));
-   enemy->timers.room_weapon_handle=0;
-   e[0x560]^=1;
-   CHECK(!gh_enemy202_move_has_selected_currency_drop(&fade,enemy,0x3c3));
+   /* A fabricated cursor cannot claim a registered producer. */
+   gh_enemy202_move fade = {.enemy = enemy,
+                            .runtime = {.entry = &enemy->entry},
+                            .stage = 8,
+                            .dispatch_pc = 0x25e600,
+                            .pending_ai_pc = 0x25f1f0,
+                            .death_fade_phase = 16,
+                            .death_item = 0x3c3};
+   CHECK(!gh_enemy202_move_has_selected_currency_drop(&fade, enemy, 0x3c3));
   }
   /* 20B630 tests the saved HP, even if 28FB88 just clamped 11 to
    * zero. 227 uses the low bit. Replaying either arm consumes one draw. */

@@ -193,18 +193,26 @@ gh_scene_placement_status gh_om_r101_item_initialize_001c0128(gh_om_init_state *
  if(!s||!o||!b||!out||!b->work||!o->view.bytes||o->view.size<0x690)
   return GH_PLACE_ARGUMENT;
  const uint16_t kind=o->runtime_created?o->runtime_kind:(uint16_t)o->source.type;
+ if (o->runtime_created && gh_om_runtime_currency_value(kind) &&
+     (!gh_om_runtime_currency_item(o) || o->item_factory->bindings.work != b->work ||
+      o->item_factory->bindings.initializer != b))
+   return GH_PLACE_ARGUMENT;
+ if (o->runtime_created && (kind == 0x3da || kind == 0x3db) &&
+     (!gh_om_runtime_casket_item(o) || o->item_factory->bindings.work != b->work ||
+      o->item_factory->bindings.initializer != b))
+   return GH_PLACE_ARGUMENT;
  const int ticket=kind==0x3da&&((!o->runtime_created&&gh_om_placed_item_class(o,b->work->room))||(o->runtime_created&&
     ((b->work->room==0x102&&w(o->view.bytes+0x560)==0x905)||
      ((b->work->room==0x104||b->work->room==0x204||b->work->room==0x500)&&w(o->view.bytes+0x560)==0xffff))));
  const int placed=gh_om_placed_item_class(o,b->work->room);
  /* Original shared Init chooses fixed1.5/action0 by the physical3DC
   * resource. Retry restores the saved9C2 at1FB3F0 only AFTER Init. */
- const int casket=gh_om_r700_reward_casket_resource(o);
+ const int casket=gh_om_r700_reward_casket_resource(o)||gh_om_runtime_casket_item(o);
  const int16_t room=b->work->room;
  if(o->runtime_created&&gh_om_item_factory_class(kind)&&!gh_om_runtime_item_resource(o))return GH_PLACE_ARGUMENT;
  const int pickup=o->runtime_created&&gh_om_runtime_pickup_supported(room,kind);
  const int restored=o->runtime_created&&gh_om_currency_item(o,room);
- if(!ticket&&!placed&&!restored&&!pickup)return GH_PLACE_ARGUMENT;
+ if(!ticket&&!placed&&!restored&&!pickup&&!casket)return GH_PLACE_ARGUMENT;
  *out=0;
  int original=0;
  gh_scene_placement_status status=gh_om_common_initialize_001b6fb8(s,o,b,&original);
@@ -273,6 +281,10 @@ gh_scene_placement_status gh_om_r101_item_collect_001c24e8(gh_om_init_state *s)
  gh_om_object *item=s->object;
  const unsigned kind=item->runtime_kind;
  const int16_t room=s->bindings->work->room;
+ if (item->runtime_created && gh_om_runtime_currency_value(kind) &&
+     (!gh_om_runtime_currency_item(item) || item->item_factory->bindings.work != s->bindings->work ||
+      item->item_factory->bindings.initializer != s->bindings))
+   return fail(s, 0x1c24e8, GH_PLACE_UNSUPPORTED);
  uint8_t *actor=item->view.bytes;
  uint8_t *save=s->bindings->save.bytes;
  const int placed=!item->runtime_created&&(gh_om_placed_currency_value(room,item->source.type)||gh_om_r302_placed_roulette(item))&&

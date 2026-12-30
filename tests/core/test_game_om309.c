@@ -22,6 +22,7 @@
 #include "disc.h"
 #include <stdio.h>
 #include "game_core_gold.h"
+#include "game_om_item_benefit.h"
 #include <stdlib.h>
 #include <string.h>
 #include <fenv.h>
@@ -364,7 +365,7 @@ static void check_registered_item_lifecycle(gh_disc *disc,const gh_om_factory_bi
 {
  const int heat=kind==0x3e2;
  char path[24];snprintf(path,sizeof(path),"om/om%02x.dat",kind&255u);
- const int currency=kind==0x3c2||kind==0x3c3||kind==0x3c4||kind==0x3d6||kind==0x3d7;
+ const int currency=kind==0x3c2||kind==0x3c3||kind==0x3c4||kind==0x3d6||kind==0x3d7||kind==0x3d8;
  size_t bytes;uint8_t *data=load(disc,path,&bytes);
  static const struct {unsigned kind,bytes;float fraction;int16_t gold,program;} health[]={
   {0x3c1,12640,0.2f,100,0xd3},{0x3c8,9056,0.3f,200,0xd2},
@@ -400,6 +401,30 @@ static void check_registered_item_lifecycle(gh_disc *disc,const gh_om_factory_bi
  int original=0;
  C(!gh_om_factory_initialize_runtime_item_001c0128(&factory,object,&original)&&original);
  C(gh_om_runtime_pickup_supported(work->room,kind));
+ if (gh_om_runtime_currency_value(kind)) {
+   static const unsigned values[] = {1000, 500, 200, 200, 1000, 2000},
+                         programs[] = {0xdc, 0xde, 0xd4, 0xd4, 0xde, 0xdc};
+   unsigned index = kind >= 0x3d6 ? 3 + (kind - 0x3d6) : kind - 0x3c2;
+   const gh_om_currency_benefit *benefit = gh_om_currency_benefit_001c0678(kind);
+   C(index < 6 && benefit && benefit->value == values[index] && benefit->program == programs[index] &&
+     gh_om_runtime_currency_value(kind) == values[index] && gh_om_runtime_currency_item(object) &&
+     gh_om_currency_item(object, work->room));
+   const gh_om_initializer_bindings *bound = object->initialization->bindings;
+   gh_om_initializer_bindings foreign = *bound;
+   object->initialization->bindings = &foreign;
+   C(!gh_om_runtime_currency_item(object) && !gh_om_currency_item(object, work->room));
+   object->initialization->bindings = bound;
+   const gh_om_factory *owner = object->item_factory;
+   gh_om_factory wrong = factory;
+   object->item_factory = &wrong;
+   C(!gh_om_runtime_currency_item(object));
+   object->item_factory = owner;
+   const gh_object_source_witness source = object->resource.source;
+   object->resource.source.generation++;
+   C(!gh_om_runtime_currency_item(object));
+   object->resource.source = source;
+   C(gh_om_runtime_currency_item(object));
+ }
  const gh_om_object *owned=NULL;
  C(gh_om_factory_runtime_item_owner(&factory,&object->view,kind,&owned)&&owned==object);
  C(object->initialization->model.ready&&w(object->view.bytes+0x110)==(currency?0x40000000u:0x3f800000u));
@@ -480,6 +505,17 @@ static void check_registered_item_lifecycle(gh_disc *disc,const gh_om_factory_bi
   object->view.bytes[0x2f6]=3;
   C(!gh_om_r101_item_collect_001c24e8(object->initialization));
   C((w(save+0x28a)&0xffff)==0xffff);
+  if (gh_om_runtime_currency_value(kind)) {
+    const unsigned price = gh_om_runtime_currency_value(kind);
+    const uint32_t gold = w(save + 0x20), count = w(save + 0x24);
+    const unsigned mult =
+        (save[0x10] || save[0x11] || (w((const uint8_t *)work + 0x59c) & 0x40000u)) ? 2u : 1u;
+    C(!gh_om_item_gold_001c2408(initializer.save, work, price) && w(save + 0x20) == gold + price * mult &&
+      w(save + 0x24) == count + 1);
+    const uint32_t paid = w(save + 0x20), paid_count = w(save + 0x24);
+    C(gh_om_r101_item_collect_001c24e8(object->initialization) == GH_PLACE_UNSUPPORTED &&
+      w(save + 0x20) == paid && w(save + 0x24) == paid_count && object->view.bytes[0x660] == 1);
+  }
  }
  /* Component starts at original mode3 admission, after the separate mark. */
  const gh_title_player_view retired_view=object->view;
@@ -1845,6 +1881,7 @@ int main(int argc,char**argv){C(argc==3||argc==4);check_gold_queue();check_carry
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d7,0x100);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d7,0x103);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d6,0x105);
+ check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d8,0x106);
  /* Actual ISO omc2.dat, 316540/1C0068: same registered Init/scale2,
   * capacity NULL/retry, native Move, strict award boundary and full mode3. */
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c2,0x203);
@@ -1853,8 +1890,11 @@ int main(int argc,char**argv){C(argc==3||argc==4);check_gold_queue();check_carry
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c3,0x105);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c4,0x104);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c4,0x105);
- C(!gh_om_runtime_pickup_supported(0x105,0x3e3)&&!gh_om_runtime_pickup_supported(0x104,0x3c3)&&
-   !gh_om_runtime_pickup_supported(0x106,0x3c4));
+ C(!gh_om_runtime_pickup_supported(0x105, 0x3e3) && gh_om_runtime_pickup_supported(0x104, 0x3c3) &&
+   gh_om_runtime_pickup_supported(0x106, 0x3c4));
+ check_registered_item_lifecycle(d, &b, &tables, &solids, 0x3c2, 0x106);
+ check_registered_item_lifecycle(d, &b, &tables, &solids, 0x3c3, 0x201);
+ check_registered_item_lifecycle(d, &b, &tables, &solids, 0x3c4, 0x301);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c1,0x100);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c8,0x100);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d0,0x100);
