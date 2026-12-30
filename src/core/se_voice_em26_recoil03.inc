@@ -26,9 +26,7 @@ static int em26_recoil03_voice(const struct voice *v, const gh_sequence_sound_pr
                   {0, 0x2e, UINT64_C(0x650fb5df1883f648), {0x40b70, 0x4650, 0x5fc080ff, 0}},
                   {0, 0xb4, UINT64_C(0x660157c4c8f01ac2), {0xe6d0, 0x3e80, 0x5fc080ff, 0}},
                   {1, 12, UINT64_C(0x35631cc680a16ff6), {0xed10, 0x2b11, 0x5fcb80ff, 0}}};
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   const int em24=gh_r700_em24_recovery_binding(&m->b);
   unsigned i;
   for (i = 0; i < sizeof(profiles) / sizeof(*profiles); i++)

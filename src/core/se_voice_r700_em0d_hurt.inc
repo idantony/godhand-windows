@@ -33,9 +33,7 @@ static int r700_em0d_hurt_voice(const struct voice *v, const gh_sequence_sound_p
       {0, 170, UINT64_C(0xe0881026bb7b9ff7), {0x89480, 0x36b0, 0x5fc080ff, 0x0}},
       {0, 171, UINT64_C(0x2c5729411d3544e7), {0x89af0, 0x36b0, 0x5fc080ff, 0x0}},
   };
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   const int em24 = gh_r700_em24_recovery_binding(&m->b);
   static const struct {
     unsigned program;

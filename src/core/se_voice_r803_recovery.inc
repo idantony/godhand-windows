@@ -36,9 +36,7 @@ static int r803_recovery_voice(const struct voice *v, const gh_sequence_sound_pr
                                             {{0x15e60u, 0x2b11u, 0x5fcb80ffu, 0x0u},
                                              {0x18d60u, 0x2b11u, 0x5fcb80ffu, 0x0u},
                                              {0x1ad80u, 0x2b11u, 0x5fcb80ffu, 0x0u}}};
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned j = 4; j < 48; j++)
-    hash = (hash ^ d[j]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(d);
   if (w(d) != ((program << 16) | (uint16_t)v->info.bank) || hash != fingerprints[which][index] ||
       (sample && memcmp(sample, samples[which][index], 16)))
     return 0;

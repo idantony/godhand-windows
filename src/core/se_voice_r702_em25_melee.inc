@@ -63,13 +63,8 @@ static int r702_em25_melee_voice(const struct voice *v, const gh_sequence_sound_
   for (; which < sizeof(descriptors) / sizeof(*descriptors); which++)
     if (descriptors[which].program == selected && descriptors[which].family == family)
       break;
-  const uint8_t *d = v->descriptor;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ d[i]) * UINT64_C(0x100000001b3);
   if (which == sizeof(descriptors) / sizeof(*descriptors) ||
-      w(d) != (selected << 16 | (uint16_t)v->info.bank) || hash != descriptors[which].hash ||
-      (sample && memcmp(sample, descriptors[which].pcm, 16)))
+      !ses_r702_descriptor_matches(v, descriptors[which].hash, descriptors[which].pcm, sample))
     return 0;
   if (v->registered_finite_voice)
     return 1;

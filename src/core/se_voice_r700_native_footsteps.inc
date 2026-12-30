@@ -15,9 +15,7 @@ static int r700_native_footstep_voice(const struct voice *v, const gh_sequence_s
       v->direct_request || v->part_index != -1 || v->requested_bank != 1 || v->info.bank != 1 ||
       v->requested_program != 17 || v->info.program != 17 || v->variants)
     return 0;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   const uint32_t pcm[4] = {0x380d0, 0x4650, 0x5fcb80ff, 0};
   if (hash != UINT64_C(0x235ab4ea801d3d35) || w(v->descriptor) != 0x00110001u ||
       (sample && memcmp(sample, pcm, 16)))

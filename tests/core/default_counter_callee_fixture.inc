@@ -193,6 +193,14 @@ static void check_default_counter_hit(gh_enemy_actor *enemy,
  uint8_t *raw=entry->object.view.bytes;const size_t size=entry->object.view.size;
  uint8_t *saved=malloc(size),*baseline=malloc(size),*pl=calloc(1,GH_TITLE_PLAYER_BYTES);
  C(saved&&baseline&&pl&&!enemy->hitareas.created[0]);memcpy(saved,raw,size);
+ /* This full Take runs the original 431EB0 switch before D140.
+  * The surrounding audio fixture creates its enemy without an ELF. */
+ const size_t image_size = (size_t)gh_disc_boot_elf_size(disc);
+ uint8_t *image = malloc(image_size);
+ C(!entry->b.boot_elf && !entry->b.boot_elf_bytes && image &&
+   !gh_disc_read_boot_elf(disc, 0, image, image_size));
+ entry->b.boot_elf = image;
+ entry->b.boot_elf_bytes = image_size;
  const gh_game_mt saved_mt=entry->b.init->random;gh_game_mt baseline_mt;
  const uint32_t offset=word(sample);gh_title_player_view player;
  C(!gh_title_player_construct_00107e40(pl,GH_TITLE_PLAYER_BYTES,&player));
@@ -286,5 +294,6 @@ static void check_default_counter_hit(gh_enemy_actor *enemy,
  }
  C(!gh_game_object_pool_reset_001fdea8(entry->b.init));
  memcpy(raw,saved,size);entry->b.init->random=saved_mt;free(pl);free(baseline);free(saved);
+ entry->b.boot_elf=NULL;entry->b.boot_elf_bytes=0;free(image);
  puts("PASS originalC D140 full20A178 typed Take/realPCM, repeated preparation retry full actor+MT parity; changed call/Take/cursor rejected, cancel stack before sound abort, wrong source before HP/RNG; diagnostic inputs, not live recording");
 }

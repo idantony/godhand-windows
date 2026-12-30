@@ -20,9 +20,7 @@ static int r700_wave_body_air_voice(const struct voice *v, const gh_sequence_sou
                  program = (uint16_t)v->info.program;
   if (dep != 0x20f && dep != 0x226)
     return 0;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   const uint32_t local0f[4] = {0x87c0, 0x2b11, 0x5fcb80ff, 0};
   const uint32_t local26[4] = {0x9800, 0x2b11, 0x5fcb80ff, 0};
   const uint32_t landing[4] = {0xe6d0, 0x3e80, 0x5fc080ff, 0};

@@ -68,6 +68,55 @@ static inline uint32_t gh_enemy_switch_target(const void *elf, size_t size, uint
   return rows ? gh_elf_le32(rows + 4 * index) : 0;
 }
 
+/* 20CE04 dispatches by Give effect twice. The exchanged actor's
+ * live dependency can bypass the second switch. A zero divisor means
+ * no MT draw. Only CF04 and CFF0 apply the second-form override. */
+typedef struct {
+  unsigned divisor, target, mode, force;
+} gh_enemy_counter_roll;
+
+static inline int gh_enemy_counter_roll_0020ce04(const void *elf, size_t size, unsigned effect,
+                                                 uint32_t dependency, unsigned selector, unsigned rank,
+                                                 gh_enemy_counter_roll *roll)
+{
+  if (!roll)
+    return 0;
+  roll->divisor = roll->target = roll->mode = roll->force = 0;
+  const uint32_t gate = gh_enemy_switch_target(elf, size, 0x431eb0, 0x55, effect - 1u, 0x20d11c);
+  if (gate == 0x20d11c)
+    return 1;
+  if (gate != 0x20ce34)
+    return 0;
+  if (dependency - 0x220u < 3u) {
+    roll->divisor = 8;
+    roll->target = 3;
+    roll->mode = 0x12;
+    return 1;
+  }
+  const uint32_t arm = gh_enemy_switch_target(elf, size, 0x432010, 0x4a, effect - 0xcu, 0x20ce78);
+  if (arm == 0x20d070)
+    return 1;
+  if (arm != 0x20ce78 && arm != 0x20cf04 && arm != 0x20cff0)
+    return 0;
+  roll->force = arm != 0x20ce78;
+  if (selector - 1u >= 3u || (selector == 1 && rank < 2)) {
+    if (roll->force)
+      roll->mode = 0xa;
+    return 1;
+  }
+  roll->mode = 0xa;
+  if (arm == 0x20cff0) {
+    roll->divisor = selector == 1 ? 8 : 4;
+  } else if (arm == 0x20cf04 && selector == 3) {
+    roll->divisor = rank >= 2 ? 3 : 8;
+    roll->target = rank >= 2 ? 2 : 3;
+  } else {
+    roll->divisor = selector >= 2 && rank >= 2 ? 16 : 32;
+    roll->target = 3;
+  }
+  return 1;
+}
+
 /* 20A3F8, 20A548 and 20A70C look up the published Give kind in
  * independent tables. A zero Heat award skips 20A4CC but still reaches
  * the power switch at 20A538. The multiplier does not depend on rank. */

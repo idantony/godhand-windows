@@ -32,9 +32,7 @@ static int r700_player37_voice(const struct voice *v, const uint8_t *sample)
       break;
   if (i == sizeof(profiles) / sizeof(*profiles))
     return 0;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned k = 4; k < 48; k++)
-    hash = (hash ^ v->descriptor[k]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   if (w(v->descriptor) != (program << 16 | 2u) || hash != profiles[i].hash ||
       (sample && memcmp(sample, profiles[i].pcm, 16)))
     return 0;
@@ -101,9 +99,7 @@ static int r700_player37_sequence_voice(const struct voice *v, const gh_sequence
       break;
   if (i == sizeof(profiles) / sizeof(*profiles))
     return 0;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned k = 4; k < 48; k++)
-    hash = (hash ^ v->descriptor[k]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   if (w(v->descriptor) != (selected << 16 | bank) || hash != profiles[i].hash ||
       (sample && memcmp(sample, profiles[i].pcm, 16)))
     return 0;

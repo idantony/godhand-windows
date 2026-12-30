@@ -25,9 +25,7 @@ static int r505_3b0_voice_profile(const struct voice *v, int16_t bank, int16_t p
       v->requested_program != 0x71 || v->info.bank != 2 || v->info.program != 0x71 || v->variants ||
       w(row) != 0x00710002u)
     return 0;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ row[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(row);
   return hash == UINT64_C(0x0bc7387ed8cbddfd) &&
          (!sample || (w(sample) == 0x124e0u && w(sample + 4) == 16000u && w(sample + 8) == 0x5fc080ffu &&
                       w(sample + 12) == 1u));

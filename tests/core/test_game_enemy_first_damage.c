@@ -193,6 +193,66 @@ static int check_default_wait_pair(void)
   return 0;
 }
 
+/* 20CE04 selects by effect twice; the second index is effect-0C,
+ * not the dependency. The caller owns state checks and MT consumption. */
+static int check_enemy_counter_roll(const uint8_t *elf, size_t size)
+{
+  const uint8_t *outer = gh_elf_file_span(elf, size, 0x431eb0, 0x55 * 4);
+  const uint8_t *inner = gh_elf_file_span(elf, size, 0x432010, 0x4a * 4);
+  CHECK(outer && inner && word(outer + 4 * (7 - 1)) == 0x20ce34 && word(outer + 4 * (5 - 1)) == 0x20d11c &&
+        word(inner) == 0x20cf04 && word(inner + 4 * (0x15 - 0xc)) == 0x20cff0 &&
+        word(inner + 4 * (0x1c - 0xc)) == 0x20d070);
+  static const struct {
+    unsigned effect;
+    uint32_t dependency;
+    unsigned selector, rank;
+    unsigned divisor, target, mode, force;
+  } cases[] = {
+      {5, 0x220, 3, 5, 0, 0, 0, 0}, /* outer return precedes dependency exception */
+      {0x55, 0x250, 2, 5, 0, 0, 0, 0},   {7, 0x250, 0, 5, 0, 0, 0, 0},
+      {7, 0x250, 1, 1, 0, 0, 0, 0},      {7, 0x250, 1, 2, 32, 3, 0xa, 0},
+      {7, 0x250, 2, 1, 32, 3, 0xa, 0},   {7, 0x250, 2, 2, 16, 3, 0xa, 0},
+      {7, 0x250, 3, 5, 16, 3, 0xa, 0},   {7, 0x250, 4, 5, 0, 0, 0, 0},
+      {7, 0x21f, 1, 1, 0, 0, 0, 0},      {7, 0x220, 0, 1, 8, 3, 0x12, 0},
+      {7, 0x222, 3, 5, 8, 3, 0x12, 0},   {7, 0x223, 1, 1, 0, 0, 0, 0},
+      {0xc, 0x250, 0, 5, 0, 0, 0xa, 1},  {0xc, 0x250, 1, 1, 0, 0, 0xa, 1},
+      {0xc, 0x250, 1, 2, 32, 3, 0xa, 1}, {0xd, 0x250, 2, 1, 32, 3, 0xa, 1},
+      {0xf, 0x250, 2, 2, 16, 3, 0xa, 1}, {0xc, 0x250, 3, 1, 8, 3, 0xa, 1},
+      {0xc, 0x250, 3, 2, 3, 2, 0xa, 1},  {0x15, 0x200, 0, 5, 0, 0, 0xa, 1},
+      {0x15, 0x250, 1, 1, 0, 0, 0xa, 1}, {0x18, 0x250, 1, 2, 8, 0, 0xa, 1},
+      {0x1b, 0x250, 2, 1, 4, 0, 0xa, 1}, {0x15, 0x250, 3, 5, 4, 0, 0xa, 1},
+      {0xc, 0x220, 3, 5, 8, 3, 0x12, 0} /* exception precedes second table */
+  };
+  for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    gh_enemy_counter_roll roll = {0};
+    CHECK(gh_enemy_counter_roll_0020ce04(elf, size, cases[i].effect, cases[i].dependency, cases[i].selector,
+                                         cases[i].rank, &roll) == 1);
+    CHECK(roll.divisor == cases[i].divisor && (!roll.divisor || roll.target == cases[i].target) &&
+          roll.mode == cases[i].mode && roll.force == cases[i].force);
+  }
+  gh_enemy_counter_roll roll = {0};
+  CHECK(!gh_enemy_counter_roll_0020ce04(NULL, size, 7, 0x250, 2, 2, &roll));
+  CHECK(!gh_enemy_counter_roll_0020ce04(elf, 51, 7, 0x250, 2, 2, &roll));
+  CHECK(!gh_enemy_counter_roll_0020ce04(elf, size, 7, 0x250, 2, 2, NULL));
+  /* Truncate the selected word, independently in each real table. */
+  CHECK(
+      !gh_enemy_counter_roll_0020ce04(elf, (size_t)(outer - elf) + 4 * (7 - 1) + 3, 7, 0x250, 2, 2, &roll));
+  CHECK(!gh_enemy_counter_roll_0020ce04(elf, (size_t)(inner - elf) + 3, 0xc, 0x250, 2, 2, &roll));
+  uint8_t *bad = malloc(size);
+  CHECK(bad);
+  memcpy(bad, elf, size);
+  const size_t a = (size_t)(outer - elf) + 4 * (7 - 1), b = (size_t)(inner - elf);
+  memcpy(bad + a, &(uint32_t){0x20ce38}, 4);
+  CHECK(!gh_enemy_counter_roll_0020ce04(bad, size, 7, 0x250, 2, 2, &roll));
+  memcpy(bad + a, elf + a, 4);
+  memcpy(bad + b, &(uint32_t){0x20cf08}, 4);
+  CHECK(!gh_enemy_counter_roll_0020ce04(bad, size, 0xc, 0x250, 2, 2, &roll));
+  free(bad);
+  puts(
+      "PASS 20CE04 real effect tables, selector/rank roll classes, dependency exception and force eligibility; malformed inputs rejected");
+  return 0;
+}
+
 static int check_enemy_hit_dispatch(const uint8_t *elf, size_t elf_size)
 {
   CHECK(!check_default_wait_pair());
@@ -11698,6 +11758,7 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     size_t elf_size=(size_t)gh_disc_boot_elf_size(disc);
     uint8_t *elf=malloc(elf_size);
     CHECK(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_size));
+    CHECK(!check_enemy_counter_roll(elf,elf_size));
     CHECK(!check_enemy_hit_dispatch(elf,elf_size));
     if(!attack_effect)CHECK(!check_prop_fall_selector(elf,elf_size));
     if(!attack_effect)CHECK(!check_prone_death_selector(elf,elf_size));

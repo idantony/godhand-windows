@@ -8,9 +8,7 @@ static int em26_32_recovery_voice(const struct voice *v, const gh_sequence_sound
       v->requested_program != 0x8c || v->info.program != 0x8c || v->variants ||
       w(v->descriptor) != 0x008c0000u)
     return 0;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   static const uint32_t pcm[] = {0x80ad0, 0x36b0, 0x5fc080ff, 0};
   if (hash != UINT64_C(0x483de254e9955886) || (sample && memcmp(sample, pcm, 16)))
     return 0;
@@ -29,9 +27,7 @@ static int em26_32_voice(const struct voice *v, const gh_sequence_sound_proof *o
       v->part_index != -1)
     return 0;
   const unsigned bank = v->info.bank > 0, prog = (uint16_t)v->info.program;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   static const struct {
     unsigned bank, prog;
     uint64_t hash;

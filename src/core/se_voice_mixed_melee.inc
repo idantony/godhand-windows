@@ -78,9 +78,7 @@ static int mixed_melee_voice(const struct voice *v, const gh_sequence_sound_proo
                                              {0x169c0u, 0x2b11u, 0x5fcb80ffu, 0x0u},
                                              {0x196d0u, 0x2b11u, 0x5fcb80ffu, 0x0u},
                                              {0xb760u, 0x4650u, 0x5fcb80ffu, 0x0u}}};
-  uint64_t fingerprint = UINT64_C(0xcbf29ce484222325);
-  for (unsigned j = 4; j < 48; j++)
-    fingerprint = (fingerprint ^ d[j]) * UINT64_C(0x100000001b3);
+  const uint64_t fingerprint = ses_program_fingerprint(d);
   if (w(d) != ((program << 16) | (uint16_t)v->info.bank) || fingerprint != fingerprints[family][index] ||
       (sample && memcmp(sample, samples[family][index], 16)))
     return 0;

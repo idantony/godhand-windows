@@ -25,9 +25,7 @@ static int r700_native_pressure_voice(const struct voice *v, const gh_sequence_s
     return 0;
   if (w(v->descriptor) != ((uint32_t)(uint16_t)v->info.program << 16 | (uint16_t)v->info.bank))
     return 0;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   static const uint32_t pcm[2][4] = {{0x49c0, 0x3e80, 0x5fc080ff, 0}, {0, 0x1f40, 0x5fcb80ff, 0}};
   if (hash != (local ? UINT64_C(0xb56a513ed3f2ce4d) : UINT64_C(0x3618cd1bee305062)) ||
       (sample && memcmp(sample, pcm[local], 16)))

@@ -29,9 +29,7 @@ static int r700_em0f_throw_voice(const struct voice *v, const gh_sequence_sound_
       break;
   if (k == sizeof(rows) / sizeof(*rows))
     return 0;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   if (w(v->descriptor) != (pick << 16 | (uint16_t)v->info.bank) || hash != rows[k].hash ||
       (sample && memcmp(sample, rows[k].pcm, 16)))
     return 0;

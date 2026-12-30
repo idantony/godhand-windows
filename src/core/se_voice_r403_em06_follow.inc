@@ -13,9 +13,7 @@ static int r403_em06_follow_voice(const struct voice *v, const gh_sequence_sound
   const unsigned dep = e->request.dependency_kind;
   if (dep == 0x20b) {
     int32_t bank = -1;
-    uint64_t hash = UINT64_C(0xcbf29ce484222325);
-    for (unsigned i = 4; i < 48; i++)
-      hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+    const uint64_t hash = ses_program_fingerprint(v->descriptor);
     if (gh_enemy_se_resolve_002cb418(e->b.banks, dep, &bank) || bank != v->info.bank ||
         v->requested_program != 0x11 || v->info.program != 0x11 || v->variants ||
         w(v->descriptor) != (0x110000u | (uint16_t)bank) || hash != UINT64_C(0x5f35425d985df8ee) ||

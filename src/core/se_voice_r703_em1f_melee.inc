@@ -29,9 +29,7 @@ static int r703_em1f_melee_voice(const struct voice *v, const gh_sequence_sound_
                                          {0x7220u, 0x2b11u, 0x5fcb80ffu, 0x0u},
                                          {0x3ae80u, 0x3e80u, 0x5fcb80ffu, 0x0u},
  {0x24960u,0x5622u,0x5fcb80ffu,0},{0x2af80u,0x5622u,0x5fcb80ffu,0}};
-  uint64_t fingerprint = UINT64_C(0xcbf29ce484222325);
-  for (unsigned j = 4; j < 48; j++)
-    fingerprint = (fingerprint ^ d[j]) * UINT64_C(0x100000001b3);
+  const uint64_t fingerprint = ses_program_fingerprint(d);
   if (w(d) != ((program << 16) | (uint16_t)v->info.bank) || fingerprint != fingerprints[index] ||
       (sample && memcmp(sample, samples[index], 16)))
     return 0;

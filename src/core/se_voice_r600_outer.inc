@@ -21,9 +21,7 @@ static int r600_outer_voice(const struct voice *v, const gh_sequence_sound_proof
   } else if (!gh_r600_outer_sound_request(m, (const gh_motion_sound_request *)v->request_key))
     return 0;
   const uint8_t *r = v->descriptor;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ r[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(r);
   const int first = v->requested_program == 0x69;
   return w(r) == ((uint32_t)v->requested_program << 16 | 2u) &&
          hash == (first ? UINT64_C(0x9409491d916e9777) : UINT64_C(0x5c6f6f7243cb6884)) &&

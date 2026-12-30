@@ -19,9 +19,7 @@ static int r603_player_take_local(const struct voice *v, int16_t bank, int16_t p
   static const uint32_t samples[2][2][4] = {
       {{0x2f830u, 0x3e80u, 0x5fcb80ffu, 0x0u}, {0x2fff0u, 0x3e80u, 0x5fcb80ffu, 0x0u}},
       {{0x1b070u, 0x3e80u, 0x5fcb80ffu, 0x0u}, {0x1b830u, 0x3e80u, 0x5fcb80ffu, 0x0u}}};
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned j = 4; j < 48; j++)
-    hash = (hash ^ d[j]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(d);
   for (unsigned family = 0; family < 2; family++)
     if (hash == fingerprints[family][program - 32])
       return !sample || !memcmp(sample, samples[family][program - 32], 16);

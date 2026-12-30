@@ -26,9 +26,7 @@ static int r700_wave_getup_voice(const struct voice *v, const gh_sequence_sound_
                   {0xb0, UINT64_C(0x4b1253b5c74bada3), {0x9cf00, 0x36b0, 0x5fc080ff, 0x0}},
                   {0xb1, UINT64_C(0x584a6400f8370f07), {0x9cf00, 0x36b0, 0x5fc080ff, 0x0}},
                   {0x8d, UINT64_C(0x9145ef4a3542c459), {0x95340, 0x3e80, 0x5fc080ff, 0x0}}};
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned k = 4; k < 48; k++)
-    hash = (hash ^ v->descriptor[k]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   unsigned k;
   for (k = 0; k < sizeof(profiles) / sizeof(*profiles); k++)
     if (profiles[k].program == selected && profiles[k].hash == hash)

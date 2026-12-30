@@ -254,9 +254,7 @@ static int r700_native_boss_voice(const struct voice *v, const gh_sequence_sound
                  v->variants != 1))
     return 0;
   const unsigned selected = (unsigned)v->info.program;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned k = 4; k < 48; k++)
-    hash = (hash ^ v->descriptor[k]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   static const uint32_t pcm[3][4] = {
       {0x21c10, 16000, 0x5fcb80ff, 0}, {0x23a40, 16000, 0x5fcb80ff, 0}, {0x2a0f0, 18000, 0x5fcb80ff, 0}};
   if (w(v->descriptor) != (selected << 16 | 1u) ||
@@ -507,9 +505,7 @@ static int r701_family_grab_voice(const struct voice *v, const gh_sequence_sound
                   {4, 133, UINT64_C(0x124af32ff85d6b41), {0xa2f60u, 0x3e80u, 0x5fc080ffu, 0x0u}},
                   {4, 135, UINT64_C(0x0c35c7af4193d21a), {0xa1ed0u, 0x3e80u, 0x5fc080ffu, 0x0u}},
                   {4, 141, UINT64_C(0x9145ef4a3542c459), {0x95340u, 0x3e80u, 0x5fc080ffu, 0x0u}}};
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   unsigned i = 0;
   for (; i < sizeof(profiles) / sizeof(*profiles); i++)
     if (profiles[i].family == (core ? 4u : family) && profiles[i].program == selected)

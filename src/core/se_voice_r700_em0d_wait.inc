@@ -27,9 +27,7 @@ static int r700_em0d_wait_voice(const struct voice *v, const gh_sequence_sound_p
       {1, 43, UINT64_C(0x9f01f326298f134c), {0x2b80, 0x3e80, 0x5fcb80ff, 0x0}},
       {0, 142, UINT64_C(0x7cec6230372c7280), {0x57420, 0x3e80, 0x5fc080ff, 0x0}},
   };
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   unsigned i;
   for (i = 0; i < sizeof(profiles) / sizeof(*profiles); i++)
     if (profiles[i].bank == bank && profiles[i].program == selected && profiles[i].hash == hash)

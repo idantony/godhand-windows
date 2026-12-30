@@ -40,9 +40,7 @@ static int r302_reinforcement_jump_voice(const struct voice *v, const gh_sequenc
   while (index < sizeof(profiles) / sizeof(*profiles) &&
          (profiles[index].stamp != (local ? stamp : 0) || profiles[index].program != program))
     ++index;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   if (index == sizeof(profiles) / sizeof(*profiles) || hash != profiles[index].hash ||
       w(v->descriptor) != (program << 16 | (uint16_t)v->info.bank) ||
       (sample && memcmp(sample, profiles[index].pcm, 16)))

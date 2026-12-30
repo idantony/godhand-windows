@@ -22,9 +22,7 @@ static int r700_em0d_wall_getup_voice(const struct voice *v, const gh_sequence_s
                   {0, 0x8d, UINT64_C(0x9145ef4a3542c459), {0x95340, 0x3e80, 0x5fc080ff, 0x0}},
                   {0, 0x29, UINT64_C(0x65176afab8f87389), {0x95340, 0x3e80, 0x5fc080ff, 0x0}},
                   {1, 0x11, UINT64_C(0x16e54e9fc01549ad), {0x5be0, 0x3e80, 0x5fcb80ff, 0x0}}};
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   unsigned i;
   for (i = 0; i < sizeof(profiles) / sizeof(*profiles); i++)
     if (profiles[i].bank == bank && profiles[i].program == program && profiles[i].hash == hash)

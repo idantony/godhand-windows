@@ -119,6 +119,9 @@
 #define gh_audio_decode_ps_adpcm gh_se_voice_transport_decode_ps_adpcm
 #define gh_audio_decode_ps_adpcm_loop gh_se_voice_transport_decode_ps_adpcm_loop
 #define NONE 255
+struct voice;
+typedef int (*finite_sequence_rule)(const struct voice *,const gh_sequence_sound_proof *,const uint8_t *);
+
 struct voice {
 #ifdef GH_NATIVE_STARTUP_QA
  uint8_t qa_finite_stage,qa_origin_present,qa_origin_resolved,qa_origin_bank,qa_origin_flags;
@@ -197,6 +200,7 @@ struct voice {
  uint32_t roulette_item_handle;
  size_t default_knockdown_resource_bytes;
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
+ finite_sequence_rule issued_sequence_rule;
  uint8_t registered_r300_md3_attack;uint32_t r300_md3_attack_handle;
  uint8_t registered_r300_245_melee;uint32_t r300_245_melee_handle;
  uint8_t registered_r300_md1_wait;uint32_t r300_md1_wait_handle;
@@ -282,6 +286,16 @@ struct gh_se_voice_engine {const gh_audio_registry *registry;gh_audio_output *ou
 };
 static unsigned h(const uint8_t *p){return (unsigned)p[0]|(unsigned)p[1]<<8;}
 static uint32_t w(const uint8_t *p){return (uint32_t)h(p)|(uint32_t)h(p+2)<<16;}
+/* The first word identifies the bank/program and is checked separately.
+ * Only bytes 4..47 identify the authored SES parameters across banks. */
+static uint64_t ses_program_fingerprint(const uint8_t *descriptor)
+{
+  uint64_t hash = UINT64_C(0xcbf29ce484222325);
+  for (unsigned i = 4; i < 48; ++i)
+    hash = (hash ^ descriptor[i]) * UINT64_C(0x100000001b3);
+  return hash;
+}
+
 static float sound_float(uint32_t bits){float value;memcpy(&value,&bits,4);return value;}
 static int32_t floor_shift(int64_t n,unsigned shift){int64_t d=INT64_C(1)<<shift;return (int32_t)(n>=0?n/d:-((-n+d-1)/d));}
 static gh_voice_status unsupported(gh_se_voice_engine *s,uint32_t a){s->frontier=a;return GH_VOICE_UNSUPPORTED;}
@@ -6242,6 +6256,17 @@ static int r101_em0f64_sequence_voice(const struct voice *v)
 #include "se_voice_r702_ordinary.inc"
 #include "game_actor_motion_r701_melee.h"
 
+/* Match the selected R702 SES descriptor and its PCM header. */
+static int ses_r702_descriptor_matches(const struct voice *v, uint64_t expected_hash, const uint32_t pcm[4],
+                                       const uint8_t *sample)
+{
+  const uint8_t *d = v->descriptor;
+  if (w(d) != ((unsigned)v->info.program << 16 | (uint16_t)v->info.bank))
+    return 0;
+  const uint64_t hash = ses_program_fingerprint(d);
+  return hash == expected_hash && (!sample || !memcmp(sample, pcm, 16));
+}
+
 #include "se_voice_r702_md2_melee.inc"
 #include "se_voice_r700_em24_0d.inc"
 #include "se_voice_r702_em24_melee.inc"
@@ -6544,9 +6569,7 @@ static int r700_native_grab_voice(const struct voice *v,const gh_sequence_sound_
   if (w(v->descriptor) != (program << 16 | (uint16_t)v->info.bank))
     return 0;
   if (core) {
-    uint64_t hash = UINT64_C(0xcbf29ce484222325);
-    for (unsigned i = 4; i < 48; i++)
-      hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+    const uint64_t hash = ses_program_fingerprint(v->descriptor);
     if (hash != UINT64_C(0xb170add9e500380c))
       return 0;
   } else if (memcmp(v->descriptor + 4, program == 6 ? local6 : local25, 44))
@@ -6638,9 +6661,7 @@ static int r700_native15_voice(const struct voice *v, const gh_sequence_sound_pr
   if (selected == sizeof(data) / sizeof(*data) ||
       w(v->descriptor) != ((unsigned)v->info.program << 16 | (uint16_t)v->info.bank))
     return 0;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   if (hash != data[selected].hash || (sample && memcmp(sample, data[selected].pcm, 16)))
     return 0;
   if (v->registered_finite_voice)
@@ -6781,14 +6802,46 @@ static int registered_wait_direct_parameters(const gh_se_voice_engine *s, const 
     return 0;
   return 1;
 }
-static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
- gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
+/* Keep priority across the intervening direct-call and fixed-bank
+ * cases. Never try another profile after a matching program fails. */
+static finite_sequence_rule first_sequence_rule(const finite_sequence_rule *rules, const struct voice *v,
+                                                const gh_sequence_sound_proof *origin)
 {
+  for (; *rules; ++rules)
+    if ((*rules)(v, origin, NULL))
+      return *rules;
+  return NULL;
+}
+
+/* All ordinary finite SEQ profiles resolve the selected SES program
+ * through the same sample slot. The first matching rule owns the request,
+ * even when its PCM check fails. No draw or bank substitution on retry. */
+static int finite_sequence_pcm(const gh_se_voice_engine *s, const struct voice *v, gh_sound_span *sample,
+                               gh_sound_span *tail, const gh_sequence_sound_proof *origin,
+                               finite_sequence_rule rule, finite_sequence_rule *issued)
+{
+  if (gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) ||
+      sample->size != 16 || tail->size < 16 || !rule(v, origin, sample->data))
+    return 0;
+  if (origin && issued)
+    *issued = rule;
+  return 1;
+}
+
+static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
+ gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin,
+ finite_sequence_rule *issued)
+{
+  /* The deferred call already checked the owner, source epoch and SES
+   * descriptor. Recheck the issuing rule and its actual PCM, even if
+   * another motion has since taken over. Detached footsteps change owner. */
+  if (!origin && v->issued_sequence_rule && !v->r301_step_detached)
+    return v->issued_sequence_rule(v, NULL, NULL) &&
+           finite_sequence_pcm(s, v, sample, tail, NULL, v->issued_sequence_rule, NULL);
   if (!origin && v->registered_wait_direct)
     return registered_wait_direct_parameters(s,v,sample,tail);
   if(r104_air_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r104_air_voice(v,origin,sample->data);
+    return finite_sequence_pcm(s,v,sample,tail,origin,r104_air_voice,issued);
   if (v->registered_r602_hurt || r602_hurt_profile(v, v->info.bank, v->info.program, v->descriptor, NULL))
     return !origin && r602_hurt_profile(v, v->info.bank, v->info.program, v->descriptor, NULL) &&
            !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
@@ -6799,69 +6852,33 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
            !gh_audio_sample_at(s->registry, 0, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 &&
            core_walk_sample_family(v->requested_program, v->info.program, v->descriptor, sample->data);
-  if (r300_md3_attack_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r300_md3_attack_voice(v, origin, sample->data);
-  if (r300_245_melee_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r300_245_melee_voice(v, origin, sample->data);
-  if (r301_em0c_reverse44_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r301_em0c_reverse44_voice(v, origin, sample->data);
-  if (r301_em0c_wait_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r301_em0c_wait_voice(v, origin, sample->data);
-  if(r403_em06_follow_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r403_em06_follow_voice(v,origin,sample->data);
-  if(r403_em06_jump_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r403_em06_jump_voice(v,origin,sample->data);
-  if(r302_reinforcement_move_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r302_reinforcement_move_voice(v,origin,sample->data);
-  if(r302_reinforcement_jump_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r302_reinforcement_jump_voice(v,origin,sample->data);
-  if (r302_signal8f_pcm(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r302_signal8f_pcm(v, origin, sample->data);
-  if (r301_devil222_attack_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r301_devil222_attack_voice(v, origin, sample->data);
-  if (r301_em71_grab_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r301_em71_grab_voice(v,origin,sample->data);
-  if (r301_em0c_grab_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r301_em0c_grab_voice(v, origin, sample->data);
-  if (r301_em0c_attack_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r301_em0c_attack_voice(v, origin, sample->data);
-  if (r301_em0c_step_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r301_em0c_step_voice(v, origin, sample->data);
-  if (r301_armed_move_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r301_armed_move_voice(v, origin, sample->data);
-  if (r301_cannon_grab_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r301_cannon_grab_voice(v, origin, sample->data);
-  if (r301_cannon_step_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r301_cannon_step_voice(v, origin, sample->data);
-  if (r301_cannon_turn_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r301_cannon_turn_voice(v, origin, sample->data);
-  if (r301_cannon_attack_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r301_cannon_attack_voice(v, origin, sample->data);
-  if (r301_cannon_wait_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r301_cannon_wait_voice(v, origin, sample->data);
-  if (r300_md1_wait_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r300_md1_wait_voice(v, origin, sample->data);
+  {
+    static const finite_sequence_rule rules[] = {r300_md3_attack_voice,
+                                                 r300_245_melee_voice,
+                                                 r301_em0c_reverse44_voice,
+                                                 r301_em0c_wait_voice,
+                                                 r403_em06_follow_voice,
+                                                 r403_em06_jump_voice,
+                                                 r302_reinforcement_move_voice,
+                                                 r302_reinforcement_jump_voice,
+                                                 r302_signal8f_pcm,
+                                                 r301_devil222_attack_voice,
+                                                 r301_em71_grab_voice,
+                                                 r301_em0c_grab_voice,
+                                                 r301_em0c_attack_voice,
+                                                 r301_em0c_step_voice,
+                                                 r301_armed_move_voice,
+                                                 r301_cannon_grab_voice,
+                                                 r301_cannon_step_voice,
+                                                 r301_cannon_turn_voice,
+                                                 r301_cannon_attack_voice,
+                                                 r301_cannon_wait_voice,
+                                                 r300_md1_wait_voice,
+                                                 NULL};
+    const finite_sequence_rule rule = first_sequence_rule(rules, v, origin);
+    if (rule)
+      return finite_sequence_pcm(s, v, sample, tail, origin, rule, issued);
+  }
   if (v->registered_r201_em00_15)
     return r201_em00_15_voice(v, NULL) &&
            !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
@@ -6887,24 +6904,17 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     return !gh_audio_sample_at(s->registry,0,(int16_t)h(v->descriptor+4),sample,tail)&&
       sample->size==16&&tail->size>=16&&em56_death_b4_finite(v,origin,sample->data);
   if(r700_em0d25_finite_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r700_em0d25_finite_voice(v,origin,sample->data);
+    return finite_sequence_pcm(s,v,sample,tail,origin,r700_em0d25_finite_voice,issued);
   if (r700_player37_voice(v, NULL))
     return !gh_audio_sample_at(s->registry, 2, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r700_player37_voice(v, sample->data);
-  if (r700_player37_sequence_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r700_player37_sequence_voice(v, origin, sample->data);
-
-  if (r700_native_grab_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r700_native_grab_voice(v, origin, sample->data);
-  if (r700_native15_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r700_native15_voice(v, origin, sample->data);
-  if (r700_native_front_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r700_native_front_voice(v, origin, sample->data);
+  {
+    static const finite_sequence_rule rules[] = {r700_player37_sequence_voice, r700_native_grab_voice,
+                                                 r700_native15_voice, r700_native_front_voice, NULL};
+    const finite_sequence_rule rule = first_sequence_rule(rules, v, origin);
+    if (rule)
+      return finite_sequence_pcm(s, v, sample, tail, origin, rule, issued);
+  }
   if (v->registered_boss_step && v->model && v->model->enemy_entry && v->model->work) {
     const gh_late_boss *b = gh_late_boss_placement(&v->model->enemy_entry->request, v->model->work->room);
     if (b && (b->dependency == 0x276 || (b->dependency==0x275 && !b->stamp) ||
@@ -6913,27 +6923,14 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
              !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
              sample->size == 16 && tail->size >= 16 && boss_step_parameters(v, sample->data);
   }
-  if (r204_far_attack_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r204_far_attack_voice(v, origin, sample->data);
-  if (r204_md0_attack_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r204_md0_attack_voice(v, origin, sample->data);
-  if (r204_3b7_armed_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r204_3b7_armed_voice(v, origin, sample->data);
-  if (r500_1a_throw_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail) &&
-      sample->size==16 && tail->size>=16 && r500_1a_throw_voice(v,origin,sample->data);
-  if(r500_em0e_turn_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r500_em0e_turn_voice(v,origin,sample->data);
-  if (r301_em0c_jump_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor+4), sample, tail) &&
-           sample->size==16 && tail->size>=16 && r301_em0c_jump_voice(v,origin,sample->data);
-  if (r204_3b7_jump75_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r204_3b7_jump75_voice(v, origin, sample->data);
+  {
+    static const finite_sequence_rule rules[] = {
+        r204_far_attack_voice, r204_md0_attack_voice, r204_3b7_armed_voice,  r500_1a_throw_voice,
+        r500_em0e_turn_voice,  r301_em0c_jump_voice,  r204_3b7_jump75_voice, NULL};
+    const finite_sequence_rule rule = first_sequence_rule(rules, v, origin);
+    if (rule)
+      return finite_sequence_pcm(s, v, sample, tail, origin, rule, issued);
+  }
   if(r606_ema2_recovery_voice(v,origin,NULL))
     return !gh_audio_sample_at(s->registry,v->info.bank,3,sample,tail)&&sample->size==16&&tail->size>=16&&
            r606_ema2_recovery_voice(v,origin,sample->data);
@@ -6943,352 +6940,128 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (r204_3b7_room_voice(v, origin, NULL))
     return !gh_audio_sample_at(s->registry, 2, 13, sample, tail) && sample->size == 16 &&
            tail->size >= 16 && r204_3b7_room_voice(v, origin, sample->data);
-  if (em60_heavy22_pcm(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && em60_heavy22_pcm(v, origin, sample->data);
-  if (r303_em78_attack_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r303_em78_attack_voice(v, origin, sample->data);
-  if (r504_em60_ranged23_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r504_em60_ranged23_voice(v, origin, sample->data);
-  if (r602_em64_melee_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r602_em64_melee_voice(v,origin,sample->data);
-  if (em60_charge1a_pcm(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && em60_charge1a_pcm(v, origin, sample->data);
-  if (r504_em60_melee15_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r504_em60_melee15_voice(v, origin, sample->data);
+  {
+    static const finite_sequence_rule rules[] = {em60_heavy22_pcm,
+                                                 r303_em78_attack_voice,
+                                                 r504_em60_ranged23_voice,
+                                                 r602_em64_melee_voice,
+                                                 em60_charge1a_pcm,
+                                                 r504_em60_melee15_voice,
+                                                 NULL};
+    const finite_sequence_rule rule = first_sequence_rule(rules, v, origin);
+    if (rule)
+      return finite_sequence_pcm(s, v, sample, tail, origin, rule, issued);
+  }
   if (!origin && r803_surviving_front_voice(v, NULL))
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r803_surviving_front_voice(v, sample->data);
-  if(r204_md0_recovery_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r204_md0_recovery_voice(v,origin,sample->data);
-  if(r303_em78_wait_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r303_em78_wait_voice(v,origin,sample->data);
-  if(r206_rear_evade_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r206_rear_evade_voice(v,origin,sample->data);
-  if (r501_em17_wait_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r501_em17_wait_voice(v, origin, sample->data);
-  if(r501_em17_attack_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r501_em17_attack_voice(v,origin,sample->data);
+  {
+    static const finite_sequence_rule rules[] = {r204_md0_recovery_voice, r303_em78_wait_voice,
+                                                 r206_rear_evade_voice,   r501_em17_wait_voice,
+                                                 r501_em17_attack_voice,  NULL};
+    const finite_sequence_rule rule = first_sequence_rule(rules, v, origin);
+    if (rule)
+      return finite_sequence_pcm(s, v, sample, tail, origin, rule, issued);
+  }
   if (r804_hold54_voice(v, origin, NULL) || r804_player17_pcm_voice(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 &&
            (r804_hold54_voice(v, origin, sample->data) || r804_player17_pcm_voice(v, origin, sample->data));
   }
-  if (r804_attack17_core11c_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r804_attack17_core11c_voice(v, origin, sample->data);
-  }
-  if(r201_operator_recovery_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r201_operator_recovery_voice(v,origin,sample->data);
-  if (r201_wave_grab_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r201_wave_grab_voice(v, origin, sample->data);
-  if (r201_small_hurt_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r201_small_hurt_voice(v, origin, sample->data);
-  if (r201_guard_md1_attack_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r201_guard_md1_attack_voice(v, origin, sample->data);
-  if (r205_carrier_death_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r205_carrier_death_voice(v, origin, sample->data);
-  if (r205_carrier_small_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r205_carrier_small_voice(v, origin, sample->data);
-  if (r205_em1a_melee_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r205_em1a_melee_voice(v, origin, sample->data);
-  if (r205_em1a_shield_death_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r205_em1a_shield_death_voice(v, origin, sample->data);
-  if (r300_carrier_jump_death_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r300_carrier_jump_death_voice(v, origin, sample->data);
-  if (r300_carrier_attack_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r300_carrier_attack_voice(v, origin, sample->data);
-  if (r300_md23_death_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r300_md23_death_voice(v, origin, sample->data);
-  if(r804_weak_death_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r804_weak_death_voice(v,origin,sample->data);
-  if(r303_em78_death_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r303_em78_death_voice(v,origin,sample->data);
-  if(r304_guard20_entry_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r304_guard20_entry_voice(v,origin,sample->data);
-  if(r300_md23_wait_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r300_md23_wait_voice(v,origin,sample->data);
-  if (r205_em01_wait_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r205_em01_wait_voice(v, origin, sample->data);
-  if(r205_carrier_attack_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r205_carrier_attack_voice(v,origin,sample->data);
-  if (r203_em08_reverse44_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r203_em08_reverse44_voice(v, origin, sample->data);
-  if (r205_em1a_grab_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r205_em1a_grab_voice(v, origin, sample->data);
-  if (r205_carrier_recovery_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r205_carrier_recovery_voice(v, origin, sample->data);
-  if (r201_guard_recovery_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r201_guard_recovery_voice(v, origin, sample->data);
-  if (r703_em1f_recovery_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r703_em1f_recovery_voice(v, origin, sample->data);
+  {
+    static const finite_sequence_rule rules[] = {
+        r804_attack17_core11c_voice,   r201_operator_recovery_voice, r201_wave_grab_voice,
+        r201_small_hurt_voice,         r201_guard_md1_attack_voice,  r205_carrier_death_voice,
+        r205_carrier_small_voice,      r205_em1a_melee_voice,        r205_em1a_shield_death_voice,
+        r300_carrier_jump_death_voice, r300_carrier_attack_voice,    r300_md23_death_voice,
+        r804_weak_death_voice,         r303_em78_death_voice,        r304_guard20_entry_voice,
+        r300_md23_wait_voice,          r205_em01_wait_voice,         r205_carrier_attack_voice,
+        r203_em08_reverse44_voice,     r205_em1a_grab_voice,         r205_carrier_recovery_voice,
+        r201_guard_recovery_voice,     r703_em1f_recovery_voice,     NULL};
+    const finite_sequence_rule rule = first_sequence_rule(rules, v, origin);
+    if (rule)
+      return finite_sequence_pcm(s, v, sample, tail, origin, rule, issued);
   }
   if (r703_em1f_voice_claimed(v) || r703_em1f_melee_voice(v, origin, NULL)) {
     return r703_em1f_melee_voice(v, origin, NULL) &&
            !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
            sample->size == 16 && tail->size >= 16 && r703_em1f_melee_voice(v, origin, sample->data);
   }
-  if (r701_em26_entry_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r701_em26_entry_voice(v, origin, sample->data);
-  }
-  if (r701_em03_recovery_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r701_em03_recovery_voice(v, origin, sample->data);
-  }
-  if (r701_family_grab_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r701_family_grab_voice(v, origin, sample->data);
+  {
+    static const finite_sequence_rule rules[] = {r701_em26_entry_voice, r701_em03_recovery_voice,
+                                                 r701_family_grab_voice, NULL};
+    const finite_sequence_rule rule = first_sequence_rule(rules, v, origin);
+    if (rule)
+      return finite_sequence_pcm(s, v, sample, tail, origin, rule, issued);
   }
   if (r701_arrival_local40(v, origin, NULL)) {
     return !gh_audio_sample_at(s->registry, v->info.bank, 17, sample, tail) && sample->size == 16 &&
            tail->size >= 16 && r701_arrival_local40(v, origin, sample->data);
   }
-  if (r402_md0_recovery_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r402_md0_recovery_voice(v, origin, sample->data);
-  }
-  if (r402_md0_strike_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r402_md0_strike_voice(v, origin, sample->data);
-  }
-  if(r501_deck_combo_local_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r501_deck_combo_local_voice(v,origin,sample->data);
-  if(r501_deck_jump75_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r501_deck_jump75_voice(v,origin,sample->data);
-  if (r607_jump75_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r607_jump75_voice(v, origin, sample->data);
-  }
-  if (partner_rush_core_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && partner_rush_core_voice(v, origin, sample->data);
-  }
-  if (partner_attack_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && partner_attack_voice(v, origin, sample->data);
-  }
-  if(r607_3b7_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r607_3b7_voice(v,origin,sample->data);
-  if(r603_pair3e_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r603_pair3e_voice(v,origin,sample->data);
-  if (r603_recovery_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r603_recovery_voice(v, origin, sample->data);
-  }
-  if (r702_md2_turn_local17(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r702_md2_turn_local17(v,origin,sample->data);
-  if (r506_turn_local17(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r506_turn_local17(v, origin, sample->data);
-  }
-  if (mixed_melee_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && mixed_melee_voice(v, origin, sample->data);
-  }
-  if (r803_em1c_grab_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r803_em1c_grab_voice(v, origin, sample->data);
-  }
-  if(r506_death_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r506_death_voice(v,origin,sample->data);
-  if(r506_entry_room_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r506_entry_room_voice(v,origin,sample->data);
-  if (r506_family_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r506_family_voice(v, origin, sample->data);
-  }
-  if (r803_em44_melee_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r803_em44_melee_voice(v, origin, sample->data);
-  }
-  if (r804_locomotion_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r804_locomotion_voice(v, origin, sample->data);
-  }
-  if (r804_hold56_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r804_hold56_voice(v, origin, sample->data);
-  }
-  if (r804_melee_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r804_melee_voice(v, origin, sample->data);
-  }
-  if (r805_attack_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r805_attack_voice(v, origin, sample->data);
-  }
-  if (r805_entry_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r805_entry_voice(v, origin, sample->data);
+  {
+    static const finite_sequence_rule rules[] = {
+        r402_md0_recovery_voice, r402_md0_strike_voice, r501_deck_combo_local_voice,
+        r501_deck_jump75_voice,  r607_jump75_voice,     partner_rush_core_voice,
+        partner_attack_voice,    r607_3b7_voice,        r603_pair3e_voice,
+        r603_recovery_voice,     r702_md2_turn_local17, r506_turn_local17,
+        mixed_melee_voice,       r803_em1c_grab_voice,  r506_death_voice,
+        r506_entry_room_voice,   r506_family_voice,     r803_em44_melee_voice,
+        r804_locomotion_voice,   r804_hold56_voice,     r804_melee_voice,
+        r805_attack_voice,       r805_entry_voice,      NULL};
+    const finite_sequence_rule rule = first_sequence_rule(rules, v, origin);
+    if (rule)
+      return finite_sequence_pcm(s, v, sample, tail, origin, rule, issued);
   }
   if(r806_short_rear_walk_voice(v,origin,NULL))
     return !gh_audio_sample_at(s->registry,0,(int16_t)h(v->descriptor+4),sample,tail)&&
       sample->size==16&&tail->size>=16&&r806_short_rear_walk_voice(v,origin,sample->data);
-  if(r703_square_death_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r703_square_death_voice(v,origin,sample->data);
-  if(r600_em01_full_attack_voice(v,origin,NULL))
-    return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-      sample->size==16&&tail->size>=16&&r600_em01_full_attack_voice(v,origin,sample->data);
-  if (r600_reinforcement_jump_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r600_reinforcement_jump_voice(v, origin, sample->data);
+  {
+    static const finite_sequence_rule rules[] = {r703_square_death_voice,
+                                                 r600_em01_full_attack_voice,
+                                                 r600_reinforcement_jump_voice,
+                                                 r605_em11_attack_voice,
+                                                 r701_em26_attack_voice,
+                                                 r804_entry_voice,
+                                                 r702_arrival_voice,
+                                                 r702_ordinary_voice,
+                                                 r702_md2_melee_voice,
+                                                 r702_em24_melee_voice,
+                                                 r702_em09_wait_voice,
+                                                 r702_em24_wait_voice,
+                                                 r702_em25_melee_voice,
+                                                 r702_em01_family_voice,
+                                                 r803_em2c_grab_voice,
+                                                 r704_hold5e_voice,
+                                                 NULL};
+    const finite_sequence_rule rule = first_sequence_rule(rules, v, origin);
+    if (rule)
+      return finite_sequence_pcm(s, v, sample, tail, origin, rule, issued);
   }
-  if (r605_em11_attack_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r605_em11_attack_voice(v, origin, sample->data);
-  }
-  if (r701_em26_attack_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r701_em26_attack_voice(v, origin, sample->data);
-  }
-  if (r804_entry_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r804_entry_voice(v, origin, sample->data);
-  }
-  if (r702_arrival_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r702_arrival_voice(v, origin, sample->data);
-  }
-  if (r702_ordinary_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r702_ordinary_voice(v, origin, sample->data);
-  }
-  if (r702_md2_melee_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r702_md2_melee_voice(v, origin, sample->data);
-  }
-  if (r702_em24_melee_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r702_em24_melee_voice(v, origin, sample->data);
-  }
-  if (r702_em09_wait_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r702_em09_wait_voice(v, origin, sample->data);
-  }
-  if (r702_em24_wait_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r702_em24_wait_voice(v, origin, sample->data);
-  }
-  if (r702_em25_melee_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r702_em25_melee_voice(v, origin, sample->data);
-  }
-  if (r702_em01_family_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r702_em01_family_voice(v, origin, sample->data);
-  }
-  if (r803_em2c_grab_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r803_em2c_grab_voice(v, origin, sample->data);
-  }
-  if (r704_hold5e_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r704_hold5e_voice(v, origin, sample->data);
   if(r501_pl_long_voice(v,origin,NULL))
    return gh_audio_sample_at(s->registry,v->info.bank,h(v->descriptor+4),sample,tail)==GH_AUDIO_OK&&
     sample->size==16&&tail->size>=16&&r501_pl_long_voice(v,origin,sample->data);
-  if (r704_player_hold_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r704_player_hold_voice(v, origin, sample->data);
-  if (r704_core30_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r704_core30_voice(v, origin, sample->data);
+  {
+    static const finite_sequence_rule rules[] = {r704_player_hold_voice,
+                                                 r704_core30_voice,
+                                                 r704_literal_voice,
+                                                 r803_em2c_melee_voice,
+                                                 r802_md0_attack5_voice,
+                                                 r802_grab_voice,
+                                                 r802_recovery_voice,
+                                                 r803_recovery_voice,
+                                                 r607_recovery_voice,
+                                                 r400_strike_voice,
+                                                 r400_square_voice,
+                                                 r203_partner_air_voice,
+                                                 r203_em08_wait_voice,
+                                                 r203_shield_wait_voice,
+                                                 r400_death_voice,
+                                                 r400_recovery_voice,
+                                                 NULL};
+    const finite_sequence_rule rule = first_sequence_rule(rules, v, origin);
+    if (rule)
+      return finite_sequence_pcm(s, v, sample, tail, origin, rule, issued);
   }
-  if (r704_literal_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r704_literal_voice(v, origin, sample->data);
-  }
-  if (r803_em2c_melee_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r803_em2c_melee_voice(v, origin, sample->data);
-  }
-  if (r802_md0_attack5_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r802_md0_attack5_voice(v, origin, sample->data);
-  }
-  if (r802_grab_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r802_grab_voice(v, origin, sample->data);
-  }
-  if (r802_recovery_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r802_recovery_voice(v, origin, sample->data);
-  }
-  if (r803_recovery_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r803_recovery_voice(v, origin, sample->data);
-  }
-  if (r607_recovery_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r607_recovery_voice(v, origin, sample->data);
-  }
-  if (r400_strike_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r400_strike_voice(v, origin, sample->data);
-  }
-  if (r400_square_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r400_square_voice(v, origin, sample->data);
-  }
-  if (r203_partner_air_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r203_partner_air_voice(v, origin, sample->data);
-  if (r203_em08_wait_voice(v, origin, NULL))
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r203_em08_wait_voice(v, origin, sample->data);
-  if (r203_shield_wait_voice(v, origin, NULL)) {
-    return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-           sample->size == 16 && tail->size >= 16 && r203_shield_wait_voice(v, origin, sample->data);
-  }
- if (r400_death_voice(v, origin, NULL)) {
-   return !gh_audio_sample_at(s->registry, v->info.bank, (int16_t)h(v->descriptor + 4), sample, tail) &&
-          sample->size == 16 && tail->size >= 16 && r400_death_voice(v, origin, sample->data);
- }
- if(r400_recovery_voice(v,origin,NULL)){
-  return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(v->descriptor+4),sample,tail)&&
-   sample->size==16&&tail->size>=16&&r400_recovery_voice(v,origin,sample->data);
- }
  const uint8_t *p=v->descriptor;
  if(r203_shield_action_voice(v,origin,NULL)){
   return !gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(p+4),sample,tail)&&sample->size==16&&tail->size>=16&&
@@ -7535,9 +7308,7 @@ static int dograce_result_positioned_pcm(const gh_se_voice_engine *s, const stru
   unsigned n = v->info.program == 0x38 ? 2u : v->info.program == 0x36 ? 1u : 0u;
   const uint64_t hashes[3] = {UINT64_C(0x1cb0956d358ddbe3), UINT64_C(0x19d470b40e18f81b),
                               UINT64_C(0xf3e046e27c312c86)};
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   uint8_t current[48];
   gh_sound_span sample, tail;
   if (w(v->descriptor) != (uint32_t)(uint16_t)v->info.program << 16 || hash != hashes[n] ||
@@ -7562,9 +7333,7 @@ static int slot2_positioned_pcm(const gh_se_voice_engine *s, const struct voice 
       v->info.program != v->requested_program || w(v->descriptor) != ((uint32_t)v->info.program << 16 | 2u))
     return 0;
   const unsigned program = (unsigned)v->info.program;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   const uint64_t hashes[3] = {UINT64_C(0x60177828e64717fb), UINT64_C(0x03c467d9b5996b3c),
                               UINT64_C(0xb37e8fe070238021)};
   if (hash != hashes[program])
@@ -7610,9 +7379,7 @@ static int dograce_positioned_pcm(const gh_se_voice_engine *s, const struct voic
                               UINT64_C(0xb72c20d48fab4f17), 0,
                               UINT64_C(0x515fb70f73f59aad), UINT64_C(0x1374ab170859cf20)};
   const uint32_t offsets[6] = {0x1e9e0, 0, 0x83a0, 0, 0x26100, 0x27b70};
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   const char *path = NULL;
   uint8_t current[48];
   gh_sound_span sample, tail;
@@ -7712,7 +7479,7 @@ static int registered_finite_voice_profile(const gh_se_voice_engine *s,const str
  if(!v->registered_finite_voice||!finite_voice_owner(s,v,v->finite_resource,v->finite_resource_bytes))return 0;
  uint8_t descriptor[48];gh_sound_span sample,tail;
  return !gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,descriptor)&&
-    !memcmp(descriptor,v->descriptor,48)&&finite_voice_parameters(s,v,&sample,&tail,NULL)&&
+    !memcmp(descriptor,v->descriptor,48)&&finite_voice_parameters(s,v,&sample,&tail,NULL,NULL)&&
     sample.data==v->finite_sample&&tail.data==v->finite_sample_tail&&tail.size==v->finite_sample_tail_bytes&&
     !memcmp(sample.data,v->finite_sample_descriptor,16)&&
     (!sample_bytes||!memcmp(sample_bytes,v->finite_sample_descriptor,16));
@@ -7954,9 +7721,10 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
  /* Direct recovery voices share the local PCM layout. Some banks
   * use another envelope, so retain their existing specialized proof.
   * Capture only the layout that actually certified this voice. */
+ finite_sequence_rule issued=NULL;
  if (!origin && registered_wait_direct_birth(v) && registered_wait_direct_parameters(s, v, &sample, &tail))
    v->registered_wait_direct = 1;
- else if (!finite_voice_parameters(s, v, &sample, &tail, origin))
+ else if (!finite_voice_parameters(s, v, &sample, &tail, origin,&issued))
    return;
  FINITE_STAGE(6);
  if(r104_air_voice(v,origin,NULL))v->registered_r104_air=1;
@@ -7991,6 +7759,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
    v->r603_pair3e_handle = v->model->enemy_entry->handle;
  }
  v->registered_r504_melee15=(uint8_t)r504_em60_melee15_voice(v,origin,NULL);
+ v->issued_sequence_rule=issued;
  v->registered_finite_voice=1;v->finite_resource=resource;v->finite_resource_bytes=bytes;
  v->finite_sample=sample.data;v->finite_sample_tail=tail.data;v->finite_sample_tail_bytes=tail.size;
  memcpy(v->finite_sample_descriptor,sample.data,16);
@@ -11907,9 +11676,7 @@ static const sequence_clip *dograce_positioned_adx_clip(const gh_se_voice_engine
     return NULL;
   const char *path = NULL;
   uint8_t current[48];
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   if (hash != UINT64_C(0x39dd589ba7565189) || gh_audio_external_path(s->registry, 2, &path) ||
       strcmp(path, "se/r000.afs") || gh_audio_get_program(s->registry, 2, 3, 0, current) ||
       memcmp(current, v->descriptor, 48))

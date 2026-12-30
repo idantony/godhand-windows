@@ -54,9 +54,7 @@ static int r702_ordinary_voice(const struct voice *v, const gh_sequence_sound_pr
                      {3, 42, UINT64_C(0x64CA8CBB7BAD470A), {0x0u, 0x3e80u, 0x5fcb80ffu, 0x0u}},
                      {3, 43, UINT64_C(0x9F01F326298F134C), {0x2b80u, 0x3e80u, 0x5fcb80ffu, 0x0u}}};
   const uint8_t *d = v->descriptor;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ d[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(d);
   unsigned descriptor = 0;
   for (; descriptor < sizeof(descriptors) / sizeof(*descriptors); descriptor++)
     if (descriptors[descriptor].family == family && descriptors[descriptor].program == selected)

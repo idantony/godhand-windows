@@ -1427,21 +1427,15 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
       put(p + 0x16e8, word(p + 0x16e8) + 20);
     if (r700_em0d_melee19_receiver(enemy)) {
       if (half(p + 0x54a)) {
-        if (!(half(p + 0x3ac) & 0x12cu) && number(p + 0x760) <= 2.3561945f && number(p + 0x5a8) >= 1.0f) {
-          uint32_t draw;
-          if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
-            return stop(frontier, 0x31cfe0);
-          /*20CE78 selector2 uses the low four bits at rank2+,
-           *and five bits at rank1. The SEQ100 check above draws neither. */
-          if ((draw & (rank >= 2 ? 15u : 31u)) == 3u) {
-            counter_mode(p, 0xa, 0);
+        int selected;
+        gh_actor_motion_status status = original_cd00_step(
+            call, &enemy->entry, player, 0x19, rank, &enemy->entry.b.init->random, &selected, frontier);
+        if (status || selected) {
+          if (selected)
             call->reacted = 1;
-            call->phase = 5;
-            return GH_ACTOR_MOTION_OK;
-          }
+          return status;
         }
-        int selected = 0;
-        const gh_actor_motion_status status =
+        status =
             original_d140_step(call, enemy, &enemy->hitareas.units[0], player, rank, &selected, frontier);
         if (status)
           return status;
@@ -1464,19 +1458,14 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
       if (call->phase == 5)
         return GH_ACTOR_MOTION_OK;
     } else if (r700_em26_melee19_receiver(enemy)) {
-      /*431EB0[19-1]->20CE34 and432010[19-0C]->20CE78.
-       * The selector-two roll is low five bits at rank1, four at rank2+.
-       * CAC8/D398 selector0 and D140 selector0 consume no random value. */
-      if (p[0x17b9] && half(p + 0x54a) && !(half(p + 0x3ac) & 0x12cu) && number(p + 0x760) <= 2.3561945f &&
-          number(p + 0x5a8) >= 1.0f) {
-        uint32_t draw;
-        if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
-          return stop(frontier, 0x31cfe0);
-        if ((draw & (rank >= 2 ? 15u : 31u)) == 3u) {
-          counter_mode(p, 0xa, 0);
-          call->reacted = 1;
-          call->phase = 5;
-          return GH_ACTOR_MOTION_OK;
+      if (half(p + 0x54a)) {
+        int selected;
+        gh_actor_motion_status status = original_cd00_step(
+            call, &enemy->entry, player, 0x19, rank, &enemy->entry.b.init->random, &selected, frontier);
+        if (status || selected) {
+          if (selected)
+            call->reacted = 1;
+          return status;
         }
       }
       /*20C31C..20C364 sends runtime226 to0301 even with live HP;
@@ -1523,23 +1512,15 @@ static gh_actor_motion_status gh_r702_hit19(gh_enemy202_hit_call *call, gh_enemy
           (!(half(p + 0x3ac) & 0x100u)&&!native_retake) || p[0x17bc] > 2)
         return stop(frontier, 0x20bce8);
       if (native_retake) {
-        /* 432044 -> 20CE78. After CAC8 and D398 decline, selector
-         * two at rank one draws once at 20CEE8 if CD00 passes its
-         * face and rate tests. The unamplified Take already checked
-         * resistance, block, Heat, HP and SEQ. A miss continues to D140. */
-        if (p[0x17b9] == 2 && number(p + 0x760) <= 2.3561945f && number(p + 0x5a8) >= 1.0f) {
-          uint32_t draw;
-          if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
-            return stop(frontier, 0x31cfe0);
-          if ((draw & 31u) == 3) {
-            counter_mode(p, 0xa, 0);
+        int selected;
+        gh_actor_motion_status status = original_cd00_step(
+            call, &enemy->entry, player, 0x19, rank, &enemy->entry.b.init->random, &selected, frontier);
+        if (status || selected) {
+          if (selected)
             call->reacted = 1;
-            call->phase = 5;
-            return GH_ACTOR_MOTION_OK;
-          }
+          return status;
         }
-        int selected = 0;
-        gh_actor_motion_status status =
+        status =
             original_d140_step(call, enemy, &enemy->hitareas.units[0], player, rank, &selected, frontier);
         if (status)
           return status;

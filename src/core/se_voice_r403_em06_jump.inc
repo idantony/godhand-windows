@@ -57,9 +57,7 @@ static int r403_em06_jump_voice(const struct voice *v, const gh_sequence_sound_p
   while (n < sizeof(profiles) / sizeof(*profiles) &&
          (profiles[n].dep != (local ? dep : 0) || profiles[n].program != program))
     ++n;
-  uint64_t hash = UINT64_C(0xcbf29ce484222325);
-  for (unsigned i = 4; i < 48; i++)
-    hash = (hash ^ v->descriptor[i]) * UINT64_C(0x100000001b3);
+  const uint64_t hash = ses_program_fingerprint(v->descriptor);
   if (n == sizeof(profiles) / sizeof(*profiles) || hash != profiles[n].hash ||
       w(v->descriptor) != (program << 16 | (uint16_t)v->info.bank) ||
       (sample && memcmp(sample, profiles[n].pcm, 16)))
