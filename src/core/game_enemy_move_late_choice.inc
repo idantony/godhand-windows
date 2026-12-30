@@ -311,14 +311,8 @@ static gh_actor_motion_status advance_r700_native_buff_002457d0(gh_enemy202_move
     if (!(phase & 1u)) {
       const unsigned row = phase == 0 ? 0x23d8 : phase == 2 ? 0x23e0 : 0x2388;
       gh_actor_motion_call *call = &s->substate67_motion;
-      if (!call->active) {
-        gh_actor_motion_status st = gh_actor_motion_call_open_parameters_002a8578(
-            call, m, &m->b, word(a->entry.resource.bytes + row), word(a->entry.resource.bytes + row + 4), 0,
-            phase == 0 ? 3 : 0, 0, 1);
-        if (st)
-          return stop(s, call->frontier ? call->frontier : 0x2a8578, st);
-      }
-      gh_actor_motion_status st = gh_actor_motion_call_step_002a8578(call);
+      gh_actor_motion_status st = bind_enemy_pair_002a8578(call, m,
+          call->active ? NULL : a->entry.resource.bytes+row, 4, 0, phase==0?3:0, 0, 1);
       if (st)
         return stop(s, call->frontier ? call->frontier : 0x2a8578, st);
       *call = (gh_actor_motion_call){0};

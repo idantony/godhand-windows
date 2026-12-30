@@ -449,8 +449,12 @@ static gh_actor_motion_status advance_r203_arrival_wait_00241500(gh_enemy202_mov
  const size_t row=word(p+0x564)==0x208?0x1560:0x10a8;
  if(!s->substate67_stage){if(p[0x2f6]==2){put(p+0x600,0x42700000);p[0x2f6]=3;}s->substate67_stage=p[0x2f6]?SAMPLE:BIND;}
  if(s->substate67_stage==BIND){gh_actor_motion_call*c=&s->substate67_motion;
-  if(!c->active){gh_actor_motion_status e=gh_actor_motion_call_open_parameters_002a8578(c,m,&m->b,word(r->bytes+row),word(r->bytes+row+4),0,10,p[0x17c3]?2:0,1);if(e)return stop(s,c->frontier?c->frontier:0x2a8578,e);}
-  gh_actor_motion_status e=gh_actor_motion_call_step_002a8578(c);if(e)return stop(s,c->frontier?c->frontier:0x2a8578,e);p[0x2f6]=1;s->substate67_stage=SAMPLE;
+   gh_actor_motion_status e =
+       bind_enemy_pair_002a8578(c, m, c->active ? NULL : r->bytes + row, 4, 0, 10, p[0x17c3] ? 2 : 0, 1);
+   if (e)
+     return stop(s, c->frontier ? c->frontier : 0x2a8578, e);
+   p[0x2f6] = 1;
+   s->substate67_stage = SAMPLE;
  }
  if(s->substate67_stage==SAMPLE){const gh_actor_motion_invocation*c=&m->original_call;
   if(!c->complete||!c->release_previous||c->resource!=r->bytes||c->motion_offset!=word(r->bytes+row)||c->candidate_offset!=word(r->bytes+row+4)||c->start_frame_bits||c->blend_frames!=10||c->flags!=(p[0x17c3]?2u:0u))return stop(s,0x241500,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -549,13 +553,8 @@ static gh_actor_motion_status advance_r203_windup_00224a28(gh_enemy202_move *s,u
     if(s->substate67_stage==FINISH_OPEN){
         const unsigned row=s->substate67_phase==3?0x1e2c:0x96c;
         gh_actor_motion_call *call=&s->substate67_motion;
-        if(!call->active){
-            const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
-                motion,&motion->b,word(motion->b.resource+row),word(motion->b.resource+row+4),
-                0,3,p[0x17c3]?2:0,1);
-            if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
-        }
-        const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
+        const gh_actor_motion_status status=bind_enemy_pair_002a8578(call, motion,
+    call->active ? NULL : motion->b.resource+row, 4, 0, 3, p[0x17c3]?2:0, 1);
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         s->substate67_stage=FINISH_EFFECT;
     }
@@ -846,10 +845,8 @@ static gh_actor_motion_status advance_r203_far_attack_00225e30(gh_enemy202_move*
  }
  if(s->substate67_stage==BIND){
   gh_actor_motion_call*c=&s->substate67_motion;const uint8_t*r=e->entry.resource.bytes+s->reaction_resource_offset;
-  if(!c->active){gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(c,m,&m->b,
-    word(r),word(r+s->substate67_phase),0,10,p[0x17c3]?2:0,1);
-   if(status)return stop(s,c->frontier?c->frontier:0x2a8578,status);}
-  gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(c);if(status)return stop(s,c->frontier?c->frontier:0x2a8578,status);
+  gh_actor_motion_status status=bind_enemy_pair_002a8578(c, m,
+    c->active ? NULL : r, s->substate67_phase, 0, 10, p[0x17c3]?2:0, 1);if(status)return stop(s,c->frontier?c->frontier:0x2a8578,status);
   s->substate67_stage=WAIT;
  }
  if(s->substate67_stage==WAIT){uint32_t ticks;gh_actor_motion_status status=r203_far_wait(s,44,&ticks);if(status)return status;

@@ -88,14 +88,8 @@ static gh_actor_motion_status advance_r203_shield48_00233dd8(gh_enemy202_move *s
       return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
     const size_t row = s->reaction_resource_offset;
     gh_actor_motion_call *c = &s->substate67_motion;
-    if (!c->active) {
-      const gh_actor_motion_status z = gh_actor_motion_call_open_parameters_002a8578(
-          c, m, &m->b, word(m->b.resource + row), word(m->b.resource + row + (heat == 5 ? 8 : 4)), 0, 10,
-          2u * p[0x17c3], 1);
-      if (z)
-        return stop(s, c->frontier ? c->frontier : 0x2a8578, z);
-    }
-    const gh_actor_motion_status z = gh_actor_motion_call_step_002a8578(c);
+    const gh_actor_motion_status z = bind_enemy_pair_002a8578(c, m,
+        c->active ? NULL : m->b.resource+row, (heat==5?8:4), 0, 10, 2u*p[0x17c3], 1);
     if (z)
       return stop(s, c->frontier ? c->frontier : 0x2a8578, z);
     s->substate67_stage = WEAPON;

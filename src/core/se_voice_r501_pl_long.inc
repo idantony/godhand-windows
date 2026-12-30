@@ -52,19 +52,19 @@ static int r501_pl_long_parameters(const struct voice *v, const uint8_t *sample)
 }
 static int r501_pl_long_live(const struct voice *v, const uint8_t *data, size_t bytes)
 {
-  const gh_enemy_entry *e = v->r501_pl_long_entry;
+  const gh_enemy_entry *e = v->r501_pl_long.entry;
   const gh_actor_model *pl = v->model;
   void *same = NULL;
-  if (!e || !pl || !v->r501_pl_long_pools || !v->r501_pl_long_handle ||
-      gh_room_object_lookup(v->r501_pl_long_pools, v->r501_pl_long_handle, GH_ROOM_OBJECT_ENEMY, e,
+  if (!e || !pl || !v->r501_pl_long.pools || !v->r501_pl_long.handle ||
+      gh_room_object_lookup(v->r501_pl_long.pools, v->r501_pl_long.handle, GH_ROOM_OBJECT_ENEMY, e,
                             &same) ||
       same != &e->object)
     return 0;
   const gh_actor_model *owner = &e->initialize.model.model;
-  return e->handle == v->r501_pl_long_handle && e->b.pools == v->r501_pl_long_pools &&
+  return e->handle == v->r501_pl_long.handle && e->b.pools == v->r501_pl_long.pools &&
          owner->motion_owner && gh_r501_em17_resource(&owner->motion_owner->b) && pl->work == owner->work &&
          pl->native_identity == pl && pl->ready && pl->parts_ready &&
-         pl->root.bytes == v->r501_pl_long_root && pl->root.size >= GH_TITLE_PLAYER_BYTES &&
+         pl->root.bytes == v->r501_pl_long.root && pl->root.size >= GH_TITLE_PLAYER_BYTES &&
          pl->root.original_vtable214 == 0x41d220 && w(pl->root.bytes + 0x214) == 0x41d220 &&
          (w(pl->root.bytes + 0x2fc) >> 16) == 0x100 && data == e->resource.bytes &&
          bytes == e->resource.file_extent && v->finite_source_known &&
@@ -129,5 +129,5 @@ static int r501_pl_long_voice(const struct voice *v, const gh_sequence_sound_pro
 {
   if (!r501_pl_long_parameters(v, sample))
     return 0;
-  return v->registered_finite_voice ? v->r501_pl_long_entry != NULL : r501_pl_long_birth(v, o) != NULL;
+  return v->registered_finite_voice ? v->r501_pl_long.entry != NULL : r501_pl_long_birth(v, o) != NULL;
 }

@@ -28,13 +28,8 @@ static gh_actor_motion_status advance_r700_em0d_wait_00227bb0(gh_enemy202_move *
   }
   if (s->substate67_stage == BIND) {
     gh_actor_motion_call *call = &s->substate67_motion;
-    if (!call->active) {
-      const gh_actor_motion_status status = gh_actor_motion_call_open_parameters_002a8578(
-          call, m, &m->b, word(r->bytes + 0x1eac), word(r->bytes + 0x1eb0), 0, 0, 0, 1);
-      if (status)
-        return stop(s, call->frontier ? call->frontier : 0x2a8578, status);
-    }
-    const gh_actor_motion_status status = gh_actor_motion_call_step_002a8578(call);
+    const gh_actor_motion_status status = bind_enemy_pair_002a8578(call, m,
+        call->active ? NULL : r->bytes+0x1eac, 4, 0, 0, 0, 1);
     if (status)
       return stop(s, call->frontier ? call->frontier : 0x2a8578, status);
     p[0x2f6]++;

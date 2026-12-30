@@ -1,4 +1,5 @@
 #include "game_actor_motion_call.h"
+#include "game_enemy_motion_pair.h"
 #include "game_actor_motion_ik.h"
 #include "game_actor_sequence.h"
 #include "game_effect_release.h"
@@ -376,13 +377,31 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  /* ExplicitmodifiedSEQ release-list fixture insidealreadyloadedprivateDAT.
   * SourceISO untouched; one-1 skip, thenkind42(mode2), scalar570kind53(mode0). */
  uint8_t saved[56];memcpy(saved,data+seq,56);data[seq+0x14]=0x20;data[seq+0x15]=0;data[seq+0x16]=2;data[seq+0x17]=0;wr(data+seq+0x20,UINT32_MAX);wr(data+seq+0x2c,42);data[seq+0x36]=2;raw[0x570]=53;raw[0x571]=0;wr(raw+0x574,0);observer.block42=observer.block53=1;unsigned completed=observer.completed;
- C(!gh_actor_motion_call_open_parameters_002a8578(&call,&current,&bindings,motion,motion,0,10,0,1));C(gh_actor_motion_call_step_002a8578(&call)==GH_ACTOR_MOTION_UNSUPPORTED&&call.frontier==0x306200&&call.index==1&&current.complete&&current.sequence_valid&&observer.completed==completed&&raw[0x570]==53);
+ /* A nonadjacent candidate and two pauses in the previous release.
+  * The row is unavailable on resume. Only the original call may supply it. */
+ uint8_t pair[12] = {0};
+ wr(pair, (uint32_t)motion);
+ wr(pair + 4, UINT32_MAX);
+ wr(pair + 8, (uint32_t)motion);
+ call = (gh_actor_motion_call){0};
+ C(bind_enemy_pair_002a8578(&call, &current, pair, 8, 0, 10, 0, 1) == GH_ACTOR_MOTION_UNSUPPORTED &&
+   call.motion_offset == motion && call.candidate_offset == motion && call.frontier == 0x306200 &&
+   call.index == 1 && current.complete && current.sequence_valid && observer.completed == completed &&
+   raw[0x570] == 53);
  C(!current.original_call.complete);
  C(gh_actor_motion_call_open_002a8578(&call,&current,&bindings,motion,motion,0)==GH_ACTOR_MOTION_BUSY);wr(data+seq+0x2c,99);
- C(gh_actor_motion_call_step_002a8578(&call)==GH_ACTOR_MOTION_UNSUPPORTED&&call.stage==1&&call.pending_kind==53&&current.sequence_valid&&observer.completed==completed+1&&observer.kinds[completed]==42&&observer.modes[completed]==2);
+ C(bind_enemy_pair_002a8578(&call, &current, NULL, 0, 0, 0, 0, 0) == GH_ACTOR_MOTION_UNSUPPORTED &&
+   call.stage == 1 && call.pending_kind == 53 && current.sequence_valid &&
+   observer.completed == completed + 1 && observer.kinds[completed] == 42 &&
+   observer.modes[completed] == 2);
  C(!current.original_call.complete);
- raw[0x570]=88;wr(raw+0x574,2);C(!gh_actor_motion_call_step_002a8578(&call)&&call.complete&&current.complete&&!current.sequence_valid&&observer.completed==completed+2&&observer.kinds[completed+1]==53&&observer.modes[completed+1]==0&&raw[0x570]==255&&raw[0x571]==255&&rd(raw+0x574)==2);
- C(current.original_call.complete&&current.original_call.release_previous);
+ raw[0x570] = 88;
+ wr(raw + 0x574, 2);
+ C(!bind_enemy_pair_002a8578(&call, &current, NULL, 0, 0, 0, 0, 0) && call.complete && current.complete &&
+   !current.sequence_valid && observer.completed == completed + 2 && observer.kinds[completed + 1] == 53 &&
+   observer.modes[completed + 1] == 0 && raw[0x570] == 255 && raw[0x571] == 255 && rd(raw + 0x574) == 2);
+ C(current.original_call.complete && current.original_call.release_previous &&
+   current.original_call.blend_frames == 10);
  for(unsigned retry=0;retry<8;retry++){C(!gh_actor_motion_call_step_002a8578(&call));C(observer.completed==completed+2);}
  C(current.b.model==&model&&current.b.resource==data&&current.motion.offset==motion);memcpy(data+seq,saved,56);
  /* A direct constructor rebind, including the same-shaped pair, cannot

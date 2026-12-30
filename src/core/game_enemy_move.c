@@ -114,6 +114,7 @@
 #include "game_enemy_turn.h"
 #include "game_enemy_destination.h"
 #include "game_enemy_move.h"
+#include "game_enemy_motion_pair.h"
 #include "game_actor_motion_r101_md3_square_air.h"
 #include "game_actor_motion_r301_em70_square_air.h"
 #include "game_actor_motion_r301_em70_home.h"
@@ -11656,13 +11657,8 @@ static gh_actor_motion_status advance_r102_route_wait(gh_enemy202_move *s,uint8_
             return stop(s,cooldown?0x219d4c:0x21a434,GH_ACTOR_MOTION_BOUNDS);
         put(p+0x16d0,(word(p+0x16d0)&~0x8000u)|2u);
         gh_actor_motion_call *call=&s->substate67_motion;
-        if(!call->active){
-            const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
-                motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),
-                0,10,p[0x17c3]?2:0,1);
-            if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
-        }
-        const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
+        const gh_actor_motion_status status=bind_enemy_pair_002a8578(call, motion,
+            call->active ? NULL : resource->bytes+row, 4, 0, 10, p[0x17c3]?2:0, 1);
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         if(cooldown)put_half(p+0x568,150);
         ++p[0x2f6];
@@ -11973,13 +11969,8 @@ static gh_actor_motion_status advance_em0a_substate66_0023a950(gh_enemy202_move 
         if(r104&&call->active&&!gh_actor_motion_matches_pending_enemy_call(&enemy->entry,call,motion,
            row,row+delta,0,3,2u*p[0x17c3],1))
             return stop(s,0x23a950,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(!call->active){
-            gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
-                call,motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+delta),
-                0,3,p[0x17c3]?2:0,1);
-            if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
-        }
-        gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
+        gh_actor_motion_status status=bind_enemy_pair_002a8578(call, motion,
+    call->active ? NULL : resource->bytes+row, delta, 0, 3, p[0x17c3]?2:0, 1);
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         p[0x2f6]=1;
         s->substate67_stage=SAMPLE;
@@ -17273,14 +17264,8 @@ static gh_actor_motion_status advance_r500_appearance1a_00246698(gh_enemy202_mov
      if (e->resource.file_extent < row + 8)
        return stop(s, 0x246acc, GH_ACTOR_MOTION_BOUNDS);
      gh_actor_motion_call *call = &s->substate67_motion;
-     if (!call->active) {
-       gh_actor_motion_status x = gh_actor_motion_call_open_parameters_002a8578(
-           call, m, &m->b, word(e->resource.bytes + row), word(e->resource.bytes + row + 4), 0, 10,
-           p[0x17c3] ? 2 : 0, 0);
-       if (x)
-         return stop(s, call->frontier ? call->frontier : 0x2a8578, x);
-     }
-     gh_actor_motion_status x = gh_actor_motion_call_step_002a8578(call);
+     gh_actor_motion_status x = bind_enemy_pair_002a8578(call, m,
+    call->active ? NULL : e->resource.bytes+row, 4, 0, 10, p[0x17c3]?2:0, 0);
      if (x)
        return stop(s, call->frontier ? call->frontier : 0x2a8578, x);
      put(p + 0x5f0, 1);

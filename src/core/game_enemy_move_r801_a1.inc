@@ -102,9 +102,8 @@ static gh_actor_motion_status advance_r801_a1_00249960(gh_enemy202_move*s,uint8_
  if(!s->substate67_stage){if(word(p+0x2f4)!=0xa100u&&word(p+0x2f4)!=0x1a100u)return stop(s,0x249960,GH_ACTOR_MOTION_UNSUPPORTED);
   put(p+0x16d0,word(p+0x16d0)|0x30400u);if(!p[0x2f6]){p[0x1864]=0;s->substate67_stage=BIND;}else s->substate67_stage=ORBIT;
  }
- if(s->substate67_stage==BIND){gh_actor_motion_call*c=&s->substate67_motion;if(!c->active){
-  gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(c,m,&m->b,word(m->b.resource+0x3d34),word(m->b.resource+0x3d38),0,10,(uint16_t)(2u*p[0x17c3]),1);if(status)return stop(s,c->frontier?c->frontier:0x2a8578,status);}
-  gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(c);if(status)return stop(s,c->frontier?c->frontier:0x2a8578,status);
+ if(s->substate67_stage==BIND){gh_actor_motion_call*c=&s->substate67_motion;gh_actor_motion_status status=bind_enemy_pair_002a8578(c, m,
+    c->active ? NULL : m->b.resource+0x3d34, 4, 0, 10, (uint16_t)(2u*p[0x17c3]), 1);if(status)return stop(s,c->frontier?c->frontier:0x2a8578,status);
   if(word(p+0x748))return stop(s,0x281260,GH_ACTOR_MOTION_UNSUPPORTED);
   if(word(p+0x74c)||word(p+0x750))return stop(s,0x283170,GH_ACTOR_MOTION_UNSUPPORTED);
   put(p+0x16d0,word(p+0x16d0)&0xfcffffffu);++p[0x2f6];s->substate67_stage=ORBIT;

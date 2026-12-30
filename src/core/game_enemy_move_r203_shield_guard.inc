@@ -45,10 +45,8 @@ static gh_actor_motion_status advance_r203_shield_guard_00231300(gh_enemy202_mov
  if(s->substate67_stage==BIND){
   const size_t row=group==0?0x1218:group==2?0x1220:0x1228;const gh_object_view*r=&e->entry.resource;
   gh_actor_motion_call*c=&s->substate67_motion;
-  if(!c->active){const gh_actor_motion_status z=gh_actor_motion_call_open_parameters_002a8578(c,m,&m->b,
-    word(r->bytes+row),word(r->bytes+row+4),0,group==10?3:10,2u*p[0x17c3],1);
-   if(z)return stop(s,c->frontier?c->frontier:0x2a8578,z);}
-  const gh_actor_motion_status z=gh_actor_motion_call_step_002a8578(c);if(z)return stop(s,c->frontier?c->frontier:0x2a8578,z);
+  const gh_actor_motion_status z=bind_enemy_pair_002a8578(c, m,
+      c->active ? NULL : r->bytes+row, 4, 0, group==10?3:10, 2u*p[0x17c3], 1);if(z)return stop(s,c->frontier?c->frontier:0x2a8578,z);
   p[0x2f6]=(uint8_t)(group+1);if(group==0)p[0x2f7]=0;if(group==2)put(p+0x600,0x43960000u);
   s->substate67_stage=group==0?FACE:SAMPLE;
  }

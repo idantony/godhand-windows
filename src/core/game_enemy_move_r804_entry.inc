@@ -16,14 +16,8 @@ static gh_actor_motion_status advance_r804_entry_00247708(gh_enemy202_move *s, u
     s->substate67_stage = p[0x2f6] ? SAMPLE : BIND;
   if (s->substate67_stage == BIND) {
     gh_actor_motion_call *c = &s->substate67_motion;
-    if (!c->active) {
-      gh_actor_motion_status x = gh_actor_motion_call_open_parameters_002a8578(
-          c, m, &m->b, word(m->b.resource + 0x2148), word(m->b.resource + 0x214c), 0, 0,
-          (uint16_t)(2u * p[0x17c3]), 1);
-      if (x)
-        return stop(s, c->frontier ? c->frontier : 0x2a8578, x);
-    }
-    gh_actor_motion_status x = gh_actor_motion_call_step_002a8578(c);
+    gh_actor_motion_status x = bind_enemy_pair_002a8578(c, m,
+        c->active ? NULL : m->b.resource+0x2148, 4, 0, 0, (uint16_t)(2u*p[0x17c3]), 1);
     if (x)
       return stop(s, c->frontier ? c->frontier : 0x2a8578, x);
     ++p[0x2f6];

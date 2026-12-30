@@ -198,18 +198,18 @@ static int r704_player_hold_parameters(const struct voice *v, const uint8_t *sam
 }
 static int r704_player_hold_sound_live(const struct voice *v, const uint8_t *data, size_t bytes)
 {
-  const gh_enemy_entry *e = v->r704_player_hold_entry;
+  const gh_enemy_entry *e = v->r704_player_hold.entry;
   const gh_actor_model *model = v->model;
   void *registered = NULL;
-  if (!e || !v->r704_player_hold_pools || !v->r704_player_hold_handle || !model ||
-      gh_room_object_lookup(v->r704_player_hold_pools, v->r704_player_hold_handle, GH_ROOM_OBJECT_ENEMY, e,
+  if (!e || !v->r704_player_hold.pools || !v->r704_player_hold.handle || !model ||
+      gh_room_object_lookup(v->r704_player_hold.pools, v->r704_player_hold.handle, GH_ROOM_OBJECT_ENEMY, e,
                             &registered) ||
       registered != &e->object)
     return 0;
-  return e->handle == v->r704_player_hold_handle && e->b.pools == v->r704_player_hold_pools &&
+  return e->handle == v->r704_player_hold.handle && e->b.pools == v->r704_player_hold.pools &&
          (gh_em65_lender(e, model->work)||gh_r200_em1a_pair_lender(&e->initialize.model.model)||
           gh_r602_em64_hold_lender(e,model->work)) && model->native_identity == model && model->ready &&
-         model->parts_ready && model->root.bytes == v->r704_player_hold_root &&
+         model->parts_ready && model->root.bytes == v->r704_player_hold.root &&
          model->root.size >= GH_TITLE_PLAYER_BYTES && model->root.original_vtable214 == 0x41d220 &&
          w(model->root.bytes + 0x214) == 0x41d220 && (w(model->root.bytes + 0x2fc) >> 16) == 0x100 &&
          data == e->resource.bytes && bytes == e->resource.file_extent && v->finite_source_known &&
@@ -298,6 +298,6 @@ static int r704_player_hold_voice(const struct voice *v, const gh_sequence_sound
 {
   if (!r704_player_hold_parameters(v, sample))
     return 0;
-  return v->registered_finite_voice ? v->r704_player_hold_entry != NULL
+  return v->registered_finite_voice ? v->r704_player_hold.entry != NULL
                                     : r704_player_hold_sound_birth(v, o) != NULL;
 }

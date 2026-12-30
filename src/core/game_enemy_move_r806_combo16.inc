@@ -61,8 +61,8 @@ static gh_actor_motion_status advance_r806_combo16_0021fd50(gh_enemy202_move*s,u
  }
  if(s->substate67_stage==BIND){
   gh_actor_motion_call*c=&s->substate67_motion;const unsigned row=0x2a00+4u*s->substate67_phase,alt=row==0x2c60?8:(word(p+0x16d4)&0x04000000u)?8:4;
-  if(!c->active){gh_actor_motion_status x=gh_actor_motion_call_open_parameters_002a8578(c,m,&m->b,word(m->b.resource+row),word(m->b.resource+row+alt),0,3,(uint16_t)(2u*p[0x17c3]),1);if(x)return stop(s,c->frontier?c->frontier:0x2a8578,x);}
-  gh_actor_motion_status x=gh_actor_motion_call_step_002a8578(c);if(x)return stop(s,c->frontier?c->frontier:0x2a8578,x);
+  gh_actor_motion_status x=bind_enemy_pair_002a8578(c, m,
+      c->active ? NULL : m->b.resource+row, alt, 0, 3, (uint16_t)(2u*p[0x17c3]), 1);if(x)return stop(s,c->frontier?c->frontier:0x2a8578,x);
   ++p[0x2f6];if(p[0x2f6]==1)put(p+0x600,word(p+0x104));s->substate67_stage=TURN;
  }
  if(s->substate67_stage==TURN){

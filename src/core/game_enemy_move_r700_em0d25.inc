@@ -97,14 +97,8 @@ static gh_actor_motion_status advance_r700_em0d25_002276b0(gh_enemy202_move *s, 
     const unsigned rows[] = {0x1f10, 0x1f18, 0x1f2c, 0x1f24, 0x1f34};
     const unsigned row = rows[original / 2];
     gh_actor_motion_call *c = &s->substate67_motion;
-    if (!c->active) {
-      gh_actor_motion_status e = gh_actor_motion_call_open_parameters_002a8578(
-          c, m, &m->b, word(r + row), word(r + row + 4), 0, (original == 2 || original == 8) ? 3 : 10,
-          2u * p[0x17c3], 1);
-      if (e)
-        return stop(s, c->frontier ? c->frontier : 0x2a8578, e);
-    }
-    gh_actor_motion_status e = gh_actor_motion_call_step_002a8578(c);
+    gh_actor_motion_status e = bind_enemy_pair_002a8578(c, m,
+        c->active ? NULL : r+row, 4, 0, (original==2||original==8)?3:10, 2u*p[0x17c3], 1);
     if (e)
       return stop(s, c->frontier ? c->frontier : 0x2a8578, e);
     if (original == 2 || original == 8)

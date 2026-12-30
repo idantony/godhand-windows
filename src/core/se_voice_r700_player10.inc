@@ -60,7 +60,7 @@ static int r700_player10_pcm_voice(const struct voice *v, const gh_sequence_soun
 {
   if (!r700_player10_pcm_parameters(v, sample))
     return 0;
-  return v->registered_finite_voice ? (v->r804_player17_entry && v->model &&
-                                       gh_r700_hold53_lender(v->r804_player17_entry, v->model->work))
+  return v->registered_finite_voice ? (v->r804_player17.entry && v->model &&
+                                       gh_r700_hold53_lender(v->r804_player17.entry, v->model->work))
                                     : r700_player10_sound_birth(v, o) != NULL;
 }

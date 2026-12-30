@@ -278,17 +278,17 @@ static int em0f_player0c_sequence_voice(const struct voice *v, const gh_sequence
  * player's next C1. It never borrows the enemy-model-only finite route. */
 static int em0f_player0c_sound_live(const struct voice *v, const uint8_t *data, size_t bytes)
 {
-  const gh_enemy_entry *e = v ? v->em0f_player0c_entry : NULL;
+  const gh_enemy_entry *e = v ? v->em0f_player0c.entry : NULL;
   const gh_actor_model *m = v ? v->model : NULL;
   void *registered = NULL;
   if (!e || !m || !v->source_owner || v->direct_request || v->part_index != -1 || !m->work ||
       (m->work->room != 0x101 && m->work->room != 0x301 && m->work->room != 0x700 && m->work->room != 0x701) || m->native_identity != m || !m->ready ||
-      !m->parts_ready || m->enemy_entry || !m->root.bytes || m->root.bytes != v->em0f_player0c_root ||
+      !m->parts_ready || m->enemy_entry || !m->root.bytes || m->root.bytes != v->em0f_player0c.root ||
       m->root.size < GH_TITLE_PLAYER_BYTES || m->root.original_vtable214 != 0x41d220 ||
       w(m->root.bytes + 0x214) != 0x41d220 || (w(m->root.bytes + 0x2fc) >> 16) != 0x100 ||
-      !v->em0f_player0c_pools || !v->em0f_player0c_handle || e->b.pools != v->em0f_player0c_pools ||
-      e->handle != v->em0f_player0c_handle ||
-      gh_room_object_lookup(v->em0f_player0c_pools, v->em0f_player0c_handle, GH_ROOM_OBJECT_ENEMY, e,
+      !v->em0f_player0c.pools || !v->em0f_player0c.handle || e->b.pools != v->em0f_player0c.pools ||
+      e->handle != v->em0f_player0c.handle ||
+      gh_room_object_lookup(v->em0f_player0c.pools, v->em0f_player0c.handle, GH_ROOM_OBJECT_ENEMY, e,
                             &registered) ||
       registered != &e->object || !gh_r701_em26_pair_lender(e, m->work) || data != e->resource.bytes ||
       bytes != e->resource.file_extent || !e->resource.file_extent_known || bytes > e->resource.size ||

@@ -38,7 +38,7 @@ static int r700_em0f1a_sequence_voice(const struct voice *v, const gh_sequence_s
       (sample && memcmp(sample, profiles[i].pcm, 16)))
     return 0;
   if (v->registered_finite_voice)
-    return v->em0f_player0c_entry && gh_r700_em0f64_lender(v->em0f_player0c_entry, model->work);
+    return v->em0f_player0c.entry && gh_r700_em0f64_lender(v->em0f_player0c.entry, model->work);
   if (!gh_r700_em0f64_player_bound(m) || !o || v->request_key != &m->pending_sound || o->model != model ||
       o->resource != m->b.resource || o->sequence_offset != m->sequence_offset || o->source_bank ||
       o->bank || o->source_flags || o->variations || o->source_program != (int16_t)base ||

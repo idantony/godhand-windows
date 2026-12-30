@@ -116,14 +116,8 @@ static gh_actor_motion_status advance_r700_native19_0025b158(gh_enemy202_move *s
   }
   if (s->state1_phase == 200) {
     gh_actor_motion_call *call = &s->substate67_motion;
-    if (!call->active) {
-      gh_actor_motion_status st = gh_actor_motion_call_open_parameters_002a8578(
-          call, m, &m->b, word(a->entry.resource.bytes + 0x2374), word(a->entry.resource.bytes + 0x2378), 0,
-          0, 0, 1);
-      if (st)
-        return stop(s, call->frontier ? call->frontier : 0x2a8578, st);
-    }
-    gh_actor_motion_status st = gh_actor_motion_call_step_002a8578(call);
+    gh_actor_motion_status st = bind_enemy_pair_002a8578(call, m,
+        call->active ? NULL : a->entry.resource.bytes+0x2374, 4, 0, 0, 0, 1);
     if (st)
       return stop(s, call->frontier ? call->frontier : 0x2a8578, st);
     *call = (gh_actor_motion_call){0};

@@ -14,13 +14,8 @@ static gh_actor_motion_status r408_bridge_arrival_wait(gh_enemy202_move *s, uint
   if (s->substate67_stage == 110) {
     put(p + 0x16d0, (word(p + 0x16d0) | 2u) & ~0x8000u);
     gh_actor_motion_call *call = &s->substate67_motion;
-    if (!call->active) {
-      gh_actor_motion_status z = gh_actor_motion_call_open_parameters_002a8578(
-          call, m, &m->b, word(m->b.resource + idle_row), word(m->b.resource + idle_row+4), 0, 10, 0, 1);
-      if (z)
-        return stop(s, call->frontier ? call->frontier : 0x2a8578, z);
-    }
-    gh_actor_motion_status z = gh_actor_motion_call_step_002a8578(call);
+    gh_actor_motion_status z = bind_enemy_pair_002a8578(call, m,
+        call->active ? NULL : m->b.resource+idle_row, 4, 0, 10, 0, 1);
     if (z)
       return stop(s, call->frontier ? call->frontier : 0x2a8578, z);
     put_half(p + 0x568, 150);

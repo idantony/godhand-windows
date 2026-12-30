@@ -1,3 +1,4 @@
+#include "game_enemy_motion_pair.h"
 /* Original2477F0 is a persistent entrance wait, not an animation-ended AI
  * choice. The room/event changes the selector separately. */
 static gh_actor_motion_status advance_r401_wait_002477f0(gh_enemy202_move *s,uint8_t *p)
@@ -10,10 +11,8 @@ static gh_actor_motion_status advance_r401_wait_002477f0(gh_enemy202_move *s,uin
  put(p+0x54c,0x40400000u);put(p+0x16d0,word(p+0x16d0)|0x20000u);
  if(!s->substate67_stage)s->substate67_stage=p[0x2f6]?SAMPLE:BIND;
  if(s->substate67_stage==BIND){gh_actor_motion_call *c=&s->substate67_motion;
-  if(!c->active){gh_actor_motion_status x=gh_actor_motion_call_open_parameters_002a8578(c,m,&m->b,
-    word(m->b.resource+0x23f8),word(m->b.resource+0x23fc),0,0,(uint16_t)(2u*p[0x17c3]),1);
-   if(x)return stop(s,c->frontier?c->frontier:0x2a8578,x);}
-  gh_actor_motion_status x=gh_actor_motion_call_step_002a8578(c);
+  gh_actor_motion_status x=bind_enemy_pair_002a8578(c, m,
+      c->active ? NULL : m->b.resource+0x23f8, 4, 0, 0, (uint16_t)(2u*p[0x17c3]), 1);
   if(x)return stop(s,c->frontier?c->frontier:0x2a8578,x);
   ++p[0x2f6];s->substate67_stage=SAMPLE;
  }

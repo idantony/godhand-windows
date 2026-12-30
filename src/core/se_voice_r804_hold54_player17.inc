@@ -75,21 +75,21 @@ static int r804_hold54_voice(const struct voice *v, const gh_sequence_sound_proo
  * captured entry. No later C1 replacement can renew a resource generation. */
 static int r804_player17_sound_live(const struct voice *v, const uint8_t *data, size_t bytes)
 {
-  const gh_enemy_entry *e = v->r804_player17_entry;
+  const gh_enemy_entry *e = v->r804_player17.entry;
   void *object = NULL;
   const gh_actor_model *model = v->model;
-  if (!e || !v->r804_player17_pools || !v->r804_player17_handle || !model || !v->source_owner ||
+  if (!e || !v->r804_player17.pools || !v->r804_player17.handle || !model || !v->source_owner ||
       v->part_index != -1 || v->requested_bank ||
       (v->info.bank && !(v->info.bank == 3 &&
        ((v->info.program==9&&v->requested_program==0xd1)||
         (v->info.program==26&&v->requested_program==0xe2&&gh_r700_hold53_lender(e,model->work))))) ||
-      gh_room_object_lookup(v->r804_player17_pools, v->r804_player17_handle, GH_ROOM_OBJECT_ENEMY, e,
+      gh_room_object_lookup(v->r804_player17.pools, v->r804_player17.handle, GH_ROOM_OBJECT_ENEMY, e,
                             &object))
     return 0;
-  if (object != &e->object || e->handle != v->r804_player17_handle ||
-      e->b.pools != v->r804_player17_pools || (!gh_em79_lender(e,model->work)&&!gh_r700_hold53_lender(e,model->work)) ||
+  if (object != &e->object || e->handle != v->r804_player17.handle ||
+      e->b.pools != v->r804_player17.pools || (!gh_em79_lender(e,model->work)&&!gh_r700_hold53_lender(e,model->work)) ||
       model->native_identity != model || !model->ready || !model->parts_ready ||
-      model->root.bytes != v->r804_player17_root || model->root.size < GH_TITLE_PLAYER_BYTES ||
+      model->root.bytes != v->r804_player17.root || model->root.size < GH_TITLE_PLAYER_BYTES ||
       model->root.original_vtable214 != 0x41d220 || w(model->root.bytes + 0x214) != 0x41d220 ||
       w(model->root.bytes + 0x2fc) >> 16 != 0x100 || data != e->resource.bytes ||
       bytes != e->resource.file_extent || !v->finite_source_known ||
@@ -170,6 +170,6 @@ static int r804_player17_pcm_voice(const struct voice *v, const gh_sequence_soun
   if (program != 0x10 && program != 0x121 && program != 0x123 && program != 0x50 && program != 0x17 &&
       program != 0x4a)
     return 0;
-  return v->registered_finite_voice ? v->r804_player17_entry != NULL
+  return v->registered_finite_voice ? v->r804_player17.entry != NULL
                                     : r804_player17_sound_birth(v, o) != NULL;
 }

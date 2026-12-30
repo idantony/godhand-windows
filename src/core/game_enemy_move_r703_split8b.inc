@@ -205,14 +205,8 @@ static gh_actor_motion_status advance_r703_split_00245a18(gh_enemy202_move *s, u
   }
   if (s->substate67_stage == IDLE) {
     gh_actor_motion_call *call = &s->substate67_motion;
-    if (!call->active) {
-      gh_actor_motion_status st = gh_actor_motion_call_open_parameters_002a8578(
-          call, r->motion, &r->motion->b, word(e->resource.bytes + 0x3418),
-          word(e->resource.bytes + 0x341c), 0, 3, 0, 1);
-      if (st)
-        return stop(s, call->frontier ? call->frontier : 0x2a8578, st);
-    }
-    gh_actor_motion_status st = gh_actor_motion_call_step_002a8578(call);
+    gh_actor_motion_status st = bind_enemy_pair_002a8578(call, r->motion,
+        call->active ? NULL : e->resource.bytes+0x3418, 4, 0, 3, 0, 1);
     if (st)
       return stop(s, call->frontier ? call->frontier : 0x2a8578, st);
     s->substate67_stage = ROTATE;

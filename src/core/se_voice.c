@@ -122,6 +122,15 @@
 struct voice;
 typedef int (*finite_sequence_rule)(const struct voice *,const gh_sequence_sound_proof *,const uint8_t *);
 
+/* A player's sound can outlive the grab that lent the motion.
+ * Keep one independent receipt per producer across deferred playback. */
+typedef struct {
+  const gh_enemy_entry *entry;
+  gh_room_pools *pools;
+  uint32_t handle;
+  const uint8_t *root;
+} borrowed_voice_source;
+
 struct voice {
  gh_audio_token room_token;
  uint16_t room_origin;
@@ -211,14 +220,7 @@ struct voice {
  uint8_t registered_r700_em0f_44;uint32_t r700_em0f_44_handle;
  uint8_t registered_r700_em0f_grenade;uint32_t r700_em0f_grenade_handle;
  uint8_t registered_em24_0d;uint32_t r700_em24_0d_handle;
- const gh_enemy_entry *em0f_player0c_entry;gh_room_pools *em0f_player0c_pools;
- uint32_t em0f_player0c_handle;const uint8_t *em0f_player0c_root;
- const gh_enemy_entry *r501_pl_long_entry;gh_room_pools *r501_pl_long_pools;
- uint32_t r501_pl_long_handle;const uint8_t *r501_pl_long_root;
- const gh_enemy_entry *r704_player_hold_entry;gh_room_pools *r704_player_hold_pools;
- uint32_t r704_player_hold_handle;const uint8_t *r704_player_hold_root;
- const gh_enemy_entry *r804_player17_entry;gh_room_pools *r804_player17_pools;
- uint32_t r804_player17_handle;const uint8_t *r804_player17_root;
+ borrowed_voice_source em0f_player0c, r501_pl_long, r704_player_hold, r804_player17;
  uint8_t registered_r801_wait, registered_boss_step, registered_r801_a9, registered_r801_positioned,
      registered_dograce_positioned, registered_dograce_result, registered_slot2_positioned,
      registered_r301_positioned, registered_r301_ball, registered_r801_ac_core, registered_r801_aaab_core;
@@ -4741,11 +4743,18 @@ static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
            same_finite_source(&v->finite_source,&e->resource.source)&&v->finite_source.owner &&
            !gh_game_objects_validate_source(v->finite_source.owner, &v->finite_source, data, bytes);
   }
- if(v->em0f_player0c_entry)return em0f_player0c_sound_live(v,data,bytes)&&gh_audio_startup_ready(s->registry,0,0,0);
- if(v->r501_pl_long_entry)return r501_pl_long_live(v,data,bytes)&&gh_audio_startup_ready(s->registry,0,0,0);
- if(v->r704_player_hold_entry)return r704_player_hold_sound_live(v,data,bytes)&&gh_audio_startup_ready(s->registry,0,0,0);
- if(v->r804_player17_entry)return r804_player17_sound_live(v,data,bytes)&&gh_audio_startup_ready(s->registry,0,0,0);
- if(v->finite_source_known&&v->finite_source.kind==0x350){const gh_om_object*o=om350_voice_live(v);return o&&data==o->resource.bytes&&bytes==o->resource.file_extent;}
+  if (v->em0f_player0c.entry)
+    return em0f_player0c_sound_live(v, data, bytes) && gh_audio_startup_ready(s->registry, 0, 0, 0);
+  if (v->r501_pl_long.entry)
+    return r501_pl_long_live(v, data, bytes) && gh_audio_startup_ready(s->registry, 0, 0, 0);
+  if (v->r704_player_hold.entry)
+    return r704_player_hold_sound_live(v, data, bytes) && gh_audio_startup_ready(s->registry, 0, 0, 0);
+  if (v->r804_player17.entry)
+    return r804_player17_sound_live(v, data, bytes) && gh_audio_startup_ready(s->registry, 0, 0, 0);
+  if (v->finite_source_known && v->finite_source.kind == 0x350) {
+    const gh_om_object *o = om350_voice_live(v);
+    return o && data == o->resource.bytes && bytes == o->resource.file_extent;
+  }
  if(v->requested_bank==2&&v->requested_program==0xc8&&v->object_factory)
   return r305_bark_live(v,data,bytes);
  if(!v->source_owner||(v->part_index!=-1&&
@@ -7519,6 +7528,23 @@ static int registered_sixb_cue(const struct voice *v)
  return m&&a&&!h(a+0x424)&&m->b.model==v->model&&
     gh_actor_motion_bound_transform_recovery(m);
 }
+/* A retry may only reuse the original lender and resource generation.
+ * Validate before writing either the receipt or the output slice. */
+static int capture_borrowed_voice_source(struct voice *v, borrowed_voice_source *source,
+                                         const gh_enemy_entry *lender, const uint8_t **resource,
+                                         size_t *bytes)
+{
+  if ((source->entry && (source->entry != lender || source->handle != lender->handle)) ||
+      (v->finite_source_known && !same_finite_source(&v->finite_source, &lender->resource.source)))
+    return 0;
+  *source = (borrowed_voice_source){lender, lender->b.pools, lender->handle, v->model->root.bytes};
+  v->finite_source = lender->resource.source;
+  v->finite_source_known = 1;
+  *resource = lender->resource.bytes;
+  *bytes = lender->resource.file_extent;
+  return 1;
+}
+
 static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_sequence_sound_proof *origin)
 {
  /* A8 local26 is AFD0, not internal PCM sample0. */
@@ -7553,58 +7579,17 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
  }else if(v->registered_r101_em0f_local&&r101_em0f_local_live(v)){
    resource=v->finite_resource;bytes=v->finite_resource_bytes;
  }else if (em0f_borrow) {
-   if ((v->em0f_player0c_entry &&
-        (v->em0f_player0c_entry != em0f_borrow || v->em0f_player0c_handle != em0f_borrow->handle)) ||
-       (v->finite_source_known && !same_finite_source(&v->finite_source, &em0f_borrow->resource.source)))
+   if (!capture_borrowed_voice_source(v, &v->em0f_player0c, em0f_borrow, &resource, &bytes))
      return;
-   v->em0f_player0c_entry = em0f_borrow;
-   v->em0f_player0c_pools = em0f_borrow->b.pools;
-   v->em0f_player0c_handle = em0f_borrow->handle;
-   v->em0f_player0c_root = v->model->root.bytes;
-   v->finite_source = em0f_borrow->resource.source;
-   v->finite_source_known = 1;
-   resource = em0f_borrow->resource.bytes;
-   bytes = em0f_borrow->resource.file_extent;
  } else if (r501_borrow) {
-   if ((v->r501_pl_long_entry &&
-        (v->r501_pl_long_entry != r501_borrow || v->r501_pl_long_handle != r501_borrow->handle)) ||
-       (v->finite_source_known && !same_finite_source(&v->finite_source, &r501_borrow->resource.source)))
+   if (!capture_borrowed_voice_source(v, &v->r501_pl_long, r501_borrow, &resource, &bytes))
      return;
-   v->r501_pl_long_entry = r501_borrow;
-   v->r501_pl_long_pools = r501_borrow->b.pools;
-   v->r501_pl_long_handle = r501_borrow->handle;
-   v->r501_pl_long_root = v->model->root.bytes;
-   v->finite_source = r501_borrow->resource.source;
-   v->finite_source_known = 1;
-   resource = r501_borrow->resource.bytes;
-   bytes = r501_borrow->resource.file_extent;
  } else if (r704_borrow) {
-   if ((v->r704_player_hold_entry &&
-        (v->r704_player_hold_entry != r704_borrow || v->r704_player_hold_handle != r704_borrow->handle)) ||
-       (v->finite_source_known && !same_finite_source(&v->finite_source, &r704_borrow->resource.source)))
+   if (!capture_borrowed_voice_source(v, &v->r704_player_hold, r704_borrow, &resource, &bytes))
      return;
-   v->r704_player_hold_entry = r704_borrow;
-   v->r704_player_hold_pools = r704_borrow->b.pools;
-   v->r704_player_hold_handle = r704_borrow->handle;
-   v->r704_player_hold_root = v->model->root.bytes;
-   v->finite_source = r704_borrow->resource.source;
-   v->finite_source_known = 1;
-   resource = r704_borrow->resource.bytes;
-   bytes = r704_borrow->resource.file_extent;
  } else if (r804_borrow) {
-   if (v->r804_player17_entry &&
-       (v->r804_player17_entry != r804_borrow || v->r804_player17_handle != r804_borrow->handle))
+   if (!capture_borrowed_voice_source(v, &v->r804_player17, r804_borrow, &resource, &bytes))
      return;
-   if (v->finite_source_known && !same_finite_source(&v->finite_source, &r804_borrow->resource.source))
-     return;
-   v->r804_player17_entry = r804_borrow;
-   v->r804_player17_pools = r804_borrow->b.pools;
-   v->r804_player17_handle = r804_borrow->handle;
-   v->r804_player17_root = v->model->root.bytes;
-   v->finite_source = r804_borrow->resource.source;
-   v->finite_source_known = 1;
-   resource = r804_borrow->resource.bytes;
-   bytes = r804_borrow->resource.file_extent;
  } else if (origin && om350_sequence_origin(v, origin)) {
    const gh_om_object *o = om350_voice_live(v);
    if (!o)
@@ -10024,11 +10009,11 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     !candidate->requested_bank&&candidate->requested_program==0xd1&&bank==3&&program==9;
  if(devil_hold_voice&&(w(p)!=0x00090003u||w(p+4)!=0x000f0009u||
     w(p+8)!=0x55u||w(p+12)!=0x00210000u))return PCM_UNSUPPORTED();
- const int r804_hold17_language=candidate->r804_player17_entry&&candidate->requested_program==0xd1&&
+ const int r804_hold17_language=candidate->r804_player17.entry&&candidate->requested_program==0xd1&&
     r804_player17_sound_live(candidate,candidate->finite_resource,candidate->finite_resource_bytes);
  const int r700_em0f1a_language =
-     candidate->em0f_player0c_entry && candidate->requested_program == 0xd1 &&
-     gh_r700_em0f64_lender(candidate->em0f_player0c_entry, candidate->model->work) &&
+     candidate->em0f_player0c.entry && candidate->requested_program == 0xd1 &&
+     gh_r700_em0f64_lender(candidate->em0f_player0c.entry, candidate->model->work) &&
      em0f_player0c_sound_live(candidate, candidate->finite_resource, candidate->finite_resource_bytes);
  const int hurt_program_nine = program == 9 && (boss_throw || boss_deflect_reaction || devil_hold_voice ||
                                                 r804_hold17_language || r700_em0f1a_language);
@@ -12799,9 +12784,9 @@ gh_voice_status gh_se_voice_update_ts_002cbf48(gh_se_voice_engine *s,uint32_t ha
 static int source_inside(const uint8_t*base,size_t bytes,const uint8_t*ptr,size_t n){return base&&ptr&&(uintptr_t)ptr>=(uintptr_t)base&&(uintptr_t)ptr-(uintptr_t)base<=bytes&&n<=bytes-((uintptr_t)ptr-(uintptr_t)base);}
 static gh_voice_status source_position(struct voice *v, int offset)
 {
-  if(v->r501_pl_long_entry&&!r501_pl_long_live(v,v->finite_resource,v->finite_resource_bytes))
+  if(v->r501_pl_long.entry&&!r501_pl_long_live(v,v->finite_resource,v->finite_resource_bytes))
     return GH_VOICE_ARGUMENT;
-  if (v->r704_player_hold_entry &&
+  if (v->r704_player_hold.entry &&
       !r704_player_hold_sound_live(v, v->finite_resource, v->finite_resource_bytes))
     return GH_VOICE_ARGUMENT;
   const uint8_t *p;
@@ -15031,10 +15016,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        if (request == 0xd1) {
          if (v->finite_source_known && !same_finite_source(&v->finite_source, &lender->resource.source))
            return unsupported(s, 0x2cbf78);
-         v->r804_player17_entry = lender;
-         v->r804_player17_pools = lender->b.pools;
-         v->r804_player17_handle = lender->handle;
-         v->r804_player17_root = rp;
+         v->r804_player17.entry = lender;
+         v->r804_player17.pools = lender->b.pools;
+         v->r804_player17.handle = lender->handle;
+         v->r804_player17.root = rp;
          v->finite_source = lender->resource.source;
          v->finite_source_known = 1;
          v->finite_resource = lender->resource.bytes;

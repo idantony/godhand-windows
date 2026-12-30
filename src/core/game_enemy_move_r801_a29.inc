@@ -10,8 +10,8 @@ static int r801_a29_owner(const gh_enemy202_move*s,const uint8_t*p)
 static gh_actor_motion_status r801_a29_bind(gh_enemy202_move*s,unsigned row)
 {
  gh_actor_motion_call*c=&s->substate67_motion;gh_actor_motion*m=s->runtime.motion;const uint8_t*p=s->runtime.entry->object.view.bytes;
- if(!c->active){gh_actor_motion_status x=gh_actor_motion_call_open_parameters_002a8578(c,m,&m->b,word(m->b.resource+row),word(m->b.resource+row+4),0,10,(uint16_t)(2u*p[0x17c3]),1);if(x)return stop(s,c->frontier?c->frontier:0x2a8578,x);}
- gh_actor_motion_status x=gh_actor_motion_call_step_002a8578(c);return x?stop(s,c->frontier?c->frontier:0x2a8578,x):GH_ACTOR_MOTION_OK;
+ gh_actor_motion_status x=bind_enemy_pair_002a8578(c, m,
+     c->active ? NULL : m->b.resource+row, 4, 0, 10, (uint16_t)(2u*p[0x17c3]), 1);return x?stop(s,c->frontier?c->frontier:0x2a8578,x):GH_ACTOR_MOTION_OK;
 }
 static gh_actor_motion_status r801_a29_root(gh_enemy202_move*s,uint8_t*p,int translate)
 {

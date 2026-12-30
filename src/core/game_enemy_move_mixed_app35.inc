@@ -46,14 +46,8 @@ static gh_actor_motion_status advance_mixed_app35_00247320(gh_enemy202_move *s, 
                                         : 0x36f0;
     if (!r->bytes || !r->file_extent_known || r->file_extent < row + 8)
       return stop(s, 0x2473d4, GH_ACTOR_MOTION_BOUNDS);
-    if (!call->active) {
-      gh_actor_motion_status x = gh_actor_motion_call_open_parameters_002a8578(
-          call, m, &m->b, word(r->bytes + row), word(r->bytes + row + 4), 0, phase ? 3 : 0,
-          p[0x17c3] ? 2 : 0, 0);
-      if (x)
-        return stop(s, call->frontier ? call->frontier : 0x2a8578, x);
-    }
-    gh_actor_motion_status x = gh_actor_motion_call_step_002a8578(call);
+    gh_actor_motion_status x = bind_enemy_pair_002a8578(call, m,
+        call->active ? NULL : r->bytes+row, 4, 0, phase?3:0, p[0x17c3]?2:0, 0);
     if (x)
       return stop(s, call->frontier ? call->frontier : 0x2a8578, x);
     ++p[0x2f6];

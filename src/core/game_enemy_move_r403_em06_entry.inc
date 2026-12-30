@@ -20,14 +20,8 @@ static gh_actor_motion_status advance_r403_shield_wait_00241908(gh_enemy202_move
   }
   if (s->substate67_stage == BIND) {
     gh_actor_motion_call *call = &s->substate67_motion;
-    if (!call->active) {
-      const gh_actor_motion_status z = gh_actor_motion_call_open_parameters_002a8578(
-          call, m, &m->b, word(m->b.resource + 0x10a8), word(m->b.resource + 0x10ac), 0, 10, 2u * p[0x17c3],
-          1);
-      if (z)
-        return stop(s, call->frontier ? call->frontier : 0x2a8578, z);
-    }
-    const gh_actor_motion_status z = gh_actor_motion_call_step_002a8578(call);
+    const gh_actor_motion_status z = bind_enemy_pair_002a8578(call, m,
+        call->active ? NULL : m->b.resource+0x10a8, 4, 0, 10, 2u*p[0x17c3], 1);
     if (z)
       return stop(s, call->frontier ? call->frontier : 0x2a8578, z);
     s->substate67_stage = TIMER;

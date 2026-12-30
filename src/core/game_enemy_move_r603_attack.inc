@@ -47,13 +47,8 @@ static gh_actor_motion_status advance_r603_attack(gh_enemy202_move *s, uint8_t *
   if (s->substate67_stage == BIND) {
     gh_actor_motion_call *c = &s->substate67_motion;
     const uint8_t *r = e->entry.resource.bytes + s->reaction_resource_offset;
-    if (!c->active) {
-      gh_actor_motion_status z = gh_actor_motion_call_open_parameters_002a8578(
-          c, m, &m->b, word(r), word(r + s->substate67_phase), 0, far ? 3 : 5, 2u * p[0x17c3], 1);
-      if (z)
-        return stop(s, c->frontier ? c->frontier : 0x2a8578, z);
-    }
-    gh_actor_motion_status z = gh_actor_motion_call_step_002a8578(c);
+    gh_actor_motion_status z = bind_enemy_pair_002a8578(c, m,
+        c->active ? NULL : r, s->substate67_phase, 0, far?3:5, 2u*p[0x17c3], 1);
     if (z)
       return stop(s, c->frontier ? c->frontier : 0x2a8578, z);
     if (!far) {

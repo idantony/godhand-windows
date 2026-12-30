@@ -37,10 +37,8 @@ static gh_actor_motion_status advance_r202_entry_002412a8(gh_enemy202_move *s,ui
  if(!s->substate67_stage){s->substate67_phase=p[0x2f6];s->substate67_stage=(p[0x2f6]==0||p[0x2f6]==2)?BIND:SAMPLE;}
  if(s->substate67_stage==BIND){const int rest=s->substate67_phase==2;
   const size_t row=rest?0x18f0:0x1a50;gh_actor_motion_call *call=&s->substate67_motion;
-  if(!call->active){gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,m,&m->b,
-    word(m->b.resource+row),word(m->b.resource+row+4),rest?0x41200000u:0,rest?0:3,0,1);
-   if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);}
-  gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
+  gh_actor_motion_status status=bind_enemy_pair_002a8578(call, m,
+      call->active ? NULL : m->b.resource+row, 4, rest?0x41200000u:0, rest?0:3, 0, 1);
   if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
   put_half(p+0x568,10);++p[0x2f6];s->substate67_phase=p[0x2f6];s->substate67_stage=SAMPLE;
  }
