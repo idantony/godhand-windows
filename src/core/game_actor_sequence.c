@@ -489,6 +489,65 @@ static gh_actor_motion_status sequence_interval_flags(gh_actor_motion *s,
  return GH_ACTOR_MOTION_OK;
 }
 
+/* 2C8978 selects in file order, not frame order. A busy destination
+ * blocks the rest of the queue because only a write advances the slot.
+ * For a completed sample the high bits already include our own writes. */
+static gh_sequence_effect_queue select_effects(const uint8_t *rows, unsigned count, float time,
+                                               float window, const uint8_t *busy)
+{
+  gh_sequence_effect_queue selected = {0};
+  static const uint8_t zero[12] = {0};
+  for (unsigned i = 0; i < count && selected.count < 8; i++) {
+    if (busy && (busy[selected.count] & 0x80))
+      break;
+    const uint8_t *record = rows ? rows + 12 * i : zero;
+    const float first = (float)h(record + 4);
+    if (first <= time && time < add(first, window))
+      selected.records[selected.count++] = record;
+  }
+  return selected;
+}
+
+int gh_actor_sequence_effect_queue(const gh_actor_motion *m, const gh_title_player_view *actor,
+                                   gh_sequence_effect_queue *out)
+{
+  if (!m || !out || !actor || !actor->bytes || actor->size < 0x420 || !m->b.model ||
+      m->b.model->root.bytes != actor->bytes || !m->bound || !m->complete || !m->sequence_valid ||
+      m->sequence_stage || m->sequence_pending || !m->sequence_effect_gate || !m->b.resource)
+    return 0;
+  const uint8_t *p = actor->bytes;
+  const unsigned queued = h(p + 0x3ae);
+  if (!queued || queued > 8 || !isfinite(m->sequence_time) || !isfinite(m->sequence_window) ||
+      m->sequence_window <= 0 || memcmp(p + 0x41c, &m->sequence_time, 4) ||
+      !span(m->b.resource_bytes, m->sequence_offset, 0x20))
+    return 0;
+  const uint8_t *seq = m->b.resource + m->sequence_offset;
+  const unsigned count = h(seq + 0x16), offset = h(seq + 0x14);
+  if (memcmp(seq, "SEQ\0", 4) || seq[0x1c] != 1 || count < queued || offset < 0x20 ||
+      !span(m->b.resource_bytes - m->sequence_offset, offset, 12u * count))
+    return 0;
+  /* Match the producer's binary32 window even during an enclosing call
+   * with a different rounding mode. Never expose a partial match. */
+  fenv_t env;
+  if (feholdexcept(&env))
+    return 0;
+  if (fesetround(FE_TONEAREST)) {
+    (void)fesetenv(&env);
+    return 0;
+  }
+  const gh_sequence_effect_queue selected =
+      select_effects(seq + offset, count, m->sequence_time, m->sequence_window, NULL);
+  if (fesetenv(&env) || selected.count != queued)
+    return 0;
+  for (unsigned i = 0; i < queued; i++) {
+    const uint8_t *slot = p + 0x3b0 + 12 * i, *r = selected.records[i];
+    if (!(p[0x410 + i] & 0x80) || h(slot) != h(r + 7) || w(slot + 4) != w(r) || h(slot + 8) != h(r + 9))
+      return 0;
+  }
+  *out = selected;
+  return 1;
+}
+
 /* Original 002C8978..002C8A7C queues up to eight effects. 002C7F00
  * copies a 12-byte record for format one and returns zeros otherwise. */
 static gh_actor_motion_status sequence_effects(gh_actor_motion *s,
@@ -509,23 +568,19 @@ static gh_actor_motion_status sequence_effects(gh_actor_motion *s,
  if(count && (!isfinite(time)||!isfinite(window)))
   return fail(frontier,0x2c7f00,GH_ACTOR_MOTION_UNSUPPORTED);
 
- const uint8_t zero[12]={0};
- unsigned queued=0;
- for(unsigned i=0;i<count && queued<8;i++){
-  const uint8_t *record=stored?s->b.resource+offset+i*12:zero;
-  const float first=(float)h(record+4);
-  if(!(first<=time && time<add(first,window)) || (actor[0x410+queued]&0x80))
-   continue;
-  uint8_t *entry=actor+0x3b0+queued*12;
-  memcpy(entry+4,record,4);
-  entry[0]=record[7];
-  entry[1]=record[8];
-  entry[8]=record[9];
-  entry[9]=record[10];
-  actor[0x410+queued]|=0x80;
-  ++queued;
+ const gh_sequence_effect_queue selected =
+     select_effects(stored && count ? s->b.resource + offset : NULL, count, time, window, actor + 0x410);
+ for (unsigned queued = 0; queued < selected.count; queued++) {
+   const uint8_t *record = selected.records[queued];
+   uint8_t *entry = actor + 0x3b0 + queued * 12;
+   memcpy(entry + 4, record, 4);
+   entry[0] = record[7];
+   entry[1] = record[8];
+   entry[8] = record[9];
+   entry[9] = record[10];
+   actor[0x410 + queued] |= 0x80;
  }
- sh(actor+0x3ae,queued);
+ sh(actor+0x3ae,selected.count);
  return GH_ACTOR_MOTION_OK;
 }
 

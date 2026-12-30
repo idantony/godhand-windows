@@ -23,6 +23,15 @@ unsigned gh_actor_sequence_interval_mask(const uint8_t *records,unsigned count,f
  * The caller owns the actor through +41F and any live/cleared +3AC bits. */
 int gh_actor_sequence_completed_mask(const gh_actor_motion *, const uint8_t *actor, int expected_count,
                                      unsigned expected_mask);
+/* Transient, ordered format-1 effects from a completed nonempty sample.
+ * Records point into the caller's live resource. The caller verifies the
+ * owning motion and resource registration before consuming any of them. */
+typedef struct gh_sequence_effect_queue {
+  const uint8_t *records[8];
+  unsigned count;
+} gh_sequence_effect_queue;
+int gh_actor_sequence_effect_queue(const gh_actor_motion *, const gh_title_player_view *,
+                                   gh_sequence_effect_queue *);
 int gh_actor_sequence_core_footstep_base(const gh_sequence_sound_proof *);
 int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *,gh_sequence_sound_proof *);
 gh_actor_motion_status gh_actor_motion_sequence_002c7fd0(gh_actor_motion *,float canonical_rate,gh_static_transform_policy,uint32_t *frontier);

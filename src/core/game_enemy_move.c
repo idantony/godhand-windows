@@ -2285,6 +2285,18 @@ static int registered_stage6_owner(const gh_enemy202_move *, const uint8_t *);
 static int r301_em71_idle_choice(const gh_enemy202_move *, const uint8_t *);
 #include "game_actor_motion_r600_md0_attack_effect.h"
 #include "game_actor_motion_r703_square_death.h"
+/* The sampled slot is authoritative even when an earlier/later event
+ * uses the same bank and member. The caller has checked the motion owner. */
+static const uint8_t *queued_motion_effect(const gh_enemy_move_actor *runtime, unsigned records)
+{
+  const gh_actor_motion *m = runtime->motion;
+  gh_sequence_effect_queue queue;
+  if (!gh_actor_sequence_effect_queue(m, &runtime->entry->object.view, &queue) || queue.count != 1 ||
+      half(m->b.resource + m->sequence_offset + 0x16) != records)
+    return NULL;
+  return queue.records[0];
+}
+
 static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **effect_record)
 {
     *effect_record=NULL;
@@ -2298,21 +2310,9 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
       if (!half(actor + 0x3ae))
         return 1;
       const unsigned frame = gh_r703_square_death_row(motion) == 0x1760 ? 27u : 23u;
-      const size_t at = motion->sequence_offset, n = motion->b.resource_bytes;
-      if (at > n || n - at < 64 || memcmp(motion->b.resource + at, "SEQ\0", 4))
-        return 0;
-      const uint8_t *seq = motion->b.resource + at;
-      const unsigned off = half(seq + 0x14);
-      static const uint8_t literal[12] = {255, 255, 255, 255, 0, 0, 128, 88, 2, 0, 1, 0};
-      uint8_t expected[12];
-      memcpy(expected, literal, 12);
-      expected[4] = (uint8_t)frame;
-      if (seq[0x1c] != 1 || half(seq + 0x16) != 1 || off != 52 || n - at - off < 12 ||
-          memcmp(seq + off, expected, 12) || half(actor + 0x3ae) != 1)
-        return 0;
-      const uint8_t *r = seq + off;
-      if (half(actor + 0x3b0) != half(r + 7) || word(actor + 0x3b4) != word(r) ||
-          half(actor + 0x3b8) != half(r + 9))
+      const uint8_t *r = queued_motion_effect(runtime, 1);
+      if (!r || half(motion->b.resource + motion->sequence_offset + 0x14) != 52 || word(r) != UINT32_MAX ||
+          half(r + 4) != frame || r[6] != 0x80 || r[7] != 0x58 || r[8] != 2 || r[9] || r[10] != 1 || r[11])
         return 0;
       *effect_record = r;
       return 1;
@@ -2322,22 +2322,8 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
         (gh_r603_pair_getup_row(motion) == 0xf34 || gh_r603_pair_getup_row(motion) == 0xf3c)) {
       if (!half(actor + 0x3ae))
         return 1;
-      const unsigned row = gh_r603_pair_getup_row(motion), frame = row == 0xf34 ? 30u : 13u;
-      const size_t at = motion->sequence_offset, n = motion->b.resource_bytes;
-      if (at > n || n - at < 32 || memcmp(motion->b.resource + at, "SEQ\0", 4))
-        return 0;
-      const uint8_t *seq = motion->b.resource + at;
-      const unsigned off = half(seq + 0x14);
-      if (half(seq + 0x16) != 1 || off < 32 || off > n - at || n - at - off < 12 ||
-          half(actor + 0x3ae) != 1)
-        return 0;
-      const uint8_t *r = seq + off;
-      if (word(r) != UINT32_MAX || half(r + 4) != frame || r[6] != 0x80 || r[7] != 0x58 || r[8] != 2 ||
-          r[9] || r[10] != 1 || r[11] || word(actor + 0x3b0) != 0x258u ||
-          word(actor + 0x3b4) != UINT32_MAX || word(actor + 0x3b8) != 0x100u)
-        return 0;
-      *effect_record = r;
-      return 1;
+      *effect_record = gh_effect_r701_native_sequence_record(motion->b.model, &entry->object.view, 0);
+      return *effect_record && *effect_record == queued_motion_effect(runtime, 1);
     }
     if (s->pending_ai_pc == 0x213ea8 && s->enemy && entry == &s->enemy->entry &&
         motion == &s->enemy->motion.motion && gh_r603_chase_row(motion)) {
@@ -2418,30 +2404,22 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
         s->pending_ai_pc == 0x21a538 && gh_r602_em64_attack_row(motion)) {
       if (!half(actor + 0x3ae))
         return 1;
-      const size_t at = motion->sequence_offset, n = motion->b.resource_bytes;
-      if (at > n || n - at < 32 || memcmp(motion->b.resource + at, "SEQ\0", 4))
-        return 0;
-      const uint8_t *seq = motion->b.resource + at;
-      const unsigned off = half(seq + 0x14), count = half(seq + 0x16);
       const unsigned row = gh_r602_em64_attack_row(motion);
-      const unsigned expected = row == 0x328c ? 1u : 2u;
-      if (count != expected || off < 32 || off > n - at || 12u * count > n - at - off ||
-          half(actor + 0x3ae) != 1)
+      const uint8_t *r = queued_motion_effect(runtime, row == 0x328c ? 1 : 2);
+      if (!r)
         return 0;
+      const uint8_t *seq = motion->b.resource + motion->sequence_offset;
       const unsigned hot = motion->sequence_offset == word(motion->b.resource + row + 8);
-      for (unsigned i = 0; i < count; i++) {
-        const uint8_t *r = seq + off + 12 * i;
-        const unsigned index = i ? 0x21u : row == 0x328c ? 8u + hot : 10u + hot;
-        if (word(r) != (i ? UINT32_MAX : 0) || half(r + 4) != (i ? 23u : 0u) || r[6] || r[7] != 0xbc ||
-            r[8] != index || r[9] != 0xff || r[10] != (i ? 5 : 7) || r[11])
+      for (unsigned i = 0; i < half(seq + 0x16); i++) {
+        const uint8_t *event = seq + half(seq + 0x14) + i * 12;
+        const unsigned index = i ? 0x21u : (row == 0x328c ? 8u : 10u) + hot;
+        if (word(event) != (i ? UINT32_MAX : 0) || half(event + 4) != (i ? 23u : 0u) || event[6] ||
+            event[7] != 0xbc || event[8] != index || event[9] != 0xff || event[10] != (i ? 5 : 7) ||
+            event[11])
           return 0;
-        if (half(actor + 0x3b0) == half(r + 7) && word(actor + 0x3b4) == word(r) &&
-            half(actor + 0x3b8) == half(r + 9)) {
-          *effect_record = r;
-          return 1;
-        }
       }
-      return 0;
+      *effect_record = r;
+      return 1;
     }
     if (s->enemy && entry == &s->enemy->entry && motion == &s->enemy->motion.motion &&
         s->pending_ai_pc == 0x21a538 && word(actor + 0x564) == 0x216 && !s->enemy->timers.held &&
@@ -2477,20 +2455,11 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
         s->pending_ai_pc == 0x2269f0 && gh_em60_ranged23_bound(motion)) {
       if (!half(actor + 0x3ae))
         return 1;
-      const size_t seq = motion->sequence_offset;
-      const uint8_t *r = entry->resource.bytes;
-      if (entry->resource.file_extent - seq < 0x20 || half(actor + 0x3ae) != 1 ||
-          half(actor + 0x3b0) != 0x03b8 || word(actor + 0x3b4) || half(actor + 0x3b8) != 0x07ff)
+      const uint8_t *r = queued_motion_effect(runtime, 1);
+      if (!r || word(r) || half(r + 4) || r[6] || r[7] != 0xb8 || r[8] != 3 || r[9] != 0xff ||
+          r[10] != 7 || r[11])
         return 0;
-      const unsigned off = half(r + seq + 0x14), count = half(r + seq + 0x16);
-      if (count != 1 || off > entry->resource.file_extent - seq ||
-          12 > entry->resource.file_extent - seq - off)
-        return 0;
-      const uint8_t *literal = r + seq + off;
-      static const uint8_t expected[12] = {0, 0, 0, 0, 0, 0, 0, 0xb8, 3, 0xff, 7, 0};
-      if (memcmp(literal, expected, 12))
-        return 0;
-      *effect_record = literal;
+      *effect_record = r;
       return 1;
     }
     if (s->enemy && entry == &s->enemy->entry && motion == &s->enemy->motion.motion &&
@@ -2586,15 +2555,12 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     if (s->enemy && s->pending_ai_pc == 0x244cf8 && s->substate67_stage == 9 && entry == &s->enemy->entry &&
         motion == &s->enemy->motion.motion && actor == entry->object.view.bytes &&
         gh_wave_244cf8_issued(motion, entry) && half(actor + 0x3ae) == 1) {
-      const uint8_t *r = entry->resource.bytes + motion->sequence_offset;
-      static const uint8_t expected[12] = {0, 0, 0, 0, 0, 0, 0, 0x58, 0x9a, 0xff, 7, 0};
-      if (!memcmp(r, "SEQ\0", 4) && half(r + 0x14) == 0x4c && half(r + 0x16) == 1 &&
-          !memcmp(r + 0x4c, expected, 12) && actor[0x3b0] == 0x58 && actor[0x3b1] == 0x9a &&
-          !word(actor + 0x3b4) && actor[0x3b8] == 0xff && actor[0x3b9] == 7) {
-        *effect_record = r + 0x4c;
-        return 1;
-      }
-      return 0;
+      const uint8_t *r = queued_motion_effect(runtime, 1);
+      if (!r || half(motion->b.resource + motion->sequence_offset + 0x14) != 0x4c || word(r) ||
+          half(r + 4) || r[6] || r[7] != 0x58 || r[8] != 0x9a || r[9] != 0xff || r[10] != 7 || r[11])
+        return 0;
+      *effect_record = r;
+      return 1;
     }
     if (s->enemy && s->pending_ai_pc == 0x21a538 && entry == &s->enemy->entry &&
         motion == &s->enemy->motion.motion && gh_r205_carrier_attack_row(motion)) {
@@ -3910,16 +3876,11 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
                            registered_sequence_record[8] == 1 &&
                            (registered_sequence_record[9] == 21 || registered_sequence_record[9] == 25));
     const int om307_fall_root=r100_om307_fall_root_effect(s,p);
-    const uint8_t *r203_evade_record =
-        (s->pending_ai_pc == 0x23b968 || s->pending_ai_pc == 0x23c620 || s->pending_ai_pc == 0x225e30 ||
-         s->pending_ai_pc == 0x224a28 || s->pending_ai_pc == 0x216760 || s->pending_ai_pc == 0x2289b8 ||
-         s->pending_ai_pc == 0x2284c8 || s->pending_ai_pc == 0x229268 ||
-         s->pending_ai_pc == 0x2282b8 || s->pending_ai_pc == 0x217560 || s->pending_ai_pc == 0x21a538 ||
-         s->pending_ai_pc == 0x233dd8 || s->pending_ai_pc == 0x214de0 ||
-         s->pending_ai_pc == 0x232500)
-            ? gh_effect_registered_r203_evade_record(s->runtime.motion->b.model,
-                                                     &s->runtime.entry->object.view)
-            : NULL;
+    gh_sequence_effect_queue attack_queue;
+    const gh_actor_model *attack_model = s->runtime.motion->b.model;
+    const int registered_attack =
+        attack_model && attack_model->motion_owner == s->runtime.motion &&
+        gh_effect_registered_attack_queue(attack_model, &s->runtime.entry->object.view, &attack_queue);
 #ifdef GH_NATIVE_STARTUP_QA
     if(!om307_fall_root&&s->pending_ai_pc==0x255eb0&&work->room==0x100&&half(p+0x640)==19){
         const gh_enemy_entry *owner=s->runtime.entry;
@@ -4086,7 +4047,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
             (em4f_fx[7] == 0x64 && (em4f_fx[8] == 4 || em4f_fx[8] == 5))))
         return stop(s, 0x14fb48, GH_ACTOR_MOTION_UNSUPPORTED);
     }
-    if (!r302_signal_fx && !melee_fx && !em60_fx && !em4f_fx && !arrival_row && !r202_melee_record && !r203_evade_record && !ranged_index &&
+    if (!r302_signal_fx && !melee_fx && !em60_fx && !em4f_fx && !arrival_row && !r202_melee_record && !registered_attack && !ranged_index &&
         !registered_devil_grab && !registered_devil_hold && !registered_devil_melee && !canonical_escape &&
         !md2_record && !charge && !charge_records && !em03_ranged && !em03_approach &&
         !em50_strike &&
@@ -4116,6 +4077,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     if((registered_devil_grab||registered_devil_hold||devil_grab||devil_hold)&&count)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     if(partner_landing&&count>1)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     if(count>8)return stop(s,0x14fb48,GH_ACTOR_MOTION_BOUNDS);
+    if(registered_attack && s->death_effect_cursor > attack_queue.count)
+        return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     /* At 22D87C the phase can already be 16 while the two 1AE0
      * records are pending. Validate both before emitting the first. */
     if(flank_lunge&&p[0x2f6]==16){
@@ -4274,14 +4237,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
               s->runtime.motion->sequence_time==0.0f))))||
            ((r102_em02||arena_em03||west_em02||r200_em02)&&(entry[0]!=0x58||entry[1]!=0x2d||mode||flags!=3u)))
             return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(r203_evade_record){
-            const unsigned expected=r203_evade_record[8]==12?2:1;
-            if(count!=expected||s->death_effect_cursor>=expected)
-                return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
-            const uint8_t *record=r203_evade_record+12*s->death_effect_cursor;
-            if(entry[0]!=record[7]||entry[1]!=record[8]||mode||entry[8]!=record[9]||flags!=record[10])
-                return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
-        }
+        if (registered_attack && mode)
+            return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!bindings.storage.effects)
             return stop(s,0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!call->active||call->complete){
@@ -4297,7 +4254,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
                     ? gh_effect_create_r202_melee_0014fb48(call, &request, word(p + 0x114), bindings.model)
                 : r202_run_record
                     ? gh_effect_create_r202_run_0014fb48(call, &request, word(p + 0x114), bindings.model)
-                : r203_evade_record
+                : registered_attack
                     ? gh_effect_create_r203_evade_0014fb48(call, &request, word(p + 0x114), bindings.model)
                 : transform_root ? gh_effect_create_transform_part0_00306900(call, &request, bindings.model)
                 : (explicit_root || r701_root)

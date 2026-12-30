@@ -23,7 +23,35 @@ static void check_r202_escort29(gh_enemy_actor*a,gh_game_title_player*player,gh_
   if(e&&move.frontier==0x306528&&!paused){paused=1;C(gh_effect_registered_r203_evade_record(a->motion.motion.b.model,&a->entry.object.view));
    const gh_actor_motion held=a->motion.motion;const uint64_t generation=a->entry.resource.source.generation;const uint32_t flags=word(p+0x3b8);
    for(unsigned bad=0;bad<6;bad++){if(!bad)a->motion.motion.original_call.candidate_offset++;if(bad==1)a->motion.motion.original_call.release_previous=0;if(bad==2)a->entry.resource.source.generation++;if(bad==3)put(p+0x3b8,0x5ff);if(bad==4)a->motion.motion.sequence_time=9;if(bad==5)a->motion.motion.sequence_window=0;C(!gh_effect_registered_r203_evade_record(a->motion.motion.b.model,&a->entry.object.view));a->motion.motion=held;a->entry.resource.source.generation=generation;put(p+0x3b8,flags);}
-  uint8_t*copy=malloc(bytes);C(copy);memcpy(copy,p,bytes);const gh_game_mt random=init->random;for(unsigned retry=0;retry<2;retry++)C(gh_enemy202_move_00208be0(&move,a,&player->view,elf,elf_size)==e&&move.frontier==0x306528&&!memcmp(copy,p,bytes)&&!memcmp(&random,&init->random,sizeof(random)));free(copy);C(!gh_enemy202_move_bind_impact(&move,&impact));e=gh_enemy202_move_00208be0(&move,a,&player->view,elf,elf_size);}
+   uint8_t *copy = malloc(bytes);
+   C(copy);
+   memcpy(copy, p, bytes);
+   const gh_game_mt random = init->random;
+   for (unsigned retry = 0; retry < 2; retry++)
+     C(gh_enemy202_move_00208be0(&move, a, &player->view, elf, elf_size) == e &&
+       move.frontier == 0x306528 && !memcmp(copy, p, bytes) &&
+       !memcmp(&random, &init->random, sizeof(random)));
+   free(copy);
+   C(!gh_enemy202_move_bind_impact(&move, &impact));
+   /* 14FB48 consumes the completed sample even if the AI callback has
+    * returned. An expired generation cannot authorize the same bytes. */
+   const uint32_t pending = move.pending_ai_pc;
+   move.pending_ai_pc = 0;
+   a->entry.resource.source.generation++;
+   C(gh_enemy_sequence_effects_0014fb48(&move) == GH_ACTOR_MOTION_UNSUPPORTED &&
+     move.frontier == 0x14fb48 && !move.death_effect_cursor && !move.death_effect_create.active &&
+     !memcmp(&random, &init->random, sizeof(random)));
+   a->entry.resource.source.generation = generation;
+   C(!gh_enemy_sequence_effects_0014fb48(&move) && move.death_effect_cursor == 1 &&
+     move.death_effect_create.complete && move.death_effect_create.request.bank == 0x58 &&
+     move.death_effect_create.request.index == 0x54);
+   const unsigned slot = move.death_effect_create.slot;
+   const gh_game_mt after = init->random;
+   C(!gh_enemy_sequence_effects_0014fb48(&move) && move.death_effect_cursor == 1 &&
+     move.death_effect_create.slot == slot && !memcmp(&after, &init->random, sizeof(after)));
+   move.pending_ai_pc = pending;
+   e = gh_enemy202_move_00208be0(&move, a, &player->view, elf, elf_size);
+  }
   fprintf(stderr,"ESC29 stamp%u frame%u e%u pc%X state%X stage%u sample%g mask%X\n",r202_opening_half(p+0x640),frame,e,move.frontier,word(p+0x2f4),move.substate67_stage,field(p+0x430),r202_opening_half(p+0x3ac));C(!e&&move.original_returned);moves++;
   if(!frame)C(a->motion.motion.motion.offset==word(a->entry.resource.bytes+0x15f0)&&a->motion.motion.sequence_offset==word(a->entry.resource.bytes+0x15f4)&&a->motion.motion.blend_frames==10&&a->motion.motion.original_call.release_previous);
   if(r202_opening_half(p+0x3ac)&3u){C(r202_opening_half(a->hitareas.units[4].bytes+0x46)==0x46&&word(a->hitareas.units[4].bytes+0x4c)==24&&word(a->hitareas.units[4].bytes+0x40)==UINT32_MAX&&!r202_opening_half(a->hitareas.units[4].bytes+0x44));gives++;}
