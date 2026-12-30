@@ -143,9 +143,13 @@ static int balcony_partner(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
  p[0x2f6]=1;
  /* 213E48 is reachable even if 213C74 did not reset action 10600. */
  gh_enemy202_move chase={.stage=10,.pending_ai_pc=0x213710,.substate67_stage=79};
+ /* Reject the changed sequence at the producer, before 213E48 can
+  * call the selector. The same invocation can resume after repair. */
+ const gh_game_mt before_chase = init->random;
  m->original_call.candidate_offset++;
  CHECK(gh_enemy202_move_00208be0(&chase,enemy,&player,elf,elf_size)&&
-    chase.frontier==0x2705d8&&word(p+0x2f4)==0x10600);
+    chase.frontier==0x213710 && chase.substate67_stage == 79 &&
+    !memcmp(&before_chase, &init->random, sizeof(before_chase)) && word(p+0x2f4)==0x10600);
  m->original_call.candidate_offset--;
  CHECK(!gh_enemy202_move_bind_opacity(&chase,&opacity));
  CHECK(!gh_enemy202_move_00208be0(&chase,enemy,&player,elf,elf_size)&&

@@ -124,53 +124,107 @@ static void registered_em00_choice_case(const uint8_t *elf,size_t elf_bytes,
   * the approach and every attack the same live IK context. */
  gh_motion_ik_globals ik = {0};
  C(!gh_motion_ik_globals_from_elf(&ik, elf, elf_bytes));
- /*Original213710 C0/C4 approach counterpart for this same MD0 owner. */
+ /* Original 213710 C0/C4 with the same live actor in two valid placements. */
  {
-  uint8_t *raw=model->root.bytes;memcpy(raw,baseline,sizeof(baseline));
-  model->native_identity=model;model->script=actual_script;work.room=0x101;
-  enemy->entry.request=request;enemy->entry.resource=actual_resource;enemy->entry.published=1;
-  word_at(raw+0x2f4,0x600);word_at(raw+0x548,0x004a004a);word_at(raw+0x618,0x42200000);
-  word_at(raw+0x570,7);word_at(raw+0x574,2);word_at(raw+0x6ec,0);raw[0x17c3]=0;
-  landing_release_probe release={.actor=&model->root,.reject=1};
-  enemy->motion.motion=(gh_actor_motion){.b={.model=model,.work=&work,.resource=resource,
-    .resource_bytes=actual_resource.file_extent,.ik_globals=&ik,.effect=landing_release,.context=&release},.bound=1,.complete=1};
-  model->motion_owner=&enemy->motion.motion;enemy->b.canonical_rate=NULL;
-  gh_game_mt_seed_0030f2b0(&init->random,91);gh_game_mt expected=init->random;uint32_t draw;
-  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x213710};
-  (void)gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
-  C(move.frontier==0x306200&&move.substate67_motion.pending&&release.attempts==1&&
-    !memcmp(&expected,&init->random,sizeof(expected)));
-  C(move.substate67_motion.motion_offset==read_word(resource+0xc0)&&
-    move.substate67_motion.candidate_offset==read_word(resource+0xc4)&&
-    move.substate67_motion.release_previous&&move.substate67_motion.blend_frames==10&&
-    !move.substate67_motion.flags&&!move.substate67_motion.start_frame_bits);
-  (void)gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
-  C(move.frontier==0x306200&&release.attempts==2&&!memcmp(&expected,&init->random,sizeof(expected)));
-  release.reject=0;C(!gh_game_mt_next_0030f348(&expected,&draw));
-  (void)gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
-  C(move.frontier==0x157c18&&move.substate67_motion.complete&&release.accepted==1&&
-    read_word(raw+0x5f0)==90&&read_word(raw+0x5f4)==120+draw%60&&raw[0x2f6]==1&&
-    !memcmp(&expected,&init->random,sizeof(expected)));
-  const gh_actor_motion bound=enemy->motion.motion;const unsigned attempts=release.attempts;
-  for(unsigned bad=0;bad<8;bad++){
-   enemy->motion.motion=bound;model->motion_owner=&enemy->motion.motion;work.room=0x106;
-   switch(bad){
-    case 1:enemy->motion.motion.original_call.complete=0;break;
-    case 2:enemy->motion.motion.sequence_offset++;break;
-    case 3:enemy->motion.motion.original_call.model=NULL;break;
-    case 4:enemy->motion.motion.original_call.release_previous=0;break;
-    case 5:model->motion_owner=NULL;break;
-    case 6:enemy->motion.motion.original_call.resource++;break;
-    case 7:enemy->motion.motion.b.resource_bytes--;break;
+   gh_enemy_actor *saved_owner = enemy->entry.actor_owner;
+   const uint16_t saved_room = enemy->entry.entry_room;
+   enemy->entry.actor_owner = enemy;
+   enemy->entry.entry_room = 0x101;
+   uint8_t *raw = model->root.bytes;
+   memcpy(raw, baseline, sizeof(baseline));
+   model->native_identity = model;
+   model->script = actual_script;
+   work.room = 0x101;
+   enemy->entry.request = request;
+   enemy->entry.resource = actual_resource;
+   enemy->entry.published = 1;
+   word_at(raw + 0x2f4, 0x600);
+   word_at(raw + 0x548, 0x004a004a);
+   word_at(raw + 0x618, 0x42200000);
+   word_at(raw + 0x570, 7);
+   word_at(raw + 0x574, 2);
+   word_at(raw + 0x6ec, 0);
+   raw[0x17c3] = 0;
+   landing_release_probe release = {.actor = &model->root, .reject = 1};
+   enemy->motion.motion = (gh_actor_motion){.b = {.model = model,
+                                                  .work = &work,
+                                                  .resource = resource,
+                                                  .resource_bytes = actual_resource.file_extent,
+                                                  .ik_globals = &ik,
+                                                  .effect = landing_release,
+                                                  .context = &release},
+                                            .bound = 1,
+                                            .complete = 1};
+   model->motion_owner = &enemy->motion.motion;
+   enemy->b.canonical_rate = NULL;
+   gh_game_mt_seed_0030f2b0(&init->random, 91);
+   gh_game_mt expected = init->random;
+   uint32_t draw;
+   gh_enemy202_move move = {.stage = 10, .pending_ai_pc = 0x213710};
+   (void)gh_enemy202_move_00208be0(&move, enemy, &player, elf, elf_bytes);
+   C(move.frontier == 0x306200 && move.substate67_motion.pending && release.attempts == 1 &&
+     !memcmp(&expected, &init->random, sizeof(expected)));
+   C(move.substate67_motion.motion_offset == read_word(resource + 0xc0) &&
+     move.substate67_motion.candidate_offset == read_word(resource + 0xc4) &&
+     move.substate67_motion.release_previous && move.substate67_motion.blend_frames == 10 &&
+     !move.substate67_motion.flags && !move.substate67_motion.start_frame_bits);
+   (void)gh_enemy202_move_00208be0(&move, enemy, &player, elf, elf_bytes);
+   C(move.frontier == 0x306200 && release.attempts == 2 &&
+     !memcmp(&expected, &init->random, sizeof(expected)));
+   release.reject = 0;
+   C(!gh_game_mt_next_0030f348(&expected, &draw));
+   (void)gh_enemy202_move_00208be0(&move, enemy, &player, elf, elf_bytes);
+   C(move.frontier == 0x157c18 && move.substate67_motion.complete && release.accepted == 1 &&
+     read_word(raw + 0x5f0) == 90 && read_word(raw + 0x5f4) == 120 + draw % 60 && raw[0x2f6] == 1 &&
+     !memcmp(&expected, &init->random, sizeof(expected)));
+   const gh_actor_motion bound = enemy->motion.motion;
+   const unsigned attempts = release.attempts;
+   for (unsigned bad = 0; bad < 10; bad++) {
+     enemy->motion.motion = bound;
+     model->motion_owner = &enemy->motion.motion;
+     work.room = 0x106;
+     enemy->entry.entry_room = (uint16_t)work.room;
+     enemy->entry.actor_owner = enemy;
+     switch (bad) {
+     case 1:
+       enemy->motion.motion.original_call.complete = 0;
+       break;
+     case 2:
+       enemy->motion.motion.sequence_offset++;
+       break;
+     case 3:
+       enemy->motion.motion.original_call.model = NULL;
+       break;
+     case 4:
+       enemy->motion.motion.original_call.release_previous = 0;
+       break;
+     case 5:
+       model->motion_owner = NULL;
+       break;
+     case 6:
+       enemy->motion.motion.original_call.resource++;
+       break;
+     case 7:
+       enemy->motion.motion.b.resource_bytes--;
+       break;
+     case 8:
+       enemy->entry.actor_owner = NULL;
+       break;
+     case 9:
+       enemy->entry.entry_room = 0x101;
+       break;
+     }
+     gh_enemy202_move continuation = {.stage = 10, .pending_ai_pc = 0x213710};
+     (void)gh_enemy202_move_00208be0(&continuation, enemy, &player, elf, elf_bytes);
+     if (continuation.frontier != (bad ? 0x213710u : 0x157c18u))
+       fprintf(stderr, "approach continuation bad%u pc%X\n", bad, continuation.frontier);
+     C(continuation.frontier == (bad ? 0x213710u : 0x157c18u) && release.attempts == attempts &&
+       !memcmp(&expected, &init->random, sizeof(expected)) && read_word(raw + 0x548) == 0x004a004a);
    }
-   gh_enemy202_move continuation={.stage=10,.pending_ai_pc=0x213710};
-   (void)gh_enemy202_move_00208be0(&continuation,enemy,&player,elf,elf_bytes);
-   if(continuation.frontier!=(bad?0x213710u:0x157c18u))fprintf(stderr,"approach continuation bad%u pc%X\n",bad,continuation.frontier);
-   C(continuation.frontier==(bad?0x213710u:0x157c18u)&&release.attempts==attempts&&
-      !memcmp(&expected,&init->random,sizeof(expected))&&read_word(raw+0x548)==0x004a004a);
-  }
   enemy->motion.motion=bound;model->motion_owner=&enemy->motion.motion;
-  puts("PASS canonical MD0 approach C0/C4 C1 pending cleanup, original single draw, durable phase1 and seven provenance rejects");
+  enemy->entry.actor_owner = saved_owner;
+  enemy->entry.entry_room = saved_room;
+  puts("PASS canonical MD0 approach C0/C4 C1 pending cleanup, original single draw, durable phase1 and nine provenance rejects");
  }
  /*Original21A538 level1/2/5 bridge, using the same actual MD0 factory. */
  for(unsigned level_index=0;level_index<3;level_index++)

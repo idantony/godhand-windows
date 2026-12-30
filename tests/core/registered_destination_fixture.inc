@@ -97,6 +97,15 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
     if(trial==4||trial==5){
      /* Both 648 and 650 release their C1 before the approach timer.
       * A suspended release may retry without drawing another delay. */
+     /* The factory prefix publishes the model. Supply actor entry's
+      * back pointer and placement only for the approach invocation. */
+     gh_enemy_actor *saved_owner = enemy->entry.actor_owner;
+     const uint16_t saved_room = enemy->entry.entry_room;
+     enemy->entry.actor_owner = enemy;
+     enemy->entry.entry_room = (uint16_t)work->room;
+     /* The idle probe above deliberately cleared placement flags.
+      * Restore the real request before testing the next method. */
+     word_at(raw + 0x1644, request->flags);
      gh_enemy202_move approach={.stage=10,.pending_ai_pc=0x213710};
      const float *rate=enemy->b.canonical_rate;enemy->b.canonical_rate=NULL;
      word_at(raw+0x570,7);word_at(raw+0x574,2);
@@ -114,6 +123,8 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
         m->motion.offset==read_word(resource->bytes+0x660)&&m->sequence_offset==read_word(resource->bytes+0x664)&&
         read_word(raw+0x5f4)==120+draw%60&&!memcmp(&next,&enemy->entry.b.init->random,sizeof(next)));
      }
+     enemy->entry.actor_owner = saved_owner;
+     enemy->entry.entry_room = saved_room;
      enemy->b.canonical_rate=rate;
     }
     continue;
@@ -196,6 +207,12 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
   if(!mode&&!trial){
    gh_game_mt next=expected;uint32_t draw;
    C(!gh_game_mt_next_0030f348(&next,&draw));
+   /* The factory prefix publishes the model. Supply actor entry's
+    * back pointer and placement only for the approach invocation. */
+   gh_enemy_actor *saved_owner = enemy->entry.actor_owner;
+   const uint16_t saved_room = enemy->entry.entry_room;
+   enemy->entry.actor_owner = enemy;
+   enemy->entry.entry_room = (uint16_t)work->room;
    move=(gh_enemy202_move){.stage=8,.pending_ai_pc=0x213710};
    enemy->b.canonical_rate=NULL;
    for(unsigned retry=0;retry<2;retry++){
@@ -213,6 +230,8 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
    (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes);
    C(move.frontier!=0x262aa8&&read_word(raw+0x2f4)==0x1300&&
      !memcmp(&next,&enemy->entry.b.init->random,sizeof(next)));
+   enemy->entry.actor_owner = saved_owner;
+   enemy->entry.entry_room = saved_room;
    /* Turns and sidesteps call the same selector at motion end or after
     * the rank test. Exercise both pairs for each and retry a denied owner
     * without restarting the call or consuming another draw. */
@@ -298,6 +317,12 @@ static void check_md4_approach(const uint8_t *elf,size_t size,gh_enemy_actor *en
   m->original_call.candidate_offset=m->sequence_offset;enemy->timers.room_weapon_handle=0;
   m->b.borrowed_resource_handle=0;e->initialize.model.occurrence=4;p[0x2f6]=0;
  }
+ /* The factory prefix publishes the model. Supply actor entry's
+  * back pointer and placement only for the approach invocation. */
+ gh_enemy_actor *saved_owner = enemy->entry.actor_owner;
+ const uint16_t saved_room = enemy->entry.entry_room;
+ enemy->entry.actor_owner = enemy;
+ enemy->entry.entry_room = (uint16_t)e->b.work->room;
  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x213710};
  (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,size);
  if(move.frontier!=0x306200)fprintf(stderr,"MD4 approach pc%X stage%u\n",move.frontier,move.substate67_stage);
@@ -319,6 +344,8 @@ static void check_md4_approach(const uint8_t *elf,size_t size,gh_enemy_actor *en
  m->original_call.motion_offset--;
  (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,size);
  C(move.frontier==0x157c18&&release.accepted==1&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+ enemy->entry.actor_owner = saved_owner;
+ enemy->entry.entry_room = saved_room;
  e->b.work->room=0x105;
  /* 21A538 takes the same release path from pursuit and both sidesteps.
   * A stale candidate cannot pay the attack draw or release the clip. */

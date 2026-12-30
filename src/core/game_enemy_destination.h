@@ -159,4 +159,78 @@ static inline gh_actor_motion_status gh_enemy_destination_pair(const void *elf, 
   *out = (gh_enemy_walk_pair){row, row + 4};
   return GH_ACTOR_MOTION_OK;
 }
+
+/* 213768 uses the live dependency after texture exchange. The branch
+ * targets describe an adjacent pair, a cue before the pair, or the
+ * distance-dependent sequence. 213A58 reads the hand afterwards. */
+typedef struct {
+  unsigned row, cue;
+  int choose_sequence;
+} gh_enemy_approach_plan;
+
+static inline gh_actor_motion_status gh_enemy_approach_00213768(const void *elf, size_t bytes,
+                                                                unsigned dependency, unsigned flags,
+                                                                gh_enemy_approach_plan *out)
+{
+  if (!out)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  const unsigned index = dependency - 0x202u;
+  unsigned target = 0x213794;
+  if (index < 125) {
+    const uint8_t *table = gh_elf_file_span(elf, bytes, 0x435500, 125 * 4);
+    if (!table)
+      return GH_ACTOR_MOTION_BOUNDS;
+    target = gh_elf_le32(table + 4 * index);
+  }
+
+  static const uint16_t first[] = {0xc0, 0x660, 0x35e4};
+  static const uint16_t middle[] = {0x10c0, 0x3ca0, 0x840,  0x1fc8, 0x1ec4, 0x1578,
+                                    0x3a18, 0x3430, 0x1908, 0x3050, 0x3274};
+  gh_enemy_approach_plan plan = {0};
+  if (target >= 0x213794 && target <= 0x2137b4 && (target & 15u) == 4)
+    plan.row = first[(target - 0x213794) / 16];
+  else if (target >= 0x2137f0 && target <= 0x213890 && !(target & 15u))
+    plan.row = middle[(target - 0x2137f0) / 16];
+  else {
+    switch (target) {
+    case 0x2137c4:
+      plan.row = flags & 0x04000000u ? 0x25f4 : 0x25ec;
+      break;
+    case 0x2138a0:
+      plan.row = 0x3734;
+      plan.choose_sequence = 1;
+      break;
+    case 0x213918:
+      plan.row = 0x3d34;
+      break;
+    case 0x213928:
+    case 0x213974:
+      plan.row = target == 0x213928 ? 0xd10 : 0xd38;
+      plan.cue = 6;
+      break;
+    case 0x2139c0:
+    case 0x2139d0:
+      plan.row = target == 0x2139c0 ? 0x2454 : 0x2154;
+      break;
+    case 0x2139e0:
+      plan.row = 0x1bd0;
+      plan.cue = 10;
+      break;
+    case 0x213a34:
+    case 0x213a44:
+      plan.row = target == 0x213a34 ? 0x2d54 : 0x228c;
+      break;
+    default:
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+    }
+  }
+  *out = plan;
+  return GH_ACTOR_MOTION_OK;
+}
+
+/* 213C90 runs after the near selection, only when +5F0 was already zero. */
+static inline int gh_enemy_approach_timeout_00213c90(unsigned dep)
+{
+  return dep == 0x20a || dep == 0x245 || dep == 0x250 || dep == 0x278 || dep == 0x279;
+}
 #endif

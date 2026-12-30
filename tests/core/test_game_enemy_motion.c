@@ -2526,8 +2526,58 @@ static void check_pending_choice(uint8_t *elf, size_t n)
   C(pc == 0x2709d4 && !memcmp(&stream, &expected, sizeof stream));
 }
 
+/* Check one copy of each original load pair. The MIPS words are an
+ * independent test oracle, never part of the native dispatcher. */
+static void check_approach_switch(uint8_t *elf, size_t size)
+{
+  const uint8_t *table = gh_elf_file_span(elf, size, 0x435500, 125 * 4);
+  C(table);
+  unsigned seen[125], count = 0, pure = 0;
+  gh_enemy_approach_plan plan;
+  for (unsigned i = 0; i < 125; ++i) {
+    const unsigned pc = read_word(table + 4 * i);
+    unsigned j = 0;
+    while (j < count && seen[j] != pc)
+      ++j;
+    if (j < count)
+      continue;
+    seen[count++] = pc;
+    C(!gh_enemy_approach_00213768(elf, size, i + 0x202, 0, &plan));
+    const unsigned voice = pc == 0x2139e0 ? 10 : pc == 0x213928 || pc == 0x213974 ? 6 : 0;
+    C(plan.cue == voice && plan.choose_sequence == (pc == 0x2138a0));
+    if (voice) {
+      C(plan.row == (pc == 0x213928 ? 0xd10u : pc == 0x213974 ? 0xd38u : 0x1bd0u));
+    } else if (plan.choose_sequence) {
+      C(plan.row == 0x3734);
+    } else if (pc == 0x2137c4) {
+      C(plan.row == 0x25ec && !gh_enemy_approach_00213768(elf, size, i + 0x202, 0x04000000, &plan) &&
+        plan.row == 0x25f4);
+    } else {
+      const uint8_t *leaf = gh_elf_file_span(elf, size, pc, 16);
+      C(leaf && read_word(leaf + 4) == 0x8c430000u + plan.row &&
+        read_word(leaf + (pc == 0x213a44 ? 8 : 12)) == 0x8c440004u + plan.row);
+      ++pure;
+    }
+  }
+  C(count == 24 && pure == 19);
+  C(!gh_enemy_approach_00213768(elf, size, 0x201, 0, &plan) && plan.row == 0xc0 && !plan.cue);
+  C(gh_enemy_approach_00213768(elf, (size_t)(table - elf) + 499, 0x202, 0, &plan) ==
+    GH_ACTOR_MOTION_BOUNDS);
+  uint8_t *cell = elf + (table - elf);
+  const unsigned original = read_word(cell);
+  word_at(cell, original + 4);
+  C(gh_enemy_approach_00213768(elf, size, 0x202, 0, &plan) == GH_ACTOR_MOTION_UNSUPPORTED &&
+    plan.row == 0xc0);
+  word_at(cell, original);
+  C(gh_enemy_approach_timeout_00213c90(0x20a) && gh_enemy_approach_timeout_00213c90(0x245) &&
+    gh_enemy_approach_timeout_00213c90(0x250) && gh_enemy_approach_timeout_00213c90(0x278) &&
+    gh_enemy_approach_timeout_00213c90(0x279) && !gh_enemy_approach_timeout_00213c90(0x251) &&
+    !gh_enemy_approach_timeout_00213c90(0x277) && !gh_enemy_approach_timeout_00213c90(0x27a));
+}
+
 static void check_destination_switch(uint8_t *elf, size_t size)
 {
+  check_approach_switch(elf, size);
   const uint8_t *table = gh_elf_file_span(elf, size, 0x4366e0, 125 * 4);
   const uint8_t *modes = gh_elf_file_span(elf, size, 0x436690, 9 * 4);
   C(table && modes);
