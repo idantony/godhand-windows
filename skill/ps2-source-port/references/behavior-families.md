@@ -709,6 +709,36 @@ Check that an additional hit after HP reaches zero cannot award recovery or
 spend the previous HP again. Track the live population and the event trigger
 separately. A changing spawn count cannot serve as a fixed room total.
 
+## Separate the issued animation from the next decision
+
+For a multi-phase move, record the motion and sequence **at the bind**.
+The action may change in the middle of a tick. A turn can already say idle,
+or an idle animation can still own the sample as a melee action is selected.
+A retry must reuse any direction, random variant and hand choice already
+made. Check the resource generation and both directory entries before
+consuming the completed sample. Keep the once-only side effects in the
+issuer, outside the pure table decoder.
+
+For a concrete example, the three 211C08 tables at 434C70, 434E70 and
+435070 describe idle and signed turns. Follow the sampled animation into
+262AA8 and use the same evidence for the declined continuation at 212670.
+Group the later facing, near and far tables together. The command below
+shows why grouping by a single near target loses a branch.
+
+    python -B scripts/group-dispatch-targets.py GAME.ELF 0x444770 0x7f --first 0x200 --with-range 0x444bd0 0x205 0x7a 0x268034 --prefix 1 --family-of 0x205
+
+EM05, EM07 and EM24 share 265808 and 2672B0. EM08 shares only the first
+target. It has a conditional draw inside that target and a different
+far branch. Check the branch body even when the table entries match.
+
+When replacing a placement check, keep tests that damage the original
+request, model, resource, issued pair and sequence sample. If a test
+changes only mutable state the callee never reads, keep the input as
+a positive control and compare its result and random stream with the
+original case. For a fixture entering after a motion step, bind and
+run that step. Also enter once without the sample and verify rejection
+before any draw. A successful bind alone does not establish a sample.
+
 ## Recover the callee before expanding encounter coverage
 
 Use `scripts/group-direct-callers.py GAME.ELF 0xTARGET --sites 3` to group

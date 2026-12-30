@@ -5,6 +5,28 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+## Idle, turning and retaliation / 待机、转身与反击
+
+The idle and signed turn tables select the original motion and event
+sequence. The same completed step feeds attack selection and the
+continuation after a decline. The selection can change before the next
+animation starts. Tests include a missing sample, a changed resource,
+the two hand slots and a retry with unchanged random state.
+
+A separate input tape previously stopped inside the rank-two counter
+probe. On the native CPU build the preceding states matched through tick
+4,293. At 4,294 the target went from 16 HP to 12. Neutral input then
+reached tick 5,200 without another unsupported operation. The player died.
+This tests the hit and its continuation, without establishing room clearance.
+
+待机、左转和右转按原表选取动画与事件序列。选招和未出招后的移动共用
+本次采样，即使下一动作已经改变，也能核对刚才播放的动画。测试覆盖缺失采样、
+资源失效、双手装备和中断重试，并核对随机数状态。
+
+另一段普通输入曾停在二级反击判断。原生 CPU 版前 4,293 次更新与旧回放一致，
+第 4,294 次更新时目标生命值从 16 降至 12。后续空输入跑到第 5,200 次更新，
+没有再遇到未实现的操作。玩家阵亡，这段记录只验证了受击和后续流程。
+
 <a id="ordinary-combat"></a>
 ## Ordinary input in the opening fight / 开场普通手柄战斗
 
