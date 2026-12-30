@@ -181,8 +181,10 @@ static void verify_r702_audio_run(gh_disc *disc, gh_enemy_actor *a)
     r702_audio_case(&rig, &b, 0x518, 0x4d00, 0, 1, 0, 125);
     C(rig.pcm > hold_pcm);
   } else if (dep == 0x20d) {
+    /* 2147D0 uses the high byte of the action to choose the side.
+     * The two audio samples need opposite selections on this unmirrored actor. */
     static const unsigned rows[] = {0x830, 0x838, 0x840, 0x84c, 0x854, 0x85c, 0x864},
-                          states[] = {0x500, 0x700, 0x600, 0x900, 0x900, 0x800, 0x800};
+                          states[] = {0x500, 0x700, 0x600, 0x900, 0x01000900, 0x800, 0x800};
     for (unsigned i = 0; i < 7; i++) {
       *a = *old;
       memcpy(p, raw, a->entry.object.view.size);

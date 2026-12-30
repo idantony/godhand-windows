@@ -63,14 +63,6 @@ static inline int gh_r300_at2_attack_pair(const gh_actor_motion_bindings *b, siz
     return 0;
   return gh_md0_attack_row(b->resource, b->resource_bytes, mot, seq, GH_MD0_SHORT) != 0;
 }
-static inline int gh_r300_at2_attack_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
-                                                uint32_t start, unsigned blend, uint16_t flags)
-{
-  if (!gh_r300_at2_attack_pair(b, mot, seq) || start || blend != 10 || flags)
-    return 0;
-  const uint8_t *p = b->model->root.bytes;
-  return (gh_r202_entry_word(p + 0x2f4) & 0xffffu) == 0x1500 && p[0x2f6] <= 1 && !p[0x2f7];
-}
 static inline int gh_r300_at2_attack_bound(const gh_actor_motion *m)
 {
   return m && gh_r300_at2_attack_pair(&m->b, m->motion.offset, m->sequence_offset) &&

@@ -11,6 +11,7 @@
 #include "game_actor_motion_r303_em78_approach.h"
 #include "game_enemy_placement_flags.h"
 #include "game_enemy_sidestep.h"
+#include "game_enemy_unarmed_motion.h"
 #include "game_actor_motion_r303_em78_wait.h"
 #include "game_om371.h"
 #include "game_enemy_actor.h"
@@ -3194,10 +3195,32 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
   /* 214BD8 supplies a paired motion and sequence. For this owner a
    * different motion must not fall through to the zero-flag backend. */
   if (b && b->model && b->model->root.bytes && b->model->root.size >= 0x1978 &&
-      half(b->model->root.bytes + 0x2f4) == 0x900 && gh_unarmed_sidestep_actor(b)) {
+      half(b->model->root.bytes + 0x2f4) == 0x900 && gh_unarmed_motion_actor(b)) {
     const uint8_t *p = b->model->root.bytes;
     return !start && blend == 10 && flags == 2u * p[0x17c3] && p[0x2f6] <= 1 && p[0x2f7] <= 2 &&
            gh_bound_sidestep_row(b, motion, candidate, 0);
+  }
+  /* 21A5C4 only issues 21F658 in phase zero. Phase one jumps to
+   * 21F7D8 and consumes the existing sample, which can outlast the
+   * action that issued it. Do not infer a new attack from that state.
+   * The active dependency selects the directory, the registered
+   * model retains its own physical MD occurrence. */
+  if (b && b->model && b->model->root.bytes && b->model->root.size >= 0x1978 &&
+      half(b->model->root.bytes + 0x2f4) == 0x1500 && !b->model->root.bytes[0x2f6]) {
+    const uint8_t *p = b->model->root.bytes;
+    const unsigned dependency = rd(p + 0x564);
+    const int short_attack = dependency == 0x200;
+    const int standard = gh_md1_attack_family(dependency) == GH_MD1_STANDARD;
+    const gh_enemy_actor *actor = gh_enemy_actor_from_entry(b->model->enemy_entry);
+    if ((short_attack || standard) && actor && actor->stage == 13 && gh_motion_hands_empty(actor, p)) {
+      if (gh_unarmed_motion_actor(b) != actor || start || blend != 10 || flags != 2u * p[0x17c3] ||
+          p[0x2f7])
+        return 0;
+      if (short_attack)
+        return gh_md0_attack_row(b->resource, b->resource_bytes, motion, candidate, GH_MD0_SHORT) != 0;
+      return gh_md1_issued_attack(b->resource, b->resource_bytes, motion, candidate, GH_MD1_STANDARD,
+                                  NULL) != NULL;
+    }
   }
   /* 25E790 binds one of two standing-death pairs before 25EC50.
    * A mirrored unarmed MD0 or MD1 has the same rows as its opposite
@@ -3591,20 +3614,9 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
  if(gh_r300_md3_combo_parameters(b,motion,candidate,start,blend,flags))return 1;
  if (gh_r300_carrier_attack_parameters(b, motion, candidate, start, blend, flags))
    return 1;
- /* R304 uses the same original default200 seven-row selector on its
-  * own EM0B MD0; its EMS placement and resource remain authenticated. */
- if (b && b->work && b->work->room == 0x304 && gh_r300_md0_effect_resource(b) && !start && blend == 10 &&
-     flags == 2u * b->model->root.bytes[0x17c3] && half(b->model->root.bytes + 0x2f4) == 0x1500 &&
-     b->model->root.bytes[0x2f6] <= 1 && !b->model->root.bytes[0x2f7] &&
-     !rd(b->model->root.bytes + 0x6ec) && !rd(b->model->root.bytes + 0x6f0) &&
-     gh_r204_unarmed_md0_attack_pair(b, motion, candidate))
-   return 1;
- if (gh_r300_at2_attack_parameters(b, motion, candidate, start, blend, flags))
-   return 1;
  if (gh_r300_245_attack_parameters(b, motion, candidate, start, blend, flags))
    return 1;
  if(gh_r201_solo_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
- if(gh_r201_guard_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r205_carrier_small_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r201_small_hurt_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r205_carrier_combo_parameters(b,motion,candidate,start,blend,flags))return 1;
@@ -3619,7 +3631,6 @@ if(gh_r300_street_walk_parameters(b,motion,candidate,start,blend,flags))return 1
  if(gh_r204_3b7_approach_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_chase_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_locomotion_parameters(b,motion,candidate,start,blend,flags))return 1;
- if(gh_r204_unarmed_md0_attack_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_far_exchange_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_wait_parameters(b,motion,candidate,start,blend,flags))return 1;
  if(gh_r204_3b7_armed_parameters(b,motion,candidate,start,blend,flags))return 1;

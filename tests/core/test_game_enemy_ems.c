@@ -1119,7 +1119,47 @@ int main(int argc,char **argv)
             CHECK(word(p+0x564)==0x202&&!p[0x1650]&&!actor->timers.held&&
                 !actor->timers.room_weapon_handle&&word(p+0x2f4)==0x100);
             memcpy(prior,p,sizeof(prior));
-            actor->b.canonical_rate=NULL;
+            {
+              const gh_actor_motion_bindings *b = &motion->b;
+              const uint8_t *r = b->resource;
+              /* This physical MD4 dispatches attacks through 202. The model
+           * index selects geometry, not a second animation directory. */
+              CHECK(gh_unarmed_motion_actor(b) == actor && actor->entry.initialize.model.occurrence == 4);
+              actor->entry.initialize.model.occurrence = 1;
+              CHECK(!gh_unarmed_motion_actor(b));
+              actor->entry.initialize.model.occurrence = 4;
+              memcpy(p + 0x2f4, &(uint32_t){0x1500}, 4);
+              for (unsigned mirror = 0; mirror < 2; mirror++) {
+                p[0x17c3] = (uint8_t)mirror;
+                CHECK(gh_actor_motion_parameters_supported(b, word(r + 0x6a4), word(r + 0x6a8), 0, 10,
+                                                           2u * mirror));
+                CHECK(gh_actor_motion_parameters_supported(b, word(r + 0x6a4), word(r + 0x6ac), 0, 10,
+                                                           2u * mirror));
+                CHECK(!gh_actor_motion_parameters_supported(b, word(r + 0x6a4), word(r + 0x6b4), 0, 10,
+                                                            2u * mirror));
+                CHECK(!gh_actor_motion_parameters_supported(b, word(r + 0x6a4), word(r + 0x6ac), 0, 10,
+                                                            2u * !mirror));
+                CHECK(!gh_actor_motion_parameters_supported(b, word(r + 0x6a4), word(r + 0x6ac), 0, 9,
+                                                            2u * mirror));
+                CHECK(!gh_actor_motion_parameters_supported(b, word(r + 0x6d0), word(r + 0x6d4), 0, 10,
+                                                            2u * mirror));
+              }
+              p[0x17c3] = 0;
+              gh_actor_motion_bindings stale = *b;
+              stale.borrowed_resource_snapshot_known = 1;
+              CHECK(!gh_actor_motion_parameters_supported(&stale, word(r + 0x6a4), word(r + 0x6a8), 0, 10,
+                                                          0));
+              stale = *b;
+              stale.resource_bytes--;
+              CHECK(!gh_actor_motion_parameters_supported(&stale, word(r + 0x6a4), word(r + 0x6a8), 0, 10,
+                                                          0));
+              actor->entry.request.entry_number++;
+              CHECK(!gh_actor_motion_parameters_supported(b, word(r + 0x6a4), word(r + 0x6a8), 0, 10, 0));
+              actor->entry.request.entry_number--;
+              CHECK(!memcmp(&random, &init->random, sizeof(random)));
+              memcpy(p, prior, sizeof(prior));
+            }
+            actor->b.canonical_rate = NULL;
             for(unsigned walk=0;walk<2;walk++){
                 const unsigned pc=walk?0x218c48:0x20fbb8;
                 if(walk)memcpy(p+0x2f4,&(uint32_t){0x1300},4);
@@ -1190,7 +1230,7 @@ int main(int argc,char **argv)
             const unsigned opposite = row == 0x854 ? 0x84c : 0x854;
             const size_t mot = word(model_data + row), seq = word(model_data + row + 4);
             const gh_actor_motion_bindings *binding = &motion->b;
-            CHECK(gh_unarmed_sidestep_actor(binding) == actor);
+            CHECK(gh_unarmed_motion_actor(binding) == actor);
             CHECK(gh_actor_motion_parameters_supported(binding, mot, seq, 0, 10, 2 * mirror));
             CHECK(!gh_actor_motion_parameters_supported(binding, mot, seq, 0, 9, 2 * mirror));
             CHECK(!gh_actor_motion_parameters_supported(binding, mot, seq, 0x3f800000, 10, 2 * mirror));
@@ -1203,12 +1243,12 @@ int main(int argc,char **argv)
                                                        2 * mirror) == (variant == 2));
             gh_actor_motion_bindings other = *binding;
             other.borrowed_resource_owner = binding->model;
-            CHECK(!gh_unarmed_sidestep_actor(&other));
+            CHECK(!gh_unarmed_motion_actor(&other));
             other = *binding;
             --other.resource_bytes;
-            CHECK(!gh_unarmed_sidestep_actor(&other));
+            CHECK(!gh_unarmed_motion_actor(&other));
             actor->timers.room_weapon_stage = 1;
-            CHECK(!gh_unarmed_sidestep_actor(binding));
+            CHECK(!gh_unarmed_motion_actor(binding));
             actor->timers.room_weapon_stage = 0;
             CHECK(!memcmp(&random, &init->random, sizeof(random)));
             sidestep_release probe = {p, 0};

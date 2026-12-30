@@ -477,12 +477,9 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
            (s->substate67_stage >= 5 && s->substate67_stage <= 38)) &&
           gh_r203_shield15_pair(motion)));
     const unsigned r302_attack = r302_reinforcement_attack_owner(s, p);
+    const uint32_t mixed_melee=mixed_attack_selector(s,p);
     const int group_21ba1c = r302_attack == 2 || r300_md3_attack_owner(s, p) ||
-                             (((work->room == 0x803 || work->room == 0x600) && dependency == 0x22c &&
-                               mixed_attack_owner(s, p)) ||
-                              (work->room == 0x600 && dependency == 0x21a &&
-                               r600_reinforcement_owner(s,p) && mixed_attack_owner(s, p))) ||
-                             r200_em1a || r400_melee || r203_shield15;
+                             mixed_melee==0x21ba1c || r200_em1a || r400_melee || r203_shield15;
     /* dep0201 underflows 21A628 to the original default attack at 21A654. */
     const unsigned stamp=half(p+0x640);
     const int r200_wave=dependency==0x201&&(stamp==6||stamp==7)&&
@@ -527,7 +524,6 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int em0f=((s->enemy&&r101_arena_em0f(s->enemy))||r700_em0f_attack_owner(s,p))&&s->pending_ai_pc==0x21a538&&!p[0x2f7];
     const int r104=(s->pending_ai_pc==0x21a538&&p[0x2f5]==0x15&&!p[0x2f7]&&
         gh_enemy203_is_r104_entry(&runtime->entry->request,work->room))||r202_melee_owner(s,p,0x15);
-    const int mixed_melee=mixed_attack_owner(s,p);
     const int em42_melee=em42_attack_owner(s,p);
     const int r402_melee=r402_md0_attack_owner(s,p);
     const int r600_em01_attack=r600_em01_attack_owner(s,p);
@@ -1218,15 +1214,15 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
          * families own their draws, including the zero-draw distant 279.
          * A default attack never consumes a preparatory MT value here. */
         const int em79 = em42_melee && dependency == 0x279;
-        const int mixed_pick =
-            mixed_melee && (dependency == 0x20e || (!group_21ba1c && work->room != 0x803));
+        const int fixed_mixed = mixed_melee==0x21b6f8;
+        const int mixed_pick = fixed_mixed || mixed_melee==0x21dc30 || mixed_melee==0x21cca4;
         const int parity_pick = r205_carrier_attack && dependency == 0x229;
         const int table_pick = !mixed_pick && !em42_melee && !parity_pick &&
                                (r200_em0c || (default_attack && !r104 && !em0a && !group_21ba1c));
         uint32_t random=0;
         const int em79_far=em79&&!(number(word(p+0x618))<6.25f);
         if (!table_pick && !em79_far &&
-            !(mixed_melee && (work->room == 0x506 || work->room == 0x501) && dependency != 0x20e) &&
+            !fixed_mixed &&
             gh_game_mt_next_0030f348(&init->random, &random))
           return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
         const unsigned choice=random%3;
@@ -1235,16 +1231,16 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         uint32_t target=UINT32_MAX;
         uint16_t cue=0;
         uint32_t speed=0x3f800000u;
-        if (mixed_melee && dependency == 0x20e) {
+        if (mixed_melee==0x21dc30) {
           static const unsigned rows[] = {0x2fd4, 0x2fe0, 0x3000};
           row = rows[choice];
           shape = choice == 2 ? 2 : 0;
           power = choice == 0 ? 30 : choice == 1 ? 10 : 20;
           kind = choice == 1 ? 0x37 : 0x3e;
           tracking = choice == 0 ? 20 : choice == 1 ? 30 : 50;
-        } else if (mixed_melee && !group_21ba1c && work->room != 0x803) {
+        } else if (mixed_pick) {
           shape = 2;
-          if (work->room == 0x506 || work->room == 0x501) {
+          if (fixed_mixed) {
             row = 0x2f60;
             kind = 0x3e;
           } else if ((random & 1u) || p[0x186b] == 3) {
@@ -1425,7 +1421,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
           put(p + 0x1888, 30);
           put(p + 0x188c, 0x3e);
         }
-        if (mixed_melee && row == 0x2fe0) {
+        if (mixed_melee==0x21dc30 && row == 0x2fe0) {
           put(p + 0x1884, 2);
           put(p + 0x1888, 20);
           put(p + 0x188c, 0x3e);
@@ -1437,7 +1433,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
           put(p + 0x1890, target);
           put_half(p + 0x1894, cue);
         }
-        if (mixed_melee && work->room == 0x506 && dependency == 0x213 && word(p + 0x708)) {
+        if (fixed_mixed && dependency == 0x213 && word(p + 0x708)) {
           uint32_t at = 0;
           if (gh_enemy_r506_37a_attack_001d0678(s->enemy, heat == 5, &at))
             return stop(s, at ? at : 0x1d0678, GH_ACTOR_MOTION_UNSUPPORTED);

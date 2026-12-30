@@ -4893,7 +4893,7 @@ static int registered_em27_default_approach(const gh_enemy202_move *s,const uint
 static int registered_home_002112f0(const gh_enemy202_move *,const uint8_t *);
 static int stage4_md0_step(const gh_enemy202_move *,const uint8_t *);
 static int em42_attack_owner(const gh_enemy202_move *,const uint8_t *);
-static int mixed_attack_owner(const gh_enemy202_move *,const uint8_t *);
+static uint32_t mixed_attack_selector(const gh_enemy202_move *,const uint8_t *);
 static int original_em65_attack_owner(const gh_enemy202_move *,const uint8_t *,int);
 static int r704_em65_grab_owner(const gh_enemy202_move *,const uint8_t *);
 static int r203_em08_rush_clip(const gh_enemy202_move *,const uint8_t *);
@@ -6381,7 +6381,7 @@ static int unarmed_sidestep(const gh_enemy202_move *s, const uint8_t *p, int ret
   if (!s || !s->enemy || !p || s->pending_ai_pc != 0x2147d0 || s->runtime.entry != &s->enemy->entry ||
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
       s->runtime.entry->object.view.bytes != p ||
-      gh_unarmed_sidestep_actor(&s->runtime.motion->b) != s->enemy)
+      gh_unarmed_motion_actor(&s->runtime.motion->b) != s->enemy)
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
   const unsigned stage = s->substate67_stage;
@@ -9136,7 +9136,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                     ((stamp==19&&!p[0x1650])||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6))&&
                     isfinite(distance)&&distance>144.0f;
                 if ((s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
-                     (mixed_attack_owner(s, p) || em42_attack_owner(s, p) ||
+                     (mixed_attack_selector(s, p) || em42_attack_owner(s, p) ||
                       r402_md0_attack_owner(s, p))) ||
                     stage4_md0_idle_choice(s, p) || (s->substate67_stage == 109 && stage4_md0_step(s, p)) ||
                     em71_idle || r702_idle || r204_3b7_idle_choice(s, p) || r204_rest_choice(s, p) ||
@@ -9753,7 +9753,7 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
         if (em0c_sidestep && (motion->b.work != work || !registered_motion(&s->runtime)))
           return stop(s, 0x2147d0, GH_ACTOR_MOTION_UNSUPPORTED);
         if (p[0x2f7] > 2 && (em65_step || boss || r200 || em0c_sidestep ||
-                             (!s->substate67_stage && gh_unarmed_sidestep_actor(&motion->b) == enemy)))
+                             (!s->substate67_stage && gh_unarmed_motion_actor(&motion->b) == enemy)))
           return stop(s, 0x21481c, GH_ACTOR_MOTION_UNSUPPORTED);
         if (!s->substate67_stage) {
           const int r202 = r202_ai_owner(s, p) && half(p + 0x2f4) == 0x900 && p[0x2f6] <= 1 &&
@@ -9783,7 +9783,7 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
         unsigned variant=p[0x2f7];
         /* During BIND a nonzero phase remembers the initial unarmed
          * selector. The chosen row survives a suspended release callback. */
-        s->substate67_phase = gh_unarmed_sidestep_actor(&motion->b) == enemy ? 1u + variant : 0;
+        s->substate67_phase = gh_unarmed_motion_actor(&motion->b) == enemy ? 1u + variant : 0;
         if(variant==2){
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&enemy->b.entry.init->random,&draw))
@@ -9799,7 +9799,7 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
         gh_actor_motion_call *call=&s->substate67_motion;
         if (s->substate67_phase) {
           const size_t row = s->reaction_resource_offset;
-          if (gh_unarmed_sidestep_actor(&motion->b) != enemy || half(p + 0x2f4) != 0x900 || p[0x2f6] ||
+          if (gh_unarmed_motion_actor(&motion->b) != enemy || half(p + 0x2f4) != 0x900 || p[0x2f6] ||
               p[0x2f7] > 2 || p[0x2f7] + 1u != s->substate67_phase || row + 8 > motion->b.resource_bytes ||
               !gh_bound_sidestep_row(&motion->b, word(motion->b.resource + row),
                                      word(motion->b.resource + row + 4), 0) ||
@@ -15102,6 +15102,14 @@ static uint32_t melee_table_target(const uint8_t *elf, size_t bytes, uint32_t ad
   return p ? gh_elf_le32(p) : 0;
 }
 
+/* 21A628 has an unsigned underflow default, independent of the
+ * narrower alternate switch within 21A654. */
+static uint32_t melee_selector(const uint8_t *elf, size_t bytes, uint32_t dependency)
+{
+  const unsigned primary = dependency - 0x202u;
+  return primary < 0x7du ? melee_table_target(elf, bytes, 0x437150u + 4u * primary) : 0x21a654u;
+}
+
 gh_actor_motion_status gh_enemy_attack_select_0021a654(const uint8_t *elf, size_t bytes, gh_game_mt *mt,
                                                        gh_frame_random *frame, uint32_t dependency,
                                                        unsigned heat, unsigned rank, uint32_t distance_bits,
@@ -15113,8 +15121,7 @@ gh_actor_motion_status gh_enemy_attack_select_0021a654(const uint8_t *elf, size_
        heat<1||heat>5||!isfinite(number(distance_bits))){
         *frontier=0x21a654;return GH_ACTOR_MOTION_ARGUMENT;
     }
-    const unsigned primary = dependency - 0x202u;
-    if (primary < 0x7du && melee_table_target(elf, bytes, 0x437150u + 4u * primary) != 0x21a654u) {
+    if (melee_selector(elf,bytes,dependency) != 0x21a654u) {
       *frontier = 0x21a628;
       return GH_ACTOR_MOTION_UNSUPPORTED;
     }
@@ -15506,7 +15513,7 @@ int gh_enemy_r302_attack_effect_request(const gh_actor_model *model,const gh_eff
 /* The two original 437150 entries have different draw counts and
  * both retain the issued SEQ until the chooser has consumed its hit. */
 /* Entries 21B6F8, 21CCA4, 21DC30 and 21BA1C in the 437150 dependency switch. */
-static int mixed_attack_owner(const gh_enemy202_move*s,const uint8_t*p)
+static int mixed_attack_resource(const gh_enemy202_move*s,const uint8_t*p,uint32_t selector)
 {
   const gh_enemy_entry *e = s->runtime.entry;
   if (!e || s->pending_ai_pc != 0x21a538 || !s->enemy || e != &s->enemy->entry ||
@@ -15526,24 +15533,24 @@ static int mixed_attack_owner(const gh_enemy202_move*s,const uint8_t*p)
                          r600_reinforcement_owner(s, p));
   if (!r501 && !r600_md4 && !gh_enemy_mixed_matches_runtime(&e->request, room, dep))
     return 0;
-  const int stage_six = (room == 0x603 || room == 0x301) && dep >= 0x270 && dep <= 0x274;
-  const int kick = room == 0x506 && dep == 0x20e;
-  const int high = (room == 0x803 && dep == 0x22c) || r600_md4;
-  const int strike = (r501||(room == 0x506 && (dep == 0x213 || dep == 0x217))) &&
-      (!word(p + 0x708) || (room==0x506&&dep==0x213&&gh_enemy_r506_37a_object(s->enemy)));
+  const int paired = selector == 0x21cca4;
+  const int kick = selector == 0x21dc30;
+  const int high = selector == 0x21ba1c && (dep == 0x22c || r600_md4);
+  const int strike =
+      selector == 0x21b6f8 && (!word(p + 0x708) || (dep == 0x213 && gh_enemy_r506_37a_object(s->enemy)));
   /* The paid EM71 get-up selected a real mirror before this turn.
    * Its native DB0/2218 calls use that same276468 mirror, not zero. */
-  const int em71_mirror = stage_six && gh_r301_em71_turn_resource(&s->runtime.motion->b);
-  if (!(stage_six || strike || kick || high) || (!em71_mirror && p[0x17c3] != (high && !r600_md4)))
+  const int em71_mirror = paired && gh_r301_em71_turn_resource(&s->runtime.motion->b);
+  if (!(paired || strike || kick || high) || (!em71_mirror && p[0x17c3] != (high && !r600_md4)))
     return 0;
   const unsigned flags = 2u * p[0x17c3];
   static const uint16_t rows[] = {0xdb0,  0x2218, 0x2f60, 0x2fd4, 0x2fe0,
                                   0x3000, 0x1134, 0x114c, 0x1158, 0x1164};
-  const unsigned first = stage_six ? 0
+  const unsigned first = paired ? 0
                          : strike  ? 2
                          : kick    ? 3
                                    : 6,
-                 count = stage_six ? 2
+                 count = paired ? 2
                          : strike  ? 1
                          : kick    ? 3
                                    : 4;
@@ -15619,7 +15626,7 @@ static int mixed_attack_owner(const gh_enemy202_move*s,const uint8_t*p)
     /*435D60[270..274-202] all dispatch214AFC: D18/D20, blend10.
      *214D10/214D84 call262AA8 before the new21CCA4 melee C1 exists.
      *Its published15 has reset phase/variant but retains that exact own call. */
-    if (stage_six && !p[0x2f6] && !p[0x2f7] && (!s->substate67_stage || s->substate67_stage == 160) &&
+    if (paired && !p[0x2f6] && !p[0x2f7] && (!s->substate67_stage || s->substate67_stage == 160) &&
         complete && !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
         !s->runtime.motion->sequence_pending &&
         (bound_recovery_row(s, 0xd18) || bound_recovery_row(s, 0xd20)))
@@ -15631,11 +15638,11 @@ static int mixed_attack_owner(const gh_enemy202_move*s,const uint8_t*p)
         (bound_recovery_row(s, 0x10e4) || bound_recovery_row(s, 0x10ec)))
       return 1;
     return (!s->substate67_stage || s->substate67_stage == 160 || s->substate67_stage == 161) && complete &&
-           (bound_recovery_row(s, stage_six ? 0x2154
+           (bound_recovery_row(s, paired ? 0x2154
                                   : high    ? 0x10c0
                                   : kick    ? 0x840
                                             : 0x660) ||
-            bound_recovery_row(s, stage_six ? 0xd00
+            bound_recovery_row(s, paired ? 0xd00
                                   : high    ? 0x10b0
                                   : kick    ? 0x830
                                             : 0x650));
@@ -15643,6 +15650,17 @@ static int mixed_attack_owner(const gh_enemy202_move*s,const uint8_t*p)
   return pair && ((s->substate67_stage >= 164 && s->substate67_stage <= 166) ||
                   s->substate67_stage == MELEE_FOLLOWUP_STAGE ||
                   (s->substate67_stage >= 5 && s->substate67_stage <= 38));
+}
+/* Validate the issuer once. The same switch arm governs the old sample,
+ * the number of draws, the attack directory and the effect request. */
+static uint32_t mixed_attack_selector(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (!s || !p || s->pending_ai_pc != 0x21a538)
+    return 0;
+  const uint32_t selector = melee_selector(s->elf, s->elf_bytes, word(p + 0x564));
+  if (selector != 0x21cca4 && selector != 0x21dc30 && selector != 0x21ba1c && selector != 0x21b6f8)
+    return 0;
+  return mixed_attack_resource(s, p, selector) ? selector : 0;
 }
 
 static int em42_attack_owner(const gh_enemy202_move *s, const uint8_t *p)

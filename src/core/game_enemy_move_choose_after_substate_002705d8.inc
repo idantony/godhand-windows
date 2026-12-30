@@ -1997,7 +1997,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           return_motion->sequence_time >= return_motion->motion.frames - 1) &&
         !registered_r400_return(s, p) &&
         !(s->substate67_stage == 166 &&
-          (mixed_attack_owner(s, p) || em42_attack_owner(s, p) || r402_md0_attack_owner(s, p)) &&
+          (mixed_attack_selector(s, p) || em42_attack_owner(s, p) || r402_md0_attack_owner(s, p)) &&
           p[0x436] && s->runtime.motion->sequence_time >= s->runtime.motion->motion.frames - 1) &&
         !(s->substate67_stage == 106 && stage4_md0_step(s, p)) &&
         !(s->substate67_stage == 60 && stage_turn_sample(s, p)) && dependency != 0x200 &&

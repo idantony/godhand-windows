@@ -30,15 +30,6 @@ static inline unsigned gh_r201_guard_attack_pair(const gh_actor_motion_bindings 
 {
   return gh_r201_guard_track(b, mot, seq, NULL);
 }
-static inline int gh_r201_guard_attack_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
-                                                  uint32_t start, unsigned blend, uint16_t flags)
-{
-  if (!gh_r201_guard_attack_resource(b) || start || blend != 10)
-    return 0;
-  const uint8_t *p = b->model->root.bytes;
-  return p[0x17c3] <= 1 && flags == 2u * p[0x17c3] && (gh_r202_entry_word(p + 0x2f4) & 0xffffu) == 0x1500 &&
-         p[0x2f6] <= 1 && !p[0x2f7] && gh_r201_guard_attack_pair(b, mot, seq);
-}
 /* Pure issued C1 for late samples: rank/AI state may already have changed. */
 static inline unsigned gh_r201_guard_attack_row(const gh_actor_motion *m)
 {

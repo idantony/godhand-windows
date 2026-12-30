@@ -1,3 +1,4 @@
+#include "enemy_test_placement.h"
 #include "frame_state.h"
 
 /* 292620 skips the direct spawn for 9C1. Stop at the native factory
@@ -2373,7 +2374,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    check_r105_ground_retake(enemy,&player,3,0x380,16,0,0,&expected);
    /* R102's unarmed MD1 retains both the 100 behavior bit and two
     * pre-lethal HP until the next Give12 reaches the sampled 380. */
-   const int16_t prior_room=enemy->entry.b.work->room;
+   const gh_test_placement prior=gh_test_placement_save(&enemy->entry);
    enemy->entry.b.work->room=0x102;
    check_r105_ground_retake(enemy,&player,2,0x380,13,0,2,&expected);
    check_ground_retake_behavior(enemy,&player,2,0x380,13,0,8,&expected,0);
@@ -2381,10 +2382,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    /* Rebind this registered unarmed MD1 to the issued 69C windup.
     * Use the same real Give12 with three boost ticks remaining. */
    gh_actor_motion_call kick={0};
-   const gh_enemy_request request=enemy->entry.request;
-   const uint8_t appearance=a[0x1650];
    enemy->entry.request.entry_number=8;enemy->entry.request.appearance=0;
    memcpy(a+0x640,&(uint16_t){8},2);a[0x1650]=0;
+   C(gh_test_placement_bind(&enemy->entry));
    put(a+0x2f4,0x1500);put(a+0x548,(74u<<16)|74);put(a+0x16d0,0x04200002);
    put(a+0x16d4,0x08000400);put(a+0x17ac,0);put(a+0x17b4,0);put(a+0x17cc,0);
    put(a+0x54c,0);put(a+0x173c,0);put(a+0x1740,0);put(a+0x1734,0);
@@ -2420,9 +2420,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     C(!gh_enemy202_impact_00271810(&boost,enemy,&player,&pc)&&(word(a+0x548)>>16)==56&&
       !memcmp(&expected,&init->random,sizeof(expected)));
    }
-   put(pl+0x5fc,0);enemy->entry.request=request;a[0x1650]=appearance;
-   memcpy(a+0x640,&(uint16_t){request.entry_number},2);
-   enemy->entry.b.work->room=prior_room;
+   put(pl+0x5fc,0);
+   gh_test_placement_restore(&enemy->entry,&prior);
   }
   printf("PASS R105 stamp %u %X sampled guard restores power %u, retains timer, retries 7C and resets once\n",stamp,row,power);
   goto release_contact;

@@ -1,51 +1,9 @@
 #ifndef GH_GAME_ENEMY_SIDESTEP_H
 #define GH_GAME_ENEMY_SIDESTEP_H
 
-#include "game_enemy_actor.h"
+#include "game_enemy_unarmed_motion.h"
 #include "game_enemy_home_rows.h"
 #include "../assets/elf_file_span.h"
-#include "game_enemy_placement_flags.h"
-#include <string.h>
-
-static inline uint32_t gh_sidestep_word(const uint8_t *p)
-{
-  uint32_t value;
-  memcpy(&value, p, sizeof(value));
-  return value;
-}
-
-/* 2147D0 uses the registered actor's own dependency after 2082C0.
- * Entry registration verifies the manager, original EMS request, active
- * dependency and model. Equipment has a separate right-hand override. */
-static inline const gh_enemy_actor *gh_unarmed_sidestep_actor(const gh_actor_motion_bindings *b)
-{
-  if (!b || !b->model || !b->model->enemy_entry || !b->model->root.bytes || b->model->root.size < 0x1978 ||
-      b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_pools ||
-      b->borrowed_resource_handle || b->borrowed_resource_snapshot_known)
-    return NULL;
-  const gh_enemy_entry *e = b->model->enemy_entry;
-  const uint8_t *p = b->model->root.bytes;
-  int16_t hp;
-  memcpy(&hp, p + 0x54a, sizeof(hp));
-  if (p[0x17c3] > 1 || hp <= 0 || gh_sidestep_word(p + 0x6ec) || gh_sidestep_word(p + 0x6f0) ||
-      b->work != e->b.work || b->resource != e->resource.bytes ||
-      b->resource_bytes != e->resource.file_extent || p[0x1650] != e->request.appearance ||
-      !gh_enemy_placement_flags_match(e->request.flags, gh_sidestep_word(p + 0x1644)) ||
-      gh_sidestep_word(p + 0x1648) != e->request.dependency_kind ||
-      gh_sidestep_word(p + 0x164c) != e->request.dependency_flags ||
-      (e->exchange_item && !gh_enemy_entry_has_exchange_item(e)) ||
-      !gh_enemy_entry_matches_spawn(e, b->work, e->b.init) ||
-      !gh_enemy_entry_model_has_registered_resource(b->model))
-    return NULL;
-  const gh_enemy_actor *actor = gh_enemy_actor_motion_owner(b->model);
-  if (!actor)
-    return NULL;
-  const gh_enemy_timers *t = &actor->timers;
-  return t->held || t->loose || t->room_weapon_handle || t->room_weapon_factory || t->room_weapon_stage ||
-                 t->room_weapon_drop_stage || gh_enemy_timers_weapon_kind(t)
-             ? NULL
-             : actor;
-}
 
 /* Check both words of one 435D60 row together. Selector 2 is sampled
  * exactly once by Move. Validation consumes no random numbers. After
@@ -54,14 +12,14 @@ static inline unsigned gh_bound_sidestep_row(const gh_actor_motion_bindings *b, 
                                              size_t sequence, int after_choice)
 {
   const uint8_t *p = b->model->root.bytes;
-  const unsigned dep = gh_sidestep_word(p + 0x564);
+  const unsigned dep = gh_unarmed_word(p + 0x564);
   const unsigned variant = after_choice ? 2u : p[0x2f7];
   for (unsigned side = 0; side < 2; ++side) {
     if (variant != 2 && (variant ^ p[0x17c3]) != side)
       continue;
     const unsigned row = gh_enemy_sidestep_row(dep, (int)side, 0);
-    if (row + 8 <= b->resource_bytes && motion == gh_sidestep_word(b->resource + row) &&
-        sequence == gh_sidestep_word(b->resource + row + 4))
+    if (row + 8 <= b->resource_bytes && motion == gh_unarmed_word(b->resource + row) &&
+        sequence == gh_unarmed_word(b->resource + row + 4))
       return row;
   }
   return 0;

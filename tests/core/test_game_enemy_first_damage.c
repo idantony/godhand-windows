@@ -1,3 +1,4 @@
+#include "enemy_test_placement.h"
 #include "frame_state.h"
 #include "game_object_sound.h"
 #include "game_camera.h"
@@ -4869,10 +4870,11 @@ static int check_em00_heat_recovery(gh_enemy_actor *enemy,gh_game_title_player *
         const uint8_t *row=enemy->entry.resource.bytes+offset;
         if(offset==0x144)CHECK(word(row)==0x198c00&&word(row+4)==0x19a380);
         else CHECK(word(row)==(second?0x1a8280:0x1a6dc0)&&word(row+4)==(second?0x1a9680:0x1a8100));
-        memcpy(e+0x2f4,&(uint32_t){0x11500},4);e[0x17c3]=0;
+        memcpy(e+0x2f4,&(uint32_t){0x1500},4);e[0x17c3]=0;
         gh_actor_motion_call bind={0};uint32_t pc=0,draw;
         CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(row),word(row+4),0,10,0,1)&&
               !gh_actor_motion_call_step_002a8578(&bind));
+        e[0x2f6]=1; /* 21F7D0, after binding and before the first sample. */
         float sample=test>=12?edges[test-12].sample:second?31:28;
         scenery_sound_check cue={.actor=&model->root};
         m->b.sound=heat_swing_sound;m->b.sound_context=&cue;
@@ -7237,14 +7239,20 @@ static int check_em00_close_probe(gh_enemy_actor *enemy,gh_game_title_player *pl
     offset==0x6b8?0xc0:0x800;
  if(offset==0x150)CHECK(word(row)==0x19a500&&word(row+4)==0x19bcc0);
  if(offset==0x50c)CHECK(word(row)==0x23edc0&&word(row+4)==0x240c40);
+ /* This tests Take on an existing sample. Bind the source clip on
+  * the original owner first. The synthetic placement and next AI are
+  * inputs to Take and must not be presented as the issuing action. */
+ e[0x17c3] = 0;
+ gh_actor_motion_call bind = {0};
+ uint32_t pc = 0;
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, word(row),
+                                                      word(row + (offset == 0x6b8 ? 8 : 4)), 0, 10, 0, 1) &&
+       !gh_actor_motion_call_step_002a8578(&bind));
  const uint16_t stamp=slope?8:12;
  enemy->entry.b.work->room=slope?0x100:0x101;enemy->entry.request.entry_number=stamp;
  memcpy(e+0x640,&stamp,2);enemy->entry.request.appearance=e[0x1650]=slope?5:4;
  memcpy(e+0x16c4,&(uint32_t){slope?3u:0u},4);
  memcpy(e+0x2f4,&(uint32_t){offset==0x98?0x1500u:offset==0x3ec?0x16c00u:offset==0x50c?0x14b00u:0x11500u},4);e[0x17c3]=0;
- gh_actor_motion_call bind={0};uint32_t pc=0;
- CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(row),word(row+(offset==0x6b8?8:4)),0,10,0,1)&&
-       !gh_actor_motion_call_step_002a8578(&bind));
  memcpy(e+0x430,&sample,4);
  close_sample_cue cue={.actor=m->b.model};
  const gh_motion_sound_consumer sound=m->b.sound;void *context=m->b.sound_context;
@@ -10073,11 +10081,20 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         init->random=rng;
         puts("PASS actual EM00 stamp20 selector6C unsigned six-way clip and detail override");
         if(!attack_effect){
-            const gh_enemy_request original=entry->entry.request;const int16_t old_room=entry->entry.b.work->room;
+            const gh_test_placement prior=gh_test_placement_save(&entry->entry);
             entry->entry.b.work->room=0x101;entry->entry.request.entry_number=12;
             memcpy(actor+0x640,&(uint16_t){12},2);entry->entry.request.appearance=actor[0x1650]=4;
+            /* This synthetic placement used to overwrite only the active
+             * request. Prove that a stale spawn is refused before installing
+             * a consistent pair of requests for the recovery samples. */
+            const uint8_t *r = entry->entry.resource.bytes;
+            memcpy(actor + 0x2f4, &(uint32_t){0x1500}, 4);
+            CHECK(!gh_actor_motion_parameters_supported(&entry->motion.motion.b, word(r + 0x18c),
+                                                        word(r + 0x190), 0, 10, 0));
+            memcpy(actor + 0x2f4, actor_before + 0x2f4, 4);
+            CHECK(gh_test_placement_bind(&entry->entry));
             CHECK(!check_heat_wave_receiver(b,&entry->entry,&entry->hitareas,entry,&player,&tail,&lb,&ledger));
-            entry->entry.request=original;entry->entry.b.work->room=old_room;
+            gh_test_placement_restore(&entry->entry,&prior);
             memcpy(actor,actor_before,sizeof(actor_before));
             CHECK(!check_registered_em00_counter(NULL,disc,room_bundle,effect_bind,entry,NULL,&player,tail.give_objects,&ledger,&lb,elf,elf_size,&opacity,navigation));
         }

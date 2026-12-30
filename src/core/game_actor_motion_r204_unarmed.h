@@ -61,17 +61,6 @@ static inline int gh_r204_unarmed_md0_attack_pair(const gh_actor_motion_bindings
 {
   return gh_md0_attack_row(b->resource, b->resource_bytes, mot, seq, GH_MD0_SHORT) != 0;
 }
-static inline int gh_r204_unarmed_md0_attack_parameters(const gh_actor_motion_bindings *b, size_t mot,
-                                                        size_t seq, uint32_t start, uint32_t blend,
-                                                        uint16_t flags)
-{
-  if (!gh_r204_unarmed_md0_resource(b) || start || blend != 10 ||
-      flags != 2u * b->model->root.bytes[0x17c3])
-    return 0;
-  const uint8_t *p = b->model->root.bytes;
-  return gh_r204_md0_half(p + 0x2f4) == 0x1500 && p[0x2f6] <= 1 && !p[0x2f7] &&
-         gh_r204_unarmed_md0_attack_pair(b, mot, seq);
-}
 /* An issued Take may be consumed after21FC4C changed the AI state. */
 static inline int gh_r204_unarmed_md0_attack_bound(const gh_actor_motion *m)
 {
