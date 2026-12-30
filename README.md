@@ -16,6 +16,11 @@ The native Windows renderer also shows the R605 and R704 introductions.
 
 ### Current status
 
+- **Opening combat** · A test controller uses the live enemy roster and
+  ordinary pad input. A separate native replay matched all 5,929 updates
+  through two enemy defeats and the player's death. The game now shares
+  the capture animation and hit checks across two enemy models.
+  [Combat checks and limits](docs/PROGRESS.md#ordinary-combat)
 - **Enemy movement** · Six destination modes share three original tables.
   A separate table selects the approach animation. A right-hand weapon
   can replace the animation and its event sequence together. A shield in
@@ -122,6 +127,10 @@ Windows 图形版也已显示 R605、R704 的登场过场。
 
 ### 当前进度
 
+- **开场战斗** · 测试工具根据场上敌人生成普通手柄输入。独立原生回放的
+  5,929 次更新完全一致，期间两名敌人倒下，随后玩家阵亡。
+  两种敌人模型已共用抓取动画与命中判断。
+  [战斗验证与边界](docs/PROGRESS.md#ordinary-combat)
 - **敌人移动** · 六种目的地移动模式共用三张原版表。接近玩家时，另一张表
   按当前敌人类型选动作。右手武器会同时替换动画和事件序列，左手盾牌保留原配对。
   [移动验证与限制](docs/PROGRESS.md#movement-dispatch)

@@ -12,6 +12,39 @@ comparisons, calls to room-named helpers and how many different room prefixes
 they use. Read the original branch before merging any paths. An original
 scene script can legitimately depend on location.
 
+## Keep the controller outside the game
+
+Use the first operation that fails during ordinary input as a regression.
+A test controller can choose a live target from the current roster, steer
+and pulse ordinary buttons. Bound the session by ticks and lack of progress.
+Save the applied input, connection and focus samples, initial save state
+and any external readiness schedule. Replay in a fresh process without
+the controller. Compare state and input at every tick, including the
+failing tick. A matching failure is a useful reproduction.
+
+After a change, replay the old input first and compare up to the tick
+before the failure. Check the new result at that operation. Keep any
+neutral extension separate from the next adaptive run. A new controller
+can hide a regression by taking a different route. Use a small set of
+tests to distinguish data dependencies such as mirror, rank, interruption
+and re-entry. Avoid generating the product of placements and destinations.
+
+At a shared selector, check the issued call at the producer. The outgoing
+animation is still bound when the selector changes the action or facing.
+A paused release can invalidate that animation before it binds its
+replacement. During the pause verify the pending call and its owner.
+After binding verify the issued pair and sampled interval. A surviving
+effect may only need the retained model, part and resource generation.
+Check the guest callee before interpreting a boolean argument. A flag
+that skips release has the opposite polarity from a native request to
+perform release.
+
+When only fixtures change after a failed run, keep the exact production
+inputs from that run. Restrict the new overlay and formatting pass to
+tests and verify the resulting compiled input hashes before reusing a
+binary. Formatting a second time can still change lines near the old
+edit. In that case rebuild and recheck the changed binary.
+
 ## Compare implementations before adding another room
 
 Start from an observed failing function. Group candidate bodies in a local

@@ -5,6 +5,47 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="ordinary-combat"></a>
+## Ordinary input in the opening fight / 开场普通手柄战斗
+
+The CPU probe used a connected window input prefix through tick 3,690.
+The [combat controller](qa-waypoint-pad.md#combat-from-a-live-roster)
+then steered towards nearby opponents and pressed Square. It changed
+only the pad. A fresh stock CPU process reproduced all inputs and reported
+states through tick 5,929. Two enemies reached zero HP. The run stopped
+when the player's HP reached zero. This checks a bounded fight. It does
+not establish a cleared room, frame accuracy on PS2 or a full playthrough.
+
+- On a fixed earlier tape the heavy target took a hit at tick 4,224
+  (428 to 398 HP). Its reaction uses the original substate table.
+- A second tape reproduced the same states through tick 4,519.
+  At tick 4,520 the selected capture began. With neutral input after
+  that tick the game continued through tick 4,780.
+- The two unarmed models use the same issued motion, selected sequence
+  and sampled events. The tests check paused release, wrong resources,
+  stale calls, both mirrors, both rank-dependent sequences and the three
+  attached effect emitters. The emitter keeps its model and part after
+  the AI changes action.
+- A separate input stream interrupted a melee swing at tick 4,455.
+  A four-point punch reduced enemy HP from 74 to 66. With the suppression
+  timer active, the same punch at the same animation sample dealt four.
+  Re-entering the completed hit did not repeat the debit.
+
+CPU 测试先重放前 3,690 次窗口输入，再由测试工具根据场上敌人控制方向和方块键。
+工具只发送手柄输入。关闭自动决策后，独立进程从启动开始重放，5,929 次更新的
+输入与记录状态逐次一致。两名敌人生命值归零，随后玩家阵亡。这段验证只覆盖
+一场有限时长的战斗，尚未证明清场、PS2 逐帧一致或全流程通关。
+
+- 固定输入在第 4,224 次更新击中重型敌人，生命值从 428 降至 398，反应由原版子状态表决定。
+- 第二段输入的前 4,519 次更新与旧记录一致，第 4,520 次更新开始抓取。
+  之后松开按键，游戏继续到第 4,780 次更新。
+- 两种空手敌人共用动作、难度对应的事件序列和采样结果。测试覆盖暂停后继续释放、
+  错误资源、过期调用、左右镜像、两种难度序列和三个特效发射器。角色切换动作后，
+  已生成的特效仍挂在原模型的对应部位。
+- 另一段输入在第 4,455 次更新打断敌人的近战动作。基础伤害为 4 的拳击命中易伤窗口，
+  生命值从 74 降至 66。相同采样在抑制计时器生效的测试中只扣 4 点。重复处理同一次
+  命中没有再次扣血。
+
 <a id="movement-dispatch"></a>
 ## Enemy movement / 敌人移动
 
