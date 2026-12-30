@@ -855,14 +855,14 @@ static int advance_sample_time(const gh_actor_motion *s, float sample, float *en
   return 1;
 }
 
-int gh_actor_motion_ended_sample(const gh_actor_motion *s)
+int gh_actor_motion_completed_sample(const gh_actor_motion *s, int *ended)
 {
   if (!s || !s->bound || !s->complete || !s->sequence_valid || !s->motion.frames || s->step_stage ||
       s->sequence_stage || s->sequence_pending || !s->b.model || !s->b.model->root.bytes ||
       s->b.model->root.size <= 0x436)
     return 0;
   const uint8_t *p = s->b.model->root.bytes;
-  if (!p[0x436] || memcmp(p + 0x41c, &s->sequence_time, 4) || !isfinite(s->sequence_time) ||
+  if (!ended || memcmp(p + 0x41c, &s->sequence_time, 4) || !isfinite(s->sequence_time) ||
       s->sequence_time < 0 || s->sequence_time > (float)(s->motion.frames - 1) || !isfinite(s->step_dt) ||
       s->step_dt <= 0)
     return 0;
@@ -870,9 +870,17 @@ int gh_actor_motion_ended_sample(const gh_actor_motion *s)
   if (feholdexcept(&env))
     return 0;
   float next;
-  const int ended = !fesetround(FE_TONEAREST) && advance_sample_time(s, s->sequence_time, &next) == 1 &&
-                    !memcmp(p + 0x430, &next, 4);
-  return !fesetenv(&env) && ended;
+  const int crossed = fesetround(FE_TONEAREST) ? -1 : advance_sample_time(s, s->sequence_time, &next);
+  if (fesetenv(&env) || crossed < 0 || (crossed && !p[0x436]) || memcmp(p + 0x430, &next, 4))
+    return 0;
+  *ended = crossed;
+  return 1;
+}
+
+int gh_actor_motion_ended_sample(const gh_actor_motion *s)
+{
+  int ended;
+  return gh_actor_motion_completed_sample(s, &ended) && ended;
 }
 
 gh_actor_motion_status gh_actor_motion_step_00157c18(gh_actor_motion*s,float rate,gh_static_transform_policy policy,int*ended,uint32_t*f){

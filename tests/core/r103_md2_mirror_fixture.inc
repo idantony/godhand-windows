@@ -334,6 +334,41 @@ static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
    if(state==0x4b00)CHECK(word(p+0x2f4)==0x00014b00u&&word(p+0x5f0)==(high?39u:29u)&&word(p+0x5f4)==29);
   }
   enemy->b.canonical_rate=rate;
+  if (cases[trial].pc == 0x213ea8) {
+    /* Use the same registered mirrored 838 pair both before and at a
+    * wrap. 2141EC can consume an unfinished stride. 214184 cannot. */
+    const int wrap = state == 0x01000700;
+    const float t = wrap ? (float)(m->motion.frames - 1) : 0.0f;
+    memcpy(p + 0x430, &t, 4);
+    memcpy(p + 0x444, &(float){1}, 4);
+    memcpy(p + 0x3a8, &(float){1}, 4);
+    memcpy(p + 0x618, &(float){16}, 4);
+    memcpy(p + 0x16c0, &(float){1}, 4);
+    memset(p + 0x738, 0, 4);
+    p[0x1864] = 0;
+    int ended;
+    uint32_t sample_pc;
+    CHECK(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &sample_pc) &&
+          ended == wrap);
+    const uint32_t endpoint = word(p + 0x430);
+    move.substate67_stage = wrap ? 203 : 207;
+    for (unsigned bad = 0; bad < 2; bad++) {
+      if (bad)
+        m->original_call.candidate_offset += 4;
+      else
+        memcpy(p + 0x430, &(uint32_t){endpoint + 1}, 4);
+      CHECK(gh_enemy202_move_00208be0(&move, enemy, &player.view, elf, elf_size) &&
+            move.frontier == 0x2705d8 && !memcmp(&expected, &init->random, sizeof(expected)));
+      memcpy(p + 0x430, &endpoint, 4);
+      m->original_call.candidate_offset = seq;
+    }
+    gh_enemy202_move_00208be0(&move, enemy, &player.view, elf, elf_size);
+    if (word(p + 0x2f4) != 0x1300u)
+      fprintf(stderr, "MD2 chase wrap%d pc%X stage%u action%X\n", wrap, move.frontier,
+              move.substate67_stage, word(p + 0x2f4));
+    CHECK(word(p + 0x2f4) == 0x1300u && move.frontier != 0x2705d8 &&
+          !memcmp(&expected, &init->random, sizeof(expected)));
+  }
   if(stamp==4&&melee&&(row==0x8f0||row==0x8e4))
    CHECK(!check_r103_md2_strike_voice(enemy,disc,row,0)&&!memcmp(&expected,&init->random,sizeof(expected)));
   if(state==0x4b00){

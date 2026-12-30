@@ -145,6 +145,7 @@
 #include "game_enemy_resources.h"
 #include "game_om_initialize.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_unarmed_motion.h"
 #include "game_actor_motion_r500_em0e.h"
 #include "game_actor_motion_r500_em0e_wait.h"
 #include "game_actor_motion_r500_em0e_attack.h"
@@ -4523,7 +4524,6 @@ static int registered_exchanged_grab_owner(const gh_enemy202_move *,const uint8_
 static int registered_default_grab_motion(const gh_enemy202_move *);
 static int r804_em79_grab_owner(const gh_enemy202_move *,const uint8_t *);
 static int r402_md0_default_grab_owner(const gh_enemy202_move *,const uint8_t *);
-static int r402_md0_chase_return(const gh_enemy202_move *,const uint8_t *);
 static int registered_released_triangle_reaction(const gh_enemy202_move *,const uint8_t *);
 
 static int runtime_motion_invocation(const gh_enemy202_move *s,uint32_t start,unsigned blend,
@@ -8364,24 +8364,6 @@ static int stage4_md0_idle_choice(const gh_enemy202_move *s, const uint8_t *p)
 /* Original214184 chooses on a wrapped own B8 sample. The same
  * invocation can reach2141EC after the first choice has already written
  * idle; do not rebind it or consume another selector draw to certify it. */
-static int r402_md0_chase_return(const gh_enemy202_move *s, const uint8_t *p)
-{
-  if (!s || !r402_md0_default_grab_owner(s, p) || s->pending_ai_pc != 0x213ea8 || !s->runtime.motion ||
-      s->runtime.timers != &s->enemy->timers || s->enemy->entry.object.view.bytes != p || p[0x1864] > 1 ||
-      !completed_registered_motion_call(s, 0, 10, 0) || !bound_recovery_row(s, 0xb8))
-    return 0;
-  const gh_actor_motion *m = s->runtime.motion;
-  if (!m->motion.frames || m->step_stage || m->sequence_stage || m->sequence_pending ||
-      !completed_interval_sample(m, p, 0))
-    return 0;
-  const int wrapped = stride_wrapped(m, p, m->motion.frames);
-  if (half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1)
-    return (s->substate67_stage == 203 && wrapped) ||
-           (s->substate67_stage == 207 && !p[0x2f7] && isfinite(number(word(p + 0x618))) &&
-            number(word(p + 0x618)) > 9.0f);
-  return !word(p + 0x2f4) && s->substate67_stage == 207 && wrapped;
-}
-
 static int r402_md0_chase_choice(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s)
@@ -10946,6 +10928,10 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
                                    !room_weapon && !runtime->timers->room_weapon_stage &&
                                    registered_motion(runtime);
     const size_t chase_row=gh_enemy_chase_motion_row_00213ea8(dependency);
+    /* Keep borrowed weapons, shields and the paid deck escape on their
+     * own invocation contracts. Their motion rows can overlap. */
+    const int plain = s->enemy && gh_motion_hands_empty(s->enemy, p) &&
+                      !(chase_row == 0xd08 && gh_r301_em71_escape_paid(&motion->b));
     if((!registered_unarmed&&!equipped_em02&&!r100&&!r101&&!equipped_em03&&!r102&&!r104&&!r200&&!r105_opening_enemy(work,p)&&
         !r103_arena_jumper(runtime->entry)&&!arena_em0a&&!boss)||
         !isfinite(distance)||distance<0)
@@ -11000,7 +10986,7 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
     }
     if(s->substate67_stage==CHOOSE_ENDED){
         gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):
-            choose_after_substate_002705d8(s,p);
+            choose_after_motion_002705d8(s,p,plain ? RETURN_CHASE_END : RETURN_OTHER);
         if(status)return status;
         s->substate67_stage=ROTATE;
     }
@@ -11018,7 +11004,7 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
         s->substate67_stage=!p[0x2f7]&&distance>9.0f?CHOOSE_FAR:CHECK_LEVEL;
     if(s->substate67_stage==CHOOSE_FAR){
         gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):
-            choose_after_substate_002705d8(s,p);
+            choose_after_motion_002705d8(s,p,plain ? RETURN_CHASE_FAR : RETURN_OTHER);
         if(status)return status;
         s->substate67_stage=5;
     }

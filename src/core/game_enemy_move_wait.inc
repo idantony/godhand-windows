@@ -429,7 +429,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s, uint
   }
   if (s->substate67_stage == SELECT_AFTER) {
     gh_actor_motion_status status =
-        devil ? choose_devil_002705d8(s, p) : choose_after_motion_002705d8(s, p, ordinary);
+        devil ? choose_devil_002705d8(s, p) : choose_after_motion_002705d8(s, p, ordinary ? RETURN_WAIT : RETURN_OTHER);
     if (status)
       return status;
     s->substate67_stage = ROOT_ROTATION;

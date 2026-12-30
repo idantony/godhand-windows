@@ -716,12 +716,17 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
    short_open.candidate_offset,short_open.start_frame_bits,short_open.blend_frames,short_open.flags)==(attack_row==9));
  candidate->entry.b.save.bytes[0x1c]=candidate->entry.b.save.bytes[0x1d]=0;
  const gh_actor_motion_invocation original_call=short_motion->original_call;
- if(strike){
-  int ended=0;uint32_t pc=0;
-  const float end=(float)(short_motion->motion.frames-1);
-  memcpy(a+0x430,&end,4);
-  C(!gh_actor_motion_step_00157c18(short_motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
-    ended&&short_motion->sequence_time==end);
+ const uint32_t original_distance = word(a + 0x618);
+ /* At exactly 3 units the first choice is observable on its own. */
+ if (attack_row == 4)
+   put(a + 0x618, 0x41100000u);
+ if (strike || attack_row == 4) {
+   int ended = 0;
+   uint32_t pc = 0;
+   const float end = (float)(short_motion->motion.frames - 1);
+   memcpy(a + 0x430, &end, 4);
+   C(!gh_actor_motion_step_00157c18(short_motion, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && ended &&
+     short_motion->sequence_time == end);
  }
  if(grab_attempt){
   /* The same exchanged owner keeps 50C through the initial TAIL.
@@ -753,7 +758,7 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   if(trial==4&&!completed)candidate->entry.initialize.model.resource++;
   gh_game_mt rng=init->random;
   move=(gh_enemy202_move){.stage=(reaction||flip)?8:10,.pending_ai_pc=flip?0x259a88:grab_attempt?0x234d30:evade?0x214de0:counter?0x23afd8:reaction?0x24da80:attack_row==4?0x213ea8:attack_row==2?0x236190:0x21a538,
-    .substate67_stage=flip?233:grab_attempt?174:evade?245:counter?109:attack_row==4?207:attack_row==2?238:166,.state71_exit=1};
+    .substate67_stage=flip?233:grab_attempt?174:evade?245:counter?109:attack_row==4?203:attack_row==2?238:166,.state71_exit=1};
   if(completed){
    if(reaction)move.state1_phase=13; /* The real per-frame invocation companion is cleared. */
    if(flip)move.state1_phase=6; /* Resume after24C0F0's caller prelude clears pending. */
@@ -782,34 +787,63 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
  if(attack_row==4){
   /* The non-forced chase may call 2705D8 on an unfinished sample.
    * Both 214184 and 2141EC retain the same registered B8/BC call. */
-  const uint32_t saved_distance=word(a+0x618);
+  const uint32_t saved_distance=original_distance;
   C(short_motion->motion.offset==0x181140&&short_motion->sequence_offset==0x1831c0);
-  for(unsigned trial=0;trial<10;++trial){
-   put(a+0x2f4,0x10700);put(a+0x618,trial==2||trial==3?0x41100000u:0x41100001u);
-   a[0x1864]=trial==1?1:0;
-   short_motion->original_call=original_call;
-   if(trial==4)short_motion->original_call.release_previous=0;
-   if(trial==5)short_motion->original_call.blend_frames=9;
-   if(trial==6)short_motion->original_call.candidate_offset+=4;
-   if(trial==7)candidate->entry.published=0;
-   if(trial==8)short_motion->original_call.complete=0;
-   if(trial==9)short_motion->original_call.flags^=2;
-   const gh_game_mt before=init->random;
-   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x213ea8,.substate67_stage=trial==2?203:207,.state71_exit=1};
-   status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
-   if(trial>=3)C(status&&word(a+0x2f4)==0x10700);
-   else{
-    C(move.frontier!=0x2705d8&&!a[0x1864]);
-    C(trial==1?word(a+0x2f4)==0x6c00:(!word(a+0x2f4)||word(a+0x2f4)==0x800u));
-   }
-   C(!memcmp(&before,&init->random,sizeof(before)));
-   candidate->entry.published=1;
+  uint32_t pc = 0;
+  int ended = 0;
+  put(a + 0x430, 0);
+  C(!gh_actor_motion_step_00157c18(short_motion, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !ended);
+  const uint32_t endpoint = word(a + 0x430);
+  for (unsigned trial = 0; trial < 13; ++trial) {
+    put(a + 0x2f4, 0x10700);
+    put(a + 0x618, trial == 2 || trial == 3 ? 0x41100000u : 0x41100001u);
+    a[0x1864] = trial == 1 ? 1 : 0;
+    short_motion->original_call = original_call;
+    if (trial == 4)
+      short_motion->original_call.release_previous = 0;
+    if (trial == 5)
+      short_motion->original_call.blend_frames = 9;
+    if (trial == 6)
+      short_motion->original_call.candidate_offset += 4;
+    if (trial == 7)
+      candidate->entry.published = 0;
+    if (trial == 8)
+      short_motion->original_call.complete = 0;
+    if (trial == 9)
+      short_motion->original_call.flags ^= 2;
+    put(a + 0x430, trial == 10 ? endpoint + 1 : endpoint);
+    if (trial == 11)
+      a[0x2f7] = 1;
+    if (trial == 12)
+      put(a + 0x2f4, 0);
+    const uint32_t previous = word(a + 0x2f4);
+    const gh_game_mt before = init->random;
+    move = (gh_enemy202_move){.stage = 10,
+                              .pending_ai_pc = 0x213ea8,
+                              .substate67_stage = trial == 2 ? 203 : 207,
+                              .state71_exit = 1};
+    status = gh_enemy202_move_00208be0(&move, candidate, &player.view, elf, elfBytes);
+    if (trial >= 2)
+      C(status && word(a + 0x2f4) == previous);
+    else {
+      C(move.frontier != 0x2705d8 && !a[0x1864]);
+      C(trial == 1 ? word(a + 0x2f4) == 0x6c00 : (!word(a + 0x2f4) || word(a + 0x2f4) == 0x800u));
+    }
+    C(!memcmp(&before, &init->random, sizeof(before)));
+    candidate->entry.published = 1;
   }
-  short_motion->original_call=original_call;put(a+0x618,saved_distance);
+  short_motion->original_call = original_call;
+  /* A second far decision on idle requires a real wrap, even if 436
+   * is still positive from an earlier stride. */
+  const float last = (float)(short_motion->motion.frames - 1);
+  memcpy(a + 0x430, &last, 4);
+  C(!gh_actor_motion_step_00157c18(short_motion, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && ended);
+  put(a + 0x618, 0x41100001u);
   put(a+0x2f4,0);a[0x1864]=0;gh_game_mt idle_rng=init->random;
   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x213ea8,.substate67_stage=207,.state71_exit=1};
   status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
   C(move.frontier!=0x2705d8&&!memcmp(&idle_rng,&init->random,sizeof(idle_rng)));
+  put(a+0x618,saved_distance);
  }
  }
  /* Actual214DE0 ended-call boundary: table4363AC selects215330, then227
