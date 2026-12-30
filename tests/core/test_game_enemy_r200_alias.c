@@ -304,7 +304,7 @@ static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const g
    word(raw+0x160c),hp>>16,probe.sounds);
  printf("PASS genuine R200 Give%X/%u collision ledger, typed bank/cue/source negatives, HP commit and sound-failure retry after publication loss; callback seam only\n",second?0x3e:normal?0x37:0x3d,power);
 }
-static void verify_registered_turn(gh_enemy_ems_live *live,const uint8_t *elf,size_t elfBytes,int sidestep)
+static void verify_registered_turn(gh_enemy_ems_live *live,const gh_bundle *room,const uint8_t *elf,size_t elfBytes,int sidestep)
 {
  gh_enemy_actor *enemy=live->enemy202;
  uint8_t *a=live->actor->view.bytes;
@@ -362,6 +362,39 @@ static void verify_registered_turn(gh_enemy_ems_live *live,const uint8_t *elf,si
  gh_actor_motion after=enemy->motion.motion;mt=enemy->entry.b.init->random;
  C(!gh_actor_motion_call_step_002a8578(&move.substate67_motion));
  C(!memcmp(&after,&enemy->motion.motion,sizeof(after))&&!memcmp(&mt,&enemy->entry.b.init->random,sizeof(mt)));
+ /* Retry the original turn with a linked cylinder on the live position.
+  * A missing transform must leave the original bind and MT intact. */
+ gh_scene_at_manager at = {0};
+ C(!gh_scene_at_initialize_units_002c0f90(&at, room, enemy->entry.b.room_heap, 0x200, 1));
+ C(!gh_enemy202_move_bind_scene_jump(&move, &at, room));
+ gh_at_native_unit unit;
+ C(!gh_scene_at_first_unit_002c30c0(&at, &unit) && unit.bytes && unit.size == 0x9c);
+ uint8_t *u = unit.bytes;
+ float origin[3];
+ memcpy(origin, live->actor->view.alias_f0, 12);
+ memset(u + 4, 0, 0x30);
+ u[5] = 2;
+ const float shape[] = {origin[1] - 1, 2, 1, origin[0], origin[2]};
+ memcpy(u + 8, shape, sizeof(shape));
+ u[0x34] = 1;
+ u[0x35] = 11;
+ const float destination[] = {2, 3, 4};
+ memcpy(u + 0x5c, destination, sizeof(destination));
+ put(u + 0x48, 1);
+ const uint32_t timer = word(a + 0x1734);
+ uint8_t old[12];
+ memcpy(old, a + 0x6c0, 12);
+ for (unsigned retry = 0; retry < 2; ++retry) {
+   C(gh_enemy202_move_00208be0(&move, enemy, &player, elf, elfBytes) == GH_ACTOR_MOTION_UNSUPPORTED);
+   C(move.frontier == 0x2c1d68 && word(a + 0x1734) == timer && !memcmp(old, a + 0x6c0, 12));
+   C(!memcmp(&after, &enemy->motion.motion, sizeof(after)) &&
+     !memcmp(&mt, &enemy->entry.b.init->random, sizeof(mt)));
+ }
+ put(u + 0x48, 0);
+ status = gh_enemy202_move_00208be0(&move, enemy, &player, elf, elfBytes);
+ C(word(a + 0x1734) == 0x43960000u && !memcmp(a + 0x6c0, destination, sizeof(destination)));
+ C(!memcmp(&mt, &enemy->entry.b.init->random, sizeof(mt)));
+ C(!gh_scene_at_units_release(&at));
  printf("PASS registered EM0C %s, motion row %zX, retry and previous sequence release; status %d frontier %08X\n",
         sidestep?"sidestep":"turn",row,(int)status,(unsigned)move.frontier);
 }
@@ -579,7 +612,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
   gh_enemy_ems_set_call set={0};gh_game_title_player *actor=NULL;C(!gh_enemy_ems_set_002952d0(em0c,&set,(uint8_t)stamp,&actor,&frontier)&&actor);
   uint32_t handle;gh_enemy_ems_live live;C(!gh_enemy_ems_handle_for_actor(em0c,actor,&handle)&&!gh_enemy_ems_live_at(em0c,handle,&live));
   if(fixture==3){
-   verify_registered_turn(&live,elf,elfBytes,1);
+   verify_registered_turn(&live,&roomBundle,elf,elfBytes,1);
   }else{
    if(fixture==1)verify_r200_stamp0_idle_square3(&live,&b,elf,elfBytes);
    if(!fixture){
@@ -610,7 +643,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
     verify_recovery_voice(&live,disc,&cues[0],0x00016c00);
     verify_em02_default_6c(&live,&b,elf,elfBytes);
    }
-   if(fixture==0)verify_registered_turn(&live,elf,elfBytes,0);
+   if(fixture==0)verify_registered_turn(&live,&roomBundle,elf,elfBytes,0);
   }
   C(!gh_enemy_ems_release_native(&em0c,&frontier));C(!gh_collision_pairs_sweep_002ba250(&pairs,&frontier)&&!gh_collision_pairs_sweep_002ba250(&pairs,&frontier));
  }

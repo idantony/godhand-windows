@@ -259,7 +259,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         if(number(word(p+0x16c0))<=0){
             float duration=number(word(p+0x1734));
             if(!isfinite(duration))return stop(s,0x262b20,GH_ACTOR_MOTION_UNSUPPORTED);
-            gh_actor_motion_status status=r200_enemy_hazard_00274150(s,p,&duration);
+            gh_actor_motion_status status=enemy_hazard_00274150(s,p,&duration);
             if(status)return status;
         }
         if(distance>144.0f)return attack_choice_ordinary_far(s,p,distance,face,chosen);
@@ -293,13 +293,9 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         registered_em02_destination_idle(s,p);
     const int locomotion=md1_choice||home_idle_far||registered_em02_equipped_choice(s,p)||registered_em02_pursuit_choice(s,p);
     if((canonical_em00||locomotion)&&number(word(p+0x16c0))<=0){
-        /*274150 is originally a no-op outside200/204. Reuse its existing
-         * scene-region consumer there before reading override1734. */
-        if(room==0x200||room==0x204){
-            float duration=number(word(p+0x1734));
-            gh_actor_motion_status status=r200_enemy_hazard_00274150(s,p,&duration);
-            if(status)return status;
-        }
+        float duration=number(word(p+0x1734));
+        gh_actor_motion_status status=enemy_hazard_00274150(s,p,&duration);
+        if(status)return status;
     }
     /*21FCB4 reuses262AA8 after the registered MD0 attack's Give.
      * Keep the exact issued normal/Heat C1 and its completed interval;

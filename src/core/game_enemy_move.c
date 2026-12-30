@@ -4420,21 +4420,64 @@ static gh_actor_motion_status advance_body_finish(gh_enemy202_move *s,uint8_t *p
     return advance_post_pose(s,p);
 }
 
-static gh_actor_motion_status r200_enemy_hazard_00274150(gh_enemy202_move *s,uint8_t *p,float *duration)
+static void enemy_decision(uint8_t *, uint8_t, uint8_t, uint8_t);
+
+static int enemy_region_origin(const gh_enemy202_move *s, const uint8_t *p, float point[3])
 {
-    if(*duration>0)return GH_ACTOR_MOTION_OK;
-    float origin[3];
-    uint32_t values[3],frontier=0;
-    int hit;
-    if(!s->scene_jump_at||!position(&s->enemy->entry.object.view,origin)||
-       gh_scene_at_damage_region_002c2490(s->scene_jump_at,origin,values,&hit,&frontier))
-        return stop(s,frontier?frontier:0x2c2490,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(hit){
-        memcpy(p+0x6c0,values,sizeof(values));
-        *duration=300.0f;
-        put(p+0x1734,bits(*duration));
-    }
+  const gh_enemy_entry *entry = s->runtime.entry;
+  return entry->object.view.bytes == p &&
+         gh_scene_at_owns_room(s->scene_jump_at, entry->b.work->room, &s->scene_jump_room) &&
+         position(&entry->object.view, point);
+}
+
+/* 274180 and 2750AC use the same exclusions. 220..222 have a separate
+ * get-up choice at 27518C, 223 goes directly to the ordinary 0D. */
+static int enemy_skips_hazard(uint32_t dependency)
+{
+  return (dependency >= 0x220 && dependency <= 0x223) || dependency == 0x260 || dependency == 0x264 ||
+         dependency == 0x265 || dependency == 0x26a;
+}
+
+static gh_actor_motion_status enemy_hazard_00274150(gh_enemy202_move *s, uint8_t *p, float *duration)
+{
+  const uint16_t room = s->runtime.entry->b.work->room;
+  if ((room != 0x200 && room != 0x204) || enemy_skips_hazard(word(p + 0x564)))
     return GH_ACTOR_MOTION_OK;
+  if (!isfinite(*duration))
+    return stop(s, 0x274150, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (*duration > 0)
+    return GH_ACTOR_MOTION_OK;
+  float origin[3];
+  uint32_t values[3], frontier = 0;
+  int hit;
+  if (!enemy_region_origin(s, p, origin) ||
+      gh_scene_at_damage_region_002c2490(s->scene_jump_at, origin, values, &hit, &frontier))
+    return stop(s, frontier ? frontier : 0x2c2490, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (hit) {
+    memcpy(p + 0x6c0, values, sizeof(values));
+    *duration = 300.0f;
+    put(p + 0x1734, bits(*duration));
+  }
+  return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status enemy_jump_region_00274e98(gh_enemy202_move *s, uint8_t *p, int *chosen)
+{
+  *chosen = 0;
+  const uint32_t dependency = word(p + 0x564);
+  if (s->runtime.entry->b.work->room != 0x700 || (dependency >= 0x220 && dependency <= 0x223))
+    return GH_ACTOR_MOTION_OK;
+  float point[3], center[3];
+  uint32_t parameter, pc = 0;
+  if (!enemy_region_origin(s, p, point) ||
+      gh_scene_at_type12_region_002c2638(s->scene_jump_at, point, center, &parameter, chosen, &pc))
+    return stop(s, pc ? pc : 0x2c2638, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (*chosen) {
+    memcpy(p + 0x580, center, sizeof(center));
+    put(p + 0x598, parameter);
+    enemy_decision(p, 0, 0x88, 0);
+  }
+  return GH_ACTOR_MOTION_OK;
 }
 
 static int r101_arena_em27(const gh_boot_work *work,const uint8_t *actor)
@@ -12478,12 +12521,13 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
         }
     }
     if(s->substate67_stage==OVERRIDE){
-        const float timer=number(word(p+0x1734));
+        float timer=number(word(p+0x1734));
         if(!isfinite(timer))return stop(s,0x274150,GH_ACTOR_MOTION_UNSUPPORTED);
-        /* Original274150 only queries AT in0200/0204 with no positive
-         * override timer. Keep that unresolved scene query explicit. */
-        if(em0a&&(work->room==0x200||work->room==0x204)&&!(timer>0))
-            return stop(s,0x274150,GH_ACTOR_MOTION_UNSUPPORTED);
+        if (em0a) {
+          gh_actor_motion_status status = enemy_hazard_00274150(s, p, &timer);
+          if (status)
+            return status;
+        }
         if(timer>0)enemy_decision(p,0,0x89,0);
         s->substate67_stage=5;
     }

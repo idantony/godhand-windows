@@ -6,6 +6,8 @@
 extern "C" {
 #endif
 typedef struct {uint8_t *bytes;size_t size;uint32_t handle;} gh_at_native_unit;
+/* Verify the active room and the same bundle backing its native regions. */
+int gh_scene_at_owns_room(const gh_scene_at_manager *, uint16_t room, const gh_bundle *);
 /* A retained unit must still be linked to this room's AT manager. */
 int gh_scene_at_unit_linked(const gh_scene_at_manager *, uint16_t room, gh_at_native_unit);
 /* Copies original mutable9C units into owned native state, typed links replace
@@ -29,6 +31,13 @@ gh_scene_at_status gh_scene_at_next_unit_002c30c8(gh_scene_at_manager *,gh_at_na
 /* Original indexed search, through the canonical linked AT units. Missing
  * IDs return a null unit. The original selector FFFFF bypasses the search. */
 gh_scene_at_status gh_scene_at_find_id_002c3118(gh_scene_at_manager *,uint32_t id,gh_at_native_unit *);
+/* Common first-containing-unit search for 2C2490/2568/2638. Kinds 11
+ * and 12 require the enabled bit. Kind 13 deliberately ignores it. */
+gh_scene_at_status gh_scene_at_find_region(gh_scene_at_manager *, const float point[3], unsigned kind,
+                                           gh_at_native_unit *match, uint32_t *frontier);
+gh_scene_at_status gh_scene_at_type12_region_002c2638(gh_scene_at_manager *, const float point[3],
+                                                      float center[3], uint32_t *parameter, int *hit,
+                                                      uint32_t *frontier);
 /* Original2C2568: first containing kind13, even if disabled; optionalXYZ
  * output5C is unchanged on miss. Positive attachments remain2C1D68. */
 gh_scene_at_status gh_scene_at_type13_region_002c2568(gh_scene_at_manager *,

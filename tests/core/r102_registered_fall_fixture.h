@@ -1,6 +1,6 @@
 /* Real factory/ledger recipient from r102_amplified_fixture.h. No game replay. */
 static int check_r102_registered_fall_entry(gh_enemy_actor *enemy,
- gh_game_title_player *player,const uint8_t *elf,size_t elf_size)
+ gh_game_title_player *player,const uint8_t *elf,size_t elf_size,const gh_bundle *room_bundle)
 {
  uint8_t *p=enemy->entry.object.view.bytes;
  gh_actor_motion *motion=&enemy->motion.motion;
@@ -83,9 +83,9 @@ static int check_r102_registered_fall_entry(gh_enemy_actor *enemy,
   * nonpositive 1734 needs the unavailable AT query. Neither retry chooses
   * an action, advances MT, changes HP, or consumes the retained power12. */
  const struct {int16_t room;float timer;uint32_t frontier;} at_cases[]={
-  {0x700,0,0x274e98},{0x700,1,0x274e98},
-  {0x200,0,0x274150},{0x204,0,0x274150},
-  {0x200,-1,0x274150},{0x204,-1,0x274150}
+  {0x700,0,0x2c2638},{0x700,1,0x2c2638},
+  {0x200,0,0x2c2490},{0x204,0,0x2c2490},
+  {0x200,-1,0x2c2490},{0x204,-1,0x2c2490}
  };
  for(unsigned test=0;test<sizeof(at_cases)/sizeof(at_cases[0]);++test){
   memcpy(p,saved_actor,actor_bytes);memcpy(player->view.bytes,saved_player,player_bytes);
@@ -103,6 +103,65 @@ static int check_r102_registered_fall_entry(gh_enemy_actor *enemy,
      !memcmp(player->view.bytes,saved_player,player_bytes)&&
      !memcmp(&random,&enemy->entry.b.init->random,sizeof(random)));
   free(expected);
+ }
+
+ /* Drive the same pending landing with a controlled live cylinder.
+  * Jump beats a positive override. Hazard sets that override before the
+  * normal draw. Neither path may re-enter the query on opacity retry. */
+ for (unsigned jump = 0; jump < 2; jump++) {
+   memcpy(p, saved_actor, actor_bytes);
+   memcpy(player->view.bytes, saved_player, player_bytes);
+   memcpy(body->bytes, saved_body, body->size);
+   *motion = saved_motion;
+   *work = saved_work;
+   enemy->entry.b.init->random = random;
+   work->room = jump ? 0x700 : 0x204;
+   p[0x2f6] = 1;
+   p[0x17c1] = 1;
+   memset(body->bytes + 0x4c, 0, 4);
+   memcpy(p + 0x17b4, &(uint32_t){12}, 4);
+   memcpy(p + 0x1734, &(float){jump ? 1 : 0}, 4);
+   memset(p + 0x17cc, 0, 4);
+   memset(p + 0x618, 0, 4);
+   gh_enemy202_move tail = {
+       .stage = 8, .dispatch_pc = 0x24c0f0, .pending_ai_pc = 0x253de8, .state1_phase = 15};
+   gh_scene_at_manager at = {0};
+   CHECK(!gh_scene_at_initialize_units_002c0f90(&at, room_bundle, enemy->entry.b.room_heap, work->room, 1));
+   CHECK(!gh_enemy202_move_bind_scene_jump(&tail, &at, room_bundle));
+   gh_at_native_unit first;
+   CHECK(!gh_scene_at_first_unit_002c30c0(&at, &first) && first.bytes && first.size == 0x9c);
+   uint8_t *u = first.bytes;
+   float origin[3];
+   memcpy(origin, enemy->entry.object.view.alias_f0, 12);
+   const float shape[] = {origin[1] - 1, 2, 1, origin[0], origin[2]};
+   memset(u + 4, 0, 0x30);
+   u[5] = 2;
+   memcpy(u + 8, shape, sizeof(shape));
+   u[0x34] = 1;
+   u[0x35] = jump ? 12 : 11;
+   memset(u + 0x48, 0, 4);
+   memcpy(u + 0x5c, (float[]){5, 6, 7}, 12);
+   tail.scene_jump_room.bytes = NULL;
+   CHECK(gh_enemy202_move_00208be0(&tail, enemy, &player->view, elf, elf_size) &&
+         tail.frontier == (jump ? 0x2c2638u : 0x2c2490u) && tail.state1_phase == 15 &&
+         !memcmp(&random, &enemy->entry.b.init->random, sizeof(random)));
+   tail.scene_jump_room = *room_bundle;
+   float center[3];
+   CHECK(!gh_scene_at_center_002c0e78(first, center));
+   for (unsigned retry = 0; retry < 2; retry++) {
+     CHECK(gh_enemy202_move_00208be0(&tail, enemy, &player->view, elf, elf_size) &&
+           tail.frontier == 0x26ef60 && tail.state1_phase == 14);
+     CHECK(word(p + 0x2f4) == (jump ? 0x8800u : 0x1401u) && word(p + 0x17b4) == 12);
+     CHECK(!memcmp(&random, &enemy->entry.b.init->random, sizeof(random)));
+     if (jump)
+       CHECK(!memcmp(p + 0x580, center, 12) && word(p + 0x598) == 0x3f800000u &&
+             word(p + 0x1734) == 0x3f800000u);
+     else
+       CHECK(!memcmp(p + 0x6c0, u + 0x5c, 12) && word(p + 0x1734) == 0x43960000u &&
+             word(p + 0x54c) == 0x40a00000u);
+     memcpy(u + 0x48, &(uint32_t){1}, 4);
+   }
+   CHECK(!gh_scene_at_units_release(&at));
  }
 
  /* The original chooser samples once only when 17C1, 17CC<=0 and distance

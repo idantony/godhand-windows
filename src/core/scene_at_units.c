@@ -178,6 +178,12 @@ static gh_scene_at_status walk_checked(gh_scene_at_manager*s,gh_at_link link,gh_
 }
 gh_scene_at_status gh_scene_at_first_unit_002c30c0(gh_scene_at_manager*s,gh_at_native_unit*out){if(!s||!out||!s->ready)return GH_AT_ARGUMENT;return walk_checked(s,(gh_at_link){GH_AT_LINK_SLOT,15},out);}
 gh_scene_at_status gh_scene_at_next_unit_002c30c8(gh_scene_at_manager*s,gh_at_native_unit current,gh_at_native_unit*out){if(!s||!out||!own(s,current))return GH_AT_ARGUMENT;node*n=resolve(s->native_units,current.handle);return walk_checked(s,n->next,out);}
+int gh_scene_at_owns_room(const gh_scene_at_manager *s, uint16_t room, const gh_bundle *bundle)
+{
+  return s && s->ready && s->native_units && s->native_units->room == room && bundle && bundle->bytes &&
+         s->native_units->source == bundle->bytes;
+}
+
 int gh_scene_at_unit_linked(const gh_scene_at_manager *s, uint16_t room, gh_at_native_unit unit)
 {
   struct gh_scene_at_units *t = s ? s->native_units : NULL;
@@ -635,27 +641,99 @@ gh_scene_at_status gh_scene_at_attached_shape_002c1d68(gh_scene_at_manager *s, g
   return GH_AT_OK;
 }
 
-/* Original2C2568 does NOT test the unit's enabled bit. It selects only
- * kind13 in canonical tagged order, uses2C1D68's unattached shape copy,
- * and writes exactlyXYZ of5C only after a genuine hit. */
-gh_scene_at_status gh_scene_at_type13_region_002c2568(gh_scene_at_manager*s,
- const float point[3],float output[3],int*hit,uint32_t*pc)
+gh_scene_at_status gh_scene_at_find_region(gh_scene_at_manager *s, const float point[3],
+                                          unsigned kind, gh_at_native_unit *match, uint32_t *pc)
 {
- if(pc)*pc=0x2c2568;
- if(!s||!s->ready||!point||!hit)return GH_AT_ARGUMENT;
- *hit=0;gh_at_native_unit unit;gh_scene_at_status e=gh_scene_at_first_unit_002c30c0(s,&unit);
- if(e){if(pc)*pc=0x2c30c0;return e;}
- size_t seen=0,limit=gh_scene_at_native_unit_count(s);
- while(unit.bytes){if(++seen>limit||unit.size!=0x9c){if(pc)*pc=0x2c30c8;return GH_AT_BOUNDS;}
-  if(unit.bytes[0x35]==13){
-   if(w(unit.bytes+0x48)){if(pc)*pc=0x2c1d68;return GH_AT_UNSUPPORTED;}
-   int inside;e=gh_scene_at_region_contains_001f83e8(unit.bytes+4,point,&inside);
-   if(e){if(pc)*pc=0x1f83e8;return e;}
-   if(inside){if(output)memcpy(output,unit.bytes+0x5c,12);*hit=1;if(pc)*pc=0;return GH_AT_OK;}
+  if (pc)
+    *pc = 0;
+  if (!s || !s->ready || !point || !match || kind < 11 || kind > 13)
+    return GH_AT_ARGUMENT;
+  *match = (gh_at_native_unit){0};
+  gh_at_native_unit unit;
+  if (pc)
+    *pc = 0x2c30c0;
+  gh_scene_at_status e = gh_scene_at_first_unit_002c30c0(s, &unit);
+  if (e)
+    return e;
+  size_t remaining = gh_scene_at_native_unit_count(s);
+  while (unit.bytes) {
+    if (pc)
+      *pc = 0x2c30c8;
+    if (!remaining-- || unit.size != 0x9c)
+      return GH_AT_BOUNDS;
+    const uint8_t *p = unit.bytes;
+    if (p[0x35] == kind && (kind == 13 || (p[0x34] & 1u))) {
+      if (w(p + 0x48)) {
+        if (pc)
+          *pc = 0x2c1d68;
+        return GH_AT_UNSUPPORTED;
+      }
+      int inside;
+      e = gh_scene_at_region_contains_001f83e8(p + 4, point, &inside);
+      if (e) {
+        if (pc)
+          *pc = 0x1f83e8;
+        return e;
+      }
+      if (inside) {
+        *match = unit;
+        break;
+      }
+    }
+    e = gh_scene_at_next_unit_002c30c8(s, unit, &unit);
+    if (e)
+      return e;
   }
-  e=gh_scene_at_next_unit_002c30c8(s,unit,&unit);if(e){if(pc)*pc=0x2c30c8;return e;}
- }
- if(pc)*pc=0;return GH_AT_OK;
+  if (pc)
+    *pc = 0;
+  return GH_AT_OK;
+}
+
+gh_scene_at_status gh_scene_at_type12_region_002c2638(gh_scene_at_manager *s, const float point[3],
+                                                      float center[3], uint32_t *parameter, int *hit,
+                                                      uint32_t *pc)
+{
+  if (pc)
+    *pc = 0x2c2638;
+  if (!s || !s->ready || !point || !hit)
+    return GH_AT_ARGUMENT;
+  *hit = 0;
+  gh_at_native_unit unit;
+  gh_scene_at_status e = gh_scene_at_find_region(s, point, 12, &unit, pc);
+  if (e || !unit.bytes)
+    return e;
+  if (center) {
+    float xyz[3];
+    e = gh_scene_at_center_002c0e78(unit, xyz);
+    if (e) {
+      if (pc)
+        *pc = 0x2c0e78;
+      return e;
+    }
+    memcpy(center, xyz, sizeof(xyz));
+  }
+  if (parameter)
+    memcpy(parameter, unit.bytes + 0x10, 4);
+  *hit = 1;
+  return GH_AT_OK;
+}
+
+gh_scene_at_status gh_scene_at_type13_region_002c2568(gh_scene_at_manager *s, const float point[3],
+                                                      float output[3], int *hit, uint32_t *pc)
+{
+  if (pc)
+    *pc = 0x2c2568;
+  if (!s || !s->ready || !point || !hit)
+    return GH_AT_ARGUMENT;
+  *hit = 0;
+  gh_at_native_unit unit;
+  gh_scene_at_status e = gh_scene_at_find_region(s, point, 13, &unit, pc);
+  if (e || !unit.bytes)
+    return e;
+  if (output)
+    memcpy(output, unit.bytes + 0x5c, 12);
+  *hit = 1;
+  return GH_AT_OK;
 }
 
 static float center_scalar(const void *p)

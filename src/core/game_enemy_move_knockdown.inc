@@ -120,7 +120,6 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s, ui
   return finish_lethal_landing(s, p, 0);
 }
 
-/* 274E98 and 274150 both return zero in the rooms using this profile. */
 /* The 220 table entries at 44036C and 44054C use the ordinary
  * 5E0/5E8 landing pair. The wait clip belongs to the first call only. */
 static int registered_transform_wait_hit(const gh_enemy202_move *s,const uint8_t *p)
@@ -163,7 +162,8 @@ static int registered_transform_fall(const gh_enemy202_move *s,const uint8_t *p)
 
 static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *s,uint8_t *p)
 {
-    const float override=number(word(p+0x1734)),timer=number(word(p+0x17cc));
+    float override=number(word(p+0x1734));
+    const float timer=number(word(p+0x17cc));
     /* 274E98 and 274150 exclude 220 before their respective AT queries.
      * 2750CC selects 26F1D8, never the generic 17C1/distance draw. */
     if(!s->enemy){
@@ -180,51 +180,16 @@ static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *
     const float distance=number(word(p+0x618));
     if(!isfinite(override)||!isfinite(timer)||!isfinite(distance))
         return stop(s,0x274fe8,GH_ACTOR_MOTION_UNSUPPORTED);
-    /*274FE8 calls274E98 before the override/17C1 test. The native
-     * R700 MD2 wave uses the same real type12 units as2705D8. */
-    if ((s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 &&
-         gh_r700_wave_walk_binding(&s->runtime.motion->b) && word(p + 0x564) == 0x20f) ||
-        /*24F638 calls the same274E98 before274FE8's live-HP choice.
-         * The finished own E54/E5C, paid ledger and native Move stage
-         * authenticate this original landing caller for both wave MDs. */
-        (s->pending_ai_pc == 0x24f638 && s->state1_phase == 17 && word(p + 0x2f4) == 0x30301u &&
-         positive_hp(p) && gh_r700_live_recoil19(&s->runtime.motion->b) &&
-         gh_r702_19_bound_recoil(s->runtime.motion))) {
-      gh_scene_at_manager *at = s->scene_jump_at;
-      float point[3];
-      if (!at || !at->ready || !position(&s->enemy->entry.object.view, point))
-        return stop(s, 0x2c2638, GH_ACTOR_MOTION_UNSUPPORTED);
-      gh_at_native_unit unit;
-      if (gh_scene_at_first_unit_002c30c0(at, &unit))
-        return stop(s, 0x2c30c0, GH_ACTOR_MOTION_UNSUPPORTED);
-      size_t remaining = gh_scene_at_native_unit_count(at);
-      while (unit.bytes) {
-        const uint8_t *region = unit.bytes;
-        if (!remaining-- || unit.size != 0x9c)
-          return stop(s, 0x2c30c8, GH_ACTOR_MOTION_UNSUPPORTED);
-        if ((region[0x34] & 1u) && region[0x35] == 12) {
-          int inside = 0;
-          if (word(region + 0x48))
-            return stop(s, 0x2c1d68, GH_ACTOR_MOTION_UNSUPPORTED);
-          if (gh_scene_at_region_contains_001f83e8(region + 4, point, &inside))
-            return stop(s, 0x1f83e8, GH_ACTOR_MOTION_UNSUPPORTED);
-          if (inside) {
-            float center[3];
-            if (gh_scene_at_center_002c0e78(unit, center))
-              return stop(s, 0x2c0e78, GH_ACTOR_MOTION_UNSUPPORTED);
-            memcpy(p + 0x580, center, sizeof(center));
-            memcpy(p + 0x598, region + 0x10, 4);
-            p[0x2f4] = p[0x2f6] = p[0x2f7] = 0;
-            p[0x2f5] = 0x88;
-            return GH_ACTOR_MOTION_OK;
-          }
-        }
-        if (gh_scene_at_next_unit_002c30c8(at, unit, &unit))
-          return stop(s, 0x2c30c8, GH_ACTOR_MOTION_UNSUPPORTED);
-      }
-    }
+    /* 275070 checks the jump region even with an active hazard timer. */
+    int chosen;
+    gh_actor_motion_status status = enemy_jump_region_00274e98(s, p, &chosen);
+    if (status || chosen)
+      return status;
+    status = enemy_hazard_00274150(s, p, &override);
+    if (status)
+      return status;
     int flip=override>0;
-    if(!flip&&p[0x17c1]&&timer<=0&&distance<6.25f){
+    if(!flip&&!enemy_skips_hazard(word(p+0x564))&&p[0x17c1]&&timer<=0&&distance<6.25f){
         uint32_t draw;
         if(gh_game_mt_next_0030f348(&s->enemy->entry.b.init->random,&draw))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1058,16 +1023,6 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         s->state1_phase=!ended?11:positive_hp(p)?15:13;
     }
     if(s->state1_phase==15){
-        if(registered){
-            const gh_boot_work *work=entry->b.work;
-            /* Original274E98 queries AT only in0700. Original274150
-             * queries it only in0200/0204 with no active1734 timer.
-             * Preserve those query boundaries; all other rooms return zero
-             * before reading the scene or advancing the global MT. */
-            if(work->room==0x700)return stop(s,0x274e98,GH_ACTOR_MOTION_UNSUPPORTED);
-            if((work->room==0x200||work->room==0x204)&&!(number(word(p+0x1734))>0))
-                return stop(s,0x274150,GH_ACTOR_MOTION_UNSUPPORTED);
-        }
         const gh_actor_motion_status status=choose_after_knockdown_00274fe8(s,p);
         if(status)return status;
         s->state1_phase=11;
@@ -2245,13 +2200,16 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
         s->state1_phase=STUN_RETURNED;
     }
     if(s->state1_phase==STUN_RETURNED&&s->substate67_stage<5){
-        /* Original274150 returns before AT outside0200/0204. Preserve
-         * its unresolved query rather than bypassing the original call. */
-        if(md2&&(work->room==0x200||work->room==0x204)&&!(number(word(p+0x1734))>0))
-            return stop(s,0x274150,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(number(word(p+0x1734))>0)enemy_decision(p,0,0x89,0);
-        s->substate67_stage=5;
-        s->state1_phase=STUN_RETURNED;
+      float duration = number(word(p + 0x1734));
+      if (md2) {
+        gh_actor_motion_status status = enemy_hazard_00274150(s, p, &duration);
+        if (status)
+          return status;
+      }
+      if (duration > 0)
+        enemy_decision(p, 0, 0x89, 0);
+      s->substate67_stage = 5;
+      s->state1_phase = STUN_RETURNED;
     }
     if(side_md0||native||em26||em1a||md2||md1||boss||exchanged||devil){
         /* 24C0F0 calls stepFadeIn/camera opacity after every state1

@@ -3002,8 +3002,9 @@ static gh_actor_motion_status advance_devil_wait_00257e90(gh_enemy202_move *s,ui
             s->reaction_sound=(gh_motion_sound_request){.model=motion->b.model,.actor=&entry->object.view,.bank=0,.program=0x8c};
             s->state1_phase=SOUND;
         }else{
-            const unsigned room=entry->b.work->room;
-            if((room==0x200||room==0x204)&&!word(p+0x738)&&!(number(word(p+0x16c0))>0))
+            /* 2741C0 excludes the registered transform before the AT query. */
+            const uint32_t dependency=word(p+0x564);
+            if(dependency<0x220||dependency>0x222||dependency!=entry->request.dependency_kind)
                 return stop(s,0x274150,GH_ACTOR_MOTION_UNSUPPORTED);
             const gh_actor_motion_status status=choose_devil_002705d8(s,p);
             if(status)return status;

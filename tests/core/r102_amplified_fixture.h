@@ -408,7 +408,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  enemy->motion.motion.b=motion;enemy->entry.published=published_flag;enemy->entry.handle=handle;
  memcpy(e,fall_state,enemy->entry.object.view.size);memcpy(p,fall_player,sizeof(fall_player));
  memcpy(body->bytes,fall_body,sizeof(fall_body));init->random=fall_random;
- CHECK(!check_r102_registered_fall_entry(enemy,player,elf,elf_size));
+ CHECK(!check_r102_registered_fall_entry(enemy,player,elf,elf_size,room_bundle));
  CHECK(!check_registered_md2_fall_counter(enemy,player));
  CHECK(!check_md2_dead_triangle_fixture(enemy,player,elf,elf_size,room_state,disc,room_bundle,navigation));
  CHECK(!check_md2_zero_impulse_counter_triangle(enemy,player,elf,elf_size));

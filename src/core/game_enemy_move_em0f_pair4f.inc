@@ -1,45 +1,6 @@
 /*2367C0: EM0F/EM26's original eight-case captor, paired with PL00 0C.
  * The phase cursor belongs to the original enemy. Native continuation stages
  * only retain incomplete calls within this same frame. */
-static gh_actor_motion_status em0f_hold_region_00274e98(gh_enemy202_move *s, uint8_t *p, int *chosen)
-{
-  *chosen = 0;
-  if (s->runtime.entry->b.work->room != 0x700)
-    return GH_ACTOR_MOTION_OK;
-  gh_scene_at_manager *at = s->scene_jump_at;
-  float point[3];
-  if (!at || !at->ready || !position(&s->runtime.entry->object.view, point))
-    return stop(s, 0x2c2638, GH_ACTOR_MOTION_UNSUPPORTED);
-  gh_at_native_unit unit;
-  if (gh_scene_at_first_unit_002c30c0(at, &unit))
-    return stop(s, 0x2c30c0, GH_ACTOR_MOTION_UNSUPPORTED);
-  size_t remaining = gh_scene_at_native_unit_count(at);
-  while (unit.bytes) {
-    const uint8_t *r = unit.bytes;
-    if (!remaining-- || unit.size != 0x9c)
-      return stop(s, 0x2c30c8, GH_ACTOR_MOTION_UNSUPPORTED);
-    if ((r[0x34] & 1u) && r[0x35] == 12) {
-      int inside = 0;
-      if (word(r + 0x48))
-        return stop(s, 0x2c1d68, GH_ACTOR_MOTION_UNSUPPORTED);
-      if (gh_scene_at_region_contains_001f83e8(r + 4, point, &inside))
-        return stop(s, 0x1f83e8, GH_ACTOR_MOTION_UNSUPPORTED);
-      if (inside) {
-        float center[3];
-        if (gh_scene_at_center_002c0e78(unit, center))
-          return stop(s, 0x2c0e78, GH_ACTOR_MOTION_UNSUPPORTED);
-        memcpy(p + 0x580, center, 12);
-        memcpy(p + 0x598, r + 0x10, 4);
-        enemy_decision(p, 0, 0x88, 0);
-        *chosen = 1;
-        return GH_ACTOR_MOTION_OK;
-      }
-    }
-    if (gh_scene_at_next_unit_002c30c8(at, unit, &unit))
-      return stop(s, 0x2c30c8, GH_ACTOR_MOTION_UNSUPPORTED);
-  }
-  return GH_ACTOR_MOTION_OK;
-}
 #include "game_actor_motion_r301_em71_pair.h"
 static int em71_escape_follow_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
@@ -253,15 +214,9 @@ static gh_actor_motion_status advance_em0f_hold_002367c0(gh_enemy202_move *s, ui
      *Keep the real RNG and selected0D/14, never force a successor. */
     if (em71_hold && !em71_escape_follow_owner(s, p))
       return stop(s, 0x274fe8, GH_ACTOR_MOTION_UNSUPPORTED);
-    int chosen;
-    gh_actor_motion_status status = em0f_hold_region_00274e98(s, p, &chosen);
+    gh_actor_motion_status status = choose_after_knockdown_00274fe8(s, p);
     if (status)
       return status;
-    if (!chosen) {
-      status = choose_after_knockdown_00274fe8(s, p);
-      if (status)
-        return status;
-    }
     s->substate67_stage = HOLD_ROTATE;
   }
   if (s->substate67_stage == HOLD_ROTATE) {

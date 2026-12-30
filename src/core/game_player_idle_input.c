@@ -275,29 +275,17 @@ gh_player_frame_status gh_game_player_r700_area_input_001169d8(
   }
   float point[3];
   memcpy(point, v->alias_f0, sizeof(point));
-  gh_at_native_unit unit;
-  if (gh_scene_at_first_unit_002c30c0(at, &unit)) {
-    *pc = 0x2c30c0;
+  float center[3];
+  uint32_t parameter;
+  int hit;
+  if (gh_scene_at_type12_region_002c2638(at, point, center, &parameter, &hit, pc))
     return GH_PLAYER_FRAME_UNSUPPORTED;
+  if (hit && !b->init->heat[0x10]) {
+    memcpy(v->bytes + 0x580, center, sizeof(center));
+    memcpy(v->bytes + 0x598, &parameter, 4);
+    *found = 1;
   }
- size_t limit=gh_scene_at_native_unit_count(at);
- while(unit.bytes){
-  const uint8_t *p=unit.bytes;
-  if(!limit--||unit.size!=0x9c){*pc=0x2c30c8;return GH_PLAYER_FRAME_UNSUPPORTED;}
-  if((p[0x34]&1u)&&p[0x35]==12){
-   int inside=0;
-   if(w(p+0x48)){*pc=0x2c1d68;return GH_PLAYER_FRAME_UNSUPPORTED;}
-   if(gh_scene_at_region_contains_001f83e8(p+4,point,&inside)){*pc=0x1f83e8;return GH_PLAYER_FRAME_UNSUPPORTED;}
-   if(inside){
-    float center[3];
-    if(gh_scene_at_center_002c0e78(unit,center)){*pc=0x2c0e78;return GH_PLAYER_FRAME_UNSUPPORTED;}
-    if(!b->init->heat[0x10]){memcpy(v->bytes+0x580,center,12);memcpy(v->bytes+0x598,p+0x10,4);*found=1;}
-    return GH_PLAYER_FRAME_OK;
-   }
-  }
-  if(gh_scene_at_next_unit_002c30c8(at,unit,&unit)){*pc=0x2c30c8;return GH_PLAYER_FRAME_UNSUPPORTED;}
- }
- return GH_PLAYER_FRAME_OK;
+  return GH_PLAYER_FRAME_OK;
 }
 static gh_player_frame_status r700_area(gh_player_idle_input *s, int *found)
 {

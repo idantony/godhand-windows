@@ -691,7 +691,6 @@ static int r607_lighter_goto_return(const gh_enemy202_move *s, const uint8_t *p)
 }
 
 static gh_actor_motion_status evade_player_clear_00273960(gh_enemy202_move *, uint8_t *, int *);
-static void enemy_decision(uint8_t *, uint8_t, uint8_t, uint8_t);
 
 /* 2709B0 indexes by active dependency, independently of room and model.
  * Selecting from the user's table also covers out-of-range dependencies
@@ -873,7 +872,7 @@ static int issued_melee_end_0021f8b8(const gh_enemy202_move *s, const uint8_t *p
          m->sequence_offset == word(r->bytes + seq) && r702_issued_attack_ended_sample(m, p);
 }
 
-static gh_actor_motion_status choose_action_00270668(gh_enemy202_move *, uint8_t *, int);
+static gh_actor_motion_status choose_action_00270668(gh_enemy202_move *, uint8_t *);
 
 static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, uint8_t *p,
                                                           int unarmed_wait)
@@ -891,16 +890,16 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
     if (unarmed_wait) {
       if (p[0x2f6] != 1 || p[0x436] != 1 || !gh_actor_motion_ended_sample(s->runtime.motion))
         return stop(s, 0x2705d8, GH_ACTOR_MOTION_UNSUPPORTED);
-      return choose_action_00270668(s, p, r200);
+      return choose_action_00270668(s, p);
     }
     if (s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 110) {
       if (gh_sidestep_after_root(s->elf, s->elf_bytes, dependency) != GH_STEP_TIMED ||
           !unarmed_sidestep(s, p, 1))
         return stop(s, 0x214db8, GH_ACTOR_MOTION_UNSUPPORTED);
-      return choose_action_00270668(s, p, r200);
+      return choose_action_00270668(s, p);
     }
     if (s->substate67_stage == 106 && sidestep_choice_owner(s, p))
-      return choose_action_00270668(s, p, r200);
+      return choose_action_00270668(s, p);
     const int melee = s->pending_ai_pc == 0x21a538;
     const int melee_return = melee && s->substate67_stage == 166;
     const int ended_melee = melee_return && s->state71_exit && word(p + 0x2f4) == 0x11500u;
@@ -909,7 +908,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
     if (issued && (issued->motion_row || issued->sequence_row || issued->dependency)) {
       if (!issued_melee_end_0021f8b8(s, p))
         return stop(s, 0x2705d8, GH_ACTOR_MOTION_UNSUPPORTED);
-      return choose_action_00270668(s, p, r200);
+      return choose_action_00270668(s, p);
     }
     /* Other callers can enter without a 21F658 directory (including
      * shield, wide and reverse attacks). Retain their own proofs. */
@@ -2229,7 +2228,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
         !r102_route_runner(work, p) && !r105_exchanged_enemy(work, p) && !r102_east_em27(work, p) &&
         !gh_enemy203_is_r104_entry(&enemy->entry.request, work->room) && !r200)
       return stop(s, 0x2705d8, GH_ACTOR_MOTION_UNSUPPORTED);
-    return choose_action_00270668(s, p, r200);
+    return choose_action_00270668(s, p);
 }
 
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s, uint8_t *p)
@@ -2237,10 +2236,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
   return choose_after_motion_002705d8(s, p, 0);
 }
 
-static gh_actor_motion_status choose_action_00270668(gh_enemy202_move *s, uint8_t *p, int r200)
+static gh_actor_motion_status choose_action_00270668(gh_enemy202_move *s, uint8_t *p)
 {
   gh_enemy_actor *enemy = s->enemy;
-  gh_boot_work *work = enemy->b.entry.work;
   const uint32_t dependency = word(p + 0x564);
   float escape = number(word(p + 0x16c0)), override = number(word(p + 0x1734));
   if (!isfinite(escape) || !isfinite(override))
@@ -2249,54 +2247,17 @@ static gh_actor_motion_status choose_action_00270668(gh_enemy202_move *s, uint8_
   if (escape > 0)
     next = 0x13;
   else {
-    if (r200) {
-      gh_actor_motion_status status = r200_enemy_hazard_00274150(s, p, &override);
-      if (status)
-        return status;
-    } else if (work->room == 0x200 || work->room == 0x204)
-      return stop(s, 0x274150, GH_ACTOR_MOTION_UNSUPPORTED);
+    gh_actor_motion_status hazard = enemy_hazard_00274150(s, p, &override);
+    if (hazard)
+      return hazard;
     if (override > 0)
       next = 0x89;
     else {
-      /* Original274E98: only dependencies220..223 bypass the R700
-             * type12 query. A real containing region supplies580/598 and
-             * changes the native action to88; no region falls through. */
-      if (work->room == 0x700 && (dependency < 0x220 || dependency >= 0x224)) {
-        gh_scene_at_manager *at = s->scene_jump_at;
-        float point[3];
-        if (!at || !at->ready || !position(&enemy->entry.object.view, point))
-          return stop(s, 0x2c2638, GH_ACTOR_MOTION_UNSUPPORTED);
-        gh_at_native_unit unit;
-        if (gh_scene_at_first_unit_002c30c0(at, &unit))
-          return stop(s, 0x2c30c0, GH_ACTOR_MOTION_UNSUPPORTED);
-        size_t remaining = gh_scene_at_native_unit_count(at);
-        while (unit.bytes) {
-          const uint8_t *region = unit.bytes;
-          if (!remaining-- || unit.size != 0x9c)
-            return stop(s, 0x2c30c8, GH_ACTOR_MOTION_UNSUPPORTED);
-          if ((region[0x34] & 1u) && region[0x35] == 12) {
-            int inside = 0;
-            if (word(region + 0x48))
-              return stop(s, 0x2c1d68, GH_ACTOR_MOTION_UNSUPPORTED);
-            if (gh_scene_at_region_contains_001f83e8(region + 4, point, &inside))
-              return stop(s, 0x1f83e8, GH_ACTOR_MOTION_UNSUPPORTED);
-            if (inside) {
-              float center[3];
-              if (gh_scene_at_center_002c0e78(unit, center))
-                return stop(s, 0x2c0e78, GH_ACTOR_MOTION_UNSUPPORTED);
-              memcpy(p + 0x580, center, sizeof(center));
-              memcpy(p + 0x598, region + 0x10, 4);
-              p[0x2f4] = p[0x2f6] = p[0x2f7] = 0;
-              p[0x2f5] = 0x88;
-              return GH_ACTOR_MOTION_OK;
-            }
-          }
-          if (gh_scene_at_next_unit_002c30c8(at, unit, &unit))
-            return stop(s, 0x2c30c8, GH_ACTOR_MOTION_UNSUPPORTED);
-        }
-      }
-      int chosen = 0;
-      gh_actor_motion_status filtered = filter_pending_002706f4(s, p);
+      int chosen;
+      gh_actor_motion_status filtered = enemy_jump_region_00274e98(s, p, &chosen);
+      if (filtered || chosen)
+        return filtered;
+      filtered = filter_pending_002706f4(s, p);
       if (filtered)
         return filtered;
       filtered = choose_special_00270758(s, p, &chosen);
