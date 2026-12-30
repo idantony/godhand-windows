@@ -142,16 +142,6 @@ int gh_enemy_equipped_locomotion_choice(const gh_enemy202_move *s, const uint8_t
   }
 }
 
-/* The same issued call is used again after a declined 262AA8.
- * An exchange changes the live dependency, even for identical models.
- * Placement and equipment ownership survive the animation change. */
-static int street_stride_choice(const gh_enemy202_move *s, const uint8_t *p, choice_stride stride)
-{
-  return stride == CHOICE_APPROACH && !p[0x17c3] && !word(p + 0x6ec) &&
-         !s->enemy->timers.loose && r300_street_owner(s, p) && r300_area2_owner(s, p) &&
-         !s->enemy->timers.held && !word(p + 0x6f0) && s->runtime.motion->motion.frames == 36;
-}
-
 static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,int *chosen)
 {
     if(invalid_registered_motion_witness(s))return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -394,8 +384,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          completed_interval_sample(s->runtime.motion, p, 0x10)) ||
         (s->pending_ai_pc == 0x2349f8 && s->substate67_stage == 220 &&
          gh_r804_side4a_pair(s->runtime.motion)) ||
-        (s->pending_ai_pc == 0x2130c8 && s->substate67_stage == 188 && r201_solo_creep_owner(s, p)) ||
-        r501_deck_approach_owner(s, p) || r704_em65_grab_owner(s, p) || registered_walk_return_owner(s, p) ||
+        r704_em65_grab_owner(s, p) ||
         /*The original EM24 returns through262AA8 from all three
          *shared recovery callers. Keep each actual issued C1/SEQ sample;
          *runtime224 must never fall into EM0B's265380 selector. */
@@ -418,8 +407,6 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         r303_em78_attack_owner(s, p, 1) || r602_em64_attack_owner(s, p, 1) ||
         original_em65_attack_owner(s, p, 1) ||
         (s->substate67_stage == 109 && r301_em0c_step_owner(s, p, 1)) || r703_em1f_choice_owner(s, p) ||
-        (s->pending_ai_pc == 0x2130c8 && s->substate67_stage == 188 &&
-         r301_em0c_creep_turn_owner(s, p, 0x500, 1)) ||
         (s->pending_ai_pc == 0x214298 && (s->substate67_stage == 59 || s->substate67_stage == 61) &&
          r301_em0c_creep_turn_owner(s, p, 0x800, 1)) ||
         r704_approach_choice_owner(s, p) || r704_float_choice_owner(s, p) ||
@@ -461,7 +448,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
                                     gh_r300_carrier_attack_row(s->runtime.motion) == 0x1ac)
                                        ? 4
                                        : 5)) ||
-        street_stride_choice(s,p,stride) || r300_default_turn_call(s, p) ||
+        r300_default_turn_call(s, p) ||
         r303_em78_idle_choice(s, p) || registered_r302_em52_owner(&s->runtime) ||
         r103_arena_boss(&enemy->entry) ||
         (word(p + 0x564) != 0x21c && registered_creep_attack(s, p)) ||
