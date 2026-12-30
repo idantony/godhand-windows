@@ -3582,7 +3582,6 @@ static int jump_landing_root(const gh_enemy202_move *,const uint8_t *);
 #include "game_actor_motion_late19_recoil.h"
 #include "game_actor_motion_late19_death.h"
 static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *,const uint8_t *);
-#include "game_enemy_em60_sequence_fx.h"
 gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
 {
     if(!s||!s->runtime.entry||!s->runtime.entry->object.view.bytes||
@@ -4017,7 +4016,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
                                          &s->runtime.entry->object.view)))
             ? gh_em76_sequence_attach_record(&s->runtime.entry->initialize.model.model,
                                              &s->runtime.entry->object.view)
-        : (s->pending_ai_pc == 0x21a538 ||
+        : (s->pending_ai_pc == 0x21a538 || s->pending_ai_pc == 0x21fd50 ||
            (s->pending_ai_pc == 0x2266f0 && gh_em60_heavy22_bound(s->runtime.motion)))
             ? gh_em60_melee_sequence_attach_record(&s->runtime.entry->initialize.model.model,
                                                    &s->runtime.entry->object.view)

@@ -861,9 +861,25 @@ late_choice_cleanup:
  fprintf(stderr,"PASS R%X nativeEntry-to-idle chooser returned%u boundary%X heap0\n",room_id,returned,boundary);
 }
 static gh_actor_motion_status release_effect(void *context,const gh_title_player_view *actor,int32_t kind,uint32_t mode,uint32_t *pc){unsigned slot;return gh_game_effect_release_00306200(context,actor,kind,mode,pc,&slot)?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_OK;}
+#include "game_enemy_grab.h"
+#include "game_enemy_em60_sequence_fx.h"
+static gh_actor_motion_status combo_offer(void *context, const gh_enemy_actor *enemy, unsigned argument,
+                                          uint32_t *pc)
+{
+  unsigned *offers = context;
+  C(argument == 11 && gh_enemy_grab_active_offer(enemy, argument) && !gh_enemy_grab_active_offer(enemy, 3));
+  C(late_word(enemy->entry.object.view.bytes + 0x2f4) == 0x51600u);
+  *pc = ++*offers == 1 ? 0x129718 : 0;
+  return *pc ? GH_ACTOR_MOTION_CALLEE : GH_ACTOR_MOTION_OK;
+}
+
 static void check_260(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,int check_attack)
 {
  const unsigned room_id=0x504,kind=0x260;
+ unsigned offers = 0, combo_effects = 0;
+ gh_display_state display = {0};
+ C(!gh_display_state_from_elf(&display, elf, elf_bytes) &&
+   !gh_display_static_initialize_002a48a8(&display, 1, 0xffff));
  char path[40];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);size_t rn,en,ln;uint8_t *rd=load(disc,path,&rn);
  snprintf(path,sizeof(path),"em/em%02x.dat",kind-0x200);uint8_t *em=load(disc,path,&en),*language=load(disc,"etc/core_usa.bin",&ln);
  gh_bundle bundle,lang;gh_bundle_entry ems,idd;C(!gh_bundle_open(rd,rn,&bundle)&&!gh_bundle_find(&bundle,"EMS",0,&ems));
@@ -955,12 +971,28 @@ static void check_260(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,int chec
  gh_effects_frame_globals effect_globals={0};C(!gh_effects_frame_globals_from_elf(&effect_globals,elf,elf_bytes));
  gh_game_scene_aux effect_profile={0};uint32_t effect_clock=0;gh_game_effects_frame effect_frame={0};unsigned part_births=0;
  gh_effects_frame_bindings frame_bind={.storage=fx.storage,.work=&work,.init=init,.current_player=&player.view,.globals=&effect_globals,.profile=&effect_profile,.clock=late_clock,.clock_context=&effect_clock,.atan_coeff=camera.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.camera=&pl,.actors=&actors};
+ frame_bind.display = &display;
  late_death_fx_bindings=&frame_bind;late_parts_seen=0;late_part_esp_visits=0;fx.atan_coeff=camera.atan_coeff;unsigned retry_proved=room_id==0x406;unsigned returned=0,boundary=0,chosen_idle=0,walks=0,walk_return=0;
  for(unsigned frame=0;frame<600;frame++){
   gh_enemy202_move move={0};C(!gh_enemy202_move_bind_targets(&move,&target_bind)&&!gh_enemy202_move_bind_impact(&move,&fx)&&!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&bundle)&&!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_room_state(&move,&room)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot)&&!gh_enemy202_move_bind_player_aux_698(&move,NULL));
   late_put((uint8_t*)&work+0x210,frame+1);
   const unsigned old_state=late_word(p+0x2f4)&0xffffu;
 
+  /* Keep only the target in reach. The AI and SEQ own the phase,
+   * active window, capture decision and subsequent state. */
+  if (check_attack && old_state == 0x1600) {
+    move.player_grab = combo_offer;
+    move.player_grab_context = &offers;
+    if (p[0x2f6] == 4 || p[0x2f6] == 5) {
+      float close[4], heading;
+      memcpy(close, original->view.alias_f0, 16);
+      memcpy(&heading, p + 0x104, 4);
+      close[0] += .65f * sinf(heading);
+      close[2] += .65f * cosf(heading);
+      memcpy(player.view.alias_f0, close, 16);
+      memcpy(player.view.bytes + 0x630, close, 12);
+    }
+  }
   if(old_state==0x600&&walks>=40){float close[4];memcpy(close,original->view.alias_f0,16);float facing;memcpy(&facing,p+0x104,4);close[0]+=.1f*sinf(facing);close[2]+=.1f*cosf(facing);memcpy(player.view.alias_f0,close,16);memcpy(player.view.bytes+0x630,close,12);}
 
   if(old_state==0x600&&!p[0x2f6]){
@@ -994,6 +1026,38 @@ static void check_260(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,int chec
    C(!moved&&!pause_pending&&!memcmp(&held,&move.reaction_sound,sizeof(held))&&!actor->entry.reaction_move);
   }
 
+  if (check_attack && !moved && late_word(p + 0x2f4) == 0x51600u && p[0x3ae]) {
+    const uint8_t *fx_row = gh_em60_melee_sequence_attach_record(model, &entry->object.view);
+    C(fx_row && fx_row[7] == 0xb8 &&
+      fx_row[8] == (actor->motion.motion.sequence_offset == late_word(entry->resource.bytes + 0x30f4)
+                        ? 0x15
+                        : 0x22) &&
+      fx_row[10] == 3);
+    C(move.death_effect_cursor == 1);
+    /* A different member, mode, flag or busy bit must fail even when
+     * it names a valid sibling in the mounted EFF bank. */
+    const unsigned fields[] = {0x3b1, 0x3b4, 0x3b9, 0x410};
+    for (unsigned n = 0; n < sizeof(fields) / sizeof(*fields); n++) {
+      const uint8_t saved = p[fields[n]];
+      p[fields[n]] ^= (uint8_t)(n == 3 ? 0x80 : n == 2 ? 4 : 1);
+      C(!gh_em60_melee_sequence_attach_record(model, &entry->object.view));
+      p[fields[n]] = saved;
+    }
+    const uint64_t epoch = entry->resource.source.generation;
+    entry->resource.source.generation++;
+    C(!gh_em60_melee_sequence_attach_record(model, &entry->object.view));
+    entry->resource.source.generation = epoch;
+    C(gh_em60_melee_sequence_attach_record(model, &entry->object.view) == fx_row);
+    combo_effects++;
+  }
+  if (check_attack && moved && move.frontier == 0x129718 && offers == 1) {
+    const uint32_t sample = late_word(p + 0x430);
+    const gh_game_mt paused = init->random;
+    C(!actor->entry.reaction_move && !gh_enemy_grab_active_offer(actor, 11));
+    moved = gh_enemy202_move_00208be0(&move, actor, &player.view, elf, elf_bytes);
+    C(offers == 2 && !actor->entry.reaction_move && !gh_enemy_grab_active_offer(actor, 11) &&
+      sample == late_word(p + 0x430) && !memcmp(&paused, &init->random, sizeof(paused)));
+  }
   if(!moved)late_fx_step(&effect_frame,&frame_bind,&part_births);
   if (check_attack && !moved && old_state == 0x1600 && late_word(p+0x2f4) == 0x31600) {
    const gh_actor_motion *m = &actor->motion.motion;
@@ -1004,7 +1068,13 @@ static void check_260(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,int chec
      (m->sequence_offset == late_word(entry->resource.bytes+0x30e8) ||
       m->sequence_offset == late_word(entry->resource.bytes+0x30ec)));
    returned++;
-   break;
+   continue;
+  }
+  if (check_attack && !moved && offers == 2) {
+    C(move.original_returned && late_word(p + 0x2f4) == 0x5c00u && effect_globals.distortion_ready_61b644 &&
+      actor->motion.motion.motion.offset == late_word(entry->resource.bytes + 0x30f0));
+    returned++;
+    break;
   }
   /* The original chooser now continues into attack 16. Capture the
    * transition before that attack takes ownership of C1 and the hit areas.
@@ -1031,7 +1101,8 @@ static void check_260(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,int chec
   }
   C(move.original_returned);returned++;
  }
- C(!boundary && walk_return && late_word(p+0x2f4)==(check_attack ? 0x31600u : 0x1600u));
+ C(!check_attack || (offers==2 && combo_effects==1));
+ C(!boundary && walk_return && late_word(p+0x2f4)==(check_attack ? 0x5c00u : 0x1600u));
  if (!check_attack) {
   /* Exercise the captured run separately from the AI-selected attack. */
   late_put(p+0x2f4,0x10700);

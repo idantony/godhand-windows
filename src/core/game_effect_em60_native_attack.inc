@@ -1,93 +1,56 @@
-/* Original EM60 second EFF at own directory3030, canonical B8:6..15.
- * Capture native provenance once; later AI changes do not invent a row. */
-static unsigned em60_attack_count(unsigned index)
+/* B8 is the second EFF of EM60. Follow its one-based TBL1 directory.
+ * The bank mounted in the effect system must resolve exactly this group,
+ * even when the actor has changed clips since emission. */
+static int em60_attack_row(const gh_game_effects *owner, unsigned index, gh_effect_view row,
+                           const gh_actor_model *model)
 {
-  if(index==2)return 19;
-  if(index>=0x11&&index<=0x13)return index==0x13?8:6;
-  if(index==3)return 11;
-  static const uint8_t counts[] = {8, 8, 4, 4, 21, 21, 14, 14, 3, 3};
-  return index >= 6 && index <= 15 ? counts[index - 6] : 0;
-}
-static int em60_attack_row(const gh_game_effects *owner, unsigned index, gh_effect_view row)
-{
-  if(index==3)return em60_ranged_projectile_row(owner,3,row);
-  unsigned count = em60_attack_count(index);
-  if (!count || !row.bytes || row.size != 0x2f0)
+  const gh_enemy_entry *enemy = model ? model->enemy_entry : NULL;
+  if (!owner || !enemy || enemy->resource.kind != 0x260 || !enemy->resource.file_extent_known ||
+      !enemy->resource.bytes || enemy->resource.file_extent > enemy->resource.size ||
+      enemy->resource.file_extent < 0x3034 || !index || !row.bytes || row.size != 0x2f0)
     return 0;
-  gh_effect_view est;
-  if (lookup_est(owner, 0xb8, index, &est) || !est.bytes || est.size != 16 + count * 0x2f0 ||
-      w(est.bytes + 4) != count)
+  if (index == 3)
+    return em60_ranged_projectile_row(owner, index, row);
+  const gh_effect_view bank = enemy->initialize.second_effect_bank;
+  const size_t start = w(enemy->resource.bytes + 0x3030);
+  if (start > enemy->resource.file_extent || bank.size > enemy->resource.file_extent - start ||
+      bank.bytes != enemy->resource.bytes + start || bank.size < 16)
     return 0;
-  unsigned j = 0;
-  for (; j < count; j++)
-    if (row.bytes == est.bytes + 16 + j * 0x2f0)
-      break;
-  if (j == count)
+  const size_t base = w(bank.bytes + 8), end = w(bank.bytes + 12);
+  if (end > bank.size || base > end || end - base < 4)
     return 0;
-  static const uint64_t hashes[10][21] = {
-      {UINT64_C(0x4725d6dfc6e131ca), UINT64_C(0x77f871a433f7b57a), UINT64_C(0x228363ce3448fba),
-       UINT64_C(0xa167e5031e087453), UINT64_C(0x58aba4de640166d1), UINT64_C(0xc6ae765190872827),
-       UINT64_C(0xfa3d44c85a72b053), UINT64_C(0x3bff5a01c8910c0f)},
-      {UINT64_C(0x12672fd864fd5e7e), UINT64_C(0x568dc53ebf559586), UINT64_C(0xffd36c2ed7c665d6),
-       UINT64_C(0x8b472524ba252006), UINT64_C(0x78d1dea73d24fc4a), UINT64_C(0x4fe27fb5c70d94ef),
-       UINT64_C(0x90bb29397004b1e3), UINT64_C(0x756a516413979287)},
-      {UINT64_C(0xf37bc8ebdfe5c22f), UINT64_C(0x35114d55da08b33d), UINT64_C(0xc93e483cb682d91),
-       UINT64_C(0xdd308bbabb930c22)},
-      {UINT64_C(0x75c0892584cd6f7d), UINT64_C(0x35114d55da08b33d), UINT64_C(0x5d85076cc3885b28),
-       UINT64_C(0x39f3a68d1417c79a)},
-      {UINT64_C(0x634a494b8d120601), UINT64_C(0xd0ef4b5613957fca), UINT64_C(0x86db35669a80d2db),
-       UINT64_C(0x76d4021359579ffa), UINT64_C(0x8f9fb4ff1c920051), UINT64_C(0xef33f948d04b59dc),
-       UINT64_C(0x5199352323249676), UINT64_C(0x472ba8c05895cd3d), UINT64_C(0xfad798e2f8d25adf),
-       UINT64_C(0x9c003c6e431442cc), UINT64_C(0xd3eb7be0852f1df6), UINT64_C(0x6b7d63b44b714f78),
-       UINT64_C(0xaeda2b857fee8cd8), UINT64_C(0x4f2bdc6aa2056419), UINT64_C(0xaa0f0a7a360121e3),
-       UINT64_C(0x78029447d173774),  UINT64_C(0x707ce6612f4e372d), UINT64_C(0xcd0fe9fe77faf6da),
-       UINT64_C(0x1edd5536d80f7025), UINT64_C(0x550e0d1e1838b18c), UINT64_C(0x4876d5f8511ecf47)},
-      {UINT64_C(0x634a494b8d120601), UINT64_C(0xd0ef4b5613957fca), UINT64_C(0x86db35669a80d2db),
-       UINT64_C(0x76d4021359579ffa), UINT64_C(0x8f9fb4ff1c920051), UINT64_C(0xef33f948d04b59dc),
-       UINT64_C(0x5199352323249676), UINT64_C(0x472ba8c05895cd3d), UINT64_C(0x6c4402cb0c9ffd2f),
-       UINT64_C(0x16602ff9ce7d691c), UINT64_C(0xf72ac3e816fc7f46), UINT64_C(0x37e67f5a84971e68),
-       UINT64_C(0x2aea99b1cc220c18), UINT64_C(0x3cb4f2406376adf1), UINT64_C(0xd6ac54634093a313),
-       UINT64_C(0xf991685af1ff0ac4), UINT64_C(0x1517927d023f5eb9), UINT64_C(0x118a2a25552f6f4a),
-       UINT64_C(0x495cbb49387fb761), UINT64_C(0x9e22cb9d947a136c), UINT64_C(0xe24bc767e620dabf)},
-      {UINT64_C(0x8ff5775a9bf1d0fc), UINT64_C(0x7f18e8b1d63f7a4c), UINT64_C(0x5201b415015f3e19),
-       UINT64_C(0x59d7d77327cf1dce), UINT64_C(0x4448bb8cb9531271), UINT64_C(0x3fe1eae24041936b),
-       UINT64_C(0xcdfe3e71dbe031c2), UINT64_C(0x772eab3b262e1712), UINT64_C(0x1f905edd20b4a711),
-       UINT64_C(0xa549978d11328000), UINT64_C(0x4eb627bafd706863), UINT64_C(0x1a99f6cbc5d6270),
-       UINT64_C(0x761f214e01049d65), UINT64_C(0xcc5d783c113aa8db)},
-      {UINT64_C(0xfcb20dca8a8a923b), UINT64_C(0x46a729eebb64d66e), UINT64_C(0xf547ea488a363ad5),
-       UINT64_C(0x59d7d77327cf1dce), UINT64_C(0x7611333017085a11), UINT64_C(0xe1403dc18470ff0b),
-       UINT64_C(0xe26c20fda1279a86), UINT64_C(0x6c06fe014a85f968), UINT64_C(0x9040ccdcb595acb1),
-       UINT64_C(0x6c810b7e0f88bdc2), UINT64_C(0x84112cea81eba9a9), UINT64_C(0xdd0b1220f0483966),
-       UINT64_C(0xcbb04310401f17d5), UINT64_C(0xe44ed2931dc8b1b5)},
-      {UINT64_C(0x9b356223eea4a63c), UINT64_C(0x21362c79c12fb80a), UINT64_C(0xe55eb4c9e8cf0715)},
-      {UINT64_C(0xcb845a15b0447256), UINT64_C(0xf65e62ea74d4f5a3), UINT64_C(0x8406d8e5a35f50a)}};
-  uint64_t hash = UINT64_C(14695981039346656037);
-  for (unsigned k = 0; k < 0x2f0; k++)
-    hash = (hash ^ row.bytes[k]) * UINT64_C(1099511628211);
-  if (index == 2) {
-    static const uint64_t heavy[19] = {
-        UINT64_C(0x1e1bd61de44be11a), UINT64_C(0x5b1f10ce1db7f92a), UINT64_C(0x53f0c6b67145d968),
-        UINT64_C(0x0da54441f9a5f6bf), UINT64_C(0x1872eed99ced72ba), UINT64_C(0x2a9905d710787727),
-        UINT64_C(0x0e9adb9b9d6615d7), UINT64_C(0x5872e35af1e9e0ee), UINT64_C(0x23dd8f2fbd6cff62),
-        UINT64_C(0x93f8fa188236ea97), UINT64_C(0x933c467758d99eaf), UINT64_C(0x43637ab84c4f735d),
-        UINT64_C(0xf32e4e466461f924), UINT64_C(0x2a31c9c196f2dcd8), UINT64_C(0x9c2effcf2604fb16),
-        UINT64_C(0x0228f46410fd8596), UINT64_C(0x2471cd3e507c2d0d), UINT64_C(0x28f8bd7a6f419588),
-        UINT64_C(0x8884bb0ab7bc64e7)};
-    return hash == heavy[j];
+  const uint8_t *table = bank.bytes + base;
+  const unsigned entries = w(table);
+  if (entries > (end - base - 4) / 4 || index > entries)
+    return 0;
+  const size_t offset = w(table + (size_t)index * 4);
+  gh_effect_view group;
+  if (offset < 4 + 4 * (size_t)entries || offset > end - base || lookup_est(owner, 0xb8, index, &group) ||
+      group.bytes != table + offset || group.size > end - base - offset || group.size < 16 ||
+      w(group.bytes) != 0x545345u)
+    return 0;
+  const unsigned count = w(group.bytes + 4);
+  if (!count || count > (group.size - 16) / 0x2f0 || group.size != 16 + (size_t)count * 0x2f0)
+    return 0;
+  unsigned i = 0;
+  while (i < count && row.bytes != group.bytes + 16 + (size_t)i * 0x2f0)
+    ++i;
+  if (i == count || row.bytes[0xbe] >= model->part_count || row.bytes[0x128] || row.bytes[0x136])
+    return 0;
+  /* Types with native ESP setup, update and retirement on this path. */
+  switch (row.bytes[0x133]) {
+  case 0:
+  case 4:
+  case 7:
+  case 0x12:
+  case 0x14:
+  case 0x15:
+  case 0x18:
+  case 0x1a:
+    return 1;
+  default:
+    return 0;
   }
-  /* B8:11..13 are the launch, running loop and recovery of 224220. */
-  if (index >= 0x11 && index <= 0x13) {
-    static const uint64_t charge[3][8] = {
-        {UINT64_C(0xe539ad4b1f2a475b), UINT64_C(0x3ef2b1eb7c044ac4), UINT64_C(0x7b20fd5617562a6e),
-         UINT64_C(0x902e6d899074800), UINT64_C(0x6b6148c119de7fc9), UINT64_C(0xcb72c4346c66215f)},
-        {UINT64_C(0xc026ad1d1ba0b19e), UINT64_C(0x703b584e9d3104f4), UINT64_C(0x78e3ed3013e73c6a),
-         UINT64_C(0xe9b0a36abab2d26d), UINT64_C(0x9062923b97059c4b), UINT64_C(0x4eebadf64f9daa1f)},
-        {UINT64_C(0x3c60a549ae867da8), UINT64_C(0xe154c5cc5ce585e7), UINT64_C(0xe0cc2358a1ea061c),
-         UINT64_C(0x44f2ebe5f6a5c277), UINT64_C(0x907c0f00c4efefa5), UINT64_C(0x41843b28736a38bc),
-         UINT64_C(0xf44760b07f1c919e), UINT64_C(0x11ab4f1e337b154a)}};
-    return hash == charge[index - 0x11][j];
-  }
-  return hash == hashes[index - 6][j];
 }
 static unsigned boss_part_count(unsigned tag)
 {
@@ -96,8 +59,6 @@ static unsigned boss_part_count(unsigned tag)
     return member == 0x1b ? 8u : member == 8 || member == 9 ? 2u : member >= 10 && member <= 15 ? 3u :
            member >= 0x12 && member <= 0x15 ? 5u : member >= 0x21 && member <= 0x23 ? 6u : 0u;
   }
-  if ((uint16_t)tag == 0xb8)
-    return em60_attack_count(tag >> 16);
   if ((uint16_t)tag != 0xcd)
     return 0;
   const unsigned index = tag >> 16;
@@ -169,7 +130,7 @@ static int boss_part_row(const gh_game_effects *e, unsigned tag, gh_effect_view 
     return 0;
   }
   if ((uint16_t)tag == 0xb8)
-    return em60_attack_row(e, tag >> 16, row);
+    return em60_attack_row(e, tag >> 16, row, model);
   const unsigned count = boss_part_count(tag), index = tag >> 16;
   const gh_enemy_entry *owner = model ? model->enemy_entry : NULL;
   /* The EM75 and EM76 directories have identical CD tables but
@@ -210,13 +171,13 @@ static int em60_attack_emitter_bound(const gh_game_effects *e, const gh_effect_e
       v->actor != v->selector || !v->model || !v->part || !v->record.bytes || v->record.size != 0x2f0)
     return 0;
   unsigned tag = w(v->payload + 0x18c);
-  if (!boss_part_count(tag))
+  if ((uint16_t)tag != 0xb8 && !boss_part_count(tag))
     return 0;
   uintptr_t at = (uintptr_t)v->payload, base = (uintptr_t)e->native->emitters;
   if (at < base || at - base >= 256u * 0x260u || (at - base) % 0x260u)
     return 0;
   const emitter_metadata *m = e->native->slots + (at - base) / 0x260u;
-  return m->associated && m->initialized && !m->quiesced && m->serial == v->serial &&
+  return m->boss_sequence_tag == tag && m->associated && m->initialized && !m->quiesced && m->serial == v->serial &&
          m->record == v->record.bytes && m->actor == v->actor && m->selector == v->selector &&
          m->model == v->model && m->provider_model == v->model &&
          late_part_owner_live(&m->r203_owner, &m->source, m->provider_model, v->actor, (uint16_t)tag==0xbc?3:(uint16_t)tag==0xcd?7:4) &&
@@ -234,7 +195,8 @@ static int em60_attack_esp_bound(const gh_game_effects *e, const gh_effect_esp_v
     return 0;
   const esp_metadata *m = e->native->esps + (at - base) / 0x400u;
   unsigned tag = m->object_profile;
-  return boss_part_count(tag) && m->associated && !m->quiesced &&
+  return m->boss_sequence_tag == tag && ((uint16_t)tag == 0xb8 || boss_part_count(tag)) &&
+         m->associated && !m->quiesced &&
          m->serial == v->serial && m->actor == v->actor && m->selector == v->selector &&
          v->actor == v->selector && m->record.bytes == v->record.bytes && m->type == v->type &&
          v->record.bytes && v->type == v->record.bytes[0x133] &&

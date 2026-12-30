@@ -204,6 +204,7 @@ typedef struct {
   gh_object_source_witness recoil_source;
   uint32_t r102_wall_handle; /* Issued wall EST owner identity. */
   uint8_t r703_attack, r302_attack, r202_run, r203_evade_member;
+  uint32_t boss_sequence_tag;
   burst_owner r203_owner;
   uint8_t r801_ab_member;
   uint8_t r203_hold, r202_hold;
@@ -260,6 +261,7 @@ typedef struct {
   uint8_t r301_em70_impact, sprite_projectile, target120_known_null, knockdown, player_attachment, r200_attack_member,
       r100_stamp20_death, r100_slide_member, registered_em0a_melee, em02_capture, registered_roulette_light,
       arena_stun_stamp, r703_attack, r302_attack, r202_run, r203_evade_member;
+  uint32_t boss_sequence_tag;
   burst_owner r203_owner;
   uint8_t r801_ab_member;
   uint8_t r202_hold;
@@ -3372,7 +3374,6 @@ static int r200_em1a_melee_row(const uint8_t *row,unsigned index)
 #include "game_effect_r607_player_hold.inc"
 
 static const uint8_t *em60_ranged23_effect_record(const gh_actor_model *,const gh_title_player_view *);
-static const uint8_t *em60_charge1a_effect_record(const gh_actor_model *,const gh_title_player_view *);
 gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_create_call *call,
  const gh_effect_create_request *request,uint32_t scale,const gh_boot_work *work)
 {
@@ -5201,10 +5202,25 @@ static int entrance_effect_request(const gh_actor_model *model, const gh_effect_
          !memcmp(h + at, record, 12);
 }
 
-#include "game_enemy_em60_sequence_fx.h"
 #include "game_effect_r603_pair3e.inc"
 
 #include "game_effect_r602_em64_attack.inc"
+
+static const uint8_t *boss_sequence_record(const gh_actor_model *model,
+                                           const gh_effect_create_request *request)
+{
+  const gh_title_player_view *actor = request->actor;
+  if (request->bank == 0xbc)
+    return r602_em64_attack_fx_record(model, actor);
+  if (request->bank == 0xcd)
+    return gh_em76_sequence_attach_record(model, actor);
+  if (request->bank != 0xb8)
+    return NULL;
+  if (request->index == 3)
+    return em60_ranged23_effect_record(model, actor);
+  const uint8_t *charge = gh_em60_charge_attachment(model, actor);
+  return charge ? charge : gh_em60_melee_sequence_attach_record(model, actor);
+}
 
 gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create_call *call,
  const gh_effect_create_request *request,uint32_t scale,const gh_actor_model *model)
@@ -5254,12 +5270,7 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
     return status;
   }
   if (request && (request->bank == 0xb8||request->bank==0xcd||request->bank==0xbc)) {
-    const uint8_t *fx = request->bank == 0xbc ? r602_em64_attack_fx_record(model,request->actor)
-                        : request->bank == 0xcd ? gh_em76_sequence_attach_record(model, request->actor)
-                        : request->index == 3 ? em60_ranged23_effect_record(model, request->actor)
-                        : request->index >= 0x11 && request->index <= 0x13
-                            ? em60_charge1a_effect_record(model, request->actor)
-                            : gh_em60_melee_sequence_attach_record(model, request->actor);
+    const uint8_t *fx = boss_sequence_record(model, request);
     if (!fx || request->index != fx[8] || (request->bank==0xbc?request->mode!=(int32_t)w(fx):request->mode) || request->selector != -1 ||
         scale != w(model->root.bytes + 0x114) || !scale || (scale & 0x80000000u) ||
         (scale & 0x7f800000u) == 0x7f800000u)
@@ -6196,36 +6207,6 @@ int gh_effect_r806_row_is_bound(const gh_game_effects*e,gh_effect_view row,unsig
 #include "game_effect_em60_projectile.inc"
 #include "game_effect_r301_em70_impact.inc"
 #include "game_effect_em60_impact.inc"
-#include "game_actor_motion_em60_charge1a.h"
-static const uint8_t *em60_charge1a_effect_record(const gh_actor_model *model,
-                                                  const gh_title_player_view *actor)
-{
-  const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (!m || !actor || !actor->bytes || actor->bytes != model->root.bytes || !model->enemy_entry ||
-      actor != &model->enemy_entry->object.view || !m->sequence_valid || m->sequence_stage ||
-      !m->sequence_effect_gate)
-    return NULL;
-  const unsigned row = gh_em60_charge1a_row(m);
-  if (row != 0x3104 && row != 0x310c && row != 0x3114)
-    return NULL;
-  const unsigned off = row == 0x3104 ? 0x44 : row == 0x310c ? 0x34 : 0x38;
-  const unsigned index = row == 0x3104 ? 0x11 : row == 0x310c ? 0x12 : 0x13;
-  const unsigned flags = row == 0x310c ? 3 : 7;
-  const uint8_t *p = actor->bytes;
-  if (!(p[0x410] & 0x80) || h(p + 0x3ae) != 1 || w(p + 0x3b0) != (0xb8u | (index << 8)) || w(p + 0x3b4) ||
-      p[0x3b8] != 0xff || p[0x3b9] != flags || h(p + 0x3ba) || m->sequence_offset > m->b.resource_bytes ||
-      m->b.resource_bytes - m->sequence_offset < off + 12u)
-    return NULL;
-  const uint8_t *seq = m->b.resource + m->sequence_offset, *fx = seq + off;
-  if (w(seq) != 0x514553u || h(seq + 0x14) != off || h(seq + 0x16) != 1 || w(fx) || h(fx + 4) || fx[6] ||
-      fx[7] != 0xb8 || fx[8] != index || fx[9] != 0xff || fx[10] != flags || fx[11] ||
-      memcmp(p + 0x41c, &m->sequence_time, 4) || !isfinite(m->sequence_time) ||
-      !isfinite(m->sequence_window) || m->sequence_window <= 0 || m->sequence_time < 0 ||
-      m->sequence_time >= m->sequence_window)
-    return NULL;
-  return fx;
-}
-
 #include "game_effect_em60_native_attack.inc"
 
 /*The typed14FB48 creator already captures this exact native model and
@@ -6235,12 +6216,7 @@ static int em60_native_sequence_request(const gh_effect_create_call *c, const gh
   if (!c || !b || !b->model || c->configuration_model != b->model || b->model->work != b->work ||
       (c->request.bank != 0xb8&&c->request.bank!=0xcd&&c->request.bank!=0xbc) || (c->request.bank!=0xbc&&c->request.mode) || c->request.selector != -1)
     return 0;
-  const uint8_t *fx = c->request.bank == 0xbc ? r602_em64_attack_fx_record(b->model,c->request.actor)
-                          : c->request.bank == 0xcd
-                          ? gh_em76_sequence_attach_record(b->model, c->request.actor)
-                          : c->request.index==3?em60_ranged23_effect_record(b->model,c->request.actor)
-                          : c->request.index>=0x11&&c->request.index<=0x13?em60_charge1a_effect_record(b->model,c->request.actor)
-                          : gh_em60_melee_sequence_attach_record(b->model, c->request.actor);
+  const uint8_t *fx = boss_sequence_record(b->model, &c->request);
   return fx && c->request.index == fx[8] &&
          (c->request.bank!=0xbc||c->request.mode==(int32_t)w(fx)) && c->configuration_nested_scale &&
          c->configuration_nested_scale == w(b->model->root.bytes + 0x114) &&
@@ -7063,10 +7039,13 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
   emitter_metadata*m=e->native->slots+slot;const gh_enemy_entry*entry=b->model->enemy_entry;
   m->r203_owner=(burst_owner){entry->b.pools,entry,entry->handle};m->source=entry->resource.source;m->provider_model=b->model;
  }
- if(late_part_request(c,b)||em60_native_sequence_request(c,b)){
+ const int boss_sequence = em60_native_sequence_request(c,b);
+ if(late_part_request(c,b)||boss_sequence){
   emitter_metadata*m=e->native->slots+slot;m->provider_model=b->model;
   m->source=b->model->enemy_entry->resource.source;
   m->r203_owner=(burst_owner){b->model->enemy_entry->b.pools,b->model->enemy_entry,b->model->enemy_entry->handle};
+  if (boss_sequence)
+    m->boss_sequence_tag = c->request.bank | (c->request.index << 16);
  }
  if (c->configuration_2fa158 && c->request.bank == 6 &&
      c->request.mode == 0x24ff + (int32_t)c->request.index && actor && !e->native->slots[slot].selector &&

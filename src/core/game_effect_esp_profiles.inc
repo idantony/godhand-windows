@@ -1140,6 +1140,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
                                        e->native->slots[source_slot].counter_entry,
                                        e->native->slots[source_slot].counter_handle}
                        : e->native->slots[source_slot].r203_owner,
+     .boss_sequence_tag = e->native->slots[source_slot].boss_sequence_tag,
      .shield_wait = e->native->slots[source_slot].shield_wait,
      .r202_charge = e->native->slots[source_slot].r202_charge,
      .r202_charge_resource = e->native->slots[source_slot].partner_resource,

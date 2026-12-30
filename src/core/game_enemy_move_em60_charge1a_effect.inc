@@ -1,39 +1,15 @@
 #include "game_enemy_em60_charge1a.h"
+#include "game_enemy_em60_sequence_fx.h"
 static const uint8_t *em60_charge1a_effect_record(const gh_actor_model *model)
 {
-  const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  const unsigned row = gh_em60_charge1a_row(m);
-  if (!row || !m->bound || !m->complete || !m->sequence_valid)
+  const unsigned row = model ? gh_em60_charge1a_row(model->motion_owner) : 0;
+  if (!row)
     return NULL;
-  const uint8_t *p = model->root.bytes, *r = m->b.resource;
+  const uint8_t *p = model->root.bytes;
   const unsigned phase = row == 0x3104 ? 1 : row == 0x310c ? 3 : 5;
-  const size_t at = m->sequence_offset, n = m->b.resource_bytes;
-  if (word(p + 0x2f4) != (phase << 16 | 0x1a00u) || !positive_hp(p) || half(p + 0x3ae) != 1 ||
-      !(p[0x410] & 0x80) || at > n || n - at < 32 || memcmp(r + at, "SEQ", 4))
+  if (word(p + 0x2f4) != (phase << 16 | 0x1a00u) || !positive_hp(p))
     return NULL;
-  const unsigned off = half(r + at + 0x14), expected = row == 0x3104 ? 0x44 : row == 0x310c ? 0x34 : 0x38;
-  const uint8_t literal[12] = {0,
-                               0,
-                               0,
-                               0,
-                               0,
-                               0,
-                               0,
-                               0xb8,
-                               (uint8_t)(row == 0x3104   ? 0x11
-                                         : row == 0x310c ? 0x12
-                                                         : 0x13),
-                               255,
-                               (uint8_t)(row == 0x310c ? 3 : 7),
-                               0};
-  if (off != expected || half(r + at + 0x16) != 1 || r[at + 0x1c] != 1 || off > n - at ||
-      n - at - off < 12 || memcmp(r + at + off, literal, 12))
-    return NULL;
-  const uint8_t *a = r + at + off, *b = p + 0x3b0;
-  return b[0] == a[7] && b[1] == a[8] && !b[2] && !b[3] && word(b + 4) == word(a) && b[8] == a[9] &&
-                 b[9] == a[10] && !b[10] && !b[11]
-             ? a
-             : NULL;
+  return gh_em60_charge_attachment(model, &model->enemy_entry->object.view);
 }
 int gh_enemy_em60_charge1a_effect_request(const gh_actor_model *m, const gh_effect_create_call *c,
                                           const gh_effect_create_request *q)

@@ -15,53 +15,62 @@ static inline unsigned gh_em60_fx_half(const uint8_t *p)
 {
   return (unsigned)p[0] | (unsigned)p[1] << 8;
 }
-/*Original EM60 five21DFB4 choices, normal/high SEQ: frame0 B8:6..15
- *owns one attached record. Keep the live native model/C1 and exact bytes
- *shared by the Move consumer and factory configuration producer. */
+#include "game_actor_sequence.h"
+#include "game_actor_motion_em60_charge1a.h"
+/* 14FB48 consumes the queued sample. The issued C1 already fixes the
+ * motion and the rank-specific SEQ. Read its attachment once, without
+ * selecting a new action, rank, member or flag from the current AI. */
+static inline const uint8_t *gh_em60_queued_attachment(const gh_actor_model *model,
+                                                       const gh_title_player_view *actor)
+{
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  gh_sequence_effect_queue queue;
+  if (!m || m->b.model != model || !model->enemy_entry || actor != &model->enemy_entry->object.view ||
+      !gh_actor_sequence_effect_queue(m, actor, &queue) || queue.count != 1 ||
+      gh_em60_fx_half(m->b.resource + m->sequence_offset + 0x16) != 1)
+    return NULL;
+  const uint8_t *fx = queue.records[0];
+  if (gh_em60_fx_word(fx) || gh_em60_fx_half(fx + 4) || fx[6] || fx[7] != 0xb8 || !fx[8] || fx[9] != 0xff ||
+      (fx[10] != 3 && fx[10] != 7) || fx[11])
+    return NULL;
+  return fx;
+}
+
+static inline const uint8_t *gh_em60_charge_attachment(const gh_actor_model *model,
+                                                       const gh_title_player_view *actor)
+{
+  if (!model || !gh_em60_charge1a_row(model->motion_owner))
+    return NULL;
+  const uint8_t *fx = gh_em60_queued_attachment(model, actor);
+  return fx && !gh_em60_fx_half(actor->bytes + 0x3b2) && !gh_em60_fx_half(actor->bytes + 0x3ba) ? fx : NULL;
+}
+
 static inline const uint8_t *gh_em60_melee_sequence_attach_record(const gh_actor_model *model,
                                                                   const gh_title_player_view *actor)
 {
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (!e || !m || actor != &e->object.view || gh_em08_em60_melee_family(&m->b) != 0x260 ||
-      m->b.model != model || !gh_enemy_entry_model_has_registered_resource(model) ||
-      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->blend_frames != 10)
+  if (!e || !m || actor != &e->object.view || model->root.bytes != actor->bytes || !actor->bytes ||
+      model->root.size < 0x1944 || m->b.model != model ||
+      !gh_enemy_entry_model_has_registered_resource(model) ||
+      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || gh_em08_em60_melee_family(&m->b) != 0x260)
     return NULL;
-  const uint8_t *p = model->root.bytes, *r = m->b.resource;
-  if (gh_em60_heavy22_bound(m) && gh_em60_fx_word(p + 0x2f4) == 0x12200u) {
-    const uint8_t *seq = r + m->sequence_offset;
-    static const uint8_t fx[12] = {0, 0, 0, 0, 0, 0, 0, 0xb8, 2, 255, 7, 0};
-    return m->sequence_offset <= m->b.resource_bytes && m->b.resource_bytes - m->sequence_offset >= 0x78 &&
-                   gh_em60_fx_half(seq + 0x14) == 0x6c && gh_em60_fx_half(seq + 0x16) == 1 &&
-                   seq[0x1c] == 1 && !memcmp(seq + 0x6c, fx, 12)
-               ? seq + 0x6c
-               : NULL;
+  const uint8_t *p = actor->bytes, *r = m->b.resource;
+  const size_t limit = m->b.resource_bytes, offset = m->sequence_offset;
+  if (limit < 0x3104 || offset > limit || limit - offset < 32 || gh_em60_fx_half(p + 0x3ae) != 1)
+    return NULL;
+  if (!gh_em60_heavy22_bound(m)) {
+    if (p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] || gh_em60_fx_word(p + 0x6ec) ||
+        gh_em60_fx_word(p + 0x6f0) || gh_em60_fx_word(p + 0x700))
+      return NULL;
+    if (m->blend_frames == 10) {
+      if (!gh_em08_em60_melee_row(&m->b, m->motion.offset, offset))
+        return NULL;
+    } else if (m->blend_frames != 2 || m->flags || m->motion.offset != gh_em60_fx_word(r + 0x30f0) ||
+               (offset != gh_em60_fx_word(r + 0x30f4) && offset != gh_em60_fx_word(r + 0x30f8)))
+      return NULL;
   }
-  if (!p || gh_em60_fx_word(p + 0x2f4) != 0x11500u || p[0x17c3] > 1 || m->flags != 2u * p[0x17c3] ||
-      gh_em60_fx_word(p + 0x6ec) || gh_em60_fx_word(p + 0x6f0) || gh_em60_fx_word(p + 0x700))
-    return NULL;
-  static const unsigned rows[5] = {0x3080, 0x308c, 0x30a4, 0x30b0, 0x30cc};
-  unsigned member = 0;
-  for (unsigned i = 0; i < 5; i++)
-    if (m->motion.offset == gh_em60_fx_word(r + rows[i])) {
-      if (m->sequence_offset == gh_em60_fx_word(r + rows[i] + 4))
-        member = 6 + 2 * i;
-      else if (m->sequence_offset == gh_em60_fx_word(r + rows[i] + 8))
-        member = 7 + 2 * i;
-    }
-  if (!member || m->sequence_offset > m->b.resource_bytes ||
-      m->b.resource_bytes - m->sequence_offset < 0x20)
-    return NULL;
-  const uint8_t *seq = r + m->sequence_offset;
-  const unsigned pos = gh_em60_fx_half(seq + 0x14);
-  if (seq[0x1c] != 1 || gh_em60_fx_half(seq + 0x16) != 1 ||
-      pos > m->b.resource_bytes - m->sequence_offset || m->b.resource_bytes - m->sequence_offset - pos < 12)
-    return NULL;
-  const uint8_t *fx = seq + pos;
-  return !gh_em60_fx_word(fx) && !gh_em60_fx_half(fx + 4) && !fx[6] && fx[7] == 0xb8 && fx[8] == member &&
-                 fx[9] == 0xff && fx[10] == 7 && !fx[11]
-             ? fx
-             : NULL;
+  return gh_em60_queued_attachment(model, actor);
 }
 /* EM76's own MD0 publishes a single CD attachment on frame zero.
  * Retain the authored index through the player hit and both charge clips. */

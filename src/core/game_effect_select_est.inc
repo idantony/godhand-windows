@@ -385,8 +385,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
        return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
  } else if (em60_native_sequence_request(c, b)) {
    const unsigned tag=c->request.bank|(c->request.index<<16);
-   unsigned count = boss_part_count(tag);
-   if (!count || c->count != count || entry.size != 16 + count * 0x2f0)
+   const unsigned count = c->request.bank == 0xb8 ? c->count : boss_part_count(tag);
+   if (!count || c->count != count || entry.size != 16 + (size_t)count * 0x2f0)
      return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
    for (unsigned i = 0; i < count; i++)
      if (!boss_part_row(c->owner, tag,

@@ -35,17 +35,7 @@ static const uint8_t *em60_ranged23_effect_record(const gh_actor_model *model,
       actor != &model->enemy_entry->object.view || gh_em60_ranged23_row(m) != 0x30c4 ||
       !m->sequence_valid || m->sequence_stage || !m->sequence_effect_gate)
     return NULL;
-  const uint8_t *p = actor->bytes, *r = m->b.resource;
-  if (!(p[0x410] & 0x80) || h(p + 0x3ae) != 1 || w(p + 0x3b0) != 0x000003b8u || w(p + 0x3b4) ||
-      p[0x3b8] != 0xff || p[0x3b9] != 7 || h(p + 0x3ba) || m->sequence_offset > m->b.resource_bytes ||
-      m->b.resource_bytes - m->sequence_offset < 0x70)
-    return NULL;
-  const uint8_t *seq = r + m->sequence_offset, *fx = seq + 0x64;
-  if (memcmp(seq, "SEQ\0", 4) || h(seq + 0x14) != 0x64 || h(seq + 0x16) != 1 || w(fx) || h(fx + 4) ||
-      fx[6] || fx[7] != 0xb8 || fx[8] != 3 || fx[9] != 0xff || fx[10] != 7 || fx[11] ||
-      memcmp(p + 0x41c, &m->sequence_time, 4) || !isfinite(m->sequence_time) ||
-      !isfinite(m->sequence_window) || m->sequence_window <= 0 || m->sequence_time < 0 ||
-      m->sequence_time >= m->sequence_window)
-    return NULL;
-  return fx;
+  const uint8_t *fx = gh_em60_queued_attachment(model, actor);
+  return fx && fx[8] == 3 && fx[10] == 7 && !h(actor->bytes + 0x3b2) && !h(actor->bytes + 0x3ba) ? fx
+                                                                                                 : NULL;
 }
