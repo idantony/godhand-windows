@@ -12786,6 +12786,26 @@ static int pressure_eligible_0020a768(const uint8_t *p, unsigned rank)
          ((p[0x17bd] == 1 && rank >= 3) || (p[0x17bd] == 2 && rank >= 2));
 }
 
+/* An activation can cross the threshold with an unscaled five-point hit.
+ * Check its original animation, published flags and registered receiver.
+ * Other producers can carry a second debit or a cleared interval bit. */
+static int registered_activation_pressure(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
+                                          const gh_title_player_view *player, unsigned rank, uint32_t paid)
+{
+  const gh_enemy_entry *entry = &enemy->entry;
+  const uint8_t *p = entry->object.view.bytes;
+  const gh_actor_motion *m = &enemy->motion.motion;
+  uint8_t selectors[6];
+  return rank >= 2 && rank <= 5 && pressure_eligible_0020a768(p, rank) &&
+         half(body->bytes + 0x46) == 0x2a && paid == word(body->bytes + 0x4c) &&
+         gh_enemy_paid_hit(p, paid) && half(p + 0x17ca) == 10 &&
+         registered_player_take_mode(enemy, body, player, entry->request.object_kind, 1) &&
+         word(p + 0x564) == entry->request.dependency_kind &&
+         half(p + 0x2fe) == entry->request.object_kind && registered_interrupted_clip(entry, m) &&
+         gh_actor_sequence_completed_mask(m, p, -1, half(p + 0x3ac)) &&
+         gh_enemy_behavior_selectors(entry, selectors) && !memcmp(p + 0x17b9, selectors + 1, 5);
+}
+
 /* 20A78C..20A81C gates only the addition on the timer. The signed
  * threshold still applies. 220..223 commit without either sound.
  * Return one if the caller must continue at the first sound. */
@@ -14788,7 +14808,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         side_pursuit_sample_owner(&enemy->motion.motion,p)&&
         arena_motion_sample_pair(&enemy->motion.motion,p,0x8f0,0x8f8,10,enemy->motion.motion.flags,4,0);
     const int em76_pressure=late_square && dependency==0x276 && p[0x17bd]==2 && rank>=2 && rank<=5;
-    const int pressure_cue=em76_pressure||r102_pickup_square||exchange_rise||card_pressure||r105_pressure||md2_pressure||
+    int pressure_cue=em76_pressure||r102_pickup_square||exchange_rise||card_pressure||r105_pressure||md2_pressure||
         md2_ground_pressure||side_wide_pressure||balcony_strike||twin_pressure||amplified_pressure||attached_pressure||attached_punch;
     const int continued_fall=triangle&&(em0f_kick||lethal_follow||md2_contact==MD2_AIRBORNE||canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
         half(p+0x2f4)==0x0701&&p[0x2f6]==1&&!p[0x2f7]&&
@@ -15007,13 +15027,18 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         call->phase = 1;
     }
     const gh_enemy_take_terms terms=gh_enemy_take_terms_0020a3f8(effect);
+    /* 20A530..20A574: the SEQ flag selects the effect's shift. Some
+     * effects, including activation, keep their power even with SEQ100. */
+    const uint32_t raw_power = word(body->bytes + 0x4c);
+    const int amplified_power = call->phase == amplified_power_ready || (half(p + 0x3ac) & 0x100u);
+    const uint32_t paid_power = raw_power << (amplified_power ? terms.power_shift : 0);
+    if (pressure_retry && !pressure_cue && heat_contact)
+      pressure_cue = registered_activation_pressure(enemy, body, player, rank, paid_power);
     /* A resumed Give07 bypasses the debit above the pressure call.
      * 20A608 saved the same power that 20A7FC tests. Reject a missing
      * ledger before issuing any probes, without adding pressure twice. */
     if (call->phase == 3 && effect == 7 && source == player && pressure_eligible_0020a768(p, rank)) {
-      const uint32_t paid = word(body->bytes + 0x4c)
-                            << ((half(p + 0x3ac) & 0x100u) ? terms.power_shift : 0);
-      if (!gh_enemy_paid_hit(p, paid))
+      if (!gh_enemy_paid_hit(p, paid_power))
         return stop(frontier, 0x26ecd0);
     }
     if (call->phase == 1) {
@@ -15093,13 +15118,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     }
     if (call->phase == 2 || call->phase == amplified_power_ready) {
         begin_damage_debit(enemy, p);
-        uint32_t power_bits = word(body->bytes + 0x4c);
         if (call->phase == amplified_power_ready) {
-            power_bits <<= terms.power_shift;
             put(p + 0x16d0, word(p + 0x16d0) & ~0x800000u);
         }
         int32_t power;
-        memcpy(&power, &power_bits, sizeof(power));
+        memcpy(&power, &paid_power, sizeof(power));
         gh_actor_motion_status status = gh_enemy202_damage_0028fb88(enemy, player, power, frontier);
         if (status) return status;
         finish_player_debit(enemy,p,(uint32_t)power,terms.cooldown);
@@ -15120,6 +15143,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * and rank once for every paid Take. A running timer suppresses
          * the increment, but the original threshold is still checked. */
         if (take_pressure(&enemy->entry, rank)) {
+          if (!pressure_cue && heat_contact)
+            pressure_cue = registered_activation_pressure(enemy, body, player, rank, paid_power);
           if (!pressure_cue) {
             call->phase = 14;
             return stop(frontier, 0x26ecd0);
@@ -15152,7 +15177,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              half(p+0x54a)!=(word(p+0x17ac)>12?word(p+0x17ac)-12u:0u)))||
            ((md2_pressure||twin_pressure||amplified_pressure)&&!ordinary_md2_pressure&&!landed_finish&&!twin_front_finish&&(!half(p+0x54a)||
              word(p+0x17ac)!=half(p+0x54a)+(amplified_pressure?twin_loss:follow_loss)))||
-           word(p+0x17b4)!=word(body->bytes+0x4c)*(1u+!!(half(p+0x3ac)&0x100u)))
+           word(p+0x17b4)!=paid_power)
             return stop(frontier,0x26ecd0);
         const gh_actor_motion_status status=finish_pressure_0026ecd0(call,enemy,rank,3,frontier);
         if(status)return status;

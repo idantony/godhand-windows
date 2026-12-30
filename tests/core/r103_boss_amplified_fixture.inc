@@ -147,7 +147,8 @@ static int registered_twin_heat_thrust(gh_enemy_ems *owner,gh_game_init_state *i
  gh_title_player_view player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
  CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x5e8,&(uint32_t){29},4);
- for(unsigned mirror=0;mirror<2;++mirror){
+ for(unsigned trial=0;trial<(stamp?2u:4u);++trial){
+    const unsigned mirror=trial&1;
     memcpy(p,saved,n);*m=original;e->resource=resource;init->random=random;
     memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=1;
     m->b.effect=r103_md2_release;m->b.context=e->b.effects;
@@ -205,11 +206,38 @@ static int registered_twin_heat_thrust(gh_enemy_ems *owner,gh_game_init_state *i
      * selector one and rank five. Power below ten adds five. */
     CHECK(!word(p+0x16e8)&&!word(p+0x16ec)&&p[0x17bd]==1);
     gh_enemy202_hit_call hit={0};
+    const gh_actor_motion_bindings binding = m->b;
+    arena_front_probe delivery = {.entry = e};
+    const int crossed = trial >= 2;
+    if (crossed) {
+      const uint32_t points = trial == 2 ? 200 : 201, timer = trial == 2 ? 0 : 1;
+      memcpy(p + 0x16e8, &points, 4);
+      memcpy(p + 0x16ec, &timer, 4);
+      m->b.sound = arena_pressure_sound;
+      m->b.sound_context = &delivery;
+      for (unsigned cue = 0; cue < 2; cue++) {
+        const gh_actor_motion_status status = gh_enemy202_hit_0020a178(&hit, enemy, &player, 5, &pc);
+        if (status != GH_ACTOR_MOTION_CALLEE || pc != 0x2cba48)
+          fprintf(stderr, "activation cue%u status%d pc%X phase%u points%u power%u timer%u\n", cue, status,
+                  pc, hit.phase, word(p + 0x16e8), word(p + 0x17b4), word(p + 0x16ec));
+        CHECK(status == GH_ACTOR_MOTION_CALLEE && pc == 0x2cba48 && delivery.calls == 2 * cue + 1 &&
+              word(p + 0x16e8) == (timer ? points : points + 5) && word(p + 0x16ec) == timer &&
+              word(p + 0x17b4) == 5 && (word(p + 0x548) >> 16) == 616 &&
+              !memcmp(&random, &init->random, sizeof(random)));
+        p[0x17b4] ^= 1;
+        CHECK(gh_enemy202_hit_0020a178(&hit, enemy, &player, 5, &pc) && delivery.calls == 2 * cue + 1 &&
+              word(p + 0x16e8) == (timer ? points : points + 5) &&
+              !memcmp(&random, &init->random, sizeof(random)));
+        p[0x17b4] ^= 1;
+      }
+    }
     CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&!pc&&hit.phase==5&&hit.reacted&&
        hit.effect==(stamp?0x12:0x2a)&&word(p+0x2f4)==(stamp?0x701u:0x101u)&&
        (word(p+0x548)>>16)==(stamp?580u:616u)&&word(p+0x17ac)==(stamp?616u:621u)&&
        word(p+0x17b4)==(stamp?24u:5u)&&(word(p+0x17ca)&0xffffu)==10&&
-       word(p+0x16e8)==(stamp?20u:5u)&&!word(p+0x16ec)&&!memcmp(&random,&init->random,sizeof(random)));
+       word(p+0x16e8)==(crossed?0u:stamp?20u:5u)&&word(p+0x16ec)==(crossed?300u:0u)&&
+       delivery.calls==(crossed?4u:0u)&&!memcmp(&random,&init->random,sizeof(random)));
+    m->b=binding;
     if(stamp){
        const float next=24;
        CHECK(!check_twin_heat_impact(enemy,&player,hit,disc,elf,elf_size,next,616)&&
