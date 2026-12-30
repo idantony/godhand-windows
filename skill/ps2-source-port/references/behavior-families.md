@@ -42,6 +42,42 @@ has already changed the action. A nonzero loop counter alone can describe
 the previous stride. Keep map-specific checks only where the original
 function actually reads that map or the data belongs to its live owner.
 
+## Carry the decision through the callback
+
+A shared animation can lead to different gameplay. Trace the first switch
+that binds the motion, the callee that tests contact and the switch that
+publishes the result. Look inside the callee for side effects before moving
+them into individual outcomes. For the US game, compare the grab tables
+with this query on your local ELF.
+
+```text
+python -B scripts/group-dispatch-targets.py SLUS_215.03 0x439dc0 0x7d --first 0x202 --with-range 0x439fe0 0x202 0x7d 0x2358a8 --prefix 1 --family-of 0x204
+```
+
+Sixty entries use the same starting row. Fifty-eight go on to one player
+action and two to another. The reach function sets the cooldown and disables
+the attacker's collision before either action. Test the miss, a successful
+reach, and suspension at the player callback. A retry should preserve the
+selected variant, playback position, random stream and side effects. If
+publishing the action cleared a variant, recover the branch from the
+published action when resuming.
+
+Follow the actual sampled effect queue to the mounted resource group.
+Only the completed sample determines which member and flags were queued.
+Compare the bytes used by the consumer with that sample. For a one-based
+table, check the count, the selected offset, the next higher offset and
+the row stride against the live bank. Check supported particle types and
+bone indices before creation. Carry the issuing tag and owner generation
+into children so a later animation change does not select a new group.
+Test one altered mode, flag or member, stale ownership and natural drain.
+
+An interval mask of zero may mean windup or recovery. Check the actual
+sample, the attempt latch, the paired actor and the independent armor
+timer. For a motion-end test, first try to return with only the caller's
+end bit set. Require rejection, then run the native sampling step through
+the end and require success. Count tested selector entries separately from
+playable encounters.
+
 ## Find the decision
 
 1. Follow the original call to its first shared branch. Record the actual

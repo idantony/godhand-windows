@@ -5,6 +5,58 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="grab-tables"></a>
+## Grab attempts, misses and holds / 抓取、落空与抓住玩家
+
+The game selects the grab animation separately from the action it sends to
+the player on contact. Of the 60 table entries sharing one short animation
+layout, 58 select one hold and two select another. A successful reach sets
+the attacker's cooldown and disables its collision before the player
+callback. A miss can leave the same animation playing after armor expires.
+
+原版分两步决定抓取动作。共用同一种短抓取布局的 60 个表项里，58 个抓中后
+触发一种擒拿，另外 2 个触发另一种。抓中时先设置敌人冷却并关闭其碰撞，
+再调用玩家逻辑。抓空后即使霸体结束，原抓取动画仍可继续播放。
+
+The player then dispatches the request through the original 42-slot action
+table. A native R504 test moves the target within reach and lets the enemy
+choose and sample its combo. It reaches argument 11, pauses, resumes and
+changes to the hold state. The test checks the queued effect, distortion
+update and particle retirement. The callback is a test double. This does
+not establish a playable boss fight.
+
+玩家端通过原版 42 项动作表处理请求。R504 原生测试把目标移到攻击范围内，
+由敌人选招并推进连招。抓取请求以参数 11 进入测试回调，暂停后继续，敌人
+随即进入擒拿状态。测试还检查了特效队列、扭曲效果更新和粒子回收。
+这里用测试回调接收抓取请求，尚未验证完整头目战。
+
+The directory test reads both original 125-entry tables and checks the two
+lower selectors that take the default path. It also checks changes at the
+distance thresholds. A separate CPU replay starts with 4,127 recorded Windows
+input steps, then uses scripted controller input to dodge, approach and
+punch. At step 4,302 an enemy that missed a grab loses three HP and reacts.
+The replay reaches step 5,520 without an assist or save changes. These checks
+cover dispatch and a combat sequence. Full fights and chapter progression
+still need live Windows verification.
+
+目录测试读取原版两张各有 125 项的表，另检查走默认分支的两个较小编号和
+距离阈值。另一项 CPU 回放先复用 4,127 步 Windows 输入记录，再用手柄脚本
+闪避、靠近和出拳。第 4,302 步，抓空的敌人损失 3 点生命并进入受击动作。
+回放运行到第 5,520 步，全程未开启辅助，存档没有变化。上述验证覆盖分派和
+一段战斗，整场战斗与连续过关仍需在 Windows 实机验证。
+
+Correcting the attacker's collision changed its subsequent position. In
+two replays the first positional difference occurred at step 2,998 and
+in the shorter replay at step 3,413. The earlier collision trace is no
+longer a position reference. A separate muted Windows run from a copied
+save reached death, retry, restoration to 100 HP and a subsequent hit.
+That check used state records and did not compare pixels or audible output.
+
+修正攻击者的碰撞后，敌人位置随之改变。两条回放首次出现位置差异在
+第 2,998 步，较短的一条在第 3,413 步。旧版轨迹不再作为位置基准。
+另一次静音 Windows 测试从存档副本进入战斗，记录了死亡、重试、恢复
+100 点生命和再次受击。该测试读取运行状态，未比对画面或试听声音。
+
 <a id="shared-chase"></a>
 ## Chase, attack selection and scene regions / 追击、选招与场景区域
 

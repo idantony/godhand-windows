@@ -30,7 +30,8 @@ The native Windows renderer also shows the R605 and R704 introductions.
   [Coverage and limits](docs/PROGRESS.md#issued-actions)
 - **Chase and attack** · A chase can trigger two decisions in one update.
   Ten enemy types use the same close-range selector with three continuations.
-  [Checks and limits](docs/PROGRESS.md#shared-chase)
+  Grab attempts and successful holds use separate game tables.
+  [Chase checks](docs/PROGRESS.md#shared-chase) · [Grab checks](docs/PROGRESS.md#grab-tables)
 - **Recovery and effects** · Unarmed enemies share recovery rules across rooms.
   Event and ambient effects use their registered particle settings.
   [Tests and limits](docs/PROGRESS.md#shared-recovery)
@@ -111,7 +112,8 @@ Windows 图形版也已显示 R605、R704 的登场过场。
 - **攻击与出口** · 近战动画沿用出招时选好的序列。普通出口读取当前触发器和
   房间跳转表。[验证范围与限制](docs/PROGRESS.md#issued-actions)
 - **追击与出招** · 一帧内可能先后触发两次追击决策。10 种敌人共用近战选择器，
-  后续保留 3 种分支。[验证范围与限制](docs/PROGRESS.md#shared-chase)
+  后续保留 3 种分支。抓取起手与抓住玩家后的动作由两张原版表分别决定。
+  [追击验证](docs/PROGRESS.md#shared-chase) · [抓取验证](docs/PROGRESS.md#grab-tables)
 - **收招与特效** · 空手敌人跨房间共用收招规则。事件与场景特效直接读取已登记的粒子参数。[验证范围](docs/PROGRESS.md#shared-recovery)
 - **近战选招** · 敌人按原版分派表选招。[出招中断与音库分配](docs/PROGRESS.md#melee-retries) · [R104 无辅助与辅助测试结果](docs/PROGRESS.md#melee-dispatch)
 - **侧移** · 空手敌人按原版动作表选择方向，再判断是否攻击、等待或换招。
