@@ -81,6 +81,28 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
                 0,           0x44,    0,          0x44,       0,      3,        997,      0,  1,  0},
                {"4B grab29", 0x14b00, 0x24a00002, 0x08001400, 0x1a58, 0x2f7540, 0x2f9740, 73, 29, 30,
                 0x800,       0x80,    4,          0xa0,       0,      8,        982,      1,  1,  1},
+               {"4B missed reach",
+                0x14b00,
+                0x24200002,
+                0x08001000,
+                0x1a58,
+                0x2f7540,
+                0x2f9740,
+                73,
+                42,
+                43,
+                0,
+                0x80,
+                4,
+                0xa0,
+                0,
+                8,
+                1000,
+                0,
+                0,
+                0},
+               {"4B followup", 0x14b00, 0x24200002, 0x08001000, 0x1a58, 0x2f7540, 0x2f9740, 73, 66, 67,
+                0x10,          0x80,    4,          0xa0,       0,      8,        997,      1,  1,  0},
                {"light9B0 sample15",
                 0x01000a00,
                 0x24200002,
@@ -322,6 +344,8 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
         p[0x2f6] = 1;
       unsigned cues = 0;
       if (row == 0x1a58) {
+        wr(p + 0x5fc, !(cases[trial].status & 0x400u));
+        p[0x53c] = 0;
         m->b.sound = r104_grab_sample_sound;
         m->b.sound_context = &cues;
       }
@@ -331,7 +355,7 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
       wr(p + 0x3a8, 0x3f800000);
       wr(p + 0x444, 0x3f800000);
       C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !ended);
-      C(cues == (unsigned)(row == 0x1a58));
+      C(cues == (unsigned)(row == 0x1a58 && sample == 29));
       if (light) {
         C(rd(p + 0x2f4) == 1);
         wr(p + 0x2f4, cases[trial].state);
@@ -366,7 +390,7 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
       memcpy(before, p, n);
       uint8_t preheat[24];
       memcpy(preheat, init->heat, 24);
-      for (unsigned bad = 0; bad < 5; bad++) {
+      for (unsigned bad = 0; bad < (row == 0x1a58 ? 8u : 5u); bad++) {
         if (!bad)
           m->original_call.candidate_offset++;
         else if (bad == 1)
@@ -375,12 +399,25 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
           wr(body->bytes + 0x4c, power + 1);
         else if (bad == 3)
           wr(player->bytes + 0x5e8, 0xffff);
-        else
+        else if (bad == 4)
           r104_wall_put_half(body->bytes + 0x44, program ^ 1u);
+        else if (bad == 5)
+          p[0x53c] = 1;
+        else if (bad == 6)
+          p[0x5fc] ^= 1;
+        else
+          p[0x3ad] ^= 8;
+        memcpy(before, p, n);
         gh_enemy202_hit_call denied = {0};
         C(gh_enemy202_hit_0020a178(&denied, enemy, player, 1, &pc) && pc == 0x20a178 && !denied.phase &&
           !memcmp(before, p, n) && !memcmp(preheat, init->heat, 24) &&
           !memcmp(&mt, &init->random, sizeof(mt)));
+        if (bad == 5)
+          p[0x53c] = 0;
+        if (bad == 6)
+          p[0x5fc] ^= 1;
+        if (bad == 7)
+          p[0x3ad] ^= 8;
         *m = issued;
         *source = (gh_title_player_view *)player;
         wr(body->bytes + 0x4c, power);

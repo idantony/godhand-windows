@@ -14527,27 +14527,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         effect == 7 && rank == 1 && source == player && !body->state->heat[0x10] &&
         (word(body->bytes + 0x4c) == 3 ? r104_player_punch(enemy, p, effect)
                                        : (word(p + 0x2f4) != 2 && r104_attack_square_take(enemy, p, 0)));
-    /* The charge recovery, rear turn and early melee reach the same ordinary dep0250 probes. */
-    const int r104_ordinary =
-        r104_punch &&
-        ((half(p + 0x2f4) == 0x1500 && p[0x2f6] == 1 && r104_ordinary_punch_probes(enemy, p)) ||
-         ((p[0x2f5] == 0x23 || word(p+0x2f4) == 0x12100u) && !r104_attack_braced(p)) ||
-         r104_wait_action(word(p+0x2f4)) ||
-         r104_light_square_action(word(p + 0x2f4)) || r104_rear_evade_square_sample(enemy, p) ||
-         r104_idle_square_sample(enemy,p,0) ||
-         /* The live1A58 grab loses superarmor before its SEQ800 window ends. */
-         (word(p + 0x2f4) == 0x14b00u && half(p + 0x3ac) == 0x800u && word(p + 0x16d0) == 0x24200002u));
     const int r104_recovery =
         r104_punch && (r104_suppressed_critical_sample(enemy, p) || r104_front_take_call(enemy, p) ||
                        r104_unamplified_chain(enemy, p) || p[0x2f6] == 5 || p[0x2f5] == 8 ||
                        (p[0x2f5] == 0x15 && half(p + 0x3ac) == 0x800));
-    const int r104_square_brace=r104_punch&&(r104_square_brace_is_exposed(p)||r104_attack_braced(p));
-    /* An issued21 attack and its preceding front recoil have separate
-     * lifetimes.20B390 tests the real800000 behavior bit; the certified
-     * unbraced9D0/9D8 predecessor must keep the ordinary probes. */
-    const int r104_braced =
-        r104_punch && (word(p+0x16d0)&0x800000u) &&
-        ((p[0x2f5] == 0x21 && !r104_front_take_call(enemy, p)) || r104_square_brace);
+    /* 20B394 checks the live brace after the debit. The Take producer
+     * has already checked the outgoing clip and player packet. 20BCE8
+     * uses the sampled critical bit, independently of which Move issued
+     * the attack. Keep the preceding front recoil on its own ledger. */
+    const int r104_braced = r104_punch && (word(p + 0x16d0) & 0x800000u) && !r104_front_take_call(enemy, p);
+    const int r104_ordinary = r104_punch && !r104_braced && !(half(p + 0x3ac) & 0x12cu) &&
+                              (!r104_recovery || r104_ordinary_punch_probes(enemy, p));
     /* Give12 from default set1 ID29 uses the same original dep0250 probes
      * at the rear of the charge and during the melee ending contact. */
     const int em03_combo=half(p+0x2f4)==0x1600&&p[0x2f6]<=1;
@@ -14644,9 +14634,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         braced_grab && triangle && source == player && word(p + 0x2f4) == 0x14b00u && !half(p + 0x3ac) &&
         word(p + 0x16d0) == 0x24a00002u && word(p + 0x16d4) == 0x08001400u &&
         word(body->bytes + 0x44) == 0x0012000au && word(player->bytes + 0x2f4) == 0x10b00u &&
-        enemy->motion.motion.motion.frames == 73 &&
-        gh_actor_motion_r104_wall_call(&enemy->motion.motion, 10) &&
-        r104_square_track(&enemy->motion.motion, p, R104_GRAB);
+        unpaired_grab_sample(&enemy->motion.motion, p);
     const int grab_windup = braced_grab && (half(p + 0x3ac) == 0x800 || r104_grab_start);
     const int angry_grab_windup=braced_grab&&!half(p+0x3ac)&&
         (int32_t)word(p+0x16ec)>0&&(word(p+0x16d0)&0x800000u);
@@ -14688,9 +14676,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         triangle && source == player && word(p + 0x2f4) == 0x14b00u && word(p + 0x16d0) == 0x24200002u &&
         word(p + 0x16d4) == 0x08001000u && !half(p + 0x3ac) && !half(p + 0x17ca) && half(p + 0x54a) > 12 &&
         word(body->bytes + 0x44) == 0x0012000au && word(player->bytes + 0x2f4) == 0x10b00u &&
-        enemy->motion.motion.motion.frames == 73 && enemy->motion.motion.sequence_time > 41.0f &&
-        gh_actor_motion_r104_wall_call(&enemy->motion.motion, 10) &&
-        r104_square_track(&enemy->motion.motion, p, R104_GRAB);
+        unpaired_grab_sample(&enemy->motion.motion, p);
     /* An already published kick survives PL00 entering its own hit
      * reaction. Let the live 15 sequence determine 20A4CC's multiplier. */
     const int r104_melee_kick =

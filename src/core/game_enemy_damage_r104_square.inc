@@ -681,6 +681,22 @@ static int r104_attack_square_take(const gh_enemy_actor *enemy, const uint8_t *p
   return r104_issued_attack_sample(enemy, p);
 }
 
+/* 235D04 latches attempted reach at +5FC and clears status 400 on
+ * a miss.  The timed 800000 brace expires independently.  A zero
+ * interval occurs on both sides of reach.  Keep the issued pair, not
+ * the current rank or a guessed frame boundary, through 20BB9C. */
+static int unpaired_grab_sample(const gh_actor_motion *m, const uint8_t *p)
+{
+  const uint32_t attempted = word(p + 0x5fc);
+  const unsigned seq = half(p + 0x3ac);
+  if (p[0x53c] || attempted > 1 || (word(p + 0x16d0) & ~0x800000u) != 0x24200002u ||
+      word(p + 0x16d4) != (attempted ? 0x08001000u : 0x08001400u) || (seq & ~(0x800u | 0x10u)) ||
+      (attempted && ((word(p + 0x16d0) & 0x800000u) || (seq & 0x800u))))
+    return 0;
+  return m->motion.frames == 73 && gh_actor_motion_r104_wall_call(m, 10) &&
+         r104_square_track(m, p, R104_GRAB);
+}
+
 /* Validate the interrupted Move independently of the player's Give.
  * 232500 keeps the preceding call, whereas 226450 releases it. */
 static int r104_issued_attack_sample(const gh_enemy_actor *enemy, const uint8_t *p)
@@ -754,17 +770,8 @@ static int r104_issued_attack_sample(const gh_enemy_actor *enemy, const uint8_t 
       return 0;
     track = R104_WAIT;
     break;
-  case 0x14b00: /* Rank one chooses1A5C; its authored0..20 prelude has SEQ0. */
-    /* 20B394 tests behavior800000 independently of the SEQ interval.
-     * A live, unheated braced Take keeps this same C1 at20B8A8. */
-    if (seq == 0) {
-      if (behavior != 0x24a00002u || status != 0x08001400u || m->motion.frames != 73)
-        return 0;
-    } else if (seq != 0x800 || (behavior != 0x24200002u && behavior != 0x24a00002u) ||
-               status != 0x08001400u || m->motion.frames != 73)
-      return 0;
-    track = R104_GRAB;
-    break;
+  case 0x14b00:
+    return unpaired_grab_sample(m, p);
   default:
     return 0;
   }
