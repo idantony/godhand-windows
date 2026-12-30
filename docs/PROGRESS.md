@@ -5,6 +5,47 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="combo-selection"></a>
+## Enemy combos and shield attacks / 敌人连击与盾牌攻击
+
+At `8739b020`, the native combo opener reads the original 127-entry
+dispatch table with 29 distinct destinations. One test checks the entire
+input domain. Focused cases check the order of random draws, the selected
+clip, which hit fields remain untouched and the requested effects. This
+covers selection only. Running a selected action still requires a valid
+actor, equipment, motion, collision and effect implementation. Some
+attachments and effects remain unsupported.
+
+A real R203 shield carrier now uses the 107-frame kick at close range
+and low Heat. At higher Heat or beyond the distance threshold it also
+moves the shield. The test drives both mirrors through the action and
+checks sound events against the live sequence. Four melee sound handlers
+now read verified events directly, replacing 274 copied entries. A queued
+attack sound can survive a change of motion, while replacing its owning
+resource invalidates the queued sound.
+
+The `b19293ee` check passed 88 focused native tests. The follow-up at
+`8739b020` passed 8 targeted tests. Each passed a muted Windows startup
+check and matched 120,057 ordinary CPU replay records. The assisted
+opening replay also retained all 27,856 controller samples and native
+states through R105. It still used 46 lethal-hit assists. These checks
+overlap and do not establish a full ordinary playthrough.
+
+在 `8739b020` 上，原生连击开场逻辑按原版分派表选择动作，表中 127 个值
+指向 29 个不同入口。自动检查覆盖表中全部输入，另外核对随机数顺序、
+动作配对、哪些命中字段应保持原值以及特效请求。选招通过后仍需验证具体
+角色的装备、动作、碰撞和特效。部分附着物和特效尚未接通。
+
+R203 持盾敌人在低热度近距离时会使用 107 帧的踢击，距离较远或热度
+升高时会联动盾牌。测试覆盖左右镜像及动作中的真实音效事件。四处近战音效
+处理改为读取当前动作的事件，移除了 274 条手抄记录。排队的攻击声音允许
+角色切换动作，若所属资源已被替换则拒绝播放。
+
+`b19293ee` 通过 88 项原生检查，`8739b020` 通过 8 项针对性检查。
+两个版本均通过 Windows 静音启动验证，普通逻辑回放各有 120,057 条记录
+与基准一致。到达 R105 的辅助回放各有 27,856 步输入和状态一致，仍有 46 次
+致命伤害保命。测试范围有重叠，完整无辅助通关仍待验证。
+
 <a id="transformed-opening"></a>
 ## Opening fight and retry / 首战过门与死亡重试
 

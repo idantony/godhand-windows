@@ -137,14 +137,15 @@ def similar_handlers(image, targets, limit):
         yield [pc for pc, _ in group], len(signature), offsets
 
 
-def call_paths(image, targets, begin, end):
-    """Group bounded straight-line EE switch arms by ordered direct calls.
+def call_paths(image, targets, begin, end, convergent_branches=False):
+    """Group bounded EE switch arms by ordered direct calls.
 
     Follow unconditional branches and fallthrough, including shared tails.
-    A JAL contributes a callee, never its body. No symbolic execution or
-    assumption about conditional control flow. The caller supplies the
-    exclusive common exit. Delay-slot instructions are required but their
-    data effects and argument values are outside this comparison.
+    By default a return ends a path and conditionals need manual review.
+    In convergent mode both successors of an ordinary BEQ/BNE must reach
+    the exclusive common end with the same ordered calls. A JAL contributes
+    a callee, never its body. Arguments and delay-slot data effects require
+    independent checks.
     """
     if not (0 <= begin < end <= 2**32) or begin % 4 or end % 4 or end - begin > 1024 * 1024:
         raise ValueError("expected aligned code range of at most 1 MiB")
@@ -175,37 +176,65 @@ def call_paths(image, targets, begin, end):
     def inspect(entry):
         if not begin <= entry < end or entry % 4:
             return None, "entry outside code range"
-        pc, seen, calls = entry, set(), []
-        while pc != end:
-            if not begin <= pc < end:
-                return None, f"left range at {pc:#x}"
-            if pc in seen:
-                return None, f"loop at {pc:#x}"
-            if len(seen) >= 4096:
-                return None, "instruction limit"
-            seen.add(pc)
-            word = read(pc)
-            action = transfer(word)
-            if not action:
-                pc += 4
-                continue
-            if action not in ("return", "call", "jump"):
-                return None, f"{action} at {pc:#x}"
-            if pc + 4 >= end or transfer(read(pc + 4)):
-                return None, f"missing or unsafe delay slot at {pc:#x}"
-            if action == "return":
-                break
-            if word >> 16 == 0x1000:
-                signed = (word & 0x7fff) - (word & 0x8000)
-                pc = pc + 4 + 4 * signed
-                continue
-            target = ((pc + 4) & 0xf0000000) | ((word & 0x03ffffff) << 2)
-            if action == "call":
-                calls.append(target)
-                pc += 8
-            else:
-                pc = target
-        return tuple(calls), None
+        # No register/value inference: every ordinary BEQ/BNE successor must
+        # independently reach END with exactly the same ordered JALs.
+        budget = [4096]
+
+        def walk(pc, ancestors, depth):
+            if depth > 64:
+                return None, "branch depth limit"
+            seen, calls = set(ancestors), []
+            while pc != end:
+                if not begin <= pc < end or pc % 4:
+                    return None, f"left range at {pc:#x}"
+                if pc in seen:
+                    return None, f"loop at {pc:#x}"
+                if not budget[0]:
+                    return None, "instruction limit"
+                budget[0] -= 1
+                seen.add(pc)
+                word = read(pc)
+                action = transfer(word)
+                if action is None:
+                    pc += 4
+                    continue
+                if action == "return" and not convergent_branches:
+                    if pc + 4 >= end or transfer(read(pc + 4)):
+                        return None, f"missing or unsafe delay slot at {pc:#x}"
+                    break
+                ordinary = convergent_branches and word >> 26 in (4, 5)
+                if action not in ("call", "jump") and not ordinary:
+                    return None, f"{action} before common end at {pc:#x}"
+                if pc + 4 >= end or transfer(read(pc + 4)):
+                    return None, f"missing or unsafe delay slot at {pc:#x}"
+                # The slot executes on either successor and cannot transfer.
+                if convergent_branches:
+                    seen.add(pc + 4)
+                if ordinary and action != "jump":
+                    signed = (word & 0x7fff) - (word & 0x8000)
+                    taken = pc + 4 + 4 * signed
+                    left, reason = walk(taken, seen, depth + 1)
+                    if reason:
+                        return None, reason
+                    right, reason = walk(pc + 8, seen, depth + 1)
+                    if reason:
+                        return None, reason
+                    if left != right:
+                        return None, f"divergent call paths at {pc:#x}"
+                    return tuple(calls) + left, None
+                if word >> 16 == 0x1000:
+                    signed = (word & 0x7fff) - (word & 0x8000)
+                    pc += 4 + 4 * signed
+                    continue
+                target = ((pc + 4) & 0xf0000000) | ((word & 0x03ffffff) << 2)
+                if action == "call":
+                    calls.append(target)
+                    pc += 8
+                else:
+                    pc = target
+            return tuple(calls), None
+
+        return walk(entry, set(), 0)
 
     entries = sorted(set(targets))
     if len(entries) > 4096:
@@ -238,11 +267,15 @@ def main():
                         help="add an independent selector range with executable default PC (repeatable)")
     parser.add_argument("--call-paths", type=number, nargs=2, metavar=("BEGIN", "END"),
                         help="group straight-line arms by JALs up to a common exit (exclusive)")
+    parser.add_argument("--convergent-branches", action="store_true",
+                        help="with --call-paths, accept BEQ/BNE only when both bounded paths reach END with identical JAL order; argument values are ignored")
     parser.add_argument("--compare-words", type=number, help="compare handler prefixes through jr ra and delay slot")
     parser.add_argument("--cases", type=Path, help="compare with literal case labels in one native switch")
     parser.add_argument("--image-offset", type=number, default=0, help="ELF byte offset inside a local image")
     parser.add_argument("--image-bytes", type=number, help="exact embedded ELF file size")
     args = parser.parse_args()
+    if args.convergent_branches and not args.call_paths:
+        parser.error("--convergent-branches requires --call-paths")
     if args.image_offset < 0 or args.image_offset and args.image_bytes is None:
         parser.error("an embedded ELF needs a nonnegative offset and its file size")
     size = args.image_bytes if args.image_bytes is not None else args.elf.stat().st_size
@@ -268,7 +301,7 @@ def main():
             return 0
         groups = group_targets(data, args.address, args.count, args.first, args.stride)
         if args.call_paths:
-            families, unresolved = call_paths(data, groups, *args.call_paths)
+            families, unresolved = call_paths(data, groups, *args.call_paths, convergent_branches=args.convergent_branches)
             print(f"{args.count} selectors, {len(groups)} targets, "
                   f"{len(families)} direct call patterns, {len(unresolved)} unresolved targets")
             for calls, entries in sorted(families.items(), key=lambda item: (-len(item[1]), item[0])):

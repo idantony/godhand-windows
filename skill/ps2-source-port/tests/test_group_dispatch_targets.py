@@ -216,5 +216,65 @@ class CallPathsTests(unittest.TestCase):
         self.assertTrue(unresolved[0x107c])
 
 
+class ConvergentBranchesTests(CallPathsTests):
+    def run_paths(self, words, end=0x1040, enabled=True):
+        paths = runpy.run_path(str(script))["call_paths"]
+        return paths(self.image(words), [0x1000], 0x1000, end,
+                     convergent_branches=enabled)
+
+    def diamond(self, other=0x12340):
+        return {0x1000: 0x10200005, 0x1004: 0x24050001, # beq at,zero ->1018
+                0x1008: self.jump(0x12340, True), 0x100c: 0x24050002,
+                0x1010: self.jump(0x1030), 0x1014: 0,
+                0x1018: self.jump(other, True), 0x101c: 0x24050003,
+                0x1020: self.jump(0x1030), 0x1024: 0,
+                0x1030: self.jump(0x12380, True), 0x1034: 0,
+                0x1038: self.jump(0x1040), 0x103c: 0}
+
+    def test_same_calls_different_constants_and_default_unchanged(self):
+        words = self.diamond()
+        self.assertEqual(self.run_paths(words), ({(0x12340, 0x12380): [0x1000]}, {}))
+        words[0x1000] = 0x14200005 # ordinary BNE, same two-path requirement
+        self.assertEqual(self.run_paths(words), ({(0x12340, 0x12380): [0x1000]}, {}))
+        self.assertIn(0x1000, self.run_paths(words, enabled=False)[1])
+
+    def test_different_calls_or_order_rejected(self):
+        self.assertIn('divergent', self.run_paths(self.diamond(0x12344))[1][0x1000])
+        words = self.diamond()
+        words[0x1018] = self.jump(0x12380, True)
+        words[0x1020] = self.jump(0x12340, True)
+        self.assertIn(0x1000, self.run_paths(words)[1])
+
+    def test_loop_unsafe_slot_likely_indirect_and_exit_rejected(self):
+        for address, value in ((0x1010, self.jump(0x1000)),
+                               (0x1004, self.jump(0x12340, True)),
+                               (0x1000, 0x50200005), # BEQL unsupported
+                               (0x1010, 0x00800008), # JR a0 unsupported
+                               (0x1010, self.jump(0x1044)),
+                               (0x1010, 0x03e00008)):
+            words = self.diamond(); words[address] = value
+            self.assertIn(0x1000, self.run_paths(words)[1])
+
+    def test_missing_slot_and_branch_range_boundaries(self):
+        # Slot at exclusive END is unavailable; direct branch to END is valid.
+        self.assertIn(0x1000, self.run_paths({0x1000: 0x10200001}, end=0x1004)[1])
+        self.assertEqual(self.run_paths({0x1000: 0x10200001, 0x1004: 0}, end=0x1008),
+                         ({(): [0x1000]}, {}))
+        self.assertIn(0x1000, self.run_paths({0x1000: 0x1020fffe, 0x1004: 0}, end=0x1008)[1])
+
+    def test_depth_and_node_budget_are_bounded(self):
+        # Both paths share the next node: exponential exploration is bounded.
+        words = {pc: (0x10200001 if (pc-0x1000)%8 == 0 else 0)
+                 for pc in range(0x1000, 0x1078, 4)}
+        self.assertIn('limit', self.run_paths(words, end=0x1078)[1][0x1000])
+        data = bytearray(elf()) + bytearray(0x400)
+        struct.pack_into("<II", data, 68, 0x400, 0x400)
+        for pc in range(0x1000, 0x1230, 8):
+            struct.pack_into("<II", data, 0x100 + pc - 0x1000, 0x10200001, 0)
+        paths = runpy.run_path(str(script))["call_paths"]
+        self.assertIn('depth limit', paths(bytes(data), [0x1000], 0x1000, 0x1230,
+                      convergent_branches=True)[1][0x1000])
+
+
 if __name__ == "__main__":
     unittest.main()

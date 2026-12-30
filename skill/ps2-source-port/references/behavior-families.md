@@ -409,6 +409,30 @@ It preserves repeated direct calls, and lists conditional paths for manual
 review. An identical call pattern is a clue. Check delay slots, arguments,
 data reads and the order of stores before sharing any implementation.
 
+When normal BEQ/BNE paths converge, add `--convergent-branches`. Each
+successor must reach END with the same ordered direct calls. The tool
+leaves loops, indirect jumps, branch-likely instructions, unsafe delay
+slots and divergent tails for review. Inspect argument loads and writes
+on each arm. One branch may change a secondary object even when the
+chosen actor clip looks familiar. Preserve that write at the original
+phase and avoid repeating it on a suspended bind.
+
+For a second switch, collect the input values that reach it through
+the first switch. Check the second base, count and default independently.
+Recover the shared action once, then test a boundary on each side of
+the distance or rank predicate, a registered secondary object and its
+absence, a mirrored actor, and the exact random stream after resumption.
+Do not infer playability from the number of table indices.
+
+When a sound or hit is authored in the active clip, check the actual
+model, resource generation, motion call, sequence bounds, record index,
+record bytes and sampled interval. Consume that data instead of copying
+the per-frame event list into each listener. Keep bank remapping and
+variant draws distinct. A queued voice may start after the next motion
+is selected. Verify the captured source generation until actual detach.
+A negative test should change the resource epoch without changing its
+address. A positive test should advance the action with that epoch intact.
+
 Authenticate the caller's issued motion, resource, hand and sampled
 interval at the point of use. Pass the selected profile to one geometry
 implementation. Record the origin, scale rule, dimensions, direction,

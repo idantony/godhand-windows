@@ -1,5 +1,42 @@
 {
   "schema_version": 1,
+  "combo_selection": {
+    "date": "2026-12-30",
+    "source_changes": "8739b020ec4e8c8b1b84a18e998ced3a19c478d9",
+    "selection": {
+      "table_entries": 127,
+      "distinct_destinations": 29,
+      "execution_coverage_implied": false
+    },
+    "shield": {
+      "registered_room": "R203",
+      "close_kick_frames": 107,
+      "distance_heat_cases": 6,
+      "mirrors": 2
+    },
+    "melee_audio": {
+      "handlers": 4,
+      "copied_events_removed": 274
+    },
+    "focused_native_runs": [
+      {
+        "revision": "b19293eed90d538811afb0f99893c1c163984ece",
+        "passed": 88
+      },
+      {
+        "revision": "8739b020ec4e8c8b1b84a18e998ced3a19c478d9",
+        "passed": 8
+      }
+    ],
+    "ordinary_cpu_records_matched_per_run": 120057,
+    "muted_windows_startup_passed": true,
+    "assisted_opening": {
+      "controller_and_state_samples_matched": 27856,
+      "lethal_hit_assists": 46,
+      "last_room": "R105"
+    },
+    "unassisted_full_playthrough_verified": false
+  },
   "transformed_opening": {
     "date": "2026-12-30",
     "source_changes": "19e6b22e31a4ecc10ac7eaaf9a441fae4c7284e6",

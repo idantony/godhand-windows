@@ -474,6 +474,15 @@ loads. Some pairs reverse their order, or read a second flag. Swap one table
 entry in a private test and then both to verify mismatches, table ownership
 and the issued motion on return. Keep actor registration and equipment
 validation separate from the action lookup.
+
+For a switch that rejoins after conditional branches, combine
+`--call-paths BEGIN END` with `--convergent-branches`. Confirm the exact
+common end from the executable. A group describes direct calls in order.
+Recover arguments, random draws, object writes and deferred effects separately.
+For authored motion events, authenticate the active clip once and reuse the
+resource-backed sequence proof across consumers. See
+[behavior families](references/behavior-families.md#separate-dispatch-ownership-and-geometry).
+
 For a function-pointer field inside a record,
 set the address to that field and pass the record size via --stride. Use
 --compare-words 512 to also find different destinations with matching MIPS
