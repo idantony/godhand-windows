@@ -264,20 +264,16 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     gh_enemy_move_actor *runtime=&s->runtime;
     /* 260B30 consumes the active Give. Validate its published clip
      * and the actual hand, also for a direct call outside Move. */
-    const int md1_weapon_swing =
-        registered_armed_md1(s, p) && equipped_resource_matches(s) && p[0x17c3] <= 1 &&
-        gh_actor_motion_matches_enemy_call(runtime->entry, runtime->motion, 2, 1, 0) &&
-        ((s->pending_ai_pc == 0x21fd50 &&
-          gh_armed_combo_give_matches(runtime->motion->b.model, word(p + params + 8), 0x111)) ||
-         (s->pending_ai_pc == 0x233738 &&
-          gh_armed_sweep_give_matches(runtime->motion->b.model, word(p + params + 8), 0x140)));
-    const int r102_weapon_swing=enemy&&(r102_armed_em00(enemy,p)||
-        (r102_armed_em27(enemy,p)&&(s->pending_ai_pc==0x21fd50||
-         (s->pending_ai_pc==0x233738&&gh_om363_sweep_give_matches(
-             &enemy->entry.initialize.model.model,word(p+params+8))))))&&
-        ((profile==0x12&&s->pending_ai_pc==0x233738)||
-         ((profile==0x12||profile==0x13)&&s->pending_ai_pc==0x21fd50));
     const uint16_t cue=half(p+params+16);
+    /* A sweep publishes identical halves. A combo must consume the
+     * selected side of its actual Give, not the inactive neighbour. */
+    const unsigned effect = word(p + params + 8);
+    const int hand_swing =
+        enemy && runtime->entry == &enemy->entry && runtime->motion == &enemy->motion.motion &&
+        runtime->timers == &enemy->timers && runtime->hitareas == &enemy->hitareas &&
+        ((s->pending_ai_pc == 0x21fd50 && cue < 0x140 && effect == (params == 0x1870 ? 0x3au : 0x3bu)) ||
+         (s->pending_ai_pc == 0x233738 && cue >= 0x140)) &&
+        gh_enemy_armed_give_model(enemy, effect, cue) == &enemy->entry.initialize.model.model;
     const unsigned em64_row=r602_em64_attack_owner(s,p,1)?gh_r602_em64_attack_row(runtime->motion):0;
     const int em64_box=em64_row&&profile==(em64_row==0x328c?0x33u:0x36u)&&
       word(p+params+4)==80&&word(p+params+8)==0x3e&&word(p+params+12)==UINT32_MAX&&!cue;
@@ -296,11 +292,12 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         word(p + params + 4) == 60 && word(p + params + 8) == 0x3e && word(p + params + 12) == UINT32_MAX &&
         !cue && completed_interval_sample(runtime->motion, p, em64_reverse_count);
     const int native276_give=r700_native15_give(s,p,params)||r700_native16_give(s,p,params);
-    const unsigned equipped=enemy&&registered_em02_equipped_owner(s,p)&&equipped_resource_matches(s)?
-        gh_enemy_timers_weapon_kind(&enemy->timers):0;
-    const int r100_weapon_swing=equipped&&
-        (((profile==0x12||profile==0x13)&&s->pending_ai_pc==0x21fd50&&cue==(equipped==0x368?0x111:equipped==0x362?0x112:0x11d))||
-         (profile==0x12&&s->pending_ai_pc==0x233738&&cue==(equipped==0x362?0x141:0x142)));
+    /* OM368's combination shares CORE111, but its sweep has its own
+     * 498 motion. Neither is an OM361 attachment. */
+    const int cannon_combo = enemy && s->pending_ai_pc == 0x21fd50 && cue == 0x111 &&
+                             (profile == 0x12 || profile == 0x13) &&
+                             gh_enemy_timers_weapon_kind(&enemy->timers) == 0x368 &&
+                             registered_em02_equipped_owner(s, p) && equipped_resource_matches(s);
     const int r702_weapon_swing =
         s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 186 && r702_armed_owner(s, p) &&
         half(p + 0x2f4) == 0x1600 && !p[0x2f7] && (p[0x2f6] == 3 || p[0x2f6] == 5 || p[0x2f6] == 7) &&
@@ -347,8 +344,8 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         word(p + 0x2f4) == 0x14700u && !p[0x17c3] && profile == 0x13 && cue == 0x111 &&
         word(p + params + 4) == 60 && word(p + params + 8) == 0x3b && !word(p + params + 12) &&
         !memcmp(p + 0x1870, p + 0x1884, 18) && completed_interval_sample(runtime->motion, p, 4);
-    const int weapon_swing = r301_368_sweep || r100_weapon_swing || md1_weapon_swing ||
-                             r102_weapon_swing || r702_weapon_swing || r702_weapon_sweep ||
+    const int weapon_swing = r301_368_sweep || cannon_combo || hand_swing ||
+                             r702_weapon_swing || r702_weapon_sweep ||
                              r804_side_weapon || r204_combination || r204_exchange;
     const int opening_em0a=runtime->entry->b.work->room==0x100&&word(p+0x564)==0x20a&&
         !half(p+0x640)&&p[0x1650]==3;

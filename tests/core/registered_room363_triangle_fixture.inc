@@ -275,6 +275,88 @@ static int check_native_room363_give(gh_enemy_actor *enemy, gh_om_object *weapon
   return 0;
 }
 
+/* Actual scene OM363 has completed26AB20. Enter the public Move on
+ * its original21FD50 phase2; stop before the first animation sample.
+ * No motion receipt, native owner or attachment is synthesized. */
+static int check_room363_combo_first_move(gh_enemy_actor *enemy, gh_game_title_player *player,
+                                          gh_om_object *weapon, const uint8_t *elf, size_t elf_size)
+{
+  gh_enemy_entry *entry = &enemy->entry;
+  gh_actor_motion *motion = &enemy->motion.motion;
+  gh_actor_model *model = &entry->initialize.model.model;
+  uint8_t *actor = entry->object.view.bytes;
+  CHECK(gh_enemy_timers_room_weapon(&enemy->timers) == weapon &&
+        !gh_enemy_timers_held_weapon(&enemy->timers) && weapon && weapon->runtime_kind == 0x363 &&
+        gh_enemy_entry_model_has_registered_resource(model));
+  const size_t bytes = entry->object.view.size;
+  const size_t part_bytes = entry->b.pools->blocks[0].payload_bytes;
+  uint8_t *saved = malloc(bytes), *paused = malloc(bytes), *parts = malloc(part_bytes * model->part_count);
+  CHECK(saved && paused && parts);
+  memcpy(saved, actor, bytes);
+  for (unsigned i = 0; i < model->part_count; i++)
+    memcpy(parts + i * part_bytes, model->parts[i].bytes, part_bytes);
+  const gh_actor_motion original_motion = *motion;
+  const gh_actor_model original_model = *model;
+  const gh_game_mt random = entry->b.init->random;
+  const float *rate = enemy->b.canonical_rate;
+  enemy->b.canonical_rate = NULL;
+  unsigned heat = 0;
+  CHECK(!gh_core_save_game_level_001fa010(entry->b.save, elf, elf_size, &heat) && heat >= 1 && heat <= 5);
+  const uint8_t *resource = entry->resource.bytes;
+  const size_t sequence = heat == 5 ? 0x4c8u : 0x4c4u;
+  const unsigned mirror = actor[0x17c3];
+  for (unsigned phase = 0; phase <= 2; phase += 2) {
+    memcpy(actor, saved, bytes);
+    *model = original_model;
+    *motion = original_motion;
+    entry->b.init->random = random;
+    for (unsigned i = 0; i < model->part_count; i++)
+      memcpy(model->parts[i].bytes, parts + i * part_bytes, part_bytes);
+    memcpy(actor + 0x2f4, &(uint32_t){0x1600u | (phase << 16)}, 4);
+    actor[0x17c3] = (uint8_t)mirror;
+    CHECK(!word(actor + 0x6ec));
+    gh_enemy202_move frame = {.stage = 10, .pending_ai_pc = 0x21fd50};
+    gh_actor_motion_status status = gh_enemy202_move_00208be0(&frame, enemy, &player->view, elf, elf_size);
+    if (status != GH_ACTOR_MOTION_UNSUPPORTED || frame.frontier != 0x157c18)
+      fprintf(stderr, "room363 combo initial phase%u mirror%u status%u pc%08X stage%u\n", phase, mirror,
+              status, frame.frontier, frame.substate67_stage);
+    CHECK(status == GH_ACTOR_MOTION_UNSUPPORTED && frame.frontier == 0x157c18 &&
+          frame.substate67_stage == 183 && frame.substate67_motion.complete &&
+          frame.substate67_motion.release_previous && frame.reaction_resource_offset == 0x4c0 &&
+          frame.substate67_motion.motion_offset == word(resource + 0x4c0) &&
+          frame.substate67_motion.candidate_offset == word(resource + sequence) &&
+          !motion->start_frame_bits && motion->blend_frames == 5 && motion->flags == 2u * mirror &&
+          word(actor + 0x2f4) == 0x31600 && word(actor + 0x1870) == 0x13 && word(actor + 0x1874) == 20 &&
+          word(actor + 0x1878) == 0x3a && !word(actor + 0x187c) && death_half(actor + 0x1880) == 0x11d &&
+          word(actor + 0x1884) == 0x12 && word(actor + 0x1888) == 40 && word(actor + 0x188c) == 0x3b &&
+          !word(actor + 0x1890) && death_half(actor + 0x1894) == 0x11d && word(actor + 0x5f4) == 1 &&
+          !word(actor + 0x5fc) && !memcmp(&random, &entry->b.init->random, sizeof(random)) &&
+          gh_enemy_timers_room_weapon(&enemy->timers) == weapon);
+    memcpy(paused, actor, bytes);
+    for (unsigned retry = 0; retry < 2; retry++) {
+      CHECK(gh_enemy202_move_00208be0(&frame, enemy, &player->view, elf, elf_size) ==
+                GH_ACTOR_MOTION_UNSUPPORTED &&
+            frame.frontier == 0x157c18 && frame.substate67_stage == 183 &&
+            frame.substate67_motion.complete &&
+            frame.substate67_motion.candidate_offset == word(resource + sequence) &&
+            !memcmp(paused, actor, bytes) && !memcmp(&random, &entry->b.init->random, sizeof(random)));
+    }
+  }
+  memcpy(actor, saved, bytes);
+  *model = original_model;
+  *motion = original_motion;
+  for (unsigned i = 0; i < model->part_count; i++)
+    memcpy(model->parts[i].bytes, parts + i * part_bytes, part_bytes);
+  entry->b.init->random = random;
+  enemy->b.canonical_rate = rate;
+  free(parts);
+  free(paused);
+  free(saved);
+  puts(
+      "PASS actual scene OM363 pickup -> public21FD50 phase0/2, attached hand, two original Give rows and4C0/4C4-or4C8, zeroMT on first bind and two retries before sample");
+  return 0;
+}
+
 static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_disc *disc)
@@ -346,6 +428,7 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
   gh_enemy_timers_room_weapon(&enemy->timers)==weapon&&!gh_enemy_timers_held_weapon(&enemy->timers));
  CHECK(!check_native_room363_give(enemy,weapon));
  /* Real room pickup complete: Move/pickup extensions hook here. */
+ CHECK(!check_room363_combo_first_move(enemy,player,weapon,elf,elf_size));
  gh_actor_motion_call clip={0};gh_actor_motion *actual=&enemy->motion.motion;
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&clip,actual,&actual->b,
   word(enemy->entry.resource.bytes+0x4cc),word(enemy->entry.resource.bytes+0x4d0),0,2,0,1)&&

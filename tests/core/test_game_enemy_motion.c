@@ -23,6 +23,88 @@
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,i,0,p,*n));return p;}
 static void word_at(void *p,uint32_t word){memcpy(p,&word,sizeof(word));}
 static uint32_t read_word(const void *p){uint32_t value;memcpy(&value,p,sizeof(value));return value;}
+
+/* Original 222448: common heat draw precedes all five 437F90 leaves.
+ * Check the real table and complete MT state, including a twist boundary. */
+static void check_combo_repetitions(const uint8_t *elf, size_t bytes)
+{
+  const uint8_t *table = gh_elf_file_span(elf, bytes, 0x437f90, 0x47 * 4);
+  C(table);
+  const uint32_t leaves[] = {0x222574, 0x2224a8, 0x2224f8, 0x2224c8, 0x222530};
+  unsigned counts[5] = {0};
+  for (unsigned i = 0; i < 0x47; i++) {
+    unsigned leaf = 0;
+    while (leaf < 5 && read_word(table + 4 * i) != leaves[leaf])
+      ++leaf;
+    C(leaf < 5);
+    counts[leaf]++;
+  }
+  C(counts[0] == 44 && counts[1] == 21 && counts[2] == 2 && counts[3] == 3 && counts[4] == 1);
+  static const struct {
+    unsigned kind, leaf;
+  } cases[] = {{0x220, 0}, {0x25f, 0}, {0x21a, 1}, {0x227, 1}, {0x223, 2}, {0x260, 2},     {0x242, 3},
+               {0x243, 3}, {0x244, 3}, {0x21f, 4}, {0x219, 0}, {0x261, 0}, {UINT32_MAX, 0}};
+  const unsigned heats[] = {1, 2, 3, 5};
+  for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+    for (unsigned h = 0; h < sizeof(heats) / sizeof(heats[0]); h++)
+      for (unsigned seed = 1; seed <= 8; seed++) {
+        const unsigned kind = cases[i].kind, leaf = cases[i].leaf, heat = heats[h];
+        if (kind >= 0x21a && kind <= 0x260)
+          C(read_word(table + 4 * (kind - 0x21a)) == leaves[leaf]);
+        gh_game_mt actual;
+        gh_game_mt_seed_0030f2b0(&actual, seed);
+        uint32_t draw;
+        /* Alternate runs start with one word left in the MT block. */
+        if (seed & 1u)
+          for (unsigned j = 0; j < 623; j++)
+            C(!gh_game_mt_next_0030f348(&actual, &draw));
+        gh_game_mt expected = actual;
+        uint16_t wanted = 1, count = 0xa55a;
+        if (heat >= 3) {
+          C(!gh_game_mt_next_0030f348(&expected, &draw));
+          wanted += (uint16_t)(draw & 1u);
+        }
+        if (leaf == 1) {
+          C(!gh_game_mt_next_0030f348(&expected, &draw));
+          wanted += (uint16_t)(draw & 1u);
+        } else if (leaf == 2) {
+          wanted = 2;
+          if (heat >= 3) {
+            C(!gh_game_mt_next_0030f348(&expected, &draw));
+            wanted += (uint16_t)(draw & 1u);
+          }
+        } else if (leaf == 3 || leaf == 4) {
+          C(!gh_game_mt_next_0030f348(&expected, &draw));
+          wanted = (uint16_t)(3 + draw % 3u);
+        }
+        C(gh_enemy_combo_repetitions_00222448(elf, bytes, kind, heat, &actual, &count) == 1 &&
+          count == wanted && !memcmp(&actual, &expected, sizeof(actual)));
+      }
+  /* Both reset and modulo leaves would consume two words at high heat.
+  * Invalid ELF/table spans must commit neither those draws nor the count. */
+  const size_t cut = (size_t)(table - elf) + 0x47 * 4 - 1;
+  const size_t limits[] = {0, 51, cut};
+  for (unsigned k = 0; k < sizeof(limits) / sizeof(limits[0]); k++) {
+    gh_game_mt actual;
+    gh_game_mt_seed_0030f2b0(&actual, 7);
+    const gh_game_mt before = actual;
+    uint16_t count = 0xa55a;
+    C(!gh_enemy_combo_repetitions_00222448(elf, limits[k], 0x260, 5, &actual, &count) && count == 0xa55a &&
+      !memcmp(&actual, &before, sizeof(actual)));
+  }
+  gh_game_mt actual;
+  gh_game_mt_seed_0030f2b0(&actual, 9);
+  const gh_game_mt before = actual;
+  uint16_t count = 0xa55a;
+  C(!gh_enemy_combo_repetitions_00222448(NULL, bytes, 0x227, 5, &actual, &count) && count == 0xa55a &&
+    !memcmp(&actual, &before, sizeof(actual)));
+  C(!gh_enemy_combo_repetitions_00222448(elf, bytes, 0x227, 5, NULL, &count) && count == 0xa55a);
+  C(!gh_enemy_combo_repetitions_00222448(elf, bytes, 0x227, 5, &actual, NULL) &&
+    !memcmp(&actual, &before, sizeof(actual)));
+  puts(
+      "PASS 222448 real437F90 five leaves, heat-first/reset/modulo MT ordering, range edges and atomic truncation");
+}
+
 #include "default_deflect_fixture.inc"
 
 
@@ -2060,6 +2142,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  C(en);
  uint8_t *elf = malloc(en);
  C(elf && !gh_disc_read_boot_elf(d, 0, elf, en));
+ check_combo_repetitions(elf, en);
  check_destination_switch(elf, en);
  check_turn_switches(elf, en);
  check_attack_tracking(elf, en);

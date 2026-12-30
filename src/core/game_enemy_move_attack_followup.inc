@@ -134,19 +134,8 @@ static gh_actor_motion_status advance_r504_em60_combo16(gh_enemy202_move *s, uin
     if (phase == 2)
       put(p + 0x600, word(p + 0x104));
     if (phase == 4) {
-      unsigned count = 2;
-      const unsigned heat = heat_category(s);
-      uint32_t draw = 0;
-      /*222464 precedes the260-specific2224F8 reset and second draw. */
-      if (heat >= 3) {
-        if (gh_game_mt_next_0030f348(&a->entry.b.init->random, &draw))
-          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-        if (gh_game_mt_next_0030f348(&a->entry.b.init->random, &draw))
-          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-        if (draw & 1u)
-          count = 3;
-      }
-      put_half(p + 0x568, (uint16_t)count);
+      rc=set_combo_repetitions(s,p,heat_category(s));
+      if(rc)return rc;
     }
     if (phase == 6) {
       put(p + 0x5f0, 10);
@@ -846,14 +835,11 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
     gh_actor_motion *motion=&enemy->motion.motion;
     const int combination=s->pending_ai_pc==0x21fd50;
     const unsigned phase=p[0x2f6];
-    /* 2337CC tests the attached object's kind. Both MD0 placements
-     * reach 23387C for 363. Keep the completed, mirrored pair on resume. */
-    const int exchanged=!combination&&s->pending_ai_pc==0x233738&&
-        half(p+0x2f4)==0x4700&&r102_armed_em27(enemy,p)&&registered_motion(&s->runtime);
-    if(exchanged&&phase==1&&(!completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)||
-       (!bound_recovery_row(s,0x474)&&!bound_recovery_row(s,0x4a4))))
-        return stop(s,0x233c90,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int r102=!combination&&(r102_armed_em00(enemy,p)||exchanged);
+    const gh_om_object *scene = scene_weapon_in_hand(enemy);
+    if (scene && !combination && phase == 1 &&
+        (!completed_registered_motion_call(s, 0, 3, p[0x17c3] ? 2 : 0) ||
+         (!bound_recovery_row(s, 0x474) && !bound_recovery_row(s, 0x4a4))))
+      return stop(s, 0x233c90, GH_ACTOR_MOTION_UNSUPPORTED);
     /* 2337CC uses the kind of the live attachment. Bind the MD1 hand
      * through the same typed owner used when recovering from a drop. */
     const int held_md1=registered_armed_md1(s,p);
@@ -869,12 +855,9 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
                                          : 0);
     const gh_title_player_view *weapon=NULL;
     const gh_actor_model *weapon_model=NULL;
-    if(r102){
-        const gh_om_object *held=gh_enemy_timers_room_weapon(&enemy->timers);
-        if(held&&held->runtime_kind==0x363){
-            weapon=&held->view;
-            weapon_model=&held->initialization->model;
-        }
+    if(scene){
+        weapon=&scene->view;
+        weapon_model=&scene->initialization->model;
     }else if(equipped){
         const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
         if(held&&held->weapon&&held->weapon->kind==equipped){
@@ -906,7 +889,7 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
             put(p+0x5f4,1);
             /* 221D7C, 221E10, 221E94 select by the attached object's kind. */
             const uint16_t cue=equipped==0x362?0x112:
-                (equipped==0x363||equipped==0x3b7)?0x11d:0x111;
+                (scene||equipped==0x363||equipped==0x3b7)?0x11d:0x111;
             put(p+0x1870,0x13);put(p+0x1874,20);put(p+0x1878,0x3a);
             put(p+0x187c,0);put_half(p+0x1880,cue);
             put(p+0x1884,0x12);put(p+0x1888,40);put(p+0x188c,0x3b);
@@ -982,7 +965,7 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
             put(p + offset + 12, 0);
             put_half(p + offset + 16, equipped == 0x361    ? 0x140
                                       : equipped == 0x362  ? 0x141
-                                      : (equipped || r102) ? 0x142
+                                      : (equipped || scene) ? 0x142
                                                            : 0x140);
           }
           s->substate67_stage = ARMED_EFFECT;
@@ -1023,14 +1006,8 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
             put(p+0x5f0,10);
             p[0x1864]=0;
         }else if(combination){
-            unsigned repetitions=1;
-            if(heat>=3){
-                uint32_t draw;
-                if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
-                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                repetitions+=draw&1u;
-            }
-            put_half(p+0x568,(uint16_t)repetitions);
+            const gh_actor_motion_status status=set_combo_repetitions(s,p,heat);
+            if(status)return status;
         }else{
             static const uint8_t tracking_ticks[]={0,15,16,18,18,20};
             put(p+0x5f0,tracking_ticks[heat]);
@@ -1042,8 +1019,8 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
     if(s->substate67_stage==ARMED_TRACK){
         const uint32_t tracking=word(p+0x5f0);
         const int final_combination=combination&&p[0x2f6]==7;
-        if(combination&&!final_combination&&word(p+0x604))
-            return stop(s,0x221f9c,GH_ACTOR_MOTION_UNSUPPORTED);
+        const float delay=combination && p[0x2f6]==3 ? number(word(p+0x604)) : 0;
+        if(!isfinite(delay))return stop(s,0x221f9c,GH_ACTOR_MOTION_UNSUPPORTED);
         if((combination&&!final_combination)||tracking){
             float from[3],to[3],turn;
             const float yaw=number(word(p+0x104)),rate=number(word(p+0x5a8));
@@ -1058,11 +1035,16 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
             const gh_player_target_status status=gh_player_target_angle_002da038(s->elf,s->elf_bytes,
                 from,to,previous,cap,&turn,&pc);
             float next=status?0:add(yaw,turn),track=status?0:add(previous,turn);
+            const float remaining=delay>0?sub(delay,rate):delay;
             if(fesetenv(&env)||status)return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
             if(gh_id_angle_reference_001f7d48(next,&next)||
                (combination&&gh_id_angle_reference_001f7d48(track,&track)))
                 return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
             if(combination)put(p+0x600,bits(track));
+            if (delay > 0) {
+              put(p + 0x16d0, word(p + 0x16d0) | 0x800000u);
+              put(p + 0x604, bits(remaining));
+            }
             if(!combination||final_combination)put(p+0x5f0,tracking-1);
             put(p+0x104,bits(next));
         }
@@ -1076,26 +1058,28 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
             GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
         motion->sequence_held_weapon=NULL;
         if(status)return stop(s,pc?pc:0x157c18,status);
-        s->state71_exit=(uint8_t)ended;
+        s->state71_exit=(uint8_t)(ended&&(!combination||p[0x2f6]==7));
         s->substate67_stage=ARMED_ROTATION;
+        if (combination && ended && p[0x2f6] != 7) {
+          const uint8_t *manager = enemy->entry.b.init->enemies;
+          const int interrupted = manager[0x53d] || manager[0x53c];
+          if (p[0x2f6] == 3) {
+            p[0x2f6] = interrupted ? 6 : 4;
+            if (interrupted)
+              s->substate67_stage = ARMED_FINISH;
+          } else {
+            const uint16_t repetitions = (uint16_t)(half(p + 0x568) - 1u);
+            put_half(p + 0x568, repetitions);
+            if ((int16_t)repetitions < 1 || number(word(p + 0x618)) > 16.0f || p[0x1864] || interrupted)
+              p[0x2f6] = 6;
+          }
+        }
     }
     if(s->substate67_stage==ARMED_ROTATION){
-        if(combination&&p[0x2f6]!=7&&s->state71_exit){
-            const uint8_t *manager=enemy->entry.b.init->enemies;
-            const int no_followup=manager[0x53d]||manager[0x53c];
-            if(p[0x2f6]==3)p[0x2f6]=(uint8_t)(no_followup?6:4);
-            else{
-                const uint16_t repetitions=(uint16_t)(half(p+0x568)-1u);
-                put_half(p+0x568,repetitions);
-                if((int16_t)repetitions<1||number(word(p+0x618))>16.0f||p[0x1864]||no_followup)
-                    p[0x2f6]=6;
-            }
-            if(p[0x2f6]==6&&phase==3&&no_followup)s->substate67_stage=ARMED_FINISH;
-        }
-        if(s->substate67_stage==ARMED_ROTATION&&gh_player_root_rotation_0014f9f0(&enemy->entry.object.view,enemy->entry.b.work,
+        if(gh_player_root_rotation_0014f9f0(&enemy->entry.object.view,enemy->entry.b.work,
             GH_STATIC_BINARY32_REFERENCE,&pc))
             return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(s->substate67_stage==ARMED_ROTATION)s->substate67_stage=ARMED_TRANSLATION;
+        s->substate67_stage=ARMED_TRANSLATION;
     }
     if(s->substate67_stage==ARMED_TRANSLATION){
         if(gh_player_root_translation_0014f928(&enemy->entry.object.view,enemy->entry.b.work,

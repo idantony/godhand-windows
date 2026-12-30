@@ -220,6 +220,10 @@ gh_actor_motion_status gh_enemy_devil_wake_00212c08(gh_enemy202_move *);
 
 /* Actual260B30 Give update using this invocation's borrowed actor/model/
  * hitareas. Alias profile admission authenticates the original entry owner. */
+/* 222448 and the original 437F90 runtime switch. On failure both
+ * the generator and the caller's output remain unchanged. */
+int gh_enemy_combo_repetitions_00222448(const void *elf, size_t bytes, unsigned runtime_kind, unsigned heat,
+                                        gh_game_mt *random, uint16_t *count);
 gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *);
 /* Actual14FB48 queue consumption. Original R200 alias admission follows the
  * bound original motion/SEQ, with no dependence on a mutable Move cursor. */

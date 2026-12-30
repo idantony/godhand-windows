@@ -13829,10 +13829,16 @@ static int r102_armed_em27(const gh_enemy_actor *enemy,const uint8_t *p)
  const gh_om_object *weapon=gh_registered_em27_room363(&enemy->entry.initialize.model.model,NULL);
  return weapon&&gh_enemy_timers_room_weapon(&enemy->timers)==weapon;
 }
-static int r102_armed_em00(const gh_enemy_actor *enemy,const uint8_t *p)
+/* 21FE5C and 2337CC read the same right hand as the hit receiver.
+ * The slot must still own that exact child, including its mirror. */
+static const gh_om_object *scene_weapon_in_hand(const gh_enemy_actor *enemy)
 {
-    return enemy->b.entry.work->room==0x102&&word(p+0x564)==0x200&&
-        half(p+0x640)==3&&p[0x1650]==1;
+  if (!enemy || enemy->timers.held || enemy->timers.loose || enemy->timers.room_weapon_drop_stage)
+    return NULL;
+  const gh_om_object *weapon = gh_enemy_timers_room_weapon(&enemy->timers);
+  return weapon && gh_registered_room363_hand(&enemy->entry.initialize.model.model, &weapon->view) == weapon
+             ? weapon
+             : NULL;
 }
 
 /* 260A10: the original part's world point is transformed by inverse
@@ -14153,208 +14159,57 @@ static int registered_armed_md1(const gh_enemy202_move *s, const uint8_t *p)
 }
 #include "game_enemy_move_attack_area_00260b30.inc"
 
-/* Original EM00 selector 16 with an attached OM363, phases 2 through 7. */
-static gh_actor_motion_status advance_r102_armed16_0021fd50(gh_enemy202_move *s,uint8_t *p)
+/* 222448 always computes the rank bonus first. The switch may discard
+ * that value, but never refunds the random draw that produced it. */
+int gh_enemy_combo_repetitions_00222448(const void *elf, size_t bytes, unsigned runtime_kind, unsigned heat,
+                                        gh_game_mt *random, uint16_t *count)
 {
-    enum { MOTION=206, EFFECT, TRACK, STEP, ROTATE, TRANSLATE, FINISH };
-    gh_enemy_actor *enemy=s->enemy;
-    gh_actor_motion *motion=&enemy->motion.motion;
-    const gh_title_player_view *actor=&enemy->entry.object.view;
-    const gh_boot_work *work=enemy->entry.b.work;
-    const gh_om_object *weapon=gh_enemy_timers_room_weapon(&enemy->timers);
-    if((!r102_armed_em00(enemy,p)&&!r102_armed_em27(enemy,p))||!weapon||weapon->runtime_kind!=0x363||word(p+0x6ec))
-        return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(!s->substate67_stage){
-        p[0x186a]=2;
-        put(p+0x16d4,word(p+0x16d4)|0x400u);
-        if(!p[0x2f6])p[0x2f6]=2;
-        for(unsigned i=1;i<5;++i){
-            const gh_hitarea_object *give=&enemy->hitareas.units[i];
-            const gh_title_player_view *hit=NULL;
-            if(!enemy->hitareas.created[i]||
-               (!give->fallback&&gh_hitarea_object_last_hit_actor(give,&hit)))
-                return stop(s,0x262a10,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(hit&&hit->bytes&&hit->size>=0x300&&half(hit->bytes+0x2fe)==0x100){
-                p[0x1864]=1;
-                break;
-            }
-        }
-        s->substate67_phase=p[0x2f6];
-        if(s->substate67_phase==2){
-            p[0x1864]=0;
-            put(p+0x604,0);
-            put(p+0x5f4,1);
-            /* 221E10 replaces both Give rows after the generic setup. */
-            put(p+0x1870,0x13);
-            put(p+0x1874,20);
-            put(p+0x1878,0x3a);
-            put(p+0x187c,0);
-            put_half(p+0x1880,0x11d);
-            put(p+0x1884,0x12);
-            put(p+0x1888,40);
-            put(p+0x188c,0x3b);
-            put(p+0x1890,0);
-            put_half(p+0x1894,0x11d);
-            put(p+0x5fc,0);
-            s->substate67_stage=MOTION;
-        }else if(s->substate67_phase==4||s->substate67_phase==6)s->substate67_stage=MOTION;
-        else if(s->substate67_phase>=3&&s->substate67_phase<=7)s->substate67_stage=TRACK;
-        else return stop(s,0x21fed0,GH_ACTOR_MOTION_UNSUPPORTED);
-    }
-    uint32_t pc=0;
-    const unsigned phase=s->substate67_phase;
-    if(s->substate67_stage==MOTION){
-        gh_actor_motion_call *call=&s->substate67_motion;
-        if(!call->active){
-            const unsigned heat=heat_category(s);
-            const gh_object_view *resource=&enemy->entry.resource;
-            if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-            const size_t row=phase==2?0x4c0:phase==4?0x4cc:0x4e0;
-            const size_t sequence=row+(phase==2&&heat==5?8:4);
-            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<sequence+4||
-                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
-                return stop(s,0x2a8578,GH_ACTOR_MOTION_BOUNDS);
-            gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
-                motion,&motion->b,word(resource->bytes+row),word(resource->bytes+sequence),
-                0,phase==2?5:2,p[0x17c3]?2:0,1);
-            if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
-        }
-        const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
-        if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
-        if(phase==2){
-            put(p+0x600,word(p+0x104));
-            p[0x2f6]=3;
-            s->substate67_stage=TRACK;
-        }else s->substate67_stage=EFFECT;
-    }
-    if(s->substate67_stage==EFFECT){
-        gh_effect_create_bindings bindings=s->impact_bindings;
-        if(!bindings.storage.effects||bindings.work!=work||
-           bindings.random!=&enemy->entry.b.init->random)
-            return stop(s,0x2a8608,GH_ACTOR_MOTION_UNSUPPORTED);
-        bindings.model=&weapon->initialization->model;
-        gh_effect_create_call *effect=&s->death_effect_create;
-        const unsigned heat=heat_category(s);
-        if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(!effect->active){
-            const unsigned index=heat==5?0x81+(phase==6):0x7c+(phase==6);
-            put(p+0x574,2);
-            put_half(p+0x570,0);
-            if(gh_effect_create_r101_weapon_002a8608(effect,&weapon->view,actor,
-                index,word(p+0x114)))return stop(s,0x2a8608,GH_ACTOR_MOTION_UNSUPPORTED);
-        }
-        if(gh_game_effect_create_00306528(effect,&bindings)||!effect->complete)
-            return stop(s,effect->frontier?effect->frontier:0x306528,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(phase==4){
-            unsigned swings=1;
-            if(heat>=3){
-                uint32_t draw;
-                if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
-                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                swings+=draw&1u;
-            }
-            /* 2224F8's runtime227 case adds an independent draw after
-             * the rank>=3 draw; it applies even at rank1. */
-            if(r102_armed_em27(enemy,p)){
-                uint32_t draw;if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
-                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                swings+=draw&1u;
-            }
-            put_half(p+0x568,(uint16_t)swings);
-        }else{
-            put(p+0x5f0,10);
-            p[0x1864]=0;
-        }
-        ++p[0x2f6];
-        s->substate67_stage=TRACK;
-    }
-    if(s->substate67_stage==TRACK&&p[0x2f6]==7&&!word(p+0x5f0))
-        s->substate67_stage=STEP;
-    if(s->substate67_stage==TRACK){
-        float from[3],to[3],turn;
-        const float tracking_yaw=number(word(p+0x600)),actor_yaw=number(word(p+0x104));
-        const float delay=number(word(p+0x604)),rate=number(word(p+0x5a8));
-        fenv_t env;
-        if(!position(actor,from)||!position(s->player,to)||!isfinite(delay)||!isfinite(rate)||
-           !set_round(&env,FE_TOWARDZERO))
-            return stop(s,0x221f38,GH_ACTOR_MOTION_UNSUPPORTED);
-        const gh_player_target_status status=gh_player_target_angle_002da038(s->elf,s->elf_bytes,
-            from,to,tracking_yaw,mul(rate,number(0x3dc90fdb)),&turn,&pc);
-        float next_tracking=status?0:add(tracking_yaw,turn);
-        float next_actor=status?0:add(actor_yaw,turn);
-        const float remaining=delay>0?sub(delay,rate):delay;
-        if(fesetenv(&env)||status)return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(gh_id_angle_reference_001f7d48(next_tracking,&next_tracking)||
-           gh_id_angle_reference_001f7d48(next_actor,&next_actor))
-            return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
-        put(p+0x600,bits(next_tracking));
-        put(p+0x104,bits(next_actor));
-        if(p[0x2f6]==3&&delay>0){
-            put(p+0x16d0,word(p+0x16d0)|0x800000u);
-            put(p+0x604,bits(remaining));
-        }
-        if(p[0x2f6]==7)put(p+0x5f0,word(p+0x5f0)-1);
-        s->substate67_stage=STEP;
-    }
-    if(s->substate67_stage==STEP){
-        int ended;
-        if(!enemy->b.canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
-        motion->sequence_held_weapon=&weapon->view;
-        const gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,
-            *enemy->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
-        motion->sequence_held_weapon=NULL;
-        if(status)return stop(s,pc?pc:0x157c18,status);
-        const uint8_t *manager=enemy->entry.b.init->enemies;
-        const int interrupted=manager[0x53d]||manager[0x53c];
-        s->state71_exit=(uint8_t)(ended&&p[0x2f6]==7);
-        s->substate67_stage=ROTATE;
-        if(ended&&p[0x2f6]==3){
-            p[0x2f6]=interrupted?6:4;
-            if(interrupted)s->substate67_stage=FINISH;
-        }else if(ended&&p[0x2f6]==5){
-            const uint16_t swings=(uint16_t)(half(p+0x568)-1u);
-            put_half(p+0x568,swings);
-            const float distance=number(word(p+0x618));
-            if((int16_t)swings<=0||distance>16.0f||p[0x1864]||interrupted)
-                p[0x2f6]=6;
-        }
-    }
-    if(s->substate67_stage==ROTATE){
-        if(gh_player_root_rotation_0014f9f0(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=TRANSLATE;
-    }
-    if(s->substate67_stage==TRANSLATE){
-        if(gh_player_root_translation_0014f928(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=FINISH;
-    }
-    if(s->substate67_stage==FINISH&&s->state71_exit){
-        const gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
-        if(status)return status;
-        s->substate67_stage=5;
-    }
-    if(s->substate67_stage==FINISH){
-        if(p[0x2f6]==7&&p[0x1864])put(p+0x5f4,0);
-        if(word(p+0x5f4)){
-            const gh_actor_motion_status status=gh_enemy_attack_area_00260b30(s);
-            if(status)return status;
-        }
-        if(heat_category(s)>=3){
-            if(!r102_armed_em27(enemy,p))return stop(s,0x26f1d8,GH_ACTOR_MOTION_UNSUPPORTED);
-            const float resistance=number(word(p+0x17cc));
-            if(!isfinite(resistance))return stop(s,0x26f1d8,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(resistance<=0&&!p[0x1864]&&(half(p+0x3ac)&0x10u)){
-                int chosen=0;const gh_actor_motion_status status=attack_choice_00262aa8(s,p,&chosen);
-                if(status)return status;
-                if(chosen){s->substate67_stage=5;return advance_state0_tail(s,p);}
-            }
-        }
-        if(half(p+0x3ac)&3u)put(p+0x5fc,1);
-        if(word(p+0x5fc))put(p+0x16d4,word(p+0x16d4)&~0x400u);
-        s->substate67_stage=5;
-    }
-    return advance_state0_tail(s,p);
+  uint32_t target;
+  if (!random || !count || !heat || heat > 5 ||
+      !dependency_target(elf, bytes, runtime_kind, 0x21a, 0x47, 0x437f90, 0x222574, &target))
+    return 0;
+  gh_game_mt next = *random;
+  uint32_t draw = 0;
+  if (heat >= 3 && gh_game_mt_next_0030f348(&next, &draw))
+    return 0;
+  unsigned swings = 1 + (draw & 1u);
+  switch (target) {
+  case 0x222574:
+    break;
+  case 0x2224a8:
+    if (gh_game_mt_next_0030f348(&next, &draw))
+      return 0;
+    swings += draw & 1u;
+    break;
+  case 0x2224f8:
+    draw = 0;
+    if (heat >= 3 && gh_game_mt_next_0030f348(&next, &draw))
+      return 0;
+    swings = 2 + (draw & 1u);
+    break;
+  case 0x2224c8:
+  case 0x222530:
+    /* Both branches store 3, 4 or 5 for remainders 0, 1 or 2. */
+    if (gh_game_mt_next_0030f348(&next, &draw))
+      return 0;
+    swings = 3 + draw % 3u;
+    break;
+  default:
+    return 0;
+  }
+  *count = (uint16_t)swings;
+  *random = next;
+  return 1;
+}
+
+static gh_actor_motion_status set_combo_repetitions(gh_enemy202_move *s, uint8_t *p, unsigned heat)
+{
+  uint16_t count;
+  if (!gh_enemy_combo_repetitions_00222448(s->elf, s->elf_bytes, word(p + 0x564), heat,
+                                           &s->runtime.entry->b.init->random, &count))
+    return stop(s, 0x222448, GH_ACTOR_MOTION_UNSUPPORTED);
+  put_half(p + 0x568, count);
+  return GH_ACTOR_MOTION_OK;
 }
 
 /* The unarmed EM20 selector 16 runs the authored opening, follow-up,
@@ -14421,10 +14276,8 @@ static gh_actor_motion_status advance_devil_combo_0021fd50(gh_enemy202_move *s,u
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         if(phase==2)put(p+0x600,word(p+0x104));
         if(phase==4){
-            uint32_t random=0;
-            if(heat>=3&&gh_game_mt_next_0030f348(&entry->b.init->random,&random))
-                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            put_half(p+0x568,(uint16_t)(1u+(random&1u)));
+            status=set_combo_repetitions(s,p,heat);
+            if(status)return status;
         }
         if(phase==6){
             put(p+0x5f0,10);
@@ -17729,35 +17582,24 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x23b968||s->pending_ai_pc==0x23c620)
         return advance_substate6b_or_6c(s,p);
     if(s->pending_ai_pc==0x23e6b0)return advance_wave_counter_0023e6b0(s,p);
-    if(s->pending_ai_pc==0x233738||(s->pending_ai_pc==0x21fd50&&
-       r101_em03_stamp13(s->enemy->b.entry.work->room,p)))
+    if(s->pending_ai_pc==0x233738)
         return advance_armed_attack(s,p);
     if(s->pending_ai_pc==0x22e6a0)return advance_r301_dash3f_0022e6a0(s,p);
     if(s->pending_ai_pc==0x22b790||s->pending_ai_pc==0x22b9e0)return advance_r603_attack(s,p);
     if(s->pending_ai_pc==0x225e30)return advance_r203_far_attack_00225e30(s,p);
     if(s->pending_ai_pc==0x22fae0)return advance_boss_paired_attack_0022fae0(s,p);
     if(s->pending_ai_pc==0x21fd50){
-      /* 21FE5C reads the right-hand attachment even on native MD0.
-         * Native 26AB20 ownership lives in timers, not a raw EE pointer. */
-      if (gh_r607_3b7_resource(&s->runtime.motion->b))return advance_armed_attack(s,p);
-      if (gh_r301_cannon_armed_resource(&s->runtime.motion->b))
+      /* The held provider includes 26AB20 equipment. Scene objects
+       * use the same attack, with a separate lifetime and hand check. */
+      const gh_enemy_timers *timers = &s->enemy->timers;
+      const unsigned kind = gh_enemy_timers_weapon_kind(timers);
+      if ((timers->held &&
+           (kind == 0x361 || kind == 0x362 || kind == 0x363 || kind == 0x368 || kind == 0x3b7)) ||
+          scene_weapon_in_hand(s->enemy))
         return advance_armed_attack(s,p);
-      if (gh_enemy_r204_3b7_group_model(s->runtime.motion->b.model))
-        return advance_armed_attack(s, p);
-      if (r702_armed_owner(s, p))
-        return advance_armed_attack(s, p);
-      if (gh_r501_deck_native_binding(&s->runtime.motion->b) &&
-          gh_enemy_timers_weapon_kind(s->runtime.timers) == 0x368 && registered_em02_equipped_owner(s, p))
-        return advance_armed_attack(s, p);
-      if (word(p + 0x564) == 0x202 && s->enemy->timers.held)
-        return advance_armed_attack(s, p);
-      if ((r102_armed_em00(s->enemy, p) || r102_armed_em27(s->enemy, p)) &&
-          gh_enemy_timers_room_weapon(&s->enemy->timers))
-        return advance_r102_armed16_0021fd50(s, p);
-      if (word(p + 0x564) == 0x227 &&
-          (s->enemy->timers.room_weapon_factory || s->enemy->timers.room_weapon_handle ||
-           s->enemy->timers.room_weapon_stage))
-        return stop(s, 0x21fd50, GH_ACTOR_MOTION_UNSUPPORTED);
+      if ((word(p+0x564)==0x227 || word(p+0x564)==0x200) &&
+          (timers->room_weapon_factory||timers->room_weapon_handle||timers->room_weapon_stage))
+        return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
       return advance_unarmed16_0021fd50(s, p);
     }
     if(s->pending_ai_pc==0x22bd10)return advance_r700_native39_0022bd10(s,p);

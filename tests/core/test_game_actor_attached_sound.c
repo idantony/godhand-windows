@@ -15,6 +15,40 @@ typedef struct {gh_sound_scene*s;gh_bundle*b;gh_boot_work*w;gh_dvd_jobs*d;gh_hea
 static void load(void*p,int32_t unused){loader*l=p;(void)unused;C(!gh_sound_scene_initialize_002cabe8(l->s,l->b,l->w,l->d,l->h,l->t));l->done=1;}
 static void store(void*p,float f){memcpy(p,&f,4);}
 static uint32_t word(const void*p){uint32_t n;memcpy(&n,p,4);return n;}
+/* CORE's alternate impact programs use different gains and sample slots
+ * for the same encoded audio. Read the committed SES and decode both slots. */
+static void paired_core_samples(gh_audio_registry *registry)
+{
+  static const struct {
+    int16_t normal, alternate;
+    unsigned slot, other, offset, rate, gain, pitch;
+  } pairs[] = {{0x111, 0x140, 0x84, 0xa5, 0x4e6a0, 16000, 0x6e, 0x00200000},
+               {0x112, 0x141, 0x85, 0xa6, 0x7eca0, 16000, 0x78, 0x00210000},
+               {0x11d, 0x142, 0x8f, 0xa7, 0xcbcc0, 20000, 0x6e, 0x00200000}};
+  for (unsigned i = 0; i < sizeof(pairs) / sizeof(pairs[0]); i++) {
+    uint8_t a[48], b[48];
+    gh_sound_span da, db, ta, tb;
+    gh_adpcm_pcm pa = {0}, pb = {0};
+    C(!gh_audio_get_program(registry, 0, pairs[i].normal, 0, a) &&
+      !gh_audio_get_program(registry, 0, pairs[i].alternate, 0, b));
+    C(word(a) == (unsigned)pairs[i].normal << 16 && word(b) == (unsigned)pairs[i].alternate << 16);
+    C(word(a + 4) == (0x04060000u | pairs[i].slot) && word(b + 4) == (0x04060000u | pairs[i].other));
+    C(word(a + 12) == pairs[i].pitch && word(b + 12) == pairs[i].pitch &&
+      word(a + 16) == pairs[i].gain * 0x10001u && word(b + 16) == 0x007f007fu);
+    C(!memcmp(a + 8, b + 8, 8) && !memcmp(a + 20, b + 20, 28));
+    C(!gh_audio_sample_at(registry, 0, pairs[i].slot, &da, &ta) &&
+      !gh_audio_sample_at(registry, 0, pairs[i].other, &db, &tb) && da.size == 16 && db.size == 16);
+    C(!memcmp(da.data, db.data, 16) && word(da.data) == pairs[i].offset &&
+      word(da.data + 4) == pairs[i].rate && word(da.data + 8) == 0x5fc080ff && !word(da.data + 12));
+    C(ta.data == tb.data && ta.size == tb.size && !gh_audio_decode_ps_adpcm(ta.data, ta.size, &pa) &&
+      !gh_audio_decode_ps_adpcm(tb.data, tb.size, &pb));
+    C(pa.frames && pa.frames == pb.frames && pa.source_bytes == pb.source_bytes &&
+      !memcmp(pa.samples, pb.samples, pa.frames * sizeof(*pa.samples)));
+    gh_audio_pcm_release(&pa);
+    gh_audio_pcm_release(&pb);
+  }
+}
+
 static uint64_t pcm_hash(const int16_t*p,size_t samples){uint64_t h=UINT64_C(14695981039346656037);for(size_t i=0;i<samples;i++){uint16_t v=(uint16_t)p[i];h=(h^(v&255u))*UINT64_C(1099511628211);h=(h^(v>>8))*UINT64_C(1099511628211);}return h;}
 
 static void devil_spawn_sound(gh_disc *disc,gh_heap *heap,gh_room_pools *pools,gh_boot_work *work,
@@ -121,6 +155,7 @@ static void square_voice_samples(gh_audio_registry *registry,gh_se_voice_engine 
  gh_actor_attached_sound *source,const gh_actor_attached_sound_bindings *bindings,
  gh_actor_model *model,gh_title_player_view *player)
 {
+ paired_core_samples(registry);
  static const size_t adpcm_frames[]={11816,2884,2380};
  gh_motion_sound_request request={.model=model,.actor=player,.bank=0};
  C(!gh_actor_attached_sound_bind(source,bindings));
@@ -379,6 +414,14 @@ int main(int argc,char**argv){
   /* 109A10 consumes the equipped combo's retained CORE override on PL00.
    * Use the actual startup SES, sample table and the player's own model. */
   uint16_t kind;memcpy(&kind,object+0x2fe,2);
+  /* A PL00 model alone cannot claim the registered OM362 sweep. */
+  const gh_motion_sound_request sweep = {.model = &model, .actor = &player, .bank = 0, .program = 0x141};
+  memcpy(object + 0x2fe, &(uint16_t){0x100}, 2);
+  C(!gh_actor_attached_sound_bind(&source, &bindings));
+  C(gh_actor_attached_sound_motion(&source, &sweep, &handle, &f) == GH_ACTOR_MOTION_UNSUPPORTED &&
+    f == 0x2cbf78);
+  C(!gh_actor_attached_sound_abort(&source) && !model.sound_borrowers);
+  memcpy(object + 0x2fe, &kind, 2);
   for(unsigned om362=0;om362<2;om362++){
    const int16_t cue=om362?0x112:0x11d;
    gh_motion_sound_request hit={.model=&model,.actor=&player,.bank=0,.program=cue};

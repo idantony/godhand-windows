@@ -419,37 +419,66 @@ static gh_player_frame_status damage_score_001fa280(gh_game_player_frame *s,int 
 #include "game_player_r700_projectile_sound.inc"
 #include "game_player_r204_3b7_take.inc"
 #include "game_player_r301_368_combo_sound.inc"
+/* The Give owner supplies the raw motion rows. PL00 consumes 260B30's
+ * committed attack power including both bonuses and work multipliers.
+ * An identical cue alone cannot establish who hit the player. */
+static int registered_weapon_take(const gh_game_player_frame *s, const gh_title_player_view *source,
+                                  const uint8_t *take, uint32_t residual)
+{
+  const gh_player_frame_bindings *b = &s->b;
+  const unsigned kind = s->pending_damage_kind, cue = half(take + 0x44);
+  if ((kind != 0x3a && kind != 0x3b) || w(take + 0x40) || w(take + 0x60) != 3 ||
+      half(take + 0x46) != kind || residual || s->pending_damage <= 0 ||
+      w(take + 0x4c) != (uint32_t)s->pending_damage || source->size < 0x1896 ||
+      half(source->bytes + 0x2fe) != 0x202)
+    return 0;
+  const gh_actor_model *model = gh_enemy_ems_weapon_take_model(b->enemies, source, kind, cue);
+  gh_title_player_view *receiver = NULL;
+  return model && model->work == b->work && model->enemy_entry->b.init == b->init &&
+         b->take_object->state == b->init && !gh_hitarea_object_actor(b->take_object, &receiver) &&
+         receiver == &b->player->view;
+}
+
 /* 109A80 is synchronous. Capture the committed hit while the source,
  * receiver and attached weapon are live. The voice need not keep the
  * attacker's animation alive for the duration of the sample. */
-int gh_player_held_hit_sound_request(const gh_actor_model *model, const gh_motion_sound_request *q)
+static const gh_game_player_frame *weapon_sound_frame(const gh_actor_model *model,
+    const gh_motion_sound_request *q,unsigned stage)
 {
   const gh_game_player_frame *s = r700_projectile_sound_frame;
-  if (!s || !s->bound || !model || q != &s->damage_sound_request || s->damage_stage != 6)
-    return 0;
+  if (!s || !s->bound || !model || q != &s->damage_sound_request || s->damage_stage != stage)
+    return NULL;
   const gh_player_frame_bindings *b = &s->b;
   if (!b->player || !b->init || !b->work || !b->enemies || model != b->model || model->work != b->work ||
-      model->native_identity != model || !model->bound || !model->parts_ready ||
+      model->native_identity != model || !model->bound || !model->parts_ready || !model->root.bytes ||
       model->root.bytes != b->player->view.bytes || model->root.size < 0x1610 || !b->take_binding_known ||
       !b->take_object || b->take_object->fallback || b->take_object->state != b->init ||
       b->take_object->size < 0x64 || b->take_object->group != 2 || q->model != model ||
       q->actor != &b->player->view || q->bank || q->other_actor || q->part || q->argument7 ||
-      q->argument8 || q->sequence_owner || q->sequence_surface || q->sequence_record_index ||
-      (q->program != 0x111 && q->program != 0x140))
+      q->argument8 || q->sequence_owner || q->sequence_surface || q->sequence_record_index)
+    return NULL;
+  return s;
+}
+
+/* 109B18 already queried the live blade before entering stage 15.
+ * A suspended second sound must not re-run that query or spend power. */
+int gh_player_blade_followup_sound_request(const gh_actor_model *model, const gh_motion_sound_request *q)
+{
+  const gh_game_player_frame *s = weapon_sound_frame(model, q, 15);
+  return s && q->program == 0x137 && (s->pending_damage_kind == 0x3a || s->pending_damage_kind == 0x3b);
+}
+
+int gh_player_held_hit_sound_request(const gh_actor_model *model, const gh_motion_sound_request *q)
+{
+  const gh_game_player_frame *s = weapon_sound_frame(model, q, 6);
+  if (!s)
     return 0;
+  const gh_player_frame_bindings *b = &s->b;
   const uint8_t *t = b->take_object->bytes;
-  const unsigned kind = s->pending_damage_kind;
-  gh_title_player_view *receiver = NULL;
   const gh_title_player_view *source = NULL;
-  if (!t || w(t + 0x40) || half(t + 0x44) != (uint16_t)q->program || half(t + 0x46) != kind ||
-      w(t + 0x60) != 3 || s->pending_damage <= 0 || w(t + 0x4c) != (unsigned)s->pending_damage ||
-      w(model->root.bytes + 0x160c) || gh_hitarea_object_actor(b->take_object, &receiver) ||
-      receiver != q->actor || gh_hitarea_object_last_hit_actor(b->take_object, &source) || !source)
-    return 0;
-  const gh_actor_model *owner =
-      q->program == 0x140 ? gh_enemy_ems_held_sweep_take_model(b->enemies, source, kind, q->program)
-                          : gh_enemy_ems_armed_combo_take_model(b->enemies, source, kind, q->program);
-  return owner && owner->work == b->work && owner->enemy_entry->b.init == b->init;
+  return t && half(t + 0x44) == (uint16_t)q->program &&
+         !gh_hitarea_object_last_hit_actor(b->take_object, &source) && source && source->bytes &&
+         registered_weapon_take(s, source, t, w(model->root.bytes + 0x160c));
 }
 
 static gh_player_frame_status hurt_sound_with_bank(gh_game_player_frame *s,int16_t program,
@@ -1507,25 +1536,6 @@ static int r201_arm_take_source(const gh_player_frame_bindings *b, const gh_titl
   return 0;
 }
 
-/* The Give owner supplies the raw motion rows. PL00 consumes 260B30's
- * committed attack power including both bonuses and work multipliers.
- * An identical cue alone cannot establish who hit the player. */
-static int registered_weapon_take(const gh_game_player_frame *s, const gh_title_player_view *source,
-                                  const uint8_t *take, uint32_t residual)
-{
-  const gh_player_frame_bindings *b = &s->b;
-  const unsigned kind = s->pending_damage_kind, cue = half(take + 0x44);
-  if ((kind != 0x3a && kind != 0x3b) || w(take + 0x40) || w(take + 0x60) != 3 ||
-      half(take + 0x46) != kind || residual || s->pending_damage <= 0 ||
-      w(take + 0x4c) != (uint32_t)s->pending_damage || source->size < 0x1896 ||
-      half(source->bytes + 0x2fe) != 0x202)
-    return 0;
-  const gh_actor_model *model = gh_enemy_ems_weapon_take_model(b->enemies, source, kind, cue);
-  gh_title_player_view *receiver = NULL;
-  return model && model->work == b->work && model->enemy_entry->b.init == b->init &&
-         b->take_object->state == b->init && !gh_hitarea_object_actor(b->take_object, &receiver) &&
-         receiver == &b->player->view;
-}
 
 static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_player_frame_bindings*b=&s->b;uint8_t*p=b->player->view.bytes;uint32_t pc=0;
  if(!s->damage_stage){if(w((const uint8_t*)b->work+0x58c)&8){s->damage_stage=7;return GH_PLAYER_FRAME_OK;}float timer=number(w(p+0x15d0)),cooldown=number(w(p+0x54c));if(!isfinite(timer)||!isfinite(cooldown))return fail(s,0x12cae0,GH_PLAYER_FRAME_NUMERIC);s->damage_stage=(uint8_t)(timer<=0&&cooldown<=0?1:3);}

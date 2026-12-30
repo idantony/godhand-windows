@@ -2991,54 +2991,75 @@ static int registered_361_sequence(const struct voice *v)
          gh_registered_hand_swing(v->model, m->sequence_held_weapon, NULL, 0x361) &&
          (v->model->root.bytes[0x2f5] == 0x47 || v->model->root.bytes[0x2f5] == 0x16);
 }
-static int core_r101_weapon_player_impact_profile(const struct voice *v,int16_t bank,
- int16_t program,const uint8_t *p,const uint8_t *sample)
+/* Two programs per weapon share the same CORE sample. The ordinary
+ * hit and sweep differ in slot and gain. Preserve the distinct pitch,
+ * envelope and sample rate of each instrument. */
+static int weapon_impact_pcm(unsigned program, const uint8_t *p, const uint8_t *sample)
 {
- if(!v->source_owner||v->requested_bank||bank||v->requested_program!=program||
-    (program!=0x140&&program!=0x111)||v->part_index!=-1)return 0;
- if(v->model){
-  const gh_title_player_view *actor=&v->model->root;
-  if(!v->model->work||!actor->bytes||actor->size<0x300)return 0;
-  const int gene=actor->original_vtable214==0x41d220&&h(actor->bytes+0x2fe)==0x100;
-  /*129928 forwards the authenticated OM361 Take's CORE111/140 cue.
+  static const struct {
+    unsigned combo_slot, offset, rate;
+  } rows[] = {{0x84, 0x4e6a0, 16000}, {0x85, 0x7eca0, 16000}, {0x8f, 0xcbcc0, 20000}};
+  const unsigned kind = gh_armed_impact_kind(program);
+  if (!kind)
+    return 0;
+  const unsigned index = kind - 0x361;
+  const int sweep = program >= 0x140, pipe = kind == 0x362;
+  const unsigned slot = sweep ? 0xa5 + index : rows[index].combo_slot;
+  const uint32_t gain = sweep ? 0x7f : pipe ? 0x78 : 0x6e;
+  return w(p) == (program << 16) && w(p + 4) == (0x04060000u | slot) && w(p + 8) == 0x50 &&
+         w(p + 12) == (pipe ? 0x210000u : 0x200000u) && w(p + 16) == gain * 0x10001u &&
+         w(p + 20) == 0x5a0040 && w(p + 24) == (kind == 0x363 ? 0x0100ff00u : 0) &&
+         w(p + 28) == (pipe ? 0x00ff0000u : 0x60000u) && w(p + 32) == 0x30005 && w(p + 36) == 1 &&
+         w(p + 40) == 0xffff && !w(p + 44) &&
+         (!sample || (w(sample) == rows[index].offset && w(sample + 4) == rows[index].rate &&
+                      w(sample + 8) == 0x5fc080ff && !w(sample + 12)));
+}
+
+/* Additional producers include motion sequences and projectiles.
+ * Neither can borrow a registered hand hit by reusing its program. */
+static int other_361_impact_source(const struct voice *v, int16_t program)
+{
+  if (v->model) {
+    const gh_title_player_view *actor = &v->model->root;
+    if (!v->model->work || !actor->bytes || actor->size < 0x300)
+      return 0;
+    const int gene = actor->original_vtable214 == 0x41d220 && h(actor->bytes + 0x2fe) == 0x100;
+    /*129928 forwards the authenticated OM361 Take's CORE111/140 cue.
    * The direct PL00 response keeps the same descriptor/sample as R101. */
-  const int r702_player = gene && v->model->work->room == 0x702 && v->direct_request &&
-                          v->model->native_identity == v->model && v->model->bound &&
-                          v->model->parts_ready && w(actor->bytes + 0x214) == 0x41d220 &&
-                          /*109A80 forwards the same committed CORE cue for01 and ordinary
+    const int r702_player = gene && v->model->work->room == 0x702 && v->direct_request &&
+                            v->model->native_identity == v->model && v->model->bound &&
+                            v->model->parts_ready && w(actor->bytes + 0x214) == 0x41d220 &&
+                            /*109A80 forwards the same committed CORE cue for01 and ordinary
        *00 reactions, including original129928 variant2. */
-                          (((h(actor->bytes + 0x2f4) == 0x101 || h(actor->bytes + 0x2f4) == 0) &&
-                            actor->bytes[0x2f6] == 1 && actor->bytes[0x2f7] <= 2) ||
-                           /*109A80 forwards the committed Take cue before the reaction
+                            (((h(actor->bytes + 0x2f4) == 0x101 || h(actor->bytes + 0x2f4) == 0) &&
+                              actor->bytes[0x2f6] == 1 && actor->bytes[0x2f7] <= 2) ||
+                             /*109A80 forwards the committed Take cue before the reaction
                             *changes the player's action. OM361's original111 and140
                             *can both arrive during0601 phases1..3 or0B00 phase1. */
-                           ((h(actor->bytes + 0x2f4) == 0x0601 && actor->bytes[0x2f6] >= 1 &&
-                             actor->bytes[0x2f6] <= 3 && !actor->bytes[0x2f7]) ||
-                            w(actor->bytes + 0x2f4) == 0x00010b00u));
-  const int r700_projectile = gene && program==0x111 && v->registered_r700_player_111 && v->direct_request &&
-      (v->model->work->room==0x700||v->model->work->room==0x401) &&
-      v->model->native_identity==v->model && v->model->bound &&
-      v->model->ready && v->model->parts_ready && w(actor->bytes+0x214)==0x41d220;
-  const int combo = program == 0x111 && registered_361_sequence(v);
-  if (!combo && !(gene && v->direct_request && v->registered_held_hit) && v->model->work->room != 0x101 &&
-      !(gene && v->model->work->room == 0x203 && program == 0x111) && !r702_player && !r700_projectile &&
-      !(gene && program == 0x111 && v->direct_request && v->model->work->room == 0x301 &&
+                             ((h(actor->bytes + 0x2f4) == 0x0601 && actor->bytes[0x2f6] >= 1 &&
+                               actor->bytes[0x2f6] <= 3 && !actor->bytes[0x2f7]) ||
+                              w(actor->bytes + 0x2f4) == 0x00010b00u));
+    const int r700_projectile =
+        gene && program == 0x111 && v->registered_r700_player_111 && v->direct_request &&
+        (v->model->work->room == 0x700 || v->model->work->room == 0x401) &&
         v->model->native_identity == v->model && v->model->bound && v->model->ready &&
-        v->model->parts_ready && r301_368_player111_live(v)))
+        v->model->parts_ready && w(actor->bytes + 0x214) == 0x41d220;
+    const int combo = program == 0x111 && registered_361_sequence(v);
+    if (!combo && v->model->work->room != 0x101 &&
+        !(gene && v->model->work->room == 0x203 && program == 0x111) && !r702_player && !r700_projectile &&
+        !(gene && program == 0x111 && v->direct_request && v->model->work->room == 0x301 &&
+          v->model->native_identity == v->model && v->model->bound && v->model->ready &&
+          v->model->parts_ready && r301_368_player111_live(v)))
+      return 0;
+    const int armed_sequence = program == 0x111 && actor->original_vtable214 == 0x4479c8 &&
+                               actor->size > 0x1650 && h(actor->bytes + 0x2fe) == 0x202 &&
+                               w(actor->bytes + 0x564) == 0x203 && h(actor->bytes + 0x640) == 13 &&
+                               !actor->bytes[0x1650];
+    if (!gene && !armed_sequence && !combo)
+      return 0;
+  } else if (!v->combat_profile)
     return 0;
-  const int armed_sequence=program==0x111&&actor->original_vtable214==0x4479c8&&
-     actor->size>0x1650&&h(actor->bytes+0x2fe)==0x202&&w(actor->bytes+0x564)==0x203&&
-     h(actor->bytes+0x640)==13&&!actor->bytes[0x1650];
-  if(!gene&&!armed_sequence&&!combo)return 0;
- }else if(!v->combat_profile)return 0;
- const int follow_up=program==0x111;
- return w(p)==((uint32_t)program<<16)&&w(p+4)==(follow_up?0x04060084u:0x040600a5u)&&
-        w(p+8)==0x50&&w(p+12)==0x00200000&&
-        w(p+16)==(follow_up?0x006e006eu:0x007f007fu)&&w(p+20)==0x005a0040&&
-        !w(p+24)&&w(p+28)==0x00060000&&w(p+32)==0x00030005&&
-        w(p+36)==1&&w(p+40)==0xffff&&!w(p+44)&&
-        (!sample||(w(sample)==0x4e6a0&&w(sample+4)==16000&&
-                  w(sample+8)==0x5fc080ff&&!w(sample+12)));
+  return 1;
 }
 
 /* Original10BC7C CORECE remaps through the existing CORE200..232
@@ -3239,11 +3260,7 @@ static int weapon_swing_profile(const struct voice *v,int16_t bank,int16_t progr
  }else if(!v->combat_profile)return 0;
  if(w(p)!=((uint32_t)program<<16)||w(p+12)!=0x00200000u||w(p+20)!=0x005a0040u||
     w(p+28)!=0x00060000u||w(p+40)!=0xffff||w(p+44))return 0;
- if(program==0x11d)
-  return w(p+4)==0x0406008f&&w(p+8)==0x50&&w(p+16)==0x006e006e&&
-         w(p+24)==0x0100ff00&&w(p+32)==0x00030005&&w(p+36)==1&&
-         (!sample||(w(sample)==0xcbcc0&&w(sample+4)==20000&&
-                   w(sample+8)==0x5fc080ff&&!w(sample+12)));
+ if(program==0x11d)return weapon_impact_pcm(program,p,sample);
  return w(p+4)==0x020b0086&&w(p+8)==0x246&&w(p+16)==0x007f007f&&
         w(p+24)==0x0080ff80&&w(p+32)==5&&w(p+36)==0x300&&
         (!sample||(w(sample)==0x51310&&w(sample+4)==16000&&
@@ -8727,6 +8744,21 @@ static int paired_grab_player_voice_model(const struct voice *v)
  return 1; /* Original paired PL00 CORE7/134 requests have no room selector. */
 }
 
+static int registered_impact_player(const struct voice *v)
+{
+  const gh_actor_model *m = v->model;
+  if (!v->direct_request)
+    return 0;
+  if (m) {
+    if (!m->work || m->native_identity != m || !m->bound || !m->ready || !m->parts_ready ||
+        !m->root.bytes || m->root.size < 0x300 || m->root.original_vtable214 != 0x41d220 ||
+        w(m->root.bytes + 0x214) != 0x41d220 || h(m->root.bytes + 0x2fe) != 0x100)
+      return 0;
+  } else if (!v->combat_profile)
+    return 0;
+  return 1;
+}
+
 static int r102_player_weapon_impact_source(const struct voice *v)
 {
  if(!v->source_owner||v->part_index!=-1)return 0;
@@ -8762,28 +8794,25 @@ static int r102_player_weapon_impact_source(const struct voice *v)
     h(root->bytes+0x2fe)==0x100;
 }
 
-/* OM362 selects CORE 112. OM363 selects 11D or 142 for the same ADPCM. */
 #include "se_voice_r603_player_take.inc"
-static int core_r102_weapon_contact(const struct voice *v,int16_t bank,int16_t program,
+static int core_weapon_contact(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
  if(r603_player_take_local(v,bank,program,p,sample))return 1;
- if(bank||v->requested_bank||v->requested_program!=program||
-    (program!=0x112&&program!=0x11d&&program!=0x142)||!r102_player_weapon_impact_source(v))return 0;
- if(program==0x112)
-  return w(p)==0x01120000u&&w(p+4)==0x04060085u&&w(p+8)==0x50u&&w(p+12)==0x00210000u&&
-         w(p+16)==0x00780078u&&w(p+20)==0x005a0040u&&!w(p+24)&&w(p+28)==0x00ff0000u&&
-         w(p+32)==0x00030005u&&w(p+36)==1&&w(p+40)==0xffffu&&!w(p+44)&&
-         (!sample||(w(sample)==0x7eca0u&&w(sample+4)==16000&&
-                    w(sample+8)==0x5fc080ffu&&!w(sample+12)));
- const uint32_t row=program==0x11d?0x0406008fu:0x040600a7u;
- const uint32_t gain=program==0x11d?0x006e006eu:0x007f007fu;
- return w(p)==((uint32_t)program<<16)&&w(p+4)==row&&
-        w(p+8)==0x50u&&w(p+12)==0x00200000u&&w(p+16)==gain&&
-        w(p+20)==0x005a0040u&&w(p+24)==0x0100ff00u&&w(p+28)==0x00060000u&&
-        w(p+32)==0x00030005u&&w(p+36)==1&&w(p+40)==0xffffu&&!w(p+44)&&
-        (!sample||(w(sample)==0xcbcc0u&&w(sample+4)==20000&&
-                   w(sample+8)==0x5fc080ffu&&!w(sample+12)));
+ if (bank || v->requested_bank || v->requested_program != program || !v->source_owner ||
+     v->part_index != -1 || !gh_armed_impact_kind(program))
+   return 0;
+ if (v->registered_held_hit) {
+   /* 109A80 captured both actors, the live weapon and the paid Take
+    * synchronously. The attacker can leave C1 while PCM is playing. */
+   if (!registered_impact_player(v))
+     return 0;
+ } else if (program == 0x111 || program == 0x140) {
+   if (!other_361_impact_source(v, program))
+     return 0;
+ } else if (program == 0x141 || !r102_player_weapon_impact_source(v))
+   return 0;
+ return weapon_impact_pcm(program, p, sample);
 }
 
 /* 2557F8 ->255A14 emits F6 before phase0 advances. Preserve this
@@ -10839,14 +10868,11 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int footstep=core_enemy_footstep_profile(candidate,bank,program,p,NULL);
  if(footstep&&!core_enemy_footstep_profile(candidate,bank,program,p,descriptor.data))
   return PCM_UNSUPPORTED();
- const int player_weapon_impact=core_r101_weapon_player_impact_profile(candidate,bank,program,p,NULL);
- if(player_weapon_impact&&!core_r101_weapon_player_impact_profile(candidate,bank,program,p,descriptor.data))
-  return PCM_UNSUPPORTED();
  const int weapon_swing=weapon_swing_profile(candidate,bank,program,p,NULL);
  if(weapon_swing&&!weapon_swing_profile(candidate,bank,program,p,descriptor.data))
   return PCM_UNSUPPORTED();
- const int weapon_contact=core_r102_weapon_contact(candidate,bank,program,p,NULL);
- if(weapon_contact&&!core_r102_weapon_contact(candidate,bank,program,p,descriptor.data))
+ const int weapon_contact=core_weapon_contact(candidate,bank,program,p,NULL);
+ if(weapon_contact&&!core_weapon_contact(candidate,bank,program,p,descriptor.data))
   return PCM_UNSUPPORTED();
  const int turn_core=core_enemy_turn_profile(candidate,bank,program,p,NULL);
  if(turn_core&&!core_enemy_turn_profile(candidate,bank,program,p,descriptor.data))
@@ -10892,7 +10918,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
      devil_retreat || transform_recoil || em0a_attack_voice || om410_cue || prop_break_room == 0x203 ||
      prop_break_room == 0x703 || prop_break_room == 0x301 || prop_break_room == 0x803 ||
      prop_break_room == 0x700 || prop_break_room == 0x701 || prop_break_room == 0x702 || drinking_cue ||
-     fire_cue || close_impact || hurt5_impact || ground_impact || item_drop || player_weapon_impact ||
+     fire_cue || close_impact || hurt5_impact || ground_impact || item_drop ||
      pressure_cue || area_cue || object_cue || om363_ground || ticket || mount_fall_sample)
    candidate->combat_profile = 1;
  /* The admitted cue keeps its spatial mix when 2CE488 detaches the actor. */
@@ -11555,7 +11581,8 @@ static int core_critical_sequence(const struct voice *v)
 static int core_r102_sword_sequence(const struct voice *v)
 {
  const uint8_t *p=v->descriptor;
- return r102_player_weapon_impact_source(v)&&!v->requested_bank&&v->requested_program==0x137&&
+ return !v->requested_bank&&v->requested_program==0x137&&v->source_owner&&v->part_index==-1&&
+    (v->registered_held_hit?registered_impact_player(v):r102_player_weapon_impact_source(v))&&
     !v->info.bank&&v->info.program==0x137&&w(p)==0x01370000u&&w(p+4)==0x01300000u&&
     w(p+8)==0x64u&&w(p+12)==0x00220000u&&w(p+16)==0x007f007fu&&
     w(p+20)==0x005a0040u&&!w(p+24)&&!w(p+28)&&w(p+32)==4u&&
@@ -13685,8 +13712,6 @@ static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct v
         !r606_ema2_recovery_voice(candidate,NULL,NULL) &&
         !ema3_recovery_cue(candidate, candidate->info.bank, candidate->info.program, candidate->descriptor,
                            NULL) &&
-        !core_r101_weapon_player_impact_profile(candidate, candidate->info.bank, candidate->info.program,
-                                                candidate->descriptor, NULL) &&
         !enemy_pressure_cue_profile(candidate, candidate->info.bank, candidate->info.program,
                                     candidate->descriptor, NULL) &&
         !core_fall_impact_profile(candidate, candidate->descriptor) &&
@@ -13704,7 +13729,7 @@ static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct v
                                   candidate->descriptor, NULL) &&
         !core_enemy_footstep_profile(candidate, candidate->info.bank, candidate->info.program,
                                      candidate->descriptor, NULL) &&
-        !core_r102_weapon_contact(candidate, candidate->info.bank, candidate->info.program,
+        !core_weapon_contact(candidate, candidate->info.bank, candidate->info.program,
                                   candidate->descriptor, NULL) &&
         !weapon_swing_profile(candidate, candidate->info.bank, candidate->info.program,
                               candidate->descriptor, NULL))
@@ -14235,8 +14260,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  /* PL00's cannon controller also issues CORE111. Only the live
   * combo receipt grants this additional source. The other producers
   * retain their own validation in the ordinary request path. */
- const int held_hit=!origin && !bank && part==-1 && (program==0x111||program==0x140) &&
-     gh_player_held_hit_sound_request(model,(const gh_motion_sound_request *)key);
+ const int held_hit=!origin&&!bank&&part==-1&&
+     (program==0x137?gh_player_blade_followup_sound_request(model,(const gh_motion_sound_request *)key):
+      gh_armed_impact_kind(program)&&gh_player_held_hit_sound_request(model,(const gh_motion_sound_request *)key));
  const int r700_player111_site = !origin && !bank && program == 0x111 && model->work &&
                                  (model->work->room == 0x700 || model->work->room == 0x401) &&
                                  model->root.original_vtable214 == 0x41d220 &&

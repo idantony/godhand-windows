@@ -220,7 +220,7 @@ static int check_registered_em27_room363_attack(const gh_enemy_actor_bindings *b
   move.stage=10;move.pending_ai_pc=0x21fd50;
   if(before_phase==4&&!effect_retries){
    move.impact_bindings.storage.effects=NULL;
-   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&move.frontier==0x2a8608&&move.substate67_stage==207&&
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&move.frontier==0x2a8608&&move.substate67_stage==181&&
      e[0x2f6]==4&&move.substate67_motion.complete&&!memcmp(&before_move,&init->random,sizeof(before_move)));
    CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&move.frontier==0x2a8608&&
      !memcmp(&before_move,&init->random,sizeof(before_move)));

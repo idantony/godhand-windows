@@ -393,7 +393,7 @@ static inline const gh_om_object *gh_registered_em27_room363_mode(const gh_actor
 }
 /* Original and exchanged MD0 pickups have different owner identities.
  * Both use the registered scene object, its actual hand and its live generation. */
-static inline const gh_om_object *gh_registered_room363_give_owner(const gh_actor_model *parent,
+static inline const gh_om_object *gh_registered_room363_hand(const gh_actor_model *parent,
                                                                    const gh_title_player_view *requested)
 {
   if (!parent || !parent->enemy_entry || !parent->work || !parent->root.bytes ||
@@ -403,16 +403,25 @@ static inline const gh_om_object *gh_registered_room363_give_owner(const gh_acto
   const uint8_t *p = parent->root.bytes;
   if (gh_pickup_word(p + 0x6ec) || entry->object.view.bytes != p ||
       parent != &entry->initialize.model.model || entry->b.work != parent->work ||
-      entry->request.object_kind != 0x202 || entry->request.dependency_kind != 0x200 ||
-      !gh_actor_motion_matches_enemy_call(entry, parent->motion_owner, 2, 1, 0))
+      entry->request.object_kind != 0x202 || entry->request.dependency_kind != 0x200 || parent->motion_owner->b.model!=parent ||
+      parent->motion_owner->b.resource!=entry->resource.bytes ||
+      parent->motion_owner->b.resource_bytes!=entry->resource.file_extent)
     return NULL;
   if (entry->request.dependency_flags)
-    return gh_registered_em27_room363_mode(parent, requested, 8);
+    return gh_registered_exchanged_owner_mode(entry, parent->motion_owner, 8)
+        ? gh_registered_room363_child(parent, requested) : NULL;
   if (gh_pickup_word(p + 0x564) != 0x200 || entry->initialize.model.occurrence ||
       p[0x1650] != entry->request.appearance || gh_pickup_word(p + 0x1644) != entry->request.flags ||
       !gh_enemy_entry_model_has_registered_resource(parent))
     return NULL;
   return gh_registered_room363_child(parent, requested);
+}
+static inline const gh_om_object *gh_registered_room363_give_owner(const gh_actor_model *parent,
+                                                                   const gh_title_player_view *requested)
+{
+  return parent && gh_actor_motion_matches_enemy_call(parent->enemy_entry, parent->motion_owner, 2, 1, 0)
+             ? gh_registered_room363_hand(parent, requested)
+             : NULL;
 }
 static inline const gh_om_object *gh_registered_em27_room363(const gh_actor_model *parent,
  const gh_title_player_view *requested)
@@ -460,11 +469,20 @@ static inline int gh_om363_issued_motion(const gh_actor_model *model)
  return 1;
 }
 
+/* 221DD0..221E94 and 23387C. The two columns address the same
+ * three impact sounds. A cue identifies a sound, never its sender. */
+static inline unsigned gh_armed_impact_kind(unsigned cue)
+{
+  if (cue >= 0x140 && cue <= 0x142)
+    return 0x361 + (cue - 0x140);
+  return cue == 0x111 ? 0x361 : cue == 0x112 ? 0x362 : cue == 0x11d ? 0x363 : 0;
+}
+
 /* 23387C writes identical Give rows on both sides. The weapon
  * chooses the cue. The movement row chooses 3B/60 or 3A/40. */
 static inline int gh_armed_sweep_give_matches(const gh_actor_model *model,unsigned kind,unsigned cue)
 {
- if((kind!=0x3a&&kind!=0x3b)||!gh_om363_issued_motion(model)||model->root.size<0x1896)return 0;
+ if((kind!=0x3a&&kind!=0x3b)||cue<0x140||!gh_armed_impact_kind(cue)||!gh_om363_issued_motion(model)||model->root.size<0x1896)return 0;
  const gh_actor_motion *m=model->motion_owner;
  const uint8_t *p=model->root.bytes;
  const unsigned offset=kind==0x3b?0x474:0x4a4;
@@ -503,7 +521,7 @@ static inline int gh_registered_em27_room363_attack_motion(const gh_actor_model 
  * 260B30, after the original attack and work multipliers have been applied. */
 static inline int gh_armed_combo_give_matches(const gh_actor_model *model,unsigned kind,unsigned cue)
 {
- if((kind!=0x3a&&kind!=0x3b)||(cue!=0x111&&cue!=0x112&&cue!=0x11d)||!gh_om363_issued_motion(model))return 0;
+ if((kind!=0x3a&&kind!=0x3b)||(!gh_armed_impact_kind(cue)||cue>=0x140)||!gh_om363_issued_motion(model))return 0;
  const uint8_t *p=model->root.bytes;
  const gh_actor_motion *m=model->motion_owner;
  if(model->root.size<0x1896||gh_pickup_word(p+0x6ec)||p[0x2f7]||

@@ -258,19 +258,26 @@ int gh_enemy_ems_take_uses_blade(const gh_enemy_ems *owner, const gh_title_playe
 /* Verify the weapon once for both 21FD50 and 233738. The same cue
  * can refer to an EMS attachment or a picked-up scene object. A stale
  * slot must never fall back to the other weapon provider. */
-enum weapon_provider { LIVE_HAND, EQUIPPED_ONLY };
-static const gh_actor_model *armed_take_model(const gh_enemy_ems *owner, const gh_title_player_view *view,
-                                              unsigned kind, unsigned cue, enum weapon_provider provider)
+const gh_actor_model *gh_enemy_ems_weapon_take_model(const gh_enemy_ems *owner, const gh_title_player_view *view,
+                                                      unsigned kind, unsigned cue)
 {
-  const int sweep = cue >= 0x140 && cue <= 0x142;
-  if (!sweep && cue != 0x111 && cue != 0x112 && cue != 0x11d)
-    return NULL;
-  if (!view || !view->bytes || view->size < 0x1896)
+  if (!gh_armed_impact_kind(cue) || !view || !view->bytes || view->size < 0x1896)
     return NULL;
   const ems_entry *slot = entered_take_slot(owner, view, 0x202);
   if (!slot || !owner->bindings || !actor_registered(owner, slot))
     return NULL;
-  const gh_enemy_actor *enemy = slot->enemy202;
+  return gh_enemy_armed_give_model(slot->enemy202, kind, cue);
+}
+
+const gh_actor_model *gh_enemy_armed_give_model(const gh_enemy_actor *enemy, unsigned kind, unsigned cue)
+{
+  const unsigned weapon = gh_armed_impact_kind(cue);
+  if (!weapon || !enemy)
+    return NULL;
+  const int sweep = cue >= 0x140;
+  const gh_title_player_view *view = &enemy->entry.object.view;
+  if (!view->bytes || view->size < 0x1896 || view->bytes[0x17c3] > 1)
+    return NULL;
   const gh_enemy_entry *entry = &enemy->entry;
   const gh_actor_model *model = &entry->initialize.model.model;
   const gh_enemy_timers *t = &enemy->timers;
@@ -279,7 +286,7 @@ static const gh_actor_model *armed_take_model(const gh_enemy_ems *owner, const g
       !gh_actor_motion_matches_enemy_call(entry, &enemy->motion.motion, 2, 1, 0))
     return NULL;
   if (!t->held) {
-    if (provider == EQUIPPED_ONLY || cue != (sweep ? 0x142u : 0x11du) ||
+    if (weapon != 0x363 ||
         view->original_kind4ac != 0x42c7f0 || object_word(view->bytes + 0x4ac) != 0x42c7f0)
       return NULL;
     const gh_om_object *child = gh_enemy_timers_room_weapon(t);
@@ -289,11 +296,7 @@ static const gh_actor_model *armed_take_model(const gh_enemy_ems *owner, const g
     if (t->room_weapon_handle || t->room_weapon_stage || t->room_weapon_factory)
       return NULL;
     const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(t);
-    const unsigned weapon = cue == (sweep ? 0x140u : 0x111u)   ? 0x361
-                            : cue == (sweep ? 0x141u : 0x112u) ? 0x362
-                            : cue == (sweep ? 0x142u : 0x11du) ? 0x363
-                                                               : 0;
-    if (!weapon || !held || !gh_registered_equipment_resource(held->weapon, &(gh_object_view){0}))
+    if (!held || !gh_registered_equipment_resource(held->weapon, &(gh_object_view){0}))
       return NULL;
     if (weapon == 0x361) {
       if (!gh_registered_em03_owner361(entry) || !gh_registered_equipment_owner(entry, held, weapon) ||
@@ -309,24 +312,10 @@ static const gh_actor_model *armed_take_model(const gh_enemy_ems *owner, const g
              : NULL;
 }
 
-const gh_actor_model *gh_enemy_ems_held_sweep_take_model(const gh_enemy_ems *owner,
-    const gh_title_player_view *view,unsigned kind,unsigned cue)
-{
-    return cue>=0x140&&cue<=0x142?armed_take_model(owner,view,kind,cue,EQUIPPED_ONLY):NULL;
-}
-
 const gh_actor_model *gh_enemy_ems_armed_combo_take_model(const gh_enemy_ems *owner,
     const gh_title_player_view *view,unsigned kind,unsigned cue)
 {
-  return cue == 0x111 || cue == 0x112 || cue == 0x11d ? armed_take_model(owner, view, kind, cue, LIVE_HAND)
-                                                      : NULL;
-}
-
-const gh_actor_model *gh_enemy_ems_weapon_take_model(const gh_enemy_ems *owner,
-                                                     const gh_title_player_view *view, unsigned kind,
-                                                     unsigned cue)
-{
-  return armed_take_model(owner, view, kind, cue, LIVE_HAND);
+  return cue < 0x140 ? gh_enemy_ems_weapon_take_model(owner, view, kind, cue) : NULL;
 }
 
 const gh_actor_model *gh_enemy_ems_unarmed_take_model(

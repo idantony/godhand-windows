@@ -1,8 +1,26 @@
 #include "game_enemy_row2.h"
 #include "attack_interval_fixture.h"
 #include "game_player_abort.h"
+#include "game_player_r700_projectile_sound.h"
 #include "game_hitarea_internal.h"
 #include "registered_om361_deflect_fixture.inc"
+
+typedef struct {
+  gh_sound_control *sound;
+  gh_actor_model *model;
+  unsigned effects;
+} em00_damage_probe;
+
+static gh_player_frame_status em00_damage_effect(void *context, const uint32_t position[3], uint32_t *pc)
+{
+  em00_damage_probe *probe = context;
+  const gh_actor_part *part = NULL;
+  (void)pc;
+  CHECK(!probe->effects && probe->model && !gh_actor_model_part_at(probe->model, 4, &part) &&
+        part->alias_f0 && !memcmp(part->alias_f0, position, 12));
+  ++probe->effects;
+  return GH_PLAYER_FRAME_OK;
+}
 
 static gh_player_frame_status arena_take_abort(void *context,const gh_player_frame_bindings *b,uint32_t *pc)
 {
@@ -14,9 +32,20 @@ static gh_player_frame_status arena_take_abort(void *context,const gh_player_fra
   return GH_PLAYER_FRAME_OK;
 }
 
+static gh_player_frame_status em00_damage_abort(void *context, const gh_player_frame_bindings *b,
+                                                uint32_t *pc)
+{
+  return arena_take_abort(((em00_damage_probe *)context)->sound, b, pc);
+}
+
 typedef struct {
   unsigned sounds, split, successful_sounds;
   uint16_t program;
+  gh_game_player_frame *frame;
+  gh_actor_model *receiver_model;
+  gh_enemy_actor *sender;
+  gh_enemy_weapon_init *weapon;
+  unsigned authenticated, secondary_rejected;
 } em00_take_probe;
 static gh_actor_motion_status
 em00_take_sound(void *context, const gh_motion_sound_request *request,
@@ -24,6 +53,49 @@ em00_take_sound(void *context, const gh_motion_sound_request *request,
   em00_take_probe *probe = context;
   const int blade=probe->program==0x11d&&probe->sounds>=2;
   CHECK(request->bank==0&&request->program==(blade?0x137:probe->program));
+  if (probe->receiver_model) {
+    gh_game_player_frame *frame = probe->frame;
+    CHECK(frame && request->model == probe->receiver_model && request->actor == &frame->b.player->view &&
+          probe->receiver_model->root.bytes == request->actor->bytes);
+    CHECK(gh_player_blade_followup_sound_request(request->model, request) == blade);
+    if (blade) {
+      CHECK(!gh_player_held_hit_sound_request(request->model, request));
+      ++probe->secondary_rejected;
+    } else {
+      CHECK(frame->damage_stage == 6 && gh_player_held_hit_sound_request(request->model, request));
+      ++probe->authenticated;
+      const gh_game_mt before = frame->b.init->random;
+      const uint32_t hp = word(frame->b.player->view.bytes + 0x548);
+      gh_motion_sound_request copied = *request;
+      CHECK(!gh_player_held_hit_sound_request(request->model, &copied));
+      CHECK(!gh_player_held_hit_sound_request(&probe->sender->entry.initialize.model.model, request));
+      const unsigned stage = frame->damage_stage;
+      frame->damage_stage = 5;
+      CHECK(!gh_player_held_hit_sound_request(request->model, request));
+      frame->damage_stage = stage;
+      uint8_t *take = frame->b.take_object->bytes;
+      const uint32_t power = word(take + 0x4c);
+      memcpy(take + 0x4c, &(uint32_t){power + 1}, 4);
+      CHECK(!gh_player_held_hit_sound_request(request->model, request));
+      memcpy(take + 0x4c, &power, 4);
+      gh_actor_motion *source = &probe->sender->motion.motion;
+      const size_t candidate = source->original_call.candidate_offset;
+      source->original_call.candidate_offset++;
+      CHECK(!gh_player_held_hit_sound_request(request->model, request));
+      source->original_call.candidate_offset = candidate;
+      const uint64_t generation = probe->weapon->weapon->resource.source.generation;
+      probe->weapon->weapon->resource.source.generation++;
+      CHECK(!gh_player_held_hit_sound_request(request->model, request));
+      probe->weapon->weapon->resource.source.generation = generation;
+      const uint8_t attach = probe->weapon->attach_stage;
+      probe->weapon->attach_stage = 4;
+      CHECK(!gh_player_held_hit_sound_request(request->model, request));
+      probe->weapon->attach_stage = attach;
+      CHECK(gh_player_held_hit_sound_request(request->model, request) &&
+            word(frame->b.player->view.bytes + 0x548) == hp &&
+            !memcmp(&before, &frame->b.init->random, sizeof(before)));
+    }
+  }
   ++probe->sounds;
   if(probe->split&&probe->sounds>1&&!(blade&&probe->sounds==3)){++probe->successful_sounds;*handle=1;*pc=0;return GH_ACTOR_MOTION_OK;}
   *handle = 0;
@@ -60,7 +132,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
                                     const gh_enemy_actor_bindings *bindings,
                                     const uint8_t *elf, size_t elf_size, unsigned stamp, unsigned profile,
                                     unsigned give_power, unsigned kind, uint32_t bank, uint16_t cue, uint32_t scale,
-                                    unsigned take_power, unsigned expected_hp,int attach361) {
+                                    unsigned take_power, unsigned expected_hp,int attach361,gh_disc *disc) {
   const unsigned in_arena=bindings->entry.work->room==0x103;
   const unsigned arena_boss=in_arena&&stamp<2;
   const unsigned timed_md2=in_arena&&(stamp==4||stamp==5)&&(kind==0x3d||kind==0x37);
@@ -281,12 +353,40 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   const uint16_t score_before=held_combo?1042u:resume_sound||arena_deflect?900u:0u;
   memcpy(bindings->entry.save.bytes + 0x1c, &score_before, 2);
   bindings->entry.save.bytes[0x1f] = 1;
-  em00_take_probe probe = {.split=resume_sound,.program=bank==UINT32_MAX?0x6e:cue};
+  /* The earlier cases run before first_punch loads PL00 into the global
+   * registry. Build its real149738 model directly from the supplied disc;
+   * no registry insertion, copied model identity or factory actor is invented. */
+  gh_actor_model receiver_model = {0};
+  uint8_t *receiver_data = NULL;
+  if (held_combo) {
+    size_t receiver_bytes;
+    CHECK(disc);
+    receiver_data = load(disc, "pl/pl00.dat", &receiver_bytes);
+    CHECK(receiver_data);
+    gh_bundle bundle;
+    gh_bundle_entry md, tm;
+    int original;
+    CHECK(!gh_bundle_open(receiver_data, receiver_bytes, &bundle) &&
+          !gh_bundle_find(&bundle, "MD", 0, &md) && !gh_bundle_find(&bundle, "TM3", 0, &tm));
+    CHECK(gh_actor_model_initialize_00149738(
+              &receiver_model, &player.view, bindings->entry.work, bindings->entry.pools, &md, &tm, 0, 0,
+              GH_STATIC_BINARY32_REFERENCE, &original) == GH_ACTOR_MODEL_UNSUPPORTED &&
+          receiver_model.bound && receiver_model.parts_ready &&
+          receiver_model.native_identity == &receiver_model && receiver_model.root.bytes == raw &&
+          word(raw + 0x548) == health);
+  }
+  em00_take_probe probe = {.split = resume_sound,
+                           .program = bank == UINT32_MAX ? 0x6e : cue,
+                           .receiver_model = held_combo ? &receiver_model : NULL,
+                           .sender = enemy,
+                           .weapon = attachment};
   if(resume_sound)memcpy(raw+0x1620,&(uint32_t){1},4);
   gh_sound_control abort_sound={.flags_ac=0x400000,.flags_b0=0x400000,.initialized=1};
+  em00_damage_probe damage={.sound=&abort_sound,.model=probe.receiver_model};
   gh_player_frame_bindings pb = {.player = &player,
-                                 .damage_abort = held_combo||arena_md2||arena_deflect||kind==0x3f?arena_take_abort:NULL,
-                                 .damage_context = &abort_sound,
+                                 .damage_effect=held_combo?em00_damage_effect:NULL,
+                                 .damage_abort = held_combo||arena_md2||arena_deflect||kind==0x3f?em00_damage_abort:NULL,
+                                 .damage_context = &damage,
                                  .work = bindings->entry.work,
                                  .init = init,
                                  .save = bindings->entry.save,
@@ -295,13 +395,14 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
                                  .take_binding_known = 1,
                                  .take_object = &take,
                                  .enemies = owner,
-                                 .model = live.model,
+                                 .model = held_combo?&receiver_model:live.model,
                                  .damage_sound = em00_take_sound,
                                  .damage_sound_context = &probe};
-  /* Borrowed model is observed only by the unavailable sound callback seam;
-   * this fixture makes no claim about a complete player motion/voice owner. */
+  /* Combo cases authenticate the actual PL00 model synchronously. Other
+   * isolated caller cases retain their existing unavailable sound seam. */
   gh_game_player_frame frame = {
       .bound = 1, .stage = 10, .damage_stage = 3, .b = pb};
+  probe.frame=&frame;
   const gh_game_mt random_before_damage=init->random;
   int slot = enemy->entry.slot;
   gh_game_title_player *published = init->enemy_actors[slot];
@@ -621,6 +722,12 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
     CHECK(!gh_enemy_timers_release_native(&enemy->timers));
     enemy->timers=original_timers;
   }
+  if (held_combo) {
+    CHECK(damage.effects == 1 && probe.authenticated == 2 &&
+          probe.secondary_rejected == (md4_combo ? 2u : 0u));
+    CHECK(!receiver_model.motion_owner && !gh_actor_model_release(&receiver_model));
+    free(receiver_data);
+  }
   if(deflect||held_combo)enemy->motion.motion=saved_motion;
   if(held_combo){enemy->entry.request=entry_request_before;bindings->entry.work->room=entry_room_before;}
   memcpy(p, saved, actor->view.size);
@@ -644,5 +751,5 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
                                     unsigned give_power, unsigned kind, uint32_t bank, uint16_t cue, uint32_t scale,
                                     unsigned take_power, unsigned expected_hp) {
   return verify_registered_player_take(owner,bindings,elf,elf_size,stamp,profile,give_power,
-      kind,bank,cue,scale,take_power,expected_hp,0);
+      kind,bank,cue,scale,take_power,expected_hp,0,NULL);
 }

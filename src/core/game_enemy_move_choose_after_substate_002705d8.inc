@@ -1307,11 +1307,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           !enemy->timers.room_weapon_stage)) &&
         registered_stage6_owner(s, p) && completed_registered_motion_call(s, 0, 3, 0) &&
         bound_recovery_row(s, 0x7e0) && r702_issued_attack_ended_sample(return_motion, p);
-    const int registered_armed_return=s->pending_ai_pc==0x21fd50&&s->substate67_stage==212&&
-        mode==0x1600&&p[0x2f6]==7&&!p[0x2f7]&&r102_armed_em27(enemy,p)&&p[0x1864]<=1&&
-        return_resource->file_extent>=0x4e8&&return_motion->motion.offset==word(return_resource->bytes+0x4e0)&&
-        return_motion->sequence_offset==word(return_resource->bytes+0x4e4)&&
-        gh_registered_em27_room363_attack_motion(&enemy->entry.initialize.model.model);
+    const int registered_armed_return=s->pending_ai_pc==0x21fd50&&s->substate67_stage==186&&
+        mode==0x1600&&p[0x2f6]==7&&!p[0x2f7]&&p[0x1864]<=1&&s->state71_exit&&
+        gh_enemy_armed_give_model(enemy,0x3b,half(p+0x1894))==&enemy->entry.initialize.model.model;
     /* 2141EC can choose after the same frame's ended-motion choice has
      * committed idle. Retain the original B8/BC owner across both calls. */
     /* 2141EC also chooses during the actual R702 dependency's chase C1.
@@ -2128,7 +2126,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc == 0x2557f8 && p[0x2f6] == 3 && p[0x436] == 1 && p[0x1864] <= 1 &&
           gh_actor_motion_bound_card_air(return_motion) && !return_motion->step_stage &&
           !return_motion->sequence_stage && !return_motion->sequence_pending) &&
-        !(s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 212 && mode == 0x1600 && p[0x2f6] == 7 &&
+        !(s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 186 && mode == 0x1600 && p[0x2f6] == 7 &&
           !p[0x2f7] && p[0x1864] <= 1 && gh_r501_deck_native_binding(&return_motion->b) &&
           gh_enemy_timers_weapon_kind(s->runtime.timers) == 0x368 && registered_stage6_owner(s, p) &&
           completed_registered_motion_call(s, 0, 2, 0) && bound_recovery_row(s, 0x4e0) &&
