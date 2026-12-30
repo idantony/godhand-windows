@@ -123,6 +123,30 @@ the controller without reaching the requested point. An interrupted
 controller with a surviving player still gets a stock replay. Segmented
 routes reject a reference with a window cadence schedule.
 
+## Combat from a live roster
+
+Use the recorder command above with a CPU reference and an empty route.
+For example, set `{"from":3690,"cap":6750,"room":256,"route":[]}` when
+the reference has reached that room by the handoff. As soon as the new
+case directory exists, run the following in another shell.
+
+```powershell
+python -B tools/ordinary-combat-policy.py FRESH_CASE --room 0x100
+```
+
+The client chooses a live target from each complete roster, walks towards
+it and pulses Square in range. Its defaults are ten ticks and 1.45 world
+units. Repeat `--control-entry` to replace the default idle, run and Square
+actions. It stops on bounded stalls, a stable empty roster or a native stop.
+It cannot open exits, continue after defeat or certify a room clear.
+Keep the emitted physical inputs and compare the independent stock replay
+from tick one. A matching stop reproduces the bug.
+
+At the probe level a route can also follow a recorded window prefix with
+connected, focused input through the handoff and a finite title audio
+checkpoint. Supply the corresponding port tape. The recorder CLI still
+expects a CPU reference. Window cadence schedules remain unsupported.
+
 ## Verifying the R102 gate
 
 Set `GODHAND_QA_R102_GATE_TRACE=1` before the stock CPU replay. Check

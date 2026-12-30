@@ -289,8 +289,16 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
     QARoutePad route;
     if(!route.configure(max_ticks))return fail("bounded route input configuration");
     if(route.enabled&&(waypoint.enabled||!route.accepts_prefix(raw!=nullptr,tape.enabled)||retry.enabled||
-       ordinary_window||walk_r102||approach_r102||save_r102||load_r102||jump_r105||controlled_r003||window_cadence))
+       walk_r102||approach_r102||save_r102||load_r102||jump_r105||controlled_r003||window_cadence))
         return fail("exclusive route pad generation");
+    // A recorded desktop prefix carries the original focus and connection
+    // edges. Only the following pad samples may come from the QA controller.
+    if(route.enabled&&ordinary_window){
+        if(!port_tape||!audio_checkpoint.tick||audio_checkpoint.tick>=route.from||
+           window_ports.size()<max_ticks)return fail("window route prefix");
+        for(uint64_t i=route.from;i<max_ticks;++i)
+            if(window_ports[static_cast<size_t>(i)]!=3)return fail("inactive window route port");
+    }
     if(route.enabled&&GetFileType(reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(stdin))))!=FILE_TYPE_PIPE)
         return fail("route input requires stdin pipe");
     struct RouteCleanup {

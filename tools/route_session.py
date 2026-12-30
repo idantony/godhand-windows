@@ -271,6 +271,9 @@ def reading(lines, tick):
     if (roster and roster['room'] == room and roster['status'] == 0 and
             roster['count'] == len(enemies) and all(e['room'] == room and
             e['room_epoch'] == roster['room_epoch'] for e in enemies)):
+        result['room_epoch'] = roster['room_epoch']
+        result['game_state'] = state.get('state')
+        result['frontier'] = state.get('frontier')
         result['yaw'] = number(roster['player_yaw_bits'])
         result['enemies'] = [dict(stamp=e['stamp'], hp=e['hp'], state=e['state'],
                                   xyz=list(map(number, e['position_bits']))) for e in enemies]
