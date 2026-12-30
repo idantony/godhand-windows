@@ -6,6 +6,8 @@
 extern "C" {
 #endif
 typedef struct {uint8_t *bytes;size_t size;uint32_t handle;} gh_at_native_unit;
+/* A retained unit must still be linked to this room's AT manager. */
+int gh_scene_at_unit_linked(const gh_scene_at_manager *, uint16_t room, gh_at_native_unit);
 /* Copies original mutable9C units into owned native state, typed links replace
  * taggedguest pointers. Reference arithmetic is explicit, saves fullFEnv. */
 gh_scene_at_status gh_scene_at_initialize_units_002c0f90(gh_scene_at_manager *,const gh_bundle *,gh_heap *,uint16_t current_room,int binary32_reference);

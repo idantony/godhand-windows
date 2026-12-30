@@ -267,6 +267,7 @@ static void room_r205_lever_00000a18(void *context, int32_t argument)
       *pc = s->scene_at.frontier ? s->scene_at.frontier : 0x2c2f90;
       return;
     }
+    room_bind_messages(s, &s->r205_task_frontier, room_escape_message, NULL, 0, 0);
     if (room_r206_schedule(s, room_r205_escape_watch_00001000, 0, pc))
       return;
     gh_soft_event_start start = {0};

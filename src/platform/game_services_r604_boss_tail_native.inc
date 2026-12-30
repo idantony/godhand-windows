@@ -50,6 +50,7 @@ static int room_r604_boss_tail(gh_game_services *s, int used, uint32_t *pc)
     *pc = 0x2c2f90;
     return 1;
   }
+  room_bind_messages(s, &s->r604_frontier, room_r604_message_unit, NULL, 0, 0);
   s->b.sound_control->bgm_state_13c = 0;
   *pc = 0;
   return 0;

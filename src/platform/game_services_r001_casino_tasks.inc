@@ -69,6 +69,7 @@ static int room_r001_message_area(gh_game_services *s, unsigned index, gh_at_nat
   if (gh_scene_at_add_r001_message_002c2f90(&s->scene_at, s->r001_work, index, position,
                                             room_r000_clear_count(s) != 0, out))
     return s->scene_at.frontier ? (int)s->scene_at.frontier : 0x2c2f90;
+  room_bind_messages(s, &s->r001_task_frontier, room_r001_talk_unit, NULL, 0, 0);
   return 0;
 }
 

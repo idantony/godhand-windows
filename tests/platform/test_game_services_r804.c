@@ -36,6 +36,39 @@ static void check(gh_disc*d,const uint8_t*elf,size_t en,uint32_t flags,int round
   for(size_t i=0;i<s->meshes.constructed_count;i++){const gh_scene_mesh_object*o;C(!gh_scene_meshes_object_at(&s->meshes,i,&o));const uint8_t*p=o->allocation.pointer;if(p[0x2fd]==3)C((u32(p+0x250)&2)&&u32(p+0x24c)==0x3da3d73e&&u32(p+0x31c)==0x3da3d73e);}
   used=gh_heap_used(heap);C(!room_side_boss_init(s,&pc)&&gh_heap_used(heap)==used&&!running());
   gh_game_action_buttons_reset_001f72c0(&s->action_buttons);gh_scene_at_task_request mr={s->side_boss_message_area,1,2,0x2c2330,0,2};C(!gh_game_services_stage2_action_offer(s,&mr,&pc));uint8_t copy[0x9c];memcpy(copy,mr.unit.bytes,sizeof(copy));mr.unit.bytes=copy;C(gh_game_services_stage2_action_offer(s,&mr,&pc)==GH_AT_UNSUPPORTED&&gh_game_services_r103_message_action(s,copy,&pc)==GH_ACTION_STEP_UNSUPPORTED);
+  /* The real registered2C2330 unit survives failed offers, but neither
+   * forged request metadata nor a dead room binding can authorize it. */
+  mr.unit = s->side_boss_message_area;
+  uint8_t buttons_before[sizeof(s->action_buttons)];
+  memcpy(buttons_before, &s->action_buttons, sizeof(buttons_before));
+  const unsigned tasks_before = running();
+  mr.group = 5;
+  C(gh_game_services_stage2_action_offer(s, &mr, &pc) == GH_AT_UNSUPPORTED && pc == 0x1f7858);
+  mr.group = 1;
+  mr.mode = 14;
+  C(gh_game_services_stage2_action_offer(s, &mr, &pc) == GH_AT_UNSUPPORTED && pc == 0x1f7858);
+  mr.mode = 2;
+  mr.unit.handle ^= 1u;
+  C(gh_game_services_stage2_action_offer(s, &mr, &pc) == GH_AT_UNSUPPORTED && pc == 0x1f7858);
+  mr.unit = s->side_boss_message_area;
+  C(!memcmp(buttons_before, &s->action_buttons, sizeof(buttons_before)) && running() == tasks_before);
+  const int module_was_bound = s->module.bound;
+  s->module.bound = 0;
+  C(gh_game_services_stage2_action_offer(s, &mr, &pc) == GH_AT_UNSUPPORTED && pc == 0x1f7858 &&
+    gh_game_services_r103_message_action(s, mr.unit.bytes, &pc) == GH_ACTION_STEP_UNSUPPORTED &&
+    pc == 0x2c2330);
+  s->module.bound = module_was_bound;
+  const unsigned message_room = work.room;
+  work.room = 0x800;
+  C(gh_game_services_stage2_action_offer(s, &mr, &pc) == GH_AT_UNSUPPORTED && pc == 0x1f7858 &&
+    gh_game_services_r103_message_action(s, mr.unit.bytes, &pc) == GH_ACTION_STEP_UNSUPPORTED &&
+    pc == 0x2c2330);
+  work.room = message_room;
+  C(!memcmp(buttons_before, &s->action_buttons, sizeof(buttons_before)) && running() == tasks_before);
+  gh_game_action_buttons_reset_001f72c0(&s->action_buttons);
+  C(!gh_game_services_stage2_action_offer(s, &mr, &pc) && !pc);
+  /* The existing FE_TONEAREST case below executes this same real unit
+   * through2C2330, slot1 and2C2368, including its original frontier. */
   gh_at_native_unit duplicate;C(gh_scene_at_add_boss_message_002c2f90(&s->scene_at,0x802,(gh_r207_allocation){0},math.zero_vector,&duplicate)==GH_AT_UNSUPPORTED);
  }else if(scheduled){C(s->side_boss_frontier==0x126770&&u32(s->room_state.active+4)==(flags|0x40000000u)&&!s->checkpoint.captured&&sound.bgm_state_13c==1&&!disabled_frames&&gh_scene_at_native_unit_count(&s->scene_at)==units_before);C(gh_game_services_task_status(s,&pc)==GH_SCENE_STEP_UNSUPPORTED&&pc==0x126770&&!gh_game_services_frontier_module(s));}
  else C(!s->side_boss_frontier&&!s->side_boss_message_area.bytes&&u32(s->room_state.active+4)==flags&&!sound.bgm_state_13c&&!disabled_frames&&gh_scene_at_native_unit_count(&s->scene_at)==units_before);

@@ -133,6 +133,7 @@ static int room_r600_civilian_start(gh_game_services *s, uint8_t *block, uint32_
     *pc = s->scene_at.frontier ? s->scene_at.frontier : 0x2c2f90;
     return 1;
   }
+  room_bind_messages(s, &s->r600_frontier, room_r600_civilian_unit, NULL, 0, 0);
   const gh_scene_scenario_view scene = {s->scenario_scalar, sizeof(s->scenario_scalar), &s->scenario};
   int32_t slot;
   if (gh_scenario_exec_002c3890(scene, s->scenario_threads, -1, room_r600_civilian_task_2418, s,
