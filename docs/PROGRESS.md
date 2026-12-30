@@ -5,6 +5,58 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="sidestep"></a>
+## Sidesteps and room audio / 侧移与房间音效
+
+For an ordinary unarmed enemy, the active dependency and the original
+`435D60` table select a motion and sequence together. A random side is
+drawn once, even when releasing the previous clip pauses. After movement,
+`435F60` sends the actor to an attack check, an immediate return, or a
+timed decision. A projectile hitting during the step checks the issued
+pair before the reaction replaces the current action. Active Heat can
+interrupt a braced standing receiver. A suspended hit keeps its debit.
+
+The focused checks change one selector, sequence, owner or table target
+at a time. Tests cover all 102 post-step entries in the supplied table
+and reject an unknown target. A live EM79 fixture resumes
+the timer branch with an incapacitated player. At squared distance 36
+the timers run in order. One float step above 36 clears both timers and
+selects another action. Attacking a standing player on this branch
+remains unverified.
+
+Two CPU replays reproduced 4,127 and 3,428 states from recorded Windows
+input. The first continued to tick 4,950 with scripted input and no
+assistance. Separately, a route with 46 health interventions matched its
+27,856-state baseline including 15 audio waits. An earlier build left a
+room ten ticks sooner while waiting on audio. The cause is still open.
+These checks do not establish a continuous unassisted playthrough.
+
+Door and break sounds use the program in the loaded room bank. The
+request keeps the issuing room during a disc wait. Replacing a bank
+invalidates voices still waiting on the previous generation. Audio
+checks used muted sessions and did not assess listening quality.
+
+普通空手敌人的侧移按当前敌人类型和原版 `435D60` 表成对选取动作与动画序列。
+释放上一段动作时即使暂停，随机方向也只抽一次。移动后由 `435F60` 决定
+检查攻击、直接结束或进入计时判断。飞行物在侧移中命中时，受击处理先核对
+实际播放的那一对动作和序列。神之手处于激活状态时可以打断符合条件的站立硬扛，
+受击流程暂停后不会重复扣血。
+
+定向测试分别改变方向、动画序列、资源归属和表项，核对了用户版本中侧移后
+分派表的全部 102 项，并验证了未知目标会被拒绝。计时测试使用实际注册的 EM79 和
+暂时无法行动的玩家。距离平方等于 36 时两个计时器依次倒数，增大一个浮点
+步长后两个计时器清零并重选动作。这条分支对站立玩家发动攻击的情况尚未验证。
+
+两段 Windows 实录输入在 CPU 回放中分别复现 4,127 和 3,428 帧状态。
+第一段随后使用脚本输入，无辅助延长到第 4,950 帧。另一路线用了 46 次保血，
+27,856 帧状态和 15 次音效等待均与基线一致。此前另一个版本在音效等待期间
+提前 10 帧切房，原因仍待确认。尚未验证连续无辅助通关。
+
+开门声和物品破碎声读取当前房间音库中的音效参数。异步读盘保留发出请求时
+的房间号，更换音库后，仍在等待旧音库的声音不能改用新音库继续播放。
+测试会话保持静音，尚未进行听感验收。
+
+
 <a id="issued-actions"></a>
 ## Attack selection and room exits / 攻击选择与房间出口
 

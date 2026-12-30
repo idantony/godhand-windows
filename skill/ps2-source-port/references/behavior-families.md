@@ -120,6 +120,25 @@ the final check.
   callers, put its declaration next to those callers in a small shared header.
   Keep one implementation. Use compiler receipts to measure real cache misses.
 
+### Find dispatchers that still depend on per-room helpers
+
+When a shared function delegates checks to helpers named like `r203_walk`
+or `gh_r802_step`, literal comparisons miss those dependencies. Run
+`python skill/ps2-source-port/scripts/review-scenario-checks.py HEAD --room-callers`.
+It ranks C functions by distinct room prefixes, helper names and call sites.
+This lexical scan skips comments, strings and preprocessor lines. It cannot
+resolve macros, indirect calls, split function bodies or the purpose of a
+helper. Use the results to choose a caller to read. Do not remove authored
+events or infer coverage from the counts.
+
+Follow the same invocation through selection, motion binding, an interrupted
+callback, the next decision and damage during the sample. Resolve direction
+once. Keep the chosen row through a pause, check both offsets, and allow
+a replaced action selector only after the original caller overwrites it.
+Use an unrelated valid animation and a crossed sequence as negative tests.
+If a test intentionally invalidates a shared object generation, isolate that
+replacement so the next fixture can keep its live references.
+
 ## Trace ownership through a shared service
 
 When a hit effect, sound or attachment succeeds for one actor and fails for
@@ -462,6 +481,14 @@ a hardcoded quota. Record the applied controller samples and compare
 against an unmodified executable up to the first intervention. Keep
 survival assistance, menu actions, and room transitions distinct in the
 report.
+
+For new headers that the compiler requires on disk, pass flat filenames
+and contents to `preview_headers(scratch, files)`. Use its directory as
+an extra include path for the duration of the preview. The same inputs
+reuse a stable path on sequential edits. A concurrent caller receives a
+separate directory. Reject duplicate basenames before flattening paths.
+Keep the include argument in the compiler key and recheck preprocessed
+bytes even on a cache hit.
 
 For Clang previews, key cached objects by compiler identity, normalized
 arguments, the exact compiler environment and actual preprocessed VFS

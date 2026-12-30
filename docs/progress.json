@@ -1,5 +1,45 @@
 {
   "schema_version": 1,
+  "sidestep_and_room_audio": {
+    "date": "2026-12-30",
+    "movement_revision": "b9417105aee5ab8274ece482caa9836475ea6f05",
+    "disc_wait_revision": "e15b1fe7049409d2b1c238de4550096f608e1c87",
+    "bank_revision": "b2309ee5db92aa80d8c528b4055192c5404d2c83",
+    "movement_tables": [
+      "435D60",
+      "435F60"
+    ],
+    "post_step_targets": {
+      "attack_check": 82,
+      "immediate_return": 19,
+      "timed": 1
+    },
+    "timer_fixture": {
+      "driver": "r804-entry-audio",
+      "actor": "EM79",
+      "player": "incapacitated",
+      "squared_distance_bits": [
+        "42100000",
+        "42100001"
+      ]
+    },
+    "checks": {
+      "focused_native": 61,
+      "additional_timer_fixture": 1,
+      "ordinary_trace_records": 120057,
+      "windows_inputs_replayed_on_cpu": [
+        4127,
+        3428
+      ],
+      "unassisted_scripted_tail_through_tick": 4950,
+      "assisted_replay": {
+        "states": 27856,
+        "hp_interventions": 46,
+        "audio_waits": 15
+      }
+    },
+    "limits": "An earlier run changed rooms ten ticks sooner. Timing cause unresolved. No standing-player attack proof for the timer branch, listening assessment or full unassisted playthrough."
+  },
   "issued_actions": {
     "attack_revision": "e66592d4d575cc2ccf754a6ff632b2d3b8b776d2",
     "exit_revision": "5c712615c8ee9841a4960982153c41dc140b7c4f",

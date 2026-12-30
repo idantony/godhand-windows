@@ -7,7 +7,8 @@ relative paths to complete str or bytes content. Use the yielded path with
 import hashlib
 import json
 import os
-from contextlib import contextmanager
+import re
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -27,6 +28,48 @@ def read_build_input(build_root, record):
     if len(payload) != record["size"] or hashlib.sha256(payload).hexdigest() != record["sha256"]:
         raise ValueError(f"Build input changed since the recorded build ({source.name})")
     return payload
+
+
+@contextmanager
+def preview_headers(scratch, files):
+    """Supply a stable physical -I directory for brand-new flat headers.
+
+    Some compiler drivers require a physical dependency even with a VFS.
+    A fresh random -I path on every edit invalidates all object keys.
+    Reserve a private directory by content. A concurrent owner keeps its
+    directory, while the second caller gets an isolated temporary path.
+    """
+    work = Path(scratch).resolve(strict=True)
+    if not files:
+        yield None
+        return
+    payloads = {}
+    digest = hashlib.sha256()
+    for name in sorted(files):
+        if not re.fullmatch(r"[a-z0-9_]+\.(?:h|inc)", name):
+            raise ValueError(name)
+        data = files[name]
+        if isinstance(data, str):
+            data = data.encode("utf-8")
+        if not isinstance(data, bytes):
+            raise TypeError(name)
+        payloads[name] = data
+        digest.update(name.encode("ascii") + b"\0" + hashlib.sha256(data).digest())
+    prefix = "clang-headers-" + digest.hexdigest()
+    root = work / prefix
+    with ExitStack() as cleanup:
+        try:
+            root.mkdir()
+        except FileExistsError:
+            root = Path(cleanup.enter_context(TemporaryDirectory(dir=work, prefix="clang-extra-")))
+        else:
+            cleanup.callback(root.rmdir)
+        for name, data in payloads.items():
+            path = root / name
+            with path.open("xb") as output:
+                cleanup.callback(path.unlink, missing_ok=True)
+                output.write(data)
+        yield root
 
 
 @contextmanager

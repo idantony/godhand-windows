@@ -21,6 +21,31 @@ class OverlayTests(unittest.TestCase):
         self.work.mkdir()
         (self.base / "input.c").write_bytes(b"source")
 
+    def test_stable_header_argument_and_concurrent_isolation(self):
+        headers = tools["preview_headers"]
+        files = {"side.h": "first", "common.inc": b"second"}
+        with headers(self.work, files) as original:
+            with headers(self.work, files) as parallel:
+                self.assertNotEqual(original, parallel)
+                self.assertEqual((parallel / "side.h").read_bytes(), b"first")
+            self.assertEqual((original / "common.inc").read_bytes(), b"second")
+        with headers(self.work, dict(reversed(list(files.items())))) as repeated:
+            self.assertEqual(original, repeated)
+        with headers(self.work, dict(files, **{"side.h": "other"})) as changed:
+            self.assertNotEqual(original, changed)
+        self.assertEqual(list(self.work.iterdir()), [])
+
+    def test_header_cleanup_and_scope(self):
+        headers = tools["preview_headers"]
+        for name in ("../other.h", "a/b.h", "foo.c", "absolute:h", "file.h\n"):
+            with self.assertRaises(ValueError), headers(self.work, {name: b"text"}):
+                self.fail("invalid name accepted")
+        with self.assertRaises(RuntimeError), headers(self.work, {"unit.h": "ok"}):
+            raise RuntimeError("compile failed")
+        with headers(self.work, {}) as empty:
+            self.assertIsNone(empty)
+        self.assertEqual(list(self.work.iterdir()), [])
+
     def test_pinned_inputs_survive_a_parallel_build(self):
         library = self.work / "native.a"
         library.write_bytes(b"original")

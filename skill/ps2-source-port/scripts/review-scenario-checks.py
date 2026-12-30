@@ -115,6 +115,39 @@ def sources_at(revision, paths):
             raise RuntimeError("git cat-file failed")
 
 
+# A lexical ranking for projects with names like r203_walk or gh_r601_step.
+# It deliberately does not try to resolve macros, indirect calls or includes.
+ROOM_CALL = re.compile(r"\b(?P<name>(?:[A-Za-z_]\w*_)?r(?P<room>[0-9a-fA-F]{3})_\w+)\s*\(")
+FUNCTION = re.compile(r"\b([A-Za-z_]\w*)\s*\([^;{}]*\)\s*$")
+
+
+def room_callers(sources):
+    """Yield distinct room/helper counts and call sites per C function."""
+    for path, source in sources:
+        clean = IGNORE.sub(lambda m: "\n" * m[0].count("\n") + " ", source)
+        clean = re.sub(r"^[ \t]*\#(?:[^\n\\]|\\[^\n]|\\\n)*",
+                       lambda m: "\n" * m[0].count("\n"), clean, flags=re.M)
+        depth = start = 0
+        breaks = [m.start() for m in re.finditer("\n", clean)]
+        for token in re.finditer(r"[{};]", clean):
+            if token[0] == "{":
+                if not depth:
+                    signature = FUNCTION.search(clean, start, token.start())
+                    body = token.end()
+                depth += 1
+            elif token[0] == "}" and depth:
+                depth -= 1
+                if not depth and signature:
+                    calls = list(ROOM_CALL.finditer(clean, body, token.start()))
+                    rooms = {m["room"].lower() for m in calls}
+                    if rooms:
+                        line = 1 + bisect.bisect_left(breaks, signature.start(1))
+                        yield (len(rooms), len({m["name"] for m in calls}), len(calls),
+                               path, line, signature[1])
+            if not depth:
+                start = token.end()
+
+
 def inventory(sources, fields, offsets, locals=()):
     counts = collections.Counter()
     files = collections.Counter()
@@ -130,6 +163,8 @@ def main():
     parser.add_argument("base", help="earlier commit, e.g. HEAD~1")
     parser.add_argument("head", nargs="?")
     parser.add_argument("--inventory", action="store_true", help="rank files in the base revision by direct checks")
+    parser.add_argument("--room-callers", action="store_true",
+                        help="rank callers by distinct room prefixes in helper names (r123_name)")
     parser.add_argument("--top", type=int, default=12, help="maximum rows in the inventory")
     parser.add_argument("--path", action="append", help="Git path filter, repeatable (default src)")
     parser.add_argument("--field", action="append", help="member name (default room and entry_number)")
@@ -139,10 +174,17 @@ def main():
     fields = set(args.field or ("room", "entry_number"))
     offsets = set(args.offset or ())
     locals = set(args.local or ())
-    if args.inventory:
+    if args.inventory or args.room_callers:
         if args.head or args.top < 1:
             parser.error("inventory requires one revision and a positive row limit")
         revision = git("rev-parse", "--verify", "--end-of-options", args.base + "^{commit}").strip().decode()
+        if args.room_callers:
+            rows = sorted(room_callers(sources_at(revision, args.path or ["src"])),
+                          key=lambda r: (-r[0], -r[1], -r[2], r[3], r[4]))
+            print(f"{revision[:12]} rooms helpers calls  caller")
+            for rooms, names, calls, path, line, caller in rows[:args.top]:
+                print(f"{rooms:18d} {names:7d} {calls:5d}  {path}:{line} {caller}")
+            return
         counts, files = inventory(sources_at(revision, args.path or ["src"]), fields, offsets, locals)
         print(f"{revision[:12]} direct literal checks {sum(counts.values())} in {len(files)} files")
         for name, total in sorted(counts.items()):

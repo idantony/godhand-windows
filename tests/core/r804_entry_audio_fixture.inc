@@ -363,6 +363,80 @@ static void verify_r804_audio_fixture(gh_disc *disc, const uint8_t *elf, size_t 
   C(!entered && actor && native_enemy.stage == 13);
   C(actor->view.bytes[0x616]==1&&!actor->view.bytes[0x615]);
   verify_r804_audio_run(disc, &native_enemy);
+  /* Drive the real 2147D0 continuation with an owned EM79 pair. Use an
+   * incapacitated player to take 10B5B8's no-attack branch, then let
+   * the expiry choose a new action without issuing a second motion. */
+  gh_game_title_player player = {0};
+  int present = 0;
+  C(!gh_game_player_construct_00312f00(&player, &pools, &work, &present) && present);
+  uint8_t *p = actor->view.bytes;
+  memcpy(player.view.alias_f0, actor->view.alias_f0, 16);
+  float target_x;
+  memcpy(&target_x, player.view.alias_f0, 4);
+  target_x += 6.0f;
+  memcpy(player.view.alias_f0, &target_x, 4);
+  memcpy(player.view.bytes + 0x630, player.view.alias_f0, 12);
+  put(player.view.bytes + 0x548, 0x00330064);
+  put(player.view.bytes + 0x2f4, 1);
+  gh_scene_nearcheck nav = {0};
+  gh_scene_at_manager at = {0};
+  gh_bundle_entry pfd;
+  const int pf = gh_bundle_find(&bundle, "PFD", 0, &pfd);
+  C(!gh_scene_nearcheck_bind_0031c1d0(&nav, pf ? NULL : &pfd) &&
+    !gh_scene_at_initialize_units_002c0f90(&at, &bundle, heap, (uint16_t)room_id, 1));
+  gh_game_pl_camera pl = {0};
+  gh_game_camera *prior = init->active_camera;
+  C(!gh_game_camera_construct_pl_00139bc8(&pl, &init->camera, GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+  init->active_camera = pl.identity;
+  memcpy(pl.fields + 0x200, actor->view.alias_f0, 12);
+  memcpy(pl.fields + 0x210, player.view.alias_f0, 12);
+  gh_object_opacity_environment opacity = {init, &pl, &player.view, 1};
+  gh_actor_motion *motion = &native_enemy.motion.motion;
+  r400_wake_rig movement = {.actor = &native_enemy};
+  gh_actor_motion_bindings binding = motion->b;
+  C(effects == native_enemy.entry.b.effects);
+  const gh_effect_release_bindings release = {.effects = effects,
+                                              .esp = effects->esp_storage,
+                                              .emitters = effects->emitter_storage,
+                                              .esp_bytes = effects->esp_storage_bytes,
+                                              .emitter_bytes = effects->emitter_storage_bytes,
+                                              .actor_match = gh_effect_create_actor_match,
+                                              .context = effects};
+  binding.effect = stage2_release_weapon_effect;
+  binding.context = (void *)&release;
+  r804_audio_case(&movement, &binding, 0x1ff4, 0x900, 10, 1, 0, 1);
+  put(p + 0x600, 0x3f800000);
+  put(p + 0x604, 0x40000000);
+  for (unsigned sample = 0; sample < 3; ++sample) {
+    put(p + 0x5a8, 0x3f800000);
+    put(p + 0x618, sample == 2 ? 0x42100001 : 0x42100000);
+    put(p + 0x16c0, 0x41200000);
+    const gh_game_mt before = init->random;
+    gh_enemy202_move step = {0};
+    C(!gh_enemy202_move_bind_navigation(&step, &nav));
+    C(!gh_enemy202_move_bind_scene_jump(&step, &at, &bundle));
+    C(!gh_enemy202_move_bind_opacity(&step, &opacity));
+    C(!gh_enemy202_move_bind_room_state(&step, &room));
+    C(!gh_enemy202_move_bind_player_aux_698(&step, NULL));
+    step.stage = 10;
+    step.pending_ai_pc = 0x2147d0;
+    step.substate67_stage = 109;
+    int status = gh_enemy202_move_00208be0(&step, &native_enemy, &player.view, elf, elf_bytes);
+    if (status || !step.original_returned || word(p + 0x2f4) != (sample == 2 ? 0x1300u : 0x10900u))
+      fprintf(stderr, "EM79 sidestep timer sample %u status%d pc%X sub%u state%X timers%X/%X\n", sample,
+              status, step.frontier, step.substate67_stage, word(p + 0x2f4), word(p + 0x600),
+              word(p + 0x604));
+    C(!status && step.original_returned && word(p + 0x2f4) == (sample == 2 ? 0x1300u : 0x10900u) &&
+      !word(p + 0x600) &&
+      word(p + 0x604) == (sample == 0   ? 0x40000000u
+                          : sample == 1 ? 0x3f800000u
+                                        : 0u) &&
+      !memcmp(&before, &init->random, sizeof(before)));
+  }
+  init->active_camera = prior;
+  C(!gh_scene_at_units_release(&at));
+  gh_scene_nearcheck_release(&nav);
+  C(!gh_game_title_player_release(&player));
   C(!gh_enemy_actor_shutdown_native(&native_enemy));
   C(!gh_scene_actors_reset_0012e800(&actors) && !gh_collision_scroll_mutation_release(&scroll) &&
     !gh_game_object_pool_release_001fdfa8(init, &pc) && !gh_collision_pairs_release(&pairs) &&

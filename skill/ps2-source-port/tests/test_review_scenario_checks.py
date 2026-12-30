@@ -12,6 +12,32 @@ changes = runpy.run_path(str(SCRIPT))["changes"]
 
 
 class ScenarioChecks(unittest.TestCase):
+    def test_room_callers_rank_calls_inside_each_function(self):
+        src = r'''#define MACRO(x) \
+  gh_r100_alias(x)
+int r711_name(int x);
+static int
+r711_name(int x) {
+  if (x) { gh_r802_step(); r510_pick(x); } // r300_no(x)
+  r510_pick(x); gh_r510_other(); puts("r500_fake()");
+}
+int b(void) { return a_r00A_wait() + r00a_timer(); }
+int other(void) { return r0020_suffix() + other500(x); }'''
+        rows = list(runpy.run_path(str(SCRIPT))["room_callers"]([("path.inc", src)]))
+        self.assertEqual(rows, [(2, 3, 4, "path.inc", 5, "r711_name"), (1, 2, 2, "path.inc", 9, "b")])
+
+    def test_room_callers_cli(self):
+        ns = runpy.run_path(str(SCRIPT))
+        src = "int one(){ r600_one(); } int two(){ gh_r001_other(); r004_more(); }"
+        output = io.StringIO()
+        with mock.patch.dict(ns["main"].__globals__, {"git": lambda *_: b"0123456789abcdef",
+                             "sources_at": lambda *_: [("motion.c", src)]}), \
+             mock.patch.object(sys, "argv", [str(SCRIPT), "HEAD", "--room-callers", "--top", "1"]), \
+             contextlib.redirect_stdout(output):
+            ns["main"]()
+        self.assertIn("motion.c:1 two", output.getvalue())
+        self.assertNotIn("one", output.getvalue())
+
     def diff(self, before, after):
         return list(changes(before, after, {"room", "entry_number"}, {0x640}))
 
