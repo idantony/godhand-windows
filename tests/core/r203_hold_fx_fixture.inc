@@ -51,6 +51,40 @@ static void verify_r203_hold_fx(gh_disc*disc,gh_enemy_ems*owner,const gh_enemy_a
   probe.bindings=(gh_effect_create_bindings){.storage={effects,esp,emitters,0x100180,0x26060,gh_effect_create_actor_match,effects},.work=b->entry.work,.random=&b->entry.init->random,.model=&model,.atan_coeff=b->atan_coeff};
   const gh_effect_create_request q={.bank=0x63,.index=0x3c,.actor=&player.view,.mode=-1,.selector=-1};const gh_game_mt before=b->entry.init->random;
   const gh_actor_motion good=motion;
+  /* Real borrowed 1E5C SEQ63:3C publishes exactly eight queue bytes at
+   * 2C8978. Authenticate those writes, not the four untouched slot bytes. */
+  {
+    static const unsigned written[] = {0, 1, 4, 5, 6, 7, 8, 9};
+    static const unsigned untouched[] = {2, 3, 10, 11};
+    uint8_t slot[12];
+    memcpy(slot, raw + 0x3b0, sizeof(slot));
+    const uint64_t emit_before = hash(emitters, 0x26060), esp_before = hash(esp, 0x100180);
+    for (unsigned byte = 0; byte < sizeof(written) / sizeof(written[0]); byte++) {
+      motion = good;
+      memcpy(raw + 0x3b0, slot, sizeof(slot));
+      raw[0x3b0 + written[byte]] ^= 1;
+      gh_effect_create_call rejected = {0};
+      C(gh_effect_create_r203_hold_0014fb48(&rejected, &q, word(raw + 0x114), &model) ==
+            GH_EFFECT_UNSUPPORTED &&
+        !rejected.active && !memcmp(&before, &b->entry.init->random, sizeof(before)) &&
+        hash(emitters, 0x26060) == emit_before && hash(esp, 0x100180) == esp_before);
+    }
+    /* This non-CORE bank must accept arbitrary bytes the producer did not write.
+    * Begin validates metadata only: no emitter is created or RNG consumed. */
+    for (unsigned byte = 0; byte <= sizeof(untouched) / sizeof(untouched[0]); byte++) {
+      motion = good;
+      memcpy(raw + 0x3b0, slot, sizeof(slot));
+      for (unsigned padding = 0; padding < sizeof(untouched) / sizeof(untouched[0]); padding++)
+        if (byte == sizeof(untouched) / sizeof(untouched[0]) || padding == byte)
+          raw[0x3b0 + untouched[padding]] ^= (uint8_t)(0x51 + padding);
+      gh_effect_create_call accepted = {0};
+      C(gh_effect_create_r203_hold_0014fb48(&accepted, &q, word(raw + 0x114), &model) == GH_EFFECT_OK &&
+        accepted.active && !memcmp(&before, &b->entry.init->random, sizeof(before)) &&
+        hash(emitters, 0x26060) == emit_before && hash(esp, 0x100180) == esp_before);
+    }
+    memcpy(raw + 0x3b0, slot, sizeof(slot));
+    motion = good;
+  }
   for(unsigned bad=0;bad<10;bad++){
    motion=good;gh_effect_create_request changed=q;uint32_t scale=word(raw+0x114);const uint8_t flags=raw[0x3b9];
    if(!bad)motion.b.borrowed_resource_handle++;if(bad==1)motion.b.borrowed_resource_owner=NULL;if(bad==2)motion.original_call.release_previous=0;if(bad==3)motion.original_call.candidate_offset+=4;if(bad==4)raw[0x3b9]=7;if(bad==5)changed.bank=0;if(bad==6)changed.mode=0;if(bad==7)changed.selector=0;if(bad==8)scale^=1;if(bad==9)motion.sequence_time=motion.sequence_window;
