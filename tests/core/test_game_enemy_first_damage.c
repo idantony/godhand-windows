@@ -4461,10 +4461,114 @@ static int check_devil_player_grab(gh_enemy_ems *owner,gh_enemy_entry *entry,gh_
 }
 
 static unsigned death_half(const uint8_t *p);
+/* CAC8's selector and final probability use separate MT draws. The
+ * original table is indexed by rank, not by the actor's 17B9 selector. */
+static int check_hit_roll_0020cac8(const void *elf, size_t bytes)
+{
+  const uint8_t *table = gh_elf_file_span(elf, bytes, 0x431e90, 20);
+  CHECK(table && gh_elf_le32(table) == 0x20cc5c && gh_elf_le32(table + 4) == 0x20cc70 &&
+        gh_elf_le32(table + 8) == 0x20cc80 && gh_elf_le32(table + 12) == 0x20cc80 &&
+        gh_elf_le32(table + 16) == 0x20cc94);
+  uint8_t actor[0x1944] = {0}, saved[sizeof(actor)];
+  memcpy(actor + 0x17ac, &(uint32_t){100}, 4);
+  memcpy(actor + 0x5a8, &(uint32_t){0x3f800000}, 4);
+  for (unsigned selector = 1; selector <= 2; selector++)
+    for (unsigned rank = 1; rank <= 5; rank++)
+      for (unsigned force = 0; force <= 2; force++) {
+        unsigned selected = 0, declined = 0, early = 0;
+        for (unsigned seed = 1; seed <= 128; seed++) {
+          gh_game_mt actual, expected;
+          uint32_t draw = 0, pc = 0;
+          unsigned mode = 99;
+          gh_game_mt_seed_0030f2b0(&actual, seed);
+          expected = actual;
+          actor[0x17bc] = (uint8_t)selector;
+          memcpy(saved, actor, sizeof(saved));
+          int rejected = 0;
+          if (selector == 1) {
+            CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+            rejected = draw & 1u;
+          }
+          unsigned want = 0;
+          if (!rejected) {
+            CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+            const int roll = rank == 1   ? !(draw & 7u)
+                             : rank == 2 ? draw % 6u == 0
+                             : rank == 5 ? draw % 3u == 0
+                                         : !(draw & 3u);
+            want = (force == 1 || roll) ? 0x46u : 0u;
+          }
+          CHECK(
+              gh_enemy_hit_roll_0020cac8(elf, bytes, actor, 0x17, rank, force, 0, 0, &actual, &mode, &pc) &&
+              mode == want && !memcmp(&actual, &expected, sizeof(actual)) &&
+              !memcmp(actor, saved, sizeof(actor)));
+          if (rejected)
+            early++;
+          else if (want)
+            selected++;
+          else
+            declined++;
+        }
+        CHECK(selected && ((force == 1) || declined) && (selector != 1 || early));
+      }
+  for (unsigned selector = 0; selector <= 3; selector += 3) {
+    gh_game_mt actual, expected;
+    uint32_t pc = 0;
+    unsigned mode = 99;
+    actor[0x17bc] = (uint8_t)selector;
+    gh_game_mt_seed_0030f2b0(&actual, 7);
+    expected = actual;
+    CHECK(gh_enemy_hit_roll_0020cac8(NULL, 0, actor, 0x17, 2, 1, 0, 0, &actual, &mode, &pc) && !mode &&
+          !memcmp(&actual, &expected, sizeof(actual)));
+  }
+  for (unsigned rank = 0; rank <= 6; rank += 6) {
+    gh_game_mt actual, expected;
+    uint32_t draw, pc = 0;
+    unsigned mode = 99;
+    actor[0x17bc] = 2;
+    gh_game_mt_seed_0030f2b0(&actual, 7);
+    expected = actual;
+    CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+    CHECK(gh_enemy_hit_roll_0020cac8(NULL, 0, actor, 0x18, rank, 0, 0, 0, &actual, &mode, &pc) &&
+          mode == (!(draw & 7u) ? 0x46u : 0u) && !memcmp(&actual, &expected, sizeof(actual)));
+  }
+  for (unsigned gate = 0; gate < 3; gate++) {
+    gh_game_mt actual, expected;
+    uint32_t pc = 0;
+    unsigned mode = 99;
+    actor[0x17bc] = 2;
+    gh_game_mt_seed_0030f2b0(&actual, 7);
+    expected = actual;
+    CHECK(gh_enemy_hit_roll_0020cac8(elf, bytes, actor, gate == 2 ? 7 : 0x1b, 2, 1, gate == 0, gate == 1,
+                                     &actual, &mode, &pc) &&
+          !mode && !memcmp(&actual, &expected, sizeof(actual)));
+  }
+  {
+    gh_game_mt actual, expected;
+    uint32_t draw, pc = 0;
+    unsigned mode = 99;
+    actor[0x17bc] = 2;
+    gh_game_mt_seed_0030f2b0(&actual, 7);
+    expected = actual;
+    CHECK(!gh_enemy_hit_roll_0020cac8(NULL, 0, actor, 0x17, 1, 0, 0, 0, &actual, &mode, &pc) &&
+          pc == 0x20cc34 && !mode && !memcmp(&actual, &expected, sizeof(actual)));
+    actor[0x17bc] = 1;
+    do {
+      gh_game_mt_seed_0030f2b0(&actual, ++mode);
+      expected = actual;
+      CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+    } while (draw & 1u);
+    CHECK(!gh_enemy_hit_roll_0020cac8(NULL, 0, actor, 0x17, 1, 0, 0, 0, &actual, &mode, &pc) &&
+          pc == 0x20cc34 && !memcmp(&actual, &expected, sizeof(actual)));
+  }
+  return 0;
+}
+
 static int check_devil_direct_pressure(const gh_enemy_actor_bindings *b,const gh_enemy_ems_live *live,
     gh_game_title_player *player,const gh_hitarea_frame_bindings *lb,gh_hitarea_frame *ledger)
 {
     CHECK(live->devil&&live->devil_entry&&live->devil_hitareas&&!live->enemy202);
+    CHECK(!check_hit_roll_0020cac8(live->devil_entry->b.boot_elf,live->devil_entry->b.boot_elf_bytes));
     gh_enemy_entry *entry=live->devil_entry;gh_game_init_state *init=entry->b.init;
     gh_hitarea_object *body=&live->devil_hitareas->units[0];
     uint8_t *p=entry->object.view.bytes,*pl=player->view.bytes;

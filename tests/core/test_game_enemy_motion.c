@@ -14,6 +14,8 @@
 #include "game_enemy_stun_choice.h"
 #include "game_enemy_wait_choice.h"
 #include "game_enemy_damage.h"
+#include "game_enemy_dodge.h"
+#include "frame_state.h"
 #include "disc.h"
 #include <stdlib.h>
 #include <stdio.h>
@@ -23,6 +25,162 @@
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,i,0,p,*n));return p;}
 static void word_at(void *p,uint32_t word){memcpy(p,&word,sizeof(word));}
 static uint32_t read_word(const void *p){uint32_t value;memcpy(&value,p,sizeof(value));return value;}
+
+/* Oracle for the exercised original20D398 branches, independent of the new helper. */
+static uint32_t dodge_draw(gh_game_mt *mt)
+{
+  uint32_t value;
+  C(!gh_game_mt_next_0030f348(mt, &value));
+  return value;
+}
+static void dodge_refund(uint8_t *p, unsigned mode, unsigned variant, int cooldown)
+{
+  unsigned hp = read_word(p + 0x17ac), maximum = (uint16_t)read_word(p + 0x548);
+  const uint16_t kept = (uint16_t)(hp < maximum ? hp : maximum);
+  memcpy(p + 0x54a, &kept, 2);
+  word_at(p + 0x17c4, UINT32_MAX);
+  memset(p + 0x17c8, 0, 2);
+  word_at(p + 0x2f4, (variant << 24) | (mode << 8));
+  if (cooldown)
+    word_at(p + 0x54c, 0x40000000);
+}
+static void check_dodge(const uint8_t *elf, size_t bytes)
+{
+  const uint8_t *table = gh_elf_file_span(elf, bytes, 0x4322c0, 0x55 * 4);
+  C(table);
+  C(read_word(table) == 0x20d51c && read_word(table + 4 * 6) == 0x20d50c &&
+    read_word(table + 4 * 8) == 0x20d4f4 && read_word(table + 4 * 10) == 0x20d3ec &&
+    read_word(table + 4 * (0x2d - 1)) == 0x20d51c);
+  static const struct {
+    unsigned effect, selector, rank, heat, route;
+  } cases[] = {{1, 0, 1, 0, 0}, {1, 0, 2, 0, 0},          {1, 1, 1, 0, 0},    {1, 1, 2, 0, 0},
+               {1, 2, 2, 0, 0}, {7, 0, 2, 0, 0},          {7, 1, 2, 0, 0},    {7, 2, 2, 0, 0},
+               {9, 0, 2, 0, 0}, {9, 1, 2, 0, 0},          {9, 2, 2, 0, 0},    {0xb, 3, 2, 0, 0},
+               {7, 3, 1, 0, 0}, {7, 3, 2, 0, 0x04000000}, {0x2d, 3, 2, 0, 0}, {0x2d, 3, 2, 0, 0x04000000},
+               {7, 3, 2, 1, 0}, {7, 3, 2, 1, 0x04000000}};
+  unsigned direct = 0, retained = 0;
+  for (unsigned c = 0; c < sizeof(cases) / sizeof(cases[0]); c++)
+    for (unsigned seed = 1; seed <= 32; seed++) {
+      uint8_t p[0x1980] = {0}, expected[sizeof(p)], player[0x600] = {0};
+      word_at(p + 0x548, 0x00280064);
+      word_at(p + 0x17ac, 80);
+      word_at(p + 0x564, 0x250);
+      word_at(p + 0x2f4, 0x03011500);
+      word_at(p + 0x17c4, 77);
+      p[0x17c8] = 9;
+      p[0x17ba] = (uint8_t)cases[c].selector;
+      p[0x17b9] = 2;
+      word_at(p + 0x16d4, cases[c].route);
+      memcpy(expected, p, sizeof(p));
+      gh_game_mt actual;
+      gh_game_mt_seed_0030f2b0(&actual, seed);
+      gh_game_mt wanted = actual;
+      int selected = 0, chosen = 0;
+      const unsigned effect = cases[c].effect, selector = cases[c].selector, rank = cases[c].rank;
+      const uint32_t leaf = read_word(table + 4 * (effect - 1));
+      if (leaf != 0x20d3ec && !(leaf == 0x20d50c && selector != 3) && !(leaf == 0x20d4f4 && selector < 2) &&
+          (!cases[c].heat || (cases[c].route & 0x04000000))) {
+        if (selector < 3) {
+          if (rank >= 2) {
+            if (!selector) {
+              chosen = gh_frame_unit_bits_0030f518_word(dodge_draw(&wanted)) < 0x3e4ccccdu;
+              if (chosen)
+                dodge_refund(expected, 0xa, 0, 0);
+            } else {
+              chosen = (dodge_draw(&wanted) & 3u) == 0;
+              if (chosen)
+                dodge_refund(expected, 0x70, 0, 1);
+            }
+          }
+        } else {
+          int s1 = 0, early = 0;
+          if (cases[c].route & 0x04000000) {
+            s1 = 1;
+            if (gh_frame_unit_bits_0030f518_word(dodge_draw(&wanted)) < 0x3e19999au)
+              early = 1;
+          }
+          if (!early) {
+            if (!(dodge_draw(&wanted) & 3u))
+              s1 = 1;
+            if (effect == 0x2d) {
+              s1 = 1;
+              if (gh_frame_unit_bits_0030f518_word(dodge_draw(&wanted)) < 0x3e800000u)
+                early = 1;
+            }
+          }
+          if (early) {
+            word_at(expected + 0x2f4, 0xa00);
+            chosen = 1;
+            direct++;
+          } else if (s1) {
+            dodge_refund(expected, 0x70, leaf == 0x20d50c, 1);
+            chosen = 1;
+            retained++;
+          }
+        }
+      }
+      C(!gh_enemy_dodge_0020d398(elf, bytes, p, player, cases[c].heat, effect, rank, &actual, &selected) &&
+        selected == chosen && !memcmp(p, expected, sizeof(p)) && !memcmp(&actual, &wanted, sizeof(actual)));
+    }
+  C(direct && retained); /* selector3 float hit keeps HP/cooldown/17C4/17C8 unchanged */
+  /* Fixed MT examples on the same Take. The first three unit values
+  * of seed 1 are about .417, .997 and .720. Seed 7 starts below .2. */
+  static const struct {
+    unsigned seed, selector, dependency, action, draws;
+  } special[] = {{1, 0, 0x227, 0x11500, 2},   /* D5A8 and D5D0 both decline */
+                 {7, 0, 0x220, 0x1001200, 1}, /* D64C refunds a transformed actor */
+                 {1, 1, 0x227, 0x7000, 3},    /* second integer draw at D790 */
+                 {1, 2, 0x227, 0x7000, 2},    /* D808 sets s1 on the float miss */
+                 {3, 2, 0x227, 0xa00, 2}};
+  for (unsigned i = 0; i < sizeof(special) / sizeof(special[0]); i++) {
+    uint8_t p[0x1980] = {0}, player[0x600] = {0};
+    word_at(p + 0x548, 0x00280064);
+    word_at(p + 0x17ac, 120);
+    word_at(p + 0x564, special[i].dependency);
+    word_at(p + 0x2f4, 0x11500);
+    p[0x17ba] = (uint8_t)special[i].selector;
+    p[0x17b9] = 2;
+    gh_game_mt actual;
+    gh_game_mt_seed_0030f2b0(&actual, special[i].seed);
+    int selected = -1;
+    C(!gh_enemy_dodge_0020d398(elf, bytes, p, player, 0, 0x2d, 2, &actual, &selected));
+    C(actual.index == special[i].draws && read_word(p + 0x2f4) == special[i].action &&
+      selected == (special[i].action != 0x11500) && read_word(p + 0x548) >> 16 == (selected ? 100u : 40u));
+  }
+  for (unsigned bad = 0; bad < 8; bad++) {
+    uint8_t p[0x1980] = {0}, before[sizeof(p)], player[0x600] = {0};
+    word_at(p + 0x548, 0x00280064);
+    word_at(p + 0x17ac, 80);
+    word_at(p + 0x564, 0x250);
+    p[0x17ba] = 3;
+    if (bad == 0)
+      word_at(p + 0x1740, 0x3f800000);
+    if (bad == 1)
+      word_at(p + 0x17cc, 0x3f800000);
+    if (bad == 2)
+      word_at(p + 0x17ac, 0);
+    if (bad == 3)
+      word_at(p + 0x760, 0x40000000);
+    if (bad == 4)
+      word_at(p + 0x3ac, 0x100);
+    if (bad == 5)
+      word_at(p + 0x3ac, 8);
+    if (bad == 6)
+      word_at(p + 0x16d0, 0x800000);
+    memcpy(before, p, sizeof(p));
+    gh_game_mt mt;
+    gh_game_mt_seed_0030f2b0(&mt, 3);
+    const gh_game_mt old = mt;
+    int selected = 0;
+    if (bad == 7)
+      C(gh_enemy_dodge_0020d398(elf, (size_t)(table - elf) + 3, p, player, 0, 1, 2, &mt, &selected) != 0);
+    else
+      C(!gh_enemy_dodge_0020d398(elf, bytes, p, player, 0, 1, 2, &mt, &selected) && !selected);
+    C(!memcmp(before, p, sizeof(p)) && !memcmp(&old, &mt, sizeof(mt)));
+  }
+  puts(
+      "PASS original20D398 table classes,selectors0..3,Give2D,float/no-refund and retained s1,precise MT and atomic bounds");
+}
 
 /* 21FEF8 dispatches through the original 437980 table. Resource offsets
  * select the motion and sequence; 2609E0/9F8 bind the two hit records. */
@@ -2393,6 +2551,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  C(elf && !gh_disc_read_boot_elf(d, 0, elf, en));
  check_combo_opening(elf, en);
  check_combo_repetitions(elf, en);
+ check_dodge(elf, en);
  check_destination_switch(elf, en);
  check_turn_switches(elf, en);
  check_attack_tracking(elf, en);

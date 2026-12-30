@@ -1,6 +1,116 @@
 #ifndef GH_GAME_ENEMY_HIT_REACTION_H
 #define GH_GAME_ENEMY_HIT_REACTION_H
 #include "../assets/elf_file_span.h"
+#include "game_init.h"
+#include <math.h>
+#include <string.h>
+
+static inline float gh_enemy_hit_float_0020cac8(const uint8_t *p)
+{
+  uint32_t bits = gh_elf_le32(p);
+  float value;
+  memcpy(&value, &bits, sizeof(value));
+  return value;
+}
+
+/* Original CAC8 reads17BC; selector1 consumes its first draw before any
+ * Heat, player-power, stagger or Give-kind gate. This function only chooses:
+ * CCC8 writes00004600 and returns1, without refunding HP or cooldown.
+ * The caller owns the supplied MT (including draws on rejected paths). */
+static inline int gh_enemy_hit_roll_0020cac8(const void *elf, size_t elf_bytes, const uint8_t *actor,
+                                             unsigned effect, unsigned rank, unsigned force, int heat,
+                                             int player_power, gh_game_mt *mt, unsigned *mode,
+                                             uint32_t *frontier)
+{
+  if (mode)
+    *mode = 0;
+  if (frontier)
+    *frontier = 0x20cac8;
+  if (!actor || !mt || !mode || !frontier)
+    return 0;
+  *frontier = 0;
+  const unsigned selector = actor[0x17bc];
+  if (selector != 1 && selector != 2)
+    return 1;
+  uint32_t draw;
+  if (selector == 1) {
+    if (gh_game_mt_next_0030f348(mt, &draw)) {
+      *frontier = 0x31cfe0;
+      return 0;
+    }
+    if (draw & 1u)
+      return 1;
+  }
+  if (heat || player_power)
+    return 1;
+  const float stagger = gh_enemy_hit_float_0020cac8(actor + 0x17cc);
+  if (!isfinite(stagger)) {
+    *frontier = 0x26f1d8;
+    return 0;
+  }
+  if (stagger > 0)
+    return 1;
+  const unsigned flags = gh_elf_le16(actor + 0x3ac);
+  if ((flags & 0x100u) || (int32_t)gh_elf_le32(actor + 0x17ac) <= 0)
+    return 1;
+  const float face = gh_enemy_hit_float_0020cac8(actor + 0x760);
+  if (!isfinite(face)) {
+    *frontier = 0x20cac8;
+    return 0;
+  }
+  if (face > 2.35619449615478515625f)
+    return 1;
+  const float rate = gh_enemy_hit_float_0020cac8(actor + 0x5a8);
+  if (!isfinite(rate)) {
+    *frontier = 0x20cac8;
+    return 0;
+  }
+  if (rate < 1.0f)
+    return 1;
+  const float block = gh_enemy_hit_float_0020cac8(actor + 0x1740);
+  if (!isfinite(block)) {
+    *frontier = 0x20cac8;
+    return 0;
+  }
+  if (block > 0 || (flags & 0x2cu))
+    return 1;
+  if (effect != 0x17 && effect != 0x18 && effect != 0x1b)
+    return 1;
+  uint32_t target = 0x20cc5c;
+  if (rank - 1u < 5u) {
+    const uint8_t *table = gh_elf_file_span(elf, elf_bytes, 0x431e90, 5 * sizeof(uint32_t));
+    if (!table) {
+      *frontier = 0x20cc34;
+      return 0;
+    }
+    target = gh_elf_le32(table + 4 * (rank - 1u));
+  }
+  unsigned divisor;
+  switch (target) {
+  case 0x20cc5c:
+    divisor = 8;
+    break;
+  case 0x20cc70:
+    divisor = 6;
+    break;
+  case 0x20cc80:
+    divisor = 4;
+    break;
+  case 0x20cc94:
+    divisor = 3;
+    break;
+  default:
+    *frontier = 0x20cc34;
+    return 0;
+  }
+  if (gh_game_mt_next_0030f348(mt, &draw)) {
+    *frontier = 0x31cfe0;
+    return 0;
+  }
+  if (draw % divisor == 0 || force == 1)
+    *mode = 0x46;
+  return 1;
+}
 
 /* 28FB88 saturates each debit at zero. A later wall hit keeps the
  * first hit's saved HP and raw power. Subtract in order so the sum

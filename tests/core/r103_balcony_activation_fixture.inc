@@ -88,8 +88,16 @@ static int balcony_heat_kick(gh_enemy_actor *enemy,gh_title_player_view *player,
  if(status)fprintf(stderr,"kick row%X pc%X phase%u\n",row,pc,hit.phase);
  CHECK(!status&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==(stun||landed||finish?0x701:0x101));
  gh_game_mt expected=random;uint32_t draw;
- /* 20B644 and 20B668 draw before the Heat branch at 20B690. */
- for(unsigned i=0;i<(finish?0u:landed?2u:1u);i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ /* 20B528 reaches 20B644/20B668 only with SEQ bit 8 on Give12.
+  * Standing 17BC=2 skips CB18 and active Heat rejects both D398
+  * and CD00 before their draws. A lethal standing Take skips the probes. */
+ CHECK(init->heat[0x10] && p[0x17bc] == 2 && !(word(p + 0x16d4) & 0x04000000u));
+ CHECK(landed == !!(test->flags & 8u));
+ if (landed) {
+   CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+   if (rank >= 3)
+     CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+ }
  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&word(p+0x17ac)==hp&&
     (word(p+0x548)>>16)==(finish?0:hp-24)&&word(p+0x17b4)==12&&word(p+0x16e8)==pressure+20&&
     !memcmp(&expected,&init->random,sizeof(expected)));

@@ -18,6 +18,7 @@
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_hit_reaction.h"
+#include "game_enemy_dodge.h"
 #include "game_enemy_prop_fall.h"
 #include "game_enemy_behavior.h"
 #include "game_actor_motion_r703_recoil.h"
@@ -10505,19 +10506,39 @@ static int r802_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_
 
 static void restore_counter_hp(uint8_t *p)
 {
-    const int32_t before=(int32_t)word(p+0x17ac);
-    const int16_t maximum=(int16_t)half(p+0x548);
-    put_half(p+0x54a,(uint16_t)(before<maximum?before:maximum));
+    gh_enemy_refund_counter_hp(p);
 }
 
-static void counter_mode(uint8_t *p,unsigned mode,int extra_cooldown)
+static void counter_mode(uint8_t *p, unsigned mode, int extra_cooldown)
 {
-    restore_counter_hp(p);
-    if(extra_cooldown)put(p+0x54c,0x40000000);
-    put(p+0x17c4,UINT32_MAX);
-    put_half(p+0x17c8,0);
-    p[0x2f5]=(uint8_t)mode;
-    p[0x2f4]=p[0x2f6]=p[0x2f7]=0;
+  gh_enemy_counter_mode(p, mode, extra_cooldown);
+}
+
+/* CAC8 changes the mode only. Unlike D398/CD00 it never refunds the
+ * already paid hit, resets17C4/17C8 or replaces the guard cooldown. */
+static gh_actor_motion_status original_cac8_step(gh_enemy202_hit_call *call, const gh_enemy_entry *entry,
+                                                 const gh_title_player_view *player, unsigned effect,
+                                                 unsigned rank, unsigned force, gh_game_mt *mt,
+                                                 int *selected, uint32_t *frontier)
+{
+  *selected = 0;
+  if (!entry || !entry->b.init || !player || !player->bytes || player->size < 0x600 ||
+      entry->object.view.size < 0x17d0)
+    return stop(frontier, 0x20cac8);
+  uint8_t *p = entry->object.view.bytes;
+  unsigned mode;
+  uint32_t pc;
+  if (!gh_enemy_hit_roll_0020cac8(entry->b.boot_elf, entry->b.boot_elf_bytes, p, effect, rank, force,
+                                  entry->b.init->heat[0x10] != 0, word(player->bytes + 0x5fc) != 0, mt,
+                                  &mode, &pc))
+    return stop(frontier, pc);
+  if (mode) {
+    put(p + 0x2f4, mode << 8);
+    call->reacted = 0;
+    call->phase = 5;
+    *selected = 1;
+  }
+  return GH_ACTOR_MOTION_OK;
 }
 
 /* 20CD00 is independent of the Move that delivered the Take. Run
@@ -10562,33 +10583,40 @@ static gh_actor_motion_status original_cd00_step(gh_enemy202_hit_call *call, con
   return GH_ACTOR_MOTION_OK;
 }
 
-/* Called after 20CAC8's selector-dependent draw (none for selector0).
- * The caller authenticates effect12 and the supported 20D398/20CD00
- * selector pair. CD00 runs separately once D398 declines. */
-static unsigned triangle_counter(uint8_t *p,const gh_title_player_view *player,
-    gh_game_init_state *init,unsigned rank,gh_game_mt *mt,uint32_t *pc)
+/* 20BD0C runs between CAC8 and CD00. A declined dodge still owns
+ * any draws made by D398. A selection ends this Take exactly once. */
+static gh_actor_motion_status original_d398_step(gh_enemy202_hit_call *call, const gh_enemy_entry *entry,
+                                                 const gh_title_player_view *player, unsigned effect,
+                                                 unsigned rank, gh_game_mt *mt, int *selected,
+                                                 uint32_t *frontier)
 {
-    if(rank<2||number(p+0x1740)>0||number(p+0x17cc)>0||
-       (int32_t)word(p+0x17ac)<1||(half(p+0x3ac)&0x12cu))return 0;
-    const uint32_t status=word(p+0x16d4);
-    const int ignore_heat=(status&0x4000000u)!=0;
-    const int player_power=word(player->bytes+0x5fc)!=0;
-    const float facing=number(p+0x760);
-    const float speed=number(p+0x5a8);
-    if(!isfinite(facing)||!isfinite(speed)){
-        *pc=0x20d398;
-        return 0;
-    }
-    uint32_t random;
-    if(!player_power&&(ignore_heat||!init->heat[0x10])&&
-       ((status&0x40000u)||facing<=1.5707964f)){
-        if(gh_game_mt_next_0030f348(mt,&random)){
-            *pc=0x31cfe0;
-            return 0;
-        }
-        if(!(random&3u))return 0x70;
-    }
-    return 0;
+  if (!entry || !entry->b.init || !player || !player->bytes || player->size < 0x600 ||
+      entry->object.view.size < 0x17d0)
+    return stop(frontier, 0x20d398);
+  const uint32_t pc =
+      gh_enemy_dodge_0020d398(entry->b.boot_elf, entry->b.boot_elf_bytes, entry->object.view.bytes,
+                              player->bytes, entry->b.init->heat[0x10], effect, rank, mt, selected);
+  if (pc)
+    return stop(frontier, pc);
+  if (*selected)
+    call->phase = 5;
+  return GH_ACTOR_MOTION_OK;
+}
+
+/* 20BCE8 reaches these two probes in order after D138 returns zero.
+ * Publish a declined roll too, but never charge it again on an error. */
+static gh_actor_motion_status original_take_probes(gh_enemy202_hit_call *call, const gh_enemy_entry *entry,
+                                                   const gh_title_player_view *player, unsigned effect,
+                                                   unsigned rank, int *selected, uint32_t *frontier)
+{
+  gh_game_mt pending = entry->b.init->random;
+  gh_actor_motion_status status =
+      original_cac8_step(call, entry, player, effect, rank, 0, &pending, selected, frontier);
+  if (!status && !*selected)
+    status = original_d398_step(call, entry, player, effect, rank, &pending, selected, frontier);
+  if (!status)
+    entry->b.init->random = pending;
+  return status;
 }
 
 /* Use the same registered OMS instance that published the timed Give sphere. */
@@ -11802,9 +11830,17 @@ static gh_actor_motion_status resolve_guard_0020b05c(gh_enemy202_hit_call *call,
          * 20CB18. 20B168 can then clear the timer before the suspended
          * cue. The resume path must never repeat either draw or refund. */
     gh_game_mt random = body->state->random;
+    int cac8_selected;
+    gh_actor_motion_status cac8_status =
+        original_cac8_step(call, entry, player, give, rank, 1, &random, &cac8_selected, frontier);
+    if (cac8_status)
+      return cac8_status;
+    if (cac8_selected) {
+      body->state->random = random;
+      *result = GUARD_DONE;
+      return GH_ACTOR_MOTION_OK;
+    }
     uint32_t draw;
-    if (p[0x17bc] == 1 && gh_game_mt_next_0030f348(&random, &draw))
-      return stop(frontier, 0x31cfe0);
     if (rank >= 3) {
       if (gh_game_mt_next_0030f348(&random, &draw))
         return stop(frontier, 0x31d000);
@@ -12159,35 +12195,13 @@ static gh_actor_motion_status em56_live_square(gh_enemy202_hit_call *call, gh_en
       (word(body->bytes+0x4c)!=3&&word(body->bytes+0x4c)!=4) ||
       word(p+0x17b4)!=word(body->bytes+0x4c) || word(p+0x17ac)!=half(p+0x54a)+word(p+0x17b4))
     return stop(frontier, 0x20d398);
-  const int boosted = word(player->bytes + 0x5fc) != 0;
-  const int heat = enemy->entry.b.init->heat[0x10] != 0;
-  const int second = (status & 0x04000000u) != 0;
-  uint32_t draw;
-  if (!boosted && resist <= 0 && face <= 1.5707964f && !(word(p + 0x16d0) & 0x800000u) &&
-      (second || !heat) && (word(p + 0x2f4) & 0xffffu) != 0x7000u) {
-    /* 20D50C sets the variant. 20D8C4 also sets s1 even when
-         * 20D8E0 falls through, so 20D918 cannot clear that value. */
-    if (second) {
-      if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
-        return stop(frontier, 0x31d000);
-      if (gh_frame_unit_bits_0030f518_word(draw) < 0x3e19999au) {
-        put(p + 0x2f4, 0xa00u);
-        call->phase = 5;
-        return GH_ACTOR_MOTION_OK;
-      }
-    }
-    if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
-      return stop(frontier, 0x31cfe0);
-    if (second || !(draw & 3u)) {
-      counter_mode(p, 0x70, 1);
-      p[0x2f7] = 1;
-      call->phase = 5;
-      return GH_ACTOR_MOTION_OK;
-    }
-  }
   int selected;
-  gh_actor_motion_status result = original_cd00_step(call, &enemy->entry, player, 7, rank,
+  gh_actor_motion_status result = original_d398_step(call, &enemy->entry, player, 7, rank,
                                                      &enemy->entry.b.init->random, &selected, frontier);
+  if (result || selected)
+    return result;
+  result = original_cd00_step(call, &enemy->entry, player, 7, rank, &enemy->entry.b.init->random, &selected,
+                              frontier);
   if (result || selected)
     return result;
   result = original_d140_step(call, enemy, body, player, rank, &selected, frontier);
@@ -12819,17 +12833,11 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
       const float face = number(p + 0x760), resistance = number(p + 0x17cc), rate = number(p + 0x5a8);
       if (!isfinite(face) || !isfinite(resistance) || !isfinite(rate))
         return stop(frontier, 0x20d398);
-      if (rank >= 2 && resistance <= 0 && face <= 1.5707964f) {
-        uint32_t draw;
-        if (gh_game_mt_next_0030f348(&entry->b.init->random, &draw))
-          return stop(frontier, 0x31d000);
-        if (gh_frame_unit_bits_0030f518_word(draw) < 0x3e4ccccdu) {
-          counter_mode(p, 0x12, 0);
-          p[0x2f7] = 1;
-          call->phase = 5;
-          return GH_ACTOR_MOTION_OK;
-        }
-      }
+      int selected;
+      const gh_actor_motion_status dodge =
+          original_take_probes(call, entry, player, effect, rank, &selected, frontier);
+      if (dodge || selected)
+        return dodge;
       call->phase = TRANSFORM_WAIT19_PROBES;
     }
     if (call->phase == TRANSFORM_WAIT19_PROBES) {
@@ -12852,21 +12860,12 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
       return GH_ACTOR_MOTION_OK;
     }
     if(call->phase==DEVIL_DIRECT_COUNTER&&triangle){
-        /* CAC8 mode1 draws before its Give12 kind rejection. */
-        if(p[0x17bc]==1){uint32_t draw;if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31cfe0);}
-        /* 432304 -> 20D51C. Selector zero with 17B9=3 probes a
-         * unit float at 20D5D0 before CD00. 20D64C refunds the hit
-         * and keeps the three-frame cooldown for own220. */
-        if((rank==2||(rank>=3&&entry->request.dependency_kind==0x221&&!entry->b.init->heat[0x10]))&&
-           !(half(p+0x3ac)&0x100u)&&number(p+0x760)<=1.5707964f&&number(p+0x17cc)<=0){
-            uint32_t draw;
-            if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31d000);
-            if(gh_frame_unit_bits_0030f518_word(draw)<0x3e4ccccdu){
-                counter_mode(p,0x12,0);p[0x2f7]=1;call->phase=5;
-                return GH_ACTOR_MOTION_OK;
-            }
-        }
-        call->phase=18;
+      int selected;
+      const gh_actor_motion_status probe =
+          original_take_probes(call, entry, player, effect, rank, &selected, frontier);
+      if (probe || selected)
+        return probe;
+      call->phase = 18;
     }
     if(call->phase==DEVIL_DIRECT_COUNTER||call->phase==18){
         if(call->phase==DEVIL_DIRECT_COUNTER&&(p[0x17bc]||p[0x17ba]||p[0x17bb]!=1||
@@ -15388,11 +15387,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 (wave4?(status&0x01401400u)!=0:!(ordinary||registered_standing||default_activation)))
                 return guarded_damage_stop(frontier,0x20bce8,"heat_standing_reaction",__func__,
                     __LINE__,call,&enemy->entry,body,source,player,rank);
-            if(p[0x17bc]==1){
-                uint32_t random;
-                if(gh_game_mt_next_0030f348(&body->state->random,&random))
-                    return stop(frontier,0x31cfe0);
-            }
+            int cac8_selected;
+            gh_actor_motion_status cac8_status =
+                original_cac8_step(call, &enemy->entry, player, effect, rank, 0, &body->state->random,
+                                   &cac8_selected, frontier);
+            if (cac8_status || cac8_selected)
+              return cac8_status;
             p[0x2f4]=1;
             p[0x2f5]=1;
             p[0x2f6]=p[0x2f7]=0;
@@ -16066,30 +16066,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return guarded_damage_stop(frontier,0x20cd00,"counter_selector_rank",__func__,
                 __LINE__,call,&enemy->entry,body,source,player,rank);
         }
-        /* Selector 2 validates the east EM27 row without the selector 1 draw. */
-        if ((hit_probe_selector || (boss_strike&&triangle) || card_triangle || (triangle&&r105_pressure)) && !side_em0f) {
-            gh_game_mt mt=body->state->random;
-            uint32_t probe_random;
-            /* A balcony fighter retains the EM00 spawn request after its
-             * EM27 exchange. CAC8 draws at CB18 for selector one only.
-             * D7A8 then uses its own roll and CD00 runs once below. */
-            const int exchanged=balcony_strike&&triangle&&p[0x17bc]==2;
-            if (hit_probe_selector&&!exchanged&&gh_game_mt_next_0030f348(&mt, &probe_random))
-                return stop(frontier, 0x31cfe0);
-            /* 432320 -> D51C uses the same selector-one D398 draw
-             * for Give19. 432044 -> CE78 with 17B9 zero skips CD00. */
-            if(triangle||attached19||md0_combo19||opening_skill){
-                uint32_t pc=0;
-                const unsigned counter=triangle_counter(p,player,body->state,rank,&mt,&pc);
-                if(pc)return stop(frontier,pc);
-                if(counter){
-                    body->state->random=mt;
-                    counter_mode(p,counter,counter==0x70);
-                    call->phase=5;
-                    return GH_ACTOR_MOTION_OK;
-                }
-            }
-            body->state->random=mt;
+        {
+          int selected;
+          const gh_actor_motion_status probe =
+              original_take_probes(call, &enemy->entry, player, effect, rank, &selected, frontier);
+          if (probe || selected)
+            return probe;
         }
         /* Give22 consumes CAC8 only with selector one. 4322C0 and 431EB0
          * select the D398/CD00 returns. D140 rejects it before the
