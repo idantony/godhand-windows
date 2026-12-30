@@ -269,10 +269,9 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
  const int ev6b_ring = current->creator == effects && !current->actor && !current->selector &&
                        !current->model && !current->part &&
                        gh_effect_ev6b_world_ring_bound(effects, profile, w(p + 0x110), current->record);
- const int ev4a_ring=current->creator==effects&&!current->actor&&!current->selector&&
-   !current->model&&!current->part&&
-   gh_effect_ev4a_world_row_bound(effects,profile,w(p+0x110),current->record);
- const int ev32_free=gh_effect_ev32_free_class2_bound(effects,current);
+ const int free_radial = ((uint16_t)profile == 6 && gh_effect_event_free_radial_is_bound(effects, current)) ||
+                         ((uint16_t)profile == 3 &&
+                          gh_effect_ambient_radial_row_is_bound(effects, profile >> 16, current->record));
  const int r704_ring=gh_effect_r704_split_class2_emitter_bound(effects,current);
  const int r700_ring=room==0x700&&!current->actor&&!current->selector&&!current->model&&!current->part&&
      w(p+0x110)==UINT32_MAX&&(profile&0xffffu)==1&&gh_effect_r700_tower_ring(effects,current->record,profile>>16);
@@ -291,27 +290,22 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
   if(gh_actor_matrix_product_00147548(parent,inverse,event_parent,s->b.policy,&frontier))return fail(s,frontier?frontier:0x147548,GH_EFFECT_UNSUPPORTED);
  }
 
- const int ambient_radial=(profile&0xffffu)==3&&
-    gh_effect_ambient_radial_row_is_bound(effects,profile>>16,current->record);
- const int small=w(p+0x18c)==3&&
-    ((room==0x404&&(r[0xbc]==6||r[0xbc]==8))||
-     (room==0x406&&(r[0xbc]==4||r[0xbc]==7||r[0xbc]==8))||
-     ((room==0x402||room==0x407)&&r[0xbc]==5)||(room==0x408&&(r[0xbc]==5||r[0xbc]==8)))&&
-    gh_effect_ambient_row_is_bound(effects,0,current->record);
- const int r506_ring=room==0x506&&w(p+0x18c)==0x10003&&w(r+0xbc)==0xff030cu&&
-    w(r+0x248)==0x3fcccccdu&&gh_effect_ambient_row_is_bound(effects,1,current->record);
  /* Configuration provenance survives the native actor borrow. Live radial
   * parent-matrix normalization above remains exclusive to live owners. */
  const int retired_radial = gh_effect_event_retired_radial_emitter_is_bound(effects, current);
  const int radial_configuration = event_radial || retired_radial;
- if ((!burst && !radial_configuration && !r704_ring &&
+ /* A free SSD/event ring must retain its source before any clock or RNG
+  * advances. Counts within the ordinary combat range confer no authority. */
+ if ((((uint16_t)profile == 3 || (uint16_t)profile == 6) && !radial_configuration && !free_radial &&
+      !ev6b_ring) ||
+     (!burst && !radial_configuration && !r704_ring &&
       (current->actor || current->selector || current->part || current->model)) ||
      (p[0x254] && !(ev6b_ring && p[0x254] == 2)) || r[0x128] != 2 ||
      (!ev6b_ring && !radial_configuration && !r704_ring && r[0x133] != 0) || r[0x137] ||
-     (!room_free_radial && !ev6b_ring && !r506_ring && !radial_configuration && !r704_ring &&
+     (!room_free_radial && !ev6b_ring && !free_radial && !radial_configuration && !r704_ring &&
       r[0xbd] > 1) ||
-     (!ev4a_ring && !ev6b_ring && !radial_configuration && !r704_ring && !small && !ambient_radial && r[0xbc] < 9) ||
-     (!ambient_radial && !ev32_free && !r700_ring && !r702_ring && r[0xbc] > 16 &&
+     (!free_radial && !ev6b_ring && !radial_configuration && !r704_ring && r[0xbc] < 9) ||
+     (!free_radial && !r700_ring && !r702_ring && r[0xbc] > 16 &&
       !(radial_configuration && profile == 0x120006u && w(r + 0xbc) == 0x612u && r[0x133] == 0x1a)) ||
      w(r + 0x258) || ((w(r) & 0x10000u) && !radial_configuration) || w(r + 0x1c0) != 0x3f800000u ||
      w(r + 0x1c4) || w(r + 0x1c8) || w(r + 0x1cc) || w(p + 0x11c) || w(p + 0x120) || w(p + 0x124) ||

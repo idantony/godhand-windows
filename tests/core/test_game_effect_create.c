@@ -210,8 +210,8 @@ static void test_ev32_free_effects(gh_disc *disc,const void *core,size_t core_si
  gh_bundle bundle;C(!gh_bundle_open(room,room_size,&bundle));
  const size_t eff=w(event+0x1c),end=w(event+0x20);
  C(eff<end&&end<=event_size&&end-eff==0x4cc20);
- const unsigned cuts[]={2,4},rows[]={3,21},counts[]={7,22};
- for(unsigned which=0;which<2;which++){
+ const unsigned cuts[]={2,4,4},rows[]={3,21,21},counts[]={7,22,22};
+ for(unsigned which=0;which<3;which++){
   uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
   gh_game_effects *effects=calloc(1,sizeof(*effects));
   gh_game_init_state *init=calloc(1,sizeof(*init));
@@ -222,7 +222,16 @@ static void test_ev32_free_effects(gh_disc *disc,const void *core,size_t core_si
   C(w(est.bytes+4)==counts[which]);
   const uint8_t *row=est.bytes+16+rows[which]*0x2f0;
   C(row[0xbe]==0xff&&!w(row+0x2a0)&&row[0x128]==(which?2:0)&&row[0x133]==(which?0:0x1a));
-  gh_boot_work work={.room=0x806};put((uint8_t *)&work+0x574,0x3f800000);
+  /* Keep the mounted EST in the third pass. Exercise a different host
+   * room, a smaller burst and delayed timing outside the authored examples. */
+  if (which == 2) {
+    uint8_t *variant = (uint8_t *)row;
+    variant[0xbc] = 3;
+    put(variant + 0xc0, 0x00050004u);
+    put(variant + 0x248, 0xbf000000u);
+  }
+  gh_boot_work work = {.room = which == 2 ? 0x100 : 0x806};
+  put((uint8_t *)&work + 0x574, 0x3f800000);
   put((uint8_t *)&work+0x5e4,0x40);
   gh_game_mt_seed_0030f2b0(&init->random,123);
   gh_effects_frame_globals globals={0};gh_camera_envelope envelope={0};
@@ -242,10 +251,40 @@ static void test_ev32_free_effects(gh_disc *disc,const void *core,size_t core_si
   C(source.initialized&&source.record.bytes==row&&!source.actor&&!source.model&&!source.part&&!source.selector);
   C(w(source.payload+0x18c)==(cuts[which]<<16|6u));
   if(which){
-   C(row[0xbc]==25&&w(source.payload+0xf0)==0x44fc98);
-   C(gh_effect_ev32_free_class2_bound(effects,&source));
+   C(row[0xbc]==(which == 2 ? 3 : 25)&&w(source.payload+0xf0)==0x44fc98);
+   C(gh_effect_event_free_radial_is_bound(effects,&source));
    gh_effect_emitter_view stale=source;stale.serial++;
-   C(!gh_effect_ev32_free_class2_bound(effects,&stale));
+   C(!gh_effect_event_free_radial_is_bound(effects, &stale));
+   stale = source;
+   stale.creator_identity++;
+   C(!gh_effect_event_free_radial_is_bound(effects, &stale));
+   uint8_t copied[0x2f0];
+   memcpy(copied, row, sizeof(copied));
+   stale = source;
+   stale.record.bytes = copied;
+   C(!gh_effect_event_free_radial_is_bound(effects, &stale));
+   if (which == 2) {
+     const unsigned offsets[] = {0, 0xbc, 0xbe, 0xc0, 0x128, 0x130, 0x134, 0x248, 0x24c, 0x2a0};
+     const uint32_t invalid[] = {0,           0x00ff00ffu, 0,           0x00040005u, 0,
+                                 0x14000001u, 0x10000u,    0x7f800000u, 0x3f800000u, 0x6000000u};
+     for (unsigned i = 0; i < sizeof(offsets) / sizeof(*offsets); ++i) {
+       uint8_t *field = (uint8_t *)row + offsets[i];
+       uint32_t saved = w(field);
+       put(field, invalid[i]);
+       C(!gh_effect_event_free_radial_is_bound(effects, &source));
+       put(field, saved);
+     }
+     uint8_t *group = (uint8_t *)est.bytes;
+     put(group + 4, counts[which] - 1);
+     C(!gh_effect_event_free_radial_is_bound(effects, &source));
+     put(group + 4, UINT32_MAX);
+     C(!gh_effect_event_free_radial_is_bound(effects, &source));
+     put(group + 4, counts[which]);
+     effects->event_registered_41c = 0;
+     C(!gh_effect_event_free_radial_is_bound(effects, &source));
+     effects->event_registered_41c = 1;
+     C(gh_effect_event_free_radial_is_bound(effects, &source));
+   }
    uint32_t clock=0;gh_game_scene_aux profile={0};
    const gh_effects_frame_bindings bindings={.storage=storage,.work=&work,.init=init,
     .globals=&globals,.profile=&profile,.clock=ev32_test_clock,.clock_context=&clock,
@@ -254,6 +293,11 @@ static void test_ev32_free_effects(gh_disc *disc,const void *core,size_t core_si
    C(!gh_game_effects_frame_update_0030f228(&frame,&bindings));
    /* The first update advances the emitter clock to zero. */
    C(!w(source.payload+0x180));
+   for (unsigned tick = 0; tick < row[0xc0]; ++tick) {
+     C(!gh_game_effects_frame_update_0030f228(&frame, &bindings));
+     for (unsigned bank = 0; bank < 32; bank++)
+       C(!w(esp + 0x100000 + 4 * bank));
+   }
    for(unsigned bank=0;bank<32;bank++)C(!w(esp+0x100000+4*bank));
    C(!gh_game_effects_frame_update_0030f228(&frame,&bindings));
    unsigned children=0;
@@ -262,8 +306,23 @@ static void test_ev32_free_effects(gh_disc *disc,const void *core,size_t core_si
     C(child.initialized&&child.type==0&&child.record.bytes==row&&child.emitter_serial==source.serial);
     children++;
    }
-   C(children==25); /* 3041B8 emits the entire authored burst. */
+   C(children==row[0xbc]); /* 3041B8 emits the entire burst. */
    C(!gh_game_effects_frame_update_0030f228(&frame,&bindings));
+   /* EV32's ESP00 lifetime is -1. The emitter finishes first and
+    * EventEffect::Quit sweeps the independent children by bank. */
+   for (unsigned tick = 0; tick < 8 && (w(emit + 0x26000) & 0x80000000u); ++tick)
+     C(!gh_game_effects_frame_update_0030f228(&frame, &bindings));
+   C(!(w(emit + 0x26000) & 0x80000000u) && w(esp + 0x100000));
+   unsigned cursor = 0;
+   const gh_game_mt before = init->random;
+   C(!gh_game_effect_sweep_003062a8(&storage, &cursor, 0, 6, 0, &pc));
+   C(!gh_game_effect_sweep_003062a8(&storage, &cursor, 0, 6, 0, &pc));
+   C(!memcmp(&before, &init->random, sizeof(before)));
+   for (unsigned tick = 0; tick < 3; ++tick)
+     C(!gh_game_effects_frame_update_0030f228(&frame, &bindings));
+   for (unsigned bank = 0; bank < 32; bank++)
+     C(!w(esp + 0x100000 + 4 * bank));
+   C(!gh_effect_event_free_radial_is_bound(effects, &source));
   }else{
    C(w(row+4)==0xa00000);
    const gh_esp_create_bindings bindings={.storage=storage,.work=&work,.random=&init->random,
@@ -282,7 +341,7 @@ static void test_ev32_free_effects(gh_disc *disc,const void *core,size_t core_si
   free(init);free(effects);free(emit);free(esp);
  }
  free(room);free(event);
- puts("PASS EV32 ESP1A radial movement and copy rejection, class 2 burst of 25 and stale serial rejection");
+ puts("PASS EV32 ESP1A radial movement and copy rejection, class 2 bursts of 25 and 3, delayed emission, stale source rejection and recycling");
 }
 
 static void test_r102_charge_sequence_owner(void)
