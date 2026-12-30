@@ -27,6 +27,13 @@ This tests the hit and its continuation, without establishing room clearance.
 第 4,294 次更新时目标生命值从 16 降至 12。后续空输入跑到第 5,200 次更新，
 没有再遇到未实现的操作。玩家阵亡，这段记录只验证了受击和后续流程。
 
+With the same controller continuing after that hit, the next independent
+CPU replay matched all 6,337 inputs and states. Two enemies fell and a third
+had 47 HP left when the player died. The test does not establish room clearance.
+
+让测试手柄在这次命中后继续操作，独立 CPU 回放的 6,337 次输入和状态全部吻合。
+两名敌人倒下，第三名敌人剩 47 点生命时玩家阵亡。尚未验证这个房间能正常打通。
+
 <a id="ordinary-combat"></a>
 ## Ordinary input in the opening fight / 开场普通手柄战斗
 
@@ -70,6 +77,31 @@ CPU 测试先重放前 3,690 次窗口输入，再由测试工具根据场上敌
 
 <a id="movement-dispatch"></a>
 ## Enemy movement / 敌人移动
+
+- Slow walking reads the 125 entries of the original table at 4352E0.
+  They lead to 21 handlers. The test compares the 19 simple handlers
+  with directory loads in the user's executable. Two more choose a
+  sequence or request a voice cue. A linked companion still needs its
+  own actor when the link is active.
+- An R100 enemy outside the former placement list now starts a slow
+  walk. A test pauses the release of the previous animation, rejects
+  changes to the facing, sequence or equipment, then completes the
+  release. The walk timer consumes one random draw across retries.
+  Unarmed walk, approach and chase share a check at the new bind. Both
+  facings reject a mismatched event sequence or a wrong blend duration.
+- The wall check uses the hit surface. If it misses, the next check
+  uses the current scene's jump data. For EM11 the retreat decision
+  comes first and compares horizontal distance to two destinations.
+
+- 慢行读取原版 4352E0 表。125 个表项指向 21 种处理逻辑，其中 19 种直接读取
+  动画和事件序列的目录。测试逐项核对了用户程序里的读取指令。另外两种涉及
+  序列选择或语音。需要联动随从时，仍缺独立的随从角色。
+- R100 中一个原先不在名单里的敌人现在能开始慢行。测试暂停旧动画的释放，
+  分别检查镜像、事件序列和武器归属错误都会被拒绝，恢复后慢行计时只消耗
+  一次随机数。空手慢行、接近和追赶共用一套新动作检查，两个朝向都拒绝
+  错配的事件序列和错误的动画混合时长。
+- 墙面检测按碰撞表面属性判断，未命中后读取当前场景的跳跃数据。EM11 会先
+  判断是否撤退，选择目的地时比较两个候选点与玩家的水平距离。
 
 - In the R104 test, the enemy finishes action 66, chooses action 13 and
   starts walking on its next update through the original method table.

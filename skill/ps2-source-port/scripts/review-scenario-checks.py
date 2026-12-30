@@ -167,6 +167,31 @@ def ranked_functions(sources, fields, offsets, locals=()):
             yield direct + len(calls), direct, len(calls), rooms, path, line, name
 
 
+def function_delta(path, before, after, fields, offsets, locals=()):
+    """Compare lexical sites by function. Keep both sides of a move visible.
+
+    Combine same-name conditional definitions within a file. Source locations
+    are deliberately excluded from identity so inserting lines creates no churn.
+    """
+    def sites(source):
+        table = collections.defaultdict(collections.Counter)
+        for _, _, name, body in function_bodies([(path, source)]):
+            table[name].update(key for key, _ in checks(body, fields, offsets, locals))
+            table[name].update(m["name"] for m in ROOM_CALL.finditer(body))
+        return table
+
+    def counts(counter):
+        calls = sum(n for key, n in counter.items() if isinstance(key, str))
+        return sum(counter.values()) - calls, calls
+
+    old, new = sites(before), sites(after)
+    for name in sorted(old.keys() | new.keys()):
+        left, right = old[name], new[name]
+        plus, minus = sum((right - left).values()), sum((left - right).values())
+        if plus or minus:
+            yield plus, minus, path, name, counts(left), counts(right)
+
+
 # Use functions named by the recovered address. A lexical match is
 # evidence to read both callers, never proof that their arguments agree.
 RECOVERED_CALL = re.compile(r"\b([A-Za-z_]\w*_[0-9a-fA-F]{8})\s*\(")
@@ -222,6 +247,8 @@ def main():
                         help="rank repeated sequences of address-named calls across functions")
     parser.add_argument("--room-callers", action="store_true",
                         help="rank callers by distinct room prefixes in helper names (r123_name)")
+    parser.add_argument("--function-delta", action="store_true",
+                        help="diff direct checks and room-named calls per function")
     parser.add_argument("--top", type=int, default=12, help="maximum rows in the inventory")
     parser.add_argument("--path", action="append", help="Git path filter, repeatable (default src)")
     parser.add_argument("--field", action="append", help="member name (default room and entry_number)")
@@ -231,6 +258,9 @@ def main():
     fields = set(args.field or ("room", "entry_number"))
     offsets = set(args.offset or ())
     locals = set(args.local or ())
+    if args.function_delta and (args.functions or args.inventory or args.room_callers
+                                or args.shared_calls or args.top < 1):
+        parser.error("--function-delta needs a positive limit and no inventory ranking")
     if args.functions and (args.inventory or args.room_callers):
         parser.error("--functions takes one revision and uses its own ranking")
     if args.shared_calls and (args.functions or args.inventory or args.room_callers or args.head or args.top < 1):
@@ -277,17 +307,28 @@ def main():
     diff = git("diff", "--no-ext-diff", "--no-renames", "--name-status", "-z", base, head, "--",
                *(args.path or ["src"])).decode("utf-8").split("\0")
     added = removed = 0
+    rows = []
     for status, path in zip(diff[::2], diff[1::2]):
         if PurePosixPath(path).suffix not in EXTENSIONS:
             continue
         before = "" if status == "A" else git("show", f"{base}:{path}").decode(errors="replace")
         after = "" if status == "D" else git("show", f"{head}:{path}").decode(errors="replace")
+        if args.function_delta:
+            rows.extend(function_delta(path, before, after, fields, offsets, locals))
+            continue
         for (name, op, value), count, lines in changes(before, after, fields, offsets, locals):
             added += max(count, 0)
             removed += max(-count, 0)
             if count > 0:
                 sites = ",".join(map(str, lines))
                 print(f"{path} +{count} {name} {op} {value:#x} (matching lines {sites})")
+    if args.function_delta:
+        print(f"{base[:12]}..{head[:12]}  functions changed {len(rows)}")
+        print("   added removed    direct     calls  file and function")
+        for plus, minus, path, name, old, new in sorted(
+                rows, key=lambda r: (-(r[0] + r[1]), -r[0], r[2], r[3]))[:args.top]:
+            print(f"{plus:8d}{minus:8d} {old[0]:4d}->{new[0]:<4d} {old[1]:4d}->{new[1]:<4d} {path} {name}")
+        return
     print(f"Direct literal checks added {added}, removed {removed}")
 
 

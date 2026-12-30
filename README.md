@@ -17,13 +17,14 @@ The native Windows renderer also shows the R605 and R704 introductions.
 ### Current status
 
 - **Opening combat** · A test controller uses the live enemy roster and
-  ordinary pad input. A separate native replay matched all 5,929 updates
-  through two enemy defeats and the player's death. The game now shares
+  ordinary pad input. Separate native replays matched 5,929 and 6,337
+  updates. Both saw two enemies fall before the player died. The game now shares
   the capture animation and hit checks across two enemy models. Counter
   selection uses the original hit and rank conditions across encounters.
   [Combat checks and limits](docs/PROGRESS.md#ordinary-combat)
 - **Enemy movement** · Six destination modes share three original tables.
-  A separate table selects the approach animation. Three more select
+  Slow walking and approaching the player use separate tables and share
+  animation binding, turning and retry logic. Three more tables select
   idle and both turns. Attack selection uses the animation that played,
   even when the next action has already changed. A right-hand weapon
   can replace the animation and its event sequence together. A shield in
@@ -130,11 +131,12 @@ Windows 图形版也已显示 R605、R704 的登场过场。
 
 ### 当前进度
 
-- **开场战斗** · 测试工具根据场上敌人生成普通手柄输入。独立原生回放的
-  5,929 次更新完全一致，期间两名敌人倒下，随后玩家阵亡。
+- **开场战斗** · 测试工具根据场上敌人生成普通手柄输入。两段独立原生回放
+  分别核对了 5,929 和 6,337 次更新。两次都是两名敌人倒下，随后玩家阵亡。
   两种敌人模型已共用抓取动画与命中判断。反击选择共用原版的命中和等级条件。
   [战斗验证与边界](docs/PROGRESS.md#ordinary-combat)
-- **敌人移动** · 六种目的地移动模式共用三张原版表。接近玩家的动作有独立的表，
+- **敌人移动** · 六种目的地移动模式共用三张原版表。
+  慢行和接近玩家各有一张表，共用动画绑定、转向与中断恢复逻辑。
   另三张表选择待机与左右转身。
   即使下一动作已经改变，选招仍依据实际播放的动画。右手武器会同时替换动画和
   事件序列，左手盾牌保留原配对。

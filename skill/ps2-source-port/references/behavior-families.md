@@ -5,12 +5,43 @@ published input, current owner, resource generation and the last completed
 motion call. Keep room and placement in the receipt so the run is reproducible.
 Check whether the original function reads either value before using it in code.
 
+After a change, compare the previous and current functions in the affected files.
+
+    python -B scripts/review-scenario-checks.py HEAD~1 HEAD --function-delta --local room --local stamp --offset 0x640
+
+Read the added and removed sites together. A new room helper in another
+function can hide the same list. The two arrows show literal checks and
+calls to room-named helpers separately. Replacing one helper with another
+counts as an addition and a removal even when the totals stay equal.
+These are lexical review hints. Verify the original dispatch and run a
+registered actor outside the old list before claiming broader behavior.
+
 To prioritize the next routine, run
 `python scripts/review-scenario-checks.py HEAD --functions --local room --local stamp --offset 0x640`
 using the script under this skill. This single-revision ranking shows direct
 comparisons, calls to room-named helpers and how many different room prefixes
 they use. Read the original branch before merging any paths. An original
 scene script can legitimately depend on location.
+
+## Check the binding once at each boundary
+
+A movement routine can change the action before it replaces the clip.
+At entry, check that the old animation belongs to this actor. During
+release, match the pending invocation and its selected sequence. At the
+new bind, check the actual motion and sequence together against the
+original directory. Before the decision that follows movement, require a
+completed sample. A successful bind alone does not prove an update ran.
+
+Test both mirrors. A permissive zero-flag path can otherwise accept a walk
+motion with an idle sequence. When constructing a test, issue the old idle
+while the actor is still idle, then change the action. Keep the negative
+case where a new walk is requested with that old sequence. A phase-zero
+check must not invalidate an already playing clip during a later phase.
+
+Read the caller and the callee before deciding two paths differ. In this
+port, the slow walk supplies an angular step at 21342C. Its shared callee
+scales that step at 2A74B0. Comparing the two callers alone once left an
+enemy type turning without the global speed multiplier.
 
 ## Keep the controller outside the game
 

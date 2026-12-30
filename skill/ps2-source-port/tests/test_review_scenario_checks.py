@@ -86,6 +86,37 @@ int four(void) { return info.entry_number == 9; }"""
         self.assertIn("motion.c:1 two", output.getvalue())
         self.assertNotIn("one", output.getvalue())
 
+    def test_function_delta_tracks_moves_repeats_and_equal_count_replacements(self):
+        compare = runpy.run_path(str(SCRIPT))["function_delta"]
+        old = ("int walk(){r001_start(); r001_start(); if(room==1) go();}"
+               "int same(){if (a.room==1) ok();} int turn(){r102_test();}")
+        new = ("/* r103_skip(); */\nint walk(){go();}"
+               "int helper(){r001_start();} int same(){if (a.room==0x1) ok();}"
+               "int turn(){r101_test();}")
+        self.assertEqual(list(compare("a.c", old, new, {"room"}, set(), {"room"})), [
+            (1, 0, "a.c", "helper", (0, 0), (0, 1)),
+            (1, 1, "a.c", "turn", (0, 1), (0, 1)),
+            (0, 3, "a.c", "walk", (1, 2), (0, 0)),
+        ])
+
+    def test_function_delta_cli_includes_added_and_removed_files(self):
+        ns = runpy.run_path(str(SCRIPT))
+        def git(op, *args):
+            if op == "rev-parse":
+                return b"0123456789abcdef"
+            if op == "diff":
+                return b"D\0old.inc\0A\0new.c\0"
+            self.assertEqual(op, "show")
+            return b"int run(){r002_now();}" if args[-1].endswith("new.c") else b"int old(){r003_old();}"
+        output = io.StringIO()
+        with mock.patch.dict(ns["main"].__globals__, {"git": git}), \
+             mock.patch.object(sys, "argv", [str(SCRIPT), "HEAD~1", "HEAD", "--function-delta"]), \
+             contextlib.redirect_stdout(output):
+            ns["main"]()
+        self.assertIn("functions changed 2", output.getvalue())
+        self.assertIn("old.inc old", output.getvalue())
+        self.assertIn("new.c run", output.getvalue())
+
     def diff(self, before, after):
         return list(changes(before, after, {"room", "entry_number"}, {0x640}))
 
