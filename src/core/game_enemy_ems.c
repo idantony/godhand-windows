@@ -3,6 +3,7 @@
 #include "game_actor_motion_arena_boss.h"
 #include "game_actor_motion_r806_counter70.h"
 #include "game_enemy_ems.h"
+#include "game_enemy_route_fields.h"
 #include "game_actor_motion_r200_grab.h"
 #include "game_actor_motion_r200_em00_grab.h"
 #include "game_actor_motion_r506_grab.h"
@@ -2402,18 +2403,7 @@ static gh_actor_motion_status set_enemy_goto(const gh_title_player_view *view,
     int16_t hp;
     memcpy(&hp,bytes+0x54a,2);
     if(hp<=0||view->original_kind4ac!=0x42c7f0)return GH_ACTOR_MOTION_OK;
-    memmove(bytes+0x16b0,destination,12);
-    memcpy(bytes+0x16c0,&timer,4);
-    memcpy(bytes+0x16c4,&mode,4);
-    if(immediate)memcpy(bytes+0x2f4,(const uint8_t[]){0,0x13,0,0},4);
-    if (mode == 0xf) {
-      /*26E9E4 ->273D28(0), then both original HP halfwords become1.
-         * This is the alpha selector1868, not the displayed opacity24C.*/
-      const uint16_t one = 1;
-      bytes[0x1868] = 0;
-      memcpy(bytes + 0x548, &one, 2);
-      memcpy(bytes + 0x54a, &one, 2);
-    }
+    gh_enemy_route_fields_0026e988(view,destination,mode,immediate,timer);
     if(object_word(bytes+0x738)){*frontier=0x1d0408;return GH_ACTOR_MOTION_UNSUPPORTED;}
     return GH_ACTOR_MOTION_OK;
 }

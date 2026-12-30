@@ -23,19 +23,6 @@ static unsigned r607_lighter_goto_row(const gh_enemy202_move *s, const uint8_t *
     return 0;
   return gh_enemy_timers_weapon_kind(s->runtime.timers) == 0x3b7 ? 0x4f4 : 0xc0;
 }
-static int r607_lighter_walk_wall_jump(const gh_enemy202_move *s, const uint8_t *p)
-{
-  /* A 213710 approach and a 218C48 scripted walk issue the same wall
-   * query after the live 4F4/C0 sample. Only the latter owns a goto timer. */
-  if (s->pending_ai_pc == 0x213710 && s->substate67_stage == 80 && word(p + 0x2f4) == 0x10600u)
-    return r607_lighter_wall_owner(s, p) && completed_registered_motion_call(s, 0, 10, 0) &&
-           bound_recovery_row(s, r607_lighter_goto_row(s, p));
-  const float timer = number(word(p + 0x16c0));
-  return s->pending_ai_pc == 0x218c48 && s->substate67_stage == 100 && word(p + 0x2f4) == 0x11300u &&
-         word(p + 0x16c4) == 2 && isfinite(timer) && timer > 0 && timer <= number(0x497423feu) &&
-         r607_lighter_wall_owner(s, p) && completed_registered_motion_call(s, 0, 10, 0) &&
-         bound_recovery_row(s, r607_lighter_goto_row(s, p));
-}
 
 /* R604225/204: real registered unarmed owner and its own file/epoch.
  * Original204 uses the common positive16C0 branch270668 and C0/C4 walk.
@@ -94,12 +81,6 @@ static int shield_wall_owner(const gh_enemy202_move *s, const uint8_t *p)
   return gh_enemy_entry_model_requests_weapon(s->runtime.motion->b.model, 0x366) &&
          gh_registered_equipment_owner(e, held, 0x366) &&
          gh_registered_equipment_resource(held->weapon, &resource);
-}
-static int shield_walk_wall_jump(const gh_enemy202_move *s, const uint8_t *p)
-{
-  return s->pending_ai_pc == 0x218c48 && s->substate67_stage == 100 && word(p + 0x2f4) == 0x11300 &&
-         word(p + 0x16c4) == 2 && number(word(p + 0x16c0)) > 0 && shield_wall_owner(s, p) &&
-         completed_registered_motion_call(s, 0, 10, 0) && bound_recovery_row(s, 0x10c0);
 }
 static unsigned r206_jump74_row(const gh_enemy202_move *, const uint8_t *);
 static size_t airborne_wait_row(const gh_enemy202_move *, const uint8_t *);
@@ -241,12 +222,6 @@ static int wall_jump75_owner(const gh_enemy202_move *s, const uint8_t *p)
          bound_recovery_row(s, base + (p[0x2f6] == 3 ? 8 : 0));
 }
 
-static int r604_walk_wall_jump(const gh_enemy202_move*s,const uint8_t*p)
-{
- return s->pending_ai_pc==0x218c48&&s->substate67_stage==100&&word(p+0x2f4)==0x11300u&&
-  r604_mode2_walk_owner(s,p)&&number(word(p+0x16c0))>0&&
-  completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0xc0);
-}
 /* Original2405DC subtracts205;204 takes default240604:104/108,
  * then the default landing at240974:10C/110, both start0/mix3/flags0. */
 static int r604_jump75_owner(const gh_enemy202_move*s,const uint8_t*p)

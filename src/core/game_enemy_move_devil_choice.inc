@@ -482,7 +482,8 @@ gh_actor_motion_status gh_enemy_door_jump_0024bda0(gh_enemy202_move *s,const gh_
     if(ordered_abs(turn)>number(0x3f060a92))return GH_ACTOR_MOTION_OK;
 
     const gh_title_player_view *actor=&entry->object.view;
-    if(!s->scene_jump_at||!s->scene_jump_room.bytes||!position(actor,origin))
+    if(!gh_scene_at_owns_room(s->scene_jump_at,work->room,&s->scene_jump_room)||
+       !position(actor,origin))
         return stop(s,0x2c2b58,GH_ACTOR_MOTION_UNSUPPORTED);
     float yaw;
     int found;

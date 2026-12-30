@@ -1,4 +1,5 @@
 #include "game_enemy_em11_child.h"
+#include "registered_idle_route_fixture.inc"
 #include <stddef.h>
 static void verify_r605_em11_child(gh_disc *disc, const gh_enemy_actor_bindings *parent)
 {
@@ -232,6 +233,7 @@ static void verify_r605_em11_child(gh_disc *disc, const gh_enemy_actor_bindings 
         actor->motion.motion_offset == word(resource + 0xfbc) &&
         actor->motion.sequence_offset == word(resource + 0xfbc) && word(p + 0x2f4) == 0x100 &&
         word(p + 0x548));
+      check_idle_retreat(actor,elf,elf_bytes);
       const gh_game_mt stable = init->random;
       const size_t allocated = gh_heap_used(heap);
       const uint8_t stable_serial = serial;

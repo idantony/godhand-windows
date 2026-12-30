@@ -436,31 +436,6 @@ static int r500_em0e_follow_sample(const gh_enemy202_move *s, const uint8_t *p)
   return seq <= e->resource.file_extent && e->resource.file_extent - seq >= 0x20 &&
          completed_interval_sample(m, p, half(e->resource.bytes + seq + 0x12));
 }
-static int r500_em0e_approach_owner(const gh_enemy202_move *s, const uint8_t *p)
-{
-  const gh_enemy_entry *e = s && s->enemy ? &s->enemy->entry : NULL;
-  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
-  if (!e || !m || s->pending_ai_pc != 0x213710 || s->runtime.entry != e || m != &s->enemy->motion.motion ||
-      s->runtime.timers != &s->enemy->timers || e->object.view.bytes != p ||
-      !gh_r500_em0e_resource(&m->b) || !positive_hp(p) || !registered_own_motion_resource(s) ||
-      invalid_registered_motion_witness(s) || p[0x17c3] > 1 || p[0x2f7] || word(p + 0x6ec) ||
-      word(p + 0x6f0) || word(p + 0x738) || s->runtime.timers->held || s->runtime.timers->loose ||
-      gh_enemy_timers_room_weapon(s->runtime.timers))
-    return 0;
-  const unsigned mode = half(p + 0x2f4), dep = word(p + 0x564),
-                 row = gh_enemy_stride_row(dep,0x600);
-  if (mode == 0x600 && !p[0x2f6]) {
-    const gh_actor_motion_call *c = &s->substate67_motion;
-    if (c->active && !c->complete)
-      return s->substate67_stage == 72 &&
-             gh_actor_motion_matches_pending_enemy_call(e, c, m, row, row + 4, 0, 10, 2u * p[0x17c3], 1);
-    return 1;
-  }
-  return ((mode == 0x600 && p[0x2f6] == 1) ||
-          ((!mode||mode==0x800||mode==0x1300||mode==0x6c00||mode==0x8900)&&
-    s->substate67_stage>=78&&s->substate67_stage<=81)) &&
-         gh_r500_em0e_approach_row(m) != 0;
-}
 static int r501_deck_idle_choice(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->pending_ai_pc != 0x211c08 || s->substate67_stage != 46 || half(p + 0x2f4) ||
