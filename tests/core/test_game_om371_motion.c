@@ -33,6 +33,21 @@ static void check_motion(gh_disc*d,const uint8_t*elf,size_t en){
  gh_om_runtime_create create={0};gh_om_object*o=NULL;C(!gh_om_factory_create_0030fa98(&factory,&create,0x371,0xffff,&o)&&o&&!gh_om_factory_initialize_runtime_371(&factory,o)&&serial==1&&solids.unit_count==1);
  gh_om371_state*dog=(gh_om371_state*)o->initialization;C(gh_om371_registered_owner(&dog->common.model,NULL)==o&&!word(o->view.bytes+0x600));
  gh_scene_at_manager at={0};gh_at_native_unit area;C(!gh_scene_at_initialize_units_002c0f90(&at,&room,heap,0x305,1)&&!gh_scene_at_find_id_002c3118(&at,2,&area)&&area.bytes);float position[3]={0};C(!gh_scene_at_center_002c0e78(area,position));
+ float center[3] = {0};
+ C(!gh_scene_at_center_by_id_002c2a48(&at, 0x10002, center, GH_AT_REQUIRED));
+ C(!memcmp(center, position, sizeof(center)));
+ const float saved[3] = {7, 8, 9};
+ memcpy(center, saved, sizeof(center));
+ C(!gh_scene_at_center_by_id_002c2a48(&at, 0xfffe, center, GH_AT_OPTIONAL));
+ C(!memcmp(center, saved, sizeof(center)));
+ C(gh_scene_at_center_by_id_002c2a48(&at, 0xfffe, center, GH_AT_REQUIRED) == GH_AT_UNSUPPORTED);
+ C(!memcmp(center, saved, sizeof(center)));
+ const uint8_t active = area.bytes[0x34];
+ area.bytes[0x34] &= (uint8_t)~1u;
+ C(!gh_scene_at_center_by_id_002c2a48(&at, 2, center, GH_AT_REQUIRED) &&
+   !memcmp(center, saved, sizeof(center)));
+ area.bytes[0x34] = active;
+
  /* Authored position from the original Create648 caller, no actor-state bypass. */
  memcpy(o->view.alias_f0,position,12);memcpy(o->view.bytes+0x490,position,12);
  float rate=1;gh_om_frame_runtime runtime={.init=init,.canonical_rate=&rate,.solids=&solids,.scene_tables=&tables,.ik_globals=&ik};gh_om_frame_state frame={0};C(!gh_om_frame_bind_runtime(&frame,&runtime));const gh_object_move_request q={.handle=o->handle,.actor=o->view,.original_entry=0x1b1c78};
@@ -61,7 +76,20 @@ static void check_motion(gh_disc*d,const uint8_t*elf,size_t en){
   C(gh_om371_set_motion(o,&call,&motion,cases[(i+1)%4].method,&pc)==GH_ACTOR_MOTION_BUSY&&!memcmp(before,o->view.bytes,sizeof(before)));
  }
  C(run_distance>.05f&&!memcmp(&mt,&init->random,sizeof(mt)));
- uint8_t before[0x610];memcpy(before,o->view.bytes,sizeof(before));gh_actor_motion_call denied={0};C(gh_om371_set_motion(o,&denied,&motion,0x1b2050,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x1b2050&&!denied.active&&!memcmp(before,o->view.bytes,sizeof(before)));
+ /* 1B2050 uses a real sequence even in the room with the null Run SEQ.
+  * Reject the wrong column and an address inside the setter. */
+ const size_t clip = word(file + 0x4c), seq = word(file + 0x50);
+ C(gh_om371_motion_parameters(&motion, clip, seq, 0, 5, 0));
+ C(!gh_om371_motion_parameters(&motion, clip, SIZE_MAX, 0, 5, 0));
+ gh_actor_motion_call special = {0};
+ C(!gh_om371_set_motion(o, &special, &motion, 0x1b2050, &pc) && special.complete &&
+   dog->motion.motion.offset == clip && dog->motion.sequence_valid && dog->motion.sequence_offset == seq &&
+   (word(o->view.bytes + 0x600) & 8u));
+ uint8_t before[0x610];
+ memcpy(before, o->view.bytes, sizeof(before));
+ gh_actor_motion_call denied = {0};
+ C(gh_om371_set_motion(o, &denied, &motion, 0x1b2054, &pc) == GH_ACTOR_MOTION_UNSUPPORTED &&
+   pc == 0x1b2054 && !denied.active && !memcmp(before, o->view.bytes, sizeof(before)));
  o->resource.source.generation++;C(gh_om371_set_motion(o,&denied,&motion,0x1b1f58,&pc)==GH_ACTOR_MOTION_ARGUMENT&&!memcmp(before,o->view.bytes,sizeof(before)));o->resource.source.generation--;
  gh_actor_model foreign=dog->common.model;gh_actor_motion_bindings borrowed=motion;borrowed.model=&foreign;C(gh_om371_set_motion(o,&denied,&borrowed,0x1b1f58,&pc)==GH_ACTOR_MOTION_ARGUMENT);
  C(!gh_scene_at_quit_002c1270(&at,&pc));gh_collision_scroll_mutation scroll={0};gh_om300_retire_bindings retirement={.factory=&factory,.tables=&tables,.scroll=&scroll,.solids=&solids};gh_om300_full_retirement death={0};put(o->view.bytes+0x250,0xa0000002u);C(!gh_om_retire_0030f8b0(&death,&retirement,o->handle)&&death.stage==5&&gh_collision_solid_units_empty(&solids)&&!gh_om_factory_release_retired(&factory));

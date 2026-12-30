@@ -54,9 +54,18 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_size,uint32_t flag
   int returned=0;gh_scene_at_status at=gh_scene_at_step_native_002c1618(&s->scene_at,&s->scene_tables,&player,&work,NULL,&returned,&pc);if(at)fprintf(stderr,"actual AT center (%f,%f,%f) status%d pc%X areaFlags%X\n",center[0],center[1],center[2],at,pc,u32(area.bytes+0x50));C(!at&&(u32(area.bytes+0x50)&0x80000000u));
   w32((uint8_t*)&work+0x5e4,0x40000000u);
   for(unsigned i=0;i<5;i++)C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&!s->r408_task_frontier&&s->r408_task_stage==3&&running(s)==1);
+  /* This fixture constructs meshes/AT, not the original OM35F door.
+   * REL388 is now recovered: it must reach its actual first door callee. */
+  gh_om_object *missing_door = NULL;
+  C(!room_r206_find(s, "dor1", 0x35f, &missing_door, &pc) && !missing_door);
   w32((uint8_t*)&work+0x5e4,0);
-  C(!gh_tasks_run_matching_002d52a0(&s->scenario).status&&s->r408_task_frontier==0x388&&s->r408_task_stage==4&&!running(s));
-  C(gh_game_services_task_status(s,&pc)==GH_SCENE_STEP_UNSUPPORTED&&pc==0x388&&!strcmp(gh_game_services_frontier_module(s),"r408.rel"));
+  C(!gh_tasks_run_matching_002d52a0(&s->scenario).status && s->r408_task_frontier == 0x1bdda0 &&
+    s->r408_task_stage == 4 && !running(s));
+  C(gh_game_services_task_status(s, &pc) == GH_SCENE_STEP_UNSUPPORTED && pc == 0x1bdda0 &&
+    !gh_game_services_frontier_module(s));
+  C(!gh_tasks_run_matching_002d52a0(&s->scenario).status && s->r408_task_frontier == 0x1bdda0 &&
+    s->r408_task_stage == 4 && !running(s) && !memcmp(snapshot, save_bytes, sizeof(snapshot)) &&
+    !memcmp(&mt, &init->random, sizeof(mt)));
  }
  const gh_game_scene_exit_bindings eb={.scenario={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario},.scenario_threads=s->scenario_threads,.scenario_exit_ec=&s->scenario_exit};gh_game_scene_exit exit_state={0};
  C(!gh_game_scene_scenario_stop_002c3858(&exit_state,&eb)&&!running(s)&&!u32(s->scenario_scalar+0xec)&&s->scenario_exit.kind==GH_SCENE_HOOK_ABSENT);

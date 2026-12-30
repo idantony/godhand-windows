@@ -44,6 +44,11 @@ gh_scene_at_status gh_scene_at_type13_region_002c2568(gh_scene_at_manager *,
  const float point[3],float output[3],int *original_hit,uint32_t *frontier);
 /* Original area center wrapper leaves the destination unchanged when inactive. */
 gh_scene_at_status gh_scene_at_center_002c0e78(gh_at_native_unit,float destination[3]);
+/* A missing AT leaves the destination unchanged. Scripts that depend on
+ * the presence of the unit can require it explicitly. */
+typedef enum { GH_AT_OPTIONAL, GH_AT_REQUIRED } gh_at_presence;
+gh_scene_at_status gh_scene_at_center_by_id_002c2a48(gh_scene_at_manager *, uint32_t id,
+                                                     float destination[3], gh_at_presence);
 /* Register the two original post-arena message areas and take ownership
  * of their 0x138-byte room allocation on success. */
 gh_scene_at_status gh_scene_at_add_r001_message_002c2f90(gh_scene_at_manager *, gh_r207_allocation,

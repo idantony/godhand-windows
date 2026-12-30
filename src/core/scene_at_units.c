@@ -782,6 +782,25 @@ gh_scene_at_status gh_scene_at_center_002c0e78(gh_at_native_unit unit,float dest
  return GH_AT_OK;
 }
 
+/* 2C2A48 narrows the id before the manager walk. Unlike a missing
+ * unit, a disabled unit is still present. Its center call is a no-op. */
+gh_scene_at_status gh_scene_at_center_by_id_002c2a48(gh_scene_at_manager *manager, uint32_t id,
+                                                     float destination[3], gh_at_presence presence)
+{
+  if (!manager || !manager->ready || !destination ||
+      (presence != GH_AT_OPTIONAL && presence != GH_AT_REQUIRED))
+    return GH_AT_ARGUMENT;
+  gh_at_native_unit unit = {0};
+  if (manager->native_units) {
+    const gh_scene_at_status status = gh_scene_at_find_id_002c3118(manager, (uint16_t)id, &unit);
+    if (status)
+      return status;
+  }
+  if (!unit.bytes)
+    return presence == GH_AT_REQUIRED ? GH_AT_UNSUPPORTED : GH_AT_OK;
+  return gh_scene_at_center_002c0e78(unit, destination);
+}
+
 gh_scene_at_status gh_scene_at_find_id_002c3118(gh_scene_at_manager *manager,
  uint32_t id,gh_at_native_unit *unit)
 {

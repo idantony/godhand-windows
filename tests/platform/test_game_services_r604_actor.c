@@ -277,11 +277,25 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags,
   if(actor_move.death_effect_create.complete){const gh_effect_create_call*q=&actor_move.death_effect_create;C(q->request.bank==0x58&&q->request.index==2&&q->request.mode==-1&&q->request.selector==-1&&q->request.actor==&participant->view&&q->count==1&&q->configuration_death_part_zero==1);root_births++;}
  }
  unsigned active_draws=0;while(memcmp(&active_seed,&init->random,sizeof(active_seed))&&active_draws<32){uint32_t draw;C(!gh_game_mt_next_0030f348(&active_seed,&draw));active_draws++;}fprintf(stderr,"R604 ACTIVE draws%u\n",active_draws);fprintf(stderr,"R604 300-end state%X pos%.9g,%.9g,%.9g falls%u lands%u roots%u\n",u32(participant->view.bytes+0x2f4),*(float*)participant->view.alias_f0,*(float*)(participant->view.alias_f0+4),*(float*)(participant->view.alias_f0+8),fall_binds,land_binds,root_births);if(close_side||real_sound){fprintf(stderr,"R604 END side%d frame%u pc%X ai%X sub%u state%X draws%u near%d return%d idle%d turn%d creep%d retry%d turnretry%d\n",close_side,active_frames,actor_move.frontier,actor_move.pending_ai_pc,actor_move.substate67_stage,u32(participant->view.bytes+0x2f4),active_draws,near_placed,near_returned,idle_seen,idle_turn_seen,creep_seen,checked_idle_retry,checked_turn_retry);C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&fall_binds==1&&land_binds==1&&root_births==1&&checked_jump_receipt&&checked_landing_retry);
- if(close_side){C(near_placed&&near_returned&&idle_seen&&checked_idle_retry&&checked_turn_retry&&actor_move.frontier==0x21a538&&actor_move.pending_ai_pc==0x21a538&&!actor_move.substate67_stage&&u32(participant->view.bytes+0x2f4)==0x1500);
-  C(active_frames==(close_side>0?96u:89u)&&active_draws==(close_side>0?10u:8u)&&idle_turn_seen==(close_side>0?2:1)&&creep_seen==(close_side>0));
- }else C(active_frames==91&&active_draws==5&&checked_arrival_retry&&actor_move.frontier==0x213710&&u32(participant->view.bytes+0x2f4)==0x600);
- const uint32_t boundary=actor_move.frontier;const uint64_t paused=hash(participant->view.bytes,participant->view.size);const gh_game_mt random=init->random;
- for(unsigned retry=0;retry<2;retry++)C(gh_enemy202_move_00208be0(&actor_move,live.enemy202,&s->title_player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&actor_move.frontier==boundary&&paused==hash(participant->view.bytes,participant->view.size)&&!memcmp(&random,&init->random,sizeof(random)));}else C(active_frames==300&&!moved&&active_draws==7&&checked_jump_receipt&&checked_landing_retry&&fall_binds==6&&land_binds==5&&root_births==5);mt=init->random;
+   /* Both close approaches take the second draw in 263EB4 (4449B0, stamp
+  * 204). With these seeds they choose action 16, after different turns. */
+   if (close_side) {
+     C(near_placed && near_returned && idle_seen && checked_idle_retry && checked_turn_retry &&
+       actor_move.frontier == 0x21fd50 && actor_move.pending_ai_pc == 0x21fd50 &&
+       !actor_move.substate67_stage && u32(participant->view.bytes + 0x2f4) == 0x1600);
+     C(active_frames == (close_side > 0 ? 96u : 89u) && active_draws == (close_side > 0 ? 11u : 9u) &&
+       idle_turn_seen == (close_side > 0 ? 2 : 1) && creep_seen == (close_side > 0));
+   } else
+     C(active_frames == 91 && active_draws == 5 && checked_arrival_retry &&
+       actor_move.frontier == 0x213710 && u32(participant->view.bytes + 0x2f4) == 0x600);
+   const uint32_t boundary = actor_move.frontier;
+   const uint64_t paused = hash(participant->view.bytes, participant->view.size);
+   const gh_game_mt random = init->random;
+   for (unsigned retry = 0; retry < 2; retry++)
+     C(gh_enemy202_move_00208be0(&actor_move, live.enemy202, &s->title_player.view, elf, elf_size) ==
+           GH_ACTOR_MOTION_UNSUPPORTED &&
+       actor_move.frontier == boundary && paused == hash(participant->view.bytes, participant->view.size) &&
+       !memcmp(&random, &init->random, sizeof(random)));}else C(active_frames==300&&!moved&&active_draws==7&&checked_jump_receipt&&checked_landing_retry&&fall_binds==6&&land_binds==5&&root_births==5);mt=init->random;
  C(!real_sound||r604_jump_sound_checked==1);
  C(gh_se_voice_active_nodes(voices)>=1);gh_se_voice_info cue;if(!close_side)C(!gh_se_voice_query(voices,1,&cue)&&cue.pending&&cue.bank==0&&(cue.program==182||cue.program==183));
  gh_menu_state menu={0};C(!gh_scene_message_initialize_002aea18(&s->scene_ui,&menu,&room,0));gh_display_state display={0};gh_screen_fade fade={0};C(!gh_display_state_from_elf(&display,elf,elf_size)&&!gh_display_static_initialize_002a48a8(&display,1,0xffff));gh_game_loop loop={.work=&work,.game_state={4}};gh_game_door_bindings db={.work=&work,.loop=&loop,.scenario={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario},.messages=&s->scene_ui,.prepare=&s->prepare,.player=&s->title_player,.scene_step=&s->step,.fade=&fade,.display=&display,.external=null_aux,.context=s};C(!gh_game_door_from_elf(&s->door,elf,elf_size));gh_action_step_status action=gh_game_services_room_jump_action(s,&db,jump.bytes,&pc);fprintf(stderr,"R604 door action%d pc%x doorpc%x target%x point%u kind%u flags%u force%u fade%u\n",action,pc,s->door.frontier,s->door.target_room,s->door.point,s->door.kind,s->door.flags,s->door.force3a,fade.time);C(!action&&!pc&&s->door.target_room==0x602&&s->door.point==0&&s->door.kind==0&&s->door.flags==2&&!s->door.force3a&&fade.time==30);
