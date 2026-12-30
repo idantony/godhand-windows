@@ -119,17 +119,8 @@ static gh_actor_motion_status advance_boss_pincer(gh_enemy202_move *s,uint8_t *p
         put(p+0x16d4,word(p+0x16d4)|4u);
         if(flank){
             /* 262A10 checks whether any of the four Give objects hit Gene. */
-            for(unsigned i=1;i<5;++i){
-                const gh_hitarea_object *give=&enemy->hitareas.units[i];
-                const gh_title_player_view *hit=NULL;
-                if(!enemy->hitareas.created[i]||
-                   (!give->fallback&&gh_hitarea_object_last_hit_actor(give,&hit)))
-                    return stop(s,0x262a10,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(hit&&hit->bytes&&hit->size>=0x300&&half(hit->bytes+0x2fe)==0x100){
-                    p[0x1864]=1;
-                    break;
-                }
-            }
+            const gh_actor_motion_status contact = enemy_attack_record_contact_00262a10(s,p);
+            if (contact) return contact;
         }
         if(p[0x2f6]==11&&init->enemies[0x5a2])++p[0x2f6];
         const unsigned phase=p[0x2f6];

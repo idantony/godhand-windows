@@ -136,11 +136,13 @@ static int registered_r203_shield_wait(const gh_enemy202_move*s,const uint8_t*p)
        return 1;
  }
  /* 2705D8 can publish6C while the completed16/43 C1 remains bound.
-  * Preserve the authored terminal10 on both combination pairs. */
+  * Preserve the authored terminal10 on the issued combination pair. */
+ if (gh_r203_shield_combo_pair(m) && m->motion.frames &&
+     card_attack_ended(m,p,m->motion.frames,0x10))return 1;
  static const struct {
    uint16_t row;
    uint8_t blend, flags;
- } ended[] = {{0x1140, 10, 0x10}, {0x117c, 10, 0x10}, {0x1188, 10, 0x10}, {0x11a8, 10, 0x10},
+ } ended[] = {{0x1188, 10, 0x10}, {0x11a8, 10, 0x10},
               {0x1194, 10, 0x10}, {0x114c, 10, 0x10}, {0x1158, 10, 0x10}, {0x1164, 10, 0x10},
               {0x1218, 10, 0},    {0x1228, 3, 0}};
  for (unsigned i = 0; i < sizeof(ended) / sizeof(ended[0]); i++)

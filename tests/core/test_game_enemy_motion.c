@@ -28,6 +28,40 @@ static uint32_t read_word(const void *p){uint32_t value;memcpy(&value,p,sizeof(v
  * select the motion and sequence; 2609E0/9F8 bind the two hit records. */
 static void check_combo_opening(const uint8_t *elf, size_t bytes)
 {
+  /* 437980 -> 2206D8 then 437B80, except when the held shield takes priority. */
+  gh_game_mt state;
+  gh_game_mt_seed_0030f2b0(&state, 2);
+  const gh_game_mt initial = state;
+  gh_combo_conditions c = {1, 4.0f, 0};
+  gh_combo_opening result;
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x21c, 2, &c, &state, &result) && result.motion == 0x11c4 &&
+    result.sequence == 0x11c8 && result.ticks == 80 && !result.shield_state && result.hit[0].shape == 9 &&
+    result.hit[1].shape == 8);
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x21c, 3, &c, &state, &result) && result.motion == 0x117c &&
+    result.shield_state == 0x40600 && result.hit[1].cue == 0xf5);
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x21e, 5, &c, &state, &result) && result.motion == 0x11d0 &&
+    result.sequence == 0x11d8 && !result.shield_state);
+  c.distance = 4.01f;
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x21e, 5, &c, &state, &result) &&
+    result.shield_state == 0x1040600 && result.sequence == 0x1184 && result.ticks == 50);
+  c.held_shield = 0;
+  c.count_186b = 5;
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x21a, 5, &c, &state, &result) && result.motion == 0x1140 &&
+    result.ticks == 50 && result.hit[1].shape == 0);
+  c.count_186b = 6;
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x21a, 5, &c, &state, &result) && result.motion == 0x11b8 &&
+    result.ticks == 70 && result.hit[1].shape == 8);
+  C(!memcmp(&state, &initial, sizeof(state)));
+  gh_game_mt control = initial;
+  uint32_t sample;
+  C(!gh_game_mt_next_0030f348(&control, &sample));
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x249, 1, &c, &state, &result) &&
+    result.motion == ((sample & 1u) ? 0x11d0 : 0x11b8) && !memcmp(&state, &control, sizeof(state)));
+  C(!gh_game_mt_next_0030f348(&control, &sample));
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x21f, 5, &c, &state, &result) &&
+    result.motion == ((sample & 1u) ? 0x3550 : 0x3570) && result.hit[1].power == 30 &&
+    result.hit[0].cue == 0xf0 && !memcmp(&state, &control, sizeof(state)));
+
   const uint8_t *table = gh_elf_file_span(elf, bytes, 0x437980, 127 * 4);
   C(table && read_word(table) == 0x21ff40);
   static const struct {
@@ -112,7 +146,7 @@ static void check_combo_opening(const uint8_t *elf, size_t bytes)
           b = (gh_combo_hit){kind == 0x250 ? 40u : 80u, 0, 62, 1, 40};
         }
         gh_combo_opening out = {0};
-        C(gh_enemy_combo_opening_0021fef8(elf, bytes, kind, heat, &actual, &out) == 1);
+        C(gh_enemy_combo_opening_0021fef8(elf, bytes, kind, heat, NULL, &actual, &out) == 1);
         C(out.motion == motion && out.sequence == seq && out.ticks == ticks);
         const gh_combo_hit hits[] = {a, b};
         for (unsigned h = 0; h < 2; h++)
@@ -129,19 +163,19 @@ static void check_combo_opening(const uint8_t *elf, size_t bytes)
   memset(&out, 0xa5, sizeof(out));
   memcpy(&untouched, &out, sizeof(out));
   const size_t cut = (size_t)(table - elf) + 127 * 4 - 1;
-  C(!gh_enemy_combo_opening_0021fef8(elf, cut, 0x22a, 5, &mt, &out) && !memcmp(&mt, &before, sizeof(mt)) &&
+  C(!gh_enemy_combo_opening_0021fef8(elf, cut, 0x22a, 5, NULL, &mt, &out) && !memcmp(&mt, &before, sizeof(mt)) &&
     !memcmp(&out, &untouched, sizeof(out)));
-  C(!gh_enemy_combo_opening_0021fef8(elf, bytes, 0x21c, 5, &mt, &out) &&
+  C(!gh_enemy_combo_opening_0021fef8(elf, bytes, 0x21c, 5, NULL, &mt, &out) &&
     !memcmp(&mt, &before, sizeof(mt)) && !memcmp(&out, &untouched, sizeof(out)));
-  C(!gh_enemy_combo_opening_0021fef8(NULL, bytes, 0x22a, 5, &mt, &out) &&
+  C(!gh_enemy_combo_opening_0021fef8(NULL, bytes, 0x22a, 5, NULL, &mt, &out) &&
     !memcmp(&mt, &before, sizeof(mt)) && !memcmp(&out, &untouched, sizeof(out)));
-  C(!gh_enemy_combo_opening_0021fef8(elf, bytes, 0x22a, 5, NULL, &out) &&
+  C(!gh_enemy_combo_opening_0021fef8(elf, bytes, 0x22a, 5, NULL, NULL, &out) &&
     !memcmp(&out, &untouched, sizeof(out)));
-  C(!gh_enemy_combo_opening_0021fef8(elf, bytes, 0x22a, 5, &mt, NULL) && !memcmp(&mt, &before, sizeof(mt)));
+  C(!gh_enemy_combo_opening_0021fef8(elf, bytes, 0x22a, 5, NULL, &mt, NULL) && !memcmp(&mt, &before, sizeof(mt)));
   /* The unsigned bounds check selects 21FF40 outside the switch. */
-  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x27f, 5, &mt, &out) && out.motion == 0x138 &&
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x27f, 5, NULL, &mt, &out) && out.motion == 0x138 &&
     out.sequence == 0x140 && !memcmp(&mt, &before, sizeof(mt)));
-  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x201, 1, &mt, &out) && out.motion == 0x174 &&
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x201, 1, NULL, &mt, &out) && out.motion == 0x174 &&
     out.sequence == 0x178 && out.ticks == 60 && out.hit[0].power == 5 && out.hit[1].power == 5 &&
     out.hit[1].kind == 0x3d);
 }

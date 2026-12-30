@@ -8162,6 +8162,13 @@ static int registered_md2_followup_sample(const gh_enemy202_move *,const uint8_t
  * the first 828/830 sample. The previous 1F cooldown still applies. */
 static int registered_r203_attack_choice(const gh_enemy202_move *s,const uint8_t *p)
 {
+  /* 2233D0 asks the shared chooser when the active clip exposes
+   * its follow-up window. Clip length and interval count are authored. */
+  if (s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 206 && word(p + 0x2f4) == 0x11600 &&
+      (half(p + 0x3ac) & 0x10u) && !p[0x1864] && positive_hp(p) && r203_held_shield(s, p) &&
+      registered_own_motion_resource(s) && gh_r203_shield_combo_pair(s->runtime.motion) &&
+      completed_interval_track(s->runtime.motion, p, NULL, 0))
+    return 1;
   /*213C74 can first publish idle through2705D8, then213E58 asks
    *262AA8 again without replacing the approach C1. Retain that sample. */
   if (s && s->runtime.motion && s->pending_ai_pc == 0x213710 && s->substate67_stage == 79 &&
@@ -13719,6 +13726,8 @@ int gh_enemy_r700_em0d_wait_sound_request(const gh_actor_model *model, const gh_
 static gh_actor_motion_status enemy_attack_record_contact_00262a10(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_hitareas *hitareas=s->runtime.hitareas;
+    if(!hitareas || (s->enemy && hitareas!=&s->enemy->hitareas))
+        return stop(s,0x262a10,GH_ACTOR_MOTION_UNSUPPORTED);
     for(unsigned i=1;i<5;i++){
         const gh_hitarea_object *give=&hitareas->units[i];
         const gh_title_player_view *hit;
@@ -13731,6 +13740,15 @@ static gh_actor_motion_status enemy_attack_record_contact_00262a10(gh_enemy202_m
         }
     }
     return GH_ACTOR_MOTION_OK;
+}
+
+/* The common attack entry publishes the mode before it reads the
+ * last contact. Callers with an intervening phase change keep that order. */
+static gh_actor_motion_status begin_enemy_attack(gh_enemy202_move *s, uint8_t *p)
+{
+  p[0x186a] = 2;
+  put(p + 0x16d4, word(p + 0x16d4) | 0x400u);
+  return enemy_attack_record_contact_00262a10(s, p);
 }
 
 /* Original 21E3A0, in MT draw order. 2609A8 writes both lanes.
@@ -14176,7 +14194,7 @@ static int registered_armed_md1(const gh_enemy202_move *s, const uint8_t *p)
  * A switch target that needs an attached shield or another state
  * machine does not inherit the default branch. */
 int gh_enemy_combo_opening_0021fef8(const void *elf, size_t bytes, unsigned runtime_kind, unsigned heat,
-                                    gh_game_mt *random, gh_combo_opening *out)
+                                    const gh_combo_conditions *actor, gh_game_mt *random, gh_combo_opening *out)
 {
   uint32_t target, draw = 0;
   if (!out || !random || !heat || heat > 5 ||
@@ -14197,6 +14215,61 @@ int gh_enemy_combo_opening_0021fef8(const void *elf, size_t bytes, unsigned runt
   switch (target) {
   case 0x21ff40:
     break;
+  case 0x22116c:
+    /* 221720 issues 77 after the bind, using the selected pair. */
+    if (gh_game_mt_next_0030f348(random, &draw))
+      return 0;
+    opening.motion = draw & 1u ? 0x3550 : 0x3570;
+    opening.ticks = 90;
+    *first = (gh_combo_hit){20, draw & 1u ? 0x18 : 0x16, 0x37, 0, 0xf0};
+    *second = (gh_combo_hit){30, draw & 1u ? 0x18 : 0x17, 0x3e, 0, 0xf0};
+    break;
+  case 0x2206d8: {
+    if (!actor || (actor->held_shield && !isfinite(actor->distance)))
+      return 0;
+    if (actor->held_shield && (actor->distance > 4.0f || (runtime_kind == 0x21c && heat >= 3))) {
+      /* 1D0508 writes the four action bytes of the left-hand object. */
+      opening.shield_state = 0x40600u | (heat == 5 ? 0x01000000u : 0);
+      opening.motion = 0x117c;
+      *first = (gh_combo_hit){10, 0x14, 0x3d, 0, 0xf5};
+      *second = (gh_combo_hit){20, 0x14, 0x3e, 0, 0xf5};
+      break;
+    }
+    uint32_t branch;
+    if (!dependency_target(elf, bytes, runtime_kind, 0x21a, 0x41, 0x437b80, 0x2207f8, &branch))
+      return 0;
+    switch (branch) {
+    case 0x2207f8:
+      opening.motion = 0x1140;
+      break;
+    case 0x220864:
+      opening.motion = actor->count_186b < 6 ? 0x1140 : 0x11b8;
+      break;
+    case 0x2209b0:
+      opening.motion = 0x11b8;
+      break;
+    case 0x220944:
+    case 0x220a1c:
+      opening.motion = 0x11c4;
+      break;
+    case 0x220a88:
+      opening.motion = 0x11d0;
+      break;
+    case 0x220af4:
+      if (gh_game_mt_next_0030f348(random, &draw))
+        return 0;
+      opening.motion = draw & 1u ? 0x11d0 : 0x11b8;
+      break;
+    default:
+      return 0;
+    }
+    if (opening.motion != 0x1140) {
+      opening.ticks = opening.motion == 0x11b8 ? 70 : 80;
+      *first = (gh_combo_hit){10, 9, 0x37, -1, 0};
+      second->shape = 8;
+    }
+    break;
+  }
   case 0x21ffb0:
     opening.sequence = 0x13c;
     break;
@@ -14688,19 +14761,8 @@ static gh_actor_motion_status advance_em0a_slide_002236e8(gh_enemy202_move *s,ui
        (bound_owner&&half(p+0x2f4)!=0x1900&&!recovery_tail)||p[0x2f6]>7||p[0x2f7]||p[0x17c3])
         return stop(s,0x2236e8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
-        p[0x186a]=2;
-        put(p+0x16d4,word(p+0x16d4)|0x400u);
-        for(unsigned i=1;i<5;++i){
-            const gh_hitarea_object *give=&enemy->hitareas.units[i];
-            const gh_title_player_view *hit=NULL;
-            if(!enemy->hitareas.created[i]||
-               (!give->fallback&&gh_hitarea_object_last_hit_actor(give,&hit)))
-                return stop(s,0x262a10,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(hit&&hit->bytes&&hit->size>=0x300&&half(hit->bytes+0x2fe)==0x100){
-                p[0x1864]=1;
-                break;
-            }
-        }
+        const gh_actor_motion_status contact = begin_enemy_attack(s,p);
+        if (contact) return contact;
         s->substate67_phase=p[0x2f6];
         s->substate67_stage=(p[0x2f6]&1u)?(p[0x2f6]==1?TURN:SAMPLE):BIND;
     }
@@ -16309,19 +16371,8 @@ static gh_actor_motion_status advance_charge_00224090(gh_enemy202_move *s,uint8_
         (s->runtime.timers->held||s->runtime.timers->room_weapon_handle||s->runtime.timers->room_weapon_stage)))
         return stop(s,0x224090,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
-        p[0x186a]=2;
-        put(p+0x16d4,word(p+0x16d4)|0x400u);
-        for(unsigned i=1;i<5;++i){
-            const gh_hitarea_object *give=&enemy->hitareas.units[i];
-            const gh_title_player_view *hit=NULL;
-            if(!enemy->hitareas.created[i]||
-               (!give->fallback&&gh_hitarea_object_last_hit_actor(give,&hit)))
-                return stop(s,0x262a10,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(hit&&hit->bytes&&hit->size>=0x300&&half(hit->bytes+0x2fe)==0x100){
-                p[0x1864]=1;
-                break;
-            }
-        }
+        const gh_actor_motion_status contact = begin_enemy_attack(s,p);
+        if (contact) return contact;
         if(p[0x2f6]==5)s->substate67_stage=RECOVERY_SAMPLE;
         else if(p[0x2f6]==4)s->substate67_stage=RECOVERY_EFFECT;
         else if(p[0x2f6]==3)s->substate67_stage=CHARGE_TRACK;

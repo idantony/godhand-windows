@@ -22,13 +22,13 @@ static inline int gh_r803_em1c_take19_pair(const gh_actor_motion *m, const uint8
   if (incoming && incoming != m->b.model->root.bytes)
     return 0;
   const uint32_t state = incoming ? gh_r702_word(incoming + 0x2f4) : 0;
-  /* The shield attack and combo selectors use a second sequence at row+8. */
+  if ((!incoming || state==0x11600) && gh_em1c_combo_row(&m->b,m->motion.offset,m->sequence_offset))
+    return 1;
   static const struct {
     uint32_t state;
     unsigned row;
     int alternate;
-  } sources[] = {{0x11500, 0x114c, 1}, {0x11500, 0x1158, 1}, {0x11500, 0x1164, 1}, {0x11600, 0x1140, 1},
-                 {0x11600, 0x117c, 1}, {0x14b00, 0x1544, 1}, {0x16c00, 0x13e8, 0}, {0x16c00, 0x13f0, 0}};
+  } sources[] = {{0x11500, 0x114c, 1}, {0x11500, 0x1158, 1}, {0x11500, 0x1164, 1}, {0x14b00, 0x1544, 1}, {0x16c00, 0x13e8, 0}, {0x16c00, 0x13f0, 0}};
   for (unsigned i = 0; i < sizeof sources / sizeof sources[0]; i++) {
     if (incoming && state != sources[i].state)
       continue;

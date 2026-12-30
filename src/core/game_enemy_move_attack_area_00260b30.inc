@@ -596,7 +596,17 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         bound_attack_pair(s, (const uint16_t[]){0x1200}, 1) &&
         registered_motion_invocation(s, 0, 3, 0, 1, 1) && word(p + params + 4) == 20 &&
         word(p + params + 8) == 0x3e && word(p + params + 12) == UINT32_MAX && !cue;
-    const int node_kick = r702_em24_kick || r803_reverse_node;
+    /* 220944..220BE0 publish the same left/right kicks. Keep the
+     * live clip and active Give side together even when mirrored.
+     * 260B30 applies the mirror exactly once in apply_attack_shape. */
+    const int combo_kick =
+        profile == (params == 0x1870 ? 9u : 8u) && s->pending_ai_pc == 0x21fd50 &&
+        word(p + 0x2f4) == 0x11600 && word(p + params + 4) == 10 && effect == 0x37 &&
+        word(p + params + 12) == UINT32_MAX && !cue && enemy && runtime->entry == &enemy->entry &&
+        runtime->motion == &enemy->motion.motion &&
+        ((r203_held_shield(s, p) && gh_r203_shield_combo_pair(runtime->motion) == 0x11c4) ||
+         gh_r300_md3_combo_bound(runtime->motion));
+    const int node_kick = r702_em24_kick || r803_reverse_node || combo_kick;
     const int em1f_give=r703_em1f_give_is_bound(s,p,params);
     const int em26_32_box = profile == 0x23 && s->pending_ai_pc == 0x22a3f8 && s->substate67_stage == 216 &&
                             gh_em26_32_bound(runtime->motion) && word(p + params + 4) == 5 &&

@@ -230,9 +230,15 @@ typedef struct {
 typedef struct {
   unsigned motion, sequence, ticks;
   gh_combo_hit hit[2];
+  unsigned shield_state;
 } gh_combo_opening;
+typedef struct {
+  int held_shield;
+  float distance;
+  uint8_t count_186b;
+} gh_combo_conditions;
 int gh_enemy_combo_opening_0021fef8(const void *elf, size_t bytes, unsigned runtime_kind, unsigned heat,
-                                    gh_game_mt *random, gh_combo_opening *out);
+                                    const gh_combo_conditions *actor, gh_game_mt *random, gh_combo_opening *out);
 
 /* 222448 and the original 437F90 runtime switch. On failure both
  * the generator and the caller's output remain unchanged. */

@@ -68,19 +68,8 @@ static gh_actor_motion_status advance_r504_em60_combo16(gh_enemy202_move *s, uin
   if (!s->substate67_stage) {
     if (half(p + 0x2f4) != 0x1600)
       return stop(s, 0x21fd50, GH_ACTOR_MOTION_UNSUPPORTED);
-    p[0x186a] = 2;
-    put(p + 0x16d4, word(p + 0x16d4) | 0x400u);
-    /* Original262A10 runs before the phase table. */
-    for (unsigned i = 1; i < 5; i++) {
-      const gh_hitarea_object *g = &a->hitareas.units[i];
-      const gh_title_player_view *hit = NULL;
-      if (!a->hitareas.created[i] || (!g->fallback && gh_hitarea_object_last_hit_actor(g, &hit)))
-        return stop(s, 0x262a10, GH_ACTOR_MOTION_UNSUPPORTED);
-      if (hit && hit->bytes && hit->size >= 0x300 && half(hit->bytes + 0x2fe) == 0x100) {
-        p[0x1864] = 1;
-        break;
-      }
-    }
+    const gh_actor_motion_status contact = begin_enemy_attack(s,p);
+    if (contact) return contact;
     if (!p[0x2f6]) {
       if (!completed_registered_motion_call(s, 0, 10, 0) || !bound_recovery_row(s, 0x3050))
         return stop(s, 0x21fddc, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -313,19 +302,8 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
       return stop(s, 0x21fd50, GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t pc=0;
     if(!s->substate67_stage){
-        p[0x186a]=2;
-        put(p+0x16d4,word(p+0x16d4)|0x400u);
-        for(unsigned i=1;i<5;++i){
-            const gh_hitarea_object *give=&enemy->hitareas.units[i];
-            const gh_title_player_view *hit=NULL;
-            if(!enemy->hitareas.created[i]||
-               (!give->fallback&&gh_hitarea_object_last_hit_actor(give,&hit)))
-                return stop(s,0x262a10,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(hit&&hit->bytes&&hit->size>=0x300&&half(hit->bytes+0x2fe)==0x100){
-                p[0x1864]=1;
-                break;
-            }
-        }
+        const gh_actor_motion_status contact = begin_enemy_attack(s,p);
+        if (contact) return contact;
         if(p[0x2f6])s->substate67_stage=TRACK;
         else{
             p[0x1864]=0;
@@ -344,73 +322,25 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
                 put(p + 0x5f0, 55);
               put(p + 0x5f8, single ? 0 : 1);
               put(p + 0x604, 0x42200000u);
-            } else if (r300_combo || em1f_combo || shield_combo) {
-              /* 2206D8 dispatches on the other hand and distance. */
-              if (shield_combo) {
-                put(p + 0x5f0, 50);
-                write_attack_pair(p, (gh_combo_hit){5, 0, 0x3d, -1, 0}, (gh_combo_hit){10, 0, 0x37, -1, 0});
-              }
-              if (r300_combo) {
-                const unsigned heat = heat_category(s);
-                if (!heat || heat > 5)
-                  return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
-                s->reaction_resource_offset = 0x11d0;
-                s->substate67_phase = heat == 5 ? 8 : 4;
-                put(p + 0x5f0, 80);
-                stamp19_attack_parameters(p, 10, 9, 0x37);
-                put(p + 0x1884, 8);
-              }
-            if (em1f_combo) {
-              uint32_t draw = 0;
-              const unsigned heat = heat_category(s);
-              if (!heat || heat > 5)
-                return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
-              if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
-                return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-              s->reaction_resource_offset = (draw & 1u) ? 0x3550 : 0x3570;
-              s->substate67_phase = heat == 5 ? 8 : 4;
-              put(p + 0x5f0, 90);
-              put(p + 0x1870, (draw & 1u) ? 0x18 : 0x16);
-              put(p + 0x1874, 20);
-              put(p + 0x1878, 0x37);
-              put(p + 0x187c, 0);
-              put_half(p + 0x1880, 0xf0);
-              put(p + 0x1884, (draw & 1u) ? 0x18 : 0x17);
-              put(p + 0x1888, 30);
-              put(p + 0x188c, 0x3e);
-              put(p + 0x1890, 0);
-              put_half(p + 0x1894, 0xf0);
-            }
-            if (shield_combo) {
-              const unsigned heat = heat_category(s);
-              if (!heat)
-                return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
-              const float distance = number(word(p + 0x618));
-              if (!isfinite(distance))
-                return stop(s, 0x2206e4, GH_ACTOR_MOTION_UNSUPPORTED);
-              s->reaction_resource_offset = (distance > 4.0f || heat >= 3) ? 0x117c : 0x1140;
-              if (s->reaction_resource_offset == 0x117c) {
-                const gh_enemy_weapon_init *left = gh_enemy_timers_held_weapon(&enemy->timers);
-                if (!left || !left->weapon)
-                  return stop(s, 0x1d0508, GH_ACTOR_MOTION_UNSUPPORTED);
-                put(left->weapon->object.view.bytes + 0x2f4, 0x00040600u | (heat == 5 ? 0x01000000u : 0));
-                stamp19_attack_parameters(p, 10, 0x14, 0x3d);
-                put(p + 0x187c, 0);
-                put_half(p + 0x1880, 0xf5);
-                put(p + 0x1888, 20);
-                put(p + 0x188c, 0x3e);
-                put(p + 0x1890, 0);
-                put_half(p + 0x1894, 0xf5);
-              }
-            }
             } else {
               gh_combo_opening opening;
               const unsigned heat = heat_category(s);
               if (!heat)
                 return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
-              if (!gh_enemy_combo_opening_0021fef8(s->elf, s->elf_bytes, dependency, heat,
+              /* Native handles live in timers. The original +6F0 word
+               * cannot stand in for a registered off-hand object. */
+              const gh_combo_conditions actor_state = {shield_combo, number(word(p + 0x618)), p[0x186b]};
+              if ((dependency == 0x21f && !em1f_combo) ||
+                  !gh_enemy_combo_opening_0021fef8(s->elf, s->elf_bytes, dependency, heat, &actor_state,
                                                    &enemy->entry.b.init->random, &opening))
                 return stop(s, 0x21ff30, GH_ACTOR_MOTION_UNSUPPORTED);
+              if (opening.shield_state) {
+                const gh_enemy_weapon_init *left = gh_enemy_timers_held_weapon(&enemy->timers);
+                if (!shield_combo || !left || !left->weapon || !left->weapon->object.view.bytes ||
+                    left->weapon->object.view.size < 0x2f8)
+                  return stop(s, 0x1d0508, GH_ACTOR_MOTION_UNSUPPORTED);
+                put(left->weapon->object.view.bytes + 0x2f4, opening.shield_state);
+              }
               s->reaction_resource_offset = opening.motion;
               s->substate67_phase = opening.sequence == opening.motion + 4 ? 4 : 8;
               put(p + 0x5f0, opening.ticks);
@@ -424,10 +354,8 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
         const gh_object_view *resource=&enemy->entry.resource;
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
-            const unsigned heat=heat_category(s);
-            if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
             const size_t row=s->reaction_resource_offset;
-            const size_t seq_delta=shield_combo?(heat==5?8:4):s->substate67_phase;
+            const size_t seq_delta=s->substate67_phase;
             const size_t sequence=row==0x700&&seq_delta==8?0x6cc:row+seq_delta;
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+12||
                !row||(seq_delta!=4&&seq_delta!=8)||resource->file_extent<sequence+4||
@@ -588,18 +516,8 @@ static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_mo
         word(p + 0x6ec))
       return stop(s, 0x22fae0, GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
-        p[0x186a]=2;
-        put(p+0x16d4,word(p+0x16d4)|0x400u);
-        for(unsigned i=1;i<5;++i){
-            const gh_hitarea_object *give=&enemy->hitareas.units[i];
-            const gh_title_player_view *hit=NULL;
-            if(!enemy->hitareas.created[i]||(!give->fallback&&gh_hitarea_object_last_hit_actor(give,&hit)))
-                return stop(s,0x262a10,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(hit&&hit->bytes&&hit->size>=0x300&&half(hit->bytes+0x2fe)==0x100){
-                p[0x1864]=1;
-                break;
-            }
-        }
+        const gh_actor_motion_status contact = begin_enemy_attack(s,p);
+        if (contact) return contact;
         if(p[0x2f6])s->substate67_stage=TURN;
         else{
             const unsigned rank=heat_category(s);
@@ -834,17 +752,8 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
         p[0x186a]=2;
         put(p+0x16d4,word(p+0x16d4)|0x400u);
         if(combination&&!phase)p[0x2f6]=2;
-        for(unsigned i=1;i<5;i++){
-            const gh_hitarea_object *give=&enemy->hitareas.units[i];
-            const gh_title_player_view *hit=NULL;
-            if(!enemy->hitareas.created[i]||
-               (!give->fallback&&gh_hitarea_object_last_hit_actor(give,&hit)))
-                return stop(s,0x262a10,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(hit&&hit->bytes&&hit->size>=0x300&&half(hit->bytes+0x2fe)==0x100){
-                p[0x1864]=1;
-                break;
-            }
-        }
+        const gh_actor_motion_status contact = enemy_attack_record_contact_00262a10(s,p);
+        if (contact) return contact;
         if(combination&&p[0x2f6]==2){
             p[0x1864]=0;
             put(p+0x604,0);

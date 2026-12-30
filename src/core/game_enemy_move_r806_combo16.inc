@@ -12,10 +12,8 @@ static gh_actor_motion_status advance_r806_combo16_0021fd50(gh_enemy202_move*s,u
    return stop(s, 0x21fd50, GH_ACTOR_MOTION_UNSUPPORTED);
  if(!s->substate67_stage){
   if(half(p+0x2f4)!=0x1600)return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
-  p[0x186a]=2;put(p+0x16d4,word(p+0x16d4)|0x400u);
-  for(unsigned i=1;i<5;++i){const gh_hitarea_object*g=&s->enemy->hitareas.units[i];const gh_title_player_view*hit=NULL;
-   if(!s->enemy->hitareas.created[i]||(!g->fallback&&gh_hitarea_object_last_hit_actor(g,&hit)))return stop(s,0x262a10,GH_ACTOR_MOTION_UNSUPPORTED);
-   if(hit&&hit->bytes&&hit->size>=0x300&&half(hit->bytes+0x2fe)==0x100){p[0x1864]=1;break;}}
+  const gh_actor_motion_status contact = begin_enemy_attack(s,p);
+  if (contact) return contact;
   if(!p[0x2f6]){uint32_t draw;if(gh_game_mt_next_0030f348(&s->enemy->b.entry.init->random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);if(draw&3u)p[0x2f6]=8;}
   unsigned phase=p[0x2f6];
   if(phase==0||phase==8||phase==10||phase==12){

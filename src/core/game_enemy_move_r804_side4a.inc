@@ -14,18 +14,8 @@ static gh_actor_motion_status advance_r804_side4a_002349f8(gh_enemy202_move *s, 
     return stop(s, 0x2349f8, GH_ACTOR_MOTION_UNSUPPORTED);
   gh_title_player_view *a = &e->entry.object.view;
   if (!s->substate67_stage) {
-    p[0x186a] = 2;
-    put(p + 0x16d4, word(p + 0x16d4) | 0x400u);
-    for (unsigned i = 1; i < 5; i++) {
-      const gh_hitarea_object *g = &e->hitareas.units[i];
-      const gh_title_player_view *hit = NULL;
-      if (!e->hitareas.created[i] || (!g->fallback && gh_hitarea_object_last_hit_actor(g, &hit)))
-        return stop(s, 0x262a10, GH_ACTOR_MOTION_UNSUPPORTED);
-      if (hit && hit->bytes && hit->size >= 0x300 && half(hit->bytes + 0x2fe) == 0x100) {
-        p[0x1864] = 1;
-        break;
-      }
-    }
+    const gh_actor_motion_status contact = begin_enemy_attack(s,p);
+    if (contact) return contact;
     s->substate67_stage = p[0x2f6] ? TURN : BIND;
   }
   if (s->substate67_stage == BIND) {

@@ -26,6 +26,22 @@ static inline int gh_r803_shield_binding(const gh_actor_motion_bindings *b)
   return dep == 0x21c && !occupied && !other && gh_enemy_mixed_matches_runtime(&e->request, 0x803, dep) &&
          gh_enemy_entry_model_requests_weapon(m, 0x366);
 }
+/* 437B80 chooses the short/alternate kick. The shield attack
+ * preempts that dispatch. Match the issued sequence across Heat changes. */
+static inline unsigned gh_em1c_combo_row(const gh_actor_motion_bindings *b, size_t motion, size_t seq)
+{
+  static const uint16_t rows[] = {0x1140, 0x117c, 0x11c4};
+  for (unsigned i = 0; b && b->resource && i < sizeof(rows) / sizeof(rows[0]); i++) {
+    const unsigned row = rows[i];
+    if (b->resource_bytes < row + 12)
+      continue;
+    uint32_t pair[3];
+    memcpy(pair, b->resource + row, sizeof(pair));
+    if (motion == pair[0] && (seq == pair[1] || seq == pair[2]))
+      return row;
+  }
+  return 0;
+}
 static inline int gh_r203_shield_combo_parameters(const gh_actor_motion_bindings *b, size_t motion,
                                                   size_t seq, uint32_t start, unsigned blend,
                                                   uint16_t flags)
@@ -35,17 +51,7 @@ static inline int gh_r203_shield_combo_parameters(const gh_actor_motion_bindings
   const uint8_t *p = b->model->root.bytes;
   if (p[0x2f5] != 0x16 || p[0x2f7] || p[0x17c3] > 1 || flags != 2u * p[0x17c3])
     return 0;
-  static const unsigned rows[] = {0x1140, 0x117c};
-  for (unsigned i = 0; i < 2; i++) {
-    const unsigned r = rows[i];
-    uint32_t m, s, t;
-    memcpy(&m, b->resource + r, 4);
-    memcpy(&s, b->resource + r + 4, 4);
-    memcpy(&t, b->resource + r + 8, 4);
-    if (motion == m && (seq == s || seq == t))
-      return 1;
-  }
-  return 0;
+  return gh_em1c_combo_row(b,motion,seq)!=0;
 }
 static inline int gh_r203_shield_combo_pair(const gh_actor_motion *m)
 {
@@ -57,16 +63,6 @@ static inline int gh_r203_shield_combo_pair(const gh_actor_motion *m)
   const uint8_t *p = m->b.model->root.bytes;
   if (p[0x17c3] > 1 || m->flags != 2u * p[0x17c3])
     return 0;
-  static const unsigned rows[] = {0x1140, 0x117c};
-  for (unsigned i = 0; i < 2; i++) {
-    const unsigned r = rows[i];
-    uint32_t a, b, c;
-    memcpy(&a, m->b.resource + r, 4);
-    memcpy(&b, m->b.resource + r + 4, 4);
-    memcpy(&c, m->b.resource + r + 8, 4);
-    if (m->motion.offset == a && (m->sequence_offset == b || m->sequence_offset == c))
-      return (int)r;
-  }
-  return 0;
+  return (int)gh_em1c_combo_row(&m->b,m->motion.offset,m->sequence_offset);
 }
 #endif

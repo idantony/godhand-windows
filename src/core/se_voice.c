@@ -6013,6 +6013,20 @@ static int r801_aaab_local20_parameters(const struct voice*v,const uint8_t*sampl
 /* 237E90's actual1550/1554 local cues. Keep raw age-one duplicate
  * semantics and selected SES4..6 variants, with the real SYS PCM entry. */
 #include "game_actor_motion_r203_shield48.h"
+/* gh_actor_motion_sequence_sound_proof already checked the pending
+ * record byte-for-byte in its registered SEQ. Keep the authored timing,
+ * the pre-remap bank (AA can resolve to local 17), and the issued clip.
+ * Never select another SEQ from the actor's current Heat at playback. */
+static int issued_melee_cue(const gh_actor_motion *m, const gh_sequence_sound_proof *o, unsigned program,
+                            unsigned bank)
+{
+  const uint8_t *record = m->pending_sound.sequence_record;
+  const float frame = (float)h(record);
+  return o && o->record_index == m->sequence_index && !o->source_flags && !o->variations &&
+         o->source_program == program && o->source_bank == bank && h(record + 2) == program &&
+         !w(record + 4) && (w(record + 8) & ~0x8000u) == bank && frame <= m->sequence_time &&
+         m->sequence_time < frame + m->sequence_window;
+}
 #include "se_voice_r803_shield_owner.inc"
 static int r203_shield_action_voice(const struct voice*v,const gh_sequence_sound_proof*o,const uint8_t*sample)
 {
@@ -6077,19 +6091,8 @@ static int r203_shield_action_voice(const struct voice*v,const gh_sequence_sound
    return 0;
  }
  if (w(p + 0x2f4) == 0x11600u) {
-   const int row = r803_shield_voice_owner(v->model)?(int)r803_shield_voice_pair(m,0x11600):gh_r203_shield_combo_pair(m);
-   if (!row)
-     return 0;
-   const unsigned i = o->record_index;
-   if (row == 0x117c)
-     return variation ? ((i == 4 && frame == 6) || (i == 13 && frame == 19) || (i == 14 && frame == 33))
-            : fixed   ? (i == 15 && frame == 49)
-                      : ((i == 5 && frame == 11) || (i == 6 && frame == 22) || (i == 7 && frame == 36) ||
-                         (i == 8 && frame == 51));
-   return row == 0x1140 &&
-          (variation ? ((i == 8 && frame == 12) || (i == 9 && frame == 25) || (i == 10 && frame == 38))
-           : fixed   ? (i == 11 && frame == 50)
-                     : 0);
+   const int row=gh_r203_shield_combo_pair(m);
+   return row && (!shake||row==0x117c) && issued_melee_cue(m,o,base,1);
  }
  if (w(p + 0x2f4) != 0x15700u || !gh_actor_motion_matches_enemy_call(v->model->enemy_entry, m, 0, 1, 0) ||
      m->blend_frames || m->motion.offset != w(r + 0x1550) || m->sequence_offset != w(r + 0x1554))
@@ -6239,20 +6242,6 @@ static int r101_em0f64_sequence_voice(const struct voice *v)
 #include "se_voice_r702_ordinary.inc"
 #include "game_actor_motion_r701_melee.h"
 
-/* gh_actor_motion_sequence_sound_proof already checked the pending
- * record byte-for-byte in its registered SEQ. Keep the authored timing,
- * the pre-remap bank (AA can resolve to local 17), and the issued clip.
- * Never select another SEQ from the actor's current Heat at playback. */
-static int issued_melee_cue(const gh_actor_motion *m, const gh_sequence_sound_proof *o, unsigned program,
-                            unsigned bank)
-{
-  const uint8_t *record = m->pending_sound.sequence_record;
-  const float frame = (float)h(record);
-  return o && o->record_index == m->sequence_index && !o->source_flags && !o->variations &&
-         o->source_program == program && o->source_bank == bank && h(record + 2) == program &&
-         !w(record + 4) && (w(record + 8) & ~0x8000u) == bank && frame <= m->sequence_time &&
-         m->sequence_time < frame + m->sequence_window;
-}
 #include "se_voice_r702_md2_melee.inc"
 #include "se_voice_r700_em24_0d.inc"
 #include "se_voice_r702_em24_melee.inc"
