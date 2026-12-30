@@ -12,7 +12,7 @@ static void om33f_cue_put(uint8_t *p, uint32_t v)
   memcpy(p, &v, 4);
 }
 typedef struct {
-  unsigned probes, draws;
+  unsigned probes, draws, pause;
   uint32_t gain;
 } om33f_cue_env;
 static gh_voice_status om33f_cue_probe(void *raw, const float position[4], int update,
@@ -21,6 +21,10 @@ static gh_voice_status om33f_cue_probe(void *raw, const float position[4], int u
   om33f_cue_env *state = raw;
   (void)update;
   state->probes++;
+  if (state->pause) {
+    *pc = 0x2cbf78;
+    return GH_VOICE_UNSUPPORTED;
+  }
   *env =
       (gh_se_attached_environment){.output_mode = 1,
                                    .gain64_bits = state->gain,
@@ -66,7 +70,7 @@ static void check_om33f_r203_break_audio(gh_disc *disc, gh_actor_model *model)
   gh_audio_output *output;
   int32_t native_error;
   C(!gh_audio_output_create(&output, &native_error) && !gh_audio_output_set_gain(output, 0));
-  for (unsigned variant = 0; variant < 5; variant++) {
+  for (unsigned variant = 0; variant < 11; variant++) {
     gh_audio_registry *registry;
     gh_audio_token token;
     C(!gh_audio_registry_create(&registry) && !gh_audio_startup_load(registry, disc));
@@ -80,14 +84,33 @@ static void check_om33f_r203_break_audio(gh_disc *disc, gh_actor_model *model)
    * different5570. The R203 certificate must reject this substitution. */
     if (variant == 2)
       om33f_cue_put(copy + 0x4c0, 0x5570);
-    C(!gh_audio_commit_se(registry, 2, copy, (size_t)file.size, &token));
+    /* Reject a different slot, unequal channels and a changed pitch
+     * floor before any random draw or queued playback. */
+    if (variant == 5)
+      copy[offset + 4] ^= 1;
+    if (variant == 6)
+      copy[offset + 18] ^= 1;
+    if (variant == 7)
+      copy[offset + 24] ^= 1;
+    /* A repacked room program can select a different valid ADPCM block
+     * and a lower stereo gain. Bare bank registration cannot establish
+     * a room owner, and a different room must not supply this cue. */
+    if (variant == 9) {
+      om33f_cue_put(copy + offset + 16, 0x00780078);
+      om33f_cue_put(copy + 0x4c0, 0x57f0);
+    }
+    if (variant >= 8)
+      C(!gh_audio_commit_room_se(registry, variant == 8 ? 0x103 : 0x203, copy, (size_t)file.size, disc,
+                                 &token));
+    else
+      C(!gh_audio_commit_se(registry, 2, copy, (size_t)file.size, &token));
     uint8_t normalized[48];
     C(!gh_audio_get_program(registry, 2, 0, 0, normalized) && om33f_cue_word(normalized) == 2 &&
       !memcmp(normalized + 4, copy + offset + 4, 44));
     free(copy);
     gh_sound_span sample, tail;
     C(!gh_audio_sample_at(registry, 2, 0, &sample, &tail) && sample.size == 16);
-    C(om33f_cue_word(sample.data) == (variant == 2 ? 0x5570u : 0x57e0u) &&
+    C(om33f_cue_word(sample.data) == (variant == 2 ? 0x5570u : variant == 9 ? 0x57f0u : 0x57e0u) &&
       om33f_cue_word(sample.data + 4) == 16000 && om33f_cue_word(sample.data + 8) == 0x5fc080ff &&
       !om33f_cue_word(sample.data + 12));
     gh_se_mix mix;
@@ -100,12 +123,23 @@ static void check_om33f_r203_break_audio(gh_disc *disc, gh_actor_model *model)
     int key = 0;
     if (variant == 3)
       object->resource.source.generation++;
+    if (variant == 10) {
+      env.pause = 1;
+      C(gh_se_voice_request_attached(voices, object, &key, model, -1, 2, 0, 0, 0, om33f_cue_probe, &env,
+                                     om33f_cue_draw, &env, &handle) == GH_VOICE_UNSUPPORTED &&
+        !handle && env.probes == 1 && !env.draws);
+      env.pause = 0;
+      gh_audio_token prior = token;
+      C(!gh_audio_commit_room_se(registry, 0x203, ses, (size_t)file.size, disc, &token) &&
+        !gh_audio_token_complete(registry, prior) && gh_audio_token_complete(registry, token));
+    }
     const gh_voice_status result =
         gh_se_voice_request_attached(voices, object, &key, model, variant == 4 ? 0 : -1, 2, 0, 0, 0,
                                      om33f_cue_probe, &env, om33f_cue_draw, &env, &handle);
     object->resource = resource;
-    if (variant) {
+    if (variant && variant != 9) {
       C(result != GH_VOICE_OK && !handle && !env.draws);
+      if (variant == 10) C(env.probes == 1);
       C(!gh_se_voice_abort_attached_owner(voices, object));
     } else {
       gh_se_voice_info info;

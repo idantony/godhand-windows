@@ -26,6 +26,11 @@ gh_audio_status gh_audio_commit_se(gh_audio_registry *,int16_t bank,
  * previous bank/generation; no decoder/voice/RPC completion is invented. */
 gh_audio_status gh_audio_commit_se_with_external_index(gh_audio_registry *,int16_t bank,
  const void *ses,size_t bytes,gh_disc *,gh_audio_token *);
+/* SoundScene publishes the room owning the loaded bank 2 generation.
+ * A generic bank commit never inherits a previous room binding. */
+gh_audio_status gh_audio_commit_room_se(gh_audio_registry *, uint16_t room, const void *ses, size_t bytes,
+                                        gh_disc *, gh_audio_token *);
+int gh_audio_room_source(const gh_audio_registry *, gh_audio_token *, uint16_t *room);
 int gh_audio_token_complete(const gh_audio_registry *,gh_audio_token);
 gh_audio_status gh_audio_release_bank(gh_audio_registry *,int16_t bank);
 /* SdeIssTblGet374CB8 / event-table375AB0: selected 48-byte descriptor copied,

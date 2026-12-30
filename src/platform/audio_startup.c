@@ -8,6 +8,7 @@ typedef struct directory {uint32_t count;uint32_t *pairs;} directory;
 typedef struct bank {uint8_t *bytes;size_t size;gh_sound_bank view;
  uint64_t generation;uint32_t count,table,event_count,event_table;
  uint32_t flags;directory afs;
+ uint16_t room;uint8_t room_bound;
 } bank;
 struct gh_audio_registry {bank banks[BANKS];uint64_t next;
  uint8_t *bgm_table;size_t bgm_size;directory bgm_afs;uint32_t bgm_flags;
@@ -223,6 +224,27 @@ gh_audio_status gh_audio_commit_se_with_external_index(gh_audio_registry*r,int16
  candidate.flags|=8;
  free(r->banks[id].bytes);free(r->banks[id].afs.pairs);r->banks[id]=candidate;r->next=temporary.next;
  token->bank=id;token->generation=candidate.generation;token->owner=r;return GH_AUDIO_OK;
+}
+
+gh_audio_status gh_audio_commit_room_se(gh_audio_registry *r, uint16_t room, const void *ses, size_t bytes,
+                                        gh_disc *disc, gh_audio_token *token)
+{
+  gh_audio_status status = gh_audio_commit_se_with_external_index(r, 2, ses, bytes, disc, token);
+  if (status != GH_AUDIO_OK)
+    return status;
+  r->banks[2].room = room;
+  r->banks[2].room_bound = 1;
+  return GH_AUDIO_OK;
+}
+
+int gh_audio_room_source(const gh_audio_registry *r, gh_audio_token *token, uint16_t *room)
+{
+  const bank *b = get(r, 2);
+  if (!token || !room || !b || !b->room_bound)
+    return 0;
+  *token = (gh_audio_token){.generation = b->generation, .bank = 2, .owner = r};
+  *room = b->room;
+  return 1;
 }
 
 gh_audio_status gh_audio_startup_load(gh_audio_registry *r,gh_disc *disc){

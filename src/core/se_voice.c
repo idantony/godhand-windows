@@ -123,6 +123,8 @@ struct voice;
 typedef int (*finite_sequence_rule)(const struct voice *,const gh_sequence_sound_proof *,const uint8_t *);
 
 struct voice {
+ gh_audio_token room_token;
+ uint16_t room_origin;
 #ifdef GH_NATIVE_STARTUP_QA
  uint8_t qa_finite_stage,qa_origin_present,qa_origin_resolved,qa_origin_bank,qa_origin_flags;
  uint16_t qa_origin_program,qa_origin_variations;
@@ -9204,6 +9206,35 @@ static int r507_door_voice_owner(const gh_actor_model *);
 static int scene_door_open_profile(const struct voice *v);
 static int r103_roulette_windup_cue(const struct voice *voice);
 static unsigned room_prop_break_profile(const struct voice *v);
+
+/* Only needed for raw, unbound banks and special non-0217 layouts.
+ * The live room path uses the slot resolved by gh_audio_sample_at. */
+static uint32_t unbound_prop_sample(const struct voice *candidate, unsigned room)
+{
+  const int cylinder_break = room == 0x101 && candidate->requested_program == 0xf &&
+                             gh_om_r101_cylinder_break_factory(candidate->model, NULL);
+  const uint32_t prop_sample = cylinder_break  ? 0xb8f0u
+                               : room == 0x100 ? (candidate->requested_program == 4 ? 0x12bc0u : 0xf630u)
+                               : room == 0x102 ? 0x113c0u
+                               : room == 0x103 ? 0x5570u
+                               : room == 0x203 ? 0x57e0u
+                               : room == 0x403 ? 0x5fd0u
+                               : room == 0x301 ? 0x102c0u
+                               : room == 0x104 ? (candidate->requested_program == 0x10   ? 0x2d80u
+                                                  : candidate->requested_program == 0x13 ? 0u
+                                                                                         : 0x5ba0u)
+                               : room == 0x105 ? 0xcab0u
+                               : room == 0x700 ? (gh_om_r700_pillar_factory(candidate->model)
+                                                      ? (candidate->requested_program == 2 ? 0u : 0x1ddd0u)
+                                                      : 0x1afb0u)
+                               : room == 0x701 ? (candidate->requested_program ? 0xd460u : 0x10280u)
+                               : room == 0x702 ? 0x8890u
+                               : room == 0x202 ? 0u
+                               : room == 0x703 ? 0x2e20u
+                               : room == 0x803 ? 0x86d0u
+                                               : 0xe710u;
+  return room == 0x200 ? 0u : prop_sample;
+}
 static int om_rocker_profile(const struct voice *,int16_t,int16_t,const uint8_t *,const uint8_t *);
 
 static int r105_gate_loop_descriptor(const uint8_t *p)
@@ -9967,6 +9998,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  if(candidate->r100_direct5_origin||r100_stamp10_direct5_actor(candidate))
   qa_pcm_prepare(s,candidate,bank,program,p,"BEGIN",__LINE__);
 #endif
+ if (candidate->room_token.owner && !gh_audio_token_complete(s->registry, candidate->room_token))
+   return PCM_UNSUPPORTED();
  gh_audio_pcm_release(&candidate->pcm);
  unsigned slot=h(p+4),rate,level;gh_sound_span descriptor,tail;gh_voice_status result;
  slot=h(p+4);if(gh_audio_sample_at(s->registry,bank,slot,&descriptor,&tail)!=GH_AUDIO_OK)return PCM_UNSUPPORTED();
@@ -10214,30 +10247,15 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int item_drop=item_drop_profile(candidate);
  if(item_drop&&(w(descriptor.data)!=(program==0xfc?0x8a7c0u:program==0xfb?0xc48d0u:0x7ad70u)||w(descriptor.data+4)!=16000||
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
- const int cylinder_break=prop_break_room==0x101&&candidate->requested_program==0xf&&gh_om_r101_cylinder_break_factory(candidate->model,NULL);
- const uint32_t prop_sample =
-     cylinder_break             ? 0xb8f0u
-     : prop_break_room == 0x100 ? (candidate->requested_program == 4 ? 0x12bc0u : 0xf630u)
-     : prop_break_room == 0x102 ? 0x113c0u
-     : prop_break_room == 0x103 ? 0x5570u
-     : prop_break_room == 0x203 ? 0x57e0u
-     : prop_break_room == 0x403 ? 0x5fd0u
-     : prop_break_room == 0x301 ? 0x102c0u
-     : prop_break_room == 0x104 ? (candidate->requested_program == 0x10   ? 0x2d80u
-                                   : candidate->requested_program == 0x13 ? 0u
-                                                                          : 0x5ba0u)
-     : prop_break_room == 0x105 ? 0xcab0u
-     : prop_break_room == 0x700 ? (gh_om_r700_pillar_factory(candidate->model) ?
-                                   (candidate->requested_program==2 ? 0u : 0x1ddd0u) : 0x1afb0u)
-     : prop_break_room == 0x701 ? (candidate->requested_program ? 0xd460u : 0x10280u)
-     : prop_break_room == 0x702 ? 0x8890u
-     : prop_break_room == 0x202 ? 0u
-     : prop_break_room == 0x703 ? 0x2e20u
-     : prop_break_room == 0x803 ? 0x86d0u
-                                : 0xe710u;
- if(prop_break_room&&(w(descriptor.data)!=(prop_break_room==0x200?0u:prop_sample)||
-    w(descriptor.data+4)!=(prop_break_room==0x200?20000u:16000u)||
-    w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
+ if (prop_break_room) {
+   const int from_scene = candidate->room_token.owner && h(p + 6) == 0x217 && w(p + 8) == 0x254 &&
+                          h(p + 26) == 128 &&
+                          !memcmp(p, candidate->descriptor, sizeof(candidate->descriptor));
+   if ((!from_scene && w(descriptor.data) != unbound_prop_sample(candidate, prop_break_room)) ||
+       w(descriptor.data + 4) != (prop_break_room == 0x200 ? 20000u : 16000u) ||
+       w(descriptor.data + 8) != 0x5fc080ffu || w(descriptor.data + 12))
+     return PCM_UNSUPPORTED();
+ }
  if(door){
   const unsigned kind=h(candidate->model->root.bytes+0x2fe);
   uint32_t sample_offset=(kind==0x300 && candidate->model->work && candidate->model->work->room==0x701)?0x13810u:0x19750u;
@@ -13043,6 +13061,36 @@ static int om_rocker_profile(const struct voice *v,int16_t bank,int16_t program,
     (!sample||(!w(sample)&&w(sample+4)==16000u&&w(sample+8)==0x5fc080ffu&&!w(sample+12)));
 }
 
+/* Room SES 0217 programs share the attached PCM layout. 374CB8
+ * normalizes the first two halfwords to bank and program. Keep slot,
+ * gain, pitch range and flags independent of the object's lifetime. */
+static int break_program_0217(const struct voice *v, unsigned slot, unsigned gain, int pitch_min,
+                              unsigned flags)
+{
+  const uint8_t *p = v->descriptor;
+  /* The scene loader authenticates the owning room and registration.
+   * Use the actual SES slot and supported parameters. Bare registry
+   * callers without a room binding still need the exact authored row. */
+  if (v->room_token.owner) {
+    uint8_t row[48];
+    if (!gh_audio_token_complete(v->room_token.owner, v->room_token) ||
+        gh_audio_get_program(v->room_token.owner, 2, v->info.program, 0, row) ||
+        memcmp(row, p, sizeof(row)))
+      return 0;
+    slot = h(p + 4);
+    gain = h(p + 16);
+    pitch_min = (int16_t)h(p + 24);
+    flags = h(p + 32);
+    if (gain > 127 || (pitch_min != -256 && pitch_min != -384) || (flags != 4 && flags != 5))
+      return 0;
+  }
+  return v->info.program == v->requested_program && h(p) == 2 && h(p + 2) == (unsigned)v->info.program &&
+         h(p + 4) == slot && h(p + 6) == 0x217 && w(p + 8) == 0x254 && w(p + 12) == 0x200000 &&
+         h(p + 16) == gain && h(p + 18) == gain && w(p + 20) == 0x5a0040 &&
+         (int16_t)h(p + 24) == pitch_min && h(p + 26) == 128 && !w(p + 28) &&
+         w(p + 32) == (0x30000u | flags) && w(p + 36) == 0x300 && w(p + 40) == 0xffff && !w(p + 44);
+}
+
 static unsigned room_prop_break_profile(const struct voice *v)
 {
  const uint8_t *p=v->descriptor;
@@ -13051,6 +13099,7 @@ static unsigned room_prop_break_profile(const struct voice *v)
  const gh_title_player_view *root=&v->model->root;
  const unsigned room=v->model->work->room,kind=h(root->bytes+0x2fe);
  const uint32_t vtable=root->original_vtable214;
+ if(v->room_token.owner && v->room_origin != room)return 0;
  if(room==0x200&&kind==0x3bd&&vtable==0x428c20&&root->size==0x640&&
     (w(root->bytes+0x2f4)==0x00000100u||w(root->bytes+0x2f4)==0x00000200u)&&
     v->requested_program==0x1a&&v->info.program==0x1a){
@@ -13063,9 +13112,7 @@ static unsigned room_prop_break_profile(const struct voice *v)
   * R701.SES0 is the original120/120 PCM slot0, not its OM301 slot2. */
  if (room == 0x701 && kind == 0x300 && v->direct_request && !v->variants && !v->requested_program &&
      !v->info.program && gh_om_door_break_model_room(v->model, root) == 0x701) {
-   static const uint32_t authored[12] = {2,         0x02170000u, 0x254u,   0x200000u, 0x780078u, 0x5a0040u,
-                                         0x80ff00u, 0,           0x30004u, 0x300u,    0xffffu,   0};
-   return !memcmp(p, authored, sizeof(authored)) ? room : 0;
+   return break_program_0217(v, 0, 120, -256, 4) ? room : 0;
  }
  /* 16FEA0/170188/170470 virtual C4 each issue root-attached R700.SES
   * 2:0 followed by 2:2. Preserve both independent original PCM slots. */
@@ -13084,59 +13131,28 @@ static unsigned room_prop_break_profile(const struct voice *v)
    root->bytes[0x2f4]==2;
  if(room==0x100&&(om307||plank||om346)&&v->requested_program==4&&v->info.program==4){
   /* 189818, 1969D8, 198000 and 1A17C8 select the same original R100.SES program. */
-  return w(p)==0x00040002u&&w(p+4)==0x02170002u&&w(p+8)==0x254u&&w(p+12)==0x00200000u&&
-    w(p+16)==0x007f007fu&&w(p+20)==0x005a0040u&&w(p+24)==0x0080fe80u&&
-    !w(p+28)&&w(p+32)==0x00030004u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)?room:0;
+  return break_program_0217(v, 2, 127, -384, 4) ? room : 0;
  }
- if (room == 0x700 && kind == 0x301 && gh_om301_r702_break_factory(v->model) && v->direct_request &&
-     !v->variants && v->requested_program == 0xf && v->info.program == 0xf) {
-   /*186F50's original R700.SES2:F, sample2 at1AFB0. */
-   static const uint32_t authored[12] = {0x000f0002u, 0x02170002u, 0x254u,      0x00200000u,
-                                         0x00780078u, 0x005a0040u, 0x0080ff00u, 0,
-                                         0x00030005u, 0x300u,      0xffffu,     0};
-   return !memcmp(p, authored, sizeof(authored)) ? room : 0;
- }
- if (room == 0x701 && kind == 0x301 && gh_om301_r702_break_factory(v->model) && v->direct_request &&
-     !v->variants && v->requested_program == 0xf && v->info.program == 0xf) {
-   /* R701.SES uses the same 186E68 cue with sample 2. */
-   return w(p) == 0x000f0002u && w(p + 4) == 0x02170002u && w(p + 8) == 0x254u &&
-                  w(p + 12) == 0x00200000u && w(p + 16) == 0x00780078u && w(p + 20) == 0x005a0040u &&
-                  w(p + 24) == 0x0080ff00u && !w(p + 28) && w(p + 32) == 0x00030004u &&
-                  w(p + 36) == 0x300u && w(p + 40) == 0xffffu && !w(p + 44)
-              ? room
-              : 0;
- }
- if (room == 0x702 && kind == 0x301 && gh_om301_r702_break_factory(v->model) && v->direct_request &&
-     !v->variants && v->requested_program == 0xf && v->info.program == 0xf) {
-   /* R702.SES section0+20+15*30, sample1 at section2+10. */
-   return w(p) == 0x000f0002u && w(p + 4) == 0x02170001u && w(p + 8) == 0x254u &&
-                  w(p + 12) == 0x00200000u && w(p + 16) == 0x00780078u && w(p + 20) == 0x005a0040u &&
-                  w(p + 24) == 0x0080ff00u && !w(p + 28) && w(p + 32) == 0x00030005u &&
-                  w(p + 36) == 0x300u && w(p + 40) == 0xffffu && !w(p + 44)
-              ? room
-              : 0;
- }
+ /* 186E68 shares the registered OM301 owner. Slot and program
+  * flags vary independently between its authored banks. */
+ if (kind == 0x301 && v->direct_request && !v->variants && v->requested_program == 0xf &&
+     gh_om301_r702_break_factory(v->model))
+   return break_program_0217(v, room == 0x702 ? 1 : 2, 120, -256, room == 0x701 ? 4 : 5) ? room : 0;
  if(room==0x101&&(kind==0x30b||kind==0x30c)&&gh_om_r101_cylinder_break_factory(v->model,NULL)&&
     v->requested_program==0xf&&v->info.program==0xf){
   /* Original18E128 uses R101.SES2:F, not another room's same table index. */
-  return w(p)==0x000f0002u&&w(p+4)==0x02170003u&&w(p+8)==0x254u&&w(p+12)==0x00200000u&&
-    w(p+16)==0x007f007fu&&w(p+20)==0x005a0040u&&w(p+24)==0x0080ff00u&&
-    !w(p+28)&&w(p+32)==0x00030004u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)?room:0;
+   return break_program_0217(v, 3, 127, -256, 4) ? room : 0;
  }
  /* R104's registered OM32F plays the inherited break followed by
   * 19C090's fixed bank 2 program 13. Both use the original root. */
  if(room==0x104&&kind==0x32f&&vtable==0x4259d8u&&root->size==0x920&&
     v->requested_program==0x13&&v->info.program==0x13&&gh_om_fragment_break_factory(v->model)){
-  return w(p)==0x00130002u&&w(p+4)==0x02170002u&&w(p+8)==0x254u&&w(p+12)==0x00200000u&&
-    w(p+16)==0x006e006eu&&w(p+20)==0x005a0040u&&w(p+24)==0x0080ff00u&&
-    !w(p+28)&&w(p+32)==0x00030004u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)?room:0;
+   return break_program_0217(v, 2, 110, -256, 4) ? room : 0;
  }
  if(room==0x104&&kind==0x332&&vtable==0x425c78u&&root->size>=0x8a0&&
     v->requested_program==0x10&&v->info.program==0x10){
   /* 19CB48 uses R104.SES program 10 when the gong breaks. */
-  return w(p)==0x00100002u&&w(p+4)==0x02170001u&&w(p+8)==0x254u&&w(p+12)==0x00200000u&&
-    w(p+16)==0x007f007fu&&w(p+20)==0x005a0040u&&w(p+24)==0x0080ff00u&&
-    !w(p+28)&&w(p+32)==0x00030004u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)?room:0;
+   return break_program_0217(v, 1, 127, -256, 4) ? room : 0;
  }
  /* Original1C2DA0 virtual C0: all six placed R202 graves use SES2:2E. */
  if(room==0x202&&gh_om_is_grave_fragment(kind)&&gh_om_fragment_break_factory(v->model)&&
@@ -13149,21 +13165,14 @@ static unsigned room_prop_break_profile(const struct voice *v)
   * differ from R103's otherwise similar prop cue; authenticate all48 bytes. */
  if (room == 0x203 && kind == 0x33f && v->requested_program == 0 && v->info.program == 0 &&
      gh_om33f_break_factory(v->model)) {
-   return w(p) == 2 && w(p + 4) == 0x02170000u && w(p + 8) == 0x254u && w(p + 12) == 0x00200000u &&
-                  w(p + 16) == 0x007f007fu && w(p + 20) == 0x005a0040u && w(p + 24) == 0x0080ff00u &&
-                  !w(p + 28) && w(p + 32) == 0x00030005u && w(p + 36) == 0x300u && w(p + 40) == 0xffffu &&
-                  !w(p + 44)
-              ? room
-              : 0;
+   return break_program_0217(v, 0, 127, -256, 5) ? room : 0;
  }
  /* Original1B22A8 delegates to1C2820. R803.SES2:0 is its own
   * authored positional cue; retain the registered OM381 factory owner. */
  if (room == 0x803 && kind == 0x381 && vtable == 0x4284a0u && root->size == 0x980 &&
      w(root->bytes + 0x214) == vtable && v->direct_request && !v->requested_program && !v->info.program &&
      !v->variants && gh_om_fragment_break_factory(v->model)) {
-   static const uint32_t authored[12] = {2,         0x02170000u, 0x254u,   0x200000u, 0x780078u, 0x5a0040u,
-                                         0x80ff00u, 0,           0x30005u, 0x300u,    0xffffu,   0};
-   return !memcmp(p, authored, sizeof(authored)) ? room : 0;
+   return break_program_0217(v, 0, 120, -256, 5) ? room : 0;
  }
  /* R301 placedOM309: original1C2D60's room2:0 uses its own SES
   * flags32=00030005 and PCM102C0. Keep the real break factory and
@@ -13171,16 +13180,11 @@ static unsigned room_prop_break_profile(const struct voice *v)
  if (room == 0x301 && kind == 0x309 && vtable == 0x4237e8u && root->size == 0x9c0 &&
      w(root->bytes + 0x214) == vtable && v->direct_request && !v->variants && !v->requested_program &&
      !v->info.program && gh_om309_break_factory(v->model)) {
-   static const uint32_t authored[12] = {2,           0x02170000u, 0x254u,      0x00200000u,
-                                         0x007f007fu, 0x005a0040u, 0x0080ff00u, 0,
-                                         0x00030005u, 0x300u,      0xffffu,     0};
-   return !memcmp(p, authored, sizeof(authored)) ? room : 0;
+   return break_program_0217(v, 0, 127, -256, 5) ? room : 0;
  }
  if (room == 0x703 && kind == 0x42f && vtable == 0x422928u && root->size == 0x920 && v->direct_request &&
      !v->requested_program && !v->info.program && !v->variants && gh_om_fragment_break_factory(v->model)) {
-   static const uint32_t authored[12] = {2,         0x02170000u, 0x254u,   0x200000u, 0x780078u, 0x5a0040u,
-                                         0x80ff00u, 0,           0x30005u, 0x300u,    0xffffu,   0};
-   return !memcmp(p, authored, sizeof(authored)) ? room : 0;
+   return break_program_0217(v, 0, 120, -256, 5) ? room : 0;
  }
  if(v->requested_program||v->info.program)return 0;
  const int box=kind==0x30a&&vtable==0x4238d8;
@@ -13212,11 +13216,7 @@ static unsigned room_prop_break_profile(const struct voice *v)
   if(!box&&!fixture)return 0;
  }else return 0;
  const unsigned gain=registered_fragment?h(p+16):room==0x100?120:127;
- if(w(p)!=2||w(p+4)!=0x02170000u||w(p+8)!=0x254u||w(p+12)!=0x00200000u||
-    w(p+16)!=gain*0x10001u||w(p+20)!=0x005a0040u||w(p+24)!=0x0080ff00u||
-    w(p+28)||w(p+32)!=0x00030004u||w(p+36)!=0x300u||w(p+40)!=0xffffu||w(p+44))
-  return 0;
- return room;
+ return break_program_0217(v, 0, gain, -256, 4) ? room : 0;
 }
 
 static gh_voice_status attached_profile(gh_se_voice_engine*s,const uint8_t*p,int spatial_levels,
@@ -14924,6 +14924,19 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   return unsupported(s,0x2cbf78);
  }
  struct voice*v=s->voices+index;if(v->model!=model||v->part_index!=part||v->requested_bank!=bank||v->requested_program!=program||v->probe!=probe||v->probe_context!=probe_context||v->random!=random||v->random_context!=random_context)return GH_VOICE_ARGUMENT;
+ /* Capture the bank used to select the program. A suspended request
+  * must never pick up another generation, even for the same room. */
+ if (bank == 2) {
+   gh_audio_token current = {0};
+   uint16_t room = 0;
+   const int bound = gh_audio_room_source(s->registry, &current, &room);
+   if (!v->setup_stage && !v->room_token.owner && bound) {
+     v->room_token = current;
+     v->room_origin = room;
+   }
+   if (v->room_token.owner ? !gh_audio_token_complete(s->registry, v->room_token) : bound)
+     return unsupported(s, 0x374cb8);
+ }
  if(birth_source_known){
   if(v->finite_source_known&&!same_finite_source(&v->finite_source,&birth_source))return unsupported(s,0x2cbf78);
   if(!v->finite_source_known){v->finite_source=birth_source;v->finite_source_known=1;}

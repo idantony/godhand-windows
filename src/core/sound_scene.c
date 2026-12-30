@@ -87,7 +87,8 @@ gh_sound_scene_status gh_sound_scene_initialize_002cabe8(gh_sound_scene*s,
  ar=gh_audio_bank_views(s->registry,2,&programs,&sys,&samples,&afd);
  if(ar!=GH_AUDIO_NOT_FOUND)return fail(s,0x2cf600,ar,GH_SOUND_SCENE_UNSUPPORTED);
  (void)snprintf(path,sizeof(path),"se/r%03x.ses",(unsigned)(uint16_t)w->room&0xfffu);
- if(gh_disc_find(d->disc,path,&index)!=GH_DISC_OK){
+ const int room_file = gh_disc_find(d->disc,path,&index)==GH_DISC_OK;
+ if(!room_file){
   memcpy(path,"se/r100.ses",11);
   if(gh_disc_find(d->disc,path,&index)!=GH_DISC_OK)return fail(s,0x2cb6a0,GH_AUDIO_NOT_FOUND,GH_SOUND_SCENE_ASSET);
  }
@@ -101,7 +102,12 @@ gh_sound_scene_status gh_sound_scene_initialize_002cabe8(gh_sound_scene*s,
   /* External index is loaded and validated below through the same registry. */
   if(bank.sections[3].size>s->sample_budget)return fail(s,0x2cd7c8,0,GH_SOUND_SCENE_ASSET);
  }
- ar=gh_audio_commit_se_with_external_index(s->registry,2,s->loading.pointer,s->file_bytes,d->disc,&s->bank2);
+ /* A missing file uses the original R100 fallback. It is not the
+  * requested room's authored sample directory. */
+ ar = room_file ? gh_audio_commit_room_se(s->registry, (uint16_t)w->room, s->loading.pointer, s->file_bytes,
+                                          d->disc, &s->bank2)
+                : gh_audio_commit_se_with_external_index(s->registry, 2, s->loading.pointer, s->file_bytes,
+                                                         d->disc, &s->bank2);
  if(ar)return fail(s,0x2cfbc0,ar,GH_SOUND_SCENE_ASSET);
  if(!gh_audio_token_complete(s->registry,s->bank2))return fail(s,0x2cb778,0,GH_SOUND_SCENE_ASSET);
  /* Native SPU-allocation replacement now owns a fresh room bank; keep the

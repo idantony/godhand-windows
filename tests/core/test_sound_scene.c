@@ -25,6 +25,10 @@ int main(int argc,char**argv){gh_disc*d;gh_audio_registry*r;gh_sound_control con
  }
  CHECK(c.returned&&c.status==GH_SOUND_SCENE_OK&&visits==3&&scene.ready&&!scene.loading.pointer&&gh_heap_used(h)==0);
  CHECK(scene.control==&control&&scene.registry==r&&gh_audio_token_complete(r,scene.bank2));
+ gh_audio_token live = {0};
+ uint16_t current_room = 0;
+ CHECK(gh_audio_room_source(r, &live, &current_room) && current_room == 0x20 &&
+       live.generation == scene.bank2.generation && gh_audio_token_complete(r, live));
  CHECK(scene.sample_budget==0xc8000&&scene.current_bank118==-1&&scene.current_request11c==-2&&scene.current_weight120==-1);
  CHECK(!scene.seh.bytes&&!scene.bmh.bytes&&!scene.ts.bytes);
  for(unsigned i=0;i<5;i++)CHECK(scene.ratios60[i]==0x3f800000&&scene.ratios74[i]==0x3f800000&&scene.ratios88[i]==0x3c9374bc);
@@ -39,6 +43,7 @@ int main(int argc,char**argv){gh_disc*d;gh_audio_registry*r;gh_sound_control con
  CHECK(gh_audio_bank_views(r,3,&core3,&sys,&samples,&afd)==GH_AUDIO_OK);
  CHECK(gh_audio_bgm0_table(r,&bgm)==GH_AUDIO_OK);
  CHECK(gh_audio_release_bank(r,2)==GH_AUDIO_OK&&!gh_audio_token_complete(r,old));
+ CHECK(!gh_audio_room_source(r, &live, &current_room));
  control.room_heaps[1].closed=1;scene=(gh_sound_scene){0};
  CHECK(gh_sound_scene_from_startup(&scene,&control,r)==GH_SOUND_SCENE_OK);
  free(pack);pack=read_file(d,"st1/r100.dat",&n);CHECK(gh_bundle_open(pack,n,&bundle)==GH_BUNDLE_OK);
@@ -47,6 +52,8 @@ int main(int argc,char**argv){gh_disc*d;gh_audio_registry*r;gh_sound_control con
  while(!c.returned&&visits++<12){CHECK(gh_tasks_run_matching_002d52a0(&m).status==GH_TASK_OK);CHECK(gh_dvd_pump(&dvd)==GH_DVD_OK);}
  CHECK(c.returned&&c.status==GH_SOUND_SCENE_OK&&scene.ready&&!scene.loading.pointer);
  CHECK(scene.bank2.owner==r&&scene.bank2.generation>old.generation&&gh_audio_token_complete(r,scene.bank2));
+ CHECK(gh_audio_room_source(r, &live, &current_room) && current_room == 0x100 &&
+       live.generation == scene.bank2.generation && !gh_audio_token_complete(r, old));
  CHECK(!control.room_heaps[1].closed&&gh_heap_used(h)==0);
  CHECK(gh_audio_bank_views(r,0,&prog,&sys,&samples,&afd)==GH_AUDIO_OK&&prog.data==core0.data);
  CHECK(gh_audio_bank_views(r,3,&prog,&sys,&samples,&afd)==GH_AUDIO_OK&&prog.data==core3.data);
@@ -116,5 +123,20 @@ int main(int argc,char**argv){gh_disc*d;gh_audio_registry*r;gh_sound_control con
  CHECK(c.returned&&c.status==GH_SOUND_SCENE_OK&&scene.ready&&!scene.loading.pointer);
  CHECK(scene.seh.bytes&&scene.sample_budget==0xc8000&&control.effects.group==2&&gh_audio_token_complete(r,scene.bank2));
  for(unsigned i=0;i<2;i++)CHECK(control.effects.pending[i].type==1&&control.effects.pending[i].left==45&&control.effects.pending[i].right==45);
+ /* Failed replacement preserves both the room and the generation.
+  * A raw replacement deliberately has no scene identity. */
+ CHECK(gh_audio_room_source(r, &live, &current_room) && current_room == 0x203);
+ {
+   size_t size;
+   uint8_t *image = read_file(d, "se/r203.ses", &size);
+   gh_audio_token failed, next;
+   CHECK(gh_audio_commit_room_se(r, 0x100, image, 1, d, &failed) != GH_AUDIO_OK && !failed.owner &&
+         gh_audio_token_complete(r, live));
+   CHECK(gh_audio_room_source(r, &next, &current_room) && current_room == 0x203 &&
+         next.generation == live.generation);
+   CHECK(!gh_audio_commit_se(r, 2, image, size, &next) && !gh_audio_token_complete(r, live) &&
+         gh_audio_token_complete(r, next) && !gh_audio_room_source(r, &live, &current_room));
+   free(image);
+ }
  CHECK(gh_task_threads_destroy(t)==GH_THREAD_OK&&gh_heap_destroy(h)==GH_MEM_OK);free(pack);gh_audio_registry_destroy(r);gh_disc_close(d);
  puts("PASS soundscene realR020/DVD/fiber/ownedbank2/defaults and same-owner R100/R102 external AFS reload plus authored R102 TS state");return 0;}
