@@ -1695,6 +1695,7 @@ int main(int argc,char**argv){
   {0x2e0,9,4,CASE_RANK2|CASE_HEAT},{0x2e8,74,4,CASE_RANK2|CASE_HEAT},
   {0xe4,6,3,0},{0xdc,0,4,0},{0xe4,10,6,0},{0xdc,6,4,1}
  };
+ run_room(disc,0x105,(r105_contact_case){0x69c,59,4,CASE_PENDING_CRITICAL});
  for(unsigned i=0;i<sizeof(contacts)/sizeof(contacts[0]);i++)run_room(disc,0x105,contacts[i]);
  run_room(disc,0x105,(r105_contact_case){0});
  run_room(disc,0x101,(r105_contact_case){0});

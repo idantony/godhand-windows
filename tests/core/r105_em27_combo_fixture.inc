@@ -137,11 +137,28 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
 }
 
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
-enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400, CASE_RANK2=0x800, CASE_DIM=0x1000, CASE_PLACED=0x2000, CASE_HEAT=0x4000, CASE_MD2_FIFTH=0x8000, CASE_EXHAUST=0x10000, CASE_REINFORCEMENT=0x20000, CASE_RANK3=0x40000, CASE_STREET=0x80000, CASE_ACTIVATION=0x100000 };
+enum {
+  CASE_6B = 0x6b,
+  CASE_INDIRECT = 0x100,
+  CASE_MIRROR = 0x200,
+  CASE_OBSCURED = 0x400,
+  CASE_RANK2 = 0x800,
+  CASE_DIM = 0x1000,
+  CASE_PLACED = 0x2000,
+  CASE_HEAT = 0x4000,
+  CASE_MD2_FIFTH = 0x8000,
+  CASE_EXHAUST = 0x10000,
+  CASE_REINFORCEMENT = 0x20000,
+  CASE_RANK3 = 0x40000,
+  CASE_STREET = 0x80000,
+  CASE_ACTIVATION = 0x100000,
+  CASE_PENDING_CRITICAL = 0x200000
+};
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,const gh_bundle *bundle,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
 {
+ const int pending_critical=(contact.counter&CASE_PENDING_CRITICAL)!=0;
  const int activation=(contact.counter&CASE_ACTIVATION)!=0;
  const int indirect=(contact.counter&CASE_INDIRECT)!=0;
  const int mirror=(contact.counter&CASE_MIRROR)!=0;
@@ -159,7 +176,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int md2_exhaust=(contact.counter&CASE_EXHAUST)&&!expiry;
  const int reinforcement=(contact.counter&CASE_REINFORCEMENT)!=0;
  const int street_test=(contact.counter&CASE_STREET)!=0;
- contact.counter&=~(CASE_ACTIVATION|CASE_STREET|CASE_RANK3|CASE_REINFORCEMENT|CASE_EXHAUST|CASE_MD2_FIFTH|CASE_HEAT|CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED|CASE_RANK2|CASE_DIM|CASE_PLACED);
+ contact.counter &= ~(CASE_PENDING_CRITICAL | CASE_ACTIVATION | CASE_STREET | CASE_RANK3 |
+                      CASE_REINFORCEMENT | CASE_EXHAUST | CASE_MD2_FIFTH | CASE_HEAT | CASE_INDIRECT |
+                      CASE_MIRROR | CASE_OBSCURED | CASE_RANK2 | CASE_DIM | CASE_PLACED);
  const unsigned row=contact.row,power=contact.power,frame=contact.frame;
  const unsigned counter=contact.counter==CASE_6B?0:contact.counter;
  const int early_stun=contact.counter==5&&(row==0x2e0||row==0x2e8);
@@ -496,6 +515,101 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,stunned?0x42ea0000:0);put(a+0x17ac,saved_hp);put(a+0x17b4,saved_power);
  put(a+0x3ac,flags[frame]);m->sequence_time=(float)frame;
  memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){(float)(frame+1)},4);
+ if (pending_critical) {
+   /* Drive a registered MD4 through 21A538 and keep its real issued
+   * directory across the two branches of the incoming Give07. */
+   gh_game_init_state *init = b->entry.init;
+   C(row == 0x69c && frame == 59 && power == 4 && rank == 1 && md4_swing &&
+     gh_enemy_actor_active(&enemy->entry) && !enemy->timers.held && !enemy->timers.loose);
+   uint8_t *score = enemy->entry.b.save.bytes + 0x1c;
+   const uint32_t old_score = word(score);
+   memcpy(score, &(uint16_t){0}, 2);
+   init->heat[0x10] = 0;
+   put(a + 0x2f4, 0x1500);
+   put(a + 0x16c4, 0);
+   put(a + 0x618, 0x40800000);
+   put(a + 0x16d0, 0x04200002);
+   put(a + 0x16d4, 0x08000400);
+   put(a + 0x548, 0x004a004a);
+   put(a + 0x17ac, 0);
+   put(a + 0x17b4, 0);
+   /* Rank one selects 69C at distance squared four. */
+   gh_game_mt_seed_0030f2b0(&init->random, 1);
+   stamp9_6b_sound_probe voice = {0};
+   m->b.sound = stamp9_6b_record_sound;
+   m->b.sound_context = &voice;
+   const float *rate = enemy->b.canonical_rate;
+   enemy->b.canonical_rate = NULL;
+   gh_enemy202_move attack = {.stage = 10, .pending_ai_pc = 0x21a538, .substate67_stage = 160};
+   const int opened = gh_enemy202_move_00208be0(&attack, enemy, &player, elf, elfBytes);
+   if (attack.frontier != 0x157c18)
+     fprintf(stderr, "MD4_CRITICAL open rc%d pc%X stage%u row%X\n", opened, attack.frontier,
+             attack.substate67_stage, attack.reaction_resource_offset);
+   C(opened && attack.frontier == 0x157c18 && attack.substate67_motion.complete &&
+     attack.reaction_resource_offset == row && m->original_call.melee.dependency == 0x202 &&
+     m->original_call.melee.motion_row == row && m->original_call.melee.sequence_row == row + 4);
+   enemy->b.canonical_rate = rate;
+   for (unsigned tick = 0; tick <= 59; ++tick) {
+     int ended = 0;
+     uint32_t sample_pc = 0;
+     C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &sample_pc) && !ended);
+   }
+   C(m->sequence_time == 59 && word(a + 0x41c) == 0x426c0000 && word(a + 0x430) == 0x42700000 &&
+     (word(a + 0x3ac) & 0xffffu) == 0x980 && word(a + 0x2f4) == 0x11500 &&
+     m->motion.offset == word(resource->bytes + row) &&
+     m->sequence_offset == word(resource->bytes + row + 4));
+   put(a + 0x16d0, 0x04200002);
+   put(a + 0x16d4, 0x08000400);
+   put(a + 0x548, 0x004a004a);
+   put(a + 0x17ac, 0);
+   put(a + 0x17b4, 0);
+   memcpy(a + 0x17ca, &(uint16_t){0}, 2);
+   const gh_game_mt before = init->random;
+   const gh_actor_motion issued = *m;
+   uint8_t *baseline = malloc(actor->view.size);
+   C(baseline);
+   memcpy(baseline, a, actor->view.size);
+   for (unsigned bad = 0; bad < 2; ++bad) {
+     gh_enemy202_hit_call invalid = {0};
+     if (!bad)
+       ++m->original_call.candidate_offset;
+     else
+       put(a + 0x3ac, word(a + 0x3ac) ^ 0x100u);
+     C(gh_enemy202_hit_0020a178(&invalid, enemy, &player, 1, &pc) && !invalid.phase &&
+       word(a + 0x548) == 0x004a004a && !word(a + 0x17ac) && !word(a + 0x17b4) &&
+       !memcmp(&before, &init->random, sizeof(before)));
+     *m = issued;
+     memcpy(a, baseline, actor->view.size);
+   }
+   uint8_t heat[sizeof(init->heat)];
+   memcpy(heat, init->heat, sizeof(heat));
+   for (unsigned timed = 0; timed < 2; ++timed) {
+     *m = issued;
+     memcpy(a, baseline, actor->view.size);
+     init->random = before;
+     memcpy(init->heat, heat, sizeof(heat));
+     memcpy(a + 0x17ca, &(uint16_t){timed ? 9 : 0}, 2);
+     gh_enemy202_hit_call hit = {0};
+     const int result = gh_enemy202_hit_0020a178(&hit, enemy, &player, 1, &pc);
+     if (result)
+       fprintf(stderr, "MD4_CRITICAL timer%u rc%d pc%X phase%u HP%u power%u\n", timed ? 9 : 0, result, pc,
+               hit.phase, word(a + 0x548) >> 16, word(a + 0x17b4));
+     C(!result && hit.phase == 5 && hit.reacted && word(a + 0x17ac) == 74);
+     if (!timed)
+       C((word(a + 0x548) >> 16) == 66 && word(a + 0x17b4) == 8);
+     else
+       C(hit.cleared_amplification && word(a + 0x17b4) == power && (word(a + 0x548) >> 16) == 74 - power);
+     const uint32_t hp = word(a + 0x548), stored = word(a + 0x17b4);
+     const gh_game_mt completed = init->random;
+     C(!gh_enemy202_hit_0020a178(&hit, enemy, &player, 1, &pc) && word(a + 0x548) == hp &&
+       word(a + 0x17b4) == stored && !memcmp(&completed, &init->random, sizeof(completed)));
+   }
+   put(score, old_score);
+   free(baseline);
+   puts(
+       "PASS MD4 active21A538 realSEQ980 sample59 Give07 power4: zero17CA double8 HP74->66, nonzero timer original branch, staleSEQ rejects and completed-hit retry");
+   goto release_contact;
+ }
  if(counter_end){a[0x436]=1;put(a+0x430,word(a+0x41c));}
  if(stunned||evading)put(a+0x104,0);
  if(evading){

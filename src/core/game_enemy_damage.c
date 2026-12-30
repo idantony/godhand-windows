@@ -374,6 +374,9 @@ static int ordinary_counter_model(const gh_actor_model *model)
 
 static int boosted_md1_kick(const gh_enemy_actor *,const uint8_t *,const gh_title_player_view *);
 
+static int md4_melee_interruption(const gh_enemy_entry *, const gh_actor_motion *, const uint8_t *);
+static int unarmed_reaction(const gh_enemy_actor *, const uint8_t *);
+
 /* The original EM00 probes consume the published Give, not room or later
  * player skill. Authenticate this unarmed selector profile through its owner. */
 static int registered_default_contact_domain(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect,int amplified,const gh_om_object *room_weapon)
@@ -395,26 +398,35 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
     !gh_enemy_entry_model_has_registered_resource(model)))return 0;
  if(equipped&&(room_weapon||enemy->timers.room_weapon_drop_stage||
     !gh_registered_em02_held(entry,held)||!gh_enemy_entry_model_has_registered_resource(model)))return 0;
- if(!ordinary_counter_model(model)||model->root.bytes!=actor||
-    (entry->request.dependency_kind!=0x200&&entry->request.dependency_kind!=0x202&&entry->request.dependency_kind!=0x203)||entry->request.dependency_flags||
-    (entry->request.dependency_kind==0x202&&!equipped&&(amplified||room_weapon||
-     (effect!=7&&!(effect==0x12&&(dropped||gh_enemy_md4_interrupted_sample(enemy))))))||
-    word(actor+0x564)!=entry->request.dependency_kind||
-    word(actor+0x214)!=entry->object.view.original_vtable214||
-    enemy->motion.motion.b.model!=model||enemy->motion.motion.b.resource!=entry->resource.bytes||
-    enemy->motion.motion.b.resource_bytes!=entry->resource.file_extent||word(actor+0x6ec)||
-    (!equipped&&!amplified&&held)||
-    (room_weapon?gh_enemy_timers_room_weapon(&enemy->timers)!=room_weapon:
-     enemy->timers.room_weapon_factory||enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage)||
-    actor[0x17b9]!=(entry->request.dependency_kind==0x200?1:0)||actor[0x17ba]!=1||actor[0x17bb]!=1||actor[0x17bc]!=1||actor[0x17bd]!=1||
-    !enemy->hitareas.created[0]||body->fallback||body->group!=2||body->state!=entry->b.init||
-    !body->bytes||body->size<0x64||gh_hitarea_object_actor(body,&owner)||owner!=&entry->object.view||
-    gh_hitarea_object_last_hit_actor(body,&source)||!source||source->size<0x1684||
-    source->original_vtable214!=0x41d220||word(source->bytes+0x214)!=0x41d220||half(source->bytes+0x2fe)!=0x100||
-    body->state->heat[0x10]!=activation||
-    (word(source->bytes+0x5fc)&&(effect!=0x12||room_weapon||held||amplified||
-       !boosted_md1_kick(enemy,actor,source)))||
-    half(body->bytes+0x46)!=effect||word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
+ if (!ordinary_counter_model(model) || model->root.bytes != actor ||
+     (entry->request.dependency_kind != 0x200 && entry->request.dependency_kind != 0x202 &&
+      entry->request.dependency_kind != 0x203) ||
+     entry->request.dependency_flags ||
+     (entry->request.dependency_kind == 0x202 && !equipped &&
+      (room_weapon ||
+       (amplified
+            ? effect != 7 || !(half(actor + 0x3ac) & 0x100u) || !unarmed_reaction(enemy, actor) ||
+                  !md4_melee_interruption(entry, &enemy->motion.motion, actor)
+            : effect != 7 && !(effect == 0x12 && (dropped || gh_enemy_md4_interrupted_sample(enemy)))))) ||
+     word(actor + 0x564) != entry->request.dependency_kind ||
+     word(actor + 0x214) != entry->object.view.original_vtable214 ||
+     enemy->motion.motion.b.model != model || enemy->motion.motion.b.resource != entry->resource.bytes ||
+     enemy->motion.motion.b.resource_bytes != entry->resource.file_extent || word(actor + 0x6ec) ||
+     (!equipped && !amplified && held) ||
+     (room_weapon ? gh_enemy_timers_room_weapon(&enemy->timers) != room_weapon
+                  : enemy->timers.room_weapon_factory || enemy->timers.room_weapon_handle ||
+                        enemy->timers.room_weapon_stage) ||
+     actor[0x17b9] != (entry->request.dependency_kind == 0x200 ? 1 : 0) || actor[0x17ba] != 1 ||
+     actor[0x17bb] != 1 || actor[0x17bc] != 1 || actor[0x17bd] != 1 || !enemy->hitareas.created[0] ||
+     body->fallback || body->group != 2 || body->state != entry->b.init || !body->bytes ||
+     body->size < 0x64 || gh_hitarea_object_actor(body, &owner) || owner != &entry->object.view ||
+     gh_hitarea_object_last_hit_actor(body, &source) || !source || source->size < 0x1684 ||
+     source->original_vtable214 != 0x41d220 || word(source->bytes + 0x214) != 0x41d220 ||
+     half(source->bytes + 0x2fe) != 0x100 || body->state->heat[0x10] != activation ||
+     (word(source->bytes + 0x5fc) &&
+      (effect != 0x12 || room_weapon || held || amplified || !boosted_md1_kick(enemy, actor, source))) ||
+     half(body->bytes + 0x46) != effect || word(body->bytes + 0x40) || word(body->bytes + 0x60) != 3)
+   return 0;
  /* 20A4CC..20A574 does not test +6EC. Keep ordinary unarmed probes
   * separate; the amplified caller can retain a real 26AB20-bound OM361. */
  if(held&&!equipped&&(!amplified||!gh_registered_equipment_owner(entry,held,0x361)))return 0;
@@ -1547,7 +1559,17 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
  if(flags==4 || flags==0x208)
     return word(p+0x17b4)==12 && word(p+0x17ac)<=12 && word(p+0x17ac)<=half(p+0x548) &&
         registered_fall_retake(enemy,p);
- if(flags&0x12cu)return 0;
+ /* 20BD6C has already published 01/01 at this point. It may
+  * select the longer reaction for a doubled punch as well as a kick. */
+ if (flags & 0x100u) {
+   const unsigned power = word(p + 0x17b4);
+   return half(p + 0x2f4) == 0x101 && (p[0x2f6] == 0 || p[0x2f6] == 2) && !p[0x2f7] &&
+          (power == 6 || power == 8 || power == 12) && half(p + 0x54a) &&
+          word(p + 0x17ac) == half(p + 0x54a) + power && word(p + 0x17ac) <= half(p + 0x548) &&
+          md4_melee_interruption(&enemy->entry, m, p);
+ }
+ if (flags & 0x2cu)
+   return 0;
  /* 24DCD8 owns both front rows. A second Take may arrive before
   * the counter interval opens or the first recoil has finished. */
  /* Both recoil rows publish 0x10 late (39..56 or 30..91). It
@@ -3622,9 +3644,23 @@ static int room363_ordinary_strike(const gh_enemy_actor *enemy,const uint8_t *p,
 /* 2338DC/233A80 and 21FD50 use the same OM363 attachment. The
  * interrupted swing retains 16D4:400 until the timer pass. Both swings
  * have three-frame blends and separate SEQ tables, unlike the combo. */
+/* 20A4CC tests the sampled 100 bit independently of equipment.
+ * The 21A538 directory owns both SEQ columns. 20BD6C may replace
+ * the action before the original sample reaches impact and sound. */
+static int md4_melee_interruption(const gh_enemy_entry *entry, const gh_actor_motion *m, const uint8_t *p)
+{
+  const unsigned flags = half(p + 0x3ac);
+  return entry->initialize.model.occurrence == 4 && !entry->initialize.model.model.external_borrowers &&
+         !word(p + 0x6ec) && !word(p + 0x6f0) && !word(p + 0x708) && p[0x17c3] <= 1 && !(flags & 0x2cu) &&
+         registered_interrupted_clip(entry, m) && unarmed_attack_sample(m, p, flags, 1);
+}
+
 static int registered_em02_attack_sample(const gh_enemy_entry *entry,
     const gh_actor_motion *m,const uint8_t *p,unsigned action)
 {
+ if(!entry->initialize.model.model.external_borrowers)
+    return (!action||action==0x11500u)&&(word(p+0x16d4)&~0x400u)==0x08000000u&&
+        md4_melee_interruption(entry,m,p);
  if(word(p+0x16d4)!=0x08000400u)
     return word(p+0x16d4)==0x08000000u&&registered_combo_rows(entry,m,p,action);
  /* At the start of 21FD50's second strike 16D4:400 can still be
@@ -3668,16 +3704,21 @@ static int registered_room363_interruption(const gh_enemy_actor *enemy,const uin
 static int registered_em02_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
     uint16_t effect,unsigned rank,int committed)
 {
- if(effect!=7||rank!=1||enemy->entry.request.dependency_kind!=0x202||
-    enemy->entry.initialize.model.occurrence!=4||!enemy->timers.held||
-    half(p+0x17ca)||!(half(p+0x3ac)&0x100u)||(half(p+0x3ac)&0x2cu)||
-    (word(p+0x16d0)&~0x100u)!=0x04200002u||
-    !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
-    !registered_default_contact_profile(enemy,p,effect,1)||
-    !word(p+0x2f4)||!registered_em02_attack_sample(&enemy->entry,&enemy->motion.motion,p,word(p+0x2f4)))return 0;
- const unsigned damage=word(enemy->hitareas.units[0].bytes+0x4c)*2u;
- const unsigned hp=half(p+0x54a);
- return committed?(hp&&word(p+0x17ac)==hp+damage&&word(p+0x17b4)==damage):hp>damage;
+  if (effect != 7 || rank != 1 || enemy->entry.request.dependency_kind != 0x202 ||
+      enemy->entry.initialize.model.occurrence != 4 ||
+      /* The retained weapon combo still requires the amplified branch. */
+      (half(p + 0x17ca) && enemy->timers.held) || !(half(p + 0x3ac) & 0x100u) ||
+      (half(p + 0x3ac) & 0x2cu) || (word(p + 0x16d0) & ~0x100u) != 0x04200002u ||
+      !(number(p + 0x1734) <= 0) || !(number(p + 0x1740) <= 0) || !(number(p + 0x17cc) <= 0) ||
+      !registered_default_contact_profile(enemy, p, effect, 1) || !word(p + 0x2f4) ||
+      !registered_em02_attack_sample(&enemy->entry, &enemy->motion.motion, p, word(p + 0x2f4)))
+    return 0;
+  /* 20A340 suppresses amplification while the timer is running.
+  * Decide from the original sample before replacing its 100 bit. */
+  const unsigned power = word(enemy->hitareas.units[0].bytes + 0x4c);
+  const unsigned damage = half(p + 0x17ca) && !committed ? power : power * 2u;
+  const unsigned hp = half(p + 0x54a);
+  return committed ? (hp && word(p + 0x17ac) == hp + damage && word(p + 0x17b4) == damage) : hp > damage;
 }
 
 /* 208F34 and 271810 run before the 24DA80 clip replacement. CORE01
@@ -3685,7 +3726,7 @@ static int registered_em02_combo_square(const gh_enemy_actor *enemy,const uint8_
 int gh_enemy_em02_combo_critical_post(const gh_actor_model *model)
 {
  if(!gh_enemy_entry_model_is_default_counter(model)||!model->motion_owner||
-    !model->external_borrowers||model->root.size<0x17d0)return 0;
+    model->root.size<0x17d0)return 0;
  const gh_enemy_entry *e=model->enemy_entry;
  const uint8_t *p=model->root.bytes;
  const unsigned power=word(p+0x17b4);
@@ -3700,7 +3741,7 @@ int gh_enemy_em02_combo_critical_post(const gh_actor_model *model)
 
 static int registered_em02_combo_post(const gh_enemy_actor *enemy,const uint8_t *p,uint16_t effect)
 {
- return effect==7&&enemy->timers.held&&registered_default_contact_profile(enemy,p,effect,1)&&
+ return effect==7&&registered_default_contact_profile(enemy,p,effect,1)&&
     word(p+0x17b4)==2u*word(enemy->hitareas.units[0].bytes+0x4c)&&
     gh_enemy_em02_combo_critical_post(&enemy->entry.initialize.model.model);
 }
@@ -14942,6 +14983,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const float block = number(p + 0x1740), armor = number(p + 0x1734);
         const uint16_t hp = half(p + 0x54a);
         uint16_t flags = half(p + 0x3ac);
+        /* Classify both ordinary and amplified punches from one
+         * completed interval. Corrupt 100 must not select the other path. */
+        if (effect == 7 && dependency == 0x202 && word(p + 0x2f4) == 0x11500u &&
+            enemy->motion.motion.original_call.melee.motion_row && unarmed_reaction(enemy, p) &&
+            !md4_melee_interruption(&enemy->entry, &enemy->motion.motion, p))
+          return guarded_damage_stop(frontier, 0x20a178, "melee_interval", __func__, __LINE__, call,
+                                     &enemy->entry, body, source, player, rank);
         if(hp<=5&&!arena_landed_expiry&&!side_expiry&&!lethal_expiry&&registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c))&&
            !(hp&&rank==2&&registered_md2_exhaustion(enemy,p,player)&&word(p+0x17b4)==12&&
              word(p+0x17ac)==hp+24u&&!p[0x17bc]&&p[0x17bd]==1&&block<=0&&armor<=0))

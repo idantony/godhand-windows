@@ -1251,12 +1251,16 @@ static int registered_default_fall_call(const gh_enemy202_move *,const uint8_t *
 static int unarmed_md4_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_actor *enemy=s->enemy;
-    if(!enemy||s->runtime.entry!=&enemy->entry||s->runtime.motion!=&enemy->motion.motion||
-       s->runtime.timers!=&enemy->timers||enemy->entry.initialize.model.occurrence!=4||
-       !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
-       enemy->timers.held||enemy->timers.loose||enemy->timers.room_weapon_factory||
-       enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage||enemy->timers.room_weapon_drop_stage||
-       p[0x2f7]||p[0x17c3]||word(p+0x17b4)!=12||word(p+0x17ac)>half(p+0x548))return 0;
+    if (!enemy || s->runtime.entry != &enemy->entry || s->runtime.motion != &enemy->motion.motion ||
+        s->runtime.timers != &enemy->timers || enemy->entry.initialize.model.occurrence != 4 ||
+        !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model) || enemy->timers.held ||
+        enemy->timers.loose || enemy->timers.room_weapon_factory || enemy->timers.room_weapon_handle ||
+        enemy->timers.room_weapon_stage || enemy->timers.room_weapon_drop_stage || p[0x2f7] || p[0x17c3] ||
+        word(p + 0x17ac) > half(p + 0x548))
+      return 0;
+    const unsigned power = word(p + 0x17b4);
+    if (power != 12 && (half(p + 0x2f4) != 0x101 || (power != 6 && power != 8)))
+      return 0;
     /* The unarmed 202 arm of 253DE8 reaches the same 5E0 call as
      * 203. After release only the new fall can witness the transition. */
     if(!half(p+0x54a)&&half(p+0x2f4)==0x701&&p[0x2f6]<=1){
@@ -1265,11 +1269,13 @@ static int unarmed_md4_reaction(const gh_enemy202_move *s,const uint8_t *p)
         return (word(p+0x17ac)||half(p+0x3ac)==0x208)&&gh_enemy_md4_interrupted_sample(enemy);
     }
     if(!positive_hp(p)||half(p+0x2f4)!=0x101||
-       (word(p+0x17ac)!=half(p+0x54a)+12u&&!gh_enemy_md4_heat_debit(enemy)))return 0;
+       (word(p+0x17ac)!=half(p+0x54a)+power&&!(power==12&&gh_enemy_md4_heat_debit(enemy))))return 0;
     if(p[0x2f6]==1)return completed_registered_motion_call(s,0,2,0)&&
         (bound_recovery_row(s,0x784)||bound_recovery_row(s,0x78c));
     if(p[0x2f6]==3)return completed_registered_motion_call(s,0,2,0x40)&&bound_recovery_row(s,0x540);
-    return (p[0x2f6]==0||p[0x2f6]==2)&&gh_enemy_md4_interrupted_sample(enemy);
+    if ((p[0x2f6] != 0 && p[0x2f6] != 2) || (power != 12 && !(half(p + 0x3ac) & 0x100u)))
+      return 0;
+    return gh_enemy_md4_interrupted_sample(enemy);
 }
 
 /* Registered default owners share 24DA80's frontal 01/01 entry. */
