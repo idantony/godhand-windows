@@ -307,3 +307,59 @@ A Windows replay can hold an executable open past the end of linking.
 Use a temporary copy verified against the build receipt, or hold the
 shared build lock until the last replay reader exits. Avoid duplicating
 the source tree, resources and object cache for each replay.
+
+## Preview a shared rule before a full build
+
+For repeated edits on the same checkout, use `scripts/clang-preview.py`.
+Pass `preview_overlay(checkout, scratch, files)` the final contents of the
+changed files as a mapping of project-relative names to text or bytes. Within
+the context, compile the original paths with `-ivfsoverlay <yielded path>`.
+The compiler keeps relative includes and diagnostics rooted in the checkout.
+Check the compiler once with a deliberately failing include in the overlay.
+Verify the marker appears and that the original header is unchanged.
+
+Compile all affected call sites, including tests that include a changed
+header. Use a private response file and executable and keep prior outputs
+read-only. Reuse the matching native archive only for an unchanged ABI and
+build configuration. Skip reuse for generated sources, layout changes or
+unknown dependencies. Keep the ordinary build, release checks and replays on
+a clean frozen candidate. A preview only tells you whether to pursue an edit.
+
+For a shared combat path, verify both selection and consumption. Compare the
+native rule with the original table in tests. Reuse its description in the
+mixer without drawing another random value. Exercise an actual issued motion
+through contact, then corrupt the motion, registration and sample separately.
+Check that an additional hit after HP reaches zero cannot award recovery or
+spend the previous HP again. Track the live population and the event trigger
+separately. A changing spawn count cannot serve as a fixed room total.
+
+## Recover the callee before expanding encounter coverage
+
+Use `scripts/group-direct-callers.py GAME.ELF 0xTARGET --sites 3` to group
+direct MIPS calls by their local argument setup and immediate return tests.
+Supply additional target addresses to compare helpers in one scan. The
+report includes the delay slot. Inspect the original bytes around each
+distinct branch, including alternate incoming branches. Unknown arguments
+and indirect calls still need manual inspection. A group is a lead, not
+proof of shared behavior.
+
+* Treat an actor's pose, collision and resource identity as evidence for the
+  caller. Let the callee depend only on the values the original reads.
+  Preserve real chapter overrides and apply them after the original draw.
+* Move mutable decisions into one routine. If a wait precedes a quota,
+  consume it in one place. Preserve the decision while waiting for a
+  resource. Store the selected request across retries of the factory.
+  Revalidate the source before committing an effect or an item drop.
+* Look for unhandled callers that ignore a return value or perform their
+  own cleanup. The same child call can feed different parent transitions.
+  Check both the ordinary and forced paths with a live manager list.
+* For an audio interruption, check the request's origin first. An animation
+  marker and a direct voice can resolve to the same physical sound. Confirm
+  the bound motion, sequence, event position and surface mapping before
+  sharing descriptor or sample validation. Preserve the resource generation
+  while the audio engine is preparing a pending request.
+
+Exercise a shared decision with different actors, an interrupted retry and
+a changed source. Keep location-specific restrictions only where the
+original logic or data requires them. Use an assisted encounter to expose
+missing behavior, then run the ordinary routes on a clean build.
