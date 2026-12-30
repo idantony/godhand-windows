@@ -7,13 +7,23 @@
 
 /* The frame generator is distinct from the gameplay MT. A forced row
  * still consumes the draw made before the variant/hand check. */
+static inline uint32_t gh_enemy_wait_target(const void *elf, size_t bytes, uint32_t dep, int six_c)
+{
+  return gh_enemy_switch_target(elf, bytes, six_c ? 0x43aee0 : 0x43ac50, 125, dep - 0x202u,
+                                six_c ? 0x23c6a4 : 0x23b9ec);
+}
+
+static inline int gh_enemy_wait_uses_default(const void *elf, size_t bytes, uint32_t dep, int six_c)
+{
+  return gh_enemy_wait_target(elf, bytes, dep, six_c) == (six_c ? 0x23c6a4u : 0x23b9ecu);
+}
+
 static inline int gh_enemy_wait_plan_for(const void *elf, size_t bytes, uint32_t dep, int six_c,
                                          unsigned variant, uint32_t flags, gh_enemy_wait_plan *out)
 {
   if (!out)
     return 0;
-  const uint32_t pc = gh_enemy_switch_target(elf, bytes, six_c ? 0x43aee0 : 0x43ac50, 125, dep - 0x202u,
-                                             six_c ? 0x23c6a4 : 0x23b9ec);
+  const uint32_t pc = gh_enemy_wait_target(elf, bytes, dep, six_c);
   gh_enemy_wait_plan p = {.count = 1, .seq_delta = 4};
   switch (pc) {
   case 0x23ba7c:

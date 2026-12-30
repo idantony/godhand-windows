@@ -875,7 +875,8 @@ static int issued_melee_end_0021f8b8(const gh_enemy202_move *s, const uint8_t *p
 
 static gh_actor_motion_status choose_action_00270668(gh_enemy202_move *, uint8_t *, int);
 
-static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
+static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, uint8_t *p,
+                                                          int default_wait)
 {
     gh_enemy_actor *enemy=s->enemy;
     gh_boot_work *work=enemy->b.entry.work;
@@ -885,6 +886,13 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     if(dependency==0x26a)return r801_choose_002705d8(s,p);
     const int r200=gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)||
         gh_enemy205_is_r204_entry(&enemy->entry.request,work->room);
+    /* The ordinary 6B/6C caller has authenticated its dispatch, model
+     * and pair. End of binding alone does not mean end of playback. */
+    if (default_wait) {
+      if (p[0x2f6] != 1 || p[0x436] != 1 || !gh_actor_motion_ended_sample(s->runtime.motion))
+        return stop(s, 0x2705d8, GH_ACTOR_MOTION_UNSUPPORTED);
+      return choose_action_00270668(s, p, r200);
+    }
     if (s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 110) {
       if (gh_sidestep_after_root(s->elf, s->elf_bytes, dependency) != GH_STEP_TIMED ||
           !unarmed_sidestep(s, p, 1))
@@ -2048,7 +2056,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc == 0x258d80 && s->state1_phase == 12 && gh_r206_body_pair(return_motion) &&
           p[0x436] == 1 && return_motion->sequence_time >= return_motion->motion.frames - 1 &&
           completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3])) &&
-        !(s->substate67_stage == 105 && r402_md0_recovery_owner(s, p)) && !r206_wait_end &&
+        !r206_wait_end &&
         !r702_armed_creep_return && !r702_armed_step_return && !r702_armed_walk_return && !r203_step_end &&
         !r203_turn_end && !mixed_walk_end &&
         !(s->substate67_stage == 106 && (r206_initial_step(s, p) || r203_shield_step(s, p))) &&
@@ -2226,6 +2234,11 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !gh_enemy203_is_r104_entry(&enemy->entry.request, work->room) && !r200)
       return stop(s, 0x2705d8, GH_ACTOR_MOTION_UNSUPPORTED);
     return choose_action_00270668(s, p, r200);
+}
+
+static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s, uint8_t *p)
+{
+  return choose_after_motion_002705d8(s, p, 0);
 }
 
 static gh_actor_motion_status choose_action_00270668(gh_enemy202_move *s, uint8_t *p, int r200)

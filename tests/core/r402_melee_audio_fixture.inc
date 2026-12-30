@@ -123,6 +123,69 @@ static void verify_melee_retry(gh_enemy_actor *a, const gh_title_player_view *pl
   p[0x570] = saved[2];
   p[0x571] = saved[3];
 }
+/* Exercise the same 2705D8 call in two actual enemy models. Change only
+ * the host room after sampling. +16C0 takes the original escape branch
+ * independently of navigation and consumes no additional draw. */
+static void verify_wait_return(gh_enemy_actor *a, const gh_title_player_view *player, const void *elf,
+                               size_t bytes, int six_c)
+{
+  gh_actor_motion *m = &a->motion.motion;
+  uint8_t *p = a->entry.object.view.bytes;
+  gh_boot_work *work = a->entry.b.work;
+  const int16_t room = work->room;
+  const uint16_t origin = a->entry.entry_room;
+  const gh_game_mt mt = a->entry.b.init->random;
+  int ended = 0;
+  uint32_t pc = 0;
+  /* Keep 6C at native rate and finish 6B in half-frame steps. */
+  C(!gh_actor_motion_ended_sample(m));
+  for (unsigned step = 0; step <= 2u * m->motion.frames && !ended; step++)
+    C(!gh_actor_motion_step_00157c18(m, six_c ? 1 : .5f, GH_STATIC_BINARY32_REFERENCE, &ended, &pc));
+  C(ended && p[0x436] == 1 && gh_actor_motion_ended_sample(m));
+  if (six_c)
+    work->room = 0x5fa;
+  a->entry.entry_room = (uint16_t)work->room;
+  put(p + 0x16c0, 0x3f800000);
+  const uint32_t action = word(p + 0x2f4);
+  for (unsigned i = 0; i < 5; i++) {
+    gh_enemy202_move move = {.stage = 10,
+                             .pending_ai_pc = six_c ? 0x23c620 : 0x23b968,
+                             .substate67_stage = 105,
+                             .substate67_phase = six_c ? 0x6c : 0x6b};
+    if (i == 0)
+      p[0x436] = 0;
+    if (i == 1)
+      m->sequence_pending = 1;
+    if (i == 2)
+      p[0x430] ^= 1;
+    if (i == 3)
+      m->original_call.candidate_offset++;
+    const gh_actor_motion_status status = gh_enemy202_move_00208be0(&move, a, player, elf, bytes);
+    const uint32_t current = word(p + 0x2f4);
+    if (current != (i < 4 ? action : 0x1300u))
+      fprintf(stderr, "wait return dep%X case%u status%d pc%X state%X sub%u\n", word(p + 0x564), i, status,
+              move.frontier, current, move.substate67_stage);
+    C(!memcmp(&mt, &a->entry.b.init->random, sizeof(mt)));
+    if (i < 4)
+      C(status == GH_ACTOR_MOTION_UNSUPPORTED && current == action &&
+        move.frontier == (i == 3 ? move.pending_ai_pc : 0x2705d8));
+    else
+      /* The isolated fixture has no opacity service after the choice. */
+      C(status == GH_ACTOR_MOTION_UNSUPPORTED && move.frontier == 0x26ef60 && current == 0x1300u &&
+        move.substate67_stage == 8);
+    if (i == 0)
+      p[0x436] = 1;
+    if (i == 1)
+      m->sequence_pending = 0;
+    if (i == 2)
+      p[0x430] ^= 1;
+    if (i == 3)
+      m->original_call.candidate_offset--;
+  }
+  work->room = room;
+  a->entry.entry_room = origin;
+}
+
 static void verify_default_melee_audio(gh_disc *disc, gh_enemy_actor *a, const gh_title_player_view *player,
                                     const void *elf, size_t elf_bytes, int preload)
 {
@@ -207,6 +270,15 @@ static void verify_default_melee_audio(gh_disc *disc, gh_enemy_actor *a, const g
       gh_actor_motion_call call = {0};
       const gh_actor_motion_status opened =
           gh_actor_motion_call_open_parameters_002a8578(&call, m, &b, motion, seq, 0, 10, 0, 1);
+      if (!strike) {
+        C(!opened);
+        const size_t wrong = word(b.resource + (row == 0x3c4 ? 0x3d0 : 0x3c8));
+        C(wrong != seq && !gh_actor_motion_parameters_supported(&b, motion, wrong, 0, 10, 0));
+        C(!gh_actor_motion_parameters_supported(&b, motion, seq, 0, 10, 2));
+        if (hot)
+          C(!gh_actor_motion_parameters_supported(&b, word(b.resource + 0x3e4), word(b.resource + 0x3e8), 0,
+                                                  10, 0));
+      }
       if (!opened && strike)
         verify_melee_retry(a, player, elf, elf_bytes, row, hot ? 8 : 4, &call);
       const gh_actor_motion_status bound = opened ? opened : gh_actor_motion_call_step_002a8578(&call);
@@ -235,6 +307,8 @@ static void verify_default_melee_audio(gh_disc *disc, gh_enemy_actor *a, const g
         C(!sampled);
       }
       C(rig.pcm == before + 1);
+      if (row == 0x3c4)
+        verify_wait_return(a, player, elf, elf_bytes, !hot);
       tested++;
     }
   C(tested == (alternate ? 33u : 23u) && rig.pcm == tested);

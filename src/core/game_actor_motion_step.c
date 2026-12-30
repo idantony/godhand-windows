@@ -827,6 +827,54 @@ gh_actor_motion_status GH_QA_TIMED_FUNCTION(gh_actor_motion*s,gh_static_transfor
  }
  return GH_ACTOR_MOTION_OK;
 }
+/* 157C18 compares the advanced time strictly past the final frame.
+ * The player and the enemy chooser must agree even on a loop wrap.
+ * Returns -1 on invalid time, 0 on a live sample, 1 on an end. */
+static int advance_sample_time(const gh_actor_motion *s, float sample, float *endpoint)
+{
+  const float dt = s->step_dt;
+  float next = add(sample, dt);
+  if (!isfinite(next))
+    return -1;
+  if (dt == 1) {
+    const float adjusted = add(next, .0001f);
+    if (adjusted > 2147483520.0f || adjusted < -2147483648.0f)
+      return -1;
+    next = (float)(int32_t)adjusted;
+  }
+  const float last = (float)(s->motion.frames - 1);
+  if (next <= last) {
+    *endpoint = next;
+    return 0;
+  }
+  *endpoint = last;
+  if (s->motion.flags & 1) {
+    const float excess = sub(next, last);
+    *endpoint = excess < 0 ? 0 : excess > last ? last : excess;
+  }
+  return 1;
+}
+
+int gh_actor_motion_ended_sample(const gh_actor_motion *s)
+{
+  if (!s || !s->bound || !s->complete || !s->sequence_valid || !s->motion.frames || s->step_stage ||
+      s->sequence_stage || s->sequence_pending || !s->b.model || !s->b.model->root.bytes ||
+      s->b.model->root.size <= 0x436)
+    return 0;
+  const uint8_t *p = s->b.model->root.bytes;
+  if (!p[0x436] || memcmp(p + 0x41c, &s->sequence_time, 4) || !isfinite(s->sequence_time) ||
+      s->sequence_time < 0 || s->sequence_time > (float)(s->motion.frames - 1) || !isfinite(s->step_dt) ||
+      s->step_dt <= 0)
+    return 0;
+  fenv_t env;
+  if (feholdexcept(&env))
+    return 0;
+  float next;
+  const int ended = !fesetround(FE_TONEAREST) && advance_sample_time(s, s->sequence_time, &next) == 1 &&
+                    !memcmp(p + 0x430, &next, 4);
+  return !fesetenv(&env) && ended;
+}
+
 gh_actor_motion_status gh_actor_motion_step_00157c18(gh_actor_motion*s,float rate,gh_static_transform_policy policy,int*ended,uint32_t*f){
  if(!s||!s->bound||!s->complete||!s->b.model||!s->b.work||!ended||!f)return GH_ACTOR_MOTION_ARGUMENT;*f=0;*ended=0;uint8_t*p=s->b.model->root.bytes;uint32_t rate_bits;memcpy(&rate_bits,&rate,4);
  if(policy!=GH_STATIC_BINARY32_REFERENCE||(half(p+0x434)&~motion_flags_allowed(s))||!isfinite(rate)||rate<0)return fail(f,0x157c18);
@@ -839,7 +887,25 @@ gh_actor_motion_status gh_actor_motion_step_00157c18(gh_actor_motion*s,float rat
  for(unsigned row=0;row<3;row++){translated[row]=add(add(add(mul(rotation[row],delta[0]),mul(rotation[4+row],delta[1])),mul(rotation[8+row],delta[2])),rotation[12+row]);if(!isfinite(translated[row])){result=fail(f,0x150830);goto finish;}}
  float dif[4],wrapped[4],scale_delta[3];for(unsigned j=0;j<4;j++)dif[j]=sub(rf(p+0x340+j*4),rf(p+0x350+j*4));if(gh_actor_euler_adjust_001f7da0(dif,wrapped,policy,f)){result=GH_ACTOR_MOTION_UNSUPPORTED;goto finish;}for(unsigned j=0;j<3;j++){scale_delta[j]=sub(rf(p+0x370+j*4),rf(p+0x380+j*4));if(!isfinite(scale_delta[j])){result=fail(f,0x157c18);goto finish;}}
  memcpy(p+0x330,translated,12);memcpy(p+0x320,p+0x310,12);memcpy(p+0x360,wrapped,12);memcpy(p+0x350,p+0x340,16);memcpy(p+0x390,scale_delta,12);memcpy(p+0x380,p+0x370,12);s->step_stage=3;}
- if(s->step_stage==3){float dt=s->step_dt,next=add(rf(p+0x430),dt);if(dt==1){float adjusted=add(next,.0001f);if(adjusted>2147483520.0f){result=fail(f,0x157c18);goto finish;}next=(float)(int32_t)adjusted;}if(!isfinite(next)){result=fail(f,0x157c18);goto finish;}float last=(float)(s->motion.frames-1);if(next>last){if(s->motion.flags&1){float excess=sub(next,last);if(excess<0)excess=0;if(excess>last)excess=last;next=excess;memset(p+0x320,0,12);memset(p+0x350,0,12);}else next=last;if(p[0x436]!=255)p[0x436]++;*ended=1;}wf(p+0x430,next);s->step_stage=0;}
+ if (s->step_stage == 3) {
+   float next;
+   const int crossed = advance_sample_time(s, rf(p + 0x430), &next);
+   if (crossed < 0) {
+     result = fail(f, 0x157c18);
+     goto finish;
+   }
+   if (crossed) {
+     if (s->motion.flags & 1) {
+       memset(p + 0x320, 0, 12);
+       memset(p + 0x350, 0, 12);
+     }
+     if (p[0x436] != 255)
+       p[0x436]++;
+     *ended = 1;
+   }
+   wf(p + 0x430, next);
+   s->step_stage = 0;
+ }
 finish:if(fesetenv(&env))return fail(f,0x157c18);return result;
 }
 

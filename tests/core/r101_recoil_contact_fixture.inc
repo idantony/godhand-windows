@@ -9,7 +9,7 @@ static int check_r101_recoil_contact(gh_enemy_actor *sender,gh_enemy_actor *rece
 {
  CHECK(receiver&&receiver!=sender);
  gh_enemy_entry *entry=&receiver->entry;
- const gh_enemy_request request=entry->request;
+ const gh_test_placement prior=gh_test_placement_save(entry);
  gh_game_init_state *init=entry->b.init;gh_actor_motion *m=&receiver->motion.motion;
  const gh_actor_motion old=*m;const gh_game_mt saved_mt=init->random;
  const gh_actor_motion *prior_owner=entry->initialize.model.model.motion_owner;
@@ -43,12 +43,21 @@ static int check_r101_recoil_contact(gh_enemy_actor *sender,gh_enemy_actor *rece
     !gh_hitarea_object_release_empty_001fe278(&source_take,&pc)&&!gh_game_object_pool_release_001fdfa8(pool,&pc));
  free(pool);
  init->continue_count=0;entry->request.entry_number=12;entry->request.appearance=4;
+ /* This fixture reuses a live receiver for a different placement. Keep
+  * the request captured by Initialize consistent with the staged actor. */
  for(unsigned row=0x3c4;row<=0x3ec;row+=8)for(unsigned mirror=0;mirror<2;mirror++){
   memcpy(p,saved,sizeof(saved));*m=old;m->sequence_valid=0;entry->initialize.model.model.motion_owner=m;
   memcpy(score,&(uint32_t){0x010003e8u},4);init->random=contact;
   p[0x1650]=4;memcpy(p+0x640,&(uint16_t){12},2);p[0x17c3]=(uint8_t)mirror;
   memcpy(p+0x2f4,&(uint32_t){0x6c00},4);memcpy(p+0x570,&(uint32_t){65535},4);
+  CHECK(gh_test_placement_bind(entry));
   gh_actor_motion_call bind={0};
+  entry->entry_room ^= 1;
+  CHECK(!gh_actor_motion_parameters_supported(&m->b, word(r + row), word(r + row + 4), 0, 10, 2 * mirror));
+  entry->entry_room ^= 1;
+  entry->initialize.request.appearance ^= 1;
+  CHECK(!gh_actor_motion_parameters_supported(&m->b, word(r + row), word(r + row + 4), 0, 10, 2 * mirror));
+  entry->initialize.request.appearance ^= 1;
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+row),word(r+row+4),0,10,2*mirror,1)&&
     !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
   p[0x2f6]=1;memcpy(p+0x548,&(uint32_t){0x004a004a},4);memset(p+0x54c,0,4);
@@ -108,7 +117,7 @@ static int check_r101_recoil_contact(gh_enemy_actor *sender,gh_enemy_actor *rece
  }
  memcpy(source->bytes+0x54c,&published,4);
  init->continue_count=retries;init->random=saved_mt;memcpy(score,&saved_score,4);*link=saved_link;
- memcpy(take->bytes,packet,sizeof(packet));memcpy(p,saved,sizeof(saved));entry->request=request;
+ memcpy(take->bytes,packet,sizeof(packet));memcpy(p,saved,sizeof(saved));gh_test_placement_restore(entry,&prior);
  *m=old;entry->initialize.model.model.motion_owner=prior_owner;
  puts("PASS R101 MD1 2501C0 Give2E/10 and 1FD448 cooldown 3->2 -> 6C MD0 74->64, six rows, both mirrors, 1101 stun and impact retry");
  return 0;

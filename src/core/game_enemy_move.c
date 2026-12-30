@@ -4934,7 +4934,6 @@ static int r703_split_recovery(const gh_enemy202_move *,const uint8_t *);
 static int r703_em1f_split_owner(const gh_enemy202_move *,const uint8_t *);
 static int r703_em1f_combo_owner(const gh_enemy202_move *,const uint8_t *);
 static unsigned r703_em1f_combo_group(const gh_enemy202_move *,const uint8_t *);
-static int r402_md0_recovery_owner(const gh_enemy202_move *,const uint8_t *);
 static int r600_idle_wall_motion(const gh_enemy202_move *,const uint8_t *);
 static unsigned r600_reinforcement_walk_row(const gh_enemy202_move *,const uint8_t *);
 static int registered_walk_return_owner(const gh_enemy202_move *,const uint8_t *);
@@ -13180,64 +13179,45 @@ static int registered_scenery_6b_recovery(const gh_enemy202_move *s,const uint8_
         !p[0x2f7]&&!p[0x17c3]&&!word(p+0x6ec)&&!held&&!room_weapon;
 }
 
-/* 43AC50 and 43AC54 select 23B9EC for ordinary EM02 and EM03. The follow-up
- * turns against the installed MOT/SEQ pair without another draw. */
-static int registered_em02_em03_6b_recovery(const gh_enemy202_move *s,const uint8_t *p)
+/* 23B9EC / 23C6A4. A registered actor reaches these labels through
+ * its active dependency, including an exchange. Test the issuing state
+ * only before 2705D8. Afterwards the pending tail owns the old pair. */
+static int default_wait_prefix(const gh_enemy202_move *s, const uint8_t *p, int *tail)
 {
-    if(s->pending_ai_pc!=0x23b968||!s->enemy||s->runtime.entry->object.view.size<0x1869)return 0;
-    const uint32_t dependency=word(p+0x564);
-    if((dependency!=0x202&&dependency!=0x203)||
-       s->runtime.entry->initialize.model.occurrence!=(dependency==0x203?1:4)||
-       half(p+0x2fe)!=0x202||p[0x17c3]||p[0x2f7]||
-       !registered_canonical_em02_grab_owner(s,p)||!registered_own_motion_resource(s))return 0;
-    const gh_enemy_timers *timers=s->runtime.timers;
-    if(!timers||timers->held||timers->room_weapon_handle||timers->room_weapon_factory||
-       timers->room_weapon_stage||timers->room_weapon_drop_stage)return 0;
-    const unsigned stage=s->substate67_stage;
-    if(s->substate67_phase==0x6b&&((stage>=106&&stage<=109)||(stage>=5&&stage<=32)))return 1;
-    if(half(p+0x2f4)!=0x6b00)return 0;
-    if(!p[0x2f6])return 1;
-    if(p[0x2f6]!=1||!completed_registered_motion_call(s,0,10,0))return 0;
-    return bound_default_wait(s, 0);
+  const int six_c = s->pending_ai_pc == 0x23c620;
+  const gh_enemy_actor *actor = s->enemy;
+  if (!actor || (!six_c && s->pending_ai_pc != 0x23b968) || s->runtime.entry != &actor->entry ||
+      s->runtime.motion != &actor->motion.motion || s->runtime.timers != &actor->timers ||
+      actor->entry.object.view.bytes != p || actor->entry.object.view.size < 0x1869 ||
+      !gh_motion_hands_empty(actor, p))
+    return 0;
+  const unsigned stage = s->substate67_stage, phase = six_c ? 0x6c : 0x6b;
+  *tail = s->substate67_phase == phase && ((stage >= 106 && stage <= 109) || (stage >= 5 && stage <= 38));
+  return (*tail || (half(p + 0x2f4) == phase << 8 && p[0x2f6] <= 1 && (six_c || !p[0x2f7]))) &&
+         gh_enemy_wait_uses_default(s->elf, s->elf_bytes, word(p + 0x564), six_c);
 }
 
-/*43AEE0[240-202] ->23C6A4 reuses the six MD0 recovery rows.
- * The first entry owns its actual completed21A654 C1, then the issued
- * recovery receipt survives the original2705D8/public tail. */
-static int r402_md0_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
+static int registered_default_wait(const gh_enemy202_move *s, const uint8_t *p, int tail)
 {
-  const int six_b = s->pending_ai_pc==0x23b968;
-  const int bridge = s && s->runtime.motion && r408_bridge_follower_owner(s, p) &&
-                     gh_r408_bridge_em0a_resource(&s->runtime.motion->b) && !word(p + 0x16c4);
-  if ((!six_b && s->pending_ai_pc != 0x23c620) ||
-      (!bridge && (!stage4_md0_registered(s, p) || s->runtime.entry->b.work->room != 0x402 ||
-                   s->runtime.entry->request.dependency_kind != 0x240 ||
-                   s->runtime.entry->request.entry_number || word(p + 0x564) != 0x240 || half(p + 0x640) ||
-                   p[0x17c3] || s->runtime.entry->resource.file_extent != 4351616u)))
-    return 0;
+  const int six_c = s->pending_ai_pc == 0x23c620;
+  const gh_enemy_actor *actor = s->enemy;
   const gh_actor_motion *m = s->runtime.motion;
-  const int wait_pair = bound_default_wait(s, !six_b);
-  const int call = completed_registered_motion_call(s, 0, 10, 0);
-  if (half(p + 0x2f4) == (six_b?0x6b00:0x6c00) && p[0x2f6] <= 1 && !p[0x2f7] && p[0x1864] <= 1) {
-    if (p[0x2f6])
-      return call && wait_pair;
-    if (s->substate67_stage == 102 && s->substate67_motion.active)
-      return pending_default_wait(s, !six_b, 0, 0);
-    /* 20FBB8 can enter 6B from the authored MD0 waiting pair. */
-    if(six_b&&!s->substate67_stage && completed_registered_motion_call(s,0,0,0) &&
-       bound_recovery_row(s,0x98))return 1;
-    if (!call)
-      return 0;
-    if (wait_pair)
-      return m->motion.frames && card_attack_ended(m, p, m->motion.frames, 0);
-    const gh_em27_short_attack *prior =
-        gh_em27_short_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset, NULL);
-    return prior && prior->row != 0x21c && card_attack_ended(m, p, prior->frames, prior->end_flags) &&
-           completed_interval_sample(m, p, prior->intervals);
-  }
-  return call && wait_pair &&
-         ((s->substate67_stage >= 105 && s->substate67_stage <= 109) ||
-          (s->substate67_stage >= 5 && s->substate67_stage <= 38));
+  const unsigned stage = s->substate67_stage;
+  /* Let SELECT_MOTION report a short directory before the first draw.
+   * The restored resource must pass the full ownership check on retry. */
+  if (!tail && !p[0x2f6] && (!stage || stage == 101) && actor->entry.resource.file_extent < 0x3f4)
+    return registered_motion(&s->runtime);
+  if (gh_unarmed_motion_actor(&m->b) != actor)
+    return 0;
+  /* 23C760 can force the 6C detail row after the random
+   * choice. After 2705D8 the live detail belongs to the next action. */
+  const int forced = !tail && six_c && p[0x2f7];
+  if (tail || p[0x2f6])
+    return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+           (forced ? bound_recovery_row(s, 0x3e4) : bound_default_wait(s, six_c));
+  return stage != 102 || !s->substate67_motion.active ||
+         ((!forced || s->reaction_resource_offset == 0x3e4) &&
+          pending_default_wait(s, six_c, 0, 2u * p[0x17c3]));
 }
 
 /*23B9C0/23C678 dispatch on dependency, not the allocated EM05 class.
@@ -13557,31 +13537,6 @@ int gh_enemy_r204_md0_recovery_sound_request(const gh_actor_model *m, const gh_m
       word(m->root.bytes + 0x5f0) || word(m->root.bytes + 0x424))
     return 0;
   return q->program == 10 || q->program == 11;
-}
-
-static int is_unarmed_default_recovery(const gh_enemy202_move *s, const uint8_t *p,
-    const gh_enemy_weapon_init *held, const gh_om_object *room_weapon)
-{
-    const gh_enemy_entry *entry = s->runtime.entry;
-    const int six_c = s->pending_ai_pc == 0x23c620;
-    const int owned = !six_c || registered_motion(&s->runtime);
-    if(!held&&!room_weapon&&r402_md0_recovery_owner(s,p))return 1;
-    return (six_c || s->pending_ai_pc == 0x23b968) && s->enemy && owned &&
-        entry->object.view.size >= 0x1869 &&
-        ((entry->request.dependency_kind == 0x200 && word(p + 0x564) == 0x200 &&
-          half(p + 0x2fe) == 0x202) ||
-         /* 43AEE0/43AEE4 dispatch by dependency. R200 publishes EM02
-          * under object kind 0201 as well. registered_motion checks its
-          * model, entry and resource before selecting the six recovery rows. */
-         (six_c && word(p + 0x564) == entry->request.dependency_kind &&
-          (entry->request.dependency_kind == 0x202 ||
-           (entry->request.dependency_kind == 0x203 && entry->request.object_kind == 0x202 &&
-            half(p + 0x2fe) == 0x202))) ||
-         (six_c && registered_unarmed16_owner(s,p))) &&
-        half(p + 0x2f4) == (six_c ? 0x6c00 : 0x6b00) &&
-        p[0x2f6] <= 1 && !p[0x2f7] &&
-        (!p[0x17c3] || (six_c && registered_unarmed16_owner(s,p))) && !word(p + 0x6ec) &&
-        !held && !room_weapon;
 }
 
 /* 23BC30 and 23C9F8 use DIVU with nine and six rows respectively.

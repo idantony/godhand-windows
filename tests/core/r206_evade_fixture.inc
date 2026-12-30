@@ -79,7 +79,22 @@ static void verify_r206_evade(gh_enemy_ems_live*live,const gh_enemy_actor_bindin
   put(p+0x2f4,0x6b00);p[0x17c3]=0;put(p+0x16d0,0x04008000);put(p+0x16d4,0x08000000);const gh_game_mt before=init->random;
   for(unsigned bad=0;bad<8;bad++){
    const uint32_t flags=enemy->entry.request.flags;const uint64_t generation=enemy->entry.resource.source.generation;
-   if(!bad)m->b.borrowed_resource_handle=1;if(bad==1)enemy->entry.resource.source.generation++;if(bad==2)enemy->entry.request.flags^=1;if(bad==3)p[0x2f7]=1;if(bad==4)p[0x17c3]=1;if(bad==5)put(p+0x6ec,1);if(bad==6)enemy->timers.room_weapon_handle=1;if(bad==7)p[0x2f6]=2;
+   if (!bad)
+     m->b.borrowed_resource_handle = 1;
+   if (bad == 1)
+     enemy->entry.resource.source.generation++;
+   if (bad == 2)
+     enemy->entry.request.flags ^= 1;
+   if (bad == 3)
+     p[0x2f7] = 1;
+   if (bad == 4)
+     p[0x17c3] = actor ? 2 : 1;
+   if (bad == 5)
+     put(p + 0x6ec, 1);
+   if (bad == 6)
+     enemy->timers.room_weapon_handle = 1;
+   if (bad == 7)
+     p[0x2f6] = 2;
    gh_enemy202_move reject={.stage=10,.pending_ai_pc=0x23b968};C(gh_enemy202_move_00208be0(&reject,enemy,&player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&reject.frontier==0x23b968&&!reject.substate67_motion.active&&!memcmp(&before,&init->random,sizeof(before)));
    *m=controlled;enemy->entry.request.flags=flags;enemy->entry.resource.source.generation=generation;p[0x2f7]=p[0x17c3]=p[0x2f6]=0;put(p+0x6ec,0);enemy->timers.room_weapon_handle=0;
   }
@@ -88,10 +103,18 @@ static void verify_r206_evade(gh_enemy_ems_live*live,const gh_enemy_actor_bindin
    memcpy(p,saved,bytes);*m=controlled;put(p+0x2f4,0x6b00);p[0x17c3]=0;put(p+0x16d0,0x04008000);put(p+0x16d4,0x08000000);p[0x1864]=1;
    gh_game_mt expected;uint32_t draw=0;for(unsigned seed=0;;seed++){C(seed<256);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;C(!gh_game_mt_next_0030f348(&expected,&draw));if((actor?draw%5:draw&1)==choice)break;}
    const size_t row=actor?defaults[choice]:0x1f98+8*choice;
+   /* Mirror the default branch independently of its directory row.
+    * Keep the separate two-row dispatch on its original side. */
+   const unsigned mirror = actor && (choice & 1u);
+   p[0x17c3] = (uint8_t)mirror;
    for(unsigned frame=0;frame<2;frame++){
     gh_enemy202_move move={.stage=10,.pending_ai_pc=0x23b968};C(!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&areas,room)&&!gh_enemy202_move_bind_opacity(&move,&opacity));
     gh_actor_motion_status e=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);if(e)fprintf(stderr,"R206 evade stamp%u row%zX frame%u status%d pc%X stage%u state%X\n",enemy->entry.request.entry_number,row,frame,e,move.frontier,move.substate67_stage,word(p+0x2f4));
-    C(!e&&move.original_returned&&word(p+0x2f4)==0x16b00&&!p[0x1864]&&m->motion.offset==word(m->b.resource+row)&&m->sequence_offset==word(m->b.resource+row+4)&&!memcmp(&expected,&init->random,sizeof(expected))&&m->original_call.release_previous&&m->original_call.blend_frames==10);
+    C(!e && move.original_returned && word(p + 0x2f4) == 0x16b00 && !p[0x1864] &&
+      m->motion.offset == word(m->b.resource + row) &&
+      m->sequence_offset == word(m->b.resource + row + 4) &&
+      !memcmp(&expected, &init->random, sizeof(expected)) && m->original_call.release_previous &&
+      m->original_call.blend_frames == 10 && m->original_call.flags == 2u * mirror);
    }
    /* A stale C1 caller or a premature chooser cannot reuse the real row. */
    for(unsigned bad=0;bad<2;bad++){

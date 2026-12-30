@@ -11,6 +11,10 @@ int gh_actor_motion_bound_long_grab_death(const gh_actor_motion *);
 /* Actual158328 sampled local channels into SAMEparts/rootmotion fields.
  * Current realflags0/unmirrored profile; no hierarchy/IKsolve acknowledgment. */
 gh_actor_motion_status gh_actor_motion_sample_00158328(gh_actor_motion *,gh_static_transform_policy,uint32_t *frontier);
+/* Check the last completed SEQ sample and its published endpoint without
+ * advancing animation, including a loop wrap or fractional play rate. */
+int gh_actor_motion_ended_sample(const gh_actor_motion *);
+
 /* Actual157C18 flags0 profile including positive438/43C blend, including realemptySEQ processing,
  * rootmotion deltas, originalSDK rotation, counter/end/loop progression.
  * Native continuation retains counter/sample/rootdelta progress on error;

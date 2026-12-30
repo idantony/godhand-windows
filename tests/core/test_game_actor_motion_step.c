@@ -159,6 +159,27 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  C((rd(model.parts[18].bytes+0x154)&0x400000)&&(rd(model.parts[20].bytes+0x154)&0x200000));
  uint32_t sampled0=rd(model.parts[1].bytes+0x100);C(!gh_actor_motion_step_00157c18(&actual_init,1,GH_STATIC_BINARY32_REFERENCE,&ended,&frontier)&&!ended&&rd(raw+0x430)==0x40000000&&rd(model.parts[1].bytes+0x100)!=sampled0);
  for(unsigned i=2;i<61;i++)C(!gh_actor_motion_step_00157c18(&actual_init,1,GH_STATIC_BINARY32_REFERENCE,&ended,&frontier));C(ended&&raw[0x436]==1&&rd(raw+0x430)==0x3f800000);
+ /* The real step just wrapped the loop to 1. A NULL sequence lacks
+  * the requested sample. Supply the equivalent completed SEQ sample
+  * on the same motion to test the continuation check in isolation. */
+ C(!gh_actor_motion_ended_sample(&actual_init));
+ {
+   gh_actor_motion proof = state;
+   const uint32_t prior = rd(raw + 0x41c);
+   C(proof.sequence_valid && proof.motion.frames == 61 && (proof.motion.flags & 1));
+   proof.sequence_time = 60;
+   proof.step_dt = 1;
+   memcpy(raw + 0x41c, &proof.sequence_time, 4);
+   C(gh_actor_motion_ended_sample(&proof));
+   proof.step_dt = .5f;
+   C(!gh_actor_motion_ended_sample(&proof));
+   wr(raw + 0x430, 0x3f000000);
+   C(gh_actor_motion_ended_sample(&proof));
+   proof.step_stage = 3;
+   C(!gh_actor_motion_ended_sample(&proof));
+   wr(raw + 0x430, 0x3f800000);
+   wr(raw + 0x41c, prior);
+ }
  work.phase569=1;C(!gh_actor_motion_step_00157c18(&actual_init,.5f,GH_STATIC_BINARY32_REFERENCE,&ended,&frontier)&&!ended&&rd(raw+0x430)==0x3fa00000); /* phasehalf .5*.5=.25 */
  work.phase569=2;gh_actor_motion candidate=state;C(candidate.sequence_valid);
  uint32_t before_time=rd(raw+0x430);

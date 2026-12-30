@@ -9351,35 +9351,51 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         if(stamp==4||stamp==5){
             /* Original23C620 default: real registered EM02/03 resources,
              * all six original MT-selected rows, no HP mutation. */
-            unsigned six_rows=0;
+            /* 23D114 calls 276468 for both EM02 and EM03. The mirror
+             * belongs to the actor, independently of the chosen row. */
+            unsigned six_rows[2]={0};
             for(unsigned trial=0;trial<64;++trial){
                 memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
                 uint32_t ignored;for(unsigned skip=0;skip<trial;++skip)CHECK(!gh_game_mt_next_0030f348(&init->random,&ignored));
                 gh_game_mt six_rng=init->random;uint32_t six_draw;CHECK(!gh_game_mt_next_0030f348(&six_rng,&six_draw));
+                const unsigned mirror=trial&1u;
+                actor[0x17c3]=(uint8_t)mirror;
                 memcpy(actor+0x2f4,&(uint32_t){0x6c00},4);
                 memset(actor+0x16c4,0,4);memcpy(actor+0x5a8,&(float){1},4);memset(actor+0x3ac,0,2);
                 frame=(gh_enemy202_move){.stage=10};
                 CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
                 const gh_actor_motion_status six_c=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
                 if(six_c)fprintf(stderr,"registered6C stamp%u status%d pc%08X stage%u\n",stamp,six_c,frame.frontier,frame.substate67_stage);
-                const unsigned six_row=0x3c4+8*(six_draw%6u);six_rows|=1u<<(six_draw%6u);
+                const unsigned six_row=0x3c4+8*(six_draw%6u);six_rows[mirror]|=1u<<(six_draw%6u);
                 CHECK(!six_c&&frame.original_returned&&frame.pending_ai_pc==0x23c620&&
                     frame.reaction_resource_offset==six_row&&frame.substate67_motion.release_previous&&
                     frame.substate67_motion.motion_offset==word(entry->entry.resource.bytes+six_row)&&
                     frame.substate67_motion.candidate_offset==word(entry->entry.resource.bytes+six_row+4)&&
+                    frame.substate67_motion.flags==2u*mirror&&
                     frame.substate67_motion.blend_frames==10&&actor[0x2f6]==1&&
                     !memcmp(&six_rng,&init->random,sizeof(six_rng))&&word(actor+0x548)==word(before+0x548));
                 uint8_t snapshot[sizeof(before)];memcpy(snapshot,actor,sizeof(snapshot));
                 CHECK(!gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size)&&
                     !memcmp(snapshot,actor,sizeof(snapshot))&&!memcmp(&six_rng,&init->random,sizeof(six_rng)));
             }
-            CHECK(six_rows==63);
+            CHECK(six_rows[0] == 63 && six_rows[1] == 63);
+            /* 23C760 treats any nonzero detail as the override. Reject a
+             * normally valid pair from the wrong row before issuing it. */
+            memcpy(actor, before, sizeof(before));
+            entry->motion.motion = saved_motion;
+            init->random = saved_rng;
+            memcpy(actor + 0x2f4, &(uint32_t){0xff006c00}, 4);
+            const uint8_t *dir = entry->entry.resource.bytes;
+            CHECK(!gh_actor_motion_parameters_supported(&entry->motion.motion.b, word(dir + 0x3c4),
+                                                        word(dir + 0x3c8), 0, 10, 0));
+            CHECK(gh_actor_motion_parameters_supported(&entry->motion.motion.b, word(dir + 0x3e4),
+                                                       word(dir + 0x3e8), 0, 10, 0));
             if(stamp==5)for(unsigned invalid=0;invalid<4;++invalid){
                 memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
                 memcpy(actor+0x2f4,&(uint32_t){0x6c00},4);memset(actor+0x16c4,0,4);
-                if(invalid==0)actor[0x2f7]=1;
+                if(invalid==0)actor[0x2f6]=0xff;
                 if(invalid==1)actor[0x2f6]=2;
-                if(invalid==2)actor[0x17c3]=1;
+                if(invalid==2)actor[0x17c3]=2;
                 if(invalid==3)memcpy(actor+0x564,&(uint32_t){0x202},4);
                 frame=(gh_enemy202_move){.stage=10};
                 CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));

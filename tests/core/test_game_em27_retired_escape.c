@@ -257,7 +257,7 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
  gh_enemy_actor *candidate=live.enemy202;
  a[0x2f6]=2;stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"phase2");a[0x2f6]=0;
  a[0x2f7]=1;stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"variant1");a[0x2f7]=0;
- a[0x17c3]=1;stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"mirror1");a[0x17c3]=0;
+ a[0x17c3]=2;stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"invalid mirror");a[0x17c3]=0;
  put(a+0x6ec,1);stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"weapon");put(a+0x6ec,0);
  put(a+0x564,0x228);stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"wrong-runtime");put(a+0x564,0x227);
  candidate->entry.request.dependency_flags=0;stamp9_6b_reject_fixture(candidate,&player.view,elf,elfBytes,&opacity,"wrong-authored-flags");candidate->entry.request.dependency_flags=1;
@@ -303,6 +303,19 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
  sounds.pause=0;status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
  C(!status&&move.original_returned&&word(a+0x2f4)==selected&&!memcmp(&oracle,&init->random,sizeof(oracle)));
  printf("PASS original default row/blend10/release1, natural phase1 fallback, cue bank1 program%d, paused retry no duplicate MT/state\n",expected_program);
+
+ /* 23C324 calls 276468 for the current model, including after exchange.
+  * The mirror changes the flags without changing selection or draw count. */
+ put(a + 0x2f4, 0x6b00);
+ a[0x17c3] = 1;
+ motion_oracle = init->random;
+ C(!gh_game_mt_next_0030f348(&motion_oracle, &motion_draw));
+ move = (gh_enemy202_move){.stage = 10, .pending_ai_pc = 0x23b968};
+ C(!gh_enemy202_move_bind_opacity(&move, &opacity));
+ C(!gh_enemy202_move_00208be0(&move, candidate, &player.view, elf, elfBytes) && move.original_returned &&
+   move.reaction_resource_offset == default_rows[motion_draw % 5u] && move.substate67_motion.flags == 2 &&
+   move.substate67_motion.release_previous &&
+   !memcmp(&motion_oracle, &init->random, sizeof(motion_oracle)));
 
  live.enemy202->motion.motion.b.sound=saved_binding.sound;
  live.enemy202->motion.motion.b.sound_context=saved_binding.sound_context;

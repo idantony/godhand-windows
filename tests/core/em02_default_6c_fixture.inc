@@ -18,8 +18,7 @@ static void verify_em02_default_6c(gh_enemy_ems_live *live,const gh_enemy_actor_
  enemy->entry.published=1;
  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x23c620};p[0x2f6]=2;
  C(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elfbytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x23c620);
- move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x23c620};p[0x2f6]=0;p[0x2f7]=1;
- C(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elfbytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x23c620);
+ p[0x2f6]=0;
  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x23c620};p[0x2f7]=0;put(p+0x6ec,1);
  C(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elfbytes)==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x23c620);
  put(p+0x6ec,0);move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x23c620};
@@ -42,5 +41,15 @@ static void verify_em02_default_6c(gh_enemy_ems_live *live,const gh_enemy_actor_
     move.frontier==0x26ef60&&move.substate67_motion.complete&&p[0x2f6]==1&&
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
  }
- puts("PASS actual registered EM02 default6C: owner/phase/variant/weapon negatives, resource retry, one six-way MT draw and original t1=0 bind");
+ /* 23C760 reads +2F7 after the draw. The same override applies to
+  * the live EM02 here and EM00 in the opening fight. */
+ move = (gh_enemy202_move){.stage = 10, .pending_ai_pc = 0x23c620};
+ put(p + 0x2f4, 0x01006c00);
+ C(!gh_game_mt_next_0030f348(&expected, &draw));
+ C(gh_enemy202_move_00208be0(&move, enemy, &player.view, elf, elfbytes) == GH_ACTOR_MOTION_UNSUPPORTED &&
+   move.frontier == 0x26ef60 && p[0x2f6] == 1 && move.reaction_resource_offset == 0x3e4 &&
+   move.substate67_motion.complete && move.substate67_motion.release_previous &&
+   !memcmp(&expected, &b->entry.init->random, sizeof(expected)));
+ puts(
+     "PASS actual registered EM02 default6C: owner/phase/weapon negatives, resource retry, one draw before detail override");
 }
