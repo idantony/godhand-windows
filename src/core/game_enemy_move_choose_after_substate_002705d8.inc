@@ -1111,34 +1111,6 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
     const int registered_counter_return=s->pending_ai_pc==0x23afd8&&s->substate67_stage==109&&
         mode==0x6900&&p[0x2f6]==3&&p[0x2f7]<=1&&p[0x1864]<=1&&
         completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u);
-    /*215800 may already publish16 or0A/variant1 before215C60.
-     * Authenticate the outgoing10DC C1 from its issued invocation, rather
-     * than reinterpreting the new variant as its original start frame. */
-    const gh_actor_motion_invocation *rear_call = &return_motion->original_call;
-    const int r803_rear_evade_return =
-        s->pending_ai_pc == 0x214de0 && s->substate67_stage == 245 && work->room == 0x803 &&
-        dependency == 0x21c && p[0x1864] <= 1 && positive_hp(p) &&
-        (mode == 0xa00 || mode == 0x1600 || mode == 0x1500) && r203_held_shield(s, p) &&
-        registered_stage6_owner(s, p) && registered_own_motion_resource(s) &&
-        !invalid_registered_motion_witness(s) && bound_recovery_row(s, 0x10dc) &&
-        (rear_call->start_frame_bits == 0 || rear_call->start_frame_bits == 0x40400000u) &&
-        rear_call->flags == (0x40u | 2u * p[0x17c3]) &&
-        completed_registered_motion_call(s, rear_call->start_frame_bits, 3, rear_call->flags) &&
-        return_motion->motion.frames && !return_motion->step_stage && !return_motion->sequence_stage &&
-        !return_motion->sequence_pending &&
-        (card_attack_ended(return_motion, p, return_motion->motion.frames, 0x20) ||
-         return_motion->sequence_time >= return_motion->motion.frames ||
-         ((half(p + 0x3ac) & 0x10u) && number(word(p + 0x17cc)) <= 0));
-    const int r805_rear_evade_return =
-        s->pending_ai_pc == 0x214de0 && s->substate67_stage == 245 && mode == 0xa00 && p[0x2f6] == 1 &&
-        p[0x2f7] <= 1 && p[0x1864] <= 1 && gh_r805_em4f_attack_binding(&return_motion->b) &&
-        registered_stage6_owner(s, p) && bound_recovery_row(s, 0x1ebc) &&
-        completed_registered_motion_call(s, p[0x2f7] ? 0 : 0x40e00000u, 3,
-                                         (uint16_t)(0x40u | 2u * p[0x17c3])) &&
-        return_motion->motion.frames && !return_motion->step_stage && !return_motion->sequence_stage &&
-        !return_motion->sequence_pending &&
-        (return_motion->sequence_time >= return_motion->motion.frames ||
-         ((half(p + 0x3ac) & 0x10u) && number(word(p + 0x17cc)) <= 0));
     /*231AC0 ended its own EM44-resource reverse kick. The original
      *2705D8 return retains1200/1204 or1208 and the completedC1 receipt. */
     const int r803_reverse44_return =
@@ -1154,7 +1126,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
         !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending;
     const int registered_evade_return =
         s->pending_ai_pc == 0x214de0 && s->substate67_stage == 245 && p[0x1864] <= 1 &&
-        (r701_em2a_evade_call(s, p) || r702_armed_evade_call(s, p) || r702_plain_evade_call(s,p) || r702_md2_evade_return(s, p) ||
+        (r701_em2a_evade_call(s, p) || r702_armed_evade_call(s, p) || r702_plain_evade_call(s,p) ||
          registered_md1_evade_exit(s, p) ||
          (dependency == 0x227 &&
           ((enemy->entry.request.object_kind == 0x202 && return_resource->kind == 0x202) ||
@@ -1779,11 +1751,6 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
         !r700_warning_return && !r700_warning_turn && !r700_throw34_return &&
         !(s->pending_ai_pc == 0x239b88 && s->substate67_stage == 210 && mode == 0x6300 && p[0x2f6] == 7 &&
           r700_em0f63_owner(s, p) && card_attack_ended(return_motion, p, 36, half(p + 0x3ac))) &&
-        !(s->pending_ai_pc == 0x214de0 && s->substate67_stage == 245 && mode == 0xa00 && p[0x2f6] == 1 &&
-          p[0x2f7] == 1 && gh_r605_em11_resource(&s->runtime.motion->b) &&
-          completed_registered_motion_call(s, 0, 3, 0x40u | 2u * p[0x17c3]) &&
-          bound_recovery_row(s, 0xd08) && !s->runtime.motion->step_stage &&
-          !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending) &&
         !(s->pending_ai_pc == 0x2464e0 && s->substate67_stage == 240 && mode == 0x8f00 && p[0x2f6] == 3 &&
           !p[0x2f7] && (word(p + 0x16d0) & 0x20000000u) && gh_r302_signal8f_row(return_motion) == 0x24ec &&
           completed_interval_sample(return_motion, p, 0)) &&
@@ -1956,8 +1923,8 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
           registered_own_motion_resource(s) &&
           completed_registered_motion_call(s, return_motion->start_frame_bits, 3,
                                            0x40u | 2u * p[0x17c3])) &&
-        !(s->substate67_stage == 245 && r700_em76_rear_owner(s, p)) && !r805_rear_evade_return &&
-        !r803_rear_evade_return && !registered_evade_return && !registered_grab_attempt_return &&
+        !(s->substate67_stage == 245 && r700_em76_rear_owner(s, p)) &&
+        !registered_evade_return && !registered_grab_attempt_return &&
         !em65_grab_attempt_return && !em79_grab_attempt_return && !r506_md2_grab_attempt_return &&
         !r203_shield_grab_return(s, p) &&
         !r203_shield_guard_return(s, p) && !r203_shield_combo_return(s, p) && !r203_shield48_return(s, p) &&

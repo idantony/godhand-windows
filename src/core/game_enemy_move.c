@@ -4579,17 +4579,6 @@ static int r702_md2_evade_owner(const gh_enemy202_move *s, const uint8_t *p)
          !s->enemy->timers.held && !s->enemy->timers.room_weapon_drop_stage &&
          !room_pickup_pending(s->runtime.timers) && positive_hp(p) && p[0x17c3] <= 1;
 }
-static int r702_md2_evade_return(const gh_enemy202_move *s, const uint8_t *p)
-{
-  const gh_actor_motion *m = s->runtime.motion;
-  return r702_md2_evade_owner(s, p) && half(p + 0x2f4) == 0xa00 && p[0x2f6] == 1 && p[0x2f7] <= 1 &&
-         bound_recovery_row(s, 0x86c) &&
-         completed_registered_motion_call(s, 0, 3, (uint16_t)(0x40u | 2u * p[0x17c3])) &&
-         (!m->step_stage && !m->sequence_stage && !m->sequence_pending) &&
-         (m->sequence_time >= m->motion.frames ||
-          ((half(p + 0x3ac) & 0x10u) && number(word(p + 0x17cc)) <= 0));
-}
-
 /* 215924 or 262AA8 can already have changed the destination and mirror
  * when 215C60 calls the selector. Authenticate the issued EC/F0 instead. */
 static int completed_default_evade(const gh_enemy202_move *s)

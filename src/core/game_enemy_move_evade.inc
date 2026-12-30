@@ -117,6 +117,44 @@ static gh_actor_motion_status evade_player_clear_00273960(gh_enemy202_move *s, u
   return GH_ACTOR_MOTION_OK;
 }
 
+/* 215C60 can run after 215924 has already changed the action and variant.
+ * Check the issued clip against 214E70. The live variant only describes
+ * its seek while the original 0A action is still active. Ownership and
+ * any held equipment have been checked by the producer on this entry. */
+static int issued_rear_evade_exit(const gh_enemy202_move *s, const uint8_t *p)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  if (s->pending_ai_pc != 0x214de0 || s->substate67_stage != 245 || !m || !m->motion.frames ||
+      p[0x17c3] > 1 || p[0x1864] > 1 || !positive_hp(p) || m->step_stage || m->sequence_stage ||
+      m->sequence_pending || !registered_own_motion_resource(s) || invalid_registered_motion_witness(s))
+    return 0;
+  /* EC/F0 is also used by the default deflection and recoil owners.
+   * Their original predecessor checks still run in RETURN_OTHER. */
+  gh_enemy_evade_plan plan;
+  if (gh_enemy_evade_plan_00214de0(s->elf, s->elf_bytes, word(p + 0x564), 0, 0, &plan) ||
+      plan.service != GH_ENEMY_EVADE_DIRECT || plan.motion == 0xec || !bound_recovery_row(s, plan.motion))
+    return 0;
+  const uint32_t start = m->original_call.start_frame_bits;
+  const unsigned mode = half(p + 0x2f4);
+  if (mode == 0xa00 && p[0x2f6] == 1) {
+    if (p[0x2f7] > 1 || start != (p[0x2f7] ? 0 : bits(plan.duration)))
+      return 0;
+  } else {
+    /* 215800 may have published 16, 15 or a new 0A/variant one. */
+    if (plan.motion != 0x10dc || (mode != 0xa00 && mode != 0x1600 && mode != 0x1500) ||
+        (start && start != bits(plan.duration)))
+      return 0;
+  }
+  if (!completed_registered_motion_call(s, start, 3, 0x40u | 2u * p[0x17c3]))
+    return 0;
+  /* Some sequences end with the time already past the last sample.
+   * Otherwise validate the retained event interval before using bit 10. */
+  if (m->sequence_time >= m->motion.frames)
+    return isfinite(m->sequence_time) && word(p + 0x41c) == bits(m->sequence_time);
+  return completed_interval_track(m, p, NULL, 0) &&
+         (motion_at_last_frame(m, p) || ((half(p + 0x3ac) & 0x10u) && number(word(p + 0x17cc)) <= 0));
+}
+
 static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,uint8_t *p)
 {
     enum { BIND=240, TURN, SAMPLE, CHOOSE, ATTACK, RESET, ROTATE, TRANSLATE };
@@ -561,7 +599,9 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
         s->substate67_stage=RESET;
     }
     if(s->substate67_stage==RESET){
-        gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
+        /* Use the producer's validated return across ordinary direct rows. */
+        const enemy_choice_source source = issued_rear_evade_exit(s, p) ? RETURN_ENDED : RETURN_OTHER;
+        gh_actor_motion_status status = choose_after_motion_002705d8(s, p, source);
         if(status)return status;
         s->substate67_stage=5;
     }
