@@ -5,6 +5,51 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="shared-recovery"></a>
+## Shared recovery and radial effects / 共用收招与环形特效
+
+The original switches at `43AC50` and `43AEE0` use the enemy's current
+dependency after a model exchange. The default branches share a directory.
+State `6B` skips row `3E4`. State `6C` can select it. A nonzero `6C` detail or an
+equipped right hand can override the pair after the draw. Movement, hit reactions and sound
+now check the same motion and sequence. A regression test on the mounted
+data reproduced a mismatched pair being accepted before the fix.
+
+原版根据换装后的敌人类型选择收招动作。普通分支共用同一个动作目录。
+`6B` 跳过 `3E4`，`6C` 可以选中它。`6C` 细节字段非零或右手装备生效时，原版先抽取再覆盖。
+移动、受击与声音现在核对同一对动作和事件序列。测试用真实资源复现了
+旧版会接受错配序列的问题，并检查了新版本能否拒绝它。
+
+A test using the R402 and R802 actors follows the sound event through the
+last animation sample. The default path now reaches the original escape
+choice in the real room and with a changed test room. A stale sequence,
+missing end signal, pending sound or altered endpoint stops before the
+choice. The fixture stops at the following opacity service. It does not
+exercise navigation or a complete room.
+
+测试使用 R402 与 R802 的真实敌人，从声音事件继续运行到动画结束。
+普通收招能在原房间和改过编号的测试房间进入原版脱离动作。序列错配、
+结束信号缺失、声音等待中或末帧时间被改动时，均会在选招前停下。
+独立测试到后续透明度服务为止，未覆盖导航或整关流程。
+
+Free radial emitters with ESP00 children use the same timing and radius
+rules in event and ambient tables. The host validates the registered
+record, live pool slot and serial. A test cloned the input in memory and
+changed the host room, burst size, radius and start time. Both the original
+25-particle burst and the delayed three-particle variant completed. For
+this resource the particles outlive the emitter. The event sweep releases
+them without a second random draw.
+
+事件表和场景表中的无挂点环形特效共用时钟与半径规则。测试在内存中改变
+房间编号、发射数量、半径和启动时刻，验证原版 25 个粒子与延迟发射的
+3 个粒子。该资源的粒子在发射器结束后仍然存在，由事件退出流程回收。
+重复清理不会推进随机数。挂在角色骨骼上的特效仍需另行检查。
+
+These tests cover the listed branches. Continuous rendering and ordinary
+gameplay through all stages remain unverified.
+
+上述验证只覆盖相关分支。全程连续渲染和无辅助通关仍待验证。
+
 <a id="melee-retries"></a>
 ## Interrupted attacks and sound banks / 出招中断与音库分配
 

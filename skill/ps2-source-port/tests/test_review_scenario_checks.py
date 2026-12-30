@@ -38,6 +38,31 @@ int other(void) { return r0020_suffix() + other500(x); }'''
         self.assertIn("motion.c:1 two", output.getvalue())
         self.assertNotIn("one", output.getvalue())
 
+    def test_combined_ranking_preserves_function_boundaries(self):
+        src = """#define SKIP(x) (x->room==8)
+int one(void) { if (a->room == 1) { gh_r100_go(); gh_r100_go(); } }
+int two(void) { return stamp==3 || rd(p+0x640)!=5 || r200_idle(); }
+int three(void) { puts("r100_test() a->room==7"); /* r300_x(); */ }
+int four(void) { return info.entry_number == 9; }"""
+        rank = runpy.run_path(str(SCRIPT))["ranked_functions"]
+        rows = list(rank([("a.c", src)], {"room", "entry_number"}, {0x640}, {"stamp"}))
+        self.assertEqual(rows, [(3, 1, 2, 1, "a.c", 2, "one"),
+                                (3, 2, 1, 1, "a.c", 3, "two"),
+                                (1, 1, 0, 0, "a.c", 5, "four")])
+
+    def test_function_ranking_cli(self):
+        ns = runpy.run_path(str(SCRIPT))
+        src = "int one(){ r600_one(); } int two(){ if (room==3) r004_more(); }"
+        output = io.StringIO()
+        with mock.patch.dict(ns["main"].__globals__, {"git": lambda *_: b"0123456789abcdef",
+                             "sources_at": lambda *_: [("motion.c", src)]}), \
+             mock.patch.object(sys, "argv", [str(SCRIPT), "HEAD", "--functions",
+                                             "--local", "room", "--top", "1"]), \
+             contextlib.redirect_stdout(output):
+            ns["main"]()
+        self.assertIn("motion.c:1 two", output.getvalue())
+        self.assertNotIn("one", output.getvalue())
+
     def diff(self, before, after):
         return list(changes(before, after, {"room", "entry_number"}, {0x640}))
 

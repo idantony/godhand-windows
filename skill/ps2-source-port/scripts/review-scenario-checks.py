@@ -121,8 +121,8 @@ ROOM_CALL = re.compile(r"\b(?P<name>(?:[A-Za-z_]\w*_)?r(?P<room>[0-9a-fA-F]{3})_
 FUNCTION = re.compile(r"\b([A-Za-z_]\w*)\s*\([^;{}]*\)\s*$")
 
 
-def room_callers(sources):
-    """Yield distinct room/helper counts and call sites per C function."""
+def function_bodies(sources):
+    """Yield lexical C functions without comments, strings or directives."""
     for path, source in sources:
         clean = IGNORE.sub(lambda m: "\n" * m[0].count("\n") + " ", source)
         clean = re.sub(r"^[ \t]*\#(?:[^\n\\]|\\[^\n]|\\\n)*",
@@ -138,14 +138,33 @@ def room_callers(sources):
             elif token[0] == "}" and depth:
                 depth -= 1
                 if not depth and signature:
-                    calls = list(ROOM_CALL.finditer(clean, body, token.start()))
-                    rooms = {m["room"].lower() for m in calls}
-                    if rooms:
-                        line = 1 + bisect.bisect_left(breaks, signature.start(1))
-                        yield (len(rooms), len({m["name"] for m in calls}), len(calls),
-                               path, line, signature[1])
+                    line = 1 + bisect.bisect_left(breaks, signature.start(1))
+                    yield path, line, signature[1], clean[body:token.start()]
             if not depth:
                 start = token.end()
+
+
+def room_callers(sources):
+    """Yield distinct room/helper counts and call sites per C function."""
+    for path, line, name, body in function_bodies(sources):
+        calls = list(ROOM_CALL.finditer(body))
+        rooms = {m["room"].lower() for m in calls}
+        if rooms:
+            yield len(rooms), len({m["name"] for m in calls}), len(calls), path, line, name
+
+
+def ranked_functions(sources, fields, offsets, locals=()):
+    """Rank operations that mix literal comparisons with room-specific calls.
+
+    Keep these two signals distinct. A helper may implement genuine level logic.
+    This estimate is for review and never decides coverage or correctness.
+    """
+    for path, line, name, body in function_bodies(sources):
+        direct = sum(1 for _ in checks(body, fields, offsets, locals))
+        calls = list(ROOM_CALL.finditer(body))
+        rooms = len({m["room"].lower() for m in calls})
+        if direct or calls:
+            yield direct + len(calls), direct, len(calls), rooms, path, line, name
 
 
 def inventory(sources, fields, offsets, locals=()):
@@ -163,6 +182,8 @@ def main():
     parser.add_argument("base", help="earlier commit, e.g. HEAD~1")
     parser.add_argument("head", nargs="?")
     parser.add_argument("--inventory", action="store_true", help="rank files in the base revision by direct checks")
+    parser.add_argument("--functions", action="store_true",
+                        help="rank C functions by direct checks plus calls to room-named helpers")
     parser.add_argument("--room-callers", action="store_true",
                         help="rank callers by distinct room prefixes in helper names (r123_name)")
     parser.add_argument("--top", type=int, default=12, help="maximum rows in the inventory")
@@ -174,10 +195,19 @@ def main():
     fields = set(args.field or ("room", "entry_number"))
     offsets = set(args.offset or ())
     locals = set(args.local or ())
-    if args.inventory or args.room_callers:
+    if args.functions and (args.inventory or args.room_callers):
+        parser.error("--functions takes one revision and uses its own ranking")
+    if args.inventory or args.room_callers or args.functions:
         if args.head or args.top < 1:
             parser.error("inventory requires one revision and a positive row limit")
         revision = git("rev-parse", "--verify", "--end-of-options", args.base + "^{commit}").strip().decode()
+        if args.functions:
+            rows = ranked_functions(sources_at(revision, args.path or ["src"]), fields, offsets, locals)
+            print(f"{revision[:12]} total direct calls rooms  function")
+            for total, direct, calls, rooms, path, line, name in sorted(
+                    rows, key=lambda r: (-r[0], -r[3], r[4], r[5], r[6]))[:args.top]:
+                print(f"{total:6d} {direct:6d} {calls:5d} {rooms:5d}  {path}:{line} {name}")
+            return
         if args.room_callers:
             rows = sorted(room_callers(sources_at(revision, args.path or ["src"])),
                           key=lambda r: (-r[0], -r[1], -r[2], r[3], r[4]))

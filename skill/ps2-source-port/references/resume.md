@@ -1,5 +1,15 @@
 # God Hand — active native source-port checkpoint
 
+## Recovery and radial effects, source 75ec7c4df8
+
+Read the current coverage in `docs/PROGRESS.md` under Shared recovery.
+Follow `gh_enemy_wait_target` for 6B/6C, then verify the issued pair on
+the registered model. At `SELECT_AFTER`, `gh_actor_motion_ended_sample`
+checks the same time advancement as the original playback step. `free_radial_record` covers parentless ESP00
+emitters. A particle may persist until the event bank sweep. Earlier
+assisted routes below describe individual test setups. Keep them separate
+from the ordinary Windows route.
+
 ## Ship return and Stage 4, source f7d58fa2
 
 The long assisted path reaches R301 at 976, returns to R304 point 2 at

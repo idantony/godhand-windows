@@ -5,6 +5,13 @@ published input, current owner, resource generation and the last completed
 motion call. Keep room and placement in the receipt so the run is reproducible.
 Check whether the original function reads either value before using it in code.
 
+To prioritize the next routine, run
+`python scripts/review-scenario-checks.py HEAD --functions --local room --local stamp --offset 0x640`
+using the script under this skill. This single-revision ranking shows direct
+comparisons, calls to room-named helpers and how many different room prefixes
+they use. Read the original branch before merging any paths. An original
+scene script can legitimately depend on location.
+
 ## Find the decision
 
 1. Follow the original call to its first shared branch. Record the actual
@@ -563,6 +570,22 @@ hit can sample an older clip after the next action has been selected. In
 tests, bind that clip on its original owner before changing the receiver
 state. For a synthetic spawn, initialize both copies of its request and
 the room together. Check that a stale copy fails before the positive case.
+
+Check the caller that runs **after** a shared action. A placement list
+there can still block a valid animation or let a corrupt one finish.
+Use the live dispatch to choose the common path before consulting any
+special cases. Keep resource binding, sample completion and selection
+as distinct events. Reuse the time calculation from the playback step
+for resumed calls, including fractional rates, clamping and loop wrap.
+A finished bind, a plausible frame counter or a matching room alone
+cannot establish that the last sample ran.
+
+Hold the actor and random stream fixed. Exercise the real room and
+a changed room on an action whose original routine ignores location.
+Keep both spawn records consistent. Try a wrong motion and sequence
+pair, a pending sound, a changed endpoint and a valid completion in
+each. Check the new action, next service and random stream. Stop the
+fixture there if a later system is intentionally absent.
 
 For a slow boss fight, keep an unassisted run and a separate private QA
 binary. Replay the same input through a reproducible point after Retry.
