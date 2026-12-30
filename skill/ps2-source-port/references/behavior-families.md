@@ -529,6 +529,26 @@ the second switch before treating an overlap as a reachable branch.
 The script validates every row and reports compact input ranges without
 expanding the default regions.
 
+When an attack table appears inside a longer list of grabs, movement
+or sound rows, use `scripts/review-repeated-tables.py src --minimum 4 --shared-runs`.
+Indices start at zero and the right end is excluded. This finds shared
+contiguous entries in different arrays. Use the default mode for exact
+copies. A match is evidence to inspect the callers. Keep filters for
+frames, intervals and allowed variants inside the search if aliased
+entries can match more than once.
+
+A release callback may suspend a new attack while the old animation
+is still bound. Preserve the selected row and sequence column at issue.
+Retry the same call after moving the meter across the selection threshold.
+Reject the wrong column, a stale resource generation and the wrong mirror.
+A retry should neither draw another random number nor reselect a clip.
+
+Check an enemy sound bank in two load orders. Resolve its logical ID to
+the current slot before starting the voice. Retain that issued descriptor
+while the voice finishes. A different bank can occupy the same slot in
+the next room. Verify the requested program, sample, source record and
+model, then test the wrong slot explicitly.
+
 Keep the physical model index distinct from the runtime action key.
 A registered model may use the fourth alternate geometry and still read
 the standard strike directory. Validate the geometry against the original

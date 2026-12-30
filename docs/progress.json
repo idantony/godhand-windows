@@ -1,5 +1,41 @@
 {
   "schema_version": 1,
+  "melee_retries": {
+    "date": "2026-12-30",
+    "retry_revision": "dca49720380124bc10700cef8d5c5833d97208d1",
+    "directory_revision": "2cf0f1864e94b423d76f3412723bb77c04672a1b",
+    "native_checks": [
+      88,
+      89
+    ],
+    "alternate_rows": [
+      "1DC",
+      "1FC",
+      "20C",
+      "21C",
+      "22C"
+    ],
+    "selection_table": "437440",
+    "muted_pcm": [
+      {
+        "dependency": "240",
+        "assigned_bank": 1,
+        "sequences": 23
+      },
+      {
+        "dependency": "23A",
+        "assigned_bank": 1,
+        "sequences": 33
+      },
+      {
+        "dependency": "23A",
+        "assigned_bank": 8,
+        "sequences": 33
+      }
+    ],
+    "opening_records": 120057,
+    "limits": "Fixture PCM and CPU replays only. No new continuous playthrough or listening test."
+  },
   "melee_dispatch": {
     "date": "2026-12-30",
     "selector_revision": "7aff4338b4fbe1f6097542e492f999e488045955",

@@ -5,6 +5,42 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="melee-retries"></a>
+## Interrupted attacks and sound banks / 出招中断与音库分配
+
+A strike keeps the animation sequence it selected even if Heat changes
+while the previous effect is being released. Movement, hit reactions
+and sound checks now share the four strikes selected by `21BA1C`. Some
+callers still restrict those strikes by shield, frame count or effect.
+
+The original `437440` table gives the five extra choices for dependency
+`23A`. The tests run the selector, bind both sequences of each strike
+and check the first local sound. Loading two other banks first moves
+the same sounds from slot 1 to slot 8. Both orders passed with native
+output muted. A wrong slot, a stale generation, a changed sequence or
+a wrong mirror was rejected.
+
+| Active dependency / 当前编号 | Assigned slot / 实际槽位 | Sequences checked / 序列数 |
+| --- | --- | --- |
+| 240 | 1 | 23 |
+| 23A | 1 | 33 |
+| 23A | 8 | 33 |
+
+出招时已选定动画序列。释放上一个特效期间即使热度跨档，恢复时也会沿用原来的
+选择。`21BA1C` 的四招共用一张表，持盾、帧数和特效限制仍按各自的原版条件判断。
+
+`23A` 比基础六招多出五个选项。测试从原版 `437440` 表选招，检查每个招式的
+两档序列、受击时保留的动作及首次本地音效。先载入其他两个音库会让同一音库从
+槽位 1 移到槽位 8。两种顺序均通过静音测试。传错槽位、过期资源、错误序列和
+错误镜像均被拒绝。
+
+Both revisions matched 120,057 opening trace records each. This verifies
+the tested sequences and CPU state only. Listening quality and a full
+unassisted campaign remain unverified.
+
+两版各自匹配了 120,057 条开场记录。本次验证只覆盖所测序列和 CPU 状态。
+听感和全程无辅助通关仍待验证。
+
 <a id="melee-dispatch"></a>
 ## Melee selection and the R104 result / 近战选招与 R104 结算
 
