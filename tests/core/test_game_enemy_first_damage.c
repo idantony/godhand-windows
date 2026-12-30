@@ -9407,9 +9407,11 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
              * including the rank5 alternate SEQ and C1 previous release. */
             const uint16_t grab_heat=death_half(entry->entry.b.save.bytes+0x1c);
             float grab_player[3];memcpy(grab_player,player.view.alias_f0,12);
-            for(unsigned rank5=0;rank5<2;++rank5){
+            /* 234D90 takes either side from 276468 before 23566C. */
+            for(unsigned rank5=0;rank5<2;++rank5)for(unsigned side=0;side<2;++side){
                 memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
                 memcpy(actor+0x2f4,&(uint32_t){0x4b00},4);memset(actor+0x16c4,0,4);
+                actor[0x17c3]=(uint8_t)side;
                 memset(actor+0x17cc,0,4);memcpy(actor+0x5a8,&(float){1},4);
                 memcpy((uint8_t *)entry->entry.b.save.bytes+0x1c,&(uint16_t){rank5?32767:0},2);
                 float far[3];memcpy(far,entry->entry.object.view.alias_f0,12);far[0]+=100;
@@ -9419,7 +9421,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 const gh_actor_motion_status grab=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
                 if(grab)fprintf(stderr,"released4B stamp%u rank5%u status%d pc%08X stage%u\n",stamp,rank5,grab,frame.frontier,frame.substate67_stage);
                 CHECK(!grab&&frame.original_returned&&frame.pending_ai_pc==0x234d30&&
-                    frame.substate67_motion.release_previous&&frame.substate67_motion.blend_frames==10&&
+                    frame.substate67_motion.flags==2u*side&&frame.substate67_motion.release_previous&&frame.substate67_motion.blend_frames==10&&
                     frame.substate67_motion.motion_offset==word(entry->entry.resource.bytes+0x7cc)&&
                     frame.substate67_motion.candidate_offset==word(entry->entry.resource.bytes+(rank5?0x7d4:0x7d0))&&
                     !memcmp(&saved_rng,&init->random,sizeof(saved_rng))&&word(actor+0x548)==word(before+0x548));
@@ -9432,7 +9434,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 memcpy(actor+0x2f4,&(uint32_t){0x4b00},4);memset(actor+0x16c4,0,4);
                 if(invalid==0)actor[0x2f7]=1;
                 if(invalid==1)actor[0x2f6]=2;
-                if(invalid==2)actor[0x17c3]=1;
+                if(invalid==2)actor[0x17c3]=2;
                 if(invalid==3)memcpy(actor+0x564,&(uint32_t){0x200},4);
                 frame=(gh_enemy202_move){.stage=10};
                 CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));

@@ -1217,12 +1217,6 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
     const int em79_grab_attempt_return = s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 &&
                                          mode == 0x4b00 && p[0x2f6] == 1 && !p[0x2f7] && s->state71_exit &&
                                          r804_em79_grab_owner(s, p);
-    const int r702_plain_grab_end =
-        s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 && mode == 0x4b00 && p[0x2f6] == 1 &&
-        !p[0x2f7] && s->state71_exit && (gh_r702_plain_binding(&return_motion->b) || em17_grab_binding(&return_motion->b) ||
-         gh_r301_cannon_grab_resource(&return_motion->b)) &&
-        registered_stage6_owner(s, p) && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-        bound_recovery_row(s, 0x7cc) && r702_issued_attack_ended_sample(return_motion, p);
     const int registered_grab_attempt_return =
         (s->pending_ai_pc==0x234d30&&s->substate67_stage==174&&mode==0x4b00&&p[0x2f6]==1&&
          !p[0x2f7]&&s->state71_exit&&gh_r301_em0c_grab_bound(return_motion)&&
@@ -2168,7 +2162,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
           completed_registered_motion_call(s, return_motion->start_frame_bits, 3,
                                            0x40u | 2u * p[0x17c3])) &&
         !(s->substate67_stage == 245 && r700_em76_rear_owner(s, p)) && !r805_rear_evade_return &&
-        !r803_rear_evade_return && !registered_evade_return && !r702_plain_grab_end && !registered_grab_attempt_return &&
+        !r803_rear_evade_return && !registered_evade_return && !registered_grab_attempt_return &&
         !em65_grab_attempt_return && !em79_grab_attempt_return && !r506_md2_grab_attempt_return &&
         !r203_shield_approach_return(s, p) && !r203_shield_grab_return(s, p) &&
         !r203_shield_guard_return(s, p) && !r203_shield_combo_return(s, p) && !r203_shield48_return(s, p) &&

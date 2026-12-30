@@ -12,6 +12,7 @@
 #include "game_enemy_placement_flags.h"
 #include "game_enemy_sidestep.h"
 #include "game_enemy_unarmed_motion.h"
+#include "game_enemy_grab.h"
 #include "game_enemy_wait_choice.h"
 #include "game_actor_motion_r303_em78_wait.h"
 #include "game_om371.h"
@@ -3192,6 +3193,32 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
   if (b && b->model && b->model->root.bytes && b->model->root.size >= 0x1978) {
     const uint8_t *p = b->model->root.bytes;
     const unsigned state = half(p + 0x2f4);
+    /* 234D30 phase zero issues an own-resource grab. Retained clips,
+     * borrowed holds, shield and distance-dependent providers have
+     * different entry conditions. */
+    if (state == 0x4b00 && !p[0x2f6]) {
+      const gh_enemy_entry *entry = b->model->enemy_entry;
+      const gh_enemy_actor *actor = gh_enemy_actor_from_entry(entry);
+      if (actor && actor->stage == 13 && gh_motion_hands_empty(actor, p)) {
+        const unsigned label =
+            gh_enemy_grab_target_00234da8(entry->b.boot_elf, entry->b.boot_elf_bytes, rd(p + 0x564));
+        if (!label || gh_unarmed_motion_actor(b) != actor)
+          return 0;
+        if (!gh_enemy_grab_variable_row(label)) {
+          const gh_enemy_grab_start plan = gh_enemy_grab_layout(label, 0, 0, 0);
+          if (!plan.row || plan.row > b->resource_bytes ||
+              b->resource_bytes - plan.row < (plan.fixed_sequence ? 8u : 12u))
+            return 0;
+          /* A pending AI change can leave another complete pair playing.
+           * Only a request for a grab component belongs to this call. */
+          const uint8_t *pair = b->resource + plan.row;
+          if (motion == rd(pair) || candidate == rd(pair + 4) ||
+              (!plan.fixed_sequence && candidate == rd(pair + 8)))
+            return !start && blend == 10 && flags == 2u * p[0x17c3] && p[0x2f7] == (label == 0x2354e4) &&
+                   gh_enemy_grab_pair(b->resource, b->resource_bytes, motion, candidate, plan);
+        }
+      }
+    }
     /* 213F30 selects the chase pair by live dependency. 214110
      * overrides it only for a held weapon. A released or stale owner
      * cannot fall through to the zero-flag motion path. */
@@ -4039,9 +4066,7 @@ if(gh_em60_heavy22_parameters(b,motion,candidate,start,blend,flags))return 1;
    const uint8_t *row=b->resource+0x1a64+4u*phase;
    return motion==rd(row)&&candidate==rd(row+4);
   }
-  if(state==0x4b00)return !start&&blend==10&&p[0x17c3]<=1&&flags==2u*p[0x17c3]&&
-    !p[0x2f6]&&!p[0x2f7]&&!rd(p+0x6ec)&&b->resource_bytes>=0x1a64&&motion==rd(b->resource+0x1a58)&&
-    (candidate==rd(b->resource+0x1a5c)||candidate==rd(b->resource+0x1a60));
+  if(state==0x4b00)return 0;
   if(state==0x2300){
    const size_t row=p[0x2f7]?0x19a4:0x19c8;
    return !start&&blend==10&&p[0x17c3]<=1&&flags==2u*p[0x17c3]&&

@@ -2,6 +2,7 @@
 #define GH_GAME_ENEMY_GRAB_H
 
 #include "game_enemy_hit_reaction.h"
+#include "game_enemy_recovery_rows.h"
 
 /* The live dependency, independent of the placement and EMS object. */
 static inline uint32_t gh_enemy_grab_target_00234da8(const void *elf, size_t size, unsigned dep)
@@ -77,9 +78,46 @@ static inline gh_enemy_grab_start gh_enemy_grab_layout(uint32_t grab_target, flo
   }
 }
 
+/* 23566C binds one pair. Once selected, neither the current Heat
+ * nor the distance determines which column is still playing. */
+static inline int gh_enemy_grab_pair(const uint8_t *data, size_t size, size_t mot, size_t seq,
+                                     gh_enemy_grab_start plan)
+{
+  if (!plan.row || plan.row > size || size - plan.row < (plan.fixed_sequence ? 8u : 12u))
+    return 0;
+  return gh_enemy_motion_pair_at(data, size, mot, seq, plan.row, 4) ||
+         (!plan.fixed_sequence && gh_enemy_motion_pair_at(data, size, mot, seq, plan.row, 8));
+}
+
+/* Only four destinations can change their row with distance or a
+ * random draw. The motion validator never consumes another draw. */
+static inline int gh_enemy_grab_variable_row(unsigned label)
+{
+  return label == 0x234f38 || label == 0x2352a0 || label == 0x235444 || label == 0x23547c;
+}
+
 typedef struct {
   unsigned action, player_argument;
 } gh_enemy_grab_capture;
+
+/* Only the four capture blocks at 235A18..235AC0 branch back
+ * into 235CD0. Other successes return straight to 235D94. */
+static inline int gh_enemy_grab_continues(gh_enemy_grab_capture capture)
+{
+  return capture.action >= 0x50 && capture.action <= 0x53;
+}
+
+/* 235CD0..235D60. 26F1D8 reads the live guard timer, independently
+ * of the attempted-grab latch written after this dispatch. */
+static inline unsigned gh_enemy_grab_followup_00235cd0(unsigned dependency, unsigned heat, float timer,
+                                                       unsigned flags)
+{
+  if (dependency >= 0x220 && dependency < 0x223)
+    return 0x271148;
+  if (dependency == 0x264)
+    return flags & 0x10u ? 0x271298 : 0;
+  return heat >= 3 && !(timer > 0) && (flags & 0x10u) ? 0x262aa8 : 0;
+}
 
 /* The second switch is independent of the motion directory. For example,
  * 204 and 25B issue 50C but send the same player argument as 7CC.

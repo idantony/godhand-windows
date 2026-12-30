@@ -848,7 +848,53 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
  for(unsigned drain=0;drain<(room_id==0x406?600u:180u);drain++)late_fx_step(&effect_frame,&frame_bind,&part_births);
  for(unsigned mask=0;mask<8;mask++)C(!late_word(emit+0x26000+mask*4));for(unsigned mask=0;mask<32;mask++)C(!late_word(esp+0x100000+mask*4));
  #include "r602_idle3274_melee_handoff_fixture.inc"
- #include "r504_em60_6b_fx_fixture.inc"
+ /* Exercise 235D48 on its real 33C0 animation. The original distance
+  * uses part 4, the vertical test uses the root. Only the input target
+  * and the initial action are selected here. */
+ if (room_id == 0x602) {
+   gh_actor_motion *clip = &native_enemy.motion.motion;
+   const gh_actor_motion_bindings old_bindings = clip->b;
+   em56_death_release_probe release_probe = {(gh_effect_release_bindings *)&fx.storage, 0, 0};
+   clip->b.effect = em56_death_release_retry;
+   clip->b.context = &release_probe;
+   gh_actor_motion_call bind = {0};
+   late_put(p + 0x2f4, 0x4b00);
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind, clip, &clip->b,
+                                                    late_word(clip->b.resource + 0x33c0),
+                                                    late_word(clip->b.resource + 0x33c4), 0, 10, 0, 1));
+   C(!gh_actor_motion_call_step_002a8578(&bind) && bind.complete);
+   clip->b.effect = old_bindings.effect;
+   clip->b.context = old_bindings.context;
+   late_put(p + 0x2f4, 0x14b00);
+   int finished = 0;
+   C(!gh_actor_motion_step_00157c18(clip, 1, GH_STATIC_BINARY32_REFERENCE, &finished, &pc) && !finished &&
+     (late_word(p + 0x3ac) & 0x10u));
+   const gh_actor_part *part;
+   C(!gh_actor_model_part_at(clip->b.model, 4, &part) && part->alias_f0);
+   float from[3];
+   memcpy(from, part->alias_f0, 12);
+   memcpy(from + 1, actor->view.alias_f0 + 4, 4);
+   from[2] -= 1;
+   memcpy(player.view.alias_f0, from, 12);
+   late_put(player.view.bytes + 0x104, 0);
+   gh_game_action_buttons buttons = {0};
+   gh_game_action_buttons_reset_001f72c0(&buttons);
+   gh_enemy202_move tail = {
+       .stage = 10, .pending_ai_pc = 0x234d30, .substate67_stage = 180, .grab_buttons = &buttons};
+   const gh_game_mt saved_random = init->random;
+   const int result = gh_enemy202_move_00208be0(&tail, &native_enemy, &player.view, elf, elf_bytes);
+   const gh_action_prompt *offer = &buttons.entries[0];
+   if (!offer->flags)
+     fprintf(stderr, "part4 offer result%d pc%X stage%u gate %u player %X %X %X %X %X manager %X %X\n",
+             result, tail.frontier, tail.substate67_stage, p[0x2b4], late_word(player.view.bytes + 0x548),
+             late_word(player.view.bytes + 0x54c), late_word(player.view.bytes + 0x6a0),
+             late_word(player.view.bytes + 0x15f4), late_word(p + 0x3ac), late_word(init->enemies + 0x514),
+             init->enemies[0x53c]);
+   C(offer->callback_id10 == 0x2dc420 && offer->callback_argument == p && offer->life == 33 &&
+     offer->priority == 11 && (offer->flags & 1u) &&
+     !memcmp(&saved_random, &init->random, sizeof(saved_random)));
+ }
+#include "r504_em60_6b_fx_fixture.inc"
  if(room_id==0x406&&!r406_ranged_case&&native_enemy.bound){native_enemy.entry.published=1;init->enemy_actors[native_enemy.entry.slot]=&native_enemy.entry.object;init->enemies[native_enemy.entry.slot*20+16]=slot_flag;late_put(p+0x250,retire_flags);}
  if(room_id==0x406)C(r406_esp_visits);
 late_choice_cleanup:

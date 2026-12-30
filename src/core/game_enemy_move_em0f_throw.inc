@@ -416,6 +416,27 @@ static gh_actor_motion_status advance_em0f_substate34_0022ace0(gh_enemy202_move 
     return advance_state0_tail(s,p);
 }
 
+/* The three button offers check the same player and manager state.
+ * 2DC390 offers a longer window from the attacker's fourth-index part. */
+static gh_actor_motion_status grab_button_offer(gh_enemy202_move *s, unsigned life, uint32_t callback)
+{
+  gh_enemy_entry *entry = s->runtime.entry;
+  const gh_game_init_state *init = entry->b.init;
+  const uint8_t *player = s->player->bytes;
+  if (!positive_hp(player) || (word(player + 0x15f4) & 0x400000u) ||
+      (int32_t)word(init->enemies + 0x514) > 0 || init->enemies[0x53c])
+    return GH_ACTOR_MOTION_OK;
+  if (!s->grab_buttons)
+    return stop(s, 0x1f7858, GH_ACTOR_MOTION_UNSUPPORTED);
+  const gh_action_set_request request = {
+      .priority = 11, .life = life, .callback_id = callback, .argument = entry->object.view.bytes};
+  int emitted;
+  unsigned slot;
+  uint32_t pc = 0;
+  if (gh_action_button_set_001f7858(s->grab_buttons, &request, &emitted, &slot, &pc))
+    return stop(s, pc ? pc : 0x1f7858, GH_ACTOR_MOTION_UNSUPPORTED);
+  return GH_ACTOR_MOTION_OK;
+}
 
 /* 271148 uses 2DC5E0 for EM0F and 2DC260 for the ordinary Devil offer. */
 static gh_actor_motion_status em0f_lunge_offer_00271148(gh_enemy202_move *s,const uint8_t *p)
@@ -423,7 +444,6 @@ static gh_actor_motion_status em0f_lunge_offer_00271148(gh_enemy202_move *s,cons
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_title_player_view *actor=&entry->object.view;
     const gh_title_player_view *player=s->player;
-    const gh_game_init_state *init=entry->b.init;
     if(!player||!player->bytes||player->size<0x15f8)
         return stop(s,0x2db6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     const float cooldown=number(word(player->bytes+0x54c));
@@ -439,18 +459,9 @@ static gh_actor_motion_status em0f_lunge_offer_00271148(gh_enemy202_move *s,cons
     if(gh_player_target_angle_002da038(s->elf,s->elf_bytes,from,to,
          number(word(player->bytes+0x104)),number(0x40490fdb),&angle,&pc))
         return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(ordered_abs(angle)<1.7453293f||ordered_abs(sub(from[1],to[1]))>0.5f||
-       !positive_hp(player->bytes)||(word(player->bytes+0x15f4)&0x400000u)||
-       (int32_t)word(init->enemies+0x514)>0||init->enemies[0x53c])
+    if(ordered_abs(angle)<1.7453293f||ordered_abs(sub(from[1],to[1]))>0.5f)
         return GH_ACTOR_MOTION_OK;
-    if(!s->grab_buttons)return stop(s,0x1f7858,GH_ACTOR_MOTION_UNSUPPORTED);
-    const gh_action_set_request request={.priority=11,.life=12,
-        .callback_id=word(p+0x564)==0x20f?0x2dc670:0x2dc2f0,.argument=entry->object.view.bytes};
-    int emitted;
-    unsigned slot;
-    if(gh_action_button_set_001f7858(s->grab_buttons,&request,&emitted,&slot,&pc))
-        return stop(s,pc?pc:0x1f7858,GH_ACTOR_MOTION_UNSUPPORTED);
-    return GH_ACTOR_MOTION_OK;
+    return grab_button_offer(s, 12, word(p + 0x564) == 0x20f ? 0x2dc670 : 0x2dc2f0);
 }
 
 /*The native EM76/MD3 keeps the original EM0F63 controller and its

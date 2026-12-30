@@ -2842,30 +2842,6 @@ static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_
       bound_recovery_row(s,0xb0c)||bound_recovery_row(s,0xb14)));
 }
 
-/* 2147D0 mirrors the selected direction after the optional random bit.
- * A random selector is retained as 2 while its chosen pair stays bound. */
-/* The same sidestep owner must survive both 2147D0 and its return
- * to 2705D8. Placement and texture exchange are checked by the caller. */
-/* 439DC0[217-202] selects 234E24 for both EM17 and the first
- * EM13 placement. Keep the EM13 pool and resource identity distinct. */
-static int em17_grab_binding(const gh_actor_motion_bindings *b)
-{
-  if (gh_r501_em17_binding(b))
-    return 1;
-  const gh_actor_model *m = b ? b->model : NULL;
-  const gh_enemy_entry *e = m ? m->enemy_entry : NULL;
-  if (!e || !b->work || b->work->room != 0x506 || m->work != b->work || e->b.work != b->work ||
-      !gh_enemy_mixed_matches_runtime(&e->request, 0x506, 0x217) || m != &e->initialize.model.model ||
-      m->root.bytes != e->object.view.bytes || !m->root.bytes || m->root.size < 0x1978 ||
-      m->part_count != 30 || !gh_enemy_entry_model_has_registered_resource(m) ||
-      b->resource != e->resource.bytes || b->resource_bytes != e->resource.file_extent ||
-      b->resource_bytes != 4078464u || !e->resource.file_extent_known || e->resource.kind != 0x213 ||
-      b->borrowed_resource_owner || b->borrowed_resource_entry || b->borrowed_resource_handle ||
-      b->borrowed_resource_pools || b->borrowed_resource_snapshot_known)
-    return 0;
-  const uint8_t *p = m->root.bytes;
-  return word(p + 0x564) == 0x217 && !half(p + 0x640) && !p[0x17c3] && !p[0x2f7] && positive_hp(p);
-}
 static int bound_recovery_row(const gh_enemy202_move *s,size_t row)
 {
  const gh_actor_motion *motion=s->runtime.motion;
@@ -5503,7 +5479,6 @@ int gh_enemy_r703_em1f_recovery_sound_request(const gh_actor_model *m, const gh_
 static int r700_em0f_attack_owner(const gh_enemy202_move *,const uint8_t *);
 static int r700_em0f63_owner(const gh_enemy202_move *,const uint8_t *);
 static int r701_em2a_attack_owner(const gh_enemy202_move *, const uint8_t *, int);
-static int r701_em03_family_grab_owner(const gh_enemy202_move *, const uint8_t *);
 static int r700_native_grab_owner(const gh_enemy202_move *,const uint8_t *);
 static int r700_native05_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_r700_em0d_hurt_call(const gh_enemy202_move *);
@@ -6999,28 +6974,20 @@ static int r600_em01_grab_source(const gh_enemy202_move *s, const uint8_t *p)
          !word(p + 0x6e4) && !word(p + 0x6e8) && !word(p + 0x6ec) && !word(p + 0x6f0) &&
          !s->enemy->timers.held && !s->enemy->timers.loose && !s->enemy->timers.room_weapon_handle;
 }
+static int registered_grab_pair(const gh_enemy202_move *s, unsigned target)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  const uint8_t *p = s->runtime.entry->object.view.bytes;
+  return p[0x17c3] <= 1 && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+         current_substate_bind(s) &&
+         gh_enemy_grab_pair(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset,
+                            gh_enemy_grab_layout(target, 0, 0, 0));
+}
 static int registered_default_grab_motion(const gh_enemy202_move *s)
 {
-    const gh_actor_motion *motion=s->runtime.motion;
-    const gh_object_view *resource=&s->runtime.entry->resource;
-    const unsigned row = gh_enemy_default_grab_row(gh_enemy_grab_target_00234da8(
-        s->elf, s->elf_bytes, word(s->runtime.entry->object.view.bytes + 0x564)));
-    if (!row)
-      return 0;
-    return resource->bytes&&resource->file_extent_known&&resource->file_extent>=row+12&&
-        resource->file_extent<=resource->size&&motion&&motion->bound&&motion->complete&&motion->sequence_valid&&
-        motion->b.resource==resource->bytes&&motion->b.resource_bytes==resource->file_extent&&
-        motion->b.model&&motion->b.model->motion_owner==motion&&
-        /* 235670 passes the mirror from +17C3 on either side of a
-         * pursuit. The installed 50C must retain that same C1. */
-        (row==0x50c||gh_r200_grab_resource(&motion->b)||gh_r506_em13_grab_resource(&motion->b)?completed_registered_motion_call(s,0,10,
-             s->runtime.entry->object.view.bytes[0x17c3]?2u:0u):
-         registered_exchanged_grab_owner(s,s->runtime.entry->object.view.bytes)?
-             motion->flags==(s->runtime.entry->object.view.bytes[0x17c3]?2u:0u):!motion->flags)&&
-        !motion->start_frame_bits&&
-        motion->blend_frames==10&&motion->motion.offset==word(resource->bytes+row)&&
-        (motion->sequence_offset==word(resource->bytes+row+4)||motion->sequence_offset==word(resource->bytes+row+8))&&
-        current_substate_bind(s);
+  const uint8_t *p = s->runtime.entry->object.view.bytes;
+  const unsigned target = gh_enemy_grab_target_00234da8(s->elf, s->elf_bytes, word(p + 0x564));
+  return gh_enemy_default_grab_row(target) && registered_grab_pair(s, target);
 }
 /* Registered unarmed EM03 owns the original 234E24 rows independently
  * of mutable home mode; authenticate the acquired model/resource owner. */
@@ -7080,39 +7047,6 @@ static int registered_canonical_em02_grab_owner(const gh_enemy202_move *s,const 
 static int arena_em00_unarmed(const gh_enemy202_move *,const uint8_t *);
 static int arena_unarmed_pair_owner(const gh_enemy202_move *,const uint8_t *,unsigned);
 
-/*439DC0:216 and22A both select234E24,7CC with heat5 SEQ7D4.
- *Keep one real stage7 own-resource certificate across approach/capture/tail. */
-static int r701_em03_family_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
-{
-  const gh_enemy_entry *e = s ? s->runtime.entry : NULL;
-  if (!e || !e->b.work || e->b.work->room != 0x701 || e->request.object_kind != 0x21d ||
-      (e->request.dependency_kind != 0x203 && e->request.dependency_kind != 0x216) ||
-      !registered_stage6_owner(s, p) || !s->runtime.timers || s->runtime.timers->held ||
-      !e->resource.file_extent_known || e->resource.file_extent != 5155392u ||
-      e->initialize.model.occurrence != (e->request.dependency_kind == 0x203 ? 0u : 4u) || p[0x17c3] ||
-      word(p + 0x6e4) || word(p + 0x6e8) || word(p + 0x6ec))
-    return 0;
-  return registered_own_motion_resource(s) && !invalid_registered_motion_witness(s);
-}
-static int r506_em13_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
-{
-  if (!s || !s->enemy || !s->runtime.motion || s->pending_ai_pc != 0x234d30 ||
-      s->runtime.entry != &s->enemy->entry || s->runtime.motion != &s->enemy->motion.motion ||
-      s->runtime.timers != &s->enemy->timers || s->runtime.entry->object.view.bytes != p ||
-      !gh_r506_em13_grab_resource(&s->runtime.motion->b) || !positive_hp(p) || p[0x2f7] ||
-      s->enemy->timers.held || s->enemy->timers.loose || s->enemy->timers.room_weapon_handle ||
-      s->enemy->timers.room_weapon_stage || !registered_own_motion_resource(s) ||
-      invalid_registered_motion_witness(s))
-    return 0;
-  if (s->substate67_stage == 170 && s->substate67_motion.active && !s->substate67_motion.complete)
-    return gh_actor_motion_matches_pending_enemy_call(
-        s->runtime.entry, &s->substate67_motion, s->runtime.motion, 0x7cc,
-        heat_category(s) == 5 ? 0x7d4 : 0x7d0, 0, 10, 2u * p[0x17c3], 1);
-  if (gh_r506_em13_grab_bound(s->runtime.motion))
-    return 1;
-  return word(p + 0x2f4) == 0x4b00 && (!s->substate67_stage || s->substate67_stage == 170) &&
-         gh_r506_combat_pair(s->runtime.motion, NULL);
-}
 static int r200_em00_short_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   return s && s->enemy && s->runtime.entry == &s->enemy->entry &&
@@ -7120,41 +7054,60 @@ static int r200_em00_short_grab_owner(const gh_enemy202_move *s, const uint8_t *
          s->runtime.entry->object.view.bytes == p &&
          gh_r200_em00_short_grab_resource(&s->runtime.motion->b) && !invalid_registered_motion_witness(s);
 }
-static int registered_default_grab_owner(const gh_enemy202_move *s,const uint8_t *p)
+/* 234DE0, 234E24 and 234EF0 use the same own-resource path on every map.
+ * A suspended release retains its selected SEQ. The previous clip can
+ * still be bound until the new call completes. */
+static int registered_grab_source(const gh_enemy202_move *s, const uint8_t *p, unsigned target)
 {
-  /*439DC0 sends all four registered R501 EM17 dependencies to
-     *234E24 (7CC/7D0/7D4), not the underflow EM00 50C path. */
-  const int r501 = em17_grab_binding(&s->runtime.motion->b) && registered_stage6_owner(s, p) &&
-                   s->enemy && s->runtime.entry == &s->enemy->entry &&
-                   s->runtime.motion == &s->enemy->motion.motion && !word(p + 0x6e4) && !word(p + 0x6e8) &&
-                   !word(p + 0x6ec) && !word(p + 0x6f0) && !s->runtime.timers->held &&
-                   !s->runtime.timers->loose && !s->runtime.timers->room_weapon_handle;
-  const int canonical_em02 =
-      (gh_r301_cannon_grab_resource(&s->runtime.motion->b)&&registered_stage6_owner(s,p)&&
-       registered_own_motion_resource(s)&&!invalid_registered_motion_witness(s)) ||
-      (s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
-       s->runtime.timers==&s->enemy->timers&&gh_r201_wave_grab_resource(&s->runtime.motion->b)&&positive_hp(p)) ||
-      r200_em00_short_grab_owner(s,p) || r600_em01_grab_source(s,p) || r501 || r506_em13_grab_owner(s,p) || r701_em03_family_grab_owner(s, p) ||
-      ((gh_r702_em24_binding(&s->runtime.motion->b) ||
-        gh_r701_melee_resource(&s->runtime.motion->b, 0x224)) &&
-       registered_stage6_owner(s, p) && positive_hp(p) && !s->runtime.timers->held &&
-       !s->runtime.timers->loose && !s->runtime.timers->room_weapon_handle) ||
-      r402_md0_default_grab_owner(s, p) || registered_exchanged_grab_owner(s, p) ||
-      registered_canonical_em02_grab_owner(s, p) ||
-      ((registered_em00_motion_owner(s, p) || arena_em00_unarmed(s, p)) && !word(p + 0x6e4) &&
-       !word(p + 0x6e8) && !word(p + 0x6ec) && !s->runtime.motion->b.borrowed_resource_owner &&
-       !s->runtime.motion->b.borrowed_resource_entry && !gh_enemy_timers_held_weapon(&s->enemy->timers) &&
-       !gh_enemy_timers_room_weapon(&s->enemy->timers));
-  if (!s->enemy || s->pending_ai_pc != 0x234d30 ||
-      (!registered_released_formation_owner(s, p) && !registered_r102_em03_grab_owner(s, p) &&
-       !canonical_em02))
+  const gh_enemy_actor *actor = s->enemy;
+  if (!actor || s->pending_ai_pc != 0x234d30 || s->runtime.entry != &actor->entry ||
+      s->runtime.motion != &actor->motion.motion || s->runtime.timers != &actor->timers ||
+      actor->entry.object.view.bytes != p || p[0x2f7] || p[0x17c3] > 1 ||
+      word(p + 0x214) != actor->entry.object.view.original_vtable214)
     return 0;
-  if (half(p + 0x2f4) == 0x4b00)
-    return p[0x2f6] <= 1 && !p[0x2f7] &&
-           (!canonical_em02 || !p[0x2f6] || registered_default_grab_motion(s));
-  return ((s->substate67_stage >= 175 && s->substate67_stage <= 180) ||
+  if (!gh_enemy_default_grab_row(target) && target != 0x234ef0)
+    return 0;
+  const unsigned row = gh_enemy_grab_layout(target, 0, 0, 0).row;
+  if (!row || s->elf != actor->entry.b.boot_elf || s->elf_bytes != actor->entry.b.boot_elf_bytes ||
+      gh_unarmed_motion_actor(&s->runtime.motion->b) != actor || !registered_own_motion_resource(s) ||
+      invalid_registered_motion_witness(s))
+    return 0;
+  /* TXE does not relinquish its pickup lease just because the typed
+   * weapon pointer is empty. Mode 8 needs the completed drop. */
+  if (word(p + 0x564) == 0x227 && actor->entry.request.dependency_kind == 0x200) {
+    const uint32_t mode = word(p + 0x16c4);
+    if (word(p + 0x6e4) || word(p + 0x6e8) ||
+        (mode && mode != 2 && !(mode == 8 && gh_enemy_em27_unarmed_exchange(actor))))
+      return 0;
+  }
+  if (word(p + 0x2f4) == 0x4b00u) {
+    const gh_actor_motion_call *call = &s->substate67_motion;
+    if (s->substate67_stage && s->substate67_stage != 170)
+      return 0;
+    if (!call->active) {
+      /* A freshly initialized actor can still have its entry pose. It
+       * has not issued a 2A8578 call yet. Never require a grab receipt
+       * before the first grab. */
+      const gh_actor_motion *current = s->runtime.motion;
+      if (!current->original_call.complete)
+        return current->bound && current->complete && !current->sequence_stage &&
+               !current->sequence_pending && !current->original_call.model &&
+               !current->original_call.resource;
+      return gh_actor_motion_matches_enemy_call(&actor->entry, current, 0xffffu,
+                                                current->original_call.release_previous,
+                                                current->start_frame_bits);
+    }
+    if (call->complete)
+      return registered_grab_pair(s, target);
+    const unsigned flags = 2u * p[0x17c3];
+    return gh_actor_motion_matches_pending_enemy_call(&actor->entry, call, s->runtime.motion, row, row + 4,
+                                                      0, 10, flags, 1) ||
+           gh_actor_motion_matches_pending_enemy_call(&actor->entry, call, s->runtime.motion, row, row + 8,
+                                                      0, 10, flags, 1);
+  }
+  return (word(p + 0x2f4) == 0x14b00u || (s->substate67_stage >= 175 && s->substate67_stage <= 180) ||
           (s->substate67_stage >= 5 && s->substate67_stage <= 32)) &&
-         registered_default_grab_motion(s);
+         registered_grab_pair(s, target);
 }
 
 static int registered_unarmed_destination_kind(const gh_enemy202_move *s,const uint8_t *p,uint32_t mode)

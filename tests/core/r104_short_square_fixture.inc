@@ -204,6 +204,36 @@ static void check_r104_live_square_table(gh_enemy_actor *enemy, const gh_title_p
                  boost = rd(player->bytes + 0x5fc), action = rd(player->bytes + 0x15f4);
   const unsigned player_kind = r104_wall_short(player->bytes + 0x2fe);
   C(resource.file_extent == 3368832);
+  /* Authentic own 4B call, including both mirrors and both Heat columns.
+   * The adjacent ranged motion belongs to a different caller. */
+  {
+    const uint32_t mot = rd(resource.bytes + 0x1a58);
+    wr(p + 0x2f4, 0x4b00);
+    for (unsigned mirror = 0; mirror < 2; mirror++) {
+      p[0x17c3] = (uint8_t)mirror;
+      const unsigned flip = 2u * mirror;
+      for (unsigned col = 4; col <= 8; col += 4) {
+        const uint32_t seq = rd(resource.bytes + 0x1a58 + col);
+        C(gh_actor_motion_parameters_supported(&m->b, mot, seq, 0, 10, flip));
+        C(!gh_actor_motion_parameters_supported(&m->b, rd(resource.bytes + 0x19c8), seq, 0, 10, flip));
+        C(!gh_actor_motion_parameters_supported(&m->b, mot, rd(resource.bytes + 0x19cc), 0, 10, flip));
+        C(!gh_actor_motion_parameters_supported(&m->b, mot, seq, 1, 10, flip));
+        C(!gh_actor_motion_parameters_supported(&m->b, mot, seq, 0, 9, flip));
+        C(!gh_actor_motion_parameters_supported(&m->b, mot, seq, 0, 10, flip ^ 2u));
+        gh_actor_motion_bindings stale = m->b;
+        stale.borrowed_resource_handle = 1;
+        C(!gh_actor_motion_parameters_supported(&stale, mot, seq, 0, 10, flip));
+        e->resource.source.generation++;
+        C(!gh_actor_motion_parameters_supported(&m->b, mot, seq, 0, 10, flip));
+        e->resource = resource;
+        wr(p + 0x564, 0x200);
+        C(!gh_actor_motion_parameters_supported(&m->b, mot, seq, 0, 10, flip));
+        wr(p + 0x564, rd(saved + 0x564));
+      }
+    }
+    C(!memcmp(m, &old, sizeof(old)) && !memcmp(&init->random, &random, sizeof(random)));
+    memcpy(p, saved, n);
+  }
   wr(player->bytes + 0x2f4, 0x10b00);
   wr(player->bytes + 0x5e8, 0);
   wr(player->bytes + 0x5fc, 0);

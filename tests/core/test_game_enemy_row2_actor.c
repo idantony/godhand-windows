@@ -73,6 +73,8 @@ static int check_grab_directory(const uint8_t *elf, size_t size)
     long_rows += row == 0x7cc;
     gh_enemy_grab_capture hit = gh_enemy_grab_capture_0023587c(elf, size, dep, 0, 0);
     CHECK(hit.action && hit.player_argument <= 27);
+    CHECK(gh_enemy_grab_continues(hit) == (dest == 0x235a18 || dest == 0x235a44 ||
+                                           dest == 0x235a70 || dest == 0x235a9c));
     if (row) {
       CHECK(dest == 0x2358a8 || dest == 0x2358d4);
       CHECK(hit.action == (dest == 0x2358a8 ? 0x4d : 0x4e));
@@ -81,6 +83,14 @@ static int check_grab_directory(const uint8_t *elf, size_t size)
     }
   }
   CHECK(short_rows == 62 && long_rows == 8 && split == 2);
+  CHECK(!gh_enemy_grab_followup_00235cd0(0x204, 2, 0, 0x10));
+  CHECK(!gh_enemy_grab_followup_00235cd0(0x250, 3, 1, 0x10));
+  CHECK(!gh_enemy_grab_followup_00235cd0(0x250, 5, 0, 3));
+  CHECK(gh_enemy_grab_followup_00235cd0(0x250, 3, 0, 0x10) == 0x262aa8);
+  CHECK(gh_enemy_grab_followup_00235cd0(0x222, 1, 1, 0) == 0x271148);
+  CHECK(gh_enemy_grab_followup_00235cd0(0x223, 3, 0, 0x10) == 0x262aa8);
+  CHECK(gh_enemy_grab_followup_00235cd0(0x264, 1, 1, 0x10) == 0x271298);
+  CHECK(!gh_enemy_grab_followup_00235cd0(0x264, 5, 0, 3));
   /* Independent class/substate results from 129758..129980. */
   static const uint8_t actions[] = {8,  9,  10, 11, 12, 13, 14, 15, 16, 26, 27, 28, 17, 18,
                                     19, 20, 21, 22, 23, 24, 25, 29, 30, 31, 32, 33, 34, 35,

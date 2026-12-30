@@ -14,22 +14,53 @@ static void registered_em02_grab_rows(const uint8_t *elf,size_t elf_bytes,
  const gh_model_view script=model->script;const int16_t room=work->room;
  const uint32_t handle=entry->handle;
  const uint32_t player_z=read_word(player->bytes+0xf8);word_at(player->bytes+0xf8,0x3f800000);
- for(unsigned trial=0;trial<19;++trial){
-  uint8_t *raw=model->root.bytes;memcpy(raw,baseline,GH_EM202_BYTES);
-  entry->request=*request;entry->resource=*original_resource;entry->published=1;entry->handle=handle;model->native_identity=model;
-  model->enemy_entry=entry;model->script=script;entry->initialize.model.occurrence=occurrence;
-  init->enemy_actors[entry->slot]=&entry->object;work->room=trial==1?0x105:0x101;
-  const int mirrored=!occurrence&&trial==1;
-  raw[0x17c3]=(uint8_t)mirrored;
-  word_at(raw+0x2f4,0x4b00);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,0);
-  word_at(raw+0x6e4,0);word_at(raw+0x6e8,0);word_at(raw+0x6ec,0);word_at(raw+0x5a8,0x3f800000);
-  word_at(raw+0x570,7);word_at(raw+0x574,2);
-  landing_release_probe release={.actor=&model->root,.reject=1};
-  const gh_actor_motion_bindings bindings={.model=model,.work=work,.resource=resource,
-    .resource_bytes=bytes,.ik_globals=ik,.effect=landing_release,.context=&release};
-  enemy->motion.motion=(gh_actor_motion){.b=bindings,.bound=1,.complete=1};
-  model->motion_owner=&enemy->motion.motion;enemy->b.canonical_rate=NULL;
-  switch(trial){
+ /* This fixture starts from the EntryEm prefix. Supply the same actor,
+  * ELF and room binding as the full enemy entry for each synthetic spawn.
+  * Changing Work alone must leave the old spawn invalid. */
+ const uint16_t original_room = entry->entry_room;
+ gh_enemy_actor *original_owner = entry->actor_owner;
+ const gh_enemy_entry_bindings original_bindings = entry->b, original_actor_bindings = enemy->b.entry;
+ for (unsigned trial = 0; trial < 22; ++trial) {
+   uint8_t *raw = model->root.bytes;
+   memcpy(raw, baseline, GH_EM202_BYTES);
+   entry->request = *request;
+   entry->resource = *original_resource;
+   entry->published = 1;
+   entry->handle = handle;
+   model->native_identity = model;
+   model->enemy_entry = entry;
+   model->script = script;
+   entry->initialize.model.occurrence = occurrence;
+   init->enemy_actors[entry->slot] = &entry->object;
+   work->room = trial == 1 ? 0x105 : 0x101;
+   entry->actor_owner = enemy;
+   entry->entry_room = (uint16_t)work->room;
+   entry->b.boot_elf = elf;
+   entry->b.boot_elf_bytes = elf_bytes;
+   enemy->b.entry = entry->b;
+   const int mirrored = !occurrence && trial == 1;
+   raw[0x17c3] = (uint8_t)mirrored;
+   word_at(raw + 0x2f4, 0x4b00);
+   word_at(raw + 0x548, 0x004a004a);
+   word_at(raw + 0x16c4, 0);
+   word_at(raw + 0x6e4, 0);
+   word_at(raw + 0x6e8, 0);
+   word_at(raw + 0x6ec, 0);
+   word_at(raw + 0x5a8, 0x3f800000);
+   word_at(raw + 0x570, 7);
+   word_at(raw + 0x574, 2);
+   landing_release_probe release = {.actor = &model->root, .reject = 1};
+   const gh_actor_motion_bindings bindings = {.model = model,
+                                              .work = work,
+                                              .resource = resource,
+                                              .resource_bytes = bytes,
+                                              .ik_globals = ik,
+                                              .effect = landing_release,
+                                              .context = &release};
+   enemy->motion.motion = (gh_actor_motion){.b = bindings, .bound = 1, .complete = 1};
+   model->motion_owner = &enemy->motion.motion;
+   enemy->b.canonical_rate = NULL;
+   switch (trial) {
    case 3:model->script.bytes++;break;
    case 4:init->enemy_actors[entry->slot]=NULL;break;
    case 5:entry->resource.file_extent_known=0;break;
@@ -43,6 +74,9 @@ static void registered_em02_grab_rows(const uint8_t *elf,size_t elf_bytes,
    case 13:entry->resource.file_extent--;break;
    case 14:raw[0x2f7]=1;break;
    case 15:raw[0x2f6]=2;break;
+   case 19:entry->entry_room^=1;break;
+   case 20:entry->actor_owner=NULL;break;
+   case 21:entry->b.boot_elf_bytes--;break;
    case 16:case 17:case 18:
     work->room=0x100;raw[0x640]=20;entry->request.entry_number=20;
     if(trial==16)model->native_identity=NULL;
@@ -55,6 +89,7 @@ static void registered_em02_grab_rows(const uint8_t *elf,size_t elf_bytes,
   C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK);
   gh_actor_motion_call *call=&move.substate67_motion;
   if(trial>=3){
+   if(move.frontier!=0x234d30)fprintf(stderr,"line denied trial%u pc%X\n",trial,move.frontier);
    C(move.frontier==0x234d30&&!call->active&&!release.attempts);
   }else{
    if(move.frontier!=0x306200)fprintf(stderr,"MD4 grab trial%u pc%X stage%u call%u MD%u\n",trial,move.frontier,move.substate67_stage,call->active,entry->initialize.model.occurrence);
@@ -84,6 +119,10 @@ static void registered_em02_grab_rows(const uint8_t *elf,size_t elf_bytes,
  entry->request=*request;entry->resource=*original_resource;entry->published=1;entry->handle=handle;model->native_identity=model;
  model->enemy_entry=entry;model->script=script;entry->initialize.model.occurrence=occurrence;
  init->enemy_actors[entry->slot]=&entry->object;work->room=room;
+ entry->entry_room=original_room;entry->actor_owner=original_owner;
+ entry->b=original_bindings;enemy->b.entry=original_actor_bindings;
  memcpy(model->root.bytes,baseline,GH_EM202_BYTES);word_at(player->bytes+0xf8,player_z);
- printf("PASS canonical dep%X actual MD%u grab row%zX start0blend10C1, constructor pause/resume and bound-phase1 no-repeat, wrongSEQ continuation and16 owner/resource/unarmed guards including R100 legacy disguises, no HP or MT changes across rooms\n",request->dependency_kind,occurrence,row);
+ printf(
+     "PASS canonical dep%X actual MD%u grab row%zX start0blend10C1, constructor pause/resume and bound-phase1 no-repeat, wrongSEQ continuation and19 owner/resource/unarmed guards including R100 legacy disguises, no HP or MT changes across rooms\n",
+     request->dependency_kind, occurrence, row);
 }
