@@ -124,6 +124,17 @@ static void verify_r607_recovery_audio(gh_disc *disc, gh_enemy_actor *a, const u
       p[0x17c3] = 0;
       gh_actor_motion_call call = {0};
       const size_t motion = word(b.resource + row), seq = word(b.resource + row + 4);
+      if (!md0 && !a->timers.held && !a->timers.room_weapon_handle) {
+        const int16_t room = a->entry.b.work->room;
+        const uint16_t origin = a->entry.entry_room;
+        a->entry.b.work->room = 0x5fa;
+        a->entry.entry_room = (uint16_t)a->entry.b.work->room;
+        C(gh_actor_motion_parameters_supported(&b, motion, seq, 0, 10, 0));
+        C(!gh_actor_motion_parameters_supported(&b, motion, seq, 0, 10, 2));
+        C(!gh_actor_motion_parameters_supported(&b, motion, seq + 4, 0, 10, 0));
+        a->entry.b.work->room = room;
+        a->entry.entry_room = origin;
+      }
       C(!gh_actor_motion_call_open_parameters_002a8578(&call, m, &b, motion, seq, 0, 10, 0, 1) &&
         !gh_actor_motion_call_step_002a8578(&call) && call.complete);
       p[0x2f6] = 1;

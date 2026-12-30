@@ -13,17 +13,11 @@ static inline uint32_t gh_enemy_wait_target(const void *elf, size_t bytes, uint3
                                 six_c ? 0x23c6a4 : 0x23b9ec);
 }
 
-static inline int gh_enemy_wait_uses_default(const void *elf, size_t bytes, uint32_t dep, int six_c)
-{
-  return gh_enemy_wait_target(elf, bytes, dep, six_c) == (six_c ? 0x23c6a4u : 0x23b9ecu);
-}
-
-static inline int gh_enemy_wait_plan_for(const void *elf, size_t bytes, uint32_t dep, int six_c,
-                                         unsigned variant, uint32_t flags, gh_enemy_wait_plan *out)
+static inline int gh_enemy_wait_layout(uint32_t pc, int six_c, unsigned variant,
+                                       uint32_t flags, gh_enemy_wait_plan *out)
 {
   if (!out)
     return 0;
-  const uint32_t pc = gh_enemy_wait_target(elf, bytes, dep, six_c);
   gh_enemy_wait_plan p = {.count = 1, .seq_delta = 4};
   switch (pc) {
   case 0x23ba7c:
@@ -233,6 +227,26 @@ static inline int gh_enemy_wait_plan_for(const void *elf, size_t bytes, uint32_t
   }
   *out = p;
   return 1;
+}
+
+static inline int gh_enemy_wait_plan_for(const void *elf, size_t bytes, uint32_t dep, int six_c,
+                                         unsigned variant, uint32_t flags, gh_enemy_wait_plan *out)
+{
+  return gh_enemy_wait_layout(gh_enemy_wait_target(elf, bytes, dep, six_c), six_c, variant, flags, out);
+}
+
+/* Direct pair loads, including a reversed last pair, a low-bit gate
+ * and the constant +8 sequence column. Keep children, flag-dependent
+ * directories and alternate 6B sequence columns on their own paths.
+ * When the caller has already changed state, variant zero describes
+ * the full issuing directory, including every forced 6C row. */
+static inline int gh_enemy_unarmed_wait_plan(const void *elf, size_t bytes, uint32_t dep, int six_c,
+                                             unsigned variant, gh_enemy_wait_plan *plan)
+{
+  const uint32_t pc = gh_enemy_wait_target(elf, bytes, dep, six_c);
+  if (pc == 0x23c044 || pc == 0x23cf00 || pc == 0x23c1a4 || (!six_c && pc >= 0x23c0a0 && pc <= 0x23c140))
+    return 0;
+  return gh_enemy_wait_layout(pc, six_c, variant, 0, plan) && !plan->child_slot && !plan->frame_byte;
 }
 
 static inline unsigned gh_enemy_wait_pick(const gh_enemy_wait_plan *p, uint32_t first, uint32_t second)

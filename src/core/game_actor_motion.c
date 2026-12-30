@@ -3189,8 +3189,7 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
     return !start && blend == 10 && flags == 2u * p[0x17c3] && p[0x2f6] <= 1 && p[0x2f7] <= 2 &&
            gh_bound_sidestep_row(b, motion, candidate, 0);
   }
-  /* 23C344 and 23D134 issue a recovery only in phase zero. Keep
-   * the default dispatch distinct from the low-bit gate and weapons.
+  /* 23C344 and 23D134 issue a recovery only in phase zero.
    * Phase one may retain a different action after an interruption. */
   if (b && b->model && b->model->root.bytes && b->model->root.size >= 0x1978) {
     const uint8_t *p = b->model->root.bytes;
@@ -3199,12 +3198,11 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
       const gh_enemy_entry *entry = b->model->enemy_entry;
       const gh_enemy_actor *actor = gh_enemy_actor_from_entry(entry);
       const int six_c = state == 0x6c00;
+      gh_enemy_wait_plan plan;
       if (actor && actor->stage == 13 && gh_motion_hands_empty(actor, p) &&
-          gh_enemy_wait_uses_default(entry->b.boot_elf, entry->b.boot_elf_bytes, rd(p + 0x564), six_c)) {
-        gh_enemy_wait_plan plan;
+          gh_enemy_unarmed_wait_plan(entry->b.boot_elf, entry->b.boot_elf_bytes, rd(p + 0x564), six_c,
+                                     p[0x2f7], &plan)) {
         return !start && blend == 10 && flags == 2u * p[0x17c3] && gh_unarmed_motion_actor(b) == actor &&
-               gh_enemy_wait_plan_for(entry->b.boot_elf, entry->b.boot_elf_bytes, rd(p + 0x564), six_c,
-                                      p[0x2f7], rd(p + 0x16d4), &plan) &&
                gh_enemy_wait_bound(&plan, b->resource, b->resource_bytes, motion, candidate) != 0;
       }
     }

@@ -190,12 +190,11 @@ static int classify_wait_variant(gh_enemy202_move *s, uint8_t *p, int devil, wai
   /* 23BE70/23CCD0: runtime 205 has a fixed pair, no MT. */
   const int fixed_17f8 = r202_escort_wait(s, p) || (street_wait && dependency == 0x205);
   const int street_default = street_wait && (dependency == 0x200 || dependency == 0x22b);
-  const int r206_recovery = registered_r206_6b_recovery(s, p);
   const int r500_wait = r500_em0e_wait_owner(s, p);
   const int later_recovery = later_recovery_owner(s, p);
   const int known_recovery_variant =
       r500_wait || street_default || r700_native_wait || r303_em78_wait || r204_md0_wait || r704_wait ||
-      later_recovery || late_wait || fixed_17f8 || r206_recovery || r203_partner || r203_em0b ||
+      later_recovery || late_wait || fixed_17f8 || r203_partner || r203_em0b ||
       em52_wait || devil || r200_recovery || r205_368 || r204_carrier || r101_em0f || em50_recovery ||
       exchanged_6c || r102_armed_6c || r702_armed_6c || equipped || gate_em0a || west_em0a || arena ||
       west_step || scenery_recovery;
@@ -206,7 +205,7 @@ static int classify_wait_variant(gh_enemy202_move *s, uint8_t *p, int devil, wai
         (street_wait && dependency == 0x245 && (stamp == 1 || stamp == 13) && !held && !room_weapon)));
   if (!known_recovery_variant && !md2_wait && !r400_wait && !shield_wait)
     return 0;
-  if (scenery_recovery || r206_recovery || fixed_17f8)
+  if (scenery_recovery || fixed_17f8)
     s->substate67_phase = 0x6b;
   if (street_wait || md2_wait || r204_md0_wait || r303_em78_wait)
     s->substate67_phase = substate6c ? 0x6c : 0x6b;
@@ -277,12 +276,13 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s, uint
   int tail = 0;
   /* Select by active dependency before considering legacy variants.
      * A matching placement must never admit a stale ordinary call. */
-  const int ordinary = default_wait_prefix(s, p, &tail);
+  gh_enemy_wait_plan plan = {0};
+  const int ordinary = unarmed_wait_prefix(s, p, &tail, &plan);
   /* STEP_MOTION requests the canonical rate before 157C18 reads the
      * motion. A missing rate is resumable even before a pair is available. */
   if (ordinary && s->substate67_stage == STEP_MOTION && !runtime->bindings->canonical_rate)
     return stop(s, 0x157c18, GH_ACTOR_MOTION_UNSUPPORTED);
-  if (ordinary && !registered_default_wait(s, p, tail))
+  if (ordinary && !registered_unarmed_wait(s, p, tail, &plan))
     return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
   wait_variant variant = {0};
   if (ordinary)
@@ -298,9 +298,8 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s, uint
       p[0x1864] = 0;
     s->substate67_stage = p[0x2f6] ? TURN_TO_PLAYER : SELECT_MOTION;
   }
-  gh_enemy_wait_plan plan = {0};
   if (s->substate67_stage == SELECT_MOTION || s->substate67_stage == START_MOTION) {
-    if (!gh_enemy_wait_plan_for(s->elf, s->elf_bytes, dependency, substate6c, p[0x2f7], word(p + 0x16d4),
+    if (!ordinary && !gh_enemy_wait_plan_for(s->elf, s->elf_bytes, dependency, substate6c, p[0x2f7], word(p + 0x16d4),
                                 &plan))
       return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
     /* Preserve the child service boundary, before advancing either generator. */

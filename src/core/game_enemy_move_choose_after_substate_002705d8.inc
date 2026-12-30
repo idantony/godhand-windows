@@ -876,7 +876,7 @@ static int issued_melee_end_0021f8b8(const gh_enemy202_move *s, const uint8_t *p
 static gh_actor_motion_status choose_action_00270668(gh_enemy202_move *, uint8_t *, int);
 
 static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, uint8_t *p,
-                                                          int default_wait)
+                                                          int unarmed_wait)
 {
     gh_enemy_actor *enemy=s->enemy;
     gh_boot_work *work=enemy->b.entry.work;
@@ -888,7 +888,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
         gh_enemy205_is_r204_entry(&enemy->entry.request,work->room);
     /* The ordinary 6B/6C caller has authenticated its dispatch, model
      * and pair. End of binding alone does not mean end of playback. */
-    if (default_wait) {
+    if (unarmed_wait) {
       if (p[0x2f6] != 1 || p[0x436] != 1 || !gh_actor_motion_ended_sample(s->runtime.motion))
         return stop(s, 0x2705d8, GH_ACTOR_MOTION_UNSUPPORTED);
       return choose_action_00270668(s, p, r200);
@@ -1817,9 +1817,6 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
     const int later_wait_end=(mode==0x6b00||mode==0x6c00)&&p[0x2f6]==1&&s->substate67_stage==105&&
         p[0x436]==1&&later_recovery_owner(s,p)&&!return_motion->step_stage&&
         !return_motion->sequence_stage&&!return_motion->sequence_pending;
-    const int r206_wait_end=mode==0x6b00&&p[0x2f6]==1&&s->substate67_stage==105&&p[0x436]==1&&
-        registered_r206_6b_recovery(s,p)&&!return_motion->step_stage&&
-        !return_motion->sequence_stage&&!return_motion->sequence_pending;
     const int r203_far_end=s->pending_ai_pc==0x225e30&&mode==0x1f00&&p[0x2f6]==1&&
         !p[0x2f7]&&s->state71_exit&&registered_r203_far_pair(s,p)&&
         !return_motion->step_stage&&!return_motion->sequence_stage&&!return_motion->sequence_pending;
@@ -2056,7 +2053,6 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
         !(s->pending_ai_pc == 0x258d80 && s->state1_phase == 12 && gh_r206_body_pair(return_motion) &&
           p[0x436] == 1 && return_motion->sequence_time >= return_motion->motion.frames - 1 &&
           completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3])) &&
-        !r206_wait_end &&
         !r702_armed_creep_return && !r702_armed_step_return && !r702_armed_walk_return && !r203_step_end &&
         !r203_turn_end && !mixed_walk_end &&
         !(s->substate67_stage == 106 && (r206_initial_step(s, p) || r203_shield_step(s, p))) &&

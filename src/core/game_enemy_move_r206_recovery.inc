@@ -1,6 +1,5 @@
-/* SLUS23B9C0: dep201 underflows to the default five rows; dep20C
- * maps43AC78 to the independent two-row23BDD8 selector. Only the five
- * original initially published R206 placements are admitted here. */
+/* The initial walk and turn still need the authored spawn. 6B/6C
+ * resolve the active dependency independently of this placement. */
 static int r206_initial_owner(const gh_enemy202_move*s,const uint8_t*p)
 {
  const gh_enemy_entry*e=s->runtime.entry;
@@ -16,22 +15,4 @@ static int r206_initial_owner(const gh_enemy202_move*s,const uint8_t*p)
  const gh_enemy_timers*t=s->runtime.timers;
  if(!t||t->held||t->room_weapon_handle||t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_drop_stage)return 0;
  return 1;
-}
-static int registered_r206_6b_recovery(const gh_enemy202_move *s, const uint8_t *p)
-{
-  if (s->pending_ai_pc != 0x23b968 || p[0x2f7] || !r206_initial_owner(s, p))
-    return 0;
-  const gh_enemy_entry *e = s->runtime.entry;
-  const unsigned stage = s->substate67_stage;
-  const int resumed =
-      s->substate67_phase == 0x6b && ((stage >= 106 && stage <= 109) || (stage >= 5 && stage <= 32));
-  if (!resumed && half(p + 0x2f4) != 0x6b00)
-    return 0;
-  if (!resumed && !p[0x2f6])
-    return 1;
-  if ((!resumed && p[0x2f6] != 1) || !completed_registered_motion_call(s, 0, 10, 0))
-    return 0;
-  if (e->request.dependency_kind == 0x20c)
-    return bound_recovery_row(s, 0x1f98) || bound_recovery_row(s, 0x1fa0);
-  return bound_default_wait(s, 0);
 }

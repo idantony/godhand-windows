@@ -88,7 +88,7 @@ static void verify_r206_evade(gh_enemy_ems_live*live,const gh_enemy_actor_bindin
    if (bad == 3)
      p[0x2f7] = 1;
    if (bad == 4)
-     p[0x17c3] = actor ? 2 : 1;
+     p[0x17c3] = 2;
    if (bad == 5)
      put(p + 0x6ec, 1);
    if (bad == 6)
@@ -103,10 +103,24 @@ static void verify_r206_evade(gh_enemy_ems_live*live,const gh_enemy_actor_bindin
    memcpy(p,saved,bytes);*m=controlled;put(p+0x2f4,0x6b00);p[0x17c3]=0;put(p+0x16d0,0x04008000);put(p+0x16d4,0x08000000);p[0x1864]=1;
    gh_game_mt expected;uint32_t draw=0;for(unsigned seed=0;;seed++){C(seed<256);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;C(!gh_game_mt_next_0030f348(&expected,&draw));if((actor?draw%5:draw&1)==choice)break;}
    const size_t row=actor?defaults[choice]:0x1f98+8*choice;
-   /* Mirror the default branch independently of its directory row.
-    * Keep the separate two-row dispatch on its original side. */
-   const unsigned mirror = actor && (choice & 1u);
+   /* 276468 is common to the default and two-row selectors. */
+   const unsigned mirror = choice & 1u;
    p[0x17c3] = (uint8_t)mirror;
+   /* Use the same owner and directory outside its scripted level. */
+   gh_boot_work *host = enemy->entry.b.work;
+   const int16_t prior_room = host->room;
+   const uint16_t origin = enemy->entry.entry_room;
+   host->room = 0x5fa;
+   enemy->entry.entry_room = (uint16_t)host->room;
+   const size_t mot = word(m->b.resource + row), seq = word(m->b.resource + row + 4);
+   C(gh_actor_motion_parameters_supported(&m->b, mot, seq, 0, 10, 2 * mirror));
+   C(!gh_actor_motion_parameters_supported(&m->b, mot, seq, 0, 10, 2 * !mirror));
+   if (!actor) {
+     const size_t wrong = word(m->b.resource + (choice ? 0x1f9c : 0x1fa4));
+     C(wrong != seq && !gh_actor_motion_parameters_supported(&m->b, mot, wrong, 0, 10, 2 * mirror));
+   }
+   host->room = prior_room;
+   enemy->entry.entry_room = origin;
    for(unsigned frame=0;frame<2;frame++){
     gh_enemy202_move move={.stage=10,.pending_ai_pc=0x23b968};C(!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&areas,room)&&!gh_enemy202_move_bind_opacity(&move,&opacity));
     gh_actor_motion_status e=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);if(e)fprintf(stderr,"R206 evade stamp%u row%zX frame%u status%d pc%X stage%u state%X\n",enemy->entry.request.entry_number,row,frame,e,move.frontier,move.substate67_stage,word(p+0x2f4));

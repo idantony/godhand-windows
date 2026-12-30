@@ -4453,7 +4453,6 @@ static int r102_armed_em27(const gh_enemy_actor *,const uint8_t *);
 static int registered_em27_strong_front(const gh_enemy202_move *,const uint8_t *);
 static int registered_r803_surviving19_front(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *,const uint8_t *);
-static int registered_r206_6b_recovery(const gh_enemy202_move *,const uint8_t *);
 static int registered_r206_entry_return(const gh_enemy202_move *,const uint8_t *);
 static int registered_creep_owner(const gh_enemy202_move *, const uint8_t *);
 static int r206_initial_approach(const gh_enemy202_move *, const uint8_t *);
@@ -13179,10 +13178,11 @@ static int registered_scenery_6b_recovery(const gh_enemy202_move *s,const uint8_
         !p[0x2f7]&&!p[0x17c3]&&!word(p+0x6ec)&&!held&&!room_weapon;
 }
 
-/* 23B9EC / 23C6A4. A registered actor reaches these labels through
+/* 23B9C0 / 23C678. A registered actor selects its directory through
  * its active dependency, including an exchange. Test the issuing state
  * only before 2705D8. Afterwards the pending tail owns the old pair. */
-static int default_wait_prefix(const gh_enemy202_move *s, const uint8_t *p, int *tail)
+static int unarmed_wait_prefix(const gh_enemy202_move *s, const uint8_t *p, int *tail,
+                               gh_enemy_wait_plan *plan)
 {
   const int six_c = s->pending_ai_pc == 0x23c620;
   const gh_enemy_actor *actor = s->enemy;
@@ -13194,30 +13194,32 @@ static int default_wait_prefix(const gh_enemy202_move *s, const uint8_t *p, int 
   const unsigned stage = s->substate67_stage, phase = six_c ? 0x6c : 0x6b;
   *tail = s->substate67_phase == phase && ((stage >= 106 && stage <= 109) || (stage >= 5 && stage <= 38));
   return (*tail || (half(p + 0x2f4) == phase << 8 && p[0x2f6] <= 1 && (six_c || !p[0x2f7]))) &&
-         gh_enemy_wait_uses_default(s->elf, s->elf_bytes, word(p + 0x564), six_c);
+         gh_enemy_unarmed_wait_plan(s->elf, s->elf_bytes, word(p + 0x564), six_c, *tail ? 0 : p[0x2f7],
+                                    plan);
 }
 
-static int registered_default_wait(const gh_enemy202_move *s, const uint8_t *p, int tail)
+static int registered_unarmed_wait(const gh_enemy202_move *s, const uint8_t *p, int tail,
+                                    const gh_enemy_wait_plan *plan)
 {
-  const int six_c = s->pending_ai_pc == 0x23c620;
   const gh_enemy_actor *actor = s->enemy;
   const gh_actor_motion *m = s->runtime.motion;
   const unsigned stage = s->substate67_stage;
-  /* Let SELECT_MOTION report a short directory before the first draw.
-   * The restored resource must pass the full ownership check on retry. */
-  if (!tail && !p[0x2f6] && (!stage || stage == 101) && actor->entry.resource.file_extent < 0x3f4)
+  const gh_object_view *r = &actor->entry.resource;
+  /* SELECT_MOTION reports short reads before the first draw. */
+  if (!tail && !p[0x2f6] && (!stage || stage == 101) && r->file_extent < gh_enemy_wait_extent(plan))
     return registered_motion(&s->runtime);
   if (gh_unarmed_motion_actor(&m->b) != actor)
     return 0;
-  /* 23C760 can force the 6C detail row after the random
-   * choice. After 2705D8 the live detail belongs to the next action. */
-  const int forced = !tail && six_c && p[0x2f7];
+  const unsigned flags = 2u * p[0x17c3];
   if (tail || p[0x2f6])
-    return completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-           (forced ? bound_recovery_row(s, 0x3e4) : bound_default_wait(s, six_c));
-  return stage != 102 || !s->substate67_motion.active ||
-         ((!forced || s->reaction_resource_offset == 0x3e4) &&
-          pending_default_wait(s, six_c, 0, 2u * p[0x17c3]));
+    return completed_registered_motion_call(s, 0, 10, flags) &&
+           gh_enemy_wait_bound(plan, r->bytes, r->file_extent, m->motion.offset, m->sequence_offset);
+  if (stage != 102 || !s->substate67_motion.active)
+    return 1;
+  const unsigned row = s->reaction_resource_offset;
+  return gh_enemy_wait_accepts(plan, row, 0) &&
+         gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m, row,
+                                                    row + plan->seq_delta, 0, 10, flags, 1);
 }
 
 /*23B9C0/23C678 dispatch on dependency, not the allocated EM05 class.

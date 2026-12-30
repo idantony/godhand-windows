@@ -2243,15 +2243,42 @@ static void check_wait_choice(uint8_t *elf, size_t bytes)
 
   gh_enemy_wait_plan plan;
   for (unsigned six_c = 0; six_c < 2; ++six_c) {
+    unsigned shared = 0;
+    uint8_t pairs[0x4000] = {0};
     const uint8_t *table = gh_elf_file_span(elf, bytes, six_c ? 0x43aee0 : 0x43ac50, 125 * 4);
     C(table);
     for (unsigned i = 0; i < 125; ++i) {
       C(read_word(table + 4 * i));
       const unsigned dep = 0x202 + i;
       C(gh_enemy_wait_plan_for(elf, bytes, dep, six_c, 0, 0, &plan));
+      gh_enemy_wait_plan issued;
+      if (gh_enemy_unarmed_wait_plan(elf, bytes, dep, six_c, 0, &issued)) {
+        shared++;
+        C(!plan.child_slot && !plan.frame_byte && !issued.child_slot && !issued.frame_byte);
+        /* One representative per row, independent of room or placement.
+         * Use distinguishable words in each column to catch a +4/+8 swap. */
+        const unsigned extent = gh_enemy_wait_extent(&plan);
+        C(extent <= sizeof(pairs));
+        for (unsigned j = 0; j < plan.count + plan.gate; j++) {
+          const int low = j == plan.count;
+          const unsigned row = low ? 0x2b4 : gh_enemy_wait_row_at(&plan, j);
+          C(gh_enemy_wait_pick(&issued, plan.gate ? !low : j, j) == row);
+          C(gh_enemy_wait_accepts(&issued, row, 0) && !gh_enemy_wait_accepts(&issued, row + 1, 0));
+          const unsigned delta = plan.seq_delta;
+          C((delta == 4 || delta == 8) && row + delta + 4 <= extent);
+          const uint32_t motion = 0x10000u + row, sequence = 0x20000u + row + delta;
+          memcpy(pairs + row, &motion, 4);
+          memcpy(pairs + row + delta, &sequence, 4);
+          C(gh_enemy_wait_bound(&issued, pairs, extent, motion, sequence) == row);
+          C(!gh_enemy_wait_bound(&issued, pairs, extent, motion, sequence ^ 1));
+          C(!gh_enemy_wait_bound(&issued, pairs, row + delta + 3, motion, sequence));
+        }
+      }
       if (dep != 0x214 && dep != 0x215)
         C(gh_enemy_wait_plan_for(elf, bytes, dep, six_c, 1, 0, &plan));
     }
+    /* Patched SLUS table slots with no child call or mutable column. */
+    C(shared == (six_c ? 122u : 116u));
   }
   /* Check the two actual secondary switches independently of native
    * selection. 6B skips the equipment row. 6C can also force it. */
