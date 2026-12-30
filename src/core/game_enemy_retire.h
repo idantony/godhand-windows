@@ -10,29 +10,6 @@
 extern "C" {
 #endif
 
-/* The map-save loop and the room-closing pass must agree on which
- * rooms can release the complete placement list. 312708 still checks
- * each actor, its exact placement and the registered model separately. */
-static inline int gh_enemy_room_releases_placements(unsigned room)
-{
-    switch (room) {
-    case 0x000: /* Casino: each EMA5 still requires its own registered certificate. */
-    case 0x001: /* Table floor, including the registered EM18 guards. */
-    case 0x200: case 0x201: case 0x203: case 0x204: case 0x205: case 0x206:
-    case 0x300: case 0x301: case 0x304:
-    case 0x400: case 0x402: case 0x404: case 0x405: case 0x408: case 0x500:
-    case 0x501: case 0x503: case 0x507: case 0x508:
-    case 0x600: case 0x601:
-    case 0x407: case 0x506: case 0x603: case 0x605: case 0x803:
-    case 0x802: case 0x805:
-    case 0x700: case 0x701: case 0x702: case 0x703: case 0x704:
-    case 0x604: case 0x606: case 0x607:
-        return 1;
-    default:
-        return 0;
-    }
-}
-
 /* A dropped EMS object has no parent left to issue 312708 on its behalf. */
 gh_actor_motion_status gh_enemy_ems_mark_loose_weapon_00312708(gh_enemy_ems *,
     uint32_t handle,gh_se_voice_engine *,uint32_t *frontier);
@@ -46,7 +23,7 @@ typedef struct {
     gh_se_voice_engine *voices;
     uint32_t handle;
     uint8_t stage, hitarea_cursor;
-    uint8_t r200_release_all;
+    uint8_t release_placements; /* Full map or room pass, revalidated on resume. */
 } gh_enemy_death_mark;
 
 /* Original 284AC4. The carrier and its runtime item must still own one another. */
@@ -75,7 +52,7 @@ typedef struct {
     const gh_enemy_ems *owner;
     uint32_t handle;
     uint8_t stage, original_return;
-    uint8_t r200_release_all; /* 2908C0 retires both opening and intermediate groups. */
+    uint8_t release_placements; /* 2908C0 retires both opening and intermediate groups. */
 } gh_enemy_manager_remove;
 /* Original storeVital, ReleaseObj mark and manager-slot unlink. */
 gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *,gh_enemy_manager_remove *,

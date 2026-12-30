@@ -120,6 +120,8 @@ gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *,uint32_t handle,gh
 gh_actor_motion_status gh_enemy_ems_pickup_0026ab20(gh_enemy_ems *owner,gh_enemy_actor *actor,uint32_t handle);
 /* Registered 284A28/448CA0 class with its original own EMA3 resource binding.
  * This remains valid after manager unlink until the native destructor frees it. */
+/* Published cEm00 from the current RoomSave page. Independent of AI state. */
+int gh_enemy_ems_registered_placement(gh_enemy_ems *,uint32_t handle);
 int gh_enemy_ems_ema3_retirement_owner(gh_enemy_ems *,uint32_t handle);
 int gh_enemy_ems_ema7_retirement_owner(gh_enemy_ems *,uint32_t handle);
 int gh_enemy_ems_ema4_retirement_owner(gh_enemy_ems *,uint32_t handle);

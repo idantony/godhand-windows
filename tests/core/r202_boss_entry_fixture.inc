@@ -214,7 +214,7 @@ static void verify_r202_boss_entry(gh_disc *disc,const gh_enemy_actor_bindings *
 #endif
  if(!live[row].enemy202->entry.published){C(word(live[row].actor->view.bytes+0x250)&0x80000000u);continue;}
 #endif
- gh_enemy_manager_remove remove={.r200_release_all=1};int removed=0;
+ gh_enemy_manager_remove remove={.release_placements=1};int removed=0;
   gh_actor_motion_status removed_status=gh_enemy_ems_remove_00290770(owner,&remove,handles[row],voices,&removed,&pc);
   if(removed_status)fprintf(stderr,"R202 remove row%u status%u pc%X\n",row,removed_status,pc);
   C(!removed_status&&removed&&(word(live[row].actor->view.bytes+0x250)&0x80000002u)==0x80000002u);

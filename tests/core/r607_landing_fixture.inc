@@ -296,7 +296,7 @@ static void verify_r607_landing(gh_disc *disc, const gh_enemy_actor_bindings *pa
       continue;
     uint32_t handle = 0;
     C(!gh_enemy_ems_handle_for_actor(owner, actor, &handle));
-    gh_enemy_death_mark mark = {.r200_release_all = 1};
+    gh_enemy_death_mark mark = {.release_placements = 1};
     C(!gh_enemy_death_mark_00312708(&mark, owner, handle, voices, &pc));
   }
   for (unsigned pass = 0; pass < 2; pass++) {

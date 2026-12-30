@@ -278,7 +278,7 @@ static void verify_stage4_em0a(gh_disc *disc, const gh_enemy_actor_bindings *par
       !gh_se_voice_create(registry, (gh_audio_output *)&unused_output, &mix, &voices));
     const gh_game_mt retire_rng = init->random;
     for (unsigned row = 5; row < 7; row++) {
-      gh_enemy_manager_remove remove = {.r200_release_all = gh_enemy_room_releases_placements(work.room)};
+      gh_enemy_manager_remove remove = {.release_placements = 1};
       int removed = 0;
       C(!gh_enemy_ems_remove_00290770(owner, &remove, handles[row], voices, &removed, &pc) && removed);
       r206_ems_retire_context context = {.owner = owner,

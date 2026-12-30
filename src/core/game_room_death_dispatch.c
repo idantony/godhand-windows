@@ -172,9 +172,7 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
     /* State5 visits the remaining registered actors even when the player
      * continued without writing a card. The mark validates the retained
      * placement and room independently of the prior 2908C0 pass. */
-    const unsigned room=enemy_work?enemy_work->room:0;
-    state->enemy_mark.r200_release_all=(uint8_t)(kind==0x202&&
-        (gh_enemy_room_releases_placements(room)||(room>>8)==2));
+    state->enemy_mark.release_placements=(uint8_t)(kind==0x202);
     gh_actor_motion_status enemy=gh_enemy_death_mark_00312708(&state->enemy_mark,
      b->enemies,handle,b->voices,&frontier);
     if(enemy)return fail(state,handle,frontier?frontier:0x312708);

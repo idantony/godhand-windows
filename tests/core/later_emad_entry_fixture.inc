@@ -287,7 +287,7 @@ static void verify_later_emad_entry(gh_disc *disc, const gh_enemy_actor_bindings
     C(!gh_audio_registry_create(&registry) &&
       !gh_se_mix_boot_defaults_002c9e78(&mix, 0, GH_SE_DSP_NATIVE_LINEAR_REFERENCE) &&
       !gh_se_voice_create(registry, (gh_audio_output *)&unused_output, &mix, &voices));
-    gh_enemy_manager_remove remove = {.r200_release_all = gh_enemy_room_releases_placements(target)};
+    gh_enemy_manager_remove remove = {.release_placements = 1};
     int removed = 0;
     C(!gh_enemy_ems_remove_00290770(owner, &remove, handle, voices, &removed, &pc) && removed);
     gh_effect_release_bindings release = {.effects = effects,

@@ -490,7 +490,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
     gh_enemy_ems_live live;C(!gh_enemy_ems_live_at(owner,retiring_handle,&live)&&live.enemy202);
     uint32_t alias_dependency=word(retiring_parent->view.bytes+0x564);
     C(alias_dependency==(alias?0x228u:0x229u));
-    gh_enemy_manager_remove remove={.r200_release_all=1};int removed;
+    gh_enemy_manager_remove remove={.release_placements=1};int removed;
     C(!gh_enemy_ems_remove_00290770(owner,&remove,retiring_handle,voices,&removed,&frontier)&&removed&&
         !live.enemy202->entry.published&&!init->enemy_top&&
         !gh_enemy_entry_model_is_r200(live.model));

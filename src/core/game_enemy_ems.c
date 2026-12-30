@@ -57,6 +57,9 @@ typedef struct {
     uint32_t handle;
     const void *registry_owner;
     uint8_t entered;
+    /* One-based source row, independent of the registry slot. Zero
+     * denotes an inline constructor, clone or other non-RoomSave actor. */
+    uint8_t placement;
 } ems_entry;
 
 typedef struct ems_devil {
@@ -827,6 +830,7 @@ static gh_scene_placement_status spawn(gh_enemy_ems *owner,uint32_t *frontier,in
               return GH_PLACE_UNSUPPORTED;
             if(status){*detail=status;return motion_error(status);}
             entry->entered=1;
+            entry->placement=(uint8_t)(index+1);
         }
 
         if(room->active!=owner->page||!valid_page(room)||index>=room->active[8])
@@ -1032,6 +1036,8 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
             owner->bindings->actor.numeric_policy,&call->request,&spawn_row,&ignored_saved_hp,frontier);
         if(status)return status;
         if(!spawn_row){*frontier=0x2951b0;return GH_PLACE_UNSUPPORTED;}
+        /* SetEm can replace a detached actor before Trans frees its slot. */
+        owner->entries[slot].placement=(uint8_t)(index+1);
         call->index=(uint8_t)slot;call->stage=1;
     }
     ems_entry *entry=&owner->entries[call->index];
@@ -2826,6 +2832,31 @@ static ems_entry *retire_find(gh_enemy_ems *owner,uint32_t handle)
     return NULL;
 }
 
+/* 290770 and 312708 visit the same registered 4479C8 -> 208858
+ * actor. A row can move, be disabled, or have saved HP updated during
+ * play. Neither current XYZ nor the native slot identifies its spawn. */
+int gh_enemy_ems_registered_placement(gh_enemy_ems *owner, uint32_t handle)
+{
+  if (!owner || !handle || !owner->bindings || !owner->room || !owner->page ||
+      owner->page != owner->room->active || !valid_page(owner->room))
+    return 0;
+  const ems_entry *slot = retire_find(owner, handle);
+  if (!slot || !slot->enemy202 || !slot->placement || slot->placement > owner->page[8])
+    return 0;
+  const gh_enemy_entry *e = &slot->enemy202->entry;
+  const gh_enemy_entry_bindings *b = &owner->bindings->actor.entry;
+  const gh_title_player_view *v = &e->object.view;
+  if (slot->actor != &e->object || slot->registry_owner != e || e->handle != handle ||
+      e->b.pools != b->pools || v->original_vtable214 != 0x4479c8 ||
+      !gh_enemy_entry_matches_spawn(e, b->work, b->init))
+    return 0;
+  const gh_enemy_request *r = &e->request;
+  const uint8_t *row = owner->page + EMS_ROWS_OFFSET + (slot->placement - 1) * EMS_ROW_BYTES;
+  return row[0x13] == r->entry_number && v->bytes[0x1651] == r->entry_number &&
+         row[0x12] + 0x200u == r->object_kind && row[0x11] + 0x200u == r->dependency_kind &&
+         gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model);
+}
+
 gh_actor_motion_status gh_enemy_ems_move_3031(gh_enemy_ems *owner, uint32_t handle,
  const gh_title_player_view *player,gh_frame_random *random,const gh_player_target_bindings *targets,gh_motion_sound_consumer sound, void *sound_context,
                                               uint32_t *frontier)
@@ -3053,79 +3084,100 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
     if(!call->stage){
         const uint8_t *bytes=actor->object.view.bytes;
         const unsigned kind=bytes[0x2fe]|(unsigned)bytes[0x2ff]<<8;
-        const int r103=kind==0x204&&gh_enemy204_is_r103_entry(&actor->request,actor->b.work->room);
-        const int r104=kind==0x203&&(gh_enemy203_is_r104_entry(&actor->request,actor->b.work->room)||gh_enemy203_is_r202_entry(&actor->request,actor->b.work->room));
-        const int r302=kind==0x252&&entry&&entry->enemy202&&
-            gh_enemy252_is_r302_entry(&actor->request,actor->b.work->room);
-        const int r303=kind==0x278&&entry&&entry->enemy202&&
-            gh_enemy278_is_r303_entry(&actor->request,actor->b.work->room);
-        uint32_t ems_dependency=0;
-        if(actor->object.view.size>=0x568)memcpy(&ems_dependency,bytes+0x564,4);
-        const int late=entry&&entry->enemy202&&actor==&entry->enemy202->entry&&
-            kind==actor->request.object_kind&&gh_late_boss_placement(&actor->request,actor->b.work->room)&&
-            ems_dependency==actor->request.dependency_kind;
-        const int ema3=kind==0x2a3&&gh_enemy_ems_ema3_retirement_owner(owner,handle);
-        const int ema7=kind==0x2a7&&gh_enemy_ems_ema7_retirement_owner(owner,handle);
-        const int ema4=kind==0x2a4&&gh_enemy_ems_ema4_retirement_owner(owner,handle);
-        const int ema8=kind==0x2a8&&gh_enemy_ems_ema8_retirement_owner(owner,handle);
-        const int em3031=entry&&entry->enemy3031&&gh_enemy3031_model_retained(&entry->enemy3031->model.model);
-        const unsigned hp=bytes[0x54a]|(unsigned)bytes[0x54b]<<8;
-        const unsigned request_stamp=actor->request.entry_number;
-        const int r200_key=kind==0x201&&!hp&&bytes[0x2f4]==2&&bytes[0x2f5]==2&&
-            gh_enemy201_is_r200_key_carrier(&actor->request,actor->b.work->room,
-                bytes[0x640]|(unsigned)bytes[0x641]<<8);
-        const int r400_dead=entry&&entry->enemy202&&gh_r400_dead_retirement_owner(entry->enemy202);
-        const int r703_dead=entry&&entry->enemy202&&
-            gh_enemy_r703_lethal19_retirement_owner(&entry->move202,entry->enemy202);
-        const int r205_dead=(kind==0x201||kind==0x270)&&entry&&entry->enemy202&&
-            gh_enemy_r205_carrier_retirement_owner(&entry->move202,entry->enemy202);
-        const int r201_wave_dead=kind==0x208&&entry&&entry->enemy202&&
-            gh_enemy_r201_wave_retirement_owner(&entry->move202,entry->enemy202);
-        const int r201_dead =
-            r201_wave_dead ||
-            (kind == 0x208 && entry && entry->enemy202 && actor == &entry->enemy202->entry && !hp &&
-             object_word(bytes + 0x2f4) == 0x30202 && (object_word(bytes + 0x16d4) & 2u) &&
-             (gh_enemy201_is_pair_carrier(&actor->request, actor->b.work->room, request_stamp,
-                                          bytes[0x1650], object_word(bytes + 0x564)) ||
-              (request_stamp == 6 && object_word(bytes + 0x564) == 0x206 &&
-               gh_enemy_r201_pair_retirement_owner(&entry->move202, entry->enemy202))) &&
-             gh_enemy_entry_model_has_registered_resource(&actor->initialize.model.model));
-        const int r204_dead=kind==0x205&&entry&&gh_enemy_r204_retirement_owner(&entry->move202,entry->enemy202);
-        const int r702_dead=entry&&entry->enemy202&&
-            gh_enemy_r702_take19_retirement_owner(&entry->move202,entry->enemy202);
-        const int r200_release_all=call->r200_release_all&&kind==actor->request.object_kind&&
-            gh_enemy_is_cem00_placement(&actor->request,actor->b.work->room);
-        /* A dying variant belongs to 25F1F0, not the room's survivor list. */
-        const int child = devil && kind == 0x220 && request_stamp == 0xff &&
-                          actor->transform_owner == &devil->factory;
-        const int retired_devil =
-            child && gh_enemy_transform_fade_state(&actor->request, bytes, actor->object.view.size) &&
-            gh_enemy_entry_has_registered_transform_resource(actor);
-        const int street_devil = child && !retired_devil &&
-                                 (gh_enemy_entry_em20_variant_matches(actor, bytes) ||
-                                  gh_enemy_entry_r101_standing_survivor(actor, bytes)) &&
-                                 gh_enemy_entry_has_registered_transform_resource(actor);
-        if(street_devil){
-            const gh_em_resource_bindings *b=owner->prefix?owner->prefix->bindings:NULL;
-            if(!b||!b->scenario14||!b->em||b->room!=owner->room||b->work!=actor->b.work||
-               b->scenario14!=actor->b.scenario14)
-                return retire_stop(frontier,0x2956f0);
-            uint32_t pc=0;
-            if(gh_enemy_store_survivor_002956f0(b->em,*b->scenario14,&actor->object.view,&pc))
-                return retire_stop(frontier,pc?pc:0x2956f0);
+        /* 2908C0 removes registered survivors as well as casualties.
+         * Resolve the same placement as 312708 before 2956A0 writes HP.
+         * A scripted single removal still needs its own action or death. */
+        const int placement =
+            call->release_placements && entry && entry->enemy202 && actor->request.entry_number != 0xff;
+        const int inline_actor = call->release_placements && entry && entry->enemy202 &&
+                                 actor->request.entry_number == 0xff &&
+                                 kind == actor->request.object_kind &&
+                                 gh_enemy_is_cem00_placement(&actor->request, actor->b.work->room);
+        if (placement) {
+          if (!gh_enemy_ems_registered_placement(owner, handle))
+            return retire_stop(frontier, 0x2956f0);
+        } else if (!inline_actor) {
+          const int r103 = kind == 0x204 && gh_enemy204_is_r103_entry(&actor->request, actor->b.work->room);
+          const int r104 =
+              kind == 0x203 && (gh_enemy203_is_r104_entry(&actor->request, actor->b.work->room) ||
+                                gh_enemy203_is_r202_entry(&actor->request, actor->b.work->room));
+          const int r302 = kind == 0x252 && entry && entry->enemy202 &&
+                           gh_enemy252_is_r302_entry(&actor->request, actor->b.work->room);
+          const int r303 = kind == 0x278 && entry && entry->enemy202 &&
+                           gh_enemy278_is_r303_entry(&actor->request, actor->b.work->room);
+          uint32_t ems_dependency = 0;
+          if (actor->object.view.size >= 0x568)
+            memcpy(&ems_dependency, bytes + 0x564, 4);
+          const int late = entry && entry->enemy202 && actor == &entry->enemy202->entry &&
+                           kind == actor->request.object_kind &&
+                           gh_late_boss_placement(&actor->request, actor->b.work->room) &&
+                           ems_dependency == actor->request.dependency_kind;
+          const int ema3 = kind == 0x2a3 && gh_enemy_ems_ema3_retirement_owner(owner, handle);
+          const int ema7 = kind == 0x2a7 && gh_enemy_ems_ema7_retirement_owner(owner, handle);
+          const int ema4 = kind == 0x2a4 && gh_enemy_ems_ema4_retirement_owner(owner, handle);
+          const int ema8 = kind == 0x2a8 && gh_enemy_ems_ema8_retirement_owner(owner, handle);
+          const int em3031 =
+              entry && entry->enemy3031 && gh_enemy3031_model_retained(&entry->enemy3031->model.model);
+          const unsigned hp = bytes[0x54a] | (unsigned)bytes[0x54b] << 8;
+          const unsigned request_stamp = actor->request.entry_number;
+          const int r200_key = kind == 0x201 && !hp && bytes[0x2f4] == 2 && bytes[0x2f5] == 2 &&
+                               gh_enemy201_is_r200_key_carrier(&actor->request, actor->b.work->room,
+                                                               bytes[0x640] | (unsigned)bytes[0x641] << 8);
+          const int r400_dead = entry && entry->enemy202 && gh_r400_dead_retirement_owner(entry->enemy202);
+          const int r703_dead = entry && entry->enemy202 &&
+                                gh_enemy_r703_lethal19_retirement_owner(&entry->move202, entry->enemy202);
+          const int r205_dead = (kind == 0x201 || kind == 0x270) && entry && entry->enemy202 &&
+                                gh_enemy_r205_carrier_retirement_owner(&entry->move202, entry->enemy202);
+          const int r201_wave_dead = kind == 0x208 && entry && entry->enemy202 &&
+                                     gh_enemy_r201_wave_retirement_owner(&entry->move202, entry->enemy202);
+          const int r201_dead =
+              r201_wave_dead ||
+              (kind == 0x208 && entry && entry->enemy202 && actor == &entry->enemy202->entry && !hp &&
+               object_word(bytes + 0x2f4) == 0x30202 && (object_word(bytes + 0x16d4) & 2u) &&
+               (gh_enemy201_is_pair_carrier(&actor->request, actor->b.work->room, request_stamp,
+                                            bytes[0x1650], object_word(bytes + 0x564)) ||
+                (request_stamp == 6 && object_word(bytes + 0x564) == 0x206 &&
+                 gh_enemy_r201_pair_retirement_owner(&entry->move202, entry->enemy202))) &&
+               gh_enemy_entry_model_has_registered_resource(&actor->initialize.model.model));
+          const int r204_dead =
+              kind == 0x205 && entry && gh_enemy_r204_retirement_owner(&entry->move202, entry->enemy202);
+          const int r702_dead = entry && entry->enemy202 &&
+                                gh_enemy_r702_take19_retirement_owner(&entry->move202, entry->enemy202);
+          /* A dying variant belongs to 25F1F0, not the room's survivor list. */
+          const int child =
+              devil && kind == 0x220 && request_stamp == 0xff && actor->transform_owner == &devil->factory;
+          const int retired_devil =
+              child && gh_enemy_transform_fade_state(&actor->request, bytes, actor->object.view.size) &&
+              gh_enemy_entry_has_registered_transform_resource(actor);
+          const int street_devil = child && !retired_devil &&
+                                   (gh_enemy_entry_em20_variant_matches(actor, bytes) ||
+                                    gh_enemy_entry_r101_standing_survivor(actor, bytes)) &&
+                                   gh_enemy_entry_has_registered_transform_resource(actor);
+          if (street_devil) {
+            const gh_em_resource_bindings *b = owner->prefix ? owner->prefix->bindings : NULL;
+            if (!b || !b->scenario14 || !b->em || b->room != owner->room || b->work != actor->b.work ||
+                b->scenario14 != actor->b.scenario14)
+              return retire_stop(frontier, 0x2956f0);
+            uint32_t pc = 0;
+            if (gh_enemy_store_survivor_002956f0(b->em, *b->scenario14, &actor->object.view, &pc))
+              return retire_stop(frontier, pc ? pc : 0x2956f0);
+          }
+          /* Manager-only removal retains the registered object/model owner.
+             * The existing death-mark service authenticates this scenery profile
+             * and its no-op virtual mark before unlink_slot commits. Destruction
+             * remains a separate operation, including its live-effect guards. */
+          const int scenery = kind == 0x2ad && entry && entry->enemy2ad;
+          const int ema5 = kind == 0x2a5 && gh_enemy_ems_ema5_retirement_owner(owner, handle);
+          if (kind != 0x202 && kind != 0x2a2 && !ema5 && !scenery && !r103 && !r104 && !ema3 && !ema7 &&
+              !ema4 && !ema8 && !em3031 && !r200_key && !r302 && !r303 && !late && !r400_dead &&
+              !r703_dead && !r702_dead && !r201_dead && !r204_dead && !r205_dead && !retired_devil &&
+              !street_devil &&
+              !(entry && kind == 0x20b &&
+                gh_enemy_r300_retirement_owner(&entry->move202, entry->enemy202)) &&
+              !(entry && kind == 0x270 &&
+                gh_enemy_r301_pair_retirement_owner(&entry->move202, entry->enemy202)))
+            return retire_stop(frontier, 0x2956f0);
         }
-        /* Manager-only removal retains the registered object/model owner.
-         * The existing death-mark service authenticates this scenery profile
-         * and its no-op virtual mark before unlink_slot commits. Destruction
-         * remains a separate operation, including its live-effect guards. */
-        const int scenery=kind==0x2ad&&entry&&entry->enemy2ad;
-        const int ema5=kind==0x2a5&&gh_enemy_ems_ema5_retirement_owner(owner,handle);
-        if (kind != 0x202 && kind != 0x2a2 && !ema5 && !scenery && !r103 && !r104 && !ema3 && !ema7 && !ema4 &&
-            !ema8 && !em3031 && !r200_key && !r200_release_all && !r302 && !r303 && !late && !r400_dead &&
-            !r703_dead && !r702_dead && !r201_dead && !r204_dead && !r205_dead && !retired_devil && !street_devil &&
-            !(entry && kind==0x20b && gh_enemy_r300_retirement_owner(&entry->move202,entry->enemy202)) &&
-            !(entry && kind==0x270 && gh_enemy_r301_pair_retirement_owner(&entry->move202,entry->enemy202)))
-          return retire_stop(frontier, 0x2956f0);
         /* 2956F0 only stores surviving 220/223 actors. 2956A0 separately
          * preserves current vitality in the current placement page. */
         unsigned stamp=bytes[0x640]|(unsigned)bytes[0x641]<<8;
@@ -3142,7 +3194,7 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
                 break;
             }
         }
-        call->mark.r200_release_all=(uint8_t)r200_release_all;
+        call->mark.release_placements=(uint8_t)(placement||inline_actor);
         call->owner=owner;call->handle=handle;call->stage=1;
     }
     gh_actor_motion_status status=gh_enemy_death_mark_00312708(&call->mark,owner,handle,voices,frontier);

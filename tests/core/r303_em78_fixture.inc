@@ -303,8 +303,8 @@ static void check_r303_em78_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
   C(!gh_enemy_death_mark_00312708(&mark,owner,handle,voices,&pc)&&marked==hash(p,actor->view.size)&&used==gh_heap_used(heap));
  }
  gh_enemy_manager_remove remove={0};int removed=0;
- C(!gh_enemy_ems_remove_00290770(owner,&remove,handle,voices,&removed,&pc)&&removed&&remove.stage==2&&!remove.r200_release_all&&
-   !remove.mark.r200_release_all&&!live.enemy202->entry.published&&!init->enemy_top&&!init->enemy_last&&
+ C(!gh_enemy_ems_remove_00290770(owner,&remove,handle,voices,&removed,&pc)&&removed&&remove.stage==2&&!remove.release_placements&&
+   !remove.mark.release_placements&&!live.enemy202->entry.published&&!init->enemy_top&&!init->enemy_last&&
    (word(p+0x250)&0x80000002u)==0x80000002u&&r303_bank_refs(effects,0xd0)==1&&r303_bank_refs(effects,0x9e)==1);
  uint16_t stored_hp;memcpy(&stored_hp,room.active+12+22,2);C(stored_hp==expected_hp);
  const uint64_t marked=hash(p,actor->view.size);const size_t marked_used=gh_heap_used(heap);

@@ -81,10 +81,96 @@ static void verify_r404_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  /* Reuse the tested generic CEM mode3 adapter from r206_ems_fixture.inc.
   * The unrelated real2AD stays registered through this whole scoped teardown. */
  gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&actors,heap));gh_audio_registry*registry;gh_se_mix mix;gh_se_voice_engine*voices;max_align_t unused_output;C(!gh_audio_registry_create(&registry)&&!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&!gh_se_voice_create(registry,(gh_audio_output*)&unused_output,&mix,&voices));const gh_game_mt retire_rng=init->random;
- for(unsigned row=0;row<11;++row){const uint32_t handle=handles[row];gh_actor_model*model=live[row].model;gh_enemy_manager_remove remove={.r200_release_all=1};int removed=0;C(!gh_enemy_ems_remove_00290770(owner,&remove,handle,voices,&removed,&pc)&&removed);
-  r206_ems_retire_context context={.owner=owner,.bindings={.effects=effects,.dynamic=&dynamic}};gh_game_object_step trans={0};C(!gh_game_object_step_construct_002c53a8(&trans,init));const gh_object_move_bindings resolver={r206_ems_resolve,r206_ems_unused_move,&context,elf,elf_bytes};const gh_object_trans_bindings destroy={.invoke=r206_ems_destroy,.context=&context,.erase=r206_ems_erase};C(!gh_game_object_step_bind_live(&trans,&resolver)&&!gh_game_object_step_bind_trans(&trans,&destroy));int erased=0;C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc)&&!erased&&!context.invokes);C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc)&&!erased&&!context.invokes);
-  if(row==3){C(!gh_actor_model_sound_borrow(model));C(gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x1496c0&&!erased&&model->ready);C(!gh_actor_model_sound_return(model));}
-  gh_object_step_status result=gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc);if(result)fprintf(stderr,"R404 native mode3 row%u pc%X status%d stage%u\n",row,pc,result,context.call.stage);C(!result&&erased&&context.call.stage==7&&context.erases==1);C(gh_enemy_ems_lookup(owner,handles[11])==live[11].actor);
+ /* The real EMS placements retain their original page, stamp and resource
+  * through scoped removal. Mutations must not authenticate another actor. */
+ for (unsigned row = 0; row < 11; row++)
+   C(gh_enemy_ems_registered_placement(owner, handles[row]));
+ {
+   gh_actor_model *model = live[0].model;
+   gh_enemy_entry *entry = &live[0].enemy202->entry;
+   uint8_t *p = entry->object.view.bytes;
+   const gh_enemy_request request = entry->request;
+   const uint32_t vtable = model->root.original_vtable214, raw_vtable = word(p + 0x214);
+   const uint64_t generation = entry->resource.source.generation;
+   const uint8_t stamp = p[0x640], published = p[0x1651];
+   C(vtable == 0x4479c8 && raw_vtable == vtable);
+   uint8_t *source = room.active + 12 + 24 * live[0].physical_row;
+   const uint8_t origin = source[0x13];
+   const uint32_t flags = word(p + 0x250);
+   for (unsigned bad = 0; bad < 7; bad++) {
+     if (bad == 0)
+       entry->request.entry_number ^= 1;
+     if (bad == 1)
+       p[0x640] ^= 1;
+     if (bad == 2)
+       p[0x1651] ^= 1;
+     if (bad == 3)
+       model->root.original_vtable214 ^= 4;
+     if (bad == 4)
+       put(p + 0x214, raw_vtable ^ 4u);
+     if (bad == 5)
+       entry->resource.source.generation++;
+     if (bad == 6)
+       source[0x13] ^= 1;
+     C(!gh_enemy_ems_registered_placement(owner, handles[0]));
+     gh_enemy_manager_remove remove = {.release_placements = 1};
+     gh_enemy_death_mark mark = {.release_placements = 1};
+     int removed = 1;
+     const uint8_t lo = source[22], hi = source[23];
+     for (unsigned retry = 0; retry < 2; retry++) {
+       C(gh_enemy_ems_remove_00290770(owner, &remove, handles[0], voices, &removed, &pc) ==
+             GH_ACTOR_MOTION_UNSUPPORTED &&
+         !removed && !remove.stage && entry->published && source[22] == lo && source[23] == hi);
+       C(gh_enemy_death_mark_00312708(&mark, owner, handles[0], voices, &pc) ==
+             GH_ACTOR_MOTION_UNSUPPORTED &&
+         !mark.stage && word(p + 0x250) == flags);
+     }
+     source[0x13] = origin;
+     entry->request = request;
+     p[0x640] = stamp;
+     p[0x1651] = published;
+     model->root.original_vtable214 = vtable;
+     put(p + 0x214, raw_vtable);
+     entry->resource.source.generation = generation;
+     C(gh_enemy_ems_registered_placement(owner, handles[0]) &&
+       gh_enemy_ems_registered_placement(owner, handles[1]));
+   }
+ }
+ for (unsigned row = 0; row < 11; ++row) {
+   const uint32_t handle = handles[row];
+   gh_actor_model *model = live[row].model;
+   gh_enemy_manager_remove remove = {.release_placements = 1};
+   int removed = 0;
+   C(!gh_enemy_ems_remove_00290770(owner, &remove, handle, voices, &removed, &pc) && removed);
+   r206_ems_retire_context context = {.owner = owner,
+                                      .bindings = {.effects = effects, .dynamic = &dynamic}};
+   gh_game_object_step trans = {0};
+   C(!gh_game_object_step_construct_002c53a8(&trans, init));
+   const gh_object_move_bindings resolver = {r206_ems_resolve, r206_ems_unused_move, &context, elf,
+                                             elf_bytes};
+   const gh_object_trans_bindings destroy = {
+       .invoke = r206_ems_destroy, .context = &context, .erase = r206_ems_erase};
+   C(!gh_game_object_step_bind_live(&trans, &resolver) &&
+     !gh_game_object_step_bind_trans(&trans, &destroy));
+   int erased = 0;
+   C(!gh_object_live_trans_one_0030f650(&trans, &pools, &work, handle, &erased, &pc) && !erased &&
+     !context.invokes);
+   C(!gh_object_live_trans_one_0030f650(&trans, &pools, &work, handle, &erased, &pc) && !erased &&
+     !context.invokes);
+   if (row == 3) {
+     C(!gh_actor_model_sound_borrow(model));
+     C(gh_object_live_trans_one_0030f650(&trans, &pools, &work, handle, &erased, &pc) ==
+           GH_OBJSTEP_UNSUPPORTED &&
+       pc == 0x1496c0 && !erased && model->ready);
+     C(!gh_actor_model_sound_return(model));
+   }
+   gh_object_step_status result =
+       gh_object_live_trans_one_0030f650(&trans, &pools, &work, handle, &erased, &pc);
+   if (result)
+     fprintf(stderr, "R404 native mode3 row%u pc%X status%d stage%u\n", row, pc, result,
+             context.call.stage);
+   C(!result && erased && context.call.stage == 7 && context.erases == 1);
+   C(gh_enemy_ems_lookup(owner, handles[11]) == live[11].actor);
  }
  C(!gh_collision_pairs_step_002b9d58(&pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&!gh_collision_pairs_step_002b9d58(&pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&!gh_collision_pair_shapes_have_live(&pairs)&&!memcmp(&retire_rng,&init->random,sizeof(retire_rng)));gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);
  /* The remaining2AD keeps its genuine initialization FX borrows. Quiesce

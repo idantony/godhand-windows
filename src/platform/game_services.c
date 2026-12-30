@@ -9774,7 +9774,7 @@ static int room_script_release_stamp(gh_game_services *s,uint8_t stamp,uint32_t 
      (s->b.work->room == 0x604 && s->r604_stage == 12 && stamp >= 1 && stamp <= 3) ||
      (s->b.work->room == 0x606 && s->r606_stage == 1 && stamp < 14) ||
      (s->b.work->room == 0x700 && stamp == 0 && s->r700_stage == 53))
-   s->enemy_removal.r200_release_all = 1;
+   s->enemy_removal.release_placements = 1;
  if(gh_enemy_ems_remove_00290770(s->enemies,&s->enemy_removal,handle,s->b.voices,&removed,pc)){
   if(!*pc)*pc=0x290770;
   return 1;
@@ -14274,7 +14274,7 @@ static gh_scene_status room_r203_move(void *context,uint32_t *frontier)
  return !status?GH_SCENE_OK:status==GH_R003_UNSUPPORTED?GH_SCENE_UNSUPPORTED:GH_SCENE_CALLEE;
 }
 
-static gh_door_status room_release_enemies_002908c0(gh_game_services *s,int r200_release_all,
+static gh_door_status room_release_enemies_002908c0(gh_game_services *s,int release_placements,
  uint32_t *frontier)
 {
  gh_game_init_state *manager=s->b.init;
@@ -14291,7 +14291,7 @@ static gh_door_status room_release_enemies_002908c0(gh_game_services *s,int r200
    return GH_DOOR_UNSUPPORTED;
   }
   int removed;
-  s->enemy_removal.r200_release_all=r200_release_all;
+  s->enemy_removal.release_placements=release_placements;
   if(gh_enemy_ems_remove_00290770(s->enemies,&s->enemy_removal,handle,s->b.voices,&removed,frontier))
    return GH_DOOR_UNSUPPORTED;
   if(!removed){*frontier=0x290770;return GH_DOOR_UNSUPPORTED;}
@@ -20941,7 +20941,7 @@ gh_game_services_status gh_game_services_release_enemies_002908c0(gh_game_servic
   int removed=0;
   /* The map save after JMP2 takes the same 2908C0 path as REL0830.
    * Save all live EMS rows before unlinking, including the second group. */
-  s->enemy_removal.r200_release_all=gh_enemy_room_releases_placements(s->b.work->room);
+  s->enemy_removal.release_placements=1;
   gh_actor_motion_status status=gh_enemy_ems_remove_00290770(s->enemies,&s->enemy_removal,
    handle,s->b.voices,&removed,frontier);
   if(status)return enemy_retire_status(status,0x290770,frontier);

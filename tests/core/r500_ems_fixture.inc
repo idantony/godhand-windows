@@ -145,7 +145,7 @@ static void verify_r500_ema2_drinking_entry(gh_disc *disc,const gh_enemy_actor_b
  puts("PASS actual R500 EMA2 cold287E50:29 wholeMoves/zeroMT/original3blend/dual30countdown, authenticpending2:60 voice atMove30 with stable retry");
  gh_audio_registry *registry;gh_se_mix mix;gh_se_voice_engine *voices;max_align_t unused_output;
  C(!gh_audio_registry_create(&registry)&&!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&!gh_se_voice_create(registry,(gh_audio_output*)&unused_output,&mix,&voices));
- const gh_game_mt mark_mt=init->random;gh_enemy_manager_remove remove={.r200_release_all=1};int removed=0;
+ const gh_game_mt mark_mt=init->random;gh_enemy_manager_remove remove={.release_placements=1};int removed=0;
  C(!gh_enemy_ems_remove_00290770(owner,&remove,hh,voices,&removed,&pc)&&removed&&!word(hm->root.bytes+0x15ec)&&!cm->external_owner&&!cm->external_parent&&(word(o->view.bytes+0x250)&0x80000002u)==0x80000002u&&!memcmp(&mark_mt,&init->random,sizeof(mark_mt)));
  C(!gh_enemy2a2_drinking_mark_00285678(hv.enemy2a2,voices,&pc));gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);
  /* Explicit host-shutdown cleanup, not a native FX/Trans lifecycle claim. */
@@ -397,17 +397,32 @@ static void verify_r500_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&actors,heap));gh_audio_registry *registry;gh_se_mix mix;gh_se_voice_engine *voices;max_align_t unused_output;
  C(!gh_audio_registry_create(&registry)&&!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&!gh_se_voice_create(registry,(gh_audio_output*)&unused_output,&mix,&voices));const gh_game_mt retirement_mt=init->random;
  for(unsigned row=0;row<6;row++){
-  gh_enemy_manager_remove remove={.r200_release_all=gh_enemy_room_releases_placements(work.room)};int removed=0;C(!gh_enemy_ems_remove_00290770(owner,&remove,handles[row],voices,&removed,&pc)&&removed);
-  r206_ems_retire_context context = {.owner = owner,
-                                     .bindings = {.effects = effects,
-                                                  .dynamic = &dynamic,
-                                                  .release_effect = stage2_release_weapon_effect,
-                                                  .effect_context = &eb.effects_2ad.storage}};
-  gh_game_object_step trans = {0};
-  C(!gh_game_object_step_construct_002c53a8(&trans, init));
-  const gh_object_move_bindings resolver={r206_ems_resolve,r206_ems_unused_move,&context,elf,elf_bytes};const gh_object_trans_bindings destroy={.invoke=r206_ems_destroy,.context=&context,.erase=r206_ems_erase};C(!gh_game_object_step_bind_live(&trans,&resolver)&&!gh_game_object_step_bind_trans(&trans,&destroy));int erased=0;
-  C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handles[row],&erased,&pc)&&!erased&&!context.invokes);C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handles[row],&erased,&pc)&&!erased&&!context.invokes);
-  gh_object_step_status result=gh_object_live_trans_one_0030f650(&trans,&pools,&work,handles[row],&erased,&pc);if(result)fprintf(stderr,"R500 mode3 row%u PC%X status%d stage%u\n",row,pc,result,context.call.stage);C(!result&&erased&&context.call.stage==7&&context.erases==1);
+   gh_enemy_manager_remove remove = {.release_placements = 1};
+   int removed = 0;
+   C(!gh_enemy_ems_remove_00290770(owner, &remove, handles[row], voices, &removed, &pc) && removed);
+   r206_ems_retire_context context = {.owner = owner,
+                                      .bindings = {.effects = effects,
+                                                   .dynamic = &dynamic,
+                                                   .release_effect = stage2_release_weapon_effect,
+                                                   .effect_context = &eb.effects_2ad.storage}};
+   gh_game_object_step trans = {0};
+   C(!gh_game_object_step_construct_002c53a8(&trans, init));
+   const gh_object_move_bindings resolver = {r206_ems_resolve, r206_ems_unused_move, &context, elf,
+                                             elf_bytes};
+   const gh_object_trans_bindings destroy = {
+       .invoke = r206_ems_destroy, .context = &context, .erase = r206_ems_erase};
+   C(!gh_game_object_step_bind_live(&trans, &resolver) &&
+     !gh_game_object_step_bind_trans(&trans, &destroy));
+   int erased = 0;
+   C(!gh_object_live_trans_one_0030f650(&trans, &pools, &work, handles[row], &erased, &pc) && !erased &&
+     !context.invokes);
+   C(!gh_object_live_trans_one_0030f650(&trans, &pools, &work, handles[row], &erased, &pc) && !erased &&
+     !context.invokes);
+   gh_object_step_status result =
+       gh_object_live_trans_one_0030f650(&trans, &pools, &work, handles[row], &erased, &pc);
+   if (result)
+     fprintf(stderr, "R500 mode3 row%u PC%X status%d stage%u\n", row, pc, result, context.call.stage);
+   C(!result && erased && context.call.stage == 7 && context.erases == 1);
  }
  C(!gh_collision_pairs_step_002b9d58(&pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&!gh_collision_pairs_step_002b9d58(&pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&!gh_collision_pair_shapes_have_live(&pairs)&&!memcmp(&retirement_mt,&init->random,sizeof(retirement_mt)));
  gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);C(!gh_enemy_ems_release_native(&owner,&pc)&&!owner&&!init->enemy_top&&!init->enemy_last&&gh_collision_solid_units_empty(&solids));C(!gh_scene_dynamic_release(&dynamic));

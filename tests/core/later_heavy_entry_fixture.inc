@@ -915,7 +915,7 @@ static void verify_later_heavy_entry(gh_disc *disc, const gh_enemy_actor_binding
     !gh_se_voice_create(registry, (gh_audio_output *)&unused_output, &mix, &voices));
   const gh_game_mt retire_mt = init->random;
   for (unsigned k = 0; k < count; k++) {
-    gh_enemy_manager_remove remove = {.r200_release_all = gh_enemy_room_releases_placements(work.room)};
+    gh_enemy_manager_remove remove = {.release_placements = 1};
     int removed = 0;
     gh_actor_motion_status removed_status =
         gh_enemy_ems_remove_00290770(owner, &remove, handles[k], voices, &removed, &pc);

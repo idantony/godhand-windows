@@ -151,7 +151,7 @@ static void verify_r500_ema2_effects(gh_disc *disc,const gh_enemy_actor_bindings
  C(!gh_game_title_player_release(&player));
  gh_audio_registry *registry;gh_se_mix mix;gh_se_voice_engine *voices;max_align_t unused_output;
  C(!gh_audio_registry_create(&registry)&&!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&!gh_se_voice_create(registry,(gh_audio_output*)&unused_output,&mix,&voices));
- const gh_game_mt mark_mt=init->random;gh_enemy_manager_remove remove={.r200_release_all=1};int removed=0;
+ const gh_game_mt mark_mt=init->random;gh_enemy_manager_remove remove={.release_placements=1};int removed=0;
  C(!gh_enemy_ems_remove_00290770(owner,&remove,hh,voices,&removed,&pc)&&removed&&!word(hm->root.bytes+0x15ec)&&!cm->external_owner&&!cm->external_parent&&(word(o->view.bytes+0x250)&0x80000002u)==0x80000002u&&!memcmp(&mark_mt,&init->random,sizeof(mark_mt)));
  C(!gh_enemy2a2_drinking_mark_00285678(hv.enemy2a2,voices,&pc));gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);
  if(room_exit){

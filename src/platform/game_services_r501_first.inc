@@ -222,7 +222,7 @@ static int room_r501_failure_preview_release_2144(gh_game_services *s, uint8_t s
   }
   /* Original release() removes this preview instance, retaining its vitality
   * in the EMS row. The same stamp is genuinely recreated for the next wave. */
-  gh_enemy_manager_remove call = {.r200_release_all = 1};
+  gh_enemy_manager_remove call = {.release_placements = 1};
   return gh_enemy_ems_remove_00290770(s->enemies, &call, handle, s->b.voices, &removed, pc) !=
          GH_ACTOR_MOTION_OK;
 }

@@ -92,7 +92,12 @@ static void verify_r206_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
  for(unsigned row=0;row<5;++row){const uint32_t handle=handles[row];gh_actor_model*model=live[row].model;gh_game_title_player*actor=live[row].actor;const uint32_t hp=word(actor->view.bytes+0x548)>>16;
   gh_enemy_manager_remove remove={0};int removed=0;
   if(!row){const uint32_t flags=word(actor->view.bytes+0x250);C(gh_enemy_ems_remove_00290770(owner,&remove,handle,voices,&removed,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x2956f0&&!removed&&word(actor->view.bytes+0x250)==flags&&actor==init->enemy_actors[live[row].enemy202->entry.slot]);}
-  remove=(gh_enemy_manager_remove){.r200_release_all=1};C(!gh_enemy_ems_remove_00290770(owner,&remove,handle,voices,&removed,&pc)&&removed&&remove.stage==2&&(word(actor->view.bytes+0x250)&0x80000002u)==0x80000002u);uint16_t saved_hp;memcpy(&saved_hp,room.active+12+24*row+22,2);C(saved_hp==hp);
+  remove = (gh_enemy_manager_remove){.release_placements = 1};
+  C(!gh_enemy_ems_remove_00290770(owner, &remove, handle, voices, &removed, &pc) && removed &&
+    remove.stage == 2 && (word(actor->view.bytes + 0x250) & 0x80000002u) == 0x80000002u);
+  uint16_t saved_hp;
+  memcpy(&saved_hp, room.active + 12 + 24 * row + 22, 2);
+  C(saved_hp == hp);
   r206_ems_retire_context context={.owner=owner,.bindings={.effects=effects,.dynamic=&dynamic}};
   gh_game_object_step trans={0};C(!gh_game_object_step_construct_002c53a8(&trans,init));const gh_object_move_bindings resolver={r206_ems_resolve,r206_ems_unused_move,&context,elf,elf_bytes};const gh_object_trans_bindings destroy={.invoke=r206_ems_destroy,.context=&context,.erase=r206_ems_erase};C(!gh_game_object_step_bind_live(&trans,&resolver)&&!gh_game_object_step_bind_trans(&trans,&destroy));
   int erased=0;C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handle,&erased,&pc)&&!erased&&!context.invokes&&(word(actor->view.bytes+0x250)&0xc0000000u)==0xc0000000u);

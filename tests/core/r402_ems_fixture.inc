@@ -206,21 +206,34 @@ static void verify_r402_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *p
                                        .context = effects};
  const gh_game_mt retire_rng=init->random;
  for(unsigned row=0;row<8;row++){
-  gh_enemy_manager_remove remove={.r200_release_all=gh_enemy_room_releases_placements(work.room)};int removed=0;C(!gh_enemy_ems_remove_00290770(owner,&remove,handles[row],voices,&removed,&pc)&&removed);
-  r206_ems_retire_context context = {.owner = owner,
-                                     .bindings = {.effects = effects,
-                                                  .dynamic = &dynamic,
-                                                  .release_effect = stage2_release_weapon_effect,
-                                                  .effect_context = &release}};
-  gh_game_object_step trans = {0};
-  C(!gh_game_object_step_construct_002c53a8(&trans,init));const gh_object_move_bindings resolver={r206_ems_resolve,r206_ems_unused_move,&context,elf,elf_bytes};
-  const gh_object_trans_bindings destroy = {
-      .invoke = r402_ems_destroy, .context = &context, .erase = r402_ems_erase};
-  C(!gh_game_object_step_bind_live(&trans, &resolver) && !gh_game_object_step_bind_trans(&trans, &destroy));
-  int erased = 0;
-  C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handles[row],&erased,&pc)&&!erased&&!context.invokes);
-  C(!gh_object_live_trans_one_0030f650(&trans,&pools,&work,handles[row],&erased,&pc)&&!erased&&!context.invokes);
-  if(row==1){C(!gh_actor_model_sound_borrow(live[row].model));C(gh_object_live_trans_one_0030f650(&trans,&pools,&work,handles[row],&erased,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x1496c0&&!erased);C(!gh_actor_model_sound_return(live[row].model));}
+   gh_enemy_manager_remove remove = {.release_placements = 1};
+   int removed = 0;
+   C(!gh_enemy_ems_remove_00290770(owner, &remove, handles[row], voices, &removed, &pc) && removed);
+   r206_ems_retire_context context = {.owner = owner,
+                                      .bindings = {.effects = effects,
+                                                   .dynamic = &dynamic,
+                                                   .release_effect = stage2_release_weapon_effect,
+                                                   .effect_context = &release}};
+   gh_game_object_step trans = {0};
+   C(!gh_game_object_step_construct_002c53a8(&trans, init));
+   const gh_object_move_bindings resolver = {r206_ems_resolve, r206_ems_unused_move, &context, elf,
+                                             elf_bytes};
+   const gh_object_trans_bindings destroy = {
+       .invoke = r402_ems_destroy, .context = &context, .erase = r402_ems_erase};
+   C(!gh_game_object_step_bind_live(&trans, &resolver) &&
+     !gh_game_object_step_bind_trans(&trans, &destroy));
+   int erased = 0;
+   C(!gh_object_live_trans_one_0030f650(&trans, &pools, &work, handles[row], &erased, &pc) && !erased &&
+     !context.invokes);
+   C(!gh_object_live_trans_one_0030f650(&trans, &pools, &work, handles[row], &erased, &pc) && !erased &&
+     !context.invokes);
+   if (row == 1) {
+     C(!gh_actor_model_sound_borrow(live[row].model));
+     C(gh_object_live_trans_one_0030f650(&trans, &pools, &work, handles[row], &erased, &pc) ==
+           GH_OBJSTEP_UNSUPPORTED &&
+       pc == 0x1496c0 && !erased);
+     C(!gh_actor_model_sound_return(live[row].model));
+   }
   gh_object_step_status result=gh_object_live_trans_one_0030f650(&trans,&pools,&work,handles[row],&erased,&pc);
   if(result)fprintf(stderr,"R402 mode3 row%u status%d pc%X\n",row,result,pc);C(!result&&erased&&context.call.stage==7&&context.erases==1);
  }

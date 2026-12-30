@@ -142,7 +142,9 @@ static void verify_r400_ems_entry_mode(gh_disc *disc,const gh_enemy_actor_bindin
   const unsigned slot=order<7?(order?(order<=death_row?order-1:order):death_row):order;
   const unsigned row=slot<7?slot:slot==7?2:3;const uint32_t handle=slot<7?handles[row]:weapon_handles[row];C(handle);
   if(slot<7&&slot!=death_row){
-  gh_enemy_manager_remove remove={.r200_release_all=gh_enemy_room_releases_placements(work.room)};int removed=0;C(!gh_enemy_ems_remove_00290770(owner,&remove,handles[row],voices,&removed,&pc)&&removed);
+    gh_enemy_manager_remove remove = {.release_placements = 1};
+    int removed = 0;
+    C(!gh_enemy_ems_remove_00290770(owner, &remove, handles[row], voices, &removed, &pc) && removed);
   }
   r206_ems_retire_context context={.owner=owner,.bindings={.effects=effects,.dynamic=&dynamic,.release_effect=stage2_release_weapon_effect,.effect_context=&release}};gh_game_object_step trans={0};C(!gh_game_object_step_construct_002c53a8(&trans,init));
   const gh_object_move_bindings resolver = {r206_ems_resolve, r206_ems_unused_move, &context, elf,
