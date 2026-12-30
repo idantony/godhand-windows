@@ -20,24 +20,55 @@ static void verify_r203_shield_action_audio(gh_enemy_ems*owner,const gh_enemy_ac
  int32_t bank=-1;int ready=0;C(!gh_enemy_se_request_002cb278(banks,b->entry.work,0x21c,&bank));
  for(unsigned i=0;i<100&&!ready;i++)C(!gh_dvd_pump(dvd)&&!gh_enemy_se_banks_update_002cf440(banks)&&!gh_enemy_se_ready_002cb778(banks,bank,&ready));
  C(ready&&!gh_enemy_se_resolve_002cb418(banks,0x21c,&bank)&&bank>=1);
- static const struct {
-   unsigned base, record, selected, row, seq, mirror;
- } vectors[] = {{0x4, 0x0, 0x4, 0x1550, 0x4, 0x0},   {0x4, 0x0, 0x5, 0x1550, 0x4, 0x0},
-                {0x4, 0x0, 0x6, 0x1550, 0x4, 0x0},   {0x6, 0x5, 0x6, 0x1550, 0x4, 0x0},
-                {0x25, 0x1, 0x25, 0x1550, 0x4, 0x0}, {0x25, 0x2, 0x25, 0x1550, 0x4, 0x0},
-                {0x4, 0x4, 0x4, 0x117c, 0x4, 0x0},   {0x4, 0xd, 0x5, 0x117c, 0x4, 0x0},
-                {0x4, 0xe, 0x6, 0x117c, 0x4, 0x0},   {0x25, 0x5, 0x25, 0x117c, 0x4, 0x0},
-                {0x25, 0x6, 0x25, 0x117c, 0x4, 0x0}, {0x25, 0x7, 0x25, 0x117c, 0x4, 0x0},
-                {0x25, 0x8, 0x25, 0x117c, 0x4, 0x0}, {0x6, 0xf, 0x6, 0x117c, 0x4, 0x0},
-                {0x4, 0x8, 0x4, 0x1140, 0x4, 0x0},   {0x4, 0x9, 0x5, 0x1140, 0x4, 0x0},
-                {0x4, 0xa, 0x6, 0x1140, 0x4, 0x0},   {0x6, 0xb, 0x6, 0x1140, 0x4, 0x0},
-                {0x4, 0x4, 0x4, 0x117c, 0x8, 0x1},   {0x4, 0xd, 0x5, 0x117c, 0x8, 0x1},
-                {0x4, 0xe, 0x6, 0x117c, 0x8, 0x1},   {0x25, 0x5, 0x25, 0x117c, 0x8, 0x1},
-                {0x25, 0x6, 0x25, 0x117c, 0x8, 0x1}, {0x25, 0x7, 0x25, 0x117c, 0x8, 0x1},
-                {0x25, 0x8, 0x25, 0x117c, 0x8, 0x1}, {0x6, 0xf, 0x6, 0x117c, 0x8, 0x1},
-                {0x4, 0x8, 0x4, 0x1140, 0x8, 0x1},   {0x4, 0x9, 0x5, 0x1140, 0x8, 0x1},
-                {0x4, 0xa, 0x6, 0x1140, 0x8, 0x1},   {0x6, 0xb, 0x6, 0x1140, 0x8, 0x1}};
- for (unsigned i = 0; i < sizeof(vectors) / sizeof(vectors[0]); i++) {
+ /* Collect local events from the real resource's two authored SEQs.
+  * Keep each selected SES alternate as a separate deferred-PCM case. */
+ struct {
+   unsigned base, record, selected, row, seq, mirror, frame, variants;
+ } vectors[256];
+ unsigned vector_count = 0, combo107 = 0;
+ const uint8_t *resource = enemy->entry.resource.bytes;
+ const size_t extent = enemy->entry.resource.file_extent;
+ static const unsigned rows[] = {0x1550, 0x117c, 0x1140, 0x11c4};
+ for (unsigned ri = 0; ri < sizeof(rows) / sizeof(*rows); ri++) {
+   const unsigned row = rows[ri];
+   C(row + 12 <= extent);
+   for (unsigned hot = 0; hot < (row == 0x1550 ? 1u : 2u); hot++) {
+     const unsigned seq = 4 + 4 * hot, offset = word(resource + row + seq);
+     C(offset <= extent && extent - offset >= 32 && !memcmp(resource + offset, "SEQ", 4));
+     const uint8_t *sequence = resource + offset;
+     const unsigned table = sequence[12] | ((unsigned)sequence[13] << 8);
+     const unsigned count = sequence[14] | ((unsigned)sequence[15] << 8);
+     C(sequence[26] == 1 && table <= extent - offset && count <= (extent - offset - table) / 12);
+     if (row == 0x11c4)
+       C(count == 15);
+     for (unsigned record = 0; record < count; record++) {
+       const uint8_t *event = sequence + table + 12 * record;
+       if (word(event + 8) != 1)
+         continue;
+       const unsigned base = event[2] | ((unsigned)event[3] << 8);
+       uint8_t descriptor[48];
+       C(!gh_audio_get_program(scene->registry, bank, (int16_t)base, 0, descriptor));
+       const unsigned variants = descriptor[0x21];
+       C(variants <= 2);
+       for (unsigned alternate = 0; alternate <= variants; alternate++) {
+         C(vector_count < sizeof(vectors) / sizeof(*vectors));
+         vectors[vector_count].base = base;
+         vectors[vector_count].record = record;
+         vectors[vector_count].selected = base + alternate;
+         vectors[vector_count].row = row;
+         vectors[vector_count].seq = seq;
+         vectors[vector_count].mirror = hot;
+         vectors[vector_count].frame = event[0] | ((unsigned)event[1] << 8);
+         vectors[vector_count].variants = variants;
+         vector_count++;
+         if (row == 0x11c4)
+           combo107++;
+       }
+     }
+   }
+ }
+ C(vector_count && combo107);
+ for (unsigned i = 0; i < vector_count; i++) {
    memcpy(p, saved, root->view.size);
    *m = old;
    put(p + 0x2f4, vectors[i].row == 0x1550 ? 0x5700 : 0x1600);
@@ -54,14 +85,16 @@ static void verify_r203_shield_action_audio(gh_enemy_ems*owner,const gh_enemy_ac
                                                     0, vectors[i].row == 0x1550 ? 0 : 10,
                                                     2u * vectors[i].mirror, 1) &&
      !gh_actor_motion_call_step_002a8578(&call));
+   C(vectors[i].frame<m->motion.frames);
+   if(vectors[i].row==0x11c4)C(m->motion.frames==107);
    p[0x2f6] = 1;
    unsigned seed = 0;
    gh_game_mt choice;
    uint32_t draw;
    do {gh_game_mt_seed_0030f2b0(&choice,++seed);C(!gh_game_mt_next_0030f348(&choice,&draw));}
-  while(vectors[i].base==4&&draw%3!=vectors[i].selected-4);
+  while(vectors[i].variants&&draw%(vectors[i].variants+1)!=vectors[i].selected-vectors[i].base);
   gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);
-  for(unsigned frame=0;frame<60&&!capture.capture.count;frame++){int ended=0;uint32_t pc=0;
+  for(unsigned frame=0;frame<=m->motion.frames&&!capture.capture.count;frame++){int ended=0;uint32_t pc=0;
    C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);}
   gh_se_voice_info info={0};C(capture.capture.count==1&&capture.capture.rejected==1&&capture.capture.handle&&
     !gh_se_voice_query(audio->voices,capture.capture.handle,&info)&&info.pending&&info.bank==bank&&info.program==(int)vectors[i].selected);
@@ -75,5 +108,6 @@ static void verify_r203_shield_action_audio(gh_enemy_ems*owner,const gh_enemy_ac
   C(!gh_se_voice_abort_attached_owner(audio->voices,&audio->adapter));
  }
  memcpy(p,saved,root->view.size);*m=old;free(saved);enemy->entry.b.banks=old_banks;scene->seh=old_seh;b->entry.init->random=saved_mt;
- puts("PASS actualR203 EM1C57 local4three/25two/6,real1550C1/SEQ,damagedC1+source rejects,deferred native PCM11025/16000");
+ puts(
+     "PASS actual R203 EM1C local events collected from 1550/1140/117C/11C4 real C1/SEQ, 107-frame combo, SES alternates, damaged C1/source rejects, deferred PCM and no retry MT");
 }

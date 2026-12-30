@@ -406,6 +406,37 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
  C(gh_enemy202_move_00208be0(&far_idle,enemy,&player,elf,elfBytes)&&far_idle.frontier==0x262aa8&&
    far_idle.substate67_stage==46&&word(a+0x2f4)==0x10000&&far_idle.substate67_motion.complete);
  enemy->timers.room_weapon_handle=0;
+ /* At 262AA8 the completed idle C1 must retain its own issued pair.
+  * A different valid SEQ in the same resource is not the idle receipt. */
+ {
+   const gh_actor_motion issued = *m;
+   const gh_game_mt rng = b->entry.init->random;
+   const uint32_t state = word(a + 0x2f4);
+   const uint64_t generation = enemy->entry.resource.source.generation;
+   for (unsigned bad = 0; bad < 4; bad++) {
+     if (bad == 0) {
+       size_t wrong = word(m->b.resource + 0x64c);
+       if (wrong == m->sequence_offset)
+         wrong = word(m->b.resource + 0x654);
+       C(wrong != m->sequence_offset);
+       m->sequence_offset = wrong;
+       m->original_call.candidate_offset = wrong;
+     }
+     if (bad == 1)
+       m->b.borrowed_resource_handle = 1;
+     if (bad == 2)
+       enemy->entry.resource.source.generation++;
+     if (bad == 3)
+       m->original_call.release_previous = 0;
+     gh_enemy202_move rejected = far_idle;
+     for (unsigned retry = 0; retry < 2; retry++)
+       C(gh_enemy202_move_00208be0(&rejected, enemy, &player, elf, elfBytes) &&
+         rejected.frontier == 0x262aa8 && rejected.substate67_stage == 46 && word(a + 0x2f4) == state &&
+         !memcmp(&rng, &b->entry.init->random, sizeof(rng)));
+     *m = issued;
+     enemy->entry.resource.source.generation = generation;
+   }
+ }
  m->original_call.blend_frames=5;
  C(gh_enemy202_move_00208be0(&far_idle,enemy,&player,elf,elfBytes)&&far_idle.frontier==0x262aa8&&
    far_idle.substate67_stage==46&&word(a+0x2f4)==0x10000);

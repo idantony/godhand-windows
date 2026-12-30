@@ -271,15 +271,11 @@ static float mul(float a,float b){volatile float v=a*b;return v;}
 static float ordered_abs(float f){return f<0?-f:f;}
 static int r600_reinforcement_owner(const gh_enemy202_move *s,const uint8_t *p);
 static int r302_reinforcement_jump_equipment(const gh_enemy202_move *, const uint8_t *);
-static int r302_reinforcement_home_choice(const gh_enemy202_move *, const uint8_t *);
 static int r403_em06_home_owner(const gh_enemy202_move *,const uint8_t *);
-static int r403_em06_home_choice(const gh_enemy202_move *,const uint8_t *);
 static int r403_em06_follow_owner(const gh_enemy202_move *, const uint8_t *);
 static unsigned r302_reinforcement_attack_owner(const gh_enemy202_move *, const uint8_t *);
 static int r302_reinforcement_approach_owner(const gh_enemy202_move *, const uint8_t *, int);
-static int r302_reinforcement_approach_choice(const gh_enemy202_move *, const uint8_t *);
 static int r408_bridge_approach_owner(const gh_enemy202_move *,const uint8_t *,int);
-static int r408_bridge_approach_choice(const gh_enemy202_move *,const uint8_t *);
 static int r302_reinforcement_creep_owner(const gh_enemy202_move *, const uint8_t *, int);
 static int r302_reinforcement_creep_choice(const gh_enemy202_move *,const uint8_t *);
 static int r302_reinforcement_step_owner(const gh_enemy202_move *,const uint8_t *,int);
@@ -8752,13 +8748,6 @@ static int r302_reinforcement_creep_choice(const gh_enemy202_move *s, const uint
   const gh_actor_motion *m = s->runtime.motion;
   return !m->step_stage && !m->sequence_stage && !m->sequence_pending && completed_interval_sample(m, p, 0);
 }
-static int r302_reinforcement_approach_choice(const gh_enemy202_move *s, const uint8_t *p)
-{
-  if (!r302_reinforcement_approach_owner(s, p, 1) || s->substate67_stage != 79)
-    return 0;
-  const gh_actor_motion *m = s->runtime.motion;
-  return !m->step_stage && !m->sequence_stage && !m->sequence_pending && completed_interval_sample(m, p, 0);
-}
 static int r403_em06_home_owner(const gh_enemy202_move *s, const uint8_t *p)
 {
   if (!s || !s->enemy || s->runtime.entry != &s->enemy->entry ||
@@ -8772,24 +8761,6 @@ static int r403_em06_home_owner(const gh_enemy202_move *s, const uint8_t *p)
   return word(p + 0x564) == 0x21c ? r203_held_shield(s, p)
                                   : (!s->runtime.timers->held &&
                                      !gh_enemy_timers_weapon_kind(s->runtime.timers) && !word(p + 0x6f0));
-}
-static int r403_em06_home_choice(const gh_enemy202_move *s, const uint8_t *p)
-{
-  if (!r403_em06_home_owner(s, p) || s->pending_ai_pc != 0x211c08 || s->substate67_stage != 46 ||
-      half(p + 0x2f4) || p[0x2f6] > 3 || p[0x2f7] ||
-      !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]))
-    return 0;
-  const gh_actor_motion *m = s->runtime.motion;
-  const unsigned base = gh_r403_em06_home_base(&m->b);
-  return (bound_recovery_row(s, base) || bound_recovery_row(s, base + 8)) && !m->step_stage &&
-         !m->sequence_stage && !m->sequence_pending;
-}
-static int r302_reinforcement_home_choice(const gh_enemy202_move *s, const uint8_t *p)
-{
-  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
-  return s && r302_reinforcement_jump_equipment(s, p) && s->pending_ai_pc == 0x211c08 &&
-         s->substate67_stage == 46 && !half(p + 0x2f4) && p[0x2f6] <= 3 && !p[0x2f7] &&
-         gh_r302_reinforcement_home_row(m) && !m->step_stage && !m->sequence_stage && !m->sequence_pending;
 }
 
 /* Only the genuine R301 stamp2 which finished23D114 may enter this
@@ -9286,6 +9257,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             if(!chosen){
                 const float distance=number(word(p+0x618));
                 const uint32_t rank=word(p+0x16d8);
+                const choice_stride idle_stride=issued_choice_stride(s,p);
                 const int r100_em0a=dependency==0x20a&&!half(p+0x640)&&p[0x1650]==3&&
                     actor_state->entry->b.work->room==0x100;
                 const unsigned stamp=half(p+0x640);
@@ -9303,9 +9275,9 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                      s->substate67_stage == 46 && !half(p + 0x2f4)) ||
                     registered_r203_attack_choice(s, p) || registered_unarmed_em00_choice_owner(s, p) ||
                     registered_em02_destination_idle(s, p) || registered_em0a_locomotion_choice(s, p) ||
-                    r205_em1a_choice_owner(s, p) || em50_idle || r302_reinforcement_home_choice(s, p) ||
-                    r500_em0e_idle_choice(s,p) || r408_bridge_combat_idle(s,p) || r403_em06_home_choice(s,p) ||
-                    r300_wave_choice(s, p) || r300_area2_choice(s, p) || r303_em78_idle_choice(s, p) ||
+                    r205_em1a_choice_owner(s, p) || em50_idle || reinforcement_home_choice(s,p,idle_stride) ||
+                    r500_em0e_idle_choice(s,p) || r408_bridge_combat_idle(s,p) ||
+                    street_stride_choice(s,p,idle_stride) || r303_em78_idle_choice(s, p) ||
                     registered_r302_em52_owner(actor_state) || r101_em00_stamp12(room_work->room, p) ||
                     r101_em00_stamp15(room_work->room, p) || r101_em02_stamp5(room_work->room, p) ||
                     r101_em03_stamp0(room_work->room, p) || r101_em03_stamp13(room_work->room, p) ||
@@ -11151,12 +11123,6 @@ static int r408_bridge_approach_owner(const gh_enemy202_move *s, const uint8_t *
             bound_attack_pair(s, (const uint16_t[]){0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac}, 6))) ||
           (completed_registered_motion_call(s, 0, 5, 0) &&
            (bound_recovery_row(s, 0xdc) || bound_recovery_row(s, 0xe4))));
-}
-static int r408_bridge_approach_choice(const gh_enemy202_move *s, const uint8_t *p)
-{
-  const gh_actor_motion *m = s ? s->runtime.motion : NULL;
-  return s && s->substate67_stage == 79 && r408_bridge_approach_owner(s, p, 1) && !m->step_stage &&
-         !m->sequence_stage && !m->sequence_pending && completed_interval_sample(m, p, 0);
 }
 static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uint8_t *p)
 {
