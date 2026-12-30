@@ -735,14 +735,6 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
  /* At exactly 3 units the first choice is observable on its own. */
  if (attack_row == 4)
    put(a + 0x618, 0x41100000u);
- if (strike || attack_row == 4) {
-   int ended = 0;
-   uint32_t pc = 0;
-   const float end = (float)(short_motion->motion.frames - 1);
-   memcpy(a + 0x430, &end, 4);
-   C(!gh_actor_motion_step_00157c18(short_motion, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && ended &&
-     short_motion->sequence_time == end);
- }
  if(grab_attempt){
   /* The same exchanged owner keeps 50C through the initial TAIL.
    * Nothing requests 262AA8 before the authored 10 interval. */
@@ -760,6 +752,24 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
    short_motion->original_call=original_call;
   }
   put(score,previous);
+ }
+ if (grab_attempt) {
+   /* An ended caller bit cannot replace the actual 157C18 sample. */
+   gh_enemy202_move early = {
+       .stage = 10, .pending_ai_pc = 0x234d30, .substate67_stage = 174, .state71_exit = 1};
+   const gh_game_mt before = init->random;
+   a[0x1864] = 1;
+   C(gh_enemy202_move_00208be0(&early, candidate, &player.view, elf, elfBytes) &&
+     early.frontier == 0x2705d8 && word(a + 0x2f4) == return_state &&
+     !memcmp(&before, &init->random, sizeof(before)));
+ }
+ if (strike || grab_attempt || attack_row == 4) {
+   int ended = 0;
+   uint32_t pc = 0;
+   const float end = (float)(short_motion->motion.frames - 1);
+   memcpy(a + 0x430, &end, 4);
+   C(!gh_actor_motion_step_00157c18(short_motion, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && ended &&
+     short_motion->sequence_time == end);
  }
  for(unsigned trial=0;trial<(completed?9u:attack_row==2?6u:5u);trial++){
   put(a+0x2f4,return_state);a[0x1864]=trial==1?2:trial==5||trial==8?0:1;put(a+0x738,0);

@@ -2,6 +2,7 @@
 #include "game_enemy_move.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_attack_choice.h"
+#include "game_enemy_grab.h"
 #include "game_camera_envelope.h"
 #include "game_world_light.h"
 #include "game_ray_static.h"
@@ -43,6 +44,64 @@ static uint32_t body_radius_oracle(uint32_t scale_bits,uint32_t radius_bits)
     uint32_t bits;
     memcpy(&bits,&narrowed,4);
     return bits;
+}
+
+/* Check both independent jump tables against the disc. The two
+ * underflow selectors enter the original default directly. */
+static int check_grab_directory(const uint8_t *elf, size_t size)
+{
+  const uint8_t *moves = gh_elf_file_span(elf, size, 0x439dc0, 125 * 4);
+  const uint8_t *captures = gh_elf_file_span(elf, size, 0x439fe0, 125 * 4);
+  CHECK(moves && captures);
+  CHECK(!gh_enemy_grab_target_00234da8(elf, 52, 0x202));
+  CHECK(!gh_enemy_grab_capture_0023587c(elf, 52, 0x202, 0, 0).action);
+  CHECK(!gh_enemy_grab_target_00234da8(elf, size, 0x1ff));
+  CHECK(!gh_enemy_grab_capture_0023587c(elf, size, 0x27f, 0, 0).action);
+  unsigned short_rows = 0, long_rows = 0, split = 0;
+  for (unsigned dep = 0x200; dep < 0x27f; dep++) {
+    const unsigned move = dep < 0x202 ? 0x234de0 : word(moves + 4 * (dep - 0x202));
+    const unsigned dest = dep < 0x202 ? 0x2358a8 : word(captures + 4 * (dep - 0x202));
+    const uint32_t grab_target = gh_enemy_grab_target_00234da8(elf, size, dep);
+    CHECK(grab_target == move);
+    const gh_enemy_grab_start start = gh_enemy_grab_layout(grab_target, 1, 0, 0);
+    CHECK(start.row && start.tracking);
+    unsigned row = gh_enemy_default_grab_row(grab_target);
+    if (row)
+      CHECK(start.row == row && start.tracking == 20 && !start.brace && !start.fixed_sequence);
+    CHECK(row == (move == 0x234de0 ? 0x50cu : move == 0x234e24 ? 0x7ccu : 0u));
+    short_rows += row == 0x50c;
+    long_rows += row == 0x7cc;
+    gh_enemy_grab_capture hit = gh_enemy_grab_capture_0023587c(elf, size, dep, 0, 0);
+    CHECK(hit.action && hit.player_argument <= 27);
+    if (row) {
+      CHECK(dest == 0x2358a8 || dest == 0x2358d4);
+      CHECK(hit.action == (dest == 0x2358a8 ? 0x4d : 0x4e));
+      CHECK(hit.player_argument == (dest == 0x2358a8 ? 2 : 3));
+      split += row == 0x50c && hit.action == 0x4e;
+    }
+  }
+  CHECK(short_rows == 62 && long_rows == 8 && split == 2);
+  CHECK(!gh_enemy_grab_layout(0, 0, 0, 0).row);
+  CHECK(gh_enemy_grab_layout(0x2352a0, 3.99f, 0, 0).row == 0x2400);
+  CHECK(gh_enemy_grab_layout(0x2352a0, 4, 0, 0).row == 0x2414);
+  CHECK(gh_enemy_grab_layout(0x235444, 9, 3, 0).row == 0x1460);
+  CHECK(gh_enemy_grab_layout(0x235444, 9, 4, 0).row == 0x1494);
+  CHECK(gh_enemy_grab_layout(0x23547c, 9, 3, 0).row == 0x1494);
+  CHECK(gh_enemy_grab_layout(0x234f38, 9, 3, 1).row == 0x20cc);
+  CHECK(gh_enemy_grab_layout(0x234f38, 9, 3, 0).row == 0x20f0);
+  CHECK(gh_enemy_grab_layout(0x234f38, 10, 3, 1).row == 0x210c);
+  const gh_enemy_grab_start timed = gh_enemy_grab_layout(0x235044, 1, 0, 0);
+  CHECK(timed.row == 0x1a58 && timed.tracking == 40 && timed.brace == 30 && !timed.fixed_sequence);
+  CHECK(gh_enemy_grab_layout(0x23513c, 1, 0, 0).fixed_sequence);
+  gh_enemy_grab_capture near_pair = gh_enemy_grab_capture_0023587c(elf, size, 0x22c, 0, 0);
+  gh_enemy_grab_capture far_pair = gh_enemy_grab_capture_0023587c(elf, size, 0x22c, 1, 0);
+  CHECK(near_pair.action == 0x61 && near_pair.player_argument == 26);
+  CHECK(far_pair.action == 0x59 && far_pair.player_argument == 17);
+  CHECK(gh_enemy_grab_capture_0023587c(elf, size, 0x21a, 0, 0).player_argument == 16);
+  CHECK(gh_enemy_grab_capture_0023587c(elf, size, 0x279, 0, 0).player_argument == 12);
+  CHECK(gh_enemy_grab_capture_0023587c(elf, size, 0x279, 0, 1).player_argument == 14);
+  CHECK(gh_enemy_grab_capture_0023587c(elf, size, 0x278, 0, 1).player_argument == 13);
+  return 0;
 }
 
 /* Compare the native selector with every entry in this disc's jump table. */
@@ -552,6 +611,7 @@ int main(int argc,char **argv)
     uint8_t *elf=malloc(elf_size);
     CHECK(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_size));
     CHECK(!check_chase_directory(elf,elf_size));
+    CHECK(!check_grab_directory(elf,elf_size));
     CHECK(!check_attack_directory(elf,elf_size));
 
     gh_heap *heap;

@@ -7,6 +7,7 @@ static gh_actor_motion_status em27_grab_sound(void *opaque,const gh_motion_sound
 static gh_actor_motion_status em27_grab_offer(void *opaque,const gh_enemy_actor *enemy,unsigned kind,uint32_t *pc)
 {
  em27_grab_probe *f=opaque;CHECK(enemy==f->enemy&&kind==2&&word(enemy->entry.object.view.bytes+0x2f4)==0x4d00);
+ CHECK(word(enemy->entry.object.view.bytes+0x54c)==0x41f00000);
  ++f->offers;*pc=0x129718;return GH_ACTOR_MOTION_CALLEE; /* Observe, never fabricate PL00 acceptance. */
 }
 static int check_registered_em27_grab(gh_enemy_actor *enemy,gh_game_title_player *player,

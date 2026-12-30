@@ -131,6 +131,7 @@
 #include "game_enemy_front_reaction.h"
 #include "game_enemy_guard_motion.h"
 #include "game_enemy_attack_choice.h"
+#include "game_enemy_grab.h"
 #include "game_enemy_stun_choice.h"
 #include "game_enemy_prop_fall.h"
 #include "game_effect_attack.h"
@@ -7003,10 +7004,10 @@ static int registered_default_grab_motion(const gh_enemy202_move *s)
 {
     const gh_actor_motion *motion=s->runtime.motion;
     const gh_object_view *resource=&s->runtime.entry->resource;
-    const size_t row=(r600_em01_grab_source(s,s->runtime.entry->object.view.bytes)||s->runtime.entry->request.dependency_kind==0x200||
-        gh_r201_wave_grab_resource(&s->runtime.motion->b)==1u||
-        r402_md0_default_grab_owner(s,s->runtime.entry->object.view.bytes)||gh_r702_em24_binding(&s->runtime.motion->b)||
-        gh_r701_melee_resource(&s->runtime.motion->b,0x224))?0x50c:0x7cc;
+    const unsigned row = gh_enemy_default_grab_row(gh_enemy_grab_target_00234da8(
+        s->elf, s->elf_bytes, word(s->runtime.entry->object.view.bytes + 0x564)));
+    if (!row)
+      return 0;
     return resource->bytes&&resource->file_extent_known&&resource->file_extent>=row+12&&
         resource->file_extent<=resource->size&&motion&&motion->bound&&motion->complete&&motion->sequence_valid&&
         motion->b.resource==resource->bytes&&motion->b.resource_bytes==resource->file_extent&&

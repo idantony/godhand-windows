@@ -874,7 +874,7 @@ static int issued_melee_end_0021f8b8(const gh_enemy202_move *s, const uint8_t *p
 
 static gh_actor_motion_status choose_action_00270668(gh_enemy202_move *, uint8_t *);
 
-typedef enum { RETURN_OTHER, RETURN_WAIT, RETURN_CHASE_END, RETURN_CHASE_FAR, RETURN_CHASE_ATTACK } enemy_choice_source;
+typedef enum { RETURN_OTHER, RETURN_WAIT, RETURN_CHASE_END, RETURN_CHASE_FAR, RETURN_CHASE_ATTACK, RETURN_GRAB_MISS } enemy_choice_source;
 
 /* 214184 and 2141EC observe the same issued MOT/SEQ. A completed stride
  * may already have selected another action before translation. Reconstruct
@@ -902,6 +902,19 @@ static int issued_chase_sample(const gh_enemy202_move *s, const uint8_t *p, enem
          (chasing || (ended && !p[0x2f6]));
 }
 
+/* 2357D4 returns the own, issued default grab after a missed catch.
+ * Authenticate its directory and completed sample before choosing again. */
+static int issued_default_grab_end(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return s->enemy && s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 &&
+         word(p + 0x2f4) == 0x14b00u && s->state71_exit && !p[0x53c] && !p[0x2f7] && p[0x1864] <= 1 &&
+         positive_hp(p) && registered_empty_hand(s, p) && !gh_enemy_timers_weapon_kind(s->runtime.timers) &&
+         registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) &&
+         registered_default_grab_motion(s) && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
+         gh_actor_motion_ended_sample(s->runtime.motion) &&
+         r702_issued_attack_ended_sample(s->runtime.motion, p);
+}
+
 static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, uint8_t *p,
                                                           enemy_choice_source source)
 {
@@ -917,6 +930,11 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
      * and pair. End of binding alone does not mean end of playback. */
     if (source == RETURN_CHASE_END || source == RETURN_CHASE_FAR) {
       if (!issued_chase_sample(s, p, source))
+        return stop(s, 0x2705d8, GH_ACTOR_MOTION_UNSUPPORTED);
+      return choose_action_00270668(s, p);
+    }
+    if (source == RETURN_GRAB_MISS) {
+      if (!issued_default_grab_end(s, p))
         return stop(s, 0x2705d8, GH_ACTOR_MOTION_UNSUPPORTED);
       return choose_action_00270668(s, p);
     }
@@ -1190,15 +1208,6 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
                                     return_motion->blend_frames, return_motion->flags) &&
         !invalid_registered_motion_witness(s) && completed_registered_motion_call(s, 0, 10, 0) &&
         card_attack_ended(return_motion, p, 108, 0x10) && completed_interval_sample(return_motion, p, 4);
-    const int r402_grab_attempt_return = s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 &&
-                                         mode == 0x4b00 && p[0x2f6] == 1 && !p[0x2f7] && s->state71_exit &&
-                                         r402_md0_default_grab_owner(s, p) &&
-                                         registered_default_grab_motion(s);
-    const int r702_em24_grab_end = s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 &&
-                                   mode == 0x4b00 && p[0x2f6] == 1 && !p[0x2f7] && s->state71_exit &&
-                                   gh_r702_em24_binding(&return_motion->b) &&
-                                   registered_default_grab_motion(s) && return_motion->motion.frames &&
-                                   card_attack_ended(return_motion, p, return_motion->motion.frames, 0x10);
     const int em65_grab_attempt_return =
         s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 && mode == 0x4b00 && p[0x2f6] == 1 &&
         !p[0x2f7] && s->state71_exit && r704_em65_grab_owner(s, p) &&
@@ -1208,16 +1217,6 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
     const int em79_grab_attempt_return = s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 &&
                                          mode == 0x4b00 && p[0x2f6] == 1 && !p[0x2f7] && s->state71_exit &&
                                          r804_em79_grab_owner(s, p);
-    /*2357D4: registered R701 EM03/EM16 retains its own7CC C1
-     *after the no-capture attempt ends. Use the same native return,
-     *without admitting a borrowed player or a still-running approach. */
-    const int r701_em03_family_grab_end =
-        s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 && mode == 0x4b00 && p[0x2f6] == 1 &&
-        !p[0x2f7] && p[0x1864] <= 1 && s->state71_exit && r701_em03_family_grab_owner(s, p) &&
-        registered_default_grab_motion(s) && completed_registered_motion_call(s, 0, 10, 0) &&
-        return_motion->motion.frames &&
-        card_attack_ended(return_motion, p, return_motion->motion.frames, 0x10) &&
-        !return_motion->step_stage && !return_motion->sequence_stage && !return_motion->sequence_pending;
     const int r702_plain_grab_end =
         s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 && mode == 0x4b00 && p[0x2f6] == 1 &&
         !p[0x2f7] && s->state71_exit && (gh_r702_plain_binding(&return_motion->b) || em17_grab_binding(&return_motion->b) ||
@@ -2169,10 +2168,9 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
           completed_registered_motion_call(s, return_motion->start_frame_bits, 3,
                                            0x40u | 2u * p[0x17c3])) &&
         !(s->substate67_stage == 245 && r700_em76_rear_owner(s, p)) && !r805_rear_evade_return &&
-        !r803_rear_evade_return && !registered_evade_return && !r702_em24_grab_end &&
-        !r701_em03_family_grab_end && !r702_plain_grab_end && !registered_grab_attempt_return &&
+        !r803_rear_evade_return && !registered_evade_return && !r702_plain_grab_end && !registered_grab_attempt_return &&
         !em65_grab_attempt_return && !em79_grab_attempt_return && !r506_md2_grab_attempt_return &&
-        !r402_grab_attempt_return && !r203_shield_approach_return(s, p) && !r203_shield_grab_return(s, p) &&
+        !r203_shield_approach_return(s, p) && !r203_shield_grab_return(s, p) &&
         !r203_shield_guard_return(s, p) && !r203_shield_combo_return(s, p) && !r203_shield48_return(s, p) &&
         !(melee_return && word(p + 0x2f4) == 0x11500u &&
           r203_held_shield(s, p) && gh_r203_shield15_pair(return_motion) && return_motion->motion.frames &&
