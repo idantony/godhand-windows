@@ -17,19 +17,45 @@ static gh_actor_motion_status advance_r806_combo16_0021fd50(gh_enemy202_move*s,u
   if(!p[0x2f6]){uint32_t draw;if(gh_game_mt_next_0030f348(&s->enemy->b.entry.init->random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);if(draw&3u)p[0x2f6]=8;}
   unsigned phase=p[0x2f6];
   if(phase==0||phase==8||phase==10||phase==12){
-   uint32_t row=0,power=0,kind=0;int dual=0;
+   uint32_t row=0,power=0,kind=0;
    p[0x1864]=0;put(p+0x5f4,1);
-   if(!phase){row=0x2c60;power=30;kind=0x37;dual=1;put(p+0x604,0x41f00000);put(p+0x5f0,80);put(p+0x5fc,0);}
-   else{put(p+0x5f0,50);
-    if(phase==8){if(number(word(p+0x618))>4.0f){row=0x2b0c;power=40;kind=0x37;}else{row=0x2a50;power=15;kind=0x3d;}}
-    else{uint32_t draw;if(gh_game_mt_next_0030f348(&s->enemy->b.entry.init->random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-     if(phase==10){row=(draw&1u)?0x2b18:0x2a5c;power=(draw&1u)?30:15;kind=(draw&1u)?0x37:0x3d;dual=(draw&1u)!=0;}
-     else{row=(draw&1u)?0x2b34:0x2a8c;power=50;kind=0x3e;}}
+   if (!phase) {
+     gh_combo_opening opening;
+     if (!gh_enemy_combo_opening_0021fef8(s->elf, s->elf_bytes, word(p + 0x564), heat_category(s), NULL,
+                                          &s->enemy->b.entry.init->random, &opening) ||
+         opening.blend != 3 || opening.motion != 0x2c60 || opening.sequence != 0x2c68)
+       return stop(s, 0x2213b4, GH_ACTOR_MOTION_UNSUPPORTED);
+     row = opening.motion;
+     publish_combo_opening(p, &opening);
+   } else {
+     put(p + 0x5f0, 50);
+     if (phase == 8) {
+       if (number(word(p + 0x618)) > 4.0f) {
+         row = 0x2b0c;
+         power = 40;
+         kind = 0x37;
+       } else {
+         row = 0x2a50;
+         power = 15;
+         kind = 0x3d;
+       }
+     } else {
+       uint32_t draw;
+       if (gh_game_mt_next_0030f348(&s->enemy->b.entry.init->random, &draw))
+         return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+       if (phase == 10) {
+         row = (draw & 1u) ? 0x2b18 : 0x2a5c;
+         power = (draw & 1u) ? 30 : 15;
+         kind = (draw & 1u) ? 0x37 : 0x3d;
+       } else {
+         row = (draw & 1u) ? 0x2b34 : 0x2a8c;
+         power = 50;
+         kind = 0x3e;
+       }
+     }
    }
-   stamp19_attack_parameters(p,power,0,kind);
-   if(!phase){put(p+0x1888,50);put(p+0x188c,0x3e);put(p+0x1884,2);}
-   /* 2609A8 writes both Give records; E0/F8 preserve the same pair above. */
-   (void)dual;s->substate67_phase=(uint8_t)((row-0x2a00)/4);s->substate67_stage=BIND;
+   if(phase)stamp19_attack_parameters(p,power,0,kind);
+   s->substate67_phase=(uint8_t)((row-0x2a00)/4);s->substate67_stage=BIND;
   }else if(phase==1||phase==9||phase==11||phase==13)s->substate67_stage=TURN;
   else return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
  }

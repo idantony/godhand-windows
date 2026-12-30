@@ -28,11 +28,69 @@ static uint32_t read_word(const void *p){uint32_t value;memcpy(&value,p,sizeof(v
  * select the motion and sequence; 2609E0/9F8 bind the two hit records. */
 static void check_combo_opening(const uint8_t *elf, size_t bytes)
 {
+  /* 221278, 2213B4 and 221078/22116C have distinct writes and draw order. */
+  {
+    gh_combo_conditions actor = {
+        .held_shield = 0, .distance = 4.0f, .count_186b = 0, .flags_16d4 = 0, .attached_708 = 0};
+    gh_game_mt mt;
+    gh_game_mt_seed_0030f2b0(&mt, 2);
+    const gh_game_mt before = mt;
+    gh_combo_opening o = {0};
+    for (unsigned kind = 0x275; kind <= 0x276; kind++)
+      for (unsigned hot = 0; hot < 2; hot++)
+        for (unsigned flag = 0; flag < 2; flag++) {
+          actor.flags_16d4 = flag ? 0x80u : 0u;
+          C(gh_enemy_combo_opening_0021fef8(elf, bytes, kind, hot ? 5 : 1, &actor, &mt, &o));
+          C(o.blend == 10 && o.turn_delay_bits == 0x42200000u && !memcmp(&mt, &before, sizeof(mt)) &&
+            o.write_flags == (flag ? 6u : 5u) && o.followup == !flag);
+          if (flag) {
+            C(o.motion == 0x22ec && o.sequence == (hot ? 0x22f4u : 0x22f0u));
+            for (unsigned j = 0; j < 2; j++)
+              C(o.hit[j].power == 50 && o.hit[j].shape == 10 && o.hit[j].kind == 0x3e &&
+                o.hit[j].bank == -1 && !o.hit[j].cue);
+          } else
+            C(o.motion == 0x2304 && o.sequence == 0x2308 && o.ticks == 55);
+        }
+    unsigned seen[2] = {0};
+    for (unsigned seed = 1; seed <= 8; seed++) {
+      gh_game_mt_seed_0030f2b0(&mt, seed);
+      gh_game_mt expected = mt;
+      uint32_t draw;
+      C(!gh_game_mt_next_0030f348(&expected, &draw));
+      const unsigned bit = draw & 1u;
+      seen[bit]++;
+      C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x27e, 5, &actor, &mt, &o));
+      C(o.motion == (bit ? 0x2c60u : 0x29d8u) && o.sequence == (bit ? 0x2c68u : 0x29dcu) &&
+        o.ticks == (bit ? 80u : 40u) && o.blend == 3 && o.turn_delay_bits == 0x41f00000u &&
+        o.write_flags == 3 && o.hit[0].power == 30 && o.hit[0].shape == 0 && o.hit[0].kind == 0x37 &&
+        o.hit[0].bank == -1 && o.hit[1].power == 50 && o.hit[1].shape == 2 && o.hit[1].kind == 0x3e &&
+        o.hit[1].bank == -1 && !memcmp(&mt, &expected, sizeof(mt)));
+      for (unsigned kind = 0; kind < 2; kind++)
+        for (unsigned hot = 0; hot < 2; hot++) {
+          gh_game_mt_seed_0030f2b0(&mt, seed);
+          expected = mt;
+          C(!gh_game_mt_next_0030f348(&expected, &draw));
+          C(gh_enemy_combo_opening_0021fef8(elf, bytes, kind ? 0x21f : 0x209, hot ? 5 : 1, &actor, &mt,
+                                            &o));
+          C(o.effect_bank == (kind ? 0x77u : 0x61u) &&
+            o.effect_index == (kind ? ((draw & 1u) ? (hot ? 0xdu : 0xcu) : (hot ? 0x12u : 0x11u))
+                                    : ((draw & 1u) ? (hot ? 0x10u : 0xfu) : (hot ? 0xeu : 0xdu))) &&
+            !memcmp(&mt, &expected, sizeof(mt)));
+        }
+    }
+    C(seen[0] && seen[1]);
+    gh_game_mt_seed_0030f2b0(&mt, 2);
+    const gh_game_mt fixed = mt;
+    C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x256, 1, &actor, &mt, &o) && o.motion == 0x2c60 &&
+      o.sequence == 0x2c68 && o.ticks == 80 && o.blend == 3 && o.turn_delay_bits == 0x41f00000u &&
+      o.write_flags == 3 && !memcmp(&mt, &fixed, sizeof(mt)));
+  }
+
   /* 437980 -> 2206D8 then 437B80, except when the held shield takes priority. */
   gh_game_mt state;
   gh_game_mt_seed_0030f2b0(&state, 2);
   const gh_game_mt initial = state;
-  gh_combo_conditions c = {1, 4.0f, 0};
+  gh_combo_conditions c = {.held_shield=1,.distance=4.0f};
   gh_combo_opening result;
   C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x21c, 2, &c, &state, &result) && result.motion == 0x11c4 &&
     result.sequence == 0x11c8 && result.ticks == 80 && !result.shield_state && result.hit[0].shape == 9 &&
@@ -64,6 +122,41 @@ static void check_combo_opening(const uint8_t *elf, size_t bytes)
 
   const uint8_t *table = gh_elf_file_span(elf, bytes, 0x437980, 127 * 4);
   C(table && read_word(table) == 0x21ff40);
+  /* Check the table domain against the shared decoder. These are
+   * structural invariants, independent of the number of spawn points. */
+  for (unsigned i = 0; i < 127; i++) {
+    gh_game_mt probe = initial;
+    const gh_combo_conditions none = {0};
+    gh_combo_opening op;
+    C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x200 + i, 1, &none, &probe, &op));
+    C(op.motion &&
+      (op.sequence == op.motion + 4 || op.sequence == op.motion + 8 ||
+       (op.motion == 0x700 && op.sequence == 0x6cc)) &&
+      (op.blend == 10 || op.blend == 3) && op.write_flags && !(op.write_flags & ~7u));
+    if (read_word(table + 4 * i) == 0x21ff40)
+      C(op.motion == 0x138 && op.sequence == 0x13c && op.ticks == 50 &&
+        !memcmp(&probe, &initial, sizeof(probe)));
+  }
+  gh_combo_conditions linked = {.attached_708 = 1};
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x213, 5, &linked, &state, &result) &&
+    result.motion == 0x2f34 && result.object_state == 0x011a0700 && result.hit[1].kind == 0x3e);
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x217, 1, &linked, &state, &result) &&
+    result.sequence == 0x2f38 && result.object_state == 0x001a0700);
+  C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x223, 5, NULL, &state, &result) &&
+    result.sequence == 0x2dd8 && result.ticks == 58 && result.turn_delay_bits == 0x41f00000 &&
+    result.hit[0].shape == 0x2e && result.hit[1].shape == 0x2d);
+  for (unsigned i = 0, seen = 0; seen != 15; i++) {
+    C(i < 64);
+    C(!gh_game_mt_next_0030f348(&control, &sample));
+    C(gh_enemy_combo_opening_0021fef8(elf, bytes, 0x252, 5, NULL, &state, &result));
+    unsigned pick = sample & 3u;
+    seen |= 1u << pick;
+    C(!memcmp(&state, &control, sizeof(state)) &&
+      result.ticks == (pick == 0   ? 50u
+                       : pick == 1 ? 80u
+                                   : 70u) &&
+      result.hit[0].shape == (pick ? 9u : 0u) && result.hit[1].shape == (pick ? 8u : 0u));
+  }
   static const struct {
     unsigned kind, leaf;
   } cases[] = {{0x200, 0x21ff40}, {0x204, 0x220130}, {0x22a, 0x2204e8},

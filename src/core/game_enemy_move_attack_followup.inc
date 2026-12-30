@@ -309,31 +309,25 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
             p[0x1864]=0;
             put(p+0x604,0);
             put(p+0x5f4,1);
-            if (native16) {
-              const unsigned heat = heat_category(s);
-              if (!heat || heat > 5)
-                return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
-              const int single = (word(p + 0x16d4) & 0x80u) != 0;
-              s->reaction_resource_offset = single ? 0x22ec : 0x2304;
-              s->substate67_phase = single && heat == 5 ? 8 : 4;
-              if (single)
-                stamp19_attack_parameters(p, 50, 10, 0x3e);
-              else
-                put(p + 0x5f0, 55);
-              put(p + 0x5f8, single ? 0 : 1);
-              put(p + 0x604, 0x42200000u);
-            } else {
               gh_combo_opening opening;
               const unsigned heat = heat_category(s);
               if (!heat)
                 return stop(s, 0x1fa010, GH_ACTOR_MOTION_UNSUPPORTED);
               /* Native handles live in timers. The original +6F0 word
                * cannot stand in for a registered off-hand object. */
-              const gh_combo_conditions actor_state = {shield_combo, number(word(p + 0x618)), p[0x186b]};
+              const gh_combo_conditions actor_state = {
+                 .held_shield=shield_combo,.distance=number(word(p + 0x618)),.count_186b=p[0x186b],
+                 .flags_16d4=word(p+0x16d4),.attached_708=word(p+0x708)!=0};
               if ((dependency == 0x21f && !em1f_combo) ||
                   !gh_enemy_combo_opening_0021fef8(s->elf, s->elf_bytes, dependency, heat, &actor_state,
                                                    &enemy->entry.b.init->random, &opening))
                 return stop(s, 0x21ff30, GH_ACTOR_MOTION_UNSUPPORTED);
+              /* The caller must own every requested side effect. The
+               * weapon at +708 needs its own live object service. */
+              if (opening.object_state || opening.blend != 10 ||
+                  (opening.effect_bank && (!em1f_combo || opening.effect_bank != 0x77)) ||
+                  ((opening.write_flags & GH_COMBO_WRITE_FOLLOWUP) && !native16))
+                return stop(s, opening.object_state ? 0x1d0758 : 0x221700, GH_ACTOR_MOTION_UNSUPPORTED);
               if (opening.shield_state) {
                 const gh_enemy_weapon_init *left = gh_enemy_timers_held_weapon(&enemy->timers);
                 if (!shield_combo || !left || !left->weapon || !left->weapon->object.view.bytes ||
@@ -343,10 +337,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
               }
               s->reaction_resource_offset = opening.motion;
               s->substate67_phase = opening.sequence == opening.motion + 4 ? 4 : 8;
-              put(p + 0x5f0, opening.ticks);
-              write_attack_pair(p, opening.hit[0], opening.hit[1]);
-            }
-            put(p+0x5fc,0);
+              publish_combo_opening(p,&opening);
             s->substate67_stage=MOTION;
         }
     }
@@ -356,7 +347,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
         if(!call->active){
             const size_t row=s->reaction_resource_offset;
             const size_t seq_delta=s->substate67_phase;
-            const size_t sequence=row==0x700&&seq_delta==8?0x6cc:row+seq_delta;
+            const size_t sequence=combo_sequence_field(row,seq_delta);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+12||
                !row||(seq_delta!=4&&seq_delta!=8)||resource->file_extent<sequence+4||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)

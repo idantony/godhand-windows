@@ -231,11 +231,17 @@ typedef struct {
   unsigned motion, sequence, ticks;
   gh_combo_hit hit[2];
   unsigned shield_state;
+  unsigned blend,turn_delay_bits;
+  unsigned effect_bank,effect_index,object_state;
+  unsigned write_flags,followup;
 } gh_combo_opening;
+enum { GH_COMBO_WRITE_TICKS = 1, GH_COMBO_WRITE_HITS = 2, GH_COMBO_WRITE_FOLLOWUP = 4 };
 typedef struct {
   int held_shield;
   float distance;
   uint8_t count_186b;
+  uint32_t flags_16d4;
+  int attached_708;
 } gh_combo_conditions;
 int gh_enemy_combo_opening_0021fef8(const void *elf, size_t bytes, unsigned runtime_kind, unsigned heat,
                                     const gh_combo_conditions *actor, gh_game_mt *random, gh_combo_opening *out);

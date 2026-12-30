@@ -14189,6 +14189,29 @@ static int registered_armed_md1(const gh_enemy202_move *s, const uint8_t *p)
 }
 #include "game_enemy_move_attack_area_00260b30.inc"
 
+/* 220590 and 220344 reuse the 6C4 alternate even though
+ * the associated motion comes from 700. */
+static unsigned combo_sequence_field(unsigned motion, unsigned delta)
+{
+  return motion == 0x700 && delta == 8 ? 0x6cc : motion + delta;
+}
+
+static unsigned combo_effect_index(unsigned motion, int alternate)
+{
+  switch (motion) {
+  case 0x34d0:
+    return 15u + alternate;
+  case 0x34c4:
+    return 13u + alternate;
+  case 0x3550:
+    return 12u + alternate;
+  case 0x3570:
+    return 17u + alternate;
+  default:
+    return 0;
+  }
+}
+
 /* 437980 selects code, not a room or spawn. The common 2609E0 and
  * 2609F8 calls write one side each. 2609A8 writes the same hit twice.
  * A switch target that needs an attached shield or another state
@@ -14201,10 +14224,11 @@ int gh_enemy_combo_opening_0021fef8(const void *elf, size_t bytes, unsigned runt
       !dependency_target(elf, bytes, runtime_kind, 0x200, 0x7f, 0x437980, 0x21ff40, &target))
     return 0;
   gh_combo_opening opening = {
-      .motion = 0x138, .ticks = 50, .hit = {{5, 0, 0x3d, -1, 0}, {10, 0, 0x37, -1, 0}}};
+      .motion=0x138,.ticks=50,.blend=10,.write_flags=GH_COMBO_WRITE_TICKS|GH_COMBO_WRITE_HITS,
+      .hit={{5,0,0x3d,-1,0},{10,0,0x37,-1,0}}};
   gh_combo_hit *first = &opening.hit[0], *second = &opening.hit[1];
   /* 2201A0 shares three existing configurations. Its fourth is
-     * the same 700 variant as the alternate arm of 2204E8. */
+   * the same 700 variant as the alternate arm of 2204E8. */
   const int four_way = target == 0x2201a0;
   if (four_way) {
     static const uint32_t presets[] = {0x21ff40, 0x220408, 0x2200c0, 0x2204e8};
@@ -14215,15 +14239,83 @@ int gh_enemy_combo_opening_0021fef8(const void *elf, size_t bytes, unsigned runt
   switch (target) {
   case 0x21ff40:
     break;
-  case 0x22116c:
-    /* 221720 issues 77 after the bind, using the selected pair. */
+  case 0x221078:
+  case 0x22116c: {
+    /* 221720 issues the effect only after a completed bind. */
+    const int em09 = target == 0x221078;
     if (gh_game_mt_next_0030f348(random, &draw))
       return 0;
-    opening.motion = draw & 1u ? 0x3550 : 0x3570;
+    const int high = (draw & 1u) != 0;
+    opening.motion = em09 ? (high ? 0x34d0 : 0x34c4) : (high ? 0x3550 : 0x3570);
+    opening.effect_bank = em09 ? 0x61 : 0x77;
+    opening.effect_index = combo_effect_index(opening.motion, heat == 5);
     opening.ticks = 90;
-    *first = (gh_combo_hit){20, draw & 1u ? 0x18 : 0x16, 0x37, 0, 0xf0};
-    *second = (gh_combo_hit){30, draw & 1u ? 0x18 : 0x17, 0x3e, 0, 0xf0};
+    *first = (gh_combo_hit){em09 ? 30 : 20, !em09 && high ? 0x18 : 0x16, 0x37, 0, 0xf0};
+    *second = (gh_combo_hit){em09 ? 50 : 30, high ? (em09 ? 0x16 : 0x18) : 0x17, 0x3e, 0, 0xf0};
     break;
+  }
+  case 0x220644:
+    if (!actor)
+      return 0;
+    opening.motion = 0x2f34;
+    if (actor->attached_708)
+      opening.object_state = 0x1a0700u | ((heat == 5) ? 0x01000000u : 0);
+    second->kind = 0x3e;
+    break;
+  case 0x221278:
+    if (!actor)
+      return 0;
+    /* 2212D8 leaves the old timer intact. 22131C defers both
+     * strikes until the hit window. The latter always uses 2308. */
+    opening.turn_delay_bits = 0x42200000u;
+    opening.followup = !(actor->flags_16d4 & 0x80);
+    opening.write_flags =
+        GH_COMBO_WRITE_FOLLOWUP | (opening.followup ? GH_COMBO_WRITE_TICKS : GH_COMBO_WRITE_HITS);
+    if (opening.followup) {
+      opening.motion = 0x2304;
+      opening.sequence = 0x2308;
+      opening.ticks = 55;
+    } else {
+      opening.motion = 0x22ec;
+      *first = *second = (gh_combo_hit){50, 10, 0x3e, -1, 0};
+    }
+    break;
+  case 0x221330:
+    opening.motion = 0x2dd0;
+    opening.ticks = heat == 5 ? 58 : 75;
+    opening.turn_delay_bits = 0x41f00000u;
+    *first = (gh_combo_hit){20, 0x2e, 0x37, -1, 0};
+    *second = (gh_combo_hit){30, 0x2d, 0x3e, -1, 0};
+    break;
+  case 0x2213b4: {
+    if (runtime_kind != 0x256 && gh_game_mt_next_0030f348(random, &draw))
+      return 0;
+    const int alternate = runtime_kind == 0x256 || (draw & 1u);
+    opening.blend = 3;
+    opening.motion = alternate ? 0x2c60 : 0x29d8;
+    opening.sequence = alternate ? 0x2c68 : 0x29dc;
+    opening.ticks = alternate ? 80 : 40;
+    opening.turn_delay_bits = 0x41f00000u;
+    *first = (gh_combo_hit){30, 0, 0x37, -1, 0};
+    *second = (gh_combo_hit){50, 2, 0x3e, -1, 0};
+    break;
+  }
+  case 0x220be4: {
+    static const uint16_t choices[] = {0x2540, 0x11c4, 0x11b8, 0x11d0};
+    if (gh_game_mt_next_0030f348(random, &draw))
+      return 0;
+    opening.motion = choices[draw & 3u];
+    if (opening.motion == 0x2540) {
+      *first = (gh_combo_hit){10, 0, 0x37, -1, 0};
+      second->kind = 0x3e;
+      break;
+    }
+    /* Unlike 220A88, 220D98 gives 11D0 only 70 ticks. */
+    opening.ticks = opening.motion == 0x11c4 ? 80 : 70;
+    *first = (gh_combo_hit){10, 9, 0x37, -1, 0};
+    second->shape = 8;
+    break;
+  }
   case 0x2206d8: {
     if (!actor || (actor->held_shield && !isfinite(actor->distance)))
       return 0;
@@ -14328,9 +14420,6 @@ int gh_enemy_combo_opening_0021fef8(const void *elf, size_t bytes, unsigned runt
         return 0;
       if (four_way || !(draw & 1u)) {
         opening.motion = 0x700;
-        /* 220590 reuses the alternate 6C4 sequence. */
-        if (heat == 5)
-          opening.sequence = 0x6cc;
         opening.ticks = 75;
         *first = (gh_combo_hit){10, 0, 0x37, -1, 0};
       }
@@ -14370,9 +14459,23 @@ int gh_enemy_combo_opening_0021fef8(const void *elf, size_t bytes, unsigned runt
     return 0;
   }
   if (!opening.sequence)
-    opening.sequence = opening.motion + (heat == 5 ? 8 : 4);
+    opening.sequence = combo_sequence_field(opening.motion,heat==5?8:4);
   *out = opening;
   return 1;
+}
+
+/* Common 21FEF8 writes. A postponed Give must leave the current
+ * rows intact. The single-hit arm likewise preserves the old timer. */
+static void publish_combo_opening(uint8_t *p, const gh_combo_opening *opening)
+{
+  if (opening->write_flags & GH_COMBO_WRITE_TICKS)
+    put(p + 0x5f0, opening->ticks);
+  if (opening->write_flags & GH_COMBO_WRITE_HITS)
+    write_attack_pair(p, opening->hit[0], opening->hit[1]);
+  if (opening->write_flags & GH_COMBO_WRITE_FOLLOWUP)
+    put(p + 0x5f8, opening->followup);
+  put(p + 0x604, opening->turn_delay_bits);
+  put(p + 0x5fc, 0);
 }
 
 /* 222448 always computes the rank bonus first. The switch may discard

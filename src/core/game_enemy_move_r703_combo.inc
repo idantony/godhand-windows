@@ -35,7 +35,7 @@ static unsigned r703_em1f_combo_group(const gh_enemy202_move *s, const uint8_t *
   if ((row != 0x3550 && row != 0x3570) || (delta != 4 && delta != 8) ||
       m->motion.offset != word(r->bytes + row) || m->sequence_offset != word(r->bytes + row + delta))
     return 0;
-  return (row == 0x3550 ? 12u : 17u) + (delta == 8);
+  return combo_effect_index(row,delta==8);
 }
 static gh_actor_motion_status r703_em1f_combo_effect(gh_enemy202_move *s, uint8_t *p)
 {
