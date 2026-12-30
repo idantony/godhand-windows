@@ -51,7 +51,7 @@ static void check_r103_md1_mirror_core(gh_disc *disc, gh_enemy_entry *entry)
   unsigned count = 26;
   for (unsigned wait = 0; wait < 2; wait++)
     for (unsigned i = 0; i < DEFAULT_6C_COUNT - wait; i++) {
-      const unsigned row = wait ? default_6b_row(i) : default_6c_rows[i];
+      const unsigned row = wait && i == 4 ? 0x3ec : 0x3c4 + 8 * i;
       cases[count++] = (struct md1_case){wait ? 0x6b00 : 0x6c00, row, row + 4, 0, 0, 2, 10};
     }
   unsigned releases = 0;

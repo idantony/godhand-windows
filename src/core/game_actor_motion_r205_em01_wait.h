@@ -46,7 +46,7 @@ static inline __attribute__((unused)) unsigned gh_r205_em01_wait_row(const gh_ac
   static const uint8_t frames[DEFAULT_6C_COUNT] = {26, 41, 51, 36, 91, 73};
   const unsigned i = gh_default_wait_index(m->b.resource, m->b.resource_bytes, m->motion.offset,
                                            m->sequence_offset, state == 0x6c00);
-  return i < DEFAULT_6C_COUNT && m->motion.frames == frames[i] ? default_6c_rows[i] : 0;
+  return i < DEFAULT_6C_COUNT && m->motion.frames == frames[i] ? GH_DEFAULT_WAIT_BASE + i * 8 : 0;
 }
 static inline __attribute__((unused)) int gh_r205_em01_wait_parameters(const gh_actor_motion_bindings *b,
                                                                        size_t mot, size_t seq,

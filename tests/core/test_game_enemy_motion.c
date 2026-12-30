@@ -2253,10 +2253,45 @@ static void check_wait_choice(uint8_t *elf, size_t bytes)
         C(gh_enemy_wait_plan_for(elf, bytes, dep, six_c, 1, 0, &plan));
     }
   }
+  /* Check the two actual secondary switches independently of native
+   * selection. 6B skips the equipment row. 6C can also force it. */
+  uint8_t directory[0x36c4] = {0};
+  for (unsigned six_c = 0; six_c < 2; ++six_c) {
+    const unsigned count = six_c ? 6 : 5;
+    const uint8_t *targets = gh_elf_file_span(elf, bytes, six_c ? 0x43b0e0 : 0x43ae50, count * 4);
+    C(targets && gh_enemy_wait_plan_for(elf, bytes, 0x202, six_c, 0, 0, &plan));
+    for (unsigned i = 0; i < count; ++i) {
+      const unsigned pc = read_word(targets + i * 4);
+      const uint8_t *arm = gh_elf_file_span(elf, bytes, pc, six_c ? 20 : 16);
+      C(arm);
+      const unsigned row = read_word(arm + 4) & 0xffffu;
+      /* The final 6C case falls through to 23C758. The other 6C
+       * arms load the sequence in the branch delay slot. */
+      const unsigned load = read_word(arm + (six_c && i + 1 < count ? 16 : 12));
+      C((load >> 26) == 0x23u);
+      const unsigned seq = load & 0xffffu;
+      C(seq == row + 4 && gh_enemy_wait_pick(&plan, i, 0) == row);
+      C(gh_enemy_wait_accepts(&plan, row, 0) && !gh_enemy_wait_accepts(&plan, row + 4, 0));
+      C(gh_enemy_wait_accepts(&plan, row, 1) == (row == 0x3e4));
+      const uint32_t pair[2] = {row * 2u, seq * 3u};
+      memcpy(directory + row, pair, sizeof(pair));
+      C(gh_default_wait_row(directory, sizeof(directory), pair[0], pair[1], six_c) == row);
+      C(!gh_default_wait_row(directory, row + 7, pair[0], pair[1], six_c));
+      C(!gh_default_wait_row(directory, sizeof(directory), pair[0], pair[1] + 1, six_c));
+    }
+    C(gh_enemy_wait_accepts(&plan, 0x3e4, 0) == (int)six_c);
+    C(gh_enemy_wait_accepts(&plan, 0x3e4, 1) && !gh_enemy_wait_accepts(&plan, 0x3ec, 1));
+  }
+  C(gh_enemy_wait_plan_for(elf, bytes, 0x202, 1, 1, 0, &plan));
+  C(gh_enemy_wait_accepts(&plan, 0x3e4, 0) && !gh_enemy_wait_accepts(&plan, 0x3ec, 0));
+  C(gh_enemy_wait_plan_for(elf, bytes, 0x22f, 0, 0, 0, &plan));
+  C(gh_enemy_wait_accepts(&plan, 0x13f0, 0) && gh_enemy_wait_accepts(&plan, 0x13e8, 0));
+  C(!gh_enemy_wait_accepts(&plan, 0x13f8, 0));
   /* BA7C and C778 first draw uses the low bit, with a second draw only for odd. */
   for (unsigned six_c = 0; six_c < 2; ++six_c) {
     C(gh_enemy_wait_plan_for(elf, bytes, 0x204, six_c, 0, 0, &plan));
     C(gh_enemy_wait_pick(&plan, 0, 4) == 0x2b4);
+    C(gh_enemy_wait_accepts(&plan, 0x2b4, 0) && !gh_enemy_wait_accepts(&plan, 0x2b4, 1));
     C(gh_enemy_wait_pick(&plan, 1, 0) == 0x3c4);
     C(gh_enemy_wait_pick(&plan, 1, 1) == 0x3cc);
   }
@@ -2265,6 +2300,11 @@ static void check_wait_choice(uint8_t *elf, size_t bytes)
   C(gh_enemy_wait_pick(&plan, 5, 0) == 0x3ec);
   C(gh_enemy_wait_plan_for(elf, bytes, 0x244, 1, 0, 0, &plan));
   C(gh_enemy_wait_pick(&plan, 0, 0) == 0x36b8 && plan.seq_delta == 8);
+  const uint32_t alternate[] = {0x100, 0x200, 0x300};
+  memcpy(directory + 0x36b8, alternate, sizeof(alternate));
+  C(gh_enemy_wait_bound(&plan, directory, sizeof(directory), 0x100, 0x300) == 0x36b8);
+  C(!gh_enemy_wait_bound(&plan, directory, sizeof(directory), 0x100, 0x200));
+  C(!gh_enemy_wait_bound(&plan, directory, sizeof(directory) - 1, 0x100, 0x300));
   C(gh_enemy_wait_plan_for(elf, bytes, 0x256, 1, 0, 0, &plan));
   C(gh_enemy_wait_pick(&plan, 0, 0) == 0x2afc);
   C(gh_enemy_wait_pick(&plan, 1, 0) == 0x2b04);

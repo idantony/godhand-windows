@@ -44,13 +44,8 @@ static int gh_r702_201_recovery_pair(const gh_actor_motion *m, unsigned state)
   if (state == 0x6b00 && gh_r702_armed_binding(&m->b) &&
       gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x3e4))
     return 1;
-  const unsigned count = state == 0x6b00 ? DEFAULT_6C_COUNT - 1 : DEFAULT_6C_COUNT;
-  for (unsigned i = 0; i < count; ++i) {
-    unsigned row = state == 0x6b00 ? default_6b_row(i) : default_6c_rows[i];
-    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, row))
-      return 1;
-  }
-  return 0;
+  return gh_default_wait_row(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset,
+                             state == 0x6c00) != 0;
 }
 /*2130C8/2147D0 retain real unarmed B8/CC/D4 C1s during Take19.
  * Post-debit checks use the issued pair without re-reading the new0301. */

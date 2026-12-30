@@ -2054,9 +2054,8 @@ static int r200_em28_square_death_owner(const gh_enemy202_move *s, const uint8_t
       return 0;
     if (armed)
       return bound_recovery_row(s, 0x3e4) || bound_recovery_row(s, 0x648) || bound_recovery_row(s, 0x650);
-    for (unsigned i = 0; i < DEFAULT_6C_COUNT; ++i)
-      if (bound_recovery_row(s, default_6c_rows[i]))
-        return 1;
+    if (bound_default_wait(s, 1))
+      return 1;
     return bound_recovery_row(s, 0x98) || bound_recovery_row(s, 0xb0);
   }
   const int incoming = s->runtime.entry->request.entry_number == 0x15;

@@ -261,35 +261,92 @@ static inline unsigned gh_md0_attack_row(const uint8_t *resource, size_t bytes, 
              : 0;
 }
 
-/* 43B0E0 selects the ordinary MOT/SEQ pairs after 23C6A4. The
- * preceding 6B table skips 3E4. An equipment override is applied by
- * the caller after the draw. Other dependencies have separate tables. */
-static const uint16_t default_6c_rows[]={0x3c4,0x3cc,0x3d4,0x3dc,0x3e4,0x3ec};
-enum { DEFAULT_6C_COUNT=sizeof(default_6c_rows)/sizeof(*default_6c_rows) };
-static inline uint16_t default_6b_row(uint32_t draw)
+/* 23B9BC and 23C674 select one layout. The secondary switches at
+ * 43AE50 and 43B0E0 share the first four pairs and the last pair.
+ * Keep selection, pending-call validation and later MOT/SEQ recognition
+ * on this layout. An issued pair does not consume another random draw. */
+typedef struct {
+  unsigned base, count, last, seq_delta, override_row;
+  unsigned gate, frame_byte;
+  unsigned child_slot;
+} gh_enemy_wait_plan;
+
+enum { GH_DEFAULT_WAIT_BASE = 0x3c4, DEFAULT_6C_COUNT = 6 };
+static inline gh_enemy_wait_plan gh_default_wait_plan(int six_c)
 {
- const unsigned i=draw%(DEFAULT_6C_COUNT-1);
- return default_6c_rows[i<4?i:i+1];
+  const unsigned count = six_c ? DEFAULT_6C_COUNT : DEFAULT_6C_COUNT - 1;
+  gh_enemy_wait_plan p = {GH_DEFAULT_WAIT_BASE, count, 0x3ec, 4, 0, 0, 0, 0};
+  return p;
 }
 
-/* 23BC30 and 23C9F8 issue MOT and SEQ together. An equipment
- * override can also select 3E4 in 6B. A consumer matches both offsets
- * without repeating the draw. Return the table index, or the count. */
+/* 23BBF4/23C998 use the same two pairs in reverse directory order. */
+static inline gh_enemy_wait_plan gh_reverse_wait_plan(void)
+{
+  gh_enemy_wait_plan p = {0x13f0, 2, 0x13e8, 4, 0, 0, 0, 0};
+  return p;
+}
+
+static inline unsigned gh_enemy_wait_row_at(const gh_enemy_wait_plan *p, unsigned i)
+{
+  return p->last && i + 1 == p->count ? p->last : p->base + 8 * i;
+}
+
+/* The right-hand override follows selection, including the optional
+ * second draw. It also overrides a layout with a nonstandard SEQ column. */
+static inline int gh_enemy_wait_accepts(const gh_enemy_wait_plan *p, unsigned row, int armed)
+{
+  if (armed)
+    return row == 0x3e4;
+  if (p->gate && row == 0x2b4)
+    return 1;
+  if (p->override_row)
+    return row == p->override_row;
+  if (p->last && row == p->last)
+    return 1;
+  const unsigned count = p->count - (p->last != 0);
+  return row >= p->base && !((row - p->base) & 7u) && (row - p->base) / 8 < count;
+}
+
+static inline int gh_wait_pair_at(const uint8_t *data, size_t size, size_t mot, size_t seq, size_t row,
+                                  unsigned delta)
+{
+  if (!data || row > size || size - row < 4 || size - row - 4 < delta)
+    return 0;
+  uint32_t m, s;
+  memcpy(&m, data + row, sizeof(m));
+  memcpy(&s, data + row + delta, sizeof(s));
+  return m == mot && s == seq;
+}
+
+static inline unsigned gh_enemy_wait_bound(const gh_enemy_wait_plan *p, const uint8_t *data, size_t size,
+                                           size_t mot, size_t seq)
+{
+  if (p->gate && gh_wait_pair_at(data, size, mot, seq, 0x2b4, p->seq_delta))
+    return 0x2b4;
+  if (p->override_row)
+    return gh_wait_pair_at(data, size, mot, seq, p->override_row, p->seq_delta) ? p->override_row : 0;
+  for (unsigned i = 0; i < p->count; ++i) {
+    const unsigned row = gh_enemy_wait_row_at(p, i);
+    if (gh_wait_pair_at(data, size, mot, seq, row, p->seq_delta))
+      return row;
+  }
+  return 0;
+}
+
+static inline unsigned gh_default_wait_row(const uint8_t *data, size_t size, size_t mot, size_t seq,
+                                           int allow_equipment_row)
+{
+  const gh_enemy_wait_plan p = gh_default_wait_plan(allow_equipment_row);
+  return gh_enemy_wait_bound(&p, data, size, mot, seq);
+}
+
+/* Return the physical directory index. In 6B the fifth choice still
+ * uses physical index five, since index four is reserved for equipment. */
 static inline unsigned gh_default_wait_index(const uint8_t *data, size_t size, size_t mot, size_t seq,
                                              int allow_equipment_row)
 {
-  if (!data)
-    return DEFAULT_6C_COUNT;
-  for (unsigned i = 0; i < DEFAULT_6C_COUNT; ++i) {
-    const size_t row = default_6c_rows[i];
-    if ((!allow_equipment_row && row == 0x3e4) || row > size || size - row < 8)
-      continue;
-    uint32_t pair[2];
-    memcpy(pair, data + row, sizeof(pair));
-    if (pair[0] == mot && pair[1] == seq)
-      return i;
-  }
-  return DEFAULT_6C_COUNT;
+  const unsigned row = gh_default_wait_row(data, size, mot, seq, allow_equipment_row);
+  return row ? (row - GH_DEFAULT_WAIT_BASE) / 8 : DEFAULT_6C_COUNT;
 }
 
 /* The sequence owns the frame and cue index. Match the pending

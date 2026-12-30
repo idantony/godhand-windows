@@ -1637,9 +1637,9 @@ static int registered_md4_heat_kick(const gh_enemy_actor *enemy,const uint8_t *p
 static int default_6c_sample(const gh_actor_motion *m,const uint8_t *p)
 {
  if(!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||(m->flags&~2u))return 0;
- for(unsigned i=0;i<DEFAULT_6C_COUNT;i++)
-    if(arena_motion_sample_flags(m,p,default_6c_rows[i],10,m->flags,0,0))return 1;
- return 0;
+ const unsigned row = gh_default_wait_row(m->b.resource, m->b.resource_bytes, m->motion.offset,
+                                          m->sequence_offset, 1);
+ return row && arena_motion_sample_flags(m, p, row, 10, m->flags, 0, 0);
 }
 
 /* 24DC38 draws the front recoil once. 20A4CC/20B528/20B960 and
@@ -2240,9 +2240,9 @@ static int em27_unarmed_6b_sample(const gh_enemy_actor *enemy,const uint8_t *p,u
     if((action!=0x16b00u&&action!=1)||!registered_reaction_call(&enemy->entry,m,2,0)||
        !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
        (check_status&&(word(p+0x16d0)!=0x04008400u||word(p+0x16d4)!=0x08000000u)))return 0;
-    for(unsigned i=0;i<DEFAULT_6C_COUNT-1;i++)
-       if(arena_motion_sample_flags(m,p,default_6b_row(i),10,m->flags,0,0))return 1;
-    return 0;
+    const unsigned row = gh_default_wait_row(m->b.resource, m->b.resource_bytes, m->motion.offset,
+                                             m->sequence_offset, 0);
+    return row && arena_motion_sample_flags(m, p, row, 10, m->flags, 0, 0);
 }
 
 /* 2193B0 uses C0/C8 on the way to the pickup. 214298 can still be

@@ -256,10 +256,7 @@ static inline int gh_r802_recovery_parameters(const gh_actor_motion_bindings *b,
     return gh_r701_walk_pair(b,mot,seq,0x13e8) || gh_r701_walk_pair(b,mot,seq,0x13f0);
   if (dep == 0x242 || dep == 0x243)
     return gh_r701_walk_pair(b, mot, seq, 0x36b8);
-  for (unsigned i = 0; i < (state == 0x6c00 ? DEFAULT_6C_COUNT : DEFAULT_6C_COUNT - 1); i++)
-    if (gh_r701_walk_pair(b, mot, seq, state == 0x6c00 ? default_6c_rows[i] : default_6b_row(i)))
-      return 1;
-  return 0;
+  return gh_default_wait_row(b->resource, b->resource_bytes, mot, seq, state == 0x6c00) != 0;
 }
 static inline int gh_r802_grab_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                           uint32_t start, unsigned blend, uint16_t flags)

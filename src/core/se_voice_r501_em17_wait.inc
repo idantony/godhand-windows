@@ -152,11 +152,8 @@ static int r501_em17_wait_voice(const struct voice *v, const gh_sequence_sound_p
     pair = (m->motion.offset == w(r + 0x2fa4) && m->sequence_offset == w(r + 0x2fa8)) ||
            (m->motion.offset == w(r + 0x2fac) && m->sequence_offset == w(r + 0x2fb0));
   } else {
-    for (unsigned k = 0; k < (state == 0x6c00 ? DEFAULT_6C_COUNT : DEFAULT_6C_COUNT - 1); k++) {
-      const unsigned row = state == 0x6c00 ? default_6c_rows[k] : default_6b_row(k);
-      if (m->motion.offset == w(r + row) && m->sequence_offset == w(r + row + 4))
-        pair = 1;
-    }
+    pair = gh_default_wait_row(r, e->resource.file_extent, m->motion.offset, m->sequence_offset,
+                               state == 0x6c00) != 0;
   }
   if (!pair)
     return 0;

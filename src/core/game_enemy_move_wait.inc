@@ -324,10 +324,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     }
     if(s->substate67_stage==START_MOTION){
       const unsigned selected = s->reaction_resource_offset;
-      int valid = armed ? selected == 0x3e4 : plan.gate && selected == 0x2b4;
-      for (unsigned i = 0; !armed && !valid && i < plan.count; ++i)
-        valid = selected == gh_enemy_wait_pick(&plan, plan.gate ? 1 : i, i);
-      if (!valid)
+      if (!gh_enemy_wait_accepts(&plan, selected, armed))
         return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
       if (registered_devil && s->reaction_resource_offset != 0x1d68 &&
           s->reaction_resource_offset != 0x1d70)

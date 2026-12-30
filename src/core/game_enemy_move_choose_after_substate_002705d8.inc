@@ -1525,9 +1525,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           if (bound_recovery_row(s, row))
             street_pair = 1;
       } else if (dependency == 0x200 || dependency == 0x22b) {
-        for (unsigned i = 0; i < (six_c ? DEFAULT_6C_COUNT : DEFAULT_6C_COUNT - 1); i++)
-          if (bound_recovery_row(s, six_c ? default_6c_rows[i] : default_6b_row(i)))
-            street_pair = 1;
+        street_pair = bound_default_wait(s, six_c);
       }
     }
     const int street_wait_end = (work->room == 0x300 || r304_em05_owner(s,p)) && s->substate67_stage == 105 &&

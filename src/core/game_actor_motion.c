@@ -1601,15 +1601,7 @@ static int registered_arena_md1_parameters(const gh_actor_motion_bindings *b, si
       return span(b->resource_bytes, 0x6c4, 12) && motion == rd(b->resource + 0x6c4) &&
              (candidate == rd(b->resource + 0x6c8) || candidate == rd(b->resource + 0x6cc));
     } else if ((state == 0x6b00 || state == 0x6c00) && !variant && phase <= 1) {
-      /* Reuse the original recovery trait table, including6B's3E4 skip. */
-      const unsigned count = state == 0x6b00 ? DEFAULT_6C_COUNT - 1 : DEFAULT_6C_COUNT;
-      for (unsigned i = 0; i < count; ++i) {
-        const unsigned r = state == 0x6b00 ? default_6b_row(i) : default_6c_rows[i];
-        if (span(b->resource_bytes, r, 8) && motion == rd(b->resource + r) &&
-            candidate == rd(b->resource + r + 4))
-          return 1;
-      }
-      return 0;
+      return gh_default_wait_row(b->resource, b->resource_bytes, motion, candidate, state == 0x6c00) != 0;
     }
   } else if (blend == 3 && state == 0x6f00 && !phase && variant <= 1)
     row = 0x3bc;

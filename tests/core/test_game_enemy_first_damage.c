@@ -175,7 +175,7 @@ static int check_default_wait_pair(void)
   memcpy(pending, cue, sizeof(pending));
   memcpy(seq + 0x20 + 12, pending, sizeof(pending));
   for (unsigned i = 0; i < DEFAULT_6C_COUNT; ++i) {
-    const unsigned row = default_6c_rows[i];
+    const unsigned row = 0x3c4 + 8 * i;
     memcpy(data + row, pair, sizeof(pair));
     CHECK(gh_default_wait_index(data, sizeof(data), pair[0], pair[1], 1) == i);
     CHECK(gh_default_wait_index(data, sizeof(data), pair[0], pair[1], 0) ==

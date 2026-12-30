@@ -100,13 +100,11 @@ static int r802_recovery_voice(const struct voice *v, const gh_sequence_sound_pr
   const unsigned dep = w(p + 0x564);
   if (dep == 0x242 || dep == 0x243)
     return cue == 11 && gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, 0x36b8);
-  for (unsigned i = 0; i < (state == 0x6c00 ? 6u : 5u); i++) {
-    const unsigned row = state == 0x6c00 ? default_6c_rows[i] : default_6b_row(i);
-    if (gh_r702_pair(&m->b, m->motion.offset, m->sequence_offset, row))
-      return cue == 10 ? (row == 0x3c4 || row == 0x3d4 || row == 0x3ec) :
-             cue == 11 ? (row == 0x3cc || row == 0x3dc) : (state == 0x6c00 && row == 0x3e4);
-  }
-  return 0;
+  const unsigned row = gh_default_wait_row(m->b.resource, m->b.resource_bytes, m->motion.offset,
+                                           m->sequence_offset, state == 0x6c00);
+  return cue == 10   ? (row == 0x3c4 || row == 0x3d4 || row == 0x3ec)
+         : cue == 11 ? (row == 0x3cc || row == 0x3dc)
+                     : (state == 0x6c00 && row == 0x3e4);
 }
 
 /* MD0 row 50C starts the grab with SEQ 1/6 and the same local 6 variants. */

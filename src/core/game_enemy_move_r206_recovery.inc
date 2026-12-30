@@ -33,8 +33,5 @@ static int registered_r206_6b_recovery(const gh_enemy202_move *s, const uint8_t 
     return 0;
   if (e->request.dependency_kind == 0x20c)
     return bound_recovery_row(s, 0x1f98) || bound_recovery_row(s, 0x1fa0);
-  for (unsigned i = 0; i < DEFAULT_6C_COUNT - 1; i++)
-    if (bound_recovery_row(s, default_6b_row(i)))
-      return 1;
-  return 0;
+  return bound_default_wait(s, 0);
 }

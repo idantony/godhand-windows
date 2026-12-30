@@ -157,10 +157,8 @@ static inline int gh_r501_combat_pair(const gh_actor_motion *m, const uint8_t *i
     if (dep == 0x217) {
       if (gh_r701_walk_pair(&m->b, mot, seq, 0x2fa4) || gh_r701_walk_pair(&m->b, mot, seq, 0x2fac))
         return 1;
-    } else
-      for (unsigned i = 0; i < DEFAULT_6C_COUNT; i++)
-        if (gh_r701_walk_pair(&m->b, mot, seq, default_6c_rows[i]))
-          return 1;
+    } else if (gh_default_wait_row(m->b.resource, m->b.resource_bytes, mot, seq, 1))
+      return 1;
   }
   const unsigned nav[] = {0x648, 0x650, 0x658, 0x660, 0x66c, 0x674};
   if (incoming && (state == 0x1500 || state == 0x4b00) && incoming[0x2f6])

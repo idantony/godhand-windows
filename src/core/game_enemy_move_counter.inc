@@ -183,8 +183,7 @@ static int em00_wave_counter_sample(const gh_enemy202_move *s,const uint8_t *p,u
             m->motion.frames==51&&m->sequence_time==50&&number(word(p+0x430))==50;
         if(m->sequence_time>=0&&m->sequence_time<m->motion.frames-1&&
            m->step_dt>0&&isfinite(m->step_dt)&&number(word(p+0x430))==m->sequence_time+m->step_dt){
-            for(unsigned i=0;i<DEFAULT_6C_COUNT-1;++i)
-                if(bound_recovery_row(s,default_6b_row(i)))return 1;
+            if (bound_default_wait(s, 0)) return 1;
         }
     }
     if(room==0x105||room==0x102||room==0x103)
@@ -313,8 +312,7 @@ static int md1_recovery_counter(const gh_enemy202_move *s,const uint8_t *p)
  if(half(p+0x3ac))return 0;
  if(arena&&arena_rank_grab_sample(s,p,0x7cc,61))return 1;
  if(!completed_registered_motion_call(s,0,10,2u*p[0x17c3])||!completed_interval_sample(m,p,0))return 0;
- for(unsigned i=0;i<DEFAULT_6C_COUNT;i++)if(bound_recovery_row(s,default_6c_rows[i]))return 1;
- return 0;
+ return bound_default_wait(s, 1);
 }
 
 /* The original Take counter opens the dodge clip at sample two,

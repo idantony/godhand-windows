@@ -3,16 +3,10 @@
 #include "game_enemy_hit_reaction.h"
 #include "game_init.h"
 
-/* Original 23B9BC and 23C674. Each target describes a fixed pair,
- * a strided list of pairs or a list with one exceptional last entry.
- * The frame generator is distinct from the gameplay MT. A forced row
- * still consumes the draw made before the variant/hand check. */
-typedef struct {
-  unsigned base, count, last, seq_delta, override_row;
-  unsigned gate, frame_byte;
-  unsigned child_slot;
-} gh_enemy_wait_plan;
+#include "game_enemy_recovery_rows.h"
 
+/* The frame generator is distinct from the gameplay MT. A forced row
+ * still consumes the draw made before the variant/hand check. */
 static inline int gh_enemy_wait_plan_for(const void *elf, size_t bytes, uint32_t dep, int six_c,
                                          unsigned variant, uint32_t flags, gh_enemy_wait_plan *out)
 {
@@ -26,10 +20,8 @@ static inline int gh_enemy_wait_plan_for(const void *elf, size_t bytes, uint32_t
   case 0x23c778:
   case 0x23b9ec:
   case 0x23c6a4:
+    p = gh_default_wait_plan(six_c);
     p.gate = pc == 0x23ba7c || pc == 0x23c778;
-    p.base = 0x3c4;
-    p.count = six_c ? 6 : 5;
-    p.last = 0x3ec;
     if (pc == 0x23c6a4 && variant)
       p.override_row = 0x3e4;
     break;
@@ -61,9 +53,7 @@ static inline int gh_enemy_wait_plan_for(const void *elf, size_t bytes, uint32_t
     break;
   case 0x23bbf4:
   case 0x23c998:
-    p.base = 0x13f0;
-    p.count = 2;
-    p.last = 0x13e8;
+    p = gh_reverse_wait_plan();
     if (six_c && variant)
       p.override_row = 0x13f0;
     break;
@@ -242,7 +232,7 @@ static inline unsigned gh_enemy_wait_pick(const gh_enemy_wait_plan *p, uint32_t 
   if (p->override_row)
     return p->override_row;
   const unsigned i = (p->gate ? second : first) % p->count;
-  return p->last && i + 1 == p->count ? p->last : p->base + 8 * i;
+  return gh_enemy_wait_row_at(p, i);
 }
 
 /* Check every reachable load before consuming any random state. */

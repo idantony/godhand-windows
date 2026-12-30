@@ -2764,6 +2764,7 @@ static int r804_hold_flip(const gh_enemy202_move *,const uint8_t *);
 static int r804_hold54_owner(const gh_enemy202_move *,const uint8_t *);
 static int r804_hold56_owner(const gh_enemy202_move *,const uint8_t *);
 static int bound_recovery_row(const gh_enemy202_move *,size_t);
+static int bound_default_wait(const gh_enemy202_move *, int);
 static int registered_rise_flip_owner(const gh_enemy202_move *,const uint8_t *);
 
 static int registered_md2_getup_pending(const gh_enemy202_move *s)
@@ -2867,9 +2868,25 @@ static int bound_recovery_row(const gh_enemy202_move *s,size_t row)
 {
  const gh_actor_motion *motion=s->runtime.motion;
  const gh_object_view *r=&s->runtime.entry->resource;
- return r->bytes&&row+8<=r->file_extent&&motion->bound&&motion->sequence_valid&&
-    motion->motion.bytes==r->bytes&&motion->motion.offset==word(r->bytes+row)&&
-    motion->sequence_offset==word(r->bytes+row+4);
+ return motion->bound && motion->sequence_valid && motion->motion.bytes == r->bytes &&
+        gh_wait_pair_at(r->bytes, r->file_extent, motion->motion.offset, motion->sequence_offset, row, 4);
+}
+
+static int bound_default_wait(const gh_enemy202_move *s, int six_c)
+{
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_object_view *r = &s->runtime.entry->resource;
+  return m->bound && m->sequence_valid && m->motion.bytes == r->bytes &&
+         gh_default_wait_row(r->bytes, r->file_extent, m->motion.offset, m->sequence_offset, six_c) != 0;
+}
+
+static int pending_default_wait(const gh_enemy202_move *s, int six_c, int armed, unsigned flags)
+{
+  const unsigned row = s->reaction_resource_offset;
+  const gh_enemy_wait_plan plan = gh_default_wait_plan(six_c);
+  return gh_enemy_wait_accepts(&plan, row, armed) &&
+         gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
+                                                    s->runtime.motion, row, row + 4, 0, 10, flags, 1);
 }
 
 /* The unarmed EM10 types share 235B88 with EM52, but 235444
@@ -5322,15 +5339,10 @@ static int later_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
   if ((!resumed && p[0x2f6] != 1) || !registered_motion_invocation(s,0,10,2u*p[0x17c3],1,1) ||
       e->resource.file_extent < gh_enemy_wait_extent(&plan))
     return 0;
-  if (plan.seq_delta == 8)
-    return s->runtime.motion->motion.offset == word(e->resource.bytes + plan.base) &&
-           s->runtime.motion->sequence_offset == word(e->resource.bytes + plan.base + 8);
-  if (plan.gate && bound_recovery_row(s, 0x2b4))
-    return 1;
-  for (unsigned i = 0; i < plan.count; ++i)
-    if (bound_recovery_row(s, gh_enemy_wait_pick(&plan, plan.gate ? 1 : i, i)))
-      return 1;
-  return 0;
+  const gh_actor_motion *m = s->runtime.motion;
+  return m->bound && m->sequence_valid && m->motion.bytes == e->resource.bytes &&
+         gh_enemy_wait_bound(&plan, e->resource.bytes, e->resource.file_extent, m->motion.offset,
+                             m->sequence_offset) != 0;
 }
 
 enum { MELEE_FOLLOWUP_STAGE=169, GRAB_FOLLOWUP_STAGE=180 };
@@ -13186,9 +13198,7 @@ static int registered_em02_em03_6b_recovery(const gh_enemy202_move *s,const uint
     if(half(p+0x2f4)!=0x6b00)return 0;
     if(!p[0x2f6])return 1;
     if(p[0x2f6]!=1||!completed_registered_motion_call(s,0,10,0))return 0;
-    for(unsigned i=0;i<DEFAULT_6C_COUNT-1;i++)
-        if(bound_recovery_row(s,default_6b_row(i)))return 1;
-    return 0;
+    return bound_default_wait(s, 0);
 }
 
 /*43AEE0[240-202] ->23C6A4 reuses the six MD0 recovery rows.
@@ -13206,21 +13216,13 @@ static int r402_md0_recovery_owner(const gh_enemy202_move *s, const uint8_t *p)
                    p[0x17c3] || s->runtime.entry->resource.file_extent != 4351616u)))
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
-  unsigned wait_pair = 0;
-  for (unsigned i = 0; i < DEFAULT_6C_COUNT; i++)
-    wait_pair |= bound_recovery_row(s, six_b?default_6b_row(i):default_6c_rows[i]);
+  const int wait_pair = bound_default_wait(s, !six_b);
   const int call = completed_registered_motion_call(s, 0, 10, 0);
   if (half(p + 0x2f4) == (six_b?0x6b00:0x6c00) && p[0x2f6] <= 1 && !p[0x2f7] && p[0x1864] <= 1) {
     if (p[0x2f6])
       return call && wait_pair;
-    if (s->substate67_stage == 102 && s->substate67_motion.active) {
-      const size_t row = s->reaction_resource_offset;
-      unsigned valid = 0;
-      for (unsigned i = 0; i < DEFAULT_6C_COUNT; i++)
-        valid |= row == (six_b?default_6b_row(i):default_6c_rows[i]);
-      return valid && gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m,
-                                                                 row, row + 4, 0, 10, 0, 1);
-    }
+    if (s->substate67_stage == 102 && s->substate67_motion.active)
+      return pending_default_wait(s, !six_b, 0, 0);
     /* 20FBB8 can enter 6B from the authored MD0 waiting pair. */
     if(six_b&&!s->substate67_stage && completed_registered_motion_call(s,0,0,0) &&
        bound_recovery_row(s,0x98))return 1;
@@ -13522,9 +13524,7 @@ static int registered_r204_md0_wait_owner(const gh_enemy202_move *s, const uint8
   /* The factory container can survive an original NULL CreateObj. Only
   * the typed registered attachment is native+6EC; a real3B7 uses3E4. */
   const unsigned stage = s->substate67_stage;
-  unsigned pair = held && bound_recovery_row(s, 0x3e4);
-  for (unsigned i = 0; !held && i < (six_c ? DEFAULT_6C_COUNT : DEFAULT_6C_COUNT - 1); i++)
-    pair |= bound_recovery_row(s, six_c ? default_6c_rows[i] : default_6b_row(i));
+  const int pair = held ? bound_recovery_row(s, 0x3e4) : bound_default_wait(s, six_c);
   const int issued = pair && completed_registered_motion_call(s, 0, 10, 0);
   if (s->substate67_phase == (six_c ? 0x6c : 0x6b) &&
       ((stage >= 106 && stage <= 109) || (stage >= 5 && stage <= 38)))
@@ -13533,14 +13533,8 @@ static int registered_r204_md0_wait_owner(const gh_enemy202_move *s, const uint8
     return 0;
   if (p[0x2f6])
     return issued;
-  if (stage == 102 && s->substate67_motion.active) {
-    const unsigned row = s->reaction_resource_offset;
-    unsigned known = held && row == 0x3e4;
-    for (unsigned i = 0; !held && i < (six_c ? DEFAULT_6C_COUNT : DEFAULT_6C_COUNT - 1); i++)
-      known |= row == (six_c ? default_6c_rows[i] : default_6b_row(i));
-    return known && gh_actor_motion_matches_pending_enemy_call(e, &s->substate67_motion, m, row, row + 4, 0,
-                                                               10, 0, 1);
-  }
+  if (stage == 102 && s->substate67_motion.active)
+    return pending_default_wait(s, six_c, held != NULL, 0);
   return gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) &&
          ((m->blend_frames == 0 && bound_recovery_row(s, 0x98)) || m->blend_frames == 10);
 }

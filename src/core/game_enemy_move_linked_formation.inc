@@ -250,9 +250,8 @@ static int linked_partner_predecessor(const gh_enemy202_move *s, const uint8_t *
            m->motion.frames == 36 && m->sequence_time >= 0 && m->sequence_time < 36 &&
            completed_interval_sample(m, p, 0);
   }
-  for (unsigned i = 0; i < DEFAULT_6C_COUNT; i++)
-    if (bound_recovery_row(s, default_6c_rows[i]))
-      return 1;
+  if (bound_default_wait(s, 1))
+    return 1;
   return registered_unarmed_em00_choice_owner(s, p) && bound_em00_attack_pair(s);
 }
 
@@ -326,9 +325,8 @@ static int registered_linked_partner(const gh_enemy202_move *s, const uint8_t *p
     if (chase || bound_recovery_row(s, 0x3a4))
       return motion->motion.frames == (chase ? 36u : 16u) && motion->sequence_time >= 0 &&
              motion->sequence_time < motion->motion.frames && completed_interval_sample(motion, p, 0);
-    for (unsigned i = 0; i < DEFAULT_6C_COUNT; i++)
-      if (bound_recovery_row(s, default_6c_rows[i]))
-        return completed_interval_sample(motion, p, 0);
+    if (bound_default_wait(s, 1))
+      return completed_interval_sample(motion, p, 0);
     const gh_em27_short_attack *short_pair = gh_em27_short_pair(
         r, entry->resource.file_extent, motion->motion.offset, motion->sequence_offset, NULL);
     if (short_pair)
