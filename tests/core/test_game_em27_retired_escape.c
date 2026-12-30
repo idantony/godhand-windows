@@ -396,12 +396,15 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   a[0x17c3]=(uint8_t)mirror;put(a+0x6ec,0);
   C(gh_actor_motion_parameters_supported(&idle->b,mtb,seq,0,10,mirror?2:0));
   if(mirror){
-   C(gh_actor_motion_parameters_supported(&idle->b,mtb,seq+4,0,10,2));
-   C(gh_actor_motion_parameters_supported(&idle->b,mtb,seq,0,3,2));
-   C(!gh_actor_motion_parameters_supported(&idle->b,mtb,seq,0x3f800000u,10,2));
-   candidate->entry.published=0;
-   C(!gh_actor_motion_parameters_supported(&idle->b,mtb,seq,0,10,2));
-   candidate->entry.published=1;
+    /* 2147D0 always binds the selected pair at blend 10. Preserve the
+    * earlier backend capability checks for other movement calls. */
+    const int sidestep = (movement_states[movement] & 0xffffu) == 0x900;
+    C(!!gh_actor_motion_parameters_supported(&idle->b, mtb, seq + 4, 0, 10, 2) == !sidestep);
+    C(!!gh_actor_motion_parameters_supported(&idle->b, mtb, seq, 0, 3, 2) == !sidestep);
+    C(!gh_actor_motion_parameters_supported(&idle->b, mtb, seq, 0x3f800000u, 10, 2));
+    candidate->entry.published = 0;
+    C(!gh_actor_motion_parameters_supported(&idle->b, mtb, seq, 0, 10, 2));
+    candidate->entry.published = 1;
   }
   gh_actor_motion_call idle_open={0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&idle_open,idle,&idle->b,mtb,seq,0,10,mirror?2:0,1));

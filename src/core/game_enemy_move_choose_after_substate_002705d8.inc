@@ -885,6 +885,14 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     if(dependency==0x26a)return r801_choose_002705d8(s,p);
     const int r200=gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)||
         gh_enemy205_is_r204_entry(&enemy->entry.request,work->room);
+    if (s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 110) {
+      if (gh_sidestep_after_root(s->elf, s->elf_bytes, dependency) != GH_STEP_TIMED ||
+          !unarmed_sidestep(s, p, 1))
+        return stop(s, 0x214db8, GH_ACTOR_MOTION_UNSUPPORTED);
+      return choose_action_00270668(s, p, r200);
+    }
+    if (s->substate67_stage == 106 && sidestep_choice_owner(s, p))
+      return choose_action_00270668(s, p, r200);
     const int melee = s->pending_ai_pc == 0x21a538;
     const int melee_return = melee && s->substate67_stage == 166;
     const int ended_melee = melee_return && s->state71_exit && word(p + 0x2f4) == 0x11500u;
@@ -1743,14 +1751,6 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         gh_enemy_mixed_matches_runtime(&enemy->entry.request, 0x803, dependency) &&
         registered_stage6_owner(s, p) && completed_registered_motion_call(s, 0, 10, 0) &&
         bound_recovery_row(s, 0x35d4);
-    const int mixed_step_end =
-        mixed_step_family(s,work->room,dependency) &&
-        s->pending_ai_pc == 0x2147d0 && s->substate67_stage == 106 && mode == 0x900 && p[0x2f6] == 1 &&
-        p[0x2f7] <= 2 &&
-
-        registered_stage6_owner(s, p) && p[0x17c3] == (dependency == 0x22c) &&
-        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-        mixed_sidestep_bound(s, p, dependency);
     /*214700 returns an ended turn to the same2705D8 selector.
      * The issued C1, native owner and end sample survive until that call. */
     const int r203_turn_end =
@@ -2052,7 +2052,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
           completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3])) &&
         !(s->substate67_stage == 105 && r402_md0_recovery_owner(s, p)) && !r206_wait_end &&
         !r702_armed_creep_return && !r702_armed_step_return && !r702_armed_walk_return && !r203_step_end &&
-        !r203_turn_end && !mixed_step_end && !mixed_walk_end &&
+        !r203_turn_end && !mixed_walk_end &&
         !(s->substate67_stage == 106 && (r206_initial_step(s, p) || r203_shield_step(s, p))) &&
         !later_wait_end && !em08_attack_end && !em0b_attack_end && !r101_em27_run_tail && !r702_far59_end &&
         !r302_reinforcement_attack_end && !r403_follow_return && !exchanged_entry && !street_home &&
@@ -2157,7 +2157,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc == 0x214298 && s->substate67_stage == 60 && mode == 0x800 && p[0x2f6] == 1 &&
           p[0x2f7] <= 1 && r301_em0c_creep_turn_owner(s, p, 0x800, 1) &&
           card_attack_ended(return_motion, p, 31, 0) && completed_interval_sample(return_motion, p, 0)) &&
-        !registered_walk_return_owner(s, p) && !stage7_sidestep_choice_owner(s, p) &&
+        !registered_walk_return_owner(s, p) &&
         !((original_em65_attack_owner(s, p, 1) ||
            (word(p + 0x2f4) == 0x11500u && r700_native15_owner(s, p, 1))) &&
           s->substate67_stage == 166 && s->state71_exit && return_motion->motion.frames &&

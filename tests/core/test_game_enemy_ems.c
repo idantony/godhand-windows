@@ -6,6 +6,7 @@
 #include "game_enemy_timers.h"
 #include "registered_em27_room363.h"
 #include "game_enemy_home_rows.h"
+#include "game_enemy_sidestep.h"
 #include "elf_file_span.h"
 #include "game_enemy_ems.h"
 #include "game_enemy_row2.h"
@@ -35,6 +36,21 @@ static gh_player_target_status resolve_target(void *context,uint32_t handle,
     }
     *out=live.actor->view;
     return GH_PLAYER_TARGET_OK;
+}
+
+typedef struct {
+  const uint8_t *root;
+  unsigned releases;
+} sidestep_release;
+
+static gh_actor_motion_status pause_sidestep_release(void *context, const gh_title_player_view *actor,
+                                                     int32_t kind, uint32_t mode, uint32_t *frontier)
+{
+  sidestep_release *probe = context;
+  if (actor->bytes != probe->root || kind != 0x123 || mode != 2)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  *frontier = ++probe->releases == 1 ? 0x306200 : 0;
+  return *frontier ? GH_ACTOR_MOTION_UNSUPPORTED : GH_ACTOR_MOTION_OK;
 }
 
 static gh_actor_motion_status release_effect(void *context,const gh_title_player_view *actor,
@@ -307,6 +323,39 @@ int main(int argc,char **argv)
     }
     CHECK(gh_enemy_home_row(0x200,0,0,0)==0x98&&gh_enemy_home_row(0x27f,1,1,0)==0xb0);
     puts("PASS original 2112F0: 375 ELF idle and signed turn pairs, attachment overrides and both bounds");
+    /* 435F60 routes all dependencies through three original continuations.
+     * Unknown targets stop. Dependencies outside the unsigned table use
+     * the default attack check even without a mapped table. */
+    unsigned returns = 0, timed = 0, ordinary = 0;
+    for (unsigned i = 0; i < 102; ++i) {
+      const gh_sidestep_exit next = gh_sidestep_after_root(elf, elf_size, 0x214u + i);
+      returns += next == GH_STEP_RETURN;
+      timed += next == GH_STEP_TIMED;
+      ordinary += next == GH_STEP_ATTACK;
+    }
+    CHECK(returns == 19 && timed == 1 && ordinary == 82);
+    CHECK(gh_sidestep_after_root(elf, elf_size, 0x279) == GH_STEP_TIMED &&
+          gh_sidestep_after_root(elf, elf_size, 0x21a) == GH_STEP_RETURN &&
+          gh_sidestep_after_root(elf, elf_size, 0x256) == GH_STEP_ATTACK &&
+          gh_sidestep_after_root(NULL, 0, 0x213) == GH_STEP_ATTACK &&
+          gh_sidestep_after_root(NULL, 0, 0x27a) == GH_STEP_ATTACK &&
+          gh_sidestep_after_root(NULL, 0, 0x214) == GH_STEP_INVALID);
+    const uint8_t *branch = gh_elf_file_span(elf, elf_size, 0x435f60, 4);
+    uint8_t *patched = malloc(elf_size);
+    CHECK(branch && patched);
+    memcpy(patched, elf, elf_size);
+    const size_t branch_offset = (size_t)(branch - (const uint8_t *)elf);
+    memcpy(patched + branch_offset, &(uint32_t){0x214c94}, 4);
+    CHECK(gh_sidestep_after_root(patched, elf_size, 0x214) == GH_STEP_ATTACK &&
+          gh_sidestep_after_root(elf, elf_size, 0x214) == GH_STEP_RETURN);
+    memset(patched + branch_offset, 0, 4);
+    CHECK(gh_sidestep_after_root(patched, elf_size, 0x214) == GH_STEP_INVALID);
+    free(patched);
+    for (unsigned heat = 1; heat <= 5; ++heat) {
+      const unsigned limit[] = {0, 1, 2, 3, 3, 100};
+      CHECK(gh_sidestep_attack_open(heat, limit[heat] - 1) && !gh_sidestep_attack_open(heat, limit[heat]) &&
+            !gh_sidestep_attack_open(heat, UINT32_MAX));
+    }
     const uint8_t *sidesteps=gh_elf_file_span(elf,elf_size,0x435d60,125*4);
     CHECK(sidesteps);
     for(unsigned i=0;i<125;i++){
@@ -1138,9 +1187,87 @@ int main(int argc,char **argv)
             uint32_t choice=variant;
             if(variant==2){CHECK(!gh_game_mt_next_0030f348(&expected,&choice));choice&=1;}
             const unsigned row=(choice^mirror)?0x854:0x84c;
+            const unsigned opposite = row == 0x854 ? 0x84c : 0x854;
+            const size_t mot = word(model_data + row), seq = word(model_data + row + 4);
+            const gh_actor_motion_bindings *binding = &motion->b;
+            CHECK(gh_unarmed_sidestep_actor(binding) == actor);
+            CHECK(gh_actor_motion_parameters_supported(binding, mot, seq, 0, 10, 2 * mirror));
+            CHECK(!gh_actor_motion_parameters_supported(binding, mot, seq, 0, 9, 2 * mirror));
+            CHECK(!gh_actor_motion_parameters_supported(binding, mot, seq, 0x3f800000, 10, 2 * mirror));
+            CHECK(!gh_actor_motion_parameters_supported(binding, mot, seq, 0, 10, 2 * !mirror));
+            CHECK(!gh_actor_motion_parameters_supported(binding, mot, seq + 4, 0, 10, 2 * mirror));
+            CHECK(!gh_actor_motion_parameters_supported(binding, word(model_data + 0x828),
+                                                        word(model_data + 0x82c), 0, 10, 2 * mirror));
+            CHECK(gh_actor_motion_parameters_supported(binding, word(model_data + opposite),
+                                                       word(model_data + opposite + 4), 0, 10,
+                                                       2 * mirror) == (variant == 2));
+            gh_actor_motion_bindings other = *binding;
+            other.borrowed_resource_owner = binding->model;
+            CHECK(!gh_unarmed_sidestep_actor(&other));
+            other = *binding;
+            --other.resource_bytes;
+            CHECK(!gh_unarmed_sidestep_actor(&other));
+            actor->timers.room_weapon_stage = 1;
+            CHECK(!gh_unarmed_sidestep_actor(binding));
+            actor->timers.room_weapon_stage = 0;
+            CHECK(!memcmp(&random, &init->random, sizeof(random)));
+            sidestep_release probe = {p, 0};
+            if (variant == 2) {
+              /* Suspend the real 2A84A8 release after the random direction
+               * has been consumed. Invalid resumes must not call it again. */
+              motion->b.effect = pause_sidestep_release;
+              motion->b.context = &probe;
+              memcpy(p + 0x570, &(uint16_t){0x123}, 2);
+              memcpy(p + 0x574, &(uint32_t){2}, 4);
+              CHECK(gh_enemy202_move_00208be0(&move, actor, target, elf, elf_size) ==
+                        GH_ACTOR_MOTION_UNSUPPORTED &&
+                    move.frontier == 0x306200 && probe.releases == 1 && move.substate67_motion.pending &&
+                    move.reaction_resource_offset == row &&
+                    !memcmp(&expected, &init->random, sizeof(expected)));
+              const gh_enemy202_move held = move;
+              for (unsigned bad = 0; bad < 8; ++bad) {
+                move = held;
+                gh_actor_motion_call *call = &move.substate67_motion;
+                switch (bad) {
+                case 0:
+                  call->candidate_offset += 4;
+                  break;
+                case 1:
+                  call->next.resource_bytes--;
+                  break;
+                case 2:
+                  call->release_previous = 0;
+                  break;
+                case 3:
+                  p[0x2f7] = choice;
+                  break;
+                case 4:
+                  actor->timers.room_weapon_stage = 1;
+                  break;
+                case 5:
+                  move.reaction_resource_offset = (uint16_t)opposite;
+                  break;
+                case 6:
+                  call->flags ^= 2;
+                  break;
+                case 7:
+                  call->next.borrowed_resource_owner = binding->model;
+                  break;
+                }
+                const gh_actor_motion_call pending = *call;
+                CHECK(gh_enemy202_move_00208be0(&move, actor, target, elf, elf_size) ==
+                          GH_ACTOR_MOTION_UNSUPPORTED &&
+                      move.frontier == 0x214bd8 && !memcmp(&pending, call, sizeof(pending)) &&
+                      probe.releases == 1 && !memcmp(&expected, &init->random, sizeof(expected)));
+                p[0x2f7] = 2;
+                actor->timers.room_weapon_stage = 0;
+              }
+              move = held;
+            }
             for(unsigned retry=0;retry<2;retry++){
                 CHECK(gh_enemy202_move_00208be0(&move,actor,target,elf,elf_size)!=GH_ACTOR_MOTION_OK);
                 const gh_actor_motion_call *call=&move.substate67_motion;
+                CHECK(probe.releases == (variant == 2 ? 2u : 0u));
                 if(move.frontier!=0x157c18)fprintf(stderr,"MD2 sidestep %u/%u pc%X\n",variant,mirror,move.frontier);
                 CHECK(move.frontier==0x157c18&&call->complete&&call->release_previous&&call->blend_frames==10&&
                     call->flags==mirror*2&&call->motion_offset==word(model_data+row)&&

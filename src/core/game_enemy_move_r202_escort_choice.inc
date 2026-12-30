@@ -18,7 +18,7 @@ static int r700_em24_native_range_c1(const gh_enemy202_move *s, const uint8_t *p
   /* The turn and sidestep paths both re-enter 262AA8 on their own
      * C1. A turn uses blend 5, not the idle blend 10. Keep the same
      * issued-row checks used by the caller, including the 2705D8 tail. */
-  if (stage_turn_choice(s, p) || stage7_sidestep_choice_owner(s, p) || r202_escort_evade_choice(s, p) ||
+  if (stage_turn_choice(s, p) || sidestep_choice_owner(s, p) || r202_escort_evade_choice(s, p) ||
       registered_walk_return_owner(s, p) ||
       (s->substate67_stage == MELEE_FOLLOWUP_STAGE && r702_em24_attack_pair(s, p)))
     return 1;

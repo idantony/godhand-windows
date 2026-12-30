@@ -1703,6 +1703,28 @@ static int check_registered_parent_drop_retry(gh_enemy_actor *enemy,
  CHECK((gh_enemy_entry_model_is_default_counter(model)||
   gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b))&&
   gh_enemy_entry_model_has_registered_resource(model)&&enemy->motion.motion.b.model==model);
+ /* This test deliberately replaces an object generation. Use an independent
+  * holder from acquisition through both callbacks so the other live actors
+  * keep their original, still registered resource for subsequent Moves. */
+ gh_stage_slots private_slots = {0};
+ gh_game_objects *isolated = NULL;
+ gh_game_objects **holder_slot =
+     enemy->entry.resource_from_room ? &enemy->entry.b.room_objects : &enemy->entry.b.global_objects;
+ gh_game_objects *shared = *holder_slot;
+ const gh_object_view original_view = enemy->entry.resource;
+ if (enemy->entry.request.dependency_kind != 0x20a) {
+   int inserted = 0;
+   CHECK(!gh_game_objects_create(&private_slots, enemy->entry.resource_from_room, &isolated) &&
+         !gh_stage_slots_reset(&private_slots, NULL) &&
+         !gh_game_objects_add_pinned_001fece0(isolated, original_view.kind, original_view.bytes,
+                                              original_view.size, &inserted) &&
+         inserted &&
+         !gh_game_objects_set_file_extent(isolated, original_view.kind, original_view.bytes,
+                                          original_view.file_extent) &&
+         !gh_game_objects_find(isolated, original_view.kind, &enemy->entry.resource));
+   *holder_slot = isolated;
+   CHECK(gh_enemy_entry_model_has_registered_resource(model));
+ }
  gh_game_init_state *init=enemy->entry.b.init;
  const gh_core_save_view save=enemy->entry.b.save;
  uint8_t *actor=enemy->entry.object.view.bytes;
@@ -1891,6 +1913,11 @@ static int check_registered_parent_drop_retry(gh_enemy_actor *enemy,
   * fixture's witness for its independent original-death/retirement checks. */
  enemy->entry.resource.source=replacement.source;
 restore_parent_drop_fixture:
+  if (isolated) {
+    *holder_slot = shared;
+    enemy->entry.resource = original_view;
+    gh_game_objects_destroy(isolated);
+  }
  memcpy(actor,saved_actor,enemy->entry.object.view.size);memcpy(room->active,saved_room,room->size);
  memcpy(save.bytes,saved_save,save.size);*init=*saved_init;
  free(saved_actor);free(saved_room);free(saved_save);free(saved_init);
@@ -2347,6 +2374,7 @@ static int selector9_first_steps(const gh_enemy_ems_live *live,const gh_title_pl
     const gh_object_view *resource=&enemy->entry.resource;
     const unsigned dependency=word(actor+0x564);
     CHECK(actor[0x640]==10&&dependency==0x200&&!actor[0x17c3]);
+    CHECK(gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model));
     CHECK(!gh_enemy_timers_held_weapon(&enemy->timers));
     for(unsigned variant=0;variant<3;variant++){
         memcpy(actor+0x2f4,&(uint32_t){0x00000900|(variant<<24)},4);
@@ -5043,15 +5071,35 @@ static int check_heat_wave_receiver(const gh_enemy_actor_bindings *b,gh_enemy_en
             pc == 0x20a178 && !hit.phase && !memcmp(before, p, sizeof(before)) &&
             !memcmp(&mt, &init->random, sizeof(mt)));
       *source_slot = saved_source;
-      CHECK(!gh_enemy202_hit_0020a178(&hit, normal_enemy, &player->view, 1, &pc) && !pc && hit.phase == 5 &&
-            hit.reacted);
-      CHECK(death_half(p + 0x54a) == 995 && word(p + 0x2f4) == 0x0101 && word(p + 0x17ac) == 1000 &&
-            word(p + 0x17a4) == 5 && word(p + 0x17a8) == 5 && word(p + 0x17b4) == 5 &&
-            word(p + 0x17c4) == 1 && death_half(p + 0x17c8) == 0x2a && word(p + 0x54c) == 0x40400000 &&
-            !memcmp(&mt, &init->random, sizeof(mt)));
-      memcpy(before, p, sizeof(before));
-      CHECK(!gh_enemy202_hit_0020a178(&hit, normal_enemy, &player->view, 1, &pc) &&
-            !memcmp(before, p, sizeof(before)) && !memcmp(&mt, &init->random, sizeof(mt)));
+      /* 20B394 tests the brace before consulting live Heat. Exercise the
+       * same issued clip and registered Take through both branches. */
+      uint8_t issued[sizeof(before)];
+      memcpy(issued, before, sizeof(issued));
+      for (unsigned braced = 0; braced < 2; ++braced) {
+        memcpy(p, issued, sizeof(issued));
+        memcpy(p + 0x16d0, &(uint32_t){word(issued + 0x16d0) | (braced << 23)}, 4);
+        hit = (gh_enemy202_hit_call){0};
+        if (braced) {
+          init->heat[0x10] = 0;
+          memcpy(pl + 0x2f4, &(uint32_t){0x10900}, 4);
+          memcpy(before, p, sizeof(before));
+          CHECK(gh_enemy202_hit_0020a178(&hit, normal_enemy, &player->view, 1, &pc) ==
+                    GH_ACTOR_MOTION_UNSUPPORTED &&
+                pc == 0x20a178 && !hit.phase && !memcmp(before, p, sizeof(before)) &&
+                !memcmp(&mt, &init->random, sizeof(mt)));
+          init->heat[0x10] = 1;
+          memcpy(pl + 0x2f4, &(uint32_t){0x10800}, 4);
+        }
+        CHECK(!gh_enemy202_hit_0020a178(&hit, normal_enemy, &player->view, 1, &pc) && !pc &&
+              hit.phase == 5 && hit.reacted);
+        CHECK(death_half(p + 0x54a) == 995 && word(p + 0x2f4) == 0x0101 && word(p + 0x17ac) == 1000 &&
+              word(p + 0x17a4) == 5 && word(p + 0x17a8) == 5 && word(p + 0x17b4) == 5 &&
+              word(p + 0x17c4) == 1 && death_half(p + 0x17c8) == 0x2a && word(p + 0x54c) == 0x40400000 &&
+              !memcmp(&mt, &init->random, sizeof(mt)));
+        memcpy(before, p, sizeof(before));
+        CHECK(!gh_enemy202_hit_0020a178(&hit, normal_enemy, &player->view, 1, &pc) &&
+              !memcmp(before, p, sizeof(before)) && !memcmp(&mt, &init->random, sizeof(mt)));
+      }
       goto heat_restore;
     }
     const int md1=normal&&entry->request.dependency_kind==0x203;

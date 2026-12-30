@@ -10,6 +10,7 @@
 #include "game_actor_motion_r200_em1a_stun.h"
 #include "game_actor_motion_r303_em78_approach.h"
 #include "game_enemy_placement_flags.h"
+#include "game_enemy_sidestep.h"
 #include "game_actor_motion_r303_em78_wait.h"
 #include "game_om371.h"
 #include "game_enemy_actor.h"
@@ -3190,6 +3191,14 @@ static int r703_em1f_attack_parameters(const gh_actor_motion_bindings *b, size_t
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
 size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
+  /* 214BD8 supplies a paired motion and sequence. For this owner a
+   * different motion must not fall through to the zero-flag backend. */
+  if (b && b->model && b->model->root.bytes && b->model->root.size >= 0x1978 &&
+      half(b->model->root.bytes + 0x2f4) == 0x900 && gh_unarmed_sidestep_actor(b)) {
+    const uint8_t *p = b->model->root.bytes;
+    return !start && blend == 10 && flags == 2u * p[0x17c3] && p[0x2f6] <= 1 && p[0x2f7] <= 2 &&
+           gh_bound_sidestep_row(b, motion, candidate, 0);
+  }
   /* 25E790 binds one of two standing-death pairs before 25EC50.
    * A mirrored unarmed MD0 or MD1 has the same rows as its opposite
    * facing. Match the selected resource, start, blend and mirror. */

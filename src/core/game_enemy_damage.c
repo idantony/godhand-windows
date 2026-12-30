@@ -12,6 +12,7 @@
 #include "game_enemy_r204_3b7_movement.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_enemy_placement_flags.h"
+#include "game_enemy_sidestep.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_sequence.h"
 #include "game_enemy_guard_motion.h"
@@ -9314,8 +9315,6 @@ static int projectile_motion_sample(const gh_actor_motion *m,const uint8_t *p,in
         {0x202,0x78c, 2,1,0x000,0x10101,0x24200102,0x08000000},
         {0x202,0x648,10,0,0x000,0x10000,0x24200502,0x08000000},
         {0x202,0x658,10,0,0x000,0x10700,0x24200502,0x08000000},
-        {0x202,0x66c,10,0,0x000,0x1010900,0x24200502,0x08000000},
-        {0x202,0x674,10,0,0x000,0x1010900,0x24200502,0x08000000},
         {0x202,0x67c, 5,0,0x000,0x1010800,0x24200102,0x08000001},
         {0x202,0x684, 5,0,0x000,0x1010800,0x24200102,0x08000001},
         {0x200,0x5e0, 5,3,0x004,0x10701,0x24201102,0x08000000},
@@ -9330,6 +9329,15 @@ static int projectile_motion_sample(const gh_actor_motion *m,const uint8_t *p,in
         {0x20a,0x828,10,0,0x000,0x10000,0x04200502,0x08000000},
         {0x20a,0x838,10,0,0x000,0x10700,0x04200502,0x08000000}
     };
+    /* The selector still identifies the side on contact. Once Take
+     * publishes 1101 retain the pair actually issued by 2147D0. */
+    if (word(p + 0x564) == 0x202 && p[0x17c3] <= 1 &&
+        (!before_take || (half(p + 0x2f4) == 0x900 && p[0x2f6] == 1 && p[0x2f7] <= 2 &&
+                          word(p + 0x16d0) == 0x24200502 && word(p + 0x16d4) == 0x08000000))) {
+      const unsigned row = gh_bound_sidestep_row(&m->b, m->motion.offset, m->sequence_offset, !before_take);
+      if (row && arena_motion_sample_flags(m, p, row, 10, 2u * p[0x17c3], 0, 0))
+        return 1;
+    }
     for(unsigned i=0;i<sizeof(samples)/sizeof(samples[0]);i++){
         if(word(p+0x564)!=samples[i].dependency)continue;
         if(before_take&&(word(p+0x2f4)!=samples[i].action||word(p+0x16d0)!=samples[i].behavior||
@@ -12361,6 +12369,13 @@ uint32_t gh_enemy_wave_reaction_0020c8d8(unsigned dep)
   return gh_enemy_standing_action(0x20c8d8, 0x2a, dep, 0, 0, 0);
 }
 
+/* 20B394 checks the brace only for a living target outside Heat.
+ * Standing Take and its pre-debit checks must agree on this bit. */
+static unsigned standing_brace_mask(unsigned active)
+{
+  return active ? 0u : 0x800000u;
+}
+
 /* The issued motion, registered Take and original 2064FC selectors
  * identify the receiver across actions and rooms. 20B394 lets Heat
  * interrupt an otherwise braced actor. Armor, SEQ100, floor and air
@@ -12376,7 +12391,7 @@ static int standing_player_owner(const gh_enemy_actor *enemy, const gh_title_pla
                                      active) &&
          p[0x2f4] <= 1 && !(half(p + 0x2f4) == 0x1601 && p[0x2f6] < 4) && p[0x17bc] <= 2 &&
          p[0x17bd] <= 2 && !(half(p + 0x3ac) & 0x12cu) &&
-         !(word(p + 0x16d0) & (active ? 0x4e020u : 0x84e020u)) && !(word(p + 0x16d4) & 0x041c0040u) &&
+         !(word(p + 0x16d0) & (0x4e020u | standing_brace_mask(active))) && !(word(p + 0x16d4) & 0x041c0040u) &&
          isfinite(number(p + 0x17cc)) && number(p + 0x17cc) <= 0 && unarmed_reaction(enemy, p) &&
          word(p + 0x564) == e->request.dependency_kind && half(p + 0x2fe) == e->request.object_kind &&
          registered_interrupted_clip(e, &enemy->motion.motion) &&
@@ -12393,7 +12408,7 @@ static int standing_player_wave(const gh_enemy_actor *enemy, const gh_title_play
   const unsigned active = e->b.init->heat[0x10];
   if (!player_wave_source(e, &enemy->hitareas.units[0], player, player, active) ||
       !centered_heat_give(player) || !standing_player_owner(enemy, player, active) ||
-      (half(p + 0x3ac) & 3u) || (word(p + 0x16d0) & 0x800000u))
+      (half(p + 0x3ac) & 3u))
     return 0;
   /* 21F658 selects the SEQ column by Heat category. The mirror
      * argument is independent and comes from the retained side. */
@@ -12884,10 +12899,12 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         const int inactive_2a=!normal_enemy&&effect==0x2a&&registered_transform_inactive_2a(entry,body,player);
         /* 20B920 skips the 100000 death selector while HP stays positive.
          * Active 2A uses five raw damage with no Heat multiplier here. */
+        const int active_wave = normal_enemy && effect == 0x2a && entry->b.init->heat[0x10];
+        const unsigned blocked = 0x40020u | (punch ? 0u : standing_brace_mask(active_wave));
         const int live_wave=!normal_enemy&&effect==0x2a&&hp>5&&
             activation_wave_source(entry,body,source,player)&&!word(player->bytes+0x5fc);
         if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(!grounded&&!airborne&&(flags&(triangle?0x2cu:0x12cu)))||
-           (behavior&(punch?0x40020u:0x840020u))||(status&((inactive_2a||live_wave||triangle||ground19)?0x080040u:0x180040u))||
+           (behavior & blocked) || (status&((inactive_2a||live_wave||triangle||ground19)?0x080040u:0x180040u))||
            /* Give2A's20C8D8 receiver arm does not inspect packed state.
             * A genuine exhaustion contact can interrupt the live1200 attack. */
            (inactive_2a&&(hp<=word(body->bytes+0x4c)||!rank||rank>5||

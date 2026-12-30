@@ -299,7 +299,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   else if(md2_chase)sample=(interrupted){0x10700,28,52,24,0};
   else if(md4_attack)sample=(interrupted){0x11600,38,38,12,0};
   else if(md4_front)sample=(interrupted){0x10101,50,62,12,0};
-  else if(md4_side)sample=(interrupted){0x1010900,34,54,20,0};
+  /* 2147D0 executes both sides with mirror zero. Keep the selector
+   * that actually issued each paired motion before interrupting it. */
+  else if(md4_side)sample=(interrupted){row==0x66c?0x10900:0x1010900,34,54,20,0};
   else if(turn)sample=(interrupted){0x1010800,54,74,20,0};
   else if(md4_projectile)sample=(interrupted){md4_idle?0x10000:md4_walk?0x10700:0x11500,74,0,0,0};
   else sample=(interrupted){0x11500,50,50,12,0};
@@ -700,6 +702,12 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   uint32_t draw;
   if(draws)C(!gh_game_mt_next_0030f348(&expected,&draw));
   C(gh_enemy_devil_projectile_take(enemy));
+  if (md4_side) {
+    a[0x2f7] ^= 1;
+    C(gh_enemy202_hit_0020a178(&shot, enemy, &player, rank, &pc) && pc == 0x20a178 && !shot.phase &&
+      (word(a + 0x548) >> 16) == hp && !memcmp(&before, &b->entry.init->random, sizeof(before)));
+    a[0x2f7] ^= 1;
+  }
   /* In particular 828 and 838 have identical empty tracks and status. */
   put(a+0x2f4,action==0x10700?0x10000:0x10700);
   C(gh_enemy202_hit_0020a178(&shot,enemy,&player,rank,&pc)&&pc==0x20a178&&!shot.phase&&
