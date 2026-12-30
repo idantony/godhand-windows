@@ -481,7 +481,10 @@ common end from the executable. A group describes direct calls in order.
 Recover arguments, random draws, object writes and deferred effects separately.
 For authored motion events, authenticate the active clip once and reuse the
 resource-backed sequence proof across consumers. See
-[behavior families](references/behavior-families.md#separate-dispatch-ownership-and-geometry).
+[behavior families](references/behavior-families.md#separate-dispatch-ownership-and-geometry) and the
+[repeated hit check](references/behavior-families.md#test-a-second-hit-without-a-second-rule).
+See [retained selections and preview inputs](references/behavior-families.md#carry-a-selection-through-playback)
+for motion playback, default triggers and concurrent builds.
 
 For a function-pointer field inside a record,
 set the address to that field and pass the record size via --stride. Use

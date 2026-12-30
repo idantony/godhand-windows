@@ -4,11 +4,29 @@ Call preview_overlay(checkout, scratch, files) with a mapping from project
 relative paths to complete str or bytes content. Use the yielded path with
 -ivfsoverlay for every affected translation unit. Outputs stay in scratch.
 """
+import hashlib
 import json
 import os
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+
+def read_build_input(build_root, record):
+    """Read a recorded library or linker response file once, under build_root.
+
+    Consume the returned bytes or write them to a private temporary file.
+    Linking from the original path would race the next incremental build.
+    """
+    root = Path(build_root).resolve(strict=True)
+    name = Path(record["path"])
+    source = (root / name).resolve(strict=True)
+    if not root.is_dir() or root not in source.parents or not source.is_file():
+        raise ValueError("Build input must be a file under the recorded build root")
+    payload = source.read_bytes()
+    if len(payload) != record["size"] or hashlib.sha256(payload).hexdigest() != record["sha256"]:
+        raise ValueError(f"Build input changed since the recorded build ({source.name})")
+    return payload
 
 
 @contextmanager

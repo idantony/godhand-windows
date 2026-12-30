@@ -5,6 +5,81 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="issued-actions"></a>
+## Attack selection and room exits / 攻击选择与房间出口
+
+The original melee call at `21F658` receives the selected motion and sequence.
+The native playback step now retains the selected column, including fixed,
+random and shifted layouts. Mirroring and effect flags remain independent.
+A suspended call keeps its selection. This change covers playback and leaves
+enemy-specific attack choices in their selectors.
+
+Default exits in the main loop use the linked trigger's jump number and door
+type. The R608 fixture changes the index on the same live trigger, checks the
+original work lock through the action callback and rejects copied, disabled
+or scripted triggers. It also checks malformed counts and short jump tables.
+Story locks, scripted callbacks and changes of area within a room still have
+their own rules. This test does not establish a complete campaign replay.
+
+原版在 `21F658` 调用播放函数前就已经选好动作与序列。移植版保留这次选择，
+包括固定列、随机列和起始位置不同的序列。镜像和特效标记独立处理，暂停后
+恢复仍使用原先的序列。不同敌人的出招逻辑保留在各自的选择函数中。
+
+主循环中的普通出口从已注册的触发器读取跳转编号和门类型。R608 测试在同一
+触发器上改换目标编号，调用实际交互回调检查上锁行为，并验证复制、禁用、
+脚本接管和跳转表越界时拒绝普通跳转。剧情锁、脚本门和房间内区域切换仍有
+各自的规则。这项检查未覆盖整条主线。
+
+<a id="heat-retry"></a>
+## Windows Retry and shared Heat reactions / Windows 重试和神之手受击规则
+
+**Windows, ordinary play** · A fresh build from `eff131dd` started with no
+arguments and a private copy of a save. Keyboard input loaded R104. HP reached
+zero at tick 3,795. One confirmation entered Retry, restored 100 HP at 4,070
+and allowed the next attack to start at 4,094. The process closed normally
+at 4,127. The copied save stayed unchanged. Replaying the recorded inputs on
+the CPU matched all 4,127 states with normal audio timing around the reload
+(ticks 3,795–4,050). These are input and state checks with muted playback.
+
+A CPU replay then extended that input recording with 823 frames of normal
+controller commands. The opening 4,127 states still matched. The opponent
+went from 1,000 HP to 992 and 988. The player went from 100 HP after Retry
+to 1 HP by tick 4,807. The test ended at its 4,950-frame limit with both
+save copies unchanged. It used no HP or gauge changes.
+
+**Assisted combat** · A separate CPU test filled the gauge once after Retry.
+With no follow-up punches, activation and exhaustion each took 5 HP from
+a standing opponent. With a scripted combo, the same opponent went from
+1,000 to 995 on activation, then to 902 over 15 punch contacts and 897 on
+exhaustion. The test ran to tick 4,350. The gauge adjustment stays outside
+the game build. Neither run verifies a full unassisted playthrough.
+
+The live receiver, the recorded hit and the last completed animation sample
+determine which standing contacts share a reaction. The pressure check uses
+the original 150 and 200 thresholds. A paused sound resumes after the damage
+and pressure updates. Floor, lethal and amplified cases still use separate
+paths. Some special attacks and enemies remain unsupported.
+
+**普通 Windows 测试** · `eff131dd` 的程序不带启动参数，使用独立存档副本。
+键盘读档进入 R104，第 3795 帧玩家死亡，只确认一次重试。第 4070 帧恢复到
+100 点生命值，第 4094 帧再次出拳，第 4127 帧正常退出。存档副本未改动。
+CPU 按记录回放输入时，在第 3795 至 4050 帧保留正常音频时序，全部 4127 帧
+状态一致。测试静音，验证的是输入和游戏状态。
+
+另一组 CPU 测试在相同输入之后追加 823 帧普通手柄指令，前 4127 帧仍与
+Windows 记录一致。敌人从 1000 点生命值降到 992、988，玩家从重试后的
+100 点降到第 4807 帧的 1 点。测试在第 4950 帧按计划结束，存档未改动，
+没有锁血或补能量。
+
+**辅助战斗测试** · 另一组 CPU 测试仅在重试后补满一次能量。没有追加拳击时，
+发动和耗尽各扣敌人 5 点生命值。加入脚本连拳后，敌人从 1000 降到 995，
+15 次拳击命中后剩 902，能量耗尽时降到 897，运行至第 4350 帧。补能量只用于
+独立测试。这些记录不能证明全程无辅助通关。
+
+站立受击共用敌人身份、碰撞记录和最近一次已完成的动画采样。压力按原版
+150 和 200 两档阈值判定。音效暂停后可以续播，不会重复扣血和累计压力。
+倒地、致命和伤害增幅仍分开处理，部分特殊招式和敌人尚未支持。
+
 <a id="shared-drops"></a>
 ## Shared combat and item rules / 共用战斗与掉落规则
 

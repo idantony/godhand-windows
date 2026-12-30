@@ -1,5 +1,76 @@
 {
   "schema_version": 1,
+  "issued_actions": {
+    "attack_revision": "e66592d4d575cc2ccf754a6ff632b2d3b8b776d2",
+    "exit_revision": "5c712615c8ee9841a4960982153c41dc140b7c4f",
+    "controller_extension": {
+      "matched_windows_prefix": 4127,
+      "last_cpu_tick": 4950,
+      "assists": 0,
+      "opponent_hp": [1000, 992, 988],
+      "player_hp_at_4807": 1
+    },
+    "date": "2026-12-30",
+    "sequence_columns_bytes": [
+      4,
+      8,
+      12
+    ],
+    "exit_fixture": "game-services-r608-bridge",
+    "checks": [
+      "live trigger index",
+      "door lock",
+      "script callback",
+      "disabled and copied trigger",
+      "count and extent"
+    ],
+    "limits": "Focused native checks. No full unassisted campaign replay."
+  },
+  "windows_retry": {
+    "windows_revision": "eff131ddde4de74777741bee5d1edc8c81866cfd",
+    "ordinary_windows": {
+      "room": "R104",
+      "no_arguments": true,
+      "assisted": false,
+      "muted": true,
+      "death_tick": 3795,
+      "confirm_inputs": 1,
+      "restored_hp": 100,
+      "reload_tick": 4070,
+      "attack_tick": 4094,
+      "normal_close_tick": 4127,
+      "profile_changed": false
+    },
+    "recorded_input_cpu_replay": {
+      "matched_states": 4127,
+      "audio_cadence_ticks": [
+        3795,
+        4050
+      ]
+    }
+  },
+  "shared_heat_contacts": {
+    "revision": "1b53b8273ea45f86fe37d8f2b07db0b2318d3c73",
+    "date": "2026-12-30",
+    "assisted_cpu_test": {
+      "gauge_refills": 1,
+      "windows_input_prefix": 3428,
+      "recipient_hp_before": 1000,
+      "activation_tick": 3815,
+      "hp_after_activation": 995,
+      "punch_contacts": 15,
+      "hp_after_punches": 902,
+      "exhaustion_tick": 4116,
+      "hp_after_exhaustion": 897,
+      "last_tick": 4350
+    },
+    "pressure_thresholds": [
+      150,
+      200
+    ],
+    "trigger": "signed points strictly above threshold",
+    "limits": "Separate muted tests. No claim of a full unassisted run, visual comparison or audible proof."
+  },
   "shared_combat_and_item_rules": {
     "revision": "eff131ddde4de74777741bee5d1edc8c81866cfd",
     "date": "2026-12-30",

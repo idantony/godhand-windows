@@ -25,6 +25,61 @@ Check whether the original function reads either value before using it in code.
    recovery, other-owner transfer, a stale generation, and an interrupted
    attachment. A room object and an actor-owned item may share a model.
 
+## Test a second hit without a second rule
+
+An attack can start while the target is swinging. The next hit can reach
+the same target while it is recoiling. Look at the original branch between
+the collision and the HP write. If it reads only the current flags, use the
+completed animation sample and its registered owner. Preserve distinct
+floor, air, lethal and amplified branches when the code selects them.
+
+Use a short input recording to exercise three cases.
+
+1. Trigger an opening wave and let it expire. Record both contacts.
+2. Start again from the same save and attack during the window. Compare
+   the first and second hits. Keep the raw power, HP delta and reaction
+   separate. A multiplier can change the paid amount while the combo and
+   pressure counters still consume the published power.
+3. Interrupt a sound after the debit and resume it. Check that the voice
+   order, HP, pressure, random draws and receiver identity survive. Reject
+   a missing source, changed motion or stale animation sample before a write.
+
+An old negative test might encode a limit of the previous port. Check it
+against the original branch. Keep invalid-data cases. For a valid contact,
+replace the refusal with positive checks for all side effects and a retry.
+Use reference-table sweeps in tests to check one shared decision. Keep test
+room numbers, input schedules and gauge aids outside gameplay.
+
+For a quick native preview, restore the recorded link inputs into a private
+temporary directory. Verify the original source hashes. Recompile only a
+changed implementation file with the same flags and replace its private
+object before linking. Check the output path and record the executable hash.
+A changed header, ABI or compiler needs the normal dependency-aware build.
+Delete scratch objects when the replay exits. Run the ordinary integration
+build before reporting the result.
+
+## Carry a selection through playback
+
+Find the arguments the original code has already chosen when it calls
+the player for a motion or a sound. Store the selected directory row and
+sequence column at that point. Preserve independent mirror and effect bits.
+Use the selected pair on a suspended call. Rereading a changed difficulty
+or a later AI state can play another valid clip from the wrong column.
+
+For an exit, locate the registered trigger first. Validate that it is live,
+linked, enabled and owned by the active room. Check for script overrides and
+persistent locks. Read the destination index from the trigger and validate
+both the declared count and the physical length of the destination table.
+A copied trigger, disabled link or truncated table must not initiate travel.
+
+When a preview overlaps an incremental build, read the archive and each
+linker response file using `read_build_input` in
+[clang-preview.py](../scripts/clang-preview.py). Supply a trusted build root
+and the recorded path, size and SHA-256 for each file. Link the checked bytes
+from temporary storage. A replaced archive can otherwise silently mix an old
+test driver with a newer implementation. Keep the normal build and replay as
+the final check.
+
 ## Exercise a family
 
 - Check the point where each caller enters the same decision. One producer

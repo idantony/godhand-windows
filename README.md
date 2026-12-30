@@ -25,11 +25,15 @@ The native Windows renderer also shows the R605 and R704 introductions.
   follow events in the active animation. Hit, dodge and counter rolls use
   the original selector and rank tables. [Combo and shield checks](docs/PROGRESS.md#combo-selection)
   · [Opening fight and retry](docs/PROGRESS.md#transformed-opening)
+- **Attacks and exits** · Melee playback keeps the sequence chosen by the
+  attack. Default doors use the live trigger and the loaded jump table.
+  [Coverage and limits](docs/PROGRESS.md#issued-actions)
 - **Drops and pickups** · Two enemy death paths share one item selection.
   Regular coin values and pickup sounds follow the item type across rooms.
   [Checks and limits](docs/PROGRESS.md#shared-drops)
-- **Save and reload** · A fresh Windows process loaded a new slot, entered R104
-  and accepted movement and attacks. [What was checked](docs/PROGRESS.md#save-combat)
+- **Save and retry** · In a fresh Windows process, a saved game loaded into R104.
+  After the player died, one Retry restored 100 HP and the next attack
+  began. [Save check](docs/PROGRESS.md#save-combat) · [Retry and Heat tests](docs/PROGRESS.md#heat-retry)
 - **Campaign** · A scripted run with combat assists covered all eight stages
   and returned to the opening fight. A separate Windows process loaded a clear
   save. Ordinary fights can still stop on missing behavior. A full unassisted
@@ -92,10 +96,13 @@ Windows 图形版也已显示 R605、R704 的登场过场。
   当前动作的事件序列读取。受击、闪避和反击按原版选择器及难度表判定。
   [连击与盾牌验证](docs/PROGRESS.md#combo-selection)
   · [首战过门与死亡重试](docs/PROGRESS.md#transformed-opening)
+- **攻击与出口** · 近战动画沿用出招时选好的序列。普通出口读取当前触发器和
+  房间跳转表。[验证范围与限制](docs/PROGRESS.md#issued-actions)
 - **掉落与拾取** · 两条敌人死亡流程共用物品选择逻辑。六种金币在不同房间
   按相同的面值和音效规则处理。[验证范围与限制](docs/PROGRESS.md#shared-drops)
-- **存读档** · Windows 版另存到新槽后，重启读档进入 R104，可移动和攻击。
-  [验证范围](docs/PROGRESS.md#save-combat)
+- **读档与重试** · Windows 版重启读档进入 R104。玩家死亡后确认一次重试，
+  恢复到 100 点生命值，随后能再次出拳。
+  [存档验证](docs/PROGRESS.md#save-combat) · [重试与神之手验证](docs/PROGRESS.md#heat-retry)
 - **主线** · 脚本操作加战斗辅助已经跑过八关，片尾后回到开场战斗。
   另一个 Windows 进程成功读取了通关存档。普通战斗仍会遇到未移植的行为，
   Windows 版从头到尾连续渲染、无辅助手动通关尚未验证。
