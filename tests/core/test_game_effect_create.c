@@ -2779,13 +2779,34 @@ int main(int argc,char**argv){C(argc==3);test_r701_wave_request_contract();test_
  int matched;uint32_t frontier;gh_title_player_view wrapper=player.view;C(!gh_effect_create_actor_match(effects,1,0,&wrapper,&matched,&frontier)&&matched);gh_effect_release_bindings rb=eb.storage;rb.actor_match=gh_effect_create_actor_match;rb.context=effects;unsigned slot;C(gh_game_effect_release_00306200(&rb,&player.view,-1,0,&frontier,&slot)==GH_EFFECT_UNSUPPORTED&&frontier==0x302918);
  /* Match the original 123460 producer before allocating the live aura. */
  const int16_t prior_room=work.room;
- work.room=0x103;
+ work.room=0x106; /* PL00 Heat is independent of the room. */
  player.view.bytes[0x5f2]=3;
+ gh_title_player_view not_player = player.view;
+ not_player.original_vtable214 = 0;
+ gh_effect_create_request rejected = {
+     .bank = 0, .index = 0x21, .actor = &not_player, .mode = 3, .selector = -1};
+ gh_effect_create_call rejected_call = {0};
+ C(!gh_effect_create_begin(&rejected_call, &rejected) &&
+   gh_game_effect_create_00306528(&rejected_call, &eb) == GH_EFFECT_UNSUPPORTED &&
+   rejected_call.frontier == 0x3066d0);
+ rejected.actor = &player.view;
+ rejected.mode = 0;
+ gh_effect_create_call wrong_mode = {0};
+ C(!gh_effect_create_begin(&wrong_mode, &rejected) &&
+   gh_game_effect_create_00306528(&wrong_mode, &eb) == GH_EFFECT_UNSUPPORTED &&
+   wrong_mode.frontier == 0x3066d0);
  request.index=0x21;request.mode=3;gh_effect_create_call heat={0};C(!gh_effect_create_begin(&heat,&request));C(!gh_game_effect_create_00306528(&heat,&eb)&&heat.complete&&heat.original_return==1&&heat.row==10);
  for(unsigned i=0;i<10;i++){uint32_t seed;C(!gh_game_mt_next_0030f348(&oracle,&seed));C(w(emit+(11+i)*0x260+0x220)==seed);}C(!memcmp(&oracle,&init->random,sizeof(oracle))&&w(emit+0x26000)==0xfffff800);
  for(unsigned i=0;i<3;i++)C(!gh_game_effect_create_00306528(&heat,&eb)&&!memcmp(&oracle,&init->random,sizeof(oracle))&&w(emit+0x26000)==0xfffff800);
  C(w(emit+16*0x260+0x34)==0x80000000&&w(emit+16*0x260+0x50)==0x3f800000&&w(emit+16*0x260+0xb0)==0x3f800000);
  gh_effect_create_call copied=heat;C(gh_game_effect_create_00306528(&copied,&eb)==GH_EFFECT_ARGUMENT);
+ C(!gh_effect_create_emitter_at(effects, 11, &view) && gh_effect_player_attachment_emitter_is_bound(&view));
+ gh_effect_emitter_view forged = view;
+ forged.creator_identity++;
+ C(!gh_effect_player_attachment_emitter_is_bound(&forged));
+ forged = view;
+ forged.model = NULL;
+ C(!gh_effect_player_attachment_emitter_is_bound(&forged));
 
  /* Late model-provider failure preserves actual reserved slot and one MT
   * draw; retry never allocates/reseeds that same emitter again. */
@@ -2797,6 +2818,40 @@ int main(int argc,char**argv){C(argc==3);test_r701_wave_request_contract();test_
  work.room=prior_room;
  gh_effect_view original_table=effects->resources[0].tbl1;uint8_t unsupported_type[8+16+0x2f0]={0};put(unsupported_type,1);put(unsupported_type+4,8);put(unsupported_type+8,0x545345);put(unsupported_type+12,1);unsupported_type[8+16+0x128]=1;unsupported_type[8+16+0xbe]=0xff;effects->resources[0].tbl1=(gh_effect_view){unsupported_type,sizeof(unsupported_type)};
  gh_effect_create_request unknown={.bank=0,.index=1,.actor=&player.view,.mode=-1,.selector=-1};gh_effect_create_call pending={0};C(!gh_effect_create_begin(&pending,&unknown)&&gh_game_effect_create_00306528(&pending,&eb)==GH_EFFECT_UNSUPPORTED&&pending.frontier==0x304d70&&w(emit+0x26000)==0xfffffffe);effects->resources[0].tbl1=original_table;
+ /* Sequence-issued Heat start/finish share the live PL00 model and EST. */
+ const int modes_heat[] = {-1, 0};
+ const unsigned indices_heat[] = {0x22, 0x28};
+ const uint32_t prior_state = w(player.view.bytes + 0x2f4);
+ const uint8_t prior_heat_flag = player.view.bytes[0x1684];
+ player.view.bytes[0x1684] = 1;
+ work.room = 0x503;
+ unsigned next_heat_slot = 31;
+ for (unsigned i = 0; i < 2; i++) {
+   put(player.view.bytes + 0x2f4, i ? 0x00010900u : 0x00010800u);
+   gh_effect_create_request seq = {
+       .bank = 0, .index = indices_heat[i], .actor = &player.view, .mode = modes_heat[i], .selector = -1};
+   gh_effect_create_call call = {0};
+   C(!gh_effect_create_actor_sequence_0014fb48(&call, &seq, w(player.view.bytes + 0x114)));
+   C(!gh_game_effect_create_00306528(&call, &eb) && call.complete && call.row == (i ? 12u : 21u));
+   for (unsigned row = 0; row < call.row; row++) {
+     gh_effect_emitter_view ev;
+     const unsigned slot = next_heat_slot++;
+     C(!gh_effect_create_emitter_at(effects, slot, &ev) && ev.initialized && ev.payload &&
+       w(ev.payload + 0x18c) == (indices_heat[i] << 16) && ev.actor &&
+       ev.actor->bytes == player.view.bytes && gh_effect_player_attachment_emitter_is_bound(&ev));
+     C(ev.record.bytes);
+     uint32_t seed = ev.record.bytes[0x28e];
+     if (!seed)
+       C(!gh_game_mt_next_0030f348(&oracle, &seed));
+     C(w(emit + slot * 0x260 + 0x220) == seed);
+   }
+   C(!memcmp(&oracle, &init->random, sizeof(oracle)));
+ }
+ C(next_heat_slot == 64 && w(emit + 0x26000) == UINT32_MAX && w(emit + 0x26004) == UINT32_MAX &&
+   !w(emit + 0x26008));
+ work.room = prior_room;
+ put(player.view.bytes + 0x2f4, prior_state);
+ player.view.bytes[0x1684] = prior_heat_flag;
  /* Native host destruction detaches only metadata, never fake kills slots. */
  test_r700_esp25_native_geometry(d,core,core_size,c.elf,c.elf_size);
  test_r100_roof_room_effects(core,core_size,&bundle,c.elf,c.elf_size);
@@ -2820,5 +2875,11 @@ int main(int argc,char**argv){C(argc==3);test_r701_wave_request_contract();test_
  test_em0a_attack_effects(d,&c,core,core_size,&player.view,0);
  test_em0a_attack_effects(d,&c,core,core_size,&player.view,1);
  test_r100_stamp10_recoil(d,c.heap,core,core_size);
- gh_effect_create_forget_on_owner_destroy(effects);C(!effects->native&&w(emit+0x26000)==0xfffffffe);free(effects);free(esp);free(emit);free(core);
+ gh_effect_create_forget_on_owner_destroy(effects);
+ C(!effects->native && w(emit + 0x26000) == UINT32_MAX && w(emit + 0x26004) == UINT32_MAX &&
+   !w(emit + 0x26008));
+ free(effects);
+ free(esp);
+ free(emit);
+ free(core);
  C(!gh_hitarea_shapes_abort(init,&frontier)&&!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!gh_collision_solid_units_shutdown(&solids,&frontier));gh_game_player_child_attachment_clear(&attachment);c.publication=NULL;C(!gh_game_player_child_release_prefix(&child)&&!gh_actor_model_release(&c.model)&&!gh_game_player_factory_release_prefix(&factory)&&!gh_collision_pairs_release(&pairs)&&!gh_game_world_light_release_presets(light));free(light);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(c.heap)&&!gh_heap_destroy(c.heap));free(hair);free(pl);free(room);free(init);free(c.elf);gh_disc_close(d);puts("PASS actualISO effects2E eleven realtype0 constructors/partbinds/virtualInit/RNG/occupancy/typedrelease; effect21 ten real Init incl boundedunattachedidentity/retry/cleanup; OM324 actual3-row bank0/1C world transform");return 0;}

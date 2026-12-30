@@ -783,32 +783,15 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
     return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   }
  }
- if(c->request.bank==0&&c->request.index==0x22&&c->configuration_nested_scale){
-  if(!gh_player_heat_room(b->work->room)||c->count!=21)
-   return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
-  for(unsigned i=0;i<c->count;++i)
-   if(!player_heat_activation_row(entry.bytes+16+i*0x2f0,i))
-    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
- }
- if(c->request.bank==0&&c->request.index==0x28&&c->configuration_nested_scale){
-  if(!gh_player_heat_room(b->work->room)||c->count!=12)
-   return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
-  for(unsigned i=0;i<c->count;++i)
-   if(!player_heat_finish_row(entry.bytes+16+i*0x2f0,i))
-    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
- }
- if(c->request.bank==0&&c->request.index==0x21){
-  const gh_title_player_view *actor=c->request.actor;
-  if(!actor||!actor->bytes||actor->size<0x15f8||actor->original_vtable214!=0x41d220||
-     (w(actor->bytes+0x2fc)>>16)!=0x100||c->request.mode!=3||c->request.selector!=-1||
-     actor->bytes[0x5f2]!=3||(w(actor->bytes+0x15f4)&0x20u)||c->count!=10||
-     (!gh_player_heat_room(b->work->room)&&
-      !((b->work->room==0x104||b->work->room==0x200)&&!actor->bytes[0x2f4]&&actor->bytes[0x2f5]==0x23&&
-        actor->bytes[0x2f6]==1&&!actor->bytes[0x2f7])))
-   return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
-  for(unsigned i=0;i<c->count;++i)
-   if(!player_heat_active_row(entry.bytes+16+i*0x2f0,i))
-    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+ if (!c->request.bank && player_heat_est_count(c->request.index) &&
+     (c->request.index == 0x21 || c->configuration_nested_scale)) {
+   const unsigned index = c->request.index, count = player_heat_est_count(index);
+   if (!player_heat_call_actor(c) || c->count != count || entry.size < 16 + count * 0x2f0u ||
+       w(entry.bytes + 4) != count)
+     return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
+   for (unsigned i = 0; i < count; i++)
+     if (!player_heat_row_matches(index, entry.bytes + 16 + i * 0x2f0u, i))
+       return fail(c, 0x3066d0, GH_EFFECT_UNSUPPORTED);
  }
  if(c->request.bank==0&&c->request.index==0x4e){
   const gh_title_player_view *actor=c->request.actor;

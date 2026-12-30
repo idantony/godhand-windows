@@ -2939,6 +2939,47 @@ static int player_heat_active_row(const uint8_t *r,unsigned i)
     r[0x12e]==textures[i]&&w(r)==headers[i]&&w(r+4)==(i<6?0x00802000u:0x00c02000u);
 }
 
+/* The three PL00 Heat groups share the registered CORE table and model.
+ * Their call modes and row layouts remain distinct. */
+static unsigned player_heat_est_count(unsigned index)
+{
+  return index == 0x21 ? 10u : index == 0x22 ? 21u : index == 0x28 ? 12u : 0u;
+}
+static int player_heat_row_matches(unsigned index, const uint8_t *row, unsigned i)
+{
+  return index == 0x21   ? player_heat_active_row(row, i)
+         : index == 0x22 ? player_heat_activation_row(row, i)
+                         : index == 0x28 && player_heat_finish_row(row, i);
+}
+static int player_heat_est_row(const gh_game_effects *owner, unsigned index, const uint8_t *row)
+{
+  const unsigned count = player_heat_est_count(index);
+  gh_effect_view est;
+  if (!count || !row || gh_effect_est_at_00306030(owner, 0, index, &est) || !est.bytes ||
+      est.size < 16 + count * 0x2f0u || w(est.bytes) != 0x545345 || w(est.bytes + 4) != count)
+    return 0;
+  const uintptr_t first = (uintptr_t)(est.bytes + 16), at = (uintptr_t)row;
+  if (at < first || at - first >= count * 0x2f0u || (at - first) % 0x2f0u)
+    return 0;
+  return player_heat_row_matches(index, row, (unsigned)((at - first) / 0x2f0u));
+}
+static int player_heat_call_actor(const gh_effect_create_call *c)
+{
+  if (!c || c->request.bank || !player_heat_est_count(c->request.index) ||
+      !gh_player_heat_actor(c->request.actor) || c->request.selector != -1)
+    return 0;
+  const uint8_t *p = c->request.actor->bytes;
+  if (c->request.index == 0x21)
+    return c->request.mode == 3 && p[0x5f2] == 3 && !(w(p + 0x15f4) & 0x20u);
+  return c->configuration_nested_scale && c->request.mode == (c->request.index == 0x22 ? -1 : 0) &&
+         p[0x1684] == 1 && w(p + 0x2f4) == (c->request.index == 0x22 ? 0x00010800u : 0x00010900u);
+}
+static int player_heat_live_model(const gh_actor_model *m, const gh_title_player_view *actor,
+                                  const gh_boot_work *work)
+{
+  return gh_player_heat_model(m) && actor && m->work == work && m->root.bytes == actor->bytes;
+}
+
 static int player_attack_boost_row(const uint8_t *row,unsigned i)
 {
  static const uint8_t parts[]={10,10,2,3,2,2,2,2,2,0,0,2,4,2,0};
@@ -7730,6 +7771,11 @@ static gh_effect_status initialize_record(gh_effect_create_call*c,const gh_effec
    c->complete = 1;
    return GH_EFFECT_OK;
  }
+ if (!c->request.bank && player_heat_est_count(c->request.index) &&
+     (c->request.index == 0x21 || c->configuration_nested_scale) &&
+     (!player_heat_call_actor(c) || !player_heat_live_model(b->model, c->request.actor, b->work) ||
+      !player_heat_est_row(c->owner, c->request.index, r)))
+   return fail(c, 0x303a30, GH_EFFECT_UNSUPPORTED);
  if(part>=0){const gh_actor_model *model=c->configuration_2fa158?c->event_row_model:b->model;if(!model||!model->parts_ready||!m->actor||model->root.bytes!=m->actor->bytes)return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);const gh_actor_part*view;if(gh_actor_model_part_at(model,(unsigned)part,&view))return fail(c,0x303a30,GH_EFFECT_BOUNDS);m->model=model;m->part_index=(uint32_t)part;m->part_handle=view->handle;}
  else if(part==-2){if(!m->actor)return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);}
  else if(w(p+0xf0)==0x44fc98||
@@ -8149,7 +8195,9 @@ int gh_effect_player_heat_root_emitter_is_bound(const gh_effect_emitter_view *vi
     (w(view->actor->bytes+0x2fc)>>16)!=0x100||!view->record.bytes||view->record.size!=0x2f0||
     !view->payload||view->payload_size!=0x260||w(view->payload+0x18c)!=0x00210000u||
     w(view->payload+0x110)!=3)return 0;
- return player_heat_active_row(view->record.bytes,5);
+ const emitter_metadata *m=emitter_creator_record(view);
+ return m&&player_heat_live_model(m->provider_model,view->actor,m->provider_model?m->provider_model->work:NULL)&&
+   player_heat_est_row(view->creator,0x21,view->record.bytes)&&player_heat_active_row(view->record.bytes,5);
 }
 
 static int counter_emitter_actor_live(const emitter_metadata *m)
@@ -8542,26 +8590,12 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
   for(unsigned i=0;i<6;++i)if(r104_held_impact_row(record,i))return 1;
   return 0;
  }
- if(profile==0x00210000u&&w(payload+0x110)==3&&view->model->work&&
-    (gh_player_heat_room(view->model->work->room)||view->model->work->room==0x104||view->model->work->room==0x200)){
-  const unsigned part=record[0xbe];
-  if(part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
-  for(unsigned i=0;i<10;++i)if(player_heat_active_row(record,i))return 1;
-  return 0;
- }
- if(profile==0x00220000u&&w(payload+0x110)==UINT32_MAX&&view->model->work&&
-    gh_player_heat_room(view->model->work->room)){
-  const unsigned part=record[0xbe];
-  if(part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
-  for(unsigned i=0;i<21;++i)if(player_heat_activation_row(record,i))return 1;
-  return 0;
- }
- if(profile==0x00280000u&&!w(payload+0x110)&&view->model->work&&
-    gh_player_heat_room(view->model->work->room)){
-  const unsigned part=record[0xbe];
-  if(part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
-  for(unsigned i=0;i<12;++i)if(player_heat_finish_row(record,i))return 1;
-  return 0;
+ if (profile == 0x00210000u || profile == 0x00220000u || profile == 0x00280000u) {
+   const unsigned index = profile >> 16, part = record[0xbe];
+   const uint32_t mode = index == 0x21 ? 3u : index == 0x22 ? UINT32_MAX : 0u;
+   return emitter_creator_record(view) && player_heat_live_model(view->model, actor, view->model->work) &&
+          w(payload + 0x110) == mode && part < view->model->part_count &&
+          view->part == view->model->parts + part && player_heat_est_row(view->creator, index, record);
  }
  if(profile==0x004e0000u&&w(payload+0x110)==5&&view->model->work&&
     (view->model->work->room==0x100||view->model->work->room==0x101||view->model->work->room==0x102)){

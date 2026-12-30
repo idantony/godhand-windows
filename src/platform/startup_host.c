@@ -300,6 +300,20 @@ static int movie_stop(void *,int32_t);
 static uint32_t scene_profile_clock(void *context)
 {(void)context;return GetTickCount();} /*native diagnostic timing, never world/game ticks*/
 static gh_id_error scene_game_over_sound(void *,unsigned,uint32_t *);
+/* Fallback admits only the recovered default jump handler. Message,
+ * scripted-region and all other callbacks retain their existing routing. */
+static gh_scene_at_status scene_default_jump_offer(void *context, const gh_scene_at_task_request *request,
+                                                   uint32_t *frontier)
+{
+  if (!request || !frontier)
+    return GH_AT_ARGUMENT;
+  if (request->entry_address != 0x2c2078) {
+    *frontier = 0x1f7858;
+    return GH_AT_UNSUPPORTED;
+  }
+  return gh_game_services_r103_action_offer(context, request, frontier);
+}
+
 static gh_id_error scene_game_over_timeout(void *context,uint32_t *frontier)
 {
  gh_startup_host *host=context;
@@ -1659,6 +1673,7 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
         const gh_scene_at_step_callbacks r800={.context=h->services,.spawn=gh_game_services_r800_action_offer};
         const gh_scene_at_step_callbacks r605={.context=h->services,.spawn=gh_game_services_r605_action_offer};
         const gh_scene_at_step_callbacks stage2_jump={.context=h->services,.spawn=gh_game_services_stage2_action_offer};
+        const gh_scene_at_step_callbacks default_jump={.context=h->services,.spawn=scene_default_jump_offer};
         const gh_scene_at_step_callbacks *callbacks =
             (h->work.room == 0 || h->work.room == 1) ? &stage2_jump :
             h->work.room == 0x100                                                ? &r100
@@ -1687,7 +1702,7 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
                h->work.room == 0x301 || h->work.room == 0x303 || h->work.room == 0x304 || h->work.room == 0x305 ||
                gh_room_exit_jump_index(h->work.room) >= 0)
                 ? &stage2_jump
-                : NULL;
+                : &default_jump;
         int original_return;
         gh_scene_at_status e=gh_scene_at_step_native_002c1618(s.scene_at,s.scene_tables,&s.title_player->view,
             &h->work,callbacks,&original_return,frontier);
@@ -2379,6 +2394,18 @@ static gh_action_step_status room_r102_r103_action(void *context,uint32_t entry,
     return gh_game_services_room_jump_action(host->services,&bindings,argument,frontier);
 }
 
+static gh_action_step_status room_default_jump_action(void *context, uint32_t entry, void *argument,
+                                                      uint32_t *frontier)
+{
+  if (!frontier)
+    return GH_ACTION_STEP_ARGUMENT;
+  if (entry != 0x2c2078) {
+    *frontier = entry;
+    return GH_ACTION_STEP_UNSUPPORTED;
+  }
+  return room_r102_r103_action(context, entry, argument, frontier);
+}
+
 static gh_action_step_status room_stage2_action(void *,uint32_t,void *,uint32_t *);
 static gh_action_step_status room_r603_action(void *context,uint32_t entry,void *argument,uint32_t *frontier)
 {gh_startup_host*h=context;return entry==0x2c2138?gh_game_services_r603_area_action(h->services,entry,argument,frontier):room_stage2_action(context,entry,argument,frontier);}
@@ -2502,7 +2529,7 @@ static int update_state4(void *context,gh_game_loop *loop)
                          h->work.room == 0x804 || h->work.room == 0x305 || h->work.room == 0x501 ||
                          gh_room_exit_jump_index(h->work.room) >= 0)
                           ? room_stage2_action
-                          : NULL,
+                          : room_default_jump_action,
           .context = h->work.room == 0x105 ? (void *)h->services : (void *)h};
     gh_game_scene_step_bindings b={.work=&h->work,.init=&h->game_init,.prepare=s.prepare,
         .save={h->save_bytes,sizeof(h->save_bytes)},.collision=s.collision_pairs,.actors=s.scene_tables,

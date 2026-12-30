@@ -4490,10 +4490,58 @@ gh_action_step_status gh_game_services_r605_gate_action(void *context,uint32_t e
  if(slot>=0)w32(scene.bytes+0x58+(size_t)slot*8,unit.handle);*pc=0;return GH_ACTION_STEP_OK;
 }
 
+/* Original2C2078 is a default type1 action, not a room policy. A
+ * recovered special-room resolver below remains authoritative; this path
+ * covers only otherwise-unhandled default units with their live owners. */
+static gh_scene_at_status room_registered_default_jump_unit(gh_game_services *s, const void *identity,
+                                                            gh_at_native_unit *out, uint32_t *frontier)
+{
+  *frontier = 0x2c2078;
+  if (!s || !s->b.work || !s->b.loop || s->b.loop->work != s->b.work || s->b.loop->game_state[0] != 4 ||
+      !s->module.bound || s->module.room != (uint16_t)s->b.work->room ||
+      !s->module.input.allocation.pointer || !s->module.input.file_bytes ||
+      s->module.hook8.kind != GH_SCENE_HOOK_NATIVE || !s->module.hook8.call ||
+      s->module.hook8.context != s || s->module.hook12.kind != GH_SCENE_HOOK_NATIVE ||
+      !s->module.hook12.call || s->module.hook12.context != s || !s->room_pack.loaded ||
+      s->room_pack.room != s->module.room || !identity || !out)
+    return GH_AT_UNSUPPORTED;
+  gh_bundle bundle;
+  gh_bundle_entry jump;
+  if (gh_game_room_pack_bundle(&s->room_pack, &bundle) || gh_bundle_find(&bundle, "JMP", 0, &jump) ||
+      jump.size < 4)
+    return GH_AT_UNSUPPORTED;
+  gh_at_native_unit unit;
+  gh_scene_at_status status = gh_scene_at_first_unit_002c30c0(&s->scene_at, &unit);
+  size_t count = 0, limit = gh_scene_at_native_unit_count(&s->scene_at);
+  while (!status && unit.bytes) {
+    if (++count > limit)
+      return GH_AT_BOUNDS;
+    if (unit.bytes == identity) {
+      if (!gh_scene_at_unit_linked(&s->scene_at, s->module.room, unit))
+        return GH_AT_UNSUPPORTED;
+      const uint8_t *p = unit.bytes;
+      uint32_t callback, argument;
+      if (unit.size != 0x9c || !(p[0x34] & 1) || p[0x35] != 1 || p[0x39] != 4 || p[0x3a] != 0x20 ||
+          p[0x3b] != 8 || u32(p + 0x3c) || u32(p + 0x40) || u32(p + 0x70) || u32(p + 0x74) || p[0x7a] ||
+          gh_scene_at_door_func(&s->scene_at, unit, &callback, &argument) || callback || argument ||
+          p[0x79] >= u32(jump.bytes) || p[0x79] >= (jump.size - 4) / 20)
+        return GH_AT_UNSUPPORTED;
+      /* 2C20A8/B0 pass these two bytes unchanged to2004C8. The
+    * door routine validates the real destination and kind independently. */
+      *out = unit;
+      *frontier = 0;
+      return GH_AT_OK;
+    }
+    status = gh_scene_at_next_unit_002c30c8(&s->scene_at, unit, &unit);
+  }
+  return status ? status : GH_AT_UNSUPPORTED;
+}
+
 static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const void *identity,
  gh_at_native_unit *unit,uint32_t *frontier)
 {
  *frontier=0x2c2078;
+ if(!services||!services->b.work)return GH_AT_UNSUPPORTED;
  const uint16_t room=services->b.work->room;
  if(room==0x800)return room_r800_unit(services,identity,0,unit,frontier);
  if (room == 1) {
@@ -4629,7 +4677,8 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const
       (!identity||unit->bytes==identity)){index=gate->jump;break;}
   }
   if(!index)return GH_AT_UNSUPPORTED;
- }else if(room!=0x101&&room!=0x102&&room!=0x103&&room!=0x201&&room!=0x203&&room!=0x206&&room!=0x303&&room!=0x304&&room!=0x305)return GH_AT_UNSUPPORTED;
+ }else if(room!=0x101&&room!=0x102&&room!=0x103&&room!=0x201&&room!=0x203&&room!=0x206&&room!=0x303&&room!=0x304&&room!=0x305)
+  return room_registered_default_jump_unit(services,identity,unit,frontier);
  const uint8_t kind=(room==0x103||gh_room_side_boss_message(room))?1:0;
  gh_scene_at_status status=gh_scene_at_get_jump_002c2ae0(&services->scene_at,index,unit);
  /* 2C20A8 takes the jump number from the triggering unit. R102 has
@@ -5209,9 +5258,8 @@ gh_scene_at_status gh_game_services_r103_action_offer(void *context,
  gh_at_native_unit unit;
  if (request->entry_address == 0x2c2078 && request->group == 4 && request->mode == 0x20) {
    /* Jumps can be active before the message areas are constructed. */
-   const unsigned room = s->b.work->room;
-   if (room != 1 && room != 0x103 && room != 0x303 && room != 0x506 && room != 0x600 && room != 0x604 &&
-       !gh_room_boss_message(room))
+   if (!s->module.bound || s->module.room != (uint16_t)s->b.work->room ||
+       !gh_scene_at_unit_linked(&s->scene_at,(uint16_t)s->b.work->room,request->unit))
      return GH_AT_UNSUPPORTED;
    const gh_scene_at_status status = room_action_jump_unit(s, request->unit.bytes, &unit, frontier);
    if (status)

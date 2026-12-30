@@ -138,6 +138,62 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
   for(unsigned j=0;j<4;j++)for(unsigned k=0;k<2;k++){const float expected_value=room_r608_float_number(floats[f]->view.alias_f0+8*k)+room_r608_float_number((uint8_t*)s->r608_work.pointer+0x14+8*j+4*k);C(!memcmp(u.bytes+0x14+8*j+4*k,&expected_value,4));}}
  gh_at_native_unit jump,checked;C(!gh_scene_at_get_jump_002c2ae0(&s->scene_at,1,&jump)&&jump.bytes&&!room_action_jump_unit(s,jump.bytes,&checked,&pc)&&checked.bytes==jump.bytes);
  gh_scene_at_task_request q={jump,jump.bytes[0x39],jump.bytes[0x3a],0x2c2078,0,2};gh_game_action_buttons_reset_001f72c0(&s->action_buttons);C(!gh_game_services_stage2_action_offer(s,&q,&pc));uint8_t copy[0x9c];memcpy(copy,jump.bytes,sizeof(copy));q.unit.bytes=copy;C(gh_game_services_stage2_action_offer(s,&q,&pc)==GH_AT_UNSUPPORTED);
+ /* The common offer no longer has a second room list. R608's existing
+  * special resolver remains authoritative, including its enabled guard. */
+ q.unit = jump;
+ gh_game_action_buttons_reset_001f72c0(&s->action_buttons);
+ C(!gh_game_services_r103_action_offer(s, &q, &pc) && !pc &&
+   s->action_buttons.entries[0].callback_argument == jump.bytes);
+ q.unit.bytes = copy;
+ C(gh_game_services_r103_action_offer(s, &q, &pc) == GH_AT_UNSUPPORTED);
+ q.unit = jump;
+ {
+   /* Publish the same actual native module hooks/loop used by Main3,
+   * after the real R608 module load and room_r608_init above. */
+   const gh_scene_hook init_hook = s->module.hook8, move_hook = s->module.hook12;
+   const gh_room_pack saved_pack = s->room_pack;
+   gh_game_loop *saved_loop = s->b.loop;
+   gh_game_loop active_loop = {.work = &work, .game_state = {4}};
+   s->b.loop = &active_loop;
+   s->module.hook8 = (gh_scene_hook){GH_SCENE_HOOK_NATIVE, room_r608_init, s};
+   s->module.hook12 = (gh_scene_hook){GH_SCENE_HOOK_NATIVE, room_r608_move, s};
+   s->room_pack = (gh_room_pack){.loaded = 1, .room = 0x608, .allocation.pointer = raw, .file_bytes = rn};
+   C(!room_registered_default_jump_unit(s, jump.bytes, &checked, &pc) && checked.bytes == jump.bytes &&
+     !pc);
+   C(room_registered_default_jump_unit(s, copy, &checked, &pc) == GH_AT_UNSUPPORTED);
+   for (unsigned bad = 0; bad < 7; ++bad) {
+     const uint8_t enabled = jump.bytes[0x34], kind = jump.bytes[0x35], tail = jump.bytes[0x7a];
+     const uint32_t callback = u32(jump.bytes + 0x3c);
+     const uint16_t owner = s->module.room;
+     if (!bad)
+       jump.bytes[0x34] &= ~1u;
+     if (bad == 1)
+       jump.bytes[0x35] = 4;
+     if (bad == 2)
+       w32(jump.bytes + 0x3c, 0x1234);
+     if (bad == 3)
+       jump.bytes[0x7a] = 1;
+     if (bad == 4)
+       s->module.room ^= 1;
+     if (bad == 5)
+       s->module.hook8.context = NULL;
+     if (bad == 6)
+       active_loop.game_state[0] = 3;
+     C(room_registered_default_jump_unit(s, jump.bytes, &checked, &pc) == GH_AT_UNSUPPORTED);
+     jump.bytes[0x34] = enabled;
+     jump.bytes[0x35] = kind;
+     jump.bytes[0x7a] = tail;
+     w32(jump.bytes + 0x3c, callback);
+     s->module.room = owner;
+     s->module.hook8.context = s;
+     active_loop.game_state[0] = 4;
+   }
+   s->room_pack = saved_pack;
+   s->b.loop = saved_loop;
+   s->module.hook8 = init_hook;
+   s->module.hook12 = move_hook;
+ }
+
  gh_bundle_entry jmp;C(!gh_bundle_find(&room,"JMP",0,&jmp));gh_game_loop loop={0};gh_game_door_bindings db={.work=&work,.loop=&loop,.scenario={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario},.prepare=&s->prepare,.player=&s->title_player};gh_game_door door={0};C(!gh_game_door_from_elf(&door,elf,elf_size));C(gh_game_door_request_jump_002004c8(&door,&db,&jmp,1,0,2,0)==GH_DOOR_UNSUPPORTED&&door.frontier==0x2aecd0&&door.target_room==0x603&&door.point==0);
  gh_at_native_unit area;C(!gh_scene_at_find_id_002c3118(&s->scene_at,16,&area)&&area.bytes);int returned;uint8_t copied[0x9c];memcpy(copied,area.bytes,sizeof(copied));gh_at_native_unit bad=area;bad.bytes=copied;C(gh_game_services_r608_area_dispatch(s,0x2c2138,bad,1,&returned,&pc)==GH_AT_UNSUPPORTED&&running(s)==1);
  C(!gh_game_services_r608_area_dispatch(s,0x2c2138,area,1,&returned,&pc)&&returned&&running(s)==2&&!gh_tasks_run_matching_002d52a0(&s->scenario).status&&s->r608_frontier==0x142c);

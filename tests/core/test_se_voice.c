@@ -39,6 +39,135 @@ static void check_native_completion(gh_audio_output *output,const gh_se_voice_in
 #include "r102_pickup_de_fade_fixture.inc"
 #include "slot2_positioned_voice_fixture.inc"
 
+/* Observe the chosen mix at an interrupted listener update. A centered CORE
+ * sample may also be a legitimate non-Heat sound. Its number alone cannot
+ * prove which path admitted it. */
+static gh_voice_status heat_listener(void *arg, const float position[4], int update,
+                                     gh_se_attached_environment *environment, uint32_t *frontier)
+{
+  if (*(const int *)arg) {
+    *frontier = 0x2cf058;
+    return GH_VOICE_UNSUPPORTED;
+  }
+  return attached_probe(NULL, position, update, environment, frontier);
+}
+
+/* Real PL00 DAT/model and startup CORE descriptors, independent of room.
+ * The borrowed29 path keeps its separate registered lender certificate. */
+static uint8_t *load_heat_resource(gh_disc *disc, const char *path, size_t *bytes)
+{
+  size_t index;
+  gh_disc_entry entry;
+  C(!gh_disc_find(disc, path, &index) && !gh_disc_entry_at(disc, index, &entry));
+  *bytes = (size_t)entry.size;
+  uint8_t *data = malloc(*bytes);
+  C(data && !gh_disc_read(disc, index, 0, data, *bytes));
+  return data;
+}
+static void check_player_heat_mix(gh_audio_registry *registry, gh_disc *disc, gh_audio_output *output)
+{
+  size_t room_bytes, player_bytes;
+  uint8_t *room = load_heat_resource(disc, "st1/r100.dat", &room_bytes);
+  uint8_t *player = load_heat_resource(disc, "pl/pl00.dat", &player_bytes);
+  gh_bundle bundle, pl;
+  gh_bundle_entry md, tm;
+  C(!gh_bundle_open(room, room_bytes, &bundle) && !gh_bundle_open(player, player_bytes, &pl) &&
+    !gh_bundle_find(&pl, "MD", 0, &md) && !gh_bundle_find(&pl, "TM3", 0, &tm));
+  gh_heap *heap;
+  gh_room_pools pools = {0};
+  C(!gh_heap_create(32 * 1024 * 1024, &heap) &&
+    !gh_game_room_pools_initialize_002a5d80(&pools, &bundle, heap));
+  gh_boot_work work = {.room = 0x503};
+  uint8_t raw[GH_TITLE_PLAYER_BYTES] = {0};
+  gh_title_player_view actor;
+  C(!gh_title_player_construct_00107e40(raw, sizeof(raw), &actor));
+  /* The constructor supplies PL00 storage/VT; the live player creator supplies
+  * its object type before model binding and attached sound dispatch. */
+  memcpy(raw + 0x2fe, &(uint16_t){0x100}, 2);
+  gh_actor_model model = {0};
+  uint32_t fog = 0x123456;
+  int original = 0;
+  C(!gh_actor_model_bind_packet_inputs(&model, heap, &fog) &&
+    !gh_actor_model_initialize_00149738(&model, &actor, &work, &pools, &md, &tm, 0, 0,
+                                        GH_STATIC_BINARY32_REFERENCE, &original) &&
+    original && model.ready && model.native_identity == &model);
+  gh_se_mix mix;
+  gh_se_voice_engine *voices;
+  C(!gh_se_mix_boot_defaults_002c9e78(&mix, 0, GH_SE_DSP_NATIVE_LINEAR_REFERENCE) &&
+    !gh_se_voice_create(registry, output, &mix, &voices) &&
+    !gh_se_voice_bind_pitch_reference(voices, disc));
+  const unsigned rooms[] = {0x100, 0x104, 0x503};
+  static const struct {
+    unsigned program, slot, rate, finish;
+  } cues[] = {
+      {0x3d, 0x29, 22050, 0}, {0x11f, 0x91, 16000, 0}, {0x29, 0x1e, 16000, 1}, {0x12d, 0x9c, 22050, 1}};
+  for (unsigned r = 0; r < sizeof(rooms) / sizeof(*rooms); r++)
+    for (unsigned i = 0; i < sizeof(cues) / sizeof(*cues); i++) {
+      work.room = (int16_t)rooms[r];
+      memcpy(raw + 0x5f2, &(uint16_t){3}, 2);
+      memcpy(raw + 0x15f4, &(uint32_t){0}, 4);
+      raw[0x1684] = 1;
+      memcpy(raw + 0x2f4, &(uint32_t){cues[i].finish ? 0x10900u : 0}, 4);
+      uint32_t handle = 0;
+      C(!gh_se_voice_request_attached(voices, &model, &handle, &model, -1, 0, (int16_t)cues[i].program, 0,
+                                      0, attached_probe, NULL, NULL, NULL, &handle) &&
+        handle);
+      gh_se_voice_info info;
+      C(!gh_se_voice_query(voices, handle, &info) && info.pending && info.bank == 0 &&
+        info.program == (int)cues[i].program && info.sample_slot == cues[i].slot &&
+        info.rate == cues[i].rate);
+      C(!gh_se_voice_update(voices) && !gh_se_voice_query(voices, handle, &info) && info.native_voice &&
+        !info.pending);
+      C(!gh_se_voice_abort_attached_owner(voices, &model) && !model.sound_borrowers);
+    }
+  /* Compare the same descriptor with each part of the Heat proof missing.
+  * Pause the common listener before any alternate path can start playback. */
+  work.room = 0x503;
+  for (unsigned bad = 0; bad < 6; bad++) {
+    model.native_identity = &model;
+    memcpy(raw + 0x214, &(uint32_t){0x41d220}, 4);
+    memcpy(raw + 0x2fe, &(uint16_t){0x100}, 2);
+    memcpy(raw + 0x2f4, &(uint32_t){0x10900}, 4);
+    raw[0x1684] = 1;
+    if (bad == 1)
+      model.native_identity = NULL;
+    if (bad == 2)
+      memcpy(raw + 0x214, &(uint32_t){0x4479c8}, 4);
+    if (bad == 3)
+      raw[0x1684] = 0;
+    if (bad == 4)
+      memcpy(raw + 0x2f4, &(uint32_t){0x900}, 4);
+    if (bad == 5)
+      memcpy(raw + 0x2fe, &(uint16_t){0x200}, 2);
+    int pause = 0;
+    uint32_t handle = 0;
+    gh_voice_status result = gh_se_voice_request_attached(voices, &model, &handle, &model, -1, 0, 0x12d, 0,
+                                                          0, heat_listener, &pause, NULL, NULL, &handle);
+    if (bad == 1) {
+      C(result == GH_VOICE_ARGUMENT && !handle && !model.sound_borrowers);
+      continue;
+    }
+    C(!result && handle);
+    pause = 1;
+    C(gh_se_voice_update(voices) == GH_VOICE_UNSUPPORTED && gh_se_voice_frontier(voices) == 0x2cf058);
+    gh_se_attached_failure failure = {0};
+    gh_se_voice_last_attached_failure(voices, &failure);
+    C(failure.during_update && !failure.bank && failure.program == 0x12d &&
+      failure.combat_profile == (bad == 0));
+    gh_se_voice_info pending;
+    C(!gh_se_voice_query(voices, handle, &pending) && pending.pending && !pending.native_voice);
+    C(!gh_se_voice_abort_attached_owner(voices, &model) && !model.sound_borrowers);
+  }
+  memcpy(raw + 0x2fe, &(uint16_t){0x100}, 2);
+  gh_se_voice_destroy(voices);
+  C(!gh_actor_model_release(&model) && !gh_game_room_pools_release(&pools) && !gh_heap_used(heap) &&
+    !gh_heap_destroy(heap));
+  free(player);
+  free(room);
+  puts(
+      "PASS native PL00 Heat3D/11F and finish29/12D real CORE PCM across rooms, listener suspension and Heat identity checks");
+}
+
 static void check_devil_impact(gh_audio_registry *registry,gh_disc *disc,gh_audio_output *output)
 {
  gh_se_mix mix;
@@ -257,6 +386,7 @@ int main(int argc,char **argv){
  C(!gh_se_voice_query(engine,gate,&info)&&info.retiring&&!info.native_voice);
  puts("PASS actual R105 bank2 gate loop, original ADPCM markers and native SamplesPlayed");
  gh_se_voice_destroy(engine);
+ check_player_heat_mix(registry,disc,output);
  check_devil_impact(registry,disc,output);
  check_r102_pickup_de_fade(registry,disc,output);
  check_west_em00_recovery(registry,disc,output);
