@@ -22,6 +22,17 @@ class UnifiedBuildTests(unittest.TestCase):
             self.assertEqual(build.main(list(arguments)), 0)
         return [call.args[0] for call in run.call_args_list]
 
+    def test_early_module_cache_requires_focused_archived_run(self):
+        option = "--publish-modules-after-link"
+        base = ["--only", "native-tests", "--focus", "game-enemy-motion"]
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = ["--archive-report", str(Path(tmp) / "focused.json")]
+            self.assertNotIn(option, self.commands(base + archive)[0])
+            self.assertIn(option, self.commands(base + archive + [option])[0])
+            for args in (base, base[:2] + archive):
+                with self.assertRaises(SystemExit), patch("sys.stderr", io.StringIO()):
+                    build.main(args + [option])
+
     def test_all_uses_two_fixed_roots_and_identical_cache(self):
         commands = self.commands()
         root = build.work_root(PROJECT)

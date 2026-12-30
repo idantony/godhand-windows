@@ -10,10 +10,37 @@ python -B tools/build-project.py --only native-tests --jobs 3 --test-jobs 2 `
 ```
 
 `tools/build-native.py` accepts the same option directly. Keep the established
-`--scratch` path for that entry point. The switch requires 2–4 compiler jobs,
-`--keep-going`, `--private-independent-tests` and `--archive-report`. Focused
-runs, build-only runs, hardware audio, movie codecs and external WAV inputs
-are excluded. Executable reuse remains a separate opt-in.
+`--scratch` path for that entry point. The full suite uses 2–4 compiler
+jobs, `--keep-going`, `--private-independent-tests` and `--archive-report`.
+Focused runs use `--focus` with `--keep-going`, `--archive-report` and one
+test worker. Omit `--private-independent-tests` for that mode. Executable
+reuse remains a separate opt-in.
+
+## Share a compiled module with the Windows build
+
+A test may still be running when the Windows build needs the same object.
+On a focused run, opt in to early publication with a fresh report path.
+
+```powershell
+python -B tools/build-project.py --only native-tests --jobs 3 --test-jobs 1 `
+  --focus game-enemy-motion --focus game-enemy-first-damage `
+  --keep-going --pipeline-native-tests --publish-modules-after-link `
+  --archive-report E:/godhand_windows/.work/verification/focused-01.json
+```
+
+After the first verified test executable, the builder rechecks source and
+toolchain identity and compares each newly compiled production object with
+its recorded digest. It publishes those objects atomically in the shared
+cache. Test code and recording adapters stay private. A cache error can
+leave a verified subset available without issuing a readiness signal.
+
+A parallel launcher can wait for `module_cache_ready.status` to equal
+`ready` in this run's report before starting the main build on the same
+source snapshot. Different flags, including QA instrumentation, still
+produce different cache keys. If the signal is absent, wait for normal
+build completion. Use the final report status and individual test results
+for acceptance. The readiness event always records `tests_passed: false`
+because it certifies only the object cache.
 
 ## Execution order and evidence
 

@@ -114,6 +114,33 @@ def compilation_key(toolchain, recipe, source, hashes, includes, time_sensitive)
     return hashlib.sha256(encoded).hexdigest()
 
 
+def publish_module_candidates(cache, candidates, initial_inputs, current_inputs, current_cache):
+    """Publish compile artifacts, never test success. Caller holds build lock.
+
+    Recheck the authored inputs and exact cache/toolchain identity first. Each
+    output is read once by store(), compared with its compile-time digest, and
+    those same bytes are atomically published. Valid entries published before
+    a later cache failure remain usable, but no complete-ready signal is issued.
+    """
+    report = {'status': 'not-ready', 'published': [], 'tests_passed': False}
+    if not cache:
+        return report
+    try:
+        if current_inputs() != initial_inputs:
+            return report
+        checked = current_cache()
+        if not checked or checked.toolchain != cache.toolchain or checked.root != cache.root:
+            return report
+        for key, path, digest in candidates:
+            if not cache.store(key, path, expected_sha256=digest):
+                return report
+            report['published'].append(key)
+    except (OSError, ValueError):
+        return report  # Optional signal cannot replace the terminal build result.
+    report['status'] = 'ready'
+    return report
+
+
 class ObjectCache:
     def __init__(self, root, toolchain=None):
         self.root = root
@@ -150,21 +177,25 @@ class ObjectCache:
             return False
         return True
 
-    def store(self, key, output):
+    def store(self, key, output, *, expected_sha256=None):
         entry = self.entry(key)
         temporary = None
         try:
             entry.parent.mkdir(parents=True, exist_ok=True)
             data = output.read_bytes()
+            digest = hashlib.sha256(data).digest()
+            if expected_sha256 is not None and (not data or digest != expected_sha256):
+                return False
             with tempfile.NamedTemporaryFile(dir=entry.parent, delete=False) as stream:
                 temporary = Path(stream.name)
-                stream.write(hashlib.sha256(data).digest())
+                stream.write(digest)
                 stream.write(data)
             # Concurrent writers publish complete, independently verified objects.
             temporary.replace(entry)
+            return True
         except OSError:
             # Cache availability never controls compilation or linking.
-            pass
+            return False
         finally:
             if temporary is not None:
                 try:

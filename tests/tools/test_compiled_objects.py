@@ -1,16 +1,56 @@
 from pathlib import Path
 import sys
+import hashlib
+from unittest.mock import Mock
 import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from compiled_objects import ObjectCache, c_driver, compilation_key, module_warnings, project_inputs, toolchain_key
+from compiled_objects import ObjectCache, c_driver, compilation_key, module_warnings, project_inputs, toolchain_key, publish_module_candidates
 
 
 class CompiledObjectsTests(unittest.TestCase):
     def setUp(self):
         self.scratch = Path(__file__).resolve().parents[2] / ".work/tests/tools"
         self.scratch.mkdir(parents=True, exist_ok=True)
+
+    def test_early_publication_rechecks_inputs_toolchain_and_payload(self):
+        with tempfile.TemporaryDirectory(dir=self.scratch) as directory:
+            root = Path(directory)
+            cache = ObjectCache(root / 'cache', 'compiler')
+            obj = root / 'module.o';obj.write_bytes(b'production module')
+            digest = hashlib.sha256(obj.read_bytes()).digest()
+            candidate = [('a' * 64, obj, digest)]
+            inputs = {'a.c': 'source', 'a.h': 'header'}
+            current = Mock(return_value=inputs.copy())
+            tool = Mock(return_value=cache)
+            ready = publish_module_candidates(cache, candidate, inputs, current, tool)
+            self.assertEqual(ready, dict(status='ready', published=['a' * 64], tests_passed=False))
+            current.assert_called_once_with()
+            tool.assert_called_once_with()
+            restored = root / 'restore.o'
+            self.assertTrue(cache.restore('a' * 64, restored))
+            self.assertEqual(restored.read_bytes(), b'production module')
+            for key, changed, compiler in [('b', {'a.c': 'changed'}, cache),
+                                           ('c', inputs, ObjectCache(root / 'cache', 'other'))]:
+                denied = publish_module_candidates(cache, [(key * 64, obj, digest)], inputs,
+                    lambda: changed, lambda: compiler)
+                self.assertEqual(denied['status'], 'not-ready')
+                self.assertEqual(denied['published'], [])
+                self.assertFalse(cache.entry(key * 64).exists())
+            obj.write_bytes(b'changed object')
+            denied = publish_module_candidates(cache, [('d' * 64, obj, digest)], inputs,
+                lambda: inputs, lambda: cache)
+            self.assertEqual(denied['published'], [])
+            self.assertFalse(cache.entry('d' * 64).exists())
+
+    def test_early_publication_never_signals_cache_io_failure(self):
+        cache = Mock(root=Path('cache'), toolchain='compiler')
+        cache.store.return_value = False
+        denied = publish_module_candidates(cache, [('a' * 64, Path('module.o'), b'hash')],
+            {'source': 'hash'}, lambda: {'source': 'hash'}, lambda: cache)
+        self.assertEqual(denied, dict(status='not-ready', published=[], tests_passed=False))
+        cache.store.assert_called_once_with('a' * 64, Path('module.o'), expected_sha256=b'hash')
 
     def test_shadow_checks_for_damage_and_move(self):
         for name in ("game_enemy_damage", "game_enemy_move"):

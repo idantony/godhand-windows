@@ -36,6 +36,8 @@ def build_commands(args, project=None):
         verification.append("--private-independent-tests")
     if getattr(args, "pipeline_native_tests", False):
         verification.append("--pipeline-native-tests")
+    if getattr(args, "publish_modules_after_link", False):
+        verification.append("--publish-modules-after-link")
     if getattr(args, "precompile_focus_on_wait", False):
         verification.append("--precompile-focus-on-wait")
     for name in args.focus:
@@ -219,6 +221,8 @@ def main(argv=None):
                         help="run reviewed native tests privately after releasing the shared build lock")
     parser.add_argument("--pipeline-native-tests", action="store_true",
                         help="overlap serial tests with later links in focused or full non-device verification")
+    parser.add_argument("--publish-modules-after-link", action="store_true",
+                        help="share verified production objects while focused tests are still running")
     parser.add_argument("--precompile-focus-on-wait", action="store_true",
                         help="experimentally compile one split test object only on native writer contention")
     reuse = parser.add_mutually_exclusive_group()
@@ -241,6 +245,8 @@ def main(argv=None):
         parser.error("--test-jobs >1 requires full native verification with --keep-going")
     if args.focus and args.only != "native-tests":
         parser.error("--focus requires --only native-tests")
+    if args.publish_modules_after_link and (not args.focus or not args.archive_report):
+        parser.error("--publish-modules-after-link requires --focus and --archive-report")
     if args.precompile_focus_on_wait and not args.focus:
         parser.error("--precompile-focus-on-wait requires --only native-tests and --focus")
     if (args.reuse_test_executables or args.reuse_frozen_test_executables or args.no_test_executable_reuse) and args.only not in NATIVE_GROUPS:

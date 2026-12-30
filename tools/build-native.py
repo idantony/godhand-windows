@@ -18,7 +18,7 @@ from native_test_executables import NativeTestExecutables, dependencies
 from native_build_evidence import NativeBuildEvidence
 from compiler_response import write_response_file
 from windows_link_inputs import BuildDirectoryLock
-from compiled_objects import OBJECT_CACHE_DIRECTORY, ObjectCache, c_driver, module_warnings, project_inputs, source_hashes
+from compiled_objects import OBJECT_CACHE_DIRECTORY, ObjectCache, c_driver, module_warnings, project_inputs, source_hashes, publish_module_candidates
 
 from workspace_paths import (default_object_cache, native_build_report, overlaps_authored_tree,
                              retry_windows_file_operation,
@@ -637,6 +637,8 @@ def main():
                         help="Run reviewed tests from private archive copies after releasing the shared build lock")
     parser.add_argument("--pipeline-native-tests", action="store_true",
                         help="Overlap serial extra tests with later links under the shared writer lock")
+    parser.add_argument("--publish-modules-after-link", action="store_true",
+                        help="Opt in to a pending-test production-module cache signal after the first verified focused link")
     parser.add_argument("--precompile-focus-on-wait", action="store_true",
                         help="On writer contention, privately compile the largest focused split C test source")
     parser.add_argument("--hardware-audio", action="store_true", help="Run muted real-device voice, ADX, BGM and scene-flow checks")
@@ -661,6 +663,8 @@ def main():
     parser.add_argument("--archive-report", type=Path,
                         help="Also preserve report updates and the final result at a fresh experiment path")
     args = parser.parse_args()
+    if args.publish_modules_after_link and (not args.focus or args.no_object_cache or not args.archive_report or args.skip_tests):
+        parser.error("--publish-modules-after-link requires executed --focus tests, --archive-report and the object cache")
     candidates = [name for name in args.focus if name in SPLIT_TEST_SOURCES]
     if args.precompile_focus_on_wait and (not candidates or args.no_object_cache):
         parser.error("--precompile-focus-on-wait requires a split --focus test and the object cache")
@@ -725,6 +729,9 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     sealed_artifacts = None
     private_artifacts = []
     inputs_sealed = False
+    module_ready_requested = args.publish_modules_after_link
+    module_ready_checked = False
+    early_published_keys = set()
     compiler = args.compiler.resolve()
     wave_inputs = {"adx-reference": args.adx_reference_wave,
                    "event-adx-reference": args.event_adx_reference_wave}
@@ -770,7 +777,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             return precompile.restore(key, command)
 
     def run(label, command, *, test_object=None, split_key=None):
-        nonlocal last_report
+        nonlocal last_report, module_ready_checked
         started = time.monotonic()
         started_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
         plan = None
@@ -887,6 +894,25 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             if result.returncode and evidence:
                 step.update(evidence.failure(label, result.stdout))
             manifest["steps"].append(step)
+            if (module_ready_requested and cache and not module_ready_checked and result.returncode == 0 and
+                    step.get('compiled_executable')):
+                # All production compilers joined before this link. Test TU
+                # workers can still run, but never enter module_candidates.
+                module_ready_checked = True
+                ready = publish_module_candidates(cache, tuple(module_candidates), initial_sources,
+                    lambda: source_hashes(PROJECT, initial_sources),
+                    lambda: ObjectCache.for_build(cache_root, compiler, env))
+                early_published_keys.update(ready['published'])
+                manifest['module_cache_ready'] = {**ready, 'cache_path': str(cache_root),
+                    'link': label, 'toolchain': cache.toolchain,
+                    'inputs_sha256': hashlib.sha256(json.dumps(initial_sources,sort_keys=True,
+                        separators=(',', ':')).encode('utf-8')).hexdigest(),
+                    'scope': 'production module cache misses only'}
+                # Use the existing atomic report/archive path; no new signal
+                # directory or executable-success claim is introduced.
+                save_report()
+                if ready['status'] == 'ready':
+                    print('Production module cache ready (tests pending)', flush=True)
             if result.returncode:
                 manifest["status"] = "failed"
                 if terminal_failure and label.startswith("test-") and process_executed and module_candidates:
@@ -1630,7 +1656,8 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         except OSError:
             return
         for key, path, _ in module_candidates:
-            cache.store(key, path)
+            if key not in early_published_keys:
+                cache.store(key, path)
         manifest["failed_test_module_cache"] = dict(store_attempts=len(module_candidates), path=str(cache_root))
 
     def finish_build(status, artifacts=None, *, pending=False):
@@ -1653,7 +1680,11 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 raise SystemExit(str(error))
         if cache and not inputs_sealed:
             for key, target in cache_writes:
-                cache.store(key, target)
+                # Source/toolchain/bytes were checked at early publication.
+                # Keep all final source, EXE and artifact checks below intact;
+                # rewriting the same immutable cache payload adds no evidence.
+                if key not in early_published_keys:
+                    cache.store(key, target)
             manifest["object_cache"] = {
                 "path": str(cache_root), "hits": sum("object_cache" in step for step in manifest["steps"]),
                 "compiled": len(cache_writes),
