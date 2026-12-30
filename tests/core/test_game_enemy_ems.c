@@ -1,3 +1,4 @@
+#include "approach_sample_fixture.h"
 #include "r100_live_tasks.h"
 #include "bgm_requests.h"
 #include "game_effect_release.h"
@@ -1457,6 +1458,8 @@ int main(int argc,char **argv)
             memcpy(p+0x2f4,&calls[i].state,4);
             memcpy(p+0x618,&(float){56},4);memcpy(p+0x16c0,&(float){1},4);
             memcpy(p+0x16d8,&(uint32_t){0},4);
+            if (calls[i].pc == 0x213710)
+              CHECK(sample_approach_before_choice(motion));
             gh_enemy202_move move={.stage=10,.pending_ai_pc=calls[i].pc,.substate67_stage=calls[i].stage};
             uint8_t before[GH_EM202_BYTES];memcpy(before,p,sizeof(before));
             gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime(&actor->timers);

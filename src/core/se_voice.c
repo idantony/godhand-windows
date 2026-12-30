@@ -5,6 +5,7 @@
 #include "game_enemy_r101_md3_square_death.h"
 #include "game_enemy_placement_flags.h"
 #include "game_enemy_wait_choice.h"
+#include "game_enemy_destination.h"
 /* Recovered MC origin SE slice; upstream eaae18d0dfab1f9a0df276ae5ca1581ad326faf3
  * MIT LICENSE.upstream. Actual ELF and user's snddrv.irx evidence:
  * analysis/se-voice-semantics.json. Native DSP adaptation is explicit. */
@@ -234,7 +235,7 @@ struct voice {
  const uint8_t *finite_resource,*finite_sample,*finite_sample_tail;
  gh_object_source_witness finite_source;
  uint8_t finite_source_known;
- uint8_t registered_wait_direct;
+ uint8_t registered_local_direct;
  uint8_t r301_step_detached;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_em0a_strike,sequence_em0a_recovery,sequence_local_slide;
@@ -6753,10 +6754,9 @@ static int r700_native15_voice(const struct voice *v, const gh_sequence_sound_pr
 
 #include "se_voice_r104_air.inc"
 
-/* 23C5F4/23D3E4 ->2744E0: certify the synchronous native producer,
- * not a room, stamp, or a claimed local program. The finite certificate
- * below retains the source epoch after the chooser advances the actor. */
-static int registered_wait_direct_birth(const struct voice *v)
+/* 23C5F4/23D3E4 and 213710 issue local speech synchronously. Retain
+ * the source epoch after the chooser advances the actor. */
+static int registered_local_direct_birth(const struct voice *v)
 {
   const gh_actor_model *model = v ? v->model : NULL;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
@@ -6765,8 +6765,8 @@ static int registered_wait_direct_birth(const struct voice *v)
   const gh_motion_sound_request *q = s ? &s->reaction_sound : NULL;
   if (!s || !m || !q || !v->source_owner || !v->direct_request || v->part_index != -1 || v->variants ||
       v->requested_bank <= 0 || v->requested_bank != v->info.bank ||
-      v->requested_program != v->info.program || v->request_key != q || s->substate67_stage != 109 ||
-      (s->pending_ai_pc != 0x23b968 && s->pending_ai_pc != 0x23c620) || s->runtime.entry != e ||
+      v->requested_program != v->info.program || v->request_key != q ||
+      s->runtime.entry != e ||
       s->runtime.motion != m || !s->enemy || e != &s->enemy->entry ||
       s->runtime.timers != &s->enemy->timers || model != &e->initialize.model.model ||
       !gh_enemy_entry_model_has_registered_resource(model) || model->native_identity != model ||
@@ -6775,15 +6775,19 @@ static int registered_wait_direct_birth(const struct voice *v)
       q->program != v->requested_program || q->other_actor || q->part || q->argument7 || q->argument8 ||
       q->sequence_owner || q->sequence_record_index || q->sequence_surface ||
       memcmp(q->sequence_record, (const uint8_t[12]){0}, 12) ||
-      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->blend_frames != 10 ||
-      model->root.size <= 0x17c3 || model->root.bytes[0x17c3] > 1 ||
-      m->flags != 2u * model->root.bytes[0x17c3])
+      model->root.size <= 0x17c3 || model->root.bytes[0x17c3] > 1)
     return 0;
   const uint8_t *actor = model->root.bytes;
   /* Both published IDs belong to this registration, even on a
   * resumed direct call after C1. The current dependency may change. */
   if (h(actor + 0x640) != e->request.entry_number || actor[0x1651] != e->request.entry_number ||
       actor[0x1650] != e->request.appearance)
+    return 0;
+  if (s->pending_ai_pc == 0x213710)
+    return gh_enemy_approach_sound_request(model, q);
+  if (s->substate67_stage != 109 || (s->pending_ai_pc != 0x23b968 && s->pending_ai_pc != 0x23c620) ||
+      !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) || m->blend_frames != 10 ||
+      m->flags != 2u * actor[0x17c3])
     return 0;
   const unsigned cue = (uint16_t)((uint16_t)q->program - (uint16_t)w(actor + 0x424));
   const gh_enemy_wait_lines set =
@@ -6795,7 +6799,7 @@ static int registered_wait_direct_birth(const struct voice *v)
 }
 /* SES local PCM: authored sample slot/offset and pitch remain data. The
  * registered bank and exact descriptor/sample are captured, not guessed. */
-static int registered_wait_direct_parameters(const gh_se_voice_engine *s, const struct voice *v,
+static int registered_local_direct_parameters(const gh_se_voice_engine *s, const struct voice *v,
                                              gh_sound_span *sample, gh_sound_span *tail)
 {
   const uint8_t *d = v->descriptor;
@@ -6851,8 +6855,8 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   if (!origin && v->issued_sequence_rule && !v->r301_step_detached)
     return v->issued_sequence_rule(v, NULL, NULL) &&
            finite_sequence_pcm(s, v, sample, tail, NULL, v->issued_sequence_rule, NULL);
-  if (!origin && v->registered_wait_direct)
-    return registered_wait_direct_parameters(s,v,sample,tail);
+  if (!origin && v->registered_local_direct)
+    return registered_local_direct_parameters(s,v,sample,tail);
   if(r104_air_voice(v,origin,NULL))
     return finite_sequence_pcm(s,v,sample,tail,origin,r104_air_voice,issued);
   if (v->registered_r602_hurt || r602_hurt_profile(v, v->info.bank, v->info.program, v->descriptor, NULL))
@@ -7707,12 +7711,12 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
  FINITE_STAGE(4);
  if(!finite_voice_owner(s,v,resource,bytes))return;
  FINITE_STAGE(5);
- /* Direct recovery voices share the local PCM layout. Some banks
+ /* Recovery and approach voices share the local PCM layout. Some banks
   * use another envelope, so retain their existing specialized proof.
   * Capture only the layout that actually certified this voice. */
  finite_sequence_rule issued=NULL;
- if (!origin && registered_wait_direct_birth(v) && registered_wait_direct_parameters(s, v, &sample, &tail))
-   v->registered_wait_direct = 1;
+ if (!origin && registered_local_direct_birth(v) && registered_local_direct_parameters(s, v, &sample, &tail))
+   v->registered_local_direct = 1;
  else if (!finite_voice_parameters(s, v, &sample, &tail, origin,&issued))
    return;
  FINITE_STAGE(6);

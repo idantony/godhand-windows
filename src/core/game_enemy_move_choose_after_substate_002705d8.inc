@@ -874,7 +874,16 @@ static int issued_melee_end_0021f8b8(const gh_enemy202_move *s, const uint8_t *p
 
 static gh_actor_motion_status choose_action_00270668(gh_enemy202_move *, uint8_t *);
 
-typedef enum { RETURN_OTHER, RETURN_ENDED, RETURN_WALK, RETURN_CHASE_END, RETURN_CHASE_FAR, RETURN_CHASE_ATTACK, RETURN_GRAB_MISS } enemy_choice_source;
+typedef enum {
+  RETURN_OTHER,
+  RETURN_ENDED,
+  RETURN_WALK,
+  RETURN_APPROACH,
+  RETURN_CHASE_END,
+  RETURN_CHASE_FAR,
+  RETURN_CHASE_ATTACK,
+  RETURN_GRAB_MISS
+} enemy_choice_source;
 
 /* 214184 and 2141EC observe the same issued MOT/SEQ. A completed stride
  * may already have selected another action before translation. Reconstruct
@@ -970,7 +979,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
         gh_enemy205_is_r204_entry(&enemy->entry.request,work->room);
     /* The original producer has checked the issuing directory and phase.
      * Its completed sample is checked before any selector side effects. */
-    if (source == RETURN_ENDED || source == RETURN_WALK)
+    if (source == RETURN_ENDED || source == RETURN_WALK || source == RETURN_APPROACH)
       return choose_action_00270668(s, p);
     if (source == RETURN_CHASE_END || source == RETURN_CHASE_FAR) {
       if (!issued_chase_sample(s, p, source))

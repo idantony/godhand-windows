@@ -1,3 +1,4 @@
+#include "approach_sample_fixture.h"
 /* Both deferred actors keep EM04 MD0 and use 227 after the exchange.
  * Replay the completed leader and the partner's interrupted C1. */
 typedef struct {gh_enemy_entry *entry;unsigned count;} balcony_partner_probe;
@@ -141,6 +142,8 @@ static int balcony_partner(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+0xc0),
     word(r+0xc4),0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
  p[0x2f6]=1;
+ /* Keep the sampled approach that delivered control to 213E48. */
+ CHECK(sample_approach_before_choice(m));
  /* 213E48 is reachable even if 213C74 did not reset action 10600. */
  gh_enemy202_move chase={.stage=10,.pending_ai_pc=0x213710,.substate67_stage=79};
  /* Reject the changed sequence at the producer, before 213E48 can

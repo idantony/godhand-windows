@@ -2,6 +2,8 @@
 #define GH_GAME_ENEMY_DESTINATION_H
 #include "../assets/elf_file_span.h"
 #include "game_actor_motion.h"
+#include "game_init.h"
+#include <string.h>
 
 typedef struct {
   unsigned motion, sequence;
@@ -227,6 +229,65 @@ static inline gh_actor_motion_status gh_enemy_approach_00213768(const void *elf,
   *out = plan;
   return GH_ACTOR_MOTION_OK;
 }
+
+/* 213C20 overrides the rank/heat distance for two dependencies. */
+static inline float gh_enemy_approach_limit(unsigned dep, float turn, float ordinary)
+{
+  if (dep == 0x264)
+    return turn < 0x1.657184p-2f ? 9.0f : 1.0f; /* EE 3EB2B8C2 */
+  return dep == 0x265 ? 1.0f : ordinary;
+}
+
+/* 213D34 falls through to 213DA4. Both read and write the SAME +5F4.
+ * A paused sound resumes after its draw and before the following tick. */
+enum {
+  GH_APPROACH_SELECT = 79,
+  GH_APPROACH_TICK6 = 84,
+  GH_APPROACH_PLAY6,
+  GH_APPROACH_TICK10,
+  GH_APPROACH_PLAY10
+};
+
+static inline uint8_t gh_enemy_approach_first_tick(unsigned dep)
+{
+  if ((dep >= 0x20f && dep <= 0x211) || dep == 0x226 || (dep >= 0x270 && dep <= 0x274))
+    return GH_APPROACH_TICK6;
+  return dep >= 0x220 && dep <= 0x222 ? GH_APPROACH_TICK10 : GH_APPROACH_SELECT;
+}
+
+typedef gh_actor_motion_status (*gh_approach_cue_fn)(void *, unsigned);
+static inline gh_actor_motion_status gh_enemy_approach_voices_00213d34(gh_game_mt *random, uint8_t *timer,
+                                                                       uint8_t *stage,
+                                                                       gh_approach_cue_fn play,
+                                                                       void *context)
+{
+  while (*stage >= GH_APPROACH_TICK6 && *stage <= GH_APPROACH_PLAY10) {
+    const int six = *stage <= GH_APPROACH_PLAY6;
+    uint32_t value;
+    memcpy(&value, timer, sizeof(value));
+    if (*stage == GH_APPROACH_TICK6 || *stage == GH_APPROACH_TICK10) {
+      if (value) {
+        --value;
+      } else {
+        uint32_t draw;
+        if (gh_game_mt_next_0030f348(random, &draw))
+          return GH_ACTOR_MOTION_UNSUPPORTED;
+        value = 120 + draw % 60;
+        ++*stage;
+      }
+      memcpy(timer, &value, sizeof(value));
+    }
+    if (*stage == GH_APPROACH_PLAY6 || *stage == GH_APPROACH_PLAY10) {
+      gh_actor_motion_status status = play(context, six ? 6 : 10);
+      if (status)
+        return status;
+    }
+    *stage = six ? GH_APPROACH_TICK10 : GH_APPROACH_SELECT;
+  }
+  return GH_ACTOR_MOTION_OK;
+}
+
+int gh_enemy_approach_sound_request(const gh_actor_model *, const gh_motion_sound_request *);
 
 /* 213C90 runs after the near selection, only when +5F0 was already zero. */
 static inline int gh_enemy_approach_timeout_00213c90(unsigned dep)

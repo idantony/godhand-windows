@@ -1,3 +1,4 @@
+#include "approach_sample_fixture.h"
 /* Same completed original C1 as the live REL2288 destination actor's idle.
  * Existing MD0 vectors cover the common arithmetic; here exercise its MD1
  * owner, far/clock paths, full MT and strict resource/call negatives. */
@@ -226,7 +227,11 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
    /* Exactly at 12 units use the common choice, not the >144 far helper.
     * A positive destination timer must select 1300 with no further draw. */
    word_at(raw+0x618,0x43100000);word_at(raw+0x16c0,0x3f800000);
+   /* A bind alone cannot stand in for the step at 213B48. */
    move.substate67_stage=79;
+   C(gh_enemy202_move_00208be0(&move, enemy, player, elf, elf_bytes) && move.frontier == 0x157c18 &&
+     read_word(raw + 0x2f4) == 0x10600 && !memcmp(&next, &enemy->entry.b.init->random, sizeof(next)));
+   C(sample_approach_before_choice(&enemy->motion.motion));
    (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes);
    C(move.frontier!=0x262aa8&&read_word(raw+0x2f4)==0x1300&&
      !memcmp(&next,&enemy->entry.b.init->random,sizeof(next)));

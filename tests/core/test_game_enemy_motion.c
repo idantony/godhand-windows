@@ -2528,8 +2528,62 @@ static void check_pending_choice(uint8_t *elf, size_t n)
 
 /* Check one copy of each original load pair. The MIPS words are an
  * independent test oracle, never part of the native dispatcher. */
+typedef struct {
+  uint32_t *timer;
+  unsigned cue, calls;
+} approach_audio;
+
+static gh_actor_motion_status pause_approach_cue(void *context, unsigned cue)
+{
+  approach_audio *audio = context;
+  C(*audio->timer >= 120 && *audio->timer < 180 && cue == audio->cue);
+  return ++audio->calls == 1 ? GH_ACTOR_MOTION_BUSY : GH_ACTOR_MOTION_OK;
+}
+
+static void check_approach_clock(void)
+{
+  static const struct {
+    unsigned dep, initial, cue, left;
+  } cases[] = {{0x20f, 0, 6, 1},  {0x226, 1, 10, 0}, {0x211, 2, 0, 0}, {0x210, 3, 0, 1},
+               {0x270, 1, 10, 0}, {0x274, 0, 6, 1},  {0x220, 1, 0, 0}, {0x222, 0, 10, 0},
+               {0x20e, 3, 0, 3},  {0x212, 1, 0, 1},  {0x223, 3, 0, 3}, {0x275, 0, 0, 0}};
+  for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    gh_game_mt stream;
+    gh_game_mt_seed_0030f2b0(&stream, 123 + i);
+    gh_game_mt expected = stream;
+    uint8_t stage = gh_enemy_approach_first_tick(cases[i].dep);
+    uint32_t timer = cases[i].initial, after = cases[i].left;
+    approach_audio audio = {&timer, cases[i].cue, 0};
+    if (audio.cue) {
+      uint32_t draw;
+      C(!gh_game_mt_next_0030f348(&expected, &draw));
+      C(gh_enemy_approach_voices_00213d34(&stream, (uint8_t *)&timer, &stage, pause_approach_cue, &audio) ==
+        GH_ACTOR_MOTION_BUSY);
+      C(stage == (audio.cue == 6 ? GH_APPROACH_PLAY6 : GH_APPROACH_PLAY10) && timer == 120 + draw % 60 &&
+        !memcmp(&stream, &expected, sizeof(stream)));
+      after = timer - cases[i].left;
+    }
+    C(!gh_enemy_approach_voices_00213d34(&stream, (uint8_t *)&timer, &stage, pause_approach_cue, &audio));
+    C(timer == after && stage == GH_APPROACH_SELECT && audio.calls == (audio.cue ? 2u : 0u) &&
+      !memcmp(&stream, &expected, sizeof(stream)));
+  }
+  gh_game_mt invalid = {.index = 626};
+  uint8_t stage = GH_APPROACH_TICK6;
+  uint32_t timer = 1;
+  C(gh_enemy_approach_voices_00213d34(&invalid, (uint8_t *)&timer, &stage, pause_approach_cue, NULL) ==
+        GH_ACTOR_MOTION_UNSUPPORTED &&
+    !timer && stage == GH_APPROACH_TICK10);
+  const uint32_t cut = 0x3eb2b8c2;
+  float limit;
+  memcpy(&limit, &cut, sizeof(limit));
+  C(gh_enemy_approach_limit(0x264, limit, 49) == 1 &&
+    gh_enemy_approach_limit(0x264, nextafterf(limit, 0), 49) == 9 &&
+    gh_enemy_approach_limit(0x265, 0, 49) == 1 && gh_enemy_approach_limit(0x266, 0, 49) == 49);
+}
+
 static void check_approach_switch(uint8_t *elf, size_t size)
 {
+  check_approach_clock();
   const uint8_t *table = gh_elf_file_span(elf, size, 0x435500, 125 * 4);
   C(table);
   unsigned seen[125], count = 0, pure = 0;

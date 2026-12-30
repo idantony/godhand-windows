@@ -11087,6 +11087,68 @@ static int approach_clip(const gh_enemy202_move *s, const uint8_t *p, gh_enemy_a
           (plan.choose_sequence && !hand && m->sequence_offset == word(r + row + 8)));
 }
 
+/* 213C74, 213D9C/213E0C and 213E48/58 use one animation sample.
+ * Check the advancing endpoint as well as the observed interval flags.
+ * Looping strides reach these calls before their animation ends. */
+static int approach_sample(const gh_actor_motion *m, const uint8_t *p)
+{
+  int ended;
+  return gh_actor_motion_completed_sample(m, &ended) && completed_interval_track(m, p, NULL, 0);
+}
+
+/* Synchronous direct local voice. Entry precedes the new bind. A later
+ * line needs the sampled approach, even when the near chooser wrote idle. */
+int gh_enemy_approach_sound_request(const gh_actor_model *model, const gh_motion_sound_request *q)
+{
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_enemy202_move *s = e ? e->reaction_move : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!s || !m || s->pending_ai_pc != 0x213710 || q != &s->reaction_sound || q->bank != 1 ||
+      s->runtime.entry != e || s->runtime.motion != m || !s->enemy || e != &s->enemy->entry ||
+      s->runtime.timers != &s->enemy->timers || m->b.model != model || q->model != model ||
+      q->actor != &e->object.view || !gh_enemy_actor_active(e) || gh_own_motion_actor(&m->b) != s->enemy)
+    return 0;
+  const uint8_t *p = e->object.view.bytes;
+  gh_enemy_approach_plan plan;
+  unsigned hand;
+  const unsigned dep = word(p + 0x564);
+  if (gh_enemy_approach_00213768(s->elf, s->elf_bytes, dep, word(p + 0x16d4), &plan) ||
+      !approach_equipment(s, p, &hand) || !approach_clip(s, p, plan, hand))
+    return 0;
+  const unsigned cue = (uint16_t)((uint16_t)q->program - (uint16_t)word(p + 0x424));
+  if (s->substate67_stage == 82)
+    return plan.cue && cue == plan.cue;
+  const uint8_t first = gh_enemy_approach_first_tick(dep);
+  const unsigned timer = word(p + 0x5f4);
+  return ((s->substate67_stage == GH_APPROACH_PLAY6 && first == GH_APPROACH_TICK6 && cue == 6) ||
+          (s->substate67_stage == GH_APPROACH_PLAY10 && first != GH_APPROACH_SELECT && cue == 10)) &&
+         timer >= 120 && timer < 180 && approach_sample(m, p);
+}
+
+/* Cue zero is the lighter's fixed room effect at 213AB0. */
+static gh_actor_motion_status approach_sound(void *context, unsigned cue)
+{
+  gh_enemy202_move *s = context;
+  gh_enemy_actor *enemy = s->enemy;
+  gh_actor_motion *m = s->runtime.motion;
+  const gh_title_player_view *actor = &enemy->entry.object.view;
+  if (!m->b.sound)
+    return stop(s, 0x2cba48, GH_ACTOR_MOTION_UNSUPPORTED);
+  const gh_enemy202_move *previous = enemy->entry.reaction_move;
+  if (previous && previous != s)
+    return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
+  s->reaction_sound =
+      (gh_motion_sound_request){.model = m->b.model,
+                                .actor = actor,
+                                .bank = cue ? 1 : 2,
+                                .program = cue ? (int16_t)(word(actor->bytes + 0x424) + cue) : 0x64};
+  enemy->entry.reaction_move = s;
+  uint32_t handle, pc = 0;
+  gh_actor_motion_status status = m->b.sound(m->b.sound_context, &s->reaction_sound, &handle, &pc);
+  enemy->entry.reaction_move = previous;
+  return status ? stop(s, pc ? pc : 0x2cba48, status) : GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uint8_t *p)
 {
     if(invalid_registered_motion_witness(s))return stop(s,0x213710,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -11110,7 +11172,11 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
       return stop(s, 0x213768, rc);
     /* A multipart boss must still own its scale and authored predecessor.
      * Registration alone cannot prove that its linked parts completed. */
-    if (gh_late_boss_placement(&enemy->entry.request, work->room) && !late_boss_approach_owner(s, p))
+    const gh_late_boss *boss = gh_late_boss_placement(&enemy->entry.request, work->room);
+    if (boss &&
+        (boss->dependency == 0x256 || boss->dependency == 0x260 || boss->dependency == 0x264 ||
+         boss->dependency == 0x275 || boss->dependency == 0x276 || boss->dependency == 0x279) &&
+        !late_boss_approach_owner(s, p))
       return stop(s, 0x213710, GH_ACTOR_MOTION_UNSUPPORTED);
     if (!approach_clip(s, p, plan, hand))
       return stop(s, enemy->timers.room_weapon_handle ? 0x213a58 : 0x213710, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -11127,21 +11193,11 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
      * follows it. Retain each boundary if either sound has to retry. */
     while (s->substate67_stage == 82 || s->substate67_stage == 83) {
       const int voice = s->substate67_stage == 82;
-      if (!motion->b.sound || (voice ? !plan.cue : !lighter))
+      if (voice ? !plan.cue : !lighter)
         return stop(s, 0x2cba48, GH_ACTOR_MOTION_UNSUPPORTED);
-      const gh_enemy202_move *previous = enemy->entry.reaction_move;
-      if (previous && previous != s)
-        return stop(s, 0x2cba48, GH_ACTOR_MOTION_BUSY);
-      s->reaction_sound = (gh_motion_sound_request){
-          .model = motion->b.model, .actor = actor, .bank = voice ? 1 : 2,
-          .program = voice ? (int16_t)(word(p + 0x424) + plan.cue) : 0x64};
-      enemy->entry.reaction_move = s;
-      uint32_t handle;
-      gh_actor_motion_status status =
-          motion->b.sound(motion->b.sound_context, &s->reaction_sound, &handle, &pc);
-      enemy->entry.reaction_move = previous;
-      if (status)
-        return stop(s, pc ? pc : 0x2cba48, status);
+      rc = approach_sound(s, voice ? plan.cue : 0);
+      if (rc)
+        return rc;
       s->substate67_stage = voice && lighter ? 83 : 72;
     }
     if(s->substate67_stage==72){
@@ -11220,31 +11276,53 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
     }
     if (gh_player_root_step(actor, work, &s->substate67_stage, 76, 77, 78, &pc))
       return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
+    /* Revalidate after the synchronous step or a suspended callback.
+     * The near chooser may publish a new action before the second call.
+     * It does not replace the sampled MOT/SEQ or its original mirror. */
+    if ((s->substate67_stage == 78 || s->substate67_stage == GH_APPROACH_SELECT ||
+         (s->substate67_stage >= GH_APPROACH_TICK6 && s->substate67_stage <= GH_APPROACH_PLAY10)) &&
+        (!approach_clip(s, p, plan, hand) || !approach_sample(motion, p)))
+      return stop(s, 0x157c18, GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->substate67_stage==78){
         const unsigned heat=heat_category(s);
         if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(distance<substate6_limit_squared(word(p+0x16d8),heat)){
-            gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
-            if(status)return status;
+        const float limit = gh_enemy_approach_limit(word(p + 0x564), number(word(p + 0x75c)),
+                                                    substate6_limit_squared(word(p + 0x16d8), heat));
+        if (distance < limit) {
+          gh_actor_motion_status status = choose_after_motion_002705d8(s, p, RETURN_APPROACH);
+          if (status)
+            return status;
         }
         const uint32_t remaining=word(p+0x5f0);
         if(remaining)put(p+0x5f0,remaining-1);
         else if (gh_enemy_approach_timeout_00213c90(word(p + 0x564)))
           enemy_decision(p, 0, 0x66, 0);
-        s->substate67_stage=79;
+        s->substate67_stage = gh_enemy_approach_first_tick(word(p + 0x564));
     }
-    if(s->substate67_stage==79){
-        const uint8_t *manager=enemy->entry.b.init->enemies;
-        if((int16_t)half(s->player->bytes+0x54a)<=0||manager[0x5b5]||manager[0x53c]){
-            gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
-            if(status)return status;
-            s->substate67_stage=5;
-        }else{
-            int chosen;
-            gh_actor_motion_status status=attack_choice_00262aa8(s,p,&chosen);
-            if(status)return status;
-            s->substate67_stage=chosen?5:80;
-        }
+    if (s->substate67_stage >= GH_APPROACH_TICK6 && s->substate67_stage <= GH_APPROACH_PLAY10) {
+      rc = gh_enemy_approach_voices_00213d34(&enemy->entry.b.init->random, p + 0x5f4, &s->substate67_stage,
+                                             approach_sound, s);
+      if (rc)
+        return s->substate67_stage == GH_APPROACH_TICK6 || s->substate67_stage == GH_APPROACH_TICK10
+                   ? stop(s, 0x31cfe0, rc)
+                   : rc;
+    }
+    if (s->substate67_stage == GH_APPROACH_SELECT) {
+      const uint8_t *manager = enemy->entry.b.init->enemies;
+      if ((int16_t)half(s->player->bytes + 0x54a) <= 0 || manager[0x5b5] || manager[0x53c]) {
+        gh_actor_motion_status status = choose_after_motion_002705d8(s, p, RETURN_APPROACH);
+        if (status)
+          return status;
+        s->substate67_stage = 5;
+      } else {
+        int chosen = 0;
+        if (!isfinite(number(word(p + 0x760))))
+          return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
+        gh_actor_motion_status status = attack_choice_common(s, p, number(word(p + 0x618)), &chosen);
+        if (status)
+          return status;
+        s->substate67_stage = chosen ? 5 : 80;
+      }
     }
     if(s->substate67_stage==80){
         int selected;

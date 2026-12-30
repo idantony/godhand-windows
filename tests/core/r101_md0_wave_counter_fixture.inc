@@ -1,3 +1,33 @@
+#include "game_enemy_destination.h"
+typedef struct {
+  gh_actor_model *model;
+  unsigned direct, sequence;
+  int program;
+} approach_timed_probe;
+static gh_actor_motion_status approach_timed_hook(void *context, const gh_motion_sound_request *q,
+                                                  uint32_t *handle, uint32_t *pc)
+{
+  approach_timed_probe *probe = context;
+  *handle = 0;
+  if (q->sequence_owner) {
+    probe->sequence++;
+    *pc = 0;
+    return GH_ACTOR_MOTION_OK;
+  }
+  C(q->model == probe->model && gh_enemy_approach_sound_request(probe->model, q));
+  gh_motion_sound_request copied = *q;
+  C(!gh_enemy_approach_sound_request(probe->model, &copied));
+  const int16_t program = q->program;
+  C(program == probe->program && q->bank == 1 && q->actor == &probe->model->enemy_entry->object.view);
+  probe->direct++;
+  if (probe->direct == 1) {
+    *pc = 0;
+    return GH_ACTOR_MOTION_OK;
+  }
+  *pc = 0x2cba48;
+  return GH_ACTOR_MOTION_UNSUPPORTED;
+}
+
 static void check_street_em27_return(gh_enemy_actor *enemy,const gh_actor_motion_bindings *mb,
  gh_title_player_view *player,const uint8_t *elf,size_t elf_bytes,unsigned mirror)
 {
@@ -1552,6 +1582,85 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
  gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
  publish_em27_strike(enemy,actor,NULL,&player,elf,elf_bytes,12,give,&take,matrices,&lb,pause);
  enemy->hitareas.units[0]=take;
+ /* Real registered20F approach: the original plan selects its own
+  * MOT/SEQ, production157C18 samples it, then213D34 issues the timed cue.
+  * The hook suspends the actual request, not a constructed sound proof. */
+ {
+   uint8_t *snapshot = malloc(actor->view.size), *part_snapshot = malloc(live.model->part_count * 0x220);
+   C(snapshot && part_snapshot);
+   memcpy(snapshot, p, actor->view.size);
+   const gh_actor_motion restore = *m;
+   const gh_game_mt random = init->random;
+   const turn_release_probe restore_release = release;
+   for (unsigned j = 0; j < live.model->part_count; ++j)
+     memcpy(part_snapshot + j * 0x220, live.model->parts[j].bytes, 0x220);
+   put(p + 0x2f4, 0x600);
+   p[0x17c3] = 0;
+   put(p + 0x5f4, 0);
+   put(p + 0x5f0, 90);
+   put(p + 0x618, 0x42c80000);
+   put(p + 0x5a8, 0x3f800000);
+   put(p + 0x738, 0);
+   put(p + 0x16d0, 0x04200002);
+   put(p + 0x16d4, 0x08000000);
+   memcpy(p + 0x16a0, player.alias_f0, 12);
+   gh_enemy_approach_plan plan;
+   C(!gh_enemy_approach_00213768(elf, elf_bytes, 0x20f, word(p + 0x16d4), &plan) && !plan.choose_sequence &&
+     plan.row + 8 <= r.file_extent);
+   approach_timed_probe probe = {.model = live.model, .program = (int16_t)(word(p + 0x424) + 6)};
+   gh_actor_motion_bindings binding = mb;
+   binding.sound = approach_timed_hook;
+   binding.sound_context = &probe;
+   *m = (gh_actor_motion){.b = binding, .bound = 1, .complete = 1};
+   live.model->motion_owner = m;
+   const float *saved_rate = enemy->b.canonical_rate;
+   enemy->b.canonical_rate = NULL;
+   gh_enemy202_move timed = {.stage = 10, .pending_ai_pc = 0x213710};
+   const int entering = gh_enemy202_move_00208be0(&timed, enemy, &player, elf, elf_bytes);
+   if (timed.frontier != 0x157c18 || probe.direct != 1)
+     fprintf(stderr, "APPROACH entering%d pc%X stage%u direct%u active%d hp%X flags%X row%X\n", entering,
+             timed.frontier, timed.substate67_stage, probe.direct, gh_enemy_actor_active(&enemy->entry),
+             word(p + 0x548), word(p + 0x1644), plan.row);
+   C(entering && timed.frontier == 0x157c18 && timed.substate67_stage == 75 && probe.direct == 1 &&
+     m->motion.offset == word(r.bytes + plan.row) && m->sequence_offset == word(r.bytes + plan.row + 4) &&
+     word(p + 0x5f4) >= 120 && word(p + 0x5f4) < 180);
+   const float running = 1;
+   enemy->b.canonical_rate = &running;
+   put(p + 0x5f4, 0);
+   const int rc = gh_enemy202_move_00208be0(&timed, enemy, &player, elf, elf_bytes);
+   if (timed.frontier != 0x2cba48 || probe.direct != 2)
+     fprintf(stderr, "MD3_TIMED status%d pc%X stage%u timer%u dep%X row%X active%u\n", rc, timed.frontier,
+             timed.substate67_stage, word(p + 0x5f4), word(p + 0x564), plan.row,
+             gh_enemy_actor_active(&enemy->entry));
+   C(rc && timed.frontier == 0x2cba48 && probe.direct == 2 && word(p + 0x5f4) >= 120 &&
+     word(p + 0x5f4) < 180);
+   const gh_game_mt issued_mt = init->random;
+   const gh_actor_motion issued = *m;
+   uint8_t *paused = malloc(actor->view.size);
+   C(paused);
+   memcpy(paused, p, actor->view.size);
+   const unsigned sequence_calls = probe.sequence;
+   C(gh_enemy202_move_00208be0(&timed, enemy, &player, elf, elf_bytes) && timed.frontier == 0x2cba48 &&
+     probe.direct == 3 && probe.sequence == sequence_calls && !memcmp(paused, p, actor->view.size) &&
+     !memcmp(&issued, m, sizeof(issued)) && !memcmp(&issued_mt, &init->random, sizeof(issued_mt)));
+   gh_enemy202_move bad = timed;
+   probe.direct = 0;
+   ++m->original_call.candidate_offset;
+   C(gh_enemy202_move_00208be0(&bad, enemy, &player, elf, elf_bytes) && bad.frontier == 0x213710 &&
+     !probe.direct && !memcmp(paused, p, actor->view.size) &&
+     !memcmp(&issued_mt, &init->random, sizeof(issued_mt)));
+   memcpy(p, snapshot, actor->view.size);
+   *m = restore;
+   live.model->motion_owner = m;
+   for (unsigned j = 0; j < live.model->part_count; ++j)
+     memcpy(live.model->parts[j].bytes, part_snapshot + j * 0x220, 0x220);
+   enemy->b.canonical_rate = saved_rate;
+   init->random = random;
+   release = restore_release;
+   free(paused);
+   free(part_snapshot);
+   free(snapshot);
+ }
  /* Real MD3 MOT/SEQ pairs, both hands. 22B410 sets raw T1=0;
   * 2A85B0 calls 2A84A8 and sets the typed release_previous flag.
   * It then samples in the same frame. Pausing before the sample must not
