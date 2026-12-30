@@ -22,8 +22,12 @@ The native Windows renderer also shows the R605 and R704 introductions.
   Multiple transformed enemies can now coexist. Attacks share the original
   geometry profiles and guards use the issued animation and sampled interval.
   Equipped and picked-up weapons share the same combat logic. Melee sounds
-  follow events in the active animation. [Combo and shield checks](docs/PROGRESS.md#combo-selection)
+  follow events in the active animation. Hit, dodge and counter rolls use
+  the original selector and rank tables. [Combo and shield checks](docs/PROGRESS.md#combo-selection)
   · [Opening fight and retry](docs/PROGRESS.md#transformed-opening)
+- **Drops and pickups** · Two enemy death paths share one item selection.
+  Regular coin values and pickup sounds follow the item type across rooms.
+  [Checks and limits](docs/PROGRESS.md#shared-drops)
 - **Save and reload** · A fresh Windows process loaded a new slot, entered R104
   and accepted movement and attacks. [What was checked](docs/PROGRESS.md#save-combat)
 - **Campaign** · A scripted run with combat assists covered all eight stages
@@ -85,8 +89,11 @@ Windows 图形版也已显示 R605、R704 的登场过场。
 - **战斗** · 敌人选招、受击和恢复共用原版规则。受击后续处理会保留伤害和来源。
   多个变身敌人可以同时存在。攻击范围按原版编号统一生成，防御判定依据实际
   发出的动作和采样区间。自带武器与场景拾取武器共用攻击流程，近战音效从
-  当前动作的事件序列读取。[连击与盾牌验证](docs/PROGRESS.md#combo-selection)
+  当前动作的事件序列读取。受击、闪避和反击按原版选择器及难度表判定。
+  [连击与盾牌验证](docs/PROGRESS.md#combo-selection)
   · [首战过门与死亡重试](docs/PROGRESS.md#transformed-opening)
+- **掉落与拾取** · 两条敌人死亡流程共用物品选择逻辑。六种金币在不同房间
+  按相同的面值和音效规则处理。[验证范围与限制](docs/PROGRESS.md#shared-drops)
 - **存读档** · Windows 版另存到新槽后，重启读档进入 R104，可移动和攻击。
   [验证范围](docs/PROGRESS.md#save-combat)
 - **主线** · 脚本操作加战斗辅助已经跑过八关，片尾后回到开场战斗。

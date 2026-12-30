@@ -571,8 +571,9 @@ and already committed state. Run
 `python -B skill/ps2-source-port/scripts/review-scenario-checks.py HEAD~1 HEAD`
 from the repository root after a commit. Set repeated `--field` and
 `--offset` options to the title's known placement fields and scalar
-reader offsets. Review new direct comparisons. The scan ignores comments
-and strings but cannot detect aliases or prove a condition is unnecessary.
+reader offsets. Add `--local room --local stamp` for known bare variables.
+Review new direct comparisons. The scan skips comments and strings. It does
+not trace assignments or decide whether a script owns a comparison.
 For a project-wide review, run the same script with `HEAD --inventory`
 and the same field and offset options. It streams committed source from
 Git. Prioritize a shared decision used by several failing paths. In a hit

@@ -1,5 +1,41 @@
 {
   "schema_version": 1,
+  "shared_combat_and_item_rules": {
+    "revision": "eff131ddde4de74777741bee5d1edc8c81866cfd",
+    "date": "2026-12-30",
+    "focused_native_passed": 123,
+    "muted_windows_startup": true,
+    "ordinary_cpu_records_matched": 120057,
+    "recorded_windows_input_states_matched_in_cpu_replay": 3428,
+    "assisted_opening": {
+      "last_room": "R105",
+      "input_and_state_samples_matched": 27856,
+      "lethal_hit_assists": 46
+    },
+    "currency_base_gold": {
+      "3C2": 1000,
+      "3C3": 500,
+      "3C4": 200,
+      "3D6": 200,
+      "3D7": 1000,
+      "3D8": 2000
+    },
+    "retry_cpu": {
+      "recorded_inputs": 3428,
+      "assisted": false,
+      "death_tick": 3518,
+      "ready_tick": 3654,
+      "continues_added": 1,
+      "reloaded_room": "R104",
+      "reloaded_hp": 100,
+      "attack_tick": 3751,
+      "states_matched_before_attack": 3750,
+      "windows_retry_frames_verified": false
+    },
+    "currency_retries_verified_before_audio": true,
+    "container_rewards_fully_verified": false,
+    "unassisted_full_playthrough_verified": false
+  },
   "save_restart_combat": {
     "windows_revision": "bcd92525ebd8f4acc75bc46a19f3ccff319472cc",
     "revision": "f35e7250f12d96a53010e028b9d91141e502d155",

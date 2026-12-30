@@ -27,6 +27,21 @@ Check whether the original function reads either value before using it in code.
 
 ## Exercise a family
 
+- Check the point where each caller enters the same decision. One producer
+  may issue a drop before its final motion advances, another during retirement.
+  Pin the item, actor, terminal motion and resource generation until completion.
+  Validate physical construction and the actual benefit separately.
+- Use independent witnesses for both sides of a random branch. Read the
+  original thresholds and choose one seed per outcome. Check that the second
+  draw still occurs when a later facing test rejects the action. Observe the
+  next random value as well as the visible effect.
+- Interrupt after a debit or payout and before its sound. Resume with the
+  same owner and check that the balance changes exactly once. Substitute a
+  second live object of the same kind and require rejection.
+- For a retry menu, read the original game-over flag, panel phase and selected
+  row. Different lethal moves can leave different poses. Verify the input edge,
+  one continue, the reload and a subsequent action against a neutral control.
+  Keep any scripted extension separate from recorded physical input.
 - Vary context independently of the original decision. Examples include
   pursuit flags, placement and rank. Verify changes to the actual decision
   fields separately. Validate both success and rejection before state changes.

@@ -5,6 +5,75 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="shared-drops"></a>
+## Shared combat and item rules / 共用战斗与掉落规则
+
+At `92fba6cf`, the active animation supplies its ordered effect records.
+The hit and dodge probes read the current selectors and original switch
+tables. At `eff131dd`, both counter paths use the same pressure check.
+Reaching the threshold consumes the second draw even when the receiver is
+facing away. The cue can pause after the HP refund. Resuming it keeps the
+original hit, motion and random stream. A declined counter needs no task stack.
+
+Two death paths call the same item selector. One runs on the final attack
+frame, the other during corpse handling. A pending drop retains its original
+item, actor, terminal motion and resource generation. Certain keys still need
+a room script. Physical initialization of the mapped containers was checked
+through positioning and the sound request. Encoded rewards have separate
+pickup behavior. Item `9C0` still needs its special handler.
+
+| Item / 物品 | Base gold / 基础金币 | Normal cue / 普通音效 | Transformed cue / 变身音效 |
+| --- | ---: | --- | --- |
+| 3C2 | 1,000 | 0:DC | 2:C8 |
+| 3C3 | 500 | 0:DE | 2:C8 |
+| 3C4 | 200 | 0:D4 | 2:C8 |
+| 3D6 | 200 | 0:D4 | 2:C8 |
+| 3D7 | 1,000 | 0:DE | 2:C8 |
+| 3D8 | 2,000 | 0:DC | 2:C8 |
+
+The pickup check used real item and player resources, paused at the audio
+service and verified that a retry kept the same balance. Substituting a
+different item of the same type failed. This verifies the requested sound
+and its timing up to that boundary. Audible playback remains unverified here.
+
+The later revision passed 123 focused native checks and a muted Windows
+startup. CPU comparisons matched 120,057 ordinary state records, 3,428 states
+from recorded Windows input and 27,856 assisted inputs and states through
+R105. The assisted route used 46 lethal-hit rescues. The checks overlap.
+An unassisted campaign clear remains unverified.
+
+Continuing the Windows input recording in the CPU runner with neutral
+controls brought HP to zero at tick 3,518. Retry became available at 3,654.
+One Cross press increased the continue count once. R104 resumed at 3,728
+with 100 HP. A second run matched all 3,750 preceding states. Pressing
+Square at 3,751 selected the attack, while neutral input kept the player
+idle. These extra inputs were scripted, with no health assist. The check
+covers game logic only. No new Windows frames or playback were measured.
+
+在 `92fba6cf` 上，特效按当前动作的事件顺序触发，受击和闪避按实际选择器与
+原版分派表处理。在 `eff131dd` 上，两条反击流程共用同一个判定。累计受击次数
+达到门槛时，即使背对玩家也会取第二个随机数。确定反击才需要保留任务栈。
+恢复生命值后若音效中断，重试时保留原受击、动作和随机数状态。
+
+两条死亡流程分别在致命动作末帧和遗体处理阶段调用同一套物品选择逻辑。等待创建
+期间会保留原物品、敌人、末帧动作和资源代次。部分钥匙仍须通过关卡脚本检查。
+容器类物品已验证到初始化、摆放和请求音效，内部奖励的实际领取仍需单独验证。
+物品 `9C0` 的专用逻辑尚未接通。
+
+上表的金币测试使用真实物品和玩家资源。音效服务暂停后，重试不会重复入账。
+换成同类的另一枚金币也无法继续。这里核对到音效请求，尚未验证实际听感。
+
+后一版本通过 123 项原生检查和 Windows 静音启动验证。普通流程的 120,057 条
+状态记录、按 Windows 录制输入回放的 3,428 个状态，以及到 R105 的 27,856 步
+辅助输入和状态均与基准一致。辅助路线有 46 次致命伤保命。检查范围有重叠，
+完整无辅助通关仍待验证。
+
+CPU 回放接着 Windows 录制的输入继续运行，松开按键后第 3518 帧血量归零，
+第 3654 帧可重试。按一次确认后继续次数加一，第 3728 帧回到 R104，血量恢复
+到 100。两次回放的前 3750 帧状态完全一致。第 3751 帧，按方块键的一次
+开始出拳，另一次保持待机。追加输入由测试脚本提供，全程没有保命辅助。
+这段验证覆盖游戏逻辑，尚未核对对应的 Windows 画面和实际声音。
+
 <a id="save-combat"></a>
 ## Save, restart and fight / 存档、重启与战斗
 

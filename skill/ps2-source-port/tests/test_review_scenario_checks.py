@@ -1,4 +1,9 @@
+import argparse
+import contextlib
+import io
 import runpy
+import sys
+from unittest import mock
 import unittest
 from pathlib import Path
 
@@ -37,6 +42,72 @@ class ScenarioChecks(unittest.TestCase):
     def test_multiple_lines_and_dynamic_values(self):
         new = "/* one\n two */\n p->room\n != 2;\n a.room == b.room"
         self.assertEqual(self.diff("", new), [(("room", "!=", 2), 1, [3])])
+
+
+    def test_locals_opt_in_exact_names_and_distinct_members(self):
+        src = "room == 1; stamp != 2; room2 == 3; showroom == 4; a.room == 5; b -> room != 6;"
+        ns = runpy.run_path(str(SCRIPT))
+        self.assertEqual(list(ns["checks"](src, set(), set())), [])
+        self.assertEqual(list(ns["checks"](src, {"room"}, set(), {"room", "stamp"})),
+                         [(("room", "==", 5), 1), (("room", "!=", 6), 1),
+                          (("local:room", "==", 1), 1), (("local:stamp", "!=", 2), 1)])
+
+    def test_locals_comments_strings_spacing_and_original_lines(self):
+        src = ('/* room == 8 */\n"room != 9"; \'stamp == 3\'; // room == 10\n'
+               'a . /* hidden */ room == 11; b -> \n room != 12;\n'
+               'room /* gap */\n == 0x10u; stamp\t!=\t020; other == 4;\n'
+               'room == 1.5; room == variable; ns::room == 13;')
+        ns = runpy.run_path(str(SCRIPT))
+        self.assertEqual(list(ns["checks"](src, set(), set(), {"room", "stamp"})),
+                         [(("local:room", "==", 16), 5), (("local:stamp", "!=", 16), 6)])
+
+    def test_locals_c_line_splicing_precedes_lexing(self):
+        join = "\\" + "\n"
+        src = ('ro' + join + 'om == 0x' + join + '10;\n'
+               'a -' + join + '> room == 7;\n'
+               '// hidden ' + join + 'room == 8;\n'
+               '"hidden ' + join + 'room == 9";\n'
+               'stamp' + join + ' != 02;')
+        ns = runpy.run_path(str(SCRIPT))
+        self.assertEqual(list(ns["checks"](src, {"room"}, set(), {"room", "stamp"})),
+                         [(("local:room", "==", 16), 1), (("local:stamp", "!=", 2), 10)])
+
+    def test_local_identifier_validation_and_crlf_splicing(self):
+        ns = runpy.run_path(str(SCRIPT))
+        self.assertEqual(ns["identifier"]("stamp"), "stamp")
+        for name in ("a.room", "room,stamp", "room-name", "1room", ""):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                ns["identifier"](name)
+        src = "ro" + "\\" + "\r\n" + "om != 2;"
+        self.assertEqual(list(ns["checks"](src, set(), set(), ["room", "room"])),
+                         [(("local:room", "!=", 2), 1)])
+
+    def test_local_diff_and_inventory(self):
+        ns = runpy.run_path(str(SCRIPT))
+        self.assertEqual(list(ns["changes"]("room == 16", "room == 0x10; stamp != 2", set(), set(), {"room", "stamp"})),
+                         [(("local:stamp", "!=", 2), 1, [1])])
+        counts, files = ns["inventory"]([("a.c", "a.room == 1; room == 2; stamp != 3")], {"room"}, set(), {"room", "stamp"})
+        self.assertEqual(counts, {"room": 1, "local:room": 1, "local:stamp": 1})
+        self.assertEqual(files, {"a.c": 3})
+
+    def test_cli_repeatable_locals_inventory_and_diff(self):
+        ns = runpy.run_path(str(SCRIPT))
+        scope = ns["main"].__globals__
+        for mode in ([], ["--inventory"]):
+            def fake_git(*args):
+                if args[0] == "rev-parse":
+                    return b"abcdef123456\n"
+                if args[0] == "diff":
+                    return b"A\0a.c\0"
+                return b"a.room == 1; room == 2; stamp != 3"
+            output = io.StringIO()
+            with mock.patch.dict(scope, {"git": fake_git, "sources_at": lambda *_: [("a.c", "a.room == 1; room == 2; stamp != 3")]}), \
+                 mock.patch.object(sys, "argv", [str(SCRIPT), "HEAD", "--local", "room", "--local", "stamp"] + mode), \
+                 contextlib.redirect_stdout(output):
+                ns["main"]()
+            self.assertIn("local:room", output.getvalue())
+            self.assertIn("local:stamp", output.getvalue())
+            self.assertIn("3", output.getvalue())
 
 
 if __name__ == "__main__":

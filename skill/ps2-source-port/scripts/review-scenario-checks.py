@@ -23,10 +23,42 @@ def integer(value):
     return int(value, 8 if re.fullmatch(r"0[0-7]+", value) else 0)
 
 
-def checks(source, fields, offsets):
+def local_checks(source, names, clean, breaks):
+    """Recognize selected bare identifiers after C line splicing, without a parser."""
+    # Phase-two splicing precedes comments and strings. Retain original lines.
+    # Track removed newlines by offset in the joined text. Most translation
+    # units contain no splices. Avoid a Python loop and two lists per character.
+    removed, width = [], 0
+    for splice in re.finditer(r"\\\r?\n", source):
+        removed.append(splice.start() - width)
+        width += len(splice[0])
+    if removed:
+        joined = re.sub(r"\\\r?\n", "", source)
+        # Only spliced sources need length-preserving masks.
+        clean = IGNORE.sub(lambda m: re.sub(r"[^\n]+", lambda x: " " * len(x[0]), m[0]), joined)
+        breaks = [m.start() for m in re.finditer("\n", clean)]
+    local = "|".join(re.escape(name) for name in sorted(names))
+    pattern = re.compile(rf"\b(?P<name>{local})\s*(?P<op>==|!=)\s*(?P<value>{NUMBER})(?![\w.])")
+    for match in pattern.finditer(clean):
+        end = match.start()
+        while end and clean[end - 1].isspace():
+            end -= 1
+        if (end and clean[end - 1] == ".") or clean[max(0, end - 2):end] in ("->", "::"):
+            continue
+        line = 1 + bisect.bisect_left(breaks, match.start()) + bisect.bisect_right(removed, match.start())
+        yield ("local:" + match["name"], match["op"], integer(match["value"])), line
+
+
+def identifier(value):
+    if not re.fullmatch(r"[a-zA-Z_]\w*", value):
+        raise argparse.ArgumentTypeError("local must be one identifier")
+    return value
+
+
+def checks(source, fields, offsets, locals=()):
     """Yield (field, comparison, value) and line for direct literal checks."""
     clean = IGNORE.sub(lambda m: "\n" * m[0].count("\n") + " ", source)
-    breaks = [i for i, c in enumerate(clean) if c == "\n"]
+    breaks = [m.start() for m in re.finditer("\n", clean)]
     for match in CHECK.finditer(clean):
         name = match["field"]
         if name is None:
@@ -38,12 +70,14 @@ def checks(source, fields, offsets):
             continue
         key = (name, match["op"], integer(match["value"]))
         yield key, 1 + bisect.bisect_left(breaks, match.start())
+    if locals:
+        yield from local_checks(source, set(locals), clean, breaks)
 
 
-def changes(before, after, fields, offsets):
-    old = collections.Counter(key for key, _ in checks(before, fields, offsets))
+def changes(before, after, fields, offsets, locals=()):
+    old = collections.Counter(key for key, _ in checks(before, fields, offsets, locals))
     current = collections.defaultdict(list)
-    for key, line in checks(after, fields, offsets):
+    for key, line in checks(after, fields, offsets, locals):
         current[key].append(line)
     for key in sorted(old.keys() | current.keys()):
         delta = len(current[key]) - old[key]
@@ -81,11 +115,11 @@ def sources_at(revision, paths):
             raise RuntimeError("git cat-file failed")
 
 
-def inventory(sources, fields, offsets):
+def inventory(sources, fields, offsets, locals=()):
     counts = collections.Counter()
     files = collections.Counter()
     for path, source in sources:
-        for (name, _, _), _line in checks(source, fields, offsets):
+        for (name, _, _), _line in checks(source, fields, offsets, locals):
             counts[name] += 1
             files[path] += 1
     return counts, files
@@ -100,14 +134,16 @@ def main():
     parser.add_argument("--path", action="append", help="Git path filter, repeatable (default src)")
     parser.add_argument("--field", action="append", help="member name (default room and entry_number)")
     parser.add_argument("--offset", action="append", type=integer, help="offset used by a scalar reader")
+    parser.add_argument("--local", action="append", type=identifier, help="bare local identifier, repeatable (opt-in)")
     args = parser.parse_args()
     fields = set(args.field or ("room", "entry_number"))
     offsets = set(args.offset or ())
+    locals = set(args.local or ())
     if args.inventory:
         if args.head or args.top < 1:
             parser.error("inventory requires one revision and a positive row limit")
         revision = git("rev-parse", "--verify", "--end-of-options", args.base + "^{commit}").strip().decode()
-        counts, files = inventory(sources_at(revision, args.path or ["src"]), fields, offsets)
+        counts, files = inventory(sources_at(revision, args.path or ["src"]), fields, offsets, locals)
         print(f"{revision[:12]} direct literal checks {sum(counts.values())} in {len(files)} files")
         for name, total in sorted(counts.items()):
             print(f"{name} {total}")
@@ -124,7 +160,7 @@ def main():
             continue
         before = "" if status == "A" else git("show", f"{base}:{path}").decode(errors="replace")
         after = "" if status == "D" else git("show", f"{head}:{path}").decode(errors="replace")
-        for (name, op, value), count, lines in changes(before, after, fields, offsets):
+        for (name, op, value), count, lines in changes(before, after, fields, offsets, locals):
             added += max(count, 0)
             removed += max(-count, 0)
             if count > 0:
