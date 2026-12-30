@@ -138,4 +138,20 @@ gh_enemy_grab_capture_0023587c(const void *elf, size_t size, unsigned dependency
   }
 }
 
+/* 12971C takes one of 42 targets. The first run of equally spaced
+ * labels publishes class 1, the next class 0. Two final labels
+ * share the class 1 stores. The table reorders several arguments. */
+static inline unsigned gh_player_grab_state_00129718(const void *elf, size_t size, unsigned argument)
+{
+  const unsigned label = gh_enemy_switch_target(elf, size, 0x41ce10, 42, argument, 0);
+  if (label >= 0x129758 && label < 0x1298a8 && !((label - 0x129758) % 12))
+    return ((8u + (label - 0x129758) / 12) << 8) | 1u;
+  if (label >= 0x1298a8 && label < 0x129968 && !((label - 0x1298a8) % 16))
+    return (0x38u + (label - 0x1298a8) / 16) << 8;
+  return label == 0x129968 ? 0x2401u : label == 0x129974 ? 0x2501u : 0;
+}
+
+struct gh_enemy_actor;
+int gh_enemy_grab_active_offer(const struct gh_enemy_actor *, unsigned argument);
+
 #endif

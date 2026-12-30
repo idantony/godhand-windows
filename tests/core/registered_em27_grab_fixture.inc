@@ -1,3 +1,4 @@
+#include "game_enemy_grab.h"
 typedef struct {gh_enemy_actor *enemy;unsigned offers,sounds;} em27_grab_probe;
 static gh_actor_motion_status em27_grab_sound(void *opaque,const gh_motion_sound_request *r,uint32_t *handle,uint32_t *pc)
 {
@@ -8,6 +9,11 @@ static gh_actor_motion_status em27_grab_offer(void *opaque,const gh_enemy_actor 
 {
  em27_grab_probe *f=opaque;CHECK(enemy==f->enemy&&kind==2&&word(enemy->entry.object.view.bytes+0x2f4)==0x4d00);
  CHECK(word(enemy->entry.object.view.bytes+0x54c)==0x41f00000);
+ CHECK(gh_enemy_grab_active_offer(enemy, kind) && !gh_enemy_grab_active_offer(enemy, 3));
+ const gh_actor_motion_invocation issued = f->enemy->motion.motion.original_call;
+ f->enemy->motion.motion.original_call.candidate_offset++;
+ CHECK(!gh_enemy_grab_active_offer(enemy, kind));
+ f->enemy->motion.motion.original_call = issued;
  ++f->offers;*pc=0x129718;return GH_ACTOR_MOTION_CALLEE; /* Observe, never fabricate PL00 acceptance. */
 }
 static int check_registered_em27_grab(gh_enemy_actor *enemy,gh_game_title_player *player,
@@ -54,6 +60,7 @@ static int check_registered_em27_grab(gh_enemy_actor *enemy,gh_game_title_player
    gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
    if(status&&move.frontier==0x129718){
     CHECK(near&&probe.offers==offers+1&&word(e+0x2f4)==0x4d00);
+    CHECK(!gh_enemy_grab_active_offer(enemy,2));
     const gh_game_mt paused=enemy->entry.b.init->random;const uint32_t frame=word(e+0x430);
     CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&move.frontier==0x129718&&
      probe.offers==offers+2&&word(e+0x430)==frame&&!memcmp(&paused,&enemy->entry.b.init->random,sizeof(paused)));

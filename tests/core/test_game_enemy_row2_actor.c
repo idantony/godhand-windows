@@ -81,6 +81,16 @@ static int check_grab_directory(const uint8_t *elf, size_t size)
     }
   }
   CHECK(short_rows == 62 && long_rows == 8 && split == 2);
+  /* Independent class/substate results from 129758..129980. */
+  static const uint8_t actions[] = {8,  9,  10, 11, 12, 13, 14, 15, 16, 26, 27, 28, 17, 18,
+                                    19, 20, 21, 22, 23, 24, 25, 29, 30, 31, 32, 33, 34, 35,
+                                    56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 36, 37};
+  for (unsigned arg = 0; arg < sizeof(actions); ++arg) {
+    const unsigned state = gh_player_grab_state_00129718(elf, size, arg);
+    CHECK(state == (((unsigned)actions[arg] << 8) | (arg < 28 || arg >= 40)));
+  }
+  CHECK(!gh_player_grab_state_00129718(elf, 52, 0));
+  CHECK(!gh_player_grab_state_00129718(elf, size, 42));
   CHECK(!gh_enemy_grab_layout(0, 0, 0, 0).row);
   CHECK(gh_enemy_grab_layout(0x2352a0, 3.99f, 0, 0).row == 0x2400);
   CHECK(gh_enemy_grab_layout(0x2352a0, 4, 0, 0).row == 0x2414);

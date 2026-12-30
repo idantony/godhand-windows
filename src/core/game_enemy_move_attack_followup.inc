@@ -238,7 +238,12 @@ static gh_actor_motion_status advance_r504_em60_combo16(gh_enemy202_move *s, uin
   if (s->substate67_stage == GRAB) {
     if (!s->player_grab)
       return stop(s, 0x129718, GH_ACTOR_MOTION_UNSUPPORTED);
+    const gh_enemy202_move *previous = a->entry.reaction_move;
+    if (previous && previous != s)
+      return stop(s, 0x129718, GH_ACTOR_MOTION_BUSY);
+    a->entry.reaction_move = s;
     gh_actor_motion_status rc = s->player_grab(s->player_grab_context, a, 0xb, &pc);
+    a->entry.reaction_move = previous;
     if (rc)
       return stop(s, pc ? pc : 0x129718, rc);
     enemy_decision(p, 0, 0x5c, 0);

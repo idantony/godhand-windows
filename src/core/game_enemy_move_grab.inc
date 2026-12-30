@@ -54,7 +54,15 @@ static gh_actor_motion_status grab_reach_00270db0(gh_enemy202_move *s,uint8_t *p
     int hit;
     if(!runtime->bindings->actors||gh_scene_ray_query_00131e10(runtime->bindings->actors,&ray,&hit,&pc))
         return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
-    *reached=!hit;
+    if (hit)
+      return GH_ACTOR_MOTION_OK;
+    /* 271110 and 271114 precede every successful return, including
+     * the combo and throw callers outside the 234D30 switch. */
+    gh_game_collision_solids *solids = s->enemy ? s->enemy->b.solids : runtime->bindings->solids;
+    put(p + 0x54c, 0x41f00000);
+    if (!solids || gh_collision_solid_set_enabled_001351d8(solids, &runtime->entry->object.view, 0, &pc))
+      return stop(s, pc ? pc : 0x1351d8, GH_ACTOR_MOTION_UNSUPPORTED);
+    *reached = 1;
     return GH_ACTOR_MOTION_OK;
 }
 
@@ -307,9 +315,63 @@ static int r301_em71_grab_owner(const gh_enemy202_move *s, const uint8_t *p)
   return !p[0x2f6] && (!s->substate67_stage || s->substate67_stage == 170) && gh_r301_em71_turn_row(m) &&
          p[0x436] && completed_interval_sample(m, p, 0);
 }
+/* A synchronous offer comes from a completed reach. Check the live
+ * caller, the issued animation and the exact argument together. Motion
+ * selection can predate changes in rank, distance and attack variant. */
+int gh_enemy_grab_active_offer(const gh_enemy_actor *a, unsigned argument)
+{
+  const gh_enemy202_move *s = a ? a->entry.reaction_move : NULL;
+  if (!s || s->enemy != a || s->runtime.entry != &a->entry || s->runtime.timers != &a->timers ||
+      s->runtime.motion != &a->motion.motion || !a->entry.published || !a->entry.handle ||
+      a->entry.object.view.size < 0x1944 || !a->entry.object.view.bytes ||
+      !registered_own_motion_resource(s) || invalid_registered_motion_witness(s))
+    return 0;
+  const uint8_t *p = a->entry.object.view.bytes;
+  const gh_actor_motion *m = s->runtime.motion;
+  const unsigned dep = word(p + 0x564);
+  int ended;
+  if (!positive_hp(p) || word(p + 0x54c) != 0x41f00000u || !(half(p + 0x3ac) & 3u) ||
+      !gh_actor_motion_completed_sample(m, &ended) || !completed_interval_track(m, p, NULL, 0) ||
+      !gh_actor_motion_matches_enemy_call(&a->entry, m, 2u, 1, 0))
+    return 0;
+  /* 21FD50's combo calls 129718 before publishing 5C. */
+  if (s->pending_ai_pc == 0x21fd50)
+    return argument == 11 && s->substate67_stage == 247 && word(p + 0x2f4) == 0x51600u &&
+           (half(p + 0x3ac) & 1u) && dep == 0x260 && gh_em08_em60_melee_family(&m->b) == dep &&
+           completed_registered_motion_call(s, 0, 2, 0) &&
+           bound_attack_pair(s, (const uint16_t[]){0x30f0}, 1);
+  if (s->pending_ai_pc != 0x234d30 || s->substate67_stage != 179 || p[0x2f4] || p[0x2f6] || p[0x17c3] > 1 ||
+      !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]))
+    return 0;
+  const gh_enemy_grab_capture capture =
+      gh_enemy_grab_capture_0023587c(s->elf, s->elf_bytes, dep, p[0x2f5] == 0x59, word(p + 0x5f8) != 0);
+  if (!capture.action || p[0x2f5] != capture.action || capture.player_argument != argument ||
+      p[0x2f7] > (unsigned)(capture.action == 0x5a))
+    return 0;
+  const uint32_t label = gh_enemy_grab_target_00234da8(s->elf, s->elf_bytes, dep);
+  const gh_enemy_grab_start layout = gh_enemy_grab_layout(label, 0, 0, 0);
+  unsigned row = layout.row;
+  if (label == 0x234f38) {
+    if (!word(p + 0x5f8))
+      row = 0x20cc;
+    else if (m->b.resource_bytes >= 0x2118 && m->motion.offset == word(m->b.resource + 0x210c))
+      row = 0x210c;
+  } else if (label == 0x2352a0 && m->b.resource_bytes >= 0x2420 &&
+             m->motion.offset == word(m->b.resource + 0x2414))
+    row = 0x2414;
+  else if (label == 0x235444 || label == 0x23547c)
+    row = capture.action == 0x59 ? 0x1494 : 0x1460;
+  if (!row || m->b.resource_bytes < row + (layout.fixed_sequence ? 8u : 12u))
+    return 0;
+  const uint8_t *pair = m->b.resource + row;
+  return m->motion.offset == word(pair) &&
+         (m->sequence_offset == word(pair + 4) ||
+          (!layout.fixed_sequence && m->sequence_offset == word(pair + 8)));
+}
+
 static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,uint8_t *p)
 {
-    enum { OPEN_MOTION=170, ADVANCE_OFFSET, TURN, SAMPLE, CHOOSE, ROTATE, TRANSLATE, FINISH, GRAB_SOLID, GRAB_PLAYER, TAIL=GRAB_FOLLOWUP_STAGE };
+    enum { OPEN_MOTION=170, ADVANCE_OFFSET, TURN, SAMPLE, CHOOSE, ROTATE, TRANSLATE, FINISH, GRAB_SELECT, GRAB_PLAYER, TAIL=GRAB_FOLLOWUP_STAGE };
     gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_move_actor *runtime=&s->runtime;
     gh_actor_motion *motion=runtime->motion;
@@ -620,17 +682,13 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             int reached;
             gh_actor_motion_status status=grab_reach_00270db0(s,p,&reached);
             if(status)return status;
-            if (reached) {
-              /* 271110/271114 are inside the successful reach call,
-               * before 23587C selects any enemy or player action. */
-              put(p + 0x54c, 0x41f00000);
-              s->substate67_stage = GRAB_SOLID;
-            }
+            if (reached)
+              s->substate67_stage = GRAB_SELECT;
         }
         if (s->substate67_stage == FINISH)
           s->substate67_stage = TAIL;
     }
-    if (s->substate67_stage == GRAB_SOLID || s->substate67_stage == GRAB_PLAYER) {
+    if (s->substate67_stage == GRAB_SELECT || s->substate67_stage == GRAB_PLAYER) {
       const int resumed = s->substate67_stage == GRAB_PLAYER;
       const gh_enemy_grab_capture capture =
           gh_enemy_grab_capture_0023587c(s->elf, s->elf_bytes, dependency,
@@ -639,14 +697,13 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
           (devil != (capture.action == 0x50)))
         return stop(s, 0x2358a0, GH_ACTOR_MOTION_UNSUPPORTED);
       if (!resumed) {
-        gh_game_collision_solids *solids = enemy ? enemy->b.solids : runtime->bindings->solids;
-        if (!solids || gh_collision_solid_set_enabled_001351d8(solids, actor, 0, &pc))
-          return stop(s, pc ? pc : 0x1351d8, GH_ACTOR_MOTION_UNSUPPORTED);
-        if (capture.action == 0x5a && !s->grab_frame_random)
+        /* Validate the byte stream before publishing 5A. On failure
+         * GRAB_SELECT still owns the successful reach and unmodified 4B. */
+        if (capture.action == 0x5a &&
+            (!s->grab_frame_random || s->grab_frame_random->policy != GH_FRAME_CHOP_REFERENCE))
           return stop(s, 0x31cef8, GH_ACTOR_MOTION_UNSUPPORTED);
         enemy_decision(p, 0, capture.action, 0);
         if (capture.action == 0x5a) {
-          /* 235910 draws once. A paused 129718 retains the variant. */
           uint8_t variant;
           if (gh_frame_random_byte_0031cef8(s->grab_frame_random, &variant))
             return stop(s, 0x31cef8, GH_ACTOR_MOTION_ARGUMENT);
@@ -656,9 +713,16 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
       }
       if (devil ? !s->devil_player_grab : !s->player_grab)
         return stop(s, 0x129718, GH_ACTOR_MOTION_UNSUPPORTED);
+      const gh_enemy202_move *previous = enemy ? enemy->entry.reaction_move : NULL;
+      if (previous && previous != s)
+        return stop(s, 0x129718, GH_ACTOR_MOTION_BUSY);
+      if (enemy)
+        enemy->entry.reaction_move = s;
       gh_actor_motion_status status =
           devil ? s->devil_player_grab(s->devil_grab_context, runtime->entry, capture.player_argument, &pc)
                 : s->player_grab(s->player_grab_context, enemy, capture.player_argument, &pc);
+      if (enemy)
+        enemy->entry.reaction_move = previous;
       if (status)
         return stop(s, pc ? pc : 0x129718, status);
       if (capture.action == 0x5a) {
