@@ -5,6 +5,40 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="melee-dispatch"></a>
+## Melee selection and the R104 result / 近战选招与 R104 结算
+
+The default strike now has one selector. The primary switch at `437150`
+and the alternate switch at `437350` have different lower bounds. An
+actor can enter the default attack without indexing the first table and
+still have a distinct entry in the second. The five-way choice reads
+`437440`. A failed lookup leaves the random streams and the output intact.
+Other families share the primary switch to choose a fixed strike, a kick,
+a pair of attacks or the high attack sequence.
+
+The physical model and the attack directory can differ. One registered
+MD4 actor uses the standard 202 attack rows. The native caller checks
+the live model, resource, motion, sequence and mirror when issuing the
+attack. A later hit can still sample the previous clip.
+
+| CPU replay / CPU 回放 | Observation / 观察结果 |
+| --- | --- |
+| R104, no assistance / 无辅助 | 4,127 recorded Windows states, then scripted input to tick 6,330. Player HP reached zero at 5,178. / 复现实录的 4,127 帧，再用脚本输入至第 6,330 帧。玩家在第 5,178 帧血量归零。 |
+| R104, private test build / 独立辅助测试 | At 4,950 the test lowered boss HP from 988 to 1 once. A normal hit defeated the boss at 4,984. Results began at 6,762 and R002 loaded at 7,018. / 第 4,950 帧仅将首领血量从 988 调到 1，正常攻击在第 4,984 帧完成击杀。第 6,762 帧进入结算，第 7,018 帧切入 R002。 |
+
+The test override is absent from the port. Both runs preserved the
+source save. These CPU replays do not verify presentation, audio quality
+or uninterrupted play through the game.
+
+默认近战选招已合并到同一个函数。原版主表 `437150` 和后续分派表 `437350`
+的起始编号不同。低于主表起点的敌人进入默认攻击后，仍可能在第二张表里有
+专门的处理。五选一的分支读取 `437440`。读取失败时，随机数和输出都不变。
+其他几类攻击也通过主表区分固定招式、踢击、二选一和高位攻击。
+
+模型编号与攻击目录可以不同。实测有一个登记为 MD4 的模型使用 202 的攻击行。
+开始出招时核对模型、资源、动作、序列和镜像方向。敌人受击时仍可能采样上一招。
+正式程序不含辅助修改。两次回放都保留了原存档，未验证画面、听感及连续通关。
+
 <a id="sidestep"></a>
 ## Sidesteps and room audio / 侧移与房间音效
 

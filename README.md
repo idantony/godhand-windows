@@ -28,6 +28,8 @@ The native Windows renderer also shows the R605 and R704 introductions.
 - **Attacks and exits** · Melee playback keeps the sequence chosen by the
   attack. Default doors use the live trigger and the loaded jump table.
   [Coverage and limits](docs/PROGRESS.md#issued-actions)
+- **Melee selection** · Enemy attacks follow the original dispatch tables.
+  [R104 results with and without a test assist](docs/PROGRESS.md#melee-dispatch)
 - **Sidesteps** · Unarmed enemies use the original tables to pick a side
   and decide whether to attack, wait or change action.
   [Combat and room audio checks](docs/PROGRESS.md#sidestep)
@@ -101,6 +103,7 @@ Windows 图形版也已显示 R605、R704 的登场过场。
   · [首战过门与死亡重试](docs/PROGRESS.md#transformed-opening)
 - **攻击与出口** · 近战动画沿用出招时选好的序列。普通出口读取当前触发器和
   房间跳转表。[验证范围与限制](docs/PROGRESS.md#issued-actions)
+- **近战选招** · 敌人按原版分派表选招。[R104 无辅助与辅助测试结果](docs/PROGRESS.md#melee-dispatch)
 - **侧移** · 空手敌人按原版动作表选择方向，再判断是否攻击、等待或换招。
   [战斗与房间音效验证](docs/PROGRESS.md#sidestep)
 - **掉落与拾取** · 两条敌人死亡流程共用物品选择逻辑。六种金币在不同房间

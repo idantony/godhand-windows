@@ -521,6 +521,37 @@ the distance or rank predicate, a registered secondary object and its
 absence, a mirrored actor, and the exact random stream after resumption.
 Do not infer playability from the number of table indices.
 
+For two nested switches on the same input, intersect their runs using
+`scripts/nested-dispatch.py BOOT.ELF --domain LOW HIGH --primary BASE COUNT FIRST DEFAULT --selected PC --secondary BASE COUNT FIRST DEFAULT`.
+Both ends of the domain are inclusive. Each switch has its own lowest
+table input and out-of-range target. Check the instructions that enter
+the second switch before treating an overlap as a reachable branch.
+The script validates every row and reports compact input ranges without
+expanding the default regions.
+
+Keep the physical model index distinct from the runtime action key.
+A registered model may use the fourth alternate geometry and still read
+the standard strike directory. Validate the geometry against the original
+spawn and resource owner. Dispatch the attack using the live key. To
+disprove a placement-based implementation, hold the actor and random
+stream fixed and change only the secondary table target in a test image.
+A missing target must leave the output and both random streams intact.
+
+Read the branch before the selector and the phase write after the motion
+call. Apply entry rules only when the caller actually issues a clip. A
+hit can sample an older clip after the next action has been selected. In
+tests, bind that clip on its original owner before changing the receiver
+state. For a synthetic spawn, initialize both copies of its request and
+the room together. Check that a stale copy fails before the positive case.
+
+For a slow boss fight, keep an unassisted run and a separate private QA
+binary. Replay the same input through a reproducible point after Retry.
+In the QA run, lower the live opponent's positive HP once, log the tick,
+handle and amount, then use a normal attack. Compare all inputs and
+states through the fork, verify the hit and actor removal, and follow
+the result screen into the next playable state. Keep the original save
+unchanged. Record which steps were assisted. Never ship the override.
+
 When a sound or hit is authored in the active clip, check the actual
 model, resource generation, motion call, sequence bounds, record index,
 record bytes and sampled interval. Consume that data instead of copying
