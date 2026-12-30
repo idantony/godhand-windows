@@ -109,9 +109,89 @@ def return_test(words, index):
     return 'unknown/unobserved', None, None
 
 
-def callers(data, targets, lookback=8):
+def legal_guard_delay(word, call_delay=False):
+    """Small scalar/EE load-store whitelist; unknown encodings are excluded."""
+    if control(word):
+        return False
+    op, rs, rt, rd, fn = fields(word)
+    shift = (word >> 6) & 31
+    dest = None
+    if op == 0:
+        if fn in (0, 2, 3) and rs == 0:
+            dest = rd
+        elif fn in (4, 6, 7, 33, 35, 36, 37, 38, 39, 42, 43, 45, 47) and shift == 0:
+            dest = rd
+        else:
+            return False
+    elif op in (8, 9, 10, 11, 12, 13, 14, 24, 25, 26, 27, 30, 32, 33, 34, 35, 36, 37, 38, 39, 48, 52, 55):
+        dest = rt
+    elif op == 15 and rs == 0:
+        dest = rt
+    elif op in (31, 40, 41, 42, 43, 44, 45, 46, 49, 53, 57, 61, 63):
+        pass
+    elif op == 17 and ((rs in (0, 2, 4, 6) and word & 0x7ff == 0) or
+                       (rs in (16, 17) and fn in (0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15, 32, 36))):
+        dest = rt if rs in (0, 2) else None
+    else:
+        return False
+    return not (call_delay and dest == 31)
+
+
+def guarded_call(words, index, va, producer):
+    """Classify a six-instruction prefix and its bounded local continuation.
+
+    Require file-backed destinations within this code span. Non-immediate
+    tails need an unconditional branch with a known delay slot or a single
+    recognized extra instruction. A local match says nothing about other
+    ways into the code, register equivalence or the effects of each path.
+    """
+    if index < 4 or index + 2 >= len(words) or words[index] >> 26 != 3:
+        return None
+    start = index - 4
+    call = words[start]
+    pc = va + start * 4
+    if call >> 26 != 3 or (((pc + 4) & 0xf0000000) | ((call & 0x03ffffff) << 2)) != producer:
+        return None
+    if start and control(words[start - 1]):
+        return None
+    branch = words[index - 2]
+    op, rs, rt, _, _ = fields(branch)
+    if op not in (4, 5, 20, 21) or {rs, rt} != {0, 2}:
+        return None
+    if not (legal_guard_delay(words[start + 1], True) and
+            legal_guard_delay(words[index - 1]) and legal_guard_delay(words[index + 1], True)):
+        return None
+    def signed(word):
+        return (word & 0xffff) - (0x10000 if word & 0x8000 else 0)
+
+    skip = index - 1 + signed(branch)
+    if not index + 2 <= skip < len(words):
+        return None
+    # Only the adjacent skip is immediate. Keep longer tails separate.
+    if skip == index + 2:
+        return dict(condition='v0!=0' if op in (4, 20) else 'v0==0', likely=op in (20, 21),
+                    producer_pc=pc, branch_pc=va + (index - 2) * 4)
+    result = dict(condition='v0!=0' if op in (4, 20) else 'v0==0', likely=op in (20, 21),
+                  producer_pc=pc, branch_pc=va + (index - 2) * 4, skip_pc=va + skip * 4)
+    tail = words[index + 2]
+    if tail >> 16 == 0x1000 and skip >= index + 4 and legal_guard_delay(words[index + 3]):
+        destination = index + 3 + signed(tail)
+        if not 0 <= destination < len(words):
+            return None
+        result.update(kind='join' if destination == skip else 'split',
+                      tail_pc=va + (index + 2) * 4, destination_pc=va + destination * 4)
+        return result
+    if skip == index + 3 and legal_guard_delay(tail):
+        result.update(kind='extra', tail_pc=va + (index + 2) * 4, destination_pc=va + skip * 4)
+        return result
+    return None
+
+
+def callers(data, targets, lookback=8, guarded_by=None):
     if not 1 <= lookback <= 64 or not targets or any(t < 0 or t > 0xffffffff or t & 3 for t in targets):
         raise ValueError('aligned u32 targets and lookback 1..64 required')
+    if guarded_by is not None and (guarded_by < 0 or guarded_by > 0xffffffff or guarded_by & 3):
+        raise ValueError('guard producer must be an aligned u32 target')
     result = []
     for va, payload in executable_segments(data):
         # Avoid expanding an entire executable into Python integer objects.
@@ -158,6 +238,11 @@ def callers(data, targets, lookback=8):
             result.append(dict(pc=pc, target=target, a1=state[5], a2=state[6],
                                return_test=feature, branch_pc=None if branch is None else va+branch*4,
                                notes=notes))
+            if guarded_by is not None:
+                match = guarded_call(words, index, va, guarded_by)
+                tail = match and 'kind' in match
+                result[-1]['guard'] = None if tail else match
+                result[-1]['guard_tail'] = match if tail else None
     return result
 
 
@@ -166,6 +251,8 @@ def main():
     parser.add_argument('elf', type=Path)
     parser.add_argument('target', nargs='+', type=lambda v: int(v, 0))
     parser.add_argument('--lookback', type=int, default=8)
+    parser.add_argument('--guarded-by', type=lambda v: int(v, 0),
+                        help='optional producer JAL for strict adjacent return guards')
     parser.add_argument('--sites', type=int, default=8, help='locations per group (0 means all)')
     args = parser.parse_args()
     try:
@@ -173,12 +260,43 @@ def main():
             raise ValueError('sites must be nonnegative')
         with args.elf.open('rb') as fp:
             data = fp.read(MAX_FILE+1)
-        found = callers(data, set(args.target), args.lookback)
+        found = callers(data, set(args.target), args.lookback, args.guarded_by)
     except (OSError, ValueError, struct.error) as error:
         parser.exit(2, 'error: {}\n'.format(error))
     print('Static lexical candidates only; indirect calls/CFG invariants are not inferred.')
     for target in sorted(set(args.target)):
         selected = [item for item in found if item['target'] == target]
+        if args.guarded_by is not None:
+            guards = defaultdict(list)
+            for item in selected:
+                guard = item.get('guard')
+                if guard:
+                    guards[(guard['condition'], guard['likely'])].append(item)
+            print('  guarded-by {:08X}: {} lexical candidates; other entries are not guaranteed; unknowns excluded'.format(
+                args.guarded_by, sum(map(len, guards.values()))))
+            for (condition, likely), sites in sorted(guards.items()):
+                print('    consume={} likely={} count={}'.format(condition, likely, len(sites)))
+                for item in sites[:args.sites or len(sites)]:
+                    guard = item['guard']
+                    print('      producer={:08X} branch={:08X} consumer={:08X}'.format(
+                        guard['producer_pc'], guard['branch_pc'], item['pc']))
+                if args.sites and len(sites) > args.sites:
+                    print('      ... {} more'.format(len(sites)-args.sites))
+            tails = defaultdict(list)
+            for item in selected:
+                tail = item.get('guard_tail')
+                if tail:
+                    tails[(tail['kind'], tail['condition'], tail['likely'])].append(item)
+            print('  non-immediate lexical tails: {}; split/join are structural only; extra is not equivalent; other entries/path effects unknown'.format(
+                sum(map(len, tails.values()))))
+            for (kind, condition, likely), sites in sorted(tails.items()):
+                print('    {} consume={} likely={} count={}'.format(kind, condition, likely, len(sites)))
+                for item in sites[:args.sites or len(sites)]:
+                    tail = item['guard_tail']
+                    print('      consumer={:08X} tail={:08X} skip={:08X} destination={:08X}'.format(
+                        item['pc'], tail['tail_pc'], tail['skip_pc'], tail['destination_pc']))
+                if args.sites and len(sites) > args.sites:
+                    print('      ... {} more'.format(len(sites)-args.sites))
         grouped = defaultdict(list)
         for item in selected:
             grouped[(item['a1'][0], item['a2'][0], item['return_test'])].append(item)

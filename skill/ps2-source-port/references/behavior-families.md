@@ -79,6 +79,49 @@ has already changed the action. A nonzero loop counter alone can describe
 the previous stride. Keep map-specific checks only where the original
 function actually reads that map or the data belongs to its live owner.
 
+## Recover paired animation tables
+
+Pair the original left and right dispatch tables before comparing their
+leaves. In this example, run the command on the user's local US executable.
+
+```text
+python -B scripts/group-dispatch-targets.py SLUS_215.03 0x440300 0x75 --first 0x205 --with-table 0x4404e0
+python -B scripts/group-dispatch-targets.py SLUS_215.03 0x435940 0x7f --first 0x200 --with-table 0x435b40
+```
+
+The fall tables return 12 pairs for 117 in-range selectors. Check the
+out-of-range default in the caller too. Follow each pair through its
+effect and audio calls. Equal MOT and SEQ offsets can still produce
+different sound or direction-dependent effects. A turn group of ten
+selectors shares one pair of directory rows across different model packs.
+Use the loaded owner's offsets and frame count.
+
+Test three points separately. At selection, try a correct motion with the
+other side's sequence and check that the old animation survives. During
+release, pause once, change the target angle, then resume with the same
+chosen pair. Reject a stale resource generation. On a later frame discard
+the temporary opening call and keep only the issued invocation on the
+actor. Sample to the real final frame before testing the next decision.
+Keep the original call even when its input timer has expired.
+
+## Group conditional calls by their return paths
+
+    python -B scripts/group-direct-callers.py SLUS_215.03 0x2705d8 --guarded-by 0x157c18 --sites 3
+
+Start with the producer, its delay slot, a branch testing the return value,
+its delay slot and the conditional call with its delay slot. With this image
+70 sites skip directly past the second call. Another four rejoin through a
+branch, nine branch to different continuations and five run one extra
+instruction. These are lexical candidates. Check the arguments, intervening
+effects, delay slots and all incoming edges before sharing native code.
+
+For example, 23C3B8 and 23D1A8 rejoin the running path. At 23AA70 the
+completed clip skips the two root updates. Share the sampling and decision
+stages, and let the caller choose both continuations. Keep the issued pair
+on the live actor. On a suspended decision, check that pair and the completed
+sample without stepping the clip or drawing again. Test an interrupted call
+and a forged end flag. A changing end flag alone cannot prove completion.
+
 ## Locate shared operations before adding scene cases
 
 From the project root, use the path to the installed script or its copy in

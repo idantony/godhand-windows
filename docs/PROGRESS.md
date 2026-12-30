@@ -5,6 +5,57 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="enemy-motion-tables"></a>
+## Enemy motion tables / 敌人动作表
+
+- The two fall tables contain 117 selectors and 12 distinct pairs of
+  handlers. One shared routine chooses the direction from the fall side
+  and mirror bit. Three pairs use one animation for both directions but
+  change the effect. Two different handlers can use the same animation
+  while only one plays an extra voice.
+- An ordinary get-up selects one animation using the incoming sequence
+  flags and stun timer. Once it starts, the original call identifies the
+  animation even after those values change.
+- Ten live dependency values select the same two turn rows. For an
+  unarmed turn in that group, the registered owner and loaded data select
+  the animation. A suspended release keeps the chosen direction. The next
+  action requires a real end sample. The tests reject a swapped sequence,
+  an expired resource and a turn still in progress.
+- A single routine now steps the animation and calls the selector on
+  completion for pickup, both recovery actions, action 66 and the final
+  clips of attacks 0C and 29. The caller still controls root motion and
+  attachment order. The recovery caller checks the issued animation and
+  sequence against the original dispatch table, including the equipment
+  override. A pause before selection can resume without another sample,
+  sound or random draw. Tests reject an altered endpoint or release flag.
+- Two breakable objects in different rooms now issue sounds through the
+  same live request. A changed sound bank invalidates an old request.
+  Tests use muted playback.
+
+The table counts describe selection logic. They do not count completed
+encounters. A CPU replay matched 3,850 recorded Windows states through
+load, death and retry with both save copies unchanged. This comparison
+checks gameplay state only. An unassisted campaign remains unverified.
+
+- 两张倒地表共有 117 个选择编号，指向 12 对处理函数。统一入口根据倒地方向和
+  镜像标记选动作。三组处理函数左右共用动画，特效仍按方向区分。另有两组
+  处理函数使用相同动画，其中一组会额外播放语音。
+- 普通起身根据落地时的动作标记和眩晕计时选动画。开始后沿用当次调用记录，
+  计时器归零或标记变化都不会中途换动作。
+- 拾取、两种恢复动作、动作 66 和攻击 0C、29 的收招共用采样和选招流程。
+  各自保留原版的位移与装备挂接顺序。恢复动作根据原版分派表核对已经发出的
+  动画和事件序列，包括持械时替换的动作。选招前暂停再恢复，不重复推进动画、
+  播放声音或抽取随机数。测试覆盖了篡改结束位置和释放标记的情况。
+- 10 个运行时编号共用两行转向数据。此组空手转向根据当前对象和所载资源
+  取动作。释放旧动作时即使中断，也会保留已选方向。转向真正播完才会进入
+  结束后的决策。测试覆盖了事件序列错配、资源失效和动作未结束。
+- 不同房间的两种可破坏物件共用实际破碎请求发声。切换音库后，旧请求失效。
+  验证时保持静音。
+
+这些数量表示选动作的规则覆盖范围。读档、死亡和重试的 CPU 回放与 Windows
+实机操作记录连续 3,850 帧状态一致，两个存档副本均未改变。对比只检查游戏
+状态，无辅助完整通关仍待验证。
+
 <a id="prop-methods"></a>
 ## Breakable objects and equipment / 可破坏物件与武器
 

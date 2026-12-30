@@ -86,5 +86,88 @@ class DirectCallers(unittest.TestCase):
                 callers(elf([0]), targets, back)
 
 
+class GuardedCallers(unittest.TestCase):
+    def candidate(self, words, producer=0x3000):
+        return [s for s in callers(elf(words), {0x2000}, guarded_by=producer) if s['guard']]
+
+    def test_conditions_operand_order_and_likely(self):
+        for op in (4, 5, 20, 21):
+            for rs, rt in ((2, 0), (0, 2)):
+                branch = (op << 26) | (rs << 21) | (rt << 16) | 3
+                words = [jal(0x3000), 0x0200202d, branch, 0x24050001, jal(), 0, 0]
+                site, = self.candidate(words)
+                self.assertEqual(site['pc'], 0x1010)
+                self.assertEqual(site['guard'], dict(condition='v0!=0' if op in (4, 20) else 'v0==0',
+                                 likely=op in (20, 21), producer_pc=0x1000, branch_pc=0x1008))
+
+    def test_unknown_and_nonadjacent_sequences_do_not_count(self):
+        good = [jal(0x3000), 0, 0x10400003, 0, jal(), 0, 0]
+        for index, word in ((0, jal(0x4000)), (1, jal()), (1, 0x4c000000),
+                            (1, 0x241f0000), (2, 0x10600003), (2, 0x10400002),
+                            (2, 0x18400003), (3, 0x10000001), (3, 0x70000000),
+                            (5, 0x03e00008)):
+            words = good.copy(); words[index] = word
+            with self.subTest(index=index, word=word):
+                self.assertFalse(self.candidate(words))
+        self.assertFalse(self.candidate([*good[:2], 0, *good[2:]]))
+        self.assertFalse(self.candidate(good[:6]))  # skip target must be file backed
+        self.assertFalse(self.candidate(good[:5]))  # missing consumer delay
+        self.assertFalse(self.candidate([0x10000001, *good]))  # producer in a delay slot
+        with self.assertRaises(ValueError):
+            self.candidate(good, 0x3001)
+
+    def test_opt_in_preserves_original_inventory(self):
+        words = [jal(0x3000), 0, 0x10400003, 0, jal(), 0, 0]
+        old = callers(elf(words), {0x2000})
+        new = callers(elf(words), {0x2000}, guarded_by=0x3000)
+        self.assertEqual(old, [{k: v for k, v in item.items() if k not in ('guard', 'guard_tail')} for item in new])
+
+
+class GuardTailCallers(unittest.TestCase):
+    def sites(self, words):
+        return callers(elf(words), {0x2000}, guarded_by=0x3000)
+
+    def pattern(self, split=False, op=4):
+        # Skip to word10; the post-consumer unconditional branch goes10 or12.
+        words = [jal(0x3000), 0, (op << 26) | (2 << 21) | 7, 0, jal(), 0,
+                 0x10000000 | (5 if split else 3), 0] + [0] * 6
+        return words
+
+    def test_join_split_and_likely_are_separate_from_immediate(self):
+        for split in (False, True):
+            for op in (4, 5, 20, 21):
+                site, = self.sites(self.pattern(split, op))
+                self.assertIsNone(site['guard'])
+                tail = site['guard_tail']
+                self.assertEqual(tail['kind'], 'split' if split else 'join')
+                self.assertEqual(tail['likely'], op in (20, 21))
+                self.assertEqual(tail['condition'], 'v0!=0' if op in (4, 20) else 'v0==0')
+                self.assertEqual(tail['skip_pc'], 0x1028)
+                self.assertEqual(tail['destination_pc'], 0x1030 if split else 0x1028)
+
+    def test_one_extra_instruction_is_not_a_join_proof(self):
+        words = [jal(0x3000), 0, 0x10400004, 0, jal(), 0, 0x24050001, 0]
+        site, = self.sites(words)
+        self.assertIsNone(site['guard'])
+        self.assertEqual(site['guard_tail']['kind'], 'extra')
+        self.assertEqual(site['guard_tail']['destination_pc'], 0x101c)
+
+    def test_unknown_delays_outside_targets_and_other_branches_excluded(self):
+        good = self.pattern()
+        for index, word in ((6, 0x10007fff), (2, 0x10407fff), (6, 0x10200003),
+                            (7, jal(0x4000)), (7, 0x4c000000), (3, 0x4c000000),
+                            (2, 0x10400004)):
+            words = good.copy(); words[index] = word
+            with self.subTest(index=index, word=word):
+                site, = self.sites(words)
+                self.assertIsNone(site['guard_tail'])
+        site, = self.sites(good[:10])
+        self.assertIsNone(site['guard_tail'])  # target in memory beyond file is unknown
+        immediate = [jal(0x3000), 0, 0x10400003, 0, jal(), 0, 0]
+        site, = self.sites(immediate)
+        self.assertIsNotNone(site['guard'])
+        self.assertIsNone(site['guard_tail'])
+
+
 if __name__ == '__main__':
     unittest.main()
