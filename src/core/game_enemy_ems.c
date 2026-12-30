@@ -125,7 +125,7 @@ const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *owner,con
 static uint32_t object_word(const uint8_t *);
 /* Authenticate the actual published ledger source, without container casts.
  * Live AI parameters may already differ from the Give committed to Take. */
-static const gh_enemy_actor *entered_take_actor(
+static const ems_entry *entered_take_slot(
     const gh_enemy_ems *owner, const gh_title_player_view *view, unsigned kind)
 {
     if (!owner || !view) return NULL;
@@ -141,9 +141,16 @@ static const gh_enemy_actor *entered_take_actor(
             model->enemy_entry != &enemy->entry ||
             enemy->entry.request.object_kind != kind ||
             object_word(p+0x6ec)) return NULL;
-        return enemy;
+        return row;
     }
     return NULL;
+}
+
+static const gh_enemy_actor *entered_take_actor(const gh_enemy_ems *owner, const gh_title_player_view *view,
+                                                unsigned kind)
+{
+  const ems_entry *slot = entered_take_slot(owner, view, kind);
+  return slot ? slot->enemy202 : NULL;
 }
 
 static const gh_enemy_actor *registered_take_actor(
@@ -248,83 +255,78 @@ int gh_enemy_ems_take_uses_blade(const gh_enemy_ems *owner, const gh_title_playe
          room->initialization->model.external_parent == parent && room->initialization->model.work == work;
 }
 
-const gh_actor_model *gh_enemy_ems_held_sweep_take_model(const gh_enemy_ems *owner,
-                                                         const gh_title_player_view *view, unsigned kind,
-                                                         unsigned cue)
+/* Verify the weapon once for both 21FD50 and 233738. The same cue
+ * can refer to an EMS attachment or a picked-up scene object. A stale
+ * slot must never fall back to the other weapon provider. */
+enum weapon_provider { LIVE_HAND, EQUIPPED_ONLY };
+static const gh_actor_model *armed_take_model(const gh_enemy_ems *owner, const gh_title_player_view *view,
+                                              unsigned kind, unsigned cue, enum weapon_provider provider)
 {
-  const gh_enemy_actor *enemy = entered_take_actor(owner, view, 0x202);
-  if (!enemy || cue < 0x140 || cue > 0x142)
+  const int sweep = cue >= 0x140 && cue <= 0x142;
+  if (!sweep && cue != 0x111 && cue != 0x112 && cue != 0x11d)
     return NULL;
-  const gh_actor_model *model = &enemy->entry.initialize.model.model;
-  const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(&enemy->timers);
-  const unsigned weapon = 0x361 + (cue - 0x140);
-  if (weapon == 0x361 ? !gh_registered_em03_owner361(&enemy->entry) ||
-                            !gh_registered_equipment_owner(&enemy->entry, held, weapon)
-                      : !gh_registered_em02_attachment(&enemy->entry, held, weapon))
+  if (!view || !view->bytes || view->size < 0x1896)
     return NULL;
-  return gh_registered_equipment_resource(held->weapon, &(gh_object_view){0}) &&
-                 gh_actor_motion_matches_enemy_call(&enemy->entry, &enemy->motion.motion, 2, 1, 0) &&
-                 gh_armed_sweep_give_matches(model, kind, cue)
+  const ems_entry *slot = entered_take_slot(owner, view, 0x202);
+  if (!slot || !owner->bindings || !actor_registered(owner, slot))
+    return NULL;
+  const gh_enemy_actor *enemy = slot->enemy202;
+  const gh_enemy_entry *entry = &enemy->entry;
+  const gh_actor_model *model = &entry->initialize.model.model;
+  const gh_enemy_timers *t = &enemy->timers;
+  if (model->root.bytes != view->bytes || model->motion_owner != &enemy->motion.motion ||
+      !gh_enemy_entry_model_has_registered_resource(model) || t->loose || t->room_weapon_drop_stage ||
+      !gh_actor_motion_matches_enemy_call(entry, &enemy->motion.motion, 2, 1, 0))
+    return NULL;
+  if (!t->held) {
+    if (provider == EQUIPPED_ONLY || cue != (sweep ? 0x142u : 0x11du) ||
+        view->original_kind4ac != 0x42c7f0 || object_word(view->bytes + 0x4ac) != 0x42c7f0)
+      return NULL;
+    const gh_om_object *child = gh_enemy_timers_room_weapon(t);
+    if (!child || gh_registered_room363_give_owner(model, &child->view) != child)
+      return NULL;
+  } else {
+    if (t->room_weapon_handle || t->room_weapon_stage || t->room_weapon_factory)
+      return NULL;
+    const gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon(t);
+    const unsigned weapon = cue == (sweep ? 0x140u : 0x111u)   ? 0x361
+                            : cue == (sweep ? 0x141u : 0x112u) ? 0x362
+                            : cue == (sweep ? 0x142u : 0x11du) ? 0x363
+                                                               : 0;
+    if (!weapon || !held || !gh_registered_equipment_resource(held->weapon, &(gh_object_view){0}))
+      return NULL;
+    if (weapon == 0x361) {
+      if (!gh_registered_em03_owner361(entry) || !gh_registered_equipment_owner(entry, held, weapon) ||
+          (!sweep && (entry->initialize.model.occurrence != 1 || entry->request.dependency_flags ||
+                      object_word(view->bytes + 0x6f0) || object_word(view->bytes + 0x708))))
+        return NULL;
+    } else if (!gh_registered_em02_attachment(entry, held, weapon))
+      return NULL;
+  }
+  return (sweep ? gh_armed_sweep_give_matches(model, kind, cue)
+                : gh_armed_combo_give_matches(model, kind, cue))
              ? model
              : NULL;
 }
 
-const gh_actor_model *gh_enemy_ems_om363_sweep_take_model(const gh_enemy_ems *owner,
-    const gh_title_player_view *view,unsigned kind)
+const gh_actor_model *gh_enemy_ems_held_sweep_take_model(const gh_enemy_ems *owner,
+    const gh_title_player_view *view,unsigned kind,unsigned cue)
 {
- const gh_enemy_actor *enemy=entered_take_actor(owner,view,0x202);
- if(!enemy||enemy->timers.held)return NULL;
- const gh_actor_model *model=&enemy->entry.initialize.model.model;
- const gh_om_object *child=gh_enemy_timers_room_weapon(&enemy->timers);
- return child&&model->motion_owner==&enemy->motion.motion&&
-    gh_registered_em27_room363(model,&child->view)==child&&gh_om363_sweep_give_matches(model,kind)?model:NULL;
+    return cue>=0x140&&cue<=0x142?armed_take_model(owner,view,kind,cue,EQUIPPED_ONLY):NULL;
 }
 
 const gh_actor_model *gh_enemy_ems_armed_combo_take_model(const gh_enemy_ems *owner,
     const gh_title_player_view *view,unsigned kind,unsigned cue)
 {
- if(!owner||!view||(cue!=0x111&&cue!=0x11d&&cue!=0x112))return NULL;
- for(unsigned i=0;i<EMS_ROWS;i++){
-  const ems_entry *row=owner->entries+i;
-  const gh_enemy_actor *enemy=row->enemy202;
-  if(!enemy||row->actor!=&enemy->entry.object||&row->actor->view!=view)continue;
-  const gh_actor_model *model=&enemy->entry.initialize.model.model;
-  if(!row->entered||enemy->stage!=13||model->enemy_entry!=&enemy->entry||
-     model->motion_owner!=&enemy->motion.motion||model->root.bytes!=view->bytes||
-     !gh_enemy_entry_model_is_registered(model))return NULL;
-  if(enemy->entry.request.dependency_kind==0x203){
-   /* 221E94 publishes the same 3A/3B combination for the actual
-    * attached OM361. Resolve its entered MD1 and resource generations;
-    * the consumer must not replace scaled Take power with authored20/40. */
-   const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
-   gh_object_view weapon_resource;
-   if(cue!=0x111||!gh_registered_em03_owner361(&enemy->entry)||
-      enemy->entry.initialize.model.occurrence!=1||!actor_registered(owner,row)||
-      enemy->entry.request.object_kind!=0x202||enemy->entry.request.dependency_flags||
-      object_word(view->bytes+0x6f0)||object_word(view->bytes+0x708)||
-      enemy->timers.room_weapon_factory||enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage||
-      !gh_registered_equipment_owner(&enemy->entry,held,0x361)||
-      !gh_registered_equipment_resource(held->weapon,&weapon_resource)||
-      !gh_enemy_entry_model_has_registered_resource(model)||
-      !gh_actor_motion_matches_enemy_call(&enemy->entry,&enemy->motion.motion,2,1,0)||
-      !gh_armed_combo_give_matches(model,kind,cue))return NULL;
-   return model;
-  }
-  if(enemy->entry.request.dependency_kind==0x202){
-   if(cue!=0x112&&cue!=0x11d)return NULL;
-   const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
-   if(!actor_registered(owner,row)||enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage||
-      !gh_registered_em02_attachment(&enemy->entry,held,cue==0x112?0x362:0x363)||
-      !gh_enemy_entry_model_has_registered_resource(model)||
-      enemy->motion.motion.b.resource!=enemy->entry.resource.bytes||
-      !gh_armed_combo_give_matches(model,kind,cue))return NULL;
-   return model;
-  }
-  if(cue!=0x11d||enemy->timers.held||!gh_registered_em27_room363_give(model,kind))return NULL;
-  const gh_om_object *child=gh_enemy_timers_room_weapon(&enemy->timers);
-  return child&&gh_registered_em27_room363(model,&child->view)==child?model:NULL;
- }
- return NULL;
+  return cue == 0x111 || cue == 0x112 || cue == 0x11d ? armed_take_model(owner, view, kind, cue, LIVE_HAND)
+                                                      : NULL;
+}
+
+const gh_actor_model *gh_enemy_ems_weapon_take_model(const gh_enemy_ems *owner,
+                                                     const gh_title_player_view *view, unsigned kind,
+                                                     unsigned cue)
+{
+  return armed_take_model(owner, view, kind, cue, LIVE_HAND);
 }
 
 const gh_actor_model *gh_enemy_ems_unarmed_take_model(

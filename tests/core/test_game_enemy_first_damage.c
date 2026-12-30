@@ -12009,6 +12009,9 @@ static int run_fixture(int argc,char **argv,int attack_effect)
         CHECK(!verify_registered_player_take(owner,&bindings.actor,elf,elf_size,19,0x12,40,0x3b,0,0x111,0x3fc00000,60,15,2));
         CHECK(!verify_registered_player_take(owner,&bindings.actor,elf,elf_size,19,0x13,20,0x3a,0,0x111,0x3fc00000,30,0,3));
         CHECK(!verify_registered_player_take(owner,&bindings.actor,elf,elf_size,18,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100,0));
+        /* Reuse the real MD4 hand for both scaled 221E10 contacts. */
+        CHECK(!verify_registered_player_take(owner,&bindings.actor,elf,elf_size,18,0x13,20,0x3a,0,0x11d,0x3fc00000,30,33,0));
+        CHECK(!verify_registered_player_take(owner,&bindings.actor,elf,elf_size,18,0x12,40,0x3b,0,0x11d,0x3fc00000,60,15,0));
     }
     profile[4]=first_damage_profile_clock();
     CHECK(!first_punch(disc,&room_bundle,elf,elf_size,&bindings,owner,&first_live,&second_live,&selector1_live,&stamp10,&stamp11,selector1_other,&weapon_live,

@@ -22,9 +22,10 @@ static gh_actor_motion_status
 em00_take_sound(void *context, const gh_motion_sound_request *request,
                 uint32_t *handle, uint32_t *pc) {
   em00_take_probe *probe = context;
-  CHECK(request->bank == 0 && request->program == probe->program);
+  const int blade=probe->program==0x11d&&probe->sounds>=2;
+  CHECK(request->bank==0&&request->program==(blade?0x137:probe->program));
   ++probe->sounds;
-  if(probe->split&&probe->sounds>1){++probe->successful_sounds;*handle=1;*pc=0;return GH_ACTOR_MOTION_OK;}
+  if(probe->split&&probe->sounds>1&&!(blade&&probe->sounds==3)){++probe->successful_sounds;*handle=1;*pc=0;return GH_ACTOR_MOTION_OK;}
   *handle = 0;
   *pc = 0x2cba48;
   return GH_ACTOR_MOTION_UNSUPPORTED;
@@ -69,7 +70,9 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   const unsigned arena_md2=(in_arena&&kind==0x42)||timed_md2||arena_f6_md2||arena_default_md2;
   const unsigned split=kind==0x3e||kind==0x3f||kind==0x42;
   const unsigned deflect=kind==0x49;
-  const unsigned armed_md1=attach361&&!deflect;
+  const unsigned md4_combo=!in_arena&&!attach361&&cue==0x11d&&
+      (kind==0x3a||kind==0x3b);
+  const unsigned held_combo=(attach361&&!deflect)||md4_combo;
   const int16_t entry_room_before=bindings->entry.work->room;
   const unsigned charge=kind==0x42&&bank==0&&cue==0xf5;
   const unsigned boss_short=arena_boss&&kind==0x37;
@@ -94,7 +97,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   const unsigned arena_deflect=md0_deflect||md1_deflect||(in_arena&&md2_deflect);
   const unsigned arena_combo=in_arena&&!deflect&&enemy->entry.request.dependency_kind==0x203;
   uint8_t *p = actor->view.bytes;
-  const int attach363=deflect&&!in_arena&&enemy->entry.request.dependency_kind==0x202;
+  const int attach363=(deflect||md4_combo)&&!in_arena&&enemy->entry.request.dependency_kind==0x202;
   const int equipped=attach361||attach363;
   CHECK(registered_take_fixture_model(owner,&actor->view,live.model,arena_combo)==(attach363?NULL:live.model));
   gh_title_player_view copied = actor->view;
@@ -110,7 +113,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
     CHECK(attachment&&attachment->attach_stage==5&&attachment->weapon->kind==0x363);
   }
   if(attach361){
-    CHECK((deflect||armed_md1)&&!in_arena&&!enemy->timers.held&&enemy->entry.request.dependency_kind==0x203);
+    CHECK((deflect||held_combo)&&!in_arena&&!enemy->timers.held&&enemy->entry.request.dependency_kind==0x203);
     /* Use the factory's authored constructor slot, then retain the registered
      * publisher for the deflection, collision and both player retries. */
     const gh_enemy_request original=enemy->entry.request;
@@ -144,7 +147,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
    * leaves PL00's abort and stop handles untouched. */
   uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
   CHECK(!gh_title_player_construct_00107e40(raw, sizeof(raw), &player.view));
-  const uint32_t initial_hp=armed_md1?(attach361==3?9u:51u):boss_short?55u:100u;
+  const uint32_t initial_hp=held_combo?(attach361==3?9u:51u):boss_short?55u:100u;
   const uint32_t health=(initial_hp<<16)|100u;
   memcpy(raw + 0x548, &health, 4);
   memcpy(raw + 0x54c, &(uint32_t){0}, 4);
@@ -156,11 +159,11 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
     const uint32_t give[5] = {profile, give_power, kind, bank, cue};
     memcpy(p + 0x1870, give, 18);
     memcpy(p + 0x1884, give, 18);
-    if(armed_md1){
+    if(held_combo){
       gh_actor_motion *motion=&enemy->motion.motion;const uint8_t *r=enemy->entry.resource.bytes;
       const unsigned row=kind==0x3b?0x4e0:0x4cc;uint16_t flags[128];
       const unsigned frames=test_attack_intervals(r,enemy->entry.resource.file_extent,row,row+4,flags,128);
-      CHECK(frames&&profile==(kind==0x3b?0x12u:0x13u)&&give_power==(kind==0x3b?40u:20u)&&bank==0&&cue==0x111);
+      CHECK(frames&&profile==(kind==0x3b?0x12u:0x13u)&&give_power==(kind==0x3b?40u:20u)&&bank==0&&cue==(md4_combo?0x11du:0x111u));
       memcpy(p+0x2f4,&(uint32_t){kind==0x3b?0x61600u:0x41600u},4);p[0x17c3]=0;
       gh_actor_motion_call bind={0};
       CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,motion,&motion->b,word(r+row),word(r+row+4),0,2,0,1)&&
@@ -178,7 +181,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
                            .runtime = {&enemy->entry, &enemy->b, &enemy->nodes,
                                        &enemy->hitareas, &enemy->motion.motion,
                                        &enemy->timers},
-                           .pending_ai_pc = armed_md1||arena_combo?0x21fd50:arena_boss&&split?0x230f20:charge?0x224090:kind==0x42?0x232500:0x21a538};
+                           .pending_ai_pc = held_combo||arena_combo?0x21fd50:arena_boss&&split?0x230f20:charge?0x224090:kind==0x42?0x232500:0x21a538};
   if(arena_deflect){
     /* The caller just finished the actual Move, including the 3BC or B64 bind,
      * impact, F6 and Give. Preserve that unit and its original motion. */
@@ -258,8 +261,8 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
         word(take.bytes + 0x40) == bank && (word(take.bytes + 0x60) & 1));
   /* Keep EM14 on the observed 1500p1 row. EM15 advances after Give. */
   const unsigned keep_short=boss_short&&stamp==0;
-  if(!deflect&&!armed_md1&&!keep_short&&(!arena_md2||stamp==4||timed_md2))memcpy(p + 0x2f4, &(uint32_t){0}, 4);
-  if(armed_md1)memset(p+0x76c,0,4); /* Never rescale the already committed Take. */
+  if(!deflect&&!held_combo&&!keep_short&&(!arena_md2||stamp==4||timed_md2))memcpy(p + 0x2f4, &(uint32_t){0}, 4);
+  if(held_combo)memset(p+0x76c,0,4); /* Never rescale the already committed Take. */
   if(arena_combo||(arena_boss&&!keep_short)||(arena_md2&&stamp==4)||timed_md2){
     /* Later AI parameters cannot rescale or replace the published Take. */
     memcpy(p+0x1874,&(uint32_t){999},4);
@@ -274,15 +277,15 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   memset(init->heat, 0, sizeof(init->heat));
   memcpy(init->heat, &(float){100}, 4);
   /* Exercise the rank drop without a saved promotion shield. */
-  if(armed_md1)bindings->entry.save.bytes[0x1e]=0;
-  const uint16_t score_before=armed_md1?1042u:resume_sound||arena_deflect?900u:0u;
+  if(held_combo)bindings->entry.save.bytes[0x1e]=0;
+  const uint16_t score_before=held_combo?1042u:resume_sound||arena_deflect?900u:0u;
   memcpy(bindings->entry.save.bytes + 0x1c, &score_before, 2);
   bindings->entry.save.bytes[0x1f] = 1;
   em00_take_probe probe = {.split=resume_sound,.program=bank==UINT32_MAX?0x6e:cue};
   if(resume_sound)memcpy(raw+0x1620,&(uint32_t){1},4);
   gh_sound_control abort_sound={.flags_ac=0x400000,.flags_b0=0x400000,.initialized=1};
   gh_player_frame_bindings pb = {.player = &player,
-                                 .damage_abort = armed_md1||arena_md2||arena_deflect||kind==0x3f?arena_take_abort:NULL,
+                                 .damage_abort = held_combo||arena_md2||arena_deflect||kind==0x3f?arena_take_abort:NULL,
                                  .damage_context = &abort_sound,
                                  .work = bindings->entry.work,
                                  .init = init,
@@ -395,8 +398,19 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
       if(wrong==31)live.model->motion_owner=NULL;
       if(wrong==32)init->hitarea_native->last_hit_actors[take.index]=&copied;
       if(wrong==33)init->hitarea_native->actors[take.index]=&copied_player;
-      if(wrong==34)memcpy(p+0x6f0,&(uint32_t){1},4);
-      if(wrong==35)memcpy(p+0x708,&(uint32_t){1},4);
+      if (md4_combo) {
+        /* The registered hand supplies a live action row and a cue. */
+        uint8_t *row = p + (kind == 0x3a ? 0x1870 : 0x1884);
+        if (wrong == 34)
+          row[4] ^= 1;
+        if (wrong == 35)
+          row[16] ^= 1;
+      } else {
+        if (wrong == 34)
+          memcpy(p + 0x6f0, &(uint32_t){1}, 4);
+        if (wrong == 35)
+          memcpy(p + 0x708, &(uint32_t){1}, 4);
+      }
     }else if(wrong==26){
       /* Default-bank 3E is a real retained EM0A class. Keep its split
        * internally consistent, but use an unadmitted cue to test the
@@ -416,6 +430,10 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
             word(raw + 0x548)==health&&!word(init->heat + 4)&&!probe.sounds);
     }
     memcpy(take.bytes + 0x44, &cue, 2);
+    if (md4_combo && (wrong == 34 || wrong == 35)) {
+      uint8_t *row = p + (kind == 0x3a ? 0x1870 : 0x1884);
+      row[wrong == 34 ? 4 : 16] ^= 1;
+    }
     memcpy(take.bytes + 0x40, &bank, 4);
     memcpy(p + 0x6ec, &(uint32_t){0}, 4);
     enemy->timers.room_weapon_stage = 0;
@@ -439,9 +457,9 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
     enemy->entry.b.pools->objects[registry].owner = registry_owner;
     memcpy(take.bytes + 0x60, &take_flags, 4);
     memcpy(take.bytes + 0x46, &(uint16_t){kind}, 2);
-    if(deflect||in_arena||armed_md1)memcpy(take.bytes+0x4c,&take_power,4);
+    if(deflect||in_arena||held_combo)memcpy(take.bytes+0x4c,&take_power,4);
     if(deflect)memcpy(p+0x2f4,&(uint32_t){0x00016f00},4);
-    if(armed_md1)memcpy(p+0x2f4,&admitted_source_state,4);
+    if(held_combo)memcpy(p+0x2f4,&admitted_source_state,4);
     frame.pending_damage_kind=(uint16_t)kind;
     frame.pending_damage = (int32_t)(take_power-retained);
     memcpy(raw + 0x160c, &retained, 4);
@@ -458,12 +476,21 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   if(deflect)CHECK(score_after==(arena_deflect?900:0)&&!heat_after&&!memcmp(&random_before_damage,&init->random,sizeof(random_before_damage)));
   if(resume_sound){
    CHECK(score_after==score_before-(kind==0x37||kind==0x3d?160u:320u)&&probe.successful_sounds==0);
+   if (md4_combo) {
+     /* 109B18 looks up the live blade after the first sound resumes.
+      * Pause CORE137 independently without debiting the same Take twice. */
+     CHECK(gh_game_player_frame_00108ab0(&frame, &pb) == GH_PLAYER_FRAME_UNSUPPORTED &&
+           frame.frontier == 0x2cba48 && frame.damage_stage == 15 && probe.sounds == 3 &&
+           probe.successful_sounds == 1 && word(raw + 0x548) == (expected_hp << 16 | 100u) &&
+           word(init->heat + 4) == heat_after &&
+           (uint16_t)word(bindings->entry.save.bytes + 0x1c) == score_after);
+   }
    for(unsigned retry=0;retry<2;++retry){
     CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
       frame.frontier==0x2cbba0&&frame.damage_stage==8&&
       word(raw+0x548)==(expected_hp<<16|100u)&&word(raw+0x160c)==retained&&
       word(init->heat+4)==heat_after&&(uint16_t)word(bindings->entry.save.bytes+0x1c)==score_after&&
-      probe.sounds==2&&probe.successful_sounds==1);
+      probe.sounds==(md4_combo?4u:2u)&&probe.successful_sounds==(md4_combo?2u:1u));
    }
   }else{
   CHECK(gh_game_player_frame_00108ab0(&frame, &pb) ==
@@ -548,16 +575,19 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
     printf("PASS R103 MD2 stamp%u %02X/%X 27 rejects, ELF fall v%u, residual%u settled once HP%u->%u\n",
       stamp,kind,cue,kind==0x42?2u:0u,retained,expected_hp,expected_hp-loss);
   }
-  if(armed_md1){
-    /* Complete CORE111 once, then the actual abort and original 3A/3B
+  if(held_combo){
+    /* Complete the weapon cue once, then the actual abort and original 3A/3B
      * selector. Retries after HP commitment do not re-read the sender. */
     memset(raw+0x1620,0,4);memcpy(p+0x76c,&(uint32_t){0},4);
     const uint32_t reaction=expected_hp?(kind==0x3b?0x301u:0x101u):(kind==0x3b?0x102u:2u);
-    for(unsigned retry=0;retry<2;retry++)CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
-      frame.frontier==0x1351d8&&frame.damage_stage==7&&frame.stage==11&&word(raw+0x2f4)==reaction&&
-      word(raw+0x548)==(expected_hp<<16|100u)&&!word(raw+0x160c)&&
-      (uint16_t)word(bindings->entry.save.bytes+0x1c)==score_after&&word(init->heat+4)==heat_after&&
-      probe.sounds==2&&probe.successful_sounds==1&&!memcmp(&random_before_damage,&init->random,sizeof(random_before_damage)));
+    for(unsigned retry=0;retry<2;retry++)
+      CHECK(gh_game_player_frame_00108ab0(&frame, &pb) == GH_PLAYER_FRAME_UNSUPPORTED &&
+            frame.frontier == 0x1351d8 && frame.damage_stage == 7 && frame.stage == 11 &&
+            word(raw + 0x2f4) == reaction && word(raw + 0x548) == (expected_hp << 16 | 100u) &&
+            !word(raw + 0x160c) && (uint16_t)word(bindings->entry.save.bytes + 0x1c) == score_after &&
+            word(init->heat + 4) == heat_after && probe.sounds == (md4_combo ? 4u : 2u) &&
+            probe.successful_sounds == (md4_combo ? 2u : 1u) &&
+            !memcmp(&random_before_damage, &init->random, sizeof(random_before_damage)));
   }
   if(deflect){
     /* Bounded PL00 suffix: real ELF dispatch, then CORECF must precede the
@@ -591,15 +621,15 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
     CHECK(!gh_enemy_timers_release_native(&enemy->timers));
     enemy->timers=original_timers;
   }
-  if(deflect||armed_md1)enemy->motion.motion=saved_motion;
-  if(armed_md1){enemy->entry.request=entry_request_before;bindings->entry.work->room=entry_room_before;}
+  if(deflect||held_combo)enemy->motion.motion=saved_motion;
+  if(held_combo){enemy->entry.request=entry_request_before;bindings->entry.work->room=entry_room_before;}
   memcpy(p, saved, actor->view.size);
   free(saved);
   memcpy(init->heat, old_heat, sizeof(old_heat));
   memcpy(bindings->entry.save.bytes, old_save, sizeof(old_save));
   init->continue_count = old_continue;
-  if(arena_md2||armed_md1)init->random=saved_random;
-  if(deflect||arena_md2||armed_md1){
+  if(arena_md2||held_combo)init->random=saved_random;
+  if(deflect||arena_md2||held_combo){
     for(unsigned i=0;i<64;++i)if(init->enemy_actors[i])memcpy(((gh_game_title_player *)init->enemy_actors[i])->view.bytes+0x54c,&saved_cooldown[i],4);
     memcpy((uint8_t*)bindings->entry.work+0xac,&saved_ac,4);memcpy((uint8_t*)bindings->entry.work+0xb0,&saved_b0,4);memcpy((uint8_t*)bindings->entry.work+0x210,&saved_clock,4);
   }

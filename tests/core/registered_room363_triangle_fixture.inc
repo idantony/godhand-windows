@@ -197,6 +197,84 @@ static int check_exchanged_room363_counter(gh_enemy_actor *enemy,gh_game_title_p
  return 0;
 }
 
+#include "registered_em27_room363.h"
+
+/* Use the real room object and its parent after 26AB20. The two Give
+ * records below are the original 221E10/23387C inputs to the qualifiers. */
+static int check_native_room363_give(gh_enemy_actor *enemy, gh_om_object *weapon)
+{
+  gh_actor_motion *m = &enemy->motion.motion;
+  gh_actor_model *parent = &enemy->entry.initialize.model.model;
+  gh_actor_model *child = &weapon->initialization->model;
+  gh_game_init_state *init = enemy->entry.b.init;
+  uint8_t *p = enemy->entry.object.view.bytes;
+  const size_t size = enemy->entry.object.view.size;
+  uint8_t *saved = malloc(size);
+  CHECK(saved);
+  memcpy(saved, p, size);
+  const gh_actor_motion original = *m;
+  const gh_game_mt random = init->random;
+  const uint32_t hand = child->external_parent_index, handle = child->external_child_handle;
+  const unsigned mirror = p[0x17c3];
+  CHECK(mirror <= 1);
+  for (unsigned sweep = 0; sweep < 2; sweep++)
+    for (unsigned side = 0; side < 2; side++) {
+      memcpy(p, saved, size);
+      *m = original;
+      p[0x17c3] = (uint8_t)mirror;
+      const unsigned kind = side ? 0x3a : 0x3b;
+      const size_t row = sweep ? (side ? 0x4a4 : 0x474) : (side ? 0x4cc : 0x4e0);
+      const uint8_t *r = enemy->entry.resource.bytes;
+      gh_actor_motion_call call = {0};
+      CHECK(!gh_actor_motion_call_open_parameters_002a8578(
+                &call, m, &m->b, word(r + row), word(r + row + 4), 0, sweep ? 3 : 2, mirror ? 2 : 0, 1) &&
+            !gh_actor_motion_call_step_002a8578(&call) && call.complete);
+      memcpy(p + 0x2f4, &(uint32_t){sweep ? 0x14700u : side ? 0x51600u : 0x71600u}, 4);
+      for (unsigned i = 0; i < 2; i++) {
+        uint8_t *q = p + 0x1870 + 0x14 * i;
+        const uint32_t type = sweep ? 0x12u : i ? 0x12u : 0x13u;
+        const uint32_t power = sweep ? (kind == 0x3b ? 60u : 40u) : i ? 40u : 20u;
+        const uint32_t k = sweep ? kind : i ? 0x3bu : 0x3au;
+        memcpy(q, &type, 4);
+        memcpy(q + 4, &power, 4);
+        memcpy(q + 8, &k, 4);
+        memset(q + 12, 0, 4);
+        memcpy(q + 16, &(uint16_t){sweep ? 0x142 : 0x11d}, 2);
+      }
+      CHECK(gh_registered_room363_give_owner(parent, &weapon->view) == weapon &&
+            !gh_registered_room363_give_owner(parent, &enemy->entry.object.view));
+      CHECK(sweep ? gh_armed_sweep_give_matches(parent, kind, 0x142)
+                  : gh_armed_combo_give_matches(parent, kind, 0x11d));
+      CHECK(!(sweep ? gh_armed_sweep_give_matches(parent, kind, 0x140)
+                    : gh_armed_combo_give_matches(parent, kind, 0x112)));
+      child->external_parent_index = hand == 10 ? 16 : 10;
+      CHECK(!gh_registered_room363_give_owner(parent, &weapon->view));
+      child->external_parent_index = hand;
+      child->external_child_handle = handle + 1;
+      CHECK(!gh_registered_room363_give_owner(parent, &weapon->view));
+      child->external_child_handle = handle;
+      m->original_call.release_previous = 0;
+      CHECK(!(sweep ? gh_armed_sweep_give_matches(parent, kind, 0x142)
+                    : gh_armed_combo_give_matches(parent, kind, 0x11d)));
+      m->original_call.release_previous = 1;
+      for (unsigned i = 0; i < 2; i++)
+        for (unsigned field = 0; field < 5; field++) {
+          uint8_t *q = p + 0x1870 + 0x14 * i + 4 * field;
+          q[0] ^= 1;
+          if (sweep || i == (side ? 0u : 1u))
+            CHECK(!(sweep ? gh_armed_sweep_give_matches(parent, kind, 0x142)
+                          : gh_armed_combo_give_matches(parent, kind, 0x11d)));
+          q[0] ^= 1;
+        }
+    }
+  memcpy(p, saved, size);
+  *m = original;
+  free(saved);
+  CHECK(!memcmp(&random, &init->random, sizeof(random)) &&
+        gh_enemy_timers_room_weapon(&enemy->timers) == weapon);
+  return 0;
+}
+
 static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_disc *disc)
@@ -266,6 +344,7 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
 
  CHECK(!gh_enemy_timers_pickup_room_weapon_0026ab20(&enemy->timers,&enemy->entry,&factory,weapon->handle,&room_actors,&scroll)&&
   gh_enemy_timers_room_weapon(&enemy->timers)==weapon&&!gh_enemy_timers_held_weapon(&enemy->timers));
+ CHECK(!check_native_room363_give(enemy,weapon));
  /* Real room pickup complete: Move/pickup extensions hook here. */
  gh_actor_motion_call clip={0};gh_actor_motion *actual=&enemy->motion.motion;
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&clip,actual,&actual->b,

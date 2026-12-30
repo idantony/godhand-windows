@@ -354,11 +354,10 @@ static inline const gh_enemy_weapon *gh_ems363_landing_owner(const gh_actor_mode
 }
 /* The already registered runtime OM remains its own factory/model owner.
  * Resolve the real child through the common room registry, never entry casts. */
-static inline const gh_om_object *gh_registered_em27_room363_mode(const gh_actor_model *parent,
- const gh_title_player_view *requested,unsigned mode)
+static inline const gh_om_object *gh_registered_room363_child(const gh_actor_model *parent,
+ const gh_title_player_view *requested)
 {
- if(!parent||!parent->work||parent->work->room!=0x102||
-    !gh_registered_exchanged_owner_mode(parent->enemy_entry,parent->motion_owner,mode)||
+ if(!parent||!parent->root.bytes||parent->root.size<=0x17c3||
     !parent->pools||!parent->pools->initialized||!parent->pools->objects||
     parent->pools->object_slots>parent->pools->object_capacity)return NULL;
  const gh_room_pools *pools=parent->pools;
@@ -382,6 +381,38 @@ static inline const gh_om_object *gh_registered_em27_room363_mode(const gh_actor
   return o;
  }
  return NULL;
+}
+static inline const gh_om_object *gh_registered_em27_room363_mode(const gh_actor_model *parent,
+                                                                  const gh_title_player_view *requested,
+                                                                  unsigned mode)
+{
+  return parent && parent->work && parent->work->room == 0x102 &&
+                 gh_registered_exchanged_owner_mode(parent->enemy_entry, parent->motion_owner, mode)
+             ? gh_registered_room363_child(parent, requested)
+             : NULL;
+}
+/* Original and exchanged MD0 pickups have different owner identities.
+ * Both use the registered scene object, its actual hand and its live generation. */
+static inline const gh_om_object *gh_registered_room363_give_owner(const gh_actor_model *parent,
+                                                                   const gh_title_player_view *requested)
+{
+  if (!parent || !parent->enemy_entry || !parent->work || !parent->root.bytes ||
+      parent->root.size < 0x1896 || parent->root.bytes[0x17c3] > 1 || !parent->motion_owner)
+    return NULL;
+  const gh_enemy_entry *entry = parent->enemy_entry;
+  const uint8_t *p = parent->root.bytes;
+  if (gh_pickup_word(p + 0x6ec) || entry->object.view.bytes != p ||
+      parent != &entry->initialize.model.model || entry->b.work != parent->work ||
+      entry->request.object_kind != 0x202 || entry->request.dependency_kind != 0x200 ||
+      !gh_actor_motion_matches_enemy_call(entry, parent->motion_owner, 2, 1, 0))
+    return NULL;
+  if (entry->request.dependency_flags)
+    return gh_registered_em27_room363_mode(parent, requested, 8);
+  if (gh_pickup_word(p + 0x564) != 0x200 || entry->initialize.model.occurrence ||
+      p[0x1650] != entry->request.appearance || gh_pickup_word(p + 0x1644) != entry->request.flags ||
+      !gh_enemy_entry_model_has_registered_resource(parent))
+    return NULL;
+  return gh_registered_room363_child(parent, requested);
 }
 static inline const gh_om_object *gh_registered_em27_room363(const gh_actor_model *parent,
  const gh_title_player_view *requested)

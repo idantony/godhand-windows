@@ -1507,6 +1507,26 @@ static int r201_arm_take_source(const gh_player_frame_bindings *b, const gh_titl
   return 0;
 }
 
+/* The Give owner supplies the raw motion rows. PL00 consumes 260B30's
+ * committed attack power including both bonuses and work multipliers.
+ * An identical cue alone cannot establish who hit the player. */
+static int registered_weapon_take(const gh_game_player_frame *s, const gh_title_player_view *source,
+                                  const uint8_t *take, uint32_t residual)
+{
+  const gh_player_frame_bindings *b = &s->b;
+  const unsigned kind = s->pending_damage_kind, cue = half(take + 0x44);
+  if ((kind != 0x3a && kind != 0x3b) || w(take + 0x40) || w(take + 0x60) != 3 ||
+      half(take + 0x46) != kind || residual || s->pending_damage <= 0 ||
+      w(take + 0x4c) != (uint32_t)s->pending_damage || source->size < 0x1896 ||
+      half(source->bytes + 0x2fe) != 0x202)
+    return 0;
+  const gh_actor_model *model = gh_enemy_ems_weapon_take_model(b->enemies, source, kind, cue);
+  gh_title_player_view *receiver = NULL;
+  return model && model->work == b->work && model->enemy_entry->b.init == b->init &&
+         b->take_object->state == b->init && !gh_hitarea_object_actor(b->take_object, &receiver) &&
+         receiver == &b->player->view;
+}
+
 static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_player_frame_bindings*b=&s->b;uint8_t*p=b->player->view.bytes;uint32_t pc=0;
  if(!s->damage_stage){if(w((const uint8_t*)b->work+0x58c)&8){s->damage_stage=7;return GH_PLAYER_FRAME_OK;}float timer=number(w(p+0x15d0)),cooldown=number(w(p+0x54c));if(!isfinite(timer)||!isfinite(cooldown))return fail(s,0x12cae0,GH_PLAYER_FRAME_NUMERIC);s->damage_stage=(uint8_t)(timer<=0&&cooldown<=0?1:3);}
  if(s->damage_stage==1){if(!b->scene_at)return fail(s,0x2c2490,GH_PLAYER_FRAME_UNSUPPORTED);if(!b->player->view.alias_f0)return fail(s,0x2db6b0,GH_PLAYER_FRAME_ARGUMENT);float point[3];memcpy(point,b->player->view.alias_f0,12);uint32_t values[3];int hit;gh_scene_at_status e=gh_scene_at_damage_region_002c2490(b->scene_at,point,values,&hit,&pc);if(e)return fail(s,pc?pc:0x2c2490,e==GH_AT_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);if(hit){memcpy(p+0x15e0,values,12);put(p+0x15d0,0x42b40000);s->damage_region_hit=1;s->pending_effect=(gh_player_frame_effect_request){&b->player->view,0x4b,0,0,UINT32_MAX,-1,0};s->damage_stage=2;}else s->damage_stage=3;}
@@ -2598,61 +2618,11 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const int em0a_wide=em0a_story&&dependency==0x20a&&half(source->bytes+0x2f4)==0x4500&&
      source->bytes[0x2f6]==1&&!override_bank&&cue==0xf6&&s->pending_damage_kind==0x42&&
      w(take+0x4c)==20&&s->pending_damage==15&&residual==5;
-   const gh_actor_model *held_sweep =
-       source_kind == 0x202 && !override_bank && cue >= 0x140 && cue <= 0x142 && w(take + 0x60) == 3 &&
-               half(take + 0x46) == s->pending_damage_kind && take_power > 0 && take_power <= INT32_MAX &&
-               !residual && s->pending_damage == (int32_t)take_power
-           ? gh_enemy_ems_held_sweep_take_model(b->enemies, source, s->pending_damage_kind, cue)
-           : NULL;
-   gh_title_player_view *sweep_player = NULL;
-   const int held_weapon = held_sweep && held_sweep->work == b->work &&
-                           held_sweep->enemy_entry->b.init == b->init && b->take_object->state == b->init &&
-                           !gh_hitarea_object_actor(b->take_object, &sweep_player) &&
-                           sweep_player == &b->player->view;
-   /* 233738 publishes the same two OM363 Take rows for these armed cEm00 actors. */
-   const int single_om363=b->work->room==0x100&&dependency==0x202&&stamp==18?9:
-     b->work->room==0x102&&dependency==0x200&&stamp==3?1:0;
-   const gh_actor_model *sweep=dependency==0x227&&source_kind==0x202&&
-     !override_bank&&cue==0x142&&w(take+0x60)==3&&half(take+0x46)==s->pending_damage_kind&&
-     take_power>0&&take_power<=INT32_MAX&&!residual&&take_power==(uint32_t)s->pending_damage?
-       gh_enemy_ems_om363_sweep_take_model(b->enemies,source,s->pending_damage_kind):NULL;
-   /* 260B30 applies attack multipliers before publishing the Take.
-    * Verify the raw sweep pair at the producer and use its committed
-    * power here, as for the combination below. */
-   const int registered_sweep=sweep&&sweep->work==b->work&&sweep->enemy_entry->b.init==b->init;
-   const int armed47=source->size>0x1650&&
-     (registered_sweep||(single_om363&&source->bytes[0x1650]==single_om363&&
-       ((s->pending_damage_kind==0x3b&&s->pending_damage==60)||
-        (s->pending_damage_kind==0x3a&&s->pending_damage==40))))&&
-     half(source->bytes+0x2f4)==0x4700&&
-     source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&source->original_kind4ac==0x42c7f0&&
-     w(source->bytes+0x4ac)==0x42c7f0&&
-     !override_bank&&cue==0x142;
-   /* 221DD0 and 221E10 share the short hit and fall, with different weapon cues. */
-   const int equipped_combo=(dependency==0x202&&(b->work->room==0x100||b->work->room==0x102)&&
-     ((s->pending_damage_kind==0x3a&&take_power==20)||(s->pending_damage_kind==0x3b&&take_power==40)))||
-     (dependency==0x203&&(s->pending_damage_kind==0x3a||s->pending_damage_kind==0x3b));
-   const gh_actor_model *armed_source=(dependency==0x227||equipped_combo)&&source_kind==0x202&&
-     !override_bank&&(cue==0x11d||(equipped_combo&&cue==0x112)||(dependency==0x203&&cue==0x111))&&
-     w(take+0x60)==3&&half(take+0x46)==s->pending_damage_kind&&
-     take_power>0&&take_power<=INT32_MAX&&!residual&&s->pending_damage==(int32_t)take_power?
-       gh_enemy_ems_armed_combo_take_model(b->enemies,source,s->pending_damage_kind,cue):NULL;
-   gh_title_player_view *armed_take_owner=NULL;
-   const int registered_armed16=armed_source&&armed_source->work==b->work&&
-     armed_source->enemy_entry->b.init==b->init&&b->take_object->state==b->init&&
-     !gh_hitarea_object_actor(b->take_object,&armed_take_owner)&&armed_take_owner==&b->player->view;
-   const int armed16=registered_armed16||(b->work->room==0x102&&dependency==0x200&&stamp==3&&
-     source->size>=0x1896&&source->bytes[0x1650]==1&&half(source->bytes+0x2f4)==0x1600&&
-     !source->bytes[0x2f7]&&source->original_kind4ac==0x42c7f0&&
-     w(source->bytes+0x4ac)==0x42c7f0&&!override_bank&&cue==0x11d&&
-     ((source->bytes[0x2f6]==5&&w(source->bytes+0x1878)==0x3a&&half(source->bytes+0x1880)==0x11d&&
-       s->pending_damage_kind==0x3a&&s->pending_damage==20)||
-      (source->bytes[0x2f6]==7&&w(source->bytes+0x188c)==0x3b&&half(source->bytes+0x1894)==0x11d&&
-       s->pending_damage_kind==0x3b&&s->pending_damage==40)));
+   const int weapon_take=registered_weapon_take(s,source,take,residual);
    if (override_bank != UINT32_MAX && !em60_charge_take && !native276_take && !r702_md2_take &&
        !r702_weapon_take && !stage78_melee_take && !r203_melee && !devil_combo && !registered_em20_take &&
        !registered_em0a_take && !boss_melee && !em0a_override && !arena_slide && !arena_em0a_f6 &&
-       !em0a_wide && !west_em0a_face_kick && !held_weapon && !armed47 && !armed16 && !em50_strike &&
+       !em0a_wide && !west_em0a_face_kick && !weapon_take && !em50_strike &&
        !r200_em0c && !mixed_take && !em1f_take && !em79_take && !r704_take)
      return fail(s, 0x12c0f8, GH_PLAYER_FRAME_UNSUPPORTED);
    const int stamp8_attack=b->work->room==0x100&&dependency==0x200&&stamp==8&&
@@ -2906,7 +2876,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        !registered_deflect && !registered_em0a_take && !ordinary_unarmed_take && !ordinary_unarmed_fall &&
        !r101_em0f_short && !r101_wide_strike && !r101_side_em02_fall && !r200_short && !r200_em0c &&
        !r200_default_take && !mixed_take && !em1f_take && !em79_take && !r704_take && !r101_short &&
-       !held_weapon && !armed47 && !armed16 && !r102_short_hit && !original_em27_short_hit &&
+       !weapon_take && !r102_short_hit && !original_em27_short_hit &&
        !registered_em20_take && !devil_combo && !area11_fall && !r105_short_hit && !r105_combo_hit &&
        !original_em27_combo_hit && !em50_strike && !em03_fall && !arena_hit && !capture_take &&
        !em14_sphere && !em0a_override && !em0a_kick && !em0a_reverse && !em0a_wide && !west_em0a_timed &&
