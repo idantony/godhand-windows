@@ -363,3 +363,66 @@ Exercise a shared decision with different actors, an interrupted retry and
 a changed source. Keep location-specific restrictions only where the
 original logic or data requires them. Use an assisted encounter to expose
 missing behavior, then run the ordinary routes on a clean build.
+
+## Validate the transition once per behavior
+
+Keep the issued animation separate from the live action. Some original
+functions select a clip using the preceding sequence, install the new
+sequence, and replace the state and mirror before the next update.
+Authenticate the original motion, sequence, flags, owner, and resource
+generation together. Use the current interval to classify the contact.
+Test both directions and make sure a mismatched pair is rejected.
+
+Recover the point where multiple reactions join. For example, if an HP
+test precedes both ground and air counters, use one defeat decision after
+the debit and before either counter. Check that an interrupted retry
+cannot consume another random draw or repeat a reward. During removal,
+distinguish a live registration from a retained particle's generation.
+The latter can finish without acquiring permission to spawn new effects.
+
+Use the original constructor to derive the set of reachable requests.
+Validate a retained request against the choices available when issued.
+Later rank changes must not force a reroll. Compare the factory outputs
+at branch boundaries and reject impossible flag combinations.
+
+Measure progress using a game-owned event and its downstream result.
+A route can keep chasing a prop after combat has finished. Prefer the
+live event flag, collision change and displayed interaction prompt over
+a hardcoded quota. Record the applied controller samples and compare
+against an unmodified executable up to the first intervention. Keep
+survival assistance, menu actions, and room transitions distinct in the
+report.
+
+For Clang previews, key cached objects by compiler identity, normalized
+arguments, the exact compiler environment and actual preprocessed VFS
+inputs. Vary the header contents in a test. Verify payloads, cap storage
+and always relink and execute. Check a warm run in a separate process.
+Session identifiers in the environment can invalidate every object.
+
+## Separate dispatch, ownership and geometry
+
+Start with the original switch. For a single table use
+`scripts/group-dispatch-targets.py BOOT.ELF TABLE COUNT --first 0 --call-paths BEGIN END`.
+Use the first handler and the exclusive common exit for the code range.
+The report follows unconditional jumps, shared tails and fallthrough.
+It preserves repeated direct calls, and lists conditional paths for manual
+review. An identical call pattern is a clue. Check delay slots, arguments,
+data reads and the order of stores before sharing any implementation.
+
+Authenticate the caller's issued motion, resource, hand and sampled
+interval at the point of use. Pass the selected profile to one geometry
+implementation. Record the origin, scale rule, dimensions, direction,
+slot and any bone lookup. Resolve required nodes before mutating the
+shared shape. Mirror the profile before dispatch if the original does so.
+Preserve fallthrough even when two writes target the same object. Keep
+random draws on the original side of activation. An available geometry
+description cannot authorize a new attack by itself.
+
+Test a real hit interval through the original action, then read back the
+published shape. Require at least one observation. Compare the dimensions
+and local offset independently, also testing a changed bone owner or
+animation. For shared combat modes, keep the selected attack separate
+from the work of applying damage, charging a resource or retrying a cue.
+In preview builds, inspect the compiler's preprocessed source markers.
+When a test directly includes a production unit, use that compiled copy
+and omit the same unit from the explicit object list for that test only.

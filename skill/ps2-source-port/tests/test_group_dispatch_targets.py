@@ -156,5 +156,65 @@ class GroupTargetsTests(unittest.TestCase):
                     group_targets(elf(), 0x2000, count)
 
 
+class CallPathsTests(unittest.TestCase):
+    @staticmethod
+    def image(words):
+        data = bytearray(elf())
+        # Expand the executable file-backed segment up to the data segment.
+        struct.pack_into("<II", data, 68, 0x80, 0x80)
+        for pc, word in words.items():
+            struct.pack_into("<I", data, 0x100 + pc - 0x1000, word)
+        return bytes(data)
+
+    @staticmethod
+    def jump(pc, link=False):
+        return ((3 if link else 2) << 26) | ((pc >> 2) & 0x03ffffff)
+
+    def test_shared_paths_delay_slots_and_end(self):
+        paths = runpy.run_path(str(script))["call_paths"]
+        jal = lambda pc: self.jump(pc, True)
+        j = self.jump
+        data = self.image({
+            0x1000: jal(0x12340), 0x1004: 0x24020001,
+            0x1008: 0x10000005, 0x100c: 0,  # beq zero,zero -> 1020
+            0x1010: 0x14000001,  # unreachable conditional branch
+            0x1020: jal(0x12380), 0x1024: 0,
+            0x1028: 0x03e00008, 0x102c: 0,
+            0x1030: jal(0x12340), 0x1034: 0,
+            0x1038: j(0x1020), 0x103c: 0,
+            0x1040: jal(0x12340), 0x1044: 0,
+            0x1048: j(0x1020), 0x104c: 0,
+            0x1050: jal(0x12380), 0x1054: 0,
+            0x1058: 0x03e00008, 0x105c: 0,
+            0x1060: 0, 0x1064: 0,
+        })
+        families, unresolved = paths(data, iter([0x1040, 0x1000, 0x1030, 0x1000,
+                                                  0x1050, 0x1060]), 0x1000, 0x1068)
+        self.assertEqual(families, {(0x12340, 0x12380): [0x1000, 0x1030, 0x1040],
+                                    (0x12380,): [0x1050], (): [0x1060]})
+        self.assertEqual(unresolved, {})
+
+    def test_unresolved_control_transfers_and_missing_slots(self):
+        paths = runpy.run_path(str(script))["call_paths"]
+        data = self.image({
+            0x1000: 0x1000ffff, 0x1004: 0,  # unconditional loop
+            0x1008: self.jump(0x2000), 0x100c: 0,
+            0x1010: 0x14000001, 0x1014: 0,  # bne
+            0x1018: 0x01000008, 0x101c: 0,  # jr t0
+            0x1020: 0x0100f809, 0x1024: 0,  # jalr t0
+            0x1028: 0x10200001, 0x102c: 0,  # beq at,zero
+            0x1030: self.jump(0x12340, True),  # no delay slot before end
+            0x107c: 0x03e00008,  # no file-backed delay slot
+        })
+        entries = [0x1000, 0x1008, 0x1010, 0x1018, 0x1020, 0x1028, 0x1030]
+        families, unresolved = paths(data, entries, 0x1000, 0x1034)
+        self.assertEqual(families, {})
+        self.assertEqual(set(unresolved), set(entries))
+        self.assertTrue(all(isinstance(reason, str) and reason for reason in unresolved.values()))
+        families, unresolved = paths(data, [0x107c], 0x107c, 0x1080)
+        self.assertEqual(families, {})
+        self.assertTrue(unresolved[0x107c])
+
+
 if __name__ == "__main__":
     unittest.main()

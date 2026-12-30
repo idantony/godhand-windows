@@ -137,6 +137,89 @@ def similar_handlers(image, targets, limit):
         yield [pc for pc, _ in group], len(signature), offsets
 
 
+def call_paths(image, targets, begin, end):
+    """Group bounded straight-line EE switch arms by ordered direct calls.
+
+    Follow unconditional branches and fallthrough, including shared tails.
+    A JAL contributes a callee, never its body. No symbolic execution or
+    assumption about conditional control flow. The caller supplies the
+    exclusive common exit. Delay-slot instructions are required but their
+    data effects and argument values are outside this comparison.
+    """
+    if not (0 <= begin < end <= 2**32) or begin % 4 or end % 4 or end - begin > 1024 * 1024:
+        raise ValueError("expected aligned code range of at most 1 MiB")
+    locate = file_lookup(image)
+    start = locate(begin, end - begin, executable=True)
+
+    def read(pc):
+        return struct.unpack_from("<I", image, start + pc - begin)[0]
+
+    def transfer(word):
+        op = word >> 26
+        if op == 3:
+            return "call"
+        if op == 2 or word >> 16 == 0x1000:
+            return "jump"
+        if word == 0x03e00008:
+            return "return"
+        if op == 0 and word & 63 in (8, 9, 12, 13):
+            return "indirect or exception"
+        if op in (1, 4, 5, 6, 7, 20, 21, 22, 23):
+            return "conditional or REGIMM"
+        if op in (16, 17, 18) and ((word >> 21) & 31) == 8:
+            return "coprocessor branch"
+        if word == 0x42000018:
+            return "exception return"
+        return None
+
+    def inspect(entry):
+        if not begin <= entry < end or entry % 4:
+            return None, "entry outside code range"
+        pc, seen, calls = entry, set(), []
+        while pc != end:
+            if not begin <= pc < end:
+                return None, f"left range at {pc:#x}"
+            if pc in seen:
+                return None, f"loop at {pc:#x}"
+            if len(seen) >= 4096:
+                return None, "instruction limit"
+            seen.add(pc)
+            word = read(pc)
+            action = transfer(word)
+            if not action:
+                pc += 4
+                continue
+            if action not in ("return", "call", "jump"):
+                return None, f"{action} at {pc:#x}"
+            if pc + 4 >= end or transfer(read(pc + 4)):
+                return None, f"missing or unsafe delay slot at {pc:#x}"
+            if action == "return":
+                break
+            if word >> 16 == 0x1000:
+                signed = (word & 0x7fff) - (word & 0x8000)
+                pc = pc + 4 + 4 * signed
+                continue
+            target = ((pc + 4) & 0xf0000000) | ((word & 0x03ffffff) << 2)
+            if action == "call":
+                calls.append(target)
+                pc += 8
+            else:
+                pc = target
+        return tuple(calls), None
+
+    entries = sorted(set(targets))
+    if len(entries) > 4096:
+        raise ValueError("at most 4096 distinct switch targets")
+    families, unresolved = {}, {}
+    for entry in entries:
+        calls, reason = inspect(entry)
+        if reason is not None:
+            unresolved[entry] = reason
+        else:
+            families.setdefault(calls, []).append(entry)
+    return families, unresolved
+
+
 def number(value):
     return int(value, 0)
 
@@ -153,6 +236,8 @@ def main():
     parser.add_argument("--with-range", type=number, nargs=4, action="append", default=[],
                         metavar=("ADDRESS", "FIRST", "COUNT", "DEFAULT_PC"),
                         help="add an independent selector range with executable default PC (repeatable)")
+    parser.add_argument("--call-paths", type=number, nargs=2, metavar=("BEGIN", "END"),
+                        help="group straight-line arms by JALs up to a common exit (exclusive)")
     parser.add_argument("--compare-words", type=number, help="compare handler prefixes through jr ra and delay slot")
     parser.add_argument("--cases", type=Path, help="compare with literal case labels in one native switch")
     parser.add_argument("--image-offset", type=number, default=0, help="ELF byte offset inside a local image")
@@ -170,6 +255,8 @@ def main():
         if len(data) != size:
             raise ValueError("truncated ELF file")
         if args.with_table or args.with_range:
+            if args.call_paths:
+                raise ValueError("--call-paths operates on one table at a time")
             if args.compare_words is not None or args.cases:
                 raise ValueError("--compare-words and --cases operate on one table at a time")
             tables = [args.address, *args.with_table]
@@ -180,6 +267,18 @@ def main():
                 print(f"{columns}  {len(indices):4d}  {' '.join(map(hex, indices))}")
             return 0
         groups = group_targets(data, args.address, args.count, args.first, args.stride)
+        if args.call_paths:
+            families, unresolved = call_paths(data, groups, *args.call_paths)
+            print(f"{args.count} selectors, {len(groups)} targets, "
+                  f"{len(families)} direct call patterns, {len(unresolved)} unresolved targets")
+            for calls, entries in sorted(families.items(), key=lambda item: (-len(item[1]), item[0])):
+                selectors = sorted(s for pc in entries for s in groups[pc])
+                route = " ".join(map(hex, calls)) or "(no direct calls)"
+                print(f"{len(selectors):4d}  {' '.join(map(hex, selectors))}  ->  {route}")
+            for pc, reason in unresolved.items():
+                print(f"Review {pc:#x} ({' '.join(map(hex, groups[pc]))})  {reason}")
+            if args.compare_words is None and not args.cases:
+                return 0
         similar = (list(similar_handlers(data, groups, args.compare_words))
                    if args.compare_words is not None else [])
         labels = None

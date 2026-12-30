@@ -1,5 +1,47 @@
 {
   "schema_version": 1,
+  "transformed_opening": {
+    "date": "2026-12-30",
+    "source_changes": "19e6b22e31a4ecc10ac7eaaf9a441fae4c7284e6",
+    "windows_source_changes": "4defe6e0ee2efbc4696ae8f6d7566e678e9bbfa9",
+    "assisted": {
+      "route": [
+        "R100",
+        "R003",
+        "R105"
+      ],
+      "fresh_profile": true,
+      "defeated": 22,
+      "alive_at_exit": 0,
+      "lethal_hits_floored_to_one": 46,
+      "room_override": false,
+      "raw_pad_matches": 27856,
+      "native_state_matches": 27856,
+      "windows_scene_presents": 27687,
+      "windows_captures": 8,
+      "sound_exit_waits_matched": 15,
+      "windows_muted": true,
+      "windows_tick_cap": 27856,
+      "windows_tick_cap_exit_code": 3,
+      "geometry_revision_verified_on_cpu": true,
+      "geometry_revision_rendered_on_this_route": false
+    },
+    "ordinary_cpu": {
+      "ticks": 7300,
+      "matched_assisted_prefix": 5977,
+      "player_hp_zero_tick": 5978,
+      "retry_confirm_input_tick": 6461,
+      "hp_restored_to_100_tick": 6507,
+      "play_state_resumed_tick": 6545,
+      "terminal_hp": 41
+    },
+    "checks": {
+      "focused_before_geometry": 107,
+      "focused_after_geometry": 92,
+      "ordinary_records_matching_after_geometry": 120057
+    },
+    "unassisted_playthrough_verified": false
+  },
   "r104_full_health": {
     "date": "2026-12-28",
     "source_changes": "9d3aa850cbabba6b81f4837098c3d637859a6f25",
@@ -23022,7 +23064,7 @@
     }
   },
   "remaining": [
-    "Complete the first battle, original exit gate and player-driven R003 transition",
+    "Verify unassisted opening combat and the player-driven R003 transition with continuous Windows rendering",
     "Reach the R101 gate with three keycards collected in continuous ordinary play, then save and resume from that run",
     "Recover remaining animation, rendering, audio and input behavior",
     "Verify full game progression and timing"

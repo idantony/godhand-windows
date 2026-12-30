@@ -19,8 +19,9 @@ The native Windows renderer also shows the R605 and R704 introductions.
 - **Combat** · Enemy attack selection, hit reactions and recovery now use shared
   rules from the original game. A hit retains its damage and source across
   callbacks. Rear punches and kicks can trigger footsteps on the same animation.
-  The transformation check uses the live enemy list, rank and room. Retrying
-  a pending spawn keeps the original choice.
+  Multiple transformed enemies can now coexist. Attacks share the original
+  geometry profiles and guards use the issued animation and sampled interval.
+  [Opening fight and retry checks](docs/PROGRESS.md#transformed-opening)
 - **Campaign** · A scripted run with combat assists covered all eight stages
   and returned to the opening fight. A separate Windows process loaded a clear
   save. Ordinary fights can still stop on missing behavior. A full unassisted
@@ -78,8 +79,8 @@ Windows 图形版也已显示 R605、R704 的登场过场。
 ### 当前进度
 
 - **战斗** · 敌人选招、受击和恢复共用原版规则。受击后续处理会保留伤害和来源。
-  从背后出拳和踢击可以通过同一段动画触发脚步声。变身判定读取场上敌人列表、
-  难度等级和当前房间。等待资源后重试会保留原先的选择。
+  多个变身敌人可以同时存在。攻击范围按原版编号统一生成，防御判定依据实际
+  发出的动作和采样区间。[首战过门与死亡重试验证](docs/PROGRESS.md#transformed-opening)
 - **主线** · 脚本操作加战斗辅助已经跑过八关，片尾后回到开场战斗。
   另一个 Windows 进程成功读取了通关存档。普通战斗仍会遇到未移植的行为，
   Windows 版从头到尾连续渲染、无辅助手动通关尚未验证。

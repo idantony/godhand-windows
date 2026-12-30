@@ -5,6 +5,41 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="transformed-opening"></a>
+## Opening fight and retry / 首战过门与死亡重试
+
+The hidden, muted Windows build at `4defe6e0` replayed a fresh profile with
+recorded controller inputs and audio readiness. The R100 counter reached
+22 defeats with no enemies left. The run used the Next Area prompt, chose
+Continue on the map, played R003 and reached R105. All 27,856 input samples
+and recorded native states matched the CPU replay. Windows presented 27,687
+scene frames and captured eight. The run ended at its tick cap. A private
+test change kept the player alive at 1 HP on 46 lethal hits. No room change
+was forced. This covers one assisted route with scheduled audio. Visual
+parity, real-time performance and a full unassisted run remain open.
+
+At `19e6b22e`, shared attack geometry and guard sampling preserved the
+same CPU replay. Two real shield attacks checked the emitted offsets and
+sizes. A separate ordinary CPU run matched up to tick 5,977. HP reached
+zero at 5,978. Confirming Retry restored 100 HP by 6,507 and combat resumed.
+The Windows capture predates the geometry change. The 107 and 92 focused
+test runs overlap. The latter also passed the standalone startup check and
+matched 120,057 records from the ordinary regression routes.
+
+隐藏、静音的 Windows 版（`4defe6e0`）从空白档案开始，回放手柄输入和音频就绪时序。
+R100 记录击败 22 个敌人，存活数归零。玩家通过下一地区提示，在地图选择继续，
+经过 R003 进入 R105。27,856 步输入和记录的游戏状态均与逻辑版一致，实际呈现
+27,687 个场景帧，采集 8 帧，到预设步数结束。私有测试改动使玩家在 46 次致命伤害
+后保留 1 点血，没有强制切换房间。这条辅助路线尚不能证明画面与原版一致、
+稳定实时运行或全程无辅助通关。
+
+在 `19e6b22e` 上，攻击范围和防御采样改为共用逻辑，同一路线的逻辑回放结果不变。
+两种持盾攻击验证了实际生成的碰撞盒位置和尺寸。另一次关闭保命的逻辑测试中，
+前 5,977 步与辅助路线相同，第 5,978 步血量归零。确认重试后，第 6,507 步恢复到
+100 点血，随后继续战斗。图形验证使用的是修改攻击范围前的版本。两批原生测试
+分别通过 107 项和 92 项，范围有重叠。后者还通过了独立程序启动测试，普通回归
+路线的 120,057 条记录与基线一致。
+
 <a id="r104-finishes"></a>
 ## R104 finishing hits / R104 最后一击
 
