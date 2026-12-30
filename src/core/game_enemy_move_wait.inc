@@ -417,22 +417,30 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s, uint
     put(p + 0x104, bits(next));
     s->substate67_stage = STEP_MOTION;
   }
-  if (s->substate67_stage == STEP_MOTION) {
-    if (!runtime->bindings->canonical_rate)
-      return stop(s, 0x157c18, GH_ACTOR_MOTION_UNSUPPORTED);
-    int ended;
-    gh_actor_motion_status status = gh_actor_motion_step_00157c18(
-        motion, *runtime->bindings->canonical_rate, GH_STATIC_BINARY32_REFERENCE, &ended, &pc);
-    if (status)
-      return stop(s, pc ? pc : 0x157c18, status);
-    s->substate67_stage = ended ? SELECT_AFTER : ROOT_ROTATION;
-  }
-  if (s->substate67_stage == SELECT_AFTER) {
-    gh_actor_motion_status status =
-        devil ? choose_devil_002705d8(s, p) : choose_after_motion_002705d8(s, p, ordinary ? RETURN_WAIT : RETURN_OTHER);
-    if (status)
-      return status;
-    s->substate67_stage = ROOT_ROTATION;
+  if (s->substate67_stage == STEP_MOTION || s->substate67_stage == SELECT_AFTER) {
+    const int own = !devil && (ordinary || registered_motion(runtime));
+    if (!devil && !own && invalid_registered_motion_witness(s))
+      return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (ordinary && (tail || p[0x2f6] != 1))
+      return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (own && !ordinary) {
+      /* Both original wait routines select from the live dependency table.
+       * Even the frame-random, child-slot and equipment cases issue one
+       * pair. Reconstruct the directory without drawing or releasing again. */
+      if (half(p + 0x2f4) != (substate6c ? 0x6c00 : 0x6b00) || p[0x2f6] != 1 || p[0x17c3] > 1 ||
+          !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) ||
+          !gh_enemy_wait_plan_for(s->elf, s->elf_bytes, dependency, substate6c, p[0x2f7], word(p + 0x16d4),
+                                  &plan) ||
+          (armed ? !bound_recovery_row(s, 0x3e4)
+                 : !gh_enemy_wait_bound(&plan, motion->b.resource, motion->b.resource_bytes,
+                                        motion->motion.offset, motion->sequence_offset)))
+        return stop(s, s->pending_ai_pc, GH_ACTOR_MOTION_UNSUPPORTED);
+    }
+    const gh_actor_motion_status rc =
+        step_then_choose_002705d8(s, p, runtime->bindings->canonical_rate, STEP_MOTION, SELECT_AFTER,
+                                  ROOT_ROTATION, ROOT_ROTATION, own ? RETURN_ENDED : RETURN_OTHER);
+    if (rc)
+      return rc;
   }
   if (gh_player_root_step(actor, work, &s->substate67_stage, ROOT_ROTATION, ROOT_TRANSLATION, CUE, &pc))
     return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);

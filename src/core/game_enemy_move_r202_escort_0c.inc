@@ -111,18 +111,30 @@ static gh_actor_motion_status advance_escort_00216078(gh_enemy202_move *s,uint8_
         if(clip!=1)put_half(p+0x434,half(p+0x434)|8u);
         s->substate67_stage=SAMPLE;
     }
-    if(s->substate67_stage==SAMPLE){
+    if (clip == 5) {
+      /* 216410 ->216420 follows only the settled162C/1630 clip.
+         * Other clips still integrate vertical motion and fire daggers. */
+      if ((s->substate67_stage == SAMPLE || s->substate67_stage == CHOOSE) &&
+          (word(p + 0x2f4) != 0x50c00 || !completed_registered_motion_call(s, 0, 3, call_flags) ||
+           !bound_recovery_row(s, 0x162c)))
+        return stop(s, 0x216078, GH_ACTOR_MOTION_UNSUPPORTED);
+      const gh_actor_motion_status rc = step_then_choose_002705d8(
+          s, p, runtime->bindings->canonical_rate, SAMPLE, CHOOSE, ROTATE, ROTATE, RETURN_ENDED);
+      if (rc)
+        return rc;
+    } else {
+      if (s->substate67_stage == CHOOSE)
+        return stop(s, 0x216420, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (s->substate67_stage == SAMPLE) {
         int ended;
-        gh_actor_motion_status rc=gh_actor_motion_step_00157c18(motion,*runtime->bindings->canonical_rate,
-            GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
-        if(rc)return stop(s,pc?pc:0x157c18,rc);
-        if(clip==1&&ended)p[0x2f6]=2;
-        s->substate67_stage=clip==5&&ended?CHOOSE:ROTATE;
-    }
-    if(s->substate67_stage==CHOOSE){
-        const gh_actor_motion_status rc=choose_after_substate_002705d8(s,p);
-        if(rc)return rc;
-        s->substate67_stage=ROTATE;
+        const gh_actor_motion_status rc = gh_actor_motion_step_00157c18(
+            motion, *runtime->bindings->canonical_rate, GH_STATIC_BINARY32_REFERENCE, &ended, &pc);
+        if (rc)
+          return stop(s, pc ? pc : 0x157c18, rc);
+        if (clip == 1 && ended)
+          p[0x2f6] = 2;
+        s->substate67_stage = ROTATE;
+      }
     }
     if (gh_player_root_step(actor, work, &s->substate67_stage, ROTATE, TRANSLATE, MARKS, &pc))
       return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);

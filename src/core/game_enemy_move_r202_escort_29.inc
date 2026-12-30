@@ -10,8 +10,6 @@ static int escort29_pair(const gh_enemy202_move*s,const uint8_t*p)
       return 0;
   return 1;
 }
-static int escort29_return(const gh_enemy202_move*s,const uint8_t*p)
-{ return s->pending_ai_pc==0x2282b8&&s->substate67_stage==233&&half(p+0x2f4)==0x2900&&p[0x2f6]==1&&!p[0x2f7]&&escort29_pair(s,p); }
 static gh_actor_motion_status advance_escort_002282b8(gh_enemy202_move*s,uint8_t*p)
 {
  enum { BIND=230,TURN,SAMPLE,CHOOSE,ROTATE,TRANSLATE,GIVE };
@@ -24,14 +22,11 @@ static gh_actor_motion_status advance_escort_002282b8(gh_enemy202_move*s,uint8_t
    return stop(s, 0x2282b8, GH_ACTOR_MOTION_UNSUPPORTED);
  const unsigned stage=s->substate67_stage;
  if(!stage){
-   if (half(p + 0x2f4) != 0x2900 || p[0x2f6] > 1 || p[0x2f7] ||
-       (p[0x2f6]
-            ? !escort29_pair(s, p)
-            : (native24
-                   ? !r700_em24_native_range_c1(s, p)
-                   : (native24 ? !r700_em24_native_range_c1(s, p)
-                               : (!completed_registered_motion_call(s, 0, 10, 0) ||
-                                  !(bound_recovery_row(s, 0x1560) || bound_recovery_row(s, 0x1568)))))))
+   const int valid = p[0x2f6]   ? escort29_pair(s, p)
+                     : native24 ? r700_em24_native_range_c1(s, p)
+                                : completed_registered_motion_call(s, 0, 10, 0) &&
+                                      (bound_recovery_row(s, 0x1560) || bound_recovery_row(s, 0x1568));
+   if (half(p + 0x2f4) != 0x2900 || p[0x2f6] > 1 || p[0x2f7] || !valid)
      return stop(s, 0x2282b8, GH_ACTOR_MOTION_UNSUPPORTED);
    s->substate67_stage = p[0x2f6] ? TURN : BIND;
  }else if(!(s->substate67_motion.active&&!s->substate67_motion.complete)&&stage!=BIND&&!escort29_pair(s,p))return stop(s,0x2282b8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -59,8 +54,15 @@ static gh_actor_motion_status advance_escort_002282b8(gh_enemy202_move*s,uint8_t
    rc=turn_pi16_002a7498(s,p,from,to);if(rc)return rc;put(p+0x5f0,word(p+0x5f0)-1);}
   s->substate67_stage=SAMPLE;
  }
- if(s->substate67_stage==SAMPLE){int ended=0;rc=gh_actor_motion_step_00157c18(m,*r->bindings->canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);if(rc)return stop(s,pc?pc:0x157c18,rc);s->substate67_stage=ended?CHOOSE:ROTATE;}
- if(s->substate67_stage==CHOOSE){rc=choose_after_substate_002705d8(s,p);if(rc)return rc;s->substate67_stage=ROTATE;}
+ /* 228434 ->228444: only the completed fixed15F0/15F4 strike
+  * enters the selector. The helper retains CHOOSE across a retry. */
+ if ((s->substate67_stage == SAMPLE || s->substate67_stage == CHOOSE) &&
+     (word(p + 0x2f4) != 0x12900 || !escort29_pair(s, p)))
+   return stop(s, 0x2282b8, GH_ACTOR_MOTION_UNSUPPORTED);
+ rc = step_then_choose_002705d8(s, p, r->bindings->canonical_rate, SAMPLE, CHOOSE, ROTATE, ROTATE,
+                                RETURN_ENDED);
+ if (rc)
+   return rc;
  if ((s->substate67_stage == ROTATE || s->substate67_stage == TRANSLATE) &&
      gh_player_root_step(a, r->entry->b.work, &s->substate67_stage, ROTATE, TRANSLATE, GIVE, &pc))
    return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);

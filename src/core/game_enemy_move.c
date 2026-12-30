@@ -5203,7 +5203,6 @@ static int stage_turn_choice(const gh_enemy202_move *s, const uint8_t *p)
 
 #include "game_enemy_move_r202_charge.inc"
 static int escort29_pair(const gh_enemy202_move*,const uint8_t*);
-static int escort29_return(const gh_enemy202_move*,const uint8_t*);
 static int escort11_return(const gh_enemy202_move*,const uint8_t*);
 #include "game_enemy_move_r202_escort.inc"
 #include "game_enemy_move_r202_escort_motion.inc"
@@ -10721,6 +10720,43 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
 
 static gh_actor_motion_status choose_devil_002705d8(gh_enemy202_move *,uint8_t *);
 
+/* 157C18 -> conditional 2705D8. A suspended selector resumes at decide,
+ * without sampling again. 23AA78 skips both root deltas on completion,
+ * while 23FA00, 23C3B8 and 23D1A8 join the running path. */
+static gh_actor_motion_status step_then_choose_002705d8(gh_enemy202_move *s, uint8_t *p, const float *rate,
+                                                        uint8_t sample, uint8_t decide, uint8_t running,
+                                                        uint8_t finished, enemy_choice_source source)
+{
+  gh_actor_motion *m = s->runtime.motion;
+  if (s->substate67_stage == sample) {
+    if (!rate)
+      return stop(s, 0x157c18, GH_ACTOR_MOTION_UNSUPPORTED);
+    int ended;
+    uint32_t pc = 0;
+    const gh_actor_motion_status rc =
+        gh_actor_motion_step_00157c18(m, *rate, GH_STATIC_BINARY32_REFERENCE, &ended, &pc);
+    if (rc)
+      return stop(s, pc ? pc : 0x157c18, rc);
+    s->substate67_stage = ended ? decide : running;
+  }
+  if (s->substate67_stage != decide)
+    return GH_ACTOR_MOTION_OK;
+  if (source == RETURN_ENDED) {
+    const gh_enemy_entry *e = s->runtime.entry;
+    if (!s->enemy || e != &s->enemy->entry || m != &s->enemy->motion.motion ||
+        s->runtime.timers != &s->enemy->timers || e->object.view.bytes != p || p[0x436] != 1 ||
+        !gh_actor_motion_ended_sample(m) || !registered_own_motion_resource(s) ||
+        invalid_registered_motion_witness(s) || !same_wait_resource(s, e) ||
+        !gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0))
+      return stop(s, 0x2705d8, GH_ACTOR_MOTION_UNSUPPORTED);
+  }
+  const gh_actor_motion_status rc =
+      s->enemy ? choose_after_motion_002705d8(s, p, source) : choose_devil_002705d8(s, p);
+  if (!rc)
+    s->substate67_stage = finished;
+  return rc;
+}
+
 static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uint8_t *p)
 {
     enum { BIND=200, TURN, SAMPLE, CHOOSE_ENDED, ROTATE, TRANSLATE,
@@ -11755,7 +11791,7 @@ static gh_actor_motion_status advance_ground_pickup_0023f970(gh_enemy202_move *s
          (s->substate67_stage>=DECIDE&&s->substate67_stage<=ATTACH&&clip));
     const int legacy=work->room==0x102&&word(p+0x564)==0x200&&
         !(enemy->entry.request.dependency_kind==0x200&&(enemy->entry.request.dependency_flags&1u));
-    if(!legacy&&!pickup)
+    if ((!legacy && !pickup) || (legacy && !owner && invalid_registered_motion_witness(s)))
         return stop(s,0x23f970,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage)
         s->substate67_stage=p[0x2f6]==0?OPEN:p[0x2f6]==1?SAMPLE:PICKUP;
@@ -11777,18 +11813,16 @@ static gh_actor_motion_status advance_ground_pickup_0023f970(gh_enemy202_move *s
         p[0x2f6]=1;
         s->substate67_stage=SAMPLE;
     }
-    if(s->substate67_stage==SAMPLE){
-        if(!enemy->b.canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
-        int ended;
-        gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,
-            *enemy->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
-        if(status)return stop(s,pc?pc:0x157c18,status);
-        s->substate67_stage=ended?DECIDE:ROTATE;
-    }
-    if(s->substate67_stage==DECIDE){
-        gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
-        if(status)return status;
-        s->substate67_stage=ROTATE;
+    if (s->substate67_stage == SAMPLE || s->substate67_stage == DECIDE) {
+      if (owner &&
+          (word(p + 0x2f4) != 0x17300 || p[0x17c3] > 1 || p[0x1864] > 1 ||
+           !completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) || !bound_recovery_row(s, 0x488)))
+        return stop(s, 0x23f970, GH_ACTOR_MOTION_UNSUPPORTED);
+      const gh_actor_motion_status rc =
+          step_then_choose_002705d8(s, p, enemy->b.canonical_rate, SAMPLE, DECIDE, ROTATE, ROTATE,
+                                    owner ? RETURN_ENDED : RETURN_OTHER);
+      if (rc)
+        return rc;
     }
     if (gh_player_root_step(actor, work, &s->substate67_stage, ROTATE, TRANSLATE, PICKUP, &pc))
       return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -11970,20 +12004,15 @@ static gh_actor_motion_status advance_em0a_substate66_0023a950(gh_enemy202_move 
         p[0x2f6]=1;
         s->substate67_stage=SAMPLE;
     }
-    if(s->substate67_stage==SAMPLE){
-        if(r104&&!bound_r104_substate66(s,p))
-            return stop(s,0x23a950,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(!enemy->b.canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
-        int ended;
-        gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,
-            *enemy->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
-        if(status)return stop(s,pc?pc:0x157c18,status);
-        s->substate67_stage=ended?DECIDE:ROTATE;
-    }
-    if(s->substate67_stage==DECIDE){
-        gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
-        if(status)return status;
-        s->substate67_stage=GIVE;
+    if (s->substate67_stage == SAMPLE || s->substate67_stage == DECIDE) {
+      const int own = r104 || charge || registered_motion(&s->runtime);
+      if ((!own && invalid_registered_motion_witness(s)) ||
+          (own && (half(p + 0x2f4) != 0x6600 || p[0x2f6] != 1 || !issued_substate66(s, p))))
+        return stop(s, 0x23a950, GH_ACTOR_MOTION_UNSUPPORTED);
+      const gh_actor_motion_status rc = step_then_choose_002705d8(
+          s, p, enemy->b.canonical_rate, SAMPLE, DECIDE, ROTATE, GIVE, own ? RETURN_ENDED : RETURN_OTHER);
+      if (rc)
+        return rc;
     }
     if (gh_player_root_step(actor, work, &s->substate67_stage, ROTATE, TRANSLATE, GIVE, &pc))
       return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);

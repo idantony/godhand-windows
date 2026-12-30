@@ -349,6 +349,57 @@ static void em03_approach_release(gh_disc *disc,const uint8_t *elf,size_t en,
   C(ended&&((row==0xc20)?(give&&pitch&&effects_seen==2):(!give&&!pitch&&!effects_seen))&&
     sound_probe.calls==(row==0xc00?0u:row==0xc18?6u:delta==4?9u:8u)&&
     !memcmp(&expected,&init->random,sizeof(expected))&&rd(p+0x548)==hp);
+  /* Real endpoint, DECIDE retry: the missing canonical rate proves
+   * this path cannot sample again. +738 pauses before chooser draws. */
+  {
+    C(gh_actor_motion_ended_sample(motion));
+    const uint32_t saved738 = rd(p + 0x738), saved27c = rd(p + 0x27c);
+    uint8_t sample[0x138];
+    memcpy(sample, p + 0x310, sizeof(sample));
+    const gh_actor_motion sampled = *motion;
+    const gh_game_mt sampled_mt = init->random;
+    const unsigned callback_calls = observer.calls, callback_completed = observer.completed;
+    const unsigned sampled_sounds = sound_probe.calls;
+    wr(p + 0x738, 1);
+    gh_enemy202_move paused = {.stage = 10,
+                               .pending_ai_pc = 0x23a950,
+                               .substate67_stage = 203,
+                               .reaction_resource_offset = (uint16_t)row,
+                               .substate67_phase = (uint8_t)delta};
+    for (unsigned retry = 0; retry < 2; ++retry) {
+      C(gh_enemy202_move_00208be0(&paused, enemy, &player, elf, en) && paused.frontier == 0x1d0408 &&
+        paused.substate67_stage == 203 && !memcmp(&sampled, motion, sizeof(sampled)) &&
+        !memcmp(sample, p + 0x310, sizeof(sample)) && rd(p + 0x27c) == saved27c &&
+        !memcmp(&sampled_mt, &init->random, sizeof(sampled_mt)) && observer.calls == callback_calls &&
+        observer.completed == callback_completed && sound_probe.calls == sampled_sounds);
+    }
+    /* A flag alone is not an endpoint receipt. A changed original call
+    * must not inherit the real sample. Reject before reaching +738. */
+    for (unsigned bad = 0; bad < 4; ++bad) {
+      gh_enemy202_move rejected = paused;
+      if (bad == 0)
+        p[0x436] = 0;
+      if (bad == 1) {
+        p[0x436] = 1;
+        wr(p + 0x430, 0);
+      }
+      if (bad == 2)
+        ++motion->original_call.candidate_offset;
+      if (bad == 3)
+        motion->original_call.release_previous = 0;
+      const gh_actor_motion malformed = *motion;
+      uint8_t rejected_sample[sizeof(sample)];
+      memcpy(rejected_sample, p + 0x310, sizeof(sample));
+      C(gh_enemy202_move_00208be0(&rejected, enemy, &player, elf, en) && rejected.frontier != 0x1d0408 &&
+        rejected.substate67_stage == 203 && !memcmp(&malformed, motion, sizeof(malformed)) &&
+        !memcmp(rejected_sample, p + 0x310, sizeof(rejected_sample)) && rd(p + 0x27c) == saved27c &&
+        !memcmp(&sampled_mt, &init->random, sizeof(sampled_mt)) && observer.calls == callback_calls &&
+        observer.completed == callback_completed && sound_probe.calls == sampled_sounds);
+      *motion = sampled;
+      memcpy(p + 0x310, sample, sizeof(sample));
+    }
+    wr(p + 0x738, saved738);
+  }
   gh_actor_motion_call retire={0};
   C(!gh_actor_motion_call_open_release_002a84a8(&retire,motion,release_effect,&observer)&&
     !gh_actor_motion_call_release_step_002a84a8(&retire));

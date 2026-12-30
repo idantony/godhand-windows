@@ -120,10 +120,11 @@ static int registered_r104_substate66(const gh_enemy202_move *s, const uint8_t *
          !m->b.borrowed_resource_handle && !m->b.borrowed_resource_snapshot_known;
 }
 
-static int bound_r104_substate66(const gh_enemy202_move *s, const uint8_t *p)
+static int issued_substate66(const gh_enemy202_move *s, const uint8_t *p)
 {
-  if (s->pending_ai_pc != 0x23a950 || !registered_r104_substate66(s, p) ||
-      !completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]))
+  if (s->pending_ai_pc != 0x23a950 || p[0x17c3] > 1 ||
+      !completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) ||
+      s->runtime.entry->resource.file_extent < 0xc2c)
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
   const uint8_t *r = s->runtime.entry->resource.bytes;
@@ -135,6 +136,11 @@ static int bound_r104_substate66(const gh_enemy202_move *s, const uint8_t *p)
   if (half(p + 0x2f4) != 0x6600)
     return random_row || common || alternate;
   return p[0x2f7] == 0 ? (random_row || common) : p[0x2f7] == 1 ? common : p[0x2f7] == 2 ? alternate : 0;
+}
+
+static int bound_r104_substate66(const gh_enemy202_move *s, const uint8_t *p)
+{
+  return registered_r104_substate66(s, p) && issued_substate66(s, p);
 }
 
 static int r700_wave_getup_owner(const gh_enemy202_move *, const uint8_t *);
