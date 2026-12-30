@@ -73,5 +73,5 @@ static int r205_carrier_attack_return(const gh_enemy202_move *s, const uint8_t *
 {
   return r205_carrier_attack_owner(s, p, 1) && s->substate67_stage == 166 && s->state71_exit &&
          half(p + 0x2f4) == 0x1500 && p[0x2f6] == 1 && !p[0x2f7] &&
-         r702_issued_attack_ended_sample(s->runtime.motion, p);
+         issued_attack_ended_sample(s->runtime.motion, p);
 }

@@ -36,7 +36,7 @@ static int r700_native_boss_wait_owner(const gh_enemy202_move *s, const uint8_t 
       attack->sequence_window > 0 && attack->sequence_window <= attack->motion.frames &&
       /*157C18 keeps the completed fractional sample at41C while430
        *is clamped to frames-1. A real end step need not sample an integer. */
-      r702_issued_attack_ended_sample(attack,p))
+      issued_attack_ended_sample(attack,p))
     return 1;
   /*2371DC..1F0: the real53 hold's terminal240C sample publishes6C.
    *The existing C1 remains bound until23C620 selects the fixed23E8 pair.*/
@@ -46,7 +46,7 @@ static int r700_native_boss_wait_owner(const gh_enemy202_move *s, const uint8_t 
       p[0x436] == 1 && !half(p + 0x3ac) && !held->step_stage && !held->sequence_stage &&
       !held->sequence_pending && isfinite(held->step_dt) && held->step_dt > 0 &&
       isfinite(held->sequence_window) && held->sequence_window > 0 &&
-      held->sequence_window <= 139.0f && r702_issued_attack_ended_sample(held,p))
+      held->sequence_window <= 139.0f && issued_attack_ended_sample(held,p))
     return 1;
   return (completed_registered_motion_call(s, 0, 0, 2u * p[0x17c3]) ||
           completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3])) &&
@@ -546,7 +546,7 @@ static int late_boss_choice_owner(const gh_enemy202_move*s,const uint8_t*p)
       ((word(p + 0x2f4) == 0x14b00 && r700_native_grab_owner(s, p)) ||
        (!word(p + 0x2f4) && r700_native_handoff_call(s, p) &&
         bound_attack_pair(s, (const uint16_t[]){0x2400, 0x2414}, 2) &&
-        r702_issued_attack_ended_sample(s->runtime.motion, p))) &&
+        issued_attack_ended_sample(s->runtime.motion, p))) &&
       completed_registered_motion_call(s, 0, 10, 0) && !s->runtime.motion->step_stage &&
       !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending && heat_category(s) >= 3 &&
       !(number(word(p + 0x17cc)) > 0))
@@ -601,7 +601,7 @@ static int late_boss_wait_owner(const gh_enemy202_move*s,const uint8_t*p)
    if (s->pending_ai_pc == 0x23c620 &&
        (gh_r602_em64_reverse_row(m) || gh_r602_em64_attack_row(m) || gh_r602_em64_turn_row(m) ||
         gh_r602_em64_hold_row(m)) &&
-       r702_issued_attack_ended_sample(m, p))
+       issued_attack_ended_sample(m, p))
      return 1;
  }
  if (!p[0x2f6]) {

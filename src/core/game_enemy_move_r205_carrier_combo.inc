@@ -58,7 +58,7 @@ static int r205_carrier_combo_return(const gh_enemy202_move *s, const uint8_t *p
 {
   return r205_carrier_combo_owner(s, p) && s->substate67_stage == 205 && half(p + 0x2f4) == 0x1600 &&
          p[0x2f6] == 1 && s->state71_exit && gh_r205_carrier_combo_row(s->runtime.motion) &&
-         r702_issued_attack_ended_sample(s->runtime.motion, p);
+         issued_attack_ended_sample(s->runtime.motion, p);
 }
 static int r205_carrier_combo_followup(const gh_enemy202_move *s, const uint8_t *p)
 {

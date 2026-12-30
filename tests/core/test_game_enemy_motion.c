@@ -1,6 +1,7 @@
 #include "game_enemy_turn.h"
 #include "game_enemy_idle_plan.h"
 #include "game_enemy_stride_plan.h"
+#include "game_enemy_evade_plan.h"
 #include "game_enemy_destination.h"
 #include "game_enemy_motion.h"
 #include "elf_file_span.h"
@@ -147,6 +148,125 @@ static void check_stride_plan(const uint8_t *elf, size_t bytes)
   C(gh_enemy_stride_plan_002130c8(copy, offset + 125 * 4 - 1, 0x202, 0, &chosen) ==
         GH_ACTOR_MOTION_BOUNDS &&
     !memcmp(&before, &chosen, sizeof(chosen)));
+  free(copy);
+}
+
+/* Decode the original load/float leaves independently of the native plan map.
+ * The bounded walk ends before 2151E4's variant/call publication. */
+static void check_evade_leaf(const uint8_t *elf, size_t bytes, unsigned pc, const gh_enemy_evade_plan *plan)
+{
+  unsigned immediate = 0, motion = 0, sequence = 0, target = 0;
+  float duration = 0, scalar = 1, f0 = 1;
+  for (unsigned steps = 0; pc != 0x2151e4; steps++) {
+    C(steps < 64);
+    const uint8_t *code = gh_elf_file_span(elf, bytes, pc, 4);
+    C(code);
+    const uint32_t op = read_word(code);
+    const unsigned delayed = target;
+    target = 0;
+    if ((op & 0xffff0000u) == 0x3c010000u)
+      immediate = (op & 0xffffu) << 16;
+    else if ((op & 0xffff0000u) == 0x34210000u)
+      immediate |= op & 0xffffu;
+    else if (op == 0x44810000u)
+      memcpy(&f0, &immediate, 4);
+    else if (op == 0x4481a000u)
+      memcpy(&duration, &immediate, 4);
+    else if (op == 0xe6000604u)
+      scalar = f0;
+    else if ((op & 0xffff0000u) == 0x8c430000u)
+      motion = op & 0xffffu;
+    else if ((op & 0xffff0000u) == 0x8c440000u)
+      sequence = op & 0xffffu;
+    else if ((op & 0xffff0000u) == 0x10000000u)
+      target = pc + 4 + 4 * (int16_t)op;
+    else
+      C(op == 0x8e020304u || op == 0x00629021u || op == 0x00828821u);
+    pc = delayed ? delayed : pc + 4;
+  }
+  C(motion && sequence && plan->motion == motion && plan->sequence == sequence &&
+    plan->duration == duration && plan->scale == scalar && plan->service == 0);
+}
+
+static void check_evade_plan(const uint8_t *elf, size_t bytes)
+{
+  gh_enemy_evade_plan plan, before;
+  const uint8_t *table = gh_elf_file_span(elf, bytes, 0x436120, 122 * 4);
+  C(table);
+  unsigned pure = 0, special = 0;
+  for (unsigned i = 0; i < 122; i++) {
+    const unsigned dep = 0x205 + i, pc = read_word(table + 4 * i);
+    C(!gh_enemy_evade_plan_00214de0(elf, bytes, dep, 0, 0, &plan));
+    if (dep == 0x252 || dep == 0x256 || dep == 0x27e || dep == 0x278 || dep == 0x279) {
+      C(pc == (dep == 0x252 ? 0x214f30u : dep == 0x256 ? 0x214f88u : dep == 0x27e ? 0x214ff0u : 0x2150c0u));
+      special++;
+    } else {
+      check_evade_leaf(elf, bytes, pc, &plan);
+      pure++;
+    }
+  }
+  C(pure == 117 && special == 5);
+  for (unsigned odd = 0; odd < 2; odd++)
+    for (unsigned hot = 0; hot < 2; hot++) {
+      C(!gh_enemy_evade_plan_00214de0(elf, bytes, 0x252, odd, hot, &plan) &&
+        plan.motion == (odd ? 0x10dcu : 0x10f4u) && plan.sequence == plan.motion + 4 &&
+        plan.duration == 3 && plan.scale == 1.2f && plan.service == GH_ENEMY_EVADE_VARIANT);
+      for (unsigned dep = 0x256; dep <= 0x27e; dep += 0x28) {
+        C(!gh_enemy_evade_plan_00214de0(elf, bytes, dep, odd, hot, &plan) &&
+          plan.motion == (odd ? 0x2b8cu : 0x25d4u) &&
+          plan.sequence == plan.motion + (odd && (dep == 0x27e || hot) ? 8u : 4u) &&
+          plan.duration == (odd ? 1.0f : 2.0f) && plan.scale == 1.3f &&
+          plan.service == GH_ENEMY_EVADE_GUARD);
+      }
+      C(!gh_enemy_evade_plan_00214de0(elf, bytes, 0x279, odd, hot, &plan) && plan.motion == 0x2004 &&
+        plan.sequence == 0x2008 && plan.duration == 5 && plan.scale == 1 &&
+        plan.service == GH_ENEMY_EVADE_LINKED);
+      C(!gh_enemy_evade_plan_00214de0(elf, bytes, 0x278, odd, hot, &plan) && plan.motion == 0x2004 &&
+        plan.sequence == 0x2008 && plan.duration == 5 && plan.scale == 1 && plan.service == 0);
+    }
+  static const unsigned defaults[] = {0, 0x200, 0x204, 0x27f, UINT32_MAX};
+  for (unsigned i = 0; i < sizeof(defaults) / sizeof(*defaults); i++) {
+    C(!gh_enemy_evade_plan_00214de0(elf, bytes, defaults[i], 0, 0, &plan));
+    check_evade_leaf(elf, bytes, 0x214eac, &plan);
+  }
+  gh_enemy_evade_exit tail;
+  C(!gh_enemy_evade_exit_00215300(elf, bytes, 0x200, 13, &tail) && tail == GH_EVADE_PARITY);
+  C(!gh_enemy_evade_exit_00215300(elf, bytes, 0x228, 13, &tail) && tail == GH_EVADE_DISTANCE);
+  C(!gh_enemy_evade_exit_00215300(elf, bytes, 0x205, 0, &tail) && tail == GH_EVADE_ESCORT);
+  C(!gh_enemy_evade_exit_00215300(elf, bytes, 0x208, 0, &tail) && tail == GH_EVADE_OBJECT);
+  C(!gh_enemy_evade_exit_00215300(elf, bytes, 0x211, 0, &tail) && tail == GH_EVADE_RESET);
+  C(!gh_enemy_evade_exit_00215300(elf, bytes, 0x214, 0, &tail) && tail == GH_EVADE_PAIRED);
+  C(!gh_enemy_evade_exit_00215300(elf, bytes, 0x21c, 0, &tail) && tail == GH_EVADE_SHIELD);
+  C(!gh_enemy_evade_exit_00215300(elf, bytes, 0x276, 0, &tail) && tail == GH_EVADE_ROUTE);
+  C(!gh_enemy_evade_exit_00215300(elf, bytes, 0x256, 0, &tail) && tail == GH_EVADE_GUARD);
+  C(!gh_enemy_evade_exit_00215300(elf, bytes, 0x250, 9, &tail) && tail == GH_EVADE_RESET);
+  C(!gh_enemy_evade_exit_00215300(elf, bytes, 0x250, 9.01f, &tail) && tail == GH_EVADE_DIRECT_DRAW);
+  C(gh_enemy_evade_exit_00215300(elf, bytes, 0x250, NAN, &tail) == GH_ACTOR_MOTION_BOUNDS &&
+    tail == GH_EVADE_DIRECT_DRAW);
+  C(gh_enemy_evade_exit_00215300(elf, bytes, 0x251, 10, &tail) == GH_ACTOR_MOTION_UNSUPPORTED &&
+    tail == GH_EVADE_DIRECT_DRAW);
+  C(gh_enemy_evade_exit_00215300(elf, 0, 0x200, 0, &tail) == GH_ACTOR_MOTION_BOUNDS);
+  C(!gh_enemy_evade_exit_00215300(NULL, 0, 0x27f, 0, &tail) && tail == GH_EVADE_RESET);
+  before = plan;
+  C(gh_enemy_evade_plan_00214de0(elf, bytes, 0x205, 0, 0, NULL) == GH_ACTOR_MOTION_ARGUMENT);
+  C(gh_enemy_evade_plan_00214de0(elf, bytes, 0x205, 2, 0, &plan) == GH_ACTOR_MOTION_ARGUMENT &&
+    !memcmp(&before, &plan, sizeof(plan)));
+  C(gh_enemy_evade_plan_00214de0(elf, bytes, 0x205, 0, 2, &plan) == GH_ACTOR_MOTION_ARGUMENT &&
+    !memcmp(&before, &plan, sizeof(plan)));
+  C(gh_enemy_evade_plan_00214de0(elf, 0, 0x205, 0, 0, &plan) == GH_ACTOR_MOTION_BOUNDS &&
+    !memcmp(&before, &plan, sizeof(plan)));
+  uint8_t *copy = malloc(bytes);
+  C(copy);
+  memcpy(copy, elf, bytes);
+  const size_t offset = (size_t)(table - elf);
+  const unsigned saved = read_word(copy + offset);
+  word_at(copy + offset, 0x214eadu);
+  C(gh_enemy_evade_plan_00214de0(copy, bytes, 0x205, 0, 0, &plan) == GH_ACTOR_MOTION_UNSUPPORTED &&
+    !memcmp(&before, &plan, sizeof(plan)));
+  word_at(copy + offset, saved);
+  C(gh_enemy_evade_plan_00214de0(copy, offset + 122 * 4 - 1, 0x205, 0, 0, &plan) ==
+        GH_ACTOR_MOTION_BOUNDS &&
+    !memcmp(&before, &plan, sizeof(plan)));
   free(copy);
 }
 
@@ -3247,6 +3367,7 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
  check_pending_choice(elf,en);
  check_idle_plan(elf, (size_t)en);
  check_stride_plan(elf, (size_t)en);
+ check_evade_plan(elf, (size_t)en);
  check_counter_duration(elf, en);
  gh_motion_ik_globals ik = {0};
  C(!gh_motion_ik_globals_from_elf(&ik, elf, en));

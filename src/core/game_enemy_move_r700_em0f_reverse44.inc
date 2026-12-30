@@ -19,7 +19,7 @@ static int r700_em0f_reverse44_handoff(const gh_enemy202_move *s, const uint8_t 
 {
   return r700_em0f_reverse44_identity(s, p) && p[0x1864] <= 1 &&
          gh_r700_em0f_reverse44_clip(s->runtime.motion) &&
-         r702_issued_attack_ended_sample(s->runtime.motion, p);
+         issued_attack_ended_sample(s->runtime.motion, p);
 }
 static int r700_em0f_reverse44_owner(const gh_enemy202_move *s, const uint8_t *p, int post)
 {

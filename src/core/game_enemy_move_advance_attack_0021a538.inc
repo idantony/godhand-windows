@@ -271,7 +271,7 @@ static int original_em65_attack_owner(const gh_enemy202_move *s, const uint8_t *
   /*226E28's actual terminal sample can select1500 without an
    *intervening idle C1. This is only a predecessor certificate;
    *post/Give/FX still require the newly issued own melee pair above. */
-  if (gh_r704_ranged_issued_row(m) && r702_issued_attack_ended_sample(m, p))
+  if (gh_r704_ranged_issued_row(m) && issued_attack_ended_sample(m, p))
     return 1;
   if (completed_registered_motion_call(s, 0, 5, 0))
     return bound_recovery_row(s, 0x3748) || bound_recovery_row(s, 0x3750) ||

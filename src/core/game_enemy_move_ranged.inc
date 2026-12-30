@@ -6,7 +6,7 @@ static int r704_ranged_choice_owner(const gh_enemy202_move *s, const uint8_t *p)
          s->runtime.entry == &s->enemy->entry && m == &s->enemy->motion.motion && gh_r704_ranged_bound(m) &&
          !invalid_registered_motion_witness(s) && p == s->runtime.entry->object.view.bytes &&
          p[0x2f6] == 1 && gh_r704_ranged_issued_row(m) &&
-         r702_issued_attack_ended_sample(m,p) &&
+         issued_attack_ended_sample(m,p) &&
          !m->step_stage && !m->sequence_stage && !m->sequence_pending;
 }
 static int r704_ranged_owner(const gh_enemy202_move *s, const uint8_t *p)
@@ -20,7 +20,7 @@ static int r704_ranged_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 0;
   if(s->substate67_stage>=204&&s->substate67_stage<=206)
     return gh_r704_ranged_issued_row(s->runtime.motion)&&
-           r702_issued_attack_ended_sample(s->runtime.motion,p);
+           issued_attack_ended_sample(s->runtime.motion,p);
   if (p[0x2f6] == 1)
     return gh_r704_ranged_bound(s->runtime.motion);
   if (p[0x2f6])
@@ -35,7 +35,7 @@ static int r704_ranged_owner(const gh_enemy202_move *s, const uint8_t *p)
   /*The native terminal chooser may select23 again. Consume the
    *old complete sample once, then use the existing original Bind. */
   if (!p[0x2f7] && (!s->substate67_stage || s->substate67_stage == 200) &&
-      gh_r704_ranged_issued_row(s->runtime.motion) && r702_issued_attack_ended_sample(s->runtime.motion, p))
+      gh_r704_ranged_issued_row(s->runtime.motion) && issued_attack_ended_sample(s->runtime.motion, p))
     return 1;
   return !p[0x2f7] && completed_registered_motion_call(s, 0, 10, 0) &&
          (bound_recovery_row(s, 0x3724) || bound_recovery_row(s, 0x372c) || bound_recovery_row(s, 0x3734) ||

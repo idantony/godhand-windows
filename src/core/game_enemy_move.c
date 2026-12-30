@@ -152,6 +152,7 @@
 #include "game_enemy_unarmed_motion.h"
 #include "game_enemy_idle_plan.h"
 #include "game_enemy_stride_plan.h"
+#include "game_enemy_evade_plan.h"
 #include "game_actor_motion_r500_em0e.h"
 #include "game_actor_motion_r500_em0e_wait.h"
 #include "game_actor_motion_r500_em0e_attack.h"
@@ -4708,33 +4709,25 @@ static int registered_em27_triangle_rear_call(const gh_enemy202_move *s,const ui
 
 /* 21F878 and 23109C both clamp this non-looping motion before selecting.
  * +41C names the sample and +430 the (possibly fractional-step) endpoint. */
-static int card_attack_ended(const gh_actor_motion *m,const uint8_t *p,unsigned frames,unsigned flags)
+static int motion_at_last_frame(const gh_actor_motion *m, const uint8_t *p)
 {
-    const float last=(float)(frames-1);
-    return p[0x436]==1&&!m->step_stage&&!m->sequence_stage&&!m->sequence_pending&&
-        m->motion.frames==frames&&word(p+0x430)==bits(last)&&
-        m->sequence_time<=last&&m->sequence_time>last-m->step_dt&&
-        word(p+0x41c)==bits(m->sequence_time)&&half(p+0x3ac)==flags;
+  const float last = (float)(m->motion.frames - 1);
+  return p[0x436] == 1 && !m->step_stage && !m->sequence_stage && !m->sequence_pending &&
+         word(p + 0x430) == bits(last) && m->sequence_time <= last &&
+         m->sequence_time > last - m->step_dt && word(p + 0x41c) == bits(m->sequence_time);
 }
 
-static int r702_issued_attack_ended_sample(const gh_actor_motion *m, const uint8_t *p)
+static int card_attack_ended(const gh_actor_motion *m, const uint8_t *p, unsigned frames, unsigned flags)
 {
-  uint16_t count = 0, observed = 0;
-  if (!m || !m->motion.frames || !gh_twin_sample_intervals(m, p, 1, &count, &observed))
-    return 0;
-  return card_attack_ended(m, p, m->motion.frames, observed) && completed_interval_sample(m, p, count);
+  return frames && m->motion.frames == frames && motion_at_last_frame(m, p) && half(p + 0x3ac) == flags;
 }
 
-/* Original21F878 tests the ended C1, not a fixed final interval flag.
- * EM24's 18C4 clears Give before the end; its final sampled mask is zero. */
-static int r702_em24_attack_ended_sample(const gh_enemy202_move *s, const uint8_t *p)
+/* 21F878 tests the ended C1. The last mask belongs to the issued SEQ,
+ * including zero when Give clears before the end (EM24 row 18C4).
+ * Validate the owner, track extent, time and interval mask in one pass. */
+static int issued_attack_ended_sample(const gh_actor_motion *m, const uint8_t *p)
 {
-  const gh_actor_motion *m = s->runtime.motion;
-  uint16_t count = 0, observed = 0;
-  if (!r702_em24_attack_pair(s, p) || !m->motion.frames ||
-      !gh_twin_sample_intervals(m, p, 1, &count, &observed))
-    return 0;
-  return card_attack_ended(m, p, m->motion.frames, observed) && completed_interval_sample(m, p, count);
+  return m && m->motion.frames && completed_interval_track(m, p, NULL, 0) && motion_at_last_frame(m, p);
 }
 
 /* At entry 258D80 consumes the retained hit. The source can leave
@@ -6500,7 +6493,7 @@ gh_r205_carrier_parameters(&s->runtime.motion->b, s->runtime.motion->motion.offs
 static int r205_carrier_step_end(const gh_enemy202_move *s, const uint8_t *p)
 {
   return s->substate67_stage == 106 && p[0x2f6] == 1 && p[0x2f7] < 2 && r205_carrier_step(s, p) &&
-         r702_issued_attack_ended_sample(s->runtime.motion, p);
+         issued_attack_ended_sample(s->runtime.motion, p);
 }
 /* The unarmed carrier keeps its own locomotion rows. Equipped callers
  * use the same +6EC selector as other registered enemies. */
@@ -8374,11 +8367,8 @@ static int r700_wave_terminal_predecessor(const gh_enemy202_move *s, const uint8
              m->sequence_offset == word(m->b.resource + 0xdb8));
   if (!issued || !m->motion.frames)
     return 0;
-  if (r702_issued_attack_ended_sample(m, p))
-    return 1;
-  uint16_t count = 0, observed = 0;
-  return p[0x436] == 1 && stride_wrapped(m, p, m->motion.frames) &&
-         gh_twin_sample_intervals(m, p, 1, &count, &observed) && completed_interval_sample(m, p, count);
+  return completed_interval_track(m, p, NULL, 0) &&
+         (motion_at_last_frame(m, p) || (p[0x436] == 1 && stride_wrapped(m, p, m->motion.frames)));
 }
 static int r700_wave_idle_call(const gh_enemy202_move *s, const uint8_t *p)
 {

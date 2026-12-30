@@ -166,7 +166,6 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
         !room_pickup_pending(&enemy->timers) && !word(p + 0x6e4) && !word(p + 0x6e8) && !word(p + 0x6ec) &&
         !word(p + 0x6f0) && !word(p + 0x700) && !word(p + 0x704) && !word(p + 0x708);
     const int r202_escort = r202_escort_evade_owner(s, p) || r702_em24;
-    const int em08_evade=r203_em08_shared_owner(s,p)&&r202_escort_evade_owner(s,p);
     /*24F and20C both dispatch2150F8/215780:1EBC,7 ticks,scale1.5. */
     const int r805_em4f = gh_r805_em4f_attack_binding(&motion->b) && registered_stage6_owner(s, p) &&
                           s->runtime.motion == motion && s->runtime.timers == &enemy->timers &&
@@ -253,12 +252,26 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
             const gh_object_view *resource=&enemy->entry.resource;
-            if (em56_rear && !s->reaction_resource_offset) {
+            const unsigned dependency = word(p + 0x564);
+            const unsigned hot = !!(word(p + 0x16d4) & 0x04000000u);
+            gh_enemy_evade_plan plan;
+            gh_actor_motion_status rc = gh_enemy_evade_plan_00214de0(
+                s->elf, s->elf_bytes, dependency, s->reaction_resource_offset == 0x2b8c, hot, &plan);
+            if (rc)
+              return stop(s, 0x214ea0, rc);
+            /* 214F88 issues the guard only on an odd draw. A failed bind
+             * retries the saved row without consuming MT or issuing it again. */
+            if ((plan.service == GH_ENEMY_EVADE_GUARD) != !!em56_rear ||
+                plan.service == GH_ENEMY_EVADE_VARIANT || plan.service == GH_ENEMY_EVADE_LINKED)
+              return stop(s, 0x214de0, GH_ACTOR_MOTION_UNSUPPORTED);
+            if (plan.service == GH_ENEMY_EVADE_GUARD && !s->reaction_resource_offset) {
               uint32_t draw;
               if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
                 return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-              s->reaction_resource_offset = (draw & 1u) ? 0x2b8c : 0x25d4;
-              if (draw & 1u)
+              if (draw & 1u) {
+                rc = gh_enemy_evade_plan_00214de0(s->elf, s->elf_bytes, dependency, 1, hot, &plan);
+                if (rc)
+                  return stop(s, 0x214ea0, rc);
                 for (unsigned off = 0x1870; off <= 0x1884; off += 0x14) {
                   put(p + off, 0);
                   put(p + off + 4, 50);
@@ -266,35 +279,24 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
                   put(p + off + 12, UINT32_MAX);
                   put_half(p + off + 16, 0);
                 }
+              }
+              s->reaction_resource_offset = plan.motion;
             }
-            const size_t row = em56_rear     ? s->reaction_resource_offset
-                               : em76_rear   ? 0x22b4u
-                               : rear_step   ? 0x10dcu
-                               : r805_em4f   ? 0x1ebcu
-                               : r702_md2    ? 0x86cu
-                               : r202_escort ? 0x15a4u
-                               : r104        ? 0x194cu
-                               : step_d08    ? 0xd08u
-                                             : 0xecu;
-            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
-                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
-                return stop(s,0x2151e4,GH_ACTOR_MOTION_BOUNDS);
-            const uint32_t mtb=word(resource->bytes+row),seq=word(resource->bytes+row+((em56_rear&&row==0x2b8c&&(word(p+0x16d4)&0x04000000u))?8:4));
+            if (!resource->bytes || !resource->file_extent_known ||
+                resource->file_extent < plan.sequence + 4 || resource->file_extent > resource->size ||
+                motion->b.resource != resource->bytes)
+              return stop(s, 0x2151e4, GH_ACTOR_MOTION_BOUNDS);
+            const uint32_t mtb = word(resource->bytes + plan.motion),
+                           seq = word(resource->bytes + plan.sequence);
             if(r104&&(mtb!=0x2c8540||seq!=0x2c9900))
                 return stop(s,0x2151e4,GH_ACTOR_MOTION_UNSUPPORTED);
-            const uint32_t duration = em56_rear ? (row==0x2b8c?0x3f800000u:0x40000000u) : em76_rear ? 0 : rear_step ? 0x40400000u
-                                      : r805_em4f   ? 0x40e00000u
-                                      : r702_md2    ? 0
-                                      : r202_escort ? 0x40800000u
-                                      : r104        ? 0x40e00000u
-                                      : step_d08   ? 0x40c00000u
-                                                    : 0x40a00000u;
+            const uint32_t duration = bits(plan.duration);
             /* 2151E8 makes variant zero seek to duration with immediate
              * cooldown. Variant one starts at zero and counts down duration. */
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,motion,&motion->b,mtb,seq,variant?0:duration,3,0x40u|(p[0x17c3]?2u:0u),1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
-            put(p+0x604,em56_rear?0x3fa66666u:(r805_em4f||r702_md2)?0x3fc00000:(rear_step||r202_escort||r104||step_d08)?0x3f800000:0x3f19999a);
+            put(p + 0x604, bits(plan.scale));
             put(p+0x600,variant?duration:0);
             if(!variant||!duration)put(p+0x54c,0x41700000);
         }
@@ -338,7 +340,25 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
         if(status)return stop(s,pc?pc:0x157c18,status);
         s->substate67_stage=ended||(resistance<=0&&(half(p+0x3ac)&0x10u))?CHOOSE:ROTATE;
     }
-    #include "game_enemy_move_r202_escort_evade_tail.inc"
+    /* 215300 reads the live dependency again after sampling. Limit the
+     * lookup to the choice and its interruptible ray/attack branches.
+     * The guard's separate stage 248 is a translation continuation. */
+    const unsigned phase = s->substate67_stage;
+    gh_enemy_evade_exit tail = GH_EVADE_RESET;
+    if (phase == CHOOSE || (phase >= EM08_DRAW_ROUTE && phase <= EM08_OBJECT_PENDING) ||
+        (!em56_rear && phase >= 248 && phase <= 253)) {
+      gh_actor_motion_status rc = gh_enemy_evade_exit_00215300(s->elf, s->elf_bytes, word(p + 0x564),
+                                                               number(word(p + 0x618)), &tail);
+      if (rc)
+        return stop(s, 0x215324, rc);
+      if ((phase != CHOOSE && tail != (phase < CHOOSE ? GH_EVADE_OBJECT : GH_EVADE_ESCORT)) ||
+          (tail == GH_EVADE_ESCORT && !r202_escort) ||
+          (tail == GH_EVADE_OBJECT && (!r202_escort || !r203_em08_shared_owner(s, p))))
+        return stop(s, 0x215324, GH_ACTOR_MOTION_UNSUPPORTED);
+    }
+    const int em08_evade = tail == GH_EVADE_OBJECT;
+    const int escort_evade = tail == GH_EVADE_ESCORT;
+#include "game_enemy_move_r202_escort_evade_tail.inc"
     /*436330[208]->215564 differs from205's215460. Keep every
      * consumed low-bit decision in the continuation before a ray/chooser. */
     if (em08_evade && s->substate67_stage == CHOOSE) {
@@ -422,7 +442,7 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
     }
     if (em08_evade && s->substate67_stage == EM08_OBJECT_PENDING)
       return stop(s, 0x1d0b08, GH_ACTOR_MOTION_UNSUPPORTED);
-    if (s->substate67_stage == CHOOSE && (r702_armed||r702_plain_evade)) {
+    if (s->substate67_stage == CHOOSE && tail == GH_EVADE_DISTANCE) {
       /*436310[228-200] ->215330: beyond3.5 units choose0F/10
          * from raw bit8 without MT. Otherwise use the original parity
          * draw and262AA8 below. Do not replace this with MD2's no-draw. */
@@ -434,21 +454,15 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
         s->substate67_stage = RESET;
       }
     }
-    if(s->substate67_stage==CHOOSE&&r104){
-        /* The dep0250 tail at 215960 draws only beyond the original radius. */
-        const float distance=number(word(p+0x618));
-        if(!isfinite(distance))return stop(s,0x215960,GH_ACTOR_MOTION_BOUNDS);
-        if(distance>9.0f){
-            uint32_t draw;
-            if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
-                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            enemy_decision(p,0,(draw&1u)?0x20:0x19,0);
-        }
-        s->substate67_stage=RESET;
+    if (s->substate67_stage == CHOOSE && tail == GH_EVADE_DIRECT_DRAW) {
+      uint32_t draw;
+      if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
+        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+      enemy_decision(p, 0, (draw & 1u) ? 0x20 : 0x19, 0);
+      s->substate67_stage = 5;
+      return advance_state0_tail(s, p);
     }
-    /* 436310[276-200] -> 215390. Direct successors return through
-     * 215C4C. 215374 and 215984 both reach the reset at 215C60. */
-    if (em56_rear && s->substate67_stage == CHOOSE) {
+    if (tail == GH_EVADE_GUARD && s->substate67_stage == CHOOSE) {
       const float distance = number(word(p + 0x618));
       if (!isfinite(distance))
         return stop(s, 0x2159f8, GH_ACTOR_MOTION_BOUNDS);
@@ -469,7 +483,8 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
       }
       s->substate67_stage = RESET;
     }
-    if (em76_rear && s->substate67_stage == CHOOSE) {
+    /* 215390 can return directly, choose a close attack or fall through to 215374. */
+    if (tail == GH_EVADE_ROUTE && s->substate67_stage == CHOOSE) {
       const uint32_t route = word(p + 0x16d4);
       const float distance = number(word(p + 0x618));
       uint32_t draw = 0;
@@ -491,7 +506,7 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
       } else if (route & 0x10380u)
         s->substate67_stage = ATTACK;
     }
-    if (rear_step && !em76_rear && s->substate67_stage == CHOOSE) {
+    if (tail == GH_EVADE_SHIELD && s->substate67_stage == CHOOSE) {
       const float distance = number(word(p + 0x618));
       uint32_t draw;
       if (!isfinite(distance))
@@ -512,20 +527,25 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
       } else
         s->substate67_stage = ATTACK;
     }
-    if((r805_em4f||step_d08||r702_md2)&&s->substate67_stage==CHOOSE)s->substate67_stage=RESET;
+    if (tail == GH_EVADE_RESET && s->substate67_stage == CHOOSE)
+      s->substate67_stage = RESET;
     if(s->substate67_stage==CHOOSE){
-        if(boss){
-            /* 294970 reads the native enemy manager's original pairing timer. */
-            const float paired=number(word(enemy->entry.b.init->enemies+0x544));
-            const float distance=number(word(p+0x618));
-            if(!isfinite(paired)||!isfinite(distance))
-                return stop(s,0x294970,GH_ACTOR_MOTION_BOUNDS);
-            if(paired>0&&distance<36.0f){
-                enemy_decision(p,0,distance<9.0f?0xa:0x17,1);
-                s->substate67_stage=5;
-                return advance_state0_tail(s,p);
-            }
+      /* Only these tails can fall through to the parity draw at 215374. */
+      if (tail != GH_EVADE_PARITY && tail != GH_EVADE_DISTANCE && tail != GH_EVADE_ROUTE &&
+          tail != GH_EVADE_PAIRED)
+        return stop(s, 0x215324, GH_ACTOR_MOTION_UNSUPPORTED);
+      if (tail == GH_EVADE_PAIRED) {
+        /* 294970 reads the native enemy manager's original pairing timer. */
+        const float paired = number(word(enemy->entry.b.init->enemies + 0x544));
+        const float distance = number(word(p + 0x618));
+        if (!isfinite(paired) || !isfinite(distance))
+          return stop(s, 0x294970, GH_ACTOR_MOTION_BOUNDS);
+        if (paired > 0 && distance < 36.0f) {
+          enemy_decision(p, 0, distance < 9.0f ? 0xa : 0x17, 1);
+          s->substate67_stage = 5;
+          return advance_state0_tail(s, p);
         }
+      }
         uint32_t random;
         if(gh_game_mt_next_0030f348(&enemy->b.entry.init->random,&random))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);

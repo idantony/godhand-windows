@@ -255,7 +255,7 @@ static int r300_default_turn_call(const gh_enemy202_move *s, const uint8_t *p)
       !completed_interval_sample(s->runtime.motion,p,0))
     return 0;
   return (word(p + 0x2f4) & ~0x01000000u) == 0x10800u ||
-         (!word(p + 0x2f4) && r702_issued_attack_ended_sample(s->runtime.motion, p));
+         (!word(p + 0x2f4) && issued_attack_ended_sample(s->runtime.motion, p));
 }
 
 /* R501 REL21F0 creates the next surviving deck wave with appearance 24.
@@ -789,7 +789,7 @@ static int issued_melee_end_0021f8b8(const gh_enemy202_move *s, const uint8_t *p
     return 0;
   const gh_object_view *r = &s->runtime.entry->resource;
   return r->bytes && seq + 4 <= r->file_extent && m->motion.offset == word(r->bytes + row) &&
-         m->sequence_offset == word(r->bytes + seq) && r702_issued_attack_ended_sample(m, p);
+         m->sequence_offset == word(r->bytes + seq) && issued_attack_ended_sample(m, p);
 }
 
 static gh_actor_motion_status choose_action_00270668(gh_enemy202_move *, uint8_t *);
@@ -841,7 +841,7 @@ static int issued_default_grab_end(const gh_enemy202_move *s, const uint8_t *p)
          registered_own_motion_resource(s) && !invalid_registered_motion_witness(s) &&
          registered_default_grab_motion(s) && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
          gh_actor_motion_ended_sample(s->runtime.motion) &&
-         r702_issued_attack_ended_sample(s->runtime.motion, p);
+         issued_attack_ended_sample(s->runtime.motion, p);
 }
 
 /* Use the same release policy at C1 issue and return. At the end of
@@ -1193,7 +1193,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
     const int registered_grab_attempt_return =
         (s->pending_ai_pc==0x234d30&&s->substate67_stage==174&&mode==0x4b00&&p[0x2f6]==1&&
          !p[0x2f7]&&s->state71_exit&&gh_r301_em0c_grab_bound(return_motion)&&
-         r702_issued_attack_ended_sample(return_motion,p)) ||
+         issued_attack_ended_sample(return_motion,p)) ||
         (s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 && mode == 0x4b00 && p[0x2f6] == 1 &&
          r700_native_grab_owner(s, p) && completed_registered_motion_call(s, 0, 10, 0)) ||
         (s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 && mode == 0x4b00 && p[0x2f6] == 1 &&
@@ -1281,12 +1281,12 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
                                         completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
                                         (bound_recovery_row(s, 0x474) || bound_recovery_row(s, 0x4a4)||
                                          gh_r301_armed47_bound(return_motion)) &&
-                                        r702_issued_attack_ended_sample(return_motion, p);
+                                        issued_attack_ended_sample(return_motion, p);
     const int r702_armed_combo_return =
         s->pending_ai_pc == 0x21fd50 && s->substate67_stage == 186 && s->state71_exit && mode == 0x1600 &&
         p[0x2f6] == 7 && !p[0x2f7] && (r702_armed_owner(s, p)||gh_r301_armed16_row(return_motion)==0x4e0||gh_r607_3b7_row(return_motion)==0x4e0) &&
         completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]) && bound_recovery_row(s, 0x4e0) &&
-        r702_issued_attack_ended_sample(return_motion, p);
+        issued_attack_ended_sample(return_motion, p);
     const int r702_plain_long_return =
         s->pending_ai_pc == 0x2363e8 && s->substate67_stage == 215 && s->state71_exit && mode == 0x4e00 &&
         p[0x2f6] == 7 && !p[0x2f7] &&
@@ -1296,7 +1296,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
           !enemy->timers.room_weapon_handle && !enemy->timers.room_weapon_factory &&
           !enemy->timers.room_weapon_stage)) &&
         registered_stage6_owner(s, p) && completed_registered_motion_call(s, 0, 3, 0) &&
-        bound_recovery_row(s, 0x7e0) && r702_issued_attack_ended_sample(return_motion, p);
+        bound_recovery_row(s, 0x7e0) && issued_attack_ended_sample(return_motion, p);
     const int registered_armed_return=s->pending_ai_pc==0x21fd50&&s->substate67_stage==186&&
         mode==0x1600&&p[0x2f6]==7&&!p[0x2f7]&&p[0x1864]<=1&&s->state71_exit&&
         gh_enemy_armed_give_model(enemy,0x3b,half(p+0x1894))==&enemy->entry.initialize.model.model;
@@ -1422,7 +1422,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
         s->pending_ai_pc == 0x2380d0 && s->substate67_stage == 205 && half(p + 0x2f4) == 0x5900 &&
         p[0x2f6] == 3 && !p[0x2f7] && gh_stage7_em25_paired_binding(&return_motion->b) &&
         registered_stage6_owner(s, p) && registered_motion_invocation(s, 0, 0, 0, 1, 1) &&
-        bound_recovery_row(s, 0x14a8) && r702_issued_attack_ended_sample(return_motion, p);
+        bound_recovery_row(s, 0x14a8) && issued_attack_ended_sample(return_motion, p);
     const int deck_return=s->pending_ai_pc==0x218c48&&(s->substate67_stage==102||s->substate67_stage==104)&&
         word(p+0x2f4)==0x11300u&&r501_deck_walk_bound(s,p);
     /* 2112F0 publishes phase 2 before its periodic 2705D8. The
@@ -1640,11 +1640,11 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
         card_attack_ended(return_motion, p, return_motion->motion.frames, 0x10);
     const int r701_melee_end = ended_melee &&
                                r701_em2a_attack_owner(s, p, 1) &&
-                               r702_issued_attack_ended_sample(return_motion, p);
+                               issued_attack_ended_sample(return_motion, p);
     const int r701_em26_attack_end = ended_melee &&
                                      (gh_r701_em26_attack_pair(return_motion) ||
                                       r700_em0f_attack_owner(s,p)) &&
-                                     r702_issued_attack_ended_sample(return_motion, p);
+                                     issued_attack_ended_sample(return_motion, p);
     const int r805_em4f_attack_end =
         ended_melee &&
         (gh_r805_em4f_attack_pair(return_motion)||gh_r301_em0c_attack_row(return_motion)) &&
@@ -1652,7 +1652,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
         card_attack_ended(return_motion, p, return_motion->motion.frames, 0x10);
     const int r702_em24_attack_end =
         s->substate67_stage == 166 && s->state71_exit && mode == 0x1500 && p[0x2f6] == 1 && p[0x2f7] <= 1 &&
-        r702_em24_attack_ended_sample(s,p);
+        (r702_em24_attack_pair(s, p) && issued_attack_ended_sample(s->runtime.motion, p));
     const int r702_em25_attack_end =
         melee_return && s->state71_exit && mode == 0x1500 &&
         p[0x2f6] == 1 && p[0x2f7] <= 1 && gh_r702_em25_pair(return_motion) &&
@@ -1675,7 +1675,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
         registered_stage6_owner(s, p) && completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
         gh_r702_native_parameters(&return_motion->b, return_motion->motion.offset,
                                   return_motion->sequence_offset, 0, 10, 2u * p[0x17c3]) &&
-        r702_issued_attack_ended_sample(return_motion,p);
+        issued_attack_ended_sample(return_motion,p);
     const int em52_attack_end=dependency==0x252&&melee_return&&s->state71_exit&&registered_r302_em52_attack_pair(s,p);
     /* Actual21F8B8 returns an ended EM56 table4374C0 attack to2705D8.
      * The same six own C1 pairs were already authenticated at Take/SEQ;
@@ -1714,7 +1714,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
          (s->pending_ai_pc == 0x240548 && gh_r301_em0c_jump_row(return_motion) == 0xd68 &&
           registered_stage6_owner(s, p)) ||
          (r301_em0c_step_owner(s, p, 1) && s->substate67_stage == 106 &&
-          r702_issued_attack_ended_sample(return_motion, p)) ||
+          issued_attack_ended_sample(return_motion, p)) ||
          wall_jump75_owner(s, p) || r203_jump75_owner(s, p) || r202_jump75_owner(s, p) ||
          (s->pending_ai_pc == 0x240548 && r600_mount_passenger(enemy) &&
           completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) &&
@@ -1790,7 +1790,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
         !((s->substate67_stage == 102 || s->substate67_stage == 104) && r500_em0e_follow_sample(s, p)) &&
         !(ended_melee && gh_r500_em0e_attack_row(return_motion) && positive_hp(p) &&
           !s->runtime.timers->held && !s->runtime.timers->loose &&
-          r702_issued_attack_ended_sample(return_motion, p)) &&
+          issued_attack_ended_sample(return_motion, p)) &&
         !r500_appearance1a_return(s, p) && !em25_walk_end &&
         !(s->pending_ai_pc == 0x259a88 && s->substate67_stage == 233 && word(p + 0x2f4) == 0x11401u &&
           r804_hold_flip(s, p) && return_motion->motion.frames &&
@@ -1826,7 +1826,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
           !s->runtime.motion->sequence_pending) &&
         !(s->pending_ai_pc == 0x247588 && s->substate67_stage == 223 && p[0x2f6] == 1 &&
           gh_r506_entry_bound(s->runtime.motion) && s->runtime.motion->motion.frames &&
-          r702_issued_attack_ended_sample(s->runtime.motion, p)) &&
+          issued_attack_ended_sample(s->runtime.motion, p)) &&
         !(s->pending_ai_pc == 0x247708 && s->substate67_stage == 112 && p[0x2f6] == 1 &&
           gh_actor_motion_bound_r804_entry(s->runtime.motion)) &&
         !(s->substate67_stage == 190 && r700_native05_owner(s, p)) && !r700_native39_return(s, p) &&
@@ -1938,7 +1938,7 @@ static gh_actor_motion_status choose_after_motion_002705d8(gh_enemy202_move *s, 
         !deck_chase_end && !r803_shield_chase_return && !r702_armed_chase_return &&
         !registered_reaction_return && !paired_grab_attempt_return && !registered_counter_return &&
         !(s->pending_ai_pc == 0x234d30 && s->substate67_stage == 174 && s->state71_exit &&
-          gh_r602_em64_grab_row(return_motion) && r702_issued_attack_ended_sample(return_motion, p)) &&
+          gh_r602_em64_grab_row(return_motion) && issued_attack_ended_sample(return_motion, p)) &&
         !(melee_return &&
           (r303_em78_attack_owner(s, p, 1) || r602_em64_attack_owner(s, p, 1) ||
            r605_em11_attack_owner(s, p, 1) || r501_em16_attack_owner(s, p, 1)) &&

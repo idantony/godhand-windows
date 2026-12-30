@@ -102,7 +102,7 @@ static int r205_em1a_motion_return(const gh_enemy202_move *s, const uint8_t *p)
   const gh_actor_motion *m = s->runtime.motion;
   if(s->pending_ai_pc==0x21a538&&s->substate67_stage==166&&s->state71_exit&&
      r200_em1a_combat_owner(s,p)&&gh_r200_em1a_combat_row(m,0))
-    return r702_issued_attack_ended_sample(m,p);
+    return issued_attack_ended_sample(m,p);
   const unsigned row = gh_r205_em1a_motion_row(m);
   /*214184 chooses on an actual ended65-frame10B8;2141EC also
    *chooses from a live variant0 sample at distance squared>9. */
