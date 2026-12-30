@@ -169,7 +169,53 @@ gh_em27_short_pair(const uint8_t *data, size_t bytes, size_t motion, size_t sequ
 /* 21A654 shares seven MD0 attacks. Some original callers also
  * select 22C/1FC, allow the 50C grab, or force 6B8's second column.
  * Match the issued MOT and SEQ together, independently of current Heat. */
-typedef enum { GH_MD0_SHORT, GH_MD0_MELEE, GH_MD0_MELEE_OR_GRAB, GH_MD0_SHORT_OR_LONG } gh_md0_attack_set;
+typedef enum {
+  GH_MD0_SHORT,
+  GH_MD0_MELEE,
+  GH_MD0_MELEE_OR_GRAB,
+  GH_MD0_SHORT_OR_LONG,
+  GH_MD0_BASE,
+  GH_MD0_FIVE_WAY,
+  GH_MD0_NONE
+} gh_md0_attack_set;
+
+/* The 437350 alternate uses the active dependency, even when the
+ * physical model or the original spawn request names a different pack.
+ * Only the unarmed phase-zero callers handled here use this mapping. */
+static inline gh_md0_attack_set gh_md0_unarmed_directory(uint32_t dependency)
+{
+  switch (dependency) {
+  case 0x200:
+    return GH_MD0_SHORT;
+  case 0x23a:
+    return GH_MD0_FIVE_WAY;
+  case 0x240:
+    return GH_MD0_BASE;
+  default:
+    return GH_MD0_NONE;
+  }
+}
+
+/* 21AA28 follows the same six base attacks as tracking-only 21AC0C.
+ * The loaded switch at 437440 indexes targets, not directory order. */
+typedef struct {
+  uint32_t target;
+  uint16_t row, shape;
+} gh_md0_alternate;
+static const gh_md0_alternate gh_md0_alternates[] = {{0x21aa68, 0x1dc, 2},
+                                                     {0x21aabc, 0x1fc, 7},
+                                                     {0x21ab10, 0x20c, 0},
+                                                     {0x21ab64, 0x21c, 0},
+                                                     {0x21abb8, 0x22c, 0}};
+enum { GH_MD0_ALTERNATES = sizeof(gh_md0_alternates) / sizeof(gh_md0_alternates[0]) };
+
+static inline const gh_md0_alternate *gh_md0_alternate_at(uint32_t target)
+{
+  for (unsigned i = 0; i < GH_MD0_ALTERNATES; ++i)
+    if (gh_md0_alternates[i].target == target)
+      return &gh_md0_alternates[i];
+  return NULL;
+}
 
 static inline int gh_attack_pair_at(const uint8_t *resource, size_t bytes, size_t motion, size_t sequence,
                                     unsigned row, int second_only)
@@ -185,9 +231,21 @@ static inline unsigned gh_md0_attack_row(const uint8_t *resource, size_t bytes, 
                                          size_t sequence, gh_md0_attack_set set)
 {
   if (set != GH_MD0_SHORT && set != GH_MD0_MELEE && set != GH_MD0_MELEE_OR_GRAB &&
-      set != GH_MD0_SHORT_OR_LONG)
+      set != GH_MD0_SHORT_OR_LONG && set != GH_MD0_BASE && set != GH_MD0_FIVE_WAY)
     return 0;
   const gh_em27_short_attack *track = gh_em27_short_pair(resource, bytes, motion, sequence, NULL);
+  if (set == GH_MD0_BASE || set == GH_MD0_FIVE_WAY) {
+    /* 21C is an alternate in both the rank and five-way switches. */
+    if (track && track->row != 0x21c)
+      return track->row;
+    if (set == GH_MD0_FIVE_WAY)
+      for (unsigned i = 0; i < GH_MD0_ALTERNATES; ++i) {
+        unsigned row = gh_md0_alternates[i].row;
+        if (gh_attack_pair_at(resource, bytes, motion, sequence, row, 0))
+          return row;
+      }
+    return 0;
+  }
   if (track)
     return track->row;
   if (set == GH_MD0_SHORT_OR_LONG)

@@ -46,6 +46,7 @@ int main(int argc, char **argv)
                                     .shapes = {.math = &math, .policy = GH_STATIC_BINARY32_REFERENCE},
                                     .numeric_policy = GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE};
   verify_r402_ems_entry(disc, &parent);
+  verify_r802_cem00_entries(disc, &parent);
   C(!gh_game_cockpit_destroy(cockpit));
   gh_id_runtime_destroy(id_runtime);
   free(ids);

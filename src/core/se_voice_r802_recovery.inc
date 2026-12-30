@@ -1,32 +1,52 @@
-/* Actual R802 EM3A MD0 attack local4 selects SES8:5. Retain the
- * original sampled PCM, authored duplicate age and emitted SEQ owner. */
-static int r802_md0_attack5_voice(const struct voice *v, const gh_sequence_sound_proof *o,
-                                  const uint8_t *sample)
+/* 44CE48 assigns slots in load order. Resolve the live dependency at
+ * birth. A finite voice retains its own descriptor during retirement. */
+static int registered_sequence_bank(const struct voice *v)
 {
-  const gh_actor_model *model = v->model;
-  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
-  const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (!e || !m || !gh_r802_take19_binding(&m->b) || w(model->root.bytes + 0x564) != 0x23a ||
-      !v->source_owner || v->direct_request || v->part_index != -1 || v->requested_bank != 8 ||
-      v->info.bank != 8 || v->requested_program != 4 ||
-      (v->info.program != 4 && v->info.program != 5) || v->variants != 1)
+  if (!v->model || !v->model->enemy_entry || !v->model->root.bytes || v->model->root.size < 0x568 ||
+      v->requested_bank <= 0 || v->requested_bank != v->info.bank)
     return 0;
-  /*se/em3a.ses local4 owns both native random variants. */
-  const unsigned alternate = (unsigned)v->info.program - 4;
-  const uint32_t descriptor[] = {((unsigned)v->info.program << 16) | 8u,
-                                 0x022a0003u + alternate,
+  if (v->registered_finite_voice)
+    return 1;
+  const gh_enemy_entry *e = v->model->enemy_entry;
+  int32_t bank = -1;
+  return e->b.banks && !gh_enemy_se_resolve_002cb418(e->b.banks, w(v->model->root.bytes + 0x564), &bank) &&
+         bank == v->requested_bank;
+}
+
+/* EM3A selects one of two SES variants for local 4 and local 6.
+ * A strike and a grab share the same bank and sample directory. */
+static int em3a_melee_sample(const struct voice *v, const uint8_t *sample)
+{
+  const int program = v->info.program, request = v->requested_program;
+  if (!v->source_owner || v->direct_request || v->part_index != -1 || v->variants != 1 ||
+      !registered_sequence_bank(v) || (request != 4 && request != 6) ||
+      (program != request && program != request + 1))
+    return 0;
+  const uint32_t offsets[] = {0x25b0, 0x3000, 0x3890, 0x45c0};
+  const uint32_t descriptor[] = {((unsigned)program << 16) | (uint16_t)v->info.bank,
+                                 0x022a0003u + (unsigned)(program - 4),
                                  0x250,
                                  0x200000,
                                  0x7f007f,
                                  0x5a0040,
                                  0xc8ff38,
                                  0x60000,
-                                 alternate ? 0x10085u : 0x10185u,
+                                 (program & 1) ? 0x10085u : 0x10185u,
                                  0x400,
                                  0xffff,
                                  0};
-  const uint32_t pcm[] = {alternate ? 0x3000u : 0x25b0u, 0x2b11, 0x5fcb80ff, 0};
-  if (memcmp(v->descriptor, descriptor, 48) || (sample && memcmp(sample, pcm, 16)))
+  const uint32_t pcm[] = {offsets[program - 4], 0x2b11, 0x5fcb80ff, 0};
+  return !memcmp(v->descriptor, descriptor, sizeof(descriptor)) &&
+         (!sample || !memcmp(sample, pcm, sizeof(pcm)));
+}
+
+static int em3a_strike_voice(const struct voice *v, const gh_sequence_sound_proof *o, const uint8_t *sample)
+{
+  const gh_actor_model *model = v->model;
+  const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
+  const gh_actor_motion *m = model ? model->motion_owner : NULL;
+  if (!e || !m || !gh_r802_take19_binding(&m->b) || w(model->root.bytes + 0x564) != 0x23a ||
+      !em3a_melee_sample(v, sample))
     return 0;
   if (v->registered_finite_voice)
     return 1;
@@ -34,17 +54,15 @@ static int r802_md0_attack5_voice(const struct voice *v, const gh_sequence_sound
   if (w(p + 0x2f4) != 0x11500u || p[0x17c3] || m->flags || m->start_frame_bits || m->blend_frames != 10 ||
       !gh_actor_motion_matches_enemy_call(e, m, 0, 1, 0) || !o || o->model != model || o->resource != r ||
       o->resource_bytes != e->resource.file_extent || o->sequence_offset != m->sequence_offset ||
-      o->source_bank != 1 || o->bank != 1 || o->source_program != 4 || o->program != 4 || o->source_flags ||
-      o->variations || v->request_key != &m->pending_sound)
+      o->source_bank != 1 || o->bank != 1 || o->source_program != v->requested_program ||
+      o->program != v->requested_program || o->source_flags || o->variations ||
+      v->request_key != &m->pending_sound)
     return 0;
-  static const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac};
-  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++)
-    if (m->motion.offset == w(r + rows[i]) &&
-        (m->sequence_offset == w(r + rows[i] + 4) || m->sequence_offset == w(r + rows[i] + 8)))
-      return 1;
-  return 0;
+  return gh_md0_attack_row(r, e->resource.file_extent, m->motion.offset, m->sequence_offset,
+                           GH_MD0_FIVE_WAY) != 0;
 }
-/* EM3A recovery sequences select bank 1 programs10,11 and16 in SES bank8.
+
+/* EM3A recovery sequences select bank 1 programs 10, 11 and 16 in the assigned bank.
  * Authenticate the literal original descriptor and sample before finite PCM. */
 static int r802_recovery_voice(const struct voice *v, const gh_sequence_sound_proof *o,
                                const uint8_t *sample)
@@ -53,12 +71,12 @@ static int r802_recovery_voice(const struct voice *v, const gh_sequence_sound_pr
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
   if (!e || !m || !gh_r802_take19_binding(&m->b) || !v->source_owner || v->part_index != -1 ||
-      v->variants || v->direct_request || v->requested_bank != 8 || v->info.bank != 8 ||
+      v->variants || v->direct_request || !registered_sequence_bank(v) ||
       (v->requested_program != 10 && v->requested_program != 11 && v->requested_program != 16) || v->info.program != v->requested_program)
     return 0;
   const unsigned cue = v->requested_program;
   const uint8_t *d = v->descriptor;
-  const uint32_t descriptor[] = {(cue << 16) | 8u, 0x022b0000u | (cue == 16 ? 12u : cue - 1),
+  const uint32_t descriptor[] = {(cue << 16) | (uint16_t)v->info.bank, 0x022b0000u | (cue == 16 ? 12u : cue - 1),
                                  0x00000255,       0x00200000,
                                  0x007d007d,       0x005a0040,
                                  0x0064ff38,       0x00030000,
@@ -91,31 +109,14 @@ static int r802_recovery_voice(const struct voice *v, const gh_sequence_sound_pr
   return 0;
 }
 
-/* MD0 row 50C starts the grab with SEQ 1/6, SES 8/6 and sample 5. */
+/* MD0 row 50C starts the grab with SEQ 1/6 and the same local 6 variants. */
 static int r802_grab_voice(const struct voice *v, const gh_sequence_sound_proof *o, const uint8_t *sample)
 {
   const gh_actor_model *model = v->model;
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_actor_motion *m = model ? model->motion_owner : NULL;
-  if (!e || !m || !gh_r802_short_lender(model) || !v->source_owner || v->part_index != -1 ||
-      v->variants != 1 || v->direct_request || v->requested_bank != 8 || v->info.bank != 8 ||
-      v->requested_program != 6 || (v->info.program != 6 && v->info.program != 7))
-    return 0;
-  const unsigned alternate = v->info.program == 7;
-  const uint32_t descriptor[] = {alternate ? 0x00070008u : 0x00060008u,
-                                 alternate ? 0x022a0006u : 0x022a0005u,
-                                 0x250,
-                                 0x00200000,
-                                 0x007f007f,
-                                 0x005a0040,
-                                 0x00c8ff38,
-                                 0x00060000,
-                                 alternate ? 0x00010085u : 0x00010185u,
-                                 0x400,
-                                 0xffff,
-                                 0};
-  const uint32_t samples[] = {alternate ? 0x45c0u : 0x3890u, 0x2b11, 0x5fcb80ff, 0};
-  if (memcmp(v->descriptor, descriptor, 48) || (sample && memcmp(sample, samples, 16)))
+  if (!e || !m || !gh_r802_short_lender(model) || v->requested_program != 6 ||
+      !em3a_melee_sample(v, sample))
     return 0;
   if (v->registered_finite_voice)
     return 1;

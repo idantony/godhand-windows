@@ -3205,15 +3205,15 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
       half(b->model->root.bytes + 0x2f4) == 0x1500 && !b->model->root.bytes[0x2f6]) {
     const uint8_t *p = b->model->root.bytes;
     const unsigned dependency = rd(p + 0x564);
-    const int short_attack = dependency == 0x200;
+    const gh_md0_attack_set md0 = gh_md0_unarmed_directory(dependency);
     const int standard = gh_md1_attack_family(dependency) == GH_MD1_STANDARD;
     const gh_enemy_actor *actor = gh_enemy_actor_from_entry(b->model->enemy_entry);
-    if ((short_attack || standard) && actor && actor->stage == 13 && gh_motion_hands_empty(actor, p)) {
+    if ((md0 != GH_MD0_NONE || standard) && actor && actor->stage == 13 && gh_motion_hands_empty(actor, p)) {
       if (gh_unarmed_motion_actor(b) != actor || start || blend != 10 || flags != 2u * p[0x17c3] ||
           p[0x2f7])
         return 0;
-      if (short_attack)
-        return gh_md0_attack_row(b->resource, b->resource_bytes, motion, candidate, GH_MD0_SHORT) != 0;
+      if (md0 != GH_MD0_NONE)
+        return gh_md0_attack_row(b->resource, b->resource_bytes, motion, candidate, md0) != 0;
       return gh_md1_issued_attack(b->resource, b->resource_bytes, motion, candidate, GH_MD1_STANDARD,
                                   NULL) != NULL;
     }

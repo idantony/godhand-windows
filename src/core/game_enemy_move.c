@@ -2759,6 +2759,7 @@ static int default_breakup_reaction(const gh_enemy202_move *,const uint8_t *);
 static int registered_em27_resource_owner(const gh_enemy202_move *,const uint8_t *);
 static int bound_attack_pair(const gh_enemy202_move *, const uint16_t *, size_t);
 static int bound_md0_attack_pair(const gh_enemy202_move *, gh_md0_attack_set);
+static int pending_md0_attack(const gh_enemy202_move *, gh_md0_attack_set, uint16_t);
 static int r804_hold_flip(const gh_enemy202_move *,const uint8_t *);
 static int r804_hold54_owner(const gh_enemy202_move *,const uint8_t *);
 static int r804_hold56_owner(const gh_enemy202_move *,const uint8_t *);
@@ -11072,7 +11073,7 @@ static int r408_bridge_approach_owner(const gh_enemy202_move *s, const uint8_t *
   return (!s->substate67_stage || s->substate67_stage == 72) &&
          ((completed_registered_motion_call(s, 0, 10, 0) &&
            (bound_recovery_row(s, 0x98) || bound_recovery_row(s, 0xb0) ||
-            bound_attack_pair(s, (const uint16_t[]){0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac}, 6))) ||
+            bound_md0_attack_pair(s, GH_MD0_BASE))) ||
           (completed_registered_motion_call(s, 0, 5, 0) &&
            (bound_recovery_row(s, 0xdc) || bound_recovery_row(s, 0xe4))));
 }
@@ -15185,35 +15186,21 @@ gh_actor_motion_status gh_enemy_attack_select_0021a654(const uint8_t *elf, size_
         }
 
         break;
-      case 0x21aa28:
+      case 0x21aa28: {
         if (gh_game_mt_next_0030f348(&next, &draw))
           return GH_ACTOR_MOTION_ARGUMENT;
-        result.power = 20;
-        result.shape = 0;
-        result.kind = 0x37;
-        switch (melee_table_target(elf, bytes, 0x437440u + 4u * (draw % 5u))) {
-        case 0x21aa68:
-          result.row = 0x1dc;
-          result.shape = 2;
-          break;
-        case 0x21aabc:
-          result.row = 0x1fc;
-          result.shape = 7;
-          break;
-        case 0x21ab10:
-          result.row = 0x20c;
-          break;
-        case 0x21ab64:
-          result.row = 0x21c;
-          break;
-        case 0x21abb8:
-          result.row = 0x22c;
-          break;
-        default:
+        const uint32_t target = melee_table_target(elf, bytes, 0x437440u + 4u * (draw % GH_MD0_ALTERNATES));
+        const gh_md0_alternate *alt = gh_md0_alternate_at(target);
+        if (!alt) {
           *frontier = 0x21aa60;
           return GH_ACTOR_MOTION_UNSUPPORTED;
         }
+        result.power = 20;
+        result.kind = 0x37;
+        result.row = alt->row;
+        result.shape = alt->shape;
         break;
+      }
       default:*frontier=0x21a89c;return GH_ACTOR_MOTION_UNSUPPORTED;
       }
     }
@@ -15740,7 +15727,8 @@ static int em42_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
                   (s->substate67_stage >= 5 && s->substate67_stage <= 38));
 }
 
-/*437150[240-202] ->21A654, genuine R402 EMS0/EM0A MD0 only.
+/* 437150 routes these owners to 21A654. 437350 then distinguishes
+ * tracking-only 21AC0C from the five additional 21AA28 choices.
  * Authenticate prior idle/step C1 or this selector's exact issued pair;
  * preserve an in-flight release and the post-sample continuation. */
 static int r402_md0_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
@@ -15762,15 +15750,15 @@ static int r402_md0_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
       p[0x17c3] || !registered_own_motion_resource(s) || invalid_registered_motion_witness(s))
     return 0;
   const gh_actor_motion *m = s->runtime.motion;
-  static const uint16_t rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac};
-  const int pair = completed_registered_motion_call(s, 0, 10, 0) && bound_attack_pair(s, rows, 6);
+  const gh_md0_attack_set set = gh_md0_unarmed_directory(word(p + 0x564));
+  const int pair = completed_registered_motion_call(s, 0, 10, 0) && bound_md0_attack_pair(s, set);
   if (half(p + 0x2f4) == 0x1500 && p[0x2f6] <= 1 && !p[0x2f7]) {
     if (p[0x2f6])
       return pair;
     if (pair)
       return (half(p + 0x3ac) & 0x10u) != 0;
     if (s->substate67_motion.active && s->substate67_stage == 161)
-      return pending_melee_pair(s, rows, 6, 4, 0);
+      return pending_md0_attack(s, set, 0);
     return (s->substate67_stage == 0 || s->substate67_stage == 160 || s->substate67_stage == 161) &&
            completed_registered_motion_call(s, 0, 10, 0) &&
            (bound_recovery_row(s, 0x98) || bound_recovery_row(s, 0xb0) || bound_recovery_row(s, 0xcc) ||

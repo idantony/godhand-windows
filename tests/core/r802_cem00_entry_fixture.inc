@@ -134,6 +134,7 @@ static void verify_r802_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindin
     b.entry.boot_elf = elf;
     b.entry.boot_elf_bytes = elf_bytes;
     unsigned entered = 0;
+    gh_disc *probe = disc;
     static const uint32_t scales[] = {0x3f851eb8, 0x3f88f5c3, 0x3f87ae14, 0x3f8ccccd,
                                       0x3f8a3d71, 0x3f8ccccd, 0x3f866666, 0x3f8b851f};
     for (unsigned row = 0; row < room.active[8]; row++) {
@@ -268,7 +269,7 @@ static void verify_r802_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindin
                                                   .emitter_bytes = 0x26060,
                                                   .actor_match = gh_effect_create_actor_match,
                                                   .context = effects};
-      verify_r802_update(actor, &b, &bundle, &room, elf, elf_bytes, &release);
+      verify_r802_update(actor, &b, &bundle, &room, elf, elf_bytes, &release, &probe);
       const gh_actor_motion_status retired = gh_enemy_actor_shutdown_native(actor);
       C(!retired && !init->enemy_top && !init->enemy_last && gh_collision_solid_units_empty(&solids) &&
         !gh_collision_pair_shapes_have_live(&pairs));
@@ -278,6 +279,9 @@ static void verify_r802_cem00_entries(gh_disc *disc, const gh_enemy_actor_bindin
       entered++;
       total++;
     }
+#ifdef GH_TEST_R402_MELEE
+    C(!probe);
+#endif
     C(entered == 16);
     C(!gh_collision_scroll_mutation_release(&scroll));
     gh_scene_ray_triangle_state_release(&actors);

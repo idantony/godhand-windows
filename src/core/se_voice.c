@@ -7047,7 +7047,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
                                                  r704_core30_voice,
                                                  r704_literal_voice,
                                                  r803_em2c_melee_voice,
-                                                 r802_md0_attack5_voice,
+                                                 em3a_strike_voice,
                                                  r802_grab_voice,
                                                  r802_recovery_voice,
                                                  r803_recovery_voice,

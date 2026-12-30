@@ -12685,7 +12685,7 @@ static int test_recovery_prefix_scope(void)
 static int check_md0_attack_sets(void)
 {
   uint8_t directory[0x6c4] = {0};
-  const uint16_t rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc, 0x50c, 0x6b8};
+  const uint16_t rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac, 0x21c, 0x22c, 0x1fc, 0x50c, 0x6b8, 0x1dc, 0x20c};
   for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); ++i) {
     const uint32_t pair[] = {0x1000 + i, 0x2000 + i, 0x3000 + i};
     memcpy(directory + rows[i], pair, sizeof(pair));
@@ -12695,6 +12695,9 @@ static int check_md0_attack_sets(void)
       const unsigned mot = 0x1000 + i, seq = 0x2000 + 0x1000 * col + i;
       const unsigned row = rows[i];
       CHECK(gh_md0_attack_row(directory, sizeof(directory), mot, seq, GH_MD0_SHORT) == (i < 7 ? row : 0));
+      CHECK(gh_md0_attack_row(directory, sizeof(directory), mot, seq, GH_MD0_BASE) == (i < 6 ? row : 0));
+      CHECK(gh_md0_attack_row(directory, sizeof(directory), mot, seq, GH_MD0_FIVE_WAY) ==
+            (i < 9 || i >= 11 ? row : 0));
       CHECK(gh_md0_attack_row(directory, sizeof(directory), mot, seq, GH_MD0_MELEE) == (i < 9 ? row : 0));
       CHECK(gh_md0_attack_row(directory, sizeof(directory), mot, seq, GH_MD0_MELEE_OR_GRAB) ==
             (i < 10 ? row : 0));

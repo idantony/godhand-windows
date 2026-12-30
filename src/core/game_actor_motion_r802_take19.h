@@ -1,5 +1,6 @@
 #ifndef GH_R802_TAKE19_H
 #define GH_R802_TAKE19_H
+#include "game_enemy_recovery_rows.h"
 #include "game_actor_motion_r702_native.h"
 #include <math.h>
 /* Original R802 first eight EMS: EM3A MD0 or MD1. TXE changes
@@ -60,14 +61,9 @@ static inline int gh_r802_take19_pair(const gh_actor_motion *m, const uint8_t *i
    * use its exact normal/Heat pair after state replacement as well. */
   if (dep == 0x23a && m->blend_frames == 10 && (!incoming || state == 0x1500) &&
       (!incoming || incoming[0x2f6] <= 1)) {
-    static const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac};
-    for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); i++) {
-      const unsigned row = rows[i];
-      if (m->motion.offset == gh_r702_word(m->b.resource + row) &&
-          (m->sequence_offset == gh_r702_word(m->b.resource + row + 4) ||
-           m->sequence_offset == gh_r702_word(m->b.resource + row + 8)))
-        return 1;
-    }
+    if (gh_md0_attack_row(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset,
+                          GH_MD0_FIVE_WAY))
+      return 1;
   }
   /* The real235670 grab C1 survives a Take debit before reaction setup.
   * A paired capture (+53C) belongs to the separate player path. */

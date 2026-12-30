@@ -3,7 +3,7 @@
 /* Actual R802 EMS keeps its constructor/model/resource for the public Move. */
 static void verify_r802_update(gh_enemy_actor *actor, const gh_enemy_actor_bindings *b,
                                const gh_bundle *bundle, gh_room_state *room, const uint8_t *elf,
-                               size_t elf_bytes, const gh_effect_release_bindings *release)
+                               size_t elf_bytes, const gh_effect_release_bindings *release, gh_disc **probe)
 {
   const unsigned target = 0x802;
   gh_game_init_state *init = b->entry.init;
@@ -100,6 +100,15 @@ static void verify_r802_update(gh_enemy_actor *actor, const gh_enemy_actor_bindi
     motion->original_call.complete && motion->original_call.release_previous &&
     !motion->original_call.start_frame_bits && !motion->original_call.blend_frames &&
     !motion->original_call.flags && !memcmp(&expected, &init->random, sizeof(expected)));
+#ifdef GH_TEST_R402_MELEE
+  if (*probe && runtime == 0x23a && row == 0x98) {
+    verify_default_melee_audio(*probe, actor, &player.view, elf, elf_bytes, 0);
+    verify_default_melee_audio(*probe, actor, &player.view, elf, elf_bytes, 1);
+    *probe = NULL;
+  }
+#else
+  (void)probe;
+#endif
   if ((request.flags & 255u) == 0x40) {
     gh_enemy_weapon_init *held = gh_enemy_timers_held_weapon_runtime(&actor->timers);
     C(held && held->weapon && held->weapon->kind == 0x379 && held->attach_stage == 5 &&

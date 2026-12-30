@@ -1,4 +1,5 @@
-/* Genuine R402 EMS0, twelve authored attack SEQs and six recovery SEQs.
+#include "game_actor_motion_r802_take19.h"
+/* Shared 21A654 probes for the tracking-only and five-way switches.
  * Audio stays muted; native SE/PCM validation runs without private QA flags. */
 static gh_actor_motion_status r402_melee_test_voice(void *opaque, const gh_motion_sound_request *request,
                                                     uint32_t *handle, uint32_t *pc)
@@ -25,13 +26,19 @@ static gh_actor_motion_status r402_melee_test_voice(void *opaque, const gh_motio
     !denied);
   C(!gh_se_voice_abort_attached_owner(r->voices, r));
   m->original_call.candidate_offset = candidate;
+  C(gh_se_voice_request_attached_sequence_resolved(
+        r->voices, r, request, request->model, -1, r->bank == 8 ? 1 : 8, request->program,
+        request->argument7, (int32_t)request->argument8, r400_wake_env, r, r400_wake_draw, r, &denied,
+        request, r->banks) != GH_VOICE_OK &&
+    !denied && gh_se_voice_frontier(r->voices) == 0x2cb418);
+  C(!gh_se_voice_abort_attached_owner(r->voices, r));
   r->actor->entry.b.init->random = mt;
   r->draws = draws;
   const gh_voice_status status = gh_se_voice_request_attached_sequence_resolved(
       r->voices, r, request, request->model, -1, (int16_t)r->bank, request->program, request->argument7,
       (int32_t)request->argument8, r400_wake_env, r, r400_wake_draw, r, handle, request, r->banks);
   if (status)
-    fprintf(stderr, "R402 native voice program%u rowM%zx pc%X status%d\n", program, m->motion.offset,
+    fprintf(stderr, "MD0 native voice program%u rowM%zx pc%X status%d\n", program, m->motion.offset,
             gh_se_voice_frontier(r->voices), status);
   C(!status && *handle);
   gh_se_voice_info info;
@@ -116,8 +123,8 @@ static void verify_melee_retry(gh_enemy_actor *a, const gh_title_player_view *pl
   p[0x570] = saved[2];
   p[0x571] = saved[3];
 }
-static void verify_r402_melee_audio(gh_disc *disc, gh_enemy_actor *a, const gh_title_player_view *player,
-                                    const void *elf, size_t elf_bytes)
+static void verify_default_melee_audio(gh_disc *disc, gh_enemy_actor *a, const gh_title_player_view *player,
+                                    const void *elf, size_t elf_bytes, int preload)
 {
   gh_enemy_actor *old = malloc(sizeof(*old));
   uint8_t *p = a->entry.object.view.bytes, *raw = malloc(a->entry.object.view.size);
@@ -146,12 +153,18 @@ static void verify_r402_melee_audio(gh_disc *disc, gh_enemy_actor *a, const gh_t
   C(!gh_enemy_se_banks_from_startup(&sb, &rig.banks));
   gh_boot_work loading = *a->entry.b.work;
   put((uint8_t *)&loading + 0x5e4, word((uint8_t *)&loading + 0x5e4) & ~0x20000000u);
-  int ready = 0;
-  C(!gh_enemy_se_request_002cb278(rig.banks, &loading, 0x240, &rig.bank) && rig.bank > 0);
-  for (unsigned poll = 0; poll < 32 && !ready; poll++)
-    C(!gh_dvd_pump(&rig.dvd) && !gh_enemy_se_banks_update_002cf440(rig.banks) &&
-      !gh_enemy_se_ready_002cb778(rig.banks, rig.bank, &ready));
-  C(ready);
+  const unsigned dependency = word(p + 0x564);
+  const int alternate = dependency == 0x23a;
+  const unsigned load_order[] = {0x240, 0x200, dependency};
+  for (unsigned j = preload ? 0 : 2; j < 3; j++) {
+    int ready = 0;
+    C(!gh_enemy_se_request_002cb278(rig.banks, &loading, load_order[j], &rig.bank) && rig.bank > 0);
+    for (unsigned poll = 0; poll < 32 && !ready; poll++)
+      C(!gh_dvd_pump(&rig.dvd) && !gh_enemy_se_banks_update_002cf440(rig.banks) &&
+        !gh_enemy_se_ready_002cb778(rig.banks, rig.bank, &ready));
+    C(ready);
+  }
+  C(rig.bank == (preload ? 8 : 1));
   a->entry.b.banks = rig.banks;
   a->b.entry.banks = rig.banks;
   gh_actor_motion *m = &a->motion.motion;
@@ -161,45 +174,70 @@ static void verify_r402_melee_audio(gh_disc *disc, gh_enemy_actor *a, const gh_t
   static const unsigned rows[] = {0x12c, 0x144, 0x150, 0x18c, 0x19c, 0x1ac,
                                   0x3c4, 0x3cc, 0x3d4, 0x3dc, 0x3e4, 0x3ec};
   static const unsigned trigger[] = {14, 5, 7, 7, 14, 22, 2, 9, 17, 6, 7, 4};
+  static const unsigned extra[] = {0x1dc, 0x1fc, 0x20c, 0x21c, 0x22c};
+  static const unsigned first_sound[] = {14, 9, 5, 15, 12};
   unsigned tested = 0;
-  for (unsigned i = 0; i < 12; i++)
+  for (unsigned i = 0; i < (alternate ? 17u : 12u); i++)
     for (unsigned hot = 0; hot < (i == 10 ? 1u : 2u); hot++) {
+      const int strike = i < 6 || i >= 12;
       *a = *old;
       memcpy(p, raw, a->entry.object.view.size);
       a->entry.b.banks = rig.banks;
       a->b.entry.banks = rig.banks;
-      put(p + 0x2f4, i < 6 ? 0x1500u : hot?0x6b00u:0x6c00u);
+      put(p + 0x2f4, strike ? 0x1500u : hot ? 0x6b00u : 0x6c00u);
       p[0x17c3] = 0;
-      const unsigned row = rows[i];
-      const size_t motion = word(b.resource + row), seq = word(b.resource + row + (i<6 && hot ? 8 : 4));
+      unsigned row;
+      if (i >= 12) {
+        /* The second draw takes 21AA28. These third words produce
+         * indices 0..4 after the game's tempering and remainder. */
+        static const uint32_t words[] = {0, 3, 2, 4, 1};
+        gh_game_mt stream = {.words = {0, 1, words[i - 12]}};
+        gh_enemy_attack_selection choice;
+        uint32_t pc;
+        C(!gh_enemy_attack_select_0021a654(elf, elf_bytes, &stream, NULL, dependency, hot ? 5 : 1, 1, 0,
+                                           &choice, &pc));
+        C(stream.index == 3 && !pc && choice.row == extra[i - 12] &&
+          choice.shape == (i == 12   ? 2
+                           : i == 13 ? 7
+                                     : 0));
+        row = choice.row;
+      } else
+        row = rows[i];
+      const size_t motion = word(b.resource + row), seq = word(b.resource + row + (strike && hot ? 8 : 4));
       gh_actor_motion_call call = {0};
       const gh_actor_motion_status opened =
           gh_actor_motion_call_open_parameters_002a8578(&call, m, &b, motion, seq, 0, 10, 0, 1);
-      if (!opened && i < 6)
+      if (!opened && strike)
         verify_melee_retry(a, player, elf, elf_bytes, row, hot ? 8 : 4, &call);
       const gh_actor_motion_status bound = opened ? opened : gh_actor_motion_call_step_002a8578(&call);
       if (bound)
-        fprintf(stderr, "R402 bind row%X hot%u open%d bind%d pc%X stage%u rawstate%X\n", row, hot, opened,
+        fprintf(stderr, "MD0 bind row%X hot%u open%d bind%d pc%X stage%u rawstate%X\n", row, hot, opened,
                 bound, call.frontier, call.stage, word(p + 0x2f4));
       C(!bound && call.complete && m->original_call.release_previous);
       p[0x2f6] = 1;
       C(gh_actor_motion_matches_enemy_call(&a->entry, m, 0, 1, 0) && m->blend_frames == 10 &&
         m->sequence_valid);
+      if (alternate && strike) {
+        C(gh_r802_take19_pair(m, p) && gh_r802_take19_pair(m, NULL));
+        m->sequence_offset++;
+        C(!gh_r802_take19_pair(m, p));
+        m->sequence_offset--;
+      }
       const unsigned before = rig.pcm;
       unsigned frame = 0;
-      for (; frame < trigger[i] + 3 && rig.pcm == before; frame++) {
+      for (; frame < (i >= 12 ? first_sound[i - 12] : trigger[i]) + 3 && rig.pcm == before; frame++) {
         int ended = 0;
         uint32_t pc = 0;
         const gh_actor_motion_status sampled =
             gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc);
         if (sampled)
-          fprintf(stderr, "R402 row%X hot%u frame%u step%d pc%X\n", row, hot, frame, sampled, pc);
+          fprintf(stderr, "MD0 row%X hot%u frame%u step%d pc%X\n", row, hot, frame, sampled, pc);
         C(!sampled);
       }
       C(rig.pcm == before + 1);
       tested++;
     }
-  C(tested == 23 && rig.pcm == 23);
+  C(tested == (alternate ? 33u : 23u) && rig.pcm == tested);
   C(!gh_enemy_se_banks_destroy(rig.banks));
   gh_se_voice_destroy(rig.voices);
   gh_audio_output_destroy(rig.output);
@@ -209,6 +247,6 @@ static void verify_r402_melee_audio(gh_disc *disc, gh_enemy_actor *a, const gh_t
   init->random = mt;
   free(raw);
   free(old);
-  puts(
-      "PASS R402 real EMS0 MD0 six attack pairs/twelve SEQs and five 6B plus six 6C SEQs native muted PCM, stale C1 and generation rejection, deferred playback");
+  printf("PASS default melee %X, bank %d, %u SEQs, muted PCM, stale C1 and generation rejection, deferred playback\n",
+         dependency, (int)rig.bank, tested);
 }
