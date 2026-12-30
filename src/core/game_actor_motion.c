@@ -121,6 +121,7 @@
 #include "game_actor_motion_r801_aaab.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_enemy_fall.h"
+#include "game_enemy_turn.h"
 #include "game_enemy_recovery_rows.h"
 #include "game_enemy_high_attack.h"
 #include "game_enemy_home_rows.h"
@@ -1589,12 +1590,8 @@ static int registered_arena_md1_parameters(const gh_actor_motion_bindings *b, si
   size_t row = 0;
   /* 214298 picks a side from the facing delta before 2146C4 opens the
    * turn with a five-frame blend. The two rows have distinct SEQs. */
-  if (state == 0x800 && variant <= 1 && phase <= 1 && blend == 5) {
-    if (!span(b->resource_bytes, 0x67c, 16))
-      return 0;
-    return (motion == rd(b->resource + 0x67c) && candidate == rd(b->resource + 0x680)) ||
-           (motion == rd(b->resource + 0x684) && candidate == rd(b->resource + 0x688));
-  }
+  if (state == 0x800 && variant <= 1 && phase <= 1 && blend == 5)
+    return gh_enemy_bound_turn_row(b,motion,candidate) != 0;
   if (blend == 10) {
     if (!state && !variant && phase <= 3)
       row = phase < 2 ? 0x648u : 0x650u;
@@ -1838,10 +1835,6 @@ static int registered_em0a_movement_motion(const gh_actor_motion_bindings *b,siz
  const int walk=rd(p+0x2f4)==0x1300&&rd(p+0x16c4)==6;
  if((approach||walk)&&blend==10)
   return motion==rd(b->resource+0x840)&&candidate==rd(b->resource+0x844);
- /* Matched214298 chooses either turn row after XOR with this same bit. */
- if(half(p+0x2f4)==0x0800&&!p[0x2f6]&&p[0x2f7]<=1&&blend==5)
-  for(size_t row=0x85c;row<=0x864;row+=8)
-   if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
  /* Matched2112F0's complete idle/retarget call uses828 or830 respectively. */
  if(half(p+0x2f4)==0x0300&&!p[0x2f7]&&rd(p+0x16c4)==6&&blend==10&&
     (p[0x2f6]==0||p[0x2f6]==2)){
@@ -3243,6 +3236,25 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
   if (b && b->model && b->model->root.bytes && b->model->root.size >= 0x1978) {
     const uint8_t *p = b->model->root.bytes;
     const unsigned state = half(p + 0x2f4);
+    /* A phase-zero own turn chooses its side in Move. Reject a mixed
+     * pair here, including when the mirror flag is zero. Equipped actors
+     * and borrowed animations have independent motion providers. */
+    if (state == 0x800 && !p[0x2f6]) {
+      const gh_enemy_entry *entry = b->model->enemy_entry;
+      const gh_enemy_actor *owner = gh_enemy_actor_from_entry(entry);
+      if (owner && owner->stage == 13 && gh_motion_hands_empty(owner, p) && !b->borrowed_resource_owner &&
+          !b->borrowed_resource_entry && !b->borrowed_resource_pools && !b->borrowed_resource_handle &&
+          !b->borrowed_resource_snapshot_known) {
+        gh_enemy_turn_rows rows;
+        if (gh_enemy_turn_rows_00214298(entry->b.boot_elf, entry->b.boot_elf_bytes, rd(p + 0x564), p[0x2f7],
+                                        rd(p + 0x16d4), &rows))
+          return 0;
+        if (gh_enemy_md2_turn(rows))
+          return !start && blend == 5 && p[0x2f7] <= 1 && flags == 2u * p[0x17c3] &&
+                 gh_unarmed_motion_actor(b) == owner && motion_part_links_valid(b->model) &&
+                 gh_enemy_turn_pair(b, rows, motion, candidate);
+      }
+    }
     /* 234D30 phase zero issues an own-resource grab. Retained clips,
      * borrowed holds, shield and distance-dependent providers have
      * different entry conditions. */
@@ -4159,17 +4171,6 @@ if(gh_r500_em0e_turn_parameters(b,motion,candidate,start,blend,flags))return 1;
     half(b->model->root.bytes+0x2fe)==0x206&&rd(b->model->root.bytes+0x564)==0x20b&&
     (half(b->model->root.bytes+0x2f4)==0x1500||half(b->model->root.bytes+0x2f4)==0x1b00||half(b->model->root.bytes+0x2f4)==0x1f00))
   return r203_em0b_attack_parameters(b,motion,candidate,start,blend,flags);
- /*2146C0 start0/blend5, with the same original mirror bit in t0.
-  * Include both exact EM06 pairs; a prior attack C1 is not interchangeable. */
- if (gh_actor_motion_r203_em0b_owner(b)) {
-   const uint8_t *p = b->model->root.bytes;
-   if (half(p + 0x2f4) == 0x800 && !p[0x2f6] && p[0x2f7] <= 1 && p[0x17c3] <= 1 && !start && blend == 5 &&
-       flags == 2u * p[0x17c3])
-     for (size_t row = 0x85c; row <= 0x864; row += 8)
-       if (row + 8 <= b->resource_bytes && motion == rd(b->resource + row) &&
-           candidate == rd(b->resource + row + 4))
-         return 1;
- }
  if(b->work&&b->work->room==0x203&&gh_actor_motion_r203_em0b_binding(b)){
   const uint8_t *p=b->model->root.bytes;
   const unsigned state=half(p+0x2f4);

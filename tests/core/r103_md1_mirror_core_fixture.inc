@@ -31,6 +31,10 @@ static void check_r103_md1_mirror_core(gh_disc *disc, gh_enemy_entry *entry)
   const size_t en = (size_t)gh_disc_boot_elf_size(disc);
   uint8_t *elf = malloc(en);
   C(elf && !gh_disc_read_boot_elf(disc, 0, elf, en));
+  const void *prior_elf = entry->b.boot_elf;
+  const size_t prior_bytes = entry->b.boot_elf_bytes;
+  entry->b.boot_elf = elf;
+  entry->b.boot_elf_bytes = en;
   gh_motion_ik_globals ik = {0};
   C(!gh_motion_ik_globals_from_elf(&ik, elf, en));
   struct md1_case {
@@ -231,6 +235,8 @@ static void check_r103_md1_mirror_core(gh_disc *disc, gh_enemy_entry *entry)
   model->blend_globals = old_blend;
   entry->resource = resource;
   C(!memcmp(&random, &entry->b.init->random, sizeof(random)));
+  entry->b.boot_elf=prior_elf;
+  entry->b.boot_elf_bytes=prior_bytes;
   free(elf);
   free(saved);
   printf(

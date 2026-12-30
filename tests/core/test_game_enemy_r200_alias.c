@@ -407,6 +407,93 @@ static void verify_ordinary_turn_end(gh_enemy_ems_live *live, gh_enemy202_move *
       "PASS genuine214298 turn end to2705D8, original-table row/SEQ, early/pending sample, invocation and registry refusals without MT changes");
 }
 
+/* Both original435940/435B40 directions belong to the same live20C
+ * C1 capability. Opening a call validates parameters before any release. */
+static void verify_turn_bind_parameters(gh_enemy_ems_live *live)
+{
+  gh_enemy_actor *enemy = live->enemy202;
+  gh_actor_motion *motion = &enemy->motion.motion;
+  gh_actor_model *model = live->model;
+  uint8_t *p = live->actor->view.bytes;
+  const uint8_t *r = enemy->entry.resource.bytes;
+  const gh_actor_motion saved = *motion;
+  const gh_game_mt mt = enemy->entry.b.init->random;
+  const uint32_t state = word(p + 0x2f4);
+  const uint8_t mirror = p[0x17c3];
+  C(word(p + 0x564) == 0x20c && model->part_count > 1 && word(r + 0x85c) != word(r + 0x864) &&
+    word(r + 0x860) != word(r + 0x868));
+  for (unsigned side = 0; side < 2; ++side)
+    for (unsigned reflected = 0; reflected < 2; ++reflected) {
+      const size_t row = side ? 0x864 : 0x85c, other = side ? 0x85c : 0x864;
+      put(p + 0x2f4, 0x800);
+      p[0x17c3] = (uint8_t)reflected;
+      const size_t mot = word(r + row), seq = word(r + row + 4);
+      const unsigned flags = 2u * reflected;
+      for (unsigned fault = 0; fault < 9; ++fault) {
+        *motion = saved;
+        gh_actor_part part = model->parts[1];
+        size_t chosen_motion = mot, chosen_sequence = seq;
+        uint32_t start = 0, blend = 5;
+        unsigned chosen_flags = flags;
+        if (fault == 1)
+          chosen_sequence = word(r + other + 4);
+        if (fault == 2)
+          chosen_motion = word(r + other);
+        if (fault == 3)
+          blend = 10;
+        if (fault == 4)
+          chosen_flags ^= 2u;
+        if (fault == 5)
+          start = 0x3f800000u;
+        if (fault == 6)
+          model->parts[1].alias_d0 = NULL;
+        if (fault == 7) {
+          model->parts[1].mirror_is_self = 0;
+          model->parts[1].mirror = 255;
+        }
+        if (fault == 8)
+          chosen_flags |= 0x40u;
+        const int supported = gh_actor_motion_parameters_supported(
+            &motion->b, chosen_motion, chosen_sequence, start, blend, (uint16_t)chosen_flags);
+        C(fault ? !supported : supported);
+        gh_actor_motion_call call = {0};
+        const gh_actor_motion_status result = gh_actor_motion_call_open_parameters_002a8578(
+            &call, motion, &motion->b, chosen_motion, chosen_sequence, start, blend, (uint16_t)chosen_flags,
+            1);
+        if (fault)
+          C(result && call.frontier == 0x157568 && !call.active && !call.complete &&
+            !memcmp(motion, &saved, sizeof(saved)));
+        else
+          C(!result && call.active && !call.complete && call.release_previous &&
+            call.motion_offset == mot && call.candidate_offset == seq && call.blend_frames == 5 &&
+            call.flags == flags);
+        model->parts[1] = part;
+        C(!memcmp(&mt, &enemy->entry.b.init->random, sizeof(mt)));
+      }
+    }
+  *motion = saved;
+  put(p + 0x2f4, state);
+  p[0x17c3] = mirror;
+  puts(
+      "PASS actual20C phase0 turn85C/864 both mirrors, crossed rows, blend/start/flags and part-link C1 refusals before release or MT");
+}
+
+static gh_actor_motion_status pause_turn_release(void *ctx, const gh_title_player_view *actor, int32_t kind,
+                                                 uint32_t mode, uint32_t *pc)
+{
+  unsigned *calls = ctx;
+  C(actor && actor->bytes);
+  if (kind == 321) {
+    C(mode == 2);
+    if (!(*calls)++) {
+      *pc = 0x306200;
+      return GH_ACTOR_MOTION_UNSUPPORTED;
+    }
+  }
+  *pc = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
 static void verify_registered_turn(gh_enemy_ems_live *live,const gh_bundle *room,const uint8_t *elf,size_t elfBytes,int sidestep)
 {
  gh_enemy_actor *enemy=live->enemy202;
@@ -419,6 +506,9 @@ static void verify_registered_turn(gh_enemy_ems_live *live,const gh_bundle *room
  const unsigned row_base=sidestep?0x1ed0u:0x85cu;
  put(a+0x2f4,sidestep?0x01000900u:0x0800u);a[0x17c3]=0;
  float target[3];memcpy(target,live->actor->view.alias_f0,12);target[0]+=1;target[2]+=1;memcpy(a+0x16a0,target,12);
+ if(!sidestep)verify_turn_bind_parameters(live);
+ /* A rejected first bind must not publish the computed turn scale. */
+ const uint32_t initial_turn_scale=word(a+0x600);
  gh_enemy202_move move={.stage=10,.pending_ai_pc=entry_pc};
  gh_actor_motion before=enemy->motion.motion;
  gh_game_mt mt=enemy->entry.b.init->random;
@@ -428,6 +518,7 @@ static void verify_registered_turn(gh_enemy_ems_live *live,const gh_bundle *room
  for(unsigned retry=0;retry<2;retry++){
   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)==GH_ACTOR_MOTION_UNSUPPORTED);
   C(move.frontier==entry_pc&&!move.substate67_motion.active&&!a[0x2f6]);
+  C(sidestep||word(a+0x600)==initial_turn_scale);
   C(!memcmp(&before,&enemy->motion.motion,sizeof(before))&&!memcmp(&mt,&enemy->entry.b.init->random,sizeof(mt)));
  }
  enemy->entry.b.init->enemy_actors[slot]=published;
@@ -437,6 +528,7 @@ static void verify_registered_turn(gh_enemy_ems_live *live,const gh_bundle *room
  for(unsigned retry=0;retry<2;retry++){
   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)==GH_ACTOR_MOTION_BOUNDS);
   C(move.frontier==(sidestep?0x214bd8u:0x2146a8u)&&!move.substate67_motion.active&&!a[0x2f6]);
+  C(sidestep||word(a+0x600)==initial_turn_scale);
   C(!memcmp(&before,&enemy->motion.motion,sizeof(before))&&!memcmp(&mt,&enemy->entry.b.init->random,sizeof(mt)));
  }
  enemy->entry.resource.file_extent=extent;
@@ -453,7 +545,49 @@ static void verify_registered_turn(gh_enemy_ems_live *live,const gh_bundle *room
   C(!memcmp(&before,&enemy->motion.motion,sizeof(before))&&!memcmp(&mt,&enemy->entry.b.init->random,sizeof(mt)));
   enemy->entry.b.init->enemy_actors[slot]=published;
  }
+ unsigned releases = 0;
+ size_t pending = 0;
+ if (!sidestep) {
+   /* Suspend while releasing the previous effect. The pending row must
+    * survive a moving target but reject a changed actor or selected side. */
+   enemy->motion.motion.b.effect = pause_turn_release;
+   enemy->motion.motion.b.context = &releases;
+   memcpy(a + 0x570, &(uint16_t){321}, 2);
+   put(a + 0x574, 2);
+   C(gh_enemy202_move_00208be0(&move, enemy, &player, elf, elfBytes) == GH_ACTOR_MOTION_UNSUPPORTED);
+   C(releases == 1 && move.frontier == 0x306200 && move.substate67_motion.active &&
+     !move.substate67_motion.complete && !a[0x2f6]);
+   pending = move.substate67_motion.motion_offset;
+   const uint32_t scale = word(a + 0x600);
+   for (unsigned bad = 0; bad < 3; ++bad) {
+     if (!bad)
+       a[0x2f7] ^= 1;
+     if (bad == 1)
+       ++enemy->entry.resource.source.generation;
+     if (bad == 2)
+       ++move.substate67_motion.candidate_offset;
+     C(gh_enemy202_move_00208be0(&move, enemy, &player, elf, elfBytes) == GH_ACTOR_MOTION_UNSUPPORTED);
+     C(move.frontier == 0x214298 && releases == 1 && word(a + 0x600) == scale && !a[0x2f6] &&
+       !memcmp(&mt, &enemy->entry.b.init->random, sizeof(mt)));
+     if (!bad)
+       a[0x2f7] ^= 1;
+     if (bad == 1)
+       --enemy->entry.resource.source.generation;
+     if (bad == 2)
+       --move.substate67_motion.candidate_offset;
+   }
+   target[0] -= 2;
+   memcpy(a + 0x16a0, target, 12);
+ }
  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+ if (!sidestep) {
+   C(releases == 2 && move.substate67_motion.motion_offset == pending &&
+     pending == enemy->motion.motion.motion.offset);
+   enemy->motion.motion.b.effect = before.b.effect;
+   enemy->motion.motion.b.context = before.b.context;
+   target[0] += 2;
+   memcpy(a + 0x16a0, target, 12);
+ }
  C(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2c2490);
  C(move.substate67_motion.complete&&move.substate67_motion.release_previous&&a[0x2f6]==1);
  size_t row=sidestep?row_base+8:row_base;

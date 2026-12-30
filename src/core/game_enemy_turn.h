@@ -62,6 +62,29 @@ static inline gh_actor_motion_status gh_enemy_turn_rows_00214298(const void *elf
   return GH_ACTOR_MOTION_OK;
 }
 
+/* 2143D8 and 214584 share the MD2 directory across multiple model
+ * packs. The live table result identifies this pair after a model swap. */
+static inline int gh_enemy_md2_turn(gh_enemy_turn_rows rows)
+{
+  return rows.negative == 0x85c && rows.positive == 0x864;
+}
+
+/* The pair comes from one decoded directory. Validate the SEQ and
+ * motion together even if opposite directions use the same motion. */
+static inline unsigned gh_enemy_turn_pair(const gh_actor_motion_bindings *b, gh_enemy_turn_rows rows,
+                                          size_t motion, size_t seq)
+{
+  if (!b || !b->resource)
+    return 0;
+  for (unsigned side = 0; side < 2; ++side) {
+    const unsigned row = side ? rows.positive : rows.negative;
+    if (row && row <= b->resource_bytes && b->resource_bytes - row >= 8 &&
+        motion == gh_elf_le32(b->resource + row) && seq == gh_elf_le32(b->resource + row + 4))
+      return row;
+  }
+  return 0;
+}
+
 /* The caller proves ownership and the legal state first. Compare both
  * offsets in the same row, including when an issued C1 survives a state
  * change. Never borrow another model's directory or mix opposite sides. */
@@ -78,12 +101,6 @@ static inline unsigned gh_enemy_bound_turn_row(const gh_actor_motion_bindings *b
   if (gh_enemy_turn_rows_00214298(entry->b.boot_elf, entry->b.boot_elf_bytes, gh_elf_le32(p + 0x564),
                                   p[0x2f7], gh_elf_le32(p + 0x16d4), &rows))
     return 0;
-  for (unsigned side = 0; side < 2; ++side) {
-    const unsigned row = side ? rows.positive : rows.negative;
-    if (row + 8 <= b->resource_bytes && motion == gh_elf_le32(b->resource + row) &&
-        seq == gh_elf_le32(b->resource + row + 4))
-      return row;
-  }
-  return 0;
+  return gh_enemy_turn_pair(b,rows,motion,seq);
 }
 #endif

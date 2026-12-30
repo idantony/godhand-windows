@@ -9346,20 +9346,6 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
     gh_boot_work *work=enemy->b.entry.work;
     const int boss=r103_arena_boss(&enemy->entry);
     const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,work->room);
-    /*435940/435B40 select EM0B's own EM06 864/85C turn pair too.
-     * Authenticate the existing exact R203 MD3 occurrence2 owner; this
-     * is not a new generic room/dependency admission. */
-    const int r203_em0b_turn = gh_actor_motion_r203_em0b_owner(&motion->b) &&
-                               s->runtime.entry == &enemy->entry && s->runtime.motion == motion &&
-                               s->runtime.timers == &enemy->timers && enemy->entry.object.view.bytes == p &&
-                               registered_motion(&s->runtime) && registered_own_motion_resource(s) &&
-                               positive_hp(p) && p[0x17c3] <= 1 && p[0x2f7] <= 1 && !word(p + 0x6ec) &&
-                               !enemy->timers.held && !enemy->timers.loose &&
-                               !enemy->timers.room_weapon_handle;
-    const int r200_turn = (gh_enemy201_is_r200_entry(&enemy->entry.request, work->room) &&
-                           motion->b.work == work && registered_motion(&s->runtime)) ||
-                          r203_em0b_turn || r301_em0c_creep_turn_owner(s,p,0x800,0) ||
-                          r301_em0c_creep_turn_owner(s,p,0x800,1);
     /* 214298 selects by runtime emNo; registration authenticates the original
      * request, model and resource, including dependency200 -> runtime227. */
     const int em27=word(p+0x564)==0x227;
@@ -9391,13 +9377,27 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
             if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x214298,GH_ACTOR_MOTION_CALLEE);
             float scale=mul(fabsf(turn),0.63661975f);
             if(fesetenv(&env))return stop(s,0x214298,GH_ACTOR_MOTION_CALLEE);
-            put(p+0x600,bits(scale));
             const int positive = p[0x17c3] ? turn <= 0 : turn > 0;
             const unsigned dep = word(p + 0x564);
-            unsigned variant;
+            unsigned variant = p[0x2f7];
+            gh_enemy_turn_rows rows;
+            const gh_actor_motion_status selected = enemy_turn_rows(s, p, variant, &rows);
+            if (selected)
+              return stop(s, positive ? 0x21436c : 0x214518, selected);
+            const size_t offset = positive ? rows.positive : rows.negative;
+            const gh_object_view *resource = &enemy->entry.resource;
+            if (!resource->bytes || !resource->file_extent_known || resource->file_extent < offset + 8 ||
+                resource->file_extent > resource->size)
+              return stop(s, 0x2146a8, GH_ACTOR_MOTION_BOUNDS);
+            const int own = gh_enemy_md2_turn(rows) && gh_motion_hands_empty(enemy, p);
+            if (own && (s->runtime.entry != &enemy->entry || s->runtime.motion != motion ||
+                        s->runtime.timers != &enemy->timers || enemy->entry.object.view.bytes != p ||
+                        half(p + 0x2f4) != 0x800 || p[0x2f6] || variant > 1 ||
+                        gh_unarmed_motion_actor(&motion->b) != enemy))
+              return stop(s, 0x214298, GH_ACTOR_MOTION_UNSUPPORTED);
             /* Only ownership differs across these paths. The selected
              * motion always comes from 435940 / 435B40, including TXE. */
-            if (!stage_turn_owner(s, p, &variant) &&
+            if (!own && !stage_turn_owner(s, p, &variant) &&
                 !(p[0x2f7] <= 1 && !word(p + 0x6ec) && street_turn_owner(s, p))) {
               int allowed = 0;
               switch (dep) {
@@ -9424,17 +9424,6 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
                 break;
               case 0x208:
                 allowed = r203_em08_shared_owner(s, p) && p[0x2f7] <= 1;
-                break;
-              case 0x20b:
-              case 0x20c:
-              case 0x20d:
-              case 0x20e:
-              case 0x218:
-              case 0x245:
-              case 0x246:
-              case 0x247:
-              case 0x24f:
-                allowed = r200_turn;
                 break;
               case 0x21a:
                 allowed = r206_turn ||
@@ -9484,23 +9473,30 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
               if (!allowed)
                 return stop(s, 0x214298, GH_ACTOR_MOTION_UNSUPPORTED);
             }
-            gh_enemy_turn_rows rows;
-            const gh_actor_motion_status selected = enemy_turn_rows(s, p, variant, &rows);
-            if (selected)
-              return stop(s, positive ? 0x21436c : 0x214518, selected);
-            const size_t offset = positive ? rows.positive : rows.negative;
-            const gh_object_view *resource=&enemy->entry.resource;
-            if(!resource->bytes||!resource->file_extent_known||
-                resource->file_extent<offset+8||resource->file_extent>resource->size)
-                return stop(s,0x2146a8,GH_ACTOR_MOTION_BOUNDS);
+            put(p+0x600,bits(scale));
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+offset),word(resource->bytes+offset+4),
                 /*2146C4 raw t1=0 also releases the R702 unarmed201 turn. */
                 0,5,p[0x17c3]?2:0,turn_releases_previous(s,p));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+            if (own) {
+              s->reaction_resource_offset = offset;
+              s->substate67_phase = 1u + variant;
+            }
+        } else if (s->substate67_phase) {
+          /* The call may suspend while releasing the previous sequence.
+           * Retain the issued side even if the target has since moved. */
+          const size_t row = s->reaction_resource_offset;
+          if (gh_unarmed_motion_actor(&motion->b) != enemy || half(p + 0x2f4) != 0x800 || p[0x2f6] ||
+              p[0x2f7] + 1u != s->substate67_phase ||
+              !gh_actor_motion_matches_pending_enemy_call(&enemy->entry, call, motion, row, row + 4, 0, 5,
+                                                          2u * p[0x17c3], turn_releases_previous(s, p)) ||
+              gh_enemy_bound_turn_row(&motion->b, call->motion_offset, call->candidate_offset) != row)
+            return stop(s, 0x214298, GH_ACTOR_MOTION_UNSUPPORTED);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        s->substate67_phase=0;
         ++p[0x2f6];
         put(p+0x16d4,word(p+0x16d4)|1u);
         s->substate67_stage=55;
