@@ -18,6 +18,12 @@ typedef enum {GH_ACTION_LINK_END,GH_ACTION_LINK_HEADER,GH_ACTION_LINK_PROMPT,GH_
 typedef struct {gh_action_link_kind kind;uint32_t index;} gh_action_link;
 enum { GH_ACTION_ROULETTE_LIMIT = 40 };
 typedef struct gh_roulette_option {int32_t icon;uint16_t command;uint8_t disabled;} gh_roulette_option;
+/* Native identity for a prompt whose argument is a borrowed actor view.
+ * Never turn a guest callback number or raw argument into an actor. */
+typedef struct {
+  uint64_t owner_identity, generation;
+  uint32_t handle, callback;
+} gh_action_actor_ref;
 typedef struct gh_game_action_buttons {uint32_t unknown00;gh_action_pool_link pool[16];gh_action_prompt entries[8];
  /* SAME original pointer graph, typed to support mixed header/prompt nodes.
   * Legacy previous/next pointers are compatibility header-only views; after
@@ -26,6 +32,7 @@ typedef struct gh_game_action_buttons {uint32_t unknown00;gh_action_pool_link po
  int32_t roulette_icons[GH_ACTION_ROULETTE_LIMIT];
  uint16_t roulette_ids[GH_ACTION_ROULETTE_LIMIT];
  uint8_t roulette_disabled[GH_ACTION_ROULETTE_LIMIT];
+ gh_action_actor_ref actor_refs[8];
 } gh_game_action_buttons;
 /* Actual1F72C0->1F77D0. Rebuildprevlinkchain andreset8promptfields, preserving
  * allunspecifiedbytes/references. Doesnotfreeforeignobjects orclaimUIrender. */

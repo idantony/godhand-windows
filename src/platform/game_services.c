@@ -4479,15 +4479,38 @@ gh_scene_at_status gh_game_services_r605_action_offer(void *context,const gh_sce
  }
  return GH_AT_OK;
 }
+/* Shared original2C2138 button prefix and scenario registration.
+ * Callers retain the live AT owner and recovered native task checks.
+ * Registration does not run the coroutine. Preserve the original order. */
+static gh_action_step_status room_button_script_start_002c2138(gh_game_services *s, gh_at_native_unit unit,
+                                                               gh_native_task_entry task,
+                                                               int32_t native_argument,
+                                                               uint32_t missing_frontier, uint32_t *pc)
+{
+  if (gh_scenario_clear_pad_0031b410(s->b.work)) {
+    *pc = 0x31b410;
+    return GH_ACTION_STEP_CALLEE;
+  }
+  w32((uint8_t *)s->b.work + 8, 0);
+  w32(unit.bytes + 0x50, u32(unit.bytes + 0x50) | 0x02000000u);
+  const gh_scene_scenario_view scene = {s->scenario_scalar, sizeof(s->scenario_scalar), &s->scenario};
+  int32_t slot;
+  if (gh_scenario_exec_002c3890(scene, s->scenario_threads, -1, task, s, native_argument, &slot, pc)) {
+    if (!*pc && missing_frontier)
+      *pc = missing_frontier;
+    return GH_ACTION_STEP_CALLEE;
+  }
+  if (slot >= 0)
+    w32(scene.bytes + 0x58 + (size_t)slot * 8, unit.handle);
+  *pc = 0;
+  return GH_ACTION_STEP_OK;
+}
+
 gh_action_step_status gh_game_services_r605_gate_action(void *context,uint32_t entry,void *argument,uint32_t *pc)
 {
  gh_game_services *s=context;if(!s||!pc)return GH_ACTION_STEP_ARGUMENT;*pc=0x2c2138;gh_at_native_unit unit;
  if(entry!=0x2c2138||room_r605_gate_unit(s,argument,&unit,pc))return GH_ACTION_STEP_UNSUPPORTED;
- if(gh_scenario_clear_pad_0031b410(s->b.work)){*pc=0x31b410;return GH_ACTION_STEP_CALLEE;}
- w32((uint8_t *)s->b.work+8,0);w32(unit.bytes+0x50,u32(unit.bytes+0x50)|0x02000000u);
- const gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};int32_t slot;
- if(gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,room_r605_closed_gate,s,0,&slot,pc))return GH_ACTION_STEP_CALLEE;
- if(slot>=0)w32(scene.bytes+0x58+(size_t)slot*8,unit.handle);*pc=0;return GH_ACTION_STEP_OK;
+ return room_button_script_start_002c2138(s,unit,room_r605_closed_gate,0,0,pc);
 }
 
 /* Original 2C2078 acts on the linked AT object. A script override
@@ -10591,11 +10614,7 @@ gh_action_step_status gh_game_services_r700_area_action(void *context,uint32_t e
 {
  gh_game_services *s=context;if(!s||!pc)return GH_ACTION_STEP_ARGUMENT;*pc=entry;gh_at_native_unit u;
  if(entry!=0x2c2138||room_r700_unit(s,argument,&u)||u.bytes[0x36]!=14)return GH_ACTION_STEP_UNSUPPORTED;
- if(gh_scenario_clear_pad_0031b410(s->b.work)){*pc=0x31b410;return GH_ACTION_STEP_CALLEE;}
- w32((uint8_t*)s->b.work+8,0);w32(u.bytes+0x50,u32(u.bytes+0x50)|0x02000000u);
- const gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};int32_t slot;
- if(gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,room_r700_area_task,s,0x2470,&slot,pc))return GH_ACTION_STEP_CALLEE;
- if(slot>=0)w32(scene.bytes+0x58+(size_t)slot*8,u.handle);*pc=0;return GH_ACTION_STEP_OK;
+ return room_button_script_start_002c2138(s,u,room_r700_area_task,0x2470,0,pc);
 }
 
 static gh_scene_status room_side_encounter_init(void *context,uint32_t *pc)
@@ -11727,11 +11746,7 @@ gh_action_step_status gh_game_services_r606_area_action(void*context,uint32_t en
 {
  gh_game_services*s=context;if(!s||!pc)return GH_ACTION_STEP_ARGUMENT;*pc=entry;gh_at_native_unit u;
  if(entry!=0x2c2138||room_r606_unit(s,argument,&u)||u.bytes[0x36]!=1)return GH_ACTION_STEP_UNSUPPORTED;
- if(gh_scenario_clear_pad_0031b410(s->b.work)){*pc=0x31b410;return GH_ACTION_STEP_CALLEE;}
- w32((uint8_t*)s->b.work+8,0);w32(u.bytes+0x50,u32(u.bytes+0x50)|0x02000000u);
- const gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};int32_t slot;
- if(gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,room_r606_area_task,s,0xbd8,&slot,pc))return GH_ACTION_STEP_CALLEE;
- if(slot>=0)w32(scene.bytes+0x58+(size_t)slot*8,u.handle);*pc=0;return GH_ACTION_STEP_OK;
+ return room_button_script_start_002c2138(s,u,room_r606_area_task,0xbd8,0,pc);
 }
 /* Shared original cEmWrap::CkActive295F28 decoder is defined below. */
 /* CoreSave1FABB0: inspect at most six enabled roulette slots. */
@@ -12345,11 +12360,7 @@ gh_action_step_status gh_game_services_r600_area_action(void*context,uint32_t en
 {
  gh_game_services*s=context;if(!s||!pc)return GH_ACTION_STEP_ARGUMENT;*pc=entry;gh_at_native_unit u;
  if(entry!=0x2c2138||room_r600_unit(s,argument,&u) )return GH_ACTION_STEP_UNSUPPORTED;
- if(gh_scenario_clear_pad_0031b410(s->b.work)){*pc=0x31b410;return GH_ACTION_STEP_CALLEE;}
- w32((uint8_t*)s->b.work+8,0);w32(u.bytes+0x50,u32(u.bytes+0x50)|0x02000000u);
- const gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};int32_t slot;
- if(gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,room_r600_area_task,s,(int32_t)u32(u.bytes+0x3c),&slot,pc))return GH_ACTION_STEP_CALLEE;
- if(slot>=0)w32(scene.bytes+0x58+(size_t)slot*8,u.handle);*pc=0;return GH_ACTION_STEP_OK;
+ return room_button_script_start_002c2138(s,u,room_r600_area_task,(int32_t)u32(u.bytes+0x3c),0,pc);
 }
 static gh_scene_status room_r600_exit(void*context,uint32_t*pc)
 {const gh_game_services*s=context;if(!s||!pc||s->module.room!=0x600||s->module.end_offset!=0x650)return GH_SCENE_ARGUMENT;*pc=0;return GH_SCENE_OK;}
@@ -12672,14 +12683,7 @@ gh_action_step_status gh_game_services_r702_area_action(void *context,uint32_t e
  if(!s||!pc)return GH_ACTION_STEP_ARGUMENT;
  *pc=entry;gh_at_native_unit unit;
  if(entry!=0x2c2138||room_r702_exit_unit(s,argument,&unit))return GH_ACTION_STEP_UNSUPPORTED;
- if(gh_scenario_clear_pad_0031b410(s->b.work)){*pc=0x31b410;return GH_ACTION_STEP_CALLEE;}
- w32((uint8_t*)s->b.work+8,0);w32(unit.bytes+0x50,u32(unit.bytes+0x50)|0x02000000u);
- const gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};int32_t slot;
- if(gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,room_r702_exit_task,s,0,&slot,pc)){
-  if(!*pc)*pc=0x2c38d8;return GH_ACTION_STEP_CALLEE;
- }
- if(slot>=0)w32(scene.bytes+0x58+(size_t)slot*8,unit.handle);
- *pc=0;return GH_ACTION_STEP_OK;
+ return room_button_script_start_002c2138(s,unit,room_r702_exit_task,0,0x2c38d8,pc);
 }
 
 /* R802 original tasks own their coroutine stack; no script bytes live in
@@ -12962,11 +12966,7 @@ gh_action_step_status gh_game_services_r800_gondola_action(void *context,uint32_
 {
  gh_game_services *s=context;if(!s||!pc)return GH_ACTION_STEP_ARGUMENT;*pc=entry;gh_at_native_unit u;
  if(entry!=0x2c2138||room_r800_unit(s,argument,1,&u,pc))return GH_ACTION_STEP_UNSUPPORTED;
- if(gh_scenario_clear_pad_0031b410(s->b.work)){*pc=0x31b410;return GH_ACTION_STEP_CALLEE;}
- w32((uint8_t*)s->b.work+8,0);w32(u.bytes+0x50,u32(u.bytes+0x50)|0x02000000u);
- const gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};int32_t slot;
- if(gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,room_r800_gondola,s,0,&slot,pc))return GH_ACTION_STEP_CALLEE;
- if(slot>=0)w32(scene.bytes+0x58+(size_t)slot*8,u.handle);*pc=0;return GH_ACTION_STEP_OK;
+ return room_button_script_start_002c2138(s,u,room_r800_gondola,0,0,pc);
 }
 
 static gh_scene_status room_r802_init(void *context,uint32_t *pc)
@@ -13834,11 +13834,7 @@ gh_action_step_status gh_game_services_r603_area_action(void*context,uint32_t en
 {
  gh_game_services*s=context;if(!s||!pc)return GH_ACTION_STEP_ARGUMENT;*pc=entry;gh_at_native_unit u;
  if(entry!=0x2c2138||room_r603_gate_unit(s,argument,&u))return GH_ACTION_STEP_UNSUPPORTED;
- if(gh_scenario_clear_pad_0031b410(s->b.work)){*pc=0x31b410;return GH_ACTION_STEP_CALLEE;}
- w32((uint8_t*)s->b.work+8,0);w32(u.bytes+0x50,u32(u.bytes+0x50)|0x02000000u);
- const gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};int32_t slot;
- if(gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,room_r603_gate,s,0x4a0,&slot,pc))return GH_ACTION_STEP_CALLEE;
- if(slot>=0)w32(scene.bytes+0x58+(size_t)slot*8,u.handle);*pc=0;return GH_ACTION_STEP_OK;
+ return room_button_script_start_002c2138(s,u,room_r603_gate,0x4a0,0,pc);
 }
 static gh_scene_status room_r603_exit(void*context,uint32_t*pc)
 {const gh_game_services*s=context;if(!s||!pc||s->module.room!=0x603||s->module.end_offset!=0x280)return GH_SCENE_ARGUMENT;*pc=0;return GH_SCENE_OK;}
@@ -17566,8 +17562,7 @@ gh_action_step_status gh_game_services_player_grenade_action_002dba88(
   return GH_ACTION_STEP_ARGUMENT;
  *frontier=0;
  uint8_t *p=s->title_player.view.bytes;
- if((int16_t)(uint16_t)u32(p+0x54a)>0&&!(u32(p+0x15f4)&0x400000u)&&
-    (int32_t)u32(s->b.init->enemies+0x514)<1&&!s->b.init->enemies[0x53c]){
+ if(!gh_player_prompt_disabled(p,s->b.init)){
   p[0x2f4]=0;
   p[0x2f5]=0x12;
   p[0x2f6]=p[0x2f7]=0;
@@ -20156,35 +20151,31 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
  if(!s->player_target_644.known)s->player_target_644=(gh_player_tail_target_slot){.known=1};
  const gh_title_player_view *grab_attacker=NULL;
  uint8_t grab_attacker_retired=0;
+ /* 1299D0 stores the same attacker for every class-one grab result.
+  * The native handle identifies a lender, never permission to play a
+  * particular clip. 11A820 and the motion provider check that separately. */
+ const unsigned grab_selector = v->bytes[0x2f5];
+ const int paired = v->bytes[0x2f4] == 1 && grab_selector >= 8 && grab_selector <= 0x25;
+ const int escaping = v->bytes[0x2f4] == 0 && grab_selector == 0x39;
  int balcony_grab=0;
  gh_object_view grab_resource={0};
  if(s->player_frame.bound){
   grab_attacker=s->player_frame.b.grab_attacker;
   grab_attacker_retired=s->player_frame.b.grab_attacker_retired;
   grab_resource=s->player_frame.b.grab_resource;
- } else if (s->player_grab_attacker &&
-            ((v->bytes[0x2f4] == 1 &&
-              (v->bytes[0x2f5] == 8 || v->bytes[0x2f5] == 9 || v->bytes[0x2f5] == 0xa ||
-               v->bytes[0x2f5] == 0xb ||
-               /*129788 publishes class1/0C with the captured EMS handle.
-                *Resolve that candidate before r701_em26_player_pair below
-                *authenticates its actual registered owner/resource/MD. */
-               v->bytes[0x2f5] == 0xc ||
-               (v->bytes[0x2f5]==0x1a&&(s->b.work->room==0x700||s->b.work->room==0x101)) ||
-               (v->bytes[0x2f5] == 0x10 && s->b.work->room == 0x700) ||
-               ((v->bytes[0x2f5] == 0x13 || v->bytes[0x2f5] == 0x11) && s->b.work->room == 0x804) ||
-               v->bytes[0x2f5] == 0xd || v->bytes[0x2f5] == 0xf || v->bytes[0x2f5] == 0x14 ||
-               (v->bytes[0x2f5] == 0x16 && s->b.work->room == 0x702) ||
-               (v->bytes[0x2f5] == 0x15 && s->b.work->room == 0x200) || v->bytes[0x2f5] == 0x1b ||
-               v->bytes[0x2f5] == 0x18 || v->bytes[0x2f5] == 0x19 ||
-               (v->bytes[0x2f5] == 0x1f && s->b.work->room == 0x704) ||
-               (v->bytes[0x2f5] == 0x1d && s->b.work->room == 0x602))) ||
-             (v->bytes[0x2f4] == 0 && v->bytes[0x2f5] == 0x39))) {
+ } else if (s->player_grab_attacker && (paired || escaping)) {
    gh_enemy_ems_live grab = {0};
    const gh_scene_placement_status lookup =
        gh_enemy_ems_live_at(s->enemies, s->player_grab_attacker, &grab);
    if (!lookup && grab.enemy202) {
-     grab_attacker = &grab.enemy202->entry.object.view;
+     const gh_enemy_entry *owner = &grab.enemy202->entry;
+     if (grab.devil || grab.actor != &owner->object || grab.model != &owner->initialize.model.model ||
+         owner->handle != s->player_grab_attacker || owner->b.init != s->b.init ||
+         owner->b.work != s->b.work || owner->entry_room != s->b.work->room) {
+       *f = escaping ? 0x117600 : 0x11a820;
+       return GH_SERVICES_FRONTIER;
+     }
+     grab_attacker = &owner->object.view;
      /*129788 wrote class1/0C and the canonical EMS handle. Resolve it
       *before paired_grab's certificate and handle publication; the general
       *class1 allowlist previously omitted0C entirely. */
@@ -20268,112 +20259,27 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
    }
   }
  }
- /* 129718 captured the same live lender as original PL00+694. Carry its
-  * canonical handle to 11C608 wherever that registered resource is used;
-  * the original paired callback has no room predicate. Retain a suspended
-  * frame's identity rather than resolving a later callback's handle. */
- const int registered_long=grab_attacker&&!grab_attacker_retired&&
-    gh_enemy_ems_default_long_grab_model(s->enemies,grab_attacker)!=NULL;
- /* PL00+694 is also the lender during the short-grab escape. Keep
-  * its generation-bearing handle through 117600, just as 129718 did
-  * at capture. 117600 checks the live actor and the borrowed bundle. */
- /* Once 56E reaches zero, 117760 skips the attacker read. Keep the
-  * original handle for the stored 538 borrow even after the attacker's
-  * own motion changes. 117600 still checks PL00 and the resource. */
- const int registered_escape=!v->bytes[0x2f4]&&v->bytes[0x2f5]==0x39&&
-    ((grab_attacker&&!grab_attacker_retired&&
-      gh_enemy_ems_default_short_grab_model(s->enemies,grab_attacker)!=NULL)||
-     gh_enemy_ems_em27_escape_motion(s->enemies,s->player_grab_attacker,&s->title_player.view,NULL)!=0);
- /* The paired receiver checks the live EMS actor, handle, MD2 and
-  * resource before borrowing C80. Preserve the captured handle here. */
- gh_enemy_ems_live r702_pair_live = {0};
- const int r702_far_pair = grab_attacker && !grab_attacker_retired &&
-                           (s->b.work->room == 0x702 || s->b.work->room == 0x701) && v->bytes[0x2f4] == 1 &&
-                           v->bytes[0x2f5] == 0x16 && s->player_grab_attacker &&
-                           !gh_enemy_ems_live_at(s->enemies, s->player_grab_attacker, &r702_pair_live) &&
-                           r702_pair_live.enemy202 &&
-                           r702_pair_live.model == &r702_pair_live.enemy202->entry.initialize.model.model &&
-                           &r702_pair_live.enemy202->entry.object.view == grab_attacker &&
-                           gh_stage7_em25_paired_binding(&r702_pair_live.enemy202->motion.motion.b);
- /* Preserve the generation-bearing lender handle for the same original
-  * shield pair in R803. The player dispatcher validates the borrowed
-  *1558 resource again through r203_shield_lender. */
- gh_enemy_ems_live r803_shield_live = {0};
- const int r803_shield_pair =
-     grab_attacker && !grab_attacker_retired && s->b.work->room == 0x803 && v->bytes[0x2f4] == 1 &&
-     v->bytes[0x2f5] == 0x14 && s->player_grab_attacker &&
-     !gh_enemy_ems_live_at(s->enemies, s->player_grab_attacker, &r803_shield_live) &&
-     r803_shield_live.enemy202 && r803_shield_live.actor == &r803_shield_live.enemy202->entry.object &&
-     &r803_shield_live.actor->view == grab_attacker &&
-     r803_shield_live.enemy202->entry.handle == s->player_grab_attacker &&
-     r803_shield_live.enemy202->entry.b.init == s->b.init &&
-     r803_shield_live.enemy202->entry.b.work == s->b.work &&
-     gh_r203_shield_hold_owner(r803_shield_live.enemy202);
- /*The captured PL10 source must publish the same native handle as the
-  *other paired states. Resolve it through EMS again before the frame borrows.*/
- gh_enemy_ems_live r700_native10_live = {0};
- const int r700_native10_pair =
-     grab_attacker && !grab_attacker_retired && s->b.work->room == 0x700 && v->bytes[0x2f4] == 1 &&
-     v->bytes[0x2f5] == 0x10 && s->player_grab_attacker &&
-     !gh_enemy_ems_live_at(s->enemies, s->player_grab_attacker, &r700_native10_live) &&
-     r700_native10_live.enemy202 && !r700_native10_live.devil &&
-     r700_native10_live.actor == &r700_native10_live.enemy202->entry.object &&
-     &r700_native10_live.actor->view == grab_attacker &&
-     r700_native10_live.model == &r700_native10_live.enemy202->entry.initialize.model.model &&
-     r700_native10_live.enemy202->entry.handle == s->player_grab_attacker &&
-     r700_native10_live.enemy202->entry.b.init == s->b.init &&
-     gh_r700_hold53_lender(&r700_native10_live.enemy202->entry, s->b.work);
- /*1297F4 published PL15 and the native EMS handle. Resolve the candidate
-  *above, then authenticate its actual registered EM1A lender before publishing. */
- gh_enemy_ems_live r200_near_live = {0};
- const int r200_near_pair =
-     grab_attacker && !grab_attacker_retired && (s->b.work->room == 0x200 || s->b.work->room == 0x205) && v->bytes[0x2f4] == 1 &&
-     v->bytes[0x2f5] == 0x15 && s->player_grab_attacker &&
-     !gh_enemy_ems_live_at(s->enemies, s->player_grab_attacker, &r200_near_live) &&
-     r200_near_live.enemy202 && !r200_near_live.devil &&
-     r200_near_live.actor == &r200_near_live.enemy202->entry.object &&
-     &r200_near_live.actor->view == grab_attacker &&
-     r200_near_live.model == &r200_near_live.enemy202->entry.initialize.model.model &&
-     r200_near_live.enemy202->entry.handle == s->player_grab_attacker &&
-     r200_near_live.enemy202->entry.b.init == s->b.init &&
-     r200_near_live.enemy202->entry.b.work == s->b.work && gh_r200_em1a_pair_lender(r200_near_live.model) &&
-     grab_resource.bytes == r200_near_live.enemy202->entry.resource.bytes &&
-     grab_resource.source.owner == r200_near_live.enemy202->entry.resource.source.owner &&
-     grab_resource.source.generation == r200_near_live.enemy202->entry.resource.source.generation;
- /*The candidate above is not yet a published player lender handle.
-  *PL1D needs the same second-stage registry/resource proof as other pairs. */
- gh_enemy_ems_live r602_hold_live = {0};
- const int r602_hold_pair =
-     v->bytes[0x2f4] == 1 && v->bytes[0x2f5] == 0x1d && grab_attacker && !grab_attacker_retired &&
-     s->player_grab_attacker &&
-     !gh_enemy_ems_live_at(s->enemies, s->player_grab_attacker, &r602_hold_live) &&
-     r602_hold_live.enemy202 && r602_hold_live.actor == &r602_hold_live.enemy202->entry.object &&
-     &r602_hold_live.actor->view == grab_attacker &&
-     r602_hold_live.model == &r602_hold_live.enemy202->entry.initialize.model.model &&
-     r602_hold_live.enemy202->entry.b.init == s->b.init &&
-     gh_r602_em64_hold_lender(&r602_hold_live.enemy202->entry, s->b.work) &&
-     grab_resource.bytes == r602_hold_live.enemy202->entry.resource.bytes &&
-     grab_resource.source.owner == r602_hold_live.enemy202->entry.resource.source.owner &&
-     grab_resource.source.generation == r602_hold_live.enemy202->entry.resource.source.generation;
- const int paired_grab =
-     grab_attacker && !grab_attacker_retired && v->bytes[0x2f4] == 1 &&
-     (r602_hold_pair || r200_near_pair || r700_native10_pair || r803_shield_pair ||
-      (v->bytes[0x2f5] == 0xc && r701_em26_player_pair(s, grab_attacker)) ||
-      (v->bytes[0x2f5] == 0x1a && s->b.work->room == 0x700) || r702_far_pair || v->bytes[0x2f5] == 8 ||
-      ((v->bytes[0x2f5] == 0x13 || v->bytes[0x2f5] == 0x11) && s->b.work->room == 0x804 &&
-       grab_attacker->size >= 0x186c && u32(grab_attacker->bytes + 0x564) == 0x279u) ||
-      (v->bytes[0x2f5] == 0x1f && s->b.work->room == 0x704 && grab_attacker->size >= 0x770 &&
-       u32(grab_attacker->bytes + 0x564) == 0x265u) ||
-      (v->bytes[0x2f5] == 0x19 && s->b.work->room == 0x607 && grab_attacker->size >= 0x1944 &&
-       (u32(grab_attacker->bytes + 0x564) == 0x242u || u32(grab_attacker->bytes + 0x564) == 0x243u)) ||
-      (v->bytes[0x2f5] == 0x18 && (s->b.work->room == 0x406 || s->b.work->room == 0x806) &&
-       grab_attacker->size >= 0x56c && u32(grab_attacker->bytes + 0x564) == 0x256u) ||
-      (v->bytes[0x2f5] == 9 && s->b.work->room == 0x202) ||
-      (s->b.work->room == 0x203 && (v->bytes[0x2f5] == 0x1b || v->bytes[0x2f5] == 0x14)));
- const int exchanged_escape=s->b.work->room==0x105&&s->player_grab_escape_stamp==2&&
-    !v->bytes[0x2f4]&&v->bytes[0x2f5]==0x39;
- const uint32_t grab_handle=s->player_frame.bound?s->player_frame.b.grab_attacker_handle:
-    ((s->b.work->room==0x101||registered_long||registered_escape||paired_grab||exchanged_escape||balcony_grab)&&(grab_attacker||grab_attacker_retired))?s->player_grab_attacker:0;
+ /* Preserve the captured handle across suspended calls. The two early
+  * receivers also have non-borrowed legacy forms. The escape may finish
+  * on a previously bound clip after the lender has left the manager. */
+ uint32_t grab_handle = 0;
+ if (s->player_frame.bound) {
+   grab_handle = s->player_frame.b.grab_attacker_handle;
+ } else if (grab_attacker || grab_attacker_retired) {
+   const int live = grab_attacker && !grab_attacker_retired;
+   const int registered_short = live && paired && grab_selector == 0xa &&
+                                gh_enemy_ems_short_grab_lender(s->enemies, grab_attacker) != NULL;
+   const int registered_long = live && paired && grab_selector == 0xb &&
+                               gh_enemy_ems_default_long_grab_model(s->enemies, grab_attacker) != NULL;
+   const int registered_escape =
+       escaping &&
+       ((live && gh_enemy_ems_default_short_grab_model(s->enemies, grab_attacker)) ||
+        gh_enemy_ems_em27_escape_motion(s->enemies, s->player_grab_attacker, &s->title_player.view, NULL));
+   const int exchanged_escape = escaping && s->b.work->room == 0x105 && s->player_grab_escape_stamp == 2;
+   if ((live && paired && grab_selector != 0xa && grab_selector != 0xb) || registered_short ||
+       registered_long || registered_escape || exchanged_escape || balcony_grab || s->b.work->room == 0x101)
+     grab_handle = s->player_grab_attacker;
+ }
  gh_player_frame_bindings b={.player=&s->title_player,.work=s->b.work,.init=s->b.init,.camera=s->player_frame.bound?s->player_frame.b.camera:enemy_scene_camera(s),.save=s->b.save,
   .grab_attacker=grab_attacker,.grab_attacker_retired=grab_attacker_retired,
   .grab_attacker_handle=grab_handle,

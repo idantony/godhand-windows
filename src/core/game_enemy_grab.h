@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ENEMY_GRAB_H
 #define GH_GAME_ENEMY_GRAB_H
 
+#include "game_actor_motion.h"
 #include "game_enemy_hit_reaction.h"
 #include "game_enemy_recovery_rows.h"
 
@@ -188,6 +189,19 @@ static inline unsigned gh_player_grab_state_00129718(const void *elf, size_t siz
     return (0x38u + (label - 0x1298a8) / 16) << 8;
   return label == 0x129968 ? 0x2401u : label == 0x129974 ? 0x2501u : 0;
 }
+
+#include "game_action_button_step.h"
+#include "game_scenario_soft_event.h"
+
+struct gh_enemy_entry;
+/* The synchronous reach and delayed button share the PL00 commit.
+ * Only a completed abort may publish the manager cooldown and lender. */
+gh_actor_motion_status gh_player_grab_commit_00129718(uint8_t *player, uint8_t *manager, unsigned state,
+                                                      gh_soft_player_abort abort_player, void *context,
+                                                      uint32_t *frontier);
+gh_action_step_status gh_enemy_prompt_press(gh_action_button_frame *, struct gh_enemy_entry *,
+                                            gh_soft_player_abort, void *context, uint32_t *captor,
+                                            uint32_t *frontier);
 
 struct gh_enemy_actor;
 int gh_enemy_grab_active_offer(const struct gh_enemy_actor *, unsigned argument);

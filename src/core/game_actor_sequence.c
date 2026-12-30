@@ -159,7 +159,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    const int em76_hold=(state==0x00011001u||state==0x00031001u)&&
      gh_r700_hold53_lender(entry,m->work);
    /* 1212D0 uses the real EM64 33DC/33E0 on PL00 through phase one. */
-   const int em64_hold=state==0x00011d01u && !s->b.borrowed_resource_snapshot_known &&
+   const int em64_hold=(state==0x00011d01u||state==0x00011e01u) && !s->b.borrowed_resource_snapshot_known &&
                         gh_r602_em64_player1d_row(s);
    const int em65_hold=(state==0x00011f01u||state==0x00031f01u)&&
        !s->b.borrowed_resource_snapshot_known&&gh_em65_lender(entry,m->work);
@@ -209,7 +209,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
         (owner->root.bytes[0x2f5]==0x50||owner->root.bytes[0x2f5]==0x6c)&&
         owner->root.bytes[0x2f6]<=1&&!owner->root.bytes[0x2f7])||gh_actor_motion_bound_devil_hold(s));
    const size_t row = r200_near ? (m->root.bytes[0x2f6]==1?0x1474u:0x147cu) : em0f_hold ? (h(m->root.bytes + 0x54a) ? 0x1064u : 0x106cu)
-                      : em64_hold ? 0x33dcu
+                      : em64_hold ? (state==0x00011e01u?0x33e4u:0x33dcu)
                       : em76_hold ? (m->root.bytes[0x2f6]==1?0x2428u:0x2430u) : em65_hold ? (m->root.bytes[0x2f6]==1?0x39ec:0x39f4)
                       : em26_pair ? gh_r701_em26_pair_row(m->root.bytes[0x2f6]) : r104_pair_phase       ? 0x1a7cu + 4u * (r104_pair_phase - 1u)
                       : borrowed            ? 0xc88

@@ -1,6 +1,7 @@
 #include "game_collision_pair_shapes.h"
 #include "game_player_attack_hitarea.h"
 #include "game_player_square_attack.h"
+#include "id_layout_rotation.h"
 #include <fenv.h>
 #include <math.h>
 #include <string.h>
@@ -98,6 +99,9 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
     const int tall_box=shape_class==0xa&&known_side;
     /* The original jump-table case 17h at 10AE28 uses the caller's power and effect. */
     const int centered_box = shape_class == 0x17;
+    /* Original41BB70[25/26]: rear cylinder and rear-prompt box. */
+    const int rear_cylinder = shape_class == 0x25;
+    const int rear_box = shape_class == 0x26;
     /* 41BB70[16h]->10A86C, the recovered 112318 command7 producer.
      * The completion frame can already have cleared the original state. */
     /* 10ACE8 enters the cylinder tail. 10AD10 enters the box tail. */
@@ -108,8 +112,9 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
     /* 41BB70[2] -> 10A768 sets local (0,0,.7), then 10ADC8
      * publishes a 1.8 x .8 x 1.8 box with the original yaw vector. */
     const int strike=shape_class==2&&evade_strike_box(player);
-    if (shape_class > 1 && !strike && !kick && !back_circle && !tall_box && !centered_box && !command7 && !radial && !wide && !forward)
-        return stop(frontier, 0x10a608, GH_HITAREA_UNSUPPORTED);
+    if (shape_class > 1 && !rear_cylinder && !rear_box && !strike && !kick && !back_circle && !tall_box &&
+        !centered_box && !command7 && !radial && !wide && !forward)
+      return stop(frontier, 0x10a608, GH_HITAREA_UNSUPPORTED);
     if (!give) return stop(frontier, 0x10a438, GH_HITAREA_ARGUMENT);
 
     const unsigned order[] = {1, 2, 0, 3, 4};
@@ -130,6 +135,20 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
 
     float euler[3], rotation[16], multiplier;
     memcpy(euler, p + 0x100, sizeof(euler));
+    if (rear_cylinder) {
+      /*10B1C4: add binary32 pi, then the shared signed-angle wrap. */
+      fenv_t angle_env;
+      if (feholdexcept(&angle_env))
+        return GH_HITAREA_UNSUPPORTED;
+      if (fesetround(FE_TONEAREST)) {
+        (void)fesetenv(&angle_env);
+        return GH_HITAREA_UNSUPPORTED;
+      }
+      volatile float yaw = euler[1] + 3.1415927410125732421875f;
+      const int failed = gh_id_angle_reference_001f7d48(yaw, &euler[1]);
+      if (fesetenv(&angle_env) || failed)
+        return stop(frontier, 0x1f7d48, GH_HITAREA_UNSUPPORTED);
+    }
     if (gh_actor_matrix_rotation_00147728(euler, 0, rotation, GH_STATIC_BINARY32_REFERENCE, frontier))
         return GH_HITAREA_UNSUPPORTED;
     int32_t power;
@@ -152,16 +171,16 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
     const float offset2[3] = {0.0f, 0.8f, 0.2f};
     const float base_box[3] = {0.0f, 1.3f, 0.0f};
     const float active_box[3] = {0.0f,
-                                 centered_box || strike || tall_box || forward ? 0.0f
+                                 rear_box || centered_box || strike || tall_box || forward ? 0.0f
                                  : shape_class                                 ? 0.5f
                                                                                : 0.9f,
                                  centered_box ? 0.0f
-                                 : forward    ? 1.0f
+                                 : rear_box || forward ? 1.0f
                                               : 0.7f};
     const float box_size[3] = {
-        centered_box || forward ? 2.0f : tall_box ? 0.8f : shape_class ? 1.8f : 0.7f,
+        rear_box ? 0.8f : centered_box || forward ? 2.0f : tall_box ? 0.8f : shape_class ? 1.8f : 0.7f,
         forward ? 2.2f : centered_box ? 2.0f : tall_box ? 2.2f : strike ? 0.8f : shape_class ? 1.5f : 1.0f,
-        centered_box || forward ? 2.0f : shape_class && !tall_box ? 1.8f : 1.2f
+        rear_box || centered_box || forward ? 2.0f : shape_class && !tall_box ? 1.8f : 1.2f
     };
     for (unsigned i = 0; i < 5; ++i) {
         uint8_t *object = give[order[i]].bytes;
@@ -191,21 +210,32 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
         const float offset[3]={0,.9f,.5f};
         if(gh_collision_pair_shape_offset_002bb258(&shapes[1],offset,frontier))return GH_HITAREA_UNSUPPORTED;
     }
-    if (kick || back_circle || command7 || wide) {
-        /* Class 7 enters 10A9AC and class 6 enters 10AF5C. Both keep the
+    if (rear_cylinder) {
+      const float offset[3] = {0, 1.3f, -.5f};
+      if (gh_collision_pair_shape_offset_002bb258(&shapes[1], offset, frontier))
+        return GH_HITAREA_UNSUPPORTED;
+    }
+    if (rear_cylinder || kick || back_circle || command7 || wide) {
+      /* Class 7 enters 10A9AC and class 6 enters 10AF5C. Both keep the
          * common center and select the first attack cylinder. */
-        int16_t shape_index;
-        memcpy(&shape_index, p + 0x5bc, sizeof(shape_index));
-        uint8_t *cylinder = give[1].bytes;
-        memcpy(cylinder + 0x46, p + 0x1670 + side * 4, 2);
-        gh_hitarea_status status = gh_hitarea_object_set_active_001fd668(&give[1], 1, frontier);
-        if (status) return status;
-        const uint32_t radius = wide?0x3f800000u:command7?0x3e99999au:kick ? 0x3f333333u : 0x3fc00000u;
-        status = gh_hitarea_object_set_node_scalar_001fd7b0(&give[1], shape_index, radius, frontier);
-        if (status) return status;
-        memcpy(cylinder + 0x4c, &power, sizeof(power));
-        memcpy(cylinder + 0x10, rotation + 8, 12);
-        return GH_HITAREA_OK;
+      int16_t shape_index;
+      memcpy(&shape_index, p + 0x5bc, sizeof(shape_index));
+      uint8_t *cylinder = give[1].bytes;
+      memcpy(cylinder + 0x46, p + 0x1670 + side * 4, 2);
+      gh_hitarea_status status = gh_hitarea_object_set_active_001fd668(&give[1], 1, frontier);
+      if (status)
+        return status;
+      const uint32_t radius = rear_cylinder ? 0x3f4ccccdu
+                              : wide        ? 0x3f800000u
+                              : command7    ? 0x3e99999au
+                              : kick        ? 0x3f333333u
+                                            : 0x3fc00000u;
+      status = gh_hitarea_object_set_node_scalar_001fd7b0(&give[1], shape_index, radius, frontier);
+      if (status)
+        return status;
+      memcpy(cylinder + 0x4c, &power, sizeof(power));
+      memcpy(cylinder + 0x10, rotation + 8, 12);
+      return GH_HITAREA_OK;
     }
     if (gh_collision_pair_shape_offset_002bb258(&shapes[4], active_box, frontier))
         return GH_HITAREA_UNSUPPORTED;

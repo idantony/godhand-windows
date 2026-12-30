@@ -1,5 +1,6 @@
-/*PL00 01/1D ->1212D0. All callbacks resume after success; initial damage
- *and the two authored interval debits retain separate original one-shot words. */
+/* PL00 01/1D and 01/1E share the resumable hold preparation and sample
+ * tail. 1215C8 has its own borrowed row, score and input exit; only
+ * 1212D0 owns the initial and interval HP debits. */
 static int em64_hold_owner(const gh_player_frame_bindings *b)
 {
   gh_enemy_ems_live live = {0};
@@ -47,13 +48,18 @@ static gh_player_frame_status hurt_em64_001212d0(gh_game_player_frame *s)
     DEATH,
     DEATH_SCORE,
     RUMBLE20,
-    DONE
+    DONE,
+    INPUT,
+    INPUT_EXIT
   };
   const gh_player_frame_bindings *b = &s->b;
   uint8_t *p = b->player->view.bytes;
   uint32_t pc = 0;
-  if (!em64_hold_owner(b) || half(p + 0x2f4) != 0x1d01 || p[0x2f6] > 1 || p[0x2f7])
-    return fail(s, 0x1212d0, GH_PLAYER_FRAME_UNSUPPORTED);
+  const int release = s->state_entry == 0x1215c8;
+  const unsigned state = release ? 0x1e01u : 0x1d01u;
+  const int committed_tail = release && s->hurt_phase >= ROTATE;
+  if (!em64_hold_owner(b) || (!committed_tail && (half(p + 0x2f4) != state || p[0x2f6] > 1 || p[0x2f7])))
+    return fail(s, release ? 0x1215c8 : 0x1212d0, GH_PLAYER_FRAME_UNSUPPORTED);
   gh_player_frame_status e;
   const gh_title_player_view *a = b->grab_attacker;
   if (!s->hurt_phase)
@@ -74,23 +80,28 @@ static gh_player_frame_status hurt_em64_001212d0(gh_game_player_frame *s)
     s->hurt_phase = PLACE;
   }
   if (s->hurt_phase == PLACE) {
-    if ((e = place_grab_001299f0(s, a, 0xbe7381d8u, 0x3fc5288du)))
+    if ((e = place_grab_001299f0(s, a, release ? 0xbe83a29cu : 0xbe7381d8u,
+                                       release ? 0x3fd2161eu : 0x3fc5288du)))
       return e;
     s->hurt_phase = BIND;
   }
   if (s->hurt_phase == BIND) {
     uint32_t target;
-    if (!elf_word(b, 0x43a4a0 + 4 * 0x2c, &target) || target != 0x23a800 || !b->initialize_motion)
+    const unsigned slot = release ? 0x2du : 0x2cu, row = release ? 0x33e4u : 0x33dcu;
+    if (!elf_word(b, 0x43a4a0 + 4 * slot, &target) ||
+        target != (release ? 0x23a810u : 0x23a800u) || !b->initialize_motion)
       return fail(s, 0x23a300, GH_PLAYER_FRAME_UNSUPPORTED);
     const gh_object_view *r = &b->grab_resource;
+    if (!r->bytes || !r->file_extent_known || r->file_extent > r->size || r->file_extent < row + 8)
+      return fail(s, 0x23a300, GH_PLAYER_FRAME_UNSUPPORTED);
     const gh_player_motion_request req = {.player = b->player,
                                           .work = b->work,
                                           .model = b->model,
                                           .resource = r->bytes,
                                           .resource_bytes = r->size,
                                           .rate = b->rate,
-                                          .motion_offset = w(r->bytes + 0x33dc),
-                                          .sequence_candidate_offset = w(r->bytes + 0x33e0),
+                                          .motion_offset = w(r->bytes + row),
+                                          .sequence_candidate_offset = w(r->bytes + row + 4),
                                           .release_previous_sequence = 1};
     const gh_player_init_status status = b->initialize_motion(b->motion_context, &req, &pc);
     if (status)
@@ -98,9 +109,10 @@ static gh_player_frame_status hurt_em64_001212d0(gh_game_player_frame *s)
                   status == GH_PLAYER_INIT_UNSUPPORTED ? GH_PLAYER_FRAME_UNSUPPORTED
                                                        : GH_PLAYER_FRAME_CALLEE);
     put(p + 0x15b0, 1);
-    put(p + 0x15b4, 1);
+    if (!release)
+      put(p + 0x15b4, 1);
     sh(p + 0x56e, 15);
-    s->hurt_phase = INITIAL_HIT;
+    s->hurt_phase = release ? SCORE : INITIAL_HIT;
   }
   if (s->hurt_phase == INITIAL_HIT) {
     if ((e = em64_hold_damage(s, 15.0f)))
@@ -113,7 +125,7 @@ static gh_player_frame_status hurt_em64_001212d0(gh_game_player_frame *s)
     s->hurt_phase = SCORE;
   }
   if (s->hurt_phase == SCORE) {
-    if ((e = damage_score_001fa280(s, 320)))
+    if ((e = damage_score_001fa280(s, release ? -100 : 320)))
       return e;
     ++p[0x2f6];
     s->hurt_phase = FOLLOW;
@@ -127,7 +139,7 @@ static gh_player_frame_status hurt_em64_001212d0(gh_game_player_frame *s)
       for (unsigned i = 0; i < 3; ++i) {
         next[i] = add(next[i], delta[i]);
         if (!isfinite(next[i]))
-          return fail(s, 0x121438, GH_PLAYER_FRAME_NUMERIC);
+          return fail(s, release ? 0x121700 : 0x121438, GH_PLAYER_FRAME_NUMERIC);
       }
       sh(p + 0x56e, (uint16_t)(count - 1));
       memcpy(b->player->view.alias_f0, next, 12);
@@ -155,7 +167,7 @@ static gh_player_frame_status hurt_em64_001212d0(gh_game_player_frame *s)
       return fail(s, pc ? pc : 0x157c18, e);
     s->hurt_phase = ROTATE;
     if (s->motion_ended) {
-      if ((int16_t)half(p + 0x54a) <= 0)
+      if (!release && (int16_t)half(p + 0x54a) <= 0)
         b->work->flags |= 8u;
       else
         s->hurt_phase = EXIT_CAMERA;
@@ -167,7 +179,7 @@ static gh_player_frame_status hurt_em64_001212d0(gh_game_player_frame *s)
     if ((e = b->damage_camera_exit(b->damage_context, b, &pc)))
       return fail(s, pc ? pc : 0x124f60, e);
     put(p + 0x15f4, w(p + 0x15f4) & ~2u);
-    put(p + 0x2f4, 0x401);
+    put(p + 0x2f4, release ? 0 : 0x401);
     s->hurt_phase = ROTATE;
   }
   if (s->hurt_phase == ROTATE) {
@@ -178,10 +190,10 @@ static gh_player_frame_status hurt_em64_001212d0(gh_game_player_frame *s)
   if (s->hurt_phase == TRANSLATE) {
     if (gh_player_root_translation_0014f928(&b->player->view, b->work, GH_STATIC_BINARY32_REFERENCE, &pc))
       return fail(s, pc ? pc : 0x14f928, GH_PLAYER_FRAME_UNSUPPORTED);
-    s->hurt_phase = HIT20;
-    if (!(half(p + 0x3ac) & 1u))
+    s->hurt_phase = release ? INPUT : HIT20;
+    if (!release && !(half(p + 0x3ac) & 1u))
       put(p + 0x15b0, 1);
-    else if (w(p + 0x15b0)) {
+    else if (!release && w(p + 0x15b0)) {
       put(p + 0x15b0, 0);
       s->hurt_phase = HIT15;
     }
@@ -232,6 +244,19 @@ static gh_player_frame_status hurt_em64_001212d0(gh_game_player_frame *s)
   if (s->hurt_phase == RUMBLE20) {
     if ((e = hurt_vibration_0012c348(s, 2)))
       return e;
+    s->hurt_phase = DONE;
+  }
+  if (s->hurt_phase == INPUT) {
+    if ((e = hurt_input_00123938(s)))
+      return e;
+    s->hurt_phase = s->input_result ? INPUT_EXIT : DONE;
+  }
+  if (s->hurt_phase == INPUT_EXIT) {
+    if (!b->damage_camera_exit)
+      return fail(s, 0x124f60, GH_PLAYER_FRAME_UNSUPPORTED);
+    if ((e = b->damage_camera_exit(b->damage_context, b, &pc)))
+      return fail(s, pc ? pc : 0x124f60, e);
+    put(p + 0x15f4, w(p + 0x15f4) & ~2u);
     s->hurt_phase = DONE;
   }
   return GH_PLAYER_FRAME_OK;

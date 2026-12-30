@@ -182,7 +182,7 @@ static void test_grab_native_release(const char *iso,const uint8_t *elf,size_t e
   }
  }
  C(old_seq);const unsigned sound_count=pl[old_seq+0xe]|(unsigned)pl[old_seq+0xf]<<8;
- for(unsigned target=0;target<4;++target){
+ for(unsigned target=0;target<6;++target){
   gh_heap *heap;C(!gh_heap_create(16*1024*1024,&heap));gh_room_pools pools={0};
   C(!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));
   uint8_t raw[GH_TITLE_PLAYER_BYTES]={0},attacker_raw[GH_EM202_BYTES]={0};
@@ -229,6 +229,14 @@ static void test_grab_native_release(const char *iso,const uint8_t *elf,size_t e
   gh_player_motion_request devil_request={.player=&player,.model=&model,.work=&work,
    .resource=devil,.resource_bytes=dn,.motion_offset=w(devil+0x1da0),
    .sequence_candidate_offset=w(devil+0x1da4),.release_previous_sequence=1};
+  if (target >= 4) {
+    const unsigned row = target == 4 ? 0x494 : 0x4bc;
+    put(raw + 0x2f4, target == 4 ? 0x1700u : 0x01001700u);
+    devil_request.resource = pl;
+    devil_request.resource_bytes = pn;
+    devil_request.motion_offset = w(pl + row);
+    devil_request.sequence_candidate_offset = w(pl + row + 4);
+  }
   uint32_t pc=0;
   if(target==3){
    /* Deliberately wrong C0 control demonstrates why echoing the request
@@ -255,8 +263,8 @@ static void test_grab_native_release(const char *iso,const uint8_t *elf,size_t e
   if(target<2)C(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x124ec0);
   else C(!grab_release_begin(&probe,&devil_request,&pc));
   C(probe.call.complete&&probe.motion.complete&&probe.motion.sequence_valid&&
-    probe.motion.b.resource==(target<2?em:devil)&&
-    probe.motion.sequence_offset==w((target<2?em:devil)+(target<2?0x524:0x1da4)));
+    probe.motion.b.resource==(target<2?em:target>=4?pl:devil)&&
+    probe.motion.sequence_offset==w((target<2?em:target>=4?pl:devil)+(target<2?0x524:target==4?0x498:target==5?0x4c0:0x1da4)));
   stopped=0;for(unsigned slot=0;slot<256;++slot){gh_effect_emitter_view v;
    if(!gh_effect_create_emitter_at(effects,slot,&v)&&v.initialized)
     stopped+=(unsigned)!!(w(v.payload+0x114)&0x40000000u);

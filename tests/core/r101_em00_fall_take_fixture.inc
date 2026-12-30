@@ -10,6 +10,16 @@ static void r101_em00_fall_take(gh_enemy_ems *owner,const gh_enemy_actor_binding
    !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&
    live.enemy202&&live.model==gh_enemy_ems_unarmed_em00_take_model(owner,&actor->view));
  gh_enemy_actor *enemy=live.enemy202;uint8_t *p=actor->view.bytes;
+ C(gh_enemy_ems_short_grab_lender(owner, &actor->view) == live.model);
+ const uint16_t room = enemy->entry.entry_room;
+ enemy->entry.entry_room ^= 1;
+ C(!gh_enemy_ems_short_grab_lender(owner, &actor->view));
+ enemy->entry.entry_room = room;
+ const size_t extent = enemy->entry.resource.file_extent;
+ enemy->entry.resource.file_extent = 0x527;
+ C(!gh_enemy_ems_short_grab_lender(owner, &actor->view));
+ enemy->entry.resource.file_extent = extent;
+ C(gh_enemy_ems_short_grab_lender(owner, &actor->view) == live.model);
  gh_actor_motion *motion=&enemy->motion.motion;const gh_actor_motion original=*motion;
  const gh_actor_motion *owner_motion=live.model->motion_owner;
  const gh_motion_ik_globals *old_blend=live.model->blend_globals;

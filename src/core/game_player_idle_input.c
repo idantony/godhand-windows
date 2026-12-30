@@ -61,10 +61,7 @@ gh_player_frame_status gh_game_player_input_cleanup_0012bfb8(const gh_player_fra
  if(!b->current_player||b->current_player->bytes!=p){
   *frontier=0x2db6b0;return GH_PLAYER_FRAME_UNSUPPORTED;
  }
- int16_t hp;
- const uint16_t bits=(uint16_t)h(p+0x54a);
- memcpy(&hp,&bits,2);
- if(hp>0&&!(w(p+0x15f4)&0x400000)&&(int32_t)w(b->init->enemies+0x514)<1&&!b->init->enemies[0x53c]){
+ if(!gh_player_prompt_disabled(p,b->init)){
   if(!b->door_probe){*frontier=0x2c2b58;return GH_PLAYER_FRAME_UNSUPPORTED;}
   const gh_player_frame_status status=b->door_probe(b->door_context,&b->player->view,frontier);
   if(status){if(!*frontier)*frontier=0x2c2b58;return status;}
@@ -74,7 +71,7 @@ gh_player_frame_status gh_game_player_input_cleanup_0012bfb8(const gh_player_fra
 }
 
 /* The original interaction and pickup prompts share 2DB7E0 and its battle gate. */
-static int prompt_disabled(const uint8_t *p,const gh_game_init_state *init)
+int gh_player_prompt_disabled(const uint8_t *p,const gh_game_init_state *init)
 {
  return (int16_t)h(p+0x54a)<=0||(w(p+0x15f4)&0x400000u)||
     (int32_t)w(init->enemies+0x514)>0||init->enemies[0x53c];
@@ -89,7 +86,7 @@ gh_player_frame_status gh_game_player_prompt_begin(gh_title_player_view *player,
     (callback!=0x2dbe08&&callback!=0x2dc078&&callback!=0x2dc1d0))return GH_PLAYER_FRAME_ARGUMENT;
  *camera_exit=0;
  uint8_t *p=player->bytes;
- if(prompt_disabled(p,init))return GH_PLAYER_FRAME_OK;
+ if(gh_player_prompt_disabled(p,init))return GH_PLAYER_FRAME_OK;
  put(p+0x2f4,callback==0x2dbe08?0x2d00u:callback==0x2dc078?0x2f00u:0x3000u);
  const uint32_t flags=w(p+0x15f4);
  if(flags&2u){
@@ -117,7 +114,7 @@ static gh_player_frame_status player_action_prompt(
     !player->bytes||player->size<0x15f8||!b->init){
   *frontier=0x2db6b0;return GH_PLAYER_FRAME_ARGUMENT;
  }
- if(prompt_disabled(player->bytes,b->init))
+ if(gh_player_prompt_disabled(player->bytes,b->init))
   return GH_PLAYER_FRAME_OK;
  if(!player->alias_f0||!target->view.alias_f0||!bindings->action_buttons){
   *frontier=entry;return GH_PLAYER_FRAME_ARGUMENT;

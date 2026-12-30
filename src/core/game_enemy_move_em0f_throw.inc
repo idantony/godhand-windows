@@ -418,13 +418,14 @@ static gh_actor_motion_status advance_em0f_substate34_0022ace0(gh_enemy202_move 
 
 /* The three button offers check the same player and manager state.
  * 2DC390 offers a longer window from the attacker's fourth-index part. */
+#include "game_player_idle_input.h"
+
 static gh_actor_motion_status grab_button_offer(gh_enemy202_move *s, unsigned life, uint32_t callback)
 {
   gh_enemy_entry *entry = s->runtime.entry;
   const gh_game_init_state *init = entry->b.init;
   const uint8_t *player = s->player->bytes;
-  if (!positive_hp(player) || (word(player + 0x15f4) & 0x400000u) ||
-      (int32_t)word(init->enemies + 0x514) > 0 || init->enemies[0x53c])
+  if (gh_player_prompt_disabled(player, init))
     return GH_ACTOR_MOTION_OK;
   if (!s->grab_buttons)
     return stop(s, 0x1f7858, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -435,7 +436,117 @@ static gh_actor_motion_status grab_button_offer(gh_enemy202_move *s, unsigned li
   uint32_t pc = 0;
   if (gh_action_button_set_001f7858(s->grab_buttons, &request, &emitted, &slot, &pc))
     return stop(s, pc ? pc : 0x1f7858, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (emitted) {
+    const gh_object_source_witness *source = &entry->resource.source;
+    s->grab_buttons->actor_refs[slot] =
+        (gh_action_actor_ref){source->owner_identity, source->generation, entry->handle, callback};
+  }
   return GH_ACTOR_MOTION_OK;
+}
+
+gh_actor_motion_status gh_player_grab_commit_00129718(uint8_t *p, uint8_t *manager, unsigned state,
+                                                      gh_soft_player_abort abort_player, void *context,
+                                                      uint32_t *frontier)
+{
+  if (!p || !manager || !state || !abort_player || !frontier)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  *frontier = 0;
+  p[0x2f4] = (uint8_t)state;
+  p[0x2f5] = (uint8_t)(state >> 8);
+  p[0x2f6] = p[0x2f7] = 0;
+  gh_soft_event_status status = abort_player(context, frontier);
+  if (status)
+    return status == GH_SOFT_EVENT_UNSUPPORTED ? GH_ACTOR_MOTION_UNSUPPORTED : GH_ACTOR_MOTION_CALLEE;
+  const uint32_t cooldown = 0x40a00000;
+  memcpy(p + 0x54c, &cooldown, 4);
+  /* 126770 already cleared +1620, so the second SeStop sees handle zero. */
+  manager[0x53c] = 2;
+  const int32_t minimum = 2;
+  int32_t count;
+  memcpy(&count, manager + 0x514, 4);
+  if (count < minimum)
+    memcpy(manager + 0x514, &minimum, 4);
+  return GH_ACTOR_MOTION_OK;
+}
+
+/* 2DC2F0, 2DC420 and 2DC670 all resolve PL00 again when pressed.
+ * The raw callback argument is only compared with a live typed EMS entry. */
+gh_action_step_status gh_enemy_prompt_press(gh_action_button_frame *f, gh_enemy_entry *e,
+                                            gh_soft_player_abort abort_player, void *context,
+                                            uint32_t *captor, uint32_t *pc)
+{
+  if (!pc || !captor || !f || !e || !f->bindings || f->identity != f || !f->active || f->complete ||
+      f->stage != 3 || !f->pressed || f->callback_kind || f->selected >= 8)
+    return GH_ACTION_STEP_ARGUMENT;
+  const gh_action_step_bindings *b = f->bindings;
+  const gh_game_action_buttons *a = b->buttons;
+  const gh_title_player_view *pl = b->current_player;
+  const uint32_t callback = f->callback_entry;
+  *pc = callback;
+  if (!a || a->native_identity != a || !a->links_ready || !b->work || !b->init || !pl || !pl->bytes ||
+      pl->size < 0x1660 || !e->object.view.bytes || e->b.work != b->work ||
+      e->entry_room != b->work->room || e->b.init != b->init)
+    return GH_ACTION_STEP_ARGUMENT;
+  const gh_action_prompt *slot = a->entries + f->selected;
+  const gh_action_actor_ref *ref = a->actor_refs + f->selected;
+  const gh_object_source_witness *source = &e->resource.source;
+  if ((slot->flags & 0x201u) != 1 || slot->state0c != 1 || slot->priority != 11 || slot->kind ||
+      slot->unknown20 || slot->life != (callback == 0x2dc420 ? 33 : 12) ||
+      slot->callback_id10 != callback || slot->callback_argument != f->callback_argument ||
+      f->callback_argument != e->object.view.bytes || !e->handle || !e->published ||
+      ref->handle != f->actor_ref.handle || ref->handle != e->handle || ref->callback != callback ||
+      ref->callback != f->actor_ref.callback || ref->owner_identity != f->actor_ref.owner_identity ||
+      ref->owner_identity != source->owner_identity || ref->generation != f->actor_ref.generation ||
+      ref->generation != source->generation ||
+      !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model))
+    return GH_ACTION_STEP_UNSUPPORTED;
+  if (callback != 0x2dc2f0 && callback != 0x2dc420 && callback != 0x2dc670)
+    return GH_ACTION_STEP_UNSUPPORTED;
+  uint8_t *p = pl->bytes;
+  uint8_t *enemy = e->object.view.bytes;
+  *pc = 0;
+  if (!f->grab_pending && gh_player_prompt_disabled(p, b->init))
+    return GH_ACTION_STEP_OK;
+  if (callback == 0x2dc420) {
+    const unsigned state = gh_player_grab_state_00129718(e->b.boot_elf, e->b.boot_elf_bytes, 22);
+    if (!state || !abort_player ||
+        (f->grab_pending && (word(enemy + 0x2f4) != 0x25d00 || word(p + 0x2f4) != state))) {
+      *pc = 0x129718;
+      return GH_ACTION_STEP_UNSUPPORTED;
+    }
+    if (!f->grab_pending) {
+      put(enemy + 0x2f4, 0x25d00);
+      f->grab_pending = 1;
+    }
+    const gh_actor_motion_status result =
+        gh_player_grab_commit_00129718(p, b->init->enemies, state, abort_player, context, pc);
+    if (result)
+      return result == GH_ACTOR_MOTION_UNSUPPORTED ? GH_ACTION_STEP_UNSUPPORTED : GH_ACTION_STEP_CALLEE;
+    *captor = e->handle;
+    f->grab_pending = 0;
+    return GH_ACTION_STEP_OK;
+  }
+  const float pi = number(0x40490fdb), yaw = number(word(p + 0x104));
+  float from[3], to[3], angle;
+  if (f->grab_pending || !position(pl, from) || !position(&e->object.view, to) ||
+      gh_player_target_angle_002da038(e->b.boot_elf, e->b.boot_elf_bytes, from, to, yaw, pi, &angle, pc)) {
+    if (!*pc)
+      *pc = 0x2da038;
+    return GH_ACTION_STEP_UNSUPPORTED;
+  }
+  if (callback == 0x2dc670) {
+    fenv_t env;
+    if (!set_round(&env, FE_TOWARDZERO))
+      return GH_ACTION_STEP_CALLEE;
+    float next = add(yaw, add(angle, pi));
+    if (fesetenv(&env) || gh_id_angle_reference_001f7d48(next, &next)) {
+      *pc = 0x1f7d48;
+      return GH_ACTION_STEP_CALLEE;
+    }
+    put(p + 0x104, bits(next));
+  }
+  put(p + 0x2f4, callback == 0x2dc670 ? 0x01001700 : 0x1700);
+  return GH_ACTION_STEP_OK;
 }
 
 /* 271148 uses 2DC5E0 for EM0F and 2DC260 for the ordinary Devil offer. */

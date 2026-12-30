@@ -178,12 +178,8 @@ static int r101_side_long_grab_attacker(const gh_game_services *s,const gh_enemy
 static int registered_short_grab_owner(const gh_game_services *s,const gh_enemy_actor *enemy)
 {
  if(!enemy||enemy->entry.b.init!=s->b.init||enemy->entry.b.work!=s->b.work)return 0;
- return gh_enemy_ems_unarmed_em00_take_model(s->enemies, &enemy->entry.object.view) ==
-            &enemy->entry.initialize.model.model ||
-        ((s->b.work->room == 0x402 || s->b.work->room == 0x408 || s->b.work->room == 0x802 ||
-          (s->b.work->room == 0x201 && gh_r201_wave_grab_resource(&enemy->motion.motion.b) == 1u)) &&
-         gh_enemy_ems_default_short_grab_model(s->enemies, &enemy->entry.object.view) ==
-             &enemy->entry.initialize.model.model);
+ return gh_enemy_ems_short_grab_lender(s->enemies, &enemy->entry.object.view) ==
+        &enemy->entry.initialize.model.model;
 }
 
 #include "../core/game_actor_motion_r700_em0f64.h"
@@ -307,7 +303,7 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
           r->sequence_candidate_offset == u32(o->bytes + row + 4) && !r->start_frame_bits &&
           !r->blend_frames && !r->flags && r->release_previous_sequence == 1;
  }
- if (selector == 0x1d && p[0x2f4] == 1 && !phase && !p[0x2f7] && live.enemy202) {
+ if ((selector == 0x1d || selector == 0x1e) && p[0x2f4] == 1 && !phase && !p[0x2f7] && live.enemy202) {
    const gh_enemy_entry *e = &live.enemy202->entry;
    const gh_actor_motion_bindings pair = {.model = r->model,
                                           .work = r->work,

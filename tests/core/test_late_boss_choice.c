@@ -10,6 +10,8 @@
 #include "game_effect_r406_attack_count.h"
 #include "game_enemy_request.h"
 #include "game_enemy_move.h"
+#include "game_enemy_grab.h"
+#include "game_enemy_r602_hold.h"
 #include "game_enemy_late_choice.h"
 #include "game_cloth_runtime.h"
 #include "game_enemy_row2.h"
@@ -41,6 +43,29 @@ _Static_assert(sizeof(gh_effect_create_call)==sizeof(gh_effect_call_before),"cal
 #define C(x) do{if(!(x)){fprintf(stderr,"EM60 line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint32_t late_word(const void *p){uint32_t n;memcpy(&n,p,4);return n;}
 static void late_put(void *p,uint32_t n){memcpy(p,&n,4);}
+
+typedef struct {
+  gh_action_button_frame frame;
+  gh_enemy_entry *enemy;
+  uint32_t captor;
+  unsigned calls;
+} pressed_grab;
+
+static gh_soft_event_status pause_grab_abort(void *context, uint32_t *pc)
+{
+  pressed_grab *test = context;
+  ++test->calls;
+  *pc = test->calls == 1 ? 0x126770 : 0;
+  return *pc ? GH_SOFT_EVENT_UNSUPPORTED : GH_SOFT_EVENT_OK;
+}
+
+static gh_action_step_status press_grab(void *context, uint32_t entry, void *argument, uint32_t *pc)
+{
+  pressed_grab *test = context;
+  C(entry == test->frame.callback_entry && argument == test->frame.callback_argument);
+  return gh_enemy_prompt_press(&test->frame, test->enemy, pause_grab_abort, test, &test->captor, pc);
+}
+
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*p=malloc(*n);C(p&&!gh_disc_read(d,i,0,p,*n));return p;}
 static uint64_t late_parts_seen;static unsigned late_part_esp_visits,r406_esp_visits;
 static uint32_t late_clock(void*context){return ++*(uint32_t*)context;}
@@ -893,6 +918,119 @@ static void check(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned roo
    C(offer->callback_id10 == 0x2dc420 && offer->callback_argument == p && offer->life == 33 &&
      offer->priority == 11 && (offer->flags & 1u) &&
      !memcmp(&saved_random, &init->random, sizeof(saved_random)));
+   pressed_grab press = {.enemy = &native_enemy.entry};
+   gh_action_step_bindings dispatch = {.work = &work,
+                                       .init = init,
+                                       .cockpit = cockpit,
+                                       .buttons = &buttons,
+                                       .current_player = &player.view,
+                                       .auxiliary_binding_known = 1,
+                                       .callback = press_grab,
+                                       .context = &press};
+   uint8_t *pl = player.view.bytes;
+   uint8_t *input = (uint8_t *)&work + 0x1a4;
+   const uint32_t saved_button = late_word(input), before = late_word(p + 0x2f4);
+   const uint32_t old_state = late_word(pl + 0x2f4), old_gate = late_word(pl + 0x15f4);
+   const uint32_t old_cd = late_word(pl + 0x54c), count = late_word(init->enemies + 0x514);
+   const gh_action_actor_ref ref = buttons.actor_refs[0];
+   C(ref.handle && ref.handle == native_enemy.entry.handle && ref.callback == 0x2dc420);
+   late_put(pl + 0x15f4, old_gate | 0x100u);
+   late_put(input, 8);
+   C(!gh_action_button_frame_begin(&press.frame));
+   /* A stale resource must fail before any write, even with the original argument. */
+   ++buttons.actor_refs[0].generation;
+   C(gh_action_button_step_001f7360(&press.frame, &dispatch) == GH_ACTION_STEP_UNSUPPORTED &&
+     press.frame.stage == 3 && press.frame.pressed && !press.calls && !press.captor &&
+     late_word(p + 0x2f4) == before && late_word(pl + 0x2f4) == old_state);
+   buttons.actor_refs[0] = ref;
+   C(gh_action_button_step_001f7360(&press.frame, &dispatch) == GH_ACTION_STEP_UNSUPPORTED &&
+     !press.calls && !press.captor);
+   /* Restoring the slot cannot substitute a different offer in a latched frame.
+    * Start another frame to check the manager against the original live offer. */
+   press.frame = (gh_action_button_frame){0};
+   C(!gh_action_button_frame_begin(&press.frame));
+   late_put(init->enemies + 0x514, 1);
+   C(!gh_action_button_step_001f7360(&press.frame, &dispatch) && press.frame.complete &&
+     press.frame.pressed && !press.calls && !press.captor && !buttons.actor_refs[0].handle &&
+     late_word(p + 0x2f4) == before && late_word(pl + 0x2f4) == old_state);
+   late_put(init->enemies + 0x514, count);
+   int emitted;
+   unsigned index;
+   const gh_action_set_request request = {
+       .priority = 11, .life = 33, .callback_id = ref.callback, .argument = p};
+   C(!gh_action_button_set_001f7858(&buttons, &request, &emitted, &index, &pc) && emitted && !index);
+   buttons.actor_refs[index] = ref;
+   C(!gh_action_button_frame_begin(&press.frame));
+   C(gh_action_button_step_001f7360(&press.frame, &dispatch) == GH_ACTION_STEP_UNSUPPORTED &&
+     press.frame.frontier == 0x126770 && press.frame.grab_pending && press.calls == 1 && !press.captor &&
+     late_word(pl + 0x2f4) == 0x1e01 && late_word(p + 0x2f4) == 0x25d00 && !init->enemies[0x53c] &&
+     late_word(init->enemies + 0x514) == count);
+   late_put(input, 0);
+   ++buttons.actor_refs[0].handle;
+   C(gh_action_button_step_001f7360(&press.frame, &dispatch) == GH_ACTION_STEP_UNSUPPORTED &&
+     press.calls == 1 && !press.captor);
+   buttons.actor_refs[0] = ref;
+   C(!gh_action_button_step_001f7360(&press.frame, &dispatch) && press.frame.complete &&
+     !press.frame.grab_pending && press.calls == 2 && press.captor == ref.handle &&
+     late_word(pl + 0x54c) == 0x40a00000 && init->enemies[0x53c] == 2 &&
+     late_word(init->enemies + 0x514) == 2 && !buttons.actor_refs[0].handle &&
+     !memcmp(&saved_random, &init->random, sizeof(saved_random)));
+   late_put(input, saved_button);
+   late_put(p + 0x2f4, before);
+   late_put(pl + 0x2f4, old_state);
+   late_put(pl + 0x15f4, old_gate);
+   late_put(pl + 0x54c, old_cd);
+   late_put(init->enemies + 0x514, count);
+   init->enemies[0x53c] = 0;
+ }
+ /* Same real R602 EntryEm and acquired DAT as the part-four offer.
+ * Exercise both player borrow directories without a second enemy factory. */
+ if (room_id == 0x602) {
+   const gh_object_view *r = &native_enemy.entry.resource;
+   const size_t pl_bytes = player.view.size;
+   uint8_t *saved_pl = malloc(pl_bytes);
+   C(saved_pl && r->file_extent >= 0x33ec);
+   memcpy(saved_pl, player.view.bytes, pl_bytes);
+   const gh_game_mt rng = init->random;
+   gh_actor_model pl_model = {0};
+   pl_model.root = player.view;
+   pl_model.work = &work;
+   pl_model.native_identity = &pl_model;
+   gh_actor_motion_bindings pair = {.model = &pl_model,
+                                    .work = &work,
+                                    .resource = r->bytes,
+                                    .resource_bytes = r->size,
+                                    .borrowed_resource_owner = &native_enemy.entry.initialize.model.model,
+                                    .borrowed_resource_entry = &native_enemy.entry,
+                                    .borrowed_resource_pools = native_enemy.entry.b.pools,
+                                    .borrowed_resource_handle = native_enemy.entry.handle};
+   for (unsigned selector = 0x1d; selector <= 0x1e; ++selector) {
+     const unsigned row = selector == 0x1d ? 0x33dc : 0x33e4;
+     const uint32_t mot = late_word(r->bytes + row), seq = late_word(r->bytes + row + 4);
+     for (unsigned phase = 0; phase < 2; ++phase) {
+       late_put(player.view.bytes + 0x2f4, 1u | (selector << 8) | (phase << 16));
+       C(gh_r602_em64_player1d_parameters(&pair, mot, seq, 0, 0, 0));
+       C(gh_actor_motion_parameters_supported(&pair, mot, seq, 0, 0, 0));
+       C(!gh_r602_em64_player1d_parameters(&pair, mot, seq, 1, 0, 0));
+       C(!gh_r602_em64_player1d_parameters(&pair, mot, seq, 0, 1, 0));
+       C(!gh_r602_em64_player1d_parameters(&pair, mot, seq, 0, 0, 2));
+       C(!gh_r602_em64_player1d_parameters(
+           &pair, mot, late_word(r->bytes + (selector == 0x1d ? 0x33e8 : 0x33e0)), 0, 0, 0));
+       const uint32_t handle = pair.borrowed_resource_handle;
+       pair.borrowed_resource_handle ^= 1;
+       C(!gh_r602_em64_player1d_parameters(&pair, mot, seq, 0, 0, 0));
+       pair.borrowed_resource_handle = handle;
+       pair.borrowed_resource_snapshot_known = 1;
+       C(!gh_r602_em64_player1d_parameters(&pair, mot, seq, 0, 0, 0));
+       pair.borrowed_resource_snapshot_known = 0;
+       player.view.bytes[0x2f7] = 1;
+       C(!gh_r602_em64_player1d_parameters(&pair, mot, seq, 0, 0, 0));
+       player.view.bytes[0x2f7] = 0;
+     }
+   }
+   C(!memcmp(&rng, &init->random, sizeof(rng)));
+   memcpy(player.view.bytes, saved_pl, pl_bytes);
+   free(saved_pl);
  }
 #include "r504_em60_6b_fx_fixture.inc"
  if(room_id==0x406&&!r406_ranged_case&&native_enemy.bound){native_enemy.entry.published=1;init->enemy_actors[native_enemy.entry.slot]=&native_enemy.entry.object;init->enemies[native_enemy.entry.slot*20+16]=slot_flag;late_put(p+0x250,retire_flags);}
@@ -907,7 +1045,6 @@ late_choice_cleanup:
  fprintf(stderr,"PASS R%X nativeEntry-to-idle chooser returned%u boundary%X heap0\n",room_id,returned,boundary);
 }
 static gh_actor_motion_status release_effect(void *context,const gh_title_player_view *actor,int32_t kind,uint32_t mode,uint32_t *pc){unsigned slot;return gh_game_effect_release_00306200(context,actor,kind,mode,pc,&slot)?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_OK;}
-#include "game_enemy_grab.h"
 #include "game_enemy_em60_sequence_fx.h"
 static gh_actor_motion_status combo_offer(void *context, const gh_enemy_actor *enemy, unsigned argument,
                                           uint32_t *pc)

@@ -17,6 +17,8 @@ gh_player_frame_status gh_player_idle_input_begin(gh_player_idle_input *);
 gh_player_frame_status gh_game_player_idle_cleanup_0012bfb8(gh_player_idle_input *);
 gh_player_frame_status gh_game_player_interact_prompt_002dc108(
  const gh_player_idle_input_bindings *,const gh_player_target *,uint32_t *frontier);
+/* 2DB7E0 family. Publication and acceptance each sample the live gate. */
+int gh_player_prompt_disabled(const uint8_t *player, const gh_game_init_state *init);
 gh_player_frame_status gh_game_player_prompt_begin(gh_title_player_view *,
  const gh_game_init_state *,uint32_t callback,int *camera_exit);
 gh_player_frame_status gh_game_player_pickup_prompt_002dbd40(

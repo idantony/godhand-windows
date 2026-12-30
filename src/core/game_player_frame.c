@@ -3518,10 +3518,9 @@ static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
     w(attacker->bytes+0x214)==0x4479c8&&half(attacker->bytes+0x2fe)==0x202&&
     !attacker->bytes[0x1650]&&!w(attacker->bytes+0x16c4);
  if(!em27&&!registered_card&&!r102_em00&&!arena&&!west31&&(b->work->room!=0x100||stamp!=20||dependency!=0x200)){
-   const gh_actor_model *owner = (b->work->room == 0x402 || b->work->room == 0x408 || b->work->room == 0x700 || b->work->room == 0x802)
-                                     ? gh_enemy_ems_default_short_grab_model(b->enemies, attacker)
-                                     : gh_enemy_ems_unarmed_em00_take_model(b->enemies, attacker);
+   const gh_actor_model *owner = gh_enemy_ems_short_grab_lender(b->enemies, attacker);
    if (!owner || owner->work != b->work || owner->enemy_entry->b.init != b->init ||
+       (b->grab_attacker_handle && owner->enemy_entry->handle != b->grab_attacker_handle) ||
        owner->enemy_entry->resource.bytes != b->grab_resource.bytes ||
        !owner->enemy_entry->resource.file_extent_known || !b->grab_resource.file_extent_known ||
        b->grab_resource.file_extent < 0x528 || b->grab_resource.file_extent > b->grab_resource.size ||
@@ -6704,6 +6703,163 @@ static gh_player_frame_status heat_transition_00114120_001142e0(gh_game_player_f
  return GH_PLAYER_FRAME_OK;
 }
 
+/* 111010: both ordinary and alternate rear-prompt strikes share this
+ * invocation. Every yielding native callee commits its prefix once. */
+static gh_player_frame_status rear_prompt_strike_00111010(gh_game_player_frame *s)
+{
+  enum {
+    BIND = 1,
+    SCORE,
+    CAMERA,
+    SAMPLE,
+    END_CAMERA,
+    ROTATE,
+    TRANSLATE,
+    GIVE,
+    SLOW,
+    INPUT,
+    INPUT_CAMERA,
+    DONE
+  };
+  const gh_player_frame_bindings *b = &s->b;
+  gh_title_player_view *actor = &b->player->view;
+  uint8_t *p = actor->bytes;
+  uint32_t pc = 0;
+  if (!b->model || b->model->root.bytes != p || b->model->root.size != actor->size ||
+      b->model->enemy_entry || !b->model->ready || half(p + 0x2fe) != 0x100 ||
+      actor->original_vtable214 != 0x41d220 || w(p + 0x214) != 0x41d220)
+    return fail(s, 0x111010, GH_PLAYER_FRAME_ARGUMENT);
+  if (!s->hurt_phase) {
+    /* 111034 is before the phase switch, including the phase>1 tail. */
+    put(p + 0x54c, 0x40400000u);
+    if (p[0x2f6] > 1)
+      s->hurt_phase = GIVE;
+    else if (p[0x2f6])
+      s->hurt_phase = CAMERA;
+    else {
+      const unsigned alternate = p[0x2f7] != 0;
+      const unsigned row = alternate ? 0x4bc : 0x494;
+      if (!b->resource || b->resource_bytes < row + 8 || !b->initialize_motion || !b->rate)
+        return fail(s, 0x2a8578, GH_PLAYER_FRAME_UNSUPPORTED);
+      sh(p + 0x5e0, 0);
+      sh(p + 0x5e2, 0);
+      p[0x648] = 0;
+      put(p + 0x640, 0); /*124E58, before the two Give setters.*/
+      for (unsigned side = 0; side < 2; side++) {
+        put(p + 0x1668 + 4 * side, 50);
+        put(p + 0x1660 + 4 * side, alternate ? 38 : 37);
+        put(p + 0x1670 + 4 * side, 29);
+        put(p + 0x1678 + 4 * side, 0);
+        sh(p + 0x1680 + 2 * side, 291);
+      }
+      p[0x1684] = 0;
+      s->pending_motion = (gh_player_motion_request){.player = b->player,
+                                                     .model = b->model,
+                                                     .work = b->work,
+                                                     .resource = b->resource,
+                                                     .resource_bytes = b->resource_bytes,
+                                                     .motion_offset = w(b->resource + row),
+                                                     .sequence_candidate_offset = w(b->resource + row + 4),
+                                                     .release_previous_sequence = 1,
+                                                     .rate = b->rate};
+      s->hurt_phase = BIND;
+    }
+  }
+  if (s->hurt_phase == BIND) {
+    const gh_player_init_status status = b->initialize_motion(b->motion_context, &s->pending_motion, &pc);
+    if (status)
+      return fail(s, pc ? pc : 0x2a8578,
+                  status == GH_PLAYER_INIT_UNSUPPORTED ? GH_PLAYER_FRAME_UNSUPPORTED
+                                                       : GH_PLAYER_FRAME_CALLEE);
+    s->hurt_phase = SCORE;
+  }
+  if (s->hurt_phase == SCORE) {
+    const gh_player_frame_status status = damage_score_001fa280(s, -100);
+    if (status)
+      return status;
+    ++p[0x2f6];
+    put(p + 0x54c, 0x41700000u);
+    s->hurt_phase = CAMERA;
+  }
+  if (s->hurt_phase == CAMERA) {
+    if (!b->grab_camera)
+      return fail(s, 0x124ec0, GH_PLAYER_FRAME_UNSUPPORTED);
+    const gh_player_frame_status status = b->grab_camera(b->motion_context, b->model, &pc);
+    if (status)
+      return fail(s, pc ? pc : 0x124ec0, status);
+    put(p + 0x15f4, w(p + 0x15f4) | 2u);
+    s->hurt_phase = SAMPLE;
+  }
+  if (s->hurt_phase == SAMPLE) {
+    if (!b->advance_motion || !b->rate)
+      return fail(s, 0x157c18, GH_PLAYER_FRAME_UNSUPPORTED);
+    const gh_player_motion_request request = {.player = b->player,
+                                              .model = b->model,
+                                              .work = b->work,
+                                              .resource = b->resource,
+                                              .resource_bytes = b->resource_bytes,
+                                              .rate = b->rate};
+    const gh_player_frame_status status =
+        b->advance_motion(b->motion_context, &request, &s->motion_ended, &pc);
+    if (status)
+      return fail(s, pc ? pc : 0x157c18, status);
+    s->hurt_phase = s->motion_ended ? END_CAMERA : ROTATE;
+  }
+  if (s->hurt_phase == END_CAMERA) {
+    if (!b->damage_camera_exit)
+      return fail(s, 0x124f60, GH_PLAYER_FRAME_UNSUPPORTED);
+    const gh_player_frame_status status = b->damage_camera_exit(b->damage_context, b, &pc);
+    if (status)
+      return fail(s, pc ? pc : 0x124f60, status);
+    put(p + 0x15f4, w(p + 0x15f4) & ~2u);
+    memset(p + 0x2f4, 0, 4);
+    s->hurt_phase = ROTATE;
+  }
+  if (s->hurt_phase == ROTATE) {
+    if (gh_player_root_rotation_0014f9f0(actor, b->work, GH_STATIC_BINARY32_REFERENCE, &pc))
+      return fail(s, pc ? pc : 0x14f9f0, GH_PLAYER_FRAME_UNSUPPORTED);
+    s->hurt_phase = TRANSLATE;
+  }
+  if (s->hurt_phase == TRANSLATE) {
+    if (gh_player_root_translation_0014f928(actor, b->work, GH_STATIC_BINARY32_REFERENCE, &pc))
+      return fail(s, pc ? pc : 0x14f928, GH_PLAYER_FRAME_UNSUPPORTED);
+    s->hurt_phase = GIVE;
+  }
+  if (s->hurt_phase == GIVE) {
+    const gh_hitarea_status status = gh_player_attack_hitarea_0010a438(actor, b->give_objects, &pc);
+    if (status)
+      return fail(s, pc ? pc : 0x10a438,
+                  status == GH_HITAREA_UNSUPPORTED ? GH_PLAYER_FRAME_UNSUPPORTED : GH_PLAYER_FRAME_CALLEE);
+    s->hurt_phase = SLOW;
+  }
+  if (s->hurt_phase == SLOW) {
+    if (half(p + 0x3ac) & 0x100u) {
+      if (!b->roulette_time_scale)
+        return fail(s, 0x292f38, GH_PLAYER_FRAME_UNSUPPORTED);
+      const gh_player_frame_status status = b->roulette_time_scale(b->effect_context, 0x3d4ccccdu, &pc);
+      if (status)
+        return fail(s, pc ? pc : 0x292f38, status);
+    }
+    s->hurt_phase = INPUT;
+  }
+  if (s->hurt_phase == INPUT) {
+    const gh_player_frame_status status = hurt_input_00123938(s);
+    if (status)
+      return status;
+    s->hurt_phase = s->input_result ? INPUT_CAMERA : DONE;
+  }
+  if (s->hurt_phase == INPUT_CAMERA) {
+    if (!b->damage_camera_exit)
+      return fail(s, 0x124f60, GH_PLAYER_FRAME_UNSUPPORTED);
+    const gh_player_frame_status status = b->damage_camera_exit(b->damage_context, b, &pc);
+    if (status)
+      return fail(s, pc ? pc : 0x124f60, status);
+    put(p + 0x15f4, w(p + 0x15f4) & ~2u);
+    s->hurt_phase = DONE;
+  }
+  return GH_PLAYER_FRAME_OK;
+}
+
 static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame_bindings*b=&s->b;uint8_t*p=b->player->view.bytes;const uint8_t*work=(const uint8_t*)b->work;uint32_t pc=0;float angle;
  if(s->stage==0){if(w(work+0x5d8)&0x80000000u||w(b->init->object_pool+0xacd0)){s->bound=0;s->frontier=0;return GH_PLAYER_FRAME_OK;}s->previous_left=number(w(p+0x60c));if(!isfinite(s->previous_left))return fail(s,0x108b0c,GH_PLAYER_FRAME_NUMERIC);int x=(int)(int8_t)work[0x1f0],y=(int)(int8_t)work[0x1f1];s->left_x=(int16_t)x;s->left_y=(int16_t)y;sf(p+0x60c,(float)(x*x+y*y));s->stage=1;}
  if(s->stage==1){int x=s->left_x,y=s->left_y;if(gh_game_angle_001f8180((float)-x,(float)y,&angle,b->numeric_policy,&pc))return fail(s,pc?pc:0x1f8180,GH_PLAYER_FRAME_UNSUPPORTED);sf(p+0x604,angle);sf(p+0x608,angle<0?-angle:angle);float current=number(w(p+0x60c));p[0x61c]=(uint8_t)(s->previous_left<=100&&current>100);p[0x61d]=(uint8_t)(s->previous_left<=10000&&current>10000);p[0x61f]=(uint8_t)(current>100);s->previous_right=number(w(p+0x618));if(!isfinite(s->previous_right))return fail(s,0x108c40,GH_PLAYER_FRAME_NUMERIC);int x2=(int)(int8_t)work[0x1f2],y2=(int)(int8_t)work[0x1f3];s->right_x=(int16_t)x2;s->right_y=(int16_t)y2;sf(p+0x618,(float)(x2*x2+y2*y2));s->stage=2;}
@@ -6776,7 +6932,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   const int em79_hold17=selector==0x11&&em79_hold_owner(b);
   const int native10=selector==0x10&&r700_player10_owner(b);
   const int em65_hold=selector==0x1f&&em65_hold_owner(b);
-  const int em64_hold=selector==0x1d&&em64_hold_owner(b);
+  const int em64_hold=(selector==0x1d||selector==0x1e)&&em64_hold_owner(b);
   const int em42_hold=selector==0x19&&em42_hold_owner(b);
   const int em25_far=selector==0x16&&r702_far_hold_owner(b);
   const int r200_near=selector==0x15&&r200_em1a_player15_owner(b);
@@ -6813,7 +6969,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
                             : em79_hold       ? 0x11e748
                             : r200_near      ? 0x11f0d0
                             : em25_far       ? 0x11f438
-                            : em64_hold       ? 0x1212d0
+                            : em64_hold       ? (selector==0x1e?0x1215c8:0x1212d0)
                             : em65_hold       ? 0x121798
                             : em42_hold       ? 0x1205d8
                             : em56_hold       ? 0x11fd10
@@ -6845,7 +7001,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
  if(s->stage==15&&s->state_entry==0x11e748){const gh_player_frame_status z=hurt_em79_0011e748(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11f0d0){const gh_player_frame_status z=hurt_r200_near_0011f0d0(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11f438){const gh_player_frame_status z=hurt_r702_far_0011f438(s);if(z)return z;s->stage=16;}
- if(s->stage==15&&s->state_entry==0x1212d0){const gh_player_frame_status z=hurt_em64_001212d0(s);if(z)return z;s->stage=16;}
+ if(s->stage==15&&(s->state_entry==0x1212d0||s->state_entry==0x1215c8)){const gh_player_frame_status z=hurt_em64_001212d0(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x121798){const gh_player_frame_status z=hurt_em65_00121798(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x1205d8){const gh_player_frame_status z=hurt_em42_001205d8(s);if(z)return z;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x11fd10){const gh_player_frame_status z=hurt_em56_hold_0011fd10(s);if(z)return z;s->stage=16;}
@@ -7196,6 +7352,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   if(status)return status;
   s->stage=16;
  }
+ if(s->stage==15&&s->state_entry==0x111010){const gh_player_frame_status status=rear_prompt_strike_00111010(s);if(status)return status;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x110e98){gh_player_frame_status e=throw_box_00110e98(s);if(e)return e;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x115310){gh_player_frame_status e=interact_00115310(s);if(e)return e;s->stage=16;}
  const gh_player_reel_attack *reel=s->stage==15?gh_player_reel_attack_for(s->state_entry):NULL;

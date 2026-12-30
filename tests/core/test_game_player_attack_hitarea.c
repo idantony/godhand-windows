@@ -222,5 +222,31 @@ int main(int argc,char**argv){C(argc==3);context c={0};FILE*f=fopen(argv[2],"rb"
    target.bytes[0x44] == 100 && w(target.bytes + 0x4c) == 3);
  C(!gh_hitarea_object_set_active_001fd668(&tail.give_objects[4], 0, &frontier));
  actor[0x3ac] = 0;
+ /* Real PL00 give objects: original111010's two shape setters. */
+ for (unsigned alternate = 0; alternate < 2; alternate++) {
+   for (unsigned i = 0; i < 5; i++)
+     C(!gh_hitarea_object_set_active_001fd668(&tail.give_objects[i], 0, &frontier));
+   memset(actor + 0x100, 0, 12);
+   put(actor + 0x1610, 0x3f800000);
+   actor[0x3ac] = 1;
+   put(actor + 0x1660, alternate ? 38 : 37);
+   put(actor + 0x1668, 50);
+   put(actor + 0x1670, 29);
+   put(actor + 0x1678, 0);
+   actor[0x1680] = 0x23;
+   actor[0x1681] = 1;
+   C(!gh_player_attack_hitarea_0010a438(&player.view, tail.give_objects, &frontier));
+   const unsigned which = alternate ? 4 : 1;
+   gh_collision_pair_shape rear_shape;
+   C(!gh_hitarea_node_at(&tail.give_objects[which], 0, &node, &rear_shape));
+   C(w(tail.give_objects[which].bytes + 0x4c) == 50 && tail.give_objects[which].bytes[0x46] == 29 &&
+     tail.give_objects[which].bytes[0x44] == 0x23 && tail.give_objects[which].bytes[0x45] == 1);
+   if (alternate)
+     C(w(rear_shape.record + 0x1f0) == 0x3f4ccccd && w(rear_shape.record + 0x1f4) == 0x3fc00000 &&
+       w(rear_shape.record + 0x1f8) == 0x40000000);
+   for (unsigned i = 0; i < 5; i++)
+     C(!gh_hitarea_object_set_active_001fd668(&tail.give_objects[i], 0, &frontier));
+ }
+ actor[0x3ac] = 0;
  check_command7_frame(&player,&c.model,init,&work,c.save,pl,pl_size,tail.give_objects,c.elf,c.elf_size,&target,&pairs);
 C(!gh_collision_pairs_step_002b9d58(&pairs,GH_STATIC_BINARY32_REFERENCE,&frontier)&&!frontier);for(unsigned i=0;i<9;i++)C(!w((uint8_t*)pairs.records.pointer+i*0x270+0xd8));C(!gh_hitarea_shapes_abort(init,&frontier)&&!gh_game_object_pool_release_001fdfa8(init,&frontier)&&!init->hitarea_native&&init->hitarea_cold_constructed&&!gh_collision_solid_units_shutdown(&solids,&frontier));gh_game_player_child_attachment_clear(&attachment);c.publication=NULL;C(!gh_game_player_child_release_prefix(&child)&&!gh_actor_model_release(&c.model)&&!gh_game_player_factory_release_prefix(&factory)&&!gh_collision_pairs_release(&pairs)&&!gh_game_world_light_release_presets(light));free(light);gh_game_objects_destroy(objects);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(c.heap)&&!gh_heap_destroy(c.heap));free(hair);free(pl);free(room);free(init);free(c.elf);gh_disc_close(d);puts("PASS actual PL00 canonical give box, first Square class 0 frame gates, original payload/duration/offset/effect/power, original virtual size updates and production ledger contact");return 0;}

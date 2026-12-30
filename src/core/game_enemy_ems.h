@@ -111,6 +111,9 @@ const gh_actor_model *gh_enemy_ems_default_short_grab_model(const gh_enemy_ems *
 /* Original type3 paired rows808..814, acquired EM03/MD1 or EM02/MD4. */
 const gh_actor_model *gh_enemy_ems_default_long_grab_model(const gh_enemy_ems *,const gh_title_player_view *);
 const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(const gh_enemy_ems *,const gh_title_player_view *);
+/* 11C348 and 23A300 share the live 520/524 lender. The later escape
+ * still needs the stricter counter and retirement proof. */
+const gh_actor_model *gh_enemy_ems_short_grab_lender(const gh_enemy_ems *, const gh_title_player_view *);
 /* R103's entered EM00 rows, authenticated through the same canonical factory. */
 const gh_actor_model *gh_enemy_ems_r103_em00_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* R103 EM04's entered MD2 rows share the EM0A wide kick and charge Give. */

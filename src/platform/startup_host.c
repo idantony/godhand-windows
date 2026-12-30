@@ -254,6 +254,7 @@ struct gh_startup_host {
     gh_cloth_templates cloth_templates;
     gh_cloth_runtime_globals cloth_globals;
     gh_action_step_bindings action_bindings;
+    int16_t action_room;
     gh_om_door_shared door_shared;
     gh_player_node_names player_node_names;gh_motion_ik_globals motion_ik_globals;
     gh_dynamic_corner_tables dynamic_corners;
@@ -2338,157 +2339,112 @@ static gh_scene_step_status scene_scenario_status(void *context,uint32_t *fronti
     }
     return gh_game_services_task_status(h->services,frontier);
 }
-static gh_action_step_status room_r701_action(void *context,uint32_t entry,void *argument,uint32_t *frontier)
+/* The action slot already identifies the original function. Only 2C2138
+ * needs to choose the scene's area script. Other owners validate their
+ * own live arguments, independent of which scene published the slot. */
+static gh_action_step_status area_script_action(gh_startup_host *h, void *argument, uint32_t *pc)
 {
- gh_startup_host *host=context;
- if(entry==0x2dbe08)return gh_game_services_player_pickup_action_002dbe08(host->services,argument,frontier);
- if(entry==0x2dc078)return gh_game_services_player_raised_pickup_action_002dc078(host->services,argument,frontier);
- return gh_game_services_r701_area_action(host->services,entry,argument,frontier);
+  const uint32_t entry = 0x2c2138;
+  gh_game_services *s = h->services;
+  switch (h->work.room) {
+  case 0x100:
+    return gh_r100_exit_action_002c2138(&h->r100_exit, entry, argument, pc);
+  case 0x101:
+    return gh_game_services_r101_gate_action(s, argument, pc);
+  case 0x102:
+    return gh_game_services_r102_ticket_action(s, entry, argument, pc);
+  case 0x105:
+    return gh_game_services_r105_scenery_action(s, entry, argument, pc);
+  case 0x600:
+    return gh_game_services_r600_area_action(s, entry, argument, pc);
+  case 0x603:
+    return gh_game_services_r603_area_action(s, entry, argument, pc);
+  case 0x605:
+    return gh_game_services_r605_gate_action(s, entry, argument, pc);
+  case 0x606:
+    return gh_game_services_r606_area_action(s, entry, argument, pc);
+  case 0x607:
+    return gh_game_services_r607_area_action(s, entry, argument, pc);
+  case 0x700:
+    return gh_game_services_r700_area_action(s, entry, argument, pc);
+  case 0x701:
+    return gh_game_services_r701_area_action(s, entry, argument, pc);
+  case 0x702:
+    return gh_game_services_r702_area_action(s, entry, argument, pc);
+  case 0x800:
+    return gh_game_services_r800_gondola_action(s, entry, argument, pc);
+  default:
+    return gh_game_services_stage2_gate_action(s, entry, argument, pc);
+  }
 }
 
-static gh_action_step_status room_r101_action(void *context,uint32_t entry,void *argument,
-    uint32_t *frontier)
+static gh_action_step_status scene_action(void *context, uint32_t entry, void *argument, uint32_t *pc)
 {
-    gh_startup_host *h=context;
-    if(entry==0x2dbe08)return gh_game_services_player_pickup_action_002dbe08(h->services,argument,frontier);
-    if(entry==0x2dc078)return gh_game_services_player_raised_pickup_action_002dc078(h->services,argument,frontier);
-    if(entry==0x2db978)return gh_game_services_r101_placed_item_action(h->services,argument,frontier);
-    if(entry==0x1c20c8)return gh_game_services_r700_casket_action(h->services,argument,frontier);
-    if(entry==0x2dba88)return gh_game_services_player_grenade_action_002dba88(h->services,argument,frontier);
-    if(entry==0x2dc1d0)return gh_game_services_player_interact_action_002dc1d0(h->services,argument,frontier);
-    if(entry==0x2c2138)return gh_game_services_r101_gate_action(h->services,argument,frontier);
-    if(entry==0x2c2078){
-        gh_game_services_scene_view scene;
-        if(gh_game_services_get_scene_view(h->services,&scene))return GH_ACTION_STEP_ARGUMENT;
-        const gh_game_door_bindings bindings=scene_door_bindings(h,&scene);
-        return gh_game_services_room_jump_action(h->services,&bindings,argument,frontier);
-    }
-    *frontier=entry;
-    return GH_ACTION_STEP_UNSUPPORTED;
-}
-static gh_action_step_status room_r100_action(void *context,uint32_t entry,void *argument,
-    uint32_t *frontier)
-{
-    gh_startup_host *h=context;
-    if(entry==0x2dbe08)return gh_game_services_player_pickup_action_002dbe08(h->services,argument,frontier);
-    if(entry==0x2dc078)return gh_game_services_player_raised_pickup_action_002dc078(h->services,argument,frontier);
-    if(entry==0x1bf7d8)return gh_game_services_r100_tutorial_action(h->services,argument,frontier);
-    return gh_r100_exit_action_002c2138(&h->r100_exit,entry,argument,frontier);
-}
-
-static gh_action_step_status room_r102_r103_action(void *context,uint32_t entry,void *argument,
-    uint32_t *frontier)
-{
-    gh_startup_host *host=context;
-    if(entry==0x2dbe08)return gh_game_services_player_pickup_action_002dbe08(host->services,argument,frontier);
-    if(entry==0x2dc078)return gh_game_services_player_raised_pickup_action_002dc078(host->services,argument,frontier);
-    if(host->work.room==0x102&&entry==0x2c2138)
-        return gh_game_services_r102_ticket_action(host->services,entry,argument,frontier);
-    if(host->work.room==0x103&&entry==0x2c2330)
-        return gh_game_services_r103_message_action(host->services,argument,frontier);
-    *frontier=entry;
-    if(entry!=0x2c2078)return GH_ACTION_STEP_UNSUPPORTED;
-    gh_game_services_scene_view scene;
-    if(gh_game_services_get_scene_view(host->services,&scene))return GH_ACTION_STEP_ARGUMENT;
-    const gh_game_door_bindings bindings=scene_door_bindings(host,&scene);
-    return gh_game_services_room_jump_action(host->services,&bindings,argument,frontier);
-}
-
-static gh_action_step_status room_default_jump_action(void *context, uint32_t entry, void *argument,
-                                                      uint32_t *frontier)
-{
-  if (!frontier)
+  gh_startup_host *h = context;
+  if (!h || !pc || !h->services)
     return GH_ACTION_STEP_ARGUMENT;
-  if (entry != 0x2c2078) {
-    *frontier = entry;
+  *pc = entry;
+  gh_game_services *s = h->services;
+  if (h->action_room != h->work.room)
+    return GH_ACTION_STEP_UNSUPPORTED;
+  switch (entry) {
+  case 0x2dc2f0:
+  case 0x2dc420:
+  case 0x2dc670:
+    return gh_game_services_enemy_prompt(s, entry, argument, pc);
+  case 0x2dbe08:
+    return gh_game_services_player_pickup_action_002dbe08(s, argument, pc);
+  case 0x2dc078:
+    return gh_game_services_player_raised_pickup_action_002dc078(s, argument, pc);
+  case 0x2dc1d0:
+    return gh_game_services_player_interact_action_002dc1d0(s, argument, pc);
+  case 0x2dba88:
+    return gh_game_services_player_grenade_action_002dba88(s, argument, pc);
+  case 0x2db978:
+    return gh_game_services_r101_placed_item_action(s, argument, pc);
+  case 0x2c2138:
+    return area_script_action(h, argument, pc);
+  case 0x2c2330:
+    return gh_game_services_r103_message_action(s, argument, pc);
+  case 0x2c2078: {
+    gh_game_services_scene_view scene;
+    if (gh_game_services_get_scene_view(s, &scene))
+      return GH_ACTION_STEP_ARGUMENT;
+    const gh_game_door_bindings bindings = scene_door_bindings(h, &scene);
+    return gh_game_services_room_jump_action(s, &bindings, argument, pc);
+  }
+  case 0x2dca58: {
+    if (argument || h->work.room != 0x206)
+      return GH_ACTION_STEP_UNSUPPORTED;
+    gh_game_services_scene_view scene;
+    if (gh_game_services_get_scene_view(s, &scene) || !scene.title_player || !scene.title_player->ready)
+      return GH_ACTION_STEP_ARGUMENT;
+    *pc = 0;
+    return gh_player_step_up_002dca58(&scene.title_player->view, &h->game_init) ? GH_ACTION_STEP_ARGUMENT
+                                                                                : GH_ACTION_STEP_OK;
+  }
+  case 0x28e7c8:
+    return gh_game_services_r105_scenery_action(s, entry, argument, pc);
+  case 0x2376c0:
+    return gh_game_services_r804_prompt(s, argument, pc);
+  case 0x1bf7d8:
+    return gh_game_services_r100_tutorial_action(s, argument, pc);
+  case 0x1c20c8:
+    return gh_game_services_r700_casket_action(s, argument, pc);
+  case 0x1a4b90:
+  case 0x1a4bb0:
+    return gh_game_services_om34f_action(s, entry, argument, pc);
+  case 0x1e9f18:
+    return gh_game_services_r000_dograce_action(s, entry, argument, pc);
+  case 0x1e4920:
+    return gh_game_services_r005_slot_action(s, entry, argument, pc);
+  case 0xa30:
+  case 0xaf8:
+  case 0x1beb28:
+    return gh_game_services_r001_table_action(s, entry, argument, pc);
+  default:
     return GH_ACTION_STEP_UNSUPPORTED;
   }
-  return room_r102_r103_action(context, entry, argument, frontier);
-}
-
-static gh_action_step_status room_stage2_action(void *,uint32_t,void *,uint32_t *);
-static gh_action_step_status room_r603_action(void *context,uint32_t entry,void *argument,uint32_t *frontier)
-{gh_startup_host*h=context;return entry==0x2c2138?gh_game_services_r603_area_action(h->services,entry,argument,frontier):room_stage2_action(context,entry,argument,frontier);}
-static gh_action_step_status room_r607_action(void *context, uint32_t entry, void *argument,
-                                              uint32_t *frontier)
-{
-  gh_startup_host *h = context;
-  return entry == 0x2c2138 ? gh_game_services_r607_area_action(h->services, entry, argument, frontier)
-                           : room_stage2_action(context, entry, argument, frontier);
-}
-static gh_action_step_status room_r606_action(void *context,uint32_t entry,void *argument,uint32_t *frontier)
-{gh_startup_host*h=context;return entry==0x2c2138?gh_game_services_r606_area_action(h->services,entry,argument,frontier):room_stage2_action(context,entry,argument,frontier);}
-
-static gh_action_step_status room_r600_action(void *context,uint32_t entry,void *argument,uint32_t *frontier)
-{gh_startup_host*h=context;return entry==0x2c2138?gh_game_services_r600_area_action(h->services,entry,argument,frontier):room_stage2_action(context,entry,argument,frontier);}
-
-static gh_action_step_status room_r700_action(void *context,uint32_t entry,void *argument,uint32_t *frontier)
-{
-    gh_startup_host *h=context;
-    /* Original1C20C8 belongs to the real casket rather than an AT unit. */
-    if(entry==0x1c20c8)return gh_game_services_r700_casket_action(h->services,argument,frontier);
-    return gh_game_services_r700_area_action(h->services,entry,argument,frontier);
-}
-
-static gh_action_step_status room_r702_action(void *context,uint32_t entry,void *argument,uint32_t *frontier)
-{
-    gh_startup_host *h=context;
-    return gh_game_services_r702_area_action(h->services,entry,argument,frontier);
-}
-
-static gh_action_step_status room_stage2_action(void *context,uint32_t entry,void *argument,
-    uint32_t *frontier)
-{
-    gh_startup_host *host=context;
-    if(entry==0x2376c0&&host->work.room==0x804)return gh_game_services_r804_prompt(host->services,argument,frontier);
-    if(entry==0x1a4b90||entry==0x1a4bb0)return gh_game_services_om34f_action(host->services,entry,argument,frontier);
-
-    if(entry==0x2dca58&&host->work.room==0x206&&!argument){
-        gh_game_services_scene_view scene;
-        if(gh_game_services_get_scene_view(host->services,&scene)||!scene.title_player||
-           !scene.title_player->ready)return GH_ACTION_STEP_ARGUMENT;
-        *frontier=0;
-        return gh_player_step_up_002dca58(&scene.title_player->view,&host->game_init)?
-            GH_ACTION_STEP_ARGUMENT:GH_ACTION_STEP_OK;
-    }
-    if (entry == 0x2c2330)
-      return gh_game_services_r103_message_action(host->services, argument, frontier);
-    if(entry==0x1c20c8&&(host->work.room==0x104||host->work.room==0x204||host->work.room==0x301||host->work.room==0x500))
-        return gh_game_services_r700_casket_action(host->services,argument,frontier);
-    if(entry==0x1e9f18&&host->work.room==0)
-        return gh_game_services_r000_dograce_action(host->services,entry,argument,frontier);
-    if(entry==0x2c2138)
-        return gh_game_services_stage2_gate_action(host->services,entry,argument,frontier);
-    if(entry!=0x2c2078){*frontier=entry;return GH_ACTION_STEP_UNSUPPORTED;}
-    gh_game_services_scene_view scene;
-    if(gh_game_services_get_scene_view(host->services,&scene))return GH_ACTION_STEP_ARGUMENT;
-    const gh_game_door_bindings bindings=scene_door_bindings(host,&scene);
-    return gh_game_services_room_jump_action(host->services,&bindings,argument,frontier);
-}
-static gh_action_step_status room_r005_action(void *context, uint32_t entry, void *argument, uint32_t *pc)
-{
-  gh_startup_host *h = context;
-  return gh_game_services_r005_slot_action(h->services, entry, argument, pc);
-}
-static gh_action_step_status room_r001_action(void *context, uint32_t entry, void *argument,
-                                              uint32_t *frontier)
-{
-  gh_startup_host *h = context;
-  if (entry == 0xa30 || entry == 0xaf8 || entry == 0x1beb28)
-    return gh_game_services_r001_table_action(h->services, entry, argument, frontier);
-  return room_stage2_action(context, entry, argument, frontier);
-}
-static gh_action_step_status room_r800_action(void *context,uint32_t entry,void *argument,uint32_t *frontier)
-{
-    gh_startup_host *h=context;
-    if(entry==0x2c2138)return gh_game_services_r800_gondola_action(h->services,entry,argument,frontier);
-    return room_stage2_action(context,entry,argument,frontier);
-}
-
-static gh_action_step_status room_r605_action(void *context,uint32_t entry,void *argument,uint32_t *frontier)
-{
- gh_startup_host *h=context;
- return entry==0x2c2138?gh_game_services_r605_gate_action(h->services,entry,argument,frontier):room_stage2_action(context,entry,argument,frontier);
 }
 
 static int update_state4(void *context,gh_game_loop *loop)
@@ -2499,7 +2455,8 @@ static int update_state4(void *context,gh_game_loop *loop)
         .work=&h->work,.room=s.room_state,.at=s.scene_at,.buttons=s.action_buttons,
         .scenario={s.scenario_bytes,s.scenario_bytes_size,s.scenario},.threads=s.scenario_threads,
         .event_work=&h->event_reserve,.begin_room=scene_request_room_jump,.context=h};
-    if(!s.step->action_frame.active||s.step->action_frame.complete)
+    if(!s.step->action_frame.active||s.step->action_frame.complete){
+      h->action_room = h->work.room;
       h->action_bindings = (gh_action_step_bindings){
           .roulette_language = &language_bundle(h, &h->task)->view,
           .buttons = s.action_buttons,
@@ -2508,29 +2465,9 @@ static int update_state4(void *context,gh_game_loop *loop)
           .current_player = &s.title_player->view,
           .init = &h->game_init,
           .auxiliary_binding_known = 1,
-          .callback = h->work.room == 0x100   ? room_r100_action
-                      : h->work.room == 0x105 ? gh_game_services_r105_scenery_action
-                      : h->work.room == 0x701 ? room_r701_action
-                      : (h->work.room == 0x102 || h->work.room == 0x103) ? room_r102_r103_action
-                      : h->work.room == 0x101                            ? room_r101_action
-                      : h->work.room == 0x603                            ? room_r603_action
-                      : h->work.room == 0x607                            ? room_r607_action
-                      : h->work.room == 0x606                            ? room_r606_action
-                      : h->work.room == 0x600                            ? room_r600_action
-                      : h->work.room == 0x702                            ? room_r702_action
-                      : h->work.room == 0x605                            ? room_r605_action
-                      : (h->work.room == 5 || h->work.room == 6)           ? room_r005_action
-                      : h->work.room == 1                                ? room_r001_action
-                      : h->work.room == 0x800                            ? room_r800_action
-                      : h->work.room == 0x700                            ? room_r700_action
-                      : (h->work.room == 0 || h->work.room == 0x104 || h->work.room == 0x200 || h->work.room == 0x201 || h->work.room == 0x203 ||
-                         h->work.room == 0x204 || h->work.room == 0x205 || h->work.room == 0x206 ||
-                         h->work.room == 0x300 || h->work.room == 0x301 || h->work.room == 0x303 || h->work.room == 0x304 ||
-                         h->work.room == 0x804 || h->work.room == 0x305 || h->work.room == 0x501 ||
-                         gh_room_exit_jump_index(h->work.room) >= 0)
-                          ? room_stage2_action
-                          : room_default_jump_action,
-          .context = h->work.room == 0x105 ? (void *)h->services : (void *)h};
+          .callback = scene_action,
+          .context = h};
+    }
     gh_game_scene_step_bindings b={.work=&h->work,.init=&h->game_init,.prepare=s.prepare,
         .save={h->save_bytes,sizeof(h->save_bytes)},.collision=s.collision_pairs,.actors=s.scene_tables,
         .scenario={s.scenario_bytes,s.scenario_bytes_size,s.scenario},.main_threads=h->threads,
@@ -4493,7 +4430,8 @@ gh_host_error gh_startup_host_snapshot(const gh_startup_host *h,gh_startup_snaps
             out->r100_exit_prompt=(uint8_t)(out->current_room==0x100&&out->game_state==4&&
                 action->complete&&action->bindings==&h->action_bindings&&action->callback_kind==2&&
                 action->callback_entry==0x2c2138&&action->callback_argument&&
-                h->action_bindings.callback==room_r100_action);
+                h->action_bindings.callback==scene_action&&h->action_bindings.context==h&&
+                h->action_room==0x100);
             out->scene_stage=scene.step->stage;out->hitarea_phase=c->phase;out->hitarea_slot=c->slot;out->hitarea_node=c->node;
             if(scene.step->scenario_status_pending){
                 out->scenario_task_failed=1;

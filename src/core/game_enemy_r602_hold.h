@@ -9,7 +9,7 @@ static inline int gh_r602_em64_hold_lender(const gh_enemy_entry *e, const gh_boo
          e->object.view.bytes == m->root.bytes && e->object.view.size >= 0x1944 &&
          e->resource.file_extent_known && e->resource.file_extent <= e->resource.size;
 }
-/*23A300 slot2C lends EM64 row33DC, not the enemy's own33CC. */
+/* 23A300 slots2C/2D lend player rows33DC/33E4, not enemy33CC. */
 static inline int gh_r602_em64_player1d_parameters(const gh_actor_motion_bindings *b, size_t mot,
                                                    size_t seq, uint32_t start, unsigned blend,
                                                    uint16_t flags)
@@ -21,14 +21,17 @@ static inline int gh_r602_em64_player1d_parameters(const gh_actor_motion_binding
   const gh_enemy_entry *e = b->borrowed_resource_entry;
   const uint8_t *p = b->model->root.bytes;
   void *registered = NULL;
-  return p[0x2f4] == 1 && p[0x2f5] == 0x1d && p[0x2f6] <= 1 && !p[0x2f7] &&
+  const unsigned row = p[0x2f5] == 0x1e ? 0x33e4u : 0x33dcu;
+  return p[0x2f4] == 1 && (p[0x2f5] == 0x1d || p[0x2f5] == 0x1e) &&
+         p[0x2f6] <= 1 && !p[0x2f7] && !b->borrowed_resource_snapshot_known &&
          gh_r602_em64_hold_lender(e, b->work) && e->b.pools == b->borrowed_resource_pools &&
          e->handle == b->borrowed_resource_handle &&
          b->borrowed_resource_owner == &e->initialize.model.model &&
          !gh_room_object_lookup(e->b.pools, e->handle, GH_ROOM_OBJECT_ENEMY, e, &registered) &&
          registered == &e->object && b->resource == e->resource.bytes &&
-         b->resource_bytes == e->resource.size && mot == gh_late_take_word(b->resource + 0x33dc) &&
-         seq == gh_late_take_word(b->resource + 0x33e0);
+         b->resource_bytes == e->resource.size && e->resource.file_extent >= row + 8 &&
+         mot == gh_late_take_word(b->resource + row) &&
+         seq == gh_late_take_word(b->resource + row + 4);
 }
 /*238C50 owns33CC144f/33D471f. The pure row also authenticates the
  *last sampled C1 after its selector has already changed to6C. */
@@ -58,7 +61,8 @@ static inline int gh_r602_em64_hold_parameters(const gh_actor_motion_bindings *b
 }
 static inline unsigned gh_r602_em64_player1d_row(const gh_actor_motion *m)
 {
-  if (!m || !m->bound || !m->complete || !m->sequence_valid || m->motion.frames != 144 ||
+  if (!m || !m->bound || !m->complete || !m->sequence_valid || !m->motion.frames ||
+      (m->b.model && m->b.model->root.bytes && m->b.model->root.bytes[0x2f5] == 0x1d && m->motion.frames != 144) ||
       !gh_r602_em64_player1d_parameters(&m->b, m->motion.offset, m->sequence_offset, m->start_frame_bits,
                                         m->blend_frames, m->flags))
     return 0;
@@ -67,7 +71,7 @@ static inline unsigned gh_r602_em64_player1d_row(const gh_actor_motion *m)
                  c->resource == m->b.resource && c->resource_bytes == m->b.resource_bytes &&
                  c->motion_offset == m->motion.offset && c->candidate_offset == m->sequence_offset &&
                  !c->start_frame_bits && !c->blend_frames && !c->flags
-             ? 0x33dc
+             ? (m->b.model->root.bytes[0x2f5] == 0x1e ? 0x33e4u : 0x33dcu)
              : 0;
 }
 /* Exact one-row authored FX and current parsed queue; no packed-state
@@ -75,8 +79,10 @@ static inline unsigned gh_r602_em64_player1d_row(const gh_actor_motion *m)
 static inline const uint8_t *gh_r602_em64_hold_effect_record(const gh_actor_motion *m)
 {
   unsigned row = gh_r602_em64_hold_row(m);
-  if (!row && gh_r602_em64_player1d_row(m))
-    row = 0x33dc;
+  if (!row)
+    row = gh_r602_em64_player1d_row(m);
+  if (row == 0x33e4)
+    return NULL;
   if (!row)
     return NULL;
   const uint8_t *p = m->b.model->root.bytes, *data = m->b.resource;

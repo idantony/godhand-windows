@@ -8,9 +8,12 @@ typedef struct {const uint8_t *resource;size_t bytes;unsigned effects,binds,rate
 static gh_player_init_status command7_begin(void *opaque,const gh_player_motion_request *r,uint32_t *pc){
  command7_frame_probe *p=opaque;++p->binds;
  const unsigned action=r->player->view.bytes[0x2f5];
- const unsigned offset=action==0x19?0xc8:action==0x1a?0x19c:action==0x1b?0x614:0x218;
- C(r->resource==p->resource&&r->resource_bytes==p->bytes&&r->motion_offset==w(p->resource+offset)&&
-  r->sequence_candidate_offset==w(p->resource+offset+4)&&r->blend_frames==3&&!r->start_frame_bits&&!r->flags&&r->release_previous_sequence==1);
+ const unsigned offset=action==0x17?(r->player->view.bytes[0x2f7]?0x4bc:0x494):action==0x19?0xc8:action==0x1a?0x19c:action==0x1b?0x614:0x218;
+ C(r->resource == p->resource && r->resource_bytes == p->bytes &&
+   r->motion_offset == w(p->resource + offset) &&
+   r->sequence_candidate_offset == w(p->resource + offset + 4) &&
+   r->blend_frames == (action == 0x17 ? 0 : 3) && !r->start_frame_bits && !r->flags &&
+   r->release_previous_sequence == 1);
  *pc=0x2a8578;return p->block==2?GH_PLAYER_INIT_UNSUPPORTED:GH_PLAYER_INIT_OK;
 }
 static gh_player_frame_status command7_effect(void *opaque,const gh_player_frame_effect_request *r,uint32_t *pc){
@@ -61,7 +64,57 @@ static void check_command7_frame(gh_game_title_player *player,gh_actor_model *mo
   .effect_create=command7_effect,.effect_context=&probe,.roulette_time_scale=command7_rate,
   .grab_camera=command7_camera,.damage_camera_exit=command7_exit,.roulette_stop_sound=command7_stop,
   .give_binding_known=1,.give_present_mask=31,.give_objects=give};
- uint8_t *p=player->view.bytes;work->room=0x103;put(p+0x2f4,0x2000);put(p+0x15f4,0x20);
+ uint8_t *p = player->view.bytes;
+ /* Both rear prompts enter the same real class-zero dispatch and return
+  * to the common Take tail. Suspend the bind, camera, sample and slowdown
+  * separately. No pending stage may repeat a completed rank award. */
+ for (unsigned variant = 0; variant < 2; ++variant) {
+   gh_player_frame_bindings strike = b;
+   strike.elf = elf;
+   strike.elf_bytes = elf_size;
+   probe = (command7_frame_probe){.resource = resource,
+                                  .bytes = bytes,
+                                  .block = 2,
+                                  .sample_flags = 0x101,
+                                  .expected_rate = 0x3d4ccccd};
+   put(p + 0x2f4, 0x1700u | (variant << 24));
+   put(p + 0x15f4, 0);
+   put(p + 0x1610, 0x3f800000);
+   memset(p + 0x100, 0, 12);
+   memset(p + 0x330, 0, 16);
+   memset(p + 0x360, 0, 16);
+   put(save.bytes + 0x1c, 0);
+   put(save.bytes + 0x14, 0);
+   put((uint8_t *)work + 0x5e4, 0);
+   gh_game_player_frame turn = {.b = strike, .bound = 1, .stage = 14, .state_entry = 0x10b6b0};
+   C(command7_checked_step(&turn, &strike) == GH_PLAYER_FRAME_UNSUPPORTED && turn.frontier == 0x2a8578 &&
+     turn.state_entry == 0x111010 && probe.binds == 1 && !probe.cameras && !p[0x2f6]);
+   probe.block = 4;
+   C(command7_checked_step(&turn, &strike) == GH_PLAYER_FRAME_UNSUPPORTED && turn.frontier == 0x124ec0 &&
+     probe.binds == 2 && probe.cameras == 1 && p[0x2f6] == 1 && w(p + 0x54c) == 0x41700000);
+   const uint32_t reward = w(save.bytes + 0x1c);
+   C((reward & 0xffffu) > 0 && w(p + 0x1660) == 37 + variant && w(p + 0x1664) == 37 + variant);
+   probe.block = 5;
+   C(command7_checked_step(&turn, &strike) == GH_PLAYER_FRAME_UNSUPPORTED && turn.frontier == 0x157c18 &&
+     probe.cameras == 2 && probe.samples == 1);
+   probe.block = 3;
+   C(command7_checked_step(&turn, &strike) == GH_PLAYER_FRAME_UNSUPPORTED && turn.frontier == 0x292f38 &&
+     probe.samples == 2 && probe.rates == 1 && w(give[variant ? 4 : 1].bytes + 0x4c) == 50);
+   probe.block = 0;
+   C(command7_checked_step(&turn, &strike) == GH_PLAYER_FRAME_UNSUPPORTED && turn.frontier == 0x1fd610 &&
+     turn.stage == 16 && probe.binds == 2 && probe.cameras == 2 && probe.samples == 2 && probe.rates == 2 &&
+     w(save.bytes + 0x1c) == reward && !memcmp(&random, &init->random, sizeof(random)));
+   uint32_t reset = 0;
+   for (unsigned i = 0; i < 5; ++i)
+     C(!gh_hitarea_object_set_active_001fd668(give + i, 0, &reset));
+   memcpy(p, raw, sizeof(raw));
+   memcpy(save.bytes, saved_save, sizeof(saved_save));
+   *work = old_work;
+ }
+ probe = (command7_frame_probe){.resource = resource, .bytes = bytes, .block = 1};
+ work->room = 0x103;
+ put(p + 0x2f4, 0x2000);
+ put(p + 0x15f4, 0x20);
  put(p+0x640,123);put(p+0x644,123);p[0x648]=90;p[0x649]=7;put(p+0x161c,99);put(p+0x1610,0x3f800000);
  memset(p+0x100,0,12);memset(p+0x330,0,16);memset(p+0x360,0,16);save.bytes[0xae]=0;
  for(unsigned i=0;i<6;++i)save.bytes[0xa8+i]=(uint8_t)(i+1);

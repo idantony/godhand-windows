@@ -17,7 +17,7 @@ static int player_grab_escape_source(gh_game_services *s, const gh_enemy_actor *
   const int east_em00 = r102_east_grab_attacker(s, enemy);
   const int west_em00 = r102_area11_short_grab_attacker(s, enemy);
   const int canonical_short =
-      registered_short_grab_owner(s, enemy) &&
+      enemy->entry.b.init == s->b.init && enemy->entry.b.work == s->b.work &&
       gh_enemy_ems_default_short_grab_model(s->enemies, &enemy->entry.object.view) ==
           &enemy->entry.initialize.model.model;
   const uint8_t *short_actor = canonical_short ? enemy->entry.object.view.bytes : NULL;
@@ -126,23 +126,38 @@ static gh_actor_motion_status player_grab_00129718(void *context, const gh_enemy
     *frontier = 0x129718;
     return GH_ACTOR_MOTION_UNSUPPORTED;
   }
-  p[0x2f4] = (uint8_t)state;
-  p[0x2f5] = (uint8_t)(state >> 8);
-  p[0x2f6] = p[0x2f7] = 0;
-  gh_soft_event_status status = room_soft_player_abort(s, frontier);
-  if (status)
-    return status == GH_SOFT_EVENT_UNSUPPORTED ? GH_ACTOR_MOTION_UNSUPPORTED : GH_ACTOR_MOTION_CALLEE;
-  const uint32_t cooldown = 0x40a00000;
-  memcpy(p + 0x54c, &cooldown, 4);
-  /* 126770 already cleared +1620, so the second SeStop sees handle zero. */
-  uint8_t *manager = s->b.init->enemies;
-  manager[0x53c] = 2;
-  const int32_t minimum = 2;
-  int32_t count;
-  memcpy(&count, manager + 0x514, 4);
-  if (count < minimum)
-    memcpy(manager + 0x514, &minimum, 4);
+  const gh_actor_motion_status committed =
+      gh_player_grab_commit_00129718(p, s->b.init->enemies, state, room_soft_player_abort, s, frontier);
+  if (committed)
+    return committed;
   s->player_grab_attacker = enemy->entry.handle;
   s->player_grab_escape_stamp = state == 0x3900u ? attacker[0x640] : 0xff;
   return GH_ACTOR_MOTION_OK;
+}
+
+gh_action_step_status gh_game_services_enemy_prompt(gh_game_services *s, uint32_t callback, void *argument,
+                                                    uint32_t *pc)
+{
+  if (!s || !pc || !argument || !s->enemies)
+    return GH_ACTION_STEP_ARGUMENT;
+  *pc = callback;
+  gh_action_button_frame *f = &s->step.action_frame;
+  if (!f->bindings || f->bindings->buttons != &s->action_buttons ||
+      f->bindings->current_player != &s->title_player.view || f->bindings->work != s->b.work ||
+      f->bindings->init != s->b.init || f->callback_entry != callback || f->callback_argument != argument)
+    return GH_ACTION_STEP_ARGUMENT;
+  gh_enemy_ems_live live = {0};
+  if (!f->actor_ref.handle || gh_enemy_ems_live_at(s->enemies, f->actor_ref.handle, &live))
+    return GH_ACTION_STEP_UNSUPPORTED;
+  gh_enemy_entry *e = live.enemy202 ? &live.enemy202->entry : live.devil_entry;
+  if (!e || live.actor != &e->object || live.model != &e->initialize.model.model ||
+      e->b.boot_elf != s->b.boot_elf || e->b.boot_elf_bytes != s->b.boot_elf_bytes)
+    return GH_ACTION_STEP_UNSUPPORTED;
+  uint32_t captor = 0;
+  const gh_action_step_status status = gh_enemy_prompt_press(f, e, room_soft_player_abort, s, &captor, pc);
+  if (!status && captor) {
+    s->player_grab_attacker = captor;
+    s->player_grab_escape_stamp = 0xff;
+  }
+  return status;
 }

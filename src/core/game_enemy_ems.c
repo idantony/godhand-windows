@@ -418,6 +418,19 @@ const gh_actor_model *gh_enemy_ems_default_short_grab_model(
     !motion->b.borrowed_resource_pools&&!motion->b.borrowed_resource_handle?model:NULL;
 }
 
+const gh_actor_model *gh_enemy_ems_short_grab_lender(const gh_enemy_ems *owner,
+                                                     const gh_title_player_view *view)
+{
+  const gh_actor_model *model = gh_enemy_ems_default_short_grab_model(owner, view);
+  if (!model)
+    model = gh_enemy_ems_unarmed_em00_take_model(owner, view);
+  if (!model || !model->enemy_entry || !model->work ||
+      model->enemy_entry->entry_room != (uint16_t)model->work->room)
+    return NULL;
+  const gh_object_view *r = &model->enemy_entry->resource;
+  return r->file_extent_known && r->file_extent >= 0x528 && r->file_extent <= r->size ? model : NULL;
+}
+
 const gh_actor_model *gh_enemy_ems_default_long_grab_model(
  const gh_enemy_ems *owner,const gh_title_player_view *view)
 {
