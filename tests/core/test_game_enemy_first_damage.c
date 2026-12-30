@@ -5953,20 +5953,14 @@ static int check_stamp8_square_rank2(gh_enemy_actor *enemy,gh_game_title_player 
    opening_counter_sound cue={.model=enemy->motion.motion.b.model,.actor=&enemy->entry.object.view};
    enemy->motion.motion.b.sound=opening_counter_cue;enemy->motion.motion.b.sound_context=&cue;
    gh_enemy202_hit_call call={0};const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,test==20?1:2,&pc);
-   if(test==4||test==7||test==15){
-    /* Canonical owner remains valid across room/home/later player phase.
-     * Rank2's still-unadapted counter suffix is a later retained boundary. */
-    CHECK(status&&pc==0x20cd00&&call.phase==3&&!cue.attempts&&death_half(e+0x54a)==before_hp-powers[producer]&&
-      !memcmp(&before,&init->random,sizeof(before)));
-    const uint32_t hp=word(e+0x548);uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
-    CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&pc==0x20cd00&&word(e+0x548)==hp&&
-      !memcmp(heat,init->heat,sizeof(heat))&&!memcmp(&before,&init->random,sizeof(before)));continue;
-   }
+   /* Changing room, home mode or the later player phase preserves the
+    * registered published Take. These cases now run the same real CAC8,
+    * CD00 and D140 draws and completion checks as the ordinary controls. */
    if(test==20){
     CHECK(!status&&!pc&&call.phase==5&&call.reacted&&!cue.attempts&&word(e+0x2f4)==1&&
       death_half(e+0x54a)==before_hp-powers[producer]&&!memcmp(&states[1],&init->random,sizeof(before)));continue;
    }
-   if(test>=4){CHECK(status&&!call.phase&&!cue.attempts&&!memcmp(&before,&init->random,sizeof(before)));continue;}
+   if(test>=4&&test!=4&&test!=7&&test!=15){CHECK(status&&!call.phase&&!cue.attempts&&!memcmp(&before,&init->random,sizeof(before)));continue;}
    if(test==2){
     CHECK(status&&pc==0x2cba48&&call.phase==33&&cue.attempts==1&&word(e+0x2f4)==0x01006900&&
       death_half(e+0x54a)==before_hp&&word(e+0x173c)>=0x41f00000&&word(e+0x173c)<0x42080000&&

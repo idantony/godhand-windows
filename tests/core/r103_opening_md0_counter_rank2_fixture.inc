@@ -33,91 +33,109 @@ static int check_r103_opening_md0_counter_rank2(gh_enemy_ems *owner, gh_game_ini
     memcpy(parts + i * 0x220u, model.parts[i].bytes, 0x220);
   memcpy(raw + 0x2fe, &(uint16_t){0x100}, 2);
   memcpy(raw + 0x2f4, &(uint32_t){0x10b00}, 4);
-  for (unsigned outcome = 0; outcome < 2; outcome++)
-    for (unsigned fault = 0; fault < 3; fault++) {
-      memcpy(e, saved, actor->view.size);
-      memcpy(body->bytes, packet, sizeof(packet));
-      entry->resource = resource;
-      *m = old;
-      *live.model = model;
-      for (unsigned i = 0; i < model.part_count; i++)
-        memcpy(model.parts[i].bytes, parts + i * 0x220u, 0x220);
-      memcpy(init->heat, heat, sizeof(heat));
-      init->heat[0x10] = 0;
-      memcpy(e + 0x2f4, &(uint32_t){0x10000}, 4);
-      e[0x17c3] = 0;
-      m->b.effect = r103_md2_release;
-      m->b.context = entry->b.effects;
-      gh_actor_motion_call bind = {0};
-      CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, word(resource.bytes + 0x98),
-                                                           word(resource.bytes + 0x9c), 0, 10, 0, 1) &&
-            !gh_actor_motion_call_step_002a8578(&bind) && bind.complete);
-      float sample = 4;
-      memcpy(e + 0x430, &sample, 4);
-      CHECK(!gh_actor_motion_sequence_002c7fd0(m, 1, GH_STATIC_BINARY32_REFERENCE, &pc) &&
-            !(word(e + 0x3ac) & 0xffffu));
-      sample += 1;
-      memcpy(e + 0x430, &sample, 4);
-      e[0x2f6] = 1;
-      memcpy(e + 0x548, &(uint32_t){0x0047004a}, 4);
-      memset(e + 0x54c, 0, 4);
-      memcpy(e + 0x16d0, &(uint32_t){0x04200402}, 4);
-      memcpy(e + 0x16d4, &(uint32_t){0x08000000}, 4);
-      memset(e + 0x770, 0, 4);
-      memset(e + 0x1734, 0, 4);
-      memset(e + 0x1740, 0, 4);
-      memset(e + 0x17cc, 0, 4);
-      memset(e + 0x17ca, 0, 2);
-      memset(e + 0x16e8, 0, 8);
-      memset(e + 0x17b9, 1, 5);
-      e[0x17bf] = 1;
-      e[0x17c1] = 0;
-      memcpy(e + 0x760, &(float){0.1f}, 4);
-      memcpy(e + 0x5a8, &(float){1}, 4);
-      memcpy(body->bytes + 0x46, &(uint16_t){7}, 2);
-      memcpy(body->bytes + 0x4c, &(uint32_t){3}, 4);
-      memset(body->bytes + 0x40, 0, 4);
-      memcpy(body->bytes + 0x44, &(uint16_t){100}, 2);
-      memcpy(body->bytes + 0x60, &(uint32_t){3}, 4);
-      *source = &player.view;
-      gh_game_mt expected;
-      uint32_t draw;
-      for (unsigned seed = 1;; seed++) {
-        CHECK(seed < 1024);
-        gh_game_mt_seed_0030f2b0(&init->random, seed);
-        expected = init->random;
-        CHECK(!gh_game_mt_next_0030f348(&expected, &draw) && !gh_game_mt_next_0030f348(&expected, &draw));
-        if (((draw & 31u) == 3u) == outcome)
-          break;
+  /* The same original CD00 selector must also run while a new melee
+   * action is pending on the issued idle pair. Keep the true factory and
+   * room registration; mode is ordinary actor data, not authorization. */
+  for (unsigned pending = 0; pending < 2; pending++)
+    for (unsigned outcome = 0; outcome < 2; outcome++)
+      for (unsigned fault = 0; fault < 4; fault++) {
+        memcpy(e, saved, actor->view.size);
+        memcpy(body->bytes, packet, sizeof(packet));
+        entry->resource = resource;
+        *m = old;
+        *live.model = model;
+        for (unsigned i = 0; i < model.part_count; i++)
+          memcpy(model.parts[i].bytes, parts + i * 0x220u, 0x220);
+        memcpy(init->heat, heat, sizeof(heat));
+        init->heat[0x10] = 0;
+        memcpy(e + 0x2f4, &(uint32_t){0x10000}, 4);
+        e[0x17c3] = 0;
+        m->b.effect = r103_md2_release;
+        m->b.context = entry->b.effects;
+        gh_actor_motion_call bind = {0};
+        CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &m->b, word(resource.bytes + 0x98),
+                                                             word(resource.bytes + 0x9c), 0, 10, 0, 1) &&
+              !gh_actor_motion_call_step_002a8578(&bind) && bind.complete);
+        float sample = pending ? 10 : 4;
+        memcpy(e + 0x430, &sample, 4);
+        if (pending) {
+          int ended = 0;
+          CHECK(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &ended, &pc) && !ended &&
+                m->sequence_time == 10 && !(word(e + 0x3ac) & 0xffffu));
+        } else {
+          CHECK(!gh_actor_motion_sequence_002c7fd0(m, 1, GH_STATIC_BINARY32_REFERENCE, &pc) &&
+                !(word(e + 0x3ac) & 0xffffu));
+          sample += 1;
+          memcpy(e + 0x430, &sample, 4);
+        }
+        e[0x2f6] = 1;
+        if (pending) {
+          memcpy(e + 0x2f4, &(uint32_t){0x1500}, 4);
+          memcpy(e + 0x16c4, &(uint32_t){1}, 4);
+        }
+        const unsigned before_hp = pending ? 16 : 71, power = pending ? 4 : 3;
+        memcpy(e + 0x548, &(uint32_t){before_hp << 16 | 74u}, 4);
+        memset(e + 0x54c, 0, 4);
+        memcpy(e + 0x16d0, &(uint32_t){0x04200402}, 4);
+        memcpy(e + 0x16d4, &(uint32_t){0x08000000}, 4);
+        memset(e + 0x770, 0, 4);
+        memset(e + 0x1734, 0, 4);
+        memset(e + 0x1740, 0, 4);
+        memset(e + 0x17cc, 0, 4);
+        memset(e + 0x17ca, 0, 2);
+        memset(e + 0x16e8, 0, 8);
+        memset(e + 0x17b9, 1, 5);
+        e[0x17bf] = 1;
+        e[0x17c1] = 0;
+        memcpy(e + 0x760, &(float){0.1f}, 4);
+        memcpy(e + 0x5a8, &(float){1}, 4);
+        memcpy(body->bytes + 0x46, &(uint16_t){7}, 2);
+        memcpy(body->bytes + 0x4c, &power, 4);
+        memset(body->bytes + 0x40, 0, 4);
+        memcpy(body->bytes + 0x44, &(uint16_t){100}, 2);
+        memcpy(body->bytes + 0x60, &(uint32_t){3}, 4);
+        *source = &player.view;
+        gh_game_mt expected;
+        uint32_t draw;
+        for (unsigned seed = 1;; seed++) {
+          CHECK(seed < 1024);
+          gh_game_mt_seed_0030f2b0(&init->random, seed);
+          expected = init->random;
+          CHECK(!gh_game_mt_next_0030f348(&expected, &draw) && !gh_game_mt_next_0030f348(&expected, &draw));
+          if (((draw & 31u) == 3u) == outcome)
+            break;
+        }
+        const gh_game_mt initial = init->random;
+        if (fault == 1)
+          entry->resource.source.generation++;
+        if (fault == 2)
+          m->b.resource++;
+        if (fault == 3)
+          ++m->original_call.candidate_offset;
+        gh_enemy202_hit_call call = {0};
+        gh_actor_motion_status status = gh_enemy202_hit_0020a178(&call, enemy, &player.view, 2, &pc);
+        if (fault) {
+          CHECK(status && !call.reacted && word(e + 0x2f4) != 0xa00 &&
+                !memcmp(&initial, &init->random, sizeof(initial)));
+          memcpy(after, e, actor->view.size);
+          CHECK(gh_enemy202_hit_0020a178(&call, enemy, &player.view, 2, &pc) &&
+                !memcmp(after, e, actor->view.size) && !memcmp(&initial, &init->random, sizeof(initial)));
+        } else {
+          if (!outcome)
+            CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
+          if (status)
+            fprintf(stderr, "MD0 CD00 pending%u stamp%u outcome%u pc%08X phase%u HP%u mode%u state%X\n",
+                    pending, stamp, outcome, pc, call.phase, word(e + 0x54a) & 0xffffu, word(e + 0x16c4),
+                    word(e + 0x2f4));
+          CHECK(!status && !pc && call.phase == 5 && word(e + 0x2f4) == (outcome ? 0xa00u : 1u) &&
+                (word(e + 0x54a) & 0xffffu) == (outcome ? before_hp : before_hp - power) &&
+                word(e + 0x17ac) == before_hp && word(e + 0x17b4) == power &&
+                e[0x17bf] == (outcome ? 1 : 2) && !memcmp(&expected, &init->random, sizeof(expected)));
+          memcpy(after, e, actor->view.size);
+          CHECK(!gh_enemy202_hit_0020a178(&call, enemy, &player.view, 2, &pc) && !pc &&
+                !memcmp(after, e, actor->view.size) && !memcmp(&expected, &init->random, sizeof(expected)));
+        }
       }
-      const gh_game_mt initial = init->random;
-      if (fault == 1)
-        entry->resource.source.generation++;
-      if (fault == 2)
-        m->b.resource++;
-      gh_enemy202_hit_call call = {0};
-      gh_actor_motion_status status = gh_enemy202_hit_0020a178(&call, enemy, &player.view, 2, &pc);
-      if (fault) {
-        CHECK(status && !call.reacted && word(e + 0x2f4) != 0xa00 &&
-              !memcmp(&initial, &init->random, sizeof(initial)));
-        memcpy(after, e, actor->view.size);
-        CHECK(gh_enemy202_hit_0020a178(&call, enemy, &player.view, 2, &pc) &&
-              !memcmp(after, e, actor->view.size) && !memcmp(&initial, &init->random, sizeof(initial)));
-      } else {
-        if (!outcome)
-          CHECK(!gh_game_mt_next_0030f348(&expected, &draw));
-        if (status)
-          fprintf(stderr, "R103 MD0 rank2 stamp%u outcome%u pc%08X phase%u\n", stamp, outcome, pc,
-                  call.phase);
-        CHECK(!status && !pc && call.phase == 5 && word(e + 0x2f4) == (outcome ? 0xa00u : 1u) &&
-              (word(e + 0x54a) & 0xffffu) == (outcome ? 71u : 68u) && word(e + 0x17ac) == 71 &&
-              word(e + 0x17b4) == 3 && e[0x17bf] == (outcome ? 1 : 2) &&
-              !memcmp(&expected, &init->random, sizeof(expected)));
-        memcpy(after, e, actor->view.size);
-        CHECK(!gh_enemy202_hit_0020a178(&call, enemy, &player.view, 2, &pc) && !pc &&
-              !memcmp(after, e, actor->view.size) && !memcmp(&expected, &init->random, sizeof(expected)));
-      }
-    }
   entry->resource = resource;
   *m = old;
   *live.model = model;
@@ -132,6 +150,6 @@ static int check_r103_opening_md0_counter_rank2(gh_enemy_ems *owner, gh_game_ini
   free(parts);
   free(after);
   puts(
-      "PASS registered R103 opening MD0 rank2 Give07: native98 sample, CD00 counter/no-counter fullMT and HP, stale generation/wrong resource refusals, stable retries");
+      "PASS registered MD0 rank2 Give07: native98 and mode1 pending15 sample10 power4 HP16, originalCD00 counter/no-counter fullMT and HP, stale generation/resource/issuedSEQ refusals, stable retries");
   return 0;
 }

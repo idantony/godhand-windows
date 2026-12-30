@@ -4389,6 +4389,25 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
     return em00_square_attack_sample(m,p,0);
 }
 
+/* 20CE78 can see the next action before its clip is bound. Verify
+ * the live MD0 call and the published sample, not the pending action.
+ * 20FBB8's appearance wait has no blend. Its Take reads the published
+ * actor flags independently of the later blended locomotion sample. */
+static int md0_counter_motion(const gh_enemy_actor *enemy, const uint8_t *p)
+{
+  if (enemy->entry.b.init->heat[0x10])
+    return em00_heat_contact(enemy, p, 7);
+  const gh_actor_motion *m = &enemy->motion.motion;
+  if (!gh_enemy_entry_model_has_registered_resource(m->b.model) || !owned_reaction_invocation(enemy) ||
+      p[0x17c3] > 1 || m->flags != 2u * p[0x17c3])
+    return 0;
+  if (!m->blend_frames)
+    return gh_enemy_motion_pair_at(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset,
+                                   0x424, 4);
+  return (m->blend_frames == 10 || m->blend_frames == 2) && m->sequence_time >= 0 &&
+         m->sequence_time < m->motion.frames && gh_actor_sequence_completed_mask(m, p, -1, half(p + 0x3ac));
+}
+
 /* 24DA80's MD0 0101 recovery retains the 2E0/2E8 sample until
  * the next Move. Unlike activation Give2A, Give12 reaches 28FCB0
  * with t0 zero. The unscaled power remains in 17B4. */
@@ -16254,44 +16273,28 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * SEQ100 before any MT draw. Keep the ordinary probe order below. */
         if (boss_strike && triangle && rank >= 2 && (flags&0x100u)&&!boss_amplified)
             return stop(frontier, 0x20d398);
-        const int opening_collateral_counter=(opening_square_pressure&&opening_square_collateral)||stamp8_square_contact;
-        /* 20CEA4 selects the low-five-bit roll from rank two onward
-         * for Give07 selector one, including the pressured grab. */
-        const gh_actor_model *counter_model=&enemy->entry.initialize.model.model;
-        const gh_object_view *counter_resource=&enemy->entry.resource;
-        const int boss_square_counter=boss_strike&&effect==7&&counter_selector==1&&
-            (rank==2||pressured_square)&&source==player&&gh_enemy_entry_model_is_registered(counter_model)&&
-            enemy->motion.motion.b.model==counter_model&&counter_resource->file_extent_known&&
-            counter_resource->file_extent<=counter_resource->size&&
-            enemy->motion.motion.b.resource==counter_resource->bytes&&
-            enemy->motion.motion.b.resource_bytes==counter_resource->file_extent;
-        /* 431EB0[7-1] -> 20CE34, dep200 -> 20CE78: selector 1 at rank
-         * two uses the same 20CEE8 low-five-bit probe as the twins. */
-        const int em00_counter=rank==2&&source==player&&
-            registered_em00_square_probe(enemy,p,effect,opening_move,behavior,status);
-        const int square_probe=md0_combo19||east_square||east_exchange||opening_collateral_counter||boss_square_counter||em00_counter||
-            (r105_square&&r105_pressure);
-        if (!triangle && counter_selector && rank >= 2 && !square_probe&&!evade&&!twin_command){
-#ifdef GH_NATIVE_STARTUP_QA
-            fprintf(stderr,"QA_COUNTER_PROBE_STOP {\"pc\":\"0020CD00\",\"handle\":%u,\"rank\":%u,"
-                "\"effect\":%u,\"power\":%u,\"bank\":%u,\"program\":%u,\"take_flags\":%u,"
-                "\"source_is_player\":%u,\"registered_model\":%u,\"motion_model_matches\":%u,"
-                "\"resource_matches\":%u,\"counter_selector\":%u,\"selector17b9\":%u,"
-                "\"face_bits\":%u,\"rate_bits\":%u,\"stun_bits\":%u,\"block_bits\":%u,"
-                "\"counter_vital\":%u,\"sequence_flags\":%u,\"heat\":%u,\"player_boost\":%u,"
-                "\"status\":%u,\"rng_index\":%u}\n",
-                enemy->entry.handle,rank,effect,word(body->bytes+0x4c),word(body->bytes+0x40),
-                half(body->bytes+0x44),word(body->bytes+0x60),source==player,
-                gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model),
-                enemy->motion.motion.b.model==&enemy->entry.initialize.model.model,
-                enemy->motion.motion.b.resource==enemy->entry.resource.bytes,
-                counter_selector,p[0x17b9],word(p+0x760),word(p+0x5a8),word(p+0x17cc),
-                word(p+0x1740),word(p+0x17ac),flags,body->state->heat[0x10],
-                word(player->bytes+0x5fc),status,body->state->random.index);
-#endif
-            return guarded_damage_stop(frontier,0x20cd00,"counter_selector_rank",__func__,
-                __LINE__,call,&enemy->entry,body,source,player,rank);
-        }
+        /* Reject a stale native binding before the first probe can spend MT.
+         * All producers of this call retain the receiving model and resource. */
+        const gh_actor_model *counter_model = &enemy->entry.initialize.model.model;
+        const gh_actor_motion_bindings *counter_binding = &enemy->motion.motion.b;
+        const int owns_counter =
+            counter_binding->model == counter_model && counter_model->enemy_entry == &enemy->entry &&
+            gh_enemy_entry_model_is_registered(counter_model) && enemy->entry.resource.bytes &&
+            enemy->entry.resource.file_extent_known && enemy->entry.resource.file_extent &&
+            enemy->entry.resource.file_extent <= enemy->entry.resource.size &&
+            counter_binding->resource == enemy->entry.resource.bytes &&
+            counter_binding->resource_bytes == enemy->entry.resource.file_extent;
+        if (!triangle && counter_selector && rank >= 2 &&
+            (!owns_counter || (effect == 7 && dependency == 0x200 && !md0_counter_motion(enemy, p))))
+          return guarded_damage_stop(frontier, 0x20cd00, "counter_resource", __func__, __LINE__, call,
+                                     &enemy->entry, body, source, player, rank);
+        const int boss_square_counter = boss_strike && effect == 7 && counter_selector == 1 &&
+                                        (rank == 2 || pressured_square) && source == player && owns_counter;
+        /* The published Take and selectors were authenticated above. CD00
+         * dispatches by effect/live dependency/selector/rank, independent of
+         * placement, Move mode or the producer that issued the sampled C1.
+         * Keep CAC8 and D398 first, then let original_cd00_step apply the
+         * real preconditions and consume its draw only on that branch. */
         {
           int selected;
           const gh_actor_motion_status probe =
