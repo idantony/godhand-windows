@@ -3062,8 +3062,48 @@ static gh_actor_motion_status transform_0025fe30(gh_enemy202_move *s,uint8_t *p,
     return GH_ACTOR_MOTION_OK;
 }
 
-static gh_actor_motion_status registered_transform(gh_enemy202_move *s, uint8_t *p, uint32_t flags,
-                                                   int *selected)
+/* 25FE70 still spends the wait when 16D0:200 is clear. Only the
+ * ordinary, idle manager path can skip the caller's motion checks. */
+static int transform_has_work(const gh_enemy202_move *s, const uint8_t *p)
 {
-  return transform_0025fe30(s, p, flags, 0, selected);
+  const gh_enemy_entry *entry = s->runtime.entry;
+  return s->pending_transform_resource || (word(p + 0x16d4) & 0x01000000u) ||
+         (word(p + 0x16d0) & 0x200u) || !entry || !entry->b.init || entry->b.init->enemies[0x53e];
+}
+
+/* The three original argument pairs have different continuations.
+ * Keep the request alive until the caller's last fallible operation.
+ * A retry of 25EB70 must not reissue a spawn or consume another draw. */
+typedef enum { TRANSFORM_LANDING, TRANSFORM_STANDING_DEATH, TRANSFORM_FORCED } transform_call_site;
+
+static gh_actor_motion_status finish_transform_call(gh_enemy202_move *s, uint8_t *p,
+                                                    transform_call_site site, int *result)
+{
+  const uint32_t flags = site == TRANSFORM_FORCED    ? 0x00400000u
+                         : site == TRANSFORM_LANDING ? 0x01000000u
+                                                     : 0;
+  int selected;
+  gh_actor_motion_status status = transform_0025fe30(s, p, flags, site == TRANSFORM_FORCED, &selected);
+  if (status)
+    return status;
+  if (selected && site == TRANSFORM_STANDING_DEATH &&
+      (status = disable_transform_take(s)) != GH_ACTOR_MOTION_OK)
+    return status;
+  if (result)
+    *result = selected;
+  s->pending_transform_resource = 0;
+  s->transform_submit_stage = 0;
+  return GH_ACTOR_MOTION_OK;
+}
+
+/* 259A48 and 25BF20 discard v0 and enter 0202 after the same call. */
+static gh_actor_motion_status transform_before_fade(gh_enemy202_move *s, uint8_t *p)
+{
+  if (transform_has_work(s, p)) {
+    const gh_actor_motion_status status = finish_transform_call(s, p, TRANSFORM_LANDING, NULL);
+    if (status)
+      return status;
+  }
+  enemy_decision(p, 2, 2, 0);
+  return GH_ACTOR_MOTION_OK;
 }

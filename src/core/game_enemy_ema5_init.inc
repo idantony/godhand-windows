@@ -111,7 +111,7 @@ gh_actor_model_status gh_enemy_ema5_initialize_prefix_002897f0(
       resource->file_extent > resource->size || resource->file_extent != 1501120u)
     return GH_ACTOR_MODEL_ARGUMENT;
   if (s->stage &&
-      (s->root != root || !same_request(&s->request, request) || s->argument != argument ||
+      (s->root != root || !gh_enemy_request_equal(&s->request, request) || s->argument != argument ||
        !same_bindings(&s->bindings, bindings) || s->resource.bytes != resource->bytes ||
        s->resource.file_extent != resource->file_extent || s->resource.kind != resource->kind ||
        s->resource.size != resource->size || s->resource.source.owner != resource->source.owner ||

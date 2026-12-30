@@ -86,8 +86,9 @@ static gh_actor_motion_status finish_lethal_landing(gh_enemy202_move *s, uint8_t
     substate = 2;
   } else if (!s->pending_transform_resource && (word(p + 0x1644) & 0x800000u)) {
     substate = 3;
-  } else if (s->pending_transform_resource || (word(p + 0x16d4) & 0x1000000u) ||
-             (word(p + 0x16d0) & 0x200u) || s->enemy->entry.b.init->enemies[0x53e]) {
+  } else if (transform_has_work(s, p)) {
+    if (!s->enemy)
+      return stop(s, 0x25fe30, GH_ACTOR_MOTION_UNSUPPORTED);
     /* These callers have already authenticated the incoming C1. Retain
        * the actual landing, not the attack packet that expired in flight. */
     const int fall =
@@ -103,12 +104,10 @@ static gh_actor_motion_status finish_lethal_landing(gh_enemy202_move *s, uint8_t
     if (!fall && !air && !wall && !registered_take19_landing(s, p) && !md2_exhaustion_landed(s, p))
       return stop(s, 0x25fe30, GH_ACTOR_MOTION_UNSUPPORTED);
     int selected;
-    const gh_actor_motion_status status = registered_transform(s, p, 0x01000000, &selected);
+    const gh_actor_motion_status status = finish_transform_call(s, p, TRANSFORM_LANDING, &selected);
     if (status)
       return status;
     substate = selected ? 2 : 1;
-    s->pending_transform_resource = 0;
-    s->transform_submit_stage = 0;
   } else {
     substate = 1;
   }
@@ -1296,20 +1295,12 @@ static gh_actor_motion_status advance_em00_escape_counter_0025bcc0(gh_enemy202_m
                 s->substate67_stage=5;
                 return advance_state0_tail(s,p);
             }
-            /* 25BF18 ignores the return, but pays the same manager wait. */
-            if (s->pending_transform_resource || (word(p + 0x16d4) & 0x1000000u) ||
-                (word(p + 0x16d0) & 0x200u) || enemy->entry.b.init->enemies[0x53e]) {
-              if (word(p + 0x564) != 0x200 || word(p + 0x2f4) != 0x1011d01 ||
-                  !registered_em00_escape_counter_motion(s))
-                return stop(s, 0x25fe30, GH_ACTOR_MOTION_UNSUPPORTED);
-              int selected;
-              const gh_actor_motion_status status = registered_transform(s, p, 0x01000000, &selected);
-              if (status)
-                return status;
-              s->pending_transform_resource = 0;
-              s->transform_submit_stage = 0;
-            }
-            enemy_decision(p,2,2,0);
+            if (transform_has_work(s, p) && (word(p + 0x564) != 0x200 || word(p + 0x2f4) != 0x1011d01 ||
+                                             !registered_em00_escape_counter_motion(s)))
+              return stop(s, 0x25fe30, GH_ACTOR_MOTION_UNSUPPORTED);
+            const gh_actor_motion_status status = transform_before_fade(s, p);
+            if (status)
+              return status;
             s->substate67_stage=ROTATE;
         }else{
             const gh_actor_motion_status status=choose_after_knockdown_00274fe8(s,p);

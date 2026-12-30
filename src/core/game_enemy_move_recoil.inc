@@ -3134,14 +3134,9 @@ static gh_actor_motion_status advance_landed_wave_00259548(gh_enemy202_move *s,u
     if(s->state1_phase==FINISH){
         if(word(p+0x1644)&0x800000u)enemy_decision(p,2,3,0);
         else{
-          /* 259A48, like 25BF20, ignores the transform result. */
-          int selected;
-          const gh_actor_motion_status status = registered_transform(s, p, 0x01000000, &selected);
+          const gh_actor_motion_status status = transform_before_fade(s, p);
           if (status)
             return status;
-          s->pending_transform_resource = 0;
-          s->transform_submit_stage = 0;
-          enemy_decision(p, 2, 2, 0);
         }
         s->state1_phase=TAIL;
     }

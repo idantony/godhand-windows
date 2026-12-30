@@ -4220,7 +4220,7 @@ static int check_devil_manager_retirement(gh_disc *, gh_enemy_ems *, const gh_en
                                           const gh_enemy_request *, const gh_effect_create_bindings *,
                                           const gh_enemy_actor_bindings *, gh_se_voice_engine *,
                                           gh_sound_control *, const void *, size_t, gh_heap *,
-                                          const gh_title_player_view *, const gh_scene_nearcheck *);
+                                          const gh_title_player_view *, const gh_scene_nearcheck *, const gh_enemy_actor *);
 static int check_registered_transform_player_take(gh_disc *, gh_enemy_ems *, const gh_enemy_ems_live *,
                                                   const gh_enemy_actor_bindings *, const void *, size_t);
 typedef struct {
@@ -10539,7 +10539,9 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         *devil_effects=(gh_game_effects){0};
         memset(devil_esp,0,0x100180);memset(devil_emitters,0,0x26060);
         CHECK(!gh_game_effects_initialize_00305a68(devil_effects,devil_esp,0x100180,devil_emitters,0x26060,core,core_bytes,room_bundle));
-        CHECK(!check_devil_manager_retirement(disc,owner,dying,child,&spawn,b,voices,&control,elf,elf_size,heap,&player.view,navigation));
+        CHECK(!check_devil_manager_retirement(disc, owner, dying, child, &spawn, b, voices, &control, elf,
+                                              elf_size, heap, &player.view, navigation,
+                                              selector1_other[0].enemy202));
         *live_entry=saved_entry;
         free(devil_emitters);free(devil_esp);free(devil_effects);free(core);
         puts("PASS stamp8 original 25FE30 spawn retry, genuine 0220 publication and parent Move");
@@ -10841,7 +10843,7 @@ static int check_devil_grab_hold(gh_enemy_ems *owner,const gh_enemy_ems_live *li
 }
 static int check_devil_manager_retirement(gh_disc *disc,gh_enemy_ems *owner,const gh_enemy_actor *parent,const gh_enemy_request *request,
  const gh_effect_create_bindings *effects,const gh_enemy_actor_bindings *b,gh_se_voice_engine *voices,gh_sound_control *control,
- const void *elf,size_t elf_size,gh_heap *heap,const gh_title_player_view *player,const gh_scene_nearcheck *navigation)
+ const void *elf,size_t elf_size,gh_heap *heap,const gh_title_player_view *player,const gh_scene_nearcheck *navigation,const gh_enemy_actor *other_parent)
 {
  gh_game_init_state *init=b->entry.init;const uint32_t count=word(init->enemies+0x508),solids=b->solids->unit_count;
  ems_devil_fixture spawn={.ems=owner,.effect=effects};uint32_t pc;
@@ -10850,6 +10852,40 @@ static int check_devil_manager_retirement(gh_disc *disc,gh_enemy_ems *owner,cons
  unsigned slot=0;while(slot<64&&init->enemy_last!=init->enemies+20*slot)++slot;CHECK(slot<64);
  gh_game_title_player *actor=init->enemy_actors[slot];uint32_t handle;gh_enemy_ems_live live;
  CHECK(actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&handle&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.devil);
+ /* Two registered parents retain independent children and retry identities. */
+ CHECK(other_parent && other_parent != parent);
+ gh_enemy_request other_request = *request;
+ memcpy(other_request.position_xyz, other_parent->entry.object.view.alias_f0, 12);
+ other_request.yaw_bits = word(other_parent->entry.object.view.bytes + 0x104);
+ ems_devil_fixture other_spawn = {.ems = owner, .effect = effects};
+ const unsigned first_solids = b->solids->unit_count;
+ CHECK(ems_devil_spawn(&other_spawn, other_parent, &other_request, &pc) == GH_ACTOR_MOTION_CALLEE &&
+       pc == 0x2cba48);
+ CHECK(!ems_devil_spawn(&other_spawn, other_parent, &other_request, &pc) && other_spawn.calls == 2);
+ unsigned other_slot = 0;
+ while (other_slot < 64 && init->enemy_last != init->enemies + 20 * other_slot)
+   ++other_slot;
+ CHECK(other_slot < 64);
+ gh_game_title_player *other_actor = init->enemy_actors[other_slot];
+ uint32_t other_handle = 0;
+ gh_enemy_ems_live other_live;
+ CHECK(other_actor && other_actor != actor &&
+       !gh_enemy_ems_handle_for_actor(owner, other_actor, &other_handle) && other_handle &&
+       other_handle != handle && gh_enemy_ems_lookup(owner, handle) == actor &&
+       gh_enemy_ems_lookup(owner, other_handle) == other_actor &&
+       !gh_enemy_ems_live_at(owner, other_handle, &other_live) && other_live.devil);
+ CHECK(!ems_devil_spawn(&spawn, parent, request, &pc) && spawn.calls == 2 &&
+       !ems_devil_spawn(&other_spawn, other_parent, &other_request, &pc) && other_spawn.calls == 2 &&
+       gh_enemy_ems_lookup(owner, handle) == actor &&
+       gh_enemy_ems_lookup(owner, other_handle) == other_actor);
+ /* Same address with a different payload cannot resume either child. */
+ other_request.yaw_bits ^= 1;
+ CHECK(ems_devil_spawn(&other_spawn, other_parent, &other_request, &pc) == GH_ACTOR_MOTION_BUSY);
+ other_request.yaw_bits ^= 1;
+ CHECK(!ems_devil_spawn(&other_spawn, other_parent, &other_request, &pc) && other_spawn.calls == 2 &&
+       gh_enemy_ems_lookup(owner, handle) == actor &&
+       gh_enemy_ems_lookup(owner, other_handle) == other_actor);
+ const unsigned other_solids = b->solids->unit_count - first_solids;
  gh_enemy_actor_bindings take_bindings=*b;take_bindings.spawn_effect=effects;
  CHECK(!check_registered_transform_player_take(disc,owner,&live,&take_bindings,elf,elf_size));
  const unsigned parts=live.model->parts_allocated,nodes=live.model->script.mesh_count;
@@ -10858,6 +10894,8 @@ static int check_devil_manager_retirement(gh_disc *disc,gh_enemy_ems *owner,cons
  uint8_t *raw=actor->view.bytes;memcpy(raw+0x2f4,&(uint32_t){0x0202},4);memset(raw+0x54a,0,2);
  gh_effect_release_bindings release=effects->storage;
  release.actor_match=gh_effect_create_actor_match;release.context=release.effects;
+ /* The other live child still emits a trail during the first child's fade. */
+ CHECK(!gh_effect_create_bind_trail_pools(release.effects,b->entry.pools));
  CHECK(!release_held_effect(&release,&actor->view,1,2,&pc));
  gh_effects_frame_globals globals={0};gh_game_scene_aux profile={0};uint32_t clock=0;
  CHECK(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size));
@@ -10874,9 +10912,12 @@ static int check_devil_manager_retirement(gh_disc *disc,gh_enemy_ems *owner,cons
  gh_enemy_manager_remove remove={0};int removed;
  gh_actor_motion_status status=gh_enemy_ems_remove_00290770(owner,&remove,handle,voices,&removed,&pc);
  if(status)fprintf(stderr,"Devil remove status%d pc%08X stage%u\n",status,pc,remove.stage);
- CHECK(!status&&removed&&word(init->enemies+0x508)==count&&(word(raw+0x250)&0x80000000u)&&raw[0x614]==1);
- CHECK(!gh_enemy_ems_remove_00290770(owner,&remove,handle,voices,&removed,&pc)&&removed&&word(init->enemies+0x508)==count);
- CHECK(!gh_enemy_ems_live_at(owner,handle,&live)&&live.actor==actor&&live.devil&&live.model->root.bytes==raw);
+ CHECK(!status && removed && word(init->enemies + 0x508) == count + 1 &&
+       (word(raw + 0x250) & 0x80000000u) && raw[0x614] == 1);
+ CHECK(!gh_enemy_ems_remove_00290770(owner, &remove, handle, voices, &removed, &pc) && removed &&
+       word(init->enemies + 0x508) == count + 1);
+ CHECK(!gh_enemy_ems_live_at(owner, handle, &live) && live.actor == actor && live.devil &&
+       live.model->root.bytes == raw && gh_enemy_ems_lookup(owner, other_handle) == other_actor);
  gh_scene_dynamic_owner dynamic={0};CHECK(!gh_scene_dynamic_bind(&dynamic,b->actors,heap));
  gh_object_sound_binding sound={.control=control,.voices=voices};
  enemy_trans_fixture fixture={.enemies=owner,.reject_finalize=1,.bindings={.effects=effects->storage.effects,.dynamic=&dynamic,
@@ -10890,10 +10931,17 @@ static int check_devil_manager_retirement(gh_disc *disc,gh_enemy_ems *owner,cons
  gh_object_step_status moved=gh_object_live_trans_one_0030f650(&step,b->entry.pools,b->entry.work,handle,&erased,&pc);
  if(moved!=GH_OBJSTEP_POOLS||pc!=0x30f7d0)fprintf(stderr,"Devil mode3 status%d pc%08X phase%u retire%u dtor%u\n",moved,pc,step.trans_live_phase,fixture.retirement.stage,fixture.retirement.destructor.stage);
  CHECK(moved==GH_OBJSTEP_POOLS&&pc==0x30f7d0&&!erased&&fixture.invokes==1&&fixture.retirement.stage==6);
- CHECK(!gh_object_live_trans_one_0030f650(&step,b->entry.pools,b->entry.work,handle,&erased,&pc)&&erased&&fixture.invokes==1&&fixture.finalizes==2&&
-   fixture.retirement.stage==7&&b->entry.pools->blocks[0].used_count==before_parts-parts&&b->entry.pools->blocks[1].used_count==before_nodes-nodes&&
-   b->solids->unit_count==solids&&word(init->enemies+0x508)==count);
- CHECK(!gh_enemy_ems_live_at(owner,handle,&live)&&!live.actor&&!gh_scene_dynamic_release(&dynamic));
+ CHECK(!gh_object_live_trans_one_0030f650(&step, b->entry.pools, b->entry.work, handle, &erased, &pc) &&
+       erased && fixture.invokes == 1 && fixture.finalizes == 2 && fixture.retirement.stage == 7 &&
+       b->entry.pools->blocks[0].used_count == before_parts - parts &&
+       b->entry.pools->blocks[1].used_count == before_nodes - nodes &&
+       b->solids->unit_count == solids + other_solids && word(init->enemies + 0x508) == count + 1);
+ CHECK(!gh_enemy_ems_live_at(owner, handle, &live) && !live.actor && !gh_scene_dynamic_release(&dynamic) &&
+       gh_enemy_ems_lookup(owner, other_handle) == other_actor &&
+       !gh_enemy_ems_live_at(owner, other_handle, &other_live) && other_live.actor == other_actor);
+ gh_effect_create_forget_on_owner_destroy(effects->storage.effects);
+ CHECK(!gh_enemy_ems_abort_devil_native(owner, &pc) && !gh_enemy_ems_lookup(owner, other_handle) &&
+       word(init->enemies + 0x508) == count && b->solids->unit_count == solids);
  puts("PASS real EM20 manager-unlinked owner, native Trans mode3, wrong-owner finalize retry and single resource retirement");
  return 0;
 }

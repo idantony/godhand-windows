@@ -206,6 +206,7 @@ struct gh_game_services {
  gh_object_opacity_environment enemy_opacity;
  gh_actor_render_call *enemy_renders;
  gh_actor_render_call devil_render;
+ uint32_t devil_render_handle;
  gh_game_devil_camera devil_camera;
  gh_game_fixed_camera fixed_camera;
  gh_soft_event_start lever_soft_start;gh_soft_event_end lever_soft_end;
@@ -2371,7 +2372,7 @@ static gh_actor_motion_status player_motion_effect(void*p,const gh_title_player_
  gh_game_services*s=p;if(!actor||actor->bytes!=s->title_player.view.bytes)return GH_ACTOR_MOTION_ARGUMENT;
  return release_actor_motion_effect(s,actor,kind,mode,frontier);
 }
-static gh_actor_motion_status west_devil_release_00290770(void *,const gh_enemy_entry *,uint32_t *);
+static gh_actor_motion_status transform_release_00290770(void *,const gh_enemy_entry *,uint32_t *);
 static gh_player_frame_status devil_player_stop_002cbba0(void *,uint32_t,uint32_t *);
 /* 112318/129630 retain the same native sound owner; never synthesize a stop. */
 static gh_player_frame_status player_roulette_stop_sound(void *context,uint32_t handle,uint32_t *frontier)
@@ -2384,7 +2385,7 @@ static gh_player_frame_status player_roulette_stop_sound(void *context,uint32_t 
 }
 
 static gh_actor_motion_status west_devil_player_grab_00129718(void *,const gh_enemy_entry *,unsigned,uint32_t *);
-static gh_actor_motion_status west_devil_drop_item_002923e8(void *,gh_om_box_item_drop *,
+static gh_actor_motion_status transform_drop_item_002923e8(void *,gh_om_box_item_drop *,
  const gh_title_player_view *,uint16_t,uint32_t *);
 
 static gh_actor_motion_status enemy_motion_effect(void*p,const gh_title_player_view*actor,int32_t kind,uint32_t mode,uint32_t*frontier){
@@ -2460,8 +2461,8 @@ gh_game_services_status gh_game_services_enemy_set_all_00294ca0(gh_game_services
    .numeric_policy=GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,.weapon_scroll=&s->r100.collision,.world_light=&s->world_light,.om_factory=&s->om_factory},
   .names_2a2=&s->enemy2a2_nodes,.action_buttons=&s->action_buttons,
   .projectile_factory=&s->om_factory,
-  .devil_item_spawn=west_devil_drop_item_002923e8,.devil_item_context=s,
-  .devil_release=west_devil_release_00290770,.devil_release_context=s,
+  .devil_item_spawn=transform_drop_item_002923e8,.devil_item_context=s,
+  .devil_release=transform_release_00290770,.devil_release_context=s,
   .devil_player_grab=west_devil_player_grab_00129718,.devil_grab_context=s,
   .effects_2ad={.storage=player_effect_storage(s),.work=s->b.work,.random=&s->b.init->random,
     .atan_coeff=s->b.camera_envelope?s->b.camera_envelope->atan_coeff:NULL}};
@@ -18895,52 +18896,28 @@ static gh_object_step_status om_spawn_dropped_item_002923e8(gh_game_services*s,g
  const gh_title_player_view*source,uint16_t kind,int reset_pity,uint32_t*pc)
 {if(!source||!source->alias_f0)return GH_OBJSTEP_ARGUMENT;return om_spawn_positioned_item_002923e8(s,drop,(const float*)source->alias_f0,kind,reset_pity,pc);}
 
-/* 2923E8 and 290770 still have a published model. The mode 3 callbacks
- * below run after unpublication and must accept the same rooms. */
-static int registered_devil_retirement_room(uint16_t room)
+/* Both retained and fading enemies submit the actual 273D30 selection.
+ * Resolve the child while published, before 290770 unlinks the actor. */
+static gh_actor_motion_status transform_drop_item_002923e8(void *context, gh_om_box_item_drop *drop,
+                                                           const gh_title_player_view *source,
+                                                           uint16_t kind, uint32_t *frontier)
 {
- return room==0x102||room==0x105;
-}
-
-static gh_actor_motion_status west_devil_drop_item_002923e8(void *context,gh_om_box_item_drop *drop,
- const gh_title_player_view *source,uint16_t kind,uint32_t *frontier)
-{
- gh_game_services *s=context;
- const uint8_t *p=source?source->bytes:NULL;
- /* The retained R804 child publishes only this actual273D30 item call.
-  * Keep its original selected reward, including the native skill lottery. */
- if (s && drop && frontier && source && s->b.work && s->b.work->room == 0x804) {
-   const gh_actor_model *model = gh_enemy_ems_transform_take_model(s->enemies, source);
-   if (!model || !gh_enemy_r804_child221_selected_drop(model, drop, kind)) {
-     *frontier = 0x2923e8;
-     return GH_ACTOR_MOTION_UNSUPPORTED;
-   }
-   /* R804 may have no placed OM. Like the ordinary enemy-drop service,
-   * bind the real scene factory before its first runtime30FA98 call. */
-   if (!s->om_factory.bound && bind_scene_om_factory(s)) {
-     *frontier = s->frontier ? s->frontier : 0x30fa98;
-     return GH_ACTOR_MOTION_UNSUPPORTED;
-   }
-   const gh_object_step_status status = om_spawn_dropped_item_002923e8(s, drop, source, kind, 1, frontier);
-   return !status                            ? GH_ACTOR_MOTION_OK
-          : status == GH_OBJSTEP_UNSUPPORTED ? GH_ACTOR_MOTION_UNSUPPORTED
-                                             : GH_ACTOR_MOTION_CALLEE;
- }
- if(!s||!drop||!frontier||!p||!source->alias_f0||source->size<0x642||
-    source->original_vtable214!=0x4479c8||!s->b.work||
-    (s->b.work->room!=0x100&&!registered_devil_retirement_room(s->b.work->room))||
-    (registered_devil_retirement_room(s->b.work->room)&&
-     (!gh_enemy_ems_transform_take_model(s->enemies,source)||
-      u32(p+0x2f4)!=0x30202||u32(p+0x560)!=kind||source->size<0x16d8||
-      (u32(p+0x16d4)&0x101002u)!=0x100002u))||
-    (u32(p+0x2fc)>>16)!=0x220||u32(p+0x564)!=0x220||(u32(p+0x640)&0xffffu)!=0xff||
-    p[0x2f4]!=2||p[0x2f5]!=2||(u32(p+0x548)>>16)||kind!=0x3d8){
-  if(frontier)*frontier=0x2923e8;
-  return GH_ACTOR_MOTION_UNSUPPORTED;
- }
- const gh_object_step_status status=om_spawn_dropped_item_002923e8(s,drop,source,kind,1,frontier);
- return !status?GH_ACTOR_MOTION_OK:status==GH_OBJSTEP_UNSUPPORTED?
-    GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;
+  gh_game_services *s = context;
+  if (!s || !drop || !frontier || !source || !source->alias_f0 || !s->b.work)
+    return GH_ACTOR_MOTION_ARGUMENT;
+  const gh_actor_model *model = gh_enemy_ems_transform_take_model(s->enemies, source);
+  if (!model || model->work != s->b.work || !gh_enemy_transform_selected_drop(model, drop, kind)) {
+    *frontier = 0x2923e8;
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+  if (!s->om_factory.bound && bind_scene_om_factory(s)) {
+    *frontier = s->frontier ? s->frontier : 0x30fa98;
+    return GH_ACTOR_MOTION_UNSUPPORTED;
+  }
+  const gh_object_step_status status = om_spawn_dropped_item_002923e8(s, drop, source, kind, 1, frontier);
+  return !status                            ? GH_ACTOR_MOTION_OK
+         : status == GH_OBJSTEP_UNSUPPORTED ? GH_ACTOR_MOTION_UNSUPPORTED
+                                            : GH_ACTOR_MOTION_CALLEE;
 }
 
 static gh_actor_motion_status heavy_offer_item_0028645c(void *context,gh_om_box_item_drop *drop,
@@ -19498,14 +19475,14 @@ static gh_actor_motion_status heavy_release_00290770(void *context,uint32_t hand
  return status;
 }
 
-static gh_actor_motion_status west_devil_release_00290770(void *context,const gh_enemy_entry *entry,
- uint32_t *frontier)
+static gh_actor_motion_status transform_release_00290770(void *context, const gh_enemy_entry *entry,
+                                                         uint32_t *frontier)
 {
  gh_game_services *s=context;
  if(!s||!entry||!frontier||!entry->handle||!s->b.work||entry->b.work!=s->b.work||
-    (s->b.work->room!=0x100&&(!registered_devil_retirement_room(s->b.work->room)||
-     gh_enemy_ems_transform_take_model(s->enemies,&entry->object.view)!=&entry->initialize.model.model))||
-    entry->request.object_kind!=0x220||entry->request.dependency_kind!=0x220)
+    !gh_enemy_transform_fade_state(&entry->request,entry->object.view.bytes,entry->object.view.size)||
+    entry->object.view.bytes[0x2f6]!=3||
+    gh_enemy_ems_transform_take_model(s->enemies,&entry->object.view)!=&entry->initialize.model.model)
   return GH_ACTOR_MOTION_ARGUMENT;
  int removed=0;
  const gh_actor_motion_status status=gh_enemy_ems_remove_00290770(s->enemies,&s->enemy_removal,
@@ -20556,13 +20533,12 @@ static gh_game_services_status destroy_ems_enemy(gh_game_services *s,const gh_ob
    return GH_SERVICES_FRONTIER;
  }
  const gh_enemy_entry *retired=live.devil_entry;
- const int registered_retired=registered_devil_retirement_room(s->b.work->room)&&
-     retired&&!retired->published&&
-     retired->b.work==s->b.work&&retired->handle==q->handle&&retired->transform_owner&&
-     retired->request.entry_number==0xff&&retired->request.object_kind==0x220&&
-     retired->request.dependency_kind==0x220&&live.actor->view.size>=0x16d8&&
-     (u32(raw+0x250)&0x80000000u)&&u32(raw+0x2f4)==0x40202&&!(u32(raw+0x548)>>16)&&
-     (u32(raw+0x16d4)&0x101002u)==0x100002u;
+ const int registered_retired =
+     retired && !retired->published && retired->b.work == s->b.work && retired->handle == q->handle &&
+     retired->transform_owner && &retired->transform_owner->entry == retired &&
+     retired->object.view.bytes == raw &&
+     gh_enemy_transform_fade_state(&retired->request, raw, live.actor->view.size) && raw[0x2f6] == 4 &&
+     (u32(raw + 0x250) & 0x80000000u) && (u32(raw + 0x16d4) & 2u);
  /* The side-door event also removes the living transformed child.
   * Its placement was captured by 2956F0 before the manager unlink. */
  const int street=retired&&retired->b.work==s->b.work&&retired->handle==q->handle&&
@@ -20573,7 +20549,7 @@ static gh_game_services_status destroy_ems_enemy(gh_game_services *s,const gh_ob
  const int devil=live.devil&&live.physical_row==64&&
      live.actor->view.size>=0x642&&live.actor->view.original_vtable214==0x4479c8&&
      (u32(raw+0x2fc)>>16)==0x220&&(u32(raw+0x640)&0xffffu)==0xff&&
-     (street||((s->b.work->room==0x100||registered_retired)&&u32(raw+0x564)==0x220));
+     (street||registered_retired);
  if((live.devil&&!devil)||(!live.devil&&live.physical_row>=64)){
   *frontier=q->original_entry;return GH_SERVICES_FRONTIER;
  }
@@ -20641,8 +20617,13 @@ gh_game_services_status gh_game_services_trans_erase(gh_game_services *s,const g
  gh_actor_motion_status status=gh_enemy_ems_finish_detached_mode3(s->enemies,&s->enemy_retirement,
   q->handle,owner,frontier);
  if(status)return enemy_retire_status(status,0x30f7d0,frontier);
- if(s->retiring_enemy_devil)s->devil_render=(gh_actor_render_call){0};
- else if(s->enemy_renders)s->enemy_renders[2*s->retiring_enemy_row]=(gh_actor_render_call){0};
+ if (s->retiring_enemy_devil) {
+   if (s->devil_render_handle == q->handle) {
+     s->devil_render = (gh_actor_render_call){0};
+     s->devil_render_handle = 0;
+   }
+ } else if (s->enemy_renders)
+   s->enemy_renders[2 * s->retiring_enemy_row] = (gh_actor_render_call){0};
  s->enemy_retirement=(gh_enemy_full_retirement){0};
  s->retiring_enemy_actor=NULL;s->retiring_enemy_devil=0;
  *handled=1;
@@ -21102,17 +21083,17 @@ gh_game_services_status gh_game_services_trans_actor(gh_game_services*s,const gh
   * a generic inference from removed guest-pointer words. */
  gh_actor_model_status auxiliary=gh_actor_model_aux_bind_constructor_empty_001495a0(model);
  if(auxiliary){*f=0x31a600;return auxiliary==GH_ACTOR_MODEL_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET;}
- /* An enemy can retain a loose/broken weapon while its replacement is
-  * already registered. Both resolve to physical_row+weapon, but own
-  * different models. Reuse that scratch slot only after the preceding
-  * original Trans completed, never during a suspended draw. */
- if (enemy.held_weapon && call->bound && call->model != model) {
+ /* Loose weapons and replacement weapons share a physical slot.
+  * Dynamic children share the draw cursor too. Never reset it while the
+  * previous owner's Trans is suspended. */
+ if ((enemy.held_weapon || enemy.devil) && call->bound && call->model != model) {
    if (!call->trans.complete || gh_actor_render_next_call(call)) {
      *f = 0x14a3e8;
      return GH_SERVICES_BUSY;
    }
    *call = (gh_actor_render_call){0};
  }
+ if (enemy.devil) s->devil_render_handle = q->handle;
  if(call->trans.complete&&gh_actor_render_next_call(call)){*f=0x14a3e8;return GH_SERVICES_BUSY;}
  gh_actor_render_bindings b={.work=work,.camera=provider->camera?provider->camera:&s->camera,.light=&s->world_light,.depth_shift=provider->depth_shift,
   .elf=s->b.boot_elf,.elf_bytes=s->b.boot_elf_bytes,.shadow=shadow,.actors=&s->scene_tables,

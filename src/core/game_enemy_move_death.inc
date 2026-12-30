@@ -1302,17 +1302,23 @@ static int r804_child221_retained_death(const gh_enemy202_move *s, const uint8_t
   return (bound_recovery_row(s, 0x1d68) && m->motion.frames == 60) ||
          (bound_recovery_row(s, 0x1d70) && m->motion.frames == 75);
 }
-int gh_enemy_r804_child221_selected_drop(const gh_actor_model *model, const gh_om_box_item_drop *drop,
-                                         uint16_t kind)
+/* 273D30 has already made the lottery decision. Authenticate the exact
+ * suspended request instead of predicting an item from the room. */
+int gh_enemy_transform_selected_drop(const gh_actor_model *model, const gh_om_box_item_drop *drop,
+                                     uint16_t kind)
 {
   const gh_enemy_entry *e = model ? model->enemy_entry : NULL;
   const gh_enemy202_move *s = e ? e->reaction_move : NULL;
-  return s && drop && s->runtime.entry == e && s->runtime.motion == model->motion_owner &&
-         model == &e->initialize.model.model && r804_child221_retained_death(s, model->root.bytes) &&
-         s->dispatch_pc == 0x25e600 && s->pending_ai_pc == 0x25f1f0 && s->death_phase == 1 &&
-         model->root.bytes[0x2f6] == 5 && s->death_fade_phase == DEATH_DROP_AUTHORED &&
-         drop == &s->death_drop && kind == s->death_item && word(model->root.bytes + 0x560) == kind &&
-         (word(model->root.bytes + 0x16d4) & 2u) && (!drop->selected_kind || drop->selected_kind == kind);
+  const uint8_t *p = model ? model->root.bytes : NULL;
+  if (!s || !p || s->runtime.entry != e || s->runtime.motion != model->motion_owner ||
+      model != &e->initialize.model.model || p != e->object.view.bytes || model->root.size < 0x17d0 ||
+      s->dispatch_pc != 0x25e600 || s->pending_ai_pc != 0x25f1f0 || s->death_phase != 1 ||
+      s->death_fade_phase != DEATH_DROP_AUTHORED || drop != &s->death_drop || kind != s->death_item ||
+      word(p + 0x560) != kind || !(word(p + 0x16d4) & 2u) ||
+      (drop->selected_kind && drop->selected_kind != kind))
+    return 0;
+  return (p[0x2f6] == 3 && registered_transform_fade(s, p)) ||
+         (p[0x2f6] == 5 && r804_child221_retained_death(s, p));
 }
 
 static gh_actor_motion_status devil_death_reward_00273d30(gh_enemy202_move *s,uint8_t *p)
@@ -1365,14 +1371,12 @@ static gh_actor_motion_status devil_death_reward_00273d30(gh_enemy202_move *s,ui
     if(s->death_fade_phase==DEATH_DROP_AUTHORED){
         if(!s->devil_item_spawn)return stop(s,0x2923e8,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t pc=0;
-        const int retained_child = r804_child221_retained_death(s, p);
-        if (retained_child && entry->reaction_move)
+        if (entry->reaction_move)
           return stop(s, 0x2923e8, GH_ACTOR_MOTION_BUSY);
-        if (retained_child)
-          s->runtime.entry->reaction_move = s;
+        s->runtime.entry->reaction_move = s;
         const gh_actor_motion_status status=s->devil_item_spawn(s->devil_item_context,
             &s->death_drop,&entry->object.view,s->death_item,&pc);
-        if (retained_child) s->runtime.entry->reaction_move = NULL;
+        s->runtime.entry->reaction_move = NULL;
         if(status)return stop(s,pc?pc:0x2923e8,status);
         s->death_fade_phase=DEATH_DROP_COMPLETE;
     }
@@ -2039,14 +2043,11 @@ static gh_actor_motion_status transform_death_0025fa18(gh_enemy202_move *s, uint
     }
     uint32_t pc=0;
     if (s->death_phase >= 2 && s->death_phase <= 4) {
-      int selected;
-      const gh_actor_motion_status status = transform_0025fe30(s, p, 0x400000, 1, &selected);
+      const gh_actor_motion_status status = finish_transform_call(s, p, TRANSFORM_FORCED, NULL);
       if (status) {
         s->death_phase = (uint8_t)(2 + s->transform_submit_stage);
         return status;
       }
-      s->pending_transform_resource = 0;
-      s->transform_submit_stage = 0;
       s->death_phase = 5;
     }
     if(s->death_phase==5){
@@ -2680,23 +2681,15 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         s->death_phase=3;
     }
     if(s->death_phase==3){
-      if (s->pending_transform_resource ||
-          (!(word(p + 0x1644) & 0x800000u) &&
-           ((word(p + 0x16d4) & 0x1000000u) || (word(p + 0x16d0) & 0x200u) ||
-            entry->b.init->enemies[0x53e]))) {
+      if ((s->pending_transform_resource || !(word(p + 0x1644) & 0x800000u)) &&
+          transform_has_work(s, p)) {
         if ((!registered_default_death_owner(s, p) && !r400_death_owner(s, p) &&
              !registered_native_death_transform(s, p)) ||
             !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model))
           return stop(s, 0x25fe30, GH_ACTOR_MOTION_UNSUPPORTED);
-        int selected;
-        gh_actor_motion_status status = registered_transform(s, p, 0, &selected);
+        const gh_actor_motion_status status = finish_transform_call(s, p, TRANSFORM_STANDING_DEATH, NULL);
         if (status)
           return status;
-        /* 25EB70 repeats the Take disable after a successful transform. */
-        if (selected && (status = disable_transform_take(s)) != GH_ACTOR_MOTION_OK)
-          return status;
-        s->pending_transform_resource = 0;
-        s->transform_submit_stage = 0;
       }
         s->death_phase=4;
     }

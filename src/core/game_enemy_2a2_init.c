@@ -19,13 +19,6 @@ static void put(uint8_t *bytes, uint32_t value)
     memcpy(bytes,&value,sizeof(value));
 }
 
-static int same_request(const gh_enemy_request *a,const gh_enemy_request *b)
-{
-    return a->object_kind==b->object_kind && !memcmp(a->position_xyz,b->position_xyz,12) &&
-        a->yaw_bits==b->yaw_bits && a->flags==b->flags && a->dependency_kind==b->dependency_kind &&
-        a->dependency_flags==b->dependency_flags && a->appearance==b->appearance &&
-        a->entry_number==b->entry_number;
-}
 
 static int same_bindings(const gh_enemy2a2_init_bindings *a,const gh_enemy2a2_init_bindings *b)
 {
@@ -66,7 +59,7 @@ gh_actor_model_status gh_enemy2a2_initialize_prefix_00284af8(gh_enemy2a2_init *s
     if (resource->kind!=kind || !resource->bytes || !resource->file_extent_known ||
         resource->file_extent>resource->size) return GH_ACTOR_MODEL_ARGUMENT;
     if (s->stage && (s->root!=root || (s->model.model.bound && s->model.model.root.bytes!=bytes) ||
-        !same_request(&s->request,request) || s->argument!=argument ||
+        !gh_enemy_request_equal(&s->request,request) || s->argument!=argument ||
         s->resource.bytes!=resource->bytes || s->resource.file_extent!=resource->file_extent ||
         !same_bindings(&s->bindings,bindings))) return GH_ACTOR_MODEL_BUSY;
 

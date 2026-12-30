@@ -15,7 +15,6 @@ static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);retur
 static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
 static void half(uint8_t*p,size_t o,uint16_t v){memcpy(p+o,&v,2);}
 static gh_actor_model_status fail(gh_enemy_entry*s,uint32_t pc){s->frontier=pc;return GH_ACTOR_MODEL_UNSUPPORTED;}
-static int same_request(const gh_enemy_request*a,const gh_enemy_request*b){return a->object_kind==b->object_kind&&!memcmp(a->position_xyz,b->position_xyz,12)&&a->yaw_bits==b->yaw_bits&&a->flags==b->flags&&a->dependency_kind==b->dependency_kind&&a->dependency_flags==b->dependency_flags&&a->appearance==b->appearance&&a->entry_number==b->entry_number;}
 /* 290770 detaches the manager slot. A marked actor's existing objects
  * and effects keep their room registration until 30F8B0. */
 static int manager_slot_matches(const gh_enemy_entry *entry,int unlinked)
@@ -95,7 +94,7 @@ int gh_enemy_entry_matches_spawn(const gh_enemy_entry *e, const gh_boot_work *wo
 {
   return e && work && init && e->b.work == work && e->b.init == init &&
          e->entry_room == (uint16_t)work->room && e->initialize.root == &e->object.view &&
-         same_request(&e->request, &e->initialize.request) &&
+         gh_enemy_request_equal(&e->request, &e->initialize.request) &&
          gh_enemy_entry_model_is_registered(&e->initialize.model.model);
 }
 
@@ -921,7 +920,7 @@ static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry
       s->b.work != b->work || s->b.room_objects != b->room_objects ||
       s->b.global_objects != b->global_objects || s->manager_kind != kind || s->argument != argument ||
       s->b.room_heap != b->room_heap || s->b.packet_heap != b->packet_heap ||
-      s->b.factory_serial != b->factory_serial || !same_request(&s->request, r)))
+      s->b.factory_serial != b->factory_serial || !gh_enemy_request_equal(&s->request, r)))
    return GH_ACTOR_MODEL_BUSY;
  if (!s->stage) {
    int slot;
@@ -1053,7 +1052,7 @@ int gh_enemy_entry_em20_variant_matches(const gh_enemy_entry *e, const uint8_t *
   return e && e->b.work && p && e->object.view.bytes == p && e->object.view.size >= 0x1648 &&
          (e->request.dependency_kind == 0x221 || e->request.dependency_kind == 0x222) &&
          e->transform_owner && e->transform_owner->bound && &e->transform_owner->entry == e &&
-         same_request(&e->transform_owner->request, &e->request) &&
+         gh_enemy_request_equal(&e->transform_owner->request, &e->request) &&
          gh_enemy220_transform_request(&e->request, e->b.work->room) &&
          word(p, 0x564) == e->request.dependency_kind && word(p, 0x1644) == e->request.flags &&
          (word(p, 0x640) & 0xffffu) == 0xff;
@@ -1069,7 +1068,7 @@ int gh_enemy_entry_r101_standing_survivor(const gh_enemy_entry *e, const uint8_t
          e->object.view.size >= 0x1650 && e->request.dependency_kind == 0x220 && !e->request.flags &&
          gh_enemy220_transform_request(&e->request, e->b.work->room) && e->transform_owner &&
          e->transform_owner->bound && !e->transform_owner->original_null &&
-         &e->transform_owner->entry == e && same_request(&e->transform_owner->request, &e->request) &&
+         &e->transform_owner->entry == e && gh_enemy_request_equal(&e->transform_owner->request, &e->request) &&
          word(p, 0x564) == 0x220 && !word(p, 0x1644) && (word(p, 0x640) & 0xffffu) == 0xff &&
          (int16_t)(word(p, 0x548) >> 16) > 0;
 }
@@ -1105,7 +1104,7 @@ gh_actor_model_status gh_enemy_devil_entry_002905d0(gh_enemy_devil_entry *call,
  gh_enemy_entry *child=&call->entry;
  if(call->bound){
   if(call->parent!=parent||call->parent_pools!=b->pools||call->parent_init!=b->init||
-     call->parent_work!=b->work||!same_request(&call->request,r))return GH_ACTOR_MODEL_BUSY;
+     call->parent_work!=b->work||!gh_enemy_request_equal(&call->request,r))return GH_ACTOR_MODEL_BUSY;
   /* A completed original NULL is not a new invocation or a parent query. */
   if(call->original_null)return GH_ACTOR_MODEL_OK;
  }else{
