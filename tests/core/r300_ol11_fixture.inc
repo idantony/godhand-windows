@@ -116,6 +116,14 @@ static gh_actor_motion_status prop_break_sound(void *opaque, const gh_motion_sou
 {
   prop_break_probe *p = opaque;
   ++p->sounds;
+  const gh_motion_sound_request copy = *r;
+  C(gh_om_prop_break_model(p->model) && gh_om_prop_break_sound_request(p->model, r));
+  C(!gh_om_prop_break_sound_request(p->model, &copy) &&
+    !gh_om_prop_break_sound_request(p->model, &p->sounds));
+  ++p->object->resource.source.generation;
+  C(!gh_om_prop_break_sound_request(p->model, r));
+  --p->object->resource.source.generation;
+  C(gh_om_prop_break_sound_request(p->model, r));
   C(p->call && p->call->complete && r->model == p->model && r->actor == &p->object->view && r->bank == 2 &&
     r->program == (int16_t)p->program && !r->other_actor && !r->part && !r->argument7 && !r->argument8 &&
     !r->sequence_owner && !r->sequence_record_index && !r->sequence_surface);
@@ -166,6 +174,7 @@ static void check_prop_break_prefix(gh_om_factory *factory, gh_om_object *o,
           GH_OBJSTEP_UNSUPPORTED &&
       pc == 0x2cba48 && !frame.complete && probe.effects == 3 && probe.sounds == retry + 1 &&
       w(o->view.bytes + 0x2f4) == 2 && !memcmp(&before, &runtime->init->random, sizeof(before)));
+  C(!gh_om_prop_break_sound_request(model,&frame.break_sound));
   memcpy(o->view.bytes, saved, o->view.size);
   free(saved);
 }
@@ -266,7 +275,9 @@ static void check_stage3_ol11_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
  C(!pools.vectors[0].count&&!pools.vectors[3].count&&!gh_om_factory_release_retired(&factory)&&!gh_collision_scroll_mutation_release(&scroll)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables));
  C(!gh_game_object_pool_release_001fdfa8(hitstate,&frontier)&&!gh_collision_pairs_release(&pairs));free(hitstate);gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(file);free(raw);
- printf("PASS R%03X actual%u OL11:13records/realBbox,2shape retries,3coldMove/object,6owner refusals/object,4unrecoveredstate refusals/missingactiveenv resume/fullmode3/zeroheap\n",room_id,count);
+ printf(
+     "PASS R%03X actual%u OL11:13records/realBbox,2shape retries,3coldMove/object,6owner refusals/object,hit timer, suspended effect/sound, missing removal provider, active environment resume/fullmode3/zeroheap\n",
+     room_id, count);
 }
 
 static void check_stage3_ol11(gh_disc *disc,const uint8_t *elf,size_t elf_size)

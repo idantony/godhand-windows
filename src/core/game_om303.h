@@ -4,7 +4,15 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-typedef struct {gh_om_init_state common;gh_hitarea_object sphere_unit;uint8_t *segments;uint32_t stage,frontier;uint8_t sphere_created;} gh_om303_state;
+typedef struct {
+  gh_om_init_state common;
+  gh_hitarea_object sphere_unit;
+  uint8_t *segments;
+  uint32_t stage, frontier;
+  uint8_t sphere_created;
+  /* This borrowed pointer is valid only on the synchronous break sound call. */
+  const struct gh_om_frame_state *issuing_break_sound;
+} gh_om303_state;
 /* Actual313BB0 zeros9E0 before1879C8. This constructor itself preserves all
  * fields notwritten by originalchain; factoryowns itsrealzeroallocation. */
 gh_scene_placement_status gh_om303_construct_001879c8(void *,size_t,gh_title_player_view *);

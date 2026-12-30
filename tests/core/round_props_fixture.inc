@@ -1,5 +1,6 @@
 /* Actual OL10/19/1A/1F/2E placements, including all eight R703 drums. */
 #include "frame_state.h"
+#include "round_prop_break_voice_fixture.inc"
 /* OL1A deliberately combines layer switching with the .4 upward profile.
  * Use the last original placement immediately before physical retirement. */
 static gh_actor_motion_status prop_split_sound(void *opaque, const gh_motion_sound_request *r,
@@ -95,7 +96,7 @@ static void check_ol1a_split(gh_om_factory *factory, gh_om_object *o, const gh_o
   runtime->init->random = before;
 }
 
-static void check_round_props_room(gh_disc *disc,const uint8_t *elf,size_t elf_size,unsigned room_id,unsigned kind,unsigned expected)
+static void check_round_props_room(gh_disc *disc,const uint8_t *elf,size_t elf_size,unsigned room_id,unsigned kind,unsigned expected,int device)
 {
  char path[32];snprintf(path,sizeof(path),"st%u/r%03x.dat",room_id>>8,room_id);
  size_t rn;uint8_t *raw=load(disc,path,&rn);gh_bundle room;gh_bundle_entry oms;
@@ -196,6 +197,12 @@ static void check_round_props_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
    C(!moved&&frame.complete&&frame.phase==8&&!memcmp(&before,&hitstate->random,sizeof(before)));
   }
  }
+ if (device && kind == 0x419 && room_id == 0x302) {
+   gh_om_object *last = factory.objects + count - 1;
+   const gh_object_move_request sound = {
+       .handle = last->handle, .original_entry = 0x179220, .actor = last->view};
+   check_round_prop_live_voice(disc, &factory, last, &sound, &work, &runtime, &env);
+ }
  if (kind == 0x41a) {
    gh_om_object *last = factory.objects + count - 1;
    const gh_object_move_request split = {
@@ -210,8 +217,19 @@ static void check_round_props_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
  C(!pools.vectors[0].count&&!pools.vectors[3].count&&!gh_om_factory_release_retired(&factory)&&!gh_collision_scroll_mutation_release(&scroll)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables));
  C(!gh_game_object_pool_release_001fdfa8(hitstate,&frontier)&&!gh_collision_pairs_release(&pairs));free(hitstate);gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(file);free(raw);
- printf("PASS R%03X actual%u OL%X:originalrecords/realBshape/layers,2shape retries,3coldMove/object,6owner refusals/object,4unrecoveredstate refusals/missingactiveenv resume/fullmode3/zeroheap\n",room_id,count,kind&255);
+ printf(
+     "PASS R%03X actual%u OL%X:originalrecords/realBshape/layers,2shape retries,3coldMove/object,6owner refusals/object,sharedbreak-prefix/state3sound+physics refusals/missingactiveenv resume/fullmode3/zeroheap\n",
+     room_id, count, kind & 255);
 }
 
-static void check_round_props(gh_disc *disc,const uint8_t *elf,size_t elf_size)
-{check_round_props_room(disc,elf,elf_size,0x703,0x42e,8);check_round_props_room(disc,elf,elf_size,0x506,0x41f,12);check_round_props_room(disc,elf,elf_size,0x406,0x410,8);check_round_props_room(disc,elf,elf_size,0x800,0x410,6);check_round_props_room(disc,elf,elf_size,0x302,0x419,5);check_round_props_room(disc,elf,elf_size,0x305,0x419,3);check_round_props_room(disc,elf,elf_size,0x302,0x41a,3);check_round_props_room(disc,elf,elf_size,0x305,0x41a,2);}
+static void check_round_props(gh_disc *disc, const uint8_t *elf, size_t elf_size, int device)
+{
+  check_round_props_room(disc, elf, elf_size, 0x703, 0x42e, 8, device);
+  check_round_props_room(disc, elf, elf_size, 0x506, 0x41f, 12, device);
+  check_round_props_room(disc, elf, elf_size, 0x406, 0x410, 8, device);
+  check_round_props_room(disc, elf, elf_size, 0x800, 0x410, 6, device);
+  check_round_props_room(disc, elf, elf_size, 0x302, 0x419, 5, device);
+  check_round_props_room(disc, elf, elf_size, 0x305, 0x419, 3, device);
+  check_round_props_room(disc, elf, elf_size, 0x302, 0x41a, 3, device);
+  check_round_props_room(disc, elf, elf_size, 0x305, 0x41a, 2, device);
+}

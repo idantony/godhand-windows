@@ -12,7 +12,11 @@ static void om33f_cue_put(uint8_t *p, uint32_t v)
   memcpy(p, &v, 4);
 }
 typedef struct {
-  unsigned probes, draws, pause;
+  unsigned probes, draws, pause, effects, calls;
+  gh_se_voice_engine *voices;
+  gh_om_object *object;
+  gh_voice_status status;
+  uint32_t handle;
   uint32_t gain;
 } om33f_cue_env;
 static gh_voice_status om33f_cue_probe(void *raw, const float position[4], int update,
@@ -41,6 +45,31 @@ static gh_voice_status om33f_cue_draw(void *raw, uint32_t *word, uint32_t *pc)
   *pc = 0;
   return GH_VOICE_OK;
 }
+static gh_object_step_status om33f_break_effect(void *raw, const gh_actor_model *model,
+                                                const uint32_t position[3], uint32_t yaw, uint32_t *pc)
+{
+  om33f_cue_env *env = raw;
+  C(model == &env->object->initialization->model && !yaw && !memcmp(position, model->root.alias_f0, 12));
+  ++env->effects;
+  *pc = 0;
+  return GH_OBJSTEP_OK;
+}
+
+static gh_actor_motion_status om33f_break_sound(void *raw, const gh_motion_sound_request *r,
+                                                uint32_t *handle, uint32_t *pc)
+{
+  om33f_cue_env *env = raw;
+  ++env->calls;
+  C(gh_om_prop_break_sound_request(r->model, r) && r->bank == 2 && !r->program);
+  env->status = gh_se_voice_request_attached(env->voices, env->object, r, r->model, -1, r->bank, r->program,
+                                             0, 0, om33f_cue_probe, env, om33f_cue_draw, env, handle);
+  env->handle = *handle;
+  /* Stop after the real voice call. This test borrows the live scene and
+   * must leave its mesh and random state untouched for the fade check. */
+  *pc = 0x2cba48;
+  return GH_ACTOR_MOTION_UNSUPPORTED;
+}
+
 static void check_om33f_r203_break_audio(gh_disc *disc, gh_actor_model *model)
 {
   C(model && model->work && model->work->room == 0x203);
@@ -118,24 +147,47 @@ static void check_om33f_r203_break_audio(gh_disc *disc, gh_actor_model *model)
     C(!gh_se_mix_boot_defaults_002c9e78(&mix, 0, GH_SE_DSP_NATIVE_LINEAR_REFERENCE) &&
       !gh_se_voice_create(registry, output, &mix, &voices) &&
       !gh_se_voice_bind_pitch_reference(voices, disc));
-    om33f_cue_env env = {.gain = 0x3f800000};
+    om33f_cue_env env = {.gain = 0x3f800000, .voices = voices, .object = object};
+    gh_om_frame_state frame = {.phase = 2, .opacity_complete = 1};
+    const gh_object_move_request request = {
+        .handle = object->handle, .actor = object->view, .original_entry = 0x19f378};
+    const float rate = 1;
+    gh_game_collision_solids solids = {0};
+    const gh_om_frame_runtime runtime = {.init = object->initialization->bindings->init,
+                                         .canonical_rate = &rate,
+                                         .solids = &solids,
+                                         .context = &env,
+                                         .break_effect = om33f_break_effect,
+                                         .break_sound = om33f_break_sound};
+    uint32_t pc = 0;
+    if (variant >= 8)
+      C(!gh_om_frame_bind_runtime(&frame, &runtime));
     uint32_t handle = 0;
     int key = 0;
     if (variant == 3)
       object->resource.source.generation++;
     if (variant == 10) {
       env.pause = 1;
-      C(gh_se_voice_request_attached(voices, object, &key, model, -1, 2, 0, 0, 0, om33f_cue_probe, &env,
-                                     om33f_cue_draw, &env, &handle) == GH_VOICE_UNSUPPORTED &&
-        !handle && env.probes == 1 && !env.draws);
+      C(gh_om_frame_move(&frame,factory,&request,model->work,GH_STATIC_BINARY32_REFERENCE,&pc)==
+        GH_OBJSTEP_UNSUPPORTED && pc==0x2cba48 && env.status==GH_VOICE_UNSUPPORTED &&
+        !env.handle && env.probes==1 && !env.draws && env.effects==1 && env.calls==1);
       env.pause = 0;
       gh_audio_token prior = token;
       C(!gh_audio_commit_room_se(registry, 0x203, ses, (size_t)file.size, disc, &token) &&
         !gh_audio_token_complete(registry, prior) && gh_audio_token_complete(registry, token));
     }
-    const gh_voice_status result =
-        gh_se_voice_request_attached(voices, object, &key, model, variant == 4 ? 0 : -1, 2, 0, 0, 0,
-                                     om33f_cue_probe, &env, om33f_cue_draw, &env, &handle);
+    gh_voice_status result;
+    if (variant >= 8) {
+      C(gh_om_frame_move(&frame, factory, &request, model->work, GH_STATIC_BINARY32_REFERENCE, &pc) ==
+            GH_OBJSTEP_UNSUPPORTED &&
+        pc == 0x2cba48 && env.effects == 1 && env.calls == (variant == 10 ? 2u : 1u));
+      C(!gh_om_prop_break_sound_request(model, &frame.break_sound));
+      result = env.status;
+      handle = env.handle;
+    } else {
+      result = gh_se_voice_request_attached(voices, object, &key, model, variant == 4 ? 0 : -1, 2, 0, 0, 0,
+                                            om33f_cue_probe, &env, om33f_cue_draw, &env, &handle);
+    }
     object->resource = resource;
     if (variant && variant != 9) {
       C(result != GH_VOICE_OK && !handle && !env.draws);

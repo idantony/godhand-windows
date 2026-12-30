@@ -2137,9 +2137,14 @@ static gh_object_step_status start_prop_break(gh_om_frame_state *s, const prop_m
   if (s->special_phase == 1) {
     if (!s->runtime.break_sound)
       return fail(s, 0x2cba48, f, GH_OBJSTEP_UNSUPPORTED);
+    gh_om303_state *owner = (gh_om303_state *)object->initialization;
+    if (owner->issuing_break_sound)
+      return fail(s, 0x2cba48, f, GH_OBJSTEP_ARGUMENT);
     uint32_t handle = 0;
+    owner->issuing_break_sound = s;
     const gh_actor_motion_status status =
         s->runtime.break_sound(s->runtime.context, &s->break_sound, &handle, &pc);
+    owner->issuing_break_sound = NULL;
     if (status)
       return fail(s, pc ? pc : 0x2cba48, f,
                   status == GH_ACTOR_MOTION_UNSUPPORTED ? GH_OBJSTEP_UNSUPPORTED : GH_OBJSTEP_CALLEE);
@@ -2707,6 +2712,37 @@ static int prop_owner_live(const gh_om_frame_state *s,const prop_methods *prop,c
   const uintptr_t data = (uintptr_t)o->resource.bytes, script = (uintptr_t)m->script.bytes;
   return script >= data && m->script.size <= o->resource.file_extent &&
          script - data <= o->resource.file_extent - m->script.size;
+}
+
+int gh_om_prop_break_model(const gh_actor_model *model)
+{
+  return model && model->root.bytes && model->root.size >= 0x300 &&
+         prop_methods_for(half(model->root.bytes + 0x2fe)) != NULL;
+}
+
+int gh_om_prop_break_sound_request(const gh_actor_model *model, const void *key)
+{
+  if (!key || !gh_om_prop_break_model(model))
+    return 0;
+  const gh_om_factory *factory = NULL;
+  const gh_om_object *o = gh_om_registered_model_owner(model, &factory);
+  if (!o || !o->initialization || &o->initialization->model != model)
+    return 0;
+  const prop_methods *prop = prop_methods_for(o->source.type);
+  if (!prop || prop->kind != half(model->root.bytes + 0x2fe))
+    return 0;
+  const gh_om303_state *owner = (const gh_om303_state *)o->initialization;
+  const gh_om_frame_state *frame = owner->issuing_break_sound;
+  if (!frame || key != &frame->break_sound || frame->object != o || frame->factory != factory ||
+      frame->handle != o->handle || !frame->bound || !frame->runtime_bound || frame->complete ||
+      frame->phase != 2 || frame->special_phase != 1 || model->root.bytes[0x2f4] != 2 ||
+      model->root.bytes[0x2f5] || !prop_owner_live(frame, prop, model->work))
+    return 0;
+  const gh_motion_sound_request *call = &frame->break_sound;
+  return call->model == model && call->actor == &o->view && !call->other_actor && !call->part &&
+         call->bank == 2 && call->program == prop->program && !call->argument7 && !call->argument8 &&
+         !call->sequence_owner && !call->sequence_record_index && !call->sequence_surface &&
+         !memcmp(call->sequence_record, (const uint8_t[12]){0}, 12);
 }
 
 /* These placed objects share the 1B7908 room ledger. Other boxes use

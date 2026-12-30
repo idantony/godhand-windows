@@ -98,7 +98,9 @@ static void check_stage3_ol12_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
  C(!pools.vectors[0].count&&!pools.vectors[3].count&&!gh_om_factory_release_retired(&factory)&&!gh_collision_scroll_mutation_release(&scroll)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables));
  C(!gh_game_object_pool_release_001fdfa8(hitstate,&frontier)&&!gh_collision_pairs_release(&pairs));free(hitstate);gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(file);free(raw);
- printf("PASS R%03X actual%u OL%X:19records/twoB+inactiveA/boneMatrices/layers,2shape retries,3coldMove/object,6owner refusals/object,4unrecoveredstate refusals/fullmode3/zeroheap\n",room_id,count,kind&255);
+ printf(
+     "PASS R%03X actual%u OL%X:19records/twoB+inactiveA/boneMatrices/layers,2shape retries,3coldMove/object,6owner refusals/object,hit timer, unsupported break and removal/fullmode3/zeroheap\n",
+     room_id, count, kind & 255);
 }
 
 static void check_stage3_ol12(gh_disc *disc,const uint8_t *elf,size_t elf_size)

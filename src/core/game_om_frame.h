@@ -116,6 +116,10 @@ gh_object_step_status gh_om_frame_next_call(gh_om_frame_state *);
  * raw25C pointers or copy another actor/model. Output unchanged on failure. */
 gh_object_step_status gh_om_frame_model_at(const gh_om_frame_state *,gh_actor_model **out);
 /* Borrow without requiring or executing original Move. */
+/* The family check classifies the root. Only the request check authenticates
+ * the current owner and exact call, including its original bank/program. */
+int gh_om_prop_break_model(const gh_actor_model *);
+int gh_om_prop_break_sound_request(const gh_actor_model *, const void *key);
 int gh_om3b0_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_om35e_sound_request(const gh_actor_model *,const gh_motion_sound_request *);
 int gh_om35e_origin_request(const gh_actor_model *,int program);

@@ -133,6 +133,7 @@ typedef struct {
 
 struct voice {
  gh_audio_token room_token;
+ uint8_t registered_prop_break;gh_object_view prop_break_resource;
  uint16_t room_origin;
 #ifdef GH_NATIVE_STARTUP_QA
  uint8_t qa_finite_stage,qa_origin_present,qa_origin_resolved,qa_origin_bank,qa_origin_flags;
@@ -274,6 +275,7 @@ struct voice {
  uint8_t mono_start_level;uint16_t spatial_gain;
  gh_audio_reverb_selection wet_selection;uint8_t wet_selection_known;};
 static int long_grab_death_source_live(const struct voice *);
+static int registered_prop_break_live(const struct voice *);
 static int registered_transform_step_live(const struct voice *);
 typedef struct {
  gh_disc *disc;
@@ -10229,6 +10231,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  if(card&&!r007_card_voice(candidate,descriptor.data))return PCM_UNSUPPORTED();
  const int door=scene_door_open_profile(candidate);
  const unsigned prop_break_room=room_prop_break_profile(candidate);
+ if(candidate->registered_prop_break&&!prop_break_room)return PCM_UNSUPPORTED();
  const int om_rocker=om_rocker_profile(candidate,bank,program,p,NULL);
  const int om410_cue=om_rocker&&bank==2&&
     ((program==15&&gh_om410_r801_break_factory(candidate->model))||
@@ -10238,9 +10241,12 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  if(item_drop&&(w(descriptor.data)!=(program==0xfc?0x8a7c0u:program==0xfb?0xc48d0u:0x7ad70u)||w(descriptor.data+4)!=16000||
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  if (prop_break_room) {
-   const int from_scene = candidate->room_token.owner && h(p + 6) == 0x217 && w(p + 8) == 0x254 &&
-                          h(p + 26) == 128 &&
-                          !memcmp(p, candidate->descriptor, sizeof(candidate->descriptor));
+   /* A registered break already matched the live bank, including its
+    * original pitch range. Unbound assets keep the existing slot checks. */
+   const int from_scene =
+       candidate->registered_prop_break ||
+       (candidate->room_token.owner && h(p + 6) == 0x217 && w(p + 8) == 0x254 && h(p + 26) == 128 &&
+        !memcmp(p, candidate->descriptor, sizeof(candidate->descriptor)));
    if ((!from_scene && w(descriptor.data) != unbound_prop_sample(candidate, prop_break_room)) ||
        /* Only the catapult's1A layout is20k, not every R200 prop. */
        w(descriptor.data + 4) != (h(p + 6) == 0x217 && w(p + 8) == 0x250u &&
@@ -10596,7 +10602,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  /* OL0E's 2:2E is a positioned flags05 cue like the other break sounds.
   * om_rocker has already proved the owned request and sample. */
  /* Unlike the earlier door sounds, R301.SES local84 has flags1C zero. */
- if (card || (door && program >= 0x82 && program <= 0x84) ||
+ if (candidate->registered_prop_break || card || (door && program >= 0x82 && program <= 0x84) ||
      (om_rocker && candidate->registered_ol0e_break) || rock_cue || slide_cue || shutter_cue || press_cue ||
      finite_sequence || roulette_windup || centered_motion || finish_voice || heat_aura || boosted_impact ||
      impact_voice || reaction_voice || ema2_voice || ema2_timer_voice || timed_voice || footstep ||
@@ -12791,6 +12797,7 @@ gh_voice_status gh_se_voice_update_ts_002cbf48(gh_se_voice_engine *s,uint32_t ha
 static int source_inside(const uint8_t*base,size_t bytes,const uint8_t*ptr,size_t n){return base&&ptr&&(uintptr_t)ptr>=(uintptr_t)base&&(uintptr_t)ptr-(uintptr_t)base<=bytes&&n<=bytes-((uintptr_t)ptr-(uintptr_t)base);}
 static gh_voice_status source_position(struct voice *v, int offset)
 {
+  if(v->registered_prop_break&&!registered_prop_break_live(v))return GH_VOICE_ARGUMENT;
   if(v->r501_pl_long.entry&&!r501_pl_long_live(v,v->finite_resource,v->finite_resource_bytes))
     return GH_VOICE_ARGUMENT;
   if (v->r704_player_hold.entry &&
@@ -12973,6 +12980,39 @@ static int live_room_program(const struct voice *v)
          !memcmp(row, v->descriptor, sizeof(row));
 }
 
+/* The synchronous OM callback minted this receipt once. Later pitch and
+ * position work follows the same object/resource/bank epoch, not its frame. */
+static int registered_prop_break_live(const struct voice *v)
+{
+  const gh_actor_model *m = v->model;
+  const gh_om_factory *factory = NULL;
+  if (!v->registered_prop_break || !m || !m->work || !v->object_factory || !v->object_handle ||
+      !v->room_token.owner || !gh_audio_token_complete(v->room_token.owner, v->room_token) ||
+      v->room_origin != m->work->room)
+    return 0;
+  const gh_om_object *o = gh_om_registered_model_owner(m, &factory);
+  const gh_object_view *old = &v->prop_break_resource;
+  return o && factory == v->object_factory && o->handle == v->object_handle &&
+         o->resource.bytes == old->bytes && o->resource.size == old->size &&
+         o->resource.file_extent_known == old->file_extent_known && old->file_extent_known &&
+         o->resource.file_extent == old->file_extent && o->resource.kind == old->kind &&
+         same_finite_source(&o->resource.source, &old->source) &&
+         !gh_game_objects_validate_source(old->source.owner, &old->source, old->bytes, old->file_extent);
+}
+static int bound_prop_break_profile(const struct voice *v)
+{
+  const uint8_t *p = v->descriptor;
+  if (!registered_prop_break_live(v) || !v->direct_request || v->part_index != -1 || v->variants ||
+      !live_room_program(v))
+    return 0;
+  const int low = (int16_t)h(p + 24), high = (int16_t)h(p + 26);
+  const int pitch = (low == -256 && (high == 128 || high == 512)) || (low == 512 && high == 768);
+  return pitch && h(p) == 2 && h(p + 2) == (unsigned)v->requested_program && h(p + 6) == 0x217 &&
+         w(p + 8) == 0x254 && w(p + 12) == 0x200000 && h(p + 16) <= 127 && h(p + 16) == h(p + 18) &&
+         w(p + 20) == 0x5a0040 && !w(p + 28) && (w(p + 32) == 0x30004 || w(p + 32) == 0x30005) &&
+         w(p + 36) == 0x300 && w(p + 40) == 0xffff && !w(p + 44);
+}
+
 static int scene_door_open_profile(const struct voice *v)
 {
  if(v->requested_bank==2&&v->requested_program>=0x82&&v->requested_program<=0x84)return r301_hatch_voice(v);
@@ -13118,6 +13158,7 @@ static int break_program_0217(const struct voice *v, unsigned slot, unsigned gai
 
 static unsigned room_prop_break_profile(const struct voice *v)
 {
+ if(v->registered_prop_break)return bound_prop_break_profile(v)?v->room_origin:0;
  const uint8_t *p=v->descriptor;
  if(!v->source_owner||!v->model||!v->model->work||!v->model->root.bytes||
     v->model->root.size<0x300||v->part_index!=-1||v->requested_bank!=2||v->info.bank!=2)return 0;
@@ -13310,6 +13351,7 @@ static int r103_roulette_windup_cue(const struct voice *voice)
  * sample-descriptor retry rules; the common capability fills new domains. */
 static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct voice *candidate)
 {
+  if(candidate->registered_prop_break)return bound_prop_break_profile(candidate);
   if (candidate->registered_r301_player_cannon)
     return r301_player_cannon_pcm(candidate, candidate->info.bank, candidate->info.program,
                                   candidate->descriptor, NULL);
@@ -13644,8 +13686,30 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   birth_source_known=1;
  }
  unsigned index=64;for(unsigned i=0;i<64;i++)if(s->voices[i].used==2&&s->voices[i].source_owner==owner&&s->voices[i].request_key==key){index=i;break;}
+ /* Scope only the recovered family's state2 break. Other direct sounds,
+  * including419's disabled state1 cue, retain their existing contracts. */
+ gh_audio_token prop_token = {0};
+ uint16_t prop_room = 0;
+ const gh_om_object *prop_object = NULL;
+ const gh_om_factory *prop_factory = NULL;
+ if (index == 64 && bank == 2 && model->work && model->root.bytes[0x2f4] == 2 &&
+     gh_audio_room_source(s->registry, &prop_token, &prop_room) && gh_om_prop_break_model(model)) {
+   if (origin || part != -1 || prop_room != (uint16_t)model->work->room ||
+       !gh_audio_token_complete(s->registry, prop_token) || !gh_om_prop_break_sound_request(model, key))
+     return unsupported(s, 0x2cbf78);
+   /* Only the issuing frame can authenticate key as this exact type. */
+   const gh_motion_sound_request *issued = key;
+   if (issued->bank != bank || issued->program != program || flags || delay)
+     return unsupported(s, 0x2cbf78);
+   prop_object = gh_om_registered_model_owner(model, &prop_factory);
+   if (!prop_object || !prop_factory || !prop_object->resource.file_extent_known ||
+       gh_game_objects_validate_source(prop_object->resource.source.owner, &prop_object->resource.source,
+                                       prop_object->resource.bytes, prop_object->resource.file_extent))
+     return unsupported(s, 0x2cbf78);
+ }
  if(index!=64){
   const struct voice *v=s->voices+index;
+  if(v->registered_prop_break&&!registered_prop_break_live(v))return unsupported(s,0x2cbf78);
   if(!!v->roulette_item_handle!=!!roulette||(roulette&&
       (v->roulette_item_handle!=roulette->handle||v->object_factory!=roulette->bindings.factory||
        !same_finite_source(&v->item_spawn_resource.source,&roulette->source))))
@@ -14161,6 +14225,14 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->info.channel = NONE;
    v->model = model;
    v->attached_room = model->work ? model->work->room : 0;
+   if (prop_object) {
+     v->registered_prop_break = 1;
+     v->object_factory = prop_factory;
+     v->object_handle = prop_object->handle;
+     v->prop_break_resource = prop_object->resource;
+     v->room_token = prop_token;
+     v->room_origin = prop_room;
+   }
    if ((!bank && (program == 0x106 || program == 0x107) && h(model->root.bytes + 0x2fe) == 0x35d) ||
        (bank == 2 && (program == 0 || program == 2) && gh_om_r700_pillar_factory(model)) ||
        (bank == 2 && program == 0 && gh_om325_break_factory(model)) ||

@@ -1753,7 +1753,7 @@ int main(int argc,char**argv){C(argc==3||argc==4);check_gold_queue();check_carry
  check_stage3_umbrella(d, elf, (size_t)en);
  check_r404_31f(d, elf, (size_t)en);
  check_r303_3a9(d, elf, (size_t)en);
- check_round_props(d, elf, (size_t)en);
+ check_round_props(d, elf, (size_t)en, device);
  check_r508_bridge(d, elf, (size_t)en);
  check_r600_3ae(d, elf, (size_t)en);
  check_r507_laundry(d, elf, (size_t)en);
