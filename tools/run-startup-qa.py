@@ -128,7 +128,7 @@ def prepare(snapshot_arg, scratch_arg, iso_arg, ffmpeg_arg, max_ticks=1100, capt
             "capture_count": capture_count, "r102_punch": r102_punch}
 
 
-def game_over_observations(log, capture, exit_code):
+def game_over_observations(log, capture, exit_code, terminal_room=None):
     marker = "QA_GAME_OVER_STATUS "
     records = log.splitlines()
     lines = [line[len(marker):] for line in records if line.startswith(marker)]
@@ -142,7 +142,9 @@ def game_over_observations(log, capture, exit_code):
                   "invalid Game Over retry status")
     room, menu, epoch, press, edge, count, before, after, handoff, first, reloaded, new_epoch, hp = (
         status[key] for key in fields)
-    proof.require((room in (0x100, 0x105) if menu else room == 0) and edge in (0, 1) and
+    # The native probe records its observed menu room and only captures a
+    # same-room reload. Validate those observations rather than a route list.
+    proof.require(room <= 0xffff and (bool(epoch) if menu else room == 0) and edge in (0, 1) and
                   (not press or menu) and (not edge or press) and
                   (not count or (edge and count > press and after == ((before + 1) & 0xffffffff))) and
                   (not handoff or (count and handoff >= count)) and
@@ -150,6 +152,18 @@ def game_over_observations(log, capture, exit_code):
                   (not reloaded or (first and reloaded >= first and new_epoch > epoch and hp > 0)) and
                   bool(reloaded) == (exit_code == 0),
                   "Game Over retry lacks an ordered native input, continue, and new presentation")
+    if terminal_room is not None and menu:
+        proof.require(isinstance(terminal_room, str) and re.fullmatch(r"[0-9a-fA-F]{4}", terminal_room) is not None
+                      and int(terminal_room, 16) == room,
+                      "Game Over terminal room does not match observed menu/reload room")
+    capture_rows = [line for line in records if line.startswith("QA_GAME_OVER_CAPTURE")]
+    observed = []
+    for line in capture_rows:
+        match = re.fullmatch(r"QA_GAME_OVER_CAPTURE (menu|retry) scene=([0-9]+) room=([0-9a-fA-F]{4})", line)
+        proof.require(match is not None, "invalid Game Over capture observation")
+        observed.append((match[1], int(match[2]), int(match[3], 16)))
+    expected = [(name, serial, room) for name, serial in (("menu", menu), ("retry", reloaded)) if serial]
+    proof.require(observed == expected, "Game Over menu/retry capture room or order mismatch")
     for name, suffix, serial in (("menu", ".game-over.rgba", menu), ("retry", ".retry.rgba", reloaded)):
         path = capture.with_suffix(suffix)
         tag = f"QA_GAME_OVER_CAPTURE {name} scene={serial} room={room:04X}"
@@ -458,7 +472,7 @@ def validate_run(prepared, receipt, capture, *, expected_tick_limit=None):
         summary.update(proof.controlled_room_observations(log, qa))
     if game_over_retry:
         log = (scratch / "startup-newgame.stderr.log").read_text(encoding="utf-8-sig")
-        summary["game_over_retry"] = game_over_observations(log, capture, receipt["exit_code"])
+        summary["game_over_retry"] = game_over_observations(log, capture, receipt["exit_code"], qa.get("room", ""))
     if pad_tape:
         log = (scratch / "startup-newgame.stderr.log").read_text(encoding="utf-8-sig")
         summary["pad_tape"] = pad_tape_observations(log, capture, qa, after_victory_frames)

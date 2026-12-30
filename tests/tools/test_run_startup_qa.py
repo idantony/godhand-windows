@@ -89,6 +89,35 @@ class StartupRunnerTests(unittest.TestCase):
             tool.game_over_observations(log.replace("retry scene=120", "retry scene=119") +
                                         json.dumps(status), capture, 0)
 
+    def test_game_over_retry_uses_observed_room_without_route_whitelist(self):
+        capture = self.scratch / "observed-retry.rgba"
+        for suffix in (".game-over.rgba", ".retry.rgba"):
+            capture.with_suffix(suffix).write_bytes(bytes(512 * 448 * 4))
+        for room in (0x100, 0x104, 0x105, 0x203, 0x700):
+            status = dict(room=room, menu_scene=90, menu_epoch=2, press_tick=100, confirm_edge=1,
+                          continue_tick=101, continues_before=2, continues_after=3, handoff_tick=130,
+                          first_reloaded_scene=110, reloaded_scene=120, reloaded_epoch=3, player_hp=100)
+            records = (f"QA_GAME_OVER_CAPTURE menu scene=90 room={room:04X}\n"
+                       f"QA_GAME_OVER_CAPTURE retry scene=120 room={room:04X}\n")
+            log = records + "QA_GAME_OVER_STATUS " + json.dumps(status)
+            with self.subTest(room=room):
+                self.assertEqual(tool.game_over_observations(log, capture, 0, f"{room:04X}"), status)
+                for terminal in (f"{room ^ 1:04X}", "unknown", 0x104):
+                    with self.assertRaisesRegex(tool.proof.ProofError, "terminal room"):
+                        tool.game_over_observations(log, capture, 0, terminal)
+                for key, value in (("room", room ^ 1), ("room", 0x10000),
+                                   ("menu_epoch", 0), ("reloaded_epoch", 2),
+                                   ("continues_after", 4), ("confirm_edge", 0)):
+                    with self.assertRaises(tool.proof.ProofError):
+                        tool.game_over_observations(records + "QA_GAME_OVER_STATUS " +
+                                                    json.dumps(dict(status, **{key: value})), capture, 0)
+                for bad in (records.replace(f"retry scene=120 room={room:04X}",
+                                             f"retry scene=120 room={room ^ 1:04X}"),
+                            records + f"QA_GAME_OVER_CAPTURE retry scene=120 room={room ^ 1:04X}\n",
+                            "\n".join(reversed(records.splitlines())) + "\n"):
+                    with self.assertRaisesRegex(tool.proof.ProofError, "retry capture"):
+                        tool.game_over_observations(bad + "QA_GAME_OVER_STATUS " + json.dumps(status), capture, 0)
+
     def write_archive(self, status, capture_names, mode, observations):
         stdout = self.scratch / "startup-newgame.json"
         stderr = self.scratch / "startup-newgame.stderr.log"

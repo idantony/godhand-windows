@@ -6,8 +6,13 @@
 int main()
 {
     using Capture=QAGameOverRetryProbe::Capture;
-    const unsigned rooms[]={0x100,0x101,0x105,0x203,0x700};
-    for(unsigned room : rooms){
+    // Independent producers can leave PL00 in different poses at the live menu.
+    struct Example {uint16_t room; uint32_t entry; uint8_t mode, action, step;};
+    const Example examples[]={{0x100,0,2,0,0},{0x101,0,2,0,0},{0x105,0,2,0,0},
+                              {0x203,0x120d98,1,0x1b,1},{0x700,0x1162c0,0,0x37,5},
+                              {0x104,0x11bf20,1,9,3}};
+    for(const auto &example : examples){
+        const auto room=example.room;
         QAGameOverRetryProbe retry;
         retry.enabled=true;
         gh_startup_snapshot s={};
@@ -20,41 +25,17 @@ int main()
         s.scene_frame_ready=1;
         s.scene_frame_serial=80;
         s.player_pose_ready=1;
-        s.player_state[0]=2;
+        s.player_state_entry=example.entry;
+        s.player_state[0]=example.mode;
+        s.player_state[1]=example.action;
+        s.player_state[2]=example.step;
         const gh_qa_game_over_state ready={0,1}, idle={0,0}, accepted={1,0};
-        if (room == 0x700) {
-          s.player_state[0] = 0;
-          s.player_state[1] = 0x37;
-          s.player_state[2] = 5;
-          CHECK(retry.presented(s, ready, true) == Capture::none);
-          s.player_state_entry = 0x1162c0;
-          s.current_room = 0x701;
-          CHECK(retry.presented(s, ready, true) == Capture::none);
-          s.current_room = room;
-          for (unsigned step = 4; step <= 6; step += 2) {
-            s.player_state[2] = (uint8_t)step;
-            CHECK(retry.presented(s, ready, true) == Capture::none);
-          }
-          s.player_state[2] = 5;
-          s.player_state[3] = 1;
-          CHECK(retry.presented(s, ready, true) == Capture::none);
-          s.player_state[3] = 0;
-          s.player_hp = 1;
-          CHECK(retry.presented(s, ready, true) == Capture::none);
-          s.player_hp = 0;
-        }
-        if(room==0x203){
-            s.player_state[0]=1;
-            s.player_state[1]=0x1b;
-            CHECK(retry.presented(s,ready,false)==Capture::none);
-            s.player_state[2]=1;
-            s.player_state[3]=1;
-            CHECK(retry.presented(s,ready,false)==Capture::none);
-            s.player_state[3]=0;
-            s.player_hp=1;
-            CHECK(retry.presented(s,ready,false)==Capture::none);
-            s.player_hp=0;
-        }
+        s.player_hp=1;
+        CHECK(retry.presented(s,ready,true)==Capture::none);
+        s.player_hp=0;
+        s.player_pose_ready=0;
+        CHECK(retry.presented(s,ready,true)==Capture::none);
+        s.player_pose_ready=1;
         CHECK(!retry.wants_confirm(s,ready)&&retry.presented(s,idle,true)==Capture::none);
         CHECK(retry.presented(s,ready,true)==Capture::menu&&retry.wants_confirm(s,ready));
         CHECK(retry.room==room&&retry.menu_scene==80&&retry.menu_epoch==2);
@@ -64,10 +45,14 @@ int main()
         s.player_pose_ready=0;
         CHECK(!retry.wants_confirm(s,ready));
         s.player_pose_ready=1;
-        const auto mode=s.player_state[0];
-        s.player_state[0]=room==0x203?0:1;
+        CHECK(!retry.wants_confirm(s,idle));
+        CHECK(!retry.wants_confirm(s,{1,1}));
+        ++s.current_room;
         CHECK(!retry.wants_confirm(s,ready));
-        s.player_state[0]=mode;
+        --s.current_room;
+        ++s.scene_frame_serial;
+        CHECK(!retry.wants_confirm(s,ready));
+        --s.scene_frame_serial;
         s.scene_frame_ready=0;
         CHECK(!retry.wants_confirm(s,ready));
         s.scene_frame_ready=1;
@@ -106,6 +91,6 @@ int main()
         CHECK(retry.presented(s,idle,true)==Capture::reloaded&&retry.reloaded_scene==83);
         CHECK(retry.reloaded_epoch==3&&retry.player_hp==100);
     }
-    std::puts("PASS R100/R101/R105/R203/R700 presented Game Over, single mapped Cross, exact continue and visible retry ordering");
+    std::puts("PASS R100/R101/R105/R203/R700/R104 presented Game Over, single mapped Cross, exact continue and visible retry ordering");
     return 0;
 }
