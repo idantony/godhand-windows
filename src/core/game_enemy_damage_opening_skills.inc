@@ -18,7 +18,7 @@ static int md2_rear_recoil_sample(const gh_enemy_actor *enemy, const uint8_t *p)
 {
   const gh_actor_motion *m = &enemy->motion.motion;
   return gh_enemy_md2_issued_rear(enemy) && m->sequence_time >= 0 && m->sequence_time < m->motion.frames &&
-         completed_interval_mask(m, p, -1, 0);
+         gh_actor_sequence_completed_mask(m, p, -1, 0);
 }
 
 /* Ordinary unarmed CEm00 receivers share the PL00 Take, registration,
@@ -55,7 +55,7 @@ static int unarmed_standing_sample(const gh_actor_motion *m, const uint8_t *p, i
   const uint32_t behavior = word(p + 0x16d0);
   return (after || (!p[0x2f4] && p[0x2f6] == 1 && !p[0x2f7])) && (behavior & ~0x400u) == 0x04200002u &&
          (word(p + 0x16d4) & ~0x400u) == 0x08000000u && !half(p + 0x3ac) && m->blend_frames == 10 &&
-         m->flags == 2u * p[0x17c3] && completed_interval_mask(m, p, -1, 0);
+         m->flags == 2u * p[0x17c3] && gh_actor_sequence_completed_mask(m, p, -1, 0);
 }
 
 static int md0_skill_binding(const gh_enemy_actor *enemy)
@@ -92,7 +92,7 @@ static int unarmed_strike_interrupt(const gh_actor_motion *m, const uint8_t *p, 
     return 0;
   if (dependency == 0x20a) {
     const gh_md2_attack_track *track = gh_md2_issued_strike(m, reacted ? 0 : word(p + 0x2f4));
-    return track && m->flags == 2u * p[0x17c3] && completed_interval_mask(m, p, track->intervals, seq);
+    return track && m->flags == 2u * p[0x17c3] && gh_actor_sequence_completed_mask(m, p, track->intervals, seq);
   }
   return !(seq & ~0x8d0u) &&
          (dependency == 0x200 ? md0_strike_sample(m, p, seq) : md1_strike_sample(m, p, seq));
@@ -111,7 +111,7 @@ static int unarmed_rise_interrupt(const gh_actor_motion *m, const uint8_t *p, in
   for (size_t row = 0x358; row <= 0x368; row += 8)
     if (m->motion.offset == word(m->b.resource + row) &&
         m->sequence_offset == word(m->b.resource + row + 4))
-      return completed_interval_mask(m, p, -1, seq);
+      return gh_actor_sequence_completed_mask(m, p, -1, seq);
   return 0;
 }
 
@@ -182,7 +182,7 @@ static int unarmed_amplified_interval(const gh_enemy_actor *enemy, const uint8_t
       issued_motion_interval(m, p, 0xc5c, 0xc60, 10, m->flags, 4, 0x900))
     return 1;
   const gh_md2_attack_track *track = gh_md2_issued_strike(m, state);
-  return behavior == 0x00200002u && track && completed_interval_mask(m, p, track->intervals, 0x900);
+  return behavior == 0x00200002u && track && gh_actor_sequence_completed_mask(m, p, track->intervals, 0x900);
 }
 
 /* 23566C publishes the grab pair. With the brace still active and
@@ -254,7 +254,7 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
         stage == OPENING_REFUND || e->b.init->heat[0x10] || word(player->bytes + 0x5fc) ||
         (word(actor + 0x16d0) & 0x846020u) || (word(actor + 0x16d4) & 0x04180040u) ||
         !(number(actor + 0x1734) <= 0) || !(number(actor + 0x1740) <= 0) ||
-        !completed_interval_mask(&enemy->motion.motion, actor, -1, sequence))
+        !gh_actor_sequence_completed_mask(&enemy->motion.motion, actor, -1, sequence))
       return 0;
     uint32_t action = 0;
     if (grounded) {
@@ -340,7 +340,7 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
                    (live_behavior == 0x00200400u || (reacted && live_behavior == 0x00200000u)) &&
                    word(p + 0x16d4) == 0x08000000u && !(half(p + 0x3ac) & 0x12cu) &&
                    m->blend_frames == 10 && m->flags == 2u * p[0x17c3] &&
-                   completed_interval_mask(m, p, -1, half(p + 0x3ac)) &&
+                   gh_actor_sequence_completed_mask(m, p, -1, half(p + 0x3ac)) &&
                    gh_md2_wait_pair(m->b.resource, m->b.resource_bytes, m->motion.offset,
                                     m->sequence_offset, !reacted && state == 0x16c00u);
   const int attack = pressure || unarmed_strike_interrupt(m, p, dependency, reacted);
@@ -431,7 +431,7 @@ static int opening_skill_take(const gh_enemy_actor *enemy, const gh_title_player
   const int six_c = state == 0x16c00u;
   return (reacted || state == 0x16b00u || six_c || tail) && word(p + 0x16d0) == 0x04008400u &&
          word(p + 0x16d4) == 0x08000000u && m->blend_frames == 10 && m->flags == 2u * p[0x17c3] &&
-         !(half(p + 0x3ac) & 0x12cu) && completed_interval_mask(m, p, -1, half(p + 0x3ac)) &&
+         !(half(p + 0x3ac) & 0x12cu) && gh_actor_sequence_completed_mask(m, p, -1, half(p + 0x3ac)) &&
          gh_default_wait_index(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset,
                                reacted || six_c || tail) < DEFAULT_6C_COUNT;
 }

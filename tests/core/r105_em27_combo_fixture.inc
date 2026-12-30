@@ -2397,6 +2397,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   put(a+0x2f4,0x01016900);put(a+0x548,(318u<<16)|322);put(a+0x16d0,0x04202402);
   put(a+0x16d4,0x08000000);put(a+0x173c,0xbf800000);put(a+0x17ac,318);put(a+0x17b4,4);
   put(a+0x16e8,0);put(a+0x16ec,0);
+  if(row==0x39c&&(word(a+0x3ac)&0xffffu)==0xc0)
+   C(gh_enemy_guard_issued_row(&enemy->entry,m,m->flags)==0x39c&&
+     gh_enemy_guard_sampled(&enemy->entry,m,a,m->flags,1,0xc0));
   const gh_game_mt initial=b->entry.init->random;
   for(unsigned bad=0;bad<5;bad++){
    gh_enemy202_hit_call invalid={0};

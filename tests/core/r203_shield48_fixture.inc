@@ -150,13 +150,35 @@ static void verify_r203_shield48(gh_disc *disc, gh_enemy_ems *owner, const gh_en
           move.reaction_resource_offset == row &&
           !memcmp(&expected, &b->entry.init->random, sizeof(expected)));
         pause.allow = 1;
-        unsigned frames = 0;
+        unsigned frames = 0, box_samples = 0;
         for (; frames < 100 && p[0x2f5] == 0x48; frames++) {
           const gh_actor_motion_status z = gh_enemy202_move_00208be0(&move, e, player, elf, elf_size);
           if (z)
             fprintf(stderr, "shield48 choice%u hot%u mirror%u frame%u e%d pc%X sub%u state%X\n", wanted,
                     hot, mirror, frames, z, move.frontier, move.substate67_stage, word(p + 0x2f4));
           C(!z && move.original_returned && gh_r203_shield48_pair(m) == row);
+          /* Inspect the real Give box after native Move consumed an authored hit interval.
+           * 443FF0[14] -> 2618A0/2618C8; [15] -> 261920. No synthetic Area call. */
+          if (p[0x2f5] == 0x48 && (word(p + 0x3ac) & 3u)) {
+            const unsigned params = (word(p + 0x3ac) & 2u) ? 0x1884 : 0x1870;
+            const unsigned profile = word(p + params);
+            C(profile == (wanted == 2 ? 0x14u : 0x15u));
+            gh_hitarea_object *give = &e->hitareas.units[4];
+            const uint8_t *node = NULL;
+            gh_collision_pair_shape box = {0};
+            C(e->hitareas.created[4] && !give->fallback && !gh_hitarea_node_at(give, 0, &node, &box) &&
+              word(box.record + 0xe0) == 4);
+            const float size14[3] = {.5f, 2.0f, 2.0f}, size15[3] = {2.5f, .5f, 2.5f};
+            float scale;
+            memcpy(&scale, p + 0x114, sizeof(scale));
+            C(isfinite(scale) && scale != 0);
+            volatile float reciprocal = 1.0f / scale;
+            volatile float high = reciprocal * .5f;
+            const float offset[3] = {0, profile == 0x14 ? 0 : high, profile == 0x14 ? 1.5f : 2.0f};
+            C(!memcmp(box.record + 0x130, offset, sizeof(offset)) &&
+              !memcmp(box.record + 0x1f0, profile == 0x14 ? size14 : size15, sizeof(size14)));
+            box_samples++;
+          }
           if (!frames) {
             C(m->sequence_offset == word(m->b.resource + row + (hot ? 8 : 4)) && m->blend_frames == 10 &&
               m->flags == 2u * mirror && m->original_call.release_previous && m->original_call.complete &&
@@ -187,7 +209,7 @@ static void verify_r203_shield48(gh_disc *disc, gh_enemy_ems *owner, const gh_en
             !gh_enemy202_move_bind_opacity(&move, opacity) &&
             !gh_enemy204_move_bind_springs(&move, &cloth, &pivot));
         }
-        C(frames < 100 && p[0x2f5] != 0x48);
+        C(frames < 100 && p[0x2f5] != 0x48 && box_samples > 0);
       }
   /* Drain the real actor91/92 batches before rolling its fixture state back. */
   unsigned released = 0;

@@ -7,6 +7,7 @@
 #include "game_enemy_solids.h"
 #include "game_enemy_motion.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_guard_motion.h"
 #include "game_esp14.h"
 #include "game_esp_trail_draw.h"
 #include "game_effects_trans.h"

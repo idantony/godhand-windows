@@ -17,6 +17,8 @@
 #include "game_enemy_request.h"
 #include "game_enemy_move.h"
 #include "game_enemy_damage.h"
+#include "game_enemy_entry.h"
+#include "game_enemy_guard_motion.h"
 #include "game_enemy_counter_timer.h"
 #include "game_actor_sequence.h"
 #include "game_player_targets.h"

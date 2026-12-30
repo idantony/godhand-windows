@@ -14,6 +14,7 @@
 #include "game_enemy_placement_flags.h"
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_sequence.h"
+#include "game_enemy_guard_motion.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_hit_reaction.h"
@@ -1325,26 +1326,6 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  return kind&&m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4)?kind:0;
 }
 
-/* The owning C1 and its exact MOT/SEQ pair must still describe the
- * completed sample. The next frame in +430 may cross an interval boundary. */
-static int completed_interval_mask(const gh_actor_motion *m,const uint8_t *p,
-                                   int expected_count,unsigned expected)
-{
- if (m->step_stage||m->sequence_stage||m->sequence_pending||
-    !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
- const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
- gh_motion_view clip;
- if(!r||o>n||n-o<0x1c||
-    gh_motion_open_mtb3(r,n,m->motion.offset,&clip)||clip.frames!=m->motion.frames||
-    clip.count!=m->motion.count||clip.flags!=m->motion.flags||memcmp(r+o,"SEQ\0",4)||
-    r[o+0x1b]!=1||(expected_count >= 0 && half(r+o+0x12) != (unsigned)expected_count))return 0;
- const unsigned count = half(r+o+0x12);
- const size_t table=half(r+o+0x10);
- if(table>n-o||n-o-table<count*8u)return 0;
- if(!isfinite(m->sequence_window)||m->sequence_window<0)return 0;
- return gh_actor_sequence_interval_mask(r+o+table,count,m->sequence_time,m->sequence_window)==expected;
-}
-
 static int issued_motion_interval(const gh_actor_motion *m, const uint8_t *p, size_t row, size_t candidate,
                                   unsigned blend, unsigned call_flags, unsigned count, unsigned expected)
 {
@@ -1353,7 +1334,7 @@ static int issued_motion_interval(const gh_actor_motion *m, const uint8_t *p, si
   return m->blend_frames == blend && m->flags == call_flags && r && row && n >= 4 && row <= n - 4 &&
          candidate <= n - 4 && m->motion.offset == word(r + row) &&
          m->sequence_offset == word(r + candidate) && count <= 0xffffu &&
-         completed_interval_mask(m, p, (int)count, expected);
+         gh_actor_sequence_completed_mask(m, p, (int)count, expected);
 }
 
 static int motion_sample_data(const gh_actor_motion *m,const uint8_t *p,
@@ -1383,7 +1364,7 @@ static int md2_guard_sample(const gh_actor_motion *m, const uint8_t *p)
 {
   return p[0x17c3] <= 1 && m->motion.frames == 24 && m->sequence_time >= 0 &&
          m->sequence_time < m->motion.frames &&
-         arena_motion_sample_flags(m, p, 0xb74, 3, 2u * p[0x17c3], 0, 0);
+         gh_enemy_guard_sampled(m->b.model?m->b.model->enemy_entry:NULL,m,p,2u*p[0x17c3],0,0);
 }
 
 static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
@@ -1506,7 +1487,7 @@ static int registered_guard_7c4(const gh_enemy_actor *enemy, const uint8_t *p)
   return enemy->entry.request.object_kind == 0x202 && p[0x1650] == enemy->entry.request.appearance &&
          gh_enemy_entry_model_has_registered_resource(m->b.model) && isfinite(number(p + 0x173c)) &&
          m->sequence_time >= 0 && m->sequence_time < m->motion.frames &&
-         owned_reaction_invocation_flags(enemy, 0) && arena_motion_sample(m, p, 0x7c4, 3, 0, 0);
+         gh_enemy_guard_sampled(&enemy->entry,m,p,0,0,0);
 }
 
 static int md4_guard_sample(const gh_enemy_actor *enemy, const uint8_t *p)
@@ -1707,7 +1688,7 @@ static int r105_counter_clip(const gh_enemy_actor *enemy,const uint8_t *p)
     p[0x17bc]==2&&p[0x17bd]==2&&!word(p+0x6ec)&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
     isfinite(number(p+0x173c))&&(gh_enemy_entry_model_is_r105_em27(m->b.model)||registered_room363_guard(enemy)||
       (gh_enemy_em27_unarmed_exchange(enemy)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames))&&
-    owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
+    gh_enemy_guard_sampled(&enemy->entry,m,p,m->flags,1,0xc0);
 }
 
 /* 215C60 can be interrupted on EC/F0. 25886C loops 5F0/F4 while
@@ -5034,7 +5015,7 @@ static int md2_amplified_strike(const gh_enemy_actor *enemy, const uint8_t *p, i
       !(m->sequence_time >= 0 && m->sequence_time < m->motion.frames) || !owned_reaction_invocation(enemy))
     return 0;
   const gh_md2_attack_track *track = gh_md2_issued_strike(m, state);
-  return track && completed_interval_mask(m, p, track->intervals, flags);
+  return track && gh_actor_sequence_completed_mask(m, p, track->intervals, flags);
 }
 
 static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
@@ -11474,7 +11455,7 @@ static int room363_guard_cue(const gh_actor_model *model,unsigned rank)
     return (word(p+0x2f4)&~0x01010000u)==0x6900u&&word(p+0x17b4)==12&&
         word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
         p[0x17c3]<=1&&registered_reaction_invocation(model->enemy_entry,m,2)&&
-        arena_motion_sample_flags(m,p,0x39c,3,2u*p[0x17c3],1,0xc0);
+        gh_enemy_guard_sampled(model->enemy_entry,m,p,2u*p[0x17c3],1,0xc0);
 }
 
 static int north_md2_guard(const gh_enemy_entry *entry,unsigned rank)
@@ -11897,7 +11878,7 @@ static int em27_guard_strike(const gh_enemy_actor *enemy,const gh_title_player_v
         (balcony_player_strike(enemy,player)||((side||street_card_owner(m->b.model))&&
           !enemy->entry.b.init->heat[0x10]&&registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
           gh_enemy_em27_triangle_take(enemy,p)))&&
-        owned_reaction_invocation(enemy)&&arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
+        owned_reaction_invocation(enemy)&&gh_enemy_guard_sampled(&enemy->entry,m,p,m->flags,1,0xc0);
 }
 
 /* 23B094's genuine R103 MD1 7C4 guard uses hit selector17B9=0,
@@ -11931,7 +11912,7 @@ static int r103_md0_native_guard_square(const gh_enemy_actor *enemy, const gh_hi
                                              : 0) &&
          isfinite(number(p + 0x173c)) && (!resumed || number(p + 0x173c) > 0) && m->sequence_time >= 0 &&
          m->sequence_time < m->motion.frames &&
-         arena_motion_sample_flags(m, p, 0x39c, 3, m->flags, 1, 0xc0);
+         gh_enemy_guard_sampled(&enemy->entry,m,p,m->flags,1,0xc0);
 }
 
 static int r103_md1_native_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
@@ -11979,7 +11960,7 @@ static int r103_md1_native_guard_take(const gh_enemy_actor *enemy,const gh_hitar
     return 0;
   /*23B094 selects7C4;23B21C takes276468's real mirror, then
   *23B23C passes start0/blend3/rawt1=0. Its originalSEQ has no intervals. */
-  return arena_motion_sample_flags(m, p, 0x7c4, 3, m->flags, 0, 0);
+  return gh_enemy_guard_sampled(&enemy->entry,m,p,m->flags,0,0);
 }
 
 static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
@@ -12083,7 +12064,7 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
             (registered_default_triangle_owner(enemy,p,0x12)&&(exit_guard||registered_em03_guard_sample(enemy,p)))):
             ((placed||r103_first_wave_em00(enemy))&&entry->initialize.model.occurrence==0&&
              registered_default_triangle_owner(enemy,p,0x12)&&(exit_guard||(owned_reaction_invocation(enemy)&&
-             arena_motion_sample(&enemy->motion.motion,p,0x39c,3,1,half(p+0x3ac))))));
+             gh_enemy_guard_sampled(&enemy->entry,&enemy->motion.motion,p,0,1,half(p+0x3ac))))));
 }
 
 static gh_actor_motion_status finish_default_d140_counter(gh_enemy202_hit_call *call,
@@ -12617,12 +12598,12 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
      * already selects its motion/SEQ pair and side. Validate the active
      * interval once, then let the actual SEQ decide the contact. */
     const int waiting = sampled && gh_actor_motion_bound_transform_wait(motion) &&
-                        completed_interval_mask(motion, p, 1, sequence);
+                        gh_actor_sequence_completed_mask(motion, p, 1, sequence);
     const int standing19 = ground19 && rank >= 1 && rank <= 5 &&
                            (registered_transform_hurt19_sample(entry, motion, p) || (waiting && !sequence));
     const int falling = sampled && word(p + 0x2f4) == 0x10701u &&
                         gh_actor_motion_bound_transform_fall(motion) &&
-                        completed_interval_mask(motion, p, 3, sequence);
+                        gh_actor_sequence_completed_mask(motion, p, 3, sequence);
     const int grounded = (falling || waiting) && (sequence & 8u);
     const int takeoff=triangle&&rank==5&&word(p+0x2f4)==0x11500&&transform_takeoff_sample(entry);
     const int airborne=(falling&&sequence==4)||takeoff;
@@ -13881,7 +13862,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(p+0x16d0)==0x24202602u&&guard_motion->sequence_time>=0&&
         guard_motion->sequence_time<guard_motion->motion.frames&&
         gh_enemy_entry_model_has_registered_resource(guard_motion->b.model)&&
-        owned_reaction_invocation(enemy)&&arena_motion_sample(guard_motion,p,0x39c,3,1,0xc0);
+        owned_reaction_invocation(enemy)&&gh_enemy_guard_sampled(&enemy->entry,guard_motion,p,0,1,0xc0);
     /* 20B140 probes the retained selector. At rank two 20B160 skips
      * the extra timer roll, including an unarmed MD0 already in 69. */
     const int active_em00_retake=opening_move==0x01016900u&&dependency==0x200&&

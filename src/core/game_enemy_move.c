@@ -6730,13 +6730,13 @@ static int registered_guard_choice(const gh_enemy202_move *s, const uint8_t *p)
       s->runtime.motion != &s->enemy->motion.motion || s->runtime.timers != &s->enemy->timers ||
       !registered_motion(&s->runtime) || !registered_own_motion_resource(s) ||
       !gh_enemy_entry_model_is_default_counter(s->runtime.motion->b.model) ||
-      !completed_registered_motion_call(s, 0, 3, 2u * p[0x17c3]) ||
       !completed_interval_track(s->runtime.motion, p, NULL, 0))
     return 0;
   const gh_enemy_timers *t = s->runtime.timers;
   if(word(p+0x6ec)||!gh_enemy_recovery_hand(s->runtime.entry,t))return 0;
-  const gh_enemy_guard_motion guard = gh_enemy_guard_row(s->elf, s->elf_bytes, word(p + 0x564), 0);
-  return guard.row && current_substate_bind(s) && bound_recovery_row(s, guard.row);
+  const gh_enemy_entry *entry=s->runtime.entry;
+  return s->elf==entry->b.boot_elf&&s->elf_bytes==entry->b.boot_elf_bytes&&current_substate_bind(s)&&
+         gh_enemy_guard_issued_row(entry,s->runtime.motion,2u*p[0x17c3]);
 }
 
 static int registered_front_choice(const gh_enemy202_move *, const uint8_t *);
@@ -13838,7 +13838,7 @@ static int r102_armed_em00(const gh_enemy_actor *enemy,const uint8_t *p)
 /* 260A10: the original part's world point is transformed by inverse
  * (single-Y147988, then147C40 actor translation). The original missing-part
  * path leaves the actor world position; never substitute another skeleton. */
-static gh_actor_motion_status r200_attack_node_local_00260a10(gh_enemy202_move *s,
+static gh_actor_motion_status attack_node_local_00260a10(gh_enemy202_move *s,
     unsigned index,float output[3])
 {
     const gh_enemy_entry *entry=s->runtime.entry;

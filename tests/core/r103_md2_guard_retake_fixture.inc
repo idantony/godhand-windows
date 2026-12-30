@@ -38,6 +38,8 @@ static int check_md2_triangle_guard(gh_enemy_actor *enemy,gh_game_title_player *
  memcpy(p+0x173c,&(uint32_t){1088184240},4);memset(p+0x54c,0,4);
  memcpy(packet+0x44,&(uint16_t){10},2);memcpy(packet+0x46,&(uint16_t){0x12},2);memcpy(packet+0x4c,&(uint32_t){12},4);
  memcpy(p+0x54a,&(uint16_t){100},2);
+ CHECK(gh_enemy_guard_issued_row(entry,m,m->flags)==0xb74&&
+   gh_enemy_guard_sampled(entry,m,p,m->flags,0,0));
  gh_game_mt expected=init->random;probe->calls=0;uint32_t pc=0,draw;
  gh_enemy202_hit_call call={0};
  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);

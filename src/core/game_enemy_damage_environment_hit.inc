@@ -204,7 +204,7 @@ static int registered_breakup_fall(const gh_enemy_actor *enemy, const gh_enemy20
         !gh_enemy_prop_bound_pair(&plan, 1, m->b.resource, m->b.resource_bytes, m->motion.offset,
                                   m->sequence_offset) ||
         m->blend_frames || m->flags != 2u * p[0x17c3] || (seq & ~4u) ||
-        !completed_interval_mask(m, p, -1, seq) || word(p + 0x17b4) != 10)
+        !gh_actor_sequence_completed_mask(m, p, -1, seq) || word(p + 0x17b4) != 10)
       return 0;
   }
   const unsigned initial = landing ? (exhausted?0x10102u:0x30301u) :

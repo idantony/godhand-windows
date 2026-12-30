@@ -20,6 +20,7 @@ static int check_r101_attached_guard(gh_enemy_actor *enemy,gh_game_title_player 
  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
     m->sequence_time==29&&!death_half(e+0x3ac));
  memcpy(e+0x430,&(float){30},4);
+ CHECK(!check_guard_native_proof(enemy,0x7c4,0,0,0));
  const gh_actor_motion bound=*m;uint8_t current[0x1944];memcpy(current,e,sizeof(current));
  gh_game_mt observed;gh_game_mt_seed_0030f2b0(&observed,0xd8a9523du);
  for(unsigned i=0;i<8*624+455;i++)CHECK(!gh_game_mt_next_0030f348(&observed,&draw));

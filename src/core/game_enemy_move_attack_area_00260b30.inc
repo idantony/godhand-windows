@@ -1,4 +1,251 @@
 #include "game_actor_motion_r301_armed47.h"
+
+/* Original 443FD0 mirror dispatch precedes 443FF0. Input authentication
+ * belongs to the producer. Once accepted, actors share the same physical
+ * shapes, independent of their room, motion row, weapon and AI caller.
+ * For boxes, local Y is a multiplier of 1/scale. For a scalar, the
+ * original offset is absolute and the radius belongs to the selected node. */
+typedef enum { GIVE_FORWARD, GIVE_ZERO, GIVE_SWING_15, GIVE_SWING_30 } give_direction;
+typedef struct {
+  float local[3], size[3];
+  give_direction direction;
+  unsigned part;
+} attack_box;
+
+static const attack_box *attack_box_for(unsigned profile)
+{
+  static const attack_box boxes[] = {[0x00] = {{0, 1, .75f}, {.7f, 1, 1}, GIVE_FORWARD, 0},
+                                     [0x01] = {{0, 0, 0}, {1, .5f, 1}, GIVE_ZERO, 0}, /* retain 688 base */
+                                     [0x02] = {{0, .7f, .75f}, {.7f, 1, 1}, GIVE_FORWARD, 0},
+                                     [0x03] = {{0, 0, .75f}, {.5f, 1, 1}, GIVE_FORWARD, 0},
+                                     [0x04] = {{0, 1, 0}, {1.5f, 1, 1.5f}, GIVE_FORWARD, 0xe},
+                                     [0x05] = {{0, 1, 0}, {1.5f, 1, 1.5f}, GIVE_FORWARD, 8},
+                                     [0x06] = {{0, 0, 0}, {1.5f, 1, 1.5f}, GIVE_FORWARD, 0x18},
+                                     [0x07] = {{0, 0, 0}, {1.5f, 1, 1.5f}, GIVE_FORWARD, 0x14},
+                                     [0x08] = {{0, 1, 0}, {1.5f, 1, 1.5f}, GIVE_FORWARD, 0x18},
+                                     [0x09] = {{0, 1, 0}, {1.5f, 1, 1.5f}, GIVE_FORWARD, 0x14},
+                                     [0x0a] = {{0, 0, .75f}, {.7f, 2, 1}, GIVE_SWING_15, 0},
+                                     [0x0c] = {{0, .6f, 0}, {1, .5f, 1}, GIVE_ZERO, 0},
+                                     [0x0d] = {{0, 1, 2}, {.5f, 1, 2}, GIVE_FORWARD, 0},
+                                     [0x12] = {{0, .5f, .75f}, {.3f, 1, 2}, GIVE_FORWARD, 0},
+                                     [0x13] = {{0, 1, .75f}, {2, .3f, 2}, GIVE_FORWARD, 0},
+                                     /* 2618C8 reads the zero at sp+0. 262394 writes f1 to both Y and Z. */
+                                     [0x14] = {{0, 0, 1.5f}, {.5f, 2, 2}, GIVE_FORWARD, 0},
+                                     [0x15] = {{0, .5f, 2}, {2.5f, .5f, 2.5f}, GIVE_FORWARD, 0},
+                                     [0x16] = {{0, 1, 1.5f}, {2, 1, 2.5f}, GIVE_FORWARD, 0},
+                                     [0x17] = {{0, .5f, 1.5f}, {2, 1, 2.5f}, GIVE_FORWARD, 0},
+                                     [0x18] = {{0, 1, 2}, {.5f, 1, 4}, GIVE_FORWARD, 0},
+                                     [0x19] = {{0, 1, 0}, {3.5f, 1, 3.5f}, GIVE_FORWARD, 0},
+                                     [0x1a] = {{0, 0, 1.5f}, {.5f, 2, 2.5f}, GIVE_FORWARD, 0},
+                                     [0x1e] = {{0, 0, 1.5f}, {2, 2, 3}, GIVE_FORWARD, 0},
+                                     [0x1f] = {{0, 0, .9f}, {2, 2, .9f}, GIVE_FORWARD, 0},
+                                     [0x20] = {{0, 0, 1.3f}, {2, 2, 1.3f}, GIVE_FORWARD, 0},
+                                     [0x21] = {{0, 0, 4}, {4, 2, 4}, GIVE_FORWARD, 0},
+                                     [0x23] = {{0, 1, 0}, {2, 1, 2}, GIVE_ZERO, 0},
+                                     [0x25] = {{0, .8f, 0}, {1.5f, .8f, 1.5f}, GIVE_ZERO, 0},
+                                     [0x26] = {{.5f, 0, 1}, {.5f, 2, 1}, GIVE_ZERO, 0},
+                                     [0x27] = {{-.5f, 0, 1}, {.5f, 2, 1}, GIVE_ZERO, 0},
+                                     [0x28] = {{0, 0, 1}, {1, 2, 1}, GIVE_ZERO, 0},
+                                     [0x29] = {{0, 1, 0}, {2.2f, 1, 2.2f}, GIVE_ZERO, 0},
+                                     [0x2a] = {{0, 0, 0}, {2.2f, 2, 2.2f}, GIVE_ZERO, 0},
+                                     [0x2b] = {{0, 1, 1.5f}, {1, 1, 3}, GIVE_FORWARD, 0},
+                                     [0x2c] = {{0, 1, 2.5f}, {1, 1, 4.5f}, GIVE_FORWARD, 0},
+                                     [0x2d] = {{0, 0, 2.5f}, {1, 1, 4.5f}, GIVE_FORWARD, 0},
+                                     [0x2e] = {{0, 1, .75f}, {3, .3f, 3}, GIVE_FORWARD, 0},
+                                     [0x2f] = {{0, 0, 1}, {1.5f, 1, 2}, GIVE_FORWARD, 0},
+                                     [0x30] = {{0, 1, .75f}, {1.5f, 1, 1.5f}, GIVE_FORWARD, 0},
+                                     [0x31] = {{0, 0, .75f}, {1.5f, 1, 1.5f}, GIVE_FORWARD, 0},
+                                     [0x32] = {{0, 0, .75f}, {1.5f, 1, 1}, GIVE_SWING_30, 0},
+                                     [0x33] = {{0, 0, 2}, {1, 2, 1}, GIVE_FORWARD, 0},
+                                     [0x34] = {{0, 1, 0}, {2, 2, 2}, GIVE_FORWARD, 5},
+                                     [0x35] = {{0, 0, 0}, {2, 2, 2}, GIVE_FORWARD, 5},
+                                     [0x36] = {{1, 0, 1}, {1, 2, 1.5f}, GIVE_FORWARD, 0},
+                                     [0x37] = {{0, 0, 0}, {3, 2, 3}, GIVE_FORWARD, 0},
+                                     [0x39] = {{0, 1, 2}, {4, 2, 2}, GIVE_FORWARD, 0}};
+  /* Equal jump targets, not merely similar dimensions. */
+  if (profile == 0xe)
+    profile = 0;
+  if (profile == 0x38)
+    profile = 0x33;
+  if (profile >= sizeof(boxes) / sizeof(*boxes) || !boxes[profile].size[0])
+    return NULL;
+  return &boxes[profile];
+}
+
+typedef struct {
+  unsigned slot;
+  float radius;
+  float local[3];
+} attack_scalar;
+
+static const attack_scalar *attack_scalar_for(unsigned profile)
+{
+  static const attack_scalar scalars[] = {[0x0f] = {1, .7f, {0, .3f, .75f}},
+                                          [0x10] = {1, 1, {0, .3f, .75f}},
+                                          [0x11] = {0, .5f, {0, .3f, .75f}},
+                                          [0x24] = {0, .7f, {0, .5f, -1}},
+                                          /* 26265C keeps the existing 680 node and the caller's effect. */
+                                          [0x1b] = {2, 2, {0}},
+                                          [0x1c] = {2, 1.5f, {0}},
+                                          [0x1d] = {2, 3, {0}},
+                                          [0x22] = {2, 1.5f, {0}},
+                                          [0x3a] = {2, 3.5f, {0}}};
+  if (profile >= sizeof(scalars) / sizeof(*scalars) || !scalars[profile].radius)
+    return NULL;
+  return &scalars[profile];
+}
+
+/* 260BAC..260C88. The dependency is independent of the selected shape.
+ * Preserve EE word wrap before conversion and truncate each half separately. */
+static int32_t add_half_power(int32_t v)
+{
+  return (int32_t)((uint32_t)v + (uint32_t)(v / 2));
+}
+
+static int attack_metrics(const uint8_t *p, const uint8_t *work, unsigned params, float y, float *height,
+                          int32_t *power)
+{
+  const unsigned kind = word(p + 0x564), flags = word(p + 0x16d4);
+  int32_t damage = kind == 0x23b ? 0 : (int32_t)word(p + params + 4);
+  if (((kind == 0x250 || kind == 0x251) && (flags & 0x10u)) ||
+      ((kind == 0x256 || kind == 0x27e) && (flags & 0x04000000u)))
+    damage = add_half_power(damage);
+  if (word(p + 0x16ec))
+    damage = add_half_power(damage);
+
+  const float scale = number(word(p + 0x114)), rate = number(word(p + 0x76c));
+  fenv_t env;
+  if ((y != 0 && (!isfinite(scale) || scale == 0)) || !isfinite(rate) || !set_round(&env, FE_TOWARDZERO))
+    return 0;
+  volatile float reciprocal = y == 0 ? 1.0f : 1.0f / scale;
+  *height = mul(reciprocal, y);
+  const float scaled = mul((float)damage, rate);
+  int valid = isfinite(*height) && isfinite(scaled) && scaled >= -2147483648.0f && scaled < 2147483648.0f;
+  if (valid) {
+    *power = (int32_t)scaled;
+    if (word(work + 0x594) & 0x800u)
+      *power = (int32_t)mul((float)*power, 0.8f);
+  }
+  return !fesetenv(&env) && valid;
+}
+
+static gh_actor_motion_status attack_direction(gh_enemy202_move *s, const uint8_t *p,
+                                               give_direction direction, float out[3])
+{
+  if (direction == GIVE_ZERO) {
+    const gh_game_math_globals *math = s->runtime.hitareas->b.math;
+    if (!math->initialized)
+      return stop(s, 0x1fd308, GH_ACTOR_MOTION_UNSUPPORTED);
+    memcpy(out, math->zero_vector, 12);
+    return GH_ACTOR_MOTION_OK;
+  }
+  float euler[3], rotation[16];
+  memcpy(euler, p + 0x100, sizeof(euler));
+  uint32_t pc = 0;
+  if (direction == GIVE_SWING_15 || direction == GIVE_SWING_30) {
+    uint32_t draw;
+    if (gh_game_mt_next_0030f348(&s->runtime.entry->b.init->random, &draw))
+      return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
+    const float angle = number(direction == GIVE_SWING_30 ? 0x3f060a92 : 0x3e860a92);
+    const float yaw = draw & 1u ? add(euler[1], angle) : sub(euler[1], angle);
+    if (gh_id_angle_reference_001f7d48(yaw, euler + 1))
+      return stop(s, 0x1f7d48, GH_ACTOR_MOTION_UNSUPPORTED);
+  }
+  if (gh_actor_matrix_rotation_00147728(euler, 0, rotation, GH_STATIC_BINARY32_REFERENCE, &pc))
+    return stop(s, pc ? pc : 0x1fd338, GH_ACTOR_MOTION_UNSUPPORTED);
+  memcpy(out, rotation + 8, 12);
+  return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status apply_attack_shape(gh_enemy202_move *s, uint8_t *p, unsigned params,
+                                                 unsigned profile)
+{
+  gh_enemy_move_actor *runtime = &s->runtime;
+  if (profile >= 4 && profile <= 9 && p[0x17c3])
+    profile ^= 1u;
+  const attack_scalar *scalar = attack_scalar_for(profile);
+  const attack_box *box = attack_box_for(profile);
+  if (!scalar && !box)
+    return stop(s, 0x260b30, GH_ACTOR_MOTION_UNSUPPORTED);
+  gh_hitarea_object *give = &runtime->hitareas->units[1];
+  const uint8_t *node;
+  gh_collision_pair_shape shapes[4];
+  for (unsigned i = 0; i < 4; i++) {
+    gh_title_player_view *actor;
+    if (!runtime->hitareas->created[i + 1] || give[i].fallback ||
+        gh_hitarea_object_actor(&give[i], &actor) || actor != &runtime->entry->object.view ||
+        gh_hitarea_node_at(&give[i], 0, &node, &shapes[i]))
+      return stop(s, 0x260b30, GH_ACTOR_MOTION_UNSUPPORTED);
+  }
+  if (word(shapes[3].record + 0xe0) != 4 || word(shapes[3].record + 0x1e0) != 0x44bb20)
+    return stop(s, 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
+  /* 26118C falls through into 2611FC on the same box. Resolve both
+     * parts before changing either the shape or the actor. */
+  const unsigned count = profile == 7 ? 2 : 1;
+  const unsigned slot = scalar ? scalar->slot : 3;
+  const give_direction direction = box ? box->direction : slot == 2 ? GIVE_ZERO : GIVE_FORWARD;
+  float local[2][3], vector[3], height;
+  int32_t power = 0;
+  if (!attack_metrics(p, (const uint8_t *)runtime->entry->b.work, params, box ? box->local[1] : 0, &height,
+                      &power))
+    return stop(s, 0x260b30, GH_ACTOR_MOTION_UNSUPPORTED);
+  for (unsigned i = 0; i < count; i++) {
+    const attack_box *part = i ? attack_box_for(6) : box;
+    memcpy(local[i], part ? part->local : scalar->local, sizeof(local[i]));
+    if (part && part->part) {
+      gh_actor_motion_status status = attack_node_local_00260a10(s, part->part, local[i]);
+      if (status)
+        return status;
+    }
+    if (part)
+      local[i][1] = height;
+  }
+  /* 26125C draws after activation. 2622C4 draws before its offset.
+     * Validate ordinary directions up front without consuming MT. */
+  if (direction == GIVE_FORWARD || direction == GIVE_ZERO) {
+    gh_actor_motion_status status = attack_direction(s, p, direction, vector);
+    if (status)
+      return status;
+  }
+  uint32_t pc = 0;
+  const float base[] = {0, 1.3f, 0}, front[] = {0, 1.3f, .75f};
+  if (gh_collision_pair_shape_offset_002bb258(&shapes[3], base, &pc) ||
+      gh_collision_pair_shape_offset_002bb258(&shapes[0], front, &pc) ||
+      gh_collision_pair_shape_offset_002bb258(&shapes[1], front, &pc))
+    return stop(s, pc ? pc : 0x1fd888, GH_ACTOR_MOTION_UNSUPPORTED);
+  put(p + 0x16d0, word(p + 0x16d0) | 0x100000u);
+  for (unsigned i = 0; i < 4; i++) {
+    put_half(give[i].bytes + 0x44, half(p + params + 16));
+    put(give[i].bytes + 0x40, word(p + params + 12));
+  }
+  if (direction == GIVE_SWING_30) {
+    gh_actor_motion_status status = attack_direction(s, p, direction, vector);
+    if (status)
+      return status;
+  }
+  gh_hitarea_object *area = &give[slot];
+  for (unsigned i = 0; i < count; i++) {
+    if (profile != 1 && slot != 2 && gh_collision_pair_shape_offset_002bb258(&shapes[slot], local[i], &pc))
+      return stop(s, pc ? pc : 0x1fd888, GH_ACTOR_MOTION_UNSUPPORTED);
+    put_half(area->bytes + 0x46, (uint16_t)word(p + params + 8));
+    if (scalar && gh_hitarea_object_set_node_scalar_001fd7b0(area, (int16_t)half(p + 0x674 + 8 * slot),
+                                                             bits(scalar->radius), &pc))
+      return stop(s, pc ? pc : 0x1fd7b0, GH_ACTOR_MOTION_UNSUPPORTED);
+    put(area->bytes + 0x4c, slot == 1 ? 0 : (uint32_t)power);
+    if (gh_hitarea_object_set_active_001fd668(area, 1, &pc))
+      return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (direction == GIVE_SWING_15) {
+      gh_actor_motion_status status = attack_direction(s, p, direction, vector);
+      if (status)
+        return status;
+    }
+    memcpy(area->bytes + 0x10, vector, 12);
+    if (box && gh_collision_pair_box_size_002baaa8(&shapes[3], box->size, &pc))
+      return stop(s, pc ? pc : 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
+  }
+  return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
 {
     if(!s||!s->runtime.entry||!s->runtime.entry->object.view.bytes||
@@ -49,7 +296,6 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         word(p + params + 4) == 60 && word(p + params + 8) == 0x3e && word(p + params + 12) == UINT32_MAX &&
         !cue && completed_interval_sample(runtime->motion, p, em64_reverse_count);
     const int native276_give=r700_native15_give(s,p,params)||r700_native16_give(s,p,params);
-    const int native276_fist=native276_give&&(profile==0x26||profile==0x27||profile==0x28||profile==0x2a);
     const unsigned equipped=enemy&&registered_em02_equipped_owner(s,p)&&equipped_resource_matches(s)?
         gh_enemy_timers_weapon_kind(&enemy->timers):0;
     const int r100_weapon_swing=equipped&&
@@ -366,355 +612,5 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
          !r102_east_em27(runtime->entry->b.work, p) && !boss_attack && !wave4_short && !r200_wave_far &&
          !r600_short && !alias_short && !r101_card_short && !balcony_short && !r402_md0_attack_owner(s, p)))
       return stop(s, 0x260b30, GH_ACTOR_MOTION_UNSUPPORTED);
-    gh_hitarea_object *give=&runtime->hitareas->units[1];
-    const uint8_t *node;
-    gh_collision_pair_shape shapes[4];
-    for(unsigned i=0;i<4;i++){
-        gh_title_player_view *actor;
-        if(!runtime->hitareas->created[i+1]||give[i].fallback||
-           gh_hitarea_object_actor(&give[i],&actor)||actor!=&runtime->entry->object.view||
-           gh_hitarea_node_at(&give[i],0,&node,&shapes[i]))
-            return stop(s,0x260b30,GH_ACTOR_MOTION_UNSUPPORTED);
-    }
-    if(word(shapes[3].record+0xe0)!=4||word(shapes[3].record+0x1e0)!=0x44bb20)
-        return stop(s,0x1fd820,GH_ACTOR_MOTION_UNSUPPORTED);
-    float node_local[2][3];
-    if(alias_node_kick){
-        if(!p[0x17c3]){
-            gh_actor_motion_status status=r200_attack_node_local_00260a10(s,0x14,node_local[0]);
-            if(status)return status;
-        }
-        gh_actor_motion_status status=r200_attack_node_local_00260a10(s,0x18,node_local[1]);
-        if(status)return status;
-        node_local[0][1]=node_local[1][1]=0;
-    }
-    if (node_kick) {
-      gh_actor_motion_status status = r200_attack_node_local_00260a10(s, r803_reverse_node?0x14:0x18, node_local[1]);
-      if (status)
-        return status;
-    }
-    float euler[3],rotation[16];
-    uint32_t pc=0;
-    if(profile!=1&&!long_kick&&!wide_kick&&!native276_fist&&!r104_20){
-        memcpy(euler,p+0x100,sizeof(euler));
-        if(randomized_charge){
-            uint32_t draw;
-            if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
-                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            const float angle=number(em60_charge?0x3f060a92:0x3e860a92);
-            const float yaw=draw&1u?add(euler[1],angle):sub(euler[1],angle);
-            if(gh_id_angle_reference_001f7d48(yaw,euler+1))
-                return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
-        }
-        if(gh_actor_matrix_rotation_00147728(euler,0,rotation,GH_STATIC_BINARY32_REFERENCE,&pc))
-            return stop(s,pc?pc:0x1fd338,GH_ACTOR_MOTION_UNSUPPORTED);
-    }
-    fenv_t env;
-    const float scale=number(word(p+0x114)),power_rate=number(word(p+0x76c));
-    if((profile!=1&&!alias_node_kick&&!native276_fist&&(!isfinite(scale)||scale==0))||!isfinite(power_rate)||!set_round(&env,FE_TOWARDZERO))
-        return stop(s,0x260b30,GH_ACTOR_MOTION_UNSUPPORTED);
-    int32_t power=(int32_t)word(p+params+4);
-    if((r104_20||em50_heavy||(charge&&(word(p+0x564)==0x250||word(p+0x564)==0x251)))&&(word(p+0x16d4)&0x10u))power+=power/2;
-    if(word(p+0x16ec))power+=power/2;
-    const float scaled_power=mul((float)power,power_rate);
-    volatile float reciprocal=profile==1||alias_node_kick||native276_fist?1.0f:1.0f/scale;
-    const float height_scale=(em1f_give&&profile==0x17)?0.5f:shield_wide?0.5f:profile==0x12?0.5f:long_kick?0.6f:
-        profile==2?0.7f:1.0f;
-    const float height=mul(reciprocal,height_scale);
-    const uint8_t *work=(const uint8_t *)runtime->entry->b.work;
-    if(!isfinite(scaled_power)||scaled_power < -2147483648.0f||scaled_power >= 2147483648.0f){
-        (void)fesetenv(&env);
-        return stop(s,0x260b30,GH_ACTOR_MOTION_UNSUPPORTED);
-    }
-    power=(int32_t)scaled_power;
-    if(word(work+0x594)&0x800u)power=(int32_t)mul((float)power,0.8f);
-    if(fesetenv(&env)||!isfinite(height))return stop(s,0x260b30,GH_ACTOR_MOTION_UNSUPPORTED);
-    if (devil222_close) {
-      /*443FF0[22] ->261C0C/26265C: existing680 cylinder/node684,
-         * radius scalar1.5 and747B00 zero direction; no688 box substitute.*/
-      const gh_game_math_globals *math = runtime->hitareas->b.math;
-      if (!math || !math->initialized)
-        return stop(s, 0x1fd308, GH_ACTOR_MOTION_UNSUPPORTED);
-      put(p + 0x16d0, word(p + 0x16d0) | 0x100000u);
-      for (unsigned i = 0; i < 4; i++) {
-        put(give[i].bytes + 0x40, word(p + params + 12));
-        put_half(give[i].bytes + 0x44, half(p + params + 16));
-      }
-      put_half(give[2].bytes + 0x46, 0x37);
-      if (gh_hitarea_object_set_node_scalar_001fd7b0(&give[2], (int16_t)half(p + 0x684), 0x3fc00000u, &pc))
-        return stop(s, pc ? pc : 0x1fd7b0, GH_ACTOR_MOTION_UNSUPPORTED);
-      put(give[2].bytes + 0x4c, (uint32_t)power);
-      if (gh_hitarea_object_set_active_001fd668(&give[2], 1, &pc))
-        return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
-      memcpy(give[2].bytes + 0x10, math->zero_vector, 12);
-      return GH_ACTOR_MOTION_OK;
-    }
-    const float front[]={0,1.3f,0.75f},side[]={0.75f,1.3f,0},base[]={0,1.3f,0};
-    /* 444068 -> 2615D0 supplies a forward box at local (0,0,1.5). */
-    const float box[] = {0,
-                         ((em1f_give && profile == 0x1a) || (em60_box && profile == 0x31) || escort29 ||
-                          em50_heavy || randomized_charge || r104_20 || shield_box)
-                             ? 0.0f
-                             : height,
-                         (em1f_give && profile == 0x18)                              ? 2.0f
-                         : shield_wide                                               ? 2.0f
-                         : (em50_heavy || shield_box || (em1f_give && profile != 0)) ? 1.5f
-                         : devil_melee                                               ? 2.0f
-                         : (long_kick || wide_kick)                                  ? 0.0f
-                                                                                     : 0.75f};
-    if(gh_collision_pair_shape_offset_002bb258(&shapes[3],base,&pc)||
-       gh_collision_pair_shape_offset_002bb258(&shapes[0],front,&pc)||
-       gh_collision_pair_shape_offset_002bb258(&shapes[1],(wide_kick||native276_give)?side:front,&pc)||
-       (profile!=1&&!formation_capture&&!alias_node_kick&&!node_kick&&!native276_fist&&gh_collision_pair_shape_offset_002bb258(&shapes[3],box,&pc)))
-        return stop(s,pc?pc:0x1fd888,GH_ACTOR_MOTION_UNSUPPORTED);
-    put(p+0x16d0,word(p+0x16d0)|0x100000u);
-    for(unsigned i=0;i<4;i++){
-        put(give[i].bytes+0x40,word(p+params+12));
-        put_half(give[i].bytes+0x44,half(p+params+16));
-    }
-    if (r104_20) {
-      /*26125C..261350: the common prelude has set(0,0,.75) and
-       * bank/program. Give publication precedes this leaf's MT draw. */
-      put_half(give[3].bytes + 0x46, (uint16_t)word(p + params + 8));
-      put(give[3].bytes + 0x4c, (uint32_t)power);
-      if (gh_hitarea_object_set_active_001fd668(&give[3], 1, &pc))
-        return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
-      memcpy(euler, p + 0x100, sizeof(euler));
-      uint32_t draw;
-      if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &draw))
-        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-      const float angle = number(0x3e860a92);
-      const float yaw = draw & 1u ? add(euler[1], angle) : sub(euler[1], angle);
-      if (gh_id_angle_reference_001f7d48(yaw, euler + 1))
-        return stop(s, 0x1f7d48, GH_ACTOR_MOTION_UNSUPPORTED);
-      if (gh_actor_matrix_rotation_00147728(euler, 0, rotation, GH_STATIC_BINARY32_REFERENCE, &pc))
-        return stop(s, pc ? pc : 0x1fd338, GH_ACTOR_MOTION_UNSUPPORTED);
-      memcpy(give[3].bytes + 0x10, rotation + 8, 12);
-      const float size[] = {0.7f, 2.0f, 1.0f};
-      if (gh_collision_pair_box_size_002baaa8(&shapes[3], size, &pc))
-        return stop(s, pc ? pc : 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
-      return GH_ACTOR_MOTION_OK;
-    }
-    if (node_kick) {
-      /*443FF0[8/9] ->260F10/260F80: node18 local X/Z, Y=1/scale. */
-      const float size[] = {1.5f, 1.0f, 1.5f};
-      node_local[1][1] = height;
-      if (gh_collision_pair_shape_offset_002bb258(&shapes[3], node_local[1], &pc))
-        return stop(s, pc ? pc : 0x1fd888, GH_ACTOR_MOTION_UNSUPPORTED);
-      put_half(give[3].bytes + 0x46, (uint16_t)word(p + params + 8));
-      put(give[3].bytes + 0x4c, (uint32_t)power);
-      if (gh_hitarea_object_set_active_001fd668(&give[3], 1, &pc))
-        return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
-      memcpy(give[3].bytes + 0x10, rotation + 8, 12);
-      if (gh_collision_pair_box_size_002baaa8(&shapes[3], size, &pc))
-        return stop(s, pc ? pc : 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
-      return GH_ACTOR_MOTION_OK;
-    }
-    if(alias_node_kick){
-        /* 443FDC/260D80 mirrors7->6. Otherwise26118C first writes node14,
-         * then falls through2611FC to node18 on the SAME688 Give box. */
-        const float size[]={1.5f,1.0f,1.5f};
-        for(unsigned index=p[0x17c3]?1u:0u;index<2;index++){
-            if(gh_collision_pair_shape_offset_002bb258(&shapes[3],node_local[index],&pc))
-                return stop(s,pc?pc:0x1fd888,GH_ACTOR_MOTION_UNSUPPORTED);
-            put_half(give[3].bytes+0x46,(uint16_t)word(p+params+8));
-            put(give[3].bytes+0x4c,(uint32_t)power);
-            if(gh_hitarea_object_set_active_001fd668(&give[3],1,&pc))
-                return stop(s,pc?pc:0x1fd668,GH_ACTOR_MOTION_UNSUPPORTED);
-            memcpy(give[3].bytes+0x10,rotation+8,12);
-            if(gh_collision_pair_box_size_002baaa8(&shapes[3],size,&pc))
-                return stop(s,pc?pc:0x1fd820,GH_ACTOR_MOTION_UNSUPPORTED);
-        }
-        return GH_ACTOR_MOTION_OK;
-    }
-    if (native276_fist) {
-      /*443FF0[26/27/28/2A] ->261D6C/261DE8/261E6C/261F44.
-       * These four arms use747B00, not actor-forward or a borrowed node. */
-      const gh_game_math_globals *math = runtime->hitareas->b.math;
-      if (!math || !math->initialized)
-        return stop(s, 0x1fd308, GH_ACTOR_MOTION_UNSUPPORTED);
-      const float offset[3] = {profile == 0x26   ? .5f
-                               : profile == 0x27 ? -.5f
-                                                 : 0,
-                               0, profile == 0x2a ? 0 : 1};
-      const float size[3] = {profile == 0x2a   ? 2.2f
-                             : profile == 0x28 ? 1.0f
-                                               : .5f,
-                             2, profile == 0x2a ? 2.2f : 1.0f};
-      if (gh_collision_pair_shape_offset_002bb258(&shapes[3], offset, &pc))
-        return stop(s, pc ? pc : 0x1fd888, GH_ACTOR_MOTION_UNSUPPORTED);
-      put_half(give[3].bytes + 0x46, (uint16_t)word(p + params + 8));
-      put(give[3].bytes + 0x4c, (uint32_t)power);
-      if (gh_hitarea_object_set_active_001fd668(&give[3], 1, &pc))
-        return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
-      memcpy(give[3].bytes + 0x10, math->zero_vector, 12);
-      if (gh_collision_pair_box_size_002baaa8(&shapes[3], size, &pc))
-        return stop(s, pc ? pc : 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
-      return GH_ACTOR_MOTION_OK;
-    }
-    if (em64_reverse_box) {
-      /*443FF0[34/35] ->2623B0/262400: real part5 local X/Z. */
-      float offset[3];
-      gh_actor_motion_status z = r200_attack_node_local_00260a10(s, 5, offset);
-      if (z)
-        return z;
-      offset[1] = profile == 0x34 ? height : 0;
-      const float size[] = {2, 2, 2};
-      if (gh_collision_pair_shape_offset_002bb258(&shapes[3], offset, &pc))
-        return stop(s, pc ? pc : 0x1fd888, GH_ACTOR_MOTION_UNSUPPORTED);
-      put_half(give[3].bytes + 0x46, 0x3e);
-      put(give[3].bytes + 0x4c, (uint32_t)power);
-      if (gh_hitarea_object_set_active_001fd668(&give[3], 1, &pc))
-        return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
-      memcpy(give[3].bytes + 0x10, rotation + 8, 12);
-      if (gh_collision_pair_box_size_002baaa8(&shapes[3], size, &pc))
-        return stop(s, pc ? pc : 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
-      return GH_ACTOR_MOTION_OK;
-    }
-    if (em64_box) {
-      /*443FF0[33/36] ->262558/262470: original688 actor-local boxes. */
-      const float offset[] = {profile == 0x36 ? 1.0f : 0.0f, 0, profile == 0x36 ? 1.0f : 2.0f};
-      const float size[] = {1, 2, profile == 0x36 ? 1.5f : 1.0f};
-      if (gh_collision_pair_shape_offset_002bb258(&shapes[3], offset, &pc))
-        return stop(s, pc ? pc : 0x1fd888, GH_ACTOR_MOTION_UNSUPPORTED);
-      put_half(give[3].bytes + 0x46, 0x3e);
-      put(give[3].bytes + 0x4c, (uint32_t)power);
-      if (gh_hitarea_object_set_active_001fd668(&give[3], 1, &pc))
-        return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
-      memcpy(give[3].bytes + 0x10, rotation + 8, 12);
-      if (gh_collision_pair_box_size_002baaa8(&shapes[3], size, &pc))
-        return stop(s, pc ? pc : 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
-      return GH_ACTOR_MOTION_OK;
-    }
-    if (em60_heavy) {
-      /*443FF0[1F/20] ->26163C/2616A4, original688 actor-local box.*/
-      const float z = number(profile == 0x1f ? 0x3f666666u : 0x3fa66666u);
-      const float offset[3] = {0, 0, z}, size[3] = {2, 2, z};
-      if (gh_collision_pair_shape_offset_002bb258(&shapes[3], offset, &pc))
-        return stop(s, pc ? pc : 0x1fd888, GH_ACTOR_MOTION_UNSUPPORTED);
-      put_half(give[3].bytes + 0x46, (uint16_t)word(p + params + 8));
-      put(give[3].bytes + 0x4c, (uint32_t)power);
-      if (gh_hitarea_object_set_active_001fd668(&give[3], 1, &pc))
-        return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
-      memcpy(give[3].bytes + 0x10, rotation + 8, 12);
-      if (gh_collision_pair_box_size_002baaa8(&shapes[3], size, &pc))
-        return stop(s, pc ? pc : 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
-      return GH_ACTOR_MOTION_OK;
-    }
-    if (em26_32_box) {
-      /*443FF0[23] ->261C1C:688 box offset(0,1/scale,0),
-       * size(2,1,2), original747B00 zero direction, not actor forward. */
-      const gh_game_math_globals *math = runtime->hitareas->b.math;
-      const float offset[3] = {0, height, 0}, size[3] = {2, 1, 2};
-      if (!math || !math->initialized)
-        return stop(s, 0x1fd308, GH_ACTOR_MOTION_UNSUPPORTED);
-      if (gh_collision_pair_shape_offset_002bb258(&shapes[3], offset, &pc))
-        return stop(s, pc ? pc : 0x1fd888, GH_ACTOR_MOTION_UNSUPPORTED);
-      put_half(give[3].bytes + 0x46, (uint16_t)word(p + params + 8));
-      put(give[3].bytes + 0x4c, (uint32_t)power);
-      if (gh_hitarea_object_set_active_001fd668(&give[3], 1, &pc))
-        return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
-      memcpy(give[3].bytes + 0x10, math->zero_vector, 12);
-      if (gh_collision_pair_box_size_002baaa8(&shapes[3], size, &pc))
-        return stop(s, pc ? pc : 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
-      return GH_ACTOR_MOTION_OK;
-    }
-    if (r704_box) {
-      /*443FF0[38]->262558:688 box offset(0,0,2),size(1,2,1).
-         * This arm never substitutes an actor node or scales its offset. */
-      const int wide=(r704_pair_box||r704_melee_box)&&profile==0x39;
-      const float offset[3]={0,wide?height:0,2},size[3]={wide?4.0f:1.0f,2,wide?2.0f:1.0f};
-      if (gh_collision_pair_shape_offset_002bb258(&shapes[3], offset, &pc))
-        return stop(s, pc ? pc : 0x1fd888, GH_ACTOR_MOTION_UNSUPPORTED);
-      put_half(give[3].bytes + 0x46, (uint16_t)word(p + params + 8));
-      put(give[3].bytes + 0x4c, (uint32_t)power);
-      if (gh_hitarea_object_set_active_001fd668(&give[3], 1, &pc))
-        return stop(s, pc ? pc : 0x1fd668, GH_ACTOR_MOTION_UNSUPPORTED);
-      memcpy(give[3].bytes + 0x10, rotation + 8, 12);
-      if (gh_collision_pair_box_size_002baaa8(&shapes[3], size, &pc))
-        return stop(s, pc ? pc : 0x1fd820, GH_ACTOR_MOTION_UNSUPPORTED);
-      return GH_ACTOR_MOTION_OK;
-    }
-    if(r104_wide){
-        /* Profile 1B activates the 680 sphere using its existing local offset. */
-        const gh_game_math_globals *math=runtime->hitareas->b.math;
-        if(!math||!math->initialized)return stop(s,0x1fd308,GH_ACTOR_MOTION_UNSUPPORTED);
-        put_half(give[2].bytes+0x46,0x45);
-        if(gh_hitarea_object_set_node_scalar_001fd7b0(&give[2],(int16_t)half(p+0x684),0x40000000u,&pc))
-            return stop(s,pc?pc:0x1fd7b0,GH_ACTOR_MOTION_UNSUPPORTED);
-        put(give[2].bytes+0x4c,(uint32_t)power);
-        if(gh_hitarea_object_set_active_001fd668(&give[2],1,&pc))
-            return stop(s,pc?pc:0x1fd668,GH_ACTOR_MOTION_UNSUPPORTED);
-        memcpy(give[2].bytes+0x10,math->zero_vector,12);
-        return GH_ACTOR_MOTION_OK;
-    }
-    if(formation_capture){
-        const float capture[]={0,0.3f,0.75f};
-        gh_hitarea_object *cylinder=&give[1];
-        if(gh_collision_pair_shape_offset_002bb258(&shapes[1],capture,&pc))
-            return stop(s,pc?pc:0x1fd888,GH_ACTOR_MOTION_UNSUPPORTED);
-        put_half(cylinder->bytes+0x46,0x4a);
-        if(gh_hitarea_object_set_node_scalar_001fd7b0(cylinder,
-            (int16_t)half(p+0x67c),0x3f333333u,&pc))
-            return stop(s,pc?pc:0x1fd7b0,GH_ACTOR_MOTION_UNSUPPORTED);
-        put(cylinder->bytes+0x4c,0);
-        if(gh_hitarea_object_set_active_001fd668(cylinder,1,&pc))
-            return stop(s,pc?pc:0x1fd668,GH_ACTOR_MOTION_UNSUPPORTED);
-        memcpy(cylinder->bytes+0x10,rotation+8,12);
-        return GH_ACTOR_MOTION_OK;
-    }
-    if(em14_special||r104_brace||em08_guard){
-        /* Original profiles 11 and 10 use the 670 and 678 spheres respectively. */
-        const unsigned slot=(r104_brace||em08_guard)?1u:0u;
-        const float offset[]={0,0.3f,0.75f};
-        if(gh_collision_pair_shape_offset_002bb258(&shapes[slot],offset,&pc))
-            return stop(s,pc?pc:0x1fd888,GH_ACTOR_MOTION_UNSUPPORTED);
-        put_half(give[slot].bytes+0x46,(uint16_t)word(p+params+8));
-        if(gh_hitarea_object_set_node_scalar_001fd7b0(&give[slot],(int16_t)half(p+0x674+8*slot),
-            (r104_brace||em08_guard)?0x3f800000u:0x3f000000u,&pc))
-            return stop(s,pc?pc:0x1fd7b0,GH_ACTOR_MOTION_UNSUPPORTED);
-        put(give[slot].bytes+0x4c,(uint32_t)power);
-        if(gh_hitarea_object_set_active_001fd668(&give[slot],1,&pc))
-            return stop(s,pc?pc:0x1fd668,GH_ACTOR_MOTION_UNSUPPORTED);
-        memcpy(give[slot].bytes+0x10,rotation+8,12);
-        return GH_ACTOR_MOTION_OK;
-    }
-    if(gh_hitarea_object_set_active_001fd668(&give[3],1,&pc))
-        return stop(s,pc?pc:0x1fd668,GH_ACTOR_MOTION_UNSUPPORTED);
-    put_half(give[3].bytes+0x46,(uint16_t)word(p+params+8));
-    put(give[3].bytes+0x4c,(uint32_t)power);
-    if(profile==1||long_kick||wide_kick){
-        const gh_game_math_globals *math=runtime->hitareas->b.math;
-        if(!math||!math->initialized)return stop(s,0x1fd308,GH_ACTOR_MOTION_UNSUPPORTED);
-        memcpy(give[3].bytes+0x10,math->zero_vector,12);
-    }else memcpy(give[3].bytes+0x10,rotation+8,12);
-    const int short_box=profile==1||long_kick;
-    const float size[] = {(em1f_give && (profile == 0x16 || profile == 0x17))   ? 2.0f
-                          : (em1f_give && (profile == 0x18 || profile == 0x1a)) ? .5f
-                          : shield_wide                                         ? 2.5f
-                          : (em60_box || em60_charge)                           ? 1.5f
-                          : (escort29 || shield_box)                            ? 0.5f
-                          : wide_kick                                           ? 2.2f
-                          : (em50_heavy || profile == 0x13)                     ? 2.0f
-                          : weapon_swing                                        ? 0.3f
-                          : devil_melee                                         ? 0.5f
-                          : short_box                                           ? 1.0f
-                                                                                : 0.7f,
-                          (em1f_give && profile == 0x1a)             ? 2.0f
-                          : profile == 0x13                          ? 0.3f
-                          : em60_charge                             ? 1.0f
-                          : (em50_heavy || randomized_charge)        ? 2.0f
-                          : (short_box || shield_box || shield_wide) ? 0.5f
-                                                                     : 1.0f,
-                          (em1f_give && profile == 0x18)                ? 4.0f
-                          : (em1f_give && profile != 0)                 ? 2.5f
-                          : em60_box                                    ? 1.5f
-                          : em50_heavy                                  ? 3.0f
-                          : wide_kick                                   ? 2.2f
-                          : shield_wide                                 ? 2.5f
-                          : (weapon_swing || devil_melee || shield_box) ? 2.0f
-                                                                        : 1.0f};
-    if(gh_collision_pair_box_size_002baaa8(&shapes[3],size,&pc))
-        return stop(s,pc?pc:0x1fd820,GH_ACTOR_MOTION_UNSUPPORTED);
-    return GH_ACTOR_MOTION_OK;
+    return apply_attack_shape(s,p,params,profile);
 }

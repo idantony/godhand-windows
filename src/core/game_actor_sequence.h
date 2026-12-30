@@ -18,6 +18,11 @@ typedef struct {const gh_actor_model *model;const uint8_t *resource;size_t resou
 /* Callers validate the extent of count format-1 SEQ records (8 bytes each).
  * Use the completed sample's time and window, before +430 advances. */
 unsigned gh_actor_sequence_interval_mask(const uint8_t *records,unsigned count,float time,float window);
+/* Validate an already selected motion/sequence pair and its +41C sample.
+ * A negative record count accepts the count in the sequence header.
+ * The caller owns the actor through +41F and any live/cleared +3AC bits. */
+int gh_actor_sequence_completed_mask(const gh_actor_motion *, const uint8_t *actor, int expected_count,
+                                     unsigned expected_mask);
 int gh_actor_sequence_core_footstep_base(const gh_sequence_sound_proof *);
 int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *,gh_sequence_sound_proof *);
 gh_actor_motion_status gh_actor_motion_sequence_002c7fd0(gh_actor_motion *,float canonical_rate,gh_static_transform_policy,uint32_t *frontier);

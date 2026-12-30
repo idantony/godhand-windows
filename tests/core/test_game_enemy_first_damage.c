@@ -11,6 +11,7 @@
 #include "game_enemy_solids.h"
 #include "game_enemy_motion.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_guard_motion.h"
 #include "game_esp14.h"
 #include "game_esp_trail_draw.h"
 #include "game_effects_trans.h"
@@ -65,6 +66,77 @@
 #include <time.h>
 
 #define CHECK(expr) do { if (!(expr)) { fprintf(stderr,"line %d: %s\n",__LINE__,#expr); return 1; } } while (0)
+
+static int check_guard_native_proof(gh_enemy_actor *enemy, unsigned row, unsigned flags, unsigned count,
+                                    unsigned mask)
+{
+  gh_actor_motion *m = &enemy->motion.motion;
+  uint8_t *p = enemy->entry.object.view.bytes;
+  const gh_actor_motion saved = *m;
+  uint32_t time_bits, mask_bits;
+  memcpy(&time_bits, p + 0x41c, 4);
+  memcpy(&mask_bits, p + 0x3ac, 4);
+  const gh_game_mt random = enemy->entry.b.init->random;
+  CHECK(gh_enemy_guard_issued_row(&enemy->entry, m, flags) == row);
+  CHECK(gh_enemy_guard_sampled(&enemy->entry, m, p, flags, count, mask));
+  CHECK(!gh_enemy_guard_sampled(&enemy->entry, m, p, flags, count + 1, mask));
+  CHECK(!gh_enemy_guard_sampled(&enemy->entry, m, p, flags, count, mask ^ 1u));
+  for (unsigned bad = 0; bad < 13; bad++) {
+    switch (bad) {
+    case 0:
+      m->original_call.candidate_offset += 4;
+      break;
+    case 1:
+      m->original_call.motion_offset += 4;
+      break;
+    case 2:
+      m->original_call.release_previous = 0;
+      break;
+    case 3:
+      m->original_call.start_frame_bits = 0x3f800000;
+      break;
+    case 4:
+      m->original_call.blend_frames = 2;
+      break;
+    case 5:
+      m->original_call.resource++;
+      break;
+    case 6:
+      m->original_call.complete = 0;
+      break;
+    case 7:
+      m->motion.offset += 4;
+      break;
+    case 8:
+      m->sequence_offset += 4;
+      break;
+    case 9:
+      m->sequence_time += 1;
+      break;
+    case 10:
+      p[0x41c] ^= 1;
+      break;
+    case 11:
+      p[0x3ac] ^= 1;
+      break;
+    case 12:
+      m->sequence_window = -1;
+      break;
+    }
+    CHECK(!gh_enemy_guard_sampled(&enemy->entry, m, p, flags, count, mask));
+    *m = saved;
+    memcpy(p + 0x41c, &time_bits, 4);
+    memcpy(p + 0x3ac, &mask_bits, 4);
+  }
+  m->sequence_time = (float)m->motion.frames;
+  memcpy(p + 0x41c, &m->sequence_time, 4);
+  CHECK(!gh_enemy_guard_sampled(&enemy->entry, m, p, flags, count, mask));
+  *m = saved;
+  memcpy(p + 0x41c, &time_bits, 4);
+  memcpy(p + 0x3ac, &mask_bits, 4);
+  CHECK(!memcmp(&random, &enemy->entry.b.init->random, sizeof(random)));
+  return 0;
+}
 
 static uint8_t *load(gh_disc *disc,const char *path,size_t *size)
 {

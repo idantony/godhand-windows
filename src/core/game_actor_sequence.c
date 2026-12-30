@@ -430,6 +430,32 @@ static gh_actor_motion_status sound(gh_actor_motion*s,uint32_t*f){uint8_t*p=s->b
   memcpy(&q->program,&program,sizeof(program));
  }s->sequence_pending=4;}
  if(s->sequence_pending==4){if(!s->b.sound)return fail(f,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);uint32_t original_handle=0;e=s->b.sound(s->b.sound_context,&s->pending_sound,&original_handle,f);if(e){if(!*f)*f=0x2cba48;return e;}/* Original2C7FD0 ignores genuineoriginalhandle0(poolfull). */s->sequence_pending=0;s->sequence_index++;}return GH_ACTOR_MOTION_OK;}
+/* The owning C1 and its exact MOT/SEQ pair must still describe the
+ * completed sample. The next frame in +430 may cross an interval boundary. */
+int gh_actor_sequence_completed_mask(const gh_actor_motion *m, const uint8_t *p, int expected_count,
+                                     unsigned expected)
+{
+  if (!m || !p || m->step_stage || m->sequence_stage || m->sequence_pending ||
+      !isfinite(m->sequence_time) || memcmp(p + 0x41c, &m->sequence_time, 4))
+    return 0;
+  const uint8_t *r = m->b.resource;
+  const size_t n = m->b.resource_bytes, o = m->sequence_offset;
+  gh_motion_view clip;
+  if (!r || o > n || n - o < 0x1c || gh_motion_open_mtb3(r, n, m->motion.offset, &clip) ||
+      clip.frames != m->motion.frames || clip.count != m->motion.count || clip.flags != m->motion.flags ||
+      memcmp(r + o, "SEQ\0", 4) || r[o + 0x1b] != 1 ||
+      (expected_count >= 0 && h(r + o + 0x12) != (unsigned)expected_count))
+    return 0;
+  const unsigned count = h(r + o + 0x12);
+  const size_t table = h(r + o + 0x10);
+  if (table > n - o || n - o - table < count * 8u)
+    return 0;
+  if (!isfinite(m->sequence_window) || m->sequence_window < 0)
+    return 0;
+  return gh_actor_sequence_interval_mask(r + o + table, count, m->sequence_time, m->sequence_window) ==
+         expected;
+}
+
 /* 2C8864..2C8974, with original 2C7E30 decoding an eight-byte
  * record only for format 1. The selected masks are ORed into 3AC. */
 unsigned gh_actor_sequence_interval_mask(const uint8_t *records,unsigned count,float time,float window)

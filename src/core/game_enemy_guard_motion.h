@@ -2,6 +2,9 @@
 #define GH_GAME_ENEMY_GUARD_MOTION_H
 
 #include "game_enemy_hit_reaction.h"
+#include "game_enemy_entry.h"
+#include "game_actor_motion.h"
+#include "game_actor_sequence.h"
 
 /* 23AFD8 dispatches the guard and its exit separately. They have
  * different lower bounds and two unrelated exits reuse their opening
@@ -109,5 +112,43 @@ static inline gh_enemy_guard_motion gh_enemy_guard_row(const void *elf, size_t b
   default:
     return (gh_enemy_guard_motion){0};
   }
+}
+/* The original23AFD8 row is selected by the live dependency, as in Move.
+ * This is a C1/resource proof only: action, HP, timer, rank, Take and the
+ * counter's refund/cue retry remain the caller's original decisions. */
+static inline unsigned gh_enemy_guard_issued_row(const gh_enemy_entry *entry, const gh_actor_motion *motion,
+                                                 unsigned flags)
+{
+  if (!entry || !motion || !entry->object.view.bytes || entry->object.view.size <= 0x17c3 ||
+      motion->b.model != &entry->initialize.model.model ||
+      motion->b.model->root.bytes != entry->object.view.bytes ||
+      !gh_enemy_entry_model_has_registered_resource(motion->b.model) ||
+      !gh_actor_motion_matches_enemy_call(entry, motion, flags, 1, 0) || motion->flags != flags ||
+      motion->blend_frames != 3)
+    return 0;
+  const uint8_t *actor = entry->object.view.bytes;
+  if (actor[0x17c3] > 1 || flags != 2u * actor[0x17c3])
+    return 0;
+  const gh_enemy_guard_motion guard =
+      gh_enemy_guard_row(entry->b.boot_elf, entry->b.boot_elf_bytes, gh_elf_le32(actor + 0x564), 0);
+  const gh_object_view *resource = &entry->resource;
+  if (!guard.row || !resource->file_extent_known || resource->file_extent > resource->size ||
+      resource->file_extent < 8 || guard.row > resource->file_extent - 8 ||
+      motion->motion.offset != gh_elf_le32(resource->bytes + guard.row) ||
+      motion->sequence_offset != gh_elf_le32(resource->bytes + guard.row + 4))
+    return 0;
+  return guard.row;
+}
+
+/* Sample the issued SEQ interval, not the next +430 animation cursor.
+ * The guard can survive a selector change or a paused20B18C refund. */
+static inline int gh_enemy_guard_sampled(const gh_enemy_entry *entry, const gh_actor_motion *motion,
+                                         const uint8_t *actor, unsigned flags, unsigned interval_count,
+                                         unsigned expected_mask)
+{
+  return entry && actor == entry->object.view.bytes && gh_enemy_guard_issued_row(entry, motion, flags) &&
+         motion->sequence_time >= 0 && motion->sequence_time < motion->motion.frames &&
+         interval_count <= 0xffffu && gh_elf_le16(actor + 0x3ac) == expected_mask &&
+         gh_actor_sequence_completed_mask(motion, actor, (int)interval_count, expected_mask);
 }
 #endif
