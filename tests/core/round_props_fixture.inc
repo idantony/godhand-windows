@@ -68,7 +68,8 @@ static void check_round_props_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
   if(!i){
    const uint32_t *entries;static const uint32_t a[]={0,0x173e60,0x173ec0,0x1741e8},b[]={0,0x1793d0,0x179470,0x179798},c[]={0,0x17a180,0x17a1e0,0x17a508};static const uint32_t d[]={0,0x17ca90,0x17caf0,0x17ce18};static const uint32_t e[]={0,0x181c98,0x181cf8,0x182020};entries=kind==0x42e?e:kind==0x410?a:kind==0x41a?c:kind==0x41f?d:b;
    C(!o->view.bytes[0x2f4]);
-   for(unsigned state=1;state<=3;state++){
+   check_prop_hit_wait(&factory,o,&q,&work,&runtime,&env,0x654,kind==0x419);
+   for(unsigned state=2;state<=3;state++){
     gh_om_frame_state denied={0};o->view.bytes[0x2f4]=(uint8_t)state;
     C(!gh_om_frame_bind_runtime(&denied,&runtime)&&!gh_om_frame_bind_environment(&denied,&env));
     /* The fixture omits effect and sound callbacks. A real 42E must

@@ -1,4 +1,89 @@
 /* All28 actual OL11 placements across R300/R304/R305, no synthesized OMS. */
+/* Registered phase1 hit waits share the original fifteen-tick leaf. */
+typedef struct {
+  gh_actor_model *model;
+  const gh_title_player_view *actor;
+  unsigned calls, blocked;
+} prop_wait_probe;
+static gh_actor_motion_status prop_wait_sound(void *opaque, const gh_motion_sound_request *r,
+                                              uint32_t *handle, uint32_t *pc)
+{
+  prop_wait_probe *p = opaque;
+  ++p->calls;
+  C(r->model == p->model && r->actor == p->actor && r->bank == 2 && r->program == 2 && !r->other_actor &&
+    !r->part && !r->argument7 && !r->argument8 && !r->sequence_owner && !r->sequence_record_index &&
+    !r->sequence_surface);
+  for (unsigned i = 0; i < 12; i++)
+    C(!r->sequence_record[i]);
+  *handle = 0;
+  *pc = 0x2cba48;
+  return p->blocked ? GH_ACTOR_MOTION_UNSUPPORTED : GH_ACTOR_MOTION_OK;
+}
+static unsigned prop_wait_half(const uint8_t *p)
+{
+  return p[0] | (unsigned)p[1] << 8;
+}
+static void check_prop_hit_wait(gh_om_factory *factory, gh_om_object *o, const gh_object_move_request *q,
+                                gh_boot_work *work, const gh_om_frame_runtime *runtime,
+                                const gh_object_opacity_environment *env, unsigned timer, int sound)
+{
+  C(o && o->handle == q->handle);
+  uint8_t *p = o->view.bytes, *saved = malloc(o->view.size);
+  C(saved);
+  memcpy(saved, p, o->view.size);
+  gh_actor_model *model = &o->initialization->model;
+  const gh_game_mt before = runtime->init->random;
+  uint32_t pc = 0;
+  gh_om_frame_runtime rt = *runtime;
+  prop_wait_probe probe = {model, &o->view, 0, 1};
+  memcpy(p + 0x2f4, &(uint32_t){1}, 4);
+  p[timer] = 0x55;
+  p[timer + 1] = 0;
+  gh_om_frame_state frame = {0};
+  C(!gh_om_frame_bind_runtime(&frame, &rt) && !gh_om_frame_bind_environment(&frame, env));
+  if (sound) {
+    for (unsigned retry = 0; retry < 2; retry++)
+      C(gh_om_frame_move(&frame, factory, q, work, GH_STATIC_BINARY32_REFERENCE, &pc) ==
+            GH_OBJSTEP_UNSUPPORTED &&
+        pc == 0x2cba48 && !frame.complete && w(p + 0x2f4) == 1 && prop_wait_half(p + timer) == 0x55);
+    /* Binding identity is immutable: use a fresh call for the installed provider. */
+    rt.context = &probe;
+    rt.break_sound = prop_wait_sound;
+    frame = (gh_om_frame_state){0};
+    C(!gh_om_frame_bind_runtime(&frame, &rt) && !gh_om_frame_bind_environment(&frame, env));
+    for (unsigned retry = 0; retry < 2; retry++)
+      C(gh_om_frame_move(&frame, factory, q, work, GH_STATIC_BINARY32_REFERENCE, &pc) ==
+            GH_OBJSTEP_UNSUPPORTED &&
+        pc == 0x2cba48 && !frame.complete && w(p + 0x2f4) == 1 && prop_wait_half(p + timer) == 0x55 &&
+        probe.calls == retry + 1);
+    probe.blocked = 0;
+  }
+  C(!gh_om_frame_move(&frame, factory, q, work, GH_STATIC_BINARY32_REFERENCE, &pc) && frame.complete &&
+    w(p + 0x2f4) == 0x101 && prop_wait_half(p + timer) == 14);
+  const unsigned calls = probe.calls;
+  C(!gh_om_frame_move(&frame, factory, q, work, GH_STATIC_BINARY32_REFERENCE, &pc) &&
+    prop_wait_half(p + timer) == 14 && probe.calls == calls);
+  /* Test the boundary directly, without iterating all fifteen frames. */
+  p[timer] = 1;
+  p[timer + 1] = 0;
+  C(!gh_om_frame_next_call(&frame));
+  C(!gh_om_frame_move(&frame, factory, q, work, GH_STATIC_BINARY32_REFERENCE, &pc) && frame.complete &&
+    !w(p + 0x2f4) && !prop_wait_half(p + timer) && probe.calls == calls);
+  C(!gh_om_frame_move(&frame, factory, q, work, GH_STATIC_BINARY32_REFERENCE, &pc) && !w(p + 0x2f4) &&
+    probe.calls == calls);
+  /* An already initialized wait never requests419's entry sound. */
+  memcpy(p + 0x2f4, &(uint32_t){0x101}, 4);
+  p[timer] = 2;
+  p[timer + 1] = 0;
+  frame = (gh_om_frame_state){0};
+  C(!gh_om_frame_bind_runtime(&frame, runtime) && !gh_om_frame_bind_environment(&frame, env) &&
+    !gh_om_frame_move(&frame, factory, q, work, GH_STATIC_BINARY32_REFERENCE, &pc) && frame.complete &&
+    w(p + 0x2f4) == 0x101 && prop_wait_half(p + timer) == 1 && probe.calls == calls &&
+    !memcmp(&before, &runtime->init->random, sizeof(before)));
+  memcpy(p, saved, o->view.size);
+  free(saved);
+}
+
 static void check_stage3_ol11_room(gh_disc *disc,const uint8_t *elf,size_t elf_size,unsigned room_id,unsigned expected)
 {
  char path[32];snprintf(path,sizeof(path),"st3/r%03x.dat",room_id);
@@ -63,7 +148,8 @@ static void check_stage3_ol11_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
   if(!i){
    static const uint32_t entries[]={0,0x174c28,0x174c88,0x174fb0};
    C(!o->view.bytes[0x2f4]);
-   for(unsigned state=1;state<=3;state++){
+   check_prop_hit_wait(&factory,o,&q,&work,&runtime,&env,0x654,0);
+   for(unsigned state=2;state<=3;state++){
     gh_om_frame_state denied={0};o->view.bytes[0x2f4]=(uint8_t)state;
     C(!gh_om_frame_bind_runtime(&denied,&runtime)&&!gh_om_frame_bind_environment(&denied,&env));
     C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==entries[state]&&!denied.complete&&denied.phase==2);

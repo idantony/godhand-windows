@@ -121,6 +121,26 @@ SPLIT_TEST_SOURCES = {
 }
 
 
+def compiled_object_artifacts(steps):
+    """Collect only successful object outputs requested by this build.
+
+    Compile receipts cover fresh, restored and privately precompiled objects.
+    Never scan the shared output directory: unrelated focuses leave files there.
+    Call after compiler workers have joined, before sealing the manifest.
+    """
+    result = set()
+    for step in steps:
+        command = list(map(str, step.get("command", ())))
+        if step.get("returncode") != 0 or "-c" not in command or command.count("-o") != 1:
+            continue
+        output_index = command.index("-o") + 1
+        if output_index < len(command):
+            target = Path(command[output_index])
+            if target.suffix.lower() in (".o", ".obj"):
+                result.add(target)
+    return result
+
+
 def compiler_link_command(command, compiler):
     return (len(command) > 1 and command[0] == compiler and command[1] in ("cc", "c++")
             and not any(flag in command for flag in ("-c", "-fsyntax-only", "-E", "-M", "-MM")))
@@ -1643,7 +1663,10 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         manifest["module_names"] = [name for name, _ in prepared_modules]
         if not inputs_sealed:
             if artifacts is None:
-                artifacts = (path for path in output.iterdir() if path.is_file())
+                current_objects = compiled_object_artifacts(manifest["steps"])
+                artifacts = {path for path in output.iterdir() if path.is_file() and
+                             (path.suffix.lower() not in (".o", ".obj") or path in current_objects)}
+                artifacts.update(current_objects)
             sealed_artifacts = [{"path": str(path), "size": path.stat().st_size,
                                   "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
                                  for path in sorted(artifacts)]
@@ -1893,15 +1916,9 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             artifacts.add(native_archive)
         artifacts.update(command[0] for _, command in focused_commands)
         artifacts.update(Path(entry["path"]) for entry in manifest["response_files"])
-        if recorded - sequence_transport_tests - boundary_transport_tests:
-            artifacts.add(recording_voice_object)
-        if recorded.intersection(boundary_transport_tests):
-            if recorded.intersection(("game-registered-seq-a0", "game-registered-seq-turn")):
-                artifacts.add(recording_a0_voice_object)
-            if "game-registered-seq-core-attack" in recorded:
-                artifacts.add(recording_core_attack_voice_object)
-        if recorded.intersection(sequence_transport_tests):
-            artifacts.add(recording_sequence_voice_object)
+        # All compile workers have joined. Include every current successful
+        # object receipt, including transport shims and split fixture objects.
+        artifacts.update(compiled_object_artifacts(manifest["steps"]))
         private_tail(deferred,extra_test_command,artifacts)
         finish_build("focused-passed", artifacts)
         return

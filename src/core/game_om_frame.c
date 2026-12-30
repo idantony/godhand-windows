@@ -485,10 +485,34 @@ static gh_om_init_state *common(const gh_om_frame_state *s)
              ? &((gh_om303_state *)o->initialization)->common
              : NULL;
 }
-static uint32_t state_entry(uint32_t kind,unsigned index){
- if(gh_om_simple_box_kind(kind))kind=0x30e; /* shared 1BFB80 state table */
- static const uint32_t entries[][5]={{0x412,0x175e00,0x175ed8,0x175f38,0x176738},{0x413,0x177488,0x177560,0x1775c0,0x177dc0},{0x410,0x173de8,0x173e60,0x173ec0,0x1741e8},{0x419,0x179358,0x1793d0,0x179470,0x179798},{0x41a,0x17a108,0x17a180,0x17a1e0,0x17a508},{0x42e,0x181c20,0x181c98,0x181cf8,0x182020},{0x41f,0x17ca18,0x17ca90,0x17caf0,0x17ce18},{0x411,0x174bb0,0x174c28,0x174c88,0x174fb0},{0x307,0x1896e0,0x1897b8,0x189818,0x18a110},{0x30a,0x18c4a8,0x18c520,0x18c580,0x18c8a8},{0x310,0x18f5d0,0x18f618,0x18f858,0x18fbf0},{0x33f,0x19f4b0,0x19f528,0x19f588,0x19f8b0},{0x309,0x18b6a0,0x18b718,0x18b778,0x18baa0},{0x325,0x1993c8,0x199440,0x1994a0,0x1997c8},{0x30e,0x1bfc88,0x1bfce0,0x1bfd28,0x1bff48},{0x324,0x1bfc88,0x1bfce0,0x1bfd28,0x1bff48},{0x326,0x1bfc88,0x1bfce0,0x1bfd28,0x1bff48},{0x322,0x1968a0,0x196978,0x1969d8,0x197188},{0x323,0x197ec8,0x197fa0,0x198000,0x1987b0},{0x346,0x1a1690,0x1a1768,0x1a17c8,0x1a20a8}};
- for(unsigned i=0;i<sizeof(entries)/sizeof(entries[0]);i++)if(entries[i][0]==kind)return index<4?entries[i][index+1]:0;return 0;
+static int prop_four_states(const gh_om_object *o)
+{
+  return (simple(o) && o->source.type != 0x310) || (fragment_cylinders(o) && o->source.type != 0x308);
+}
+
+/* Original member descriptors are {this adjustment / slot, function}.
+ * Move uses four descriptors before the vtable. The segmented and rock
+ * variants have six extra words between that table and the vtable.
+ * Plain boxes delegate to the same 1BFB80 base implementation. */
+static uint32_t state_entry(const gh_om_frame_state *s, unsigned index)
+{
+  const gh_om_object *o = s->object;
+  const gh_om_init_state *init = common(s);
+  const gh_om_initializer_bindings *b = init ? init->bindings : NULL;
+  if (index >= 4 || !b || !b->elf)
+    return 0;
+  const uint32_t vt = o->view.original_vtable214;
+  const uint32_t distance = segments(o) || o->source.type == 0x307 || o->source.type == 0x310 ? 56 : 32;
+  if (vt < distance || vt > UINT32_MAX - 0x58 || word(o->view.bytes + 0x214) != vt)
+    return 0;
+  const uint8_t *move = gh_elf_file_span(b->elf, b->elf_bytes, vt + 0x54, 4);
+  if (!move || gh_elf_le32(move) != s->entry)
+    return 0;
+  const uint32_t table = plain(o) ? 0x4297b8 : vt - distance;
+  const uint8_t *item = gh_elf_file_span(b->elf, b->elf_bytes, table + 8 * index, 8);
+  if (!item || gh_elf_le32(item) != 0xffff0000u)
+    return 0;
+  return gh_elf_le32(item + 4);
 }
 gh_object_step_status gh_om_frame_contacts_001bd430(gh_om_frame_state*s,uint32_t*f){
  if(f)*f=0;if(!s||!s->bound)return GH_OBJSTEP_ARGUMENT;gh_om_init_state*c=common(s);gh_om_object*o=s->object;
@@ -2985,17 +3009,6 @@ static gh_object_step_status om346_break_001a17c8(gh_om_frame_state *s,
  return GH_OBJSTEP_OK;
 }
 
-static void om307_hit_reaction_001897b8(uint8_t *actor)
-{
- if(!actor[0x2f5]){
-  sh(actor+0xcd0,15);actor[0x2f5]=1;actor[0x2f6]=actor[0x2f7]=0;
- }
- if(actor[0x2f5]!=1)return;
- const uint16_t timer=(uint16_t)(half(actor+0xcd0)-1u);
- sh(actor+0xcd0,timer);
- if((int16_t)timer<=0)actor[0x2f4]=actor[0x2f5]=actor[0x2f6]=actor[0x2f7]=0;
-}
-
 static gh_object_step_status flag_move(gh_om_frame_state *s,gh_static_transform_policy policy,uint32_t *f)
 {
     gh_om041c_state *flag=(gh_om041c_state *)s->object->initialization;
@@ -3127,20 +3140,30 @@ int16_t gh_om_door_break_model_room(const gh_actor_model *model, const gh_title_
              : 0;
 }
 
-/* 18B718, 18C520, 199440, 19C9F8 and 19F528 use +654.
- * The door at 1BC6E8 uses +62C. Entry counts as the first of
- * fifteen ticks. The exit branch tests the signed low half. */
-static void object_hit_wait(uint8_t *p,unsigned timer)
+/* 1793D0 calls room sound before it enters the same 15-tick wait as
+ * the other props. A suspended request leaves phase and timer untouched. */
+static gh_object_step_status prop_hit_wait(gh_om_frame_state *s, gh_om_init_state *owner,
+                                           uint32_t *frontier)
 {
- if(!p[0x2f5]){
-  sh(p+timer,15);
-  p[0x2f5]=1;
-  p[0x2f6]=p[0x2f7]=0;
- }
- if(p[0x2f5]!=1)return;
- const uint16_t left=(uint16_t)(half(p+timer)-1u);
- sh(p+timer,left);
- if(!left||left>INT16_MAX)memset(p+0x2f4,0,4);
+  gh_title_player_view *view = &s->object->view;
+  const uint32_t reaction = state_entry(s, 1);
+  if (!reaction || (prop_four_states(s->object) && reaction != s->entry + 0x1b0))
+    return fail(s, s->entry, frontier, GH_OBJSTEP_UNSUPPORTED);
+  if (reaction == 0x1793d0 && !view->bytes[0x2f5]) {
+    if (!owner || !s->runtime_bound || !s->runtime.break_sound)
+      return fail(s, 0x2cba48, frontier, GH_OBJSTEP_UNSUPPORTED);
+    s->break_sound =
+        (gh_motion_sound_request){.model = &owner->model, .actor = view, .bank = 2, .program = 2};
+    uint32_t pc = 0, handle = 0;
+    const gh_actor_motion_status status =
+        s->runtime.break_sound(s->runtime.context, &s->break_sound, &handle, &pc);
+    if (status)
+      return fail(s, pc ? pc : 0x2cba48, frontier,
+                  status == GH_ACTOR_MOTION_UNSUPPORTED ? GH_OBJSTEP_UNSUPPORTED : GH_OBJSTEP_CALLEE);
+  }
+  const size_t timer = reaction == 0x18aa00 ? 0x604 : reaction == 0x1897b8 ? 0xcd0 : 0x654;
+  const gh_object_step_status status = gh_om_reaction_countdown15(view, timer);
+  return status ? fail(s, s->entry, frontier, status) : GH_OBJSTEP_OK;
 }
 
 static gh_object_step_status door_break_001bc748(gh_om_frame_state *s,gh_om_init_state *c,
@@ -7221,10 +7244,10 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
    * +AC is1BFCE8 (room2:0A), unlike406..408's distinct overrides. */
    if (gh_om_simple_box_kind(s->object->source.type) && p[0x2f4] &&
        ((s->object->source.type != 0x330 && s->object->source.type != 0x431) || p[0x2f4] > 3)) {
-     uint32_t entry = state_entry(s->object->source.type, p[0x2f4]);
+     uint32_t entry = state_entry(s, p[0x2f4]);
      return fail(s, entry ? entry : s->entry, f, GH_OBJSTEP_UNSUPPORTED);
    }
-  if(ol12_pair(s->object)&&p[0x2f4]){uint32_t entry=state_entry(s->object->source.type,p[0x2f4]);return fail(s,entry?entry:s->entry,f,GH_OBJSTEP_UNSUPPORTED);}
+  if(ol12_pair(s->object)&&p[0x2f4]>1){uint32_t entry=state_entry(s,p[0x2f4]);return fail(s,entry?entry:s->entry,f,GH_OBJSTEP_UNSUPPORTED);}
   if(s->object->source.type==0x351){
    const unsigned state=p[0x2f4];
    static const uint32_t methods[]={0x1a62b8,0x1a6310,0x1a6550,0x1a6cd8};
@@ -7237,20 +7260,13 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   }else if(fragment_cylinders(s->object)){
    const unsigned kind=s->object->source.type;
    const unsigned phase=p[0x2f4];
-   static const uint32_t methods[][4]={
-    {0x18a988,0x18aa00,0x18aa60,0x18ad88},
-    {0x18d298,0x18d310,0x18d370,0x18d698},
-    {0x18e050,0x18e0c8,0x18e128,0x18e450},
-    {0x19c980,0x19c9f8,0x19ca58,0x19cd80},
-    {0x186d90,0x186e08,0x186e68,0x187190},
-   };
-   const unsigned index=kind==0x308?0:kind==0x30b?1:kind==0x30c?2:kind==0x332?3:4;
    if(kind!=0x308&&(word(p+0x5b0)&4u))
     return fail(s,0x1c7e30,f,GH_OBJSTEP_UNSUPPORTED);
    const int layered=(kind==0x332&&w->room==0x104&&
        s->object->view.original_vtable214==0x425c78u);
-   if((layered||kind==0x301)&&phase==1){
-    object_hit_wait(p,0x654);
+   if(phase==1){
+    gh_object_step_status status=prop_hit_wait(s,c,f);
+    if(status)return status;
     s->phase=4;
    }else if((kind==0x301&&gh_om301_r702_break_factory(&c->model)==s->factory)||
       (layered&&(phase==2||phase==3||s->special_phase==8))||
@@ -7261,11 +7277,14 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
     if(status)return status;
     s->phase=4;
    }else{
-    if(phase)return fail(s,phase<4?methods[index][phase]:s->entry,f,GH_OBJSTEP_UNSUPPORTED);
+     if (phase) {
+       const uint32_t pc = state_entry(s, phase);
+       return fail(s, pc ? pc : s->entry, f, GH_OBJSTEP_UNSUPPORTED);
+     }
     s->phase=3;
    }
   }else if (p[0x2f4] == 1 && (fragments(s->object) || segments(s->object))) {
-   uint32_t entry = state_entry(s->object->source.type, 1);
+   uint32_t entry = state_entry(s, 1);
    uint32_t pc = 0;
    gh_object_step_status status;
    if (segments(s->object)) {
@@ -7320,7 +7339,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
    s->phase=4;
   } else if(s->object->source.type==0x307&&w->room==0x100&&p[0x2f4]&&p[0x2f4]<=3){
    gh_object_step_status status=GH_OBJSTEP_OK;
-   if(p[0x2f4]==1)om307_hit_reaction_001897b8(p);
+   if(p[0x2f4]==1)status=prop_hit_wait(s,c,f);
    else if(p[0x2f4]==2)status=om307_break_00189818(s,w,policy,f);
    else status=remove_object(s,f);
    if(status)return status;
@@ -7339,9 +7358,9 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
    if(status)return status;
    s->phase=4;
   }
-  else if((s->object->source.type==0x30a||s->object->source.type==0x309||
-           s->object->source.type==0x325||s->object->source.type==0x33f)&&p[0x2f4]==1){
-   object_hit_wait(p,0x654);
+  else if(prop_four_states(s->object)&&p[0x2f4]==1){
+   const gh_object_step_status status=prop_hit_wait(s,c,f);
+   if(status)return status;
    s->phase=4;
   } else if (s->object->source.type == 0x325 && p[0x2f4] >= 2 && p[0x2f4] <= 3) {
     if (gh_om325_break_factory(&c->model) != s->factory)
@@ -7361,12 +7380,13 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   } else if (simple(s->object) || plain(s->object) || segments(s->object) ||
              s->object->source.type == 0x307) {
     if (p[0x2f4]) {
-      uint32_t pc = state_entry(s->object->source.type, p[0x2f4]);
+      uint32_t pc = state_entry(s, p[0x2f4]);
       return fail(s, pc ? pc : s->entry, f, GH_OBJSTEP_UNSUPPORTED);
     }
   } else {
     if (door(s->object) && p[0x2f4] == 1 && s->special_phase != 8) {
-      object_hit_wait(p, 0x62c);
+      const gh_object_step_status wait = gh_om_reaction_countdown15(&s->object->view, 0x62c);
+      if(wait)return fail(s,0x1bc6e8,f,wait);
       s->phase = 4; /* 1BC1AC: no new 1B7380 check on the expiry tick. */
     } else if ((p[0x2f4] == 2 || p[0x2f4] == 3 || s->special_phase == 8) && w->room &&
                s->object->source.type == half(p + 0x2fe) &&

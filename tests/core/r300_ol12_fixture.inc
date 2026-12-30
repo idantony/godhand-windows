@@ -71,7 +71,8 @@ static void check_stage3_ol12_room(gh_disc *disc,const uint8_t *elf,size_t elf_s
   if(!i){
    const uint32_t *entries;static const uint32_t a[]={0,0x175ed8,0x175f38,0x176738},b[]={0,0x177560,0x1775c0,0x177dc0};entries=kind==0x412?a:b;
    C(!o->view.bytes[0x2f4]);
-   for(unsigned state=1;state<=3;state++){
+   check_prop_hit_wait(&factory,o,&q,&work,&runtime,&env,0xd34,0);
+   for(unsigned state=2;state<=3;state++){
     gh_om_frame_state denied={0};o->view.bytes[0x2f4]=(uint8_t)state;
     C(!gh_om_frame_bind_runtime(&denied,&runtime)&&!gh_om_frame_bind_environment(&denied,&env));
     C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==entries[state]&&!denied.complete&&denied.phase==2);

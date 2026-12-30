@@ -168,6 +168,81 @@ static void check_player_heat_mix(gh_audio_registry *registry, gh_disc *disc, gh
       "PASS native PL00 Heat3D/11F and finish29/12D real CORE PCM across rooms, listener suspension and Heat identity checks");
 }
 
+/* Loader/voice-service regression only: the actor below supplies the direct
+ * attached-call ABI, not a registered419 placement or a playable room. The
+ * real R302 SES2:2 row must return before probing, drawing or decoding. */
+static gh_voice_status disabled419_probe(void *context, const float position[4], int update,
+                                         gh_se_attached_environment *environment, uint32_t *frontier)
+{
+  (void)position;
+  (void)update;
+  (void)environment;
+  ++*(unsigned *)context;
+  *frontier = 0x2cdd18;
+  return GH_VOICE_UNSUPPORTED;
+}
+static gh_voice_status disabled419_random(void *context, uint32_t *word, uint32_t *frontier)
+{
+  ++*(unsigned *)context;
+  *word = 0;
+  *frontier = 0x31cfe0;
+  return GH_VOICE_UNSUPPORTED;
+}
+static void check_r302_419_disabled_service(gh_disc *disc, gh_audio_output *output)
+{
+  size_t bytes;
+  uint8_t *ses = load_heat_resource(disc, "se/r302.ses", &bytes);
+  gh_audio_registry *registry;
+  gh_audio_token token;
+  C(!gh_audio_registry_create(&registry) &&
+    !gh_audio_commit_room_se(registry, 0x302, ses, bytes, disc, &token));
+  free(ses);
+  C(gh_audio_token_complete(registry, token));
+  gh_sound_span programs, sys, samples, afd;
+  C(!gh_audio_bank_views(registry, 2, &programs, &sys, &samples, &afd) && programs.size >= 8);
+  uint32_t count, table;
+  memcpy(&count, programs.data, 4);
+  memcpy(&table, programs.data + 4, 4);
+  C(count > 2 && table <= programs.size && programs.size - table >= 3u * 48u);
+  static const uint8_t disabled[48] = {[15] = 0x80, [40] = 0xff, [41] = 0xff};
+  C(!memcmp(programs.data + table + 2u * 48u, disabled, sizeof(disabled)));
+  uint8_t descriptor[48], before[48];
+  memset(descriptor, 0xa5, sizeof(descriptor));
+  memcpy(before, descriptor, sizeof(before));
+  C(gh_audio_get_program(registry, 2, 2, 0, descriptor) == GH_AUDIO_DISABLED &&
+    !memcmp(descriptor, before, sizeof(before)));
+  gh_se_mix mix;
+  gh_se_voice_engine *voices;
+  C(!gh_se_mix_boot_defaults_002c9e78(&mix, 0, GH_SE_DSP_NATIVE_LINEAR_REFERENCE) &&
+    !gh_se_voice_create(registry, output, &mix, &voices));
+  gh_boot_work work = {.room = 0x302};
+  uint8_t raw[0x8a0] = {0};
+  memcpy(raw + 0x214, &(const uint32_t){0x421848}, 4);
+  memcpy(raw + 0x2fe, &(const uint16_t){0x419}, 2);
+  gh_actor_model model = {
+      .bound = 1,
+      .parts_ready = 1,
+      .work = &work,
+      .root = {.bytes = raw, .size = sizeof(raw), .alias_f0 = raw + 0xb0, .original_vtable214 = 0x421848}};
+  model.native_identity = &model;
+  unsigned probes = 0, draws = 0;
+  uint8_t keys[65] = {0};
+  for (unsigned i = 0; i < sizeof(keys); ++i) {
+    uint32_t handle = 0xdeadbeef;
+    C(!gh_se_voice_request_attached(voices, &model, &keys[i], &model, -1, 2, 2, 0, 0, disabled419_probe,
+                                    &probes, disabled419_random, &draws, &handle) &&
+      !handle && !gh_se_voice_frontier(voices) && !gh_se_voice_active_nodes(voices) &&
+      !gh_se_voice_bank_nodes(voices, 2) && !gh_se_voice_bank_in_use(voices, 2) && !model.sound_borrowers &&
+      !probes && !draws);
+  }
+  C(!gh_se_voice_update(voices) && !gh_se_voice_active_nodes(voices) &&
+    !gh_se_voice_bank_in_use(voices, 2) && !probes && !draws);
+  gh_se_voice_destroy(voices);
+  gh_audio_registry_destroy(registry);
+  puts(
+      "PASS actual R302 SES2:2 disabled row unchanged lookup and65 attached-call drops, zero nodes/borrowers/probes/draws; loader/service scope only");
+}
+
 static void check_devil_impact(gh_audio_registry *registry,gh_disc *disc,gh_audio_output *output)
 {
  gh_se_mix mix;
@@ -386,6 +461,7 @@ int main(int argc,char **argv){
  C(!gh_se_voice_query(engine,gate,&info)&&info.retiring&&!info.native_voice);
  puts("PASS actual R105 bank2 gate loop, original ADPCM markers and native SamplesPlayed");
  gh_se_voice_destroy(engine);
+ check_r302_419_disabled_service(disc,output);
  check_player_heat_mix(registry,disc,output);
  check_devil_impact(registry,disc,output);
  check_r102_pickup_de_fade(registry,disc,output);

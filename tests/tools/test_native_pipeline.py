@@ -258,5 +258,36 @@ class Pipeline(unittest.TestCase):
                 lock.assert_not_called()
 
 
+class CompiledObjectArtifactsTests(unittest.TestCase):
+    def test_all_requested_private_objects_including_cache_hits(self):
+        # The R801 shim was absent from the old hand-maintained artifact list.
+        paths = [Path("out/se_voice_r801_wait_audio.o"),
+                 Path("out/se_voice_recording_sequence.o"),
+                 Path("out/.test-object-fixture.o"), Path("out/game_services.o")]
+        steps = [dict(command=["zig", "cc", "-c", "source.c", "-o", str(path)],
+                      returncode=0, **({"object_cache": "verified-key"} if i == 1 else
+                                      {"process_executed": False} if i == 2 else {}))
+                 for i, path in enumerate(paths)]
+        self.assertEqual(build.compiled_object_artifacts(steps), set(paths))
+        self.assertEqual(build.compiled_object_artifacts(steps + steps), set(paths))
+
+    def test_leftovers_failures_links_and_incomplete_commands_are_excluded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            requested = root / "requested.o"
+            stale = root / "unrequested.o"
+            requested.write_bytes(b"current")
+            stale.write_bytes(b"leftover")
+            good = dict(command=["zig", "cc", "-c", "a.c", "-o", str(requested)], returncode=0)
+            noise = [dict(command=["zig", "cc", "-c", "b.c", "-o", str(stale)], returncode=1),
+                     dict(command=["zig", "cc", str(stale), "a.c", "-o", "test.exe"], returncode=0),
+                     dict(command=["zig", "cc", "-M", "a.c"], returncode=0),
+                     dict(command=["zig", "cc", "-c", "a.c", "-o"], returncode=0),
+                     dict(command=["zig", "cc", "-c", "a.c", "-o", "unknown.o"])]
+            self.assertEqual(build.compiled_object_artifacts([good, *noise]), {requested})
+            self.assertEqual(build.compiled_object_artifacts([]), set())
+            self.assertTrue(stale.is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

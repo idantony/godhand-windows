@@ -17,13 +17,11 @@ gh_object_step_status gh_om_reaction_001c2c40(const gh_title_player_view*a,uint3
  return GH_OBJSTEP_OK;
 }
 
-/* These four original methods differ only in the halfword offset. */
-static gh_object_step_status reaction_countdown15(const gh_title_player_view *actor,
-                                                  size_t timer_offset,
-                                                  uint32_t *frontier)
+/* The same 24 instructions use a different timer in each object layout. */
+gh_object_step_status gh_om_reaction_countdown15(const gh_title_player_view *actor, size_t timer_offset)
 {
- if (frontier) *frontier = 0;
- if (!actor || !actor->bytes || actor->size < timer_offset + 2)
+ if (!actor || !actor->bytes || timer_offset < 0x2f8 || timer_offset > actor->size ||
+     actor->size - timer_offset < 2)
   return GH_OBJSTEP_ARGUMENT;
  uint8_t *bytes = actor->bytes;
  uint16_t timer;
@@ -50,19 +48,24 @@ static gh_object_step_status reaction_countdown15(const gh_title_player_view *ac
 gh_object_step_status gh_om_reaction_00188190(const gh_title_player_view *actor,
                                              uint32_t *frontier)
 {
- return reaction_countdown15(actor, 0x600, frontier);
+ if (frontier) *frontier = 0;
+ return gh_om_reaction_countdown15(actor, 0x600);
 }
 
 gh_object_step_status gh_om_segment_reaction(const gh_title_player_view *actor,
                                              uint32_t original_entry,
                                              uint32_t *frontier)
 {
+ if (frontier) *frontier = 0;
  switch (original_entry) {
+ case 0x175ed8:
+ case 0x177560:
+  return gh_om_reaction_countdown15(actor, 0xd34);
  case 0x196978:
  case 0x197fa0:
-  return reaction_countdown15(actor, 0x9d4, frontier);
+  return gh_om_reaction_countdown15(actor, 0x9d4);
  case 0x1a1768:
-  return reaction_countdown15(actor, 0xd94, frontier);
+  return gh_om_reaction_countdown15(actor, 0xd94);
  default:
   if (frontier) *frontier = original_entry;
   return GH_OBJSTEP_UNSUPPORTED;
