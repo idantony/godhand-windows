@@ -1,5 +1,35 @@
 {
   "schema_version": 1,
+  "save_restart_combat": {
+    "windows_revision": "bcd92525ebd8f4acc75bc46a19f3ccff319472cc",
+    "revision": "f35e7250f12d96a53010e028b9d91141e502d155",
+    "date": "2026-12-30",
+    "windows": {
+      "seed": "R101",
+      "new_slot_bytes": 46080,
+      "reload": "R104",
+      "muted": true,
+      "separate_processes": true,
+      "original_slot_unchanged": true,
+      "assisted": false,
+      "presentation_intervals": 860,
+      "attack_entries": 5,
+      "hp": [
+        100,
+        2
+      ],
+      "fight_won_in_check": false
+    },
+    "focused_native_passed_per_revision": 90,
+    "recorded_window_states_matched_per_cpu_replay": 3428,
+    "ordinary_cpu_records_matched": 120057,
+    "assisted_opening": {
+      "last_room": "R105",
+      "input_and_state_samples_matched": 27856,
+      "lethal_hit_assists": 46
+    },
+    "unassisted_full_playthrough_verified": false
+  },
   "combo_selection": {
     "date": "2026-12-30",
     "source_changes": "8739b020ec4e8c8b1b84a18e998ced3a19c478d9",

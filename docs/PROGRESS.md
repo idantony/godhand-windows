@@ -5,6 +5,46 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="save-combat"></a>
+## Save, restart and fight / 存档、重启与战斗
+
+At `bcd92525`, a muted Windows process loaded a prepared R101 save, wrote a
+new 46,080-byte slot and returned to the map. A second process loaded the new
+slot into R104. Both launched without arguments. During the next 860 gameplay
+updates the player moved, entered attack five times and went from 100 HP to
+2 HP. Both processes closed normally. The original slot stayed unchanged.
+This check ends during the fight and makes no claim about winning it.
+
+At `f35e7250`, six counter call sites share the original effect-table dispatch.
+The live dependency can select a retreat before the second lookup. The
+selector and rank then determine whether to draw and which result wins.
+A deferred sequence sound can retain its issuing rule while the engine still
+checks the owner, resource generation, program and sample. The initial lookup
+still uses specialized rules. Map saving and room retirement now use the
+original placement row even if the actor occupies a different runtime slot.
+
+Both revisions passed 90 focused native checks each and matched the 3,428
+recorded Windows input states in CPU replay. The later revision also passed
+muted Windows startup, matched 120,057 ordinary CPU records and retained
+27,856 assisted opening inputs and states through R105 with 46 lethal-hit
+assists. These overlapping runs do not establish continuous rendering,
+audible output or an unassisted clear.
+
+在 `bcd92525` 上，第一个静音 Windows 进程读取准备好的 R101 存档，另存到
+新的 46,080 字节存档槽并返回地图。第二个进程读取新槽进入 R104。两次均无
+命令行参数。恢复操作后的 860 次更新中，玩家移动并进入攻击状态 5 次，生命值
+从 100 降到 2。两个进程都正常关闭，原存档未变。检查止于战斗中途。
+
+在 `f35e7250` 上，六处反击调用共用原版效果表。敌人当前类型可在第二次查表前
+触发后撤分支，选择器和难度决定是否取随机数及命中条件。延迟音效可沿用发声时
+选定的规则，播放前仍会检查归属、资源代次、音色和样本。首次识别仍有专用规则。
+地图存档和离场清理按原始配置行确认敌人归属，运行时换槽不会改变这一归属。
+
+两个版本各通过 90 项原生检查，逻辑回放均匹配 Windows 记录的 3,428 帧状态。
+后一个版本另通过静音 Windows 启动检查，匹配 120,057 条常规逻辑记录，以及
+到 R105 的 27,856 帧辅助输入与状态。辅助路线有 46 次致死保护。以上检查互有
+重叠，尚未验证全程连续渲染、实际听感或无辅助通关。
+
 <a id="combo-selection"></a>
 ## Enemy combos and shield attacks / 敌人连击与盾牌攻击
 

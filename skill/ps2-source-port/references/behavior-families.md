@@ -450,3 +450,27 @@ from the work of applying damage, charging a resource or retrying a cue.
 In preview builds, inspect the compiler's preprocessed source markers.
 When a test directly includes a production unit, use that compiled copy
 and omit the same unit from the explicit object list for that test only.
+
+### Share the decision and retain the owner
+
+Read the callee before grouping its callers. Recover each switch index,
+default, dependency exception, early return and random draw. Separate
+the proof of a valid contact from the choice made after it. Keep one
+consumer of the random stream. Exercise a skipped draw, a miss, a success,
+an invalid table and a retry against the original state. A test built for
+a downstream sound may need to supply the actual executable when the full
+call starts reading its tables.
+
+For deferred requests, retain the winning rule only after validating the
+program and sample. Keep direct requests and detached owners explicit.
+On consumption check the source generation and resource identity again.
+Test a motion change and a stale resource separately. For message rendering,
+distinguish the drawing surface from the message resource shared by menus
+and scenes.
+
+Use a private copy of a real save. Write a different slot, restart, load,
+and check input, movement, combat and ordinary close. Verify the old slot
+and the reloaded file by content. Record the actual input and asynchronous
+movie and sound timing once. Reuse it for fast comparisons. Never extend a
+recorded-input claim into a generated suffix or claim a victory from a
+bounded fight.

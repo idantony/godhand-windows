@@ -24,6 +24,8 @@ The native Windows renderer also shows the R605 and R704 introductions.
   Equipped and picked-up weapons share the same combat logic. Melee sounds
   follow events in the active animation. [Combo and shield checks](docs/PROGRESS.md#combo-selection)
   · [Opening fight and retry](docs/PROGRESS.md#transformed-opening)
+- **Save and reload** · A fresh Windows process loaded a new slot, entered R104
+  and accepted movement and attacks. [What was checked](docs/PROGRESS.md#save-combat)
 - **Campaign** · A scripted run with combat assists covered all eight stages
   and returned to the opening fight. A separate Windows process loaded a clear
   save. Ordinary fights can still stop on missing behavior. A full unassisted
@@ -85,6 +87,8 @@ Windows 图形版也已显示 R605、R704 的登场过场。
   发出的动作和采样区间。自带武器与场景拾取武器共用攻击流程，近战音效从
   当前动作的事件序列读取。[连击与盾牌验证](docs/PROGRESS.md#combo-selection)
   · [首战过门与死亡重试](docs/PROGRESS.md#transformed-opening)
+- **存读档** · Windows 版另存到新槽后，重启读档进入 R104，可移动和攻击。
+  [验证范围](docs/PROGRESS.md#save-combat)
 - **主线** · 脚本操作加战斗辅助已经跑过八关，片尾后回到开场战斗。
   另一个 Windows 进程成功读取了通关存档。普通战斗仍会遇到未移植的行为，
   Windows 版从头到尾连续渲染、无辅助手动通关尚未验证。
