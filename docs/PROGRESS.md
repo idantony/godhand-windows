@@ -5,6 +5,69 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+<a id="prompt-dispatch"></a>
+## Action prompts and borrowed motion / 动作提示和借用动画
+
+The Windows host routes an accepted prompt by its original callback.
+During a grab, a native reference keeps the issuing actor and resource
+generation through selection and a suspended call. A changed target cannot
+inherit the previous press. The player and enemy now share the same
+ownership check for short grabs. Scripted exits keep their own unit checks
+and task arguments.
+
+Windows 端按选中提示的原版回调处理输入。抓取提示记录发起者和资源代次，
+从选中到中断恢复都核对同一对象，后来的敌人不能接走先前的按键。短抓时，
+玩家和敌人共用同一套来源检查。特殊出口仍会检查触发区域和任务参数。
+
+A native fixture places the player near part 4 of an enemy from R602, then
+presses the action button. It checks a stale slot, a blocked press and
+a retry after the button is released. The enemy enters 5D phase 2 and the
+player enters class 1 action 1E. Separate checks exercise the borrowed
+motion pairs for 1D and 1E. The two rear strikes share class 0 action 17.
+A frame test starts from the original method table and pauses motion
+binding, camera setup, sampling and slowdown through test callbacks.
+It reaches hit detection with one rank award. Full fights, visual timing
+and continuous play through these encounters remain unverified.
+
+原生测试将玩家放到 R602 敌人模型的第 4 号部位附近，再按下动作键。
+测试覆盖失效提示、战斗状态阻止操作，以及松开按键后的中断恢复。敌人进入
+5D 动作的阶段 2，玩家进入第 1 类动作 1E。另有测试检查 1D、1E 借用的
+动画与序列。两种向后反击共用第 0 类动作 17。帧测试从原版方法表开始，
+通过测试回调让动画绑定、相机设置、采样和慢动作分别暂停，确认执行到
+命中判定时只加分一次。完整战斗、画面时序及连续游玩仍待验证。
+
+### Common scene and motion services / 场景和动作共用逻辑
+
+The scene scripts now use a shared area-center lookup in 18 places, a
+jump binding in 10 and an enemy status query in 13. The area tests check
+a truncated ID, an absent unit and a disabled unit. Required and optional
+lookups still handle absence differently.
+
+A shared root step handles 71 enemy paths that apply rotation and then
+translation at unit scale. A forced failure between the two checks that
+retry applies only the missing translation. Paths with a different scale
+or an intervening event keep their original order.
+
+Player actions 34 and 35 use two PL00 clips with the same placement
+and camera logic. They preserve the player's height. They share camera
+tracking, sampling, exit and movement with action 17. The strike alone
+uses scoring, hit detection and the input tail. Tests use the original
+dispatch table with interrupted callbacks and separately bind the clips
+from disc with an active previous sequence. They do not establish both
+actions occurring during continuous play.
+
+场景脚本中有 18 处共用区域中心查询，10 处共用跳跃设置，13 处共用
+敌人状态查询。测试覆盖编号截断、缺少区域和区域停用，并保留必需查询
+与可选查询在缺少区域时的不同行为。
+
+71 处敌人动作按原顺序先旋转再位移，两步的倍率均为 1。测试在两步之间
+触发失败，确认恢复时只补位移。倍率不同或中间有事件的动作保留原有顺序。
+
+玩家动作 34、35 使用不同的 PL00 动画，定位时都保留当前高度。两者与
+动作 17 共用相机跟随、采样、退出和位移。只有反击执行加分、命中判定
+和后续输入。测试从原版分派表进入，在回调处中断再恢复，另用光盘数据
+检查替换旧动画序列。仍需在连续游玩中验证两种定位动作的触发和画面。
+
 <a id="grab-tables"></a>
 ## Grab attempts, misses and holds / 抓取、落空与抓住玩家
 

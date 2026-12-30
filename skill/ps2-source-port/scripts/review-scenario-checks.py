@@ -167,6 +167,40 @@ def ranked_functions(sources, fields, offsets, locals=()):
             yield direct + len(calls), direct, len(calls), rooms, path, line, name
 
 
+# Use functions named by the recovered address. A lexical match is
+# evidence to read both callers, never proof that their arguments agree.
+RECOVERED_CALL = re.compile(r"\b([A-Za-z_]\w*_[0-9a-fA-F]{8})\s*\(")
+
+
+def shared_calls(sources):
+    """Find repeated sequences of two to six recovered calls in distinct functions."""
+    groups = collections.defaultdict(set)
+    for path, line, name, body in function_bodies(sources):
+        calls = RECOVERED_CALL.findall(body)
+        for start in range(len(calls) - 1):
+            for count in range(2, min(6, len(calls) - start) + 1):
+                seq = tuple(calls[start:start + count])
+                if len(set(seq)) > 1:
+                    groups[seq].add((path, line, name))
+    # A common prefix may occur in more functions than the longer sequence.
+    # Suppress shorter runs only when no additional caller would be hidden.
+    covered = set()
+    rows = []
+    for seq, sites in groups.items():
+        if len(sites) < 2:
+            continue
+        for size in range(2, len(seq)):
+            for start in range(len(seq) - size + 1):
+                short = seq[start:start + size]
+                if groups.get(short) == sites:
+                    covered.add(short)
+        rows.append((seq, tuple(sorted(sites))))
+    rows.sort(key=lambda row: (-(len(row[1]) - 1) * len(row[0]), -len(row[1]), row[0]))
+    for seq, sites in rows:
+        if seq not in covered:
+            yield seq, sites
+
+
 def inventory(sources, fields, offsets, locals=()):
     counts = collections.Counter()
     files = collections.Counter()
@@ -184,6 +218,8 @@ def main():
     parser.add_argument("--inventory", action="store_true", help="rank files in the base revision by direct checks")
     parser.add_argument("--functions", action="store_true",
                         help="rank C functions by direct checks plus calls to room-named helpers")
+    parser.add_argument("--shared-calls", action="store_true",
+                        help="rank repeated sequences of address-named calls across functions")
     parser.add_argument("--room-callers", action="store_true",
                         help="rank callers by distinct room prefixes in helper names (r123_name)")
     parser.add_argument("--top", type=int, default=12, help="maximum rows in the inventory")
@@ -197,10 +233,24 @@ def main():
     locals = set(args.local or ())
     if args.functions and (args.inventory or args.room_callers):
         parser.error("--functions takes one revision and uses its own ranking")
-    if args.inventory or args.room_callers or args.functions:
+    if args.shared_calls and (args.functions or args.inventory or args.room_callers or args.head or args.top < 1):
+        parser.error("--shared-calls requires one revision, a positive limit and no other ranking")
+    if args.inventory or args.room_callers or args.functions or args.shared_calls:
         if args.head or args.top < 1:
             parser.error("inventory requires one revision and a positive row limit")
         revision = git("rev-parse", "--verify", "--end-of-options", args.base + "^{commit}").strip().decode()
+        if args.shared_calls:
+            rows = shared_calls(sources_at(revision, args.path or ["src"]))
+            print(f"{revision[:12]} repeated calls, in source order")
+            for index, (seq, sites) in enumerate(rows):
+                if index == args.top:
+                    break
+                print(f"{len(sites):4d} callers  " + " -> ".join(seq))
+                for path, line, name in sites[:6]:
+                    print(f"    {path}:{line} {name}")
+                if len(sites) > 6:
+                    print(f"    +{len(sites) - 6} more")
+            return
         if args.functions:
             rows = ranked_functions(sources_at(revision, args.path or ["src"]), fields, offsets, locals)
             print(f"{revision[:12]} total direct calls rooms  function")

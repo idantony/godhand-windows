@@ -42,6 +42,55 @@ has already changed the action. A nonzero loop counter alone can describe
 the previous stride. Keep map-specific checks only where the original
 function actually reads that map or the data belongs to its live owner.
 
+## Locate shared operations before adding scene cases
+
+From the project root, use the path to the installed script or its copy in
+the repository. Limit the scan to the relevant directory for a fast review.
+
+```text
+python -B skill/ps2-source-port/scripts/review-scenario-checks.py HEAD --shared-calls --path src/platform
+```
+
+The report groups runs of two to six
+address-named calls from distinct C functions. It ignores comments, strings,
+and calls without an address suffix. Source order can cross branches and
+cannot establish the runtime call order. Compare the actual arguments,
+return behavior, suspension points and effects against the original callee.
+
+When two calls always follow each other, first match argument scales,
+branches, failure PCs and the phase that each successful call commits.
+Keep any work between them at its original site. For root movement, fail
+the translation after rotation and retry. Check the final position and
+angle and try a second update after the final phase. This catches double
+movement even when normal playback looks right.
+
+A fast test build needs the same link inputs as the normal build. For
+example, an audio recorder can change a harness even if two tests accept
+the same arguments. Reuse a recorded recipe or reject a mismatched
+transport before running a preview. Reproduce failing assertions on the
+previous source with the same test binary configuration.
+
+For a scene action, dispatch the selected callback once. Resolve a local
+script only where its original unit or module owns the task. A task can
+receive a unit handle, a trigger or a row index. Preserve the argument of
+each caller. For geometry queries, test a missing unit, a disabled unit,
+the width of the ID, and whether the destination must remain untouched.
+
+For a delayed button press, record the published actor handle and resource
+generation in native storage. Copy that identity when the frame selects
+a prompt. Resolve the handle again on acceptance and resume. Clear the slot
+on cancellation, reuse and full reset. Check a same-address replacement,
+a changed battle gate, and a release of the key while a callee is suspended.
+Do not use the raw argument as a native actor pointer.
+
+Start a test one dispatch earlier than the handler being recovered. For
+example, selecting an action from the original method table can expose a
+handler accidentally placed before method selection. A test that directly
+sets the resolved method would skip the failure. Suspend one service at a
+time and verify that earlier state changes, rank awards and samples happen
+once. Test the same shared decision in a second context, with an invalid
+or expired owner as a negative control.
+
 ## Carry the decision through the callback
 
 A shared animation can lead to different gameplay. Trace the first switch

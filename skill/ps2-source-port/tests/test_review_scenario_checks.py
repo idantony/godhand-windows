@@ -12,6 +12,29 @@ changes = runpy.run_path(str(SCRIPT))["changes"]
 
 
 class ScenarioChecks(unittest.TestCase):
+    def test_shared_calls_keep_larger_family_and_collapse_redundant_prefix(self):
+        find = runpy.run_path(str(SCRIPT))["shared_calls"]
+        a, b, c = "clear_00123456", "run_00234567", "next_00345678"
+        calls = f"{a}(); read(unit); {b}(); {c}();"
+        src = f"void one(){{{calls}{calls}}}\nvoid two(){{{calls}}}"
+        rows = list(find([("one.c", src)]))
+        self.assertEqual([(seq, len(sites)) for seq, sites in rows], [((a, b, c), 2)])
+        extra = f"void third(){{{a}(); {b}();}}"
+        rows = list(find([("one.c", src), ("extra.inc", extra)]))
+        self.assertEqual([(seq, len(sites)) for seq, sites in rows],
+                         [((a, b), 3), ((a, b, c), 2)])
+        self.assertEqual(rows[0][1][0], ("extra.inc", 1, "third"))
+
+    def test_shared_calls_skip_single_function_repetition_and_quoted_names(self):
+        find = runpy.run_path(str(SCRIPT))["shared_calls"]
+        src = """
+void a(){x_00100000(); y_00100004(); x_00100000(); y_00100004();}
+void b(){puts("x_00100000(); y_00100004();"); /* x_00100000(); y_00100004(); */ }
+void c(){x_00100000(); x_00100000(); helper_123();}
+void d(){x_00100000(); x_00100000(); helper_123();}
+"""
+        self.assertEqual(list(find([("x.c", src)])), [])
+
     def test_room_callers_rank_calls_inside_each_function(self):
         src = r'''#define MACRO(x) \
   gh_r100_alias(x)
