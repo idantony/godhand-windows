@@ -478,7 +478,7 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   a[0x17c3]=(uint8_t)mirror;put(a+0x6ec,0);
   C(gh_actor_motion_parameters_supported(&idle->b,mtb,seq,0,10,mirror?2:0));
   const unsigned action = movement_states[movement] & 0xffffu;
-  if (action == 0x700) {
+  if (action == 0x500 || action == 0x600 || action == 0x700) {
     const unsigned flags = 2u * mirror;
     C(!gh_actor_motion_parameters_supported(&idle->b, mtb, seq + 4, 0, 10, flags));
     C(!gh_actor_motion_parameters_supported(&idle->b, mtb + 4, seq, 0, 10, flags));
@@ -494,8 +494,8 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
     a[0x2f7] = variant;
   }
   if(mirror){
-    /* Both 213EA8 and 2147D0 require the selected pair at blend 10. */
-    const int checked = action == 0x900 || action == 0x700;
+    /* Every locomotion issuer above and 2147D0 require a matched pair. */
+    const int checked = action == 0x900 || action == 0x700 || action == 0x600 || action == 0x500;
     C(!!gh_actor_motion_parameters_supported(&idle->b, mtb, seq + 4, 0, 10, 2) == !checked);
     C(!!gh_actor_motion_parameters_supported(&idle->b, mtb, seq, 0, 3, 2) == !checked);
     C(!gh_actor_motion_parameters_supported(&idle->b, mtb, seq, 0x3f800000u, 10, 2));

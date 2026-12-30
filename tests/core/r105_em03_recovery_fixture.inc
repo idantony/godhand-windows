@@ -353,8 +353,11 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
  C(gh_enemy202_move_00208be0(&stale,enemy,&player,elf,elfBytes)&&stale.frontier==0x2130c8&&
    !stale.substate67_stage&&!memcmp(&prior,&b->entry.init->random,sizeof(prior)));
  gh_actor_motion_call idle={0};
+ /* The previous idle was issued before 2130C8 became active. */
+ put(a+0x2f4,0);
  C(!gh_actor_motion_call_open_parameters_002a8578(&idle,m,&m->b,word(m->b.resource+0x648),
    word(m->b.resource+0x64c),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&idle)&&idle.complete);
+ put(a+0x2f4,0x500);
  for(unsigned bad=0;bad<5;bad++){
   if(!bad)m->b.borrowed_resource_handle=1;
   if(bad==1)a[0x2f6]=1;

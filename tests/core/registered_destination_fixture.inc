@@ -751,6 +751,21 @@ static void registered_plain_slow_stride(const uint8_t *elf, size_t elf_bytes, g
   word_at(p + 0x1648, e->request.dependency_kind);
   word_at(p + 0x164c, e->request.dependency_flags);
   p[0x1650] = e->request.appearance;
+  /* Phase zero may issue either facing. A stale sequence or the
+   * opposite facing must fail even on the zero-flag path. */
+  const uint32_t walk_mot = read_word(e->resource.bytes + 0x650);
+  const uint32_t walk_seq = read_word(e->resource.bytes + 0x654);
+  const uint32_t idle_seq = read_word(e->resource.bytes + 0x64c);
+  C(walk_seq != idle_seq);
+  for (unsigned mirror = 0; mirror < 2; mirror++) {
+    p[0x17c3] = (uint8_t)mirror;
+    const uint16_t flags = (uint16_t)(2 * mirror);
+    C(gh_actor_motion_parameters_supported(&m->b, walk_mot, walk_seq, 0, 10, flags));
+    C(!gh_actor_motion_parameters_supported(&m->b, walk_mot, idle_seq, 0, 10, flags));
+    C(!gh_actor_motion_parameters_supported(&m->b, walk_mot, walk_seq, 0, 10, flags ^ 2u));
+    C(!gh_actor_motion_parameters_supported(&m->b, walk_mot, walk_seq, 0, 5, flags));
+  }
+  p[0x17c3] = 0;
   release = (landing_release_probe){.actor = &model->root, .reject = 1};
   gh_game_mt_seed_0030f2b0(&e->b.init->random, 123);
   const gh_game_mt before = e->b.init->random;
@@ -841,6 +856,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
     .appearance=cases[d].appearance,.entry_number=cases[d].stamp,.flags=cases[d].flags,
     .dependency_flags=d==17};
   const gh_enemy_entry_bindings factory={.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,
+    .boot_elf=elf,.boot_elf_bytes=elf_bytes,
     .work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.save={save,sizeof(save)},
     .scenario14=&scenario,.factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE};
   word_at((uint8_t *)&work+0x5e4,0x20000000);int original=0;

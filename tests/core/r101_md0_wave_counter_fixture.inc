@@ -3619,7 +3619,7 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
   }
   puts("PASS R101 side arena 230F20 Give12, doubled damage and a second airborne Take");
   /* After 259A88 the mirrored 98/9C idle yields to B0/B4. */
-  memcpy(p,saved,actor->view.size);p[0x17c3]=1;put(p+0x2f4,0x500);
+  memcpy(p,saved,actor->view.size);p[0x17c3]=1;put(p+0x2f4,0);
   put(p+0x5a8,0x3f800000);put(p+0x618,0x40800000);put(p+0x1734,0);put(p+0x104,0);
   memset(actor->view.alias_f0,0,12);memcpy(p+0x16a0,(float[]){0,0,4},12);
   turn_release_probe release={0};
@@ -3629,6 +3629,7 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
   gh_actor_motion_call idle={0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&idle,m,&mb,word(r.bytes+0x98),word(r.bytes+0x9c),
     0,10,2,1)&&!gh_actor_motion_call_step_002a8578(&idle)&&idle.complete);
+  put(p+0x2f4,0x500);
   const float *rate=enemy->b.canonical_rate;enemy->b.canonical_rate=NULL;
   gh_game_mt expected=init->random;
   for(unsigned bad=0;bad<3;bad++){

@@ -12,6 +12,8 @@
 #include "game_enemy_placement_flags.h"
 #include "game_enemy_sidestep.h"
 #include "game_enemy_unarmed_motion.h"
+#include "game_enemy_stride_plan.h"
+#include "game_enemy_destination.h"
 #include "game_enemy_grab.h"
 #include "game_enemy_wait_choice.h"
 #include "game_actor_motion_r303_em78_wait.h"
@@ -3280,16 +3282,46 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
         }
       }
     }
-    /* 213F30 selects the chase pair by live dependency. 214110
-     * overrides it only for a held weapon. A released or stale owner
-     * cannot fall through to the zero-flag motion path. */
-    if (state == 0x700 && !p[0x2f6]) {
-      const gh_enemy_actor *actor = gh_enemy_actor_from_entry(b->model->enemy_entry);
+    /* Walk, approach and chase bind a new animation in phase zero.
+     * The previous clip may still be playing when the selector writes the
+     * new action. The issuer checks that earlier call before releasing it.
+     * Equipment has separate ownership and override rules. */
+    if ((state == 0x500 || state == 0x600 || state == 0x700) && !p[0x2f6]) {
+      const gh_enemy_entry *entry = b->model->enemy_entry;
+      const gh_enemy_actor *actor = gh_enemy_actor_from_entry(entry);
       if (actor && actor->stage == 13 && gh_motion_hands_empty(actor, p)) {
-        const size_t row = gh_enemy_chase_motion_row_00213ea8(rd(p + 0x564));
-        return !start && blend == 10 && flags == 2u * p[0x17c3] && p[0x2f7] <= 1 &&
-               gh_unarmed_motion_actor(b) == actor &&
-               gh_enemy_motion_pair_at(b->resource, b->resource_bytes, motion, candidate, row, 4);
+        if (gh_unarmed_motion_actor(b) != actor || start || blend != 10 || flags != 2u * p[0x17c3] ||
+            p[0x2f7] > (state == 0x700))
+          return 0;
+        const unsigned dep = rd(p + 0x564);
+        unsigned row;
+        int alternate = 0;
+        if (state == 0x700) {
+          row = gh_enemy_chase_motion_row_00213ea8(dep);
+        } else {
+          float range;
+          memcpy(&range, p + 0x618, sizeof(range));
+          if (!isfinite(range) || range < 0 || !motion_part_links_valid(b->model))
+            return 0;
+          if (state == 0x500) {
+            gh_enemy_stride_plan plan;
+            if (gh_enemy_stride_plan_002130c8(entry->b.boot_elf, entry->b.boot_elf_bytes, dep, range,
+                                              &plan))
+              return 0;
+            row = plan.motion;
+            alternate = plan.choose_variant;
+          } else {
+            gh_enemy_approach_plan plan;
+            if (gh_enemy_approach_00213768(entry->b.boot_elf, entry->b.boot_elf_bytes, dep, rd(p + 0x16d4),
+                                           &plan))
+              return 0;
+            row = plan.row;
+            alternate = plan.choose_sequence && range > 64.0f;
+          }
+        }
+        return gh_enemy_motion_pair_at(b->resource, b->resource_bytes, motion, candidate, row, 4) ||
+               (alternate &&
+                gh_enemy_motion_pair_at(b->resource, b->resource_bytes, motion, candidate, row, 8));
       }
     }
     /* 23C344 and 23D134 issue recovery in phase zero. Phase one can

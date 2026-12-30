@@ -180,7 +180,8 @@ static int check_east98_plain_approach(gh_enemy_actor *released,gh_game_title_pl
  gh_effect_create_bindings owned_fx=*fx;owned_fx.model=&enemy->entry.initialize.model.model;
  for(unsigned mirror=0;mirror<2;mirror++){
   memcpy(e,baseline,bytes);e[0x17c3]=(uint8_t)mirror;
-  memcpy(e+0x2f4,&(uint32_t){0x500},4);memcpy(e+0x5a8,&rate,4);
+  /* Bind idle before the selector publishes slow walk. */
+  memset(e+0x2f4,0,4);memcpy(e+0x5a8,&rate,4);
   memcpy(e+0x54a,&(uint16_t){14},2);memcpy(e+0x16d0,&(uint32_t){0x04200402},4);
   memcpy(e+0x16d4,&(uint32_t){0x08000000},4);memset(e+0x6ec,0,4);
   memcpy(e+0x618,&(float){100},4);memcpy(e+0x16c0,&rate,4);
@@ -193,6 +194,7 @@ static int check_east98_plain_approach(gh_enemy_actor *released,gh_game_title_pl
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&idle,m,&mb,
    word(resource.bytes+0x98),word(resource.bytes+0x9c),0,10,2u*mirror,1)&&
    !gh_actor_motion_call_step_002a8578(&idle)&&idle.complete&&m->original_call.complete);
+  memcpy(e+0x2f4,&(uint32_t){0x500},4);
   /* Make the actor's separate effect slot request an actual 306200
    * scan on release, even though this idle has no SEQ handles. */
   memset(e+0x570,0,8);
