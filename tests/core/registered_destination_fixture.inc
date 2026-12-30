@@ -413,13 +413,13 @@ static void check_gate_capture(const uint8_t *elf,size_t size,gh_enemy_actor *en
  C(e->initialize.model.occurrence==(e->request.dependency_kind==0x203?1u:4u));
  gh_game_mt_seed_0030f2b0(&e->b.init->random,11);
  const gh_game_mt expected=e->b.init->random;
- /* Check the retained C1 from each MD1 movement, including an idle
+ /* Check the retained C1 from both skeletons, including an idle
   * or turn where the capture chooser has already changed the side. */
  static const struct {unsigned row,mode,side;} cases[]={
   {0x66c,2,0},{0x674,2,1},{0x66c,0,0},{0x66c,1,0},
   {0x7c4,0,0},{0x7c4,1,1},{0x648,0,0},{0x650,0,1},
   {0x660,0,0},{0x660,1,1},{0x660,2,1}};
- const unsigned trials=e->request.dependency_kind==0x203?sizeof(cases)/sizeof(*cases):2u;
+ const unsigned trials=sizeof(cases)/sizeof(*cases);
  for(unsigned trial=0;trial<trials;trial++){
   const unsigned row=cases[trial].row,mode=cases[trial].mode,side=cases[trial].side;
   const int guard=row==0x7c4;
@@ -443,7 +443,7 @@ static void check_gate_capture(const uint8_t *elf,size_t size,gh_enemy_actor *en
   release=(landing_release_probe){.actor=&model->root,.reject=1};
   const int idle=row==0x648||row==0x650;
   for(unsigned bad=0;bad<(guard?6u:idle?4u:3u);bad++){
-   if(bad==3&&idle)word_at(p+0x16c4,1);
+   if(bad==3&&idle)m->original_call.blend_frames++;
    if(bad==3&&guard)word_at(p+0x600,0x3f800000);
    if(bad==4)word_at(p+0x173c,0x3f800000);
    if(bad==5)word_at(p+0x41c,0x41800000);
@@ -455,12 +455,15 @@ static void check_gate_capture(const uint8_t *elf,size_t size,gh_enemy_actor *en
    C(denied.frontier==0x223470&&!release.attempts&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
    m->original_call.candidate_offset=m->sequence_offset;m->b.borrowed_resource_handle=0;
    enemy->timers.room_weapon_handle=0;
-   if(idle)word_at(p+0x16c4,mode);
+   if(idle)m->original_call.blend_frames=m->blend_frames;
    if(guard){word_at(p+0x600,0);word_at(p+0x173c,0);word_at(p+0x41c,0x41700000);}
   }
   if(side){
    word_at(p+0x16c4,6);
+   C(gh_actor_motion_parameters_supported(&m->b,read_word(r+0x6e8),read_word(r+0x6ec),0,3,2));
+   p[0x17c3]=0;
    C(!gh_actor_motion_parameters_supported(&m->b,read_word(r+0x6e8),read_word(r+0x6ec),0,3,2));
+   p[0x17c3]=1;
    word_at(p+0x16c4,mode);
    if(mode<=1){
     word_at(p+0x6ec,1);
@@ -479,6 +482,11 @@ static void check_gate_capture(const uint8_t *elf,size_t size,gh_enemy_actor *en
      call->motion_offset==read_word(r+0x6e8)&&call->candidate_offset==read_word(r+0x6ec)&&
      call->blend_frames==3&&call->flags==side*2&&!p[0x2f6]&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
   }
+  grab.substate67_motion.candidate_offset++;
+  (void)gh_enemy202_move_00208be0(&grab, enemy, player, elf, size);
+  C(grab.frontier == 0x223470 && release.attempts == 2 &&
+    !memcmp(&expected, &e->b.init->random, sizeof(expected)));
+  grab.substate67_motion.candidate_offset--;
   release.reject=0;
   (void)gh_enemy202_move_00208be0(&grab,enemy,player,elf,size);
   if(!release.accepted||!grab.substate67_motion.complete)

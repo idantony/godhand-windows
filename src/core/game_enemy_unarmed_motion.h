@@ -53,4 +53,18 @@ static inline const gh_enemy_actor *gh_unarmed_motion_actor(const gh_actor_motio
   return actor && gh_motion_hands_empty(actor, b->model->root.bytes) ? actor : NULL;
 }
 
+/* 223470 keeps the rank selected at issue. The effect, hit area and
+ * counter may outlive the AI action which issued the clip. */
+static inline int gh_unarmed_capture_pair(const gh_actor_motion_bindings *b, size_t motion, size_t seq)
+{
+  return b && b->resource && b->resource_bytes >= 0x6f4 && motion == gh_unarmed_word(b->resource + 0x6e8) &&
+         (seq == gh_unarmed_word(b->resource + 0x6ec) || seq == gh_unarmed_word(b->resource + 0x6f0));
+}
+
+static inline int gh_issued_unarmed_capture(const gh_enemy_entry *e, const gh_actor_motion *m)
+{
+  return e && m && m->blend_frames == 3 && gh_actor_motion_matches_enemy_call(e, m, 2, 1, 0) &&
+         gh_unarmed_capture_pair(&m->b, m->motion.offset, m->sequence_offset);
+}
+
 #endif

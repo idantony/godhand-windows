@@ -470,10 +470,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     const int em14_special=profile==0x11&&boss_attack&&word(p+0x564)==0x214&&
         word(p+params+4)==20&&word(p+params+8)==0x4e&&word(p+params+12)==UINT32_MAX&&!cue;
     const int formation_capture=profile==0xf&&s->pending_ai_pc==0x223470&&
-        (registered_em02_capture(s,p,1)||(word(p+0x564)==0x202&&
-          (r100_at2_formation(runtime->entry->b.work,p)||r100_at2_enemy(runtime->entry->b.work,p)||
-           r100_at3_enemy(runtime->entry->b.work,p)))||
-         (runtime->entry->b.work->room==0x100&&word(p+0x564)==0x203&&half(p+0x640)==19&&!p[0x1650]))&&
+        registered_em02_capture(s,p,1)&&
         !word(p+params+4)&&
         word(p+params+8)==0x4a&&word(p+params+12)==UINT32_MAX&&!cue;
     const unsigned devil222_row=s->pending_ai_pc==0x21a538?gh_r301_devil222_attack_row(runtime->motion):0;

@@ -1245,6 +1245,90 @@ static void linked_turn_part0(gh_enemy_actor *native,gh_motion_ik_globals *ik,
 }
 
 static uint32_t death_sprite_clock(void *opaque);
+/* 22360C uses the issued rank-specific sequence. Check the emitter
+ * after its creator has already moved to a different AI action. */
+static void test_registered_capture(gh_enemy_actor *native, gh_effect_create_bindings bindings,
+                                    const void *elf, size_t elf_size)
+{
+  gh_enemy_entry *entry = &native->entry;
+  gh_actor_model *model = &entry->initialize.model.model;
+  gh_game_effects *effects = bindings.storage.effects;
+  gh_actor_motion *m = &native->motion.motion;
+  uint8_t *p = entry->object.view.bytes;
+  const uint8_t *r = entry->resource.bytes;
+  gh_motion_ik_globals ik = {0};
+  C(!gh_motion_ik_globals_from_elf(&ik, elf, elf_size));
+  const gh_actor_motion_bindings b = {.model = model,
+                                      .work = entry->b.work,
+                                      .resource = r,
+                                      .resource_bytes = entry->resource.file_extent,
+                                      .ik_globals = &ik};
+  put(p + 0x2f4, 0x1800);
+  put(p + 0x548, 0x004a004a);
+  put(p + 0x5f4, 0);
+  memcpy(p + 0x570, &(uint16_t){0xffff}, 2);
+  put(p + 0x5a8, 0x3f800000);
+  p[0x17c3] = 0;
+  C(!gh_actor_motion_begin_initial_00157568(m, &b, w(r + 0x648), w(r + 0x64c)));
+  gh_actor_motion_call bind = {0};
+  const size_t seq = w(r + (entry->request.dependency_kind == 0x203 ? 0x6f0 : 0x6ec));
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind, m, &b, w(r + 0x6e8), seq, 0, 3, 0, 1) &&
+    !gh_actor_motion_call_step_002a8578(&bind) && bind.complete);
+  p[0x2f6] = 1;
+  put(p + 0x444, 0x3f800000);
+  put(p + 0x3a8, 0x3f800000);
+  const uint8_t *interval = r + seq + (w(r + seq + 0x10) & 0xffff);
+  unsigned i = 0, count = w(r + seq + 0x10) >> 16;
+  while (i < count && !(interval[8 * i + 4] & 2))
+    ++i;
+  C(i < count);
+  const float sample = (float)(w(interval + 8 * i) & 0xffff);
+  memcpy(p + 0x430, &sample, 4);
+  uint32_t pc = 0;
+  C(!gh_actor_motion_sequence_002c7fd0(m, 1, GH_STATIC_BINARY32_REFERENCE, &pc) && (p[0x3ac] & 2));
+  gh_effect_create_request request = {
+      .bank = 0x58, .index = 0x29, .actor = &entry->object.view, .selector = -1};
+  const gh_game_mt prior = *bindings.random;
+  gh_effect_create_call rejected = {0}, call = {0};
+  m->original_call.candidate_offset++;
+  C(!gh_effect_create_begin(&rejected, &request) &&
+    gh_game_effect_create_00306528(&rejected, &bindings) == GH_EFFECT_UNSUPPORTED &&
+    !memcmp(&prior, bindings.random, sizeof(prior)));
+  m->original_call.candidate_offset--;
+  C(!gh_effect_create_begin(&call, &request) && !gh_game_effect_create_00306528(&call, &bindings) &&
+    call.complete);
+  put(p + 0x2f4, 0x10000);
+  for (unsigned i = 0; i < 3; i++) {
+    gh_effect_emitter_view source;
+    unsigned slot;
+    uint32_t serial, pc;
+    int allocated;
+    C(!gh_effect_create_emitter_at(effects, i, &source) && source.part == model->parts + 25);
+    C(!gh_effect_create_esp_allocate_002faa88(&bindings.storage, i, source.serial, &slot, &serial,
+                                              &allocated, &pc) &&
+      allocated);
+    gh_effect_esp_view v;
+    C(!gh_effect_create_esp_at(effects, slot, &v) && v.type == (i == 1 ? 0x1a : 0));
+    C(gh_effect_em00_attack_esp_is_bound(effects, &v));
+    gh_effect_esp_view bad = v;
+    bad.emitter_serial++;
+    C(!gh_effect_em00_attack_esp_is_bound(effects, &bad));
+    bad = v;
+    bad.serial++;
+    C(!gh_effect_em00_attack_esp_is_bound(effects, &bad));
+    bad = v;
+    bad.creator_identity++;
+    C(!gh_effect_em00_attack_esp_is_bound(effects, &bad));
+    bad = v;
+    bad.record.bytes++;
+    C(!gh_effect_em00_attack_esp_is_bound(effects, &bad));
+    C(!gh_effect_create_esp_abort_partial(effects, slot, serial) &&
+      !gh_effect_em00_attack_esp_is_bound(effects, &v));
+  }
+  model->motion_owner = NULL;
+  model->blend_globals = NULL;
+}
+
 /* The measured default253DE8 caller owns the same immutable knockdown rows,
  * with acquired EM02 MD0 orMD1. MD4's measured standing death uses only
  * the part-zero CORE58:2 row here, without room/home/AI-state qualification. */
@@ -1446,6 +1530,15 @@ static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const 
  }
 
  gh_effect_create_forget_on_owner_destroy(effects);
+ if (dependency == 0x202 || dependency == 0x203) {
+   /* Reuse the retired buffers for an independent effect pool. */
+   memset(effects, 0, sizeof(*effects));
+   memset(esp, 0, 0x100180);
+   memset(emit, 0, 0x26060);
+   C(!gh_game_effects_initialize_00305a68(effects, esp, 0x100180, emit, 0x26060, core, core_size, &room));
+   test_registered_capture(native, bindings, elf, elf_size);
+   gh_effect_create_forget_on_owner_destroy(effects);
+ }
  C(!gh_scene_actors_reset_0012e800(&fall_actors));
  C(!gh_enemy_entry_abort_prefix(entry));
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);
@@ -1840,24 +1933,14 @@ static void test_r100_stamp20_wide_strike(gh_disc *disc,gh_heap *heap,const void
  /* Particle consumers retain the authenticated owner after the move changes. */
  put(actor+0x2f4,0x10000);gh_effect_emitter_view retained;
  C(!gh_effect_create_emitter_at(effects,0,&retained)&&gh_effect_em00_attack_emitter_is_bound(&retained));
- /* 22360C capture, including stale emitter and sprite generations. */
+ /* A different stamp and live dependency cannot turn an unregistered
+  * MD0 into the owner of an issued capture. */
  put(actor+0x564,0x202);memcpy(actor+0x640,&(uint16_t){29},2);
  put(actor+0x16c4,2);put(actor+0x2f4,0x11800);
  request.index=0x29;call=(gh_effect_create_call){0};
- C(!gh_effect_create_begin(&call,&request)&&!gh_game_effect_create_00306528(&call,&b)&&call.complete);
- for(unsigned i=6;i<9;i++){
-  gh_effect_emitter_view source;unsigned slot;uint32_t serial,pc;int allocated;
-  C(!gh_effect_create_emitter_at(effects,i,&source)&&source.part==model.model.parts+25);
-  C(!gh_effect_create_esp_allocate_002faa88(&b.storage,i,source.serial,&slot,&serial,&allocated,&pc)&&allocated);
-  gh_effect_esp_view v;
-  C(!gh_effect_create_esp_at(effects,slot,&v)&&v.type==(i==7?0x1a:0));
-  C(gh_effect_em00_attack_esp_is_bound(effects,&v));
-  gh_effect_esp_view bad=v;bad.emitter_serial++;C(!gh_effect_em00_attack_esp_is_bound(effects,&bad));
-  bad=v;bad.serial++;C(!gh_effect_em00_attack_esp_is_bound(effects,&bad));
-  bad=v;bad.creator_identity++;C(!gh_effect_em00_attack_esp_is_bound(effects,&bad));
-  bad=v;bad.record.bytes++;C(!gh_effect_em00_attack_esp_is_bound(effects,&bad));
-  C(!gh_effect_create_esp_abort_partial(effects,slot,serial)&&!gh_effect_em00_attack_esp_is_bound(effects,&v));
- }
+ C(!gh_effect_create_begin(&call,&request)&&
+   gh_game_effect_create_00306528(&call,&b)==GH_EFFECT_UNSUPPORTED&&call.frontier==0x3066d0&&
+   !memcmp(&completed,&random,sizeof(random))&&w(emit+0x26000)==0xfc000000u);
  gh_effect_create_forget_on_owner_destroy(effects);
  C(!gh_enemy_model_release_prefix(&model)&&!gh_game_title_player_release(&enemy)&&!gh_game_room_pools_release(&pools));
  free(effects);free(esp);free(emit);free(em);free(rd);

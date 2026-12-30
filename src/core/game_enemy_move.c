@@ -7226,16 +7226,9 @@ static int registered_md4_approach(const gh_enemy202_move *s,const uint8_t *p)
     return !(flags&~2u)&&bound_recovery_row(s,0x648)&&completed_registered_motion_call(s,0,10,flags);
 }
 
-static int registered_em02_capture(const gh_enemy202_move *,const uint8_t *,int);
 
 static int registered_em02_pursuit_choice(const gh_enemy202_move *s,const uint8_t *p)
 {
-    /* 223470 calls the same selector at clip end and on the optional
-     * Heat recheck. The original 6E8 call remains bound through 2705D8. */
-    if(s->pending_ai_pc==0x223470&&word(p+0x2f4)==0x11800&&
-       (s->substate67_stage==248||s->substate67_stage==253)&&
-       (s->substate67_stage==248?p[0x436]==1:(half(p+0x3ac)&0x10)!=0))
-        return registered_em02_capture(s,p,1);
     if (registered_md4_approach(s, p))
       return 1;
     if (!s->enemy || s->runtime.entry != &s->enemy->entry ||
@@ -13620,64 +13613,51 @@ static int registered_pursuit_owner(const gh_enemy202_move *s,const uint8_t *p,u
  * 6EC/6F0 SEQ. The former attachment is now a separate EMS object. */
 static int bound_unarmed_melee_pair(const gh_enemy202_move *);
 
-/* 2147D0 leaves the completed unarmed sidestep bound while 262AA8
- * selects a melee attack or capture. The new C1 replaces it on entry. */
-static int bound_pursuit_sidestep(const gh_enemy202_move *s)
+static int registered_unarmed_guard_exit(const gh_enemy202_move *, const uint8_t *, int);
+
+/* 262AA8 may change the side before either 21A538 or 223470.
+ * Check the movement actually issued, independently of the destination. */
+static int unarmed_movement_handoff(const gh_enemy202_move *s)
 {
-    return completed_registered_motion_call(s,0,10,0)&&
-        (bound_recovery_row(s,0x66c)||bound_recovery_row(s,0x674));
+  const gh_actor_motion *m = s->runtime.motion;
+  return m->blend_frames == 10 && gh_actor_motion_matches_enemy_call(s->runtime.entry, m, 2, 1, 0) &&
+         (bound_recovery_row(s, 0x648) || bound_recovery_row(s, 0x650) || bound_recovery_row(s, 0x658) ||
+          bound_recovery_row(s, 0x660) ||
+          (!m->flags && (bound_recovery_row(s, 0x66c) || bound_recovery_row(s, 0x674))));
 }
 
-static int registered_unarmed_guard_exit(const gh_enemy202_move *,const uint8_t *,int);
-
-static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,int bound)
+/* 223470 reads the selected action, rank and side. Incoming C1, a
+ * suspended release and the running clip have different owners of the
+ * call parameters. Neither the home mode nor a later rank selects them. */
+static int registered_em02_capture(const gh_enemy202_move *s, const uint8_t *p, int bound)
 {
-    const int arena=arena_unarmed_pair_owner(s,p,1);
-    if(arena||!registered_em02_after_drop(s,p)){
-        const uint32_t mode=word(p+0x16c4);
-        if(arena){
-            if(s->runtime.entry->resource.file_extent<0x6f4)return 0;
-        }else if((mode!=2&&(mode>1||word(p+0x564)!=0x203))||!registered_pursuit_owner(s,p,mode))return 0;
-        /* 21FCAC, approach and front recoil can all reach 18.
-         * Once 223470 starts releasing the old SEQ its C1 is gone. */
-        if(!bound&&!s->substate67_motion.active){
-            /* 223470 reads the rank and side, not the patrol mode. 262AA8
-             * can dispatch it directly from either sidestep or the end of
-             * the empty-handed 7C4 guard before the new C1 is issued. */
-            const int md1=!arena&&word(p+0x564)==0x203&&positive_hp(p);
-            /* 211C08 and 2130C8 leave 648/650 bound on a mode-zero
-             * 262AA8 selection. The chooser can change +17C3 first. */
-            /* 213710 can also hand its 660 walk directly to 262AA8.
-             * The chooser may have changed the side before 223470. */
-            const int approach=(md1&&mode<=2&&bound_md1_approach(s))||
-                (md1&&!mode&&bound_em02_idle_pair(s,0))||
-                ((mode==0||mode==2)&&completed_registered_motion_call(s,0,10,0)&&
-                 bound_recovery_row(s,mode?0x648:0x674));
-            const int sidestep=!arena&&(mode==2||md1)&&bound_pursuit_sidestep(s);
-            /* 23B3D0 can choose capture before releasing the looping
-             * guard, including the unarmed R103 pair in pursuit mode. */
-            const int guard=(md1||arena)&&registered_unarmed_guard_exit(s,p,arena);
-            /* 214298 can also finish the unarmed turn before 262AA8
-             * selects 18. Its 11-frame clip uses a five-frame blend. */
-            const int turn=!arena&&mode==2&&word(p+0x564)==0x202&&
-                completed_registered_motion_call(s,0,5,0)&&
-                (bound_recovery_row(s,0x67c)||bound_recovery_row(s,0x684))&&
-                card_attack_ended(s->runtime.motion,p,11,0);
-            /* The same 24DA80 -> 262AA8 handoff as 21A538, this
-             * time with 18 selected while the front clip still has SEQ10. */
-            const int front=!arena&&mode==2&&word(p+0x564)==0x202&&
-                half(p+0x3ac)==0x10&&bound_md1_front_pair(s,p)&&
-                completed_interval_sample(s->runtime.motion,p,1);
-            if(!approach&&!sidestep&&!turn&&!guard&&!front&&
-               !(arena&&(bound_unarmed_melee_pair(s)||bound_md1_front_pair(s,p))))return 0;
-        }
-    }
-    const gh_actor_motion *motion=s->runtime.motion;
-    const gh_object_view *resource=&s->runtime.entry->resource;
-    if(!bound)return half(p+0x2f4)==0x1800&&!p[0x2f6]&&!p[0x2f7];
-    return completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)&&
-        motion->motion.offset==word(resource->bytes+0x6e8)&&
-        (motion->sequence_offset==word(resource->bytes+0x6ec)||motion->sequence_offset==word(resource->bytes+0x6f0));
+  const int arena = arena_unarmed_pair_owner(s, p, 1);
+  if (p[0x17c3] > 1 || (!arena && !registered_melee_binding(s, p)))
+    return 0;
+  const gh_enemy_entry *e = s->runtime.entry;
+  const gh_actor_motion *m = s->runtime.motion;
+  const gh_object_view *r = &e->resource;
+  if (!r->bytes || !r->file_extent_known || r->file_extent < 0x6f4 || r->file_extent > r->size)
+    return 0;
+
+  if (bound)
+    return gh_issued_unarmed_capture(e, m);
+  if (word(p + 0x2f4) != 0x1800 || !positive_hp(p))
+    return 0;
+  const gh_actor_motion_call *call = &s->substate67_motion;
+  if (call->active) {
+    const unsigned flags = 2u * p[0x17c3];
+    return gh_actor_motion_matches_pending_enemy_call(e, call, m, 0x6e8, 0x6ec, 0, 3, flags, 1) ||
+           gh_actor_motion_matches_pending_enemy_call(e, call, m, 0x6e8, 0x6f0, 0, 3, flags, 1);
+  }
+  if (s->runtime.timers->loose || unarmed_movement_handoff(s) || registered_unarmed_guard_exit(s, p, arena))
+    return 1;
+  if (bound_md1_front_pair(s, p))
+    return arena || (half(p + 0x3ac) == 0x10 && completed_interval_sample(m, p, 1));
+  if (arena)
+    return bound_unarmed_melee_pair(s);
+  return completed_registered_motion_call(s, 0, 5, 0) &&
+         (bound_recovery_row(s, 0x67c) || bound_recovery_row(s, 0x684)) && card_attack_ended(m, p, 11, 0);
 }
 
 /* The 202/203 arm of 21A538 consumes one %3 roll. Keep the already
@@ -13810,11 +13790,8 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
      * applies only to the predecessor, never a pending release. */
   if (word(p + 0x564) == 0x203 && word(p + 0x16c4) > 2)
     return md1_home_ready(s, p) && bound_em02_idle_pair(s, 0);
-  return bound_md1_approach(s) || bound_md1_front_pair(s, p) || registered_md1_rear_square(s, p) ||
-         registered_em02_counter_exit(s, p) || registered_unarmed_guard_exit(s, p, 0) ||
-         bound_pursuit_sidestep(s) ||
-         (completed_registered_motion_call(s, 0, 10, 0) &&
-          (bound_recovery_row(s, 0x648) || bound_recovery_row(s, 0x650) || bound_recovery_row(s, 0x658)));
+  return unarmed_movement_handoff(s) || bound_md1_front_pair(s, p) || registered_md1_rear_square(s, p) ||
+         registered_em02_counter_exit(s, p) || registered_unarmed_guard_exit(s, p, 0);
 }
 
 static int bound_attack_pair(const gh_enemy202_move *,const uint16_t *,size_t);
@@ -15750,13 +15727,7 @@ static gh_actor_motion_status advance_formation_em02_00223470(gh_enemy202_move *
     const gh_title_player_view *actor=&enemy->entry.object.view;
     gh_actor_motion *motion=&enemy->motion.motion;
     uint32_t pc=0;
-    const uint32_t dependency=word(p+0x564);
-    const int west_em02=dependency==0x202&&
-        (r100_at2_formation(work,p)||r100_at2_enemy(work,p)||r100_at3_enemy(work,p));
-    const int capture=(dependency==0x202||dependency==0x203)&&
-        registered_em02_capture(s,p,p[0x2f6]!=0||s->substate67_stage>BIND);
-    const int opening_em03=work->room==0x100&&dependency==0x203&&half(p+0x640)==19&&!p[0x1650];
-    if((!west_em02&&!opening_em03&&!capture)||p[0x2f7])
+    if (p[0x2f7] || !registered_em02_capture(s, p, p[0x2f6] != 0 || s->substate67_stage > BIND))
         return stop(s,0x223470,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         p[0x186a]=2;
@@ -15804,13 +15775,20 @@ static gh_actor_motion_status advance_formation_em02_00223470(gh_enemy202_move *
         s->substate67_stage=ended?CHOOSE:ROTATE;
     }
     if(s->substate67_stage==CHOOSE){
-        int chosen;
-        gh_actor_motion_status status=attack_choice_00262aa8(s,p,&chosen);
-        if(status)return status;
-        if(chosen){s->substate67_stage=5;return advance_state0_tail(s,p);}
-        status=choose_after_substate_002705d8(s,p);
-        if(status)return status;
-        s->substate67_stage=ROTATE;
+      if (!gh_actor_motion_ended_sample(motion) || !completed_interval_track(motion, p, NULL, 0))
+        return stop(s, 0x2235a4, GH_ACTOR_MOTION_UNSUPPORTED);
+      int chosen = 0;
+      gh_actor_motion_status status = attack_choice_common(s, p, number(word(p + 0x618)), &chosen);
+      if (status)
+        return status;
+      if (chosen) {
+        s->substate67_stage = 5;
+        return advance_state0_tail(s, p);
+      }
+      status = choose_after_motion_002705d8(s, p, RETURN_ENDED);
+      if (status)
+        return status;
+      s->substate67_stage = ROTATE;
     }
     if (gh_player_root_step(actor, work, &s->substate67_stage, ROTATE, TRANSLATE, EFFECT, &pc))
       return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
@@ -15845,10 +15823,17 @@ static gh_actor_motion_status advance_formation_em02_00223470(gh_enemy202_move *
         const unsigned heat=heat_category(s);
         if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
         if(heat>=3&&(half(p+0x3ac)&0x10u)&&!(number(word(p+0x17cc))>0)){
-            int chosen;
-            gh_actor_motion_status status=attack_choice_00262aa8(s,p,&chosen);
-            if(status)return status;
-            if(chosen){s->substate67_stage=5;return advance_state0_tail(s,p);}
+          int chosen = 0, ended;
+          if (!gh_actor_motion_completed_sample(motion, &ended) ||
+              !completed_interval_track(motion, p, NULL, 0))
+            return stop(s, 0x223684, GH_ACTOR_MOTION_UNSUPPORTED);
+          gh_actor_motion_status status = attack_choice_common(s, p, number(word(p + 0x618)), &chosen);
+          if (status)
+            return status;
+          if (chosen) {
+            s->substate67_stage = 5;
+            return advance_state0_tail(s, p);
+          }
         }
         s->substate67_stage=FINISH;
     }

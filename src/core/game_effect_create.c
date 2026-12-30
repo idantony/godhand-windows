@@ -113,6 +113,7 @@ static int ev6c_release_est(const gh_game_effects *,unsigned,gh_effect_view,cons
 #include "game_om31f.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_actor.h"
+#include "game_enemy_unarmed_motion.h"
 #include "game_actor_motion_r102_take19_wall.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_2a2.h"
@@ -5907,19 +5908,6 @@ int gh_effect_r101_door_break_part_is_bound(gh_effect_view row,
         !r[0xbe]&&!r[0x128]&&!r[0x133]&&!r[0x136]&&(r[0x12e]==132||r[0x12e]==2);
 }
 
-/* CORE58:29 attaches the EM02 capture burst to part 25. */
-static int r100_em02_capture_actor(const gh_title_player_view *actor)
-{
- if(!actor||!actor->bytes||actor->size<0x16c8||actor->original_vtable214!=0x4479c8||
-    (w(actor->bytes+0x2fc)>>16)!=0x202)return 0;
- const uint8_t *p=actor->bytes;
- const unsigned stamp=w(p+0x640)&0xffffu;
- const uint32_t dependency=w(p+0x564),home=w(p+0x16c4);
- if(dependency==0x203&&stamp==19&&!p[0x1650])return 1;
- return dependency==0x202&&((stamp==4&&p[0x1650]==2&&home==6)||
-    (!p[0x1650]&&((stamp==29&&home==2)||(stamp==32&&!home))));
-}
-
 /* 22360C: validate the real 6E8 C1 at issue. The emitter continues with
  * the same registered model and part, independently of later AI choices. */
 static int em02_capture_owner(const gh_actor_model *model,const gh_title_player_view *actor)
@@ -5939,27 +5927,13 @@ static int em02_capture_owner(const gh_actor_model *model,const gh_title_player_
     ((dep==0x202&&entry->initialize.model.occurrence==4)||
      (dep==0x203&&entry->initialize.model.occurrence==1));
 }
-static int em02_capture_motion(const gh_actor_model *model,const gh_title_player_view *actor)
+static int em02_capture_motion(const gh_actor_model *model, const gh_title_player_view *actor)
 {
- if(!em02_capture_owner(model,actor))return 0;
- const gh_actor_motion *motion=model->motion_owner;
- const gh_object_view *r=&model->enemy_entry->resource;
- if(!motion||!motion->bound||!motion->complete||!motion->sequence_valid||motion->b.model!=model||
-    motion->b.resource!=r->bytes||motion->b.resource_bytes!=r->file_extent||r->file_extent<0x6f4||
-    motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||
-    motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||motion->b.borrowed_resource_snapshot_known||
-    motion->motion.bytes!=r->bytes||motion->motion.size!=r->file_extent||
-    motion->motion.offset!=w(r->bytes+0x6e8)||motion->start_frame_bits||motion->blend_frames!=3||
-    motion->flags!=(actor->bytes[0x17c3]?2:0)||!(h(actor->bytes+0x3ac)&2u)||w(actor->bytes+0x5f4)||
-    (motion->sequence_offset!=w(r->bytes+0x6ec)&&motion->sequence_offset!=w(r->bytes+0x6f0)))return 0;
- const gh_actor_motion_invocation *call=&motion->original_call;
- return call->complete&&call->model==model&&call->work==model->work&&call->resource==r->bytes&&
-    call->resource_bytes==r->file_extent&&call->motion_offset==motion->motion.offset&&
-    call->candidate_offset==motion->sequence_offset&&!call->start_frame_bits&&call->blend_frames==3&&
-    call->flags==motion->flags&&call->release_previous;
+  return em02_capture_owner(model, actor) && (h(actor->bytes + 0x3ac) & 2u) &&
+         !w(actor->bytes + 0x5f4) && gh_issued_unarmed_capture(model->enemy_entry, model->motion_owner);
 }
 
-static int r100_em02_capture_row(const uint8_t *row)
+static int em02_capture_row(const uint8_t *row)
 {
  if(row[0xbe]!=25||row[0x128]||row[0x136]||w(row+4)!=0x00c00000u)return 0;
  if(row[0x133]==0x1a)return w(row)==0x1e3e8010u;
@@ -9399,9 +9373,8 @@ int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *v)
   return 0;
  }
  if(profile==0x00290058u)
-  return ((v->model->work&&v->model->work->room==0x100&&r100_em02_capture_actor(v->actor))||
-     em02_capture_owner(v->model,v->actor))&&
-     r100_em02_capture_row(v->record.bytes)&&v->model->part_count>25&&v->part==v->model->parts+25;
+  return em02_capture_owner(v->model,v->actor)&&
+     em02_capture_row(v->record.bytes)&&v->model->part_count>25&&v->part==v->model->parts+25;
  if(profile==0x005c0058u){
   const unsigned part=v->record.bytes[0xbe];
   if(!v->model->work||!((v->model->work->room==0x101&&em0f_route_effect_room(v->actor)==0x101)||

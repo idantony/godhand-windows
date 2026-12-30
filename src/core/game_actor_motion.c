@@ -2181,14 +2181,12 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
  const int md1=entry->request.dependency_kind==0x203&&!entry->request.dependency_flags;
  const int md4=entry->request.dependency_kind==0x202&&!entry->request.dependency_flags;
  const unsigned occurrence=md2?2u:md1?1u:md4?4u:0u;
- /* 2234C4 calls 276468, which reads +17C3 even when the MD1
-  * capture follows 211C08 or 2130C8. MD4 keeps its pursuit check. */
+ /* 2234C4 gets the mirror from 276468. The original selector has
+  * already chosen 18. Both skeletons use their own 6E8 directory. */
  const int capture=(md1||md4)&&!start&&blend==3&&flags==2&&
     registered_unarmed_resource(b,entry->request.dependency_kind,occurrence,0x6f4)&&
     gh_enemy_entry_model_is_default_counter(model)&&rd(model->root.bytes+0x2f4)==0x1800&&
-    (rd(model->root.bytes+0x16c4)==2||(md1&&rd(model->root.bytes+0x16c4)<=1&&
-      !rd(model->root.bytes+0x6ec)))&&motion==rd(b->resource+0x6e8)&&
-    (candidate==rd(b->resource+0x6ec)||candidate==rd(b->resource+0x6f0));
+    gh_unarmed_capture_pair(b,motion,candidate);
  const int arena=entry->request.object_kind==0x204;
  if(arena){
   if(!md2||!arena_md2_mirror_pair(b,motion,candidate,start,blend,flags))return 0;

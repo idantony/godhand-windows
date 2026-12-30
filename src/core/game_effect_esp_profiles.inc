@@ -71,7 +71,7 @@ static int em02_capture_sprite(const gh_game_effects *owner,const gh_effect_esp_
     est.size<16+3*0x2f0||w(est.bytes+4)!=3)return 0;
  for(unsigned i=0;i<3;++i)
   if(v->record.bytes==est.bytes+16+i*0x2f0)
-   return v->type==v->record.bytes[0x133]&&r100_em02_capture_row(v->record.bytes);
+   return v->type==v->record.bytes[0x133]&&em02_capture_row(v->record.bytes);
  return 0;
 }
 

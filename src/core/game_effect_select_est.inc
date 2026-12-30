@@ -1002,14 +1002,12 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  }
  if(c->request.bank==0x58&&c->request.index==0x29){
   const gh_title_player_view *actor=c->request.actor;
-  if((!(b->work->room==0x100&&r100_em02_capture_actor(actor))&&
-      (!em02_capture_motion(b->model,actor)||b->model->work!=b->work))||
-     actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x18||actor->bytes[0x2f6]!=1||
+  if(!em02_capture_motion(b->model,actor)||b->model->work!=b->work||
      c->request.mode||c->request.selector!=-1||c->count!=3)
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;++i){
    const uint8_t *row=entry.bytes+16+i*0x2f0;
-   if(!r100_em02_capture_row(row)||row[0x133]!=(i==1?0x1a:0))
+   if(!em02_capture_row(row)||row[0x133]!=(i==1?0x1a:0))
     return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   }
  }
