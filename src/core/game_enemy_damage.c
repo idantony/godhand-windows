@@ -14540,7 +14540,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          word(p+0x17b4)!=3))))return stop(frontier,0x20a178);
     const int side_heat=heat_contact&&enemy->entry.b.work->room==0x101;
     const int escort_square=(dependency==0x205||dependency==0x206)&&rank==1&&effect==7&&escort_square_take(enemy,player,0);
-    const int r201_operator_square=escort_square&&dependency==0x206;
+
     const int partner_air=rank==1&&effect==7&&r203_partner_air_square(enemy,player,call->phase>=3);
     const int partner_square=partner_air||escort_square||((dependency==0x208||dependency==0x21c)&&rank==1&&effect==7&&partner_square_take(enemy,player,0));
     const int street_square=rank==1&&effect==7&&source==player&&
@@ -14803,14 +14803,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         brace_windup || reverse_recovery))) &&
         word(player->bytes + 0x5e8) == 29 && word(body->bytes + 0x4c) == 12 &&
         (rank == 1 || r104_corpse || r104_retap) && !body->state->heat[0x10];
-    const int boss_recovery=r205_square||r104_combo19||r202_square||r104_recovery||r104_ordinary||r104_triangle||em27_punch;
+
     const int r200_em1a=triangle&&r200_em1a_triangle(enemy,p)&&word(body->bytes+0x4c)==12&&
         half(body->bytes+0x44)==0xa&&rank==1&&word(player->bytes+0x2f4)==0x00010b00u&&
         (word(p+0x2f4)==0x00010900u||word(p+0x2f4)==0x00010101u);
-    const int counter_selector = (opening_skill && p[0x17b9]) ||
-                                 (r201_wave_square && dependency == 0x200) || md0_combo19 || r400_square ||
-                                 opening_200 || (ordinary_punch && dependency == 0x200) || boss_strike ||
-                                 r200_em1a;
     const int arena_em0a=triangle&&r103_arena_em0a(enemy,p);
     const int arena_stun_airborne=arena_em0a&&effect==0x12&&number(p+0x17cc)>0;
     const int dead_airborne=triangle&&!half(p+0x54a)&&
@@ -16219,13 +16215,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if(boss_guard_exit)return stop(frontier,0x20b390); /* off-axis exit */
         const uint32_t ignored=(recover||guard_counter)?0x2000u:0u;
         /* 20A7D0 suppresses the ordinary pressure gain for EM27 at rank one. */
-        const int card_combo=effect==7&&registered_card_combo_take(enemy,p);
+        /* 2064FC publishes the selector bytes once per live dependency.
+         * Re-read its six switches to authenticate the five reactions used
+         * here. The independent attack selector at 17B8 is not a Take input. */
+        uint8_t selectors[6];
+        if (!gh_enemy_behavior_selectors(&enemy->entry, selectors))
+          return stop(frontier, 0x2064fc);
         if((em27_punch||side_em0f)&&p[0x17bd]==2&&rank>=2&&!selector_two_pressure)return stop(frontier,0x26ecd0);
         if (!rank ||
-            p[0x17bd] !=
-                ((r201_operator_square || boss_recovery || side_em0f || card_combo || selector3_square)
-                     ? 2u
-                     : 1u) ||
+            p[0x17bd] != selectors[5] ||
             !half(p + 0x54a) || (flags & 0x2cu) ||
             (behavior & (opening_pair ? 0x806020u : 0x802020u) & ~ignored) || (status & 0x80040u) ||
             (p[0x2f4] == 1 && p[0x2f5] == 0x16)) {
@@ -16253,26 +16251,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return guarded_damage_stop(frontier,0x20a7e0,"gh_enemy202_hit.reaction_state",
                 __func__,__LINE__,call,&enemy->entry,body,source,player,rank);
         }
-        /* Both bosses use 20CAC8 selector0, 20D398 selector2, and 20CD00 selector1.
-         * At rank one the original probes decline Give07 and Give12 without MT. */
-        const unsigned hit_probe=r200_em1a_square?0u:boss_recovery?2u:(boss_strike||side_em0f)?0u:(unsigned)hit_probe_selector;
-        const unsigned dodge_probe=r200_em1a_square?0u:(boss_recovery||boss_strike)?2u:side_em0f?0u:r200_square?1u:(unsigned)hit_probe_selector;
-        /* 20CE94 aliases selectors two and three. At rank one both
-         * reach the low-five-bit probe at 20CEE8. */
-        const unsigned counter_kind=r200_em1a_square?1u:r400_idle_combo19_take(enemy,player,effect)?1u:
-            selector3_square?3u:(boss_recovery||escort_square)?2u:(unsigned)counter_selector;
-        if (p[0x17bc] != hit_probe || p[0x17ba] != dodge_probe ||
-            p[0x17b9] != counter_kind || p[0x17bb] != (side_em0f?0u:1u))
-            return stop(frontier, 0x20cac8);
-        /* 20D138 returns 0. With selector 1, 20CAC8 draws once before
-         * rejecting effect 7. 20D398 requires selector 3 for effect 7,
-         * and 20CD00 rejects selector 0. Selector 1 returns at rank 1.
-         * The rank2+ selector1 branch has an additional counter draw. */
-        /* Selector zero returns from CAC8 without a draw. For the verified
-         * amplified Give12, 20D45C, 20CD60 and 20D210 each decline on
-         * SEQ100 before any MT draw. Keep the ordinary probe order below. */
-        if (boss_strike && triangle && rank >= 2 && (flags&0x100u)&&!boss_amplified)
-            return stop(frontier, 0x20d398);
+        if (memcmp(p + 0x17b9, selectors + 1, 4))
+          return stop(frontier, 0x20cac8);
+        /* SEQ100 requires the original amplified contact. Matching the
+         * receiver's selectors alone cannot authenticate that hit. */
+        if (boss_strike && triangle && rank >= 2 && (flags & 0x100u) && !boss_amplified)
+          return stop(frontier, 0x20d398);
         /* Reject a stale native binding before the first probe can spend MT.
          * All producers of this call retain the receiving model and resource. */
         const gh_actor_model *counter_model = &enemy->entry.initialize.model.model;
@@ -16284,11 +16268,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             enemy->entry.resource.file_extent <= enemy->entry.resource.size &&
             counter_binding->resource == enemy->entry.resource.bytes &&
             counter_binding->resource_bytes == enemy->entry.resource.file_extent;
-        if (!triangle && counter_selector && rank >= 2 &&
+        if (!triangle && p[0x17b9] && rank >= 2 &&
             (!owns_counter || (effect == 7 && dependency == 0x200 && !md0_counter_motion(enemy, p))))
           return guarded_damage_stop(frontier, 0x20cd00, "counter_resource", __func__, __LINE__, call,
                                      &enemy->entry, body, source, player, rank);
-        const int boss_square_counter = boss_strike && effect == 7 && counter_selector == 1 &&
+        const int boss_square_counter = boss_strike && effect == 7 && p[0x17b9] == 1 &&
                                         (rank == 2 || pressured_square) && source == player && owns_counter;
         /* The published Take and selectors were authenticated above. CD00
          * dispatches by effect/live dependency/selector/rank, independent of

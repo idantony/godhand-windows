@@ -334,6 +334,12 @@ playable encounters.
    Compare each group's loads and calls. Keep leaves with extra effects,
    attachment or linked-object work separate until those operations are
    recovered. Several hundred placements can share a small set of leaves.
+   Before inferring selector values at a consumer, find the initializer
+   that published them. Reuse its table reader when the inputs are stable.
+   Check for later writes, swaps and temporary overrides. If inputs can
+   change, retain the issued values and validate their owner on return.
+   Compare only fields actually consumed by this call. Keep independent
+   checks such as contact strength and equipment state outside the table.
 3. Separate owner validation, the shared decision, and the caller's next
    action. Resolve the live dependency after a model change. Use the issued
    motion and sequence during a retry even if the AI has already selected

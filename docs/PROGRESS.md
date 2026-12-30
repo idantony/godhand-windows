@@ -5,6 +5,19 @@ The chosen route is readable recovery with native platform adaptation.
 [Machine-readable results](progress.json) separate focused route checks
 from the broader test run recorded under `current_milestone`.
 
+## Pressure counters / 受击反击
+
+Ordinary hits use the original behavior tables to check the five reaction
+selectors. A selected pressure counter restores HP before starting the
+timer and requesting CORE 7C. A paused sound retains the issued animation
+and original hit. Tests cover a changed sequence, rank, resource generation
+and copied call. The final random draw occurs once after the sound returns.
+
+普通命中使用原版行为表核对五个受击参数。触发反击后，先恢复生命值，
+再设置计时器并请求 CORE 7C 音效。音效暂停期间保留原动作和命中记录。
+测试覆盖了替换动作序列、改变难度、更换资源代次和复制调用的情况。
+只有音效调用返回后才进行最后一次随机抽取。
+
 ## Idle, turning and retaliation / 待机、转身与反击
 
 The idle and signed turn tables select the original motion and event
