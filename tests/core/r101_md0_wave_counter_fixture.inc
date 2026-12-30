@@ -239,6 +239,21 @@ static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_gam
     C(!memcmp(&init->random,&before,sizeof(before)));
     p[0x436]=1;m->original_call.release_previous=1;
    }
+   if (chase) {
+     /* A close-range attack probe can use the just-wrapped stride after
+     * its first decision changed the action. It needs the same endpoint. */
+     put(p + 0x618, 0x40800000);
+     put(p + 0x16c0, 0x3f800000);
+     gh_enemy202_move attack = {.stage = 10, .pending_ai_pc = 0x213ea8, .substate67_stage = 209};
+     const uint32_t endpoint = word(p + 0x430);
+     put(p + 0x430, endpoint + 1);
+     C(gh_enemy202_move_00208be0(&attack, enemy, &player, elf, elf_bytes) && attack.frontier == 0x262aa8 &&
+       !word(p + 0x2f4) && !memcmp(&init->random, &before, sizeof(before)));
+     put(p + 0x430, endpoint);
+     gh_enemy202_move_00208be0(&attack, enemy, &player, elf, elf_bytes);
+     C(attack.frontier != 0x262aa8 && word(p + 0x2f4) == 0x1300 &&
+       !memcmp(&init->random, &before, sizeof(before)));
+   }
   }
   for(unsigned variant=0;variant<2;variant++){
    memcpy(p,saved,actor->view.size);init->random=before;

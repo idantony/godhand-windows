@@ -9944,8 +9944,10 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 test,(uint16_t)word(score),word(actor+0x17a0),word(actor+0x2f4),
                 word(actor+0x16dc),word(init->enemies+0x510),word(actor+0x16e0));
             if(test==4)CHECK(!word(actor+0x17a0)&&word(actor+0x2f4)==0x00000800&&(word(actor+0x16d4)&1u));
+            /* 263C3C passes (0,30) to 26EE40 for a peer attack. The
+             * (100,30) lock belongs to a later 267C4C near strike. */
             if(test==5)CHECK(word(actor+0x17a0)==peer_handle&&word(actor+0x2f4)==0x00004200&&
-                word(actor+0x16dc)==50&&word(init->enemies+0x510)>=15&&word(actor+0x16e0)==300);
+                !word(actor+0x16dc)&&word(init->enemies+0x510)>=15&&word(actor+0x16e0)==300);
             if(test>=6){
                 fprintf(stderr,"periodic route mode%u flags%08x frame%u serial%u chosen%08x\n",
                     test,word(actor+0x16d4),word(raw_work+0x210),word(actor+0x17d0),word(actor+0x2f4));

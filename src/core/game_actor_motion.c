@@ -3189,11 +3189,23 @@ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
     return !start && blend == 10 && flags == 2u * p[0x17c3] && p[0x2f6] <= 1 && p[0x2f7] <= 2 &&
            gh_bound_sidestep_row(b, motion, candidate, 0);
   }
-  /* 23C344 and 23D134 issue a recovery only in phase zero.
-   * Phase one may retain a different action after an interruption. */
   if (b && b->model && b->model->root.bytes && b->model->root.size >= 0x1978) {
     const uint8_t *p = b->model->root.bytes;
     const unsigned state = half(p + 0x2f4);
+    /* 213F30 selects the chase pair by live dependency. 214110
+     * overrides it only for a held weapon. A released or stale owner
+     * cannot fall through to the zero-flag motion path. */
+    if (state == 0x700 && !p[0x2f6]) {
+      const gh_enemy_actor *actor = gh_enemy_actor_from_entry(b->model->enemy_entry);
+      if (actor && actor->stage == 13 && gh_motion_hands_empty(actor, p)) {
+        const size_t row = gh_enemy_chase_motion_row_00213ea8(rd(p + 0x564));
+        return !start && blend == 10 && flags == 2u * p[0x17c3] && p[0x2f7] <= 1 &&
+               gh_unarmed_motion_actor(b) == actor &&
+               gh_enemy_motion_pair_at(b->resource, b->resource_bytes, motion, candidate, row, 4);
+      }
+    }
+    /* 23C344 and 23D134 issue recovery in phase zero. Phase one can
+     * retain a different animation after an interruption. */
     if ((state == 0x6b00 || state == 0x6c00) && !p[0x2f6]) {
       const gh_enemy_entry *entry = b->model->enemy_entry;
       const gh_enemy_actor *actor = gh_enemy_actor_from_entry(entry);

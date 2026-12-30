@@ -1,6 +1,7 @@
 #include "game_enemy_request.h"
 #include "game_enemy_move.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_attack_choice.h"
 #include "game_camera_envelope.h"
 #include "game_world_light.h"
 #include "game_ray_static.h"
@@ -45,6 +46,59 @@ static uint32_t body_radius_oracle(uint32_t scale_bits,uint32_t radius_bits)
 }
 
 /* Compare the native selector with every entry in this disc's jump table. */
+static int check_attack_directory(const uint8_t *elf, size_t size)
+{
+  unsigned total = 0, doubles = 0, far = 0;
+  gh_enemy_attack_2638b4 plan;
+  gh_enemy_attack_result result;
+  CHECK(!gh_enemy_attack_family_002638b4(elf, 52, 0x200, &plan));
+  for (unsigned dep = 0x200; dep <= 0x27e; dep++) {
+    if (!gh_enemy_attack_family_002638b4(elf, size, dep, &plan))
+      continue;
+    total++;
+    doubles += plan.second_draw;
+    far += plan.far_step;
+    /* 0 and 1 temper to low bits 0 and 1. The first draw's
+         * successful grab skips the optional second selection. */
+    gh_game_mt mt = {0};
+    CHECK(!gh_enemy_attack_after_peer_00263c64(&plan, 1, 1, 0.1f, 0, 0, 0, &mt, &result));
+    CHECK(result.action == 0x4b && !result.delay && mt.index == 1);
+    mt = (gh_game_mt){.words = {0, 1}};
+    CHECK(!gh_enemy_attack_after_peer_00263c64(&plan, 1, 1, 0.125f, 0, 0, 0, &mt, &result));
+    CHECK(result.action == (plan.second_draw ? 0x16u : 0x15u) && !result.delay &&
+          mt.index == (plan.second_draw ? 2u : 1u));
+    mt = (gh_game_mt){0};
+    CHECK(!gh_enemy_attack_after_peer_00263c64(&plan, 1, 4, 0, 0, 0, 0, &mt, &result));
+    CHECK(!result.action && !result.delay && !mt.index);
+    CHECK(!gh_enemy_attack_after_peer_00263c64(&plan, 2, 6.25f, 0, 2, 0, 0, &mt, &result));
+    CHECK(!result.action && !result.delay && !mt.index);
+  }
+  CHECK(total == 10 && doubles == 6 && far == 1);
+  CHECK(!gh_enemy_attack_family_002638b4(elf, size, 0x214, NULL));
+  CHECK(!gh_enemy_attack_family_002638b4(elf, size, 0x215, NULL));
+  CHECK(gh_enemy_attack_family_002638b4(elf, size, 0x22b, &plan));
+  gh_game_mt mt = {0};
+  CHECK(!gh_enemy_attack_after_peer_00263c64(&plan, 2, 10, 0, 0.785398185f, 0, 0, &mt, &result));
+  CHECK(!result.action && !result.delay && !mt.index);
+  CHECK(!gh_enemy_attack_after_peer_00263c64(&plan, 3, 10, 0, 0.785398185f, 0, 0, &mt, &result));
+  CHECK(result.action == 0x17 && result.delay == 300 && !mt.index);
+  CHECK(gh_enemy_attack_family_002638b4(elf, size, 0x24a, &plan));
+  CHECK(!gh_enemy_attack_after_peer_00263c64(&plan, 2, 16, 0, 0, 0, 0, &mt, &result) && !result.action);
+  CHECK(!gh_enemy_attack_after_peer_00263c64(&plan, 2, 17, 0, 0, 0, 0, &mt, &result) &&
+        result.action == 0x17);
+  CHECK(gh_enemy_attack_family_002638b4(elf, size, 0x228, &plan));
+  CHECK(!gh_enemy_attack_after_peer_00263c64(&plan, 2, 14, 0, 0, 8, 0, &mt, &result));
+  CHECK(!result.action && result.delay == 30 && mt.index == 1);
+  mt = (gh_game_mt){.words = {1}};
+  CHECK(!gh_enemy_attack_after_peer_00263c64(&plan, 2, 14, 0, 0, 8, 0, &mt, &result));
+  CHECK(result.action == 0x17 && result.delay == 300 && mt.index == 1);
+  CHECK(!gh_enemy_attack_after_peer_00263c64(&plan, 1, 14, 0, 0, 8, 0, &mt, &result));
+  CHECK(result.action == 0x10 && result.delay == 300 && mt.index == 1);
+  CHECK(!gh_enemy_attack_after_peer_00263c64(&plan, 1, 14, 0, 0, 0, 0, &mt, &result));
+  CHECK(result.action == 0x0f && result.delay == 300 && mt.index == 1);
+  return 0;
+}
+
 static int check_chase_directory(const uint8_t *elf,size_t size)
 {
     CHECK(size>=52);
@@ -498,6 +552,7 @@ int main(int argc,char **argv)
     uint8_t *elf=malloc(elf_size);
     CHECK(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_size));
     CHECK(!check_chase_directory(elf,elf_size));
+    CHECK(!check_attack_directory(elf,elf_size));
 
     gh_heap *heap;
     gh_room_pools pools={0};

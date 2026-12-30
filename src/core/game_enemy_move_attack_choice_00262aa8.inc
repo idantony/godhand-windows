@@ -123,6 +123,15 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (p[0x2f6] == 3 || p[0x2f6] == 5 || p[0x2f6] == 7) && !p[0x2f7] && !s->runtime.motion->step_stage &&
         !s->runtime.motion->sequence_stage && !s->runtime.motion->sequence_pending)
       return attack_choice_common(s, p, distance, chosen);
+    /* 2141FC reaches 262AA8 on the same stride as the end/far checks.
+     * Select the shared unarmed family from the original switch targets. */
+    if (s->pending_ai_pc == 0x213ea8 && s->substate67_stage == 209 && gh_motion_hands_empty(enemy, p) &&
+        gh_enemy_attack_family_002638b4(s->elf, s->elf_bytes, word(p + 0x564), NULL)) {
+      if (!isfinite(distance) || distance < 0 || !isfinite(face) ||
+          !issued_chase_sample(s, p, RETURN_CHASE_ATTACK))
+        return stop(s, 0x262aa8, GH_ACTOR_MOTION_UNSUPPORTED);
+      return attack_choice_common(s, p, distance, chosen);
+    }
     const choice_stride stride=issued_choice_stride(s,p);
     /* A completed caller is sufficient to enter the same 262AA8 probes. */
     if (registered_front_choice(s, p) || registered_guard_choice(s, p) ||
@@ -256,12 +265,6 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int r200_em00=dependency==0x200&&gh_r200_creep05_resource(&s->runtime.motion->b);
     if(stage2&&(distance>144.0f||r200_em00||dependency==0x202||dependency==0x21a||
        r200_at06||r200_em0c||r200_carrier||r205_carrier_choice_source(s,p)||r200_em29_368_idle_choice(s,p)||r200_at07_goto_choice(s,p))){
-        if(number(word(p+0x16c0))<=0){
-            float duration=number(word(p+0x1734));
-            if(!isfinite(duration))return stop(s,0x262b20,GH_ACTOR_MOTION_UNSUPPORTED);
-            gh_actor_motion_status status=enemy_hazard_00274150(s,p,&duration);
-            if(status)return status;
-        }
         if(distance>144.0f)return attack_choice_ordinary_far(s,p,distance,face,chosen);
         return attack_choice_common(s,p,distance,chosen);
     }
@@ -292,11 +295,6 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int home_idle_far=distance>144.0f&&dependency==0x203&&home_mode==6&&
         registered_em02_destination_idle(s,p);
     const int locomotion=md1_choice||home_idle_far||registered_em02_equipped_choice(s,p)||registered_em02_pursuit_choice(s,p);
-    if((canonical_em00||locomotion)&&number(word(p+0x16c0))<=0){
-        float duration=number(word(p+0x1734));
-        gh_actor_motion_status status=enemy_hazard_00274150(s,p,&duration);
-        if(status)return status;
-    }
     /*21FCB4 reuses262AA8 after the registered MD0 attack's Give.
      * Keep the exact issued normal/Heat C1 and its completed interval;
      * live rank does not reselect the old sequence at this continuation. */
@@ -335,7 +333,6 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         positive_hp(p);
     /*255E64 calls262AA8 after the ten real ECC landing turns,
      * while the same zero-blend landing C1 is still current. */
-    /* A valid sidestep still observes the 274150 hazard query above. */
     if (sidestep_choice_owner(s, p) ||
         (s->pending_ai_pc == 0x2557f8 && s->state1_phase == 29 && word(p + 0x2f4) == 0x30901u &&
          !word(p + 0x5f0) && positive_hp(p) && gh_r605_em11_bound_air(s->runtime.motion) &&
@@ -459,7 +456,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (s->pending_ai_pc == 0x21a538 && registered_md1_melee_window(s, p) &&
          gh_r500_em0e_attack_row(s->runtime.motion)) ||
         r500_em0e_idle_choice(s, p) || (s->substate67_stage == 79 && r500_em0e_approach_owner(s, p)) ||
-        r408_bridge_combat_idle(s, p) || r402_md0_chase_choice(s, p) || stage4_md0_idle_choice(s, p) ||
+        r408_bridge_combat_idle(s, p) || stage4_md0_idle_choice(s, p) ||
         (s->substate67_stage == 109 && stage4_md0_step(s, p)) ||
         r701_em2a_evade_call(s, p) || r702_armed_evade_call(s, p) || r702_plain_evade_call(s, p) ||
         (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&

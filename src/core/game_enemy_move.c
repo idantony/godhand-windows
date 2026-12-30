@@ -2870,7 +2870,7 @@ static int bound_recovery_row(const gh_enemy202_move *s,size_t row)
  const gh_actor_motion *motion=s->runtime.motion;
  const gh_object_view *r=&s->runtime.entry->resource;
  return motion->bound && motion->sequence_valid && motion->motion.bytes == r->bytes &&
-        gh_wait_pair_at(r->bytes, r->file_extent, motion->motion.offset, motion->sequence_offset, row, 4);
+        gh_enemy_motion_pair_at(r->bytes, r->file_extent, motion->motion.offset, motion->sequence_offset, row, 4);
 }
 
 static int bound_default_wait(const gh_enemy202_move *s, int six_c)
@@ -4966,7 +4966,6 @@ static int registered_wide_002326a0(const gh_enemy202_move *,const uint8_t *);
 static int r700_em24_wide_owner(const gh_enemy202_move *,const uint8_t *);
 static int r702_md2_wide_owner(const gh_enemy202_move *,const uint8_t *);
 static int r402_md0_attack_owner(const gh_enemy202_move *,const uint8_t *);
-static int r402_md0_chase_choice(const gh_enemy202_move *,const uint8_t *);
 static int r703_em1f_give_is_bound(const gh_enemy202_move *,const uint8_t *,unsigned);
 static int unarmed_sidestep(const gh_enemy202_move *, const uint8_t *, int);
 static int sidestep_choice_owner(const gh_enemy202_move *,const uint8_t *);
@@ -6815,12 +6814,23 @@ static gh_actor_motion_status dispatch_attack_choice(gh_enemy202_move *s,uint8_t
     const uint8_t *work=(const uint8_t *)enemy->b.entry.work;
     const uint8_t *manager=enemy->b.entry.init->enemies;
     const uint32_t behavior=word(p+0x16d0),route=word(p+0x16d4);
-    const float escape=number(word(p+0x16c0)),override=number(word(p+0x1734));
+    const float escape=number(word(p+0x16c0));
+    float override=number(word(p+0x1734));
     const float drain=number(word(p+0x770)),special=number(word(p+0x17cc));
     if(!isfinite(escape)||!isfinite(override)||!isfinite(drain)||!isfinite(special))
         return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(escape>0)enemy_decision(p,0,0x13,0);
-    else if(override>0)enemy_decision(p,0,0x89,0);
+    /* 262AF8 skips 274150 only on escape. 262B20 then reads the
+     * updated timer, before any range or partner dispatch. */
+    if (escape > 0) {
+      enemy_decision(p, 0, 0x13, 0);
+      *chosen = 1;
+      return GH_ACTOR_MOTION_OK;
+    }
+    gh_actor_motion_status hazard = enemy_hazard_00274150(s, p, &override);
+    if (hazard)
+      return hazard;
+    if (override > 0)
+      enemy_decision(p, 0, 0x89, 0);
     else{
         if((int32_t)word(manager+0x530)>0){
             const gh_actor_motion_status status=arena_explosive_escape_0026e258(s,p,chosen);
@@ -8364,27 +8374,6 @@ static int stage4_md0_idle_choice(const gh_enemy202_move *s, const uint8_t *p)
 /* Original214184 chooses on a wrapped own B8 sample. The same
  * invocation can reach2141EC after the first choice has already written
  * idle; do not rebind it or consume another selector draw to certify it. */
-static int r402_md0_chase_choice(const gh_enemy202_move *s, const uint8_t *p)
-{
-  if (!s)
-    return 0;
-  const int r408 = s->runtime.motion && r408_bridge_follower_owner(s, p) &&
-                   gh_r408_bridge_em0a_resource(&s->runtime.motion->b)&&!word(p+0x16c4)&&
-      r402_md0_default_grab_owner(s,p);
-  if ((!r408 &&
-       (!stage4_md0_registered(s, p) || s->runtime.entry->b.work->room != 0x402 ||
-        s->runtime.entry->request.dependency_kind != 0x240 || s->runtime.entry->request.entry_number ||
-        s->runtime.entry->resource.file_extent != 4351616u || word(p + 0x564) != 0x240 ||
-        half(p + 0x640))) ||
-      p[0x17c3] || s->pending_ai_pc != 0x213ea8 || s->substate67_stage != 209 ||
-      !((half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1) ||
-        (r408 && !word(p + 0x2f4) && s->runtime.motion->motion.frames &&
-         stride_wrapped(s->runtime.motion, p, s->runtime.motion->motion.frames))) ||
-      !completed_registered_motion_call(s, 0, 10, 0) || !bound_recovery_row(s, 0xb8))
-    return 0;
-  return completed_interval_sample(s->runtime.motion, p, 0);
-}
-
 static gh_actor_motion_status triangle_rear_clear_00273c38(gh_enemy202_move *s,
     const uint8_t *p,int *clear);
 static int registered_unarmed_em00_attack(const gh_enemy202_move *, const uint8_t *);
@@ -10948,8 +10937,13 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
     if(s->substate67_stage==BIND){
         const gh_object_view *resource=&runtime->entry->resource;
         gh_actor_motion_call *call=&s->substate67_motion;
+        if (plain && call->active &&
+            (half(p + 0x2f4) != 0x700 || p[0x2f6] || p[0x2f7] > 1 ||
+             gh_unarmed_motion_actor(&motion->b) != s->enemy ||
+             !gh_actor_motion_matches_pending_enemy_call(runtime->entry, call, motion, chase_row,
+                                                         chase_row + 4, 0, 10, 2u * p[0x17c3], 1)))
+          return stop(s, 0x2140e8, GH_ACTOR_MOTION_UNSUPPORTED);
         if(!call->active){
-            /* Dependency 0250 uses 435858 -> 214058 for its unarmed chase. */
             const size_t row=(registered_unarmed||devil)?chase_row:(r102_armed||equipped_em03||equipped_em02)?0x45c:r104?0x1900:
                 (boss||r200_em1a)?0x10b8:(em0a||arena_em0a)?0x838:
                 (dependency==0x202||dependency==0x203)?0x658:0xb8;

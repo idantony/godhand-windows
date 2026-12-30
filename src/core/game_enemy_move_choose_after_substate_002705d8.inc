@@ -874,7 +874,7 @@ static int issued_melee_end_0021f8b8(const gh_enemy202_move *s, const uint8_t *p
 
 static gh_actor_motion_status choose_action_00270668(gh_enemy202_move *, uint8_t *);
 
-typedef enum { RETURN_OTHER, RETURN_WAIT, RETURN_CHASE_END, RETURN_CHASE_FAR } enemy_choice_source;
+typedef enum { RETURN_OTHER, RETURN_WAIT, RETURN_CHASE_END, RETURN_CHASE_FAR, RETURN_CHASE_ATTACK } enemy_choice_source;
 
 /* 214184 and 2141EC observe the same issued MOT/SEQ. A completed stride
  * may already have selected another action before translation. Reconstruct
@@ -893,6 +893,9 @@ static int issued_chase_sample(const gh_enemy202_move *s, const uint8_t *p, enem
   const int chasing = half(p + 0x2f4) == 0x700 && p[0x2f6] == 1 && p[0x2f7] <= 1;
   if (source == RETURN_CHASE_END)
     return s->substate67_stage == 203 && chasing && ended;
+  if (source == RETURN_CHASE_ATTACK)
+    return s->substate67_stage == 209 && !(half(p + 0x3ac) & 0x20u) &&
+           (chasing || (ended && !p[0x2f6]));
   const float distance = number(word(p + 0x618));
   return source == RETURN_CHASE_FAR && s->substate67_stage == 207 && !p[0x2f7] &&
          !(half(p + 0x3ac) & 0x20u) && isfinite(distance) && distance > 9.0f &&

@@ -408,12 +408,27 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   put(a+0x2f4,movement_states[movement]);
   a[0x17c3]=(uint8_t)mirror;put(a+0x6ec,0);
   C(gh_actor_motion_parameters_supported(&idle->b,mtb,seq,0,10,mirror?2:0));
+  const unsigned action = movement_states[movement] & 0xffffu;
+  if (action == 0x700) {
+    const unsigned flags = 2u * mirror;
+    C(!gh_actor_motion_parameters_supported(&idle->b, mtb, seq + 4, 0, 10, flags));
+    C(!gh_actor_motion_parameters_supported(&idle->b, mtb + 4, seq, 0, 10, flags));
+    C(!gh_actor_motion_parameters_supported(&idle->b, mtb, seq, 0, 3, flags));
+    C(!gh_actor_motion_parameters_supported(&idle->b, mtb, seq, 0, 10, flags ^ 2u));
+    const uint16_t room = candidate->entry.entry_room;
+    candidate->entry.entry_room ^= 1;
+    C(!gh_actor_motion_parameters_supported(&idle->b, mtb, seq, 0, 10, flags));
+    candidate->entry.entry_room = room;
+    const uint8_t variant = a[0x2f7];
+    a[0x2f7] = 2;
+    C(!gh_actor_motion_parameters_supported(&idle->b, mtb, seq, 0, 10, flags));
+    a[0x2f7] = variant;
+  }
   if(mirror){
-    /* 2147D0 always binds the selected pair at blend 10. Preserve the
-    * earlier backend capability checks for other movement calls. */
-    const int sidestep = (movement_states[movement] & 0xffffu) == 0x900;
-    C(!!gh_actor_motion_parameters_supported(&idle->b, mtb, seq + 4, 0, 10, 2) == !sidestep);
-    C(!!gh_actor_motion_parameters_supported(&idle->b, mtb, seq, 0, 3, 2) == !sidestep);
+    /* Both 213EA8 and 2147D0 require the selected pair at blend 10. */
+    const int checked = action == 0x900 || action == 0x700;
+    C(!!gh_actor_motion_parameters_supported(&idle->b, mtb, seq + 4, 0, 10, 2) == !checked);
+    C(!!gh_actor_motion_parameters_supported(&idle->b, mtb, seq, 0, 3, 2) == !checked);
     C(!gh_actor_motion_parameters_supported(&idle->b, mtb, seq, 0x3f800000u, 10, 2));
     candidate->entry.published = 0;
     C(!gh_actor_motion_parameters_supported(&idle->b, mtb, seq, 0, 10, 2));

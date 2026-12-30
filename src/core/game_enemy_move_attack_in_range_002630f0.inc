@@ -409,25 +409,8 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
     }
     return GH_ACTOR_MOTION_OK;
   }
-  /*444770[240-200]=2638B4. 214/215-only probes and the
-   *228/22B/23A/24A heading branches do not apply to the actual240.
-   *263E2C uses4/6.25, one selector draw, then270D00 for4B;
-   *4449B0[240-204] reaches263EC8 without an extra draw. */
-  if (r408_bridge_combat_idle(s, p) ||
-      (r408_bridge_follower_owner(s, p) && gh_r408_bridge_home_resource(&s->runtime.motion->b) &&
-       !word(p+0x16c4) && (r402_md0_attack_owner(s,p)||r402_md0_chase_choice(s,p)||
-                           stage4_md0_step(s,p)))) {
-    if (distance < (heat < 2 ? 4.0f : 6.25f)) {
-      if (gh_game_mt_next_0030f348(&random, &draw))
-        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-      const unsigned next = !(draw & 7u) && height <= number(0x3dcccccdu) ? 0x4b : 0x15;
-      return commit_attack_0026ee40(s, p, random, heat, next, 100, 0, chosen);
-    }
-    enemy->b.entry.init->random = random;
-    return GH_ACTOR_MOTION_OK;
-  }
-  const int em27 = dependency == 0x227;
-  if (dependency == 0x200 || em27 || (dependency == 0x22b && (r300_street_owner(s,p)||r302_reinforcement_jump_equipment(s,p)))) {
+  gh_enemy_attack_2638b4 plan;
+  if (gh_enemy_attack_family_002638b4(s->elf, s->elf_bytes, dependency, &plan)) {
     if (heat > 1 && distance > 9.0f && distance < 25.0f && !word(p + 0x16e0)) {
       fenv_t yaw_env;
       if (!set_round(&yaw_env, FE_TOWARDZERO))
@@ -445,24 +428,22 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
         return status;
       put(p + 0x17a0, peer.handle);
       if (same_class_attack_peer(p, &peer))
-        return commit_attack_0026ee40(s, p, random, heat, 0x42, em27 ? 0 : 100, 300, chosen);
+        return commit_attack_0026ee40(s, p, random, heat, 0x42, 0, 300, chosen);
     }
-    if (distance < (heat < 2 ? 4.0f : 6.25f)) {
-      if (gh_game_mt_next_0030f348(&random, &draw))
-        return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-      unsigned substate = 0x15;
-      if (!(draw & 7u) && height <= number(0x3dcccccdu))
-        substate = 0x4b;
-      else if (em27) {
-        /* 263EC8's EM27 family draws again only after the 4B test fails. */
-        if (gh_game_mt_next_0030f348(&random, &draw))
-          return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-        if (draw & 1u)
-          substate = 0x16;
-      }
-      return commit_attack_0026ee40(s, p, random, heat, substate, 100, 0, chosen);
-    }
+    gh_enemy_attack_result result;
+    pc = gh_enemy_attack_after_peer_00263c64(&plan, heat, distance, height, number(word(p + 0x768)),
+                                             word(p + 0x16d4), word(p + 0x16e0), &random, &result);
+    if (pc)
+      return stop(s, pc, GH_ACTOR_MOTION_UNSUPPORTED);
+    if (result.action == 0x15 || result.action == 0x16 || result.action == 0x4b)
+      return commit_attack_0026ee40(s, p, random, heat, result.action, 100, result.delay, chosen);
     enemy->b.entry.init->random = random;
+    if (result.delay)
+      put(p + 0x16e0, result.delay);
+    if (result.action) {
+      enemy_decision(p, 0, (uint8_t)result.action, 0);
+      *chosen = 1;
+    }
     return GH_ACTOR_MOTION_OK;
   }
   /* 263888 dispatches by live dependency. 264130 and the old
@@ -470,7 +451,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
    * at 264264 and their heading-limited follow-up at 26437C. */
   const unsigned leaf =
       gh_enemy_switch_target(s->elf, s->elf_bytes, 0x444770, 0x7f, dependency - 0x200u, 0x265ab0);
-  if (!leaf)
+  if (!leaf || (leaf == 0x2638b4 && dependency != 0x214 && dependency != 0x215))
     return stop(s, 0x2638ac, GH_ACTOR_MOTION_UNSUPPORTED);
   const int alias = leaf == 0x264130 && (dependency == 0x229 || dependency == 0x22a || dependency == 0x24b);
   if (heat > 1 && distance < 4 && !word(p + 0x16e0)) {

@@ -307,7 +307,7 @@ static inline int gh_enemy_wait_accepts(const gh_enemy_wait_plan *p, unsigned ro
   return row >= p->base && !((row - p->base) & 7u) && (row - p->base) / 8 < count;
 }
 
-static inline int gh_wait_pair_at(const uint8_t *data, size_t size, size_t mot, size_t seq, size_t row,
+static inline int gh_enemy_motion_pair_at(const uint8_t *data, size_t size, size_t mot, size_t seq, size_t row,
                                   unsigned delta)
 {
   if (!data || row > size || size - row < 4 || size - row - 4 < delta)
@@ -321,13 +321,13 @@ static inline int gh_wait_pair_at(const uint8_t *data, size_t size, size_t mot, 
 static inline unsigned gh_enemy_wait_bound(const gh_enemy_wait_plan *p, const uint8_t *data, size_t size,
                                            size_t mot, size_t seq)
 {
-  if (p->gate && gh_wait_pair_at(data, size, mot, seq, 0x2b4, p->seq_delta))
+  if (p->gate && gh_enemy_motion_pair_at(data, size, mot, seq, 0x2b4, p->seq_delta))
     return 0x2b4;
   if (p->override_row)
-    return gh_wait_pair_at(data, size, mot, seq, p->override_row, p->seq_delta) ? p->override_row : 0;
+    return gh_enemy_motion_pair_at(data, size, mot, seq, p->override_row, p->seq_delta) ? p->override_row : 0;
   for (unsigned i = 0; i < p->count; ++i) {
     const unsigned row = gh_enemy_wait_row_at(p, i);
-    if (gh_wait_pair_at(data, size, mot, seq, row, p->seq_delta))
+    if (gh_enemy_motion_pair_at(data, size, mot, seq, row, p->seq_delta))
       return row;
   }
   return 0;
