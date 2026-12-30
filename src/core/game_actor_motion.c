@@ -119,6 +119,7 @@
 #include "game_actor_motion_r801_aaab.h"
 #include "game_actor_motion_r202_melee.h"
 #include "game_enemy_recovery_rows.h"
+#include "game_enemy_high_attack.h"
 #include "game_enemy_home_rows.h"
 #include "game_actor_motion_r408_bridge_home.h"
 #include "game_actor_motion_r408_bridge_combat.h"
@@ -2903,15 +2904,10 @@ static int em10_strike_parameters(const gh_actor_motion_bindings *b, size_t moti
       b->resource_bytes != e->resource.file_extent || b->resource_bytes < 0x1170 ||
       b->borrowed_resource_owner || b->borrowed_resource_handle)
     return 0;
-  static const unsigned rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
-  for (unsigned i = 0; i < 4; i++) {
-    if (half(p+0x2f4)==0x4500 && rows[i]!=0x1134 && rows[i]!=0x1158)
-      continue;
-    const uint8_t *row = b->resource + rows[i];
-    if (motion == rd(row) && (sequence == rd(row + 4) || sequence == rd(row + 8)))
-      return 1;
-  }
-  return 0;
+  if (half(p + 0x2f4) == 0x4500)
+    return gh_attack_pair_at(b->resource, b->resource_bytes, motion, sequence, 0x1134, 0) ||
+           gh_attack_pair_at(b->resource, b->resource_bytes, motion, sequence, 0x1158, 0);
+  return gh_high_attack_row(b->resource, b->resource_bytes, motion, sequence) != 0;
 }
 
 /* 436690[2] -> 218D04. The ship preview and the live boarding wave

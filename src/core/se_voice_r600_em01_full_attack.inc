@@ -1,3 +1,4 @@
+#include "game_enemy_high_attack.h"
 /* The EM0D pack supplies the motion. Runtime dependencies supply
  * distinct local SES programs even where the cue numbers coincide. */
 static int r600_em01_full_attack_voice(const struct voice *v, const gh_sequence_sound_proof *o,
@@ -186,13 +187,9 @@ static int r600_em01_full_attack_voice(const struct voice *v, const gh_sequence_
     unsigned row = phase == 1 ? 0x110c : phase == 3 ? 0x1114 : 0;
     pair = row && gh_r701_walk_pair(&m->b, m->motion.offset, m->sequence_offset, row);
   } else if (md4) {
-    const unsigned rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
     if (state != 0x1500 || phase != 1 || m->blend_frames != 10)
       return 0;
-    for (unsigned k = 0; k < sizeof rows / sizeof *rows; k++)
-      if (m->motion.offset == w(r + rows[k]) &&
-          (m->sequence_offset == w(r + rows[k] + 4) || m->sequence_offset == w(r + rows[k] + 8)))
-        pair = 1;
+    pair = gh_high_attack_row(r, e->resource.file_extent, m->motion.offset, m->sequence_offset) != 0;
   } else if (state == 0x1500 && phase == 1 && m->blend_frames == 10) {
     pair = gh_md0_attack_row(m->b.resource, m->b.resource_bytes, m->motion.offset,
                             m->sequence_offset, GH_MD0_MELEE) != 0;

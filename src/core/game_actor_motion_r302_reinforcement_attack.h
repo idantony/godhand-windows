@@ -1,5 +1,6 @@
 #ifndef GH_GAME_ACTOR_MOTION_R302_REINFORCEMENT_ATTACK_H
 #define GH_GAME_ACTOR_MOTION_R302_REINFORCEMENT_ATTACK_H
+#include "game_enemy_high_attack.h"
 #include "game_actor_motion_r302_reinforcement.h"
 #include "game_enemy_recovery_rows.h"
 /*437150/437350: runtime22B ->21A654/21AC0C;22F ->21BA1C.
@@ -11,11 +12,7 @@ static inline unsigned gh_r302_reinforcement_attack_pair(const gh_actor_motion_b
     return 0;
   if (b->model->enemy_entry->request.entry_number != 2)
     return gh_md0_attack_row(b->resource, b->resource_bytes, mot, seq, GH_MD0_SHORT);
-  static const uint16_t rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
-  for (unsigned i = 0; i < sizeof(rows) / sizeof(*rows); ++i)
-    if (gh_attack_pair_at(b->resource, b->resource_bytes, mot, seq, rows[i], 0))
-      return rows[i];
-  return 0;
+  return gh_high_attack_row(b->resource, b->resource_bytes, mot, seq);
 }
 static inline int gh_r302_reinforcement_attack_parameters(const gh_actor_motion_bindings *b, size_t mot,
                                                           size_t seq, uint32_t start, unsigned blend,

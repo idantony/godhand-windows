@@ -1,5 +1,6 @@
 #include "game_enemy_move.h"
 #include "game_enemy_recovery_rows.h"
+#include "game_enemy_high_attack.h"
 #include <fenv.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -253,8 +254,30 @@ static void boss_pair_draw_boundary(void)
  C(gh_enemy_boss_pair_thrust_0022fae0(NULL,1,&thrust)==GH_ACTOR_MOTION_ARGUMENT);
  puts("PASS original boss pair variant0 no MT, variant1 one unit draw vs integer threshold, unknown variant unchanged x256 seeds");
 }
+static void high_attack_directory(void)
+{
+  uint8_t data[0x1170] = {0};
+  const uint16_t rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
+  C(GH_HIGH_ATTACK_COUNT == 4);
+  for (unsigned i = 0; i < 4; ++i) {
+    const unsigned row = rows[i];
+    const uint32_t pair[] = {1, 10 + i, 20 + i};
+    memcpy(data + row, pair, sizeof(pair));
+    C(gh_high_attack_rows[i] == row);
+    C(gh_high_attack_row(data, row + 12, 1, 10 + i) == row);
+    C(gh_high_attack_row(data, row + 12, 1, 20 + i) == row);
+    C(!gh_high_attack_row(data, row + 11, 1, 10 + i));
+    C(!gh_high_attack_row(data, sizeof(data), 2, 20 + i));
+  }
+  memcpy(data + rows[3], data + rows[1], 12);
+  C(gh_high_attack_row(data, sizeof(data), 1, 21) == rows[1]);
+  C(!gh_high_attack_row(data, sizeof(data), 1, 23));
+  C(!gh_high_attack_row(NULL, sizeof(data), 1, 10));
+}
+
 int main(void)
 {
+ high_attack_directory();
  init_dispatch();
  check_default_dispatch_failure();
  boss_pair_draw_boundary();

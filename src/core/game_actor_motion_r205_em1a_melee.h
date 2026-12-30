@@ -1,5 +1,6 @@
 #ifndef GH_GAME_ACTOR_MOTION_R205_EM1A_MELEE_H
 #define GH_GAME_ACTOR_MOTION_R205_EM1A_MELEE_H
+#include "game_enemy_high_attack.h"
 #include "game_actor_motion_r205_em1a.h"
 #include "game_actor_motion_r205_em1a_shield_square.h"
 #include "game_enemy_actor.h"
@@ -24,14 +25,13 @@ static inline __attribute__((unused)) unsigned gh_r205_em1a_melee_row(const gh_a
       m->blend_frames != 10 || m->flags != 2u * m->b.model->root.bytes[0x17c3] ||
       !gh_actor_motion_matches_enemy_call(m->b.model->enemy_entry, m, 2, 1, 0))
     return 0;
-  static const uint16_t rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
-  static const uint8_t frames[] = {44, 51, 56, 56};
-  for (unsigned i = 0; i < 4; i++)
-    if (m->motion.frames == frames[i] && m->motion.offset == gh_r200_1a_word(m->b.resource + rows[i]) &&
-        (m->sequence_offset == gh_r200_1a_word(m->b.resource + rows[i] + 4) ||
-         m->sequence_offset == gh_r200_1a_word(m->b.resource + rows[i] + 8)))
-      return rows[i];
-  return 0;
+ static const uint8_t frames[GH_HIGH_ATTACK_COUNT] = {44, 51, 56, 56};
+ for (unsigned i = 0; i < GH_HIGH_ATTACK_COUNT; i++)
+   if (m->motion.frames == frames[i] &&
+       gh_attack_pair_at(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset,
+                         gh_high_attack_rows[i], 0))
+     return gh_high_attack_rows[i];
+ return 0;
 }
 static inline __attribute__((unused)) const uint8_t *
 gh_r205_em1a_melee_effect_record(const gh_actor_motion *m)

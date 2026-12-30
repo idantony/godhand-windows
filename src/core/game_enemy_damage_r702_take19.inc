@@ -618,13 +618,7 @@ static int r600_md4_melee19_receiver(const gh_enemy_actor *enemy)
     return 1;
   if (m->blend_frames != 10)
     return 0;
-  const unsigned rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
-  for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
-    if (m->motion.offset == word(m->b.resource + rows[i]) &&
-        (m->sequence_offset == word(m->b.resource + rows[i] + 4) ||
-         m->sequence_offset == word(m->b.resource + rows[i] + 8)))
-      return 1;
-  return 0;
+  return gh_high_attack_row(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset) != 0;
 }
 static int r600_em01_melee19_receiver(const gh_enemy_actor *enemy)
 {

@@ -1,5 +1,6 @@
 #ifndef GH_GAME_ACTOR_MOTION_R701_WALK_H
 #define GH_GAME_ACTOR_MOTION_R701_WALK_H
+#include "game_enemy_high_attack.h"
 #include "game_actor_motion_r701_native.h"
 #include "game_actor_motion_r702_native.h"
 #include "game_actor_motion_r701_em26.h"
@@ -197,12 +198,7 @@ static inline int gh_r600_em01_attack_parameters(const gh_actor_motion_bindings 
     return 0;
   /*437150[21A/22C-202] selects21BA1C's own four MD4 rows, both SEQ ranks. */
   if (dep == 0x21a || dep == 0x22c) {
-    const unsigned rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
-    for (unsigned i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
-      if (mot == gh_r701_word(b->resource + rows[i]) && (seq == gh_r701_word(b->resource + rows[i] + 4) ||
-                                                         seq == gh_r701_word(b->resource + rows[i] + 8)))
-        return 1;
-    return 0;
+    return gh_high_attack_row(b->resource, b->resource_bytes, mot, seq) != 0;
   }
   return gh_md0_attack_row(b->resource, b->resource_bytes, mot, seq, GH_MD0_MELEE) != 0;
 }

@@ -49,7 +49,75 @@ static gh_actor_motion_status r402_melee_test_voice(void *opaque, const gh_motio
   r->pcm++;
   return GH_ACTOR_MOTION_OK;
 }
-static void verify_r402_melee_audio(gh_disc *disc, gh_enemy_actor *a)
+static gh_actor_motion_status accept_test_release(void *ctx, const gh_title_player_view *actor,
+                                                  int32_t kind, uint32_t mode, uint32_t *pc)
+{
+  (void)ctx;
+  (void)mode;
+  (void)pc;
+  C(actor && kind == 0);
+  return GH_ACTOR_MOTION_OK;
+}
+
+/* Retry an actual pending 21F658 through the normal AI owner. Hold
+ * release at 306200 so the audio test can then finish the same call. */
+static void verify_melee_retry(gh_enemy_actor *a, const gh_title_player_view *player, const void *elf,
+                               size_t bytes, unsigned row, unsigned delta, gh_actor_motion_call *call)
+{
+  gh_enemy202_move move = {.stage = 10,
+                           .pending_ai_pc = 0x21a538,
+                           .substate67_stage = 161,
+                           .substate67_phase = (uint8_t)delta,
+                           .reaction_resource_offset = (uint16_t)row,
+                           .substate67_motion = *call};
+  uint8_t *p = a->entry.object.view.bytes;
+  uint8_t *heat = a->entry.b.save.bytes + 0x1c;
+  const uint8_t saved[] = {heat[0], heat[1], p[0x570], p[0x571]};
+  const gh_game_mt mt = a->entry.b.init->random;
+  gh_actor_motion_call *c = &move.substate67_motion;
+  c->melee = (gh_melee_directory){word(p + 0x564), (uint16_t)row, (uint16_t)(row + delta)};
+  c->next.effect = NULL;
+  p[0x570] = p[0x571] = 0;
+  heat[0] = delta == 4 ? 0 : 0xff;
+  heat[1] = delta == 4 ? 0x80 : 0x7f;
+  C(gh_enemy202_move_00208be0(&move, a, player, elf, bytes) == GH_ACTOR_MOTION_UNSUPPORTED &&
+    move.frontier == 0x306200 && c->pending);
+  heat[0] = delta == 4 ? 0xff : 0;
+  heat[1] = delta == 4 ? 0x7f : 0x80;
+  for (unsigned bad = 0; bad < 4; ++bad) {
+    if (bad == 0)
+      move.substate67_phase = 12 - delta;
+    if (bad == 1)
+      c->melee.sequence_row ^= 4;
+    if (bad == 2)
+      c->flags ^= 2;
+    gh_actor_motion_status st = gh_enemy202_move_00208be0(&move, a, player, elf, bytes);
+    const uint32_t pc = bad < 3 ? 0x21a538 : 0x306200;
+    if (st != GH_ACTOR_MOTION_UNSUPPORTED || move.frontier != pc)
+      fprintf(stderr, "retry row%X delta%u case%u status%d pc%X sub%u\n", row, delta, bad, st,
+              move.frontier, move.substate67_stage);
+    C(st == GH_ACTOR_MOTION_UNSUPPORTED && move.frontier == pc && move.substate67_stage == 161 &&
+      !memcmp(&mt, &a->entry.b.init->random, sizeof(mt)) && c->candidate_offset == call->candidate_offset);
+    if (bad == 0)
+      move.substate67_phase = (uint8_t)delta;
+    if (bad == 1)
+      c->melee.sequence_row ^= 4;
+    if (bad == 2)
+      c->flags ^= 2;
+  }
+  c->next.effect = accept_test_release;
+  C(!gh_actor_motion_call_step_002a8578(c) && c->complete && !c->pending &&
+    c->current->sequence_offset == call->candidate_offset &&
+    c->current->original_call.melee.sequence_row == row + delta);
+  c->current->b.effect = c->next.effect = call->next.effect;
+  *call = *c;
+  heat[0] = saved[0];
+  heat[1] = saved[1];
+  p[0x570] = saved[2];
+  p[0x571] = saved[3];
+}
+static void verify_r402_melee_audio(gh_disc *disc, gh_enemy_actor *a, const gh_title_player_view *player,
+                                    const void *elf, size_t elf_bytes)
 {
   gh_enemy_actor *old = malloc(sizeof(*old));
   uint8_t *p = a->entry.object.view.bytes, *raw = malloc(a->entry.object.view.size);
@@ -107,6 +175,8 @@ static void verify_r402_melee_audio(gh_disc *disc, gh_enemy_actor *a)
       gh_actor_motion_call call = {0};
       const gh_actor_motion_status opened =
           gh_actor_motion_call_open_parameters_002a8578(&call, m, &b, motion, seq, 0, 10, 0, 1);
+      if (!opened && i < 6)
+        verify_melee_retry(a, player, elf, elf_bytes, row, hot ? 8 : 4, &call);
       const gh_actor_motion_status bound = opened ? opened : gh_actor_motion_call_step_002a8578(&call);
       if (bound)
         fprintf(stderr, "R402 bind row%X hot%u open%d bind%d pc%X stage%u rawstate%X\n", row, hot, opened,

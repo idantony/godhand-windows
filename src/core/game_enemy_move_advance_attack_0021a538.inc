@@ -1,7 +1,6 @@
 /* During a suspended 2A8578 the new pair belongs to the pending
  * call. The current motion can still own the previous SEQ. */
-static int pending_md0_attack(const gh_enemy202_move *s, gh_md0_attack_set set, uint16_t flags,
-                              unsigned column)
+static int pending_md0_attack(const gh_enemy202_move *s, gh_md0_attack_set set, uint16_t flags)
 {
   if (!s->runtime.entry)
     return 0;
@@ -11,12 +10,7 @@ static int pending_md0_attack(const gh_enemy202_move *s, gh_md0_attack_set set, 
   const gh_actor_motion_call *call = &s->substate67_motion;
   const unsigned row =
       gh_md0_attack_row(r->bytes, r->file_extent, call->motion_offset, call->candidate_offset, set);
-  if (!row || row != s->reaction_resource_offset)
-    return 0;
-  if (!column)
-    column = word(r->bytes + row + 4) == call->candidate_offset ? 4 : 8;
-  return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, call, s->runtime.motion, row,
-                                                    row + column, 0, 10, flags, 1);
+  return row && row == s->reaction_resource_offset && pending_melee_call(s, 4, 2, flags);
 }
 
 /* R300 AT2 physical EM0B stamp18 uses the original default200
@@ -31,17 +25,8 @@ static int r300_md3_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
     return 1;
   if (half(p + 0x2f4) != 0x1500 || p[0x2f6] || p[0x2f7])
     return 0;
-  if (s->substate67_stage == 161 && s->substate67_motion.active) {
-    static const uint16_t rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
-    for (unsigned i = 0; i < 4; i++)
-      if (s->reaction_resource_offset == rows[i])
-        for (unsigned delta = 4; delta <= 8; delta += 4)
-          if (gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
-                                                         s->runtime.motion, rows[i], rows[i] + delta, 0, 10,
-                                                         0, 1))
-            return 1;
-    return 0;
-  }
+  if (s->substate67_stage == 161 && s->substate67_motion.active)
+    return pending_melee_pair(s, gh_high_attack_rows, GH_HIGH_ATTACK_COUNT, 4, 0);
   return (!s->substate67_stage || s->substate67_stage == 160) &&
          completed_registered_motion_call(s, 0, 10, 0) &&
          (bound_recovery_row(s, 0x10a8) || bound_recovery_row(s, 0x10b0) || bound_recovery_row(s, 0x10b8) ||
@@ -60,12 +45,7 @@ static int r300_245_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (s->substate67_stage == 161 && s->substate67_motion.active) {
     for (unsigned i = 0; i < GH_MD2_ATTACK_COUNT; i++)
       if (s->reaction_resource_offset == gh_md2_attacks[i].row)
-        for (unsigned delta = 4; delta <= 8; delta += 4)
-          if (gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
-                                                         s->runtime.motion, gh_md2_attacks[i].row,
-                                                         gh_md2_attacks[i].row + delta, 0, 10,
-                                                         0, 1))
-            return 1;
+        return pending_melee_call(s, 4, 2, 0);
     return 0;
   }
   return (!s->substate67_stage || s->substate67_stage == 160) &&
@@ -84,7 +64,7 @@ static int r300_at2_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (half(p + 0x2f4) != 0x1500 || p[0x2f6] || p[0x2f7])
     return 0;
   if (s->substate67_stage == 161 && s->substate67_motion.active) {
-    return pending_md0_attack(s, GH_MD0_SHORT, 0, 0);
+    return pending_md0_attack(s, GH_MD0_SHORT, 0);
   }
   return (!s->substate67_stage || s->substate67_stage == 160) &&
          completed_registered_motion_call(s, 0, 10, 0) &&
@@ -103,7 +83,7 @@ static int r304_md0_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
   if (half(p + 0x2f4) != 0x1500 || p[0x2f6] || p[0x2f7])
     return 0;
   if (s->substate67_stage == 161 && s->substate67_motion.active) {
-    return pending_md0_attack(s, GH_MD0_SHORT, 2u * p[0x17c3], 0);
+    return pending_md0_attack(s, GH_MD0_SHORT, 2u * p[0x17c3]);
   }
   return (!s->substate67_stage || s->substate67_stage == 160) &&
          completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
@@ -126,11 +106,7 @@ static unsigned r302_reinforcement_attack_owner(const gh_enemy202_move *s, const
     const unsigned row = gh_r302_reinforcement_attack_pair(&m->b, c->motion_offset, c->candidate_offset);
     if (!row || row != s->reaction_resource_offset)
       return 0;
-    const unsigned delta = word(m->b.resource + row + 4) == c->candidate_offset ? 4 : 8;
-    return gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, c, m, row, row + delta, 0, 10,
-                                                      2u * p[0x17c3], 1)
-               ? family
-               : 0;
+    return pending_melee_call(s, 4, 2, 2u * p[0x17c3]) ? family : 0;
   }
   return (!s->substate67_stage || s->substate67_stage == 160) &&
                  (gh_r302_reinforcement_home_row(m) || gh_r302_reinforcement_approach_row(m))
@@ -148,7 +124,7 @@ static int r300_carrier_attack_owner(const gh_enemy202_move *s, const uint8_t *p
   if (half(p + 0x2f4) != 0x1500 || p[0x2f6] || p[0x2f7])
     return 0;
   if (s->substate67_stage == 161 && s->substate67_motion.active) {
-    return pending_md0_attack(s, GH_MD0_SHORT, 2u * p[0x17c3], 0);
+    return pending_md0_attack(s, GH_MD0_SHORT, 2u * p[0x17c3]);
   }
   return (!s->substate67_stage || s->substate67_stage == 160) &&
          ((completed_registered_motion_call(s, 0, 5, 2u * p[0x17c3]) &&
@@ -179,8 +155,7 @@ static int r600_em01_attack_owner(const gh_enemy202_move *s, const uint8_t *p)
   const unsigned state = word(p + 0x2f4), stage = s->substate67_stage;
   const int entering = half(p + 0x2f4) == 0x1500 && p[0x2f6] <= 1;
   if (entering && stage == 161 && s->substate67_motion.active)
-    return (s->substate67_phase == 4 || s->substate67_phase == 8) &&
-           pending_md0_attack(s, GH_MD0_MELEE, 0, s->substate67_phase);
+    return pending_md0_attack(s, GH_MD0_MELEE, 0);
   if (completed_registered_motion_call(s, 0, 10, 0) && bound_md0_attack_pair(s, GH_MD0_MELEE))
     return entering || (stage >= 5 && stage <= 38) || (stage >= 164 && stage <= 167) ||
            stage == MELEE_FOLLOWUP_STAGE;
@@ -202,10 +177,7 @@ static int pending_md1_strike(const gh_enemy202_move *s, const uint8_t *p)
 {
   const unsigned row = s->reaction_resource_offset;
   const gh_md1_attack_row *t = gh_md1_attack_at(row, gh_md1_attack_family(word(p + 0x564)));
-  const unsigned seq = gh_melee_sequence_word(row, s->substate67_phase);
-  return t && seq && seq - row <= 4u * t->columns &&
-         gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
-                                                    s->runtime.motion, row, seq, 0, 10, 2u * p[0x17c3], 1);
+  return t && pending_melee_call(s, 4, t->columns, 2u * p[0x17c3]);
 }
 
 /*437150[216-202]=21B1C8: EM16 uses the existing MD1 distance/
@@ -286,16 +258,8 @@ static int original_em65_attack_owner(const gh_enemy202_move *s, const uint8_t *
     return pair;
   if (half(p + 0x2f4) != 0x1500 || p[0x2f6] > 1 || p[0x2f7])
     return 0;
-  if (stage == 161 && s->substate67_motion.active) {
-    for (unsigned i = 0; i < 6; i++)
-      if (s->reaction_resource_offset == rows[i]) {
-        const unsigned delta = s->substate67_phase;
-        return (delta == 4 || delta == 8) &&
-               gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m,
-                                                          rows[i], rows[i] + delta, 0, 10, 0, 1);
-      }
-    return 0;
-  }
+  if (stage == 161 && s->substate67_motion.active)
+    return pending_melee_pair(s, rows, 6, 4, 0);
   if (p[0x2f6] || stage == 168)
     return pair;
   if (stage && stage != 160)
@@ -332,16 +296,9 @@ static int r303_em78_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
     return gh_r303_em78_attack_pair(m);
   if (half(p + 0x2f4) != 0x1500 || p[0x2f6] > 1 || p[0x2f7])
     return 0;
-  const unsigned rows[] = {0x93c, 0x8cc, 0xcc8, 0x908, 0x930, 0x8e4, 0x200c};
-  if (s->substate67_stage == 161 && s->substate67_motion.active) {
-    for (unsigned i = 0; i < 7; i++)
-      if (s->reaction_resource_offset == rows[i])
-        return (s->substate67_phase == 4 || s->substate67_phase == 8) &&
-               gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion, m,
-                                                          rows[i], rows[i] + s->substate67_phase, 0, 10, 0,
-                                                          1);
-    return 0;
-  }
+  static const uint16_t rows[] = {0x93c, 0x8cc, 0xcc8, 0x908, 0x930, 0x8e4, 0x200c};
+  if (s->substate67_stage == 161 && s->substate67_motion.active)
+    return pending_melee_pair(s, rows, 7, 4, 0);
   if (gh_r303_em78_attack_pair(m))
     return 1;
   if (p[0x2f6] || (s->substate67_stage && s->substate67_stage != 160) ||
@@ -389,11 +346,8 @@ static int r602_em64_attack_owner(const gh_enemy202_move *s, const uint8_t *p, i
   if (half(p + 0x2f4) != 0x1500 || p[0x2f6] > 1)
     return 0;
   if (s->substate67_stage == 161 && s->substate67_motion.active) {
-    const unsigned row = s->reaction_resource_offset;
-    return (row == 0x328c || row == 0x32b8) && (s->substate67_phase == 4 || s->substate67_phase == 8) &&
-           gh_actor_motion_matches_pending_enemy_call(s->runtime.entry, &s->substate67_motion,
-                                                      s->runtime.motion, row, row + s->substate67_phase, 0,
-                                                      10, 0, 1);
+    static const uint16_t rows[] = {0x328c, 0x32b8};
+    return pending_melee_pair(s, rows, 2, 4, 0);
   }
   if (gh_r602_em64_attack_row(s->runtime.motion))
     return 1;
@@ -1384,11 +1338,11 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
            * attachment lives in the typed holder, not a guest pointer. */
           if (!(random & 3u) && !word(p + 0x6f0) && !r203_shield15 &&
               !(gh_r205_em1a_resource(&motion->b) && r200_em1a_independent_shield(s, p)))
-            row = 0x1134;
+            row = gh_high_attack_rows[0];
           else {
             if (gh_game_mt_next_0030f348(&init->random, &random))
               return stop(s, 0x31cfe0, GH_ACTOR_MOTION_UNSUPPORTED);
-            row = 0x114c + 12 * (random % 3u);
+            row = gh_high_attack_rows[1 + random % (GH_HIGH_ATTACK_COUNT - 1)];
             timed = 1;
             tracking = 50;
           }

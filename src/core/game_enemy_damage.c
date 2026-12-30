@@ -31,6 +31,7 @@
 #include "game_actor_motion_r200_counter.h"
 #include "game_player_frame.h"
 #include "game_enemy_recovery_rows.h"
+#include "game_enemy_high_attack.h"
 #include "game_enemy_home_rows.h"
 #include "game_enemy_md2_take.h"
 #include "game_actor_motion_r103_md2_jump_air.h"
@@ -10268,14 +10269,7 @@ static int r600_native_body_receiver_call(const gh_enemy_actor *a)
   if (md0)
     return gh_md0_attack_row(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset,
                              GH_MD0_MELEE_OR_GRAB) != 0;
-  static const unsigned rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
-  const unsigned count = sizeof(rows) / sizeof(*rows);
-  for (unsigned i = 0; i < count; i++)
-    if (m->motion.offset == word(m->b.resource + rows[i]) &&
-        (m->sequence_offset == word(m->b.resource + rows[i] + 4) ||
-         m->sequence_offset == word(m->b.resource + rows[i] + 8)))
-      return 1;
-  return 0;
+  return gh_high_attack_row(m->b.resource, m->b.resource_bytes, m->motion.offset, m->sequence_offset) != 0;
 }
 static int r600_native_falling_body_take(const gh_enemy_actor *enemy, const gh_hitarea_object *body,
                                          const gh_title_player_view *source)

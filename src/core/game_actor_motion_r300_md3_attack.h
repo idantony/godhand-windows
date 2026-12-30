@@ -1,5 +1,6 @@
 #ifndef GH_GAME_ACTOR_MOTION_R300_MD3_ATTACK_H
 #define GH_GAME_ACTOR_MOTION_R300_MD3_ATTACK_H
+#include "game_enemy_high_attack.h"
 #include "game_actor_motion_r300_street_walk.h"
 /* Both logical21E and TXE22F select437150 ->21BA1C. */
 static inline int gh_r300_md3_attack_resource(const gh_actor_motion_bindings *b)
@@ -13,13 +14,7 @@ static inline int gh_r300_md3_attack_pair(const gh_actor_motion_bindings *b, siz
 {
   if (!gh_r300_md3_attack_resource(b))
     return 0;
-  static const uint16_t rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
-  for (unsigned i = 0; i < 4; i++)
-    if (mot == gh_r202_entry_word(b->resource + rows[i]) &&
-        (seq == gh_r202_entry_word(b->resource + rows[i] + 4) ||
-         seq == gh_r202_entry_word(b->resource + rows[i] + 8)))
-      return 1;
-  return 0;
+  return gh_high_attack_row(b->resource, b->resource_bytes, mot, seq) != 0;
 }
 static inline int gh_r300_md3_attack_parameters(const gh_actor_motion_bindings *b, size_t mot, size_t seq,
                                                 uint32_t start, unsigned blend, uint16_t flags)

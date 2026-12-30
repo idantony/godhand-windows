@@ -1,5 +1,6 @@
 #ifndef GH_MIXED_APP35_MOTION_H
 #define GH_MIXED_APP35_MOTION_H
+#include "game_enemy_high_attack.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
 static int gh_mixed_app35_binding(const gh_actor_motion_bindings *b, unsigned *row)
@@ -184,16 +185,7 @@ static inline int gh_mixed_803_parameters(const gh_actor_motion_bindings *b, siz
     return 0;
   if ((c & 0xffffu) == 0x1500 && p[0x2f6] <= 1 && dep == 0x22c && p[0x17c3] == 1 && blend == 10) {
     /* 21BA1C selects the row, 21F5A4 selects its normal or high-heat sequence. */
-    static const uint16_t attack_rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
-    for (unsigned i = 0; i < sizeof(attack_rows) / sizeof(*attack_rows); i++) {
-      uint32_t entry[3];
-      if (e->resource.file_extent < attack_rows[i] + sizeof(entry))
-        return 0;
-      memcpy(entry, b->resource + attack_rows[i], sizeof(entry));
-      if (motion == entry[0] && (candidate == entry[1] || candidate == entry[2]))
-        return 1;
-    }
-    return 0;
+    return gh_high_attack_row(b->resource, e->resource.file_extent, motion, candidate) != 0;
   }
   /*258DF8 original EM44 body-reaction rows. */
   if ((c & 0xffffu) == 0x1101 && dep == 0x244 && !p[0x2f7] && p[0x2f6] <= 1 && blend == 3) {

@@ -1,5 +1,6 @@
 #ifndef GH_GAME_ACTOR_MOTION_R600_MOUNT_H
 #define GH_GAME_ACTOR_MOTION_R600_MOUNT_H
+#include "game_enemy_high_attack.h"
 #include "game_enemy_recovery_rows.h"
 #include "game_actor_motion_r701_walk.h"
 /* Original REL1578/OM353 passengers retain EM0D MD0/MD4 and app6
@@ -30,14 +31,7 @@ static inline int gh_r600_mount_parameters(const gh_actor_motion_bindings *b, si
   if (state == 0x1500 && phase <= 1 && blend == 10) {
     if (dep != 0x21a)
       return gh_md0_attack_row(b->resource, b->resource_bytes, motion, sequence, GH_MD0_MELEE) != 0;
-    static const uint16_t rows[] = {0x1134, 0x114c, 0x1158, 0x1164};
-    const unsigned count = sizeof(rows) / sizeof(*rows);
-    for (unsigned i = 0; i < count; i++)
-      if (motion == gh_r701_word(b->resource + rows[i]) &&
-          (sequence == gh_r701_word(b->resource + rows[i] + 4) ||
-           sequence == gh_r701_word(b->resource + rows[i] + 8)))
-        return 1;
-    return 0;
+    return gh_high_attack_row(b->resource, b->resource_bytes, motion, sequence) != 0;
   }
   /*434470:228/201 ->210F88;21A ->210FC8. */
   if (state == 0x200 && phase <= 1 && !blend)
