@@ -349,6 +349,15 @@ playable encounters.
    recovery, other-owner transfer, a stale generation, and an interrupted
    attachment. A room object and an actor-owned item may share a model.
 
+## Separate start and exit decisions
+
+Check where the original reads the actor type, including a second read
+after an animation ends. Two dispatch tables can use different lower
+bounds and defaults. A shared clip can lead to several different exits.
+Record which exits return directly, which run a second selector, and
+which can pause after a draw. For a direct exit, test both sides of the
+distance threshold and count selector calls as well as random draws.
+
 ## Test a second hit without a second rule
 
 An attack can start while the target is swinging. The next hit can reach
@@ -367,6 +376,12 @@ Use a short input recording to exercise three cases.
 3. Interrupt a sound after the debit and resume it. Check that the voice
    order, HP, pressure, random draws and receiver identity survive. Reject
    a missing source, changed motion or stale animation sample before a write.
+
+Share the calculation that produces the hit record with the code that
+validates it on return. Test an effect exempt from a multiplier with the
+multiplier flag set. A retry must still come from the original caller.
+Swap in a different, otherwise valid action with the same damage and
+check that it cannot resume the interrupted call.
 
 An old negative test might encode a limit of the previous port. Check it
 against the original branch. Keep invalid-data cases. For a valid contact,

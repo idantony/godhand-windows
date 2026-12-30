@@ -18,6 +18,21 @@ and copied call. The final random draw occurs once after the sound returns.
 测试覆盖了替换动作序列、改变难度、更换资源代次和复制调用的情况。
 只有音效调用返回后才进行最后一次随机抽取。
 
+The hit handler at `20A768` checks the reaction selector and rank.
+Eligible hits add 5 points when recorded power is below 10. Higher values,
+including 10, add 20 points.
+A running timer suppresses the increase and still allows the threshold
+check. The activation hit test uses an effect that keeps its base power
+even with the amplification flag set. It interrupts both sound calls,
+changes the recorded power to check rejection, then resumes the original
+hit and checks the timer and the random state.
+
+原版 `20A768` 按受击参数和难度判断能否积累反击值。符合条件时，
+命中记录中的威力低于 10 就加 5 点，否则加 20 点。计时器运行期间
+不加点，仍要检查是否超过阈值。测试使用一种带增幅标记仍按基础威力
+计算的命中，分别在两次音效调用中断时篡改威力并确认程序拒绝续播。
+恢复原记录后再继续，核对计时器和随机数状态。
+
 ## Idle, turning and retaliation / 待机、转身与反击
 
 The idle and signed turn tables select the original motion and event
@@ -87,6 +102,39 @@ CPU 测试先重放前 3,690 次窗口输入，再由测试工具根据场上敌
 - 另一段输入在第 4,455 次更新打断敌人的近战动作。基础伤害为 4 的拳击命中易伤窗口，
   生命值从 74 降至 66。相同采样在抑制计时器生效的测试中只扣 4 点。重复处理同一次
   命中没有再次扣血。
+
+<a id="rear-evade"></a>
+## Rear evasion / 后撤闪避
+
+The game selects a clip at the start of a rear evade and makes a second
+choice when that clip exits. The two lookups have different index ranges.
+`436120` has 122 entries and 19 distinct targets. The native decoder returns
+the animation pair, duration, speed and required service. Tests check
+the ordinary rows against the original loads and the special rows against
+both draw outcomes and both sequence variants.
+
+At exit, `436310` has 127 entries. The current handlers cover 9 of 17
+targets, shared by 118 entries. The other 8 targets stop explicitly.
+A decoded row still needs a live actor, the correct equipment and the
+required service. For dependency `0x250`, squared distance above 9 selects
+a direct successor. At exactly 9 control returns to the shared selector.
+An attack ending with no active event flags can still be valid. The
+interval check uses the sequence issued for that attack. For direct
+evades the selector can accept a verified clip, seek position, mirror
+and completed sample from the caller. The shared EC/F0 pair still needs
+its deflection or recoil history.
+
+后撤开始时选动画，结束时再选下一步。两次查表的起始编号不同。
+第一张表 `436120` 的 122 项共用 19 个入口。原生代码解析出动画和事件序列、
+时长、速度以及所需的特殊操作。测试对照原始读取指令核验普通项，
+并检查特殊项在不同随机结果和序列标记下的选择。
+
+第二张表 `436310` 的 127 项共用 17 个入口。目前已接入 9 个，涉及 118 项。
+其余 8 个入口会明确停止。实际播放还要检查角色、装备和特殊操作是否就绪。
+例如编号 `0x250` 的距离平方大于 9 时直接确定下一招，等于 9 时回到共用选择流程。
+攻击结束时事件标记可以为零，校验依据是出招时绑定的事件序列。
+普通后撤会核验动画、起始帧、镜像方向和采样状态，再交给共用选择流程。
+格挡和受击后撤都能使用 EC/F0，仍要核对之前的动作。
 
 <a id="movement-dispatch"></a>
 ## Enemy movement / 敌人移动

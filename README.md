@@ -29,6 +29,8 @@ The native Windows renderer also shows the R605 and R704 introductions.
   even when the next action has already changed. A right-hand weapon
   can replace the animation and its event sequence together. A shield in
   the other hand keeps the original pair.
+  [Rear evasion](docs/PROGRESS.md#rear-evade) uses separate tables for
+  the initial animation and the next action.
   [Movement tests and limits](docs/PROGRESS.md#movement-dispatch)
 - **Knockdowns and turns** · Two original tables select the fall animation
   and any extra voice. Enemies keep the selected get-up animation as their
@@ -46,7 +48,9 @@ The native Windows renderer also shows the R605 and R704 introductions.
   geometry profiles and guards use the issued animation and sampled interval.
   Equipped and picked-up weapons share the same combat logic. Melee sounds
   follow events in the active animation. Hit, dodge and counter rolls use
-  the original selector and rank tables. [Combo and shield checks](docs/PROGRESS.md#combo-selection)
+  the original selector and rank tables. Resuming an interrupted hit sound
+  preserves both damage and the enemy's counter gauge.
+  [Combo and shield checks](docs/PROGRESS.md#combo-selection)
   · [Opening fight and retry](docs/PROGRESS.md#transformed-opening)
 - **Attacks and exits** · Melee playback keeps the sequence chosen by the
   attack. Default doors use the live trigger and the loaded jump table.
@@ -140,6 +144,7 @@ Windows 图形版也已显示 R605、R704 的登场过场。
   另三张表选择待机与左右转身。
   即使下一动作已经改变，选招仍依据实际播放的动画。右手武器会同时替换动画和
   事件序列，左手盾牌保留原配对。
+  [后撤闪避](docs/PROGRESS.md#rear-evade)按两张原版表分别选择动画和后续动作。
   [移动验证与限制](docs/PROGRESS.md#movement-dispatch)
 - **倒地与转向** · 两张原版表决定倒地动作和额外语音。眩晕计时结束时，
   敌人会继续播放已选的起身动作。转向按当前模型的动作和事件序列配对。
@@ -152,6 +157,7 @@ Windows 图形版也已显示 R605、R704 的登场过场。
   多个变身敌人可以同时存在。攻击范围按原版编号统一生成，防御判定依据实际
   发出的动作和采样区间。自带武器与场景拾取武器共用攻击流程，近战音效从
   当前动作的事件序列读取。受击、闪避和反击按原版选择器及难度表判定。
+  受击音效中断后再继续，伤害和反击积累都只计算一次。
   [连击与盾牌验证](docs/PROGRESS.md#combo-selection)
   · [首战过门与死亡重试](docs/PROGRESS.md#transformed-opening)
 - **攻击与出口** · 近战动画沿用出招时选好的序列。普通出口读取当前触发器和
