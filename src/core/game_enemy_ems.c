@@ -3062,11 +3062,16 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
             gh_enemy_r702_take19_retirement_owner(&entry->move202,entry->enemy202);
         const int r200_release_all=call->r200_release_all&&kind==actor->request.object_kind&&
             gh_enemy_is_cem00_placement(&actor->request,actor->b.work->room);
-        const int street_devil=devil&&kind==0x220&&request_stamp==0xff&&
-            actor->transform_owner==&owner->devil->factory&&
-            (gh_enemy_entry_em20_variant_matches(actor, bytes) ||
-             gh_enemy_entry_r101_standing_survivor(actor, bytes)) &&
+        /* A dying variant belongs to 25F1F0, not the room's survivor list. */
+        const int child = devil && kind == 0x220 && request_stamp == 0xff &&
+                          actor->transform_owner == &owner->devil->factory;
+        const int retired_devil =
+            child && gh_enemy_transform_fade_state(&actor->request, bytes, actor->object.view.size) &&
             gh_enemy_entry_has_registered_transform_resource(actor);
+        const int street_devil = child && !retired_devil &&
+                                 (gh_enemy_entry_em20_variant_matches(actor, bytes) ||
+                                  gh_enemy_entry_r101_standing_survivor(actor, bytes)) &&
+                                 gh_enemy_entry_has_registered_transform_resource(actor);
         if(street_devil){
             const gh_em_resource_bindings *b=owner->prefix?owner->prefix->bindings:NULL;
             if(!b||!b->scenario14||!b->em||b->room!=owner->room||b->work!=actor->b.work||
@@ -3076,9 +3081,6 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
             if(gh_enemy_store_survivor_002956f0(b->em,*b->scenario14,&actor->object.view,&pc))
                 return retire_stop(frontier,pc?pc:0x2956f0);
         }
-        const int retired_devil=devil&&kind==0x220&&!hp&&bytes[0x2f4]==2&&bytes[0x2f5]==2&&
-            (actor->b.work->room==0x100||((actor->b.work->room==0x102||actor->b.work->room==0x105)&&request_stamp==0xff&&
-             object_word(bytes+0x2f4)==0x30202&&gh_enemy_entry_has_registered_transform_resource(actor)));
         /* Manager-only removal retains the registered object/model owner.
          * The existing death-mark service authenticates this scenery profile
          * and its no-op virtual mark before unlink_slot commits. Destruction

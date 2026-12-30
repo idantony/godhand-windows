@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ENEMY_ROW2_H
 #define GH_GAME_ENEMY_ROW2_H
 #include "game_enemy_initialize.h"
+#include "../assets/elf_file_span.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -16,7 +17,78 @@ static inline int gh_enemy_em27_ordinary_sweep_flags(unsigned flags)
 size_t gh_enemy_chase_motion_row_00213ea8(uint32_t dependency);
 int gh_enemy221_transform_profile(uint16_t room,uint32_t flags);
 int gh_enemy220_transform_request(const gh_enemy_request *,uint16_t room);
+/* 20B91C -> 25F1F0. All three variants use object 220. The retained
+ * corpse bit selects another path. Callers authenticate the live child
+ * or the retained pool handle and generation after 290770 unlinks it. */
+static inline int gh_enemy_transform_fade_state(const gh_enemy_request *r, const uint8_t *p, size_t size)
+{
+  return r && p && size >= 0x16d8 && r->object_kind == 0x220 && r->entry_number == 0xff &&
+         r->dependency_kind >= 0x220 && r->dependency_kind <= 0x222 &&
+         gh_elf_le16(p + 0x2fe) == r->object_kind && gh_elf_le16(p + 0x640) == r->entry_number &&
+         gh_elf_le32(p + 0x564) == r->dependency_kind && gh_elf_le32(p + 0x1644) == r->flags &&
+         gh_elf_le16(p + 0x2f4) == 0x0202 && !p[0x2f7] && !gh_elf_le16(p + 0x54a) &&
+         (gh_elf_le32(p + 0x16d4) & 0x101000u) == 0x100000u;
+}
+
 int gh_enemy_em1f_clone_request(const gh_enemy_request *,uint16_t room);
+
+/* Original26009C..260108. This is a constructor policy, not a room
+ * admission list. The emitted request can outlive the rank that chose it. */
+typedef enum {
+  GH_TRANSFORM_FIXED_220,
+  GH_TRANSFORM_EARLY_RANK,
+  GH_TRANSFORM_DOWNGRADE_222,
+  GH_TRANSFORM_THREE_WAY
+} gh_transform_selection_policy;
+
+static inline gh_transform_selection_policy gh_transform_policy(uint16_t room)
+{
+  if (room == 0x100)
+    return GH_TRANSFORM_FIXED_220;
+  if (room > 0x100 && room < 0x106)
+    return GH_TRANSFORM_EARLY_RANK;
+  return (room >> 8) < 3 ? GH_TRANSFORM_DOWNGRADE_222 : GH_TRANSFORM_THREE_WAY;
+}
+
+/*26004C has already consumed exactly one MT word, including fixed arms.*/
+static inline uint32_t gh_transform_select_dependency(uint16_t room, unsigned rank, uint32_t draw)
+{
+  const gh_transform_selection_policy policy = gh_transform_policy(room);
+  if (policy == GH_TRANSFORM_FIXED_220)
+    return 0x220;
+  if (policy == GH_TRANSFORM_EARLY_RANK)
+    return rank == 5 ? 0x221 : 0x220;
+  const uint32_t dependency = 0x220u + draw % 3u;
+  return policy == GH_TRANSFORM_DOWNGRADE_222 && dependency == 0x222 ? 0x221 : dependency;
+}
+
+/* Closed-form union over the constructor's valid historical rank/draw
+ * outcomes. Never reroll MT or infer a submitted request from current rank. */
+static inline unsigned gh_transform_dependency_mask(uint16_t room)
+{
+  switch (gh_transform_policy(room)) {
+  case GH_TRANSFORM_FIXED_220:
+    return 1u;
+  case GH_TRANSFORM_EARLY_RANK:
+  case GH_TRANSFORM_DOWNGRADE_222:
+    return 3u;
+  case GH_TRANSFORM_THREE_WAY:
+    return 7u;
+  }
+  return 0;
+}
+
+/* Ordinary25E790 uses0; landing/fall uses01000000 (SEQ200 ->02000000).
+ * The independent25FB20 caller passes00400000 into the same25FE30.
+ * No caller produces a mixture of these mutually exclusive values. */
+static inline int gh_transform_emitted_request(uint16_t room, uint32_t dependency, uint32_t flags)
+{
+  if (flags != 0 && flags != 0x01000000u && flags != 0x02000000u && flags != 0x00400000u)
+    return 0;
+  if (dependency < 0x220u || dependency > 0x222u)
+    return 0;
+  return (gh_transform_dependency_mask(room) & (1u << (dependency - 0x220u))) != 0;
+}
 
 /* Bounded actual R100 row2 profile for shared EM202 initialization. */
 int gh_enemy202_is_row2_profile(const gh_enemy_request *);

@@ -12,19 +12,8 @@ int gh_enemy221_transform_profile(uint16_t room,uint32_t flags)
 
 int gh_enemy220_transform_request(const gh_enemy_request *r,uint16_t room)
 {
-  return r && r->object_kind == 0x220 && r->entry_number == 0xff && !r->appearance &&
-         !r->dependency_flags &&
-         (r->dependency_kind == 0x220 ||
-          (r->dependency_kind == 0x221 && gh_enemy221_transform_profile(room, r->flags)) ||
-          /* R200, R301 and R504 use native 25E790 -> 25FE30 with caller flags 0 and retain
-           *the original260054 modulo3 dependency on resource220. */
-          ((room == 0x200 || room == 0x301 || room == 0x504 || room == 0x804) && !r->flags &&
-           (r->dependency_kind == 0x221 || r->dependency_kind == 0x222)) ||
-          /* 260054 uses the same three-way draw for R701 wall landings.
-           * The child still owns resource 220 for all three dependencies. */
-          ((room == 0x804 || room == 0x701 || room == 0x605 || room == 0x600) &&
-           (r->dependency_kind == 0x221 || r->dependency_kind == 0x222) &&
-           (r->flags == 0x01000000u || r->flags == 0x02000000u)));
+ return r&&r->object_kind==0x220&&r->entry_number==0xff&&!r->appearance&&
+    !r->dependency_flags&&gh_transform_emitted_request(room,r->dependency_kind,r->flags);
 }
 
 /*260890 builds this exact dynamic SET_EM_DATA, outside RoomSave. */

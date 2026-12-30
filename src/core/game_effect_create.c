@@ -6863,8 +6863,8 @@ static int transform_burst_source(const gh_effect_create_call *c,const gh_effect
     !transform_recoil_effect_owner(b->model,q->actor,0)||
     !b->model->parts_ready||b->model->work!=b->work||!b->model->part_count)return 0;
  const uint8_t *p=q->actor->bytes;
- return w(p+0x2f4)==0x00010202u&&!(w(p+0x548)>>16)&&
-    (w(p+0x16d4)&0x101000u)==0x100000u;
+ return gh_enemy_transform_fade_state(&b->model->enemy_entry->request, p, q->actor->size) &&
+        p[0x2f6] == 1;
 }
 
 static int transform_burst_class2(const uint8_t *r)
@@ -13008,9 +13008,8 @@ static int burst_particle_after_unlink(const gh_game_effects *owner,unsigned slo
  const gh_enemy_entry *e=m->burst.entry;
  const uint8_t *p=m->actor->bytes;
  return !e->published&&e->transform_owner&&(&e->transform_owner->entry==e)&&
-    e->request.object_kind==0x220&&e->request.dependency_kind==0x220&&
-    e->initialize.model.model.root.bytes==p&&w(p+0x2f4)==0x00040202u&&
-    !h(p+0x54a)&&(w(p+0x16d4)&0x101000u)==0x100000u&&
+    gh_enemy_transform_fade_state(&e->request, p, m->actor->size) &&
+    e->initialize.model.model.root.bytes == p && p[0x2f6] == 4 &&
     (w(p+0x250)&0x80008000u)==0x80000000u;
 }
 

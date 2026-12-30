@@ -159,11 +159,52 @@ int main(int argc,char **argv)
         CHECK(!gh_enemy220_transform_request(&transform,0x100));
         transform.flags=0x03000000;CHECK(!gh_enemy220_transform_request(&transform,0x101));
         transform.flags=0x02000000;CHECK(gh_enemy220_transform_request(&transform,0x101));
-        CHECK(!gh_enemy220_transform_request(&transform,0x105));
+        CHECK(gh_enemy220_transform_request(&transform,0x105));
         transform.entry_number=20;CHECK(!gh_enemy220_transform_request(&transform,0x101));
-        transform.entry_number=0xff;transform.flags=0;CHECK(!gh_enemy220_transform_request(&transform,0x101));
+        transform.entry_number=0xff;transform.flags=0;CHECK(gh_enemy220_transform_request(&transform,0x101));
         transform.flags=0x01000000;transform.dependency_flags=1;CHECK(!gh_enemy220_transform_request(&transform,0x101));
         transform.dependency_flags=0;transform.dependency_kind=0x222;CHECK(!gh_enemy220_transform_request(&transform,0x101));
+        /* Constructor reachability at each unsigned room/chapter boundary.
+         * Historical requests remain valid after rank changes; no MT is used. */
+        static const struct {
+          uint16_t room;
+          unsigned mask;
+        } domains[] = {{0, 3},     {0xff, 3},  {0x100, 1}, {0x101, 3}, {0x105, 3}, {0x106, 3},
+                       {0x1ff, 3}, {0x200, 3}, {0x2ff, 3}, {0x300, 7}, {0x301, 7}, {0xffff, 7}};
+        static const uint32_t flags[] = {0,           0x01000000u, 0x02000000u, 0x00400000u, 1u,
+                                         0x03000000u, 0x01400000u, 0x02400000u, 0xffffffffu};
+        for (unsigned room = 0; room < sizeof(domains) / sizeof(*domains); room++) {
+          CHECK(gh_transform_dependency_mask(domains[room].room) == domains[room].mask);
+          for (unsigned f = 0; f < sizeof(flags) / sizeof(*flags); f++)
+            for (unsigned dep = 0x21f; dep <= 0x223; dep++) {
+              transform.dependency_kind = (uint16_t)dep;
+              transform.flags = flags[f];
+              const int expected =
+                  f < 4 && dep >= 0x220 && dep <= 0x222 && !!(domains[room].mask & (1u << (dep - 0x220)));
+              CHECK(gh_enemy220_transform_request(&transform, domains[room].room) == expected);
+            }
+        }
+        CHECK(gh_transform_select_dependency(0x100, 5, 2) == 0x220);
+        CHECK(gh_transform_select_dependency(0x101, 5, 0) == 0x221);
+        CHECK(gh_transform_select_dependency(0x105, 1, 2) == 0x220);
+        CHECK(gh_transform_select_dependency(0x106, 5, 2) == 0x221);
+        CHECK(gh_transform_select_dependency(0x2ff, 1, 2) == 0x221);
+        CHECK(gh_transform_select_dependency(0x300, 1, 2) == 0x222);
+        CHECK(gh_transform_select_dependency(0xffff, 5, UINT32_MAX) == 0x220);
+        transform =
+            (gh_enemy_request){.object_kind = 0x220, .dependency_kind = 0x222, .entry_number = 0xff};
+        CHECK(gh_enemy220_transform_request(&transform, 0x300));
+        transform.object_kind = 0x221;
+        CHECK(!gh_enemy220_transform_request(&transform, 0x300));
+        transform.object_kind = 0x220;
+        transform.appearance = 1;
+        CHECK(!gh_enemy220_transform_request(&transform, 0x300));
+        transform.appearance = 0;
+        transform.dependency_flags = 1;
+        CHECK(!gh_enemy220_transform_request(&transform, 0x300));
+        transform.dependency_flags = 0;
+        transform.entry_number = 0;
+        CHECK(!gh_enemy220_transform_request(&transform, 0x300));
         free(em20);
     }
     /* Actual R101 row 0 uses the original dependency-203 appearance-1 pair. */

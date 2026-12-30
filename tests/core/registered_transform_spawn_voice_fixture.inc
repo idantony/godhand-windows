@@ -36,7 +36,7 @@ static void transform_fade_voice_cases(const transform_spawn_voice_fixture *fixt
  const size_t frames=pcm.frames;
  gh_audio_pcm_release(&pcm);
  gh_game_scene_tables geometry={0};
- for(unsigned trial=0;trial<11;++trial){
+ for(unsigned trial=0;trial<15;++trial){
   memcpy(actor,saved,model->root.size);
   memcpy(actor+0x2f4,&(uint32_t){0x00010202},4);
   memcpy(actor+0x16d4,&(uint32_t){0x08100000},4);
@@ -45,6 +45,14 @@ static void transform_fade_voice_cases(const transform_spawn_voice_fixture *fixt
   if(trial==2)actor[0x2f6]=0;
   if(trial==3)store(actor+0x608,1);
   if(trial==4)actor[0x16d6]&=~0x10u;
+  if (trial == 11)
+    actor[0x564] ^= 1;
+  if (trial == 12)
+    actor[0x1647] ^= 1;
+  if (trial == 13)
+    actor[0x16d5] |= 0x10;
+  if (trial == 14)
+    actor[0x640] ^= 1;
   if(trial==5)entry->resource.source.generation++;
   gh_actor_attached_sound source={0};
   C(!gh_actor_attached_sound_bind(&source,binding)&&
@@ -60,7 +68,7 @@ static void transform_fade_voice_cases(const transform_spawn_voice_fixture *fixt
   gh_actor_motion_status result=gh_actor_attached_sound_motion(&source,&cue,&handle,&pc);
   if(trial==7)desc[40]^=2;
   if(trial==8)((uint8_t *)sample.data)[4]^=1;
-  if(trial>=1&&trial<=8){
+  if((trial>=1&&trial<=8)||trial>=11){
    if(!result||handle)fprintf(stderr,"FADE_SOUND negative%u result%u handle%u\n",trial,result,handle);
    C(result&&!handle&&pc&&submissions==before);
   }else{
@@ -293,7 +301,7 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
  memcpy(descriptor,saved_descriptor,48);memcpy((uint8_t *)sample.data,saved_sample,16);
  memcpy(actor,saved_actor,model->root.size);
  transform_critical_voice_cases(fixture,entry,&binding,elf,elf_size);
- if(!street)transform_fade_voice_cases(fixture,entry,&binding,elf,elf_size);
+ transform_fade_voice_cases(fixture,entry,&binding,elf,elf_size);
  free(saved_actor);
  memcpy(control->listener_matrix_d0,matrix,sizeof(matrix));
  memcpy(control->listener_position_c0,position,sizeof(position));control->listener_mode110=listener_mode;

@@ -1109,6 +1109,35 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
      tf_put(a+0x3ac,ground?0x20c:4);a[0x17c3]=0;a[0x17b8]=1;
      wait.sequence_time=ground?13:2;memcpy(a+0x41c,&wait.sequence_time,4);
      gh_game_mt_seed_0030f2b0(&init->random,seed);gh_game_mt next=init->random;
+     if (!ground && seed == 1) {
+       /* The live 5E0 fall's SEQ4 normally reaches the air counter.
+       * A lethal Give12 reaches 20B91C first, without drawing. */
+       gh_game_init_state *checkpoint = malloc(sizeof(*checkpoint));
+       TM_CHECK(checkpoint);
+       *checkpoint = *init;
+       uint8_t actor_copy[GH_EM202_BYTES], save_copy[GH_CORE_SAVE_BYTES];
+       memcpy(actor_copy, a, sizeof(actor_copy));
+       memcpy(save_copy, save, sizeof(save_copy));
+       tf_put(a + 0x548, (6u << 16) | 330);
+       uint8_t pending_actor[GH_EM202_BYTES];
+       memcpy(pending_actor, a, sizeof(pending_actor));
+       gh_enemy202_hit_call denied = {0};
+       wait.original_call.candidate_offset++;
+       TM_CHECK(gh_enemy_devil_hit_0020a178(&denied, e, &finish->hitareas, NULL, &player.view, 2, &pc) &&
+                pc == 0x20a394 && !denied.phase && !memcmp(a, pending_actor, sizeof(pending_actor)) &&
+                !memcmp(&next, &init->random, sizeof(next)));
+       wait.original_call.candidate_offset--;
+       gh_enemy202_hit_call lethal = {0};
+       for (unsigned retry = 0; retry < 2; retry++)
+         TM_CHECK(!gh_enemy_devil_hit_0020a178(&lethal, e, &finish->hitareas, NULL, &player.view, 2, &pc) &&
+                  lethal.phase == 5 && lethal.reacted && word(a + 0x2f4) == 0x202 &&
+                  !death_half(a + 0x54a) && word(a + 0x17ac) == 6 && word(a + 0x17b4) == 12 &&
+                  !memcmp(&next, &init->random, sizeof(next)));
+       *init = *checkpoint;
+       free(checkpoint);
+       memcpy(a, actor_copy, sizeof(actor_copy));
+       memcpy(save, save_copy, sizeof(save_copy));
+     }
      TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
      const int recover=ground?!(draw&7u):draw%6u==0;seen|=recover?2u:1u;
      gh_enemy202_hit_call kick={0};

@@ -4765,9 +4765,8 @@ static int transform_fade_caller(const gh_actor_model *model)
  if(!model||!gh_enemy_entry_has_registered_transform_resource(model->enemy_entry)||
     model!=&model->enemy_entry->initialize.model.model)return 0;
  const uint8_t *actor=model->root.bytes;
- return w(actor+0x2f4)==0x00010202u&&!h(actor+0x54a)&&h(actor+0x2fe)==0x220&&
-    w(actor+0x564)==0x220&&(w(actor+0x16d4)&0x101000u)==0x100000u&&
-    !(w(actor+0x608)&0x7fffffffu);
+ return gh_enemy_transform_fade_state(&model->enemy_entry->request, actor, model->root.size) &&
+        actor[0x2f6] == 1 && !(w(actor + 0x608) & 0x7fffffffu);
 }
 static int transform_fade_voice(const gh_se_voice_engine *s,const struct voice *v)
 {

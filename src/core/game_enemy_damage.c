@@ -12665,23 +12665,21 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
             const int critical=strike&&(sequence&0x100u)&&!half(p+0x17ca);
             gh_actor_motion_status status=prospective_player_power_0028fb88(p,player,entry->b.init,critical?24:12,0,&damage,frontier);
             if(status)return status;
-            /* The 1D08 reaction can still be running when the next
-             * Give12 lands. 20B91C checks the new HP and 100000 before
-             * the live counter, including a clamped second kick. */
-            const unsigned prior=word(p+0x17b4);
-            const int opening_retake=rank==1&&entry->request.dependency_kind==0x220&&
-                entry->request.flags==0x400000u&&word(p+0x1644)==entry->request.flags&&
-                word(p+0x2f4)==0x10101u&&!sequence&&!entry->b.init->heat[0x10]&&
-                (prior==12||prior==24)&&word(p+0x17ac)==half(p+0x54a)+prior&&
-                word(p+0x17ac)<=half(p+0x548)&&transform_strike_sample(entry,0);
-            const int standing_finish=((strike&&!takeoff)||opening_retake)&&
-                (word(p+0x16d4)&0x100000u)&&!word(player->bytes+0x5fc);
-            if((rank!=1&&!grounded&&!airborne&&!strike&&!exit_kick)||
-               ((int16_t)half(p+0x54a)<=damage&&!standing_finish)||
-               word(p+0x16d4)&0x04040000u||(!strike&&(sequence&0x100u))||
-               word(p+0x16d0)&0x40000u)
-                return guarded_damage_stop(frontier,0x20a394,"direct_player_hit.standing_kick",
-                    __func__,__LINE__,call,entry,body,source,player,rank);
+            /* 20B91C reads the debited HP and the transformation bit
+             * before the standing, floor and air reaction tables. A live
+             * 1D08 can also be interrupted by a second paid Give12. */
+            const unsigned prior = word(p + 0x17b4);
+            const int retake = word(p + 0x2f4) == 0x10101u && !sequence && !entry->b.init->heat[0x10] &&
+                               word(p + 0x1644) == entry->request.flags && (prior == 12 || prior == 24) &&
+                               gh_enemy_paid_hit(p, prior) && transform_strike_sample(entry, 0);
+            const int finish = (strike || retake || falling || waiting) && (word(p + 0x16d4) & 0x100000u) &&
+                               !word(player->bytes + 0x5fc);
+            const int lethal = (int16_t)half(p + 0x54a) <= damage;
+            if ((lethal ? !finish : (rank != 1 && !grounded && !airborne && !strike && !exit_kick)) ||
+                word(p + 0x16d4) & 0x04040000u || (!strike && (sequence & 0x100u)) ||
+                word(p + 0x16d0) & 0x40000u)
+              return guarded_damage_stop(frontier, 0x20a394, "direct_player_hit.standing_kick", __func__,
+                                         __LINE__, call, entry, body, source, player, rank);
         }
         const uint16_t hp=half(p+0x54a);
         const uint32_t behavior=word(p+0x16d0),status=word(p+0x16d4);

@@ -1,4 +1,5 @@
 #include "game_enemy_manager.h"
+#include "game_enemy_row2.h"
 #include "game_title_player.h"
 #include <fenv.h>
 #include <math.h>
@@ -91,12 +92,7 @@ gh_init_status gh_enemy_manager_can_transform_0025fe30(gh_game_init_state *s, un
 /* 26004C already drew once, even when an early chapter fixes the result. */
 uint32_t gh_enemy_transform_kind_00260054(uint16_t room, unsigned rank, uint32_t draw)
 {
-  if (room == 0x100)
-    return 0x220;
-  if (room > 0x100 && room < 0x106)
-    return rank == 5 ? 0x221 : 0x220;
-  const uint32_t dep = 0x220u + draw % 3u;
-  return (room >> 8) < 3 && dep == 0x222 ? 0x221 : dep;
+  return gh_transform_select_dependency(room,rank,draw);
 }
 
 int gh_enemy_manager_consume_wait_00294998(gh_game_init_state *s)

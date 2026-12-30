@@ -2572,17 +2572,37 @@ int gh_actor_motion_bound_transform_wall(const gh_actor_motion *m,int recovery)
     m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u);
 }
 
-/* 257E90 selects the row from the old SEQ before 2A8578 replaces it.
- * Step 2 still owns the wait clip. Only step 3 owns the exit clip. */
+/* 257E90 selects a pair from the previous SEQ. After 2A8578 the new
+ * interval describes contact, not which side selected the pair. */
+static int issued_wait_pair(const gh_actor_motion *m, size_t row)
+{
+  return registered_transform_row(&m->b, row, m->motion.offset, m->sequence_offset) ||
+         registered_transform_row(&m->b, row + 8, m->motion.offset, m->sequence_offset);
+}
+
+static int issued_transform_wait(const gh_actor_motion *m, int interrupted)
+{
+  if (!bound_zero_start_call(m, 3) || !m->b.model->root.bytes || m->b.model->root.size <= 0x17c3 ||
+      (m->flags & ~2u))
+    return 0;
+  const uint8_t *p = m->b.model->root.bytes;
+  if (!interrupted &&
+      (half(p + 0x2f4) != 0x0e01 || p[0x2f7] || !p[0x2f6] || p[0x2f6] > 3 || m->flags != 2u * p[0x17c3]))
+    return 0;
+  /* Steps 1 and 2 hold the wait. Step 3 holds the exit. 20B524 can
+   * replace both the phase and the mirror before the next Move. */
+  return ((interrupted || p[0x2f6] != 3) && issued_wait_pair(m, 0x1ce8)) ||
+         ((interrupted || p[0x2f6] == 3) && issued_wait_pair(m, 0x1d40));
+}
+
 int gh_actor_motion_bound_transform_wait(const gh_actor_motion *m)
 {
- if(!bound_zero_start_call(m,3)||!m->b.model->root.bytes||m->b.model->root.size<=0x17c3)return 0;
- const uint8_t *p=m->b.model->root.bytes;
- if(half(p+0x2f4)!=0x0e01||p[0x2f7]||!p[0x2f6]||p[0x2f6]>3||
-    m->flags!=(p[0x17c3]?2u:0u))return 0;
- const size_t row=p[0x2f6]==3?0x1d40:0x1ce8;
- return registered_transform_row(&m->b,row,m->motion.offset,m->sequence_offset)||
-    registered_transform_row(&m->b,row+8,m->motion.offset,m->sequence_offset);
+  return issued_transform_wait(m, 0);
+}
+
+int gh_actor_motion_interrupted_transform_wait(const gh_actor_motion *m)
+{
+  return issued_transform_wait(m, 1);
 }
 
 /* 23F028 selects the same MD0 pair with the original serial offset on

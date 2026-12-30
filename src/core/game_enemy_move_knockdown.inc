@@ -126,12 +126,9 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s, ui
  * 5E0/5E8 landing pair. The wait clip belongs to the first call only. */
 static int registered_transform_wait_hit(const gh_enemy202_move *s,const uint8_t *p)
 {
-    /* The interrupted 257E90 invocation is still live after either
-     * 20B630 outcome. Re-entry after 5E0 can change the wait row. */
-    return runtime_motion_invocation(s,0,3,0,1,1)&&
-        ((half(p+0x3ac)==8&&bound_recovery_row(s,0x1cf0))||
-         (half(p+0x3ac)==0x208&&(bound_recovery_row(s,0x1ce8)||
-          bound_recovery_row(s,0x1d48)||bound_recovery_row(s,0x1d40))));
+  const gh_actor_motion *motion = s->runtime.motion;
+  return (half(p + 0x3ac) & 8u) && gh_actor_motion_interrupted_transform_wait(motion) &&
+         completed_interval_sample(motion, p, 1);
 }
 
 static int registered_transform_fall(const gh_enemy202_move *s,const uint8_t *p)
@@ -161,8 +158,7 @@ static int registered_transform_fall(const gh_enemy202_move *s,const uint8_t *p)
            source == s->player;
   const int wait = registered_transform_wait_hit(s, p);
   const int landed = gh_actor_motion_bound_transform_fall(m);
-  return (wait || landed) && (half(p + 0x3ac) & 8u) && word(p + 0x17b4) == 12 &&
-         word(p + 0x17ac) == half(p + 0x54a) + 12u && word(p + 0x17ac) <= half(p + 0x548) &&
+  return (wait || landed) && (half(p + 0x3ac) & 8u) && gh_enemy_paid_hit(p, 12) &&
          !gh_hitarea_object_last_hit_actor(&s->runtime.hitareas->units[0], &source) && source == s->player;
 }
 

@@ -70,19 +70,48 @@ static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finis
    TM_CHECK(gh_actor_motion_bound_transform_wait(motion));
    if(!vector){
     const gh_actor_motion bound=*motion;const gh_game_mt initial=init->random;
-    for(unsigned bad=0;bad<7;++bad){
-     if(bad==0)a[0x2f6]=step==3?1:3;
-     if(bad==1)a[0x2f7]=1;
-     if(bad==2)a[0x2f6]=0;
-     if(bad==3)motion->original_call.release_previous=0;
-     if(bad==4)motion->original_call.candidate_offset++;
-     if(bad==5)motion->b.borrowed_resource_handle=1;
-     if(bad==6)a[0x17c3]^=1;
-     gh_enemy202_hit_call denied={0};uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));
-     TM_CHECK(!gh_actor_motion_bound_transform_wait(motion)&&
-      gh_enemy_devil_hit_0020a178(&denied,e,&finish->hitareas,b->actors,&player.view,1,&pc)&&
-      !denied.phase&&!memcmp(a,before,sizeof(before))&&!memcmp(&initial,&init->random,sizeof(initial)));
-     *motion=bound;a[0x2f6]=(uint8_t)step;a[0x2f7]=0;a[0x17c3]=(uint8_t)side;
+    /* 20B524 replaces the live state. Only the issued call continues
+     * to describe the exact outgoing pair and mirror. */
+    const uint32_t action = word(a + 0x2f4);
+    tf_put(a + 0x2f4, 0x0701);
+    a[0x17c3] ^= 1;
+    TM_CHECK(!gh_actor_motion_bound_transform_wait(motion) &&
+             gh_actor_motion_interrupted_transform_wait(motion));
+    tf_put(a + 0x2f4, action);
+    a[0x17c3] = (uint8_t)side;
+    for (unsigned bad = 0; bad < 9; ++bad) {
+      if (bad == 0)
+        a[0x2f6] = step == 3 ? 1 : 3;
+      if (bad == 1)
+        a[0x2f7] = 1;
+      if (bad == 2)
+        a[0x2f6] = 0;
+      if (bad == 3)
+        motion->original_call.release_previous = 0;
+      if (bad == 4)
+        motion->original_call.candidate_offset++;
+      if (bad == 5)
+        motion->b.borrowed_resource_handle = 1;
+      if (bad == 6)
+        a[0x17c3] ^= 1;
+      if (bad == 7)
+        motion->original_call.flags ^= 2;
+      if (bad == 8)
+        e->resource.source.generation++;
+      TM_CHECK(gh_actor_motion_interrupted_transform_wait(motion) == (bad < 3 || bad == 6));
+      gh_enemy202_hit_call denied = {0};
+      uint8_t before[GH_EM202_BYTES];
+      memcpy(before, a, sizeof(before));
+      TM_CHECK(
+          !gh_actor_motion_bound_transform_wait(motion) &&
+          gh_enemy_devil_hit_0020a178(&denied, e, &finish->hitareas, b->actors, &player.view, 1, &pc) &&
+          !denied.phase && !memcmp(a, before, sizeof(before)) &&
+          !memcmp(&initial, &init->random, sizeof(initial)));
+      *motion = bound;
+      e->resource = resource;
+      a[0x2f6] = (uint8_t)step;
+      a[0x2f7] = 0;
+      a[0x17c3] = (uint8_t)side;
     }
    }
   }

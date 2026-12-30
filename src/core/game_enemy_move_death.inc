@@ -1381,9 +1381,21 @@ static gh_actor_motion_status devil_death_reward_00273d30(gh_enemy202_move *s,ui
 
 static int registered_transform_fade(const gh_enemy202_move *s,const uint8_t *p)
 {
-    return (word(p+0x16d4)&0x101000u)==0x100000u&&half(p+0x2f4)==0x0202&&
-        !p[0x2f7]&&!half(p+0x54a)&&word(p+0x564)==0x220&&half(p+0x2fe)==0x220&&
-        half(p+0x640)==0xff&&registered_devil_resource(s);
+  const gh_enemy_entry *e = s->runtime.entry;
+  return e && p == e->object.view.bytes &&
+         gh_enemy_transform_fade_state(&e->request, p, e->object.view.size) && registered_devil_resource(s);
+}
+
+/* 25ED00 starts the knockdown death. 25F1F0 can re-enter after the
+ * animation has been released. Both retain the registered child. */
+static int registered_transform_death(const gh_enemy202_move *s, const uint8_t *p)
+{
+  if (s->enemy)
+    return 0;
+  if (half(p + 0x2f4) == 0x0102)
+    return !half(p + 0x54a) && !p[0x2f7] && registered_devil_reaction_owner(s, p) &&
+           word(p + 0x1644) == s->runtime.entry->request.flags;
+  return registered_transform_fade(s, p);
 }
 
 /* 25F58C..25F7A8, 25F980. The first clock shades RGB, then the second
@@ -1879,8 +1891,7 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
     gh_title_player_view *actor=&runtime->entry->object.view;
     const gh_boot_work *work=entry->b.work;
     uint32_t pc=0;
-    const int devil=!enemy&&(work->room==0x100||registered_transform_fade(s,p))&&word(p+0x564)==0x220&&
-        half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&!positive_hp(p);
+    const int devil = registered_transform_death(s, p);
     const int em0a=r102_gate_em0a(work,p)||r103_arena_em0a(entry)||registered_em0a_death_owner(s,p);
     const int md3=r101_arena_em0f(enemy)&&gh_enemy202_is_r101_em0f_defeat(actor);
     const int em03=gh_enemy203_is_r104_entry(&entry->request,work->room);
@@ -2486,9 +2497,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
     uint32_t pc=0;
     /* The FF actor owns 0202 through 25F1F0, including its next Move
      * after releasing C1. A matching dependency alone is insufficient. */
-    const int devil=r804_child221_retained_death(s,p)||
-        (!enemy&&(work->room==0x100||registered_transform_fade(s,p))&&
-         word(p+0x564)==0x220&&half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&!positive_hp(p));
+    const int devil = r804_child221_retained_death(s, p) || registered_transform_death(s, p);
     if(!s->death_phase){
         const unsigned stamp=half(p+0x640);
         const int ordinary=registered_default_death_owner(s,p);

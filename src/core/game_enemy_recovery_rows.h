@@ -3,6 +3,10 @@
 #include <stdint.h>
 #include <string.h>
 
+struct gh_actor_motion;
+/* 257E90 retains the issued pair after Take replaces the live state. */
+int gh_actor_motion_interrupted_transform_wait(const struct gh_actor_motion *);
+
 /* 23BC30/23C9F8 use the same six recovery pairs. Only 6B
  * can issue the final three. After a Take, the old action is gone
  * but the issued pair still has to belong to this resource. */
