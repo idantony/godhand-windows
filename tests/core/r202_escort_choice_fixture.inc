@@ -25,6 +25,19 @@ static void check_r202_escort_choice(gh_enemy_actor*a,gh_game_title_player*playe
   if(!far){if(first&3)C(!gh_game_mt_next_0030f348(&expected,&second));selected=!(first&3)?0x01000a00u:(second&1)?0x2b00u:0x1500u;}
   else{selected=0x600;if(!(first&1)){C(!gh_game_mt_next_0030f348(&expected,&second));if(second&3){C(!gh_game_mt_next_0030f348(&expected,&third));selected=(third&1)?0x1100:0xc00;}}}
   gh_enemy202_move branch={0};C(!gh_enemy202_move_bind_room_state(&branch,room)&&!gh_enemy202_move_bind_opacity(&branch,opacity)&&!gh_enemy202_move_bind_player_aux_698(&branch,NULL));
+  /* Complete the ordinary Move prefix, pausing at the real idle sample.
+   * Mutate the downstream dependency only after157C18 has consumed the
+   * valid registered actor. Resume at its actual root-step continuation. */
+  const gh_game_mt before_sample = init->random;
+  const float *sample_rate = a->b.canonical_rate;
+  a->b.canonical_rate = NULL;
+  C(gh_enemy202_move_00208be0(&branch, a, &player->view, elf, elf_size) == GH_ACTOR_MOTION_UNSUPPORTED &&
+    branch.frontier == 0x157c18 && (branch.substate67_stage == 41 || branch.substate67_stage == 49) &&
+    !memcmp(&before_sample, &init->random, sizeof(before_sample)));
+  a->b.canonical_rate = sample_rate;
+  C(sample_approach_before_choice(&a->motion.motion));
+  branch.substate67_stage =
+      branch.substate67_stage == 49 ? 50 : 43; /*Original successful sample continuation.*/
   if((!far&&seed==1)||(far&&seed==3)){
    const size_t at=far?0x690:0x700;uint8_t*block=far?player->view.bytes:p;const uint32_t original=word(block+at),sample=word(p+0x430);const gh_game_mt paused=init->random;put(block+at,1);
    for(unsigned retry=0;retry<2;retry++)C(gh_enemy202_move_00208be0(&branch,a,&player->view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&branch.frontier==(far?0x2673bcu:0x1d0b08u)&&word(p+0x430)==sample&&!memcmp(&paused,&init->random,sizeof(paused)));

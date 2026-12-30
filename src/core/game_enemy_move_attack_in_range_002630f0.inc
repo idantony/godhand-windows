@@ -89,14 +89,23 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
        (r302_left_shield || r501_deck_idle_choice(s, p) || (r300_street_owner(s, p) && r300_home_equipment(s))))
           ? 0
           : native_weapon_kind;
-  /*444770[224-200] ->265808, not264130. The physical EM76/MD1
-     * has no6E8 capture directory: native EM24 never selects18 here.
-     * Preserve the already consumed heading probes before the shared leaf. */
-  if (dependency == 0x224 && gh_r700_em24_recovery_binding(&s->runtime.motion->b)) {
-    if (!r700_em24_native_range_c1(s, p))
-      return stop(s, 0x265808, GH_ACTOR_MOTION_UNSUPPORTED);
-    enemy->b.entry.init->random = random;
-    return em05_attack_choice_00265808(s, p, distance, ordered_abs(turn), heat, chosen);
+  /* 263888 and 2663A4 dispatch on the live dependency. EM05, EM07
+   * and EM24 share both targets. EM08 has a different far continuation
+   * and an extra near draw at 265848. A bad caller cannot fall through
+   * to the generic unarmed attack after the shared target is selected. */
+  const unsigned leaf =
+      gh_enemy_switch_target(s->elf, s->elf_bytes, 0x444770, 0x7f, dependency - 0x200u, 0x265ab0);
+  if (!leaf)
+    return stop(s, 0x2638ac, GH_ACTOR_MOTION_UNSUPPORTED);
+  if (leaf == 0x265808 && !weapon_kind && !word(p + 0x6ec)) {
+    const unsigned far =
+        gh_enemy_switch_target(s->elf, s->elf_bytes, 0x444bd0, 0x7a, dependency - 0x205u, 0x268034);
+    if (far == 0x2672b0) {
+      enemy->b.entry.init->random = random;
+      return em05_attack_choice_00265808(s, p, distance, ordered_abs(turn), heat, chosen);
+    }
+    if (far != 0x267538)
+      return stop(s, 0x2663a4, GH_ACTOR_MOTION_UNSUPPORTED);
   }
   /*444770[270..274-200] ->265C90 performs the original shared
      * 293C40/294488/2937C0 team selection. Do not substitute the
@@ -307,10 +316,6 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
   /* 444770[22F-200]=2653CC, not physical EM0B's265380.
      * Keep the parity draw before the common 15/4B draw and its
      * independent 444BD0 far continuation. */
-  if (r300_street_owner(s, p) && dependency == 0x205) {
-    enemy->b.entry.init->random = random;
-    return em05_attack_choice_00265808(s, p, distance, ordered_abs(turn), heat, chosen);
-  }
   if (r300_street_owner(s, p) && dependency == 0x245) {
     /* 444770[245-200]=264B34: unlike the adjacent MD2 leaf,
          * one draw only, with no second attack25 lottery. */
@@ -439,9 +444,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s, uint
   /* 263888 dispatches by live dependency. 264130 and the old
    * ordinary tail have the same draws except for the three aliases
    * at 264264 and their heading-limited follow-up at 26437C. */
-  const unsigned leaf =
-      gh_enemy_switch_target(s->elf, s->elf_bytes, 0x444770, 0x7f, dependency - 0x200u, 0x265ab0);
-  if (!leaf || (leaf == 0x2638b4 && dependency != 0x214 && dependency != 0x215))
+  if (leaf == 0x2638b4 && dependency != 0x214 && dependency != 0x215)
     return stop(s, 0x2638ac, GH_ACTOR_MOTION_UNSUPPORTED);
   const int alias = leaf == 0x264130 && (dependency == 0x229 || dependency == 0x22a || dependency == 0x24b);
   if (heat > 1 && distance < 4 && !word(p + 0x16e0)) {

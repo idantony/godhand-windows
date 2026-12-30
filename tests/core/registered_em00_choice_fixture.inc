@@ -47,14 +47,36 @@ static void registered_em00_choice_case(const uint8_t *elf,size_t elf_bytes,
   registered_em00_short_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,baseline);
   goto cleanup;
  }
+ gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_bytes));
  for(unsigned trial=0;trial<14;++trial){
   uint8_t *raw=model->root.bytes;memcpy(raw,baseline,sizeof(baseline));
   enemy->entry.request=request;enemy->entry.resource=actual_resource;enemy->entry.published=1;enemy->entry.handle=actual_handle;
   model->native_identity=model;model->script=actual_script;work.room=trial?0x106:0x101;
+  enemy->entry.entry_room=(uint16_t)work.room;
+  C(gh_enemy_entry_matches_spawn(&enemy->entry,&work,init));
   word_at(raw+0x2f4,0x00010000);word_at(raw+0x548,0x004a004a);word_at(raw+0x618,0x42200000);
   word_at(raw+0x760,0);word_at(raw+0x16c0,0x41200000);word_at(raw+0x6ec,0);
-  enemy->motion.motion=(gh_actor_motion){.b={.model=model,.work=&work,.resource=resource,
-    .resource_bytes=actual_resource.file_extent},.bound=1,.complete=1};model->motion_owner=&enemy->motion.motion;
+  landing_release_probe choice_release={.actor=&model->root};
+  enemy->motion.motion = (gh_actor_motion){.b = {.model = model,
+                                                 .work = &work,
+                                                 .resource = resource,
+                                                 .resource_bytes = actual_resource.file_extent,
+                                                 .ik_globals = &ik,
+                                                 .effect = landing_release,
+                                                 .context = &choice_release},
+                                           .bound = 1,
+                                           .complete = 1};
+  model->motion_owner = &enemy->motion.motion;
+  word_at(raw + 0x570, 7);
+  word_at(raw + 0x574, 2);
+  /* This fixture also injects stage46. Bind and sample the real98/9C idle
+   * before any identity/resource mutation, just like the MD1 destination. */
+  gh_actor_motion_call idle_call = {0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&idle_call, &enemy->motion.motion,
+                                                   &enemy->motion.motion.b, read_word(resource + 0x98),
+                                                   read_word(resource + 0x9c), 0, 10, 0, 1) &&
+    !gh_actor_motion_call_step_002a8578(&idle_call) && idle_call.complete);
+  sample_destination_idle(&enemy->motion.motion);
   switch(trial){
    case 2:model->native_identity=NULL;break;
    case 3:enemy->entry.published=0;break;
@@ -93,9 +115,12 @@ static void registered_em00_choice_case(const uint8_t *elf,size_t elf_bytes,
  for(unsigned trial=0;trial<3;trial++){
   uint8_t *raw=model->root.bytes;memcpy(raw,baseline,sizeof(baseline));
   model->native_identity=model;model->script=actual_script;work.room=0x101;
+  enemy->entry.entry_room=(uint16_t)work.room;
   enemy->entry.request=request;enemy->entry.resource=actual_resource;enemy->entry.published=1;enemy->entry.handle=actual_handle;
+  landing_release_probe tail_release={.actor=&model->root};
   enemy->motion.motion=(gh_actor_motion){.b={.model=model,.work=&work,.resource=resource,
-    .resource_bytes=actual_resource.file_extent},.bound=1,.complete=1};model->motion_owner=&enemy->motion.motion;
+    .resource_bytes=actual_resource.file_extent,.ik_globals=&ik,
+    .effect=landing_release,.context=&tail_release},.bound=1,.complete=1};model->motion_owner=&enemy->motion.motion;
   word_at(raw+0x2f4,0x00010000);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c0,0);
   word_at(raw+0x1734,0);word_at(raw+0x770,0);word_at(raw+0x17cc,0);
   /*This vector excludes the separate periodic weapon scan by original clock phase. */
@@ -105,6 +130,14 @@ static void registered_em00_choice_case(const uint8_t *elf,size_t elf_bytes,
   word_at(raw+0x618,trial==0?0x42200000:trial==1?0x41100000:0x3f800000);
   word_at(raw+0x16a0,0);word_at(raw+0x16a4,0);word_at(raw+0x16a8,0x40c00000);
   word_at(raw+0x6ec,0);word_at(raw+0x16dc,0);word_at(raw+0x16ec,0);raw[0x1864]=0;
+  word_at(raw + 0x570, 7);
+  word_at(raw + 0x574, 2);
+  gh_actor_motion_call idle_tail = {0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&idle_tail, &enemy->motion.motion,
+                                                   &enemy->motion.motion.b, read_word(resource + 0x98),
+                                                   read_word(resource + 0x9c), 0, 10, 0, 1) &&
+    !gh_actor_motion_call_step_002a8578(&idle_tail) && idle_tail.complete);
+  sample_destination_idle(&enemy->motion.motion);
   gh_game_mt_seed_0030f2b0(&init->random,91);gh_game_mt expected=init->random;uint32_t draw=0;
   if(trial)C(!gh_game_mt_next_0030f348(&expected,&draw));
   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46,.player_aux_698_known=1};
@@ -122,8 +155,6 @@ static void registered_em00_choice_case(const uint8_t *elf,size_t elf_bytes,
  }
  /* A model retains blend_globals across successive calls. Give both
   * the approach and every attack the same live IK context. */
- gh_motion_ik_globals ik = {0};
- C(!gh_motion_ik_globals_from_elf(&ik, elf, elf_bytes));
  /* Original 213710 C0/C4 with the same live actor in two valid placements. */
  {
    gh_enemy_actor *saved_owner = enemy->entry.actor_owner;

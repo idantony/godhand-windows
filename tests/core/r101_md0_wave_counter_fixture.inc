@@ -2824,6 +2824,15 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
    bind=(gh_actor_motion_call){0};
    C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row_id),word(r.bytes+row_id+4),
       0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   /* The real 211C08 attack call follows 157C18, not merely C1 bind.
+    * Sample either directory before testing its phase/row compatibility;
+    * the wrong-row controls must retain an otherwise valid sample too. */
+   put(p + 0x444, 0x3f800000);
+   put(p + 0x3a8, 0x3f800000);
+   put(p + 0x430, 0);
+   int idle_ended = 0;
+   C(!gh_actor_motion_step_00157c18(m, 1, GH_STATIC_BINARY32_REFERENCE, &idle_ended, &pc) && !idle_ended &&
+     !memcmp(&init->random, &expected, sizeof(expected)));
    put(p+0x618,0x42600000);put(p+0x16c0,0x41200000);put(p+0x760,0);put(p+0x6ec,0);
    put(p+0x16d0,0x04200202);put(p+0x16d4,0x08000000);put(p+0x1734,0);
    move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46};

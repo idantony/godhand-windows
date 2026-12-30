@@ -9462,6 +9462,21 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                     memcpy(actor+0x2f4,&(uint32_t){0x01010700},4);
                     memcpy(actor+0x618,&(uint32_t){0x3f8a5579},4);
                 }
+                /* Each injected selector site owns a real directory and
+                 * completed 157C18 sample before any negative mutation. */
+                const unsigned idle_row = trial == 10                              ? 0x658
+                                          : trial == 7 || trial == 8 || trial == 9 ? 0x650
+                                                                                   : 0x648;
+                gh_actor_motion_call idle_open = {0};
+                memcpy(actor + 0x444, &(float){1}, 4);
+                memcpy(actor + 0x3a8, &(float){1}, 4);
+                memset(actor + 0x430, 0, 4);
+                CHECK(!gh_actor_motion_call_open_parameters_002a8578(
+                          &idle_open, &entry->motion.motion, &entry->motion.motion.b,
+                          word(entry->entry.resource.bytes + idle_row),
+                          word(entry->entry.resource.bytes + idle_row + 4), 0, 10, 2u * actor[0x17c3], 1) &&
+                      !gh_actor_motion_call_step_002a8578(&idle_open) &&
+                      sample_approach_before_choice(&entry->motion.motion));
                 if(trial==1)entry->entry.published=0;
                 if(trial==2)entry->entry.request.appearance=1;
                 if(trial==3)memcpy(actor+0x6ec,&(uint32_t){1},4);
@@ -9641,26 +9656,46 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 memcpy(actor+0x5f4,&(uint32_t){15},4);memcpy(actor+0x16d8,&(uint32_t){3},4);
                 memcpy(actor+0x1660,(float[]){trial?0:30,0,0},12);
                 memcpy(actor+0x16c8,&(float){trial?100:5},4);
+                gh_actor_motion_call idle_open = {0};
+                memcpy(actor + 0x444, &(float){1}, 4);
+                memcpy(actor + 0x3a8, &(float){1}, 4);
+                memset(actor + 0x430, 0, 4);
+                CHECK(!gh_actor_motion_call_open_parameters_002a8578(
+                          &idle_open, &entry->motion.motion, &entry->motion.motion.b,
+                          word(entry->entry.resource.bytes + 0x648),
+                          word(entry->entry.resource.bytes + 0x64c), 0, 10, 2u * actor[0x17c3], 1) &&
+                      !gh_actor_motion_call_step_002a8578(&idle_open) &&
+                      sample_approach_before_choice(&entry->motion.motion));
                 if(trial==2)actor[0x1650]=1;
                 if(trial==3)memcpy(actor+0x16c4,&(uint32_t){9},4);
                 if(trial==4)memcpy(actor+0x640,&(uint16_t){6},2);
                 frame=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46};
                 CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,&opacity));
                 const gh_actor_motion_status far=gh_enemy202_move_00208be0(&frame,entry,&player.view,elf,elf_size);
-                if(trial<2){
-                    if(far)fprintf(stderr,"stamp4 far trial%u status%d pc%08X sub%u\n",trial,far,frame.frontier,frame.substate67_stage);
-                    CHECK(!far&&frame.original_returned&&word(actor+0x548)==word(before+0x548)&&
-                      !memcmp(&saved_rng,&init->random,sizeof(saved_rng)));
-                    if(!trial)CHECK(word(actor+0x2f4)==0x1300&&word(actor+0x16c4)==6&&
-                      word(actor+0x16c0)==0x43e10000u&&!(word(actor+0x16d0)&2u)&&
-                      !memcmp(actor+0x16b0,actor+0x1660,12));
-                    else CHECK(word(actor+0x2f4)==0x00020000&&!word(actor+0x16c4)&&word(actor+0x5f4)==14);
-                }else CHECK(far==GH_ACTOR_MOTION_UNSUPPORTED&&frame.frontier==0x262aa8&&
-                    !memcmp(&saved_rng,&init->random,sizeof(saved_rng)));
+                /* 26E588 uses +16C0 and the home radius, not the prior
+                 * +16C4 destination mode. Preserve mode 9 if no replacement
+                 * destination was selected, with the same wait decrement. */
+                if (trial < 2 || trial == 3) {
+                  if (far)
+                    fprintf(stderr, "stamp4 far trial%u status%d pc%08X sub%u\n", trial, far,
+                            frame.frontier, frame.substate67_stage);
+                  CHECK(!far && frame.original_returned && word(actor + 0x548) == word(before + 0x548) &&
+                        !memcmp(&saved_rng, &init->random, sizeof(saved_rng)));
+                  if (!trial)
+                    CHECK(word(actor + 0x2f4) == 0x1300 && word(actor + 0x16c4) == 6 &&
+                          word(actor + 0x16c0) == 0x43e10000u && !(word(actor + 0x16d0) & 2u) &&
+                          !memcmp(actor + 0x16b0, actor + 0x1660, 12));
+                  else
+                    CHECK(word(actor + 0x2f4) == 0x00020000 &&
+                          word(actor + 0x16c4) == (trial == 3 ? 9u : 0u) && word(actor + 0x5f4) == 14);
+                } else
+                  CHECK(far == GH_ACTOR_MOTION_UNSUPPORTED && frame.frontier == 0x262aa8 &&
+                        !memcmp(&saved_rng, &init->random, sizeof(saved_rng)));
             }
             memcpy(player.view.alias_f0,saved_player_position,12);
             memcpy(actor,before,sizeof(before));entry->motion.motion=saved_motion;init->random=saved_rng;
-            puts("PASS real AT02 stamp4 active far262AA8: original home-range choice vs no attack, unchanged MT/HP, wrong appearance/home/stamp rejected");
+            puts(
+                "PASS real AT02 stamp4 active far262AA8: original home-range choice vs no attack, unchanged MT/HP, retained mode, wrong appearance/stamp rejected");
         }
         if(stamp==3){
             memcpy(actor+0x2f4,&(uint32_t){0x00001300},4);
@@ -9900,7 +9935,9 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             memcpy(actor,actor_before,sizeof(actor_before));
             entry->motion.motion=motion_before;
             memcpy(actor+0x104,&enemy_yaw,4);
-            memcpy(actor+0x2f4,&(uint32_t){0x00010000},4);
+            /* Enter at phase zero so 211C08 itself issues the idle pair
+             * before testing the phase-one chooser and peer query. */
+            memset(actor+0x2f4,0,4);
             memcpy(actor+0x16d0,&(uint32_t){test>=3&&test<=5?0x04200402u:0x04000402u},4);
             memcpy(actor+0x16d4,&(uint32_t){0x08000000},4);
             memcpy(actor+0x16c0,&(uint32_t){0},4);

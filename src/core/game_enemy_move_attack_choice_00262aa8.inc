@@ -5,8 +5,6 @@
  * Only a completed chase wrap may carry its C1 into idle. */
 typedef enum {
   CHOICE_NO_STRIDE,
-  CHOICE_IDLE,
-  CHOICE_TURN,
   CHOICE_APPROACH,
   CHOICE_APPROACH_EXIT,
   CHOICE_CHASE,
@@ -33,8 +31,7 @@ static int needs_right_hand_check(const gh_enemy_timers *t)
 static choice_stride issued_stride_for_hand(const gh_enemy202_move *s, const uint8_t *p, unsigned hand)
 {
   const unsigned pc = s->pending_ai_pc, stage = s->substate67_stage;
-  if (!((pc == 0x211c08 && stage == 46) || (pc == 0x213710 && stage == 79) ||
-        (pc == 0x213ea8 && stage == 209)))
+  if (!((pc == 0x213710 && stage == 79) || (pc == 0x213ea8 && stage == 209)))
     return CHOICE_NO_STRIDE;
   const gh_actor_motion *m = s->runtime.motion;
   if (!s->enemy || !m || s->runtime.timers != &s->enemy->timers || p != s->enemy->entry.object.view.bytes ||
@@ -42,12 +39,6 @@ static choice_stride issued_stride_for_hand(const gh_enemy202_move *s, const uin
       !completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) || !registered_own_motion_resource(s))
     return CHOICE_NO_STRIDE;
   const unsigned dep = word(p + 0x564), action = half(p + 0x2f4), phase = p[0x2f6], variant = p[0x2f7];
-  if (pc == 0x211c08) {
-    const int turn = phase == 3 || phase == 0;
-    if (action || variant || phase > 3 || !bound_recovery_row(s, gh_enemy_home_row(dep, turn, 0, hand != 0)))
-      return CHOICE_NO_STRIDE;
-    return turn ? CHOICE_TURN : CHOICE_IDLE;
-  }
   if (pc == 0x213710) {
     /* The lighter replaces the ordinary stride. A shield on the
      * opposite hand does not change the approach clip. */
@@ -124,12 +115,12 @@ static unsigned equipped_selector_hand(const gh_enemy202_move *s, const uint8_t 
 int gh_enemy_equipped_locomotion_choice(const gh_enemy202_move *s, const uint8_t *p)
 {
   const unsigned hand = equipped_selector_hand(s, p);
-  int ended;
-  if (!hand || !gh_actor_motion_completed_sample(s->runtime.motion, &ended) ||
-      !completed_interval_track(s->runtime.motion, p, NULL, 0))
+  if (!hand || !movement_sample(s->runtime.motion, p))
     return 0;
   const unsigned stage = s->substate67_stage;
   switch (s->pending_ai_pc) {
+  case 0x211c08:
+    return issued_idle_clip(s, p, hand);
   case 0x2130c8: /* 2133A8 */
     return stage == 188 && word(p + 0x2f4) == 0x10500 &&
            completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) && bound_recovery_row(s, 0x454);
@@ -156,25 +147,9 @@ int gh_enemy_equipped_locomotion_choice(const gh_enemy202_move *s, const uint8_t
  * Placement and equipment ownership survive the animation change. */
 static int street_stride_choice(const gh_enemy202_move *s, const uint8_t *p, choice_stride stride)
 {
-  if ((stride != CHOICE_IDLE && stride != CHOICE_TURN && stride != CHOICE_APPROACH) || p[0x17c3] ||
-      word(p + 0x6ec) || s->enemy->timers.loose || !r300_street_owner(s, p))
-    return 0;
-  if (stride != CHOICE_APPROACH &&
-      (r304_em05_owner(s, p) || half(p + 0x640) <= 7 || half(p + 0x640) == 13) && r300_home_equipment(s))
-    return 1;
-  if (!r300_area2_owner(s, p) || s->enemy->timers.held || word(p + 0x6f0))
-    return 0;
-  const unsigned frames = s->runtime.motion->motion.frames;
-  if (stride == CHOICE_APPROACH)
-    return frames == 36;
-  return stride == CHOICE_TURN || frames == (word(p + 0x564) == 0x22f ? 121u : 101u);
-}
-
-static int reinforcement_home_choice(const gh_enemy202_move *s, const uint8_t *p, choice_stride stride)
-{
-  return (stride == CHOICE_IDLE || stride == CHOICE_TURN) &&
-         (r403_em06_home_owner(s, p) ||
-          (r302_reinforcement_jump_equipment(s, p) && gh_r302_reinforcement_home_row(s->runtime.motion)));
+  return stride == CHOICE_APPROACH && !p[0x17c3] && !word(p + 0x6ec) &&
+         !s->enemy->timers.loose && r300_street_owner(s, p) && r300_area2_owner(s, p) &&
+         !s->enemy->timers.held && !word(p + 0x6f0) && s->runtime.motion->motion.frames == 36;
 }
 
 static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,int *chosen)
@@ -214,7 +189,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     if (gh_enemy_equipped_locomotion_choice(s, p) ||
         registered_front_choice(s, p) || registered_guard_choice(s, p) ||
         paired_getup_choice(s, p) ||
-        r301_em0c_choice_owner(s,p) || reinforcement_home_choice(s,p,stride) ||
+        r301_em0c_choice_owner(s,p) ||
         r302_reinforcement_creep_choice(s,p) ||
         r302_reinforcement_step_choice(s,p)) {
       if (!isfinite(distance) || distance < 0 || !isfinite(face))
@@ -227,10 +202,6 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int em00=word(p+0x564)==0x200&&(canonical_em00||room==0x100||room==0x102||r101_em00_stamp12(room,p)||
         r101_em00_stamp15(room,p)||r103_arena_em00(&enemy->entry)||side_arena);
     const int chasing = stride == CHOICE_CHASE || stride == CHOICE_CHASE_WRAP;
-    const int r600_initial_idle = (stride == CHOICE_IDLE || stride == CHOICE_TURN) &&
-                                  !s->runtime.timers->held && !s->runtime.timers->loose && positive_hp(p) &&
-                                  (word(p + 0x564) == 0x201 || word(p + 0x564) == 0x21a) &&
-                                  gh_r600_initial_resource_state(&s->runtime.motion->b, 0);
     const int ordinary=em00&&
         (distance<=144.0f||!(word(p+0x16d0)&0x200000u));
     const int r101_box=r101_scenery_enemy(enemy->b.entry.work,p);
@@ -304,7 +275,6 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          card_attack_ended(s->runtime.motion,p,59,0x10)));
     const int arena_em27=r101_arena_em27(enemy->b.entry.work,p)||r103_balcony_movement(s,p)||
         balcony_rise||north_wall_rise||
-        (word(p+0x564)==0x227&&registered_em27_default_idle(s,p))||
         balcony_retry||exchanged_front||balcony_rear||
         balcony_guard||balcony_tail||north_turn||(s->substate67_stage==MELEE_FOLLOWUP_STAGE&&registered_em27_attack_sample(s,p));
     /* The gate actors keep their approach route after the override timer
@@ -382,7 +352,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
           completed_interval_sample(s->runtime.motion, p, intervals))
         r702_plain_melee_followup = 1;
     }
-    const int em4f_stride=(chasing || (stride==CHOICE_TURN && !word(p+0x2f4) && positive_hp(p))) &&
+    const int em4f_stride=chasing &&
         gh_r805_em4f_attack_binding(&s->runtime.motion->b) && registered_stage6_owner(s,p) &&
         !s->runtime.timers->held && !s->runtime.timers->loose;
     const int r803_rear_choice =
@@ -424,24 +394,6 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          completed_interval_sample(s->runtime.motion, p, 0x10)) ||
         (s->pending_ai_pc == 0x2349f8 && s->substate67_stage == 220 &&
          gh_r804_side4a_pair(s->runtime.motion)) ||
-        /*211C08 keeps idle at phases1/2 and turn at0/3. R802's two
-         * native MD pages share this cycle with their own98/B0 or35CC/35D4. */
-        (s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 && !half(p + 0x2f4) && p[0x2f6] <= 3 &&
-         !p[0x2f7] && gh_r802_take19_binding(&s->runtime.motion->b) && positive_hp(p) &&
-         registered_own_motion_resource(s) && p[0x17c3] <= 1 &&
-         (s->runtime.motion->blend_frames == 10 ||
-          ((p[0x2f6] == 1 || p[0x2f6] == 2) && !s->runtime.motion->blend_frames)) &&
-         completed_registered_motion_call(s, 0, s->runtime.motion->blend_frames, 2u * p[0x17c3]) &&
-         bound_recovery_row(s, (word(p + 0x564) == 0x23a ? 0x98u : 0x35ccu) +
-                                   ((p[0x2f6] == 1 || p[0x2f6] == 2) ? 0u
-                                    : word(p + 0x564) == 0x23a       ? 0x18u
-                                                                     : 8u)) &&
-         !s->runtime.motion->step_stage && !s->runtime.motion->sequence_stage &&
-         !s->runtime.motion->sequence_pending) ||
-        (r501_deck_idle_choice(s, p) &&
-         (gh_enemy_timers_weapon_kind(s->runtime.timers) == 0x368 || word(p + 0x564) == 0x202 ||
-          word(p + 0x564) == 0x203 || word(p + 0x564) == 0x216 || word(p + 0x564) == 0x229 ||
-          word(p + 0x564) == 0x22a || word(p + 0x564) == 0x24b)) ||
         (s->pending_ai_pc == 0x2130c8 && s->substate67_stage == 188 && r201_solo_creep_owner(s, p)) ||
         r501_deck_approach_owner(s, p) || r704_em65_grab_owner(s, p) || registered_walk_return_owner(s, p) ||
         /*The original EM24 returns through262AA8 from all three
@@ -483,7 +435,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          word(p + 0x2f4) == 0x10101u && em56_front_reaction(s, p)) ||
         late_boss_sidestep_choice(s, p) || late_boss_choice_owner(s, p) ||
         late_boss_approach_choice(s, p) || r202_melee_owner(s, p, 0x16) || r202_ai_choice_owner(s, p) ||
-        r604_idle_owner(s, p) || r604_creep_owner(s, p) || r604_turn_owner(s, p) || r104 ||
+        r604_creep_owner(s, p) || r604_turn_owner(s, p) || r104 ||
         (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
          gh_r300_245_attack_bound(s->runtime.motion) && completed_md2_melee_sample(s, p)) ||
         (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
@@ -509,31 +461,25 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
                                     gh_r300_carrier_attack_row(s->runtime.motion) == 0x1ac)
                                        ? 4
                                        : 5)) ||
-        /* R301 stamp2: original common262AA8, then4444D4->26368C.
-         * This is not EM0B's265380 near selector. */
-        r301_em71_idle_choice(s, p) ||
         street_stride_choice(s,p,stride) || r300_default_turn_call(s, p) ||
         r303_em78_idle_choice(s, p) || registered_r302_em52_owner(&s->runtime) ||
         r103_arena_boss(&enemy->entry) ||
         (word(p + 0x564) != 0x21c && registered_creep_attack(s, p)) ||
         (word(p + 0x564) == 0x200 && r204_rest_choice(s, p)) ||
-        r206_initial_idle(s, p) || (s->substate67_stage == 109 && r206_initial_step(s, p)) ||
+        (s->substate67_stage == 109 && r206_initial_step(s, p)) ||
         (s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
          (registered_wide_002326a0(s, p) || mixed_attack_selector(s, p) || em42_attack_owner(s, p) ||
           r402_md0_attack_owner(s, p))) ||
         (s->pending_ai_pc == 0x21a538 && registered_md1_melee_window(s, p) &&
          gh_r500_em0e_attack_row(s->runtime.motion)) ||
-        r500_em0e_idle_choice(s, p) ||
-        r408_bridge_combat_idle(s, p) || stage4_md0_idle_choice(s, p) ||
         (s->substate67_stage == 109 && stage4_md0_step(s, p)) ||
         r701_em2a_evade_call(s, p) || r702_armed_evade_call(s, p) || r702_plain_evade_call(s, p) ||
         (s->pending_ai_pc == 0x21a538 && s->substate67_stage == MELEE_FOLLOWUP_STAGE &&
          gh_r702_em25_pair(s->runtime.motion)) ||
-        (word(p + 0x564) != 0x21c && r702_idle_choice_owner(s, p)) ||
         (word(p + 0x564) != 0x21c && stage_turn_choice(s, p)) || ordinary_approach_range(s, p, distance) ||
         (s->pending_ai_pc == 0x234d30 && s->substate67_stage == GRAB_FOLLOWUP_STAGE &&
          gh_r602_em64_grab_row(s->runtime.motion) && completed_interval_sample(s->runtime.motion, p, 2)) ||
-        r600_initial_idle || ordinary ||
+        ordinary ||
         r101_em02_stamp5(room, p) || r101_em03_stamp0(room, p) || r101_box || r101_arena_em0f(enemy) ||
         r100_formation ||
         ((area11_em02 || gate_reinforcement || east_em27 || r101_gate || side_em02_em03 || arena_em27) &&
@@ -593,17 +539,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         registered_em0a_recovery_tail(s,p)&&completed_interval_sample(s->runtime.motion,p,2)&&
         completed_registered_motion_call(s,0,10,s->runtime.motion->flags)&&
         (s->runtime.motion->flags&~2u)==0;
-    const int r204_rest =
-        room == 0x204 && dependency == 0x20a && s->pending_ai_pc == 0x211c08 && s->substate67_stage == 46 &&
-        word(p + 0x2f4) == 0x10000 && enemy->entry.request.entry_number == 5 &&
-        gh_enemy205_is_r204_entry(&enemy->entry.request, room) && !enemy->timers.held &&
-        !enemy->timers.loose && !word(p + 0x6ec) && !gh_enemy_timers_room_weapon(&enemy->timers) &&
-        registered_motion(&s->runtime) && s->runtime.entry == &enemy->entry &&
-        s->runtime.motion == &enemy->motion.motion && bound_recovery_row(s, 0x828) &&
-        completed_registered_motion_call(s, 0, 10, 2u * p[0x17c3]) &&
-        completed_interval_sample(s->runtime.motion, p, 0);
     const int md2_owner =
-        r204_rest || md2_rise || md2_after_rise || md2_square || md2_counter ||
+        md2_rise || md2_after_rise || md2_square || md2_counter ||
         registered_md2_followup_sample(s, p) || registered_em0a_locomotion_choice(s, p) ||
         (s->pending_ai_pc == 0x24da80 && p[0x2f6] == 1 && registered_em0a_locomotion_owner(s, p) &&
          registered_em0a_front_reaction(s, p) && completed_registered_motion_call(s, 0, 2, 2u * p[0x17c3]));
@@ -620,8 +557,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
                       registered_r700_em0d_hurt_call(s)) ||
                      r700_em0d_getup_attack_call(s,p) ||
                      r700_wave_attack_owner(s, p) || registered_r400_choice(s, p) ||
-                     (dependency == 0x21c && (stage_turn_choice(s, p) ||
-                                              (r702_idle_choice_owner(s, p) && r203_held_shield(s, p)))) ||
+                     (dependency == 0x21c && (stage_turn_choice(s, p))) ||
                      (em08_em60_attack_choice(s, p) && word(p + 0x564) == 0x208) ||
                      r202_escort_choice_owner(s, p) || registered_r203_attack_choice(s, p) ||
                      (dependency == 0x21c && r203_held_shield(s, p) && registered_creep_attack(s, p)) ||

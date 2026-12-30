@@ -1458,7 +1458,24 @@ int main(int argc,char **argv)
             memcpy(p+0x2f4,&calls[i].state,4);
             memcpy(p+0x618,&(float){56},4);memcpy(p+0x16c0,&(float){1},4);
             memcpy(p+0x16d8,&(uint32_t){0},4);
-            if (calls[i].pc == 0x213710)
+            if (calls[i].pc == 0x211c08) {
+              /* Phase2 idle and phase3 turn both need the original
+               * caller's completed157C18 sample. A finished C1 alone
+               * must not authorize262AA8 or its escape decision. */
+              int ended = 0;
+              CHECK(!gh_actor_motion_completed_sample(motion, &ended));
+              const gh_actor_motion unsampled = *motion;
+              uint8_t untouched[GH_EM202_BYTES];
+              memcpy(untouched, p, sizeof(untouched));
+              gh_enemy202_move denied = {
+                  .stage = 10, .pending_ai_pc = calls[i].pc, .substate67_stage = calls[i].stage};
+              CHECK(gh_enemy202_move_00208be0(&denied, actor, target, elf, elf_size) !=
+                        GH_ACTOR_MOTION_OK &&
+                    !memcmp(untouched, p, sizeof(untouched)) &&
+                    !memcmp(&unsampled, motion, sizeof(unsampled)) &&
+                    !memcmp(&random, &init->random, sizeof(random)));
+            }
+            if (calls[i].pc == 0x213710 || calls[i].pc == 0x211c08)
               CHECK(sample_approach_before_choice(motion));
             gh_enemy202_move move={.stage=10,.pending_ai_pc=calls[i].pc,.substate67_stage=calls[i].stage};
             uint8_t before[GH_EM202_BYTES];memcpy(before,p,sizeof(before));
@@ -1480,7 +1497,9 @@ int main(int argc,char **argv)
                   !memcmp(&random,&init->random,sizeof(random)));
         }
         memcpy(p,saved,sizeof(saved));*motion=original;memcpy(target->bytes+0x548,&player_hp,4);
-        printf("PASS EMS MD4 262AA8 equipped=%u: 6 callers, 9 C1 pairs, 27 owner/row/blend negatives, full MT and retry\n",equipped);
+        printf(
+            "PASS EMS MD4 262AA8 equipped=%u: 6 callers, 9 C1 pairs, 27 owner/row/blend negatives plus unsampled idle/turn refusals, actual157C18 samples, full MT and retry\n",
+            equipped);
     }
     {
         gh_enemy_actor *actor=live16.enemy202;

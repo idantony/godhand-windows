@@ -9,6 +9,7 @@
 #include "game_enemy_wait_choice.h"
 #include "game_actor_motion_call.h"
 #include "game_actor_motion_ik.h"
+#include "approach_sample_fixture.h"
 #include <math.h>
 #include "game_camera_envelope.h"
 #include "game_world_light.h"
@@ -965,7 +966,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
          .enemy = armed,
          .runtime = {e, &armed->b, &armed->nodes, &armed->hitareas, motion, &armed->timers},
          .pending_ai_pc = approach ? 0x213710 : 0x211c08,
-         .substate67_stage = approach ? 79 : 46};
+         .substate67_stage = approach ? 79 : 46,.elf=elf,.elf_bytes=elf_bytes};
      C(gh_enemy_equipped_locomotion_choice(&choice, p));
      work.room = original_room;
      C(gh_enemy_equipped_locomotion_choice(&choice, p));

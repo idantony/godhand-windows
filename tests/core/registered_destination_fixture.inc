@@ -1,4 +1,15 @@
 #include "approach_sample_fixture.h"
+#include "game_actor_motion_arena_boss.h"
+/* A stage46 injection still needs the original157C18 result and exact
+ * published interval flags. Reuse the real sampler, never set time by hand. */
+static void sample_destination_idle(gh_actor_motion *m)
+{
+  C(sample_approach_before_choice(m));
+  uint16_t count = 0, observed = 0;
+  const uint8_t *track = gh_twin_sample_intervals(m, m->b.model->root.bytes, 1, &count, &observed);
+  C(track && isfinite(m->sequence_window) && m->sequence_window >= 0 &&
+    gh_actor_sequence_interval_mask(track, count, m->sequence_time, m->sequence_window) == observed);
+}
 /* Same completed original C1 as the live REL2288 destination actor's idle.
  * Existing MD0 vectors cover the common arithmetic; here exercise its MD1
  * owner, far/clock paths, full MT and strict resource/call negatives. */
@@ -20,6 +31,15 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
   enemy->entry.request=*request;enemy->entry.resource=*resource;enemy->entry.published=1;
   enemy->entry.initialize.model.occurrence=occurrence;model->native_identity=model;
   work->room=mode==6?0x101:0x100;word_at((uint8_t *)work+0x210,1);
+  /* Supply the full actor-entry spawn metadata before deliberate corruption. */
+  enemy->entry.actor_owner = enemy;
+  enemy->entry.entry_room = (uint16_t)work->room;
+  enemy->stage = 13;
+  enemy->entry.b.boot_elf = elf;
+  enemy->entry.b.boot_elf_bytes = elf_bytes;
+  enemy->b.entry = enemy->entry.b;
+  C(enemy->entry.initialize.root == &enemy->entry.object.view);
+  C(gh_enemy_request_equal(&enemy->entry.request, &enemy->entry.initialize.request));
   landing_release_probe release={.actor=&model->root};
   enemy->motion.motion=(gh_actor_motion){.b={.model=model,.work=work,
    .resource=resource->bytes,.resource_bytes=resource->file_extent,.ik_globals=ik,
@@ -28,10 +48,10 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
   word_at(raw+0x570,7);word_at(raw+0x574,2);
   gh_actor_motion_call call={0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&call,&enemy->motion.motion,
-   &enemy->motion.motion.b,read_word(resource->bytes+(mode==6&&(trial&1u)?0x650:0x648)),
-   read_word(resource->bytes+(mode==6&&(trial&1u)?0x654:0x64c)),0,10,0,1));
+   &enemy->motion.motion.b,read_word(resource->bytes+(mode==6&&((trial&1u)||trial==6)?0x650:0x648)),
+   read_word(resource->bytes+(mode==6&&((trial&1u)||trial==6)?0x654:0x64c)),0,10,0,1));
   C(!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
-  word_at(raw+0x2f4,0x10000);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,mode);
+  word_at(raw+0x2f4,mode==6&&((trial&1u)||trial==6)?0x30000:0x10000);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,mode);
   word_at(raw+0x16c0,0);word_at(raw+0x1734,0);word_at(raw+0x770,0);word_at(raw+0x17cc,0);
   word_at(raw+0x16d0,mode?0x04000402:0x24200402);word_at(raw+0x16d4,mode?0x08000000:0);word_at(raw+0x16d8,trial==1?4:0);
   word_at(raw+0x1644,mode?0x40000000:0x04000000);word_at(raw+0x768,0);word_at(raw+0x760,0);
@@ -47,6 +67,25 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
    memcpy(raw+0x1690,target,12);
   }
   word_at(raw+0x6ec,0);word_at(raw+0x16ec,0);word_at(raw+0x17d0,0);raw[0x17c3]=0;
+  if (!mode && !trial) {
+    /* A ready C1 without any completed sample must not enter the chooser. */
+    int ended = 0;
+    C(!gh_actor_motion_completed_sample(&enemy->motion.motion, &ended));
+    uint8_t unsampled[GH_EM202_BYTES];
+    memcpy(unsampled, raw, sizeof(unsampled));
+    gh_game_mt_seed_0030f2b0(&enemy->entry.b.init->random, 91);
+    const unsigned unsampled_releases = release.attempts;
+    const gh_game_mt unsampled_mt = enemy->entry.b.init->random;
+    gh_enemy202_move denied = {
+        .stage = 10, .pending_ai_pc = 0x211c08, .substate67_stage = 46, .player_aux_698_known = 1};
+    C(gh_enemy202_move_00208be0(&denied, enemy, player, elf, elf_bytes) != GH_ACTOR_MOTION_OK &&
+      denied.frontier == 0x262aa8 && release.attempts == unsampled_releases &&
+      !memcmp(unsampled, raw, sizeof(unsampled)) &&
+      !memcmp(&unsampled_mt, &enemy->entry.b.init->random, sizeof(unsampled_mt)));
+  }
+  /* Sample every original positive/negative setup before corrupting its
+   * owner or call: the negatives must still reach their intended checks. */
+  sample_destination_idle(&enemy->motion.motion);
   if(mode!=6)switch(trial){
    case 2:model->native_identity=NULL;break;
    case 3:enemy->entry.published=0;break;
@@ -72,7 +111,7 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
    memcpy(player->bytes+0xf0,target,12);word_at(player->bytes+0x104,0x40490fdb);
    memcpy(raw+0x1660,target,12);word_at(raw+0x16c8,0x42000000);
    word_at(raw+0x618,0x3f800000);word_at(raw+0x16d0,0x04200502);
-   word_at(raw+0x1644,0);word_at(raw+0x16d8,0);word_at(raw+0x5f4,0);
+   word_at(raw+0x1644,request->flags);word_at(raw+0x16d8,0);word_at(raw+0x5f4,0);
    if(trial>=2){
     gh_enemy202_move idle={.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46,.player_aux_698_known=1};
     /* At distance 16 enter approach. A running home timer wins even
@@ -179,7 +218,7 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
   }
   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46,.player_aux_698_known=1};
   const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes);
-  if(trial<2){
+  if(trial<2||trial==5){
    if(move.frontier==0x212670||move.frontier==0x262aa8)
     fprintf(stderr,"MD1 idle trial%u pc%X state%X\n",trial,move.frontier,read_word(raw+0x2f4));
    C(move.frontier!=0x212670&&move.frontier!=0x262aa8);
